@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 頂点シェーダーの番号は 3 からの奇数、画素シェーダーは 1 からの数で、どちらも空いている最も小さい物。
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
 use super::block::lowest_free;
 use super::device::Device;
@@ -29,13 +30,16 @@ const USAGES: [u32; 3] = [0, 1, 0x10];
 const LONGEST: usize = 0x1_0000;
 
 /// 頂点シェーダー。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct VertexShader {
     /// 宣言の語。
+    #[save(1)]
     declaration: Vec<u32>,
     /// コードの語。固定の計算なら空。
+    #[save(2)]
     function: Vec<u32>,
     /// 据えるときに置く定数。
+    #[save(3)]
     constants: Vec<(u32, [u32; 4])>,
 }
 

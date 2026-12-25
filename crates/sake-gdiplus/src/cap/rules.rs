@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機の格子 (guest/gdipcap.c の出力 guest/gdipcap.golden) と、kikizake の測定 (GP.PEN.CUSTOM) から決めた。
 
+use sake_save::Save;
 use crate::objects::Point;
 use crate::path::Path;
 use sake_vector::real::Real;
@@ -11,15 +12,19 @@ use crate::status::Status;
 const SMALL: Real = Real::from_bits(0x3400_0000);
 
 /// 底の端と、端の道に引く線の端 (`GpLineCap` のうち錨でない四つ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum LineCap {
     /// LineCapFlat。
+    #[save(1)]
     Flat,
     /// LineCapSquare。
+    #[save(2)]
     Square,
     /// LineCapRound。
+    #[save(3)]
     Round,
     /// LineCapTriangle。
+    #[save(4)]
     Triangle,
 }
 
@@ -57,15 +62,19 @@ impl LineCap {
 }
 
 /// 矢じりの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Arrow {
     /// 高さ (線に沿う長さ)。
+    #[save(1)]
     pub(super) height: Real,
     /// 幅。
+    #[save(2)]
     pub(super) width: Real,
     /// 底の中央の切れ込み。
+    #[save(3)]
     pub(super) middle: Real,
     /// 塗るか (0 でなければ塗る。渡された値のまま持つ)。
+    #[save(4)]
     pub(super) filled: u32,
 }
 
@@ -83,12 +92,14 @@ pub(super) enum Part {
 }
 
 /// 端の形の元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Shape {
     /// 道から作った端 (CustomLineCapTypeDefault)。
+    #[save(1)]
     Paths,
     /// 矢じり (CustomLineCapTypeAdjustableArrow)。
-    Arrow(Arrow),
+    #[save(2)]
+    Arrow(#[save(1)] Arrow),
 }
 
 impl Shape {
@@ -114,21 +125,28 @@ impl Shape {
 }
 
 /// 線の端。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Cap {
     /// 底の端。
+    #[save(1)]
     pub(super) base: LineCap,
     /// 底の引っ込み。
+    #[save(2)]
     pub(super) inset: Real,
     /// 幅の倍率。
+    #[save(3)]
     pub(super) scale: Real,
     /// 線のつなぎの番号 (`GpLineJoin`)。GDI+ は番号を確かめずに持つ。
+    #[save(4)]
     pub(super) join: u32,
     /// 線の始まりの端。
+    #[save(5)]
     pub(super) start: LineCap,
     /// 線の終わりの端。
+    #[save(6)]
     pub(super) end: LineCap,
     /// 形の元。
+    #[save(7)]
     pub(super) shape: Shape,
 }
 

@@ -1,4 +1,4 @@
-use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, TABLE_A, TABLE_B, TABLE_C, TABLE_D, read_bands, read_samples, single};
+use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, read_bands, read_samples, single};
 use crate::Broken;
 use crate::bits::Bits;
 use crate::bits::tests::pack;
@@ -17,20 +17,20 @@ fn header(text: &str) -> Result<Header, Broken> {
 fn headers_choose_the_table_of_their_rate() -> Result<(), Broken> {
     let cases: [(u8, u8, &str, Layout, usize); 12] = [
         // 1 チャンネル: 48 kbit/s まで C、32 kHz なら D。
-        (2, 0, "1100", TABLE_C, 156),
-        (2, 1, "1100", TABLE_C, 144),
-        (2, 2, "1100", TABLE_D, 216),
+        (2, 0, "1100", Layout::C, 156),
+        (2, 1, "1100", Layout::C, 144),
+        (2, 2, "1100", Layout::D, 216),
         // 80 kbit/s まで A、それより上は 48 kHz だけ A でほかは B。
-        (3, 0, "1100", TABLE_A, 182),
-        (5, 2, "1100", TABLE_A, 360),
-        (6, 0, "1100", TABLE_B, 313),
-        (6, 1, "1100", TABLE_A, 288),
-        (6, 2, "1100", TABLE_B, 432),
+        (3, 0, "1100", Layout::A, 182),
+        (5, 2, "1100", Layout::A, 360),
+        (6, 0, "1100", Layout::B, 313),
+        (6, 1, "1100", Layout::A, 288),
+        (6, 2, "1100", Layout::B, 432),
         // 二つのチャンネルは半分ずつ。
-        (6, 0, "0000", TABLE_C, 313),
-        (6, 2, "0000", TABLE_D, 432),
-        (9, 0, "0000", TABLE_A, 522),
-        (10, 0, "0000", TABLE_B, 626),
+        (6, 0, "0000", Layout::C, 313),
+        (6, 2, "0000", Layout::D, 432),
+        (9, 0, "0000", Layout::A, 522),
+        (10, 0, "0000", Layout::B, 626),
     ];
     for (bit_rate, rate, mode, layout, size) in cases {
         for padding in 0..=1 {

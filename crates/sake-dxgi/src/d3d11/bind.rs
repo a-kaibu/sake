@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,40 +34,56 @@ const KEEP: u32 = u32::MAX;
 const ONE: u32 = 0x3F80_0000;
 
 /// 口。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Slot {
     /// 描く先。
-    Target(u32),
+    #[save(1)]
+    Target(#[save(1)] u32),
     /// 深さとステンシル。
+    #[save(2)]
     Depth,
     /// 混ぜ方。
+    #[save(3)]
     Blend,
     /// 深さとステンシルの試し方。
+    #[save(4)]
     DepthState,
     /// シェーダの資源。
-    Resource(Stage, u32),
+    #[save(5)]
+    Resource(#[save(1)] Stage, #[save(2)] u32),
     /// シェーダ。
-    Shader(Stage),
+    #[save(6)]
+    Shader(#[save(1)] Stage),
     /// 頂点の並び。
+    #[save(7)]
     Layout,
     /// 定数のバッファ。
-    Constants(Stage, u32),
+    #[save(8)]
+    Constants(#[save(1)] Stage, #[save(2)] u32),
     /// 標本の取り方。
-    Sampler(Stage, u32),
+    #[save(9)]
+    Sampler(#[save(1)] Stage, #[save(2)] u32),
     /// 頂点のバッファ。
-    Vertex(u32),
+    #[save(10)]
+    Vertex(#[save(1)] u32),
     /// 番号のバッファ。
+    #[save(11)]
     Index,
     /// 塗り方。
+    #[save(12)]
     Raster,
     /// 流し出す先のバッファ。
-    Stream(u32),
+    #[save(13)]
+    Stream(#[save(1)] u32),
     /// 描くかを決める条件。
+    #[save(14)]
     Condition,
     /// 計算の段の、順番の無い見え方。
-    ComputeView(u32),
+    #[save(15)]
+    ComputeView(#[save(1)] u32),
     /// 描く先と並べる、順番の無い見え方。
-    OutputView(u32),
+    #[save(16)]
+    OutputView(#[save(1)] u32),
 }
 
 impl Slot {
@@ -86,31 +103,43 @@ impl Slot {
 }
 
 /// 文脈の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Pipeline {
     /// 口に結び付けた物 (内の参照を一つずつ持つ)。
+    #[save(1)]
     bound: BTreeMap<Slot, Id>,
     /// 描く範囲 (D3D11_VIEWPORT の語)。
+    #[save(2)]
     pub(super) viewports: Vec<[u32; 6]>,
     /// 切り抜き (D3D11_RECT の語)。
+    #[save(3)]
     pub(super) scissors: Vec<[u32; 4]>,
     /// 混ぜる係数 (float の語)。
+    #[save(4)]
     pub(super) factor: [u32; 4],
     /// 標本の覆い。
+    #[save(5)]
     pub(super) mask: u32,
     /// ステンシルの基準。
+    #[save(6)]
     pub(super) reference: u32,
     /// 定数のバッファの見せる範囲 (最初の定数と数)。無ければ全体。
+    #[save(7)]
     pub(super) ranges: BTreeMap<(Stage, u32), [u32; 2]>,
     /// 頂点のバッファの歩幅とずれ。無ければどちらも 0。
+    #[save(8)]
     pub(super) vertices: BTreeMap<u32, [u32; 2]>,
     /// 番号のバッファの形とずれ。
+    #[save(9)]
     pub(super) index: [u32; 2],
     /// 頂点のつなぎ方 (D3D11_PRIMITIVE_TOPOLOGY)。
+    #[save(10)]
     pub(super) topology: u32,
     /// 条件がこの値なら描かない。
+    #[save(11)]
     pub(super) expected: u32,
     /// 始めて終えていない、描いた数を数える問い合わせ。
+    #[save(12)]
     pub(super) counting: BTreeSet<Id>,
 }
 

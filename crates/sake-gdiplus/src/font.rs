@@ -12,6 +12,7 @@ mod machine;
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -65,15 +66,19 @@ const BOLD_FACE: u16 = 0x20;
 const PLAIN_WEIGHTS: std::ops::RangeInclusive<u16> = 350..=500;
 
 /// フォント。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Font {
     /// 族のポインタ。
+    #[save(1)]
     family: u32,
     /// em の大きさ。0 以下の数はない (NaN はある)。
+    #[save(2)]
     size: Real,
     /// 書式。確かめないので、`FontStyle` に無いビットもある。
+    #[save(3)]
     style: u32,
     /// 大きさの単位 (`GpUnit`)。
+    #[save(4)]
     unit: u32,
 }
 

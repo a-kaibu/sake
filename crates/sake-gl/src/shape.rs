@@ -17,6 +17,7 @@ pub mod thread;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -28,11 +29,13 @@ use crate::shape::camera::{Camera, Vertex};
 use crate::shape::painter::Painter;
 
 /// glBegin から後の頂点。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub struct Batch {
     /// 頂点を動かすもの。
+    #[save(1)]
     pub camera: Camera,
     /// 頂点。
+    #[save(2)]
     pub vertices: Vec<Vertex>,
 }
 

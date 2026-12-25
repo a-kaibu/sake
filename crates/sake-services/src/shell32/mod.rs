@@ -1,5 +1,7 @@
 //! shell32 の関数と、その状態。
 
+use sake_save::Save;
+
 mod argv;
 pub mod cases;
 pub(super) mod malloc;
@@ -14,11 +16,13 @@ pub(super) mod icon;
 pub(super) mod prepare;
 
 /// shell32 の状態。他に触れるのはプロセスの核と他の DLL への口 (`needs.rs`) だけ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Shell32 {
     /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
+    #[save(1)]
     path_prepared: bool,
     /// 尋ねた利用者のフォルダー。
+    #[save(2)]
     pub(crate) lookups: folder::Lookups,
 }
 

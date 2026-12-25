@@ -11,6 +11,7 @@
 //!   (100 ナノ秒) 増える。sake の仮想の機械は網の番地を持たないので、Windows の網の装置の無い機械と同じに、乱数の番地 (RFC 4122 の
 //!   組の印を立てる) を使い、答えは RPC_S_UUID_LOCAL_ONLY。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -62,11 +63,13 @@ const GREGORIAN: u64 = 6653 * 24 * 60 * 60 * 10_000_000;
 const TICKS: u64 = 1000;
 
 /// UuidCreateSequential のために取り置いた時刻。Windows と同じに、時計を見るごとにまとめて取り、一つずつ渡す。
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 pub(super) struct Ticks {
     /// 次に渡す時刻。
+    #[save(1)]
     next: u64,
     /// 取り置いた時刻の終わり (これは渡さない)。
+    #[save(2)]
     end: u64,
 }
 

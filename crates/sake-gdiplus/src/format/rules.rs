@@ -1,48 +1,63 @@
 //! 文字の並べ方の値と、受け取る番号の範囲。guest/gdipfmt.golden の全ての行と一致する。
 
+use sake_save::Save;
 use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 共有の並べ方の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Generic {
     /// 既定 (GenericDefault)。
+    #[save(1)]
     Default,
     /// 活字 (GenericTypographic)。
+    #[save(2)]
     Typographic,
 }
 
 /// 数字の置き換え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Digits {
     /// 言語 (LANGID)。
+    #[save(1)]
     pub(crate) language: u16,
     /// 置き換え方 (`StringDigitSubstitute`)。知らない番号も残る。
+    #[save(2)]
     pub(crate) substitute: u32,
 }
 
 /// 文字の並べ方。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Format {
     /// 旗 (`StringFormatFlags`)。知らないビットも残る。
+    #[save(1)]
     pub(crate) flags: u32,
     /// 行の向きの位置 (`StringAlignment`)。
+    #[save(2)]
     pub(crate) align: u32,
     /// 行の並ぶ向きの位置 (`StringAlignment`)。
+    #[save(3)]
     pub(crate) line_align: u32,
     /// & の扱い (`HotkeyPrefix`)。
+    #[save(4)]
     pub(crate) hotkey: u32,
     /// 入りきらない文字の削り方 (`StringTrimming`)。
+    #[save(5)]
     pub(crate) trimming: u32,
     /// 数字の置き換え。
+    #[save(6)]
     pub(crate) digits: Digits,
     /// 始めのタブの幅。
+    #[save(7)]
     pub(crate) first_stop: Real,
     /// タブの位置。
+    #[save(8)]
     pub(crate) stops: Vec<Real>,
     /// 測る文字の範囲 (始まりと長さ)。
+    #[save(9)]
     pub(super) ranges: Vec<[i32; 2]>,
     /// 活字の並べ方の写しか。余白と字の間の広げ方が違い、値を替えても残る。
+    #[save(10)]
     pub(crate) typographic: bool,
 }
 

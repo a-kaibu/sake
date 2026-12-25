@@ -1,60 +1,86 @@
 //! 画素の形式。
 
+use sake_save::Save;
+
 /// 画素の形式。名前は画素のバイトの並びの順 (下の番地から) で、`P` は乗算済みの透明度。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Save)]
 pub enum Format {
     /// 1 ビットの白黒 (1 が白)。
+    #[save(1)]
     BlackWhite,
     /// 2 ビットの灰色。
+    #[save(2)]
     Gray2,
     /// 4 ビットの灰色。
+    #[save(3)]
     Gray4,
     /// 8 ビットの灰色。
+    #[save(4)]
     Gray8,
     /// 16 ビットの灰色。
+    #[save(5)]
     Gray16,
     /// 5 ビットずつの青・緑・赤。
+    #[save(6)]
     Bgr555,
     /// 5・6・5 ビットの青・緑・赤。
+    #[save(7)]
     Bgr565,
     /// 8 ビットずつの青・緑・赤。
+    #[save(8)]
     Bgr24,
     /// 8 ビットずつの赤・緑・青。
+    #[save(9)]
     Rgb24,
     /// 青・緑・赤と、意味の無い 1 バイト。
+    #[save(10)]
     Bgr32,
     /// 青・緑・赤・透明度。
+    #[save(11)]
     Bgra32,
     /// 透明度を掛けた青・緑・赤と、透明度。
+    #[save(12)]
     Pbgra32,
     /// 赤・緑・青と、意味の無い 1 バイト。
+    #[save(13)]
     Rgb32,
     /// 赤・緑・青・透明度。
+    #[save(14)]
     Rgba32,
     /// 透明度を掛けた赤・緑・青と、透明度。
+    #[save(15)]
     Prgba32,
     /// 16 ビットずつの赤・緑・青。
+    #[save(16)]
     Rgb48,
     /// 16 ビットずつの赤・緑・青・透明度。
+    #[save(17)]
     Rgba64,
     /// 8 ビットずつのシアン・マゼンタ・黄・黒。
+    #[save(18)]
     Cmyk32,
     /// 8 ビットの透明度だけ。
+    #[save(19)]
     Alpha8,
     /// パレットの番目。
-    Index(Depth),
+    #[save(20)]
+    Index(#[save(1)] Depth),
 }
 
 /// 1 バイト以下の画素のビット数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Save)]
 pub enum Depth {
     /// 1 ビット。
+    #[save(1)]
     One,
     /// 2 ビット。
+    #[save(2)]
     Two,
     /// 4 ビット。
+    #[save(3)]
     Four,
     /// 8 ビット。
+    #[save(4)]
     Eight,
 }
 

@@ -4,6 +4,7 @@
 
 pub mod beam;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -180,9 +181,10 @@ const PARTS: usize = 6;
 ///
 /// 実機: 作ったばかりのテクスチャは全体が書き換えた所。書くための Lock はその矩形を、AddDirtyRect は渡した矩形を足す。矩形は
 /// 六つまで別々に覚え、七つ目からは全体を書き換えた所にする。UpdateTexture は書き換えた所だけを写して記録を空にする。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Dirty<P> {
     /// 足した範囲。
+    #[save(1)]
     parts: Vec<P>,
 }
 

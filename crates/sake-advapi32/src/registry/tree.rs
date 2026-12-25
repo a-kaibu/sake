@@ -1,5 +1,6 @@
 //! キーの木: キーと値の持ち方と、初めの形 (registry.rs の先頭の説明)。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::win::handles::key::KeyId;
@@ -23,27 +24,34 @@ const MACHINE_ROOT: KeyId = KeyId(2);
 const MACHINE_ROOT_64: KeyId = KeyId(3);
 
 /// キーについて sake が知っていること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Known {
     /// 全て (ゲストが作ったキー)。
+    #[save(1)]
     All,
     /// 値の全てと並び (Windows の持つキーで、値を測ったもの)。並べた子の他の子は知らない。読むだけで、書くと消すは扱わない。
+    #[save(2)]
     Values,
     /// 子のキーの名前だけ: 並べた子 (中身は知らない) の他は無い。値と並びは知らない (Software)。
+    #[save(3)]
     Names,
     /// 並べた子があることだけ。他の子・持つ値の他の値・並びは知らない (根と会社のキー)。
+    #[save(4)]
     Partial,
     /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
     /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
+    #[save(5)]
     Installed,
 }
 
 /// 文字列の値の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum TextKind {
     /// REG_SZ
+    #[save(1)]
     Plain,
     /// REG_EXPAND_SZ (読むときに展開しない)。
+    #[save(2)]
     Expand,
 }
 
@@ -58,37 +66,48 @@ impl TextKind {
 }
 
 /// 値の中身。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Data {
     /// REG_SZ・REG_EXPAND_SZ (種類と UTF-16 の単位、A 版で書いた長さのまま)。
-    Text(TextKind, Vec<u16>),
+    #[save(1)]
+    Text(#[save(1)] TextKind, #[save(2)] Vec<u16>),
     /// REG_DWORD・REG_BINARY (種類とバイト)。
-    Bytes(u32, Vec<u8>),
+    #[save(2)]
+    Bytes(#[save(1)] u32, #[save(2)] Vec<u8>),
 }
 
 /// 値。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Value {
     /// 名前 (UTF-16 の単位。空は既定の値)。
+    #[save(1)]
     pub(super) name: Vec<u16>,
+    #[save(2)]
     pub(super) data: Data,
 }
 
 /// キー。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Node {
     /// 名前 (UTF-16 の単位)。
+    #[save(1)]
     pub(super) name: Vec<u16>,
     /// 親のキー (根は `None`)。
+    #[save(2)]
     pub(super) parent: Option<KeyId>,
+    #[save(3)]
     pub(super) known: Known,
     /// 子のキー (大文字にした名前から引く。並びもこの順)。
+    #[save(4)]
     pub(super) children: BTreeMap<Vec<u16>, KeyId>,
+    #[save(5)]
     pub(super) values: Vec<Value>,
     /// 値の全てを知らないキーの、無いと測った値の名前。
-    pub(super) absent: &'static [&'static str],
+    #[save(6)]
+    pub(super) absent: Vec<String>,
     /// 子の全てを知らないキーの、無いと測った子の名前。
-    pub(super) missing: &'static [&'static str],
+    #[save(7)]
+    pub(super) missing: Vec<String>,
 }
 
 /// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
@@ -121,9 +140,11 @@ pub(super) enum Root {
 ///
 /// Windows の持つキーは、予め決まったキーを初めて引いたときに作る ([`Registry::root`])。他のキーの番号はそこからたどって
 /// しか得られないので、作る前のキーを引く道は無い。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(crate) struct Registry {
+    #[save(1)]
     nodes: BTreeMap<KeyId, Node>,
+    #[save(2)]
     next: u64,
 }
 
@@ -156,7 +177,7 @@ impl Registry {
             let microsoft = self.add(software, &units("Microsoft"), Known::Partial);
             windows::add(self, microsoft, &windows::VALUES_64);
             if let Some(user) = self.node_mut(USER_ROOT) {
-                user.missing = &["HARDWARE"];
+                user.missing = vec!["HARDWARE".to_owned()];
             }
             for machine in [MACHINE_ROOT, MACHINE_ROOT_64] {
                 super::processor::add(self, machine);
@@ -171,7 +192,7 @@ impl Registry {
 
     /// 予め決まったキー `id` と、その下の `software` だけを知っている Software を足す。
     fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
-        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
+        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new() });
         self.add(id, &units("Software"), software)
     }
 
@@ -203,7 +224,7 @@ impl Registry {
     pub(super) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
+        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new() });
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(folded(name), id);
         }

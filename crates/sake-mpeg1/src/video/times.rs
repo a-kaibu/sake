@@ -1,14 +1,16 @@
 //! 絵の見せる時刻: 組に書かれた時刻を、その組で始まる最初の絵へ結びつける (ISO/IEC 11172-1 の 2.4.4.3 節)。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use crate::system::{Payload, Ticks};
 use crate::video::{Rate, Start, next_start};
 
 /// 溜めている要素ストリームの中の位置に書かれた、まだ絵に結びつけていない時刻。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub(super) struct Marks {
     /// 位置 (溜めている要素ストリームの初めから) と時刻。位置の順。
+    #[save(1)]
     left: VecDeque<(usize, Ticks)>,
 }
 

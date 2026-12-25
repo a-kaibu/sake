@@ -1,30 +1,40 @@
 //! 道のグラデーションの筆を作る計算。guest/gdippgrad.golden の全ての行とビットまで一致する。
 
+use sake_save::Save;
 use crate::brush::blend::Blend;
 use crate::matrix::Matrix;
 use crate::objects::Point;
 use sake_vector::real::Real;
 
 /// 道のグラデーションの筆。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct PathGradient {
     /// 点を囲む長方形 (x, y, 幅, 高さ)。
+    #[save(1)]
     pub(super) rect: [Real; 4],
     /// 中心の点。
+    #[save(2)]
     pub(super) center: Point,
     /// 中心の色 (ARGB)。
+    #[save(3)]
     pub(super) color: u32,
     /// 点ごとの色 (ARGB)。
+    #[save(4)]
     pub(super) surround: Vec<u32>,
     /// 筆から塗る面への変換。
+    #[save(5)]
     pub(super) matrix: Matrix,
     /// GdipSetPathGradientGammaCorrection が渡した BOOL のまま。
+    #[save(6)]
     pub(super) gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
+    #[save(7)]
     pub(super) wrap: u32,
     /// 中心の色のまま塗る形の、囲む形に対する横と縦の倍率。
+    #[save(8)]
     pub(super) focus: [Real; 2],
     /// 混ぜ方。
+    #[save(9)]
     pub(super) blend: Blend,
 }
 

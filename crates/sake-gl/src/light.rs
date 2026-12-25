@@ -1,5 +1,6 @@
 //! 光と材質の状態 (glLight・glLightModel・glMaterial・glColorMaterial、kikizake の opengl の light-*、Windows 実機)。
 
+use sake_save::Save;
 use crate::error::GlError;
 use crate::format::{Format, Kind};
 use crate::matrix::Matrix;
@@ -67,7 +68,8 @@ impl Scales {
 }
 
 /// 成分の倍率を掛けて使う色。Windows は倍率を掛けた値だけを覚えるので、読む値は計算に使う値と違う。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+#[save(transparent)]
 pub struct Glow([f32; 4]);
 
 impl Glow {
@@ -157,7 +159,8 @@ impl MaterialColor {
 }
 
 /// 鏡面の鋭さ (0 から 128)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+#[save(transparent)]
 pub struct Shininess(f32);
 
 impl Shininess {
@@ -195,19 +198,25 @@ pub enum MaterialValue {
 }
 
 /// 一つの面の材質。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Material {
     /// 環境光。
+    #[save(1)]
     pub ambient: [f32; 4],
     /// 拡散光。
+    #[save(2)]
     pub diffuse: [f32; 4],
     /// 鏡面光。
+    #[save(3)]
     pub specular: [f32; 4],
     /// 放射。
+    #[save(4)]
     pub emission: Glow,
     /// 鏡面の鋭さ。
+    #[save(5)]
     pub shininess: Shininess,
     /// 色の番号。
+    #[save(6)]
     pub indexes: [f32; 3],
 }
 
@@ -273,25 +282,34 @@ gl_enum! {
 }
 
 /// 一つの光。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Light {
     /// 環境光。
+    #[save(1)]
     pub ambient: Glow,
     /// 拡散光。
+    #[save(2)]
     pub diffuse: Glow,
     /// 鏡面光。
+    #[save(3)]
     pub specular: Glow,
     /// 目の座標の位置。
+    #[save(4)]
     pub position: [f32; 4],
     /// 渡されたままの位置 (w を除く)。
+    #[save(5)]
     given: [f32; 3],
     /// 目の座標の円錐の向き。
+    #[save(6)]
     pub direction: [f32; 3],
     /// 鋭さ。
+    #[save(7)]
     pub exponent: f32,
     /// 円錐の角度。
+    #[save(8)]
     pub cutoff: f32,
     /// 距離の 0 次・1 次・2 次の弱まり。
+    #[save(9)]
     pub attenuation: [f32; 3],
 }
 
@@ -389,19 +407,25 @@ impl Light {
 const LIGHT0: u32 = 0x4000;
 
 /// 光の計算の状態 (GL_LIGHTING_BIT の、面の中の色の他)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Lighting {
     /// 場面の環境光。
+    #[save(1)]
     pub scene: Glow,
     /// 目の位置を使って鏡面光を計算するか。
+    #[save(2)]
     pub local_viewer: bool,
     /// 裏の面を裏の材質で照らすか。
+    #[save(3)]
     pub two_sided: bool,
     /// 表と裏の材質。
+    #[save(4)]
     pub materials: [Material; 2],
     /// 今の色が追う面と色 (glColorMaterial)。
+    #[save(5)]
     pub tracking: (Face, Tracked),
     /// 光。
+    #[save(6)]
     pub lights: [Light; LIGHTS],
 }
 

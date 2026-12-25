@@ -1,5 +1,6 @@
 //! 頂点と、切り取り (glClipPlane と見える範囲の六つの面。kikizake の opengl の clip-*・clip-nc-*・persp-*、Windows 実機)。
 
+use sake_save::Save;
 use crate::enable::{Cap, Enables};
 
 /// 切り取る面の数 (GL_MAX_CLIP_PLANES)。
@@ -9,17 +10,22 @@ const PLANES: usize = 6;
 const CAPS: [Cap; PLANES] = [Cap::ClipPlane0, Cap::ClipPlane1, Cap::ClipPlane2, Cap::ClipPlane3, Cap::ClipPlane4, Cap::ClipPlane5];
 
 /// 描く形の頂点。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Corner {
     /// 切り取りの座標。
+    #[save(1)]
     pub clip: [f32; 4],
     /// 色 (番号の形式では初めの値が番号)。
+    #[save(2)]
     pub color: [f32; 4],
     /// 目の座標の奥行き。
+    #[save(3)]
     pub eye: f32,
     /// 入っている切り取る面の、内側への長さ (切れている面は 0)。
+    #[save(4)]
     pub inner: [f32; PLANES],
     /// ここから次の頂点への辺が、多角形の縁か。
+    #[save(5)]
     pub edge: bool,
 }
 

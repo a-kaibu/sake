@@ -3,24 +3,30 @@
 //! Windows の読み手は、縦に粗い部品の行をまとめて組にし、一組ずつ広げる。前後の行を見ずに広げる絵では、組の途中から
 //! 行を飛ばすと、広げた前の組が残ることがあり、その行を答える (guest/wicskip.golden)。
 
+use sake_save::Save;
+
 #[cfg(kani)]
 mod proofs;
 
 /// 一度に広げる行の組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Groups {
     /// 一組の行の数。
+    #[save(1)]
     pub(super) tall: u32,
     /// 読む単位の行の数。組の倍数。
+    #[save(2)]
     pub(super) unit: u32,
 }
 
 /// 上から順に読む絵の、読んでいる所。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Reading {
     /// 次の行。
+    #[save(1)]
     next: u32,
     /// 広げてある組の、初めの行。
+    #[save(2)]
     held: u32,
 }
 

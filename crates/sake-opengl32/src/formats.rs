@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/pixopen.golden・guest/pixfmt.golden・guest/wglctx.golden) で測った。docs/measured/opengl32.md。
 
+use sake_save::Save;
 use sake_gl::format::{COUNT, DESCRIPTOR_LEN, Number, Wanted};
 
 use sake::end::End;
@@ -34,13 +35,16 @@ pub static APIS: [Api; 6] = [
 const NOT_SUPPORTED: WinError = WinError::code::<50>();
 
 /// 描く先。形式は、ウィンドウならウィンドウごと、メモリ DC なら DC ごと (選ぶビットマップを替えても残る) に覚える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Target {
     /// ウィンドウ。
-    Window(Hwnd),
+    #[save(1)]
+    Window(#[save(1)] Hwnd),
     /// メモリ DC。
-    Memory(Hgdi),
+    #[save(2)]
+    Memory(#[save(1)] Hgdi),
     /// 画面。
+    #[save(3)]
     Screen,
 }
 

@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dinput8.golden の *.query.*、guest/comgraph.golden の cross.*): 同じ面の照会は同じポインタ、違う面は
 //! 互いに別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::Resource;
@@ -12,27 +13,34 @@ use crate::end::End;
 use crate::win::state;
 
 /// 一つのオブジェクト。
-#[derive(Debug)]
-struct Body<F, K> {
+#[derive(Debug, Save)]
+struct Body<F: Ord, K> {
     /// 参照の数。
+    #[save(1)]
     refs: u32,
     /// 作ったポインタ (種類ごとに一つ)。
+    #[save(2)]
     faces: BTreeMap<F, u32>,
     /// 種類と状態。
+    #[save(3)]
     kind: K,
 }
 
 /// オブジェクトの番号 (作った順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
-#[derive(Debug)]
-pub struct SharedObjects<F, K> {
+#[derive(Debug, Save)]
+pub struct SharedObjects<F: Ord, K> {
+    #[save(1)]
     bodies: BTreeMap<BodyId, Body<F, K>>,
     /// ポインタからオブジェクトへ。
+    #[save(2)]
     owners: BTreeMap<u32, BodyId>,
     /// 次のオブジェクトの番号。
+    #[save(3)]
     next: u64,
 }
 
@@ -45,7 +53,7 @@ pub enum Dropped {
     Last(Vec<u32>),
 }
 
-impl<F, K> Default for SharedObjects<F, K> {
+impl<F: Ord, K> Default for SharedObjects<F, K> {
     fn default() -> SharedObjects<F, K> {
         SharedObjects { bodies: BTreeMap::new(), owners: BTreeMap::new(), next: 0 }
     }

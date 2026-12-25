@@ -7,6 +7,7 @@
 //!
 //! 音楽を鳴らす方法は [`super::music`]。他の方法は、呼ばれたら実装していない import として止まる。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -47,17 +48,22 @@ const IID_IDISPATCH: [u8; 16] = guid(0x0002_0400, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0,
 const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 
 /// フィルタグラフのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) enum Face {
     /// IGraphBuilder (と、表の頭が同じ IFilterGraph)。
+    #[save(1)]
     Builder,
     /// IMediaControl。
+    #[save(2)]
     Control,
     /// IMediaEvent (と、表の頭が同じ IMediaEventEx)。
+    #[save(3)]
     Event,
     /// IBasicAudio。
+    #[save(4)]
     Audio,
     /// IUnknown。
+    #[save(5)]
     Unknown,
 }
 

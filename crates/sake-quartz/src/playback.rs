@@ -3,31 +3,40 @@
 //! 規則は Windows 実機 (docs/measured/quartz.md)。終わりまで鳴っても状態は再生中のままで、終わりの知らせは一度の再生に一度だけ
 //! 受け取れる。途中の停止は頭に戻り、終わった後の停止は終わりに留まる (続く再生はすぐに終わる)。一時停止は今の所で待つ。
 
+use sake_save::Save;
 use kome::{Duration, Instant};
 
 #[cfg(kani)]
 mod proofs;
 
 /// グラフの動き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Motion {
     /// 止まっている。次は `from` から鳴る。
+    #[save(1)]
     Stopped {
         /// 音楽の時刻。
+        #[save(1)]
         from: Duration,
     },
     /// 一時停止している。次は `from` から鳴る。
+    #[save(2)]
     Paused {
         /// 音楽の時刻。
+        #[save(1)]
         from: Duration,
     },
     /// 鳴っている。`anchor` の時刻に、音楽の時刻が `from` だった。
+    #[save(3)]
     Running {
         /// 鳴り始めた時刻。
+        #[save(1)]
         anchor: Instant,
         /// そのときの音楽の時刻。
+        #[save(2)]
         from: Duration,
         /// 終わりの知らせを受け取ったか。
+        #[save(3)]
         told: bool,
     },
 }
@@ -64,11 +73,13 @@ pub(super) enum Completion {
 }
 
 /// 一つの音楽の再生。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Playback {
     /// 終わりの時刻。
+    #[save(1)]
     length: Duration,
     /// 動き。
+    #[save(2)]
     motion: Motion,
 }
 

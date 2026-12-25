@@ -4,6 +4,7 @@ mod optimal;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use crate::{Depth, Format};
 
 pub use self::optimal::Census;
@@ -15,29 +16,40 @@ pub(crate) type Pixel = [u8; 4];
 pub(crate) const BLACK: Pixel = [0, 0, 0, 255];
 
 /// Windows が持つ決まったパレット。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Predefined {
     /// 黒と白。
+    #[save(1)]
     BlackWhite,
     /// 三原色を 2 段ずつと、残りの 8 色。
+    #[save(2)]
     Halftone8,
     /// 三原色を 3 段ずつと、明るい灰色。
+    #[save(3)]
     Halftone27,
     /// 三原色を 4 段ずつと、残りの 8 色。
+    #[save(4)]
     Halftone64,
     /// 三原色を 5 段ずつと、明るい灰色。
+    #[save(5)]
     Halftone125,
     /// 三原色を 6 段ずつと、残りの 8 色。
+    #[save(6)]
     Halftone216,
     /// 赤と青を 6 段、緑を 7 段。
+    #[save(7)]
     Halftone252,
     /// 赤と緑を 8 段、青を 4 段。
+    #[save(8)]
     Halftone256,
     /// 4 段の灰色。
+    #[save(9)]
     Gray4,
     /// 16 段の灰色。
+    #[save(10)]
     Gray16,
     /// 256 段の灰色。
+    #[save(11)]
     Gray256,
 }
 
@@ -45,9 +57,11 @@ pub enum Predefined {
 const EXTRAS: [u32; 8] = [0xffc0_c0c0, 0xff80_8080, 0xff80_0000, 0xff00_8000, 0xff00_0080, 0xff80_8000, 0xff80_0080, 0xff00_8080];
 
 /// 256 色までの色 (0xAARRGGBB) の並び。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Palette {
+    #[save(1)]
     colors: Vec<u32>,
+    #[save(2)]
     predefined: Option<Predefined>,
 }
 
@@ -248,7 +262,8 @@ impl Palette {
 }
 
 /// 色の上の 4 ビットずつから、最も近いパレットの番目への表 (赤・緑・青の順に 16 段ずつ)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(crate) struct Nearest(Vec<u8>);
 
 /// 二つの明るさの差の二乗。

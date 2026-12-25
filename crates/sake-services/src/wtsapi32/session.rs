@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::win::args::{Flags};
 use sake::end::End;
 use sake::win::Reply;
@@ -28,11 +29,13 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// 通知を受けるセッションの範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Scope {
     /// 自分のセッション (NOTIFY_FOR_THIS_SESSION)。
+    #[save(1)]
     This,
     /// 全てのセッション (NOTIFY_FOR_ALL_SESSIONS)。
+    #[save(2)]
     All,
 }
 
@@ -55,22 +58,27 @@ impl Scope {
 }
 
 /// 登録してある範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Scopes {
     /// 一つの範囲だけ。
-    One(Scope),
+    #[save(1)]
+    One(#[save(1)] Scope),
     /// 両方の範囲。
+    #[save(2)]
     Both,
     /// 両方を登録してから外したもの。どちらの範囲が残るかは測った出力に表れない。
+    #[save(3)]
     Either,
 }
 
 /// 一つのウィンドウの登録 (一つ以上)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Registration {
     /// 登録してある範囲。
+    #[save(1)]
     pub scopes: Scopes,
     /// 登録の数 (外すと一つ減る)。
+    #[save(2)]
     pub count: u32,
 }
 

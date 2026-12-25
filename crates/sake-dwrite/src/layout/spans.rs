@@ -4,6 +4,8 @@
 //! 初めと長さの和が 32 ビットに収まらない範囲は受けない。同じ値の隣り合う範囲は一つにまとまり、値は新しく据えた方が残る
 //! (0 と -0 は同じ値だが、残る語が違う)。
 
+use sake_save::Save;
+
 /// 受けた範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Extent {
@@ -53,11 +55,13 @@ pub(crate) struct Span<'a, T> {
 }
 
 /// 位置の全体の値: 初めの位置の順の、値の変わる所。初めの一つは位置 0。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub(crate) struct Spans<T> {
     /// 位置 0 からの値。
+    #[save(1)]
     start: T,
     /// 位置 0 より後ろの、値の変わる位置と、そこからの値。
+    #[save(2)]
     changes: Vec<(u32, T)>,
 }
 

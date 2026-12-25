@@ -1,10 +1,12 @@
 //! 多重化されたストリーム (ISO/IEC 11172-1) を、映像と音の要素ストリームに分ける。
 
+use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
 
 /// 90 kHz を単位とする見せる時刻 (33 ビット)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct Ticks(u64);
 
 impl Ticks {
@@ -36,11 +38,13 @@ impl Ticks {
 }
 
 /// 一つの組の中身。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Payload {
     /// 組に書かれた見せる時刻。
+    #[save(1)]
     pub start: Option<Ticks>,
     /// 中身。
+    #[save(2)]
     pub data: Vec<u8>,
 }
 
@@ -66,25 +70,33 @@ pub struct Streams {
 type Chosen = Option<(u8, Vec<Payload>)>;
 
 /// システムヘッダに書かれた、あるはずのストリーム。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Declared {
     /// 映像。
+    #[save(1)]
     pub video: bool,
     /// 音。
+    #[save(2)]
     pub audio: bool,
 }
 
 /// 続けて渡される多重化されたストリームを、映像と音に分ける途中。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub struct Splitter {
     /// まだ組の終わりまで来ていない、渡された中身。
+    #[save(1)]
     rest: Vec<u8>,
     /// パックの頭を見たか。
+    #[save(2)]
     begun: bool,
+    #[save(3)]
     video: Chosen,
+    #[save(4)]
     audio: Chosen,
     /// 最初のパックに書かれた速さ。
+    #[save(5)]
     speed: Option<u32>,
+    #[save(6)]
     declared: Declared,
 }
 

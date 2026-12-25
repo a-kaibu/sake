@@ -366,7 +366,7 @@ fn from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, access): (Co
     const API: &str = "IWICStream::InitializeFromFilename";
     let number = flow::stream_number(ctx, API, this.0)?;
     match given(name).and_then(|()| flow::unset(ctx, number)) {
-        Ok(()) => opened(ctx, API, name, access.0, Purpose::Stream(number)),
+        Ok(()) => opened(ctx, name, access.0, Purpose::Stream(number)),
         Err(halt) => settled(Err(halt)),
     }
 }

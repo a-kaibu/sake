@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::guest::host_len;
 use crate::image::convert::Color;
 use crate::image::format::PixelFormat;
@@ -24,11 +25,13 @@ const MISSING: u32 = 0xff00_0000;
 const STEPS: usize = 16;
 
 /// パレット。色の無いパレットは、パレットの無い絵を表す。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Palette {
     /// 印 (`PaletteFlags`)。確かめずに持つ。
+    #[save(1)]
     pub(crate) flags: u32,
     /// 色 (ARGB)。
+    #[save(2)]
     pub(crate) colors: Vec<u32>,
 }
 

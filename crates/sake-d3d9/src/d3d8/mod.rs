@@ -38,16 +38,19 @@ mod texture;
 mod update;
 pub mod vtables;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake_ddraw::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d8.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct D3d8 {
     /// COM の区画の番地からオブジェクトへ。
+    #[save(1)]
     objects: BTreeMap<u32, object::Object>,
     /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
+    #[save(2)]
     created: bool,
 }
 

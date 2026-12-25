@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d11make.golden): 説明は使わない欄を決まった値に直して持ち、直した説明が同じなら同じ物を返す。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
@@ -16,27 +17,34 @@ use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 
 /// 状態の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Class {
     /// ID3D11BlendState1。
+    #[save(1)]
     Blend,
     /// ID3D11DepthStencilState。
+    #[save(2)]
     Depth,
     /// ID3D11RasterizerState1。
+    #[save(3)]
     Raster,
     /// ID3D11SamplerState。
+    #[save(4)]
     Sampler,
 }
 
 /// 状態の物。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub(crate) struct State {
     /// 種類。
+    #[save(1)]
     pub(crate) class: Class,
     /// 作った装置。
+    #[save(2)]
     device: Id,
     /// 直した説明の語 (混ぜ方と塗り方は版 1 の説明)。
+    #[save(3)]
     pub(crate) desc: Vec<u32>,
 }
 

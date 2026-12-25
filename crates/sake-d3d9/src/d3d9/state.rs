@@ -7,6 +7,7 @@
 //!
 //! 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える ([`super::object::counts::pin`])。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use super::D3d9;
@@ -34,57 +35,82 @@ const EVERY_VERTEX: [u32; 1] = [1];
 const FIRST_FLOATS: u32 = 128;
 
 /// 状態の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) enum Key {
     /// 描画の状態 (D3DRENDERSTATETYPE)。
-    Render(u32),
+    #[save(1)]
+    Render(#[save(1)] u32),
     /// テクスチャの段の状態 (段と D3DTEXTURESTAGESTATETYPE)。
-    Stage(u32, u32),
+    #[save(2)]
+    Stage(#[save(1)] u32, #[save(2)] u32),
     /// 標本の取り方 (標本の番号と D3DSAMPLERSTATETYPE)。
-    Sampler(u32, u32),
+    #[save(3)]
+    Sampler(#[save(1)] u32, #[save(2)] u32),
     /// 標本のテクスチャ (オブジェクト)。
-    Texture(u32),
+    #[save(4)]
+    Texture(#[save(1)] u32),
     /// 変換の行列。
-    Transform(u32),
+    #[save(5)]
+    Transform(#[save(1)] u32),
     /// 材質。
+    #[save(6)]
     Material,
     /// 光。
-    Light(u32),
+    #[save(7)]
+    Light(#[save(1)] u32),
     /// 光を点けているか。
-    LightOn(u32),
+    #[save(8)]
+    LightOn(#[save(1)] u32),
     /// 切り取りの面。
-    Plane(u32),
+    #[save(9)]
+    Plane(#[save(1)] u32),
     /// 視野。
+    #[save(10)]
     Viewport,
     /// 切り取りの矩形。
+    #[save(11)]
     Scissor,
     /// 面の分け方の細かさ (SetNPatchMode)。
+    #[save(12)]
     Patch,
     /// 頂点の流れ (頂点バッファ、始まりのバイト、頂点一つのバイト数)。
-    Stream(u32),
+    #[save(13)]
+    Stream(#[save(1)] u32),
     /// 頂点の流れの割合 (SetStreamSourceFreq)。
-    Frequency(u32),
+    #[save(14)]
+    Frequency(#[save(1)] u32),
     /// インデックスのバッファ (オブジェクト)。
+    #[save(15)]
     Indices,
     /// 頂点の並び ([`Layout`] の語)。
+    #[save(16)]
     Layout,
     /// 頂点シェーダー (オブジェクト)。
+    #[save(17)]
     VertexShader,
     /// 画素シェーダー (オブジェクト)。
+    #[save(18)]
     PixelShader,
     /// 頂点シェーダーの浮動小数点の定数。
-    VertexFloat(u32),
+    #[save(19)]
+    VertexFloat(#[save(1)] u32),
     /// 頂点シェーダーの整数の定数。
-    VertexInt(u32),
+    #[save(20)]
+    VertexInt(#[save(1)] u32),
     /// 頂点シェーダーの真偽の定数。
-    VertexBool(u32),
+    #[save(21)]
+    VertexBool(#[save(1)] u32),
     /// 画素シェーダーの浮動小数点の定数。
-    PixelFloat(u32),
+    #[save(22)]
+    PixelFloat(#[save(1)] u32),
     /// 画素シェーダーの整数の定数。
-    PixelInt(u32),
+    #[save(23)]
+    PixelInt(#[save(1)] u32),
     /// 画素シェーダーの真偽の定数。
-    PixelBool(u32),
+    #[save(24)]
+    PixelBool(#[save(1)] u32),
     /// 今のパレットの番号。
+    #[save(25)]
     Palette,
 }
 
@@ -155,12 +181,14 @@ impl Layout {
 pub(super) const Z_ENABLE: Key = Key::Render(7);
 
 /// 一つの状態の値の語。一語の値は領域を取らない。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Words {
     /// 一語。
-    One(u32),
+    #[save(1)]
+    One(#[save(1)] u32),
     /// 語の並び。
-    Many(Box<[u32]>),
+    #[save(2)]
+    Many(#[save(1)] Box<[u32]>),
 }
 
 impl Words {
@@ -334,17 +362,22 @@ pub(super) fn objects_in(values: &Values) -> Vec<u32> {
 }
 
 /// 装置の描画の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct State {
     /// 自動の深度の面を持つ装置か (D3DRS_ZENABLE の最初の値が変わる)。
+    #[save(1)]
     depth: bool,
     /// 据えた値。無い番号は最初の値。
+    #[save(2)]
     pub(super) values: Values,
     /// 記録しているブロックの値 (BeginStateBlock から EndStateBlock まで)。
+    #[save(3)]
     pub(super) recording: Option<Values>,
     /// 場面の中か。
+    #[save(4)]
     pub(super) scene: bool,
     /// 場面の中で描いたことがあるか。
+    #[save(5)]
     pub(super) drew: bool,
 }
 

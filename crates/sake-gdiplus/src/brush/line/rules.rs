@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機の格子 (guest/gdipline.golden) から決めた。式の順序は、丸めた後のビットが全ての行で Windows と同じになる形。
 
+use sake_save::Save;
 use crate::matrix::Matrix;
 use crate::objects::Point;
 use crate::brush::blend::Blend;
@@ -9,19 +10,25 @@ use sake_vector::real::{Double, Real, heading};
 use crate::status::Status;
 
 /// 線のグラデーションの筆。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Line {
     /// 色の変わる長方形 (x, y, 幅, 高さ)。
+    #[save(1)]
     pub(crate) rect: [Real; 4],
     /// 長方形から塗る面への変換。
+    #[save(2)]
     pub(crate) matrix: Matrix,
     /// 始めと終わりの色 (ARGB)。
+    #[save(3)]
     pub(crate) colors: [u32; 2],
     /// GdipSetLineGammaCorrection が渡した BOOL のまま。
+    #[save(4)]
     pub(crate) gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
+    #[save(5)]
     pub(crate) wrap: u32,
     /// 混ぜ方。
+    #[save(6)]
     pub(crate) blend: Blend,
 }
 

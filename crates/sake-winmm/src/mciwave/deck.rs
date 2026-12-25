@@ -1,5 +1,6 @@
 //! WAVE の装置の状態と、仮想の時計に沿った進み方 (ゲストのメモリにもホストにも触れない)。
 
+use sake_save::Save;
 use kome::{Duration, Instant, ObjectId, ThreadId};
 
 use sake::win::args::Hwnd;
@@ -12,23 +13,30 @@ use super::clip::{Clip, Unit};
 const PIECES: u32 = 10;
 
 /// 再生の状態。位置は data の塊の中のバイト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Travel {
     /// 止まっている。
+    #[save(1)]
     Stopped {
         /// 位置。
+        #[save(1)]
         at: u32,
     },
     /// 一時停止している。
+    #[save(2)]
     Paused {
         /// 位置。
+        #[save(1)]
         at: u32,
     },
     /// 鳴っている。`anchor` の時刻に位置が `base` だった。
+    #[save(3)]
     Playing {
         /// 鳴り始めた時刻。
+        #[save(1)]
         anchor: Instant,
         /// そのときの位置。
+        #[save(2)]
         base: u32,
     },
 }
@@ -52,11 +60,13 @@ impl Travel {
 }
 
 /// 開いた WAVE のファイル。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Media {
     /// 完全な名前。
+    #[save(1)]
     pub full: String,
     /// 中身。
+    #[save(2)]
     pub clip: Clip,
 }
 
@@ -70,29 +80,40 @@ pub(super) struct Advance {
 }
 
 /// 開いた WAVE の装置。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Deck {
     /// 開いたスレッド。
+    #[save(1)]
     pub owner: ThreadId,
     /// 別名 (無ければ開いた名前)。
+    #[save(2)]
     pub name: String,
     /// 開いたファイル。
+    #[save(3)]
     pub media: Option<Media>,
     /// 位置と長さの単位。
+    #[save(4)]
     pub unit: Unit,
     /// 再生の状態。
+    #[save(5)]
     pub travel: Travel,
     /// 今の再生の終わりの位置。
+    #[save(6)]
     pub end: u32,
     /// ホストへ渡した音の終わりの位置。
+    #[save(7)]
     pub heard: u32,
     /// 終わりに知らせるウィンドウ。
+    #[save(8)]
     pub notify: Option<Hwnd>,
     /// 音の流れを開いている。
+    #[save(9)]
     pub sounding: bool,
     /// 一度だけ鳴らすために開いた (止まったら閉じる)。
+    #[save(10)]
     pub once: bool,
     /// 再生の終わりを待つスレッドを起こす資源。
+    #[save(11)]
     pub ended: Option<ObjectId>,
 }
 

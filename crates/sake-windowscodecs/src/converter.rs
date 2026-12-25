@@ -5,6 +5,7 @@
 //! - 変換の表 (一番近い色) は初期化のときに決まり、源の画素・大きさ・解像度は後から読む。
 //! - 源と同じ形式への変換は、ディザもしきい値もパレットも見ずに源をそのまま渡す。
 
+use sake_save::Save;
 use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Refused, Size, clear_below};
 
 use std::rc::Rc;
@@ -45,43 +46,56 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
 };
 
 /// 変換器の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Converter {
     /// 初期化の前。
+    #[save(1)]
     New,
     /// 初期化していない源を断った後 (その源の参照を一つ持つ)。もう一度初期化でき、そのとき古い参照は減らさない。
-    Refused(u32),
+    #[save(2)]
+    Refused(#[save(1)] u32),
     /// 源を決めた後で初期化を断った (源の参照を二つ持つ)。
-    Broken(u32),
+    #[save(3)]
+    Broken(#[save(1)] u32),
     /// 初期化した。
-    Ready(Ready),
+    #[save(4)]
+    Ready(#[save(1)] Ready),
 }
 
 /// CopyPalette の答え。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) enum Shown {
     /// 持たない。
+    #[save(1)]
     None,
     /// 源のパレット。
-    Source(u32),
+    #[save(2)]
+    Source(#[save(1)] u32),
     /// 渡されたパレットの物 (参照を一つ持ち、後の書き換えも見える)。
-    Given(u32),
+    #[save(3)]
+    Given(#[save(1)] u32),
     /// 自分のパレット。
-    Own(Palette),
+    #[save(4)]
+    Own(#[save(1)] Palette),
 }
 
 /// 初期化した変換器。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Ready {
     /// 源。
+    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
+    #[save(2)]
     kind: Kind,
     /// 変換。
+    #[save(3)]
     pub(super) conversion: Rc<Converting>,
     /// 前の写しから引き継ぐディザの誤差。
+    #[save(4)]
     pub(super) errors: Errors,
     /// CopyPalette の答え。
+    #[save(5)]
     pub(super) palette: Shown,
 }
 

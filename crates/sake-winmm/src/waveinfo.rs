@@ -4,6 +4,7 @@
 //! 装置は番号 0 の仮想の装置と WAVE_MAPPER で、説明は CI の Windows の仮想の音声装置 (Scream) と同じ。装置の引数には、
 //! 開いている HWAVEOUT も渡せる (guest/waveinfo.golden、規則は docs/measured/winmm.md)。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
 use sake::run::Speakers;
@@ -52,12 +53,14 @@ const CHANNELS: u32 = 2;
 const SUPPORT: u32 = 0x0000_002E;
 
 /// 音を出す先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(super) enum Route {
     /// 番号 0 の仮想の装置。
+    #[save(1)]
     Device,
     /// WAVE_MAPPER。
+    #[save(2)]
     Mapper,
 }
 

@@ -4,12 +4,44 @@
 //! (`shared`) のどちらかに書く。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ProcessId;
 
 use sake::win::api::Dll;
 use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
+use sake_save::{Input, LoadError, Save, Writer};
+
+/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にする。
+macro_rules! by_name {
+    ($states:ident { $($dll:ident = $at:ident;)* }) => {
+        impl Save for $states {
+            fn save(&self, out: &mut Writer) {
+                $(
+                    out.chunk(|out| Dll::$dll.save(out));
+                    out.chunk(|out| Save::save(&self.$at, out));
+                )*
+            }
+
+            fn load(mut input: Input<'_>) -> Result<$states, LoadError> {
+                let mut states = $states::default();
+                let mut read = BTreeSet::new();
+                while let Some(name) = input.take()? {
+                    let dll = Dll::load(name)?;
+                    let state = input.take()?.ok_or(LoadError::Malformed)?;
+                    if !read.insert(dll) {
+                        return Err(LoadError::Malformed);
+                    }
+                    match dll {
+                        $(Dll::$dll => states.$at = Save::load(state)?,)*
+                        _ => return Err(LoadError::Newer),
+                    }
+                }
+                Ok(states)
+            }
+        }
+    };
+}
 
 /// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の葉の DLL の状態で動く DLL。
 macro_rules! leaves {
@@ -30,15 +62,20 @@ macro_rules! leaves {
             $($shared_at: $($shared_in)::+::State,)*
         }
 
+        by_name!(Own { $($own = $own_at;)* });
+        by_name!(Shared { $($shared = $shared_at;)* });
+
         /// 本体と全ての葉の DLL の関数の一覧。
         pub const SHELF: Shelf = Shelf::new(PARTS);
 
         const PARTS: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
 
         /// 全ての葉の DLL の状態。
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Save)]
         pub struct All {
+            #[save(1)]
             own: BTreeMap<ProcessId, Own>,
+            #[save(2)]
             shared: Shared,
         }
 
@@ -144,5 +181,55 @@ leaves! {
         Xaudio2_9 = sake_media::xaudio2_9;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{All, Own, SHELF, Shared};
+    use sake_save::{LoadError, Save, Writer, read, read_with, write};
+
+    /// 名前と中身の区切りを並べたもの。
+    struct Parts<'a>(&'a [(&'a str, &'a [u8])]);
+
+    impl Save for Parts<'_> {
+        fn save(&self, out: &mut Writer) {
+            for (name, body) in self.0 {
+                out.chunk(|out| String::from(*name).save(out));
+                out.chunk(|out| body.to_vec().save(out));
+            }
+        }
+
+        fn load(_: sake_save::Input<'_>) -> Result<Self, LoadError> {
+            Err(LoadError::Malformed)
+        }
+    }
+
+    /// imm32 の初めの状態の区切り (保存の先頭の印と版の後)。
+    fn imm32() -> Vec<u8> {
+        write(&Shared::default().imm32).split_off(5)
+    }
+
+    #[test]
+    fn a_save_without_a_dll_starts_it_fresh() {
+        assert!(read::<Shared>(&write(&Parts(&[]))).is_ok());
+        assert!(read::<Shared>(&write(&Parts(&[("imm32", &imm32())]))).is_ok());
+    }
+
+    #[test]
+    fn a_dll_that_is_unknown_or_written_twice_is_refused() {
+        let load = |parts: &[(&str, &[u8])]| read::<Shared>(&write(&Parts(parts))).err();
+        assert_eq!(load(&[("nosuch", &[])]), Some(LoadError::Newer));
+        assert_eq!(load(&[("gdiplus", &[])]), Some(LoadError::Newer), "プロセスごとの DLL");
+        let state = imm32();
+        assert_eq!(load(&[("imm32", &state), ("imm32", &state)]), Some(LoadError::Malformed));
+    }
+
+    #[test]
+    fn every_dll_comes_back() {
+        let saved = write(&Own::default());
+        assert_eq!(read_with::<Own>(&saved, &SHELF).map(|back| write(&back)), Ok(saved));
+        let saved = write(&All::default());
+        assert_eq!(read_with::<All>(&saved, &SHELF).map(|back| write(&back)), Ok(saved));
     }
 }

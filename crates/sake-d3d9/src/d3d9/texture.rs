@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden): 大きさ 0・16384 より大きい一辺・段の多すぎる数・使えない形式・MANAGED の動的なテクスチャ・DEFAULT で
 //! ないか動的な描く先のテクスチャは D3DERR_INVALIDCALL で出力先に NULL を書く。段の数 0 は 1x1 までの全ての段。画素は 0 で始まる。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use std::rc::Rc;
 
@@ -38,30 +39,39 @@ pub(super) const LARGEST: u32 = 0x4000;
 const TYPE_TEXTURE: u32 = 3;
 
 /// テクスチャの一つの段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Level {
     /// 中身。
+    #[save(1)]
     image: Image,
     /// 段の面のオブジェクト (GetSurfaceLevel が初めて要るときに作り、いつも同じものを返す)。
+    #[save(2)]
     surface: Option<u32>,
 }
 
 /// IDirect3DTexture9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Texture {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// ゲストのメモリに置いた全ての段の領域の先頭。
+    #[save(2)]
     pub(super) memory: Option<Va>,
     /// 段 (0 が最も大きい)。
+    #[save(3)]
     levels: Vec<Level>,
     /// 一番大きい段の、最後の UpdateTexture か、MANAGED なら最後の描画から書き換えた所。
+    #[save(4)]
     pub(super) dirty: Dirty<Rect<u32>>,
     /// 使う一番細かい段 (SetLOD)。
+    #[save(5)]
     pub(super) lod: u32,
     /// 段を自動で作るときの取り方 (D3DTEXTUREFILTERTYPE)。
+    #[save(6)]
     pub(super) filter: u32,
     /// 装置が標本する、MANAGED のテクスチャの一番大きい段の写し ([`super::update::refresh`] が描く前に合わせる)。他は空。
+    #[save(7)]
     pub(super) shown: Rc<Vec<u8>>,
 }
 

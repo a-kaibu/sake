@@ -23,6 +23,7 @@ mod shapes;
 mod transform;
 mod vertex;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
@@ -44,23 +45,31 @@ use self::formats::Target;
 pub(crate) const INVALID_PIXEL_FORMAT: WinError = WinError::code::<2000>();
 
 /// opengl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。opengl32 を読み込んでから放すまでの間だけ続く。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Opengl32 {
     /// 描く先ごとに選んだ画素の形式。
+    #[save(1)]
     formats: BTreeMap<Target, Number>,
     /// 文脈を今のものにしたことのある描く先の面 (前の面の画素は、描く先から読み直す)。
+    #[save(2)]
     surfaces: BTreeMap<Target, Frame>,
     /// 文脈。
+    #[save(3)]
     contexts: BTreeMap<Hglrc, Held>,
     /// スレッドごとの今の文脈。
+    #[save(4)]
     current: BTreeMap<ThreadId, Current>,
     /// 次の文脈のハンドル。
+    #[save(5)]
     next: u32,
     /// 形式の並びを使ったか (初めての成功だけが最後のエラーを残す)。
+    #[save(6)]
     listed: bool,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
+    #[save(7)]
     pub(crate) asked: bool,
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
+    #[save(8)]
     texts: Vec<(GlString, Va)>,
 }
 

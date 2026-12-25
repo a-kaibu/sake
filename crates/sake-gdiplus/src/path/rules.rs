@@ -3,6 +3,7 @@
 //! 規則は Windows 実機の格子 (guest/gdippath.c の出力 guest/gdippath.golden) から決めた。式の順序と括弧は、丸めた後のビットが
 //! 全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
+use sake_save::Save;
 use crate::objects::Point;
 use sake_vector::real::Real;
 use crate::status::Status;
@@ -24,20 +25,24 @@ const THIN: Real = Real::from_bits(0x3400_0000);
 const ARM: Real = Real::from_bits(0x3f0d_6288);
 
 /// 道の点。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Node {
     /// 位置。
+    #[save(1)]
     pub(super) at: Point,
     /// 種類のバイト (`PathPointType`)。
+    #[save(2)]
     pub(super) kind: u8,
 }
 
 /// 塗りの決まりと点の並び。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Path {
     /// 塗りの決まりの番号 (`GpFillMode`)。GdipCreatePath と GdipSetPathFillMode は番号を確かめずに持つ。
+    #[save(1)]
     pub(super) fill: u32,
     /// 点。
+    #[save(2)]
     pub(super) nodes: Vec<Node>,
 }
 

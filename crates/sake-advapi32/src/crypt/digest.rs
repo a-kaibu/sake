@@ -1,7 +1,9 @@
 //! 暗号のサービスのハッシュの計算: CALG_MD5 と CALG_SHA1。
 
-use md5::{Digest, Md5};
-use sha1::Sha1;
+use sake_save::Save;
+
+mod running;
+use self::running::Running;
 
 /// CALG_MD5。
 const CALG_MD5: u32 = 0x8003;
@@ -9,11 +11,13 @@ const CALG_MD5: u32 = 0x8003;
 const CALG_SHA1: u32 = 0x8004;
 
 /// ハッシュの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Algorithm {
     /// CALG_MD5。
+    #[save(1)]
     Md5,
     /// CALG_SHA1。
+    #[save(2)]
     Sha1,
 }
 
@@ -60,30 +64,25 @@ impl Algorithm {
     }
 }
 
-/// データを足している途中のハッシュ。
-#[derive(Clone, Debug)]
-enum Running {
-    /// CALG_MD5。
-    Md5(Md5),
-    /// CALG_SHA1。
-    Sha1(Sha1),
-}
-
 /// 取っている途中か、値を取り出したハッシュ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 enum State {
     /// データを足せる。
-    Open(Running),
+    #[save(1)]
+    Open(#[save(1)] Running),
     /// 値を取り出した (もうデータを足せない)。
-    Done(Vec<u8>),
+    #[save(2)]
+    Done(#[save(1)] Vec<u8>),
 }
 
 /// 一つのハッシュ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Hashing {
     /// 種類。
+    #[save(1)]
     algorithm: Algorithm,
     /// 計算の状態。
+    #[save(2)]
     state: State,
 }
 
@@ -92,12 +91,8 @@ impl Hashing {
     ///
     /// # 契約
     /// - 後: データを足せる空のハッシュ @test(sake::guests crypta::the_default_host_matches_windows)
-    pub(super) fn new(algorithm: Algorithm) -> Hashing {
-        let running = match algorithm {
-            Algorithm::Md5 => Running::Md5(Md5::new()),
-            Algorithm::Sha1 => Running::Sha1(Sha1::new()),
-        };
-        Hashing { algorithm, state: State::Open(running) }
+    pub(super) const fn new(algorithm: Algorithm) -> Hashing {
+        Hashing { algorithm, state: State::Open(Running::new(algorithm)) }
     }
 
     /// 種類。
@@ -127,8 +122,7 @@ impl Hashing {
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub(super) fn add(&mut self, bytes: &[u8]) {
         match &mut self.state {
-            State::Open(Running::Md5(md5)) => md5.update(bytes),
-            State::Open(Running::Sha1(sha1)) => sha1.update(bytes),
+            State::Open(running) => running.add(bytes),
             State::Done(_) => {}
         }
     }
@@ -142,9 +136,8 @@ impl Hashing {
     /// 篩型で絞らない: 値はどのバイトでも (ハッシュの値)
     #[flux_rs::spec(fn(&mut Self) -> Vec<u8>)]
     pub(super) fn value(&mut self) -> Vec<u8> {
-        let value = match &mut self.state {
-            State::Open(Running::Md5(md5)) => md5.finalize_reset().to_vec(),
-            State::Open(Running::Sha1(sha1)) => sha1.finalize_reset().to_vec(),
+        let value = match &self.state {
+            State::Open(running) => running.clone().value(),
             State::Done(value) => value.clone(),
         };
         self.state = State::Done(value.clone());

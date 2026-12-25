@@ -4,6 +4,8 @@
 //! 問う。その答えは Windows 実機の出力 (guest/dxfont.golden と日本語版の guest/dxfont.ja-golden) から build.rs が表にする
 //! (build/dxfont.rs)。字の形は持たないので、描く関数と文字の幅を問う関数はこの表を使わない。
 
+use sake_save::{Input, LoadError, Save, Writer};
+
 use crate::run::CodePage;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -64,11 +66,29 @@ impl MeasuredFont {
 ///
 /// 篩型で絞らない: 論理フォントはどの値でも (表と比べるだけ)
 fn find(font: &Font, page: CodePage) -> Option<&'static MeasuredFont> {
+    row_of(page, font.header(), font.name())
+}
+
+/// コードページ `page` の Windows で測った、頭の七語 `header` と名前 `face` の論理フォント。
+fn row_of(page: CodePage, header: &[u32; 7], face: &[u8]) -> Option<&'static MeasuredFont> {
     let rows = match page {
         CodePage::Japanese => &JAPANESE_FONTS,
         CodePage::Western => &WESTERN_FONTS,
     };
-    rows.iter().find(|row| row.is(font.header(), font.name()))
+    rows.iter().find(|row| row.is(header, face))
+}
+
+/// 測ったコードページと論理フォントで書く。
+impl Save for &'static MeasuredFont {
+    fn save(&self, out: &mut Writer) {
+        let page = [CodePage::Western, CodePage::Japanese].into_iter().find(|page| row_of(*page, &self.header, self.face) == Some(self));
+        (page, self.header, self.face.to_vec()).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static MeasuredFont, LoadError> {
+        let (page, header, face) = <(Option<CodePage>, [u32; 7], Vec<u8>)>::load(input)?;
+        row_of(page.ok_or(LoadError::Newer)?, &header, &face).ok_or(LoadError::Newer)
+    }
 }
 
 impl Gdi {
@@ -90,5 +110,19 @@ impl Gdi {
             return None;
         };
         find(logical, page)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{JAPANESE_FONTS, MeasuredFont, WESTERN_FONTS};
+
+    /// 表の全てのフォントは、保存して読むと同じ行に戻る。
+    #[test]
+    fn every_measured_font_loads_as_itself() {
+        for row in WESTERN_FONTS.iter().chain(JAPANESE_FONTS.iter()) {
+            let same: &'static MeasuredFont = sake_save::read(&sake_save::write(&row)).unwrap();
+            assert_eq!(same, row);
+        }
     }
 }

@@ -435,7 +435,7 @@ fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, strea
 fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, _, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";
     match factory(ctx, API, this.0).and(given(name)).and(given(out)) {
-        Ok(()) => file::opened(ctx, API, name, access.0, Purpose::Decoder(out)),
+        Ok(()) => file::opened(ctx, name, access.0, Purpose::Decoder(out)),
         refused => settled(refused),
     }
 }

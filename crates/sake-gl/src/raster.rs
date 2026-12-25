@@ -1,5 +1,6 @@
 //! ラスタの位置 (glRasterPos と glBitmap の動かす、画像を描く所。kikizake の opengl の other-calls-*・bitmap-*、Windows 実機)。
 
+use sake_save::Save;
 use crate::enable::Cap;
 use crate::number::narrow;
 use crate::shape::grid::Window;
@@ -7,19 +8,25 @@ use crate::shape::smooth::BIAS;
 use crate::state::{Groups, Viewport};
 
 /// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。縦は面の上からの長さで持つので、面の高さが変わっても上からの所は同じ。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Raster {
     /// 使えるか (GL_CURRENT_RASTER_POSITION_VALID)。
+    #[save(1)]
     pub valid: bool,
     /// 左から、上から、奥行き。
+    #[save(2)]
     place: [f64; 3],
     /// 単精度の、左から、上から、奥行きと、切り取りの w。
+    #[save(3)]
     single: [f32; 4],
     /// 読める色 (番号の形式では初めの値が番号)。
+    #[save(4)]
     pub color: [f32; 4],
     /// テクスチャの座標。
+    #[save(5)]
     pub coords: [f32; 4],
     /// 目の座標の奥行き。
+    #[save(6)]
     pub eye: f32,
 }
 

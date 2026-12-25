@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::win::args::{ComObject, Millis, Number};
 use std::collections::BTreeMap;
 
@@ -64,11 +65,13 @@ const STREAM_STEP: u32 = 16;
 const STREAM_AT: u32 = 4;
 
 /// 一つのフィルタグラフの、音楽の状態。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Save)]
 pub struct Graph {
     /// 読み込んだ音楽の流れと再生。
+    #[save(1)]
     song: Option<(SoundStream, Playback)>,
     /// 最後に頼まれた音量。
+    #[save(2)]
     volume: i32,
 }
 
@@ -115,13 +118,16 @@ impl Graph {
 }
 
 /// 読み込んだ音楽と、読み込み中のファイル。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Songs {
     /// 音楽のファイルの中身 (流れごと)。
+    #[save(1)]
     files: BTreeMap<SoundStream, Vec<u8>>,
     /// 読み込み中のファイルを頼んだフィルタグラフのポインタ (要求の番号ごと、[`super::READS`])。
+    #[save(2)]
     reads: BTreeMap<IoId, u32>,
     /// 作った流れの数。
+    #[save(3)]
     made: u32,
 }
 
@@ -432,13 +438,16 @@ fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u32) -> Resu
 }
 
 /// 音楽の終わりの待ち (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Waiting {
     /// 待っているフィルタグラフのポインタ。
+    #[save(1)]
     graph: u32,
     /// 出来事の番号を書く先。
+    #[save(2)]
     code: Va,
     /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
+    #[save(3)]
     peeks: Option<Instant>,
 }
 

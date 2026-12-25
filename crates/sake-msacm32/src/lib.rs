@@ -25,27 +25,37 @@ use sake::win::leaf::{Continues, Departing, Hooks, enter};
 use sake::win::{Reply, state};
 
 /// msacm32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Msacm32 {
     /// 駆動部の一覧を使ったか。
+    #[save(1)]
     loaded: bool,
     /// 開いている HACMDRIVER から、その駆動部へ。
+    #[save(2)]
     open: BTreeMap<u32, driver::Place>,
     /// 今までに作った HACMDRIVER の数。
+    #[save(3)]
     made: u32,
     /// 開いている HACMSTREAM から、その流れへ。
+    #[save(4)]
     streams: BTreeMap<u32, stream::Stream>,
     /// 今までに作った HACMSTREAM の数。
+    #[save(5)]
     streamed: u32,
     /// アプリが足した駆動部。鍵は足した順の番号。
+    #[save(6)]
     added: BTreeMap<u32, own::Added>,
     /// アプリが足した駆動部のうち、全てのプロセスのものの番号。並びの順。
+    #[save(7)]
     globals: Vec<u32>,
     /// 今までに足した駆動部の数。
+    #[save(8)]
     adds: u32,
     /// 開いている HACMDRIVER から、アプリが足した駆動部へ。
+    #[save(9)]
     opened_own: BTreeMap<u32, own::OpenOwn>,
     /// 開いている HACMSTREAM から、アプリが足した駆動部の流れへ。
+    #[save(10)]
     flows: BTreeMap<u32, own::OwnFlow>,
 }
 

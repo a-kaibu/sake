@@ -3,6 +3,7 @@
 //! 入れ物を写したヒープのブロックに名前と初期値があり、答えの文字列はその中を指す。定数バッファ・変数・型のオブジェクトは反映と同時に
 //! 全て作り、反映の最後の参照を離したときに全て消す ([`super::pieces`])。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
 use std::collections::BTreeMap;
 
@@ -42,28 +43,36 @@ const IID_ELEVEN: [u8; 16] = guid(0x8D53_6CA1, 0x0CCA, 0x4956, [0xA8, 0x37, 0x78
 const IID_TWELVE: [u8; 16] = guid(0x5A58_797D, 0xA72C, 0x478D, [0x8B, 0xA2, 0xEF, 0xC6, 0xB0, 0xEF, 0xE8, 0x8E]);
 
 /// 作った反映の集まり。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Reflections {
     /// 反映の番地と参照の数。値は入れ物の写しのブロック。
+    #[save(1)]
     counted: Counted<u32>,
     /// 反映の番地ごとの中身。
+    #[save(2)]
     held: BTreeMap<u32, Held>,
     /// 定数バッファ・変数・型のオブジェクトの番地が指すもの。
+    #[save(3)]
     pub(super) pieces: BTreeMap<u32, Piece>,
     /// 無いものを頼まれたときに返す、プロセスに一組だけのオブジェクト。
+    #[save(4)]
     pub(super) nothing: Option<Nothing>,
 }
 
 /// 一つの反映。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Held {
     /// 入れ物の写しの先頭。
+    #[save(1)]
     pub(super) block: u32,
     /// 読んだ中身。
+    #[save(2)]
     pub(super) read: Reflection,
     /// 作ったオブジェクト。
+    #[save(3)]
     pub(super) owned: Owned,
     /// 割り当ての答えに空間と番号を付けるか (Direct3D 12 の IID で作った)。
+    #[save(4)]
     twelve: bool,
 }
 

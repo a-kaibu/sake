@@ -95,23 +95,83 @@ impl Save for &'static FamilyRow {
     }
 }
 
+/// 書体の行の、保存に書く見分け。行の番号は表を作り直すと変わるので、名前と実体で引き直す。
+#[derive(Debug, PartialEq, Eq, Save)]
+struct Named {
+    /// 書体の家族。
+    #[save(1)]
+    family: &'static FamilyRow,
+    /// 書体の初めの名前。
+    #[save(2)]
+    name: Option<String>,
+    /// 模倣 (DWRITE_FONT_SIMULATIONS)。
+    #[save(3)]
+    simulations: u32,
+    /// ファイルの道筋。
+    #[save(4)]
+    path: String,
+    /// ファイルの中の実体の番号。
+    #[save(5)]
+    index: u32,
+}
+
+/// 書体の行 `row` は家族 `family` の `named` か。
+///
+/// # 契約
+/// - 後: 家族と名前と実体の見分けが全て同じなら真 @test(every_font_comes_back_from_a_save)
+fn named(family: &'static FamilyRow, row: &FontRow) -> Named {
+    Named { family, name: row.names.first().map(|(_, name)| String::from(*name)), simulations: row.simulations, path: String::from(row.path), index: row.index }
+}
+
+/// 行を持つ初めの家族と、その中での見分けで書く。
+impl Save for &'static FontRow {
+    fn save(&self, out: &mut Writer) {
+        let family = LISTS.iter().flat_map(|(_, families)| families.iter()).find(|family| family.fonts.contains(self));
+        family.map(|family| named(family, self)).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static FontRow, LoadError> {
+        let wanted = <Option<Named>>::load(input)?.ok_or(LoadError::Newer)?;
+        let family = wanted.family;
+        family.fonts.iter().find(|row| named(family, row) == wanted).copied().ok_or(LoadError::Newer)
+    }
+}
+
 /// 集まりから選んだ書体: 表の行と、頼まれた形のために足した模倣。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Look {
     /// 表の行。
+    #[save(1)]
     pub(super) row: &'static FontRow,
     /// 足した模倣 (DWRITE_FONT_SIMULATIONS)。行の番号で選んだ書体は 0。
+    #[save(2)]
     pub(super) added: u32,
 }
 
 /// 書体の実体を分ける鍵: 同じ工場で鍵の同じ書体は、一つの実体を分け合う (guest/dwobj.golden の face、guest/dwsim.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct FaceKey {
-    /// 模倣を除いた書体の番号 (一つのファイルから幾つもの太さ・幅・大きさ向けの形を作る可変の書体も分ける)。
-    instance: u32,
-    /// 模倣。
-    simulations: u32,
+///
+/// 書体の番号は表を作り直すと変わるので、番号でなく、番号を持つ書体を保存する。
+#[derive(Clone, Copy, Debug, Save)]
+#[save(transparent)]
+pub(super) struct FaceKey(Look);
+
+impl FaceKey {
+    /// 分けるもの: 模倣を除いた書体の番号 (一つのファイルから幾つもの太さ・幅・大きさ向けの形を作る可変の書体も分ける) と、模倣。
+    ///
+    /// # 契約
+    /// - 後: 選んだ書体の番号と、合わせた模倣 @kani(dwrite_face_keys)
+    const fn parts(self) -> (u32, u32) {
+        (self.0.row.instance, self.0.simulations())
+    }
 }
+
+impl PartialEq for FaceKey {
+    fn eq(&self, other: &FaceKey) -> bool {
+        self.parts() == other.parts()
+    }
+}
+
+impl Eq for FaceKey {}
 
 /// 書体の、答える番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,7 +254,7 @@ impl Look {
     /// # 契約
     /// - 後: 模倣を除いた書体の番号と、合わせた模倣 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
     pub(super) const fn key(self) -> FaceKey {
-        FaceKey { instance: self.row.instance, simulations: self.simulations() }
+        FaceKey(self)
     }
 }
 
@@ -220,7 +280,7 @@ pub(super) fn texts(strings: Strings) -> Texts {
 ///
 /// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
 pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&'static FamilyRow, Look)> {
-    for added in [0, key.simulations] {
+    for added in [0, key.0.simulations()] {
         for family in families {
             for row in family.fonts {
                 let look = Look { row, added };
@@ -256,7 +316,7 @@ pub(super) fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usiz
 
 #[cfg(test)]
 mod tests {
-    use super::{FamilyRow, LISTS};
+    use super::{FamilyRow, LISTS, Look};
     use sake_save::{read, write};
 
     #[test]
@@ -265,6 +325,14 @@ mod tests {
             for row in rows {
                 assert!(read::<&'static FamilyRow>(&write(&row)).is_ok_and(|back| back == row), "{:?}", row.names);
             }
+        }
+    }
+
+    #[test]
+    fn every_font_comes_back_from_a_save() {
+        for row in LISTS.iter().flat_map(|(_, families)| families.iter()).flat_map(|family| family.fonts) {
+            let look = Look { row, added: 0 };
+            assert_eq!(read(&write(&look)), Ok(look));
         }
     }
 }

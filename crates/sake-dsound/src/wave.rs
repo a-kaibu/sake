@@ -8,6 +8,7 @@
 //! - 二次バッファは、知らない形式には NULL を書いて E_NOTIMPL、3 チャンネル以上の PCM と 16 ビットの器の 8 ビットには NULL を書いて E_INVALIDARG。
 //! - 覚えた形式は、PCM なら cbSize を 0 にし、有効なビットの 0 は器のビットの数にする。他は渡したバイトのまま。
 
+use sake_save::Save;
 use super::Dsound;
 use super::api::{dread, u16_at, u32_at};
 use sake::end::End;
@@ -124,23 +125,31 @@ pub(super) fn verdict(head: Head) -> Verdict {
 }
 
 /// 読んだ形式。WAVEFORMATEX の欄と、cbSize の数だけの続き (PCM は続きを持たない)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Wave {
     /// 形式の番号。
+    #[save(1)]
     tag: u16,
     /// チャンネル数。
+    #[save(2)]
     pub(super) channels: u16,
     /// 周波数。
+    #[save(3)]
     pub(super) rate: u32,
     /// 一秒の平均のバイト数。
+    #[save(4)]
     average: u32,
     /// フレームのバイト数。
+    #[save(5)]
     pub(super) align: u16,
     /// 一つの値の器のビットの数。
+    #[save(6)]
     pub(super) bits: u16,
     /// 続きのバイト数 (cbSize)。
+    #[save(7)]
     extra: u16,
     /// 続きのバイト。
+    #[save(8)]
     extension: Box<[u8]>,
 }
 

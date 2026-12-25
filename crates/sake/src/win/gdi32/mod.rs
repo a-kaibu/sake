@@ -131,11 +131,13 @@ pub struct Dib {
 }
 
 /// 他の DLL の面の画素を描く先にする、貸したメモリ DC ([`Gdi::lend`])。写せないので、返せるのは一度だけ。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Lent {
     /// DC。
+    #[save(1)]
     dc: Hgdi,
     /// 初めに選んだ、面の画素のビットマップ。
+    #[save(2)]
     bitmap: Hgdi,
 }
 

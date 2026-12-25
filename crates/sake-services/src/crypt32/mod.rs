@@ -1,5 +1,7 @@
 //! crypt32 (証明書と暗号の文字列) の関数。
 
+use sake_save::Save;
+
 mod base64;
 pub mod cases;
 pub(super) mod decode;
@@ -8,7 +10,7 @@ mod hex;
 mod needs;
 
 /// crypt32 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。文字列の変換は何も覚えない。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Crypt32;
 
 /// CRYPT_STRING_STRICT。

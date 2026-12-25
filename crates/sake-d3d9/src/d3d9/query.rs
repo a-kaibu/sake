@@ -8,6 +8,7 @@
 //! - MEMORYPRESSURE の追い出したバイト数と効率の悪さの段は、機械の様子で変わる。
 //! - 答えの大きさより長く求めると、求めた長さまで書く。実機の後ろの分は実機の作業領域の残りで決まりが無く、ここでは 0。短ければ初めの分だけ。
 
+use sake_save::Save;
 use super::chain::lend;
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9};
@@ -35,19 +36,25 @@ const UNSET: u8 = 0xDD;
 const PAGE: usize = 0x1000;
 
 /// 作れるクエリの種類 (D3DQUERYTYPE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Asked {
     /// D3DQUERYTYPE_EVENT。
+    #[save(1)]
     Event,
     /// D3DQUERYTYPE_OCCLUSION。
+    #[save(2)]
     Occlusion,
     /// D3DQUERYTYPE_TIMESTAMP。
+    #[save(3)]
     Timestamp,
     /// D3DQUERYTYPE_TIMESTAMPDISJOINT。
+    #[save(4)]
     Disjoint,
     /// D3DQUERYTYPE_TIMESTAMPFREQ。
+    #[save(5)]
     Frequency,
     /// D3DQUERYTYPE_MEMORYPRESSURE。
+    #[save(6)]
     Pressure,
 }
 
@@ -103,24 +110,30 @@ impl Asked {
 }
 
 /// クエリの進み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Progress {
     /// 一度も開閉していない。
+    #[save(1)]
     Fresh,
     /// 開いている。
+    #[save(2)]
     Open,
     /// 閉じた。答えの初めの八バイト。
-    Ended(u64),
+    #[save(3)]
+    Ended(#[save(1)] u64),
 }
 
 /// IDirect3DQuery9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Query {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// 種類。
+    #[save(2)]
     asked: Asked,
     /// 進み方。
+    #[save(3)]
     progress: Progress,
 }
 

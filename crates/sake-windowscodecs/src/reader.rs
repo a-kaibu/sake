@@ -6,6 +6,7 @@
 //! - 居場所は、尋ねた名前をそのままつないだもの。
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
+use sake_save::Save;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -50,37 +51,47 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
 };
 
 /// 塊の並びの出どころ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Source {
     /// デコーダーか、その絵のポインタ。参照を一つ持つ。
+    #[save(1)]
     pub(super) owner: u32,
     /// 絵の番目。ファイルの全体なら `None`。
+    #[save(2)]
     pub(super) picture: Option<u32>,
     /// 塊の並び。
+    #[save(3)]
     pub(super) meta: Rc<Meta>,
     /// 並びの全体か、その中の塊。
+    #[save(4)]
     pub(super) place: Place,
 }
 
 /// メタデータの読み手。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct MetaReader {
     /// 出どころ。
+    #[save(1)]
     pub(super) source: Source,
     /// 居場所。全体なら空。
+    #[save(2)]
     path: Vec<u16>,
 }
 
 /// 一つの塊の並びから、これまでに読んだところ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Asked {
     /// 塊の並び。
+    #[save(1)]
     meta: Rc<Meta>,
     /// 中を開いた塊。
+    #[save(2)]
     pub(super) opened: BTreeSet<Place>,
     /// 初めから読んだ塊の数。
+    #[save(3)]
     pub(super) reached: usize,
     /// 塊を探して、流れを読み進めたか。
+    #[save(4)]
     sought: bool,
 }
 

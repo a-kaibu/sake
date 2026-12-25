@@ -7,6 +7,7 @@
 pub(super) mod clip;
 mod deck;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Instant, Interruptible, IoId, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
@@ -15,7 +16,7 @@ use sake::end::{End, or_limit};
 use sake::guest::Va;
 use sake::host::{Output, Sound, SoundStream};
 use sake::run::Speakers;
-use sake::win::api::{Dll, unsupported};
+use sake::win::api::{Api, Dll, unsupported};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -44,63 +45,81 @@ const MODE_PAUSE: u32 = 0x0211;
 pub(super) const DEVTYPE_WAVEFORM_AUDIO: u32 = 0x020A;
 
 /// ファイルを読み終えた後に続けること。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum After {
     /// 装置の番号を語に書く (mciSendCommand の MCI_OPEN)。
+    #[save(1)]
     Number {
         /// 書く所。
+        #[save(1)]
         at: Va,
     },
     /// 装置の番号を文字で答える (mciSendString の open)。
-    Text(Talk),
+    #[save(2)]
+    Text(#[save(1)] Talk),
     /// 命令を一つだけして、閉じる (開いていないファイルの名前への命令)。
+    #[save(3)]
     Once {
         /// 答え方。
+        #[save(1)]
         talk: Talk,
         /// 命令。
+        #[save(2)]
         order: Order,
         /// 終わりまで待つ。
+        #[save(3)]
         wait: bool,
     },
 }
 
 /// 開く装置。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Request {
     /// 呼ばれた関数。
-    pub api: &'static str,
+    #[save(1)]
+    pub api: &'static Api,
     /// 別名 (無ければ開いた名前)。
+    #[save(2)]
     pub name: String,
     /// 完全な名前。
+    #[save(3)]
     pub full: String,
     /// 続けること。
+    #[save(4)]
     pub after: After,
 }
 
 /// 読んでいるファイルと、読んだ中身。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Load {
+    #[save(1)]
     request: Request,
+    #[save(2)]
     clip: Option<Clip>,
 }
 
 /// 再生の終わりを待つスレッドの、待った後にすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Waited {
     /// 成功を答える。
+    #[save(1)]
     Answer,
     /// 鳴らすために開いた装置を閉じて成功を答える (最後のエラーは変えない)。
-    Close(u32),
+    #[save(2)]
+    Close(#[save(1)] u32),
 }
 
 /// WAVE の装置の全て。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct WaveDecks {
     /// 装置の番号から装置へ。
+    #[save(1)]
     decks: BTreeMap<u32, Deck>,
     /// 読んでいるファイル (要求の番号ごと、[`super::READS`])。
+    #[save(2)]
     loads: BTreeMap<IoId, Load>,
     /// 再生の終わりを待つスレッド。
+    #[save(3)]
     waits: BTreeMap<ThreadId, Waited>,
 }
 
@@ -403,7 +422,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Winmm>, path: &sake::host::HostPath, re
         }
         Ok(Started::Missing) => refuse(ctx, &request, Code::FileNotFound),
         Ok(Started::Empty) | Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => {
-            Err(unsupported(request.api, WinmmCase::BrokenWaveFile))
+            Err(unsupported(request.api.name, WinmmCase::BrokenWaveFile))
         }
     }
 }
@@ -419,7 +438,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code) -> Result
     match request.after {
         After::Number { at } => {
             let id = mci::lowest_free(ctx.dll());
-            mci::write_number(ctx, request.api, at, id)?;
+            mci::write_number(ctx, request.api.name, at, id)?;
             mci::fail(ctx, code)
         }
         After::Text(talk) | After::Once { talk, .. } => talk.done(ctx, Err(code)),
@@ -439,7 +458,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, request: &Request, code: Code) -> Result
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる WAVE のファイルが表に無い"))?;
     let load = ctx.dll_mut().decks.loads.get_mut(&io).ok_or(state("覚えていない WAVE のファイルの読み込み"))?;
-    let broken = unsupported(load.request.api, WinmmCase::BrokenWaveFile);
+    let broken = unsupported(load.request.api.name, WinmmCase::BrokenWaveFile);
     let clip = match whole_bytes(outcome, expected, data)? {
         Some(bytes) => Clip::parse(bytes),
         None => None,
@@ -466,7 +485,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, E
     let id = install(ctx, request.name, Some(Media { full: request.full, clip }));
     match request.after {
         After::Number { at } => {
-            mci::write_number(ctx, request.api, at, id)?;
+            mci::write_number(ctx, request.api.name, at, id)?;
             mci::succeed(ctx)
         }
         After::Text(talk) => talk.answer(ctx, &mcistring::Said::Number(id)),

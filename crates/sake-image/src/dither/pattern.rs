@@ -2,24 +2,32 @@
 //!
 //! 模様は 1 から始まる順位で、同じ順位の数は模様ごとに決まる。二重の渦の 8x8 は、順位 26 が無く 29 が四つある (Windows の表のとおり)。
 
+use sake_save::Save;
 use crate::palette::{Pixel, Predefined};
 
 /// 並べるディザの模様。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pattern {
     /// 4x4 の Bayer の並び。
+    #[save(1)]
     Bayer4,
     /// 8x8 の Bayer の並び。
+    #[save(2)]
     Bayer8,
     /// 16x16 の Bayer の並び。
+    #[save(3)]
     Bayer16,
     /// 4x4 の渦。
+    #[save(4)]
     Spiral4,
     /// 8x8 の渦。
+    #[save(5)]
     Spiral8,
     /// 4x4 の二重の渦。
+    #[save(6)]
     Dual4,
     /// 8x8 の二重の渦。
+    #[save(7)]
     Dual8,
 }
 
@@ -123,10 +131,13 @@ impl Pattern {
 }
 
 /// ハーフトーンのパレットの三原色の段の数 (赤・緑・青)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Cube {
+    #[save(1)]
     red: u32,
+    #[save(2)]
     green: u32,
+    #[save(3)]
     blue: u32,
 }
 

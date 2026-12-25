@@ -3,30 +3,38 @@
 //! Direct2D は描く命令を溜め、Flush か EndDraw か CopyFromRenderTarget で初めて画素にする (guest/d2dorder.golden の pending.* の行)。
 //! 命令は、使う色とビットマップの画素を呼ばれたときのまま持つ。
 
+use sake_save::Save;
 use super::image::{Area, Image, Pixel};
 use super::paint::{Clip, Placed, Source, wash};
 
 /// 描く命令。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// 範囲の全てを一つの色にする。
-    Clear(Pixel, Area),
+    #[save(1)]
+    Clear(#[save(1)] Pixel, #[save(2)] Area),
     /// 長方形を塗る。
-    Fill(Placed, Box<Source>),
+    #[save(2)]
+    Fill(#[save(1)] Placed, #[save(2)] Box<Source>),
     /// 切り抜きを積む。
-    Push(Clip),
+    #[save(3)]
+    Push(#[save(1)] Clip),
     /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
+    #[save(4)]
     Pop,
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Queue {
     /// 全ての命令を終えたときに積んでいる切り抜き (後が内側)。EndDraw までに外さなかった物は、次の一枚にも残る。
+    #[save(1)]
     clips: Vec<Clip>,
     /// まだ画素にしていない命令。
+    #[save(2)]
     steps: Vec<Step>,
     /// 画素にした命令の積んだ切り抜きと、滑らかな切り抜きなら積む前の画素。
+    #[save(3)]
     held: Vec<(Clip, Option<Image>)>,
 }
 

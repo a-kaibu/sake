@@ -1,12 +1,15 @@
 //! comdlg32 の関数。
 
+use sake_save::Save;
+
 pub mod cases;
 pub(super) mod title;
 
 /// comdlg32 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Comdlg32 {
     /// 道筋を見る関数を呼んだことがあるか (初めの呼び出しだけが、空の道筋でも最後のエラーを 0 にする)。
+    #[save(1)]
     begun: bool,
 }
 

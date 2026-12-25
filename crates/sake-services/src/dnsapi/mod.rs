@@ -1,11 +1,13 @@
 //! dnsapi (DNS の名前) の関数。
 
+use sake_save::Save;
+
 pub mod cases;
 mod needs;
 pub(super) mod names;
 
 /// dnsapi の状態 (プロセスごと。`sake_windows::leaves` が持つ)。関数は何も覚えない。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Dnsapi;
 
 sake::win::leaf::leaf!(Dnsapi, Dnsapi);

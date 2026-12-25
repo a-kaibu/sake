@@ -1,5 +1,6 @@
 //! 面とテクスチャの段の中身: 形 (D3DSURFACE_DESC)、置き場所、Lock と GetDC。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use super::bits::{A8R8G8B8, X8R8G8B8, lockable};
@@ -37,14 +38,17 @@ const LOCK_DISCARD: u32 = 0x2000;
 const LOCK_NO_DIRTY_UPDATE: u32 = 0x8000;
 
 /// 画素の置き場所。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Pixels {
     /// CPU が Lock できる: ゲストのメモリの先頭の番地。
-    Guest(Va),
+    #[save(1)]
+    Guest(#[save(1)] Va),
     /// CPU が Lock できない色の面。描く命令は、画素を読むまで溜める。
-    Host(Drawing),
+    #[save(2)]
+    Host(#[save(1)] Drawing),
     /// 深度の面 (値を読む方法は無い) の標本の数と質。
-    Depth([u32; 2]),
+    #[save(3)]
+    Depth(#[save(1)] [u32; 2]),
 }
 
 impl Pixels {
@@ -66,17 +70,22 @@ impl Pixels {
 }
 
 /// 面の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shape {
     /// 形式 (D3DFORMAT)。
+    #[save(1)]
     pub(super) format: u32,
     /// 使い道 (D3DUSAGE_*)。
+    #[save(2)]
     pub(super) usage: u32,
     /// 置き場所 (D3DPOOL)。
+    #[save(3)]
     pub(super) pool: u32,
     /// 幅。
+    #[save(4)]
     pub(super) width: u32,
     /// 高さ。
+    #[save(5)]
     pub(super) height: u32,
 }
 
@@ -116,30 +125,38 @@ impl Shape {
 }
 
 /// 面かテクスチャの一つの段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Image {
     /// 形。
+    #[save(1)]
     pub(super) shape: Shape,
     /// 画素。
+    #[save(2)]
     pub(super) pixels: Pixels,
     /// Lock か GetDC で貸しているか。
+    #[save(3)]
     hold: Hold,
     /// 描く命令に最後に渡した、ゲストのメモリの画素の写し。
+    #[save(4)]
     pub(super) sent: Option<Rc<Vec<u8>>>,
     /// CPU が Lock できる描く先の面として作ったか (CreateRenderTarget の引数)。
+    #[save(5)]
     pub(super) lockable: bool,
 }
 
 /// 面の画素を CPU に貸している形。一度に一つだけ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 enum Hold {
     /// 貸していない。
     #[default]
+    #[save(1)]
     Free,
     /// Lock している。
+    #[save(2)]
     Locked,
     /// GetDC で DC を貸している。
-    Dc(Lent),
+    #[save(3)]
+    Dc(#[save(1)] Lent),
 }
 
 impl Image {

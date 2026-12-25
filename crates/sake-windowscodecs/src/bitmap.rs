@@ -8,6 +8,7 @@
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
 //! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
+use sake_save::Save;
 use sake_image::{Format, Palette, Rect, Size};
 
 use super::Windowscodecs;
@@ -62,46 +63,60 @@ pub static IWICBITMAPLOCK: Interface = Interface {
 };
 
 /// ヒープのブロックに並べた画素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Held {
     /// ブロックの先頭。
+    #[save(1)]
     pub at: u32,
     /// 行の幅。
+    #[save(2)]
     pub stride: u32,
 }
 
 /// ビットマップの画素の在りか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Pixels {
     /// 自分のブロック。
-    Held(Held),
+    #[save(1)]
+    Held(#[save(1)] Held),
     /// 初めて使うときに全て写す源 (参照を一つ持つ)。
-    Pending(u32),
+    #[save(2)]
+    Pending(#[save(1)] u32),
     /// 毎回読む源 (参照を一つ持つ)。
-    View(u32),
+    #[save(3)]
+    View(#[save(1)] u32),
     /// 共有メモリの見え方の中 (読むだけ)。
+    #[save(4)]
     Section {
         /// 画素。
+        #[save(1)]
         held: Held,
         /// 見え方の先頭。
+        #[save(2)]
         view: u32,
     },
 }
 
 /// ビットマップ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Bitmap {
     /// 大きさ。
+    #[save(1)]
     pub(super) size: Size,
     /// 画素の形式。
+    #[save(2)]
     pub(super) format: Format,
     /// 横と縦の解像度 (double の小さい桁の語から)。
+    #[save(3)]
     pub(super) resolution: [u32; 4],
     /// パレット。
+    #[save(4)]
     pub(super) palette: Option<Palette>,
     /// 今の据え付け。
+    #[save(5)]
     pub(super) locks: Locks,
     /// 画素の在りか。
+    #[save(6)]
     pub(super) pixels: Pixels,
 }
 
@@ -135,33 +150,43 @@ impl Bitmap {
 }
 
 /// 据え付け。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Lock {
     /// 据え付けたビットマップ (参照を一つ持つ)。
+    #[save(1)]
     bitmap: u32,
     /// 矩形の大きさ。
+    #[save(2)]
     size: Size,
     /// 画素の形式。
+    #[save(3)]
     format: Format,
     /// 行の幅。
+    #[save(4)]
     stride: u32,
     /// 画素の先頭。
+    #[save(5)]
     at: u32,
     /// 置き場のバイト数。
+    #[save(6)]
     bytes: u32,
     /// 置き場。
+    #[save(7)]
     place: Place,
 }
 
 /// 据え付けの置き場。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Place {
     /// ビットマップのブロックの中。
+    #[save(1)]
     Inside,
     /// 読むだけの写しのブロック。
+    #[save(2)]
     Copy,
     /// 外すときにビットマップの矩形へ書き戻すブロック。
-    Back(Rect),
+    #[save(3)]
+    Back(#[save(1)] Rect),
 }
 
 impl Lock {

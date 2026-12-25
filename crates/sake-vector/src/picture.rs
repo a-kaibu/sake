@@ -1,5 +1,6 @@
 //! ビットマップの画素の引き方。横と縦を 16.16 の固定小数点で歩く (guest/d2dpaint.golden の bitmap.* の行の全ての画素で確かめた)。
 
+use sake_save::Save;
 use super::blend::{byte, faded, scaled, share};
 use super::cover::{Edges, moved};
 use super::form::count;
@@ -19,13 +20,16 @@ const UNIT: Real = Real::of(65536.0);
 const OVERFLOW: Real = Real::of(2_147_483_648.0);
 
 /// 一方の向きの、画素から位置への歩き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 初めの画素の位置 (16.16)。
+    #[save(1)]
     start: i32,
     /// 一画素の進み (16.16)。
+    #[save(2)]
     step: i32,
     /// 初めの画素。
+    #[save(3)]
     first: u32,
 }
 
@@ -88,57 +92,73 @@ pub fn between([a, b, c, d]: Pixel, [e, f, g, h]: Pixel, weight: u8) -> Pixel {
 }
 
 /// ビットマップを描く頼み。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Drawing {
     /// 引く画素。
+    #[save(1)]
     pub image: Image,
     /// 1/96 インチあたりの画素の数。
+    #[save(2)]
     pub scale: [Real; 2],
     /// 濃さ。
+    #[save(3)]
     pub opacity: Real,
     /// 周りの画素と混ぜるか。
+    #[save(4)]
     pub linear: bool,
     /// 透けを見ないか。
+    #[save(5)]
     pub opaque: bool,
 }
 
 /// 引き方の決まったビットマップ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Picture {
     /// 描く頼み。
+    #[save(1)]
     drawing: Drawing,
     /// 描く先の画素から位置への歩き。
+    #[save(2)]
     route: Route,
 }
 
 /// 描く先の画素から、ビットマップの位置への歩き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Route {
     /// 横と縦を別々に歩く。
+    #[save(1)]
     Upright {
         /// 描く先の横の歩き。
+        #[save(1)]
         across: Walk,
         /// 描く先の縦の歩き。
+        #[save(2)]
         down: Walk,
         /// 描く先の横が、ビットマップの縦か。
+        #[save(3)]
         turned: bool,
     },
     /// 画素ごとに、描く先の画素からビットマップの画素へ移す。
-    Slanted(Slant),
+    #[save(2)]
+    Slanted(#[save(1)] Slant),
 }
 
 /// 斜めの行列で描く先の画素からビットマップの位置へ戻る計算と、重みの丸め方。ビットマップの画素の数で変わる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Slant {
     /// 幅が 2 の累乗: 単精度の逆の行列。横の重みは切り捨て、縦の重みは高さも 2 の累乗のとき (`tall`) だけ切り捨てる。
+    #[save(1)]
     Single {
         /// 描く先の画素からビットマップの画素への行列。
+        #[save(1)]
         back: Matrix,
         /// 高さが 2 の累乗か。
+        #[save(2)]
         tall: bool,
     },
     /// 他の幅: 置く方の行列を倍精度で解く。重みは最も近い段へ丸める。
-    Double(Matrix),
+    #[save(2)]
+    Double(#[save(1)] Matrix),
 }
 
 impl Slant {

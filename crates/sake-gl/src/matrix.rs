@@ -5,13 +5,15 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use core::cmp::Ordering;
 
 use crate::error::GlError;
 use crate::number::narrow;
 
 /// 列優先の 4x4 の行列 (列ごとの 4 つの値)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+#[save(transparent)]
 pub struct Matrix(pub [[f32; 4]; 4]);
 
 /// 度をラジアンにする係数。

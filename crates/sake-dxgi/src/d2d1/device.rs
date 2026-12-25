@@ -3,6 +3,7 @@
 //! 装置は工場の参照を一つと、元にした Direct3D 11 の装置の参照を持つ (guest/d2ddevice.golden の device.dxgi.held と released.dxgi.refs)。
 //! 描画先が自分で作る装置は、Direct3D 11 の装置を持たない。
 
+use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, factory, refuse};
 use super::needs;
@@ -29,13 +30,16 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// 装置の状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Device {
     /// 工場のポインタ。
+    #[save(1)]
     pub(super) factory: u32,
     /// 元にした Direct3D 11 の装置。描画先が自分で作った装置には無い。
+    #[save(2)]
     pub(super) source: Option<Id>,
     /// テクスチャのメモリの上限 (バイト)。
+    #[save(3)]
     memory: u64,
 }
 

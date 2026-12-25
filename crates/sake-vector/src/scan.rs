@@ -3,6 +3,7 @@
 //! 滑らかに塗るときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中の点ごとに、縁の間にあるかを決める。縁は上の端の行から
 //! 下の端の行の前までに掛かり、行の上の横の位置は切り上げる (guest/d2dgeom.golden の line.* の行)。
 
+use sake_save::Save;
 use super::flat::Mark;
 use super::image::Area;
 use sake_mem::guest::host_len;
@@ -111,11 +112,13 @@ impl Edge {
 }
 
 /// 画素ごとの、覆う割合の表。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Mask {
     /// 表の範囲。
+    #[save(1)]
     area: Area,
     /// 上の行から順の、画素ごとの割合 (255 で全て)。
+    #[save(2)]
     levels: Vec<u8>,
 }
 

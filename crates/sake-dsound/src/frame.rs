@@ -1,8 +1,11 @@
 //! 音のフレーム (全チャンネルの一組の値) の境に揃えた長さと位置。Windows 実機 guest/dsodd.golden:
 //! CreateSoundBuffer はフレームの途中で終わる長さを次の境まで伸ばし、位置はフレームの頭に下げて答える。
 
+use sake_save::Save;
+
 /// フレームの倍数の、バッファの長さ (バイト)。[`FrameLen::covering`] だけが作るので、途中で終わるフレームを持つバッファは無い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(crate) struct FrameLen(u32);
 
 impl FrameLen {

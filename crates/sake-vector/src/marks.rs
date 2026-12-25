@@ -1,5 +1,6 @@
 //! 線の旗 (D2D1_PATH_SEGMENT): 縁を引かない線と、前の線との角を丸める線 (guest/d2ddash.golden の flag.* の行)。
 
+use sake_save::Save;
 use super::figure::{Contour, Piece, same};
 use super::pen::Cap;
 
@@ -7,11 +8,13 @@ use super::pen::Cap;
 mod proofs;
 
 /// 一本の線の旗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Flags {
     /// 縁を引かないか (D2D1_PATH_SEGMENT_FORCE_UNSTROKED)。
+    #[save(1)]
     pub hidden: bool,
     /// 前の線との角を丸めるか (D2D1_PATH_SEGMENT_FORCE_ROUND_LINE_JOIN)。
+    #[save(2)]
     pub round: bool,
 }
 

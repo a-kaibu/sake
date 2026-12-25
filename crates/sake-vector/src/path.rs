@@ -2,22 +2,28 @@
 //!
 //! 口の方法は誤りを返さず、初めの誤りを覚えて Close が返す (guest/d2dfact.golden の steps の行)。
 
+use sake_save::Save;
+
 /// 口が覚える誤り。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Fault {
     /// 順の誤り (D2DERR_WRONG_STATE)。
+    #[save(1)]
     State,
     /// 列挙の外の値 (E_INVALIDARG)。
+    #[save(2)]
     Argument,
 }
 
 /// 図形と線の数。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Counts {
     /// 図形。
+    #[save(1)]
     pub figures: u32,
     /// 線 (閉じた図形の閉じる線を含む)。
+    #[save(2)]
     pub segments: u32,
 }
 
@@ -38,26 +44,32 @@ pub enum Step {
 }
 
 /// 開いた口。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Drawing {
     /// 今までの数。
+    #[save(1)]
     counts: Counts,
     /// 図形の途中か。
+    #[save(2)]
     inside: bool,
     /// 初めの誤り。
+    #[save(3)]
     fault: Option<Fault>,
 }
 
 /// 道の状態。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Path {
     /// まだ開いていない。
     #[default]
+    #[save(1)]
     New,
     /// 口が開いている (口を閉じずに放した後も)。
-    Open(Drawing),
+    #[save(2)]
+    Open(#[save(1)] Drawing),
     /// 口を閉じた: 図形があるか、誤りがあった。
-    Closed(Option<Counts>),
+    #[save(3)]
+    Closed(#[save(1)] Option<Counts>),
 }
 
 impl Drawing {

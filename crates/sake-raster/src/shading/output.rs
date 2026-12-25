@@ -7,6 +7,7 @@
 //!   最後に 8 ビットへ丸める。
 //! - 深さは描く範囲の手前と奥の間に収め、単精度のまま比べて書く。
 
+use sake_save::Save;
 use super::math::unit;
 use super::paint::Pixels;
 
@@ -14,24 +15,32 @@ use super::paint::Pixels;
 type Four<T> = [T; 4];
 
 /// 比べ方 (D3D11_COMPARISON_FUNC)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Compare {
     /// 常に偽。
+    #[save(1)]
     Never,
     /// 小さい。
+    #[save(2)]
     Less,
     /// 等しい。
+    #[save(3)]
     Equal,
     /// 大きくない。
+    #[save(4)]
     AtMost,
     /// 大きい。
+    #[save(5)]
     Greater,
     /// 等しくない。
+    #[save(6)]
     Unequal,
     /// 小さくない。
+    #[save(7)]
     AtLeast,
     /// 常に真。
+    #[save(8)]
     Always,
 }
 
@@ -77,24 +86,32 @@ impl Compare {
 }
 
 /// ステンシルの書き方 (D3D11_STENCIL_OP)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Keep {
     /// そのまま。
+    #[save(1)]
     Stay,
     /// 0。
+    #[save(2)]
     Zero,
     /// 基準の値。
+    #[save(3)]
     Replace,
     /// 1 を足し、255 で止める。
+    #[save(4)]
     Raise,
     /// 1 を引き、0 で止める。
+    #[save(5)]
     Lower,
     /// 全てのビットの逆。
+    #[save(6)]
     Invert,
     /// 1 を足し、255 の次は 0。
+    #[save(7)]
     Next,
     /// 1 を引き、0 の前は 255。
+    #[save(8)]
     Before,
 }
 
@@ -142,35 +159,44 @@ impl Keep {
 }
 
 /// 三角形の一つの向きの、ステンシルの試し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Side {
     /// 試しに落ちたとき。
+    #[save(1)]
     pub fail: Keep,
     /// 深さの試しに落ちたとき。
+    #[save(2)]
     pub behind: Keep,
     /// 両方通ったとき。
+    #[save(3)]
     pub pass: Keep,
     /// 比べ方。
+    #[save(4)]
     pub compare: Compare,
 }
 
 /// ステンシルの試し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Stencil {
     /// 読むビットと書くビット。
+    #[save(1)]
     pub masks: [u8; 2],
     /// 基準の値。
+    #[save(2)]
     pub reference: u8,
     /// 表と裏。
+    #[save(3)]
     pub sides: [Side; 2],
 }
 
 /// 深さとステンシルの試し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Test {
     /// 深さの比べ方と、書くか。試さなければ `None`。
+    #[save(1)]
     pub depth: Option<(Compare, bool)>,
     /// ステンシル。試さなければ `None`。
+    #[save(2)]
     pub stencil: Option<Stencil>,
 }
 
@@ -220,25 +246,33 @@ impl Test {
 }
 
 /// 混ぜる係数 (D3D11_BLEND の番号、二つ目の色の元は除く)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Weight {
     /// 0。
+    #[save(1)]
     Zero,
     /// 1。
+    #[save(2)]
     One,
     /// 元の色か、1 からの残り。
-    Source(bool),
+    #[save(3)]
+    Source(#[save(1)] bool),
     /// 元のアルファか、1 からの残り。
-    SourceAlpha(bool),
+    #[save(4)]
+    SourceAlpha(#[save(1)] bool),
     /// 先のアルファか、1 からの残り。
-    TargetAlpha(bool),
+    #[save(5)]
+    TargetAlpha(#[save(1)] bool),
     /// 先の色か、1 からの残り。
-    Target(bool),
+    #[save(6)]
+    Target(#[save(1)] bool),
     /// 元のアルファと先の残りの小さい方 (アルファは 1)。
+    #[save(7)]
     Saturated,
     /// 渡した係数か、1 からの残り。
-    Given(bool),
+    #[save(8)]
+    Given(#[save(1)] bool),
 }
 
 impl Weight {
@@ -330,18 +364,23 @@ impl Weight {
 }
 
 /// 混ぜる演算 (D3D11_BLEND_OP)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Join {
     /// 和。
+    #[save(1)]
     Add,
     /// 元から先を引く。
+    #[save(2)]
     Subtract,
     /// 先から元を引く。
+    #[save(3)]
     Reverse,
     /// 係数の無い、小さい方。
+    #[save(4)]
     Min,
     /// 係数の無い、大きい方。
+    #[save(5)]
     Max,
 }
 
@@ -367,13 +406,16 @@ impl Join {
 }
 
 /// 色かアルファの混ぜ方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mix {
     /// 元の係数。
+    #[save(1)]
     pub source: Weight,
     /// 先の係数。
+    #[save(2)]
     pub target: Weight,
     /// 演算。
+    #[save(3)]
     pub join: Join,
 }
 
@@ -389,13 +431,16 @@ impl Mix {
 }
 
 /// 描く先への書き方。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Merge {
     /// 色とアルファの混ぜ方。混ぜなければ `None`。
+    #[save(1)]
     pub mixes: Option<[Mix; 2]>,
     /// 渡した係数。
+    #[save(2)]
     pub factor: Four<f32>,
     /// 書く要素。
+    #[save(3)]
     pub mask: Four<bool>,
 }
 

@@ -4,6 +4,7 @@
 //! 定数の外を読まないもの。
 //! だから作るときも検査と同じ規則 ([`super::code`]) に語を順に渡す。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::code::{Program, Stage, Step, Version, operands, version};
@@ -22,13 +23,16 @@ const END: u32 = 0xFFFF;
 const MOST: usize = 0x1_0000;
 
 /// 作ったシェーダー。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shader {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// 頂点かピクセルか。
+    #[save(2)]
     pub(super) stage: Stage,
     /// 版の語から終わりの語までの、渡された語。
+    #[save(3)]
     pub(super) words: Vec<u32>,
 }
 

@@ -1,5 +1,6 @@
 //! 画素の値の表 (glPixelMap、kikizake の opengl の transfer-maps-*、Windows 実機)。
 
+use sake_save::Save;
 use crate::component::Component;
 use crate::error::GlError;
 use crate::names::gl_enum;
@@ -216,13 +217,16 @@ enum Slot<'a> {
 }
 
 /// 十個の表。初めはどれも 0 一つ。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub struct Maps {
     /// 番号とステンシルの表。
+    #[save(1)]
     indexes: [Vec<i32>; 2],
     /// 番号から成分への表 (赤・緑・青・アルファ)。
+    #[save(2)]
     colors: [Vec<f32>; 4],
     /// 成分から成分への表 (赤・緑・青・アルファ)。
+    #[save(3)]
     levels: [Vec<f32>; 4],
 }
 

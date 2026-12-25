@@ -3,6 +3,7 @@
 //! 同じ種類の面 (どちらもテクスチャか、どちらもテクスチャでなく、深度も同じ) を付けると、二つの面は輪になる: 付けられた面も、付けた面を付いている面として返す。
 //! 輪の最後のつなぎ ([`Link::counted`] が偽) だけは参照を持たない。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -18,29 +19,36 @@ use super::search::{Walk, call_surface};
 use super::{Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Ddraw, Surface};
 
 /// 付けた面との間柄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Role {
     /// 同じ種類の面の輪の次の面。
+    #[save(1)]
     Ring,
     /// 違う種類の面に付いた深度の面。
+    #[save(2)]
     Depth,
     /// 違う種類の、深度でない面。
+    #[save(3)]
     Apart,
 }
 
 /// 付いている面へのつなぎ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Link {
     /// 付いている面のインターフェイス。
+    #[save(1)]
     pub(super) to: u32,
     /// 参照を持つか。
+    #[save(2)]
     pub(super) counted: bool,
     /// 間柄。
+    #[save(3)]
     pub(super) role: Role,
 }
 
 /// 面に付いている面。新しく付けた順。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(super) struct Links(Vec<Link>);
 
 impl Links {

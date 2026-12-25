@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9chain.golden): 装置は 0 番のスワップチェーンを見せる参照 0 で持ち、読めばいつも同じオブジェクトを返す。足した
 //! スワップチェーンは装置の番号に現れず、裏の面は自分の参照を増やさない。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
 use super::adapter::DISPLAY_MODE;
@@ -20,20 +21,24 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 
 /// スワップチェーンの裏の面の連なり。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Backs {
     /// 0 番の裏の面。Present が表へ出す。
+    #[save(1)]
     pub(super) first: u32,
     /// Present で画素を回す連なり。裏の面が一つなら無い。
+    #[save(2)]
     pub(super) flip: Option<Flip>,
 }
 
 /// 裏の面が二つ以上の連なりの、0 番の後。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Flip {
     /// 1 番からの裏の面。
+    #[save(1)]
     pub(super) later: Vec<u32>,
     /// 表に出ている面の画素。
+    #[save(2)]
     pub(super) front: Pixels,
 }
 
@@ -65,13 +70,16 @@ impl Backs {
 }
 
 /// IDirect3DSwapChain9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Chain {
     /// 作った装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// 決めた D3DPRESENT_PARAMETERS。窓は表へ出す先。
+    #[save(2)]
     pub(super) settled: Present,
     /// 裏の面のオブジェクト。
+    #[save(3)]
     pub(super) backs: Backs,
 }
 

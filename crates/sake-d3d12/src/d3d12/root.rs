@@ -4,6 +4,8 @@
 //! guest/d3d12back.golden) で確かめる。版 1.0 と 1.1 の記述は 1.2 の形 ([`Root`]) に直してから扱う (Windows も同じ順で、
 //! 直せない種類のパラメーターは知らせの文が無い)。
 
+use sake_save::Save;
+
 pub(super) mod desc;
 #[cfg(kani)]
 mod proofs;
@@ -12,13 +14,16 @@ mod text;
 pub(super) mod verify;
 
 /// D3D_ROOT_SIGNATURE_VERSION。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Version {
     /// 1.0: 記述子と範囲の旗が無い。
+    #[save(1)]
     V10,
     /// 1.1: 記述子と範囲の旗がある。
+    #[save(2)]
     V11,
     /// 1.2: サンプラーの旗もある。
+    #[save(3)]
     V12,
 }
 

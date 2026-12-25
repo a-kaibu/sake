@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_save::Save;
 use kome::Resource;
 
 use super::super::palette::HALFTONE_ENTRIES;
@@ -26,14 +27,17 @@ const VGA: [[u8; 3]; 16] = [
 ];
 
 /// 帯の画素の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Grain {
     /// 画面と同じ 32 ビットの装置のビットマップ。
+    #[save(1)]
     Screen,
     /// 白黒の装置のビットマップ。
+    #[save(2)]
     Mono,
     /// DIB セクション (上の行が後)。
-    Section(Depth),
+    #[save(3)]
+    Section(#[save(1)] Depth),
 }
 
 /// 写す先か写す元。
@@ -269,11 +273,13 @@ pub fn holds_color(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, colo
 }
 
 /// 混ぜる割合。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Share {
     /// 画像と相手を半分ずつ。
+    #[save(1)]
     Half,
     /// 画像を 3、相手を 1。
+    #[save(2)]
     Quarter,
 }
 

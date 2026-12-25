@@ -4,6 +4,7 @@
 //! 16 ビットに収め、一つを二つにするときは同じ値を並べる。周波数は間を補わず、元のフレームを繰り返すか飛ばす。どれをいくつ繰り返すかは
 //! [`Pace`] の誤差で決まる。
 
+use sake_save::Save;
 use std::num::NonZeroU32;
 
 use sake::guest::long;
@@ -12,20 +13,24 @@ use sake::guest::long;
 mod proofs;
 
 /// 標本のビット数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Bits {
     /// 8 ビット (符号なし、128 が無音)。
+    #[save(1)]
     Eight,
     /// 16 ビット (符号つき)。
+    #[save(2)]
     Sixteen,
 }
 
 /// チャンネルの数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Channels {
     /// 一つ。
+    #[save(1)]
     Mono,
     /// 二つ。
+    #[save(2)]
     Stereo,
 }
 
@@ -56,13 +61,16 @@ impl Channels {
 }
 
 /// PCM の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Pcm {
     /// チャンネル。
+    #[save(1)]
     pub(super) channels: Channels,
     /// 標本化周波数。
+    #[save(2)]
     pub(super) rate: NonZeroU32,
     /// ビット数。
+    #[save(3)]
     pub(super) bits: Bits,
 }
 

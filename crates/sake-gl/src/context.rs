@@ -1,5 +1,6 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
+use sake_save::Save;
 use crate::enable::Mask;
 use crate::error::GlError;
 use crate::format::Format;
@@ -19,40 +20,54 @@ pub const OTHER_DEPTH: usize = 10;
 pub const ATTRIB_DEPTH: usize = 16;
 
 /// 行列の積み場。
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Matrices {
     /// 物の座標から目の座標へ。
+    #[save(1)]
     pub modelview: Stack<MODELVIEW_DEPTH>,
     /// 投影。
+    #[save(2)]
     pub projection: Stack<OTHER_DEPTH>,
     /// テクスチャの座標。
+    #[save(3)]
     pub texture: Stack<OTHER_DEPTH>,
 }
 
 /// 描画の文脈。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub struct Context {
     /// 画素の形式。
+    #[save(1)]
     pub format: Format,
     /// 組ごとの状態。
+    #[save(2)]
     pub groups: Groups,
     /// 行列。
+    #[save(3)]
     pub matrices: Matrices,
     /// 渡す画像の、ゲストのメモリの並び (GL_UNPACK_*)。
+    #[save(4)]
     pub unpack: Store,
     /// 受け取る画像の、ゲストのメモリの並び (GL_PACK_*)。
+    #[save(5)]
     pub pack: Store,
     /// 画素の表。
+    #[save(6)]
     pub maps: Maps,
     /// glBegin から glEnd までの間、つなぎ方。
+    #[save(7)]
     pub drawing: Option<Primitive>,
     /// glBegin の後に渡された頂点。
+    #[save(8)]
     pub batch: Batch,
     /// 窓の中の glRect を GL_NEVER の奥行きの検査で描いたことがあるか。
+    #[save(9)]
     pub primed: bool,
     /// 積んだ状態 (glPushAttrib)。
+    #[save(10)]
     saved: Vec<(Mask, Groups)>,
     /// 前の glGetError から後の最初の誤り。
+    #[save(11)]
     error: Option<GlError>,
 }
 

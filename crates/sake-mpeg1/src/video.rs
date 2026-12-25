@@ -4,6 +4,7 @@
 
 mod times;
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use crate::Broken;
@@ -71,20 +72,24 @@ enum Coding {
 }
 
 /// 復号した絵と、その組に書かれた見せる時刻。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Picture {
     /// 画素。
+    #[save(1)]
     pub frame: Rc<Frame>,
     /// 見せる時刻。この絵が、時刻のある組で始まる最初の絵でなければ `None`。
+    #[save(2)]
     pub start: Option<Ticks>,
 }
 
 /// 見終えた参照の絵。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 struct References {
     /// 前の参照の絵。
+    #[save(1)]
     past: Option<Picture>,
     /// 後の参照の絵。まだ見せていない。
+    #[save(2)]
     future: Option<Picture>,
 }
 
@@ -99,41 +104,56 @@ impl References {
 }
 
 /// 1 秒に見せる絵の数: `seconds` 秒に `frames` 枚。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rate {
     /// 絵の数。
+    #[save(1)]
     pub frames: u32,
     /// 秒の数。
+    #[save(2)]
     pub seconds: u32,
 }
 
 /// 並びの頭 (シーケンスヘッダ) の内容。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Sequence {
     /// 絵の大きさ。
+    #[save(1)]
     pub size: Size,
     /// 絵の速さ。
+    #[save(2)]
     pub rate: Rate,
     /// 絵の速さの符号 (1〜8)。
+    #[save(3)]
     pub rate_code: u32,
     /// 画素の縦と横の比の符号。1 は正方形。
+    #[save(4)]
     pub shape: u32,
     /// 1 秒のビット数 (400 ビットを 1 とする)。
+    #[save(5)]
     pub bit_rate: u32,
     /// 開始符号を含む、ヘッダのバイトの並び。
+    #[save(6)]
     pub header: Vec<u8>,
+    #[save(7)]
     matrices: Matrices,
 }
 
 /// 映像の復号器。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Video {
+    #[save(1)]
     stream: Vec<u8>,
     /// 次に見る開始符号の位置。
+    #[save(2)]
     at: usize,
+    #[save(3)]
     marks: Marks,
+    #[save(4)]
     sequence: Sequence,
+    #[save(5)]
     tables: Tables,
+    #[save(6)]
     references: References,
 }
 

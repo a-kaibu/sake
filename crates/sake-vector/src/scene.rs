@@ -2,6 +2,8 @@
 //!
 //! 描く順の規則だけを持ち、画素には触れない。描く方法は [`Scene::draws`] が `true` のときだけ描く。
 
+use sake_save::Save;
+
 #[cfg(kani)]
 mod proofs;
 
@@ -16,22 +18,27 @@ const FINE: u32 = 0;
 pub type Tags = [u32; 4];
 
 /// 覚えた初めの誤りと、そのときの印。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Fault {
     /// HRESULT。
+    #[save(1)]
     pub code: u32,
     /// 誤りのときの印。
+    #[save(2)]
     pub tags: Tags,
 }
 
 /// 描く一枚の状態。`C` は積んだ切り抜き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Scene {
     /// BeginDraw と EndDraw の間か。
+    #[save(1)]
     drawing: bool,
     /// 覚えた初めの誤り。
+    #[save(2)]
     fault: Option<Fault>,
     /// この一枚で積んだ切り抜きの数。
+    #[save(3)]
     depth: usize,
 }
 

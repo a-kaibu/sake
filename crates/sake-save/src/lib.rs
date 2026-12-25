@@ -117,8 +117,12 @@ impl<'a> Input<'a> {
         Input { bytes, tables: self.tables }
     }
 
-    /// 前から順の、長さを前に置いた区切り。
-    fn next(&mut self) -> Result<Option<Input<'a>>, LoadError> {
+    /// 前から順の、長さを前に置いた区切り ([`Writer::chunk`])。残りが無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 区切りの形をしていなければ `Malformed`。
+    pub fn take(&mut self) -> Result<Option<Input<'a>>, LoadError> {
         if self.bytes.is_empty() {
             return Ok(None);
         }
@@ -157,7 +161,7 @@ pub trait Save: Sized {
     /// [`Save::load`] と同じ。
     fn load_all(mut input: Input<'_>) -> Result<Vec<Self>, LoadError> {
         let mut items = Vec::new();
-        while let Some(item) = input.next()? {
+        while let Some(item) = input.take()? {
             items.push(Self::load(item)?);
         }
         Ok(items)

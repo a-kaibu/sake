@@ -2,15 +2,18 @@
 //!
 //! 番号の形式でも、24 ビットより多い面と 16 ビットの面には、DC の論理パレットの色が置かれる。
 
+use sake_save::Save;
 use crate::format::{Color, Format, Kind};
 use crate::number::{index, octet};
 
 /// 画素の値の中の、色の成分の置き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Channels {
     /// 赤・緑・青の (ビット数, 位置)。
+    #[save(1)]
     rgb: [(u8, u8); 3],
     /// 4 ビットの面か (黒でない色は 16 色の表の明るい半分)。
+    #[save(2)]
     bright: bool,
 }
 
@@ -92,11 +95,13 @@ impl Channels {
 }
 
 /// 描く先の画素の値の置き方。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Cells {
     /// 色の成分。
+    #[save(1)]
     channels: Channels,
     /// 番号ごとの画素の値。番号のまま置く面なら空。
+    #[save(2)]
     colors: Vec<u32>,
 }
 

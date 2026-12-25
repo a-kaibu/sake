@@ -4,6 +4,7 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
+use sake_save::Save;
 use sake::win::series::{Method, methods};
 use sake::win::args::{ComObject, DataLength};
 use std::collections::BTreeMap;
@@ -21,16 +22,19 @@ use sake::win::ole32::com::S_OK;
 use sake::win::state;
 
 /// 名前 (GUID) から付けたデータへ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(super) struct Private(BTreeMap<[u8; 16], Kept>);
 
 /// 付けた一つのデータ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Kept {
     /// 写したバイト。
-    Bytes(Vec<u8>),
+    #[save(1)]
+    Bytes(#[save(1)] Vec<u8>),
     /// ゲストのオブジェクト (NULL もある)。
-    Object(u32),
+    #[save(2)]
+    Object(#[save(1)] u32),
 }
 
 impl Kept {

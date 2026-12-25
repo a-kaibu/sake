@@ -9,6 +9,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use crate::palette::Pixel;
 
 /// 測った表 (リトルエンディアンの 16 ビットの値)。並びは [`Tables::new`] の順。
@@ -316,11 +317,13 @@ const fn low(value: u64) -> u16 {
 }
 
 /// CMYK から色への変換。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Inks {
     /// 四成分の入り口の曲線 (256 段ずつ)。
+    #[save(1)]
     curves: Vec<u16>,
     /// 16^4 の格子の、赤・緑・青。
+    #[save(2)]
     cube: Vec<[u16; 3]>,
 }
 
@@ -376,9 +379,10 @@ const fn eighth(value: u64) -> u8 {
 }
 
 /// 色から CMYK への変換。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Inking {
     /// 32^3 の格子の、C・M・Y・K。
+    #[save(1)]
     cube: Vec<[u16; 4]>,
 }
 

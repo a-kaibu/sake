@@ -1,6 +1,7 @@
 //! 装置の取得の規則: 協調レベル・取得・失うこと・状態を読めるか。ゲストのメモリにも窓にも触れない純粋な規則で、全ての入力を
 //! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
 
+use sake_save::Save;
 use super::layout::Layout;
 use super::object::Edition;
 use sake::win::error::WinError;
@@ -33,14 +34,17 @@ const BACKGROUND: u32 = 8;
 const NOWINKEY: u32 = 0x10;
 
 /// 協調レベル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Level {
     /// まだ据えていない (前面でなくても取得できる)。
+    #[save(1)]
     Unset,
     /// DISCL_NONEXCLUSIVE | DISCL_BACKGROUND。
+    #[save(2)]
     Background,
     /// DISCL_NONEXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
-    Foreground(Hwnd),
+    #[save(3)]
+    Foreground(#[save(1)] Hwnd),
 }
 
 /// 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数。
@@ -53,15 +57,19 @@ pub(crate) struct Front {
 }
 
 /// 取得。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Hold {
     /// 取得していない。
+    #[save(1)]
     Idle,
     /// 取得した。
+    #[save(2)]
     Held {
         /// 取得したときまでに届いたキーの出来事の数 (これより後の出来事だけが状態に出る)。
+        #[save(1)]
         since: u64,
         /// 前面に結び付いた取得なら、取得したときまでに協調レベルのウィンドウが活性でなくなった回数。
+        #[save(2)]
         losses: Option<u32>,
     },
 }
@@ -81,13 +89,16 @@ pub(crate) enum Standing {
 }
 
 /// 装置の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Device {
     /// 据えたデータの形式 (据えていなければ `None`)。
+    #[save(1)]
     format: Option<Layout>,
     /// 協調レベル。
+    #[save(2)]
     level: Level,
     /// 取得。
+    #[save(3)]
     hold: Hold,
 }
 

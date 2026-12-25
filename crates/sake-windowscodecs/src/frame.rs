@@ -7,6 +7,7 @@
 //! - 読み直す所の流れの中身が、作ったときと違えば止まる。
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
@@ -54,11 +55,13 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
 const BLOCK: usize = 4096;
 
 /// 絵のどこまでを写したか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Progress {
     /// 縮めて読んだ割合。
+    #[save(1)]
     shrink: Shrink,
     /// 読んでいる所。
+    #[save(2)]
     reading: Reading,
 }
 
@@ -332,13 +335,16 @@ pub(super) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static 
 }
 
 /// GIF を読み進めた所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Scanned {
     /// 番目 (1 から) の絵の見出しまで。
-    Upto(usize),
+    #[save(1)]
+    Upto(#[save(1)] usize),
     /// 無い絵を探して終わりまで。次に探すか数えるときは、終わりの絵の後から読み直す。
+    #[save(2)]
     Missed,
     /// 終わりまで。もう読まない。
+    #[save(3)]
     Whole,
 }
 

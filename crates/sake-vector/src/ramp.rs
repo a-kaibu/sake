@@ -3,6 +3,7 @@
 //! 色の並びを 0 から 1 の整った並びに直し、線の長さから決めた 2 の冪の数の色の表にして、隣の二色を 256 段の重みで混ぜる
 //! (guest/d2dpaint.golden の gradient の行の全ての画素で確かめた)。
 
+use sake_save::Save;
 use super::blend::{byte, faded, part, scaled, share};
 use super::brush::Look;
 use super::color::{Route, converted};
@@ -48,34 +49,45 @@ pub struct Stop {
 }
 
 /// 画素から表の位置への歩き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Path {
     /// どこでも表の初めの色。
+    #[save(1)]
     Still,
     /// 横だけに変わる。
-    Across(Walk),
+    #[save(2)]
+    Across(#[save(1)] Walk),
     /// 縦だけに変わる: 初めの行と、行ごとの 24.8 の位置。
-    Down(u32, Vec<i32>),
+    #[save(3)]
+    Down(#[save(1)] u32, #[save(2)] Vec<i32>),
     /// 画素ごとに計算する: 横の係数、縦の係数、原点の値。
-    Slope([Real; 3]),
+    #[save(4)]
+    Slope(#[save(1)] [Real; 3]),
     /// 画素ごとに、進みの積を丸めずに計算する: 横と縦の係数、原点の値。
-    Joined([Real; 3]),
+    #[save(5)]
+    Joined(#[save(1)] [Real; 3]),
 }
 
 /// 線形グラデーション。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Ramp {
     /// 色の表。
+    #[save(1)]
     texels: Vec<Pixel>,
     /// 色の表の色の数。
+    #[save(2)]
     length: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
+    #[save(3)]
     extend: u32,
     /// 濃さ。
+    #[save(4)]
     opacity: Real,
     /// 縁が横と縦の向きの長方形に塗るか。そうでなければ、重みと混ぜた色の端数を切り捨てる。
+    #[save(5)]
     upright: bool,
     /// 歩き。
+    #[save(6)]
     path: Path,
 }
 

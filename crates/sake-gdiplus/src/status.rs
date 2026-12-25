@@ -1,39 +1,55 @@
 //! GDI+ の関数の戻り値 (`Status`)。
 
+use sake_save::Save;
 use sake::win::Reply;
 
 /// GDI+ の関数の戻り値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Status {
     /// Ok。
+    #[save(1)]
     Ok,
     /// GenericError。
+    #[save(2)]
     GenericError,
     /// InvalidParameter。
+    #[save(3)]
     InvalidParameter,
     /// OutOfMemory。
+    #[save(4)]
     OutOfMemory,
     /// ObjectBusy。
+    #[save(5)]
     ObjectBusy,
     /// InsufficientBuffer。
+    #[save(6)]
     InsufficientBuffer,
     /// NotImplemented。
+    #[save(7)]
     NotImplemented,
     /// Win32Error。
+    #[save(8)]
     Win32Error,
     /// WrongState。
+    #[save(9)]
     WrongState,
     /// FileNotFound。
+    #[save(10)]
     FileNotFound,
     /// ValueOverflow。
+    #[save(11)]
     ValueOverflow,
     /// FontFamilyNotFound。
+    #[save(12)]
     FontFamilyNotFound,
     /// NotTrueTypeFont。
+    #[save(13)]
     NotTrueTypeFont,
     /// UnsupportedGdiplusVersion。
+    #[save(14)]
     UnsupportedVersion,
     /// GdiplusNotInitialized。
+    #[save(15)]
     NotInitialized,
 }
 

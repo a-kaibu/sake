@@ -4,6 +4,7 @@
 //! 32 ビットで回り込み、標本は 16 ビットに収める。頭が壊れた (表に無い番号の) ブロックは [`None`]。
 //! 圧縮は、復号と同じ状態を進めながら、標本に近い差分を選ぶ。
 
+use sake_save::Save;
 use super::pcm::Channels;
 
 #[cfg(kani)]
@@ -27,11 +28,13 @@ const QUICK_PAIR: u8 = 1;
 const QUICK_DELTA: i16 = 128;
 
 /// Microsoft ADPCM の圧縮の、ブロックの頭の選び方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Care {
     /// 決まった係数と歩幅を使う (実時間)。
+    #[save(1)]
     Quick,
     /// 全ての係数で圧縮して、最も誤差の小さいものを選ぶ (ACM_STREAMOPENF_NONREALTIME)。
+    #[save(2)]
     Best,
 }
 
@@ -335,11 +338,13 @@ pub(super) fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
 }
 
 /// 圧縮がブロックを越えて持ち続ける、チャンネルごとの IMA ADPCM の歩幅の番号。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Strides {
     /// 左 (一つのチャンネルのときも)。
+    #[save(1)]
     left: u8,
     /// 右。
+    #[save(2)]
     right: u8,
 }
 

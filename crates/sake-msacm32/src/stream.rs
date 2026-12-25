@@ -87,17 +87,22 @@ impl Buffers {
 }
 
 /// 開いている流れ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Stream {
     /// 変換する駆動部。
+    #[save(1)]
     place: Place,
     /// 変換。
+    #[save(2)]
     conversion: Conversion,
     /// Microsoft ADPCM への圧縮の選び方。
+    #[save(3)]
     care: Care,
     /// IMA ADPCM への圧縮が持ち続ける歩幅の番号。
+    #[save(4)]
     strides: Strides,
     /// 用意した頭の番地から、そのときの番地と大きさへ。
+    #[save(5)]
     prepared: BTreeMap<u32, Buffers>,
 }
 

@@ -1,17 +1,24 @@
 //! glGetError の値。
 
+use sake_save::Save;
+
 /// 呼び出しの誤り。文脈は、前の glGetError から後の最初の一つだけを覚える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum GlError {
     /// GL_INVALID_ENUM。
+    #[save(1)]
     InvalidEnum,
     /// GL_INVALID_VALUE。
+    #[save(2)]
     InvalidValue,
     /// GL_INVALID_OPERATION。
+    #[save(3)]
     InvalidOperation,
     /// GL_STACK_OVERFLOW。
+    #[save(4)]
     StackOverflow,
     /// GL_STACK_UNDERFLOW。
+    #[save(5)]
     StackUnderflow,
 }
 

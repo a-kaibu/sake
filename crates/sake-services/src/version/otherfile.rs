@@ -33,10 +33,11 @@ pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 #[flux_rs::spec(fn(&mut Ctx<Version>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let read = ctx.dll_mut().reads.remove(&io).ok_or(state("登録の無い版の情報の読み込み"))?;
+    let api = read.api.name;
     let expected = ctx.core().files.length(file).ok_or(state("版の情報を読んでいるファイルが表に無い"))?;
-    let Some(bytes) = sake::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };
-    let info = info_of(read.api, bytes)?;
-    let answered = answer(ctx, read.api, info, read.query)?;
+    let Some(bytes) = sake::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(api, VersionCase::UnopenableFile)) };
+    let info = info_of(api, bytes)?;
+    let answered = answer(ctx, api, info, read.query)?;
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
     Ok(answered)

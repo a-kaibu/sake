@@ -19,17 +19,22 @@ mod needs;
 mod sheet;
 
 /// comctl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Comctl32 {
     /// 画像の並び (ハンドルごと)。
+    #[save(1)]
     lists: std::collections::BTreeMap<u32, imagelist::List>,
     /// 画像の並びを流れから読んだことがあるか (初めて読んだときだけ最後のエラーが 0 になる)。
+    #[save(2)]
     listed: bool,
     /// 作ったプロパティシートのページ (ハンドルごと)。
+    #[save(3)]
     pages: std::collections::BTreeMap<u32, sheet::SheetPage>,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
+    #[save(4)]
     flat: std::collections::BTreeMap<sake::win::args::Hwnd, flat::Flat>,
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
+    #[save(5)]
     bench: (i32, i32),
 }
 

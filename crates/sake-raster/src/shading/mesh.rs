@@ -7,6 +7,7 @@
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
 //! - 頂点の値は 1/w を掛けて平面にし、画素ごとに 1/w の平面で割る。
 
+use sake_save::Save;
 use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
 use crate::single::{narrow, nearest_f32, trunc_i32};
@@ -15,24 +16,30 @@ use crate::single::{narrow, nearest_f32, trunc_i32};
 const GRID: i64 = 256;
 
 /// 描く範囲 (D3D11_VIEWPORT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Viewport {
     /// 左上。
+    #[save(1)]
     pub corner: [f32; 2],
     /// 幅と高さ。
+    #[save(2)]
     pub size: [f32; 2],
     /// 手前と奥の深さ。
+    #[save(3)]
     pub depths: [f32; 2],
 }
 
 /// 塗らない三角形の向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Cull {
     /// 両方塗る。
+    #[save(1)]
     None,
     /// 面の上で時計回りの三角形。
+    #[save(2)]
     Clockwise,
     /// 面の上で反時計回りの三角形。
+    #[save(3)]
     Counter,
 }
 

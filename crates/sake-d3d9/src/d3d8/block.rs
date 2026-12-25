@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 塊の番号は 1 からの空いている最も小さい数。記録中は据えた値が装置に効かず、記録・適用・取り直し・作成は
 //! D3DERR_INVALIDCALL。記録した塊は触った状態だけを、種類で作った塊は種類の覆う状態だけを戻す。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, StateBlockNumber, ValueType};
 use std::collections::BTreeMap;
@@ -18,20 +19,24 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 
 /// 塊の覆う状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Scope {
     /// 種類 (D3DSTATEBLOCKTYPE) の覆う状態。
-    Kind(u32),
+    #[save(1)]
+    Kind(#[save(1)] u32),
     /// 記録中に触った状態。
+    #[save(2)]
     Recorded,
 }
 
 /// 一つの塊。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Block {
     /// 覆う状態。
+    #[save(1)]
     scope: Scope,
     /// 覚えた値。
+    #[save(2)]
     pub(super) values: Values,
 }
 

@@ -10,6 +10,7 @@ mod query;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use std::rc::Rc;
 
 pub use self::query::{Answer, Found, Miss, Place};
@@ -17,47 +18,67 @@ pub use self::query::{Answer, Found, Miss, Place};
 use super::{Container, Fault};
 
 /// 塊の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// PNG の sRGB。
+    #[save(1)]
     Srgb,
     /// PNG の gAMA。
+    #[save(2)]
     Gama,
     /// PNG の cHRM。
+    #[save(3)]
     Chrm,
     /// PNG の tEXt。
+    #[save(4)]
     Text,
     /// PNG の bKGD。
+    #[save(5)]
     Bkgd,
     /// PNG の tIME。
+    #[save(6)]
     Time,
     /// PNG の iTXt。
+    #[save(7)]
     Itxt,
     /// PNG の hIST。
+    #[save(8)]
     Hist,
     /// PNG の iCCP。
+    #[save(9)]
     Iccp,
     /// iTXt の中の、空の XMP。
+    #[save(10)]
     Xmp,
     /// 中身を読まない塊。
+    #[save(11)]
     Unknown,
     /// JPEG の JFIF の見出し。
+    #[save(12)]
     App0,
     /// JPEG の注釈。
+    #[save(13)]
     Com,
     /// JPEG の 1 番の量子化の表。
+    #[save(14)]
     Chrominance,
     /// JPEG の 0 番の量子化の表。
+    #[save(15)]
     Luminance,
     /// GIF の画面の見出し。
+    #[save(16)]
     Screen,
     /// GIF の応用の拡張。
+    #[save(17)]
     Application,
     /// GIF の注釈の拡張。
+    #[save(18)]
     Comment,
     /// GIF の絵の見出し。
+    #[save(19)]
     Image,
     /// GIF の絵の扱いの拡張。
+    #[save(20)]
     Control,
 }
 
@@ -152,84 +173,110 @@ impl Kind {
 }
 
 /// 塊の中の値の名前。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Name {
     /// 決まった言葉。
-    Word(&'static str),
+    #[save(1)]
+    Word(#[save(1)] String),
     /// ファイルに書かれた、ANSI の文字列。
-    Text(Vec<u8>),
+    #[save(2)]
+    Text(#[save(1)] Vec<u8>),
     /// 番号。
-    Number(u16),
+    #[save(3)]
+    Number(#[save(1)] u16),
     /// 名前が無い。
+    #[save(4)]
     Nothing,
 }
 
 /// 値。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Value {
     /// 値が無い (VT_EMPTY)。
+    #[save(1)]
     Empty,
     /// 真偽 (VT_BOOL)。
-    Flag(bool),
+    #[save(2)]
+    Flag(#[save(1)] bool),
     /// 8 ビットの数 (VT_UI1)。
-    Byte(u8),
+    #[save(3)]
+    Byte(#[save(1)] u8),
     /// 16 ビットの数 (VT_UI2)。
-    Short(u16),
+    #[save(4)]
+    Short(#[save(1)] u16),
     /// 32 ビットの数 (VT_UI4)。
-    Long(u32),
+    #[save(5)]
+    Long(#[save(1)] u32),
     /// 8 ビットの数の並び (VT_VECTOR | VT_UI1)。
-    Bytes(Vec<u8>),
+    #[save(6)]
+    Bytes(#[save(1)] Vec<u8>),
     /// 16 ビットの数の並び (VT_VECTOR | VT_UI2)。
-    Shorts(Vec<u16>),
+    #[save(7)]
+    Shorts(#[save(1)] Vec<u16>),
     /// 中身を決めないバイト列 (VT_BLOB)。
-    Blob(Vec<u8>),
+    #[save(8)]
+    Blob(#[save(1)] Vec<u8>),
     /// ANSI の文字列 (VT_LPSTR)。
-    Text(Vec<u8>),
+    #[save(9)]
+    Text(#[save(1)] Vec<u8>),
     /// UTF-16 の文字列 (VT_LPWSTR)。
-    Wide(Vec<u16>),
+    #[save(10)]
+    Wide(#[save(1)] Vec<u16>),
     /// 入れ子の塊 (VT_UNKNOWN)。
-    Block(Rc<Block>),
+    #[save(11)]
+    Block(#[save(1)] Rc<Block>),
 }
 
 /// 名前の付いた値。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Item {
     /// 名前。
+    #[save(1)]
     pub name: Name,
     /// 値。
+    #[save(2)]
     pub value: Value,
 }
 
 /// 塊。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Block {
     /// 種類。
+    #[save(1)]
     pub kind: Kind,
     /// 値。
+    #[save(2)]
     pub items: Vec<Item>,
     /// 名前の終わりの無い tEXt。値を並べると、初めに一度だけ失敗する。
+    #[save(3)]
     pub broken: bool,
 }
 
 /// ファイルに並ぶ塊の一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Entry {
     /// 読めた塊。
-    Block(Rc<Block>),
+    #[save(1)]
+    Block(#[save(1)] Rc<Block>),
     /// 読めない塊。ここより先へは進めない。
-    Broken(Fault),
+    #[save(2)]
+    Broken(#[save(1)] Fault),
     /// Windows の読み方を測っていない塊。
+    #[save(3)]
     Unmeasured,
 }
 
 /// ファイル全体か一つの絵の、塊の並び。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Meta {
     /// 入れ物。
+    #[save(1)]
     pub container: Container,
     /// 塊。
+    #[save(2)]
     pub entries: Vec<Entry>,
     /// 塊を初めて探すと、ファイルを読み進める入れ物なら、読み終える位置。
+    #[save(3)]
     pub end: Option<u64>,
 }
 
@@ -263,7 +310,7 @@ impl Meta {
 ///
 /// 篩型で絞らない: 名前と値はどれでも (持つだけ)
 fn block(kind: Kind, items: Vec<(&'static str, Value)>) -> Entry {
-    let items = items.into_iter().map(|(name, value)| Item { name: Name::Word(name), value }).collect();
+    let items = items.into_iter().map(|(name, value)| Item { name: Name::Word(name.to_owned()), value }).collect();
     Entry::Block(Rc::new(Block { kind, items, broken: false }))
 }
 

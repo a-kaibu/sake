@@ -4,6 +4,7 @@
 //! ブラシやビットマップで描くと D2DERR_WRONG_RESOURCE_DOMAIN になる。参照の数 (guest/d2dtarget.golden と d2dbrush.golden の
 //! factory.refs) は、描画先が工場を二つ、装置が工場を一つ持つとしたものと同じ。
 
+use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::device::Device;
@@ -34,41 +35,55 @@ const INVALID_WINDOW: u32 = 0x8007_0578;
 const CHILD_OPTIONS: u32 = 1;
 
 /// 描く先。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Place {
     /// ウィンドウ。
+    #[save(1)]
     Window {
         /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        #[save(1)]
         kind: u32,
         /// ウィンドウの番号。
+        #[save(2)]
         hwnd: u32,
         /// 大きさを変えるのに失敗して、描いた物を見せられないか。
+        #[save(3)]
         lost: bool,
         /// 描いた画素。誤りの無い EndDraw がウィンドウへ見せる。
+        #[save(4)]
         image: Image,
     },
     /// ビットマップのポインタ。
-    Bitmap(u32),
+    #[save(2)]
+    Bitmap(#[save(1)] u32),
 }
 
 /// 描画先。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Target {
     /// 作った工場のポインタ。
+    #[save(1)]
     pub(super) factory: u32,
     /// 描く先。
+    #[save(2)]
     pub(super) place: Place,
     /// 描く画素の幅と高さ。
+    #[save(3)]
     pub(super) pixels: [u32; 2],
     /// 描く画素の形式。
+    #[save(4)]
     pub(super) format: Format,
     /// 横と縦の一インチの点の数。
+    #[save(5)]
     pub(super) dots: [Real; 2],
     /// 変換と滑らかさと印。
+    #[save(6)]
     pub(super) state: State,
     /// 描く一枚の状態。
+    #[save(7)]
     pub(super) scene: Scene,
     /// まだ画素にしていない命令。
+    #[save(8)]
     pub(super) queue: Queue,
 }
 

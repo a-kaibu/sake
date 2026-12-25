@@ -5,6 +5,8 @@
 //! モニターの設定、字の設計の寸法、書体の表 (guest/dwfirstface.golden・dwfirsttable.golden)。
 //! 形式の準備は投げる仕組みを、モニターの準備は描画の設定を、書体の表の準備は設計の寸法の準備を済ませる。
 
+use sake_save::Save;
+
 /// 準備の要る仕事。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Work {
@@ -27,23 +29,31 @@ pub(super) enum Work {
 }
 
 /// 済ませた準備。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct First {
     /// 投げる仕組み。
+    #[save(1)]
     throw: bool,
     /// 形式。
+    #[save(2)]
     format: bool,
     /// 描画の設定。
+    #[save(3)]
     params: bool,
     /// モニターの設定。
+    #[save(4)]
     monitor: bool,
     /// 字の設計の寸法。
+    #[save(5)]
     design: bool,
     /// 書体の表。
+    #[save(6)]
     table: bool,
     /// 代わりの書体。
+    #[save(7)]
     fallback: bool,
     /// 外字の書体。
+    #[save(8)]
     private: bool,
 }
 

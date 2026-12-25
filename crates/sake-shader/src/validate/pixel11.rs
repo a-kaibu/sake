@@ -3,6 +3,7 @@
 //! 合うと言うのは DirectX 9 SDK の ps_1_1 の決まりを全て満たす列だけ (Windows 実機 guest/d3d9shade.golden で三つを作った)。
 //! 誤りは guest/d3d9rule.golden で測ったもの。
 
+use sake_save::Save;
 use super::registers::{plural, starred};
 use super::{DEF, Fault, Step};
 
@@ -38,17 +39,22 @@ pub enum Read {
 }
 
 /// 検査している ps_1_1 のシェーダー。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Pixel11 {
     /// r0 と r1 の書いた成分 (r0 が下の 4 ビット)。
+    #[save(1)]
     pub temps: u32,
     /// 標本した t0 から t3 の集まり。
+    #[save(2)]
     pub sampled: u32,
     /// 使った算術の命令の数。
+    #[save(3)]
     pub arithmetic: u32,
     /// def の決めた定数の集まり。
+    #[save(4)]
     pub constants: u32,
     /// 誤った tex を、標本したことにするか測っていないか。
+    #[save(5)]
     pub doubtful: bool,
 }
 

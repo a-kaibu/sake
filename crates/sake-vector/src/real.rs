@@ -4,6 +4,7 @@
 //! ビットのままの型 [`Real`] に包み、NaN になった答えを SSE の規則で決め直す。NaN でない答えは IEEE で一つに決まる。
 //! 数はこの型でだけ計算する (`f32` のまま四則をしない) ことで、どのホストでも Windows と同じビットになる。
 
+use sake_save::Save;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use sake_cpu::alu::low32;
@@ -11,7 +12,8 @@ use sake_cpu::f80::{F80, Function, Rounding, Trig};
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 
 /// 単精度の数のビット列。`==` はビットの一致 (数としての一致は [`Real::equals`])。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Real(u32);
 
 /// SSE の不定値 (無効な演算の答え)。

@@ -3,16 +3,20 @@
 //! 1.3 ([`super::xinput1_3`]) と 9.1.0 ([`super::xinput9_1_0`]) の関数も、ここの状態と、つないだコントローラが無いときの決まり
 //! ([`pads`]) を使う。返す値は Windows 実機の出力 (guest/xinput.golden・guest/xinputoff.golden) で確かめる。
 
+use sake_save::Save;
+
 pub mod api;
 pub(crate) mod pads;
 
 
 /// XInput の三つの版の状態。止めるのは版 (DLL) ごと。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Xinput {
     /// xinput1_3.dll の `XInputEnable`。
+    #[save(1)]
     pub(crate) v1_3: pads::Reports,
     /// xinput1_4.dll の `XInputEnable`。
+    #[save(2)]
     pub(crate) v1_4: pads::Reports,
 }
 

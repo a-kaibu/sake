@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、GetVertexDeclaration はその宣言を見せる参照 0 のオブジェクトから渡す。0 の
 //! SetFVF は、最後に据えたのが宣言 (NULL も) なら何も変えず、他は要素の無い宣言を据える ([`Layout`])。NULL の SetVertexDeclaration は宣言も形も無くす。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
@@ -22,11 +23,13 @@ use sake::win::state;
 const MOST_ELEMENTS: usize = 64;
 
 /// IDirect3DVertexDeclaration9 の状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Declaration {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// 要素 (終わりを含まない)。
+    #[save(2)]
     pub(super) elements: Vec<Element>,
 }
 

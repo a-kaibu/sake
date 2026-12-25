@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden): 窓の装置は裏の面の大きさ 0 を描く窓のクライアント領域、形式 0 を今の表示の形式、数 0 を 1 とし、
 //! 決めた値を D3DPRESENT_PARAMETERS に書き戻す。D3DCAPS9 は振る舞いの旗で変わる ([`super::adapter::device_caps`])。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
@@ -37,29 +38,40 @@ pub(super) const TARGETS: u32 = 4;
 pub(super) const ONE: u32 = 0x3F80_0000;
 
 /// IDirect3DDevice9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Device {
     /// 作った IDirect3D9 のオブジェクト。
+    #[save(1)]
     pub(super) factory: u32,
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター、装置の種類、窓、振る舞いの旗)。
+    #[save(2)]
     creation: [u32; 4],
     /// 0 番のスワップチェーンのオブジェクト。
+    #[save(3)]
     pub(super) chain: u32,
     /// 据えた深度の面のオブジェクト。
+    #[save(4)]
     pub(super) depth: Option<u32>,
     /// 描く先の面のオブジェクト。
+    #[save(5)]
     pub(super) target: u32,
     /// D3DCLIPSTATUS9。
+    #[save(6)]
     pub(super) clip_status: [u32; 2],
     /// 据えたパレットの色 (番号から)。
+    #[save(7)]
     pub(super) palettes: BTreeMap<u32, Box<[u32; 256]>>,
     /// D3DGAMMARAMP。
+    #[save(8)]
     pub(super) gamma: Box<[u32]>,
     /// SetFVF の形ごとの、同じ並びの宣言のオブジェクト。
+    #[save(9)]
     pub(super) implied: BTreeMap<u32, u32>,
     /// 開いている、隠れた面を数えるクエリのオブジェクトと、開いてから描いた画素の数。
+    #[save(10)]
     pub(super) counting: BTreeMap<u32, u64>,
     /// 描画の状態と据えた資源と場面。
+    #[save(11)]
     pub(super) state: State,
 }
 

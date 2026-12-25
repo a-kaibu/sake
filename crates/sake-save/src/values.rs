@@ -280,6 +280,19 @@ impl<K: Save + Ord, V: Save> Save for BTreeMap<K, V> {
     }
 }
 
+/// 範囲は、初めと終わりの二つ組で書く。
+impl<T: Save> Save for core::ops::Range<T> {
+    fn save(&self, out: &mut Writer) {
+        out.field(1, &self.start);
+        out.field(2, &self.end);
+    }
+
+    fn load(input: Input<'_>) -> Result<core::ops::Range<T>, LoadError> {
+        let (start, end) = <(T, T)>::load(input)?;
+        Ok(start..end)
+    }
+}
+
 /// 組。前から 1 番、2 番の欄にする。
 macro_rules! tuples {
     ($(($($type:ident $bind:ident $number:literal),+);)*) => {$(

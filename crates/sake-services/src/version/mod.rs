@@ -5,6 +5,8 @@ mod fileversion;
 mod needs;
 mod otherfile;
 
+use sake_save::Save;
+use sake::win::api::Api;
 use sake::win::ctx::DllState as _;
 use sake::win::leaf::{Reads, enter};
 use sake::win::state;
@@ -12,18 +14,21 @@ use sake::win::state;
 use crate::shell32::Shell32;
 
 /// 読み込み中のファイルの版の情報の問い合わせ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct VersionRead {
-    /// 関数の名前。
-    api: &'static str,
+    /// 呼ばれた関数。
+    #[save(1)]
+    api: &'static Api,
     /// 問い合わせ。
+    #[save(2)]
     query: fileversion::Query,
 }
 
 /// version の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Version {
     /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと)。
+    #[save(1)]
     reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
 }
 

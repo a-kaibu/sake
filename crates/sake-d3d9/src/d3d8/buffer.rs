@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): Lock は範囲も旗も重ねた Lock も確かめず、いつも先頭から `offset` バイト先の番地を書く。
 //! Unlock はいつも D3D_OK。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
 use super::image::{POOL_MANAGED, POOL_SYSTEMMEM, put_words};
 use super::object::{Kind, new_object};
@@ -24,17 +25,22 @@ const INDEX32: u32 = 102;
 const USAGES: u32 = 0x3F8;
 
 /// 頂点か番号のバッファの状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Buffer {
     /// 使い道 (D3DUSAGE_*)。
+    #[save(1)]
     pub(super) usage: u32,
     /// 置き場所 (D3DPOOL)。
+    #[save(2)]
     pub(super) pool: u32,
     /// バイト数。
+    #[save(3)]
     pub(super) length: u32,
     /// 頂点の形 (D3DFVF_*) か、番号の形式 (D3DFORMAT)。
+    #[save(4)]
     pub(super) form: u32,
     /// 中身の先頭。
+    #[save(5)]
     pub(super) base: Va,
 }
 

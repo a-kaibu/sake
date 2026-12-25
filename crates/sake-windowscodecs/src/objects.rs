@@ -6,6 +6,7 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
+use sake_save::Save;
 use sake_image::{Container, Format, Palette, Size};
 
 use super::bitmap::{self, Bitmap, Lock};
@@ -66,75 +67,106 @@ const IID_TURNER: [u8; 16] = guid(0x5009_834F, 0x2D6A, 0x41CE, [0x9E, 0x1B, 0x17
 const IID_WICSTREAM: [u8; 16] = guid(0x135F_F860, 0x22B7, 0x4DDF, [0xB0, 0xF6, 0x21, 0x8F, 0x4F, 0x29, 0x9A, 0x43]);
 
 /// WIC の物のポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Face {
     /// IWICImagingFactory。
+    #[save(1)]
     Factory,
     /// IWICImagingFactory2。
+    #[save(2)]
     Factory2,
     /// 工場でない物の IUnknown。
+    #[save(3)]
     Unknown,
     /// IWICPalette。
+    #[save(4)]
     Palette,
     /// IWICBitmap。
+    #[save(5)]
     Bitmap,
     /// IWICBitmapLock。
+    #[save(6)]
     Lock,
     /// IWICFormatConverter。
+    #[save(7)]
     Converter,
     /// IWICBitmapClipper。
+    #[save(8)]
     Clipper,
     /// IWICBitmapFlipRotator。
+    #[save(9)]
     Turner,
     /// IWICBitmapScaler。
+    #[save(10)]
     Scaler,
     /// IWICStream (ISequentialStream・IStream も同じポインタ)。
+    #[save(11)]
     Stream,
     /// IWICBitmapDecoder。
+    #[save(12)]
     Decoder,
     /// デコーダーの、番目の絵の IWICBitmapFrameDecode (IWICBitmapSource も同じポインタ)。
-    Frame(u32),
+    #[save(13)]
+    Frame(#[save(1)] u32),
     /// デコーダーの、番目の絵の IUnknown。
-    FrameUnknown(u32),
+    #[save(14)]
+    FrameUnknown(#[save(1)] u32),
     /// IWICMetadataQueryReader。
+    #[save(15)]
     Reader,
     /// メタデータの名前の IEnumString。
+    #[save(16)]
     Names,
     /// IWICComponentInfo。
+    #[save(17)]
     Info,
     /// 画素の形式の IWICPixelFormatInfo と IWICPixelFormatInfo2。
+    #[save(18)]
     FormatInfo,
 }
 
 /// WIC の物の種類と状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Object {
     /// 工場。
+    #[save(1)]
     Factory,
     /// パレット。
-    Palette(Palette),
+    #[save(2)]
+    Palette(#[save(1)] Palette),
     /// ビットマップ。
-    Bitmap(Bitmap),
+    #[save(3)]
+    Bitmap(#[save(1)] Bitmap),
     /// ビットマップの据え付け。
-    Lock(Lock),
+    #[save(4)]
+    Lock(#[save(1)] Lock),
     /// 画素の形式の変換器。
-    Converter(Converter),
+    #[save(5)]
+    Converter(#[save(1)] Converter),
     /// 切り抜き。
-    Clipper(Option<Clipper>),
+    #[save(6)]
+    Clipper(#[save(1)] Option<Clipper>),
     /// 向きの変換。
-    Turner(Turning),
+    #[save(7)]
+    Turner(#[save(1)] Turning),
     /// 大きさの変換。
-    Scaler(State),
+    #[save(8)]
+    Scaler(#[save(1)] State),
     /// 流れ (番号)。
-    Stream(u32),
+    #[save(9)]
+    Stream(#[save(1)] u32),
     /// 絵のファイルのデコーダーと、その絵。
-    Decoder(Box<Decoding>),
+    #[save(10)]
+    Decoder(#[save(1)] Box<Decoding>),
     /// メタデータの読み手。
-    Reader(MetaReader),
+    #[save(11)]
+    Reader(#[save(1)] MetaReader),
     /// メタデータの名前の並び。
-    Names(Listing),
+    #[save(12)]
+    Names(#[save(1)] Listing),
     /// 画素の形式の情報。
-    Info(&'static Info),
+    #[save(13)]
+    Info(#[save(1)] &'static Info),
 }
 
 impl Object {

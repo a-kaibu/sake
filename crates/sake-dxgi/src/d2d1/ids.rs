@@ -3,6 +3,7 @@
 //! 全て Windows 実機 (guest/d2dfact.golden と、guest/d2dtarget.golden・d2dbrush.golden・d2dbitmap.golden・d2ddevice.golden の <オブジェクト>.<インターフェイス> の行) で測った。答えるインターフェイスのポインタは、
 //! 工場の ID2D1Multithread と、描画先の ID2D1DeviceContext・ID2D1GdiInteropRenderTarget の他は、オブジェクトに一つだけ。
 
+use sake_save::Save;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ole32::com::{IID_IUNKNOWN, guid};
 
@@ -182,15 +183,19 @@ impl Class {
 }
 
 /// オブジェクトのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) enum Face {
     /// 作ったときのポインタ。
+    #[save(1)]
     Main,
     /// 工場の ID2D1Multithread。
+    #[save(2)]
     Multithread,
     /// 描画先の ID2D1DeviceContext。
+    #[save(3)]
     Context,
     /// 描画先の ID2D1GdiInteropRenderTarget。
+    #[save(4)]
     Interop,
 }
 

@@ -1,5 +1,6 @@
 //! Direct3D 9 のオブジェクトの種類と、番地から引くこと。参照の数は [`counts`]。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use super::D3d9;
@@ -31,53 +32,70 @@ pub(super) mod counts;
 mod proofs;
 
 /// SetPrivateData で持たせたもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Private {
     /// バイトの写し。
-    Bytes(Vec<u8>),
+    #[save(1)]
+    Bytes(#[save(1)] Vec<u8>),
     /// 参照を一つ持つ Direct3D 9 のオブジェクト (D3DSPD_IUNKNOWN)。
-    Object(u32),
+    #[save(2)]
+    Object(#[save(1)] u32),
 }
 
 /// 一つのオブジェクト。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Object {
     /// 見せる参照の数。
+    #[save(1)]
     refs: u32,
     /// 参照の数に現れない留めの数。
+    #[save(2)]
     pins: u32,
     /// 持たせたデータ。
+    #[save(3)]
     pub(super) private: BTreeMap<Guid, Private>,
     /// 優先の度合い (SetPriority)。
+    #[save(4)]
     pub(super) priority: u32,
     /// 種類と状態。
+    #[save(5)]
     kind: Kind,
 }
 
 /// 面の持ち主と中身。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Surface {
     /// テクスチャ `texture` の `level` 段 (中身はテクスチャが持つ)。
+    #[save(1)]
     Level {
         /// テクスチャのオブジェクト。
+        #[save(1)]
         texture: u32,
         /// 段の番号。
+        #[save(2)]
         level: usize,
     },
     /// 装置かスワップチェーンと共に作られた面 (裏の面と自動の深度の面)。
+    #[save(2)]
     Back {
         /// 裏の面なら、消えていないスワップチェーン。
+        #[save(1)]
         chain: Option<u32>,
         /// 装置のオブジェクト。
+        #[save(2)]
         device: u32,
         /// 中身。
+        #[save(3)]
         image: Image,
     },
     /// ゲストが作った面。
+    #[save(3)]
     Own {
         /// 装置のオブジェクト。
+        #[save(1)]
         device: u32,
         /// 中身。
+        #[save(2)]
         image: Image,
     },
 }
@@ -98,49 +116,67 @@ pub(super) enum Class {
 }
 
 /// IDirect3DVertexBuffer9 か IDirect3DIndexBuffer9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Buffer {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// バイト数。
+    #[save(2)]
     pub(super) length: u32,
     /// 使い道 (D3DUSAGE_*)。
+    #[save(3)]
     pub(super) usage: u32,
     /// 頂点の形 (D3DFVF) かインデックスの形式 (D3DFORMAT)。
+    #[save(4)]
     pub(super) form: u32,
     /// 置き場所 (D3DPOOL)。
+    #[save(5)]
     pub(super) pool: u32,
     /// 中身の先頭。
+    #[save(6)]
     pub(super) base: Va,
 }
 
 /// オブジェクトの種類。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Kind {
     /// IDirect3D9。
+    #[save(1)]
     Factory,
     /// IDirect3DDevice9。
-    Device(Box<Device>),
+    #[save(2)]
+    Device(#[save(1)] Box<Device>),
     /// IDirect3DSurface9。
-    Surface(Surface),
+    #[save(3)]
+    Surface(#[save(1)] Surface),
     /// IDirect3DTexture9。
-    Texture(Texture),
+    #[save(4)]
+    Texture(#[save(1)] Texture),
     /// IDirect3DVertexBuffer9。
-    VertexBuffer(Buffer),
+    #[save(5)]
+    VertexBuffer(#[save(1)] Buffer),
     /// IDirect3DIndexBuffer9。
-    IndexBuffer(Buffer),
+    #[save(6)]
+    IndexBuffer(#[save(1)] Buffer),
     /// IDirect3DVertexDeclaration9。
-    Declaration(Declaration),
+    #[save(7)]
+    Declaration(#[save(1)] Declaration),
     /// IDirect3DVertexShader9 か IDirect3DPixelShader9。
-    Shader(Shader),
+    #[save(8)]
+    Shader(#[save(1)] Shader),
     /// IDirect3DShaderValidator9。
-    Validator(Box<Validator>),
+    #[save(9)]
+    Validator(#[save(1)] Box<Validator>),
     /// IDirect3DStateBlock9。
-    StateBlock(Block),
+    #[save(10)]
+    StateBlock(#[save(1)] Block),
     /// IDirect3DSwapChain9。
-    SwapChain(Chain),
+    #[save(11)]
+    SwapChain(#[save(1)] Chain),
     /// IDirect3DQuery9。
-    Query(Query),
+    #[save(12)]
+    Query(#[save(1)] Query),
 }
 
 /// COM のインターフェイス。

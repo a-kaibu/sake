@@ -3,6 +3,7 @@
 //! 縁は 1/256 画素に丸めてから、滑らかに描くときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中が中にあるかで決まる
 //! (guest/d2dpaint.golden の fill.*・transform.*・dots.* の行)。
 
+use sake_save::Save;
 use super::form::DPI;
 use super::image::Area;
 use sake_raster::division::{ceil_div, floor_div};
@@ -78,11 +79,13 @@ pub fn raised(value: Real) -> i32 {
 }
 
 /// 覆う割合を持つ長方形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cover {
     /// 左、上、右、下の、中にある最初の点と、後の最初の点の番号。
+    #[save(1)]
     edges: [i32; 4],
     /// 一方の向きの一画素の点の数。
+    #[save(2)]
     samples: i32,
 }
 

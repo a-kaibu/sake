@@ -222,11 +222,13 @@ impl DrawVersion {
 
 /// DirectDraw を作った関数。実機は、どちらで作ったかで Direct3D のインターフェイスと面のテクスチャのインターフェイスが違う
 /// (guest/ddshare.golden・guest/ddfaces.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Maker {
     /// DirectDrawCreate。Direct3D は IDirect3D・2・3 で、IDirect3D7 は無い。
+    #[save(1)]
     Old,
     /// DirectDrawCreateEx。Direct3D は IDirect3D7 だけ。
+    #[save(2)]
     Ex,
 }
 
@@ -246,15 +248,19 @@ impl Maker {
 }
 
 /// IDirect3D の版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Direct3dVersion {
     /// IDirect3D。
+    #[save(1)]
     First,
     /// IDirect3D2。
+    #[save(2)]
     Second,
     /// IDirect3D3。
+    #[save(3)]
     Third,
     /// IDirect3D7。
+    #[save(4)]
     Seventh,
 }
 
@@ -290,11 +296,13 @@ impl Direct3dVersion {
 }
 
 /// 面から得る Direct3D のテクスチャの版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum TextureVersion {
     /// IDirect3DTexture。
+    #[save(1)]
     First,
     /// IDirect3DTexture2。
+    #[save(2)]
     Second,
 }
 
@@ -329,7 +337,8 @@ impl TextureVersion {
 const OTHERS: usize = 4;
 
 /// 版ごとに一度だけ作ったインターフェイスの番地。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
+#[save(transparent)]
 pub(crate) struct Known<V>([Option<(V, u32)>; OTHERS]);
 
 impl<V: Copy + PartialEq> Known<V> {
@@ -378,9 +387,11 @@ impl<V: Copy + PartialEq> Known<V> {
 }
 
 /// 一つの本体の、版ごとのインターフェイスの番地。作った版は本体の番地そのもの。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Faces<V> {
+    #[save(1)]
     made: V,
+    #[save(2)]
     others: Known<V>,
 }
 

@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -46,11 +47,13 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const HEAD: u32 = 8;
 
 /// ブロックの持ち主のプロセス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Owner {
     /// 自分のプロセス。
+    #[save(1)]
     Here,
     /// プロセス 0 (無いプロセス)。
+    #[save(2)]
     Nowhere,
 }
 

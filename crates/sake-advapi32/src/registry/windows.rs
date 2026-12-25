@@ -70,7 +70,7 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let nt = registry.add(microsoft, &units("Windows NT"), Known::Partial);
     let current = registry.add(nt, &units("CurrentVersion"), Known::Partial);
     if let Some(node) = registry.node_mut(current) {
-        node.absent = &NO_OWNER;
+        node.absent = NO_OWNER.map(str::to_owned).to_vec();
     }
 }
 
@@ -89,6 +89,6 @@ pub(super) fn add_system(registry: &mut Registry, machine: KeyId) {
         key = registry.add(key, &units(name), Known::Partial);
     }
     if let Some(node) = registry.node_mut(key) {
-        node.absent = &NOTHING_PENDING;
+        node.absent = NOTHING_PENDING.map(str::to_owned).to_vec();
     }
 }

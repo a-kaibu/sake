@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::win::args::PropertyPage;
 use sake::end::End;
 use sake::guest::Va;
@@ -63,13 +64,16 @@ const AT_SUBHEADING: u32 = 44;
 const LARGEST_NUMBER: u32 = 0xFFFF;
 
 /// 壊すときに使う欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Duties {
     /// dwFlags。
+    #[save(1)]
     flags: u32,
     /// pfnCallback。
+    #[save(2)]
     callback: u32,
     /// pcRefParent。
+    #[save(3)]
     references: u32,
 }
 
@@ -98,11 +102,13 @@ impl Duties {
 }
 
 /// 作ったページ一つの覚え。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct SheetPage {
     /// 文字列の写しのブロック。
+    #[save(1)]
     texts: Vec<u32>,
     /// A で作ったページの、作ったときの欄 (W は壊すときに写しから読む)。
+    #[save(2)]
     kept: Option<Duties>,
 }
 

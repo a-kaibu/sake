@@ -5,6 +5,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::{Core, Reply, Windows};
@@ -15,7 +16,7 @@ use sake::win::leaf::Loans;
 use sake::win::error::WinError;
 
 /// 利用者の関数の状態。最後のエラーを書くので、書かないレジストリ ([`crate::Advapi32`]) と型を分ける。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Account;
 
 impl DllState for Account {

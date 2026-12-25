@@ -17,6 +17,7 @@
 mod bmp;
 mod jpeg;
 
+use sake_save::Save;
 use sake::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use crate::cases::Oleaut32Case;
 use sake::win::abi::{self, Guest};
@@ -72,13 +73,16 @@ const HIMETRIC_INCH: i32 = 2540;
 const SCREEN_DPI: i32 = 96;
 
 /// 読んだ絵。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub struct Picture {
     /// DIB のビットマップ。
+    #[save(1)]
     bitmap: Hgdi,
     /// 画素の幅と高さ。
+    #[save(2)]
     pixels: (u32, u32),
     /// HIMETRIC の幅と高さ。
+    #[save(3)]
     himetric: (i32, i32),
 }
 
