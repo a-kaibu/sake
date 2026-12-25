@@ -98,13 +98,20 @@ static void halfway(void) {
     step(2);
 }
 
+/* 写した棒の幅が、`from` から 450 へ伸び始めて `ms` の後のものか。 */
+static BOOL grown_from(int from, int ms) {
+    int width = from + (450 - from) * ms / SPAN;
+    return filled() >= width - 2 && filled() <= width + 2;
+}
+
 static void scenes(BOOL lit) {
     DWORD before;
     DWORD after;
     DWORD least;
     DWORD most;
     DWORD ms;
-    BOOL fits = FALSE;
+    BOOL shown_fits = FALSE;
+    BOOL clock_fits = FALSE;
     int from;
 
     /* 描いてすぐと、間を空けて。 */
@@ -189,11 +196,12 @@ static void scenes(BOOL lit) {
     paint();
     put("\r\n");
 
-    /* 伸びの途中で、もっと上へ。今見せている位置から 500 ms かけて伸びるか。 */
+    /* 伸びの途中で、描かずに 120 ms 置いてから、もっと上へ。500 ms かけて伸びるのが、前に描いた位置からか、替えた時刻の位置からか。 */
     ready("up", lit);
     halfway();
     capture();
     from = filled();
+    until(begun, 320);
     before = GetTickCount();
     set(450);
     after = GetTickCount();
@@ -207,10 +215,14 @@ static void scenes(BOOL lit) {
     most = GetTickCount() - before;
     capture();
     for (ms = least; ms <= most; ms++) {
-        int width = from + (450 - from) * (int)ms / SPAN;
-        fits = fits || (filled() >= width - 2 && filled() <= width + 2);
+        DWORD at;
+        shown_fits = shown_fits || grown_from(from, (int)ms);
+        for (at = before - begun; at <= after - begun; at++) {
+            clock_fits = clock_fits || grown_from(100 + 200 * (int)at / SPAN, (int)ms);
+        }
     }
-    put_value(" fits", fits);
+    put_value(" from shown", shown_fits);
+    put_value(" from clock", clock_fits);
     until(after, 700);
     beat();
     shown();
