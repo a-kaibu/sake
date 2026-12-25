@@ -121,9 +121,15 @@ pub fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]
     env.mem(process, |mem| mem.read(addr, out))?.map_err(GuestError::Fault)
 }
 
+/// 置き場を取る前に、読めることを確かめる長さ。長さはゲストが決めるので、確かめずに取ると、読めない長さの分だけホストのメモリを使う。
+const UNCHECKED: usize = 1 << 16;
+
 /// `addr` から `len` バイトを読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Vec<u8>, GuestError>)]
 pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Vec<u8>, GuestError> {
+    if len > UNCHECKED {
+        probe(process, env, addr, len, sake_cpu::exec::Access::Read)?;
+    }
     let mut bytes = vec![0u8; len];
     read_into(process, env, addr, &mut bytes)?;
     Ok(bytes)

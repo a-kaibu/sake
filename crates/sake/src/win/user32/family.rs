@@ -636,10 +636,10 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hw
     let Some(end) = client_corner(ctx.dll(), to.0) else { return super::imewnd::missing(ctx, to.0, 0) };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);
-    let mut bytes = vec![0u8; crate::guest::host_len(count.0.saturating_mul(8))];
-    if let Err(reply) = abi::read_into(ctx.core().process, ctx.env(), points, &mut bytes).or_raise(at)? {
-        return Ok(reply);
-    }
+    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), points, crate::guest::host_len(count.0.saturating_mul(8))).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let moved = moved_points(&bytes, dx, dy);
     if let Err(reply) = ctx.write_or_raise(points, &moved)? {
         return Ok(reply);

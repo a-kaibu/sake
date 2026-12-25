@@ -76,10 +76,9 @@ pub(super) const RETRIES: u32 = 4;
 /// ゲストの 32 ビットの語を読む。読めなければ `None`。
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32) -> Result<Option<[u32; N]>, End>)]
 pub(super) fn read_words<const N: usize>(process: ProcessId, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
-    let mut bytes = vec![0u8; N.saturating_mul(4)];
-    if abi::read_into(process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), N.saturating_mul(4)).or_fault()? else {
         return Ok(None);
-    }
+    };
     let mut words = [0u32; N];
     for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *word = u32::from_le_bytes(*chunk);

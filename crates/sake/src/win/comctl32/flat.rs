@@ -128,10 +128,9 @@ fn read_manifest(ctx: &mut Ctx<'_, '_, Comctl32>) -> Result<Option<String>, End>
     let Some(data) = ctx.core().resources_of(base).ok().flatten().and_then(|resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST)).first().copied()) else {
         return Ok(None);
     };
-    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(base.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), Va::new(base.wrapping_add(data.rva)), crate::guest::host_len(data.size)).or_fault()? else {
         return Ok(None);
-    }
+    };
     Ok(String::from_utf8(bytes).ok())
 }
 

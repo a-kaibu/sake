@@ -297,8 +297,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3d9>, (this, report, context, _flags)
 pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, count): (ComObject, Va, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DShaderValidator9::Instruction";
     let count = usize::try_from(count.0.min(MOST_WORDS)).map_err(|_| unsupported(API, D3d9Case::ShaderRule))?;
-    let mut bytes = vec![0; count.saturating_mul(4)];
-    abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_unsupported(API, D3d9Case::UnreadableArgs)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), from, count.saturating_mul(4)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
     let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
     step(ctx, API, this.0, |validator| validator.instruction((file.get(), line.0), &words))
 }

@@ -83,8 +83,7 @@ pub(super) fn refused(misfit: Misfit) -> End {
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&Windows, &mut Env, Va, usize) -> Result<Vec<u8>, End>)]
 pub(super) fn bytes16(win: &Windows, env: &mut Env<'_>, at: Va, len: usize) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0; len];
-    abi::read_into(win.core.process, env, at, &mut bytes).or_fault()?.map_err(|_| outside())?;
+    let bytes = abi::read_vec(win.core.process, env, at, len).or_fault()?.map_err(|_| outside())?;
     Ok(bytes)
 }
 

@@ -349,10 +349,10 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         if barred {
             return ctx.fail(WinError::LOCK_VIOLATION, report.failed());
         }
-        let mut data = vec![0u8; host_len(len)];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
-            return ctx.fail(WinError::of_buffer(fault, Side::In), report.failed());
-        }
+        let data = match abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
+            Ok(data) => data,
+            Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::In), report.failed()),
+        };
         Request::Write { data }
     };
     let (outgoing, direction) = match (request, file_state, stream) {
