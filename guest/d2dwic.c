@@ -6,6 +6,9 @@
  */
 #include "d2dpaint.h"
 
+IMPORT DWORD WINAPI CoInitialize(void *reserved);
+IMPORT DWORD WINAPI CoCreateInstance(const DWORD *clsid, void *outer, DWORD context, const DWORD *iid, void **made);
+
 typedef struct {
     DWORD data1;
     WORD data2, data3;
@@ -48,11 +51,21 @@ static HRESULT answered(DWORD method) {
     return source.fail == method ? (HRESULT)ODD : 0;
 }
 
+/* 1 なら IWICBitmap の照会に答える。 */
+static DWORD answers_bitmap;
+
 static HRESULT WINAPI my_query(void *this, const DWORD *iid, void **got) {
+    DWORD i;
     put(" query:");
-    put_hex(iid[0]);
-    (void)this;
+    for (i = 0; i < 4; i++) {
+        put_hex(iid[i]);
+    }
     *got = NULL;
+    if (answers_bitmap && iid[0] == 0x00000121u) {
+        *got = this;
+        source.refs++;
+        return 0;
+    }
     return (HRESULT)0x80004002u;
 }
 
@@ -143,7 +156,33 @@ static HRESULT WINAPI my_copy(void *this, const int *rect, DWORD stride, DWORD s
     return answered(COPIED);
 }
 
-static const void *const table[8] = {my_query, my_add, my_release, my_size, my_format, my_resolution, my_palette, my_copy};
+static HRESULT WINAPI my_lock(void *this, const int *rect, DWORD flags, void **lock) {
+    (void)this;
+    (void)rect;
+    put(" lock flags=");
+    put_hex(flags);
+    *lock = NULL;
+    return (HRESULT)ODD;
+}
+
+static HRESULT WINAPI my_set_palette(void *this, void *palette) {
+    (void)this;
+    (void)palette;
+    put(" setpalette");
+    return 0;
+}
+
+static HRESULT WINAPI my_set_resolution(void *this, DWORD a, DWORD b, DWORD c, DWORD d) {
+    (void)this;
+    (void)a;
+    (void)b;
+    (void)c;
+    (void)d;
+    put(" setresolution");
+    return 0;
+}
+
+static const void *const table[11] = {my_query, my_add, my_release, my_size, my_format, my_resolution, my_palette, my_copy, my_lock, my_set_palette, my_set_resolution};
 
 static void source_new(DWORD format) {
     source.table = table;
@@ -275,6 +314,48 @@ static void failures(void) {
     }
 }
 
+static void answering(void) {
+    answers_bitmap = 1;
+    source_new(PBGRA);
+    created("answering", &source, NULL, 1);
+    source_new(BGR24);
+    created("answering.24", &source, NULL, 0);
+    answers_bitmap = 0;
+}
+
+/* 描画先の点の数が 96 でないときの、点の数を頼まないビットマップ。 */
+static void dotted_target(void) {
+    static const DWORD properties[4] = {0, 0, 0, 0};
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS144, DOTS120);
+    source_new(PBGRA);
+    source.across = 300.0;
+    source.down = 300.0;
+    created("dotted.null", &source, NULL, 0);
+    source_new(PBGRA);
+    created("dotted.zero", &source, properties, 0);
+    SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS96, DOTS96);
+}
+
+/* WIC の工場が作ったビットマップ (SDK の wincodec.h の表の番号で呼ぶ)。 */
+static void made_by_wic(void) {
+    static const DWORD clsid[4] = {0xCACAF262u, 0x46159370u, 0x559F3BA1u, 0x0A4CDA39u};
+    static const DWORD iid[4] = {0xEC5EC8A9u, 0x4314C395u, 0xD754779Cu, 0x70FF35A9u};
+    static const BYTE data[32] = {10, 20, 30, 255, 200, 100, 50, 128, 255, 255, 255, 0, 40, 80, 120, 64, 0, 0, 0, 255, 250, 0, 0, 255, 0, 250, 0, 254, 0, 0, 250, 1};
+    static const DWORD kinds[] = {PBGRA, BGRA32, BGR32, BGR24};
+    void *wic = NULL, *made = NULL;
+    DWORD i;
+    line("com", CoInitialize(NULL));
+    line("wic", CoCreateInstance(clsid, NULL, 1, iid, &wic));
+    for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
+        made = NULL;
+        line("wic.bitmap", SLOT(CALL7, wic, 20)(wic, 4, 2, (DWORD)&formats[kinds[i]], 16, 32, (DWORD)data, (DWORD)&made));
+        if (made != NULL) {
+            created("wic.made", made, NULL, 1);
+            release_line("wic.source.release", made);
+        }
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dwic");
@@ -282,10 +363,9 @@ void entry(void) {
     resolutions();
     sizes();
     failures();
-    source_new(PBGRA);
-    created("null source", NULL, NULL, 0);
-    put("null out calls:");
-    line(" hr", SLOT(CALL3, target, TARGET_CREATE_BITMAP_FROM_WIC_BITMAP)(target, (DWORD)&source, 0, 0));
+    answering();
+    dotted_target();
+    made_by_wic();
     release(target);
     target_end("d2dwic");
     ExitProcess(42);
