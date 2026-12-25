@@ -6155,6 +6155,11 @@ about = "GetComputerNameExW のゲスト (`guest/computernameex.c`、rg.exe)。"
 golden = true
 
 [[guest]]
+name = "pipename"
+about = "パイプの GetFileInformationByHandleEx の FileNameInfo のゲスト (`guest/pipename.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "reparse"
 about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
 golden = true
@@ -8165,6 +8170,12 @@ machine = "x64"
 [[guest]]
 name = "x64computernameex"
 about = "x64 の GetComputerNameExW のゲスト (`guest/x64computernameex.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64pipename"
+about = "x64 のパイプの名前の問い合わせのゲスト (`guest/x64pipename.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
