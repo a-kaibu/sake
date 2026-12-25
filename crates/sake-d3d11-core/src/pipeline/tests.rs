@@ -50,6 +50,11 @@ impl World {
         at.map(|at| all[at.checked_rem(all.len()).expect("見え方がある")]).map(|(id, view)| (*id, *view))
     }
 
+    /// 口に付いた番号の見え方。
+    fn view(&self, id: u32) -> &View<u32> {
+        self.views.get(&id).expect("作った見え方")
+    }
+
     fn resource(&self, view: &View<u32>) -> &Resource<()> {
         &self.resources[usize::try_from(view.resource.saturating_sub(RESOURCES)).expect("小さな数")]
     }
@@ -136,7 +141,7 @@ impl Machine {
     fn bind(&mut self, world: &World, plan: &[(Slot, Option<Seen<u32>>)], mends: bool) {
         let before = self.counts.clone();
         for (slot, _) in plan {
-            if let Some(view) = self.slots.get(slot).map(|id| world.views[id]) {
+            if let Some(view) = self.slots.get(slot).map(|id| *world.view(*id)) {
                 self.add(&view, -1);
             }
         }
@@ -277,7 +282,7 @@ fn follow(calls: Vec<Call>) -> Result<(), TestCaseError> {
             }
             Call::Read(stage, slot, at) => {
                 let given = world.pick(Role::Shader, at);
-                let meets = |view: &View<u32>| machine.slots.iter().any(|(slot, id)| writes(*slot) && !parts(&world.views[id]).is_disjoint(&parts(view)));
+                let meets = |view: &View<u32>| machine.slots.iter().any(|(slot, id)| writes(*slot) && !parts(world.view(*id)).is_disjoint(&parts(view)));
                 let expected = given.filter(|(_, view)| !(machine.checked(view) && meets(view)));
                 machine.put(&world, Slot::Resource(stage, slot), expected.map(|(id, _)| id));
                 let new = given.filter(|(_, view)| pipeline.readable(seen, view).expect("書く口は見え方"));
