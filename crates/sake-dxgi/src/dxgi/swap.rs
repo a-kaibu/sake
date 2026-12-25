@@ -12,6 +12,7 @@ use sake::win::args::{ComObject, Flags, Index};
 use super::needs;
 use super::object::{Face, Id, Kind, face, hand_out, place, put};
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
+use sake_raster::shown::Order;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -50,16 +51,6 @@ pub(crate) struct Chain {
     /// 出した数。
     #[save(4)]
     presents: u32,
-}
-
-/// 裏の面の画素の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Order {
-    /// 赤・緑・青・透け。
-    Rgba,
-    /// 青・緑・赤・透け。
-    Bgra,
 }
 
 /// 鎖の説明の誤り。

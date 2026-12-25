@@ -4,13 +4,12 @@
 //! DXGI・動画) は、この表だけを見て描き、ホストへ見せる。user32 のウィンドウの表は見ない。
 //!
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`shared`])。面の画素はこのモジュールの外から見えないので、どの描き方も
-//! [`WindowSurfaces::draw`]・[`WindowSurfaces::cover`]・[`WindowSurfaces::hang`] を通り、子の面だけに書いて画面に出ないことは起こらない。
+//! [`WindowSurfaces::draw`]・[`WindowSurfaces::cover`]・[`WindowSurfaces::hang_over`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
 use std::collections::BTreeMap;
 
 use sake_save::Save;
 
-use self::canvas::Canvas;
 use self::refresh::Refresh;
 use self::shared::Shared;
 use super::surface::{Area, Depth, Layout, Region};
@@ -18,11 +17,9 @@ use sake::end::End;
 use sake::host::{Frame, Output, Shown};
 use sake::run::Screen;
 use sake::win::args::Hwnd;
-use sake::win::drawing::Drawing;
 use sake::win::geom::Rect;
 use sake::win::{Env, state};
 
-mod canvas;
 pub mod refresh;
 mod shared;
 
@@ -60,7 +57,7 @@ struct WindowSurface {
     reach: Reach,
     /// 画素。子は使わない。
     #[save(4)]
-    canvas: Canvas,
+    canvas: Shown,
     /// 前にホストへ見せてから面へ描いたか。
     #[save(5)]
     drawn: bool,
@@ -115,7 +112,7 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Canvas::default(), drawn: false, seen: None });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。
@@ -127,7 +124,7 @@ impl WindowSurfaces {
     /// DC の描ける範囲は空にする。
     ///
     /// # 契約
-    /// - 後: 場所が `client` で、大きさが変わっていれば画素を並べ直した ([`Canvas::reflow`])。無いウィンドウでは何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
+    /// - 後: 場所が `client` で、大きさが変わっていれば画素を並べ直した ([`Shown::reflow`])。無いウィンドウでは何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
     /// - 変える: self.windows
     #[flux_rs::spec(fn(&mut Self, Hwnd, Rect<i32>))]
     pub fn place(&mut self, hwnd: Hwnd, client: Rect<i32>) {
@@ -311,24 +308,24 @@ impl WindowSurfaces {
         }))
     }
 
-    /// ウィンドウ `hwnd` の面を `drawing` にして、描いた印を付ける。子のウィンドウでなければ、画素は読むときまで塗らない。
+    /// ウィンドウ `hwnd` の面を `shown` にして、描いた印を付ける。子のウィンドウでなければ、画素は読むときまで塗らない。
     ///
     /// # 契約
-    /// - 前: `drawing` はクライアントの大きさで、四つ目のバイトは 0 @caller
+    /// - 前: `shown` はクライアントの大きさで、四つ目のバイトは 0 @caller
     /// - 拒む: ウィンドウか先祖が無ければ `None`
-    /// - 後: 面の画素は `drawing` の画素。子はいちばん上の親の面の中の自分の所だけ @test(a_hung_drawing_is_painted_when_read) @test(sake::guests d3d9state::the_default_host_matches_windows)
+    /// - 後: 面の画素は `shown` の画素。子はいちばん上の親の面の中の自分の所だけ @test(a_hung_drawing_is_painted_when_read) @test(sake::guests d3d9state::the_default_host_matches_windows)
     /// - 変える: self.windows
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, Hwnd, Drawing) -> Option<()>)]
-    pub fn hang(&mut self, hwnd: Hwnd, drawing: Drawing) -> Option<()> {
+    #[flux_rs::spec(fn(&mut Self, Hwnd, Shown) -> Option<()>)]
+    fn hang(&mut self, hwnd: Hwnd, shown: Shown) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
         window.drawn = true;
         match shared {
-            Some(shared) => window.canvas.lend(|canvas| shared.lower(canvas, &drawing.into_pixels())),
-            None => window.canvas = Canvas::Hung(Box::new(drawing)),
+            Some(shared) => window.canvas.lend(|canvas| shared.lower(canvas, &shown.into_pixels())),
+            None => window.canvas = shown,
         }
         Some(())
     }
@@ -438,10 +435,7 @@ impl WindowSurfaces {
     #[flux_rs::spec(fn(&mut Self, Hwnd) -> Option<Shown>)]
     fn take_drawn(&mut self, root: Hwnd) -> Option<Shown> {
         let window = self.windows.get_mut(&root)?;
-        core::mem::take(&mut window.drawn).then(|| match &window.canvas {
-            Canvas::Painted(pixels) => Shown::Pixels(pixels.clone()),
-            Canvas::Hung(drawing) => Shown::Drawing(drawing.clone()),
-        })
+        core::mem::take(&mut window.drawn).then(|| window.canvas.clone())
     }
 
     /// 前に見せてから描いた面を持つウィンドウ (番号の順)。
@@ -484,11 +478,11 @@ impl WindowSurfaces {
         }
     }
 
-    /// 他の DLL の面 (DirectDraw の主面と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+    /// 他の DLL の面 (DirectDraw の主面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-    /// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    /// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
     /// - 変える: self.windows, env
     /// - 失敗: 変えうる self.windows — `draw` が書く途中で止まる
     /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
@@ -497,6 +491,23 @@ impl WindowSurfaces {
     #[flux_rs::spec(fn<F>(&mut Self, &mut Env, Hwnd, F) -> Result<(), End>)]
     pub fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(&mut self, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
         self.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
+        self.present(env, hwnd);
+        Ok(())
+    }
+
+    /// ウィンドウ `hwnd` の面を、塗っていないかもしれない面 `shown` にしてホストへ見せる (Direct3D の Present)。
+    ///
+    /// # 契約
+    /// - 前: `shown` はクライアントの大きさで、四つ目のバイトは 0 @caller
+    /// - 拒む: ウィンドウが無ければ `End`
+    /// - 後: 面を `shown` にし、ホストへの出力に足した @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+    /// - 変える: self.windows, env
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Hwnd, Shown) -> Result<(), End>)]
+    pub fn hang_over(&mut self, env: &mut Env<'_>, hwnd: Hwnd, shown: Shown) -> Result<(), End> {
+        self.hang(hwnd, shown).ok_or(state("面を写すウィンドウが無い"))?;
         self.present(env, hwnd);
         Ok(())
     }

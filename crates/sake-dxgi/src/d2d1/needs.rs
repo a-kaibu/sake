@@ -3,6 +3,7 @@
 
 use super::D2d1;
 use sake::end::End;
+use sake::host::Shown;
 use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
@@ -49,7 +50,7 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
@@ -58,10 +59,7 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec
         return Ok(());
     }
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.draw_over(env, Hwnd(hwnd), |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
 /// Direct2D と分け合える Direct3D 11 の装置 `device` の番号 (dxgi のオブジェクトの表)。

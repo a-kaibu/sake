@@ -1,0 +1,5 @@
+LIBRARY ntdll.dll
+EXPORTS
+NtWriteFile@36
+NtReadFile@36
+RtlNtStatusToDosError@4
