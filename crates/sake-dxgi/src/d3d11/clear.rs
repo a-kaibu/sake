@@ -7,7 +7,7 @@ use sake::win::args::{ComObject, Flags, Number, SingleBits};
 use sake_raster::texel::encode::{color, depth, depth_range, raw, stencil, uint};
 use super::store::Memory;
 use sake_raster::texel::integral;
-use super::unit::unit;
+use sake_d3d11_core::unit::unit;
 use super::view::{Dimension, Role, View};
 use sake::end::End;
 use sake::win::Reply;

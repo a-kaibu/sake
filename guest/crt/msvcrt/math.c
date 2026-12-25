@@ -1,6 +1,5 @@
 /* ---- 数学の関数 (tan) -------------------------------------------------------------------- */
 
-#define EDOM 33
 
 /* msvcrt の tan と同じ: double の tan を double へ丸めて返す。x87 の FPTAN (80 ビットの途中の値) で求め、
  * double へ丸める。無限大は不定値 (負の静かな NaN)、NaN はそのまま静かにして返し、どちらも errno を EDOM にする (Windows 実機)。
@@ -33,7 +32,6 @@ double tan(double x) {
 
 /* ---- 丸めと指数 (floor・ceil・ldexp・frexp) と x87 で渡す関数 (_ftol・_CIpow) ------------------------- */
 
-#define ERANGE 34
 
 /* 浮動小数点数の除算の不具合 (初期の Pentium の FDIV) を回避するかの印。不具合の無い CPU では 0。 */
 int _adjust_fdiv = 0;

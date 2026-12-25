@@ -7,6 +7,27 @@ use sake_raster::geom::Rect;
 pub const A8R8G8B8: u32 = 21;
 /// D3DFMT_X8R8G8B8。
 pub const X8R8G8B8: u32 = 22;
+/// D3DFMT_R5G6B5。
+pub const R5G6B5: u32 = 23;
+/// D3DFMT_X1R5G5B5。
+pub const X1R5G5B5: u32 = 24;
+/// D3DFMT_A1R5G5B5。
+pub const A1R5G5B5: u32 = 25;
+/// D3DFMT_A4R4G4B4。
+pub const A4R4G4B4: u32 = 26;
+/// D3DFMT_X4R4G4B4。
+pub const X4R4G4B4: u32 = 30;
+/// D3DFMT_DXT1。
+pub const DXT1: u32 = u32::from_le_bytes(*b"DXT1");
+/// D3DFMT_DXT2。
+pub const DXT2: u32 = u32::from_le_bytes(*b"DXT2");
+/// D3DFMT_DXT3。
+pub const DXT3: u32 = u32::from_le_bytes(*b"DXT3");
+/// D3DFMT_DXT4。
+pub const DXT4: u32 = u32::from_le_bytes(*b"DXT4");
+/// D3DFMT_DXT5。
+pub const DXT5: u32 = u32::from_le_bytes(*b"DXT5");
+
 /// 深度の面の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DepthFormat {

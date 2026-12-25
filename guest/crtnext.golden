@@ -1,0 +1,31 @@
+crtnext: start
+n_up[3ff00000 1]=0
+n_down[3fefffff ffffffff]=0
+n_same[3ff00000 0]=0
+n_zero_up[0 1]=0
+n_zero_down[80000000 1]=0
+n_negzero_up[0 1]=0
+n_zero_negzero[0 0]=0
+n_negzero_zero[80000000 0]=0
+n_neg_to_zero[bfefffff ffffffff]=0
+n_neg_away[bff00000 1]=0
+n_carry[3ff00000 0]=0
+n_borrow[3fefffff ffffffff]=0
+n_max_up[7ff00000 0]=0 errno 22
+n_inf_down[7fefffff ffffffff]=0
+n_inf_inf[7ff00000 0]=0
+n_neginf_up[ffefffff ffffffff]=0
+n_min_down[0 0]=0
+n_min_up[80000000 0]=0
+n_min_across[80000000 0]=0
+n_denormal_up[0 2]=0
+n_denormal_edge[100000 0]=0
+n_normal_down[fffff ffffffff]=0
+n_nan_x[7ff80000 1]=0 errno 21
+n_nan_y[7ff80000 2]=0 errno 21
+n_snan_x[7ff80000 1]=0 errno 21
+n_nan_both[7ff80000 1]=0 errno 21
+n_snan_y[fff80000 3]=0 errno 21
+t_null=1
+t_written=1
+crtnext: end
