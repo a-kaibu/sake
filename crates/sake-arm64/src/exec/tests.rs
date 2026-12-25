@@ -1,5 +1,6 @@
 use super::*;
-use crate::state::{Index, Reservation, Span};
+use crate::state::{Index, Reservation, Span, Vreg};
+use proptest::prelude::*;
 use sake_isa::{Access, Cause};
 use alloc::vec::Vec;
 
@@ -146,4 +147,86 @@ fn tags_reach_neither_memory_nor_the_pc() {
     cpu.set(x(4), Size::X, tag | 0x40);
     assert_eq!(run(&mut cpu, &mut bus, None, 3), Ran { exit: Exit::Budget, steps: 3 });
     assert_eq!((cpu.get(x(0)), cpu.get(x(2)), cpu.get(x(30)), cpu.pc), (tag | 0x108, 77, 12, 0x40));
+}
+
+/// `left` 回のデータアクセスの後は、全ての読み書きが失敗するメモリ。
+struct Cut {
+    memory: Flat,
+    left: u32,
+}
+
+impl Cut {
+    fn spend(&mut self, addr: Addr64, access: Access) -> Result<(), MemFault<Addr64>> {
+        self.left = self.left.checked_sub(1).ok_or(MemFault { addr, access, cause: Cause::NotPresent })?;
+        Ok(())
+    }
+}
+
+impl Bus<Addr64> for Cut {
+    fn load(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+        self.spend(addr, Access::Read)?;
+        self.memory.load(addr, out)
+    }
+
+    fn fetch(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+        self.memory.fetch(addr, out)
+    }
+
+    fn store(&mut self, addr: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
+        self.spend(addr, Access::Write)?;
+        self.memory.store(addr, data)
+    }
+}
+
+/// メモリに触れる命令の語 (op0 が x1x0) と、システムの命令の語。
+fn touching_words() -> impl Strategy<Value = u32> {
+    prop_oneof![
+        8 => any::<u32>().prop_map(|word| word & !(1 << 25) | 1 << 27),
+        1 => any::<u32>().prop_map(|word| 0xD500_0000 | word & 0x000F_FFFF),
+    ]
+}
+
+/// レジスタの値。多くは、メモリの中の 16 の倍数の番地か、小さい添字。
+fn register_values() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        6 => (16_u64..240).prop_map(|line| line.strict_mul(16)),
+        2 => 0_u64..32,
+        1 => 0_u64..4200,
+        1 => any::<u64>(),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4000))]
+
+    /// 命令がメモリの失敗か例外で止まったら、途中の何番目のアクセスが失敗しても、CPU もメモリも命令の前のままである。
+    #[test]
+    fn a_stopped_instruction_changes_nothing(
+        word in touching_words(),
+        registers in proptest::collection::vec(register_values(), 31),
+        vectors in proptest::collection::vec(any::<u128>(), 32),
+        sp in 16_u64..240,
+        reserved in proptest::option::of((16_u64..240, 0_usize..5)),
+        left in 0_u32..3,
+    ) {
+        let mut memory = Flat::new(&[word]);
+        for (at, byte) in memory.0.iter_mut().enumerate().skip(4) {
+            *byte = at.to_le_bytes()[0];
+        }
+        let mut cpu = Cpu::new(0);
+        for (number, value) in (0..31).zip(&registers) {
+            cpu.set(x(number), Size::X, *value);
+        }
+        for (number, value) in (0..32).zip(&vectors) {
+            cpu.set_vector(Vreg::new(number), *value);
+        }
+        cpu.sp = sp.strict_mul(16);
+        cpu.reservation = reserved.map(|(line, span)| Reservation { addr: line.strict_mul(16), span: [Span::B1, Span::B2, Span::B4, Span::B8, Span::B16][span] });
+        let (before, bytes) = (cpu, memory.0.clone());
+        let mut bus = Cut { memory, left };
+        if let Err(Exit::Fault(_) | Exit::Trap(_) | Exit::Counter(_)) = step(&mut cpu, &mut bus) {
+            prop_assert_eq!(cpu, before);
+            prop_assert!(bus.memory.0 == bytes, "メモリが変わった");
+        }
+    }
 }

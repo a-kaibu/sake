@@ -10,7 +10,6 @@ use sake_mpeg1::Frame;
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
-use sake_user32::{Message, TickCount};
 use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::text::{Wide, Wtf8};
@@ -96,10 +95,7 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    let Some(owner) = desk.user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
-    let time = TickCount::at(env.kernel.now());
-    let pt = desk.user.desktop.cursor;
-    sake_user32::msg::post(&mut desk.user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, (message, wparam, lparam))
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

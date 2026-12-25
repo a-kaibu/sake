@@ -8940,6 +8940,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true
@@ -9735,6 +9743,21 @@ golden = true
 [[guest]]
 name = "dxgitags"
 about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`guest/dxgitags.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgimore"
+about = "IDXGIFactory と IDXGIAdapter の残りの方法のゲスト (`guest/dxgimore.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiwork"
+about = "IDXGIDevice の面を作る方法と、資源の居場所・手放し・取り戻し・知らせのゲスト (`guest/dxgiwork.c`)。"
+golden = true
+
+[[guest]]
+name = "dxginotify"
+about = "画面の状態の知らせと、資源の手放しの組み合わせのゲスト (`guest/dxginotify.c`)。"
 golden = true
 
 [[guest]]
