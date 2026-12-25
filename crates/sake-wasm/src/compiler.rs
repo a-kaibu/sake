@@ -167,18 +167,18 @@ impl Compiler {
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
-        let block = self.emit(core::slice::from_ref(&prepared.block), self.native, &mut Off)?;
+        let block = self.emit(core::slice::from_ref(&prepared.block), None, self.native, &mut Off)?;
         Ok(Compiled::of(block, &prepared))
     }
 
     /// 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる。
-    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Size, &mut R) -> Result<Block, Error>)]
-    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], native: Size, meter: &mut R) -> Result<Block, Error> {
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&crate::region::Continuation>, Size, &mut R) -> Result<Block, Error>)]
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&crate::region::Continuation>, native: Size, meter: &mut R) -> Result<Block, Error> {
         if let Some(stop) = blocks.first().and_then(nothing) {
             return Err(Error::Empty(stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module_of(&self.head, blocks, self.compact_exits, native);
+        let wasm = tier::module_of(&self.head, blocks, continuation, self.compact_exits, native);
         meter.leave(open);
         wasm.and_then(|wasm| whole(blocks, wasm)).ok_or(Error::Unemitted)
     }

@@ -39,6 +39,22 @@ pub(super) struct Shared {
     lazy_op: u32,
     lazy_a: u32,
     lazy_b: u32,
+    resume: Option<Resume>,
+}
+
+/// 確かめた継続先、その前方 label と、一度だけ使う再開の局所変数。
+#[derive(Clone, Copy, Debug)]
+struct Resume {
+    target: u32,
+    label: u32,
+    local: u32,
+}
+
+impl Shared {
+    /// 継続先のある領域だけ、再開用の局所変数を一つ足す。
+    pub(super) const fn locals(self) -> u32 {
+        if self.resume.is_some() { LOCALS.saturating_add(1) } else { LOCALS }
+    }
 }
 
 /// 領域だけが使う i32 の局所変数の数 (next・code・lazy_op・lazy_a・lazy_b)。
@@ -53,6 +69,15 @@ pub(crate) enum Way {
     Fork(Value, u32, u32),
     /// 値の指すアドレス。
     Anywhere(Value),
+}
+
+/// 領域の一部分の終端で必要な、行き先・実行数・フラグ・継続先の見通し。
+#[derive(Clone, Copy)]
+struct Finish {
+    way: Way,
+    count: u32,
+    full: bool,
+    guarded: bool,
 }
 
 impl Way {
@@ -110,18 +135,20 @@ fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
 }
 
 /// ブロックごとの、入口の EFLAGS の要るビットと、最後の EFLAGS の値を次のブロックが読むか。
+/// 値を確かめて移る継続先も、要るビットの伝播では行き先として扱う。
 ///
 /// # 契約
 /// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: EFLAGS を書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの集まりはどの値でも (増えるだけなので止まる)
-fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
+fn flags_through(blocks: &[Block], ways: &[Way], continuation: Option<&crate::region::Continuation>) -> Vec<(u32, bool)> {
     let status = sake_cpu::Flags::STATUS;
     let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (entry_need(block, false), false)).collect();
     loop {
         let mut changed = false;
         for (from, (block, way)) in blocks.iter().zip(ways).enumerate().rev() {
-            let after = way.targets().filter_map(|target| through.get(inside(blocks, from, target)?)).fold(0, |bits, (need, _)| bits | need & status);
+            let guarded = continuation.filter(|plan| plan.returns.contains(&block.start())).and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok());
+            let after = way.targets().filter_map(|target| inside(blocks, from, target)).chain(guarded).filter_map(|at| through.get(at)).fold(0, |bits, (need, _)| bits | need & status);
             let Some(slot) = through.get_mut(from) else { continue };
             let unchanged = block.steps.last().is_none_or(|last| flags_write(block, last) == FlagsWrite::Unchanged);
             let next = if unchanged {
@@ -148,10 +175,10 @@ fn flags_through(blocks: &[Block], ways: &[Way]) -> Vec<(u32, bool)> {
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(joined_programs_match_the_reference) @test(a_region_stops_at_every_budget) @test(a_region_that_rewrites_its_later_block_runs_the_new_code)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native: Size) -> Option<Vec<u8>> {
+pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
     let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
-    let through = flags_through(blocks, &ways);
+    let through = flags_through(blocks, &ways, continuation);
     let sketches: Vec<Sketch<'_>> = blocks
         .iter()
         .zip(&ways)
@@ -167,6 +194,12 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
     let room = sketches.iter().map(Room::of).collect::<Option<Vec<_>>>()?.into_iter().reduce(Room::with)?;
     let first = room.extra();
     let at = |n: u32| first.saturating_add(n);
+    let resume = continuation.and_then(|plan| {
+        let at = blocks.binary_search_by_key(&plan.target, Block::start).ok()?;
+        if at == 0 { return None; }
+        let label = TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(at)).ok()?);
+        Some(Resume { target: plan.target, label, local: first.saturating_add(LOCALS) })
+    });
     let shared = Shared {
         untouched: Untouched::across(blocks),
         next: at(0),
@@ -174,6 +207,7 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
         lazy_op: at(2),
         lazy_a: at(3),
         lazy_b: at(4),
+        resume,
     };
     let style = Style { compact_exits, shared_bases: true, region: Some(shared) };
     let need = through.first()?.0;
@@ -196,7 +230,8 @@ pub(super) fn module(head: &Head, blocks: &[Block], compact_exits: bool, native:
             tier.op(Instruction::End);
         }
         tier.part(shared, count, &times)?;
-        tier.part_end(shared, blocks, index, *way, count, full);
+        let guarded = continuation.is_some_and(|plan| plan.returns.contains(&tier.block.start()));
+        tier.part_end(shared, blocks, index, Finish { way: *way, count, full, guarded });
         code = core::mem::take(&mut tier.code);
         if index.checked_add(1) == Some(blocks.len()) {
             tier.code = code;
@@ -231,6 +266,12 @@ impl Tier<'_> {
         self.op(Instruction::Loop(BlockType::Empty));
         for _ in 1..blocks {
             self.op(Instruction::Block(BlockType::Empty));
+        }
+        if let Some(resume) = shared.resume {
+            self.op(Instruction::LocalGet(resume.local));
+            self.konst(0);
+            self.op(Instruction::LocalSet(resume.local));
+            self.op(Instruction::BrIf(self.label(resume.label)));
         }
     }
 
@@ -281,8 +322,9 @@ impl Tier<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 個数と番号はどの値でも (命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Way, u32, bool) -> ())]
-    fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, way: Way, count: u32, full: bool) {
+    #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Finish) -> ())]
+    fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, finish: Finish) {
+        let Finish { way, count, full, guarded } = finish;
         let block = self.block;
         let Some(last) = block.steps.last().copied() else { return };
         self.flush_halves();
@@ -333,6 +375,15 @@ impl Tier<'_> {
             },
             Way::Anywhere(_) => {
                 self.op(Instruction::LocalSet(shared.next));
+                // 実際の番地は既に読んであり、作用とスタックの状態も移した。
+                // 確かめた継続先と等しいときだけ領域の中へ戻る。
+                if guarded && let Some(resume) = shared.resume {
+                    self.op(Instruction::LocalGet(shared.next));
+                    self.konst(resume.target);
+                    self.op(Instruction::I32Eq);
+                    self.op(Instruction::LocalTee(resume.local));
+                    self.op(Instruction::BrIf(self.label(TOP)));
+                }
                 self.op(Instruction::Br(self.label(OUT)));
             }
         }
