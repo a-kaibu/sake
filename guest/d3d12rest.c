@@ -86,6 +86,28 @@ static void configured(const char *name) {
     guarded(name, 0, enables);
 }
 
+/* プロセスで一度目と二度目の D3D12CreateDevice にアダプターでないオブジェクトを渡す。 */
+static void refused(void) {
+    void *debug = NULL, *made;
+    DWORD i;
+    line("debug", (DWORD)D3D12GetInterface(&CLASSES[0][0], &CLASSES[0][1], &debug));
+    for (i = 0; i < 2; i++) {
+        HRESULT hr;
+        DWORD last;
+        made = UNSET;
+        SetLastError(1234);
+        hr = D3D12CreateDevice(debug, 0xB000, &IID_DEVICE, &made);
+        last = GetLastError();
+        put("refused.");
+        put_hex(i);
+        field("=", (DWORD)hr);
+        field(" out=", shown(made));
+        field(" last=", last);
+        put("\r\n");
+    }
+    release(debug);
+}
+
 static void null_outs(void) {
     ROOT root = {0, NULL, 0, NULL, 0};
     void *blob = NULL, *readers[2] = {NULL, NULL};
@@ -173,6 +195,7 @@ static void switched(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d12rest: start\r\n");
+    refused();
     null_outs();
     configured("config");
     switched();

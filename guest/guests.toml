@@ -7337,6 +7337,7 @@ name = "d3d12rest"
 about = "Direct3D 12 の実験の機能の設定と装置がある間の切り替え、NULL の出力先への照会のゲスト (`guest/d3d12rest.c`)。"
 golden = true
 codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "loadd3d12"

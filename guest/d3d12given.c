@@ -30,69 +30,79 @@ static void *adapters[2];
 static DWORD luids[2][2];
 
 /* ゲストの書いたアダプター。 */
-enum { HONEST, REFUSES, SILENT, ELSEWHERE, MODES };
-typedef struct {
+enum { HONEST, REFUSES, SILENT, ELSEWHERE, DELEGATES, MODES };
+typedef struct FAKE {
     void *const *table;
+    /* 照会に答えるもの (DELEGATES だけ自分と別)。 */
+    struct FAKE *answering;
     void *real;
     DWORD refs;
     DWORD mode;
 } FAKE;
 
-static void called(const char *name) {
-    put("  call ");
+static void called(const FAKE *self, const char *name) {
+    put(self->answering == self ? "  call " : "  call front ");
     put(name);
+}
+
+static void field_iid(const GUID *iid) {
+    const DWORD *words = (const DWORD *)iid;
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        field(i == 0 ? " iid=" : " ", words[i]);
+    }
 }
 
 static HRESULT WINAPI fake_query(FAKE *self, const GUID *iid, void **found) {
     DWORD known = iid->data1 == IID_UNKNOWN.data1 || iid->data1 == IID_DXGI_ADAPTER.data1 || iid->data1 == IID_DXGI_ADAPTER1.data1 || iid->data1 == IID_DXGI_ADAPTER2.data1;
-    called("QueryInterface");
-    field(" iid=", iid->data1);
+    called(self, "QueryInterface");
+    field_iid(iid);
     put("\r\n");
     if (!known || self->mode == REFUSES) {
         *found = NULL;
         return (HRESULT)0x80004002u;
     }
-    self->refs++;
-    *found = self;
+    self->answering->refs++;
+    *found = self->answering;
     return 0;
 }
 
 static DWORD WINAPI fake_add_ref(FAKE *self) {
-    called("AddRef\r\n");
+    called(self, "AddRef\r\n");
     return ++self->refs;
 }
 
 static DWORD WINAPI fake_release(FAKE *self) {
-    called("Release\r\n");
+    called(self, "Release\r\n");
     return --self->refs;
 }
 
 static HRESULT WINAPI fake_set_data(FAKE *self, const GUID *name, DWORD size, const void *data) {
-    called("SetPrivateData\r\n");
+    called(self, "SetPrivateData\r\n");
     return (HRESULT)SLOT(CALL3, self->real, ADAPTER2_SET_PRIVATE_DATA)(self->real, (DWORD)name, size, (DWORD)data);
 }
 
 static HRESULT WINAPI fake_set_interface(FAKE *self, const GUID *name, void *data) {
-    called("SetPrivateDataInterface\r\n");
+    called(self, "SetPrivateDataInterface\r\n");
     return SLOT(CALL2, self->real, ADAPTER2_SET_PRIVATE_DATA_INTERFACE)(self->real, (DWORD)name, (DWORD)data);
 }
 
 static HRESULT WINAPI fake_get_data(FAKE *self, const GUID *name, DWORD *size, void *data) {
-    called("GetPrivateData");
-    field(" name=", name->data1);
+    called(self, "GetPrivateData");
+    field_iid(name);
     put("\r\n");
     return (HRESULT)SLOT(CALL3, self->real, ADAPTER2_GET_PRIVATE_DATA)(self->real, (DWORD)name, (DWORD)size, (DWORD)data);
 }
 
 static HRESULT WINAPI fake_parent(FAKE *self, const GUID *iid, void **found) {
-    called("GetParent");
-    field(" iid=", iid->data1);
+    called(self, "GetParent");
+    field_iid(iid);
     put("\r\n");
     return SLOT(CALL2, self->real, ADAPTER2_GET_PARENT)(self->real, (DWORD)iid, (DWORD)found);
 }
 
 static HRESULT WINAPI fake_outputs(FAKE *self, DWORD index, void **found) {
-    called("EnumOutputs\r\n");
+    called(self, "EnumOutputs\r\n");
     return SLOT(CALL2, self->real, ADAPTER2_ENUM_OUTPUTS)(self->real, index, (DWORD)found);
 }
 
@@ -110,24 +120,24 @@ static HRESULT described(FAKE *self, DWORD slot, ADAPTER *desc) {
 }
 
 static HRESULT WINAPI fake_desc(FAKE *self, ADAPTER *desc) {
-    called("GetDesc\r\n");
+    called(self, "GetDesc\r\n");
     return described(self, ADAPTER2_GET_DESC, desc);
 }
 
 static HRESULT WINAPI fake_support(FAKE *self, const GUID *iid, void *version) {
-    called("CheckInterfaceSupport");
-    field(" iid=", iid->data1);
+    called(self, "CheckInterfaceSupport");
+    field_iid(iid);
     put("\r\n");
     return SLOT(CALL2, self->real, ADAPTER2_CHECK_INTERFACE_SUPPORT)(self->real, (DWORD)iid, (DWORD)version);
 }
 
 static HRESULT WINAPI fake_desc1(FAKE *self, ADAPTER *desc) {
-    called("GetDesc1\r\n");
+    called(self, "GetDesc1\r\n");
     return described(self, ADAPTER2_GET_DESC1, desc);
 }
 
 static HRESULT WINAPI fake_desc2(FAKE *self, void *desc) {
-    called("GetDesc2\r\n");
+    called(self, "GetDesc2\r\n");
     return SLOT(CALL1, self->real, ADAPTER2_GET_DESC2)(self->real, (DWORD)desc);
 }
 
@@ -242,20 +252,27 @@ static void both(void) {
     second = made("after", 1, adapters[1], 0xB000, &IID_DEVICE, 1);
     line("after.first", plain == first);
     line("after.second", plain == second);
+    gone("after.second", second);
+    /* 他のアダプターの装置だけが生きている間に、作ってすぐ消えるもの */
+    made("after.nobody", 0, adapters[1], 0xB000, &IID_NOBODY, 1);
+    made("after.high", 0, adapters[1], 0xC200, &IID_DEVICE, 1);
+    second = made("after", 2, adapters[1], 0xB000, &IID_DEVICE, 1);
     gone("after.first", first);
     gone("after.second", second);
     gone("after.plain", plain);
 }
 
 static void written(void) {
-    static const char *const names[] = {"honest", "refuses", "silent", "elsewhere"};
+    static const char *const names[] = {"honest", "refuses", "silent", "elsewhere", "delegates"};
     DWORD index, mode;
     for (index = 0; index < 2; index++) {
         for (mode = 0; mode < MODES; mode++) {
-            FAKE fake = {FAKE_TABLE, NULL, 1, 0};
+            FAKE fake = {FAKE_TABLE, NULL, NULL, 1, 0}, behind = {FAKE_TABLE, NULL, NULL, 1, 0};
             void *device;
-            fake.real = adapters[index];
-            fake.mode = mode;
+            fake.real = behind.real = adapters[index];
+            fake.mode = behind.mode = mode;
+            behind.answering = &behind;
+            fake.answering = mode == DELEGATES ? &behind : &fake;
             put("fake.");
             put(names[mode]);
             field(" index=", index);
@@ -268,6 +285,7 @@ static void written(void) {
             made("fake.nobody", 0, &fake, 0xB000, &IID_NOBODY, 1);
             gone("fake", device);
             line("fake.refs", fake.refs);
+            line("behind.refs", behind.refs);
         }
     }
 }
