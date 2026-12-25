@@ -231,6 +231,19 @@ pub enum Effect {
         #[save(2)]
         old: crate::Rect,
     },
+    /// 最小化したものにし、画面の外を移す先にする ([`crate::iconic::park`])。
+    #[save(41)]
+    Park {
+        /// ウィンドウ。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// Z 順を変えるか。
+        #[save(2)]
+        order: crate::iconic::Order,
+    },
+    /// 元に戻したものにし、最小化する前の長方形を移す先にする ([`crate::iconic::unpark`])。
+    #[save(42)]
+    Unpark(#[save(1)] Hwnd),
 }
 
 impl Effect {

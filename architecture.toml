@@ -130,7 +130,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -296,6 +296,17 @@ process_globals = []
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-xaudio2-core]
+about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
