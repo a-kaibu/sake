@@ -164,6 +164,104 @@ static void copied(DWORD swap) {
     SLOT(CALL0, back, SURFACE8_RELEASE)(back);
 }
 
+static DWORD reset_plain(DWORD swap) {
+    DWORD words[PRESENT8_WORDS];
+    d3d_fill(words, PRESENT8_WORDS, 0);
+    words[0] = 320;
+    words[1] = 240;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = 1;
+    words[5] = swap;
+    words[6] = (DWORD)window;
+    words[7] = 1;
+    return call1(DEVICE8_RESET, (DWORD)words);
+}
+
+/* Lock できない裏の面での矩形と領域。 */
+static void unlocked(DWORD swap) {
+    static const RECT part = {0, 0, 100, 100};
+    static const DWORD region[] = {32, 1, 1, 16, 0, 0, 100, 100, 0, 0, 100, 100};
+    line("plain", swap);
+    line(" reset", reset_plain(swap));
+    line(" source", present(&part, NULL, NULL));
+    line(" target", present(NULL, &part, NULL));
+    line(" region", present(NULL, NULL, region));
+    line(" whole", present(NULL, NULL, NULL));
+}
+
+/* 裏の面を画素ごとに違う色にする。 */
+static void noise(void *surface) {
+    DWORD locked[2] = {0, 0};
+    DWORD x, y;
+    seed = 0x2545F491u;
+    if (SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)locked, 0, 0) != 0) {
+        line("unfilled", 0);
+        return;
+    }
+    for (y = 0; y < 240; y++) {
+        DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
+        for (x = 0; x < 320; x++) {
+            row[x] = 0xFF000000u | (word() >> 8);
+        }
+    }
+    SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+}
+
+/* 窓の `top` の行の左から 48 画素と、`left` の列の上から 48 画素と、全体の 7 画素おきの要約。 */
+static void sampled(const char *name, int left, int top, int width, int height) {
+    DWORD got[48];
+    DWORD hash = FNV_BASIS;
+    int i, x, y;
+    HDC dc;
+    Sleep(200);
+    dc = GetDC(window);
+    for (i = 0; i < 48; i++) {
+        got[i] = GetPixel(dc, left + i, top);
+    }
+    d3d_words(name, 0, got, 48);
+    for (i = 0; i < 48; i++) {
+        got[i] = GetPixel(dc, left, top + i);
+    }
+    d3d_words(name, 1, got, 48);
+    for (y = top; y < top + height; y += 7) {
+        for (x = left; x < left + width; x += 7) {
+            DWORD value = GetPixel(dc, x, y);
+            hash = digest(hash, &value, 1);
+        }
+    }
+    line(name, hash);
+    ReleaseDC(window, dc);
+}
+
+/* 伸ばすときの補間。窓のクライアント領域は 500x300。 */
+static void stretched(void) {
+    static const RECT odd = {10, 10, 73, 57};
+    static const RECT big = {0, 0, 200, 150};
+    static const RECT offset = {5, 7, 105, 107};
+    static const RECT same = {0, 0, 100, 100};
+    static const RECT thin = {100, 100, 103, 102};
+    static const RECT less = {0, 0, 37, 29};
+    void *back;
+    line("stretch", 3);
+    line(" reset", reset(1, 3));
+    back = back_of(0);
+    SetWindowPos(window, NULL, 0, 0, 516, 339, 0x16);
+    noise(back);
+    line(" whole", present(NULL, NULL, NULL));
+    sampled(" at", 0, 0, 500, 300);
+    sampled(" inner", 201, 101, 100, 100);
+    line(" odd", present(&odd, &big, NULL));
+    sampled(" at", 0, 0, 200, 150);
+    line(" copied", present(&offset, &same, NULL));
+    sampled(" at", 0, 0, 100, 100);
+    line(" thin", present(&thin, &big, NULL));
+    sampled(" at", 0, 0, 200, 150);
+    line(" shrunk", present(NULL, &less, NULL));
+    sampled(" at", 0, 0, 37, 29);
+    SetWindowPos(window, NULL, 0, 0, 336, 279, 0x16);
+    SLOT(CALL0, back, SURFACE8_RELEASE)(back);
+}
+
 void entry(void) {
     DWORD count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -176,6 +274,9 @@ void entry(void) {
     }
     copied(1);
     copied(3);
+    stretched();
+    unlocked(1);
+    unlocked(3);
     put("d3d8flip: end\r\n");
     ExitProcess(42);
 }
