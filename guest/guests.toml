@@ -3902,6 +3902,7 @@ golden = true
 
 [[guest]]
 name = "openfile"
+behaviors = "none"
 about = "OpenFile の旗ごとの答えと OFSTRUCT を確かめるゲスト (`guest/openfile.c`)。"
 golden = true
 

@@ -1,7 +1,7 @@
 /*
  * OpenFile の縦断シナリオ (kernel32)。名前と旗の組ごとに、答え (-1・0・1・ハンドル) と最後のエラー、OFSTRUCT の中身、呼んだ後に
  * ファイルが在るかを書く。道筋の始めの今のディレクトリは「.」にする。予約の二語は、書かれていなければ kept、ファイルの書いた
- * 時刻の MS-DOS の日付と時刻なら utc か local、他はそのままの値。
+ * 時刻の MS-DOS の日付と時刻なら utc か local、0 なら zero、他はそのままの値。
  */
 #include "out.h"
 
@@ -48,17 +48,24 @@ static void stamped(const char *name, const OPENED *opened) {
     unsigned short utc_words[2] = {0, 0};
     unsigned short local_words[2] = {0, 0};
     HANDLE file;
-    if (opened->reserved[0] == 0xCDCD && opened->reserved[1] == 0xCDCD) {
-        put(" reserved=kept");
-        return;
-    }
-    file = CreateFileA(name, GENERIC_READ, 1, NULL, OPEN_EXISTING, 0, NULL);
+    BOOL representable = TRUE;
+    BOOL unwritten = opened->reserved[0] == 0xCDCD && opened->reserved[1] == 0xCDCD;
+    file = CreateFileA(name, GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL);
     if (file != INVALID_HANDLE_VALUE) {
         GetFileTime(file, NULL, NULL, &written);
         CloseHandle(file);
-        FileTimeToDosDateTime(&written, &utc_words[0], &utc_words[1]);
+        representable = FileTimeToDosDateTime(&written, &utc_words[0], &utc_words[1]);
         FileTimeToLocalFileTime(&written, &local);
         FileTimeToDosDateTime(&local, &local_words[0], &local_words[1]);
+    }
+    if (unwritten) {
+        /* MS-DOS の日付で表せない時刻 (時計の設定による) は、書かれないのが時刻どおり。 */
+        put(representable ? " reserved=kept" : " reserved=utc");
+        return;
+    }
+    if (opened->reserved[0] == 0 && opened->reserved[1] == 0) {
+        put(" reserved=zero");
+        return;
     }
     if (opened->reserved[0] == utc_words[0] && opened->reserved[1] == utc_words[1]) {
         put(" reserved=utc");
@@ -109,7 +116,6 @@ static void openfile(void) {
             put_value(" size", opened.size);
             put_value(" fixed", opened.fixed);
             put_value(" code", opened.error);
-            stamped(NAMES[i], &opened);
             put(" path=[");
             if ((unsigned char)opened.path[0] == 0xCD) {
                 put("~");
@@ -124,6 +130,7 @@ static void openfile(void) {
             if (file != -1 && file != 0 && file != 1) {
                 CloseHandle((HANDLE)file);
             }
+            stamped(NAMES[i], &opened);
             put_value(" exists", GetFileAttributesA(NAMES[i]) != 0xFFFFFFFFu);
             put("\r\n");
             if (i == 0 && GetFileAttributesA(NAMES[0]) == 0xFFFFFFFFu) {
