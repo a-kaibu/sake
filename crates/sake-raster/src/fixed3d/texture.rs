@@ -284,11 +284,7 @@ impl Texture<'_> {
         // 縦に二組を混ぜてから、横に混ぜる。
         let [across, down] = [far, below].map(|weight| small(weight) / small(STEPS.unsigned_abs()));
         let [near, next, under, last] = parts.map(|(column, row, _)| self.real(level, column, row));
-        let mix = |a: Rgba, b: Rgba, t: f32| {
-            let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);
-            [along(ar, br, t), along(ag, bg, t), along(ab, bb, t), along(aa, ba, t)]
-        };
-        Weighted::Real(mix(mix(near, under, down), mix(next, last, down), across))
+        Weighted::Real(bilinear([near, next, under, last], [across, down]))
     }
 
     /// 段 `level` の座標 (`u`, `v`) の、一番近いテクセル。
@@ -328,6 +324,20 @@ impl Texture<'_> {
         let held = |index: usize| index.checked_sub(1).map_or(Some(&self.level), |index| self.smaller.get(index)).unwrap_or(&self.level);
         read(held(level)).mixed((part != 0).then(|| read(held(level.saturating_add(1)))), part, sums)
     }
+}
+
+/// 左上・右上・左下・右下の値 `corners` を、縦の二組を重み `down` で混ぜてから、横に重み `across` で混ぜた値。
+///
+/// # 契約
+/// - 後: 単精度の [`along`] を三度重ねた値 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d9format::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+pub(crate) fn bilinear([near, next, under, last]: [Rgba; 4], [across, down]: [f32; 2]) -> Rgba {
+    let mix = |a: Rgba, b: Rgba, t: f32| {
+        let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);
+        [along(ar, br, t), along(ag, bg, t), along(ab, bb, t), along(aa, ba, t)]
+    };
+    mix(mix(near, under, down), mix(next, last, down), across)
 }
 
 /// 16 ビットに収まる整数の単精度の値。

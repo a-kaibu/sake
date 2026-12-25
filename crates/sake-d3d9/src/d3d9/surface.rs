@@ -3,9 +3,9 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Hdc, Number};
 use super::bits::{A8R8G8B8, X8R8G8B8};
-use super::image::{Image, POOL_DEFAULT, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
+use super::image::{Image, POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
 use super::object::{Kind, Surface, give_child};
-use super::{D3D_OK, D3d9};
+use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -119,10 +119,21 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
     if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if !matches!(format.0, X8R8G8B8 | A8R8G8B8) || !matches!(pool.0, POOL_DEFAULT | POOL_SYSTEMMEM) || width.0 == 0 || height.0 == 0 {
+    let shape = Shape { format: format.0, usage: 0, pool: pool.0, width: width.0, height: height.0 };
+    let (side, _) = shape.cell();
+    // 16 ビットの色は MANAGED の他、DXT は SCRATCH だけに作れる (guest/d3d9format.golden)。
+    let answered = match shape.converted() {
+        Some(_) if side == 4 => Some(pool.0 == POOL_SCRATCH),
+        Some(_) => Some(matches!(pool.0, POOL_DEFAULT | POOL_SYSTEMMEM | POOL_SCRATCH)),
+        None => None,
+    };
+    let known = answered.is_some() || (matches!(format.0, X8R8G8B8 | A8R8G8B8) && matches!(pool.0, POOL_DEFAULT | POOL_SYSTEMMEM));
+    if !known || width.0 == 0 || height.0 == 0 || !width.0.is_multiple_of(side) || !height.0.is_multiple_of(side) {
         return Err(unsupported(API, D3d9Case::PlainSurface));
     }
-    let shape = Shape { format: format.0, usage: 0, pool: pool.0, width: width.0, height: height.0 };
+    if answered == Some(false) {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
     let base = ctx.surface_memory(shape.bytes()?)?;
     let image = Image::new(shape, Pixels::Guest(base));
     give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())

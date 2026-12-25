@@ -159,9 +159,10 @@ fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Shee
         width: u16::try_from(shape.width).ok()?,
         height: u16::try_from(shape.height).ok()?,
         texels,
-        alpha: shape.format == A8R8G8B8,
+        alpha: shape.has_alpha(),
         address: pipeline.address,
         filter: pipeline.filter,
+        mixing: shape.mixing(),
     })
 }
 
@@ -180,7 +181,11 @@ fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) ->
     let level = spot.image(ctx.dll(), api)?;
     let shape = level.shape;
     if shape.pool != POOL_MANAGED || !level.idle() {
-        return texels(ctx, api, spot, D3d9Case::DrawTexture);
+        let in_memory = level.memory().is_some();
+        let (shape, pixels) = texels(ctx, api, spot, D3d9Case::DrawTexture)?;
+        // ホストに置いた画素はもう 32 ビットの色。
+        let pixels = if in_memory { shape.unpacked(pixels)? } else { pixels };
+        return Ok((shape, pixels));
     }
     refresh(ctx, api, texture)?;
     Ok((shape, Rc::clone(&ctx.dll().texture(api, texture)?.shown)))

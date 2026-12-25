@@ -7,6 +7,8 @@
 //! - 線形の標本は、座標から 0.5 を引いて 1/32 テクセルへ切り捨て、四つのテクセルをその重みで正確に混ぜた値の
 //!   1/128 より小さい端数を捨てる。その後の計算は 1 を全てとする単精度。
 //! - 点の標本は、座標を 1/64 テクセルへ丸めてから切り捨てる (大きさが 2 の冪のテクスチャ)。
+//! - 線形の標本の混ぜは元の形式で違う ([`Mixing`]、guest/d3d9format.golden の全ての画素と一致): DXT は重みを掛けた和の 8 ビットより小さい
+//!   端数を捨て、16 ビットの色は段を一番大きい値で割った単精度を、縦の二組を混ぜてから横に混ぜる。
 
 use std::rc::Rc;
 
@@ -14,6 +16,8 @@ use super::raster::{Channels, shares};
 use sake_mem::guest::host_len;
 use crate::division::floor_div;
 use crate::single::trunc_i32;
+use crate::fixed3d::bilinear;
+use sake_num::Clamped;
 
 /// 線形の標本の、1 テクセルの分け方。
 const STEPS: i32 = 32;
@@ -56,6 +60,17 @@ pub enum Filter {
     Linear,
 }
 
+/// 線形の標本の混ぜ方。元の形式で決まる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mixing {
+    /// 32 ビットの色: 1/128 より小さい端数を捨てる。
+    Fine,
+    /// DXT: 8 ビットより小さい端数を捨てる。
+    Whole,
+    /// 16 ビットの色: 段の一番大きい値 (青・緑・赤・アルファの順) で割った単精度で混ぜる。
+    Levels([u8; 4]),
+}
+
 /// 描く命令が持つテクスチャ: その時の画素と、標本の取り方。
 #[derive(Clone, Debug)]
 pub struct Sheet {
@@ -71,6 +86,8 @@ pub struct Sheet {
     pub address: [Address; 2],
     /// 標本の取り方。
     pub filter: Filter,
+    /// 線形の標本の混ぜ方。
+    pub mixing: Mixing,
 }
 
 impl Sheet {
@@ -79,7 +96,7 @@ impl Sheet {
     /// # 契約
     /// - 後: 同じ大きさ・画素・取り方のテクスチャ @test(sake::guests d3d9draw::the_default_host_matches_windows)
     pub(super) fn texture(&self) -> Texture<'_> {
-        Texture { width: self.width, height: self.height, texels: self.texels.as_chunks::<4>().0, alpha: self.alpha, address: self.address, filter: self.filter }
+        Texture { width: self.width, height: self.height, texels: self.texels.as_chunks::<4>().0, alpha: self.alpha, address: self.address, filter: self.filter, mixing: self.mixing }
     }
 }
 
@@ -98,6 +115,8 @@ pub(super) struct Texture<'a> {
     pub(super) address: [Address; 2],
     /// 標本の取り方。
     pub(super) filter: Filter,
+    /// 線形の標本の混ぜ方。
+    pub(super) mixing: Mixing,
 }
 
 /// 値 `values` を位置 `places` に持つ三頂点の平面。
@@ -186,6 +205,30 @@ pub(crate) fn mixed_share(value: u16) -> f32 {
     (value + value * (1.0 / 255.0)) / 32_768.0
 }
 
+/// `whole` のうちの `part` の割合。
+///
+/// # 契約
+/// - 前: どちらも 16 ビットに収まる @caller
+/// - 後: 単精度の商 @test(sake::guests d3d9format::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きい値は端で止まる
+fn share_of(part: u32, whole: u32) -> f32 {
+    let small = |value: u32| f32::from(u16::clamped(value));
+    small(part) / small(whole)
+}
+
+/// 一番大きい値が `most` の段を 8 ビットに広げた値 `value` の、元の段の割合。
+///
+/// # 契約
+/// - 前: `most` は 1 以上 63 以下 @caller
+/// - 後: 広げる前の段の値を `most` で割った単精度の値 @test(expanded_levels_return_their_shares) @test(sake::guests d3d9format::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれも 8 ビット
+fn level(value: u8, most: u8) -> f32 {
+    let step = u32::from(value).saturating_mul(u32::from(most)).saturating_add(127).saturating_div(255);
+    share_of(step, u32::from(most))
+}
+
 impl Texture<'_> {
     /// 線形の標本の座標 `at` の、前のテクセルの番号と、次のテクセルの重み ([`STEPS`] が全て)。
     ///
@@ -264,6 +307,17 @@ impl Texture<'_> {
         }
         let ((left, x), (top, y)) = (Self::step(u), Self::step(v));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
+        if let Mixing::Levels(most) = self.mixing {
+            let [across, down] = [x, y].map(|weight| share_of(weight.unsigned_abs(), STEPS.unsigned_abs()));
+            let [near, next, under, last] = [(left, top), (right, top), (left, bottom), (right, bottom)].map(|(column, row)| {
+                let mut lanes = [0.0; 4];
+                for ((lane, value), most) in lanes.iter_mut().zip(self.texel(column, row)).zip(most) {
+                    *lane = level(value, most);
+                }
+                lanes
+            });
+            return bilinear([near, next, under, last], [across, down]);
+        }
         let weights = [x, y].map(|next| [STEPS.abs_diff(next), next.unsigned_abs()]);
         let [[near, far], [above, below]] = weights;
         let mut parts = [0u32; 4];
@@ -278,8 +332,10 @@ impl Texture<'_> {
             }
         }
         // 重みの和は 1024 で、1/128 より小さい端数は残らない。残る値は 128 × 255 までなので 16 ビットに収まる。
+        let fine = self.mixing == Mixing::Fine;
         parts.map(|part| {
-            let [low, high, ..] = part.saturating_div(8).to_le_bytes();
+            let part = if fine { part.saturating_div(8) } else { part.saturating_div(1024).saturating_mul(128) };
+            let [low, high, ..] = part.to_le_bytes();
             mixed_share(u16::from_le_bytes([low, high]))
         })
     }
@@ -305,7 +361,19 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use super::super::raster::shares;
-    use super::mixed_share;
+    use super::{level, mixed_share};
+
+    /// 段の値を 8 ビットに広げて戻すと、同じ割合。
+    #[test]
+    fn expanded_levels_return_their_shares() {
+        for most in [1u8, 15, 31, 63] {
+            for step in 0..=most {
+                let wide = (u16::from(step) * 255 + u16::from(most) / 2) / u16::from(most);
+                let found = level(u8::try_from(wide).unwrap(), most);
+                assert_eq!(found.to_bits(), (f32::from(step) / f32::from(most)).to_bits(), "{step}/{most}");
+            }
+        }
+    }
 
     /// 端数の無い値の割合は、バイトを 255 で割った割合と全て同じ。
     #[test]
