@@ -9,7 +9,7 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;

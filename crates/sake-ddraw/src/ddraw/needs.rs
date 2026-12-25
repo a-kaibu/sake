@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::gdi32::{Dib, Hgdi, Lent};
 use sake::win::kernel32::vm::Origin;
 use sake::win::args::Hwnd;
-use sake::win::user32::Window;
+use sake_user32::Window;
 
 use super::Ddraw;
 

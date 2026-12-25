@@ -26,7 +26,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
-use sake::win::user32::cursor::Hcursor;
+use sake_user32::cursor::Hcursor;
 
 /// D3DCREATE_FPU_PRESERVE。
 const FPU_PRESERVE: u32 = 2;

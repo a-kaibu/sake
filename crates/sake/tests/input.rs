@@ -1,4 +1,4 @@
-//! 入力 (guest/input.c と sake::win::user32::{input, keys})。
+//! 入力 (guest/input.c と sake_user32::{input, keys})。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/input.golden`) と同じ。
 //! - 記録と再生: 無作為な時刻に届くホストの入力 (ポインタ・ボタン・ホイール・キー・文字・
@@ -17,7 +17,7 @@ mod input {
     use sake::host::{Button, InputEvent, Scan, Vk};
     use sake::run::{CodePage, Options, Reference};
     use sake::trace::text;
-    use sake::win::user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
+    use sake_user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_windows::Run;
 

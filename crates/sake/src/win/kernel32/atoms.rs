@@ -56,6 +56,19 @@ pub static APIS: [Api; 15] = [
     api!(Kernel32, "InitAtomTable", init_atom_table),
 ];
 
+impl crate::win::Windows {
+    /// 大域のアトムの表。user32 の登録したメッセージとウィンドウの属性の名前も、ここに置く。
+    #[must_use]
+    pub const fn atoms(&self) -> &Atoms {
+        &self.own.kernel32.atoms
+    }
+
+    /// 書き換える大域のアトムの表。
+    pub const fn atoms_mut(&mut self) -> &mut Atoms {
+        &mut self.own.kernel32.atoms
+    }
+}
+
 /// 最初の名前のアトム (MAXINTATOM)。
 pub const FIRST_STRING_ATOM: u16 = 0xC000;
 /// 名前の最も長い単位の数。
@@ -240,7 +253,7 @@ fn index_of(atom: u16) -> Option<usize> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, (Chars, CodePage)) -> Result<Result<Named, MemFault>, End>)]
-pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, (chars, code_page): (Chars, CodePage)) -> Result<Result<Named, MemFault>, End> {
+pub fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, (chars, code_page): (Chars, CodePage)) -> Result<Result<Named, MemFault>, End> {
     if let Ok(value) = u16::try_from(addr) {
         return Ok(Ok(match value {
             0 => Named::Null,

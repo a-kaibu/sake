@@ -14,7 +14,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_ddraw::d3d::identified;
 use sake::win::error::WinError;
-use sake::win::user32::monitors::PRIMARY;
+use sake_user32::monitors::PRIMARY;
 
 /// 実装している d3d9 の関数。
 pub static APIS: [Api; 1] = [

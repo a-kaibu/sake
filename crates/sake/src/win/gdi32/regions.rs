@@ -15,7 +15,7 @@ use crate::win::error::WinError;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-pub(crate) use sake_raster::gdi::region::{Mode, combine_scanline};
+pub use sake_raster::gdi::region::{Mode, combine_scanline};
 use sake_raster::gdi::{polygon, round};
 
 /// 領域の関数。
@@ -42,7 +42,8 @@ pub(crate) const SIMPLEREGION: u32 = 2;
 pub(crate) const COMPLEXREGION: u32 = 3;
 
 /// 領域の複雑さ。
-pub(crate) fn complexity(region: &Region) -> u32 {
+#[must_use]
+pub fn complexity(region: &Region) -> u32 {
     match region.areas().len() {
         0 => NULLREGION,
         1 => SIMPLEREGION,

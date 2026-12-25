@@ -10,9 +10,6 @@
 
 pub use sake_core::end::Case;
 pub use super::kernel32::cases::Kernel32Case;
-pub use super::user32::cases::User32Case;
-pub use super::user32::input::cases::InputCase;
-pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::ole32::cases::Ole32Case;
 pub use super::crt::cases::CrtCase;

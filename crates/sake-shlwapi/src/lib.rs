@@ -1,6 +1,6 @@
 //! shlwapi (シェルの軽い道具) の関数。状態はパスの関数と IsOS の初めの呼び出しと、SHAllocShared のブロックと、SHCreateMemStream の流れだけ。
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 
 #[cfg(flux)]

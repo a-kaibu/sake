@@ -86,7 +86,7 @@ pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
     ctx.under().user.window(window).is_some()
 }
 
-/// 無いウィンドウ `window` の最後のエラー (user32 の [`sake::win::user32::imewnd::absent`])。
+/// 無いウィンドウ `window` の最後のエラー (user32 の [`sake_user32::imewnd::absent`])。
 ///
 /// # 契約
 /// - 拒む: 既定の IME のウィンドウなら `Unsupported`
@@ -94,7 +94,7 @@ pub(super) fn has_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> bool {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
 pub(super) fn absent_window(ctx: &Ctx<'_, '_, Gdiplus>, window: u32) -> Result<WinError, End> {
-    sake::win::user32::imewnd::absent(&ctx.under().user, window)
+    sake_user32::imewnd::absent(&ctx.under().user, window)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。

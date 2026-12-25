@@ -12,7 +12,7 @@ use sake::end::End;
 use sake::guest::host_len;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::user32::cursor::{Cursor, Xor};
+use sake_user32::cursor::{Cursor, Xor};
 
 /// 印の一辺の画素の数。
 const SIDE: u32 = 32;

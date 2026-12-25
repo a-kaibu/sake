@@ -10,7 +10,7 @@ use sake::win::args::{Hmonitor, ValueType};
 use crate::shcore::cases::ShcoreCase;
 use sake::win::ctx::Ctx;
 use crate::shcore::Shcore;
-use sake::win::user32::monitors::PRIMARY;
+use sake_user32::monitors::PRIMARY;
 
 /// 画面の DPI の関数。
 pub static APIS: [Api; 1] = [

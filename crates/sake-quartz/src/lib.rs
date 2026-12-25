@@ -16,7 +16,7 @@ mod playback;
 mod score;
 mod stream;
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 

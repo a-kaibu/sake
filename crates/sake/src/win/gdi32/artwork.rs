@@ -30,7 +30,7 @@ pub struct Artwork {
 ///
 /// 篩型で絞らない: 大きさは呼ぶ側の表の値 (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<u32, End>)]
-pub(in crate::win) fn insert_artwork(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32) -> Result<u32, End> {
+pub fn insert_artwork(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32) -> Result<u32, End> {
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Artwork(Artwork { width, height }), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(handle.0)
 }

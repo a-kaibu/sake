@@ -34,7 +34,7 @@ pub mod wasapi;
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use std::collections::{BTreeMap, VecDeque};
 

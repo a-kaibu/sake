@@ -46,6 +46,7 @@ mod peb;
 pub mod dllversion;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
+pub mod printf;
 mod procs;
 pub use sake_vector::real;
 mod records;
@@ -57,7 +58,6 @@ mod teb;
 mod threads;
 mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
-pub mod user32;
 mod userland;
 pub use self::userland::IN_GUEST;
 pub mod ticks;
@@ -246,7 +246,7 @@ pub struct Core {
     #[save(10)]
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     #[save(11)]
-    pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
+    threads: BTreeMap<ThreadId, ThreadState>,
     /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
     #[save(12)]
     pub(in crate::win) records: records::Records<ThreadId, ObjectId>,
@@ -270,7 +270,7 @@ pub struct Core {
     pub(in crate::win) image_size: u32,
     /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
     #[save(20)]
-    pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
+    pub subsystem_version: crate::pe::SubsystemVersion,
     #[save(21)]
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
@@ -296,7 +296,7 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     #[save(29)]
-    pub(in crate::win) periods: ticks::Periods,
+    pub periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
     #[save(30)]
     pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
@@ -308,7 +308,7 @@ pub struct Core {
     pub deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。
     #[save(33)]
-    pub(in crate::win) leaves: leaf::Shelf,
+    pub leaves: leaf::Shelf,
 }
 
 /// プロセスが起こされ方で持つ権利。

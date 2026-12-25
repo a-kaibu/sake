@@ -1,6 +1,6 @@
 //! sake の kernelbase.dll (guest/crt/kernelbase.c、ゲストの中で動くユーザーモードの関数) だけが呼ぶ口。
 //! 処理は kernel32 の状態 (クリティカルセクションの合図・TLS の追加の欄) を使うので、kernel32 の側にある。user32 に頼む口は
-//! [`crate::win::user32::host`]。
+//! user32 の crate の `host`。
 
 use crate::win::api::{Api, api};
 use crate::win::kernel32::fls::{fls_load, fls_store};

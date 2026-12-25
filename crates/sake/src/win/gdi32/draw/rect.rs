@@ -9,7 +9,7 @@ use crate::win::gdi32::Gdi;
 
 /// user32 の FrameRect: 論理の矩形の枠を渡したブラシで塗る (幅は 1 画素、右と下の端は含まない)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hbrush)) -> Result<Reply, End>)]
-pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrush)) -> Result<Reply, End> {
+pub fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrush)) -> Result<Reply, End> {
     const API: &str = "FrameRect";
     let target = draw_target(ctx, API, dc.0)?;
     let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush.0)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
@@ -45,7 +45,7 @@ fn normalized_area(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 
 /// user32 の InvertRect: 論理の矩形の画素を反転する (右と下の端は含まない)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
+pub fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "InvertRect";
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
@@ -74,7 +74,7 @@ pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-pub(crate) fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
+pub fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
     let (dc, rect) = (dc.0, rect.get());
     const API: &str = "DrawFocusRect";
     let target = draw_target(ctx, API, dc)?;
@@ -95,7 +95,7 @@ pub(crate) fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va))
 
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hbrush)) -> Result<Reply, End>)]
-pub(crate) fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrush)) -> Result<Reply, End> {
+pub fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrush)) -> Result<Reply, End> {
     const API: &str = "FillRect";
     let target = draw_target(ctx, API, dc.0)?;
     if brush.0 <= SYSTEM_COLORS {

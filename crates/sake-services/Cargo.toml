@@ -12,6 +12,7 @@ description = "システムの小さな仕事を受け持つ葉の DLL"
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-user32.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
 sha1.workspace = true

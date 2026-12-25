@@ -12,7 +12,7 @@ mod buffer;
 pub mod cases;
 mod chain;
 mod clear;
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_shader::validate as code;
 mod constants;

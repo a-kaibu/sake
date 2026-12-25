@@ -30,7 +30,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
-    ctx.under().user.window(hwnd).is_some_and(sake::win::user32::Window::visible)
+    ctx.under().user.window(hwnd).is_some_and(sake_user32::Window::visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にしてホストへ見せる。

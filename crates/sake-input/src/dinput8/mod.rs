@@ -18,7 +18,7 @@ pub(crate) mod object;
 mod proofs;
 pub mod vtables;
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake::win::ole32::shared::SharedObjects;
 

@@ -3,7 +3,7 @@
 //! Direct3D 11 の装置と資源は DXGI のインターフェイス (IDXGIDevice・IDXGIResource・IDXGISurface) も持ち、画面へ出す鎖は
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 
 mod adapter;

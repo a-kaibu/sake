@@ -237,7 +237,7 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 
 /// クラスのブラシ (WNDCLASS の hbrBackground の 0 でない値)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ClassBrush {
+pub enum ClassBrush {
     /// ブラシのハンドル。
     Handle(u32),
     /// システムの色の番号 + 1 の表す色。
@@ -255,7 +255,7 @@ pub(crate) enum ClassBrush {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, ClassBrush, i32, i32) -> Result<(), End>)]
-pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, width: i32, height: i32) -> Result<(), End> {
+pub fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, width: i32, height: i32) -> Result<(), End> {
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
     let brush = match brush {

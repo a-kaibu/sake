@@ -7,8 +7,10 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod cp932;
 mod literal;
 
+pub use cp932::decoded;
 pub use literal::readable;
 
 /// 表を書く関数の答え。
@@ -114,6 +116,26 @@ pub fn u32_table(doc: &str, name: &str, entries: &[u32]) -> String {
 pub fn hex(text: &str) -> Result<u32, String> {
     let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
     u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
+}
+
+/// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
+pub const MARK: u32 = 1234;
+
+/// `0x` の 16 進の 32 ビットを符号付きで。
+pub fn signed(text: &str) -> Result<i32, String> {
+    Ok(hex(text)?.cast_signed())
+}
+
+/// `V error=E` を値と最後のエラーへ。
+pub fn value_error(text: &str) -> Result<(i32, u32), String> {
+    let (value, error) = text.split_once(" error=").ok_or_else(|| format!("error の無い行: {text}"))?;
+    Ok((signed(value)?, hex(error)?))
+}
+
+/// `name=VALUE` の欄の値 (行は空白で分けた欄の並び)。
+pub fn field(line: &str, name: &str) -> Result<u32, String> {
+    let found = line.split(' ').find_map(|part| part.strip_prefix(name).and_then(|rest| rest.strip_prefix('=')));
+    hex(found.ok_or_else(|| format!("{name} の無い行: {line}"))?)
 }
 
 /// 行の `name=` の後の、`,` で区切った語。

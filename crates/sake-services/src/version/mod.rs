@@ -5,7 +5,7 @@ mod fileversion;
 mod needs;
 mod otherfile;
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake::win::api::Api;
 use sake::win::ctx::DllState as _;

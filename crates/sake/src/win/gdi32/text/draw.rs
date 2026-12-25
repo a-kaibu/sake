@@ -85,7 +85,7 @@ const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i6
 
 /// 文字の画素の決め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Smoothing {
+pub enum Smoothing {
     /// フォントの品質の通り。
     Font,
     /// 品質によらず、白黒の画素 (使えないコントロールの文字は、白黒の面に描いてから色を付けて写される)。

@@ -629,7 +629,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
     #[flux_rs::spec(fn(&mut Self, i32, Option<u16>, &[u8], CodePage) -> Option<Hgdi>)]
-    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
+    pub fn dialog_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
         let mut kept = [0u8; FACE_LEN];
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
@@ -655,7 +655,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[must_use]
-    pub(in crate::win) fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
+    pub fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
         let font = if font.0 == 0 { self.stock(crate::win::gdi32::SYSTEM_FONT)? } else { font };
         match self.get(font) {
             Some(Object::Font(logical, Life::Live)) => Some(logical.logfont()),
@@ -671,7 +671,7 @@ impl Gdi {
     /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは輪郭の送り幅を大きさにした値の和と em の画素の数) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
+    pub fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
             Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),
@@ -704,7 +704,7 @@ impl Gdi {
     /// - 後: 上の余白 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 余白はフォントで決まる (狭い面は負にもなりうる)
-    pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
+    pub fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (bearing, upm) = match logical.bound {
             Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),

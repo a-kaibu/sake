@@ -98,7 +98,7 @@ pub struct At {
 /// 表の一行を作る。
 ///
 /// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。呼ぶと Windows が DLL を読み込む関数の行は、終わりに `loads <動作>`
-/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は [`crate::win::user32::row`] で作る。
+/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は、user32 の crate の `row` で作る。
 #[macro_export]
 macro_rules! api {
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {

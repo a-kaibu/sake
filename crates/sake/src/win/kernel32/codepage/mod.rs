@@ -17,7 +17,7 @@ pub mod cp932;
 pub(crate) mod utf8;
 mod flags;
 mod oem437;
-mod western;
+pub mod western;
 pub mod valid;
 
 use sake_num::Clamped;
@@ -33,7 +33,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
 pub(crate) use self::oem437::oem437_unit;
-pub(in crate::win) use self::western::western;
+pub use self::western::western;
 pub use self::western::{western_fit, western_unit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -86,11 +86,11 @@ enum Page {
 
 /// `CPINFO` の中身。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct PageInfo {
+pub struct PageInfo {
     /// MaxCharSize。
     pub(crate) max_char_size: u32,
     /// DefaultChar。
-    pub(crate) default_char: [u8; 2],
+    pub default_char: [u8; 2],
     /// LeadByte。
     pub(crate) lead_byte: [u8; 12],
 }
@@ -304,7 +304,8 @@ fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, page: CodePa
 /// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(crate) fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
+#[must_use]
+pub fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
         let encoded = match page {
@@ -332,9 +333,9 @@ pub(crate) fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default
 
 /// `encode_into` の結果。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Filled {
+pub struct Filled {
     /// 書いた (大きさを問うなら数えた) バイト。
-    pub(crate) bytes: Vec<u8>,
+    pub bytes: Vec<u8>,
     /// 入れ物が足りずに止まった。
     pub(crate) short: bool,
     /// 既定の文字を使った。
@@ -795,7 +796,7 @@ pub(crate) fn japanese_ansi_holds(unit: u16) {
 
 #[cfg(test)]
 mod tests {
-    /// どの UTF-16 の単位も、932 の ANSI で一バイトか二バイトになる (Kani の `user_load_string_japanese_bytes` と同じ性質)。
+    /// どの UTF-16 の単位も、932 の ANSI で一バイトか二バイトになる (Kani の `every_unit_has_japanese_bytes` と同じ性質)。
     #[test]
     fn every_unit_has_japanese_ansi_bytes() {
         for unit in 0..=u16::MAX {

@@ -2,7 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake::win::gdi32::Gdi;
-use sake::win::user32::User;
+use sake_user32::User;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -14,7 +14,7 @@ use sake::win::gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
 use sake::win::gdi32::surface::Rgb;
 use sake::win::gdi32::packed::Pixels;
 use sake::win::kernel32::heap;
-use sake::win::user32::frame::FirstUse;
+use sake_user32::frame::FirstUse;
 use sake::win::args::Hwnd;
 
 use super::Comctl32;
@@ -31,7 +31,7 @@ pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
 /// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::user32::scroll::place_range`] の拒むもの
+/// - 拒む: [`sake_user32::scroll::place_range`] の拒むもの
 /// - 後: 範囲を置いて最後のエラーを決める列を始める答え @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
@@ -39,13 +39,13 @@ pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
-    sake::win::user32::scroll::place_range(&mut ctx.on::<User>(), api, (hwnd, bar, info, redraw))
+    sake_user32::scroll::place_range(&mut ctx.on::<User>(), api, (hwnd, bar, info, redraw))
 }
 
 /// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::user32::scroll::position`] の拒むもの
+/// - 拒む: [`sake_user32::scroll::position`] の拒むもの
 /// - 後: 位置と最後のエラーを決めた答え @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -53,7 +53,7 @@ pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
 pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
-    sake::win::user32::scroll::position(&mut ctx.on::<User>(), api, args)
+    sake_user32::scroll::position(&mut ctx.on::<User>(), api, args)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
@@ -109,7 +109,7 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
     sake::win::gdi32::api::delete_object(&mut ctx.on::<Gdi>(), (Hgdi(bitmap.0),)).map(|_| ())
 }
 
-/// マウスの離れを追跡する (user32 の [`sake::win::user32::input::track::track_mouse_event`])。
+/// マウスの離れを追跡する (user32 の [`sake_user32::input::track::track_mouse_event`])。
 ///
 /// # 契約
 /// - 拒む: user32 の TrackMouseEvent の拒むもの
@@ -120,7 +120,7 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
 pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
-    sake::win::user32::input::track::track_mouse_event(&mut ctx.on::<User>(), (Va::new(event),))
+    sake_user32::input::track::track_mouse_event(&mut ctx.on::<User>(), (Va::new(event),))
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る。
@@ -170,17 +170,17 @@ pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Op
     Ok(desk.user.windows.get_mut(hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
 }
 
-/// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake::win::user32::imewnd::absent`])。
+/// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake_user32::imewnd::absent`])。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::user32::imewnd::absent`] の拒むハンドルなら `End`
+/// - 拒む: [`sake_user32::imewnd::absent`] の拒むハンドルなら `End`
 /// - 後: ウィンドウがあれば `None`、無ければその最後のエラー @test(sake::guests flatform::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
     let user = &ctx.under().user;
-    if user.window(hwnd.0).is_some() { Ok(None) } else { sake::win::user32::imewnd::absent(user, hwnd.0).map(Some) }
+    if user.window(hwnd.0).is_some() { Ok(None) } else { sake_user32::imewnd::absent(user, hwnd.0).map(Some) }
 }
 
 /// [`draw::make_strip`] を頼む。
@@ -302,7 +302,7 @@ pub(super) fn holds_color(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bi
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の外は 0)
 pub(super) fn system_color(index: u8) -> u32 {
-    sake::win::user32::syscolor::system_color(index).colorref()
+    sake_user32::syscolor::system_color(index).colorref()
 }
 
 /// `InitCommonControlsEx` で登録した種類 (ICC_* のビット。user32 のクラスの登録)。

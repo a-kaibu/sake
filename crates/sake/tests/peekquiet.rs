@@ -3,7 +3,7 @@
 //!
 //! ゲストはタイマーを待つ間 API を呼ばずに PeekMessageA だけを回す。sake の kernelbase.dll の PeekMessageA は
 //! 「列が空」の印のある間は互換層へ入らないので、印はタイマーの期限で消えなければならない
-//! (crates/sake/src/win/user32/peek.rs の `clock_reached`)。期限が来るには時刻が進む要るので、命令ごとに時刻の
+//! (crates/sake-user32/src/peek.rs の `clock_reached`)。期限が来るには時刻が進む要るので、命令ごとに時刻の
 //! 進むホスト (step_cost が正) で動かす。
 
 #[cfg(test)]

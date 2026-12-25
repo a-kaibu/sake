@@ -1,7 +1,7 @@
 //! winmm が他の DLL とプロセス全体に頼むこと。winmm の処理の関数が自分の状態 ([`super::Winmm`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::user32::User;
+use sake_user32::User;
 use std::rc::Rc;
 
 use kome::{Deadline, Interruptible, ObjectId, ThreadId, WaitMode, WaitStart};
@@ -10,7 +10,7 @@ use sake_mpeg1::Frame;
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
-use sake::win::user32::{Message, TickCount};
+use sake_user32::{Message, TickCount};
 use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::text::{Wide, Wtf8};
@@ -26,7 +26,7 @@ use sake::win::kernel32::{heap, lookup};
 use sake::win::kernel32::vm::Origin;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::{ansi, western_fit, wide};
-use sake::win::user32::screen;
+use sake_user32::screen;
 use sake::win::{Env, Pending, Reply, Windows, state};
 
 use super::Winmm;
@@ -99,7 +99,7 @@ pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: 
     let Some(owner) = desk.user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = desk.user.desktop.cursor;
-    sake::win::user32::msg::post(&mut desk.user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    sake_user32::msg::post(&mut desk.user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

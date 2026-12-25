@@ -453,6 +453,32 @@ const fn last_error_at(teb: Va) -> Va {
     teb.wrapping_add(TEB_LAST_ERROR)
 }
 
+impl Core {
+    /// このプロセスの生きているスレッド `thread` の、ゲストに見せるスレッド ID。
+    #[must_use]
+    pub fn thread_id(&self, thread: ThreadId) -> Option<u32> {
+        self.threads.get(&thread).map(|entry| entry.id)
+    }
+
+    /// このプロセスの、スレッド ID が `id` の生きているスレッド。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: [`Core::thread_id`] が `id` を答えるスレッド @test(sake::guests threadinfo::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn thread_with_id(&self, id: u32) -> Option<ThreadId> {
+        self.threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread)
+    }
+
+    /// このプロセスの生きているスレッド `thread` の、スレッドの環境の領域 (TEB) の番地。
+    #[must_use]
+    pub fn teb_of(&self, thread: ThreadId) -> Option<Va> {
+        self.threads.get(&thread).map(|entry| entry.teb)
+    }
+}
+
 /// 試験のための、一つのプロセスの互いに違うスレッド。
 #[cfg(test)]
 pub(in crate::win) fn some_threads<const N: usize>() -> [ThreadId; N] {

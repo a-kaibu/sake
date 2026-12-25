@@ -6,7 +6,7 @@ use sake::win::api::unsupported;
 use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
-use sake::win::user32::{Family, Travel};
+use sake_user32::{Family, Travel};
 
 use super::Dinput8;
 use super::device::Front;

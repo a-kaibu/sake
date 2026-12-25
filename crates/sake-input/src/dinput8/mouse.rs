@@ -3,7 +3,7 @@
 use super::ids::{AXES, KEY};
 use super::keyboard::{FORMAT_SIZE, OBJECT_SIZE};
 use super::layout::{Axis, Layout, Place};
-use sake::win::user32::Travel;
+use sake_user32::Travel;
 
 /// 状態の大きさ (三つの軸の 4 バイトずつと、四つのボタンの 1 バイトずつ)。
 pub(super) const STATE_LEN: u32 = 16;

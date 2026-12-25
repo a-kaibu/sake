@@ -35,7 +35,8 @@ pub static APIS: [Api; 2] = [
 /// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
-pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
+#[must_use]
+pub fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
     match millis {
         INFINITE => Deadline::Never,
         0 => Deadline::At(now),
@@ -124,7 +125,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
 
 /// 待てるハンドルの中身。
 #[derive(Clone, Copy, Debug)]
-pub(in crate::win) enum Waitable {
+pub enum Waitable {
     /// kome の合図で待つもの (イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド・子のプロセスとそのスレッド)。
     Object(ObjectId),
     /// mutex (持ち主を決める待ち)。
@@ -181,7 +182,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 /// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と、待つ権利の無いスレッドのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
+pub fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
     Ok(match core.handles.get(Handle(handle)) {
         Some(Object::Event(Signal { rights, .. }) | Object::Semaphore(Signal { rights, .. }) | Object::Timer(Signal { rights, .. }) | Object::Mutex(MutexRef { rights, .. })) if rights.waits().is_err() => Waitable::Failed(Unwaitable::Forbidden),
         Some(Object::Event(signal) | Object::Semaphore(signal) | Object::Timer(signal)) => Waitable::Object(signal.object),
@@ -206,7 +207,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
 
 /// 待てないハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Unwaitable {
+pub enum Unwaitable {
     /// 表に無いハンドル。
     Missing,
     /// 写像かプロセスの一覧の写しのハンドル。

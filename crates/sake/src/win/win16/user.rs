@@ -14,7 +14,7 @@ use crate::win::api::Dll::{self, Kernel32, User32};
 use crate::win::api::unsupported;
 use crate::win::cases::Win16Case;
 use crate::win::env::abi::{self, Guest};
-use crate::win::user32::printf::{Argument, arguments};
+use crate::win::printf::{Argument, arguments};
 use crate::win::{Env, GateTarget, Windows, state};
 
 use Param::{Far, Handle, In, Instance, Int, Long, Out, Resource, Word};

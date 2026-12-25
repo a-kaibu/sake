@@ -17,7 +17,7 @@ use sake::win::gdi32::surface::Depth;
 use sake::win::gdi32::{Hgdi, Surface, draw};
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 
 use super::Opengl32;
 use super::formats::{Aim, Target};

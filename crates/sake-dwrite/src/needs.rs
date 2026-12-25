@@ -17,7 +17,7 @@ use sake::win::gdi32::text::sysface::FontFile;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
-    handle == sake::win::user32::monitors::PRIMARY
+    handle == sake_user32::monitors::PRIMARY
 }
 
 /// `key` (小文字、`-` の区切り) が Windows の地域の表にある名前か (kernel32 の EnumSystemLocalesEx の表)。

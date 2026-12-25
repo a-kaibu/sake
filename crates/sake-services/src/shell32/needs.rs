@@ -1,7 +1,7 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::user32::User;
+use sake_user32::User;
 use sake::end::End;
 use sake::pe::Key;
 use crate::shell32::cases::Shell32Case;
@@ -57,7 +57,7 @@ pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
 /// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
 ///
 /// # 契約
-/// - 拒む: [`sake::win::user32::caption::accept_files`] の拒むもの
+/// - 拒む: [`sake_user32::caption::accept_files`] の拒むもの
 /// - 後: ウィンドウが無ければ `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
@@ -65,7 +65,7 @@ pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
 /// 篩型で絞らない: ハンドルはどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, u32, bool) -> Result<Option<sake::win::Reply>, End>)]
 pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bool) -> Result<Option<sake::win::Reply>, End> {
-    sake::win::user32::caption::accept_files(&mut ctx.on::<User>(), hwnd, accept)
+    sake_user32::caption::accept_files(&mut ctx.on::<User>(), hwnd, accept)
 }
 
 /// 実行ファイルの最初のアイコンの組から、共有でないアイコンを作る (user32 のアイコンの表)。最初は、名前の組、番号の組の順の先頭
@@ -99,7 +99,7 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         first = first.or(Some(name));
     }
     let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    sake::win::user32::picture::extract_resource(&mut desk.user, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    sake_user32::picture::extract_resource(&mut desk.user, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -157,7 +157,7 @@ pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name:
 /// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
 pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
-    sake::win::user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)
+    sake_user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)
 }
 
 /// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。

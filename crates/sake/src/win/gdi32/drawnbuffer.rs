@@ -24,7 +24,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 大きさはウィンドウのクライアントのもの (掛け算は端で止まる)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<Hgdi>)]
-    pub(crate) fn buffer(&mut self, width: u32, height: u32) -> Option<Hgdi> {
+    pub fn buffer(&mut self, width: u32, height: u32) -> Option<Hgdi> {
         let pixels = vec![BLACK; crate::guest::host_len(width.saturating_mul(height))];
         let bitmap = self.insert(Object::Bitmap(Bitmap::Device(Device { width, height, format: Format::Screen, pixels, spare: Spare::Zero }), None))?;
         let dc = self.new_dc(Surface::Bitmap(self.default_bitmap()), None);
@@ -38,7 +38,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DC も選んでいたビットマップも無い @test(buffers_leave_nothing_behind)
     /// - 変える: self.objects, self.dimensions, self.tiles
-    pub(crate) fn discard_buffer(&mut self, dc: Hgdi) {
+    pub fn discard_buffer(&mut self, dc: Hgdi) {
         let bitmap = self.dc_ref(dc).and_then(super::DcState::bitmap);
         self.remove(dc);
         if let Some(bitmap) = bitmap && !self.is_stock(bitmap) {
@@ -54,7 +54,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, (i32, i32)))]
-    pub(crate) fn move_origin(&mut self, dc: Hgdi, at: (i32, i32)) {
+    pub fn move_origin(&mut self, dc: Hgdi, at: (i32, i32)) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.remap(|map| map.set_origin(sake_raster::gdi::map::Side::Viewport, at));
         }
@@ -68,7 +68,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (抜くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, (u32, u32), Area))]
-    pub(crate) fn hollow(&mut self, dc: Hgdi, (width, height): (u32, u32), hole: Area) {
+    pub fn hollow(&mut self, dc: Hgdi, (width, height): (u32, u32), hole: Area) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.clip = Some(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))).without(hole).into());
         }
@@ -79,7 +79,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DC の選ぶ装置のビットマップの画素が全て `color` なら真。DC でないか他のビットマップなら偽 @test(buffers_leave_nothing_behind)
     #[must_use]
-    pub(crate) fn plain(&self, dc: Hgdi, color: Rgb) -> bool {
+    pub fn plain(&self, dc: Hgdi, color: Rgb) -> bool {
         let bitmap = self.dc_ref(dc).and_then(super::DcState::bitmap).and_then(|bitmap| self.bitmap(bitmap));
         matches!(bitmap, Some(Bitmap::Device(device)) if device.pixels.iter().all(|pixel| *pixel == color))
     }
@@ -95,7 +95,7 @@ impl Gdi {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (外は断る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
-pub(in crate::win) fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, (width, height): (u32, u32)) -> Result<(), End> {
+pub fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, (width, height): (u32, u32)) -> Result<(), End> {
     let reply = bit_blt(ctx, (Hdc(to.0), Coord(0), Coord(0), Extent(width.cast_signed()), Extent(height.cast_signed()), Hdc(from.0), Coord(0), Coord(0), RasterOp(COPY)))?;
     if matches!(reply, crate::win::Reply::Return(crate::win::api::TRUE)) { Ok(()) } else { Err(state("描きためた画素を写せない")) }
 }
