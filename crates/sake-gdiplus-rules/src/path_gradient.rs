@@ -1,45 +1,50 @@
 //! 道のグラデーションの筆を作る計算。guest/gdippgrad.golden の全ての行とビットまで一致する。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
-use crate::brush::blend::Blend;
+use crate::blend::Blend;
 use crate::matrix::Matrix;
-use crate::objects::Point;
+use crate::Point;
 use sake_vector::real::Real;
 
 /// 道のグラデーションの筆。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(crate) struct PathGradient {
+pub struct PathGradient {
     /// 点を囲む長方形 (x, y, 幅, 高さ)。
     #[save(1)]
-    pub(super) rect: [Real; 4],
+    pub rect: [Real; 4],
     /// 中心の点。
     #[save(2)]
-    pub(super) center: Point,
+    pub center: Point,
     /// 中心の色 (ARGB)。
     #[save(3)]
-    pub(super) color: u32,
+    pub color: u32,
     /// 点ごとの色 (ARGB)。
     #[save(4)]
-    pub(super) surround: Vec<u32>,
+    pub surround: Vec<u32>,
     /// 筆から塗る面への変換。
     #[save(5)]
-    pub(super) matrix: Matrix,
+    pub matrix: Matrix,
     /// GdipSetPathGradientGammaCorrection が渡した BOOL のまま。
     #[save(6)]
-    pub(super) gamma: u32,
+    pub gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
     #[save(7)]
-    pub(super) wrap: u32,
+    pub wrap: u32,
     /// 中心の色のまま塗る形の、囲む形に対する横と縦の倍率。
     #[save(8)]
-    pub(super) focus: [Real; 2],
+    pub focus: [Real; 2],
     /// 混ぜ方。
     #[save(9)]
-    pub(super) blend: Blend,
+    pub blend: Blend,
 }
 
 /// 塗り方の番号の最大 (WrapModeClamp)。
-pub(super) const CLAMP: u32 = 4;
+pub const CLAMP: u32 = 4;
 /// 囲む色の始めの値 (不透明な白)。
 const SURROUND: u32 = 0xffff_ffff;
 
@@ -84,7 +89,8 @@ impl PathGradient {
     /// - 後: 中心は点の平均、囲む色は全て不透明な白、係数は一つ (1)、倍率は 0 @test(the_path_gradient_shapes_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
-    pub(super) fn around(points: &[Point], (color, wrap): (u32, u32)) -> Option<PathGradient> {
+    #[must_use]
+    pub fn around(points: &[Point], (color, wrap): (u32, u32)) -> Option<PathGradient> {
         let (first, others) = points.split_first()?;
         let rect = bounds(*first, others);
         if wrap > CLAMP || others.is_empty() || rect[2].equals(Real::ZERO) || rect[3].equals(Real::ZERO) {
@@ -111,7 +117,7 @@ impl PathGradient {
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32))]
-    pub(super) const fn rewrap(&mut self, wrap: u32) {
+    pub const fn rewrap(&mut self, wrap: u32) {
         if wrap <= CLAMP {
             self.wrap = wrap;
         }
@@ -125,7 +131,7 @@ impl PathGradient {
     ///
     /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u32]))]
-    pub(super) fn surround_with(&mut self, given: &[u32]) {
+    pub fn surround_with(&mut self, given: &[u32]) {
         let Some(last) = given.last() else { return };
         self.surround.fill(*last);
         for (color, new) in self.surround.iter_mut().zip(given) {
@@ -139,7 +145,8 @@ impl PathGradient {
     /// - 後: 終わりに続く同じ色を一つに数えた数。全て同じなら 1 @kani(gdiplus_path_gradient_colors)
     ///
     /// 篩型で絞らない: 色はゲストの値でどの値でも
-    pub(super) fn told_colors(&self) -> u32 {
+    #[must_use]
+    pub fn told_colors(&self) -> u32 {
         let mut told = 1;
         for (at, (before, color)) in (2_u32..).zip(self.surround.iter().zip(self.surround.iter().skip(1))) {
             if before != color {

@@ -112,7 +112,7 @@ impl Quadrant {
 const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 
 /// i32 を IEEE 単精度へ写す。cvtdq2ps と同じく最も近い値へ偶数丸めする (Rust の `as` は使えない)。
-fn f32_from_i32_exact(value: i32) -> f32 {
+pub(super) fn f32_from_i32_exact(value: i32) -> f32 {
     if value == 0 {
         return 0.0;
     }
@@ -324,7 +324,7 @@ fn radial_angle([il, it, ir, ib]: [i32; 4], point: (i32, i32)) -> (f32, Quadrant
 }
 
 /// 28.4 固定小数点への丸め。win32k の ptlXform と同じく、絶対値で 0.5 を足して床にし、符号を戻す。
-fn round_fixed(value: f32) -> i64 {
+pub(super) fn round_fixed(value: f32) -> i64 {
     let magnitude = value.abs();
     let whole = trunc_i32(magnitude);
     let frac = magnitude - f32_from_i32_exact(whole);

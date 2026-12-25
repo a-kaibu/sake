@@ -1,10 +1,10 @@
 //! 道のグラデーションの長方形と中心の規則を Windows 実機の格子 (guest/gdippgrad.golden) と照らす。
 
-use super::rules::PathGradient;
-use crate::objects::Point;
+use super::PathGradient;
+use crate::Point;
 use sake_vector::real::Real;
 
-const GOLDEN: &str = include_str!("../../../../../guest/gdippgrad.golden");
+const GOLDEN: &str = include_str!("../../../../guest/gdippgrad.golden");
 
 #[test]
 fn the_path_gradient_shapes_match_the_windows_grid() {

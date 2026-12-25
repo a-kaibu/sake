@@ -95,7 +95,7 @@ fn d3d11_half_truncates() {
     let (sign, kept) = (found & 0x8000, found & 0x7FFF);
     assert_eq!(sign << 16, bits & 0x8000_0000);
     if size > 0x7F80_0000 {
-        assert_eq!(kept, 0x7E00 | ((size >> 13) & 0x3FF));
+        assert_eq!(kept, 0x7C00 | (((size >> 13) | (size >> 3) | size) & 0x3FF));
     } else if size == 0x7F80_0000 {
         assert_eq!(kept, 0x7C00);
     } else {

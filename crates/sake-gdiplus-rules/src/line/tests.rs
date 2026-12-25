@@ -1,12 +1,17 @@
 //! 線のグラデーションの長方形・行列・釣鐘の規則を Windows 実機の格子 (guest/gdipline.golden・gdipblend.golden) と照らす。
 
-use super::rules::{Line, mode_angle, wraps};
-use crate::brush::blend::Blend;
-use crate::objects::{Point, whole};
+use super::{Line, mode_angle, wraps};
+use crate::blend::Blend;
+use crate::Point;
 use sake_vector::real::Real;
 
-const SHAPES: &str = include_str!("../../../../../guest/gdipline.golden");
-const BLENDS: &str = include_str!("../../../../../guest/gdipblend.golden");
+/// ゲストの INT を最も近い REAL に直す。
+fn whole(value: u32) -> Real {
+    Real::from_int(value.cast_signed())
+}
+
+const SHAPES: &str = include_str!("../../../../guest/gdipline.golden");
+const BLENDS: &str = include_str!("../../../../guest/gdipblend.golden");
 
 /// 空白で区切った 16 進の数の並び。
 fn words(text: &str) -> Vec<u32> {

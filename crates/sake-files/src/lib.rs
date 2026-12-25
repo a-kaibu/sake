@@ -332,6 +332,14 @@ impl<S: Store> Files<S> {
         self.tree.set_now(now);
     }
 
+    /// 今の利用者。
+    ///
+    /// # 契約
+    /// - 後: 作った時に決めた利用者 @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
+    pub const fn identity(&self) -> Identity {
+        self.own.identity
+    }
+
     /// umask を変え、前の値を返す。
     ///
     /// # 契約
