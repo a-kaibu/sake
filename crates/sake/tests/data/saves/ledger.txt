@@ -1832,6 +1832,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 {},
   6 {},
   7 {},
+  8 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -1898,6 +1899,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_d3d11_core::query::Progress`,
+  4? u32,
 };
 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
   1 `sake_d3d11_core::resource::Shape`,

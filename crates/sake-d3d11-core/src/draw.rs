@@ -235,7 +235,7 @@ pub struct Faces {
 /// 塗り方の状態の語から、面の扱い。
 ///
 /// # 契約
-/// - 拒む: 線だけの塗り方・深さの偏り・滑らかな線なら `None`
+/// - 拒む: 線だけの塗り方・深さの偏り・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
 /// - 後: 状態が無ければ、時計回りを表として裏を消し、手前と奥の外を切る。多重標本の印 (語 8) は、標本が一つの描く先では線の描き方だけを変えるので見ない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
@@ -244,7 +244,7 @@ pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
     let words = words.unwrap_or(&[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
     let at = |at: usize| word(words, at);
     // 傾きの偏りの -0.0 は 0 と同じ。
-    if at(0) != 3 || at(3) != 0 || at(5) & !SIGN != 0 || at(9) != 0 {
+    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(3) != 0 || at(5) & !SIGN != 0 || at(9) != 0 {
         return None;
     }
     let counter = at(2) != 0;

@@ -14,6 +14,9 @@ pub struct Query {
     /// 進み方。
     #[save(3)]
     progress: Progress,
+    /// 使う文脈の種類 (D3D11_CONTEXT_TYPE)。
+    #[save(4, absent = 0)]
+    pub context: u32,
 }
 
 /// 問い合わせの進み方。
@@ -45,6 +48,17 @@ pub const fn size(kind: u32) -> Option<u32> {
     }
 }
 
+/// 種類 `kind`・旗 `misc`・文脈の種類 `context` の問い合わせ (D3D11_QUERY_DESC1) を作れるか。
+///
+/// # 契約
+/// - 後: 種類があり、旗は 0 か隠れの条件の 1 (条件の手がかり) で、文脈の種類は D3D11_CONTEXT_TYPE の 0 から 4 なら真 @test(sake::guests d3d11later::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn creatable(kind: u32, misc: u32, context: u32) -> bool {
+    size(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5)) && context <= 4
+}
+
 /// GetData の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Data {
@@ -60,7 +74,14 @@ impl Query {
     /// 作ったばかりの問い合わせ。
     #[must_use]
     pub const fn new(kind: u32, misc: u32) -> Self {
-        Query { kind, misc, progress: Progress::Open }
+        Query { kind, misc, progress: Progress::Open, context: 0 }
+    }
+
+    /// 文脈の種類 `context` を使う問い合わせ。
+    #[must_use]
+    pub const fn on(mut self, context: u32) -> Self {
+        self.context = context;
+        self
     }
 
     /// Begin か End の後の進み方にする。
