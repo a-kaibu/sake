@@ -7854,7 +7854,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_windowscodecs::foreign::Copying` = {
   1 u32,
-  2 `sake_windowscodecs::foreign::plan::Plan`,
+  2 `sake_windowscodecs_core::turned::Plan`,
   3 u32,
   4 u32,
   5 u32,
@@ -7952,18 +7952,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_windowscodecs::foreign::create::Chosen`, 2 `sake_image::format::Format`, },
   7 { 1 `sake_windowscodecs::foreign::create::Copying`, },
   8 { 1 `sake_windowscodecs::foreign::create::Copying`, 2 `sake_windowscodecs::bitmap::Held`, },
->;
-`sake_windowscodecs::foreign::plan::Plan` = {
-  1 `sake_image::place::Turn`,
-  2 `sake_image::format::Format`,
-  3 `sake_image::place::Rect`,
-  4 `sake_windowscodecs::foreign::plan::Way`,
-};
-`sake_windowscodecs::foreign::plan::Way` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
 >;
 `sake_windowscodecs::foreign::sample::Asking` = {
   1 `sake_windowscodecs::foreign::sample::Start`,
@@ -8164,6 +8152,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 nonzero u32, },
   3 {},
+>;
+`sake_windowscodecs_core::turned::Plan` = {
+  1 `sake_image::place::Turn`,
+  2 `sake_image::format::Format`,
+  3 `sake_image::place::Rect`,
+  4 `sake_windowscodecs_core::turned::Way`,
+};
+`sake_windowscodecs_core::turned::Way` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
 >;
 `sake_winmm::Notify` = <
   1 {},

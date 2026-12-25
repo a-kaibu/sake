@@ -234,6 +234,54 @@ pub(crate) fn host_io(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 配る wasm を作る crate。
+const SHIPPED_ROOT: &str = "sake-node";
+
+/// 標準の B 木。型ごとに本体が複製されて wasm が MB の単位で大きくなる。
+const STD_BTREE: [&str; 8] = [
+    "std::collections::BTreeMap",
+    "std::collections::BTreeSet",
+    "std::collections::btree_map",
+    "std::collections::btree_set",
+    "alloc::collections::BTreeMap",
+    "alloc::collections::BTreeSet",
+    "alloc::collections::btree_map",
+    "alloc::collections::btree_set",
+];
+
+/// `[dependencies]` と、環境ごとの `[target.*.dependencies]` の名前 (build・試験だけの依存と、feature が選ぶ依存は配る物に入らない)。
+fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
+    let Some(manifest) = doc::load::<toml::Table>(repo, &format!("{}Cargo.toml", component.root()), report) else { return Vec::new() };
+    let targets = manifest.value.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|targets| targets.values());
+    let tables = manifest.value.get("dependencies").into_iter().chain(targets.filter_map(|target| target.get("dependencies")));
+    let entries = tables.filter_map(toml::Value::as_table).flatten();
+    entries.filter(|(_, spec)| spec.get("optional").and_then(toml::Value::as_bool) != Some(true)).map(|(name, _)| name.clone()).collect()
+}
+
+/// 配る wasm に入る crate は、標準の `BTreeMap`・`BTreeSet` でなく `sake_ordered` を使う。
+pub(crate) fn shipped_btree(repo: &Repo, report: &mut Report) {
+    let components = components(repo, report);
+    let mut names = vec![SHIPPED_ROOT.to_owned()];
+    let mut next = 0;
+    while let Some(name) = names.get(next).cloned() {
+        next = next.saturating_add(1);
+        let Some(component) = components.iter().find(|component| component.name == name) else { continue };
+        for dependency in normal_dependencies(repo, component, report) {
+            if !names.contains(&dependency) {
+                names.push(dependency);
+            }
+        }
+        for (relative, path) in sources(repo, component) {
+            if relative == "build.rs" {
+                continue;
+            }
+            for (line, found) in touches(repo, path, &STD_BTREE, &[], &[], false, report) {
+                report.add(path, line, format!("`{found}`: {name} は配る wasm に入る。sake_ordered の同じ名前の型を使う"));
+            }
+        }
+    }
+}
+
 /// crate の中の相対パス `relative` (src/ の下) のモジュールの道筋 (`src/imports.rs` は `crate::imports`)。
 /// crate の根 (lib.rs・main.rs) と src/ の外は `None`。
 fn module_path(relative: &str) -> Option<String> {
@@ -292,6 +340,26 @@ mod tests {
     /// `a` の `src/lib.rs` に `text` を書いて、規則 `id` を当てる。
     fn in_lib(id: &str, rows: &str, text: &str) -> Vec<String> {
         found(id, &[("architecture.toml", &table(rows)), ("crates/a/Cargo.toml", "[package]\n"), ("crates/a/src/lib.rs", text)])
+    }
+
+    #[test]
+    fn a_standard_btree_in_a_shipped_crate_is_found() {
+        let keys = |name: &str| table("").replace("component.a", &format!("component.{name}"));
+        let architecture = [keys("sake-node"), keys("shipped"), keys("tool"), keys("chosen")].concat();
+        let node = "[dependencies]\n[target.'cfg(unix)'.dependencies]\nshipped.workspace = true\nchosen = { workspace = true, optional = true }\n[dev-dependencies]\ntool.workspace = true\n";
+        let used = "use std::collections::{BTreeMap, VecDeque};\nfn f() -> alloc::collections::btree_set::IntoIter<u8> { todo() }\n";
+        let files = [
+            ("architecture.toml", architecture.as_str()),
+            ("crates/sake-node/Cargo.toml", node),
+            ("crates/shipped/Cargo.toml", "[package]\n"),
+            ("crates/shipped/src/lib.rs", used),
+            ("crates/shipped/build.rs", used),
+            ("crates/tool/Cargo.toml", "[package]\n"),
+            ("crates/tool/src/lib.rs", used),
+            ("crates/chosen/Cargo.toml", "[package]\n"),
+            ("crates/chosen/src/lib.rs", used),
+        ];
+        assert_eq!(found("shipped-btree", &files), ["crates/shipped/src/lib.rs:1", "crates/shipped/src/lib.rs:2"]);
     }
 
     #[test]

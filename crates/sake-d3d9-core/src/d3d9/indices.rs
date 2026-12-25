@@ -45,23 +45,37 @@ impl Chosen {
         }
     }
 
-    /// [`Chosen::span`] の範囲のバイト `pool` から、選んだ頂点を並びの順に並べたもの。
+    /// [`Chosen::span`] の範囲のバイト `pool` から、選んだ頂点を一つずつ番号の順に並べたものと、並びの順にそのどれを使うか。同じ番号は同じ頂点を
+    /// 分け持つ。
     ///
     /// # 契約
     /// - 拒む: `pool` が範囲より短ければ `None`
-    /// - 後: 番号ごとの頂点のバイト列 @test(the_chosen_vertices_are_the_indexed_ones)
+    /// - 後: 使う番号ごとの一つの頂点のバイト列と、並びの順のその位置 @test(the_chosen_vertices_are_the_indexed_ones)
     ///
     /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[must_use]
-    pub fn gathered(&self, pool: &[u8], stride: u32) -> Option<Vec<u8>> {
+    pub fn shared(&self, pool: &[u8], stride: u32) -> Option<Shared> {
         let stride = host_len(stride);
-        let mut chosen = Vec::with_capacity(self.numbers.len().saturating_mul(stride));
-        for number in &self.numbers {
+        let mut used = self.numbers.clone();
+        used.sort_unstable();
+        used.dedup();
+        let mut vertices = Vec::with_capacity(used.len().saturating_mul(stride));
+        for number in &used {
             let start = host_len(number.checked_sub(self.least)?).checked_mul(stride)?;
-            chosen.extend_from_slice(pool.get(start..start.checked_add(stride)?)?);
+            vertices.extend_from_slice(pool.get(start..start.checked_add(stride)?)?);
         }
-        Some(chosen)
+        let order = self.numbers.iter().map(|number| used.binary_search(number).ok()).collect::<Option<Vec<usize>>>()?;
+        Some(Shared { vertices, order })
     }
+}
+
+/// インデックス付きの描画の頂点。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shared {
+    /// 使う頂点を一つずつ並べたバイト列。
+    pub vertices: Vec<u8>,
+    /// 並びの順の、頂点の位置。
+    pub order: Vec<usize>,
 }
 
 #[cfg(test)]
@@ -75,7 +89,7 @@ mod tests {
     const VERTICES: usize = 64;
 
     proptest! {
-        /// インデックスで選んだ頂点は、番号ごとの頂点を並べたもので、読む範囲は使う番号の頂点だけを含む。足して負になる番号は拒む。
+        /// インデックスで選んだ頂点は、使う番号ごとに一つで、並びの順にたどると番号ごとの頂点になり、読む範囲は使う番号の頂点だけを含む。足して負になる番号は拒む。
         #[test]
         fn the_chosen_vertices_are_the_indexed_ones(pool in vec(any::<u8>(), 320), wanted in vec(0u16..64, 1..20), before in 0u16..5, stride in 1u32..6, long in any::<bool>()) {
             let numbers = wanted.iter().map(|number| number.wrapping_add(before));
@@ -88,8 +102,14 @@ mod tests {
             let range = usize::try_from(from).expect("収まる")..usize::try_from(to).expect("収まる");
             let (least, most) = (wanted.iter().min().expect("番号が在る"), wanted.iter().max().expect("番号が在る"));
             prop_assert_eq!(pool[range.clone()].to_vec(), vertices[usize::from(*least)..=usize::from(*most)].concat());
-            prop_assert_eq!(chosen.gathered(&pool[range.clone()], stride), Some(wanted.iter().map(picked).collect::<Vec<_>>().concat()));
-            prop_assert_eq!(chosen.gathered(pool[range].split_last().expect("頂点が在る").1, stride), None);
+            let shared = chosen.shared(&pool[range.clone()], stride).expect("範囲が足りる");
+            let made: Vec<&[u8]> = shared.vertices.chunks_exact(usize::try_from(stride).expect("収まる")).collect();
+            prop_assert_eq!(shared.order.iter().map(|at| made[*at]).collect::<Vec<_>>(), wanted.iter().map(picked).collect::<Vec<_>>());
+            let mut used = wanted.clone();
+            used.sort_unstable();
+            used.dedup();
+            prop_assert_eq!(made.len(), used.len());
+            prop_assert_eq!(chosen.shared(pool[range].split_last().expect("頂点が在る").1, stride), None);
             prop_assert!(Chosen::new(&raw, width, -1000).is_none());
         }
     }
