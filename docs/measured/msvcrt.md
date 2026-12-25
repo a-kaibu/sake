@@ -34,3 +34,17 @@ guest/crtmbs.golden。
 - 入れ物があって大きさ 0 なら、元が NULL でも 0。元が NULL か、大きさが INT_MAX を超えれば EINVAL。`mbstowcs` はその時も入れ物の先頭に 0 を書き、`wcstombs` は書かない。
 - 終端は大きさに余りがある時だけ書く。
 - `mbtowc` は元が NULL か大きさ 0 なら何も書かず 0。空の文字列は 0 を書いて 0。
+
+## 文字の種類と大文字小文字の `_l`
+
+guest/crtctypel.golden。`_isctype_l`・`_iswctype_l`・`_towlower_l`・`_towupper_l` は、NULL のロケールでは `_l` の無い関数と同じ。
+`_isblank_l`・`_iswblank_l`・`isblank`・`iswblank`・`_strtof_l`・`_strftime_l`・`_putc_nolock`・`_fputwc_nolock`・`nearbyint` は
+msvcrt.dll に無い (GetProcAddress が見つけない) ので、sake の msvcrt.dll も出さない。
+
+## 照合と変形と `_strtod_l` ("C" のロケール)
+
+guest/crtcoll.golden。
+
+- `strcoll`・`wcscoll` は単位の値の順で -1・0・1。どちらかが NULL なら EINVAL で INT_MAX。
+- `strxfrm`・`wcsxfrm` は大きさまで写して余りを 0 で埋め、元の長さを返す。元が NULL、入れ物が NULL で大きさがある、大きさが INT_MAX を超える、は EINVAL で INT_MAX。
+- `strtod` と `_strtod_l` は、成功でも errno を 0 にする。`atof` は errno を変えない。

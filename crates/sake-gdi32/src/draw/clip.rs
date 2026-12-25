@@ -60,7 +60,7 @@ pub(crate) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, ri
 fn visible<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(&'a DcState, Area, Region), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
     let bounds = surface_bounds(ctx, api, current)?;
-    Ok((current, bounds, clipped(current, bounds)))
+    Ok((current, bounds, clipped(ctx.dll(), current, bounds)))
 }
 
 /// gdi32 の PtVisible: 点が見えるか (clip と面の範囲の重なりの中か)。

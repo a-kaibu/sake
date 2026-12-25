@@ -39,7 +39,7 @@ fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Resu
 
 /// 親 `hwnd` の番号 `id` の子。無ければ最後のエラーを書いて `value` を返す答え。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32) -> Result<Result<Hwnd, Reply>, End>)]
-fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<Result<Hwnd, Reply>, End> {
+pub(super) fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<Result<Hwnd, Reply>, End> {
     if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, value)? {
         return Ok(Err(reply));
     }

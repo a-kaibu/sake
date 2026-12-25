@@ -19,6 +19,7 @@
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
 mod answers;
+pub(super) mod get;
 pub(super) mod info;
 pub(super) mod listing;
 mod names;

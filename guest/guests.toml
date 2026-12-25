@@ -691,6 +691,11 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true
@@ -1409,6 +1414,11 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regget"
+about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
+golden = true
+
+[[guest]]
 name = "reginfo"
 about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
 golden = true
@@ -1514,6 +1524,11 @@ about = "テクスチャの合わせ方・座標の作り方・今の座標の�
 golden = true
 
 [[guest]]
+name = "gltexname"
+about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
@@ -1594,6 +1609,12 @@ codepage = 1252
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgitem"
+about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
 golden = true
 codepage = 1252
 
@@ -5241,6 +5262,12 @@ about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/l
 codepage = 1252
 
 [[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childseen"
 about = "見えるウィンドウの中の見える子の作成・表示・大きさ・破棄のゲスト (`guest/childseen.c`、体験版 2061)。"
 golden = true
@@ -7341,6 +7368,14 @@ golden = true
 [[guest]]
 name = "xaudiosub"
 about = "XAudio2 が guest/xaudiosub.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosub.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
+name = "xaudiosrc"
+about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`)。変換の位置の進み方の実測 (docs/measured/xaudio2.md)。"
 golden = true
 own = true
 tests = "xaudio2"
@@ -9626,5 +9661,17 @@ codepage = 1252
 [[guest]]
 name = "crtmbs"
 about = "msvcrt の多バイトと 16 ビットの文字の変換のゲスト (`guest/crtmbs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtctypel"
+about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcoll"
+about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
 golden = true
 codepage = 1252

@@ -18,6 +18,7 @@
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub mod template;
+pub(crate) mod checks;
 mod defdlg;
 use sake_save::Save;
 use sake::guest::Va;

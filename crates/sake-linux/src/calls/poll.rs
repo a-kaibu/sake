@@ -135,9 +135,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、時間が負か 1 秒以上のナノ秒を持つか、止めるシグナルの並びの長さが 8 でなければ EINVAL、[`Service::watch`] が断ればその理由
-    /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。外から届くシグナルは無いので、`mask` は読むだけ @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    /// - 変える: self.host, self.input, self.memory
-    /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
+    /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。待つ間は `mask` のシグナルを止める @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    /// - 変える: self.host, self.input, self.memory, self.signals
+    /// - 失敗: 変えうる self.host, self.input, self.memory, self.signals — 待った後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u64, u64, u64) -> Result<u64, Failure>)]
@@ -149,16 +149,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if mask != 0 && len != SET {
             return Err(Errno::Invalid.into());
         }
-        self.given(mask, 8)?;
+        let mask = self.given(mask, 8)?.and_then(|bytes| bytes.as_array().copied());
         // 数え切れない時間 (584 年) は、限りなしと同じ。
         let limit = limit.and_then(|(seconds, nanos)| seconds.checked_mul(SECOND).and_then(|whole| whole.checked_add(nanos)));
         let wait = self.patience(limit);
+        if let Some(mask) = mask {
+            self.signals.suspend(u64::from_le_bytes(mask));
+        }
         let answer = self.watch(at, count, wait);
+        // (待ち続けるなら、届くシグナルは替えた並びで決まる)
+        if !matches!(answer, Err(Failure::Waits(_))) {
+            self.signals.unsuspend();
+        }
         if let Wait::Until(until) = wait && matches!(answer, Ok(_) | Err(Failure::Errno(_))) {
             let left = until.nanos().saturating_sub(self.host.now().nanos());
             self.memory.copy_out(timeout, &le_bytes(&[left / SECOND, left % SECOND]))?;
         }
         answer
+    }
+
+    /// `at` の `count` 個の pollfd の、起きたことの欄を 0 にする (シグナルが中断した poll の答え)。
+    pub(super) fn forget_events(&mut self, at: u64, count: u32) -> Result<(), End> {
+        let mut field = at.wrapping_add(RETURNED);
+        for _ in 0..count.min(DESCRIPTORS) {
+            self.memory.copy_out(field, &[0, 0])?;
+            field = field.wrapping_add(RECORD);
+        }
+        Ok(())
     }
 
     /// `limit` ナノ秒 (無ければ限りなし) の待ち方。
