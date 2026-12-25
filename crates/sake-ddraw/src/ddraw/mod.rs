@@ -24,7 +24,6 @@ mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod refs;
 pub(crate) mod search;
 mod tables;
