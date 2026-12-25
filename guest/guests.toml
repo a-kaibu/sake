@@ -3847,6 +3847,7 @@ golden = true
 name = "copyex"
 about = "CopyFileExA・CopyFileExW の、進みの手続きの値と呼ばれた時点の写し先・写し元の様子、手続きの答えと取り消しの印が残すもののゲスト (`guest/copyex.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "movecopyw"

@@ -6,6 +6,7 @@
  * バイトを読む (0 は `.`、無ければ `-`)。
  */
 #include "out.h"
+#include "sehseen.h"
 
 typedef unsigned short WCHAR;
 typedef unsigned long long LARGE;
@@ -39,13 +40,14 @@ IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 #define BLOCK 0x100000u
 #define COUNT(list) (sizeof(list) / sizeof((list)[0]))
 
-static unsigned char buffer[0x10000];
+/* 1 MiB ごとのバイトを 4 つずつ詰める (1 つずつだと命令の上限を超える)。 */
+static DWORD buffer[0x4000];
 /* 呼び出しで何を書くか (0 は呼び出しの値だけ、1 は写し先の様子も、2 は何も書かない)。 */
 static DWORD detail;
 /* `verdict_at` 回目 (0 から) の呼び出しから `verdict` を答える。 */
 static DWORD verdict;
 static DWORD verdict_at;
-static DWORD calls;
+static DWORD made;
 /* この回の呼び出しで取り消しの印を立てる。 */
 static DWORD cancel_at;
 static BOOL canceled;
@@ -56,7 +58,7 @@ static void put_value(const char *name, DWORD value) {
     put_hex(value);
 }
 
-static void answer(const char *name, DWORD value) {
+static void returned(const char *name, DWORD value) {
     DWORD error = GetLastError();
     put_value(name, value);
     put_value(" error", error);
@@ -84,8 +86,8 @@ static void make(const char *name, DWORD size) {
     for (at = 0; at < size; at += sizeof buffer) {
         DWORD block = at / BLOCK;
         if (block != filled) {
-            for (i = 0; i < sizeof buffer; i++) {
-                buffer[i] = (unsigned char)('A' + block);
+            for (i = 0; i < COUNT(buffer); i++) {
+                buffer[i] = (DWORD)('A' + block) * 0x01010101u;
             }
             filled = block;
         }
@@ -159,7 +161,7 @@ static void handle(const char *name, HANDLE file) {
 
 static DWORD WINAPI progress(LARGE total, LARGE copied, LARGE stream_size, LARGE stream_copied, DWORD stream, DWORD reason, HANDLE from, HANDLE to, LPVOID data) {
     DWORD error = GetLastError();
-    DWORD index = calls++;
+    DWORD index = made++;
     if (detail != 2) {
         put_value("  call total", (DWORD)total);
         put_value(" copied", (DWORD)copied);
@@ -181,7 +183,6 @@ static DWORD WINAPI progress(LARGE total, LARGE copied, LARGE stream_size, LARGE
         opened(" write.from", "copyex\\large", GENERIC_WRITE, 7);
         opened(" read.from", "copyex\\large", GENERIC_READ, 1);
         put_value(" delete.to", DeleteFileA("copyex\\to") ? 0 : GetLastError());
-        put_value(" delete.from", DeleteFileA("copyex\\large") ? 0 : GetLastError());
         put_value(" attributes", GetFileAttributesA("copyex\\to"));
         put("\r\n");
     }
@@ -196,7 +197,7 @@ static void reset(void) {
     detail = 0;
     verdict = 0;
     verdict_at = 0;
-    calls = 0;
+    made = 0;
     cancel_at = 0xFFFFFFFFu;
     canceled = FALSE;
 }
@@ -207,10 +208,10 @@ static void copy(const char *name, const char *from, const char *to, PROGRESS ca
     put(name);
     put_value(" flags", flags);
     put("\r\n");
-    calls = 0;
+    made = 0;
     SetLastError(MARK);
     done = CopyFileExA(from, to, call, (LPVOID)77, cancel, flags);
-    answer("  answer", (DWORD)done);
+    returned("  answer", (DWORD)done);
     look(to);
     put("\r\n");
 }
@@ -231,15 +232,11 @@ static void during(void) {
     detail = 1;
     copy("during", "copyex\\large", "copyex\\to", progress, NULL, 0);
     DeleteFileA("copyex\\to");
-    /* 手続きが元を消すので、作り直す。 */
-    make("copyex\\large", 0x280000u);
     reset();
     detail = 1;
     make("copyex\\to", 0x300000u);
     copy("during over longer", "copyex\\large", "copyex\\to", progress, NULL, 0);
     DeleteFileA("copyex\\to");
-    /* 手続きが消しても元を残すため、作り直す。 */
-    make("copyex\\large", 0x280000u);
 }
 
 static void verdicts(void) {
@@ -295,6 +292,43 @@ static void cancels(void) {
     DeleteFileA("copyex\\to");
 }
 
+/* 触れない番地の取り消しの印。 */
+static PROGRESS faulting_progress;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    (void)ctx;
+    seen = *record;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void copy_unreadable(void) {
+    SetLastError(MARK);
+    returned(" result", (DWORD)CopyFileExA("copyex\\large", "copyex\\to", faulting_progress, NULL, (BOOL *)0x1000, 0));
+}
+
+static void faults(void) {
+    static const PROGRESS HOW[] = {NULL, progress};
+    DWORD i;
+    for (i = 0; i < COUNT(HOW); i++) {
+        Registration frame;
+        reset();
+        detail = 2;
+        faulting_progress = HOW[i];
+        put_value("cancel unreadable", i);
+        if (attempt(&frame, on_fault, copy_unreadable) != 0) {
+            put_value(" raised", seen.code);
+            put_value(" write", seen.info[0]);
+            put_value(" at", seen.info[1]);
+        }
+        put_value(" calls", made);
+        look("copyex\\to");
+        returned(" delete", (DWORD)DeleteFileA("copyex\\to"));
+        put("\r\n");
+    }
+}
+
 /* 止めた写しを、同じ旗でもう一度写す。 */
 static void restarts(void) {
     static const DWORD AGAIN[] = {0, 1, 2, 3};
@@ -330,8 +364,8 @@ static void holds(void) {
                 put_value(" access", ACCESS[access]);
                 put_value(" share", SHARES[share]);
                 SetLastError(MARK);
-                answer(" copy", (DWORD)CopyFileExA("copyex\\size", "copyex\\to", progress, NULL, NULL, 0));
-                put_value(" calls", calls);
+                returned(" copy", (DWORD)CopyFileExA("copyex\\size", "copyex\\to", progress, NULL, NULL, 0));
+                put_value(" made", made);
                 put("\r\n");
                 CloseHandle(file);
                 DeleteFileA("copyex\\to");
@@ -365,8 +399,8 @@ static void marks(void) {
     reset();
     detail = 2;
     SetLastError(MARK);
-    answer("wide", (DWORD)CopyFileExW(widened("copyex\\size"), widened("copyex\\to"), progress, NULL, &canceled, 0));
-    put_value(" calls", calls);
+    returned("wide", (DWORD)CopyFileExW(widened("copyex\\size"), widened("copyex\\to"), progress, NULL, &canceled, 0));
+    put_value(" made", made);
     look("copyex\\to");
     put("\r\n");
     DeleteFileA("copyex\\to");
@@ -381,12 +415,13 @@ void entry(void) {
     during();
     verdicts();
     cancels();
+    faults();
     restarts();
     holds();
     marks();
     DeleteFileA("copyex\\size");
     DeleteFileA("copyex\\large");
-    answer("clean", (DWORD)RemoveDirectoryA("copyex"));
+    returned("clean", (DWORD)RemoveDirectoryA("copyex"));
     put("\r\ncopyex: end\r\n");
     ExitProcess(42);
 }

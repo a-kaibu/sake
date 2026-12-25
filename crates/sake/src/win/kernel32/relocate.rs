@@ -88,7 +88,7 @@ const fn move_error(error: StorageError) -> Option<WinError> {
 /// # 契約
 /// - 拒む: 写すときに起きない失敗 (`NotEmpty`・`NotDirectory`) と `Failed` は `None`
 /// - 後: 無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、先が在れば ERROR_FILE_EXISTS、元か先がディレクトリか拒まれれば ERROR_ACCESS_DENIED @kani(copy_errors)
-const fn copy_error(error: StorageError) -> Option<WinError> {
+pub(super) const fn copy_error(error: StorageError) -> Option<WinError> {
     match error {
         StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
         StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
@@ -114,24 +114,24 @@ enum Ask {
 }
 
 /// 読んだ二つの名前の道筋と、大文字と小文字の違いを除いた形。
-struct Pair {
-    from: HostPath,
-    to: HostPath,
-    folded_from: FoldedPath,
-    folded_to: FoldedPath,
+pub(super) struct Pair {
+    pub(super) from: HostPath,
+    pub(super) to: HostPath,
+    pub(super) folded_from: FoldedPath,
+    pub(super) folded_to: FoldedPath,
 }
 
-/// 文字の形 `chars` のゲストの名前 `from` と `to` を道筋にして、`ask` の操作をする。名前を読めないか拒むなら、その答え。
+/// 文字の形 `chars` のゲストの名前 `from` と `to` を順に道筋にする。名前を読めないか拒むなら、その答え。
 ///
 /// # 契約
-/// - 拒む: `read_path_in` の拒むもの、名前の無い道筋 (根) は `api` の `Unsupported`。`move_pair`・`copy_pair` の拒むもの
-/// - 後: `from` から順に名前を読み、読めないか拒む名前はその答え (FALSE)。読めれば `move_pair` か `copy_pair` の答え @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 拒む: `read_path_in` の拒むもの、名前の無い道筋 (根) は `api` の `Unsupported`
+/// - 後: `from` から順に名前を読み、読めないか拒む名前はその答え (FALSE) @test(sake::guests movecopy::the_default_host_matches_windows) @test(sake::guests copyex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32, Ask) -> Result<Reply, End>)]
-fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, from: u32, to: u32, ask: Ask) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Result<Pair, Reply>, End>)]
+pub(super) fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, from: u32, to: u32) -> Result<Result<Pair, Reply>, End> {
     let read = |ctx: &mut Ctx<'_, '_, Kernel32>, name: u32| -> Result<Result<HostPath, Reply>, End> {
         match read_path_in(ctx, api, name, chars)? {
             Named::Path(path) if path.parts().is_empty() => Err(unsupported(api, Kernel32Case::PathWithoutName)),
@@ -142,13 +142,30 @@ fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, fr
     };
     let from = match read(ctx, from)? {
         Ok(path) => path,
-        Err(reply) => return Ok(reply),
+        Err(reply) => return Ok(Err(reply)),
     };
     let to = match read(ctx, to)? {
         Ok(path) => path,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok(Pair { folded_from: from.folded(), folded_to: to.folded(), from, to }))
+}
+
+/// 文字の形 `chars` のゲストの名前 `from` と `to` を道筋にして、`ask` の操作をする。名前を読めないか拒むなら、その答え。
+///
+/// # 契約
+/// - 拒む: `read_pair`・`move_pair`・`copy_pair` の拒むもの
+/// - 後: `from` から順に名前を読み、読めないか拒む名前はその答え (FALSE)。読めれば `move_pair` か `copy_pair` の答え @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32, Ask) -> Result<Reply, End>)]
+fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, from: u32, to: u32, ask: Ask) -> Result<Reply, End> {
+    let pair = match read_pair(ctx, api, chars, from, to)? {
+        Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    let pair = Pair { folded_from: from.folded(), folded_to: to.folded(), from, to };
     match ask {
         Ask::Move { replace } => move_pair(ctx, api, &pair, replace),
         Ask::Copy { fail } => copy_pair(ctx, &pair, fail),
@@ -394,7 +411,7 @@ fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Resu
 /// - 後: ファイルの印が `bits` のどれかを持つなら真、ディレクトリの印と覚えていない名前は偽 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(copied_marks)
 ///
 /// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
-const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
+pub(super) const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
     match marks {
         Some(Marks::File(marks)) => marks.any(bits),
         Some(Marks::Directory(_)) | None => false,
@@ -406,7 +423,7 @@ const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 元のファイルの印の `archived` と、在った先のファイルの印の和 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests movecopy::the_default_host_matches_windows) @kani(copied_marks)
-const fn copied(source: Option<Marks>, target: Option<Marks>) -> Attributes {
+pub(super) const fn copied(source: Option<Marks>, target: Option<Marks>) -> Attributes {
     Marks::file_or(source, Attributes::FRESH_FILE).archived().joined(Marks::file_or(target, Attributes::FRESH_DIRECTORY))
 }
 

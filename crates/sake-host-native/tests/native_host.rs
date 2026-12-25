@@ -156,7 +156,7 @@ mod native_host {
     }
 
     fn relocation_step() -> impl Strategy<Value = Relocation> {
-        let how = (prop_oneof![Just(Relocate::Move), Just(Relocate::Copy)], any::<bool>()).prop_map(|(how, replace)| sake::host::Relocation { how, replace });
+        let how = (prop_oneof![Just(Relocate::Move), Just(Relocate::Copy), Just(Relocate::Reserve)], any::<bool>()).prop_map(|(how, replace)| sake::host::Relocation { how, replace });
         prop_oneof![2 => step().prop_map(Relocation::Step), 3 => (0..NAMES.len(), 0..NAMES.len(), how).prop_map(|(from, to, how)| Relocation::Relocate(from, to, how))]
     }
 
@@ -224,7 +224,7 @@ mod native_host {
                     }
                 }
             }
-            for kind in [Relocate::Move, Relocate::Copy] {
+            for kind in [Relocate::Move, Relocate::Copy, Relocate::Reserve] {
                 let how = sake::host::Relocation { how: kind, replace: false };
                 prop_assert_eq!(native.relocate(&HostPath::new(Vec::new()), &named(0), how), Err(StorageError::AccessDenied));
                 prop_assert_eq!(fake.relocate(&HostPath::new(Vec::new()), &named(0), how), Err(StorageError::AccessDenied));
