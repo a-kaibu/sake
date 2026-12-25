@@ -38,6 +38,7 @@ int _fltused = 0;
 #include "msvcrt/time.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
+#include "msvcrt/files.c"
 #include "msvcrt/mbctype.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
