@@ -6,7 +6,7 @@ use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
-use super::layout::{Bound, size};
+use sake_oleaut32_core::layout::{Bound, size};
 use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, bounds_at, bytes_at, failed, make, put};
 
 /// バイトの配列 `array` の中身。

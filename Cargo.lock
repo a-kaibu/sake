@@ -1305,8 +1305,18 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
+]
+
+[[package]]
+name = "sake-oleaut32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]

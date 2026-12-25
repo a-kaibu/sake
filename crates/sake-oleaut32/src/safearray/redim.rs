@@ -15,7 +15,7 @@ use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
 use super::elements::{Elements, Job};
-use super::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
+use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
 use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, block, bounds_at, bytes_at, failed, free, put};
 
 /// 作り直す関数。

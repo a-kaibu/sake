@@ -11,7 +11,6 @@ pub(crate) mod access;
 pub(super) mod bytes;
 pub(crate) mod copy;
 pub(super) mod elements;
-mod layout;
 pub(crate) mod make;
 pub(crate) mod redim;
 pub(crate) mod release;
@@ -27,7 +26,7 @@ use crate::{Oleaut32, needs};
 
 use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
 
-use self::layout::{Bound, Owned};
+use sake_oleaut32_core::layout::{self, Bound, Owned};
 
 /// 記述の前の、型か IID の置き場所の大きさ。
 const HIDDEN: u32 = 16;

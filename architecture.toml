@@ -554,9 +554,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-oleaut32-core]
+about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-save", "sake-variant", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
