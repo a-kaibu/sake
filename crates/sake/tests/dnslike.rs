@@ -2,8 +2,8 @@
 
 use sake::end::{End, Unsupported};
 use sake::run::Options;
-use sake::win::cases::DnsapiCase;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_services::dnsapi::cases::DnsapiCase;
 use sake_testkit::{DNSLIKE, DNSLIKE_GOLDEN};
 
 /// Windows が同じと答える `^` と U+02C6 は、大文字の写しでは違うので、最初の比べ方で止まる。

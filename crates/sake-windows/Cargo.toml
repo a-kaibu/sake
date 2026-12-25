@@ -14,7 +14,9 @@ kome.workspace = true
 sake.workspace = true
 sake-gdiplus.workspace = true
 sake-input.workspace = true
+sake-services.workspace = true
 sake-display.workspace = true
+sake-media.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

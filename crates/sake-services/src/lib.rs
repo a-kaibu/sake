@@ -1,0 +1,15 @@
+//! システムの小さな仕事を受け持つ葉の DLL。
+
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod appcore;
+pub mod combase;
+pub mod crypt32;
+pub mod dnsapi;
+pub mod imagehlp;
+pub mod mpr;
+pub mod psapi;
+pub mod rpcrt4;
+pub mod sfc;
+pub mod winhttp;

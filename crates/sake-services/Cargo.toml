@@ -1,0 +1,22 @@
+[package]
+name = "sake-services"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "システムの小さな仕事を受け持つ葉の DLL"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+flux-rs.workspace = true
+kome.workspace = true
+sake.workspace = true
+sha1.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

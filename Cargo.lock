@@ -551,6 +551,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-runner",
+ "sake-services",
  "sake-shader",
  "sake-shape",
  "sake-tablegen",
@@ -899,6 +900,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-media"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-mem"
 version = "0.1.0"
 dependencies = [
@@ -1023,6 +1035,16 @@ dependencies = [
  "sake-jit",
  "sake-wasmi",
  "sake-windows",
+]
+
+[[package]]
+name = "sake-services"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sha1",
 ]
 
 [[package]]
@@ -1184,6 +1206,8 @@ dependencies = [
  "sake-display",
  "sake-gdiplus",
  "sake-input",
+ "sake-media",
+ "sake-services",
  "sha2",
 ]
 
