@@ -341,11 +341,23 @@ static void every(const char *name) {
 }
 
 
+IMPORT void *WINAPI SetUnhandledExceptionFilter(void *filter);
+
+/* 落ちた所を出して終わる。 */
+static LONG WINAPI fell(void **pointers) {
+    const DWORD *record = (const DWORD *)pointers[0];
+    line("crash", record[0]);
+    line("at", record[3]);
+    ExitProcess(42);
+    return 0;
+}
+
 void entry(void) {
     HBITMAP bitmap;
     BYTE *pixels;
     HDC dc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetUnhandledExceptionFilter((void *)fell);
     every("none");
     dc = gl_surface(32, FALSE, 8, 4, &bitmap, &pixels);
     line("format", (DWORD)pick(dc, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 8));
