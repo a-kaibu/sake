@@ -211,7 +211,7 @@ impl Shares {
 fn hide<R: Region>(views: &[View], space: &mut Space<R>, areas: &Areas, file: FileId, range: Range<u64>) -> Result<(), Abort> {
     for area in areas.as_slice() {
         let Some(view) = views.iter().find(|view| view.file == file && area.kind == Kind::Shown(view.number)) else { continue };
-        let Range { start, end } = part(area, view, &range);
+        let Range { start, end } = part(area, view.origin, &range);
         if start < end {
             space.unmap(view.origin.wrapping_add(start), view.origin.wrapping_add(end))?.map_err(Abort::Limit)?;
         }
@@ -220,8 +220,8 @@ fn hide<R: Region>(views: &[View], space: &mut Space<R>, areas: &Areas, file: Fi
 }
 
 /// ファイルの `range` のうち、範囲 `area` に見えている所。
-fn part(area: &Area, view: &View, range: &Range<u64>) -> Range<u64> {
-    let first = area.start.wrapping_sub(view.origin);
+fn part(area: &Area, origin: u64, range: &Range<u64>) -> Range<u64> {
+    let first = area.start.wrapping_sub(origin);
     first.max(range.start)..first.saturating_add(area.end.saturating_sub(area.start)).min(range.end)
 }
 
@@ -261,7 +261,7 @@ impl<S: Store> Growth for Touching<'_, S> {
         let (range, prot) = if access == Access::Write {
             (at..at.saturating_add(PAGE_BYTES), area.prot)
         } else {
-            (part(&area, &view, &(base..base.saturating_add(CHUNK).min(end))), granting(true, false, area.prot.allows(Access::Execute)))
+            (part(&area, view.origin, &(base..base.saturating_add(CHUNK).min(end))), granting(true, false, area.prot.allows(Access::Execute)))
         };
         let shared = copy.chunk(space, self.files, base)?;
         let (first, last) = (view.origin.wrapping_add(range.start), view.origin.wrapping_add(range.end));
@@ -275,21 +275,4 @@ impl<S: Store> Growth for Touching<'_, S> {
 }
 
 #[cfg(test)]
-mod tests {
-    use sake_ordered::BTreeSet;
-
-    use proptest::prelude::*;
-
-    use super::unused;
-
-    proptest! {
-        /// 選ぶ番号は使われておらず、それより小さい番号は全て使われている。
-        #[test]
-        fn numbers_are_the_first_free(taken in prop::collection::btree_set(0..16_u32, 0..16)) {
-            let taken: BTreeSet<u32> = taken.into_iter().collect();
-            let number = unused(taken.iter().copied()).unwrap();
-            let below: BTreeSet<u32> = (0..number).collect();
-            prop_assert!(!taken.contains(&number) && below.is_subset(&taken));
-        }
-    }
-}
+mod tests;
