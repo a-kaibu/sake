@@ -10,3 +10,5 @@ extern crate flux_core;
 pub mod batch;
 pub mod msgbox;
 pub mod order;
+pub mod scroll;
+pub mod hit;

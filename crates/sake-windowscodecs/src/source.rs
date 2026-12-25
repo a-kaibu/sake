@@ -17,7 +17,10 @@ use super::foreign;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
-use super::rules::{self, Refusal, Words};
+use super::hresult::code;
+use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::State;
 use super::transform::Turning;
 use sake::end::End;
@@ -261,8 +264,8 @@ impl Buffer {
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
     pub(super) fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
-        rules::wide_enough(row, self.stride)?;
-        rules::long_enough(row, self.stride, extent.height, self.size)
+        wide_enough(row, self.stride)?;
+        long_enough(row, self.stride, extent.height, self.size)
     }
 }
 
@@ -277,31 +280,31 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
             Pixels::View(source) => placed(ctx, api, source, words),
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) => Ok(rules::inside(words, bitmap.size)?),
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) => Ok(inside(words, bitmap.size)?),
         },
         Object::Converter(converter) => {
             let ready = converter.ready()?;
             if ready.conversion.from() != ready.conversion.to() {
-                rules::extent(words)?;
+                extent(words)?;
             }
             placed(ctx, api, ready.source, words)
         }
         Object::Clipper(clipper) => {
             let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;
-            Ok(rules::clipped(words, clipper.rect.size)?)
+            Ok(clipped(words, clipper.rect.size)?)
         }
         Object::Turner(turner) => {
             let turner = turner.ready()?;
-            rules::extent(words)?;
+            extent(words)?;
             let under = facts(ctx, api, turner.source)?.size;
-            placed(ctx, api, turner.source, rules::turned(words, turner.turn, under))?;
-            Ok(rules::inside(words, turner.turn.size(under))?)
+            placed(ctx, api, turner.source, turned(words, turner.turn, under))?;
+            Ok(inside(words, turner.turn.size(under))?)
         }
         Object::Scaler(scaling) => {
             let scaling = scaling.ready()?;
-            Ok(rules::clipped(words, scaling.scaler.size())?)
+            Ok(clipped(words, scaling.scaler.size())?)
         }
-        Object::Decoder(_) => Ok(rules::clipped(words, frame::shot(ctx, api, this)?.size)?),
+        Object::Decoder(_) => Ok(clipped(words, frame::shot(ctx, api, this)?.size)?),
         Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
@@ -340,21 +343,21 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             if ready.conversion.from() == ready.conversion.to() {
                 return asked(ctx, api, ready.source, words, buffer);
             }
-            buffer.holds(format, rules::extent(words)?)?;
+            buffer.holds(format, extent(words)?)?;
             placed(ctx, api, ready.source, words).map(Some)
         }
         // 幅と高さの符号、大きさ、源の矩形、行の幅 (縦横を入れ替えるなら見ない) の順。
         Object::Turner(turner) => {
             let turn = turner.ready()?.turn;
-            let extent = rules::extent(words)?;
+            let extent = extent(words)?;
             let row = format.row_bytes(extent.width);
-            rules::long_enough(row, stride, extent.height, size)?;
+            long_enough(row, stride, extent.height, size)?;
             if extent.height == 0 && !turn.swaps() && !turn.keeps() {
                 return Ok(None);
             }
             let rect = placed(ctx, api, this, words)?;
             if !turn.swaps() {
-                rules::wide_enough(row, stride)?;
+                wide_enough(row, stride)?;
             }
             Ok(Some(rect))
         }
@@ -546,7 +549,7 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
     }
     // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
     if matches!(object(ctx, API, this.0)?, Object::Clipper(None) | Object::Turner(Turning::New | Turning::Refused(_))) {
-        return Ok(Reply::Return(Refusal::NotInitialized.code()));
+        return Ok(Reply::Return(code(Refusal::NotInitialized)));
     }
     settled(given(out).and_then(|()| palette(ctx, API, this.0)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
 }

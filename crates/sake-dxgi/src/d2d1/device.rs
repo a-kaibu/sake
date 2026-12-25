@@ -14,7 +14,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{ComObject, HighHalf, LowHalf, Millis};
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 
 /// 最後のスレッドの使い方 (D2D1_THREADING_MODE_MULTI_THREADED)。

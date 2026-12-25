@@ -1,12 +1,12 @@
 //! 一本の線をペンでなぞった形。太さと色と縁の滑らかさで、一画素の歩み・菱形の跡・太さのある長方形に分かれる。
 
-use crate::graphics::page::first_pixel;
+use sake_gdiplus_rules::grid::first_pixel;
 use crate::matrix::Matrix;
 use crate::objects::Point;
-use crate::paint::area::{ROUGH, Reach, sighted, too_large};
-use crate::paint::cover::Cover;
-use crate::paint::shape::{Shape, Spot};
-use crate::paint::trace::trace;
+use sake_gdiplus_rules::paint::area::{ROUGH, Reach, sighted, too_large};
+use sake_gdiplus_rules::paint::cover::Cover;
+use sake_gdiplus_rules::paint::shape::{Shape, Spot};
+use sake_gdiplus_rules::paint::trace::trace;
 use crate::pen::Pen;
 use sake_vector::real::Real;
 

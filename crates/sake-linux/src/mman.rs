@@ -140,6 +140,14 @@ pub struct ProcessMemory<'a, R> {
     pub(crate) layout: &'a mut Layout,
 }
 
+/// 引数の文字列の並びの先頭とバイト数と、続く環境の並びのバイト数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Strings {
+    at: u64,
+    arguments: u64,
+    environment: u64,
+}
+
 /// 一つのプロセスの番地の使い方。内容は [`Space`] が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
@@ -156,6 +164,8 @@ pub struct Layout {
     /// 望む番地が低すぎるときに上げる先で、スタックが伸びられる最も低い番地。設定がカーネルの組み込みの値 ([`Abi::lowest`]) より低くても、
     /// 組み込みの値までは下がらない。
     raised: u64,
+    /// 引数と環境の文字列を置いた所。
+    strings: Strings,
     /// brk の初めの値と今の値。
     break_start: u64,
     break_now: u64,
@@ -230,6 +240,7 @@ impl Layout {
             area_limit: AREA_LIMIT,
             lowest,
             raised: lowest.max(abi.lowest()),
+            strings: Strings::default(),
             break_start: start,
             break_now: start,
             read_executes: read_executes(abi, image.stack),
@@ -310,6 +321,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Err(End::BadImage(Malformed::Overlap));
         }
         self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack });
+        self.layout.strings = Strings { at: stack.strings, arguments: stack.arguments, environment: stack.environment };
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }
     }
 
@@ -369,6 +381,21 @@ impl<R: Region> ProcessMemory<'_, R> {
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, End>)]
     pub(crate) fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
         if self.layout.abi.reaches(at, len64(out.len())) { Ok(self.demand().copy_in(at, out)?) } else { Ok(0) }
+    }
+
+    /// 引数の文字列のあった所の内容と、引数の並びのバイト数。内容は引数の先頭から環境の終わりまでで、触れられない番地があればその手前まで。
+    ///
+    /// # 契約
+    /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
+    /// - 後: 今のメモリの内容 (ゲストが書き換えていればその内容) @test(processes_behave_like_linux)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — スタックを伸ばした後で止まる
+    pub(crate) fn argument_strings(&mut self) -> Result<(Vec<u8>, usize), End> {
+        let Strings { at, arguments, environment } = self.layout.strings;
+        let mut area = vec![0; usize::try_from(arguments.saturating_add(environment)).map_err(|_| state("引数の並びが大きすぎる"))?];
+        let read = self.copy_in(at, &mut area)?;
+        area.truncate(read);
+        Ok((area, usize::try_from(arguments).map_err(|_| state("引数の並びが大きすぎる"))?))
     }
 
     /// ゲストの `at` から `data` を書く。触れられない番地に当たれば、その前までの長さを返す。

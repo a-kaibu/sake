@@ -114,6 +114,10 @@ time
 gmtime
 localtime
 tan
+acos
+asin
+atan
+log10
 _mkdir
 _access
 _chmod

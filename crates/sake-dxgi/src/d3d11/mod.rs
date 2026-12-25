@@ -16,8 +16,6 @@ mod features;
 mod formats;
 mod input;
 mod map;
-#[cfg(kani)]
-mod proofs;
 mod query;
 mod raster;
 mod resolve;
@@ -36,7 +34,7 @@ use sake_d3d11_core::view::Role;
 use sake_save::Save;
 use std::rc::Rc;
 
-use self::bind::Pipeline;
+use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::query::Query;
 use self::resource::Resource;
@@ -45,7 +43,8 @@ use sake_d3d11_core::vertices::Place;
 use self::states::State;
 use self::view::View;
 
-use crate::dxgi::object::{Id, Shape};
+use sake_d3d11_core::faces::Shape;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。
@@ -53,7 +52,7 @@ use sake::win::ole32::com::Interface;
 pub(crate) enum Kind {
     /// ID3D11DeviceContext2 (直ちの文脈)。
     #[save(1)]
-    Context(#[save(1)] Box<Pipeline>),
+    Context(#[save(1)] Box<Pipeline<Id>>),
     /// ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D。
     #[save(2)]
     Resource(#[save(1)] Box<Resource>),
@@ -120,10 +119,11 @@ impl Kind {
             Kind::State(state) => match state.class {
                 Class::Blend => &vtables::ID3D11BLENDSTATE1,
                 Class::Depth => &vtables::ID3D11DEPTHSTENCILSTATE,
-                Class::Raster => &vtables::ID3D11RASTERIZERSTATE1,
+                Class::Raster => &vtables::ID3D11RASTERIZERSTATE2,
                 Class::Sampler => &vtables::ID3D11SAMPLERSTATE,
             },
-            Kind::Query(_) => &vtables::ID3D11QUERY,
+            Kind::Query(query) if query.predicate() => &vtables::ID3D11QUERY,
+            Kind::Query(_) => &vtables::ID3D11QUERY1,
             // どの段のシェーダも、表は ID3D11DeviceChild の並び。
             Kind::Shader(Shader { stage: Stage::Vertex, .. }) => &vtables::ID3D11VERTEXSHADER,
             Kind::Shader(_) => &vtables::ID3D11PIXELSHADER,

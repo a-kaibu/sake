@@ -2,8 +2,9 @@
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
 use crate::cases::DsoundCase;
-use super::{Buffer, Kind, api, gain};
-use super::frame::start;
+use super::{Buffer, Kind, api};
+use sake_dsound_core::gain;
+use sake_dsound_core::frame::start;
 use sake::end::End;
 use kome::ProcessId;
 

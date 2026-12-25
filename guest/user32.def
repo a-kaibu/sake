@@ -74,6 +74,7 @@ DrawTextA@20
 DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
+EnableScrollBar@12
 EnableWindow@8
 EndDeferWindowPos@4
 EndDialog@8
@@ -171,6 +172,7 @@ GetRawInputDeviceList@12
 GetRegisteredRawInputDevices@12
 GetScrollInfo@12
 GetScrollPos@8
+GetScrollRange@16
 GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
@@ -321,6 +323,8 @@ SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetScrollInfo@16
+SetScrollPos@16
+SetScrollRange@20
 SetTimer@16
 SetWindowLongA@12
 SetWindowLongW@12
@@ -330,6 +334,7 @@ SetWindowTextW@8
 SetWindowWord@12
 ShowCaret@4
 ShowCursor@4
+ShowScrollBar@12
 ShowWindow@8
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4

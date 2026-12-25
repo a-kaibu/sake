@@ -26,7 +26,6 @@ pub mod drawnbuffer;
 pub mod attrs;
 pub mod device;
 mod entry;
-mod halftone;
 pub mod control;
 pub mod draw;
 pub use self::draw::{ClassBrush, erase_background};
@@ -473,7 +472,7 @@ pub enum Object {
     Pen(#[save(1)] Pen, #[save(2)] Life),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     #[save(6)]
-    Font(#[save(1)] Font, #[save(2)] Life),
+    Font(#[save(1)] Box<Font>, #[save(2)] Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
     #[save(7)]
     ColorSpace(#[save(1)] colorspace::ColorSpace, #[save(2)] Life),
@@ -507,6 +506,9 @@ pub struct Gdi {
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`sake::win::leaf::Reads`])。
     #[save(8)]
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    /// 旗の無いファイルのフォントを登録したことがあるか (初めての登録だけ最後のエラーが違う)。
+    #[save(19, absent = false)]
+    pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     #[save(9)]
     pub system: Vec<text::sysface::FontFile>,
@@ -602,7 +604,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 

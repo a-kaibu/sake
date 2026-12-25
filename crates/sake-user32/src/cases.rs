@@ -400,6 +400,8 @@ sake::cases! {
         RichEditOutsideDialog = "ダイアログ (DefDlgProcA の手続きのまま) の子でない RichEdit の作成",
         RightOrderItem = "右から左へ並べるメニューの項目 (MFT_RIGHTORDER)",
         RichEditTextFlows = "幅に収まらずに折り返すか、高さに収まらずに巻く RICHEDIT の文字",
+        ScrollAfterErase = "最後のスクロールバーを消した後の SetScrollRange・SetScrollPos・GetScrollRange",
+        ScrollHiddenPosition = "ShowScrollBar か EnableScrollBar の後の、隠れたスクロールバーへの SetScrollPos",
         ScrollAfterDisable = "SIF_DISABLENOSCROLL で置いた後のスクロールバーの範囲",
         ScrollBarWiderThanClient = "枠の内側より大きいスクロールバー",
         ScrollDisable = "測っていない状態での SIF_DISABLENOSCROLL",

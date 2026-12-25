@@ -13,6 +13,7 @@ use super::modes::enum_display_modes;
 use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, set_display_mode_first, start_mode_test};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::d3d::early::{create_device_second, create_device_third, get_direct3d_early, query_interface_device};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use super::transfer::{blt, blt_fast};
@@ -557,7 +558,7 @@ pub static IDIRECT3D2: Interface = Interface {
         Slot::Missing("IDirect3D2::CreateMaterial"),
         Slot::Missing("IDirect3D2::CreateViewport"),
         Slot::Missing("IDirect3D2::FindDevice"),
-        Slot::Missing("IDirect3D2::CreateDevice"),
+        Slot::Api(api!(Ddraw, "IDirect3D2::CreateDevice", create_device_second)),
     ],
 };
 
@@ -574,7 +575,7 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Missing("IDirect3D3::CreateMaterial"),
         Slot::Missing("IDirect3D3::CreateViewport"),
         Slot::Missing("IDirect3D3::FindDevice"),
-        Slot::Missing("IDirect3D3::CreateDevice"),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
         Slot::Missing("IDirect3D3::CreateVertexBuffer"),
         Slot::Missing("IDirect3D3::EnumZBufferFormats"),
         Slot::Missing("IDirect3D3::EvictManagedTextures"),
@@ -624,8 +625,129 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
     ],
 };
 
+/// IDirect3DDevice。Direct3D 2 の装置。
+pub static IDIRECT3DDEVICE: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DDevice",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::Release", release)),
+        Slot::Missing("IDirect3DDevice::Initialize"),
+        Slot::Missing("IDirect3DDevice::GetCaps"),
+        Slot::Missing("IDirect3DDevice::SwapTextureHandles"),
+        Slot::Missing("IDirect3DDevice::CreateExecuteBuffer"),
+        Slot::Missing("IDirect3DDevice::GetStats"),
+        Slot::Missing("IDirect3DDevice::Execute"),
+        Slot::Missing("IDirect3DDevice::AddViewport"),
+        Slot::Missing("IDirect3DDevice::DeleteViewport"),
+        Slot::Missing("IDirect3DDevice::NextViewport"),
+        Slot::Missing("IDirect3DDevice::Pick"),
+        Slot::Missing("IDirect3DDevice::GetPickRecords"),
+        Slot::Missing("IDirect3DDevice::EnumTextureFormats"),
+        Slot::Missing("IDirect3DDevice::CreateMatrix"),
+        Slot::Missing("IDirect3DDevice::SetMatrix"),
+        Slot::Missing("IDirect3DDevice::GetMatrix"),
+        Slot::Missing("IDirect3DDevice::DeleteMatrix"),
+        Slot::Missing("IDirect3DDevice::BeginScene"),
+        Slot::Missing("IDirect3DDevice::EndScene"),
+        Slot::Missing("IDirect3DDevice::GetDirect3D"),
+    ],
+};
+
+/// IDirect3DDevice2。Direct3D 5 の装置。
+pub static IDIRECT3DDEVICE2: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DDevice2",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::Release", release)),
+        Slot::Missing("IDirect3DDevice2::GetCaps"),
+        Slot::Missing("IDirect3DDevice2::SwapTextureHandles"),
+        Slot::Missing("IDirect3DDevice2::GetStats"),
+        Slot::Missing("IDirect3DDevice2::AddViewport"),
+        Slot::Missing("IDirect3DDevice2::DeleteViewport"),
+        Slot::Missing("IDirect3DDevice2::NextViewport"),
+        Slot::Missing("IDirect3DDevice2::EnumTextureFormats"),
+        Slot::Missing("IDirect3DDevice2::BeginScene"),
+        Slot::Missing("IDirect3DDevice2::EndScene"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice2::GetDirect3D", get_direct3d_early)),
+        Slot::Missing("IDirect3DDevice2::SetCurrentViewport"),
+        Slot::Missing("IDirect3DDevice2::GetCurrentViewport"),
+        Slot::Missing("IDirect3DDevice2::SetRenderTarget"),
+        Slot::Missing("IDirect3DDevice2::GetRenderTarget"),
+        Slot::Missing("IDirect3DDevice2::Begin"),
+        Slot::Missing("IDirect3DDevice2::BeginIndexed"),
+        Slot::Missing("IDirect3DDevice2::Vertex"),
+        Slot::Missing("IDirect3DDevice2::Index"),
+        Slot::Missing("IDirect3DDevice2::End"),
+        Slot::Missing("IDirect3DDevice2::GetRenderState"),
+        Slot::Missing("IDirect3DDevice2::SetRenderState"),
+        Slot::Missing("IDirect3DDevice2::GetLightState"),
+        Slot::Missing("IDirect3DDevice2::SetLightState"),
+        Slot::Missing("IDirect3DDevice2::SetTransform"),
+        Slot::Missing("IDirect3DDevice2::GetTransform"),
+        Slot::Missing("IDirect3DDevice2::MultiplyTransform"),
+        Slot::Missing("IDirect3DDevice2::DrawPrimitive"),
+        Slot::Missing("IDirect3DDevice2::DrawIndexedPrimitive"),
+        Slot::Missing("IDirect3DDevice2::SetClipStatus"),
+        Slot::Missing("IDirect3DDevice2::GetClipStatus"),
+    ],
+};
+
+/// IDirect3DDevice3。Direct3D 6 の装置。
+pub static IDIRECT3DDEVICE3: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DDevice3",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::QueryInterface", query_interface_device)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::Release", release)),
+        Slot::Missing("IDirect3DDevice3::GetCaps"),
+        Slot::Missing("IDirect3DDevice3::GetStats"),
+        Slot::Missing("IDirect3DDevice3::AddViewport"),
+        Slot::Missing("IDirect3DDevice3::DeleteViewport"),
+        Slot::Missing("IDirect3DDevice3::NextViewport"),
+        Slot::Missing("IDirect3DDevice3::EnumTextureFormats"),
+        Slot::Missing("IDirect3DDevice3::BeginScene"),
+        Slot::Missing("IDirect3DDevice3::EndScene"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetDirect3D", get_direct3d_early)),
+        Slot::Missing("IDirect3DDevice3::SetCurrentViewport"),
+        Slot::Missing("IDirect3DDevice3::GetCurrentViewport"),
+        Slot::Missing("IDirect3DDevice3::SetRenderTarget"),
+        Slot::Missing("IDirect3DDevice3::GetRenderTarget"),
+        Slot::Missing("IDirect3DDevice3::Begin"),
+        Slot::Missing("IDirect3DDevice3::BeginIndexed"),
+        Slot::Missing("IDirect3DDevice3::Vertex"),
+        Slot::Missing("IDirect3DDevice3::Index"),
+        Slot::Missing("IDirect3DDevice3::End"),
+        Slot::Missing("IDirect3DDevice3::GetRenderState"),
+        Slot::Missing("IDirect3DDevice3::SetRenderState"),
+        Slot::Missing("IDirect3DDevice3::GetLightState"),
+        Slot::Missing("IDirect3DDevice3::SetLightState"),
+        Slot::Missing("IDirect3DDevice3::SetTransform"),
+        Slot::Missing("IDirect3DDevice3::GetTransform"),
+        Slot::Missing("IDirect3DDevice3::MultiplyTransform"),
+        Slot::Missing("IDirect3DDevice3::DrawPrimitive"),
+        Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitive"),
+        Slot::Missing("IDirect3DDevice3::SetClipStatus"),
+        Slot::Missing("IDirect3DDevice3::GetClipStatus"),
+        Slot::Missing("IDirect3DDevice3::DrawPrimitiveStrided"),
+        Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveStrided"),
+        Slot::Missing("IDirect3DDevice3::DrawPrimitiveVB"),
+        Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveVB"),
+        Slot::Missing("IDirect3DDevice3::ComputeSphereVisibility"),
+        Slot::Missing("IDirect3DDevice3::GetTexture"),
+        Slot::Missing("IDirect3DDevice3::SetTexture"),
+        Slot::Missing("IDirect3DDevice3::GetTextureStageState"),
+        Slot::Missing("IDirect3DDevice3::SetTextureStageState"),
+        Slot::Missing("IDirect3DDevice3::ValidateDevice"),
+    ],
+};
+
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 20] = [
+pub static INTERFACES: [&Interface; 23] = [
     &IDIRECTDRAW7,
     &IDIRECT3D7,
     &IDIRECT3DDEVICE7,
@@ -643,6 +765,9 @@ pub static INTERFACES: [&Interface; 20] = [
     &IDIRECT3D,
     &IDIRECT3D2,
     &IDIRECT3D3,
+    &IDIRECT3DDEVICE,
+    &IDIRECT3DDEVICE2,
+    &IDIRECT3DDEVICE3,
     &IDIRECT3DTEXTURE,
     &IDIRECT3DTEXTURE2,
     &IDIRECTDRAWGAMMACONTROL,

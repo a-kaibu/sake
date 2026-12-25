@@ -13,10 +13,10 @@ use sake::win::Reply;
 use super::Winmm;
 use super::api::read_words;
 use super::mci::{ALL_DEVICES, WAVEAUDIO, fail, play, settle, taken, wave_kind, write_number};
-use super::mcicode::Code;
-use super::mciwave::clip::Unit;
+use sake_winmm_core::code::Code;
+use sake_winmm_core::unit::Unit;
 use super::mciwave::{self, After, Request};
-use super::mciwords::{Goal, Reach, Track};
+use sake_winmm_core::words::{Goal, Reach, Track};
 use super::{mcimovie, needs};
 
 /// 実装している MCI の構造体の関数。

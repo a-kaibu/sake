@@ -276,5 +276,5 @@ pub(super) fn measure_memfont(ttf: &crate::text::ttf::Ttf, logical: &crate::text
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
-    w.checked_add(extra).unwrap_or(w).max(w.min(1))
+    w.saturating_add(extra).max(w.min(1))
 }

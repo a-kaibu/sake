@@ -11,7 +11,6 @@
 //! - StrRStrI は、終わりの位置より前から始まる最後のものを返す (見つかった列は終わりの位置を越えてよい)。空の探す側は NULL。
 //! - 最後のエラーは、プロセスで初めての準備 ([`prepared`]) をした呼び出しだけが変える (guest/strfirst.h)。
 
-pub(super) mod rules;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -28,7 +27,7 @@ use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
 use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
 
-use self::rules::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
+use sake_shlwapi_core::find::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
 use super::{Shlwapi, needs};
 
 /// 部分文字列を探す関数。
