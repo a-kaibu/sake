@@ -10140,6 +10140,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptrng"
+about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
