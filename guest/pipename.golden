@@ -1,0 +1,4 @@
+read: 0x00000001 error=0x000004d2 length=0x00000000 first=0x00000000
+write: 0x00000001 error=0x000004d2 length=0x00000000 first=0x00000000
+closed: 0x00000000 error=0x00000006 length=0x000004d2 first=0x00000000
+pipename: end

@@ -7,12 +7,8 @@
 //! - 名前と終わりの 0 が大きさに収まれば書いて 0、収まらなければ要る大きさを返して何も書かない。NULL か空の道筋は -10。
 //! - 答えのある道筋は最後のエラーを 0 にし、NULL の道筋は変えない。空の道筋は、プロセスで初めの (NULL でない道筋の) 呼び出しだけが 0 にする。
 
-#[cfg(kani)]
-mod proofs;
-
-use core::ops::Range;
-
 use sake::end::End;
+use sake_comdlg32_core::title::{Refusal, shown_name};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
@@ -35,122 +31,23 @@ pub static APIS: [Api; 2] = [
 
 /// NULL か空の道筋の答え (負の値を 32 ビットにした -10)。
 const NO_PATH: u32 = 10u32.wrapping_neg();
-/// 測った相対の道筋の長さの上限。
-const LONGEST_RELATIVE: usize = 256;
-/// 測った、根のドライブからの道筋の長さの上限 (MAX_PATH から終わりの 0 を除く)。
-const LONGEST_ROOTED: usize = 259;
-/// `\`。
-const BACKSLASH: u16 = 0x5C;
-/// `:`。
-const COLON: u16 = 0x3A;
-/// `.`。
-const DOT: u16 = 0x2E;
-/// `*`。
-const STAR: u16 = 0x2A;
-/// 見せない拡張子 (808 の HKEY_CLASSES_ROOT で NeverShowExt を持つ種類の拡張子の全て、小文字)。
-const HIDDEN: [&[u8]; 14] = [
-    b".accountpicture-ms", b".appref-ms", b".desklink", b".library-ms", b".lnk", b".mapimail", b".mydocs", b".pif", b".scf", b".search-ms", b".searchconnector-ms", b".url",
-    b".website", b".zfsendtotarget",
-];
-
-/// 道筋 `path` の `i` 番目の単位 (終わりの後ろは 0)。
-///
-/// # 契約
-/// - 後: 列の中ならその単位、外なら 0 @kani(file_title_parts)
-///
-/// 篩型で絞らない: 位置はどの値でも (列の外は 0)
-fn unit_at(path: &[u16], i: usize) -> u16 {
-    path.get(i).copied().unwrap_or(0)
-}
-
-/// 道筋の最後の部分の名前。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Parts {
-    /// 名前の始まり。
-    from: usize,
-    /// 拡張子の `.` (無ければ `from`)。
-    dot: usize,
-    /// 名前の終わり。
-    end: usize,
-}
-
-impl Parts {
-    /// 道筋 `path` の見せる名前の範囲。
-    ///
-    /// # 契約
-    /// - 後: 名前の初めでない [`HIDDEN`] の拡張子を除いた名前 @test(sake::guests filetitlew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (列の外は空)
-    fn shown(self, path: &[u16]) -> Range<usize> {
-        let extension = path.get(self.dot..self.end).unwrap_or_default();
-        self.from..if self.dot > self.from && hidden(extension) { self.dot } else { self.end }
+/// 名前の範囲を決めない道筋の、止める使い方。
+const fn case(refusal: Refusal) -> Comdlg32Case {
+    match refusal {
+        Refusal::LongPath => Comdlg32Case::LongPath,
+        Refusal::OtherPathForm => Comdlg32Case::OtherPathForm,
     }
 }
 
-/// 道筋 `path` の最後の部分の名前の、始まりと、拡張子の `.` (無ければ始まり) と、終わり。
+/// 道筋 `path` の見せる名前と、名前が道筋の終わりまで続くか。
 ///
 /// # 契約
-/// - 拒む: `X:\` からでも相対でもない道筋、空か `.` だけの部分か他の `:` のある道筋は `OtherPathForm`、長さの上限を越えれば
-///   `LongPath`
-/// - 後: 最後の `\` の後ろ (終わりの `\` 一つは除く)。`\` で終わらない相対の道筋は、`*` のすぐ後でない終わりの `.` を除く。拡張子は名前の最後の `.` から @kani(file_title_parts) @test(sake::guests filetitlew::the_default_host_matches_windows)
+/// - 拒む: [`shown_name`] の拒む道筋は `Unsupported`
+/// - 後: [`shown_name`] の答え @test(sake::guests filetitlew::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-fn title_parts(path: &[u16]) -> Result<Parts, Comdlg32Case> {
-    let letter = u8::try_from(unit_at(path, 0)).is_ok_and(|byte| byte.is_ascii_alphabetic());
-    let rooted = letter && unit_at(path, 1) == COLON && unit_at(path, 2) == BACKSLASH;
-    if path.len() > if rooted { LONGEST_ROOTED } else { LONGEST_RELATIVE } {
-        return Err(Comdlg32Case::LongPath);
-    }
-    let mut from = if rooted { 3 } else { 0 };
-    let mut end = path.len();
-    // 今の部分に `.` でない単位があるか。
-    let mut named = false;
-    let mut i = from;
-    while i < path.len() {
-        match unit_at(path, i) {
-            COLON => return Err(Comdlg32Case::OtherPathForm),
-            BACKSLASH => {
-                if !named {
-                    return Err(Comdlg32Case::OtherPathForm);
-                }
-                if i.saturating_add(1) == path.len() {
-                    end = i;
-                } else {
-                    from = i.saturating_add(1);
-                    named = false;
-                }
-            }
-            DOT => {}
-            _ => named = true,
-        }
-        i = i.saturating_add(1);
-    }
-    if !named {
-        return Err(Comdlg32Case::OtherPathForm);
-    }
-    if !rooted && end == path.len() {
-        while end > from && unit_at(path, end.saturating_sub(1)) == DOT && !(end >= 2 && unit_at(path, end.saturating_sub(2)) == STAR) {
-            end = end.saturating_sub(1);
-        }
-    }
-    let mut dot = end;
-    while dot > from {
-        dot = dot.saturating_sub(1);
-        if unit_at(path, dot) == DOT {
-            break;
-        }
-    }
-    Ok(Parts { from, dot, end })
-}
-
-/// 拡張子 `extension` (`.` から) が [`HIDDEN`] のどれか (大小はどちらでも) か。
-///
-/// # 契約
-/// - 後: 表のどれかと、ASCII の大小の他は同じなら真 @kani(file_title_hidden) @test(sake::guests filetitlew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列はどの長さでも (比べるだけ)
-fn hidden(extension: &[u16]) -> bool {
-    HIDDEN.iter().any(|known| known.len() == extension.len() && known.iter().zip(extension).all(|(&known, &unit)| u8::try_from(unit).is_ok_and(|byte| byte.to_ascii_lowercase() == known)))
+fn name_of(api: &'static str, path: &[u16]) -> Result<(Vec<u16>, bool), End> {
+    shown_name(path).map(|shown| (shown.name, shown.whole)).map_err(|refusal| unsupported(api, case(refusal)))
 }
 
 /// GetFileTitle の本体。
@@ -179,16 +76,15 @@ fn file_title(ctx: &mut Ctx<'_, '_, Comdlg32>, api: &'static str, encoding: Enco
         return if first { ctx.fail(WinError::SUCCESS, NO_PATH) } else { Ok(Reply::Return(NO_PATH)) };
     }
     ctx.mark(Deed::FileTitle);
-    let span = title_parts(&path).map_err(|case| unsupported(api, case))?.shown(&path);
-    let name_end = span.end;
-    let name = path.get(span).unwrap_or_default();
+    let (name, whole) = name_of(api, &path)?;
+    let name = name.as_slice();
     // 大きさの引数は WORD。
     let [low, high, _, _] = size.0.to_le_bytes();
     let size = usize::from(u16::from_le_bytes([low, high]));
     let (len, mut bytes) = match encoding {
         Encoding::Ansi => {
             let Some(bytes) = ansi(name, code_page) else { return Err(unsupported(api, Comdlg32Case::UnreadablePath)) };
-            if (bytes.len() != name.len() || name_end != path.len()) && size <= bytes.len() {
+            if (bytes.len() != name.len() || !whole) && size <= bytes.len() {
                 return Err(unsupported(api, Comdlg32Case::ShortAnsiTitle));
             }
             (bytes.len(), bytes)

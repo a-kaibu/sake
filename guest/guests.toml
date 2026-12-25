@@ -6160,6 +6160,11 @@ about = "GetComputerNameExW のゲスト (`guest/computernameex.c`、rg.exe)。"
 golden = true
 
 [[guest]]
+name = "pipename"
+about = "パイプの GetFileInformationByHandleEx の FileNameInfo のゲスト (`guest/pipename.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "reparse"
 about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
 golden = true
@@ -8174,6 +8179,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64pipename"
+about = "x64 のパイプの名前の問い合わせのゲスト (`guest/x64pipename.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64mapping"
 about = "x64 の環境変数 (W 版)・性能カウンタの周波数・ファイルの写像のゲスト (`guest/x64mapping.c`、rg.exe)。"
 golden = true
@@ -10065,6 +10076,11 @@ about = "今のものにしていない文脈へ写した GL の状態を、初�
 golden = true
 
 [[guest]]
+name = "d3d6view"
+about = "Direct3D 5・6 のビューポート・材料・光のオブジェクトの参照の数、記述の往復、付け外しの答え"
+golden = true
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
@@ -10074,3 +10090,10 @@ codepage = 1252
 name = "d3d6state"
 about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true
+
+[[guest]]
+name = "gdipsynth"
+about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"

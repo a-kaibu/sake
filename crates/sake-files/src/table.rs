@@ -173,6 +173,8 @@ pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Table {
     descriptions: BTreeMap<u64, Description>,
+    /// 開いたものの持つ、内容の写し。
+    kept: BTreeMap<u64, Vec<u8>>,
     /// 今のプロセスの記述子。
     descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
@@ -186,7 +188,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), next: 0, limit }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), next: 0, limit }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -234,6 +236,19 @@ impl Table {
         self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))
     }
 
+    /// 記述子 `fd` の指す開いたものに、内容の写し `text` を持たせる。
+    pub(crate) fn keep(&mut self, fd: i32, text: Vec<u8>) -> Answer<()> {
+        let id = self.descriptors.0.get(&fd).ok_or(BAD)?.description;
+        self.kept.insert(id, text);
+        Ok(())
+    }
+
+    /// 記述子 `fd` の指す開いたものの持つ、内容の写し。
+    pub(crate) fn kept(&self, fd: i32) -> Option<&[u8]> {
+        let id = self.descriptors.0.get(&fd)?.description;
+        self.kept.get(&id).map(Vec::as_slice)
+    }
+
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Target>, Failure>)]
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<Target>> {
@@ -245,6 +260,7 @@ impl Table {
         }
         let target = description.target;
         self.descriptions.remove(&id);
+        self.kept.remove(&id);
         self.leave(target);
         Ok(Some(target))
     }
