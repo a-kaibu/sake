@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -751,6 +751,60 @@ static void volumes(void) {
     number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
 }
 
+// sysinfo の、機械に依らない事実。
+static void machine(void) {
+    static word words[32];
+    sword got = call3(CALL_SYSINFO, (word)words, 0, 0);
+    number("sysinfo", got);
+    number("up", (sword)words[0] > 0);
+    number("total", words[4] > 0);
+    number("free within total", words[5] <= words[4]);
+    number("buffers within total", words[7] <= words[4]);
+    number("processes", (words[10] & 0xffff) > 0);
+    number("bad", call3(CALL_SYSINFO, 16, 0, 0));
+}
+
+// 読んだ内容を `all` に置き、その長さを返す。
+static word whole_of(const char *path, char *all, word room) {
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+    number("opened", fd >= 0);
+    word used = 0;
+    sword got;
+    while (used < room && (got = call3(CALL_READ, (word)fd, (word)(all + used), room - used)) > 0) used += (word)got;
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    return used;
+}
+
+static void reports(void) {
+    static char all[65536];
+    static const char *const names[] = {"MemTotal:", "MemFree:", "MemAvailable:", "Buffers:", "\nCached:", "SwapCached:", "Active(anon):", "Inactive(file):", "SwapTotal:", "Dirty:", "AnonPages:", "Mapped:", "Shmem:", "Slab:", "SReclaimable:", "PageTables:", "CommitLimit:", "Committed_AS:"};
+    word used = whole_of("/proc/meminfo", all, sizeof all);
+    for (word i = 0; i < sizeof names / sizeof *names; i++) number(names[i], contains(all, used, names[i]));
+    number("starts with the total", contains(all, 9, "MemTotal:"));
+    word line = 0;
+    while (line < used && all[line] != '\n') line++;
+    // (一行目の長さは、主記憶の大きさによらない)
+    number("width", (sword)line);
+    used = whole_of("/proc/uptime", all, sizeof all);
+    number("two decimals", used > 8 && all[used - 4] == '.');
+    used = whole_of("/proc/loadavg", all, sizeof all);
+    number("averages", used > 10 && all[1] == '.' && contains(all, used, "/"));
+    static const char *const sent[] = {"/proc/meminfo", "/proc/uptime", "/proc/loadavg", "/proc/mounts", "/proc/self/stat", "/proc/self/cmdline"};
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    for (word i = 0; i < sizeof sent / sizeof *sent; i++) {
+        int fd = (int)call4(CALL_OPENAT, (word)-100, (word)sent[i], 0, 0);
+        sword got = call4(CALL_SENDFILE, (word)ends[1], (word)fd, 0, 64);
+        number("sent", got > 0 ? 1 : got);
+        if (got > 0) call3(CALL_READ, (word)ends[0], (word)all, sizeof all);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+    described("/proc/meminfo", 0);
+    described("/proc/uptime", 0);
+    described("/proc/loadavg", 0);
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -795,6 +849,8 @@ int start(word *stack) {
     else if (same(scene, "processes")) processes();
     else if (same(scene, "stats")) stats();
     else if (same(scene, "volumes")) volumes();
+    else if (same(scene, "machine")) machine();
+    else if (same(scene, "reports")) reports();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

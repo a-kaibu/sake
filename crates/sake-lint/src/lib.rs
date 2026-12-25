@@ -28,6 +28,7 @@ use std::sync::OnceLock;
 pub const RULES: &[Rule] = &[
     Rule { id: "dependencies", about: "crate の依存と実行ファイルは architecture.toml が許したものだけ", check: arch::dependencies },
     Rule { id: "host-io", about: "ホストの I/O (ファイル・通信・プロセス・環境変数・スレッド・外の関数) に触れるのは表の host_io のファイルだけ", check: arch::host_io },
+    Rule { id: "shipped-btree", about: "配る wasm に入る crate (sake-node の依存) は標準の BTreeMap・BTreeSet でなく sake_ordered を使う", check: arch::shipped_btree },
     Rule { id: "real-time", about: "実時間を読むのは表の real_time のファイルだけ。ほかは kome の仮想の時計を使う", check: arch::real_time },
     Rule { id: "mutable-globals", about: "可変な大域の状態を持つのは表の thread_locals と process_globals のファイルだけ", check: arch::mutable_globals },
     Rule { id: "required-lints", about: "どの crate も rustc と clippy の同じ禁止を使い、外すのは表の omits に理由を書いたものだけ", check: lints::required },

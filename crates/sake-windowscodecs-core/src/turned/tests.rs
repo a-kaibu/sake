@@ -3,7 +3,7 @@
 use sake_image::{Format, Rect, Size, Turn};
 
 use super::{Piece, Plan, Way, holds};
-use sake_windowscodecs_core::refusal::Refusal;
+use crate::refusal::Refusal;
 
 /// 13×19 の源。
 const UNDER: Size = Size { width: 13, height: 19 };
@@ -62,4 +62,61 @@ fn a_piece_keeps_the_width_of_the_source_rectangle() {
     let plan = Plan::new(Turn::of_options(2), Format::Gray8, [0, 0, 2, 3], UNDER);
     assert_eq!(plan.piece(0), Ok(Some(Piece { rect: Rect { x: 11, y: 16, size: Size { width: 2, height: 1 } }, stride: 0, size: 0 })));
     assert_eq!(reads(plan).len(), 3);
+}
+
+use proptest::prelude::*;
+
+/// 任意の形式 (ビット数の違うもの)。
+fn any_format() -> impl Strategy<Value = Format> {
+    prop_oneof![Just(Format::BlackWhite), Just(Format::Gray8), Just(Format::Bgr24), Just(Format::Bgra32)]
+}
+
+/// 任意の向きの読み方。
+fn any_plan() -> impl Strategy<Value = Plan> {
+    (0_u32..=27, any_format(), any::<[u8; 4]>(), 0_u32..64, 0_u32..64)
+        .prop_map(|(options, format, words, width, height)| Plan::new(Turn::of_options(options), format, words.map(|word| i32::from(word % 70)), Size { width, height }))
+}
+
+proptest! {
+    #[test]
+    fn reads_cover_the_source_rows_once_from_the_top(plan in any_plan()) {
+        let mut done = 0;
+        let mut rows = 0_u32;
+        while let Some(piece) = plan.piece(done).map_err(|refusal| TestCaseError::fail(format!("{refusal:?}")))? {
+            prop_assert_eq!(piece.rect.y, plan.from.y.wrapping_add(rows));
+            prop_assert_eq!((piece.rect.x, piece.rect.size.width), (plan.from.x, plan.from.size.width));
+            prop_assert_eq!(piece.stride % 4, 0);
+            prop_assert!(plan.way == Way::InPlace || piece.size >= piece.stride.saturating_mul(piece.rect.size.height));
+            rows = rows.saturating_add(piece.rect.size.height);
+            done = plan.after(done, piece);
+        }
+        prop_assert_eq!(rows, plan.from.size.height);
+    }
+
+    #[test]
+    fn banded_pieces_land_without_overlap(plan in any_plan()) {
+        prop_assume!(plan.way != Way::Whole);
+        let mut done = 0;
+        let mut taken = vec![false; usize::try_from(plan.from.size.height).map_err(|error| TestCaseError::fail(error.to_string()))?];
+        while let Ok(Some(piece)) = plan.piece(done) {
+            let rows = piece.rect.size.height;
+            let at = plan.lands(done, rows);
+            for row in at..at.saturating_add(rows) {
+                let cell = usize::try_from(row).ok().and_then(|row| taken.get_mut(row));
+                let cell = cell.ok_or_else(|| TestCaseError::fail("outside"))?;
+                prop_assert!(!*cell);
+                *cell = true;
+            }
+            done = plan.after(done, piece);
+        }
+        prop_assert!(taken.into_iter().all(|hit| hit));
+    }
+
+    #[test]
+    fn an_accepted_buffer_holds_every_row(format in any_format(), width in any::<u32>(), height in any::<u32>(), stride in any::<u32>(), size in any::<u32>()) {
+        if holds(format, Size { width, height }, stride, size).is_ok() && height > 0 {
+            let row = format.row_bytes(width);
+            prop_assert!(u64::from(stride).saturating_mul(u64::from(height).saturating_sub(1)).saturating_add(row) <= u64::from(size));
+        }
+    }
 }

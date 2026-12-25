@@ -17,7 +17,7 @@ use sake::win::state;
 use sake_image::{Format, Palette, Rect, Size};
 use sake_save::Save;
 
-use super::plan;
+use sake_windowscodecs_core::turned;
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING};
 use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
@@ -242,7 +242,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             let format = format_in(API, contents)?;
             let rect = chosen.rect.ok_or(Refusal::ValueOverflow)?;
             let stride = aligned(format.row_bytes(rect.size.width))?;
-            plan::bounded(format, rect.size, stride)?;
+            turned::bounded(format, rect.size, stride)?;
             let args = vec![Arg::Block(vec![0; 8]), Arg::Block(vec![0; 8])];
             asked(ctx, chosen.start.source, GET_RESOLUTION, args, super::Step::Create(Step::Resolution(chosen, format)))
         }
