@@ -159,15 +159,53 @@ static void pairs(void) {
     }
 }
 
-/* 使い方の違う写し先と、深さの形。 */
-static void targets(void) {
-    static const DWORD USAGES[][3] = {{USAGE_STAGING, 0, CPU_READ}, {USAGE_DYNAMIC, BIND_SRV, 0x10000}, {USAGE_DEFAULT, BIND_RTV, 0}};
+/* 数でない値の、形の引数と両側の形の違う組。 */
+static void readings(void) {
+    static const DWORD CASES[][4] = {{10, 10, 10, 11}, {10, 10, 10, 13}, {11, 11, 11, 10}, {11, 11, 10, 11}, {10, 10, 11, 10}, {11, 11, 10, 10}, {10, 10, 11, 11}, {9, 10, 9, 10}, {9, 10, 9, 11}, {9, 11, 9, 10}, {9, 10, 11, 10}, {10, 10, 9, 11}, {54, 54, 54, 56}, {56, 56, 56, 54}, {53, 54, 53, 56}, {53, 54, 53, 54}};
+    static const DWORD FLOATS[4] = {0x7FC02000, 0xFFC04000, 0x7F800000, 0x3F800000}, SHARES[4] = {0x3F7E8000, 0x3F7F8000, 0x3EFA0000, 0x3EFC0000};
     DWORD i;
-    for (i = 0; i < 3; i++) {
-        void *many = graded(28, 28), *one = plane(4, 2, i == 1 ? 1 : 2, 28, 1, USAGES[i][0], USAGES[i][1], USAGES[i][2], TRUE);
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        const DWORD *of = CASES[i];
+        void *many = painted(4, 2, 1, of[0], of[1], of[1] == 10 || of[1] == 54 ? FLOATS : SHARES), *one = plane(4, 2, 1, of[2], 1, USAGE_DEFAULT, BIND_SRV, 0, TRUE);
+        put_value("from", of[0]);
+        put_value("seen", of[1]);
+        put_value("to", of[2]);
+        put_value("as", of[3]);
+        CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, of[3]);
+        show(one, 4, 2, 1, of[2], 2);
+        done();
+        drop(one);
+        drop(many);
+    }
+}
+
+/* 標本の多い写し先と、同じ資源どうし。 */
+static void loops(void) {
+    void *many = graded(28, 28), *other = painted(4, 2, 2, 28, 28, COLORS[1]), *one = plane(4, 2, 2, 28, 1, USAGE_DEFAULT, BIND_SRV, 0, TRUE);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, other, 0, many, 0, 28);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, other, 0, 28);
+    put("many.to");
+    show_all(one, 4, 2, 2, 28);
+    done();
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, 28);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 1, one, 0, 28);
+    put("self");
+    show_all(one, 4, 2, 2, 28);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 1, one, 1, 28);
+    show_all(one, 4, 2, 2, 28);
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
+}
+
+/* 使い方の違う写し先。 */
+static void targets(void) {
+    static const DWORD USAGES[][3] = {{USAGE_IMMUTABLE, BIND_SRV, 0}, {USAGE_STAGING, 0, CPU_READ}, {USAGE_DYNAMIC, BIND_SRV, 0x10000}, {USAGE_DEFAULT, BIND_RTV, 0}};
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        void *many = graded(28, 28), *one = plane(4, 2, i == 2 ? 1 : 2, 28, 1, USAGES[i][0], USAGES[i][1], USAGES[i][2], TRUE);
         put_value("usage", USAGES[i][0]);
         CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, 28);
-        show_all(one, 4, 2, i == 1 ? 1 : 2, 28);
+        show_all(one, 4, 2, i == 2 ? 1 : 2, 28);
         put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
         done();
         drop(one);
@@ -286,6 +324,8 @@ void entry(void) {
     pairs();
     copies();
     targets();
+    readings();
+    loops();
     sweeps();
     ExitProcess(42);
 }
