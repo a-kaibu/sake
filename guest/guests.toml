@@ -3290,6 +3290,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "backupsem"
+about = "ディレクトリではないファイルを FILE_FLAG_BACKUP_SEMANTICS で開くゲスト (`guest/backupsem.c`、SQLite)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "writethru"
 about = "CreateFileA の FILE_FLAG_WRITE_THROUGH で作り、書き、読み直すゲスト (`guest/writethru.c`、体験版 4025)。"
 golden = true
