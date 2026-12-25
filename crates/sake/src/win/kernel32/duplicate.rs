@@ -17,8 +17,7 @@ use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::affinity::ALL_ACCESS;
 use crate::win::kernel32::close::close;
-use crate::win::kernel32::event::another_signal_handle;
-use crate::win::kernel32::mutex::another_handle;
+use crate::win::kernel32::named;
 use crate::win::kernel32::objects::Shared;
 use crate::win::{Reply, state};
 
@@ -91,16 +90,17 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
 /// `object` を指す新しいハンドル。
 ///
 /// # 契約
-/// - 拒む: レジストリのキー・待機可能タイマ・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
-/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows) @test(sake::guests pipedup::the_default_host_matches_windows)
+/// - 拒む: レジストリのキー・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
+/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -> Result<Option<Handle>, End> {
     let plain = |ctx: &mut Ctx<'_, '_, Kernel32>| ctx.parts().1.handles.insert(object).ok_or(End::Limit(Resource::HostMemory));
     match object {
-        Object::Event(signal) => another_signal_handle(ctx, signal, Object::Event, Shared::Event),
-        Object::Semaphore(signal) => another_signal_handle(ctx, signal, Object::Semaphore, Shared::Semaphore),
-        Object::Mutex(key) => another_handle(ctx, key).map(Some),
+        Object::Event(event) => named::another(ctx, Shared::Event(event.object), event.rights),
+        Object::Semaphore(semaphore) => named::another(ctx, Shared::Semaphore(semaphore.object), semaphore.rights),
+        Object::Timer(timer) => named::another(ctx, Shared::Timer(timer.object), timer.rights),
+        Object::Mutex(mutex) => named::another(ctx, Shared::Mutex(mutex.key), mutex.rights),
         Object::Thread(thread) => {
             let handle = plain(ctx)?;
             ctx.parts().1.records.open_handle(thread.id).ok_or(state("写すスレッドの記録が無い"))?;
@@ -117,7 +117,7 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             Ok(Some(handle))
         }
         Object::Process(_) | Object::Null | Object::ConsoleOutput(_) => plain(ctx).map(Some),
-        Object::Key(..) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
+        Object::Key(..) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
 }
 

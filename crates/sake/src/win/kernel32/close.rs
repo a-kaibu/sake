@@ -4,7 +4,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::objects::{Closed, Shared};
+use crate::win::kernel32::named;
+use crate::win::kernel32::objects::Shared;
 use crate::win::{Reply, state};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -77,24 +78,13 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
             crate::win::kernel32::lockex::freed(dll, core, env)?;
             crate::win::kernel32::overlapped::closed(ctx, key)?;
         }
-        Object::Event(object) => {
-            // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
-            match ctx.dll_mut().objects.closed(Shared::Event(object))? {
-                Closed::Open | Closed::Last => {}
-            }
-            ctx.env().kernel.release_object(process, object)?;
-        }
-        Object::Semaphore(object) => {
-            match ctx.dll_mut().objects.closed(Shared::Semaphore(object))? {
-                Closed::Open | Closed::Last => {}
-            }
-            ctx.env().kernel.release_object(process, object)?;
-        }
-        Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
+        Object::Event(event) => named::close(ctx, Shared::Event(event.object))?,
+        Object::Semaphore(semaphore) => named::close(ctx, Shared::Semaphore(semaphore.object))?,
+        Object::Mutex(mutex) => named::close(ctx, Shared::Mutex(mutex.key))?,
+        Object::Timer(timer) => named::close(ctx, Shared::Timer(timer.object))?,
         Object::Section(key, _) => crate::win::kernel32::mapping::close(ctx, key)?,
         Object::Change(watch) => crate::win::kernel32::notify::release(ctx, watch)?,
         Object::Snapshot(key) => ctx.dll_mut().snapshots.close(key),
-        Object::Timer(timer) => crate::win::kernel32::waitable::release(ctx, timer)?,
         // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
         Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
         Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,

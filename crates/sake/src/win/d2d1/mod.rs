@@ -13,12 +13,13 @@ use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint
 mod bitmap;
 mod brush;
 pub mod cases;
+mod device;
 mod draw;
 mod drawn;
 mod factory;
 mod geometry;
 mod ids;
-mod needs;
+pub(in crate::win) mod needs;
 mod object;
 #[cfg(kani)]
 mod proofs;
@@ -44,8 +45,9 @@ pub struct D2d1 {
 impl crate::win::ctx::SetsLastError for D2d1 {}
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D2d1`] の [`crate::win::api::Dll::tables`])。win/d2d1/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [
     &api::APIS,
+    &device::APIS,
     &factory::APIS,
 ];
 

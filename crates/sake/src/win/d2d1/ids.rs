@@ -1,6 +1,6 @@
 //! Direct2D のインターフェイスの番号 (IID) と、オブジェクトの種類ごとの照会 (QueryInterface) の答え。
 //!
-//! 全て Windows 実機 (guest/d2dfact.golden と、guest/d2dtarget.golden・d2dbrush.golden・d2dbitmap.golden の <オブジェクト>.<インターフェイス> の行) で測った。答えるインターフェイスのポインタは、
+//! 全て Windows 実機 (guest/d2dfact.golden と、guest/d2dtarget.golden・d2dbrush.golden・d2dbitmap.golden・d2ddevice.golden の <オブジェクト>.<インターフェイス> の行) で測った。答えるインターフェイスのポインタは、
 //! 工場の ID2D1Multithread と、描画先の ID2D1DeviceContext・ID2D1GdiInteropRenderTarget の他は、オブジェクトに一つだけ。
 
 use crate::win::cases::D2d1Case;
@@ -93,6 +93,16 @@ const DC_TARGET: u128 = known(0x1C51_BC64, 0xDE61, 0x46FD, [0x98, 0x99, 0x63, 0x
 pub(super) const CONTEXT: u128 = known(0xE8F7_FE7A, 0x191C, 0x466D, [0xAD, 0x95, 0x97, 0x56, 0x78, 0xBD, 0xA9, 0x98]);
 /// IID_ID2D1GdiInteropRenderTarget。
 pub(super) const INTEROP: u128 = known(0xE0DB_51C3, 0x6F77, 0x4BAE, [0xB3, 0xD5, 0xE4, 0x75, 0x09, 0xB3, 0x58, 0x38]);
+/// IID_ID2D1Device。
+const DEVICE: u128 = known(0x47DD_575D, 0xAC05, 0x4CDD, [0x80, 0x49, 0x9B, 0x02, 0xCD, 0x16, 0xF4, 0x4C]);
+/// IID_ID2D1Device1。
+const DEVICE1: u128 = known(0xD217_68E1, 0x23A4, 0x4823, [0xA1, 0x4B, 0x7C, 0x3E, 0xBA, 0x85, 0xD6, 0x58]);
+/// IID_ID2D1DeviceContext1。
+const CONTEXT1: u128 = known(0xD37F_57E4, 0x6908, 0x459F, [0xA1, 0x99, 0xE7, 0x2F, 0x24, 0xF7, 0x99, 0x87]);
+/// IID_IDXGIDevice。
+const DXGI_DEVICE: u128 = known(0x54EC_77FA, 0x1377, 0x44E6, [0x8C, 0x32, 0x88, 0xFD, 0x5F, 0x44, 0xC8, 0x4C]);
+/// IID_IDXGISurface。
+const DXGI_SURFACE: u128 = known(0xCAFC_B56C, 0x6AC3, 0x4889, [0xBF, 0x47, 0x9E, 0x23, 0xBB, 0xD2, 0x60, 0xEC]);
 /// どのインターフェイスの番号でもない、測った IID。
 const NOTHING: u128 = known(0x1234_5678, 0x5678, 0x1234, [0x78, 0x56, 0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
 
@@ -106,6 +116,9 @@ pub(super) const MEASURED: [u128; 25] = [
 pub(super) const DEVICE_MEASURED: [u128; 14] = [
     BITMAP_TARGET, WINDOW_TARGET, LAYER, STOPS, BRUSH, SOLID, BITMAP_BRUSH, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, CONTEXT, INTEROP,
 ];
+
+/// 装置だけで測った IID。
+pub(super) const ONLY_DEVICE_MEASURED: [u128; 5] = [DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE];
 
 /// 照会に答えるオブジェクトの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,8 +219,7 @@ pub(super) const fn answered(class: Class) -> &'static [u128] {
         Class::Sink => &[SIMPLIFIED_SINK, SINK],
         Class::Stroke => &[RESOURCE, STROKE, STROKE1],
         Class::Block => &[RESOURCE, BLOCK, BLOCK1],
-        // 装置のポインタはゲストに渡さない。
-        Class::Device => &[],
+        Class::Device => &[RESOURCE, DEVICE, DEVICE1],
         Class::WindowTarget => &[RESOURCE, TARGET, WINDOW_TARGET],
         Class::BitmapTarget => &[RESOURCE, TARGET, BITMAP_TARGET],
         Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
@@ -238,5 +250,6 @@ pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
     if class.is_target() && iid == INTEROP {
         return Ok(Wanted::Face(Face::Interop));
     }
-    if MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
+    let measured = MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) || (class == Class::Device && ONLY_DEVICE_MEASURED.contains(&iid));
+    if measured { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
 }

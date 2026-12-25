@@ -303,7 +303,7 @@ impl Windows {
             return Ok(None);
         }
         let function = super::oleaut32::errinfo::releaser(self.core.process, env, object)?;
-        Ok(Some(FlsCleanup { function, value: object }))
+        Ok(Some(FlsCleanup { function, value: u64::from(object) }))
     }
 
     /// FLS の後始末を終えたスレッドを `code` で終える: ローダの錠に入ってから [`Windows::detach`]。

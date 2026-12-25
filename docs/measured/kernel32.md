@@ -367,6 +367,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは guest/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 の FLS (guest/x64fls.golden)
+
+- 値は 64 ビットで、幅いっぱいの -1 もそのまま入る。番号・最後のエラー・後始末の順は 32 ビットと同じ。
+- 後始末の関数に入るスタックは、戻り先を積む前に 16 の倍数。関数が残した最後のエラーは FlsFree の後にも見える。
+
 ## x64 のヒープ・錠・スレッド (guest/x64locks.golden)
 
 - ヒープの番地はどの大きさでも 16 の倍数。
@@ -393,6 +398,17 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 0x7FFE0000 の共有のページは、確保の先頭が自分の 1 ページだけの PAGE_READONLY の MEM_PRIVATE。
 - DLL の頭は PAGE_READONLY、関数は PAGE_EXECUTE_READ の MEM_IMAGE で、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
 - DYNAMIC_BASE の実行ファイルの再配置で書き換わるデータのページも、書くまで PAGE_WRITECOPY (再配置の無いページと同じ並び)。読んでも変わらず、書いたページだけが PAGE_READWRITE になる。
+
+## イベント・mutex・セマフォ・待機可能タイマの権利と旗と名前 (guest/syncex.golden・timershare.golden、CI の Windows (windows-2025)、2026-12-23)
+
+- 全ての権利は 0x1F0003 で、mutex だけ 0x1F0001。GENERIC_READ は 0x20001、GENERIC_WRITE は 0x20002 (mutex は 0x20000)、GENERIC_EXECUTE は 0x120000、GENERIC_ALL と MAXIMUM_ALLOWED は全て。
+- 新しく作るときはどの権利でも作れ、知らないビットは落ちる。在るものを開くか作り直すときは、写した権利が空か、種類の外のビットがあれば 5、監査の権利 (0x01000000) なら 1314。名前を渡して新しく作るときの監査の権利も 1314。
+- 待ちは SYNCHRONIZE が無ければ 5。SetEvent・ResetEvent・PulseEvent・ReleaseSemaphore は、種類違いの 6 が変える権利の 5 より先。SetWaitableTimer・CancelWaitableTimer は逆で、2 のビットの権利の無いハンドルには種類によらず 5 を返す (SYNCHRONIZE だけのスレッドとプロセス、読むために開いたファイル)。ReleaseMutex は権利を見ず、持ち主でなければ 288。
+- Ex 版の旗は、イベントが 1 (手動) と 2 (初めから合図)、mutex が 1 (持つ)、タイマが 1 (手動) と 2 (高い分解能) で、セマフォには無い。他は 87。
+- 名前は `\` で始まれば 161、`Local\` か `Global\` の後が空か `\` なら 123 (`Local\\X` も)、他の `\` があれば 3。印は重ねてよく、`Local\Local\X`・`Local\Global\X`・`Global\Local\X` は作れる。A 版の名前も 260 文字を超えてよい。頭の綴りは大文字と小文字を区別する (`local\X` は 3)。NULL の名前を開くと 87、空の名前を開くと 6。
+- 作るときの断る順は、セマフォの数の誤り (87)、名前を渡したときの監査の権利 (1314)、名前の誤り、種類違い (6)、他の権利 (5)。開くときは、名前の誤り、無い (2)、種類違い (6)、監査の権利 (1314)、他の権利 (5)。開けても最後のエラーは変えない。
+- PulseEvent は合図してすぐ戻すので、待つスレッドがいなければ何も残らない。
+- 別のプロセスが作ったタイマは、作ったプロセスが終わっても、開いたハンドルがあれば一度きりの合図と周期が続く。持ったまま終わったプロセスの mutex の待ちは WAIT_ABANDONED (0x80)。
 
 ## コンソールのコードページ (guest/concode.golden・guest/nocon.golden、808、2026-12-22、体験版 35b2)
 

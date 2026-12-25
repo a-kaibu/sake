@@ -4,7 +4,7 @@ use std::num::NonZeroU16;
 
 use proptest::prelude::*;
 
-use super::super::{Corner, GRID, Mesh};
+use super::super::{Blend, Canvas, Corner, GRID, Mesh, Shade};
 use super::{Axis, Piece, Side, Spot, pieces};
 use crate::geom::{Rect, edge};
 
@@ -41,6 +41,20 @@ fn covers(piece: &Piece, x: i64, y: i64) -> bool {
 }
 
 proptest! {
+    /// 数えた画素は、範囲の中だけを一つの色で塗って変わった画素と同じ数。
+    #[test]
+    fn counted_pixels_are_the_painted_ones(places in [place(), place(), place()], [left, right] in [0u32..=16, 0u32..=16], [top, bottom] in [0u32..=12, 0u32..=12]) {
+        let [width, height] = SIZE;
+        let mut mesh = Mesh::new(&places.map(corner), Rect { left: 0, top: 0, right: u32::from(width), bottom: u32::from(height) }).unwrap();
+        if let Some(triangle) = mesh.triangle([0, 1, 2], true) {
+            let clip = Rect { left, top, right, bottom };
+            let mut pixels = vec![[0; 4]; 16 * 12];
+            Canvas { width, height, alpha: false, pixels: &mut pixels }.paint(&triangle, &Shade::Flat([255; 4]), Blend::Replace, None, clip);
+            let painted = pixels.iter().filter(|pixel| **pixel != [0; 4]).count();
+            prop_assert_eq!(triangle.pixels(clip), u64::try_from(painted).unwrap());
+        }
+    }
+
     /// 塗る三角形は、元の頂点を初めとする時計回りの同じ三頂点で、面積の無いときだけ無い。
     #[test]
     fn pieces_go_clockwise_from_their_base(places in [place(), place(), place()]) {
