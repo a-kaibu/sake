@@ -45,7 +45,7 @@ fn variant_targets() {
 
 /// 全ての種類の組で、値として比べるのは参照でも配列でもない VARIANT の種類どうしだけで、VT_INT の他は左右を入れ替えても比べ方が同じ。配列が右に在れば必ず型の違い。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(3)]
 fn oleaut_compare_kinds() {
     let (left, right): (u16, u16) = (kani::any(), kani::any());
     let found = together(left, right);

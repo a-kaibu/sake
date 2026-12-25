@@ -444,7 +444,7 @@ fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: 数字で始まらなければ `None`
-/// - 後: 重みは、数の小さい順、同じ数なら前の 0 の多い順に並ぶ。長さは偶数で、始めの 2 バイトは数字 0 の主の重み、他は 0x80 以上 @kani(digit_runs_order)
+/// - 後: 重みは、数の小さい順、同じ数なら前の 0 の多い順に並ぶ。長さは偶数で、始めの 2 バイトは数字 0 の主の重み、他は 0x80 以上 @test(prop::digit_runs_order)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
 fn number(text: &[u8]) -> Option<(Vec<u8>, usize)> {
@@ -465,7 +465,7 @@ fn number(text: &[u8]) -> Option<(Vec<u8>, usize)> {
 /// 数 `count` の、7 ビットずつの 6 バイト。
 ///
 /// # 契約
-/// - 後: どのバイトも 0x80 以上で、バイトの列の順は数の順 @kani(digit_runs_order)
+/// - 後: どのバイトも 0x80 以上で、バイトの列の順は数の順 @kani(digit_counts_order)
 ///
 /// 篩型で絞らない: 数はゲストの文字列の長さ (2 の 32 乗より小さい)
 fn ascending(count: usize) -> [u8; 6] {
@@ -652,5 +652,25 @@ mod tests {
         assert_eq!(key(b"\\", CodePage::Western), Some(vec![0x07, 0x41, 1, 1, 1, 1, 0]));
         assert_eq!(key(b"\\", CodePage::Japanese), Some(vec![0x07, 0x9A, 1, 1, 1, 1, 0]));
         assert_eq!(key(b"aB-", CodePage::Japanese), key(b"aB-", CodePage::Western));
+    }
+}
+
+#[cfg(test)]
+mod prop {
+    use super::{RUN, number};
+    use proptest::prelude::*;
+
+    proptest! {
+        /// 19 字までの数字の並びの重みは、数の順、同じ数なら長い方が前に並ぶ。長さは偶数で、区切りの 01 を含まない。
+        #[test]
+        fn digit_runs_order(first in "0{0,4}[0-9]{1,15}", second in "0{0,4}[0-9]{1,15}") {
+            let (one, one_len) = number(first.as_bytes()).unwrap_or_default();
+            let (other, other_len) = number(second.as_bytes()).unwrap_or_default();
+            prop_assert_eq!((one_len, other_len), (first.len().min(RUN), second.len().min(RUN)));
+            prop_assert!(one.len() % 2 == 0 && !one.contains(&1));
+            let value = |text: &str| text.parse::<u128>().unwrap_or_default();
+            let expected = value(&first).cmp(&value(&second)).then(second.len().cmp(&first.len()));
+            prop_assert_eq!(one.cmp(&other), expected);
+        }
     }
 }
