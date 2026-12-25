@@ -155,8 +155,14 @@ static void accepts(void) {
     static const DWORD read_position[] = CODE(MOV, 0x800F0000u, 0xC0E40000u);
     static const DWORD read_address[] = CODE(MOV, 0x800F0000u, 0xB0E40000u);
     static const DWORD relative_alone[] = CODE(MOV, 0x800F0000u, 0xA0E42000u);
-    static const DWORD empty[] = {VERSION, END};
-    static const DWORD *const codes[] = {two_constants, same_constant, unwritten, partly_written, define, three_temps, same_matrix, mask_dot, write_constant, read_position, read_address, relative_alone, empty};
+    /* 一部の成分だけ書いた一時レジスターを読む形。 */
+    static const DWORD masked_copy[] = CODE(MOV, 0x80010000u, V(1), MOV, 0xD0010000u, 0x80E40000u);
+    static const DWORD three_dot[] = CODE(MOV, 0x80070000u, V(1), 0x08, 0x800F0001u, 0x80E40000u, 0x80E40000u);
+    static const DWORD scalar_w[] = CODE(MOV, 0x80080000u, V(1), 0x06, 0x800F0001u, 0x80FF0000u);
+    static const DWORD replicated[] = CODE(MOV, 0x80010000u, V(1), MOV, 0x800F0001u, 0x80000000u);
+    static const DWORD masked_add[] = CODE(MOV, 0x80020000u, V(1), 0x02, 0xD0020000u, 0x80E40000u, 0x80E40000u);
+    static const DWORD other_address[] = CODE(MOV, 0xB0010000u, 0x90000001u, MOV, 0x800F0000u, 0xA0E42000u);
+    static const DWORD *const codes[] = {two_constants, same_constant, unwritten, partly_written, define, three_temps, same_matrix, mask_dot, write_constant, read_position, read_address, relative_alone, masked_copy, three_dot, scalar_w, replicated, masked_add, other_address};
     DWORD i;
     for (i = 0; i < sizeof codes / sizeof codes[0]; i++) {
         DWORD handle = 0;
