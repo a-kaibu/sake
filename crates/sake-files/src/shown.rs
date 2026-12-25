@@ -12,6 +12,23 @@ pub enum Kind {
     Directory,
     /// シンボリックリンク。
     Link,
+    /// 文字の装置。読み書きの意味は OS の層が持つ。
+    Device(Device),
+}
+
+/// どの OS にもある、記憶を持たない装置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Device {
+    /// 書いたものを捨て、読むと終わり (`/dev/null`)。
+    Null,
+    /// 0 を読ませ、書いたものを捨てる (`/dev/zero`)。
+    Zero,
+    /// 0 を読ませ、書くと空きが無い (`/dev/full`)。
+    Full,
+    /// 乱数を読ませる (`/dev/random`)。
+    Random,
+    /// 乱数を読ませる (`/dev/urandom`)。
+    Urandom,
 }
 
 /// `stat` の示すもの。

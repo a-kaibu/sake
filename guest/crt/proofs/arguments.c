@@ -13,6 +13,7 @@
 #include "../msvcrt/number.c"
 #include "../msvcrt/sort.c"
 #include "../msvcrt/startup.c"
+#include "../msvcrt/env.c"
 #include "../msvcrt/lowio.c"
 #include "../msvcrt/openmode.c"
 #include "../msvcrt/stream.c"
@@ -271,6 +272,9 @@ void msvcrt_other_refuses(void) {
     long early = nondet_long();
     REFUSED(_beginthreadex(NULL, nondet_dword(), NULL, NULL, nondet_dword(), NULL) == (HANDLE)-1);
     REFUSED(getenv(NULL) == NULL);
+    REFUSED(_wgetenv(NULL) == NULL);
+    REFUSED(_putenv(NULL) == -1);
+    REFUSED(_wputenv(NULL) == -1);
     REFUSED(gmtime(NULL) == NULL);
     REFUSED(atof(NULL) == 0.0);
     REFUSED(strtod(NULL, nondet_int() ? &end : NULL) == 0.0);

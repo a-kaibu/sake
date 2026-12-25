@@ -5,11 +5,16 @@ use crate::open::{LastLink, stored};
 use crate::path::Path;
 use crate::processes::Process;
 use crate::store::Store;
+use crate::shown::{Device, Kind, Shown};
 use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
+/// `/dev` の権限。
+const DEVICE_DIRECTORY: u16 = 0o755;
+/// 装置の権限。
+const DEVICE_RIGHTS: u16 = 0o666;
 
 /// 実行するファイルと、それを引いた名前。名前を付け替えれば追い、外せば最後の名前を覚えている。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +89,38 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)
     }
 
+    /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`
+    /// - 後: `/dev/null`・`zero`・`full`・`random`・`urandom` は、誰でも読み書きできる装置 @test(devices_match_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
+    pub fn show_devices(&mut self, system: Identity) -> Answer<()> {
+        self.expose(b"/dev", NewBody::Directory, (system, DEVICE_DIRECTORY), system)?;
+        for (name, device) in [(&b"null"[..], Device::Null), (b"zero", Device::Zero), (b"full", Device::Full), (b"random", Device::Random), (b"urandom", Device::Urandom)] {
+            self.tree.plant(&self.rules, &[b"/dev/", name].concat(), NewBody::Device(device), system, system, DEVICE_RIGHTS)?;
+        }
+        Ok(())
+    }
+
+    /// 記述子 `fd` の指す装置。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
+    /// - 後: 装置を開いた記述子ならその装置、他は `None` @test(devices_match_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
+    pub fn device(&self, fd: i32) -> Answer<Option<Device>> {
+        match self.stat_open(fd)? {
+            Shown::Node(stat) => Ok(match stat.kind {
+                Kind::Device(device) => Some(device),
+                Kind::File | Kind::Directory | Kind::Link => None,
+            }),
+            Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
+        }
+    }
+
     /// `/proc` でプロセス `process` を見せる。持ち主は今のプロセスの利用者。[`Files::show_processes`] の後に使う。
     ///
     /// # 契約
@@ -116,7 +153,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;
