@@ -407,8 +407,12 @@ impl D3d9 {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn blocks_reset(&self, device: u32, implicit: u32) -> bool {
-        let shown = self.objects.iter().filter(|(_, object)| object.refs != 0 && object.kind.owner() == Some(device));
-        shown.filter_map(|(at, object)| object.kind.held(*at == implicit)).any(Held::blocks_reset)
+        for (at, object) in &self.objects {
+            if object.refs != 0 && object.kind.owner() == Some(device) && object.kind.held(*at == implicit).is_some_and(Held::blocks_reset) {
+                return true;
+            }
+        }
+        false
     }
 
     /// 面 `surface` の中身を持つオブジェクト。
