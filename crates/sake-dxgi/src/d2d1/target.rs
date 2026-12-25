@@ -141,7 +141,7 @@ impl Target {
 pub(super) fn target<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Target, End> {
     match thing(dll, api, this)?.1 {
         Thing::Target(target) => Ok(target),
-        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 

@@ -335,6 +335,13 @@ pub(super) const fn lower(refs: u32, holds: u32) -> Lowered {
     }
 }
 
+impl Object {
+    /// 面 `face` をゲストに見せた番地。
+    pub(crate) fn shown(&self, face: Face) -> Option<u32> {
+        self.faces.get(&face).copied()
+    }
+}
+
 impl Dxgi {
     /// 面 `this` のオブジェクトの番号。
     pub(crate) fn id(&self, api: &'static str, this: u32) -> Result<Id, End> {

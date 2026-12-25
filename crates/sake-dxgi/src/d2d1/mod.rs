@@ -29,6 +29,7 @@ mod proofs;
 mod sink;
 mod state;
 mod style;
+mod surface;
 mod target;
 pub mod vtables;
 

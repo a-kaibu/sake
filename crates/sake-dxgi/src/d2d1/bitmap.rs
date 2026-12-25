@@ -3,7 +3,7 @@
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, raw, reals, refuse};
-use super::form::{self, LARGEST, count};
+use super::form::{self, Format, LARGEST, count};
 use super::image::{Area, Image};
 use super::object::{Object, Thing, given, stranger, thing};
 use super::state::structure;
@@ -47,6 +47,7 @@ impl Bitmap {
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match thing(dll, api, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
+        Thing::Shared(_) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => Err(stranger(api)),
     }
 }
@@ -56,8 +57,29 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
 pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
         Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Ok(bitmap),
+        Some(Object::Owned(_, Thing::Shared(_))) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         _ => Err(stranger(api)),
     }
+}
+
+/// ビットマップの答える大きさと形式と点の数。面のビットマップにもある。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Look {
+    pixels: [u32; 2],
+    format: Format,
+    /// 1/96 インチあたりの画素の数。合わせた描画先のビットマップでは、点の数から出した値と違うことがある。
+    scale: [Real; 2],
+    dots: [Real; 2],
+}
+
+/// 方法 `api` を呼んだビットマップ `this` の大きさと形式と点の数。
+fn look(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
+    Ok(if let Thing::Shared(shared) = thing(dll, api, this)?.1 {
+        Look { pixels: shared.pixels, format: shared.format, scale: shared.dots.map(|dots| dots / super::factory::DPI), dots: shared.dots }
+    } else {
+        let held = bitmap(dll, api, this)?;
+        Look { pixels: held.image.pixels(), format: held.image.format(), scale: held.scale, dots: held.dots }
+    })
 }
 
 /// ID2D1RenderTarget::CreateBitmap。
@@ -151,8 +173,8 @@ fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Resul
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSize";
-    let held = bitmap(ctx.dll(), API, this.0)?;
-    let ([width, height], [across, down]) = (held.image.pixels().map(count), held.scale);
+    let held = look(ctx.dll(), API, this.0)?;
+    let ([width, height], [across, down]) = (held.pixels.map(count), held.scale);
     structure(ctx, API, out, &raw([width / across, height / down]))
 }
 
@@ -168,7 +190,7 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelSize";
-    let pixels = bitmap(ctx.dll(), API, this.0)?.image.pixels();
+    let pixels = look(ctx.dll(), API, this.0)?.pixels;
     structure(ctx, API, out, &pixels)
 }
 
@@ -184,7 +206,7 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObjec
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelFormat";
-    let format = bitmap(ctx.dll(), API, this.0)?.image.format();
+    let format = look(ctx.dll(), API, this.0)?.format;
     structure(ctx, API, out, &[format.code, format.alpha])
 }
 
@@ -200,7 +222,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetDpi";
-    let dots = bitmap(ctx.dll(), API, this.0)?.dots;
+    let dots = look(ctx.dll(), API, this.0)?.dots;
     super::state::write_dots(ctx, API, [across, down], dots)
 }
 

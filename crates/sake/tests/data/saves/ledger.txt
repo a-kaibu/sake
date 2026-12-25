@@ -1598,6 +1598,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 list `sake_advapi32::registry::tree::Value`,
   6 list text,
   7 list text,
+  8? { 1? u64, },
 };
 `sake_advapi32::registry::tree::Registry` = {
   1 list { 1 u64, 2 `sake_advapi32::registry::tree::Node`, },
@@ -2866,12 +2867,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_dxgi::d2d1::brush::Solid`, },
   4 { 1 `sake_dxgi::d2d1::brush::Linear`, },
   5 { 1 `sake_dxgi::d2d1::brush::Stops`, },
+  6 { 1 `sake_dxgi::d2d1::surface::Shared`, },
 >;
 `sake_dxgi::d2d1::state::State` = {
   1 u32,
   2 u32,
   3 array 4 packed u32,
   4 array 6 packed u32,
+};
+`sake_dxgi::d2d1::surface::Shared` = {
+  1 u32,
+  2 array 2 packed u32,
+  3 `sake_vector::form::Format`,
+  4 array 2 list u32,
+  5 u32,
 };
 `sake_dxgi::d2d1::target::Place` = <
   1 { 1 u32, 2 u32, 3 bool, 4? `sake_vector::image::Image`, 5? u32, },
@@ -7753,6 +7762,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_xaudio2_core::engine::Change`,
 };
+`sake_xaudio2_core::filter::Memory` = {
+  1 f32,
+  2 f32,
+};
 `sake_xaudio2_core::format::Format` = {
   1 u32,
   2 u16,
@@ -7856,6 +7869,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_xaudio2_core::voice::Filter`,
   5 { 1? `sake_xaudio2_core::voice::Filter`, },
   6 `sake_xaudio2_core::blend::Blend`,
+  7? list `sake_xaudio2_core::filter::Memory`,
 };
 `sake_xaudio2_core::voice::SendFiltering` = <
   1 {},
@@ -7881,4 +7895,5 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 `sake_xaudio2_core::voice::Filter`,
   8 { 1? `sake_xaudio2_core::voice::Filter`, },
   9 `sake_xaudio2_core::voice::Kind`,
+  10? list `sake_xaudio2_core::filter::Memory`,
 };
