@@ -1,3 +1,4 @@
+use super::pen::Hand;
 use super::super::figure::{Figure, Segment, Spot, whole};
 use super::pen::{Ring, cross, opposite, plus};
 use super::{Cap, Join, Nib};
