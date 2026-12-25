@@ -103,7 +103,11 @@ GdipGetFontUnit@8
 GdipGetHatchBackgroundColor@8
 GdipGetHatchForegroundColor@8
 GdipGetHatchStyle@8
+GdipGetImageDecoders@12
+GdipGetImageDecodersSize@8
 GdipGetImageDimension@12
+GdipGetImageEncoders@12
+GdipGetImageEncodersSize@8
 GdipGetImageFlags@8
 GdipGetImageGraphicsContext@8
 GdipGetImageHeight@8
