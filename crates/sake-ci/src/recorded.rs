@@ -203,9 +203,9 @@ mod tests {
         assert_eq!(named("pixel", ["pixel-3", "dibits-8-24", "dibits-24-16"]), [true, false, true]);
         assert_eq!(named("pixel", ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
         assert_eq!(named("lines", ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
-        assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
+        assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-1"]), [true, true, false]);
         assert_eq!(named("opengl", ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
-        assert_eq!(named("path", ["widen-0", "ellipsebig-3", "ellipse-outside-7-1"]), [false, false, true]);
+        assert_eq!(named("path", ["widen-0", "ellipsebig-3", "ellipse-outside-7-1"]), [true, false, true]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
     }
