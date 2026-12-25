@@ -5,6 +5,7 @@ use super::{obstacle_error, plain_attributes, rights, undeletable};
 use crate::svc::attributes::{Attributes, Marks};
 use crate::svc::files::Obstacle;
 use crate::win::args::AccessMask;
+use crate::win::error::WinError;
 
 /// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_DELETE_ON_CLOSE だけを組み合わせた旗。
 #[kani::proof]
@@ -103,8 +104,8 @@ fn create_file_rights() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_obstacles() {
-    assert_eq!(obstacle_error(Obstacle::Sharing).0, 0x20);
-    assert_eq!(obstacle_error(Obstacle::Vanishing).0, 5);
+    assert!(obstacle_error(Obstacle::Sharing) == WinError::SHARING_VIOLATION);
+    assert!(obstacle_error(Obstacle::Vanishing) == WinError::ACCESS_DENIED);
 }
 
 /// 閉じると消えるファイルを読み取り専用のために拒むのは、在る読み取り専用のファイルを CREATE_NEW (1) の他で開くか、読み取り専用の属性を

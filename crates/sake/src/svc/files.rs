@@ -751,9 +751,19 @@ impl Files {
     /// - 順序: 全て閉じてから道筋の順に消す @test(open_files_follow_the_model)
     pub fn exit<N: Namespace + ?Sized>(&mut self, storage: &mut N) -> Vec<FoldedPath> {
         let mut gone = std::mem::take(&mut self.vanishing);
-        gone.extend(self.open.values().filter(|file| file.held() && file.opening.vanishes).map(|file| file.path.clone()));
+        for file in self.open.values() {
+            if file.held() && file.opening.vanishes {
+                gone.insert(file.path.clone());
+            }
+        }
         self.close_all(storage);
-        gone.into_iter().filter(|path| storage.change(&path.clone().into_path(), Change::RemoveFile).is_ok()).collect()
+        let mut removed = Vec::new();
+        for path in gone {
+            if storage.change(&path.clone().into_path(), Change::RemoveFile).is_ok() {
+                removed.push(path);
+            }
+        }
+        removed
     }
 
     /// 実行をやめる: 全てのファイルを、未完了の要求があっても閉じる。プロセスは終わっていない (保存から続けられる) ので、消えるファイルも
