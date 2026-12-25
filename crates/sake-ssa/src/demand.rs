@@ -107,6 +107,29 @@ fn below<W: Word>(bits: W) -> W {
     if bits == W::from(0) { bits } else { W::MAX.wrapping_shr(bits.leading_zeros()) }
 }
 
+/// 一つの値 `target` の需要。式から参照されなければ、根の需要だけが届く。
+/// 式から参照される値は通常の需要解析で求める。
+///
+/// # 契約
+/// - 後: demand の target 番の値 (範囲の外は 0) @test(demanded_bits_cover_every_observed_bit)
+#[must_use]
+pub fn demand_at<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, roots: R, target: Value) -> M::Word {
+    let zero = M::Word::from(0);
+    if block.node(target).is_none() { return zero; }
+    let referenced = block.nodes.iter().any(|node| match *node {
+        Node::Bin(_, a, b) => a == target || b == target,
+        Node::Un(_, a) => a == target,
+        Node::Select(a, b, c) | Node::Wide(_, a, b, c) => a == target || b == target || c == target,
+        Node::Packed(op) => op.operands().into_iter().flatten().any(|value| value == target),
+        Node::Const(_) | Node::Input(_) | Node::Load(_) => false,
+    });
+    if referenced {
+        demand(block, roots).get(target.index()).copied().unwrap_or(zero)
+    } else {
+        roots.filter(|(value, _)| *value == target).fold(zero, |bits, (_, next)| bits | next)
+    }
+}
+
 /// 根 `roots` (値と要るビット) から辿った、各値の要るビット。どの根の値も、要るビットが同じなら、
 /// 値の要らないビットを変えても変わらない (健全な上からの見積もり)。
 ///
