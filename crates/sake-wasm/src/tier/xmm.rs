@@ -524,7 +524,7 @@ impl super::Tier<'_> {
             Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => None,
         };
         match (low, high, konst(low), konst(high)) {
-            (Some(_), Some(_), Some(low), Some(high)) => self.op(Instruction::I64Const((high.checked_shl(32).unwrap_or(0) | low).cast_signed())),
+            (Some(_), Some(_), Some(low), Some(high)) => self.op(Instruction::I64Const((high << 32 | low).cast_signed())),
             (Some(low), Some(high), _, high_const) => {
                 self.lane_bits(low, false);
                 if high_const != Some(0) {

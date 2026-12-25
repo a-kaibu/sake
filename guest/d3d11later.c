@@ -141,6 +141,67 @@ static void query(DWORD kind, DWORD misc, DWORD type) {
     done();
 }
 
+/* `made` に `iid` を尋ね、返った物を手放さずに返す。 */
+static void *got_as(const char *name, void *made, const IID *iid) {
+    void *got = NULL;
+    DWORD answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, iid, &got);
+    put(" ");
+    put(name);
+    put_value("hr", answer);
+    if (answer != 0) {
+        return NULL;
+    }
+    put_value("same", got == made);
+    put_value("count", count(made));
+    return got;
+}
+
+static const IID UNKNOWN_IID = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const IID ASYNC = {0x4b35d0cd, 0x1e15, 0x4258, {0x9c, 0x98, 0x1b, 0x13, 0x33, 0xf6, 0xdd, 0x3b}};
+static const IID CHILD = {0x1841e5c8, 0x16b0, 0x489b, {0xbc, 0xc8, 0x44, 0xcf, 0xb0, 0xd5, 0xde, 0xae}};
+
+/* 条件の物の面どうしが同じ番地か。`maker` は 0 が CreatePredicate、1 が CreateQuery、2 が CreateQuery1。 */
+static void faces(DWORD maker, DWORD kind) {
+    DWORD desc[3] = {kind, 0, 0}, i, j;
+    static const char *names[] = {"unknown", "child", "async", "query", "query1", "predicate"};
+    const IID *iids[] = {&UNKNOWN_IID, &CHILD, &ASYNC, &QUERY0, &QUERY1, &PREDICATE};
+    void *made = NULL, *got[6], *again;
+    SLOT(MAKE, device, maker == 0 ? DEVICE3_CREATE_PREDICATE : maker == 1 ? DEVICE3_CREATE_QUERY : DEVICE3_CREATE_QUERY1)(device, desc, &made);
+    put("faces");
+    put_value("maker", maker);
+    put_value("kind", kind);
+    for (i = 0; i < 6; i++) {
+        got[i] = got_as(names[i], made, iids[i]);
+    }
+    done();
+    for (i = 0; i < 6; i++) {
+        put("face");
+        put(" ");
+        put(names[i]);
+        for (j = 0; j < 6; j++) {
+            put_value(names[j], got[i] == got[j]);
+        }
+        if (got[i] != NULL) {
+            again = got_as("back", got[i], &QUERY1);
+            put_value("isQuery1", again == got[4]);
+            if (again != NULL) {
+                SLOT(COUNT, again, RELEASE)(again);
+            }
+            if (i >= 2) {
+                describe(got[i], QUERY_DESC, 2);
+            }
+        }
+        done();
+    }
+    for (i = 0; i < 6; i++) {
+        if (got[i] != NULL) {
+            SLOT(COUNT, got[i], RELEASE)(got[i]);
+        }
+    }
+    drop(made);
+    done();
+}
+
 static void queries(void) {
     static const DWORD EVENT[2] = {0, 0};
     DWORD i;
@@ -263,6 +324,12 @@ void entry(void) {
     multisample();
     sweep();
     queries();
+    faces(0, 5);
+    faces(1, 5);
+    faces(2, 5);
+    faces(2, 0);
+    faces(2, 7);
+    faces(1, 0);
     rasters();
     put("d3d11later: end\r\n");
     ExitProcess(42);

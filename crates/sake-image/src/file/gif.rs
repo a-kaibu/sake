@@ -172,7 +172,7 @@ impl<'a> Layout<'a> {
     pub(super) fn read(data: &'a [u8]) -> Result<Layout<'a>, Unread> {
         let mut reader = GifBytes { data, at: 0 };
         let head: [u8; 13] = reader.take(13).and_then(|head| head.try_into().ok()).ok_or(Fault::Short)?;
-        let colors = reader.table(head.get(10).copied().unwrap_or(0), Fault::Short)?;
+        let colors = reader.table(head[10], Fault::Short)?;
         let mut sections = Vec::new();
         let mut shown = false;
         let close = loop {
@@ -204,7 +204,7 @@ impl<'a> Layout<'a> {
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread> {
     let layout = Layout::read(data)?;
-    let ground = if layout.colors.is_some() { layout.head.get(11).copied().unwrap_or(0) } else { 0 };
+    let ground = if layout.colors.is_some() { layout.head[11] } else { 0 };
     let global = layout.colors.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
     let mut pictures = Vec::new();
     let mut clear = None;

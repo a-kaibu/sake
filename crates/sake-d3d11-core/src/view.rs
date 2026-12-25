@@ -359,13 +359,14 @@ impl<R: PartialEq> View<R> {
     /// GetDesc の書く語 (次元の使う語だけ)。
     ///
     /// # 契約
+    /// - 拒む: 種類に無い次元なら `None`
     /// - 後: 形・次元の番号・(深さなら旗)・段・枚の語 @test(sake::guests d3d11make::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
-    pub fn described(&self) -> Vec<u32> {
+    pub fn described(&self) -> Option<Vec<u32>> {
         let Range { mips: (mip, mips), slices: (slice, slices) } = self.range;
-        let mut words = vec![self.format, self.role.number(self.dimension).unwrap_or(0)];
+        let mut words = vec![self.format, self.role.number(self.dimension)?];
         if self.role == Role::Depth {
             words.push(self.flags);
         }
@@ -376,12 +377,12 @@ impl<R: PartialEq> View<R> {
             Dimension::Elements if self.role != Role::Unordered => words.extend([slice, slices]),
             Dimension::Elements | Dimension::Extended => words.extend([slice, slices, self.flags]),
             Dimension::Lines | Dimension::Planes if shader => words.extend([mip, mips, slice, slices]),
-            Dimension::Cubes => words.extend([mip, mips, slice, slices.checked_div(6).unwrap_or(0)]),
+            Dimension::Cubes => words.extend([mip, mips, slice, slices / 6]),
             Dimension::Line | Dimension::Plane | Dimension::Volume | Dimension::Cube if shader => words.extend([mip, mips]),
             Dimension::Line | Dimension::Plane | Dimension::Cube => words.push(mip),
             Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
         }
-        words
+        Some(words)
     }
 
     /// 語の並びとして見えるバッファ (構造の並びか、生の見え方) か。

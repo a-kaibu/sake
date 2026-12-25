@@ -69,7 +69,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
         let stride = fvf_stride(fvf);
         let bytes_len = reading.used.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
         let bytes = read_in(ctx, api, vertices, bytes_len)?;
-        let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+        let tex_pairs = fvf >> 8 & 0x0f;
         let mut verts = Vec::new();
         for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
             let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
@@ -113,7 +113,7 @@ pub(super) struct XyzFlatArgs<'a> {
 pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
     let XyzFlatArgs { api, this, reading, fvf, bytes } = args;
     let dev = device7(ctx.dll(), api, this)?;
-    let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+    let lighting = dev.states[137] != 0;
     if reading.used > reading.count {
         // 実機は渡した頂点だけを変換し、足りない頂点には、前の描画が作業用のメモリに残した値を使う (d3d7prims の count 04 02 と違い、変換つきの頂点では決まらない)。
         return Err(unsupported(api, DdrawCase::LeftoverVertex));
@@ -152,7 +152,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     // 頂点を読む — x・y・z、法線は読み飛ばし、diffuse・specular・uv の順
     let mut raw_verts = Vec::new();
     let has_diffuse = fvf & 0x40 != 0;
-    let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    let tex_pairs = fvf >> 8 & 0x0f;
     for chunk in bytes.as_chunks::<4>().0.chunks(usize::clamped(stride) / 4) {
         let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
@@ -241,15 +241,15 @@ pub(in crate::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data
     const E_INVALIDARG: u32 = 0x8007_0057;
     let bits: [u32; 26] = read_words(ctx, API, data.get())?;
     // 方向光で方向が零なら弾く
-    if bits.first().copied().unwrap_or(0) == 3 && bits.get(16).copied().unwrap_or(0) == 0 && bits.get(17).copied().unwrap_or(0) == 0 && bits.get(18).copied().unwrap_or(0) == 0 {
+    if bits[0] == 3 && bits[16] == 0 && bits[17] == 0 && bits[18] == 0 {
         let _ = device7(ctx.dll(), API, this.0)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // スポットで theta > phi なら弾く — 光は据え直されない (実機: d3d7light.golden の
     // sl-swapset — 前の設定のまま灯る)
-    if bits.first().copied().unwrap_or(0) == 2 {
-        let theta = f32::from_bits(bits.get(24).copied().unwrap_or(0));
-        let phi = f32::from_bits(bits.get(25).copied().unwrap_or(0));
+    if bits[0] == 2 {
+        let theta = f32::from_bits(bits[24]);
+        let phi = f32::from_bits(bits[25]);
         if theta > phi {
             let _ = device7(ctx.dll(), API, this.0)?;
             return Ok(Reply::Return(E_INVALIDARG));
