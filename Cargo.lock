@@ -1593,6 +1593,7 @@ dependencies = [
 name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
 ]
 
