@@ -488,6 +488,24 @@ pub struct Gdi {
     /// ウィンドウの面。
     #[save(17)]
     pub windows: windowed::WindowSurfaces,
+    /// プロセスごとの状態 (動いているプロセスの分)。
+    #[save(18)]
+    pub(in crate::win) local: Local,
+}
+
+/// gdi32 の状態のうち、プロセスごとのもの。動くプロセスを替えるときに入れ替える ([`crate::win::Windows::exchange`])。
+#[derive(Debug, Default, Save)]
+pub(in crate::win) struct Local {
+    /// 字の並びを測ったか。
+    #[save(1)]
+    texts: text::extent::Measured,
+}
+
+impl Gdi {
+    /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。
+    pub(in crate::win) const fn measured(&mut self, cached: bool) -> bool {
+        self.local.texts.clears_error(cached)
+    }
 }
 
 impl Default for Gdi {
@@ -497,7 +515,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default(), windows: windowed::WindowSurfaces::new(crate::run::Screen::default()) }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default(), windows: windowed::WindowSurfaces::new(crate::run::Screen::default()), local: Local::default() }
     }
 }
 

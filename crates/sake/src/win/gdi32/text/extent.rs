@@ -399,7 +399,7 @@ fn text_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, text, len, ou
         return Ok(Reply::Return(1));
     }
     let cached = memfont_of(gdi, TextDc::new(gdi, api, dc)?).is_none() && bytes.is_ascii() && matches!(Ruler::of(gdi, api, dc)?, Some(Ruler::Raster));
-    if core.texts.clears_error(cached) { ctx.fail(WinError::SUCCESS, 1) } else { Ok(Reply::Return(1)) }
+    if gdi.measured(cached) { ctx.fail(WinError::SUCCESS, 1) } else { Ok(Reply::Return(1)) }
 }
 
 /// `GetTextExtentPoint32A(DC, 文字列, 長さ, SIZE)`。

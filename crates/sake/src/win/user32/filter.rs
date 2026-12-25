@@ -111,10 +111,10 @@ pub fn outcome(message: u32, flag: u32, entry: Option<Entry>) -> Result<Outcome,
 #[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Flags)) -> Result<Reply, End>)]
 fn change_window_message_filter(ctx: &mut Ctx<'_, '_, User>, (message, flag): (MessageNumber, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeWindowMessageFilter";
-    let entry = u16::try_from(message.0).ok().and_then(|narrow| ctx.core().message_filter.entry(narrow));
+    let entry = u16::try_from(message.0).ok().and_then(|narrow| ctx.dll().local.message_filter.entry(narrow));
     match outcome(message.0, flag.0, entry).map_err(|case| unsupported(API, case))? {
         Outcome::Becomes(narrow, entry) => {
-            ctx.parts().1.message_filter.set(narrow, entry);
+            ctx.dll_mut().local.message_filter.set(narrow, entry);
             Ok(Reply::Return(TRUE))
         }
         Outcome::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),

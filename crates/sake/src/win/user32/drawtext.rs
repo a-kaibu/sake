@@ -12,7 +12,7 @@
 
 use self::caption::draw_text_a;
 use super::User;
-use super::needs::{text_cell, text_letter};
+use super::needs::{self, text_cell, text_letter};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -22,7 +22,6 @@ use crate::win::api::{Api, api, read_rect_16, unsupported};
 use crate::win::args::{DataLength, Flags, Hdc};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 
 /// 字の並びの関数。
 pub static APIS: [Api; 2] = [api!(User32, "DrawTextW", draw_text_w), api!(User32, "DrawTextA", draw_text_a)];
@@ -305,8 +304,8 @@ fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32
     let (Some(right), Some(bottom)) = (left.checked_add(found.width), top.checked_add(found.height)) else { return Err(unsupported(API, User32Case::DrawTextTooLong)) };
     let bytes = super::Rect { left, top, right, bottom }.bytes();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnwritableRect)?;
-    if found.drawn && ctx.parts().1.texts.clears_error(false) {
-        ctx.set_last_error(WinError::SUCCESS)?;
+    if found.drawn {
+        needs::text_measured(ctx)?;
     }
     Ok(Reply::Return(answer.cast_unsigned()))
 }

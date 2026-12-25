@@ -353,6 +353,9 @@ pub struct Local {
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
     #[save(12)]
     pub common_controls: u32,
+    /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
+    #[save(13)]
+    message_filter: filter::MessageFilter,
 }
 
 /// user32 の状態。
@@ -653,6 +656,27 @@ impl User {
         self.quiet.forget(thread);
         (self.queues.remove(&thread), props)
     }
+}
+
+/// スレッド `thread` が終わった。ウィンドウとメッセージの列を捨て、答えを待つ送り手に答える。`alive` はプロセスが生きているか。
+///
+/// # 契約
+/// - 拒む: プロセスが生きていて、スレッドがクリップボードを開いているか持っていれば `End`。kome の失敗なら `End`
+/// - 後: [`User::thread_exited`] の表からの除き方、[`sent::thread_exited`] の答え方で、ウィンドウの属性の番号と列の合図を返す @test(sake::guests threadexit::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 表から除いた後で止まる
+pub(in crate::win) fn thread_exited(win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, thread: ThreadId, alive: bool) -> Result<(), crate::end::End> {
+    let shared = &mut win.shared;
+    if clipboard::thread_quits(&mut shared.user32, thread) && alive {
+        return Err(crate::win::api::unsupported("CloseClipboard", crate::win::cases::ClipboardCase::ThreadEnded));
+    }
+    let (queue, props) = shared.user32.thread_exited(&mut shared.gdi32.windows, thread);
+    sent::thread_exited(&mut shared.user32, env, thread, queue.as_ref(), alive)?;
+    atoms::release_props(&mut win.own.kernel32.atoms, &props);
+    if let Some(queue) = queue.filter(|_| alive) {
+        env.kernel.release_object(win.core.process, queue.wake)?;
+    }
+    Ok(())
 }
 
 /// この DLL の関数の表。win/user32/ の下の `static APIS` を全て並べる。

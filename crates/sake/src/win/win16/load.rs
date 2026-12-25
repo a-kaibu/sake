@@ -182,7 +182,7 @@ impl Windows {
         let len = u32::try_from(bytes.len()).ok().and_then(PageLen::granules).ok_or(state("16 ビットの資源の長さ"))?;
         let base = self.allocate(env, len, Origin::Image)?.map_err(End::Limit)?;
         abi::write_bytes(process, env, base, &bytes).or_fault()?.map_err(|_| state("取ったばかりの領域へ書けない"))?;
-        self.core.image_resources = crate::win::user32::resource::ModuleResources::hold_resources(Some(table));
+        self.core.image_resources = crate::win::resources::ModuleResources::hold_resources(Some(table));
         self.core.image_base = base.get();
         let environment = self.place_environment(env, HOST_VERSION, base, exe_path, command, input)?;
         // DLL の知らせを 32 ビットの形で受けてから、16 ビットへ戻る入口を通ってプログラムの頭へ移る。
