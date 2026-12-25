@@ -14,6 +14,7 @@ IMPORT LONG WINAPI RegOpenKeyA(HANDLE key, LPCSTR name, HANDLE *made);
 IMPORT LONG WINAPI RegOpenKeyW(HANDLE key, const WCHAR *name, HANDLE *made);
 IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, LPCSTR name, DWORD options, DWORD access, HANDLE *made);
 IMPORT LONG WINAPI RegCreateKeyA(HANDLE key, LPCSTR name, HANDLE *made);
+IMPORT LONG WINAPI RegCreateKeyW(HANDLE key, const WCHAR *name, HANDLE *made);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 IMPORT LONG WINAPI RegQueryValueExA(HANDLE key, LPCSTR name, DWORD *reserved, DWORD *type, void *data, DWORD *size);
 IMPORT LONG WINAPI RegSetValueExA(HANDLE key, LPCSTR name, DWORD reserved, DWORD type, const void *data, DWORD size);
@@ -30,6 +31,9 @@ IMPORT LONG WINAPI RegDeleteTreeW(HANDLE key, const WCHAR *name);
 #define HOME "Software\\SakeRegOps"
 #define KEY_READ 0x20019u
 #define KEY_SET_VALUE 0x0002u
+#define KEY_QUERY_VALUE 0x0001u
+#define KEY_QUERY_SET 0x0003u
+#define KEY_ENUMERATE 0x0008u
 
 static HANDLE home;
 
@@ -108,6 +112,18 @@ static void create_row(const char *name, HANDLE from, const char *path) {
     SetLastError(MARK);
 }
 
+static void create_row_w(const char *name, HANDLE from, const char *path) {
+    HANDLE made = KEEP;
+    put(name);
+    answer(" w", RegCreateKeyW(from, path == NULL ? NULL : widened(path), &made));
+    received(made, from);
+    if (made != KEEP && made != NULL && made != from) {
+        RegCloseKey(made);
+    }
+    put("\r\n");
+    SetLastError(MARK);
+}
+
 static void opening(void) {
     static const char *const PATHS[] = {"inner", "INNER\\deep", "inner\\", "none", "inner\\\\deep"};
     DWORD i;
@@ -128,6 +144,10 @@ static void opening(void) {
     create_row("create empty", home, "");
     create_row("create null", home, NULL);
     create_row("create bad", KEEP, "x");
+    create_row_w("create root empty", USER, "");
+    create_row_w("create empty", home, "");
+    create_row_w("create null", home, NULL);
+    create_row_w("create bad", KEEP, "x");
     exists("made\\here");
     put("\r\n");
 }
@@ -210,6 +230,12 @@ static void fill(void) {
     SetLastError(MARK);
 }
 
+/* 下のキーだけがあり値の無い木。 */
+static void fill_bare(void) {
+    RegDeleteTreeA(home, "tree");
+    make("tree\\one\\two");
+}
+
 static void contents(void) {
     HANDLE key;
     exists("tree");
@@ -231,7 +257,7 @@ static void tree_row(const char *name, HANDLE from, const char *path, int wide) 
 }
 
 static void trees(void) {
-    static const DWORD ACCESSES[] = {KEY_READ, KEY_SET_VALUE};
+    static const DWORD ACCESSES[] = {KEY_READ, KEY_SET_VALUE, KEY_QUERY_SET, KEY_QUERY_VALUE, KEY_ENUMERATE};
     DWORD wide;
     DWORD i;
     HANDLE key;
@@ -247,7 +273,13 @@ static void trees(void) {
         fill();
         tree_row("tree empty", key, "", (int)wide);
         RegCloseKey(key);
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < sizeof ACCESSES / sizeof ACCESSES[0]; i++) {
+            fill_bare();
+            RegOpenKeyExA(home, "tree", 0, ACCESSES[i], &key);
+            SetLastError(MARK);
+            put_hex(ACCESSES[i]);
+            tree_row(" bare tree", key, NULL, (int)wide);
+            RegCloseKey(key);
             fill();
             RegOpenKeyExA(home, "tree", 0, ACCESSES[i], &key);
             SetLastError(MARK);

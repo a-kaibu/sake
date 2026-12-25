@@ -86,6 +86,8 @@ const INVALID_HANDLE: u32 = 6;
 const INVALID_PARAMETER: u32 = 87;
 const MORE_DATA: u32 = 234;
 const NO_MORE_ITEMS: u32 = 259;
+/// ERROR_BADKEY
+const BAD_KEY: u32 = 1010;
 /// ERROR_BAD_PATHNAME: 先頭が `\` の名前を RegOpenKeyExA で開く (guest/regslash.golden)。
 const BAD_PATHNAME: u32 = 161;
 
@@ -397,12 +399,19 @@ fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserve
     create_key_ex(ctx, "RegCreateKeyExW", Chars::Wide, args)
 }
 
-/// RegCreateKeyA と RegCreateKeyW: 全ての権利で作る。空か NULL の名前は、渡されたハンドルをそのまま書く。
+/// RegCreateKeyA と RegCreateKeyW: 全ての権利で作る。空か NULL の名前は、予め決まったキーならそのハンドルをそのまま書き、
+/// 開いたキーなら何も書かずに ERROR_BADKEY (guest/regops.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
 fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
     let name = read_name(ctx, api, chars, name)?;
-    let Some(opened) = resolve(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(opened) = resolve(ctx, api, key)? else {
+        put(ctx, api, result, 0)?;
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
     if name.is_empty() {
+        if key.0 < PREDEFINED_FIRST {
+            return Ok(Reply::Return(BAD_KEY));
+        }
         put(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
     }
@@ -542,14 +551,12 @@ fn delete_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
 }
 
 /// RegDeleteTreeA と RegDeleteTreeW: 名前があればそのキーを下ごと消し、空か NULL なら `key` の下のキーと値を消す。
+/// ハンドルに値を読む権利と書く権利が揃っていなければ、下のキーだけを消して ERROR_ACCESS_DENIED (guest/regops.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va)) -> Result<Reply, End>)]
 fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name): (Hkey, Va)) -> Result<Reply, End> {
     let name = read_name(ctx, api, chars, name)?;
     let Some(Opened { id: from, rights }) = resolve(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let Some(top) = walk(&ctx.dll().registry, api, from, &name, Spelling::Strict)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
-    if name.is_empty() && !rights.set() {
-        return Ok(Reply::Return(ACCESS_DENIED));
-    }
     let registry = &ctx.dll().registry;
     let mut below = Vec::new();
     let mut pending = vec![top];
@@ -563,7 +570,11 @@ fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         registry.remove(id);
     }
     if name.is_empty() {
-        registry.node_mut(top).ok_or(state("レジストリのキー"))?.values.clear();
+        let values = &mut registry.node_mut(top).ok_or(state("レジストリのキー"))?.values;
+        if !(values.is_empty() || rights.query() && rights.set()) {
+            return Ok(Reply::Return(ACCESS_DENIED));
+        }
+        values.clear();
     }
     Ok(Reply::Return(SUCCESS))
 }
