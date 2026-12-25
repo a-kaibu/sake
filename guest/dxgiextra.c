@@ -4,6 +4,17 @@ IMPORT HANDLE WINAPI CreateWindowExA(DWORD ex, const char *cls, const char *titl
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 
+typedef struct {
+    HANDLE hwnd;
+    DWORD message;
+    DWORD wParam;
+    LONG lParam;
+    DWORD time;
+    LONG x, y;
+} MSG;
+IMPORT BOOL WINAPI PeekMessageA(MSG *msg, HANDLE hwnd, DWORD first, DWORD last, DWORD remove);
+IMPORT LONG WINAPI DispatchMessageA(const MSG *msg);
+
 static const IID IID_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
 static const IID IID_RES = {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}};
 
@@ -11,6 +22,7 @@ typedef DWORD(WINAPI *OFFER)(void *object, DWORD many, void **resources, DWORD p
 typedef DWORD(WINAPI *RECLAIM)(void *object, DWORD many, void **resources, DWORD *discarded);
 typedef DWORD(WINAPI *REG_WINDOW)(void *object, HANDLE hwnd, DWORD msg, DWORD *cookie);
 typedef DWORD(WINAPI *REG_EVENT)(void *object, HANDLE event, DWORD *cookie);
+typedef DWORD(WINAPI *MAKE_SURFACE)(void *object, const DWORD *desc, DWORD many, DWORD usage, const void *shared, void **out);
 typedef void(WINAPI *UNREG)(void *object, DWORD cookie);
 
 static void say(const char *name, DWORD answer) {
@@ -80,6 +92,59 @@ static void status(void) {
     }
 }
 
+static void messages(void) {
+    HANDLE window = CreateWindowExA(0, "static", "m", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HANDLE event = CreateEventA(NULL, 1, 0, NULL);
+    DWORD i, cookie;
+    MSG msg;
+    void *f = fresh();
+    static const DWORD SLOTS[2] = {FACTORY2_REGISTER_STEREO_STATUS_WINDOW, FACTORY2_REGISTER_OCCLUSION_STATUS_WINDOW};
+    static const DWORD EVENTS[2] = {FACTORY2_REGISTER_STEREO_STATUS_EVENT, FACTORY2_REGISTER_OCCLUSION_STATUS_EVENT};
+    for (i = 0; i < 2; i++) {
+        while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+            DispatchMessageA(&msg);
+        }
+        window_status("message.window", f, SLOTS[i], window);
+        Sleep(100);
+        while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+            if (msg.message >= 0x400) {
+                put("  posted");
+                put_value("msg", msg.message);
+                put_value("own", msg.hwnd == window);
+                put_value("wparam", msg.wParam);
+                put_value("lparam", (DWORD)msg.lParam);
+                done();
+            }
+            DispatchMessageA(&msg);
+        }
+        put("message.done");
+        done();
+    }
+    for (i = 0; i < 2; i++) {
+        event_status("shared.event", f, EVENTS[i], event);
+        say("event.junk", SLOT(REG_EVENT, f, EVENTS[i])(f, (HANDLE)0x1234, &cookie));
+        put_value("error", GetLastError());
+        done();
+        say("event.nullout", SLOT(REG_EVENT, f, EVENTS[i])(f, event, NULL));
+        done();
+    }
+}
+
+static void surfaces(void) {
+    void *dxgi = NULL, *made[2];
+    static const DWORD GOOD[5] = {16, 8, 28, 4, 0};
+    DWORD got[5];
+    SLOT(QUERY, device, QUERY_INTERFACE)(device, &IID_DEVICE_, &dxgi);
+    made[0] = NULL;
+    say("surface.msaa", SLOT(MAKE_SURFACE, dxgi, DXGI_DEVICE3_CREATE_SURFACE)(dxgi, GOOD, 1, 0x20, NULL, made));
+    done();
+    if (made[0] != NULL) {
+        put_value("desc", SLOT(GET, made[0], DXGI_SURFACE2_GET_DESC)(made[0], got));
+        put_words(got, 5);
+        done();
+    }
+}
+
 static void offers(void) {
     static const DWORD plane[] = {4, 4, 1, 1, 28, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     void *made[3] = {NULL, NULL, NULL}, *asked[3], *dxgi = NULL, *mixed[3];
@@ -119,8 +184,8 @@ static void offers(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
-    status();
-    offers();
+    messages();
+    surfaces();
     put("dxgiextra: end\r\n");
     ExitProcess(42);
 }
