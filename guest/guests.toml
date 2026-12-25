@@ -9420,6 +9420,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestpal"
+about = "ゲストの作った源の色からパレットを作る測定: 形式ごとの呼ぶ順と読み方、選ぶ色、途中の失敗の答えを書くゲスト (`guest/wicguestpal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
 golden = true
