@@ -12,7 +12,7 @@ use sake_cpu::ieee::{self, Mode, Size};
 #[must_use]
 pub fn trunc_i32(value: f32) -> i32 {
     let bits = value.to_bits();
-    let exponent = bits.checked_shr(23).unwrap_or(0) & 0xff;
+    let exponent = bits >> 23 & 0xff;
     if exponent < 127 {
         return 0;
     }

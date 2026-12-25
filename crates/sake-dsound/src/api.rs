@@ -7,7 +7,7 @@ use crate::cases::DsoundCase;
 use sake::win::env::abi::{self, Guest};
 use kome::{Instant, Resource};
 
-use super::frame::FrameLen;
+use sake_dsound_core::frame::FrameLen;
 use super::wave::{self, Wave};
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};

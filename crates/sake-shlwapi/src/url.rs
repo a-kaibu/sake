@@ -11,7 +11,6 @@
 //! - A は既定の ANSI コードページの間を往復する (変換できない列は置き換えの文字になる)。長さはバイトの数。空の URL の A だけが、最後の
 //!   エラーを ERROR_INVALID_PARAMETER にする。他は最後のエラーを変えない。
 
-mod rules;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -27,7 +26,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::{Length, ansi, read_bytes, read_units};
 
-use self::rules::{Applied, Part, Refusal, applied, file_url, part};
+use sake_shlwapi_core::url::{self as rules, Part, Refusal, applied_text};
 use super::Shlwapi;
 use super::blocks::converted;
 
@@ -113,46 +112,10 @@ fn fitted(len: usize, room: u32) -> Option<(u32, bool)> {
 ///
 /// 篩型で絞らない: 列はどの長さでも (写すだけ)
 fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
-    let span = part(url, which).map_err(|refusal| match refusal {
+    rules::part_text(url, which, keep).map_err(|refusal| match refusal {
         Refusal::Fail => E_FAIL,
         Refusal::Absent => E_INVALIDARG,
-    })?;
-    let text = url.get(span.from..span.to).unwrap_or_default();
-    let scheme = rules::scheme_end(url).and_then(|end| url.get(..end)).unwrap_or_default();
-    let lower = |units: &[u16]| -> Vec<u16> { units.iter().map(|&unit| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()))).collect() };
-    Ok(match which {
-        Part::Scheme => lower(text),
-        Part::Query => text.to_vec(),
-        Part::Host | Part::User | Part::Password | Part::Port => {
-            if !keep || rules::kind_of(scheme) == rules::Kind::File {
-                text.to_vec()
-            } else {
-                let mut kept = lower(scheme);
-                kept.push(u16::from(b':'));
-                kept.extend_from_slice(text);
-                kept
-            }
-        }
     })
-}
-
-/// 旗 `flags` の UrlApplyScheme の列。
-///
-/// # 契約
-/// - 拒む: 付けないなら `None` (S_FALSE)
-/// - 後: [`applied`] の列 @test(sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid) @test(sake win::shlwapi::url::tests::the_rules_match_the_windows_characters)
-///
-/// 篩型で絞らない: 列はどの長さでも (写すだけ)
-fn applied_text(url: &[u16], flags: u32) -> Option<Vec<u16>> {
-    match applied(url, flags) {
-        Applied::Kept => None,
-        Applied::File { skip } => Some(file_url(url.get(skip..).unwrap_or_default())),
-        Applied::Prefixed { scheme, skip } => {
-            let mut text: Vec<u16> = scheme.encode_utf16().collect();
-            text.extend_from_slice(url.get(skip..).unwrap_or_default());
-            Some(text)
-        }
-    }
 }
 
 /// ゲストの URL を読む。A の空の URL は最後のエラーを ERROR_INVALID_PARAMETER にする。

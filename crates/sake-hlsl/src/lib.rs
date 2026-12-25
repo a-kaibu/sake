@@ -63,6 +63,8 @@ pub enum Refusal {
     ManyRegisters,
     /// 32 ビットに収まらない番号を、意味の名前かレジスタに付けたソースの翻訳
     LargeNumber,
+    /// 値の置き場所を決められなかったソースの翻訳
+    LostValue,
     /// 倍精度の小数か、精度の下限だけを決めた数を使うソースの翻訳
     SmallOrLargeNumber,
     /// 根の署名を書いたソースの翻訳
@@ -282,3 +284,6 @@ fn check(state: State, profile: &str, old: bool) -> (Result<Option<Program>, Cut
     let program = (!compiler.broken).then_some(compiler.program);
     (Ok(program), compiler.read.state)
 }
+
+#[cfg(test)]
+mod tests;

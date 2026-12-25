@@ -175,8 +175,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
     let screen = Screen::of(&viewport);
-    let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
-    let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
+    let minz = f32::from_bits(viewport[4]);
+    let maxz = f32::from_bits(viewport[5]);
     let mut processed = Vec::new();
     for vertex in &transformed {
         if !vertex.w.is_finite() || vertex.w == 0.0 {
