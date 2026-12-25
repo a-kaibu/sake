@@ -209,7 +209,7 @@ mod tests {
     fn raster_maps_the_raw_normal_until_a_normal_matrix_is_made() {
         let mut context = context(1);
         for command in [Command::Normal([0.3, -0.2, 0.9]), Command::Scale([2.0; 3]), Command::TexGen(0x2000, 0x2500, Given::One(9218.0)), Command::Enable(Cap::TextureGenS.word(), true)] {
-            context.apply(&command).unwrap();
+            context.apply(&mut Shared::default(), &command).unwrap();
         }
         let across = |context: &mut Context| {
             let camera = context.raster_camera();
