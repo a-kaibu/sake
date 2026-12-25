@@ -8888,3 +8888,8 @@ name = "overscr"
 about = "画面からはみ出したウィンドウへ描くゲスト (`guest/overscr.c`、体験版 7766・113f)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "destroynest"
+about = "ウィンドウを壊す間の手続きが、ウィンドウを壊す・作る・並べ替えるゲスト (`guest/destroynest.c`)。"
+golden = true

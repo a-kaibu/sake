@@ -468,9 +468,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
-            let done = sequence.done;
-            ctx.dll_mut().sequences.get_mut(&thread).and_then(Vec::pop);
-            return finish(ctx, thread, done);
+            let ended = ctx.dll_mut().sequences.get_mut(&thread).and_then(Vec::pop).ok_or(state("送っている列が無い"))?;
+            return finish(ctx, thread, ended.done);
         };
         let expanded = match step {
             Step::Send(send) => {
@@ -579,8 +578,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
-        Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
-        Done::Descendants { hwnd, index, done } => super::destroy::destroy_child(ctx, hwnd, index, done),
+        Done::Destroy(it) => super::destroy::resume(ctx, it),
         Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),

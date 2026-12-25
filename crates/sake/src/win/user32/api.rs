@@ -271,7 +271,7 @@ pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
         Then::Clipboard(step) => super::clipboard::returned(&mut Ctx::new(win, env, at), *step),
-        Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::Destroy(it) => super::destroy::resume(&mut Ctx::new(win, env, at), it),
         Then::FromPoint { hwnd, pt } => super::frompoint::answered(&Ctx::new(win, env, at), hwnd, pt, result),
         Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
         Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),

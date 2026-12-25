@@ -149,14 +149,7 @@ pub enum Then {
         lparam: u32,
     },
     /// DestroyWindow の続き。
-    Destroy {
-        /// 壊しているウィンドウ。
-        hwnd: Hwnd,
-        /// 戻ってきたメッセージ。
-        step: DestroyStep,
-        /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
-        done: u32,
-    },
+    Destroy(Box<crate::win::user32::Destruction>),
 }
 
 /// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
@@ -217,29 +210,6 @@ pub enum CreateStep {
     Size,
     /// WM_MOVE。
     Move,
-}
-
-/// DestroyWindow が送るメッセージ (送る順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DestroyStep {
-    /// 持ち主を壊すときの WM_RENDERALLFORMATS (クリップボード)。
-    Render,
-    /// クリップボードの持ち主でなくなった。
-    Disowned,
-    /// 子孫 (親が先の順の `0` 番目) の WM_RENDERALLFORMATS。
-    ChildRender(u32),
-    /// 子孫 (親が先の順の `0` 番目) がクリップボードの持ち主でなくなった。
-    ChildDisowned(u32),
-    /// 0x0090 (WM_UAHDESTROYWINDOW。Windows 実機は WM_DESTROY の前に送る)。
-    UahDestroy,
-    /// WM_DESTROY。
-    Destroy,
-    /// WM_NCDESTROY。
-    NcDestroy,
-    /// 子孫 (親が先の順の `0` 番目) の WM_DESTROY。
-    ChildDestroy(u32),
-    /// 子を持たない最初の子孫の WM_NCDESTROY。
-    ChildNcDestroy,
 }
 
 /// ゲストの関数の呼び出し。

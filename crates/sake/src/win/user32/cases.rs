@@ -342,7 +342,7 @@ cases! {
         OwnClassDialogMessage = "ゲストのクラスのウィンドウの DefDlgProcA の、測っていないメッセージ",
         OwnClassDialogProc = "DWLP_DLGPROC を置いたゲストのクラスのウィンドウの DefDlgProcA",
         OwnerNotAlive = "作成か破棄の途中の持ち主",
-        ParentNotAlive = "作成か破棄の途中の親",
+        ParentNotAlive = "作成の途中の親",
         PartialNcPaintWithMenu = "メニューの行のあるウィンドウの、wParam が 1 でも領域でもない WM_NCPAINT",
         PlaceZeroOrOver256 = "長さが 0 か 256 を超える場所",
         PlacedChild = "子のウィンドウの ShowWindow か SetWindowPos",

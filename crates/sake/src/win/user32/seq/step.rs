@@ -89,28 +89,14 @@ impl Step {
 }
 
 /// 送り終えたときの続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Done {
     /// この値を関数の結果にする。
     Value(u32),
     /// メッセージを取り出し直す。
     Retrieve(Retrieve),
-    /// 隠し終えたウィンドウの破棄を続ける (WM_DESTROY を送る)。
-    Destroy {
-        /// ウィンドウ。
-        hwnd: Hwnd,
-        /// 破棄の結果。
-        done: u32,
-    },
-    /// 壊すウィンドウの、`index` 番目からの子孫の破棄を続ける (フォーカスを親へ移した後)。
-    Descendants {
-        /// 壊すウィンドウ。
-        hwnd: Hwnd,
-        /// 次に WM_DESTROY を送る子孫。
-        index: u32,
-        /// 破棄の結果。
-        done: u32,
-    },
+    /// ウィンドウの破棄を続ける。
+    Destroy(Box<crate::win::user32::Destruction>),
     /// 祖先を活性にした後、フォーカスを `Hwnd` へ移し、前のフォーカスを SetFocus の結果にする。
     Refocus(Hwnd),
     /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。

@@ -134,7 +134,7 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standi
 
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`super::moving::move_hidden`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`]・[`reveal::reveal`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`super::moving::move_hidden`] ([`super::moving::SLIDE_FLAGS`] も)、[`reveal::REVEAL_FLAGS`] は [`reveal::reveal`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、WM_DESTROY を送り始めた DestroyWindow のウィンドウと木から外したウィンドウは ERROR_INVALID_PARAMETER で FALSE @test(sake::guests destroynest::the_default_host_matches_windows)。画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`super::moving::move_hidden`] ([`super::moving::SLIDE_FLAGS`] も)、[`reveal::REVEAL_FLAGS`] は [`reveal::reveal`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -145,7 +145,14 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     let at = ctx.at();
     const API: &str = "SetWindowPos";
     let words = [after.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), flags.0];
-    let thread = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    let window = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    let (thread, life) = (window.thread, window.life);
+    if matches!(life, super::Life::Destroying | super::Life::Freeing) {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
     if thread != at.thread {
         // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
         if let (super::Family::Child { parent, .. }, Some(super::child::arrange::Arrangement::Reorder(super::child::arrange::Slot::Top | super::child::arrange::Slot::Bottom))) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::arrange::arrangement(after.0, flags.0)) {

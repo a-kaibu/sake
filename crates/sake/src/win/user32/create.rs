@@ -180,7 +180,7 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
     }
     match window.life {
         Life::Alive => Ok(Hwnd(parent)),
-        Life::Creating | Life::Destroying | Life::DestroyingWithOwner => Err(User32Case::OwnerNotAlive),
+        Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
     }
 }
 

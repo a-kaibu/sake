@@ -177,7 +177,7 @@ pub struct Class {
 }
 
 pub use self::family::{Family, Role};
-pub use self::destroy::Life;
+pub use self::destroy::{Destruction, Life};
 pub use self::input::pointer::Travel;
 
 pub use self::border::Border;
