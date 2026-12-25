@@ -77,13 +77,6 @@ size_t wcstombs(char *to, const WCHAR *from, size_t size) {
     return at;
 }
 
-/* sake のロケールは "C" だけで、_create_locale は無いので、NULL でないロケールは作れない。 */
-static void c_locale_only(const char *function, const void *locale) {
-    if (locale != NULL) {
-        CrtUnsupported(function, "NULL でないロケール");
-    }
-}
-
 size_t _mbstowcs_l(WCHAR *to, const char *from, size_t size, const void *locale) {
     c_locale_only("_mbstowcs_l", locale);
     return mbstowcs(to, from, size);
