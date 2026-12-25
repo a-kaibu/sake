@@ -9,13 +9,18 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
 use sake::win::api::unsupported;
-use sake::win::Reply;
+use sake::win::{Reply, state};
+use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
+use sake_ddraw_core::caps::{hardware, record, software};
+use sake_num::Clamped;
+use sake::win::args::{Number, ValueType};
+use crate::ddraw::tables::HAL_DEVICE_CAPS;
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, read_word, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::Known;
@@ -65,7 +70,17 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
         Err(refusal) => return Ok(Err(refused(refusal))),
     };
     let mut device = made(rasterizer, Owner::borrowed(drawn.owner.face), (root, target), initial_viewport(&drawn.plane));
-    device.early = Some(Early { edition, faces: Known::new() });
+    for (index, slot) in device.states.iter_mut().enumerate() {
+        // 136 から後ろは Direct3D 7 の状態で、ゲストの置いた値は別に覚える。
+        *slot = if index < LATER { first_state(edition, index).unwrap_or(0) } else { 0 };
+    }
+    // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる。
+    if drawn.zbuf().is_some()
+        && let Some(slot) = device.states.get_mut(7)
+    {
+        *slot = 1;
+    }
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120] });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -167,4 +182,90 @@ fn early<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Early
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Early, End>)]
 fn early_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Early, End> {
     any_device7_mut(ddraw, api, this)?.early.as_mut().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
+}
+
+/// IDirect3DDevice2・3::GetRenderState。0 は E_INVALIDARG、256 からは止まる。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::GetRenderState";
+    let core = core_of(ctx.dll(), this.0);
+    let device = any_device7(ctx.dll(), API, core)?;
+    let index = usize::clamped(index.0);
+    if index == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // 装置の 136 からの状態は描くために光の状態から組むもので、ゲストの置いた値ではない。
+    let later = &early(ctx.dll(), API, core)?.later;
+    let given = index.checked_sub(LATER).map_or_else(|| device.states.get(index), |at| later.get(at));
+    let value = *given.ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
+    write_out(ctx, API, out.get(), &value.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::SetRenderState。0 と 256 からと、テクスチャでない TEXTUREHANDLE は止まる。Direct3D 6 は 0 の TEXTUREHANDLE だけ受ける。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Number)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, value): (ComObject, ValueType, Number)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::SetRenderState";
+    const TEXTUREHANDLE: usize = 1;
+    let core = core_of(ctx.dll(), this.0);
+    let index = usize::clamped(index.0);
+    let bound = value.0 == 0 || (early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, value.0).is_ok());
+    if index == 0 || (index == TEXTUREHANDLE && !bound) {
+        return Err(unsupported(API, DdrawCase::OtherEarlyState));
+    }
+    let slot = match index.checked_sub(LATER) {
+        Some(at) => early_mut(ctx.dll_mut(), API, core)?.later.get_mut(at),
+        None => any_device7_mut(ctx.dll_mut(), API, core)?.states.get_mut(index),
+    };
+    *slot.ok_or(unsupported(API, DdrawCase::OtherEarlyState))? = value.0;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::GetLightState。無い番号は E_INVALIDARG。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::GetLightState";
+    let early = early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
+    let index = usize::clamped(index.0);
+    let Some(value) = early.light_states.get(index).copied().filter(|_| has_light_state(early.edition, index)) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    write_out(ctx, API, out.get(), &value.to_le_bytes())?;
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::SetLightState。Direct3D 5 の COLORVERTEX は何もせず DD_OK。材料 (1) は材料を作れるようになるまで 0 だけ受ける。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Number)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn set_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, value): (ComObject, ValueType, Number)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::SetLightState";
+    const MATERIAL: usize = 1;
+    let core = core_of(ctx.dll(), this.0);
+    let edition = early(ctx.dll(), API, core)?.edition;
+    let index = usize::clamped(index.0);
+    if !(1..=8).contains(&index) || (index == MATERIAL && value.0 != 0) {
+        return Err(unsupported(API, DdrawCase::OtherEarlyState));
+    }
+    if has_light_state(edition, index)
+        && let Some(slot) = early_mut(ctx.dll_mut(), API, core)?.light_states.get_mut(index)
+    {
+        *slot = value.0;
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::GetCaps。渡した大きさの分だけ書くが、先頭の大きさの語はいつも Direct3D 6 の 252 になる (guest/d3d6state.golden)。
+/// D3DDEVICEDESC のどの版の大きさでもなければ E_INVALIDARG。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal, hel): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::GetCaps";
+    let core = core_of(ctx.dll(), this.0);
+    let rasterizer = any_device7(ctx.dll(), API, core)?.rasterizer;
+    let edition = early(ctx.dll(), API, core)?.edition;
+    let sizes = [read_word(ctx, API, hal.get())?, read_word(ctx, API, hel.get())?];
+    if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let records = [record(&hardware(rasterizer, &HAL_DEVICE_CAPS)), record(software(rasterizer, edition))];
+    for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
+        write_out(ctx, API, out.get(), bytes.get(..sake::guest::host_len(size)).ok_or(state("能力の大きさ"))?)?;
+    }
+    Ok(Reply::Return(DD_OK))
 }

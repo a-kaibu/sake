@@ -5984,6 +5984,11 @@ about = "Direct3D 11 の 1D のテクスチャのゲスト (`guest/d3d11lines.c`
 golden = true
 
 [[guest]]
+name = "d3d11later"
+about = "Direct3D 11.3 までに足された装置の方法 (直ちの文脈・質の段・問い合わせ・塗り方の版違い) のゲスト (`guest/d3d11later.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -9088,6 +9093,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdilay"
+about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcluster"
 about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
 golden = true
@@ -10043,4 +10056,9 @@ codepage = 1252
 [[guest]]
 name = "glflat"
 about = "端数のある一色の GL の形が面に書く成分を確かめるゲスト (`guest/glflat.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6state"
+about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true

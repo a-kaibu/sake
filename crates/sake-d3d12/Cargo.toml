@@ -15,6 +15,7 @@ sake.workspace = true
 sake-cpu.workspace = true
 sake-d3d12-core.workspace = true
 sake-float.workspace = true
+sake-d3dx9-core.workspace = true
 sake-save.workspace = true
 sake-hlsl.workspace = true
 sake-shader.workspace = true

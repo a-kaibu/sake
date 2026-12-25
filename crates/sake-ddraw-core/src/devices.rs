@@ -1,5 +1,6 @@
 //! Direct3D の装置を作るときと問い合わせるときの判定: 装置の GUID、描く仕組み、装置のインターフェイス。
 
+use sake_num::guid;
 use sake_save::Save;
 
 /// 装置の描く仕組み。
@@ -59,15 +60,6 @@ pub enum Named {
     Null,
     /// 知らない GUID。
     Unknown,
-}
-
-/// GUID の 16 バイト。
-const fn guid(first: u32, second: u16, third: u16, rest: [u8; 8]) -> [u8; 16] {
-    let [a, b, c, d] = first.to_le_bytes();
-    let [e, f] = second.to_le_bytes();
-    let [g, h] = third.to_le_bytes();
-    let [i, j, k, l, m, n, o, p] = rest;
-    [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
 }
 
 /// 装置の GUID。

@@ -16,8 +16,8 @@ use sake::win::Reply;
 
 use super::Winmm;
 use super::api::write_word;
-use super::mcicode::Code;
-use super::mciwords::Reach;
+use sake_winmm_core::code::Code;
+use sake_winmm_core::words::Reach;
 use super::{mciwave, needs};
 
 /// 装置の番号の関数。

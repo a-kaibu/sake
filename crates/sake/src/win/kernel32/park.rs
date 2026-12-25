@@ -7,7 +7,8 @@
 
 use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Millis, Number};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
+use sake_kernel32_core::wait::line::{Lines, Wake};
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;
@@ -22,49 +23,15 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::wait::deadline_after;
 use crate::win::{Pending, Reply, access_violation, state};
 
-/// `ParkWake` の起こす数 (guest/crt/kernelbase.c の PARK_*)。
-const PARK_ONE: u32 = 0;
-const PARK_ALL: u32 = 1;
-const PARK_LOCK: u32 = 2;
-
-/// 列に並ぶ一つのスレッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Parked {
-    /// 並んだスレッド。
-    #[save(1)]
-    thread: ThreadId,
-    /// 錠を排他で取ろうとしているか (錠の他は偽)。
-    #[save(2)]
-    exclusive: bool,
-}
-
 /// 番地ごとの列と、スレッドごとの起こす合図。
 #[derive(Debug, Default, Save)]
 pub(in crate::win) struct Parking {
-    /// 語の番地から、並んだ順のスレッドの列へ (空の列は置かない)。
+    /// 語の番地ごとの列。
     #[save(1)]
-    queues: BTreeMap<u32, VecDeque<Parked>>,
+    lines: Lines<ThreadId>,
     /// 一度でも並んだスレッドの起こす合図 (スレッドは一度に一つの列にだけ並ぶ)。
     #[save(2)]
     signals: BTreeMap<ThreadId, ObjectId>,
-}
-
-/// 列の先頭から起こすスレッドの数を決める: `leading_shared` は先頭から続く共有のスレッドの数、`len` は列の長さ。
-///
-/// # 契約
-/// - 拒む: 知らない `how` は `None`
-/// - 後: PARK_ONE は一つ、PARK_ALL は全て、PARK_LOCK は先頭が排他なら一つで共有なら続く共有の全て。列の長さを越えない @kani(park_wake_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (小さい方を選ぶだけ)
-const fn woken_count(how: u32, leading_shared: usize, len: usize) -> Option<usize> {
-    let wanted = match how {
-        PARK_ONE => 1,
-        PARK_ALL => len,
-        PARK_LOCK if leading_shared == 0 => 1,
-        PARK_LOCK => leading_shared,
-        _ => return None,
-    };
-    Some(if wanted < len { wanted } else { len })
 }
 
 impl Parking {
@@ -75,47 +42,6 @@ impl Parking {
     /// - 後: [`signal_of`] の作った合図 @test(sake::guests iocp::the_default_host_matches_windows)
     pub(super) fn signal(&self, thread: ThreadId) -> Option<ObjectId> {
         self.signals.get(&thread).copied()
-    }
-
-    /// `address` の列の先頭から `how` の数だけ取り出す。
-    ///
-    /// # 契約
-    /// - 拒む: 知らない `how` なら内部の不変条件の違反で何も変えない
-    /// - 後: [`woken_count`] の数のスレッドを並んだ順に取り出し、列が空になれば消す。列が無ければ空 @test(waking_takes_threads_in_line)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
-    #[flux_rs::spec(fn(&mut Parking, u32, u32) -> Result<Vec<Parked>, End>)]
-    fn take(&mut self, address: u32, how: u32) -> Result<Vec<Parked>, End> {
-        let Some(queue) = self.queues.get_mut(&address) else { return Ok(Vec::new()) };
-        let shared = queue.iter().take_while(|parked| !parked.exclusive).count();
-        let count = woken_count(how, shared, queue.len()).ok_or(state("列から起こす数の種類"))?;
-        let taken = queue.drain(..count).collect();
-        if queue.is_empty() {
-            self.queues.remove(&address);
-        }
-        Ok(taken)
-    }
-
-    /// `thread` を `address` の列から外す (時間切れ)。
-    ///
-    /// # 契約
-    /// - 拒む: 列に並んでいなければ偽で何も変えない
-    /// - 後: 列から外し、列が空になれば消して真 @test(a_thread_that_gives_up_leaves_the_line)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はゲストが決める
-    #[flux_rs::spec(fn(&mut Parking, u32, ThreadId) -> bool)]
-    fn leave(&mut self, address: u32, thread: ThreadId) -> bool {
-        let Some(queue) = self.queues.get_mut(&address) else { return false };
-        let before = queue.len();
-        queue.retain(|parked| parked.thread != thread);
-        let left = queue.len() != before;
-        if queue.is_empty() {
-            self.queues.remove(&address);
-        }
-        left
     }
 
     /// 列の他で待つスレッド `thread` の起こす合図を送る ([`signal_of`] で作った合図で待っている)。
@@ -136,16 +62,13 @@ impl Parking {
     ///
     /// # 契約
     /// - 拒む: 合図を覚えていなければ `None`
-    /// - 後: `thread` はどの列にも並ばず、合図を覚えていれば表から消して返す @test(an_ended_thread_leaves_every_line)
+    /// - 後: `thread` はどの列にも並ばず、合図を覚えていれば表から消して返す @test(sake::guests srwlock::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: スレッドはどの値でも (表から消すだけ)
     #[flux_rs::spec(fn(&mut Parking, ThreadId) -> Option<ObjectId>)]
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) -> Option<ObjectId> {
-        self.queues.retain(|_, queue| {
-            queue.retain(|parked| parked.thread != thread);
-            !queue.is_empty()
-        });
+        self.lines.forget(thread);
         self.signals.remove(&thread)
     }
 }
@@ -206,7 +129,7 @@ fn exchange_word(ctx: &mut Ctx<'_, '_, Kernel32>, address: u32, expected: u32, d
 /// 篩型で絞らない: 番地と印はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<(), Reply>, End>)]
 fn clear_mark(ctx: &mut Ctx<'_, '_, Kernel32>, address: u32, mark: u32) -> Result<Result<(), Reply>, End> {
-    if mark == 0 || ctx.dll().parking.queues.contains_key(&address) {
+    if mark == 0 || ctx.dll().parking.lines.any_at(address) {
         return Ok(Ok(()));
     }
     let at = ctx.at();
@@ -238,7 +161,7 @@ pub(in crate::win) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expe
         Ok(false) => return Ok(Reply::Return(FALSE)),
         Err(reply) => return Ok(reply),
     }
-    ctx.dll_mut().parking.queues.entry(address.get()).or_default().push_back(Parked { thread, exclusive: exclusive.0 != 0 });
+    ctx.dll_mut().parking.lines.join(address.get(), thread, exclusive.0 != 0);
     Ok(Reply::Return(TRUE))
 }
 
@@ -279,7 +202,7 @@ pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, c
     if seen != expected {
         return Ok(Reply::Return(FALSE));
     }
-    ctx.dll_mut().parking.queues.entry(address.get()).or_default().push_back(Parked { thread, exclusive: false });
+    ctx.dll_mut().parking.lines.join(address.get(), thread, false);
     Ok(Reply::Return(TRUE))
 }
 
@@ -318,7 +241,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, a
     match outcome {
         WaitOutcome::Signaled { .. } => Ok(Reply::Return(TRUE)),
         WaitOutcome::TimedOut => {
-            if !ctx.dll_mut().parking.leave(address, thread) {
+            if !ctx.dll_mut().parking.lines.leave(address, thread) {
                 return Err(state("時間切れのスレッドが列に無い"));
             }
             Ok(match clear_mark(ctx, address, mark)? {
@@ -334,7 +257,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, a
 ///
 /// # 契約
 /// - 拒む: 知らない `how`、合図の無いスレッドが並んでいる、または合図を送れなければ `End`
-/// - 後: [`woken_count`] の数のスレッドを列から外し、並んだ順に合図を送る。列が空になれば語の `mark` のビットを 0 にして 0 @test(sake::guests srwlock::the_default_host_matches_windows)
+/// - 後: [`Lines::take`] の取り出すスレッドを列から外し、並んだ順に合図を送る。列が空になれば語の `mark` のビットを 0 にして 0 @test(sake::guests srwlock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列から外した後で止まる
 /// - 順序: 列から外し、語の印を消してから合図を送る
@@ -342,19 +265,15 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, a
 /// 篩型で絞らない: 番地と印はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number)) -> Result<Reply, End>)]
 pub(in crate::win) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, mark): (Va, Number, Number)) -> Result<Reply, End> {
-    let taken = ctx.dll_mut().parking.take(address.get(), how.0)?;
+    let wake = Wake::named(how.0).ok_or(state("列から起こす数の種類"))?;
+    let taken = ctx.dll_mut().parking.lines.take(address.get(), wake);
     if let Err(reply) = clear_mark(ctx, address.get(), mark.0)? {
         return Ok(reply);
     }
     let process = ctx.process();
-    for parked in taken {
+    for thread in taken {
         let (dll, _, env) = ctx.parts();
-        dll.parking.wake(env, process, parked.thread)?;
+        dll.parking.wake(env, process, thread)?;
     }
     Ok(Reply::Return(0))
 }
-
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;

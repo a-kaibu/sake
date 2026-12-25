@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+pub(super) use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
 use crate::text::{CodePoint, Wide, Wtf8};
@@ -36,9 +37,6 @@ const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
 }
 
-/// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
-pub(super) const BACKSLASH: u16 = 0x5C;
-const SLASH: u16 = 0x2F;
 pub(super) const COLON: u16 = 0x3A;
 pub(super) const DOT: u16 = 0x2E;
 pub(super) const SPACE: u16 = 0x20;
@@ -48,16 +46,6 @@ const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
 pub(super) const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
-
-/// 区切り (`\` か `/`) の単位か。
-///
-/// # 契約
-/// - 後: 0x5C か 0x2F なら真 @test(names_fold_dots_like_the_model)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-pub(super) const fn separator(unit: u16) -> bool {
-    unit == BACKSLASH || unit == SLASH
-}
 
 /// ASCII の文字の単位の並び。
 ///
