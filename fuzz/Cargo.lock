@@ -1007,6 +1007,16 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-tablegen",
+ "sake-windowscodecs-core",
+]
+
+[[package]]
+name = "sake-windowscodecs-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-image",
+ "sake-save",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 //! 共有メモリの見え方の範囲の性質。Windows 実機との照合は guest/wicsection.c。
 
 use super::{GRANULARITY, window};
-use crate::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 
 /// 範囲は画素の全ての行を過不足なく含み、32 ビットに収まらないときだけ断る。
 #[kani::proof]

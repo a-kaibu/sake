@@ -21,7 +21,9 @@ use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
 use super::reader::{self, IID_READER, MetaReader};
-use super::rules::{Kind, Refusal};
+use super::hresult::code;
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::{self, State};
 use super::stream;
 use super::transform::{self, Clipper, Turning};
@@ -262,7 +264,7 @@ impl From<End> for Halt {
 
 impl From<Refusal> for Halt {
     fn from(refusal: Refusal) -> Halt {
-        Halt::Answer(Reply::Return(refusal.code()))
+        Halt::Answer(Reply::Return(code(refusal)))
     }
 }
 

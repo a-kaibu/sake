@@ -10,7 +10,7 @@ use sake_save::shape::{Shape, Shapes};
 use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
 use super::objects::{Halt, Object, add_ref, given, made, object, query_interface, read, release, retain, settled, write};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::{Listed, Windowscodecs};
 use sake::end::End;
 use sake::guest::{Va, len32};
