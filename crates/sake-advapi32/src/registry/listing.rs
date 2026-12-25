@@ -84,18 +84,15 @@ fn enum_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (k
     Ok(Reply::Return(if fits { SUCCESS } else { MORE_DATA }))
 }
 
-/// 予約の引数が 0 で、名前と名前の長さの受け取り先があるか。無ければ ERROR_INVALID_PARAMETER。
-const fn receives(reserved: Reserved, name: Va, len: Va) -> bool {
-    reserved.0 == 0 && name.get() != 0 && len.get() != 0
-}
-
 /// RegEnumKeyExA と RegEnumKeyExW の引数。
 type KeyExArgs = (Hkey, Index, Va, Va, Reserved, Va, Va, Va);
 
-/// RegEnumKeyExA と RegEnumKeyExW。子のキーのクラスは空 (クラスのあるキーは作れない)。
+/// RegEnumKeyExA と RegEnumKeyExW。子のキーのクラスは空 (クラスのあるキーは作れない)。名前の入れ物が NULL なら、A 版は
+/// access violation、W 版は ERROR_MORE_DATA。クラスの入れ物が足りないとき、W 版は名前も書かず、A 版は名前と長さを書いて
+/// から ERROR_MORE_DATA (guest/regenum.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, KeyExArgs) -> Result<Reply, End>)]
 fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, index, name, len, reserved, class, class_len, time): KeyExArgs) -> Result<Reply, End> {
-    if !receives(reserved, name, len) || (class.get() != 0 && class_len.get() == 0) {
+    if reserved.0 != 0 || len.get() == 0 || (class.get() != 0 && class_len.get() == 0) {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let (child, written) = match child_at(ctx, api, key, index)? {
@@ -107,27 +104,33 @@ fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         let written = written.ok_or(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder))?;
         put_bytes(ctx, api, time, &written.to_le_bytes())?;
     }
-    if !put_name(ctx, api, chars, name, room, &child)? {
+    if name.get() == 0 {
+        return Ok(match chars {
+            Chars::Ansi => ctx.write_or_raise(name, &child.bytes)?.err().unwrap_or(Reply::Return(MORE_DATA)),
+            Chars::Wide => Reply::Return(MORE_DATA),
+        });
+    }
+    let class_room = if class_len.get() == 0 { 0 } else { read_arg(ctx, api, class_len)? };
+    let class_short = class.get() != 0 && class_room == 0;
+    if (class_short && chars == Chars::Wide) || !put_name(ctx, api, chars, name, room, &child)? {
         return Ok(Reply::Return(MORE_DATA));
     }
     put(ctx, api, len, child.length)?;
-    if class_len.get() != 0 {
-        let class_room = read_arg(ctx, api, class_len)?;
-        if class.get() != 0 && !put_name(ctx, api, chars, class, class_room, &Spelled { length: 0, bytes: Vec::new() })? {
-            return Ok(Reply::Return(MORE_DATA));
-        }
-        put(ctx, api, class_len, 0)?;
+    if class.get() != 0 && !put_name(ctx, api, chars, class, class_room, &Spelled { length: 0, bytes: Vec::new() })? {
+        return Ok(Reply::Return(MORE_DATA));
     }
+    put(ctx, api, class_len, 0)?;
     Ok(Reply::Return(SUCCESS))
 }
 
 /// RegEnumValueA と RegEnumValueW の引数。
 type ValueArgs = (Hkey, Index, Va, Va, Reserved, Va, Va, Va);
 
-/// RegEnumValueA と RegEnumValueW。
+/// RegEnumValueA と RegEnumValueW。番号の値が無いとき、W 版は種類 (と中身の入れ物が無ければ大きさ) を 0 にし、A 版は
+/// 何も書かない (guest/regenum.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, ValueArgs) -> Result<Reply, End>)]
 fn enum_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, index, name, len, reserved, kind, data, size): ValueArgs) -> Result<Reply, End> {
-    if !receives(reserved, name, len) || (data.get() != 0 && size.get() == 0) {
+    if reserved.0 != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let Some(Opened { id, rights }) = readable_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
@@ -136,9 +139,11 @@ fn enum_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
     }
     let values = &ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.values;
     let Some(Value { name: value_name, data: value }) = usize::try_from(index.0).ok().and_then(|index| values.get(index)) else {
-        put(ctx, api, kind, 0)?;
-        if data.get() == 0 {
-            put(ctx, api, size, 0)?;
+        if chars == Chars::Wide {
+            put(ctx, api, kind, 0)?;
+            if data.get() == 0 {
+                put(ctx, api, size, 0)?;
+            }
         }
         return Ok(Reply::Return(NO_MORE_ITEMS));
     };
