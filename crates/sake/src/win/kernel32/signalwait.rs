@@ -36,7 +36,7 @@ fn signal_object_and_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (signal, wait, millis
     let Some(signaled) = signaled(ctx.core(), signal) else {
         return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED);
     };
-    let target = match aim(ctx.core(), "SignalObjectAndWait", wait.0)? {
+    let target = match aim(ctx, "SignalObjectAndWait", wait.0)? {
         Ok(target) => target,
         Err(error) => return ctx.fail(error, WAIT_FAILED),
     };

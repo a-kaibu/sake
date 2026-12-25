@@ -12,12 +12,14 @@ use crate::win::ticks::Periods;
 use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, MutexRef, Object, Signal};
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, api, pseudo, unsupported};
-use crate::win::{Core, Pending, Reply, state};
+use crate::win::{Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::apc::{Delivered, interrupted, listen};
 use crate::win::kernel32::mutex::MutexKey;
+use crate::win::ctx::DllState;
+use crate::win::kernel32::needs;
 
 /// SYNCHRONIZE (待つ権利)。
 const SYNCHRONIZE: u32 = 0x0010_0000;
@@ -87,7 +89,7 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Bool32) -> Result<Reply, End>)]
 fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, millis: u32, alertable: Bool32) -> Result<Reply, End> {
-    let target = match aim(ctx.core(), api, handle)? {
+    let target = match aim(ctx, api, handle)? {
         Ok(target) => target,
         Err(error) => return ctx.fail(error, WAIT_FAILED),
     };
@@ -106,11 +108,11 @@ pub(super) enum Target {
 }
 
 /// ハンドル `handle` を一つだけ待つときの対象。待てないハンドルなら最後のエラー (`api` は扱わないハンドルを拒むときの名前)。
-pub(super) fn aim(core: &Core, api: &'static str, handle: u32) -> Result<Result<Target, WinError>, End> {
+pub(super) fn aim(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<Target, WinError>, End> {
     if handle == CURRENT_PROCESS || handle == CURRENT_THREAD {
         return Ok(Ok(Target::Ourselves));
     }
-    match waitable(core, handle)? {
+    match waitable(ctx, handle)? {
         Waitable::Object(object) => Ok(Ok(Target::Object(object))),
         Waitable::Mutex(key) => Ok(Ok(Target::Mutex(key))),
         Waitable::Ourselves => Ok(Ok(Target::Ourselves)),
@@ -206,10 +208,11 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーとトークンは扱わない場合、写像と、待つ権利の無いスレッドとプロセスのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、名前のパイプの端は端の合図、mutex はその鍵、他のファイルとコンソールとレジストリのキーとトークンは扱わない場合、写像と、待つ権利の無いスレッドとプロセスのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
+pub fn waitable<D: DllState>(ctx: &Ctx<'_, '_, D>, handle: u32) -> Result<Waitable, End> {
+    let (core, pipes, process) = (ctx.core(), needs::pipes(ctx), ctx.process());
     Ok(match core.handles.get(Handle(handle)) {
         Some(Object::Event(Signal { rights, .. }) | Object::Semaphore(Signal { rights, .. }) | Object::Timer(Signal { rights, .. }) | Object::Mutex(MutexRef { rights, .. })) if rights.waits().is_err() => Waitable::Failed(Unwaitable::Forbidden),
         Some(Object::Event(signal) | Object::Semaphore(signal) | Object::Timer(signal)) => Waitable::Object(signal.object),
@@ -226,7 +229,11 @@ pub fn waitable(core: &Core, handle: u32) -> Result<Waitable, End> {
             Some(file) => Waitable::Object(file.signal),
             None => Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?),
         },
-        Some(object @ (Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Token(_) | Object::Socket(_))) => {
+        Some(object @ Object::Pipe(end)) => match pipes.waited(end, process) {
+            Some(signal) => Waitable::Object(signal),
+            None => Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?),
+        },
+        Some(object @ (Object::Null | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Token(_) | Object::Socket(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),
@@ -296,7 +303,7 @@ const fn refusal(target: &Waitable) -> Result<u32, Kernel32Case> {
 pub(in crate::win) fn wait_refusal(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "SetThreadpoolWait";
     pseudo(API, handle.0)?;
-    let target = waitable(ctx.core(), handle.0)?;
+    let target = waitable(ctx, handle.0)?;
     refusal(&target).map(Reply::Return).map_err(|case| unsupported(API, case))
 }
 

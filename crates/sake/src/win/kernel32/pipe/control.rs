@@ -19,6 +19,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{Side as Touch, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::notice::{self, Notice};
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
@@ -71,7 +72,7 @@ const fn mode_of(value: u32) -> Option<Mode> {
 /// `ConnectNamedPipe(端, OVERLAPPED)`。
 ///
 /// # 契約
-/// - 拒む: OVERLAPPED のある呼び出しと、[`end_of`]・[`start`] の拒むもの
+/// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: 相手がつながるまで待って TRUE。ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、段階の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
@@ -80,12 +81,34 @@ const fn mode_of(value: u32) -> Option<Mode> {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn connect_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "ConnectNamedPipe";
-    if overlapped.get() != 0 {
-        return Err(unsupported(API, Kernel32Case::OverlappedPipe));
+    let end = match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
+        Ok(end) => end,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
+    match overlapping(ctx, overlapped)? {
+        Ok(notice) => start(ctx, end, Work::Connect, Outs::Nothing, notice),
+        Err(reply) => Ok(reply),
     }
-    match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
-        Ok(end) => start(ctx, end, Work::Connect, Outs::Nothing, None),
-        Err(error) => ctx.fail(error, FALSE),
+}
+
+/// つなぎと往復の OVERLAPPED (0 は無し) を読んで要求を始める。
+///
+/// # 契約
+/// - 拒む: [`notice::begun`]・[`notice::placed`] の拒むもの
+/// - 後: 結果を書く所。触れられない OVERLAPPED とイベントでないハンドルはその返事 @test(sake::guests npasync::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`notice::placed`] に従う
+fn overlapping(ctx: &mut Ctx<'_, '_, Kernel32>, overlapped: Va) -> Result<Result<Option<Notice>, Reply>, End> {
+    if overlapped.get() == 0 {
+        return Ok(Ok(None));
+    }
+    let area = match notice::begun(ctx, overlapped.get())? {
+        Ok(area) => area,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    match notice::placed(ctx, Some(area), false)? {
+        Ok(notice) => Ok(Ok(notice)),
+        Err(error) => ctx.fail(error, FALSE).map(Err),
     }
 }
 
@@ -254,7 +277,7 @@ fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, c
 /// `TransactNamedPipe(端, 送るもの, その長さ, 受け取る所, その長さ, 転送量, OVERLAPPED)`。
 ///
 /// # 契約
-/// - 拒む: OVERLAPPED のある呼び出しと、[`end_of`]・[`start`] の拒むもの
+/// - 拒む: [`end_of`]・[`start`] の拒むもの
 /// - 後: 書いてから返事を一つ読んで TRUE。返事に読み残しがあれば ERROR_MORE_DATA、ファイルと NUL は ERROR_INVALID_FUNCTION、他のハンドルは ERROR_INVALID_HANDLE、読み書きの両方の権利の無い端は ERROR_ACCESS_DENIED、触れないバッファはその誤り、段階か読み方の合わない端は [`super::link`] のエラーで FALSE @test(sake::guests npmessage::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
@@ -263,9 +286,6 @@ fn set_named_pipe_handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, c
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "TransactNamedPipe";
-    if overlapped.get() != 0 {
-        return Err(unsupported(API, Kernel32Case::OverlappedPipe));
-    }
     let end = match end_of(ctx, API, handle.0, WinError::INVALID_FUNCTION)? {
         Ok(end) => end,
         Err(error) => return ctx.fail(error, FALSE),
@@ -278,7 +298,10 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
         Err(fault) => Err(WinError::of_buffer(fault, Touch::Out)),
     };
     match touched {
-        Ok(bytes) => start(ctx, end, Work::Trade(bytes, host_len(len.0)), Outs::Read { buffer, count }, None),
+        Ok(bytes) => match overlapping(ctx, overlapped)? {
+            Ok(notice) => start(ctx, end, Work::Trade(bytes, host_len(len.0)), Outs::Read { buffer, count }, notice),
+            Err(reply) => Ok(reply),
+        },
         Err(error) => ctx.fail(error, FALSE),
     }
 }
