@@ -13,7 +13,7 @@ static DWORD data_index = TLS_OUT_OF_INDEXES;
 static void runtime_error(const char *message) {
     HANDLE error = GetStdHandle(STD_ERROR_HANDLE);
     DWORD written = 0;
-    WriteFile(error, message, strlen(message), &written, NULL);
+    WriteFile(error, message, (DWORD)strlen(message), &written, NULL);
     ExitProcess(255);
 }
 
