@@ -2,7 +2,7 @@
 //! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
 
 use sake_save::Save;
-use super::layout::Layout;
+use sake_input_core::dinput::layout::Layout;
 use super::object::Edition;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
@@ -302,7 +302,7 @@ impl Device {
         match (self.standing(front), self.format) {
             (Standing::Idle, _) => Err(DIERR_NOTACQUIRED),
             (Standing::Lost, _) => Err(DIERR_INPUTLOST),
-            (Standing::Acquired { since }, Some(layout)) if size == layout.len() => Ok((layout, since)),
+            (Standing::Acquired { since }, Some(layout)) if size == layout.size() => Ok((layout, since)),
             (Standing::Acquired { .. }, Some(_) | None) => Err(DIERR_INVALIDPARAM),
         }
     }

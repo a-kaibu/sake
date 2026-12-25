@@ -509,9 +509,31 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-imagehlp-core]
+about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-pe"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-input-core]
+about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -854,7 +876,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-crypt32-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
+dependencies = ["sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

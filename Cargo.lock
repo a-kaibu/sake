@@ -1217,15 +1217,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-imagehlp-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-pe",
+]
+
+[[package]]
 name = "sake-input"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-input-core",
  "sake-ordered",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-input-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -1656,6 +1676,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-crypt32-core",
+ "sake-imagehlp-core",
  "sake-net-core",
  "sake-num",
  "sake-ole32-core",

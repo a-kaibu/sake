@@ -8,12 +8,11 @@ mod proofs;
 
 use std::ops::Range;
 
-use sake_cpu::alu::low32;
 
-use sake::guest::{host_len, len64};
-use sake_gdiplus_rules::blend::Blend;
-use crate::brush::line::Line;
-use sake_gdiplus_rules::pixel::convert::premultiplied;
+use sake_num::{host_len, len32};
+use crate::blend::Blend;
+use crate::line::Line;
+use crate::pixel::convert::premultiplied;
 use crate::matrix::{Matrix, Order};
 use sake_vector::real::{Real, light, shown};
 
@@ -132,7 +131,7 @@ fn dimmed([blue, green, red, share]: Tint) -> Entry {
 
 /// 線のグラデーションの、色の表と進み方。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Ramp {
+pub struct Ramp {
     /// 表の場所ごとの、始めの色と次の色。長さは 2 の冪。
     steps: Vec<(Entry, Entry)>,
     /// 画素が右へ一つ進むときの、表の位置の増え方 (16.16)。
@@ -215,7 +214,8 @@ impl Ramp {
     /// - 後: 横に折り返す塗り方 (1 と 3) では、一周おきに逆に進む @test(sake::guests gdipgrad::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
-    pub(super) fn of(line: &Line, dots: Real) -> Option<Ramp> {
+    #[must_use]
+    pub fn of(line: &Line, dots: Real) -> Option<Ramp> {
         let half = grain(line);
         let shades = shades(line, half);
         let forward = shades.iter().copied().zip(shades.iter().copied().skip(1));
@@ -231,7 +231,7 @@ impl Ramp {
         let table = Matrix::of([wide, Real::ZERO, Real::ZERO, tall, right - wide * reach, bottom - tall * reach]);
         let brush = if dots.equals(Real::ONE) { line.matrix } else { line.matrix.scaled(dots, dots, Order::Append) };
         let [across, _, down, _, start, _] = table.multiplied(&brush, Order::Append).inverted()?.elements();
-        let start = if PAST_INT.at_most(start) { low32(u64::from(i32::MAX.unsigned_abs())) } else { start.to_int() };
+        let start = if PAST_INT.at_most(start) { i32::MAX.unsigned_abs() } else { start.to_int() };
         Some(Ramp { steps, across: across.to_int(), down: down.to_int(), start })
     }
 
@@ -241,8 +241,9 @@ impl Ramp {
     /// - 後: 画素ごとの、不透明度を掛けた色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    pub(super) fn line(&self, y: u32, columns: Range<u32>) -> Vec<u32> {
-        let mask = low32(len64(self.steps.len())).wrapping_sub(1);
+    #[must_use]
+    pub fn line(&self, y: u32, columns: Range<u32>) -> Vec<u32> {
+        let mask = len32(self.steps.len()).map_or(0, |count| count.wrapping_sub(1));
         let start = self.start.wrapping_add(y.wrapping_mul(self.down));
         let color = |x: u32| {
             let at = start.wrapping_add(x.wrapping_mul(self.across));
@@ -252,3 +253,6 @@ impl Ramp {
         columns.map(color).collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

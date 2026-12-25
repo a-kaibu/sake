@@ -16,12 +16,15 @@ use sake::win::args::Hwnd;
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, error_after_enumeration, version_failure};
 use super::device::{Before, DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, E_HANDLE, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
-use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
-use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
-use super::layout::{Layout, Place};
-use super::mouse::Single;
+use super::ids::{DeviceGuid, device_of, wanted_face};
+use sake_input_core::dinput::guids::KEY;
+use sake_user32::Travel;
+use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
+use sake_input_core::dinput::layout::{Layout, Place};
+use sake_input_core::dinput::mouse::Single;
+use sake_input_core::dinput::{keyboard, mouse};
 use super::object::{Edition, Face, Gear, Kind};
-use super::{keyboard, mouse, needs, vtables};
+use super::{needs, vtables};
 use crate::dinput::vtables as classic;
 use sake::win::ole32::shared::Dropped;
 
@@ -611,13 +614,13 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         (Gear::Mouse(_), Layout::Keyboard | Layout::Nothing) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
         (Gear::Mouse(read), Layout::Mouse) => {
             let travel = needs::travel(ctx);
-            let state = mouse::state(travel.since(read), needs::buttons(ctx));
+            let state = mouse::state(moves(travel.since(read)), needs::buttons(ctx));
             ctx.dll_mut().read_to(this.0, travel);
             ctx.write_or_raise(data, &state)?
         }
         (Gear::Mouse(read), Layout::Axis(axis, place)) => {
             let travel = needs::travel(ctx);
-            let moved = axis.of(travel.since(read));
+            let moved = axis.of(moves(travel.since(read)));
             ctx.dll_mut().read_to(this.0, travel);
             match place {
                 Place::Whole => ctx.write_or_raise(data, &moved.to_le_bytes())?,
@@ -629,4 +632,14 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         Ok(()) => Reply::Return(DI_OK),
         Err(reply) => reply,
     })
+}
+
+/// 右・下・前の回転の順の動き。
+///
+/// # 契約
+/// - 後: 合計の三つの軸 @test(sake::guests dinput5::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 動きはどの値でも (並べるだけ)
+const fn moves(travel: Travel) -> [i32; 3] {
+    [travel.x, travel.y, travel.wheel]
 }

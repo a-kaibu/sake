@@ -389,6 +389,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             ctx.parts().1.deeds.unload_servers(alone);
             if last {
                 requests.apartments_ended(ctx)?;
+                ctx.dll_mut().security.end();
             }
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
