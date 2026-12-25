@@ -192,7 +192,7 @@ impl Body {
     /// 図形 (ID2D1Geometry) か。
     ///
     /// # 契約
-    /// - 後: 線の書式と描画の状態の他は `true` @kani(d2d_objects_hold_their_parts)
+    /// - 後: 線の書式と描画の状態の他は `true` @kani(d2d_geometries_are_told_apart)
     pub(super) const fn is_geometry(&self) -> bool {
         match self {
             Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Group(_) | Body::Transformed(..) | Body::Path(..) => true,
@@ -230,7 +230,7 @@ impl Object {
     /// 参照を一つずつ持つオブジェクトのポインタ (持つ参照の数だけ並ぶ)。
     ///
     /// # 契約
-    /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 工場の作った物は工場、続けて元の図形を並びの順に。口は道、装置は工場、装置の物は装置と [`Thing::holds`] @kani(d2d_factory_objects_hold_their_parts) @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dfact::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {

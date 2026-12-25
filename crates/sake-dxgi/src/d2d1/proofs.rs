@@ -5,7 +5,6 @@ use super::context::Modes;
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
-use super::figure::Outline;
 use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, OWNER_MEASURED, UNKNOWN, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
@@ -229,20 +228,37 @@ fn held(object: Object) -> Vec<u32> {
     core::mem::ManuallyDrop::new(object).holds()
 }
 
-/// 全ての番地: 工場の作った物は工場を、変換した図形と集まりは続けて元の図形を (同じ図形でも並びの数だけ)、口は道を持つ。
+/// 全ての番地: 工場と口。工場は何も持たず、口は道を持つ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn d2d_factory_objects_hold_their_parts() {
+    let [factory, path]: [u32; 2] = kani::any();
+    assert!(held(Object::Factory).is_empty());
+    assert!(held(Object::Sink(path)) == [path]);
+    assert!(held(Object::Made(factory, Body::Block(PLAIN_STATE))) == [factory]);
+}
+
+/// 全ての番地: 変換した図形と集まりは、工場に続けて元の図形を (同じ図形でも並びの数だけ) 持つ。
 #[kani::proof]
 #[kani::unwind(13)]
 fn d2d_objects_hold_their_parts() {
-    let [factory, source, path]: [u32; 3] = kani::any();
+    let [factory, source]: [u32; 2] = kani::any();
     let matrix = reals::<6>(kani::any());
-    let group = Body::Group(Group { mode: 0, sources: vec![source, source] });
-    assert!(group.is_geometry() && Body::Transformed(source, matrix).is_geometry());
-    assert!(!Body::Block(PLAIN_STATE).is_geometry());
-    assert!(held(Object::Factory).is_empty());
-    assert!(held(Object::Sink(path)) == [path]);
-    assert!(held(Object::Made(factory, Body::Path(Path::New, Outline::empty()))) == [factory]);
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
+    let group = Body::Group(Group { mode: 0, sources: vec![source, source] });
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
+}
+
+/// 全ての番地: 線の書式と描画の状態の他の、工場の作った物は図形。
+#[kani::proof]
+#[kani::unwind(7)]
+fn d2d_geometries_are_told_apart() {
+    let source: u32 = kani::any();
+    let matrix = reals::<6>(kani::any());
+    let group = core::mem::ManuallyDrop::new(Body::Group(Group { mode: 0, sources: Vec::new() }));
+    assert!(group.is_geometry());
+    assert!(core::mem::ManuallyDrop::new(Body::Transformed(source, matrix)).is_geometry());
+    assert!(!core::mem::ManuallyDrop::new(Body::Block(PLAIN_STATE)).is_geometry());
 }
 
 /// 全ての番地: 装置は工場を持ち、装置の物は装置と、ブラシは色の並びを持つ。
