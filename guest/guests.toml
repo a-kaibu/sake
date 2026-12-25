@@ -1606,6 +1606,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgitem"
+about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "propwide"
 about = "ウィンドウのプロパティの UTF-16 の入口と列挙のゲスト (`guest/propwide.c`)。"
 golden = true
