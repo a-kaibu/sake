@@ -8972,3 +8972,8 @@ codepage = 1252
 name = "destroynest"
 about = "ウィンドウを壊す間の手続きが、ウィンドウを壊す・作る・並べ替えるゲスト (`guest/destroynest.c`)。"
 golden = true
+
+[[guest]]
+name = "iconmade"
+about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
+golden = true

@@ -62,6 +62,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
+mod iconmake;
 pub mod icons;
 pub mod host;
 pub mod ime;
@@ -720,7 +721,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 70] = [
+pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -748,6 +749,7 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 70] = [
     &frompoint::APIS,
     &cursor::APIS,
     &iconinfo::APIS,
+    &iconmake::APIS,
     &curfile::APIS,
     &desktop::APIS,
     &display::APIS,
