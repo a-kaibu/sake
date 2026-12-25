@@ -1,5 +1,6 @@
 /*
- * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシック、MS P ゴシック、Segoe UI。
+ * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシックと MS P ゴシック。
+ * MS P ゴシックの自然な測り方は、埋め込みビットマップのある 22 画素まで (それより大きいと字の命令を実行して決まる)。
  *
  * - <書体> <大きさ> <画素の比> <自然な測り方>: 全体の寸法の語と、行の寸法と、まとまりの幅と印の語。
  * - each <書体> <大きさ> <自然な測り方>: 画素の比 1 で大きさを 1 画素ずつ変えた、まとまりの幅の語。
@@ -12,7 +13,6 @@ typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, vo
 
 static const WCHAR TEXT[] = {'W', 'i', 'i', ' ', 'a', 'b', 0xe9, ' ', '1', '.', '-', ' ', 0x3042, 0x6f22, 'M', 'l'};
 static const WCHAR PGOTHIC[] = {'M', 'S', ' ', 'P', 'G', 'o', 't', 'h', 'i', 'c', 0};
-static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
 
 static void *face_of(const WCHAR *family, DWORD size) {
     void *got = NULL;
@@ -61,16 +61,22 @@ static void widths(const char *name, const WCHAR *family, const WCHAR *text, DWO
 }
 
 /* 8 から 40 画素の整数と、その間の端数の大きさ。 */
-static void each(const char *name, const WCHAR *family) {
+static void each(const char *name, const WCHAR *family, float limit) {
     static const DWORD ODD[] = {0x41080000u, 0x41280000u, 0x412c0000u, 0x41340000u, 0x414c0000u, 0x41540000u, 0x41580000u, 0x416c0000u,
                               0x41740000u, 0x41840000u, 0x41860000u, 0x41a20000u, 0x41b40000u, 0x41c60000u, 0x420b0000u};
     DWORD natural, i;
     for (natural = 0; natural < 2; natural++) {
         for (i = 8; i <= 40; i++) {
             float size = (float)i;
+            if (natural != 0 && size > limit) {
+                continue;
+            }
             widths(name, family, TEXT, COUNT(TEXT), *(DWORD *)&size, natural);
         }
         for (i = 0; i < COUNT(ODD); i++) {
+            if (natural != 0 && *(const float *)&ODD[i] > limit) {
+                continue;
+            }
             widths(name, family, TEXT, COUNT(TEXT), ODD[i], natural);
         }
     }
@@ -86,11 +92,14 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwgdilay");
     for (f = 0; f < 2; f++) {
-        const WCHAR *family = f == 0 ? GOTHIC : SEGOE;
-        const char *name = f == 0 ? "gothic" : "segoe";
+        const WCHAR *family = f == 0 ? GOTHIC : PGOTHIC;
+        const char *name = f == 0 ? "gothic" : "pgothic";
         for (i = 0; i < COUNT(SIZES); i++) {
             for (k = 0; k < COUNT(PIXELS); k++) {
                 for (natural = 0; natural < 2; natural++) {
+                    if (f == 1 && natural != 0 && *(const float *)&SIZES[i] * *(const float *)&PIXELS[k] > 22.0f) {
+                        continue;
+                    }
                     shown(name, family, SIZES[i], PIXELS[k], NULL, natural);
                 }
             }
@@ -103,9 +112,8 @@ void entry(void) {
             }
         }
     }
-    each("gothic", GOTHIC);
-    each("segoe", SEGOE);
-    each("pgothic", PGOTHIC);
+    each("gothic", GOTHIC, 40.0f);
+    each("pgothic", PGOTHIC, 22.0f);
     for (natural = 0; natural < 2; natural++) {
         for (i = 9; i <= 25; i += 2) {
             float size = (float)i;
