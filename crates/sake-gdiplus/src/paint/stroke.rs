@@ -8,7 +8,7 @@ use crate::paint::cover::Cover;
 use crate::paint::shape::{Shape, Spot};
 use crate::paint::trace::trace;
 use crate::pen::Pen;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
 const FINE: Real = Real::from_bits(0x4180_0000);

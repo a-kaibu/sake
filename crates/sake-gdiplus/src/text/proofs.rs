@@ -7,7 +7,7 @@ use super::measure::{Room, Ruler};
 use super::scripts::Script;
 use super::spread::{Cell, inner, nearest, share};
 use crate::font::cells::Cells;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 開く括弧と改行しない空白の後ろでは、どの種類の前でも、空白があっても折り返さない。
 #[kani::proof]

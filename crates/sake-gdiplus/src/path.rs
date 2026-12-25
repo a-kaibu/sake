@@ -19,7 +19,7 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::objects::{self, whole};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 pub(crate) use self::rules::Path;

@@ -5,7 +5,7 @@
 use crate::matrix::Matrix;
 use crate::objects::Point;
 use crate::brush::blend::Blend;
-use sake::win::real::{Double, Real, heading};
+use sake_vector::real::{Double, Real, heading};
 use crate::status::Status;
 
 /// 線のグラデーションの筆。

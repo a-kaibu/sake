@@ -14,7 +14,7 @@ use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::brush::kind::{Kind, change_kind, held_kind};
 use crate::objects;
-use sake::win::real::{Double, Real, bell};
+use sake_vector::real::{Double, Real, bell};
 use crate::status::Status;
 
 /// 混ぜ方の並びの長さの上限 (256 MiB)。これより長い並びの写しを GDI+ が確保できるかは、そのときの空きで決まる。

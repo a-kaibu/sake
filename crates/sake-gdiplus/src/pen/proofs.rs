@@ -1,7 +1,7 @@
 //! ペンの太さの単位の、全ての番号についての性質。
 
 use super::Pen;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 受け取る単位は 0 と 2 から 6 だけで、色・太さ・単位はそのまま残る。
 #[kani::proof]

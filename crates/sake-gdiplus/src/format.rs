@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::objects;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 use self::rules::{Digits, LAST_ALIGN, LAST_HOTKEY, LAST_TRIMMING, MOST_RANGES, numbered};

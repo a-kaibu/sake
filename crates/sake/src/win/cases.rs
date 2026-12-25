@@ -14,9 +14,6 @@ pub use super::user32::cases::User32Case;
 pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
-pub use super::ddraw::cases::DdrawCase;
-pub use super::d3d11::cases::D3d11Case;
-pub use super::dxgi::cases::DxgiCase;
 pub use super::winmm::cases::WinmmCase;
 pub use super::advapi32::cases::Advapi32Case;
 pub use super::ole32::cases::Ole32Case;
@@ -28,16 +25,9 @@ pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::comctl32::cases::Comctl32Case;
-pub use super::d3d12::cases::D3d12Case;
-pub use super::d3d8::cases::D3d8Case;
-pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
-pub use super::d3dcompiler::cases::D3dcompilerCase;
-pub use super::d3dx9::cases::D3dx9Case;
-pub use super::d2d1::cases::D2d1Case;
 pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
-pub use super::dwrite::cases::DwriteCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

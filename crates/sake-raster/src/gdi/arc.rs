@@ -7,6 +7,15 @@ use crate::single::trunc_i32;
 
 use super::bezier;
 
+/// 図形の輪郭の向き (SetArcDirection)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    /// 反時計回り。
+    Counterclockwise,
+    /// 時計回り。
+    Clockwise,
+}
+
 /// win32kbase の gaefSin。1 象限を 32 等分した正弦の表。
 const GAEF_SIN: [u32; 33] = [
     0x0000_0000, 0x3d48_fb30, 0x3dc8_bd36, 0x3e16_4083, 0x3e47_c5c2, 0x3e78_cfcc, 0x3e94_a031, 0x3eac_7cd4,
@@ -342,10 +351,14 @@ struct ArcBox {
 }
 
 impl ArcBox {
-    /// API の矩形から win32k の EBOX を作る。右と下の画素は箱に入らない。
-    fn new(extent: Reach, l: i64, t: i64, r: i64, b: i64) -> Self {
+    /// API の矩形から win32k の EBOX を作る。右と下の画素は箱に入らない。時計回りなら上下を入れ替えた箱。
+    fn new(extent: Reach, [l, t, r, b]: [i64; 4], turn: Turn) -> Self {
         let (ll, rr) = extent.ends(wrap_i32(l), wrap_i32(r));
         let (tt, bb) = extent.ends(wrap_i32(t), wrap_i32(b));
+        let (tt, bb) = match turn {
+            Turn::Counterclockwise => (tt, bb),
+            Turn::Clockwise => (bb, tt),
+        };
         let (ll, rr, tt, bb) = (i64::from(ll), i64::from(rr), i64::from(tt), i64::from(bb));
         let a = (rr, tt);
         let bp = (ll, tt);
@@ -464,9 +477,9 @@ const fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
     Some((a.wrapping_sub(16), b))
 }
 
-/// Ellipse の枠の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから反時計回り。大きさが無ければ `None`。
+/// Ellipse の枠の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから `turn` の向き。大きさが無ければ `None`。
 #[must_use]
-pub fn ellipse_frame([l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
+pub fn ellipse_frame([l, t, r, b]: [i64; 4], turn: Turn) -> Option<[(i64, i64); 13]> {
     let (fl, fr) = ellipse_axis_fixed(l, r)?;
     let (ft, fb) = ellipse_axis_fixed(t, b)?;
     let vx = fr.wrapping_sub(fl);
@@ -474,13 +487,19 @@ pub fn ellipse_frame([l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
     let cx = fl.wrapping_add(vx.checked_div(2).unwrap_or(0));
     let cy = ft.wrapping_add(vy.checked_div(2).unwrap_or(0));
     let dx = i32::clamped(ellipse_signed_inset(i64::from(vx), false));
-    let dy = i32::clamped(ellipse_signed_inset(i64::from(vy), true));
+    let dy = i32::clamped(ellipse_signed_inset(i64::from(vy), turn == Turn::Counterclockwise));
     let xp = fr.wrapping_sub(dx);
     let xm = fl.wrapping_add(dx);
     let ym = ft.wrapping_add(dy);
     let yp = fb.wrapping_sub(dy);
     let points = [(fr, cy), (fr, ym), (xp, ft), (cx, ft), (xm, ft), (fl, ym), (fl, cy), (fl, yp), (xm, fb), (cx, fb), (xp, fb), (fr, yp), (fr, cy)];
-    Some(points.map(|(x, y)| (i64::from(x), i64::from(y))))
+    Some(points.map(|(x, y)| {
+        let y = match turn {
+            Turn::Counterclockwise => y,
+            Turn::Clockwise => ft.wrapping_add(fb).wrapping_sub(y),
+        };
+        (i64::from(x), i64::from(y))
+    }))
 }
 
 /// 塗る楕円 ([`Reach::Filled`]) の輪郭を 28.4 固定小数点で平坦化する。
@@ -488,8 +507,8 @@ pub fn ellipse_frame([l, t, r, b]: [i64; 4]) -> Option<[(i64, i64); 13]> {
 /// # 契約
 /// - 後: 右端の中ほどから反時計回りの閉じた折れ線 @test(the_ellipses_match_windows_at_every_measured_size)
 #[must_use]
-pub fn filled_ellipse([l, t, r, b]: [i64; 4]) -> Vec<(i64, i64)> {
-    let arcbox = ArcBox::new(Reach::Filled, l, t, r, b);
+pub fn filled_ellipse(corners: [i64; 4]) -> Vec<(i64, i64)> {
+    let arcbox = ArcBox::new(Reach::Filled, corners, Turn::Counterclockwise);
     let mut controls = Vec::from([fixed_add(arcbox.d, arcbox.h)]);
     for quadrant in [Quadrant::First, Quadrant::Second, Quadrant::Third, Quadrant::Fourth] {
         append_full_quadrant(&mut controls, &arcbox, quadrant);
@@ -497,10 +516,10 @@ pub fn filled_ellipse([l, t, r, b]: [i64; 4]) -> Vec<(i64, i64)> {
     bezier::chain(&controls)
 }
 
-/// RoundRect の輪郭を 28.4 固定小数点で平坦化する。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
+/// RoundRect の 4 つの角の 3 次ベジェ (28.4)。右の辺の端から `turn` の向きに並び、角の間は直線で結ぶ。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
 #[must_use]
-pub fn roundrect_geometry(extent: Reach, [l, t, r, b]: [i64; 4], corner: (i32, i32)) -> Vec<(i64, i64)> {
-    let arcbox = ArcBox::new(extent, l, t, r, b);
+pub fn round_corners(extent: Reach, [l, t, r, b]: [i64; 4], corner: (i32, i32), turn: Turn) -> [[(i64, i64); 4]; 4] {
+    let arcbox = ArcBox::new(extent, [l, t, r, b], turn);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let half_w = ef_half_diff(ir, il);
     let half_h = ef_half_diff(ib, it);
@@ -522,31 +541,32 @@ pub fn roundrect_geometry(extent: Reach, [l, t, r, b]: [i64; 4], corner: (i32, i
     let h = (rounded(small(arcbox.h.0) * sy), rounded(small(arcbox.h.1) * sy));
     let corner = |start: (i64, i64), quadrant: Quadrant| {
         let [c1, c2, end] = full_quadrant_points(&arcbox, w, h, quadrant);
-        std::iter::once(start).chain(bezier::flatten([start, c1, c2, end]))
+        [start, c1, c2, end]
     };
-    let corners = [
+    [
         corner(fixed_sub(arcbox.a, h), Quadrant::First),
         corner(fixed_add(arcbox.b, w), Quadrant::Second),
         corner(fixed_add(arcbox.c, h), Quadrant::Third),
         corner(fixed_sub(arcbox.d, w), Quadrant::Fourth),
-    ];
-    corners.into_iter().flatten().collect()
+    ]
 }
 
 /// 弧の 28.4 固定小数点の制御点と中心。
 pub struct ArcGeometry {
     /// 3n+1 個の 3 次ベジェ制御点。
     pub controls: Vec<(i64, i64)>,
-    /// HFD で平坦化した弧の折れ線。最初の点を含む。
-    pub flattened: Vec<(i64, i64)>,
     /// 楕円の中心 (28.4)。Pie の半径の行先。
     pub center: (i64, i64),
 }
 
-/// win32k の bPartialArc 相当の制御点を作り、HFD で平坦化する。
+/// 矩形 `[l, t, r, b]` (順の正しいもの) の楕円の、径の点 `start` から `end` までの `turn` の向きの弧 (win32k の bPartialArc)。
 #[must_use]
-pub fn arc_geometry(l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> ArcGeometry {
-    let arcbox = ArcBox::new(Reach::Framed, l, t, r, b);
+pub fn arc_geometry([l, t, r, b]: [i64; 4], start: (i64, i64), end: (i64, i64), turn: Turn) -> ArcGeometry {
+    let arcbox = ArcBox::new(Reach::Framed, [l, t, r, b], turn);
+    let (t, b) = match turn {
+        Turn::Counterclockwise => (t, b),
+        Turn::Clockwise => (b, t),
+    };
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
     let precise = a0 != a1 && (a1 - a0).abs() < FP_3_0;
@@ -570,8 +590,7 @@ pub fn arc_geometry(l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64
         }
         append_partial(&mut controls, &arcbox, q1.axis(), q1.start_angle(), v1, a1);
     }
-    let flattened = bezier::chain(&controls);
-    ArcGeometry { controls, flattened, center: arcbox.center }
+    ArcGeometry { controls, center: arcbox.center }
 }
 
 #[cfg(kani)]

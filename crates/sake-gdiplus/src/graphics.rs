@@ -16,7 +16,7 @@ use crate::graphics::page::{Page, Unit};
 use crate::image;
 use crate::needs;
 use crate::objects;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 use sake::win::user32::Hwnd;
 

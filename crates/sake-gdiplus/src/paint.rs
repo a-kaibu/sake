@@ -35,7 +35,7 @@ use crate::paint::mix::{Deep, Mixer, deep};
 use crate::paint::sixteen::scatter_row;
 use crate::paint::stroke::stroke;
 use crate::pen::Pen;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 塗りと線の関数。

@@ -2,7 +2,7 @@
 //! guest/gdipmat.golden の全ての行と `tests` が照らす。
 
 use super::rules::{Matrix, Order};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 順として受け付けるのは 0 と 1 だけ。
 #[kani::proof]

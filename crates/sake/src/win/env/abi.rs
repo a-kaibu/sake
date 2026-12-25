@@ -188,7 +188,7 @@ pub fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) 
 
 /// `addr` から `len` バイトへ `access` で触れられるかを確かめる。内容は読まない。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize, sake_cpu::exec::Access) -> Result<(), GuestError>)]
-pub(crate) fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize, access: sake_cpu::exec::Access) -> Result<(), GuestError> {
+pub fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize, access: sake_cpu::exec::Access) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.probe(addr, len, access))?.map_err(GuestError::Fault)
 }
 

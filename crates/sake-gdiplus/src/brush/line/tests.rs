@@ -3,7 +3,7 @@
 use super::rules::{Line, mode_angle, wraps};
 use crate::brush::blend::Blend;
 use crate::objects::{Point, whole};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 const SHAPES: &str = include_str!("../../../../../guest/gdipline.golden");
 const BLENDS: &str = include_str!("../../../../../guest/gdipblend.golden");

@@ -105,7 +105,7 @@ impl DcState {
     /// - 拒む: 伸縮・裏返し・世界の変換のある DC なら `Unsupported`
     /// - 後: 装置の点 = 論理の点 - ウィンドウの原点 + ビューポートの原点 @test(sake::guests gdixform::the_default_host_matches_windows)
     pub(in crate::win::gdi32) fn shift(&self, api: &'static str) -> Result<Shift, End> {
-        let (x, y) = self.map.shift().ok_or(unsupported(api, Gdi32Case::MappedDrawing))?;
+        let (x, y) = self.place.map().shift().ok_or(unsupported(api, Gdi32Case::MappedDrawing))?;
         Ok(Shift(x, y))
     }
 }
@@ -139,7 +139,7 @@ fn changed<T>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, null: Null
     }
     dc_ref_of(ctx.dll(), api, dc.0)?;
     let slot = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?;
-    Ok(Some(change(&mut slot.map)))
+    Ok(Some(slot.remap(change)))
 }
 
 /// `at` に `bytes` を書く。
@@ -185,7 +185,7 @@ fn get_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End>
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    Ok(Reply::Return(dc_ref_of(ctx.dll(), "GetMapMode", dc.0)?.map.mode().number()))
+    Ok(Reply::Return(dc_ref_of(ctx.dll(), "GetMapMode", dc.0)?.place().map().mode().number()))
 }
 
 /// 前のモードを返す。範囲の外の番号は ERROR_INVALID_PARAMETER で 0。
@@ -211,7 +211,7 @@ fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply,
     if dc.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(graphics_number(dc_ref_of(ctx.dll(), "GetGraphicsMode", dc.0)?.map.graphics())))
+    Ok(Reply::Return(graphics_number(dc_ref_of(ctx.dll(), "GetGraphicsMode", dc.0)?.place().map().graphics())))
 }
 
 /// 伸幅を置き、前の伸幅を SIZE に書く。
@@ -310,7 +310,7 @@ fn offset_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Va
 /// 原点を POINT に書いて TRUE。DC でないか NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない。
 /// guest/formstay.golden)。
 fn get_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
-    let origin = ctx.dll().dc_ref(Hgdi(dc.0)).map(|current| current.map.origin(side));
+    let origin = ctx.dll().dc_ref(Hgdi(dc.0)).map(|current| current.place().map().origin(side));
     let Some(origin) = written_origin(origin, point.get()) else { return Ok(Reply::Return(FALSE)) };
     told(ctx, api, point, &origin_bytes(origin))?;
     Ok(Reply::Return(TRUE))
@@ -342,7 +342,7 @@ fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at): (Hdc, Va)) -> Resul
     if dc.0 == 0 || at.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let world = dc_ref_of(ctx.dll(), API, dc.0)?.map.world();
+    let world = dc_ref_of(ctx.dll(), API, dc.0)?.place().map().world();
     told(ctx, API, at, &matrix_bytes(world))?;
     Ok(Reply::Return(TRUE))
 }

@@ -24,14 +24,15 @@ use crate::win::gdi32::Gdi;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (DC でなければ拒む)
 pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &Text, pace: &Pace) -> Result<(), End> {
-    let attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
+    let state = dc_ref_of(ctx.dll(), api, dc)?;
+    let (attributes, position) = (state.attributes, state.place.logical());
     let moves = attributes.align & 1 != 0;
     let end = if moves { end_of(ctx.dll(), api, dc, text, (attributes.extra, pace), ctx.core().code_page)? } else { (0, 0) };
     if !text.is_empty() {
         ctx.dll_mut().text_used(dc, text.trace());
     }
     if moves {
-        let [x, line] = attributes.position.map(i64::from);
+        let [x, line] = position.map(i64::from);
         let (x, _) = aligned(attributes.align, x, line, end.0, 0, 0);
         advance(ctx.dll_mut(), api, dc, (x, line), end)?;
     }

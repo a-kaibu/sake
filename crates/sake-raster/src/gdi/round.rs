@@ -1,6 +1,7 @@
 //! 楕円と丸い角の矩形の、枠の無い塗りと領域 (guest/roundrgn.golden)。
 
-use super::arc::{self, Reach};
+use super::arc::{self, Reach, Turn};
+use super::bezier;
 use super::region::{Area, Held, Region};
 use super::scan;
 
@@ -25,7 +26,8 @@ pub fn elliptic(area: Area) -> Held {
 /// - 後: 角の丸い矩形の点。角のどちらかが 0 なら丸くなく、右と下が一画素内側の矩形 @test(sake::guests roundrgn::the_default_host_matches_windows)
 #[must_use]
 pub fn round_rect(area: Area, corner: (i32, i32)) -> Held {
-    region(&arc::roundrect_geometry(Reach::Filled, [area.left, area.top, area.right, area.bottom], corner))
+    let corners = arc::round_corners(Reach::Filled, [area.left, area.top, area.right, area.bottom], corner, Turn::Counterclockwise);
+    region(&corners.iter().flat_map(|corner| bezier::chain(corner)).collect::<Vec<_>>())
 }
 
 #[cfg(test)]

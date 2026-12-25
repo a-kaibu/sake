@@ -13,7 +13,7 @@ use sake::guest::host_len;
 use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::division::floor_div;
+use sake_raster::division::floor_div;
 use sake::win::env::abi::Batch;
 use crate::Gdiplus;
 use crate::brush::texture::Texture;
@@ -22,7 +22,7 @@ use crate::image::convert::premultiplied;
 use crate::image::sheet::{Plane, sheet_at};
 use crate::matrix::Matrix;
 use crate::paint::ramp::Ramp;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 網かけの形の、線の濃さ。形ごとに 8 行で、行の左の画素から上の 2 ビットずつ、0 (地)、1 (64/256)、2 (234/256)、3 (線)。
 const MESHES: [[u16; 8]; 53] = [
