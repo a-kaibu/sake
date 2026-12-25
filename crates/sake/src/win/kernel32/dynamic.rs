@@ -740,7 +740,7 @@ fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,
     let exe = module != 0 && module == ctx.core().image_base;
     let guest = ctx.core().modules.iter().position(|loaded| loaded.base == module);
     let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| needs::table_present(ctx, &stem));
-    match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.core().tls.is_some(), guest: guest.is_some(), loaded_table }) {
+    match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.view().exe_tls().is_some(), guest: guest.is_some(), loaded_table }) {
         ThreadCalls::Unmeasured => Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks)),
         ThreadCalls::Done => Ok(Reply::Return(TRUE)),
         ThreadCalls::StopGuest => {

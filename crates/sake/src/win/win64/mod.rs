@@ -43,7 +43,7 @@ pub(in crate::win) struct Win64 {
     environment: Option<Va>,
     /// 置いた実行ファイルの TLS のディレクトリ。
     #[save(3)]
-    tls: Option<Tls>,
+    pub(in crate::win) tls: Option<Tls>,
     /// ゲストの中で動く kernelbase.dll の基底と export。
     #[save(4)]
     userland: Option<(u32, Exports)>,
