@@ -710,21 +710,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
 };
-`sake::win::kernel32::heap::Block` = {
-  1 u32,
-  2 u32,
-};
-`sake::win::kernel32::heap::Heap` = {
-  1 list { 1 u32, 2 u32, },
-  2 list { 1 u32, 2 `sake::win::kernel32::heap::Block`, },
-  3 packed u32,
-};
 `sake::win::kernel32::heap::Heaps` = {
-  1 `sake::win::kernel32::heap::Heap`,
+  1 `sake_kernel32_core::memory::heap::Heap`,
   2 list { 1 u32, 2 `sake::win::kernel32::heap::Made`, },
 };
 `sake::win::kernel32::heap::Made` = {
-  1 `sake::win::kernel32::heap::Heap`,
+  1 `sake_kernel32_core::memory::heap::Heap`,
   2 packed u32,
   3 bool,
   4 bool,
@@ -4820,6 +4811,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_kernel32_core::memory::heap::Block` = {
+  1 u32,
+  2 u32,
+};
+`sake_kernel32_core::memory::heap::Heap` = {
+  1 list { 1 u32, 2 u32, },
+  2 list { 1 u32, 2 `sake_kernel32_core::memory::heap::Block`, },
+  3 packed u32,
+};
 `sake_kernel32_core::pipe::link::Conduit` = {
   1 usize,
   2 list `sake_kernel32_core::pipe::link::Piece`,

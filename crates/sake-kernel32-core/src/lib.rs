@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod memory;
 pub mod pipe;
 pub mod status;
 pub mod wait;
