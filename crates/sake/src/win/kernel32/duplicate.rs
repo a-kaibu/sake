@@ -1,4 +1,4 @@
-//! ハンドルを写す関数と、ハンドルの印 (kernel32 の `DuplicateHandle`・`GetHandleInformation`)。
+//! ハンドルを写す関数と、ハンドルの印 (kernel32 の `DuplicateHandle`・`GetHandleInformation`・`SetHandleInformation`)。
 //!
 //! 写したハンドルは同じものを指す (イベントの合図、ファイルの位置、mutex の持ち主を共にする) 新しい数値で、疑似ハンドルは本物の
 //! ハンドルになる。元を閉じても写しは残る。DUPLICATE_CLOSE_SOURCE では、元の欄が先に空くので写しは元と同じ数値になる
@@ -22,9 +22,10 @@ use crate::win::kernel32::objects::Shared;
 use crate::win::{Reply, state};
 
 /// ハンドルを写す関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "DuplicateHandle", duplicate_handle),
     api!(Kernel32, "GetHandleInformation", get_handle_information),
+    api!(Kernel32, "SetHandleInformation", set_handle_information),
 ];
 
 /// DUPLICATE_CLOSE_SOURCE。
@@ -194,6 +195,26 @@ fn get_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handl
     let inherited = ctx.core().handles.inherited(handle).ok_or(unsupported("GetHandleInformation", Kernel32Case::InformationOfNoHandle))?;
     if let Err(reply) = ctx.write_or_raise(out, &information(inherited).to_le_bytes())? {
         return Ok(reply);
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: 疑似ハンドルと開いていないハンドル、HANDLE_FLAG_INHERIT の他の印を変える求めは測っていないので `Unsupported`
+/// - 後: 印が求めに入れば、継承の印を `flags` の HANDLE_FLAG_INHERIT にして TRUE (最後のエラーは変えない) @test(sake::guests childpipe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 例外か止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Flags)) -> Result<Reply, End>)]
+fn set_handle_information(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask, flags): (Handle, Flags, Flags)) -> Result<Reply, End> {
+    const API: &str = "SetHandleInformation";
+    if mask.0 & !FLAG_INHERIT != 0 {
+        return Err(unsupported(API, Kernel32Case::UnmeasuredHandleMask));
+    }
+    ctx.core().handles.inherited(handle).ok_or(unsupported(API, Kernel32Case::InformationOfNoHandle))?;
+    if mask.0 != 0 {
+        ctx.parts().1.handles.set_inherited(handle, flags.0 & FLAG_INHERIT != 0);
     }
     Ok(Reply::Return(TRUE))
 }

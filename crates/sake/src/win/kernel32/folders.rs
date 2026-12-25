@@ -7,6 +7,7 @@
 //! (guest/folders.golden)。
 
 pub(super) mod security;
+pub mod tree;
 pub(super) mod system;
 pub(super) mod wide;
 

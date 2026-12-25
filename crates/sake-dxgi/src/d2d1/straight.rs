@@ -18,7 +18,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake_d2d1_core::straight::{BGRX, Described, judge};
 use sake_d2d1_core::surface;
 use sake::win::ole32::com::S_OK;

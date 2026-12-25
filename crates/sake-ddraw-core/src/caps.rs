@@ -26,6 +26,11 @@ const EARLY: [u32; WORDS] = [0, 0x7df, 2, 0x55b, 8, 1, 1, 0x10, 0xf, 1, 0, 0x38,
 #[rustfmt::skip]
 const SIXTH: [u32; WORDS] = [0, 0x7ff, 2, 0x551, 8, 1, 1, 0x10, 0xf, 1, 0, 0x38, 0x70, 0x0001_21f7, 0xff, 0x1fff, 0x7ff, 0xff, 0x000c_528a, 0xdf, 0x0303_033f, 0xcf, 0x1f, 4, 4, 0x38, 0x70, 0x0001_21f7, 0xff, 0x1fff, 0x7ff, 0xff, 0x000c_528a, 0xdf, 0x0303_033f, 0xcf, 0x1f, 4, 4, 0xf00, 0x400, 0, 0x7e5, 1, 1, 0x400, 0x400, 0, 0, 0, 0, 0x100, 0, 1, 0xc700_0000, 0xc700_0000, 0x46ff_fe00, 0x46ff_fe00, 0, 0xff, 2, 0x78ff, 0x0002_0002];
 
+/// `words` の `from` 語目から `count` 語 (足りなければあるだけ)。
+fn span(words: &[u32], from: usize, count: usize) -> Vec<u32> {
+    words.iter().skip(from).take(count).copied().collect()
+}
+
 /// 装置 `rasterizer` のハードウェアの能力の語。
 ///
 /// HAL は `hal` (D3DDEVICEDESC7) の値を D3DDEVICEDESC の並びに置いたもの、ほかは何も無い能力。先頭の大きさの語は 0
@@ -35,18 +40,17 @@ pub fn hardware(rasterizer: Rasterizer, hal: &[u8]) -> Vec<u32> {
         Rasterizer::Ramp | Rasterizer::Rgb | Rasterizer::Mmx => NOTHING.to_vec(),
         Rasterizer::Hal | Rasterizer::Tnl => {
             let caps: Vec<u32> = hal.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-            let of = |from: usize, count: usize| caps.iter().skip(from).take(count).copied();
             // 旗 (0x1e3)・色の型 (RGB)・装置の能力。変換と光の能力は持たず、切り取りだけができる。
             let mut words = vec![0, 0x1e3, 2];
-            words.extend(of(0, 1));
+            words.extend(span(&caps, 0, 1));
             words.extend([0, 0, 1, 0, 0, 0, 0]);
             // 線と三角形の能力、描画先と深度の深さ、実行バッファの大きさ (0)、頂点の数。
-            words.extend(of(1, 30));
+            words.extend(span(&caps, 1, 30));
             words.extend([0, 0x400]);
             // テクスチャの大きさ、点描の大きさ (0)、繰り返しから段の数まで。
-            words.extend(of(31, 4));
+            words.extend(span(&caps, 31, 4));
             words.extend([0; 4]);
-            words.extend(of(35, 12));
+            words.extend(span(&caps, 35, 12));
             words
         }
     }

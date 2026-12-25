@@ -5,7 +5,8 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index};
-use super::object::{Id, Kind, make, put};
+use super::object::{Kind, make, put};
+use sake_d3d11_core::lives::Id;
 use super::cases::DxgiCase;
 use super::{Dxgi, INVALID_CALL, NOT_FOUND, UNSUPPORTED};
 use sake::win::abi::{self, Guest};
@@ -289,7 +290,8 @@ pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    use super::object::{Face, face};
+    use super::object::face;
+    use sake_d3d11_core::faces::Face;
     const API: &str = "IDXGIDevice::GetAdapter";
     let (device, _) = ctx.dll().device(API, this.0)?;
     let adapter = ctx.dll().parent(device)?;

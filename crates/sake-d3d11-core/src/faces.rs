@@ -1,0 +1,286 @@
+//! ゲストに見せる面と、QueryInterface の答え。
+
+use super::dxbc::Stage;
+use super::states::Class;
+use super::view::Role;
+use sake_save::Save;
+
+/// IID の 16 バイトの名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Iid {
+    /// IUnknown。
+    Unknown,
+    /// IDXGIObject。
+    DxgiObject,
+    /// IDXGIDeviceSubObject。
+    DxgiDeviceSubObject,
+    /// IDXGIFactory。
+    DxgiFactory,
+    /// IDXGIFactory1。
+    DxgiFactory1,
+    /// IDXGIFactory2。
+    DxgiFactory2,
+    /// IDXGIAdapter。
+    DxgiAdapter,
+    /// IDXGIAdapter1。
+    DxgiAdapter1,
+    /// IDXGIAdapter2。
+    DxgiAdapter2,
+    /// IDXGIOutput。
+    DxgiOutput,
+    /// IDXGISwapChain。
+    DxgiSwapChain,
+    /// IDXGISwapChain1。
+    DxgiSwapChain1,
+    /// IDXGISwapChain2。
+    DxgiSwapChain2,
+    /// IDXGISwapChain3。
+    DxgiSwapChain3,
+    /// IDXGIDevice。
+    DxgiDevice,
+    /// IDXGIDevice1。
+    DxgiDevice1,
+    /// IDXGIDevice2。
+    DxgiDevice2,
+    /// IDXGIDevice3。
+    DxgiDevice3,
+    /// IDXGIResource。
+    DxgiResource,
+    /// IDXGIResource1。
+    DxgiResource1,
+    /// IDXGISurface。
+    DxgiSurface,
+    /// IDXGISurface1。
+    DxgiSurface1,
+    /// IDXGISurface2。
+    DxgiSurface2,
+    /// ID3D11Device。
+    Device,
+    /// ID3D11Device1。
+    Device1,
+    /// ID3D11Device2。
+    Device2,
+    /// ID3D11Device3。
+    Device3,
+    /// ID3D11DeviceContext。
+    DeviceContext,
+    /// ID3D11DeviceContext1。
+    DeviceContext1,
+    /// ID3D11DeviceContext2。
+    DeviceContext2,
+    /// ID3DUserDefinedAnnotation。
+    Annotation,
+    /// ID3D11DeviceChild。
+    DeviceChild,
+    /// ID3D11Resource。
+    Resource,
+    /// ID3D11Buffer。
+    Buffer,
+    /// ID3D10Buffer。
+    D3d10Buffer,
+    /// ID3D11Texture1D。
+    Texture1D,
+    /// ID3D11Texture2D。
+    Texture2D,
+    /// ID3D11Texture3D。
+    Texture3D,
+    /// ID3D11View。
+    View,
+    /// ID3D11ShaderResourceView。
+    ShaderResourceView,
+    /// ID3D11RenderTargetView。
+    RenderTargetView,
+    /// ID3D11DepthStencilView。
+    DepthStencilView,
+    /// ID3D11UnorderedAccessView。
+    UnorderedAccessView,
+    /// ID3D11BlendState。
+    BlendState,
+    /// ID3D11BlendState1。
+    BlendState1,
+    /// ID3D11RasterizerState。
+    RasterizerState,
+    /// ID3D11RasterizerState1。
+    RasterizerState1,
+    /// ID3D11DepthStencilState。
+    DepthStencilState,
+    /// ID3D11SamplerState。
+    SamplerState,
+    /// ID3D11Asynchronous。
+    Asynchronous,
+    /// ID3D11Query。
+    Query,
+    /// ID3D11Predicate。
+    Predicate,
+    /// ID3D11InputLayout。
+    InputLayout,
+    /// ID3D11VertexShader。
+    VertexShader,
+    /// ID3D11PixelShader。
+    PixelShader,
+    /// ID3D11GeometryShader。
+    GeometryShader,
+    /// ID3D11HullShader。
+    HullShader,
+    /// ID3D11DomainShader。
+    DomainShader,
+    /// ID3D11ComputeShader。
+    ComputeShader,
+    /// Direct3D 11 の装置の子が別の面で答える、バッファの他の Direct3D 10 のインターフェイス。
+    Direct3d10,
+    /// Windows 10 以後に足されたインターフェイス (guest の試験で測っていない)。
+    Later,
+}
+
+/// ゲストに見せる面 (仮想関数の表) の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+pub enum Face {
+    /// そのオブジェクトの主な面。
+    #[save(1)]
+    Main,
+    /// 主な面と違う番地の IUnknown。
+    #[save(2)]
+    Unknown,
+    /// 装置の IDXGIDevice3。
+    #[save(3)]
+    DxgiDevice,
+    /// 資源と見え方の IDXGIResource1。
+    #[save(4)]
+    DxgiResource,
+    /// 資源と見え方の IDXGISurface2。
+    #[save(5)]
+    DxgiSurface,
+    /// 文脈の ID3DUserDefinedAnnotation。
+    #[save(6)]
+    Annotation,
+    /// バッファの ID3D10Buffer。
+    #[save(7)]
+    D3d10Buffer,
+}
+
+/// QueryInterface の答えを決める、オブジェクトの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Shape {
+    /// CreateDXGIFactory の工場。
+    Factory,
+    /// CreateDXGIFactory1 の工場。
+    Factory1,
+    /// アダプタ。
+    Adapter,
+    /// 出力。
+    Output,
+    /// 画面へ出す鎖。
+    SwapChain,
+    /// 装置。
+    Device,
+    /// 直ちの文脈。
+    Context,
+    /// バッファ。
+    Buffer,
+    /// 番が一つの 1D のテクスチャ。
+    Line,
+    /// 番が二つ以上の 1D のテクスチャ。
+    Lines,
+    /// 番が一つの 2D のテクスチャ。
+    Plane,
+    /// 番が二つ以上の 2D のテクスチャ。
+    Planes,
+    /// 3D のテクスチャ。
+    Volume,
+    /// 見え方。
+    View(Role),
+    /// 状態の物。
+    State(Class),
+    /// 問い合わせ。
+    Query {
+        /// ID3D11Predicate にも答えるか。
+        predicate: bool,
+    },
+    /// シェーダ。
+    Shader(Stage),
+    /// 頂点の並び。
+    Layout,
+}
+
+impl Shape {
+    /// `iid` に答える面。
+    ///
+    /// # 契約
+    /// - 拒む: 答えないインターフェイスは `None`
+    /// - 後: 実機の答える面。どの形も IUnknown に答え、DXGI のオブジェクトの IUnknown は主な面、Direct3D 11 のオブジェクトの IUnknown は別の面 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgifirst::the_default_host_matches_windows) @kani(dxgi_every_object_is_an_unknown)
+    #[must_use]
+    pub const fn answer(self, iid: Iid) -> Option<Face> {
+        let dxgi = matches!(self, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
+        if matches!(iid, Iid::Unknown) && !dxgi {
+            return Some(Face::Unknown);
+        }
+        match (self, iid) {
+            (Shape::Factory | Shape::Factory1, Iid::Unknown | Iid::DxgiObject | Iid::DxgiFactory | Iid::DxgiFactory2)
+            | (Shape::Factory1, Iid::DxgiFactory1)
+            | (Shape::Adapter, Iid::Unknown | Iid::DxgiObject | Iid::DxgiAdapter | Iid::DxgiAdapter1 | Iid::DxgiAdapter2)
+            | (Shape::Output, Iid::Unknown | Iid::DxgiObject | Iid::DxgiOutput)
+            | (
+                Shape::SwapChain,
+                Iid::Unknown | Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSwapChain | Iid::DxgiSwapChain1 | Iid::DxgiSwapChain2 | Iid::DxgiSwapChain3,
+            )
+            | (Shape::Device, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
+            | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
+            | (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
+            | (Shape::Query { predicate: true }, Iid::Predicate)
+            | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
+            | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
+            | (Shape::Shader(Stage::Geometry), Iid::GeometryShader)
+            | (Shape::Shader(Stage::Hull), Iid::HullShader)
+            | (Shape::Shader(Stage::Domain), Iid::DomainShader)
+            | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
+            | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
+            (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
+            (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
+            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
+            (_, Iid::DeviceChild) => Some(Face::Main),
+            (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
+            (Shape::View(role), _) => match (role, iid) {
+                (_, Iid::View)
+                | (Role::Shader, Iid::ShaderResourceView)
+                | (Role::Target, Iid::RenderTargetView)
+                | (Role::Depth, Iid::DepthStencilView)
+                | (Role::Unordered, Iid::UnorderedAccessView) => Some(Face::Main),
+                (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
+                _ => None,
+            },
+            (Shape::State(class), _) => match (class, iid) {
+                (Class::Blend, Iid::BlendState | Iid::BlendState1)
+                | (Class::Depth, Iid::DepthStencilState)
+                | (Class::Raster, Iid::RasterizerState | Iid::RasterizerState1)
+                | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
+                _ => None,
+            },
+            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, _) => None,
+        }
+    }
+
+    /// 資源の、`iid` に答える面 (IUnknown と ID3D11DeviceChild を除く)。
+    ///
+    /// # 契約
+    /// - 前: 自分は資源の形 @caller
+    /// - 拒む: 答えないインターフェイスは `None`
+    /// - 後: DXGI の面は資源の面、番が一つの 1D と 2D のテクスチャとバッファは IDXGISurface2 までの面も持つ @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
+    const fn resource_answer(self, iid: Iid) -> Option<Face> {
+        match (self, iid) {
+            (_, Iid::Resource)
+            | (Shape::Buffer, Iid::Buffer)
+            | (Shape::Line | Shape::Lines, Iid::Texture1D)
+            | (Shape::Plane | Shape::Planes, Iid::Texture2D)
+            | (Shape::Volume, Iid::Texture3D) => Some(Face::Main),
+            (_, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiResource | Iid::DxgiResource1) => Some(Face::DxgiResource),
+            (Shape::Buffer | Shape::Line | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
+            (Shape::Buffer, Iid::D3d10Buffer) => Some(Face::D3d10Buffer),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

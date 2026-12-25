@@ -7,12 +7,12 @@ use crate::svc::files::Obstacle;
 use crate::win::args::AccessMask;
 use crate::win::error::WinError;
 
-/// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_DELETE_ON_CLOSE だけを組み合わせた旗。
+/// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_DELETE_ON_CLOSE・FILE_FLAG_BACKUP_SEMANTICS・FILE_FLAG_OPEN_REPARSE_POINT だけを組み合わせた旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_hint_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x4000_0000 | 0x8000_0000 | 0x0400_0000 | 0x0200_0000) == 0);
+    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x4000_0000 | 0x8000_0000 | 0x0400_0000 | 0x0200_0000 | 0x0020_0000) == 0);
     assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180) && plain_attributes(0x7) && plain_attributes(0x8000_0080) && plain_attributes(0x4000_0080));
     assert!(!plain_attributes(0x4000) && !plain_attributes(0x8) && !plain_attributes(0x200) && !plain_attributes(0x400));
 }
