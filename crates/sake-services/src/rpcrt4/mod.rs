@@ -14,7 +14,7 @@ pub struct Rpcrt4 {
     started: bool,
     /// UuidCreateSequential の、時刻の残り。
     #[save(2)]
-    ticks: uuid::Ticks,
+    ticks: sake_ole32_core::sequential::Ticks,
     /// UuidCreateSequential の、時計の列と番地の元。
     #[save(3)]
     node: Option<[u8; 16]>,
