@@ -593,6 +593,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
  "sha1",
 ]
 

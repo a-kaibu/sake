@@ -19,6 +19,12 @@ use crate::svc::files::Files;
 use kome::Start;
 
 impl Core {
+    /// 実行ファイルを置いた基底の番地。
+    #[must_use]
+    pub const fn image_base(&self) -> Va {
+        Va::new(self.image_base)
+    }
+
     /// 何も置いていないプロセスの核。
     ///
     /// # 契約

@@ -279,6 +279,18 @@ pub(super) enum Shown {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::win) struct Lookups(u16);
 
+impl crate::win::Windows {
+    /// version の関数が版の情報の子の名前と比べたことを、フォルダーの問い合わせの覚えに足す ([`Lookups::names_compared`])。
+    ///
+    /// # 契約
+    /// - 後: [`Lookups::names_compared`] の後 @test(sake::guests krkrpaths::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self))]
+    pub const fn version_names_compared(&mut self) {
+        self.own.shell32.lookups.names_compared();
+    }
+}
+
 impl Lookups {
     /// VerQueryValueA・W が、名前を版の情報の子の名前と比べた (guest/krkrpaths.golden。比べる子が無ければ変わらない、
     /// guest/oncefolderq.golden)。
@@ -287,7 +299,7 @@ impl Lookups {
     /// - 後: 文書と利用者のデータの組を尋ねたことになる @test(sake::guests krkrpaths::the_default_host_matches_windows)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Lookups))]
-    pub(in crate::win) const fn names_compared(&mut self) {
+    const fn names_compared(&mut self) {
         self.0 |= PERSONAL;
     }
 

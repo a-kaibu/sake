@@ -17,22 +17,22 @@ mod proofs;
 use kome::IoId;
 use sake_num::Clamped;
 
-use crate::win::ctx::Capacity;
-use crate::win::args::{Reserved};
-use crate::win::cases::VersionCase;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
-use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Chars, Named, read_name};
-use crate::win::ctx::Ctx;
-use crate::win::version::{Version, VersionRead};
-use crate::win::{Answered, Pending, Reply, Whole};
-use crate::end::End;
-use crate::guest::Va;
-use crate::host::HostPath;
-use crate::svc::files::FileKey;
-use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use crate::text::Wtf8;
+use sake::win::ctx::Capacity;
+use sake::win::args::{Reserved};
+use crate::version::cases::VersionCase;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
+use sake::win::error::WinError;
+use sake::win::kernel32::folders::{Chars, Named, read_name};
+use sake::win::ctx::Ctx;
+use crate::version::{Version, VersionRead};
+use sake::win::{Answered, Pending, Reply, Whole};
+use sake::end::End;
+use sake::guest::Va;
+use sake::host::HostPath;
+use sake::svc::files::FileKey;
+use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use sake::text::Wtf8;
 
 /// 何も書かずに失敗すると Windows で測った入れ物の大きさ (GetFileVersionInfoA、guest/krkrpaths.golden の small)。
 const MEASURED_SMALL: u32 = 64;
@@ -92,14 +92,13 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
             Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, VersionCase::UnopenableFile)),
         };
     }
-    // 実行ファイルの基底はいつもモジュールなので、資源が引けないのは資源のディレクトリが無いときだけ。
-    let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else { return Ok(Target::Fail(super::otherfile::NO_RESOURCES)) };
+    let Some(resources) = ctx.core().own_resources() else { return Ok(Target::Fail(super::otherfile::NO_RESOURCES)) };
     let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
-    let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
-    let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), from, crate::guest::host_len(data.size)).or_fault()? else {
+    let from = ctx.core().image_base().wrapping_add(data.rva);
+    let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), from, sake::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
     };
     checked(api, bytes).map(Target::Own)
@@ -460,12 +459,12 @@ pub const fn ascii_unit(unit: u16) -> Option<u8> {
 fn read_wide_sub(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, sub: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
     if sub == 0 {
-        return Err(unsupported(api, crate::win::cases::Kernel32Case::NullName));
+        return Err(unsupported(api, sake::win::cases::Kernel32Case::NullName));
     }
     let path = match abi::read_wide(ctx.process(), ctx.env(), Va::new(sub), SUB_LIMIT.saturating_add(1)).or_fault()? {
         Ok(Some(path)) => path,
         Ok(None) => return Err(unsupported(api, VersionCase::LongOrNonAsciiPath)),
-        Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+        Err(fault) => return Ok(Err(Reply::Raise(sake::win::access_violation(at.eip, fault)))),
     };
     path.units().iter().map(|unit| ascii_unit(*unit)).collect::<Option<Vec<u8>>>().map(Ok).ok_or(unsupported(api, VersionCase::LongOrNonAsciiPath))
 }
@@ -587,7 +586,7 @@ mod tests {
 
     /// guest/krkrpaths.golden の GetFileVersionInfoA の資源の部分 (bytes.* の行を len まで)。
     fn measured_tree() -> Vec<u8> {
-        let golden = include_str!("../../../../../guest/krkrpaths.golden");
+        let golden = include_str!("../../../../guest/krkrpaths.golden");
         let mut bytes = Vec::new();
         for line in golden.lines() {
             let Some(line) = line.trim_end().strip_prefix("bytes.") else { continue };

@@ -1,14 +1,14 @@
-//! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`crate::win::Whole::Leaf`])、
+//! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`sake::win::Whole::Leaf`])、
 //! PE の資源から版の情報を取り出して答える。Windows 実機 (guest/verother.golden) で測った。
 
-use crate::end::End;
-use crate::pe;
-use crate::win::api::unsupported;
-use crate::win::cases::VersionCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::leaf::Finished;
-use crate::win::{Answered, state};
+use sake::end::End;
+use sake::pe;
+use sake::win::api::unsupported;
+use crate::version::cases::VersionCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf::Finished;
+use sake::win::{Answered, state};
 
 use super::Version;
 use super::fileversion::{RT_VERSION, answer, checked};
@@ -34,7 +34,7 @@ pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let read = ctx.dll_mut().reads.remove(&io).ok_or(state("登録の無い版の情報の読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("版の情報を読んでいるファイルが表に無い"))?;
-    let Some(bytes) = crate::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };
+    let Some(bytes) = sake::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };
     let info = info_of(read.api, bytes)?;
     let answered = answer(ctx, read.api, info, read.query)?;
     let (_, core, env) = ctx.parts();
@@ -57,8 +57,8 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
     let Ok(image) = pe::parse::<u32>(file).or_else(|_| pe::parse_dll(file)) else { return Err(unsupported(api, VersionCase::NotExecutable)) };
     let Some(resources) = image.resources else { return Ok(Err(NO_RESOURCES)) };
     let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
-    let from = crate::guest::host_len(data.rva);
-    let bytes = image.contents.get(from..from.saturating_add(crate::guest::host_len(data.size))).ok_or(unsupported(api, VersionCase::UnreadableVersionInfo))?;
+    let from = sake::guest::host_len(data.rva);
+    let bytes = image.contents.get(from..from.saturating_add(sake::guest::host_len(data.size))).ok_or(unsupported(api, VersionCase::UnreadableVersionInfo))?;
     checked(api, bytes.to_vec()).map(Ok)
 }
 
@@ -68,6 +68,6 @@ fn signed(file: &[u8]) -> bool {
         return false;
     }
     let Some(at) = file.get(0x3C..0x40).and_then(|bytes| <[u8; 4]>::try_from(bytes).ok()) else { return false };
-    let at = crate::guest::host_len(u32::from_le_bytes(at));
+    let at = sake::guest::host_len(u32::from_le_bytes(at));
     file.get(at..at.saturating_add(4)) == Some(b"PE\0\0")
 }

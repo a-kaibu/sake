@@ -3,10 +3,10 @@
 
 use kome::ThreadId;
 
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::ctx::Ctx;
-use crate::win::user32::{self, Hwnd};
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
+use sake::win::user32::{self, Hwnd};
 
 use super::Imm32;
 

@@ -1,7 +1,7 @@
 //! セッションの通知の登録の数え方 (`entered`・`left`) の性質。Windows 実機との照合は guest/wtsnotif.c の縦断試験。
 
 use super::{Registration, Scope, Scopes, entered, left};
-use crate::win::cases::Wtsapi32Case;
+use crate::wtsapi32::cases::Wtsapi32Case;
 
 /// どちらかの範囲。
 fn any_scope() -> Scope {

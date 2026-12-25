@@ -162,7 +162,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
 ///
 /// 篩型で絞らない: 番号はどの値でも (送るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
-pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
+pub fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let mut steps = Vec::new();
     for code in notices.into_iter().flatten() {

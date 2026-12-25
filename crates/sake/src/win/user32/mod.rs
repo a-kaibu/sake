@@ -39,7 +39,7 @@ pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
 pub mod icons;
-pub(crate) mod ime;
+pub mod ime;
 pub mod imewnd;
 pub(crate) mod rescursor;
 pub(super) mod bitmap;

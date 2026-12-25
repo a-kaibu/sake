@@ -1,6 +1,6 @@
 //! imm32 の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// imm32 の、扱わない使い方。
     Imm32Case {
         MissingWindow = "無いウィンドウ",

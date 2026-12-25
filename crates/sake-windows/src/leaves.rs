@@ -119,15 +119,15 @@ leaves! {
         Usp10 = usp10: sake_display::usp10;
         Uxtheme = uxtheme: sake_display::uxtheme;
         Shlwapi = shlwapi: sake_shlwapi;
-        Version = version: sake::win::version;
+        Version = version: sake_services::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake_services::winhttp;
         X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
     shared {
-        Imm32 = imm32: sake::win::imm32;
-        Wtsapi32 = wtsapi32: sake::win::wtsapi32;
+        Imm32 = imm32: sake_input::imm32;
+        Wtsapi32 = wtsapi32: sake_services::wtsapi32;
     }
     borrowing {
         Sakequartz = sake_quartz::host;

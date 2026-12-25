@@ -3,8 +3,8 @@
 
 use kome::ThreadId;
 
-use crate::win::ctx::Ctx;
-use crate::win::user32::Hwnd;
+use sake::win::ctx::Ctx;
+use sake::win::user32::Hwnd;
 
 use super::Wtsapi32;
 

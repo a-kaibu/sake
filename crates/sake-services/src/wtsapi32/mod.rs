@@ -6,7 +6,7 @@ mod session;
 
 use std::collections::BTreeMap;
 
-use crate::win::user32::Hwnd;
+use sake::win::user32::Hwnd;
 
 /// wtsapi32 の状態。
 #[derive(Debug, Default)]
@@ -16,11 +16,11 @@ pub struct Wtsapi32 {
     registered: BTreeMap<Hwnd, session::Registration>,
 }
 
-crate::win::leaf::leaf!(Wtsapi32, Wtsapi32);
+sake::win::leaf::leaf!(Wtsapi32, Wtsapi32);
 
-/// この DLL の関数の表。win/wtsapi32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[crate::win::api::Api]; 1] = [
+/// この DLL の関数の表。src/wtsapi32/ の下の `static APIS` を全て並べる。
+static TABLES: [&[sake::win::api::Api]; 1] = [
     &session::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Wtsapi32 {}
+impl sake::win::ctx::SetsLastError for Wtsapi32 {}

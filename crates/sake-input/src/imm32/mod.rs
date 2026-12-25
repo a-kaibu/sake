@@ -20,12 +20,12 @@ pub struct Imm32 {
     statuses: BTreeMap<u32, status::Status>,
 }
 
-crate::win::leaf::leaf!(Imm32, Imm32);
+sake::win::leaf::leaf!(Imm32, Imm32);
 
-/// この DLL の関数の表。win/imm32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[crate::win::api::Api]; 2] = [
+/// この DLL の関数の表。src/imm32/ の下の `static APIS` を全て並べる。
+static TABLES: [&[sake::win::api::Api]; 2] = [
     &context::APIS,
     &status::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Imm32 {}
+impl sake::win::ctx::SetsLastError for Imm32 {}

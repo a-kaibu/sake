@@ -1,9 +1,9 @@
 //! 入力文脈の状態 (`held`) と変化の知らせ (`notices`)、既定の IME のウィンドウの引数 (`answers`) の性質。Windows 実機との照合は guest/imewnd.c の縦断試験。
 
 use super::{Status, answers, held, notices};
-use crate::run::CodePage;
-use crate::win::cases::Imm32Case;
-use crate::win::user32::Hwnd;
+use sake::run::CodePage;
+use crate::imm32::cases::Imm32Case;
+use sake::win::user32::Hwnd;
 
 /// 変わった欄だけを、開け閉め・変換の方式・文の方式の決まった番号で知らせる。任意の二つの状態。
 #[kani::proof]

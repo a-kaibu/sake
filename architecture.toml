@@ -387,7 +387,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sha1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -16,17 +16,17 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::args::{Bool32, Flags, Himc};
-use crate::end::End;
-use crate::guest::Va;
-use crate::run::CodePage;
-use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::Imm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::imm32::Imm32;
-use crate::win::user32::Hwnd;
+use sake::win::args::{Bool32, Flags, Himc};
+use sake::end::End;
+use sake::guest::Va;
+use sake::run::CodePage;
+use sake::win::Reply;
+use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::imm32::cases::Imm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use crate::imm32::Imm32;
+use sake::win::user32::Hwnd;
 
 use super::needs;
 

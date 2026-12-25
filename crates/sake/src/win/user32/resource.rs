@@ -63,6 +63,16 @@ impl ModuleResources {
 pub(in crate::win) struct NotModule;
 
 impl crate::win::Core {
+    /// 実行ファイルの資源。
+    ///
+    /// # 契約
+    /// - 拒む: 資源のディレクトリが無ければ `None`
+    /// - 後: [`Core::image_base`](crate::win::Core::image_base) のモジュールの資源 @test(sake::guests krkrpaths::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn own_resources(&self) -> Option<&crate::pe::Resources> {
+        self.image_resources.0.as_ref()
+    }
+
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
     /// # 契約
