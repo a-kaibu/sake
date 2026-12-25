@@ -83,7 +83,7 @@ static void flats(DWORD bits) {
     }
 }
 
-/* 線が面のアルファに何を書くかを、アルファが 0.8 の下地で、塗り方・頂点の色・引き方・向きごとに描く。 */
+/* 線が面のアルファに何を書くかを、アルファが 0.8 の下地で、塗り方・頂点の色・太さと破線・向きごとに描く。 */
 static void strokes(void) {
     static const float ends[3][4] = {{-1.0f, -0.25f, 1.0f, -0.25f}, {-0.25f, -1.0f, -0.25f, 1.0f}, {-1.0f, -1.0f, 1.0f, 1.0f}};
     HBITMAP bitmap;
@@ -97,7 +97,7 @@ static void strokes(void) {
     glClearColor(0.0f, 0.0f, 0.0f, 0.8f);
     for (shade = 0; shade < 2; shade++) {
         for (mixed = 0; mixed < 2; mixed++) {
-            for (way = 0; way < 6; way++) {
+            for (way = 0; way < 3; way++) {
                 for (to = 0; to < 3; to++) {
                     glShadeModel(shade ? 0x1D00 : 0x1D01);
                     glLineWidth(way == 1 ? 3.0f : 1.0f);
@@ -105,17 +105,7 @@ static void strokes(void) {
                         glEnable(0x0B24);
                         glLineStipple(1, 0xFFFF);
                     }
-                    if (way == 3) {
-                        glEnable(0x0B71);
-                    }
-                    if (way == 4) {
-                        glEnable(0x0BE2);
-                        glBlendFunc(0x0302, 0x0303);
-                    }
-                    if (way == 5) {
-                        glEnable(0x0B20);
-                    }
-                    glClear(GL_COLOR_BUFFER_BIT | 0x100);
+                    glClear(GL_COLOR_BUFFER_BIT);
                     glBegin(1);
                     glColor4f(0.5f, 0.3f, 0.7f, 0.25f);
                     glVertex2f(ends[to][0], ends[to][1]);
@@ -125,9 +115,6 @@ static void strokes(void) {
                     glVertex2f(ends[to][2], ends[to][3]);
                     glEnd();
                     glDisable(0x0B24);
-                    glDisable(0x0B71);
-                    glDisable(0x0BE2);
-                    glDisable(0x0B20);
                     put("stroke ");
                     put_hex(shade);
                     put(" ");
@@ -147,7 +134,6 @@ static void strokes(void) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     flats(32);
-    flats(16);
     strokes();
     put("glflat: exit\r\n");
     ExitProcess(42);

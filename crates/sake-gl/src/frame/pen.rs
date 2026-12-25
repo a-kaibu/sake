@@ -133,6 +133,24 @@ impl<'a> Pen<'a> {
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない。ステンシルは落ちた所の演算を受ける @test(fragments_pass_every_test)
     /// - 変える: self
     pub fn put(&mut self, fragment: &Fragment) {
+        self.shade(fragment, false);
+    }
+
+    /// 画素 `fragment` を [`Pen::put`] と同じに書き、面のアルファは残す。GDI の線で描く道。
+    ///
+    /// # 契約
+    /// - 後: 色と奥行きとステンシルは [`Pen::put`] と同じで、アルファは変わらない @test(kept_alpha_is_not_written)
+    /// - 変える: self
+    pub fn put_keeping_alpha(&mut self, fragment: &Fragment) {
+        self.shade(fragment, true);
+    }
+
+    /// 画素 `fragment` を、検査の順に通して書く。`keeps` なら面のアルファは変えない。
+    ///
+    /// # 契約
+    /// - 後: 検査に落ちた画素の色と奥行きは変わらない @test(fragments_pass_every_test)
+    /// - 変える: self
+    fn shade(&mut self, fragment: &Fragment, keeps: bool) {
         let Some(at) = self.place(fragment.x, fragment.y) else { return };
         if !self.alpha_passes(fragment) || !self.buffers_pass(at, fragment.distance) {
             return;
@@ -140,7 +158,7 @@ impl<'a> Pen<'a> {
         if indexed(self.frame.format) {
             self.write_index(at, fragment);
         } else {
-            self.write_color(at, fragment);
+            self.write_color(at, fragment, keeps);
         }
     }
 
@@ -223,8 +241,8 @@ impl<'a> Pen<'a> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
-    #[flux_rs::spec(fn(&mut Self, usize, &Fragment))]
-    fn write_color(&mut self, at: usize, fragment: &Fragment) {
+    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, bool))]
+    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: bool) {
         let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
@@ -263,7 +281,7 @@ impl<'a> Pen<'a> {
             }
             let [red, green, blue, alpha] = new;
             *held = self.channels.pack([red, green, blue]);
-            if let Some(held) = self.frame.alpha.get_mut(at) {
+            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| !keeps) {
                 *held = alpha;
             }
         }
@@ -402,6 +420,15 @@ mod tests {
         groups.color.logic = LogicOp::Xor;
         Pen::new(&mut frame, &groups).put(&dot(0, 0, [4.0, 0.0, 0.0, 0.0]));
         assert_eq!(frame.line(Plane::Front, 0).first(), Some(&0x38));
+    }
+
+    #[test]
+    fn kept_alpha_is_not_written() {
+        let (mut frame, groups) = start(5);
+        Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.0, 0.0, 0.0, 0.25]));
+        let written = frame.alpha_at(0);
+        Pen::new(&mut frame, &groups).put_keeping_alpha(&dot(0, 0, [1.0, 1.0, 1.0, 1.0]));
+        assert_eq!((frame.alpha_at(0), frame.line(Plane::Front, 0).first()), (written, Some(&0x00ff_ffff)));
     }
 
     #[test]
