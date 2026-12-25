@@ -22,12 +22,12 @@ use std::rc::Rc;
 
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
 use super::plan;
-use super::{Call, alone, asked, failed, passed, queried, rect_bytes, size_in, sized, told_size};
+use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized, told_size};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::converter::{self, Asked, Converter, Ready, Shown};
 use crate::factory::format_at;
-use crate::format::{format_of, guid_of};
+use crate::format::guid_of;
 use crate::needs;
 use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
 use crate::rules::{self, Kind, Refusal};
@@ -256,18 +256,6 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
     asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Convert(step))
 }
 
-/// [`formatted`] の答え。
-///
-/// # 契約
-/// - 拒む: 渡した場所が無ければ `End`、知らない形式なら `UnmeasuredFormat` で止まる
-/// - 後: 源の書いた形式 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイト列はどれでも (拒む)
-fn format_in(contents: &[Vec<u8>]) -> Result<Format, Halt> {
-    let guid = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
-    Ok(format_of(*guid).ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFormat))?)
-}
-
 /// 源を呼んで戻った続き。
 ///
 /// # 契約
@@ -288,7 +276,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return refused(ctx, init, result);
             }
-            let first = format_in(contents)?;
+            let first = format_in(API, contents)?;
             sized(ctx, init.source, super::Step::Convert(Step::Size(init, first)))
         }
         Step::Size(init, first) => {
@@ -316,7 +304,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return broken(ctx, plan.init, result);
             }
-            let from = format_in(contents)?;
+            let from = format_in(API, contents)?;
             sized(ctx, plan.init.source, super::Step::Convert(Step::Sized(plan, from)))
         }
         Step::Sized(plan, from) => {
