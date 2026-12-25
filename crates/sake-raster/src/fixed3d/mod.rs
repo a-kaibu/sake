@@ -34,6 +34,8 @@ mod vertex;
 mod proofs;
 
 pub use self::blend::Blend;
+pub use self::block::Block;
+pub(crate) use self::block::texel;
 pub use self::draw::{Cull, Fill, Pipeline, Shape};
 pub use self::format::Format;
 pub use self::layout::Layout;

@@ -3,7 +3,7 @@
 use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
-use super::encode::{Tie, half, ones, sint, uint, unorm};
+use super::encode::{ones, sint, uint};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
@@ -217,28 +217,6 @@ fn d3d11_query_sizes() {
     }
 }
 
-/// 単精度で `most` 倍して偶数へ丸めた値と、全ての 0 以上 1 未満の値で同じ。
-fn nearest(most: u32, scale: f32) {
-    /// 2^23。0 以上で 2^23 より小さい値に足して引くと、偶数への丸めになる。
-    const ONES: f32 = 8_388_608.0;
-    let bits: u32 = kani::any();
-    let value = f32::from_bits(bits);
-    let found = unorm(bits, most, Tie::Even);
-    if value >= 0.0 && value < 1.0 && bits < 0x8000_0000 {
-        let expected = (value * scale + ONES).to_bits() & 0x7F_FFFF;
-        assert_eq!(found, expected);
-    } else {
-        assert_eq!(found, if value >= 1.0 { most } else { 0 });
-    }
-}
-
-/// 8 ビットの色。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_unorm_is_nearest() {
-    nearest(255, 255.0);
-}
-
 /// 整数の形の色 `found` は、`bits` の負でない値の小数を捨てた値を `most` (`top`) で止めたもの。
 fn whole(bits: u32, found: u32, (most, top): (u16, f32)) {
     let value = f32::from_bits(bits);
@@ -295,28 +273,6 @@ fn d3d11_sint_truncates() {
         assert!(found.abs() <= value.abs() && value.abs() < found.abs() + 1.0 && found * value >= 0.0);
     } else {
         assert!(found == if value > 0.0 { 32767.0 } else if value > -32768.0 { -32767.0 } else { -32768.0 });
-    }
-}
-
-/// 半精度の値は、元の値の側の 0 に近い隣。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_half_truncates() {
-    let bits: u32 = kani::any();
-    let size = bits & 0x7FFF_FFFF;
-    let found = half(bits);
-    let (sign, kept) = (found & 0x8000, found & 0x7FFF);
-    assert_eq!(sign << 16, bits & 0x8000_0000);
-    if size > 0x7F80_0000 {
-        assert_eq!(kept, 0x7E00 | ((size >> 13) & 0x3FF));
-    } else if size == 0x7F80_0000 {
-        assert_eq!(kept, 0x7C00);
-    } else {
-        // 半精度の有限の値を単精度に戻し、一つ上の値と元の値を挟む。
-        let wide = |half: u32| if half >= 0x400 { f32::from_bits((half << 13) + 0x3800_0000) } else { half as f32 / 16_777_216.0 };
-        let value = f32::from_bits(size);
-        assert!(kept <= 0x7BFF && wide(kept) <= value);
-        assert!(kept == 0x7BFF || value < wide(kept + 1));
     }
 }
 

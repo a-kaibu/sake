@@ -2,16 +2,8 @@
 //!
 //! 実機 (guest/d3d11clears.golden) の規則は docs/measured/d3d11.md。計算は語の整数の演算だけでするので、どのホストでも同じ値になる。
 
+use sake_raster::shading::narrow::{INFINITY, ONE, SIGN, Tie, half, parts, rounded, unorm};
 use super::texel::{Coding, Field, fields};
-
-/// 32 ビットの浮動小数点の語の 1.0。
-const ONE: u32 = 0x3F80_0000;
-/// 無限大の語。
-const INFINITY: u32 = 0x7F80_0000;
-/// 符号のビット。
-const SIGN: u32 = 0x8000_0000;
-/// 半精度の無限大の語 (5 ビットの指数が全て 1)。
-const HALF_INFINITY: u32 = 0x1F << 10;
 
 /// sRGB の値 1 から 255 の、その値になる最小の 12 ビットの線形の値 (実機の描画器は 0 から 4095 に丸めてから表を引く。
 /// 規則は docs/measured/d3d11.md)。
@@ -30,67 +22,6 @@ static SRGB: [u32; 255] = [
     2946, 2977, 3007, 3038, 3068, 3099, 3130, 3162, 3193, 3225, 3257, 3289, 3321, 3354, 3386, 3419, 3452, 3485, 3518, 3552,
     3586, 3620, 3654, 3688, 3722, 3757, 3792, 3827, 3862, 3897, 3933, 3969, 4005, 4041, 4077,
 ];
-
-/// 0 以上の値の語を仮数と 2 の冪 (値は 仮数 / 2^冪) に分ける。
-///
-/// # 契約
-/// - 前: `bits` は 0 以上の有限の値 @caller
-/// - 後: 正規の値は隠れた 1 を足した 24 ビットの仮数 @kani(d3d11_unorm_is_nearest)
-///
-/// 篩型で絞らない: 語はどの値でも (桁を分けるだけ)
-const fn parts(bits: u32) -> (u64, u32) {
-    let [b0, b1, b2, _] = bits.to_le_bytes();
-    let fraction = u64::from_le_bytes([b0, b1, b2 & 0x7F, 0, 0, 0, 0, 0]);
-    let power = (bits >> 23) & 0xFF;
-    if power == 0 { (fraction, 149) } else { (fraction | 0x80_0000, 150u32.wrapping_sub(power)) }
-}
-
-/// 二つの整数の真ん中の値の丸め方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Tie {
-    /// 偶数へ。
-    Even,
-    /// 大きい方へ。
-    Up,
-}
-
-/// `value` の下の `drop` ビットを落とし、最も近い整数にする。真ん中の値は `tie` の向きへ丸める。
-///
-/// # 契約
-/// - 前: `drop` は 64 未満 @caller
-/// - 後: 2^`drop` で割った値に最も近い整数 @kani(d3d11_unorm_is_nearest)
-///
-/// 篩型で絞らない: 値はどの値でも (桁を落とすだけ)
-const fn rounded(value: u64, drop: u32, tie: Tie) -> u64 {
-    let (whole, low) = (value >> drop, value & (1u64 << drop).wrapping_sub(1));
-    let half = (1u64 << drop) >> 1;
-    let up = low > half || (low == half && half != 0 && (matches!(tie, Tie::Up) || whole & 1 == 1));
-    if up { whole.wrapping_add(1) } else { whole }
-}
-
-/// 0 から 1 の値の語を 0 から `most` の整数にする。実機の描画器は単精度で掛けてから整数へ丸める。
-///
-/// # 契約
-/// - 後: 数でない値と負の値は 0、1 以上は `most`、他は `most` 倍を単精度に丸めた値の最も近い整数。真ん中の値は `tie` の向き @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_unorm_is_nearest)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn unorm(bits: u32, most: u32, tie: Tie) -> u32 {
-    if bits & SIGN != 0 || bits > INFINITY {
-        return 0;
-    }
-    if bits >= ONE {
-        return most;
-    }
-    // 1 より小さい値の冪は 24 以上で、積の 24 桁より下は 24 桁まで。
-    let (fraction, power) = parts(bits);
-    if power >= 63 {
-        return 0;
-    }
-    let product = fraction.wrapping_mul(sake::guest::long(most));
-    let extra = 40u32.saturating_sub(product.leading_zeros());
-    let [n0, n1, n2, n3, ..] = rounded(rounded(product, extra, Tie::Even), power.wrapping_sub(extra), tie).to_le_bytes();
-    u32::from_le_bytes([n0, n1, n2, n3])
-}
 
 /// -1 から 1 の値の語を `width` ビットの符号つきの値にする。
 ///
@@ -157,36 +88,6 @@ pub(super) const fn ones(width: u32) -> u32 {
 pub(super) fn srgb(bits: u32, tie: Tie) -> u32 {
     let linear = unorm(bits, 4095, tie);
     SRGB.iter().map(|least| u32::from(*least <= linear)).sum()
-}
-
-/// 値の語を半精度の語にする。
-///
-/// # 契約
-/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値は仮数の上の桁を残した静かな値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_half_truncates)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn half(bits: u32) -> u32 {
-    let sign = (bits & SIGN) >> 16;
-    let size = bits & !SIGN;
-    if size > INFINITY {
-        return sign | HALF_INFINITY | 0x200 | ((size >> 13) & 0x3FF);
-    }
-    if size == INFINITY {
-        return sign | HALF_INFINITY;
-    }
-    /// 65536.0 の語 (半精度の有限の値より大きい最小の 2 の冪)。
-    const LARGE: u32 = 0x4780_0000;
-    /// 2^-14 の語 (半精度の最小の正規の値)。
-    const NORMAL: u32 = 0x3880_0000;
-    if size >= LARGE {
-        return sign | (HALF_INFINITY - 1);
-    }
-    if size >= NORMAL {
-        return sign | (size.wrapping_sub(0x3800_0000) >> 13);
-    }
-    let shift = 126u32.wrapping_sub(size >> 23);
-    let fraction = (size & 0x7F_FFFF) | 0x80_0000;
-    if shift < 32 { sign | (fraction >> shift) } else { sign }
 }
 
 /// 値の語を、5 ビットの指数と残りの仮数の、符号の無い `width` ビットの値にする。

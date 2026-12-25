@@ -18,10 +18,12 @@ use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::{Id, Kind};
+use sake_raster::fixed3d::Block;
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::mesh::{Cull, Viewport};
-use sake_raster::shading::output::{Compare, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use sake_raster::shading::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::math::short;
+use sake_raster::shading::narrow::SIGN;
 use sake_raster::shading::paint::{self, Action, Element, Field, Pixels, Stream, Slab};
 use sake_raster::shading::program::Recipe;
 use sake_raster::shading::texture::{Reach, Sampler, Texels, Texture};
@@ -161,9 +163,9 @@ fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32) -> Option<Merge>
 /// - 後: 状態が無ければ、小さい深さだけを描いて書く @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
-#[flux_rs::spec(fn(Option<&[u32]>, u32) -> Option<Test>)]
-fn test(words: Option<&[u32]>, reference: u32) -> Option<Test> {
-    let Some(words) = words else { return Some(Test { depth: Some((Compare::Less, true)), stencil: None }) };
+#[flux_rs::spec(fn(Option<&[u32]>, u32, Depths) -> Option<Test>)]
+fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Test> {
+    let Some(words) = words else { return Some(Test { depth: Some((Compare::Less, true)), stencil: None, depths }) };
     let at = |at: usize| word(words, at);
     let byte = |word: u32| u8::try_from(word & 0xFF).ok();
     let side = |first: usize| {
@@ -173,6 +175,7 @@ fn test(words: Option<&[u32]>, reference: u32) -> Option<Test> {
     Some(Test {
         depth: if at(0) == 0 { None } else { Some((Compare::of(at(2))?, at(1) != 0)) },
         stencil: if at(3) == 0 { None } else { Some(Stencil { masks: [byte(at(4))?, byte(at(4) >> 8)?], reference: byte(reference)?, sides: [side(5)?, side(9)?] }) },
+        depths,
     })
 }
 
@@ -244,6 +247,7 @@ fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Range<
 const fn pixels(format: u32) -> Option<Pixels> {
     Some(match format {
         0x02 => Pixels::Singles,
+        0x0A => Pixels::Halves,
         0x1C => Pixels::Rgba,
         0x29 => Pixels::Single,
         0x57 => Pixels::Bgra,
@@ -265,7 +269,26 @@ const fn texels(format: u32) -> Option<Texels> {
         0x29 => Texels::Single,
         0x38 => Texels::Word,
         0x41 => Texels::Alpha,
+        0x47 => Texels::Packed(Block::Cut),
+        0x4A => Texels::Packed(Block::Listed),
+        0x4D => Texels::Packed(Block::Mixed),
         0x57 => Texels::Bgra,
+        _ => return None,
+    })
+}
+
+/// 形 `format` の深さの面の並び。
+///
+/// # 契約
+/// - 拒む: 答えを確かめていない形なら `None`
+/// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11half::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (他は拒む)
+#[flux_rs::spec(fn(u32) -> Option<Depths>)]
+const fn depths(format: u32) -> Option<Depths> {
+    Some(match format {
+        0x14 => Depths::Single,
+        0x37 => Depths::Short,
         _ => return None,
     })
 }
@@ -483,19 +506,21 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
     }
     let (color_id, surface, format) = target(dxgi, api, pipeline, Slot::Target(0))?.ok_or_else(refused)?;
     let deep = target(dxgi, api, pipeline, Slot::Depth)?;
-    if deep.is_some_and(|(_, _, format)| format != 0x14) {
-        return Err(refused());
-    }
+    let depths = match deep {
+        None => Depths::Single,
+        Some((_, _, format)) => depths(format).ok_or_else(refused)?,
+    };
     let pixels = pixels(format).ok_or_else(refused)?;
     let unknown = || unsupported(api, D3d11Case::DrawState);
     let merge = merge(words(dxgi, pipeline, Slot::Blend, Class::Blend), pipeline.factor, pipeline.mask).ok_or_else(unknown)?;
-    if merge.mixes.is_some() && matches!(pixels, Pixels::Singles | Pixels::Single) {
+    if merge.mixes.is_some() && matches!(pixels, Pixels::Singles | Pixels::Single | Pixels::Halves) {
         return Err(unknown());
     }
-    let test = test(words(dxgi, pipeline, Slot::DepthState, Class::Depth), pipeline.reference).ok_or_else(unknown)?;
+    let test = test(words(dxgi, pipeline, Slot::DepthState, Class::Depth), pipeline.reference, depths).ok_or_else(unknown)?;
     let raster = words(dxgi, pipeline, Slot::Raster, Class::Raster).unwrap_or(&[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
     let at = |at: usize| word(raster, at);
-    if at(0) != 3 || at(3) != 0 || at(5) != 0 || at(8) != 0 || at(9) != 0 {
+    // 標本が一つの描く先では、多重標本の印 (語 8) は線の描き方だけを変える。傾きの偏りの -0.0 は 0 と同じ。
+    if at(0) != 3 || at(3) != 0 || at(5) & !SIGN != 0 || at(9) != 0 {
         return Err(unknown());
     }
     let counter = at(2) != 0;
