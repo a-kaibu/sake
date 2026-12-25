@@ -593,6 +593,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipfile"
+about = "ファイルから絵を読む関数の、状態・最後のエラー・開いている間の共有の条件・読んだ絵の値を測るゲスト (`guest/gdipfile.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true

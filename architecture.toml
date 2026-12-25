@@ -515,7 +515,18 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-user32-core]
+about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -729,9 +740,20 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-mem", "sake-process"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-process"]
 unsafe = false
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-linux-core]
+about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
