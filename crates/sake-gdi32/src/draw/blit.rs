@@ -585,10 +585,8 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
-    if job.mode == HALFTONE && job.code != SRCCOPY {
-        return paint_scaled(ctx, &ScaledBlit { mode: COLORONCOLOR, ..*job });
-    }
-    if job.mode == HALFTONE {
+    // SRCCOPY でない ROP の HALFTONE は、中央の画素を一つ選ぶ (1 画素の伸縮の特例も無い)。
+    if job.mode == HALFTONE && job.code == SRCCOPY {
         // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
         let pixels = halftoned(job)?;
         let painted = ScaledBlit { pixels: &pixels, sw: job.dw, sh: job.dh, mode: COLORONCOLOR, ..*job };

@@ -616,6 +616,10 @@ name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに測るゲスト (`guest/halfstretch.c`)。"
 
 [[guest]]
+name = "halfbig"
+about = "一時的な測定 (`guest/halfbig.c`)。"
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true
