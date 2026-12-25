@@ -10,7 +10,7 @@ use super::verify::Verified;
 use super::{Body, DESCRIPTOR_UNFLAGGED, Descriptor, Parameter, Range, Root, Sampler, Version};
 
 /// 部分の名前。
-pub(in crate::d3d12) const TAG: [u8; 4] = *b"RTS0";
+pub const TAG: [u8; 4] = *b"RTS0";
 /// 頭の語の数。
 const HEADER_WORDS: u32 = 6;
 /// 頭の大きさ。
@@ -35,7 +35,8 @@ const UNCHECKED: u8 = 2;
 /// - 後: 版 1.0 は記述子と範囲の旗を、1.1 まではサンプラーの旗を書かない。範囲の旗は位置の前 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 検査を通った記述はどれでも
-pub(in crate::d3d12) fn encode(root: &Verified, version: Version) -> Option<Vec<u8>> {
+#[must_use]
+pub fn encode(root: &Verified, version: Version) -> Option<Vec<u8>> {
     let root = root.root();
     let count = u32::try_from(root.parameters.len()).ok()?;
     let samplers = u32::try_from(root.samplers.len()).ok()?;
@@ -108,7 +109,7 @@ fn body_words(body: &Body, version: Version, at: u32, out: &mut Vec<u32>) -> Opt
 
 /// 塊を読めない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Unread {
+pub enum Unread {
     /// 入口が拒む。
     Refused,
     /// 並びが部分の外にあり、Windows は確かめずに読んで落ちる。
@@ -147,7 +148,7 @@ impl Window<'_> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
     fn word(&self, at: u32) -> Result<u32, Unread> {
-        let start = sake::guest::host_len(self.base.wrapping_add(at));
+        let start = sake_num::host_len(self.base.wrapping_add(at));
         let bytes = self.container.get(start..).and_then(<[u8]>::first_chunk).ok_or(Unread::Outside)?;
         Ok(u32::from_le_bytes(*bytes))
     }
@@ -198,7 +199,7 @@ impl Window<'_> {
 /// - 後: 塊の版と記述。根の旗の 31 番のビットは落とす。値の検査はしない。版 1.0 の範囲と記述子には 1.1 の意味の旗を付ける @test(sake::guests d3d12back::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 塊はどの値でも (拒むのが仕事)
-pub(in crate::d3d12) fn decode(container: &[u8], data: u32) -> Result<(Version, Root<Body>), Unread> {
+pub fn decode(container: &[u8], data: u32) -> Result<(Version, Root<Body>), Unread> {
     let window = part(container, data).ok_or(Unread::Refused)?;
     if window.size < HEADER_LEN {
         return Err(Unread::Refused);

@@ -3,7 +3,8 @@
 //! 格子の各行の文字列を読み、ゲストと同じ形 (返り値と、'x' で埋めた 300 単位のバッファの書き換え) に規則の答えを書いて、
 //! 行の全ての欄と比べる。
 
-use super::{Buffer, Form};
+use super::form;
+use sake_shlwapi_core::path::{self, Buffer, Form};
 use sake::run::CodePage;
 
 /// ゲストのバッファの単位の数。
@@ -97,55 +98,55 @@ fn row(form: Form, text: &[u16]) -> Vec<(&'static str, String)> {
     let flag = |b: bool| u8::from(b).to_string();
     let mut fields = Vec::new();
     let mut b = fresh();
-    let r = super::remove_file_spec(form, text, &mut b);
+    let r = path::remove_file_spec(form, text, &mut b);
     fields.push(("rfs", format!("{},{}", flag(r), render(form, text, &b))));
-    fields.push(("ffn", super::find_file_name(form, text).to_string()));
-    fields.push(("fe", super::find_extension(form, text).to_string()));
+    fields.push(("ffn", path::find_file_name(form, text).to_string()));
+    fields.push(("fe", path::find_extension(form, text).to_string()));
     let mut b = fresh();
-    let p = super::remove_backslash(form, text, &mut b);
+    let p = path::remove_backslash(form, text, &mut b);
     fields.push(("rb", format!("{p},{}", render(form, text, &b))));
     let mut b = fresh();
-    let p = super::add_backslash(form, text, &mut b);
+    let p = path::add_backslash(form, text, &mut b);
     fields.push(("ab", format!("{},{}", place(p), render(form, text, &b))));
     let mut b = fresh();
-    super::strip_path(form, text, &mut b);
+    path::strip_path(form, text, &mut b);
     fields.push(("sp", render(form, text, &b)));
-    fields.push(("ir", flag(super::is_relative(text))));
-    fields.push(("iu", flag(super::is_unc(form, text))));
-    fields.push(("irt", flag(super::is_root(form, text))));
+    fields.push(("ir", flag(path::is_relative(text))));
+    fields.push(("iu", flag(path::is_unc(form, text))));
+    fields.push(("irt", flag(path::is_root(form, text))));
     let mut b = fresh();
-    let r = super::strip_to_root(form, text, &mut b);
+    let r = path::strip_to_root(form, text, &mut b);
     fields.push(("str", format!("{},{}", flag(r), render(form, text, &b))));
-    fields.push(("sr", place(super::skip_root(form, text))));
-    fields.push(("fnc", place(super::find_next_component(form, text))));
-    fields.push(("dn", super::drive_number(form, text).to_string()));
+    fields.push(("sr", place(path::skip_root(form, text))));
+    fields.push(("fnc", place(path::find_next_component(form, text))));
+    fields.push(("dn", path::drive_number(form, text).to_string()));
     let mut b = fresh();
-    super::remove_extension(form, text, &mut b);
+    path::remove_extension(form, text, &mut b);
     fields.push(("rx", render(form, text, &b)));
     let mut b = fresh();
-    let r = super::unquote_spaces(text, &mut b);
+    let r = path::unquote_spaces(text, &mut b);
     fields.push(("uq", format!("{},{}", flag(r), render(form, text, &b))));
     let mut b = fresh();
-    super::remove_blanks(text, &mut b);
+    path::remove_blanks(text, &mut b);
     fields.push(("rbl", render(form, text, &b)));
-    fields.push(("ifs", flag(super::is_file_spec(form, text))));
+    fields.push(("ifs", flag(path::is_file_spec(form, text))));
     let mut b = fresh();
-    super::remove_args(form, text, &mut b);
+    path::remove_args(form, text, &mut b);
     fields.push(("ra", render(form, text, &b)));
-    fields.push(("ga", super::get_args(form, text).to_string()));
-    fields.push(("ius", flag(super::is_unc_server(form, text))));
-    fields.push(("iuss", flag(super::is_unc_server_share(form, text))));
+    fields.push(("ga", path::get_args(form, text).to_string()));
+    fields.push(("ius", flag(path::is_unc_server(form, text))));
+    fields.push(("iuss", flag(path::is_unc_server_share(form, text))));
     let mut b = fresh();
-    let r = super::quote_spaces(form, text, &mut b);
+    let r = path::quote_spaces(form, text, &mut b);
     fields.push(("qs", format!("{},{}", flag(r), render(form, text, &b))));
     let mut b = fresh();
-    let r = super::add_extension(form, text, &DOT_EXE, &mut b);
+    let r = path::add_extension(form, text, &DOT_EXE, &mut b);
     fields.push(("ae", format!("{},{}", flag(r), render(form, text, &b))));
     let mut b = fresh();
-    let r = super::add_extension(form, text, &DOT_T, &mut b);
+    let r = path::add_extension(form, text, &DOT_T, &mut b);
     fields.push(("aet", format!("{},{}", flag(r), render(form, text, &b))));
     let mut b = fresh();
-    let r = super::rename_extension(form, text, &DOT_T, &mut b);
+    let r = path::rename_extension(form, text, &DOT_T, &mut b);
     fields.push(("re", format!("{},{}", flag(r), render(form, text, &b))));
     fields
 }
@@ -179,9 +180,9 @@ fn mismatches(form: Form, golden: &[u8]) -> (usize, Vec<String>) {
 #[test]
 fn the_rules_match_the_windows_grids() {
     let grids: [(Form, &[u8]); 3] = [
-        (Form::Ansi(CodePage::Western), include_bytes!("../../../../../guest/pathgrid.golden")),
+        (form(CodePage::Western), include_bytes!("../../../../../guest/pathgrid.golden")),
         (Form::Wide, include_bytes!("../../../../../guest/pathgridw.golden")),
-        (Form::Ansi(CodePage::Japanese), include_bytes!("../../../../../guest/pathgrid.ja-golden")),
+        (form(CodePage::Japanese), include_bytes!("../../../../../guest/pathgrid.ja-golden")),
     ];
     let mut report = Vec::new();
     for (form, golden) in grids {
@@ -197,7 +198,7 @@ fn the_rules_match_the_windows_grids() {
 /// 格子の字の書き方は一対一 (ASCII の `L` と先頭の字の印、`%` の 16 進が紛れない): 全ての単位を書いて戻すと同じ単位。
 #[test]
 fn the_guest_spelling_is_one_to_one() {
-    for form in [Form::Wide, Form::Ansi(CodePage::Japanese)] {
+    for form in [Form::Wide, form(CodePage::Japanese)] {
         let last = match form {
             Form::Wide => u16::MAX,
             Form::Ansi(_) => 0xFF,

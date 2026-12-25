@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use sake_mpeg1::{Audio, Broken, Channels, Frame, Payload, Splitter, Ticks, Video, last_shown, sound_end};
 
-use sake::win::division::floor_div;
+use sake_raster::division::floor_div;
 
 /// 映像の、読まずに溜めておくバイト数。
 const PICTURES_AHEAD: usize = 0x4_0000;
@@ -29,7 +29,7 @@ const SECOND: i64 = 10_000_000;
 
 /// 流せない動画の理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Unplayable {
+pub enum Unplayable {
     /// 壊れている。
     Broken,
     /// システムヘッダにある映像か音が、中身に無い。
@@ -54,7 +54,7 @@ impl From<Broken> for Unplayable {
 
 /// 復号の進み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Progress<T> {
+pub enum Progress<T> {
     /// 続きが要る。
     Wants,
     /// 一つ出せた。
@@ -167,7 +167,7 @@ impl<D: Decoder> Track<D> {
 /// 100 ナノ秒を単位とする流れの時刻 (REFERENCE_TIME)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[save(transparent)]
-pub(super) struct Moment(pub(super) i64);
+pub struct Moment(pub i64);
 
 impl Moment {
     /// 90 kHz の時刻 `at` の、`origin` からの流れの時刻。
@@ -183,52 +183,53 @@ impl Moment {
 
 /// 映像の形。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Pictures {
-    /// 幅と高さ (画素)。
+pub struct Pictures {
+    /// 幅 (画素)。
     #[save(1)]
-    pub(super) width: u16,
+    pub width: u16,
+    /// 高さ (画素)。
     #[save(2)]
-    pub(super) height: u16,
+    pub height: u16,
     /// 並びの頭に書かれた、一秒のビット数。
     #[save(3)]
-    pub(super) bit_rate: u32,
+    pub bit_rate: u32,
     /// 最初の絵の組の頭の時刻の符号。
     #[save(4)]
-    pub(super) time_code: u32,
+    pub time_code: u32,
     /// 一枚の時間。
     #[save(5)]
-    pub(super) period: Moment,
+    pub period: Moment,
     /// 並びの頭のバイトの並び。
     #[save(6)]
-    pub(super) header: Vec<u8>,
+    pub header: Vec<u8>,
 }
 
 /// 音の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Sounds {
+pub struct Sounds {
     /// 標本の速さ (Hz)。
     #[save(1)]
-    pub(super) rate: u32,
+    pub rate: u32,
     /// 並びの数 (1 か 2)。
     #[save(2)]
-    pub(super) channels: u16,
+    pub channels: u16,
 }
 
 /// 頭と終わりの塊から分かること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Facts {
+pub struct Facts {
     /// 映像の形。無ければ `None`。
     #[save(1)]
-    pub(super) pictures: Option<Pictures>,
+    pub pictures: Option<Pictures>,
     /// 音の形。無ければ `None`。
     #[save(2)]
-    pub(super) sounds: Option<Sounds>,
+    pub sounds: Option<Sounds>,
     /// 長さを知るために読む、終わりの塊のバイト数。
     #[save(3)]
-    pub(super) tail: u32,
+    pub tail: u32,
     /// 全体の長さ。終わりの塊を渡すまでは 0。
     #[save(4)]
-    pub(super) length: Moment,
+    pub length: Moment,
     /// 流れの時刻 0 の、書かれた時刻。
     #[save(5)]
     origin: Ticks,
@@ -261,7 +262,7 @@ enum Stage {
 
 /// 一つの動画の復号。
 #[derive(Clone, Debug, Save)]
-pub(super) struct Stream {
+pub struct Stream {
     #[save(1)]
     stage: Stage,
     #[save(2)]
@@ -334,7 +335,7 @@ impl Stream {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
-    pub(super) fn feed(&mut self, data: &[u8]) -> Result<(), Unplayable> {
+    pub fn feed(&mut self, data: &[u8]) -> Result<(), Unplayable> {
         self.going.splitter.feed(data)?;
         self.hand_over()
     }
@@ -346,7 +347,7 @@ impl Stream {
     /// - 後: この後の復号は、足りなければ終わりと答える @test(a_stream_in_pieces_gives_every_picture_and_sample)
     /// - 変える: self
     /// - 失敗: 変えうる self — 終わりにした後で、最後の組を渡せない
-    pub(super) fn end(&mut self) -> Result<(), Unplayable> {
+    pub fn end(&mut self) -> Result<(), Unplayable> {
         self.going.ended = true;
         self.going.splitter.finish()?;
         self.hand_over()
@@ -389,7 +390,7 @@ impl Stream {
     ///
     /// # 契約
     /// - 後: 開いた全ての復号器に、決めた量より多く溜まっている @test(reading_goes_on_while_any_side_is_hungry)
-    pub(super) fn full(&self) -> bool {
+    pub fn full(&self) -> bool {
         enough(self.going.video.opened().map(Video::unread), self.going.audio.opened().map(Audio::unread))
     }
 
@@ -412,7 +413,7 @@ impl Stream {
     /// - 後: 復号できれば [`Stream::frame`] が次の絵になり、見せる時刻を返す。組に時刻の無い絵は、前の絵の一枚分の後 @test(times_are_the_measured_ones) @test(a_stream_in_pieces_gives_every_picture_and_sample)
     /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む
-    pub(super) fn picture(&mut self) -> Result<Progress<Moment>, Unplayable> {
+    pub fn picture(&mut self) -> Result<Progress<Moment>, Unplayable> {
         let facts = self.known()?;
         let (origin, period) = (facts.origin, facts.pictures.as_ref().map_or(Moment(0), |pictures| pictures.period));
         let flow = &mut self.going;
@@ -443,7 +444,8 @@ impl Stream {
     /// # 契約
     /// - 拒む: まだ一つも復号していなければ `None`
     /// - 後: [`Stream::picture`] が最後に復号した絵 @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    pub(super) fn frame(&self) -> Option<&Frame> {
+    #[must_use]
+    pub fn frame(&self) -> Option<&Frame> {
         self.going.shown.as_ref().map(|shown| &*shown.frame)
     }
 
@@ -457,7 +459,7 @@ impl Stream {
     ///
     /// 篩型で絞らない: 長さはどの値でも (多くて出せるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Progress<Vec<u8>>, Unplayable>)]
-    pub(super) fn sound(&mut self, most: usize) -> Result<Progress<Vec<u8>>, Unplayable> {
+    pub fn sound(&mut self, most: usize) -> Result<Progress<Vec<u8>>, Unplayable> {
         let origin = self.known()?.origin;
         let flow = &mut self.going;
         if let (Track::Open(audio), Some(start)) = (&flow.audio, flow.quiet.take()) {
@@ -518,7 +520,7 @@ impl Stream {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Unplayable>)]
-    pub(super) fn tail(&mut self, data: &[u8]) -> Result<(), Unplayable> {
+    pub fn tail(&mut self, data: &[u8]) -> Result<(), Unplayable> {
         let Stage::Examined(heads) = &mut self.stage else { return Err(Unplayable::Unexamined) };
         heads.tail.get_or_insert_with(|| self.going.splitter.resumed()).feed(data)?;
         Ok(())
@@ -531,7 +533,7 @@ impl Stream {
     /// - 後: 分かったことは残り、何も渡していない流れになる @test(a_stream_in_pieces_gives_every_picture_and_sample)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    pub(super) fn rewind(&mut self) -> Result<(), Unplayable> {
+    pub fn rewind(&mut self) -> Result<(), Unplayable> {
         if let Stage::Examined(_) = self.stage {
             self.stage = Stage::Known(self.facts()?.ok_or(Unplayable::Untimed)?);
         }
@@ -546,7 +548,7 @@ impl Stream {
     /// # 契約
     /// - 拒む: システムヘッダにあるものが無ければ [`Unplayable::Absent`]、時刻が無ければ [`Unplayable::Untimed`]、形が測っていないものなら [`Unplayable::Shape`]
     /// - 後: 続きを読まずに答えられれば分かったこと、他は `None` @test(facts_are_ready_when_both_headers_are) @test(the_length_is_the_measured_one)
-    pub(super) fn facts(&self) -> Result<Option<Facts>, Unplayable> {
+    pub fn facts(&self) -> Result<Option<Facts>, Unplayable> {
         let heads = match &self.stage {
             Stage::Known(facts) => return Ok(Some(facts.clone())),
             Stage::Examined(heads) => heads,
@@ -610,7 +612,8 @@ fn enough(pictures: Option<usize>, sounds: Option<usize>) -> bool {
 /// - 後: 四捨五入したビット数 @kani(quartz_movie_bit_rate) @test(bit_rates_are_the_measured_ones)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (範囲は答えで分ける)
-pub(super) fn bit_rate(bytes: u32, period: Moment) -> Option<u32> {
+#[must_use]
+pub fn bit_rate(bytes: u32, period: Moment) -> Option<u32> {
     let period = u64::try_from(period.0).ok().filter(|period| *period != 0)?;
     let bits = u64::from(bytes).checked_mul(80_000_000)?;
     u32::try_from(bits.checked_add(period / 2)?.checked_div(period)?).ok()

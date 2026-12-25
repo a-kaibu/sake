@@ -10,6 +10,8 @@ mod common;
 mod calls {
     use std::collections::{BTreeMap, VecDeque};
 
+    use proptest::prelude::*;
+
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
     use sake_core::host::StorageError;
     use sake_cpu::Flags;
@@ -664,5 +666,44 @@ mod calls {
             }
         }
         assert_eq!((compared, wrong), (26, Vec::new()));
+    }
+
+    /// 性質の試験で読ませる中身。
+    const TEXT: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        /// どこで分かれて届いても、どの長さで読んでも、途中で触れられない番地へ読んでも、読めた並びは送った中身で、終わりの後は 0。
+        #[test]
+        fn standard_input_survives_any_arrival(cuts in prop::collection::vec(0..TEXT.len(), 0..8), reads in prop::collection::vec((0_u64..20, prop::bool::weighted(0.2)), 0..40)) {
+            let mut ends = cuts;
+            ends.extend([0, TEXT.len()]);
+            ends.sort_unstable();
+            ends.dedup();
+            let parts: Vec<&[u8]> = ends.windows(2).filter_map(|pair| TEXT.get(pair[0]..pair[1])).collect();
+            let mut guest = Guest::new();
+            guest.input = Parts::new(&parts);
+            let (mut got, mut next) = (Vec::new(), parts.iter().copied());
+            let mut waiting: &[u8] = &[];
+            for (size, bad) in reads.into_iter().chain(std::iter::repeat_n((7, false), TEXT.len().saturating_add(2))) {
+                if size > 0 && waiting.is_empty() {
+                    waiting = next.next().unwrap_or_default();
+                }
+                let taken = waiting.len().min(usize::try_from(size).unwrap());
+                let answer = guest.call(3, &[0, if bad { 0x10 } else { OUT }, size]).unwrap();
+                if bad && taken > 0 {
+                    prop_assert_eq!(answer, Err(14));
+                    continue;
+                }
+                let (count, _) = answer.unwrap();
+                prop_assert_eq!(usize::try_from(count).unwrap(), taken);
+                let bytes = if taken == 0 { Vec::new() } else { guest.get(OUT, taken) };
+                got.extend(bytes);
+                waiting = waiting.get(taken..).unwrap_or_default();
+            }
+            prop_assert_eq!(got.as_slice(), TEXT);
+            prop_assert_eq!(guest.call(3, &[0, OUT, 1]), Ok(Ok((0, 0))));
+        }
     }
 }

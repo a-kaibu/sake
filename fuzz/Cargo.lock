@@ -422,9 +422,20 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-d3d12-core",
  "sake-d3dx9-core",
  "sake-float",
  "sake-hlsl",
+ "sake-save",
+ "sake-shader",
+]
+
+[[package]]
+name = "sake-d3d12-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
  "sake-save",
  "sake-shader",
 ]
@@ -650,6 +661,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
  "sake-vector",
 ]
 
@@ -881,8 +893,19 @@ dependencies = [
  "kome",
  "sake",
  "sake-mpeg1",
+ "sake-quartz-core",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-quartz-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-mpeg1",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -971,6 +994,9 @@ dependencies = [
 [[package]]
 name = "sake-shlwapi-core"
 version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
 
 [[package]]
 name = "sake-tablegen"

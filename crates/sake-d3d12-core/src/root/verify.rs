@@ -39,7 +39,7 @@ const ANISOTROPY_MOST: u32 = 16;
 
 /// 見える段 (D3D12_SHADER_VISIBILITY)。並びは番号の順で、重なりの相手を探す順でもある。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(in crate::d3d12) enum Stage {
+pub enum Stage {
     /// 全ての段。
     All,
     /// 頂点。
@@ -105,7 +105,7 @@ const END: u64 = 1 << 32;
 
 /// 誤りのある所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Place {
+pub enum Place {
     /// パラメーター。
     Parameter(u32),
     /// 表の中の範囲。
@@ -121,7 +121,7 @@ pub(in crate::d3d12) enum Place {
 
 /// 登録の範囲: 族と空間の中の、両端を含む区間。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) struct Binding {
+pub struct Binding {
     /// 族。
     pub(super) class: Class,
     /// 空間。
@@ -138,7 +138,7 @@ pub(in crate::d3d12) struct Binding {
 
 /// サンプラーの軸。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Axis {
+pub enum Axis {
     /// AddressU。
     U,
     /// AddressV。
@@ -149,7 +149,7 @@ pub(in crate::d3d12) enum Axis {
 
 /// 検査が知らせる誤り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Fault {
+pub enum Fault {
     /// 知らない根の旗 (旗の全体)。
     RootFlags(u32),
     /// 局所の署名の旗と他の旗。
@@ -220,7 +220,7 @@ pub(in crate::d3d12) enum Fault {
 
 /// 検査を通っても知らせること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Warning {
+pub enum Warning {
     /// 語の数が 0 の定数。
     NoConstants,
 }
@@ -232,7 +232,8 @@ impl Warning {
     /// - 後: Windows の文 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(in crate::d3d12) const fn text(self) -> &'static str {
+    #[must_use]
+    pub const fn text(self) -> &'static str {
         match self {
             Warning::NoConstants => "Root constants Num32BitValues should be > 0.\n",
         }
@@ -241,14 +242,15 @@ impl Warning {
 
 /// 検査を通った記述。[`verify`] だけが作る。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) struct Verified {
+pub struct Verified {
     root: Root<Body>,
     warning: Option<Warning>,
 }
 
 impl Verified {
     /// 記述。
-    pub(in crate::d3d12) const fn root(&self) -> &Root<Body> {
+    #[must_use]
+    pub const fn root(&self) -> &Root<Body> {
         &self.root
     }
 
@@ -259,7 +261,8 @@ impl Verified {
     /// - 後: 検査が残した知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 欄を写すだけ
-    pub(in crate::d3d12) const fn warning(&self) -> Option<Warning> {
+    #[must_use]
+    pub const fn warning(&self) -> Option<Warning> {
         self.warning
     }
 }
@@ -271,7 +274,7 @@ impl Verified {
 /// - 後: 検査を通った記述と、語の数が 0 の定数の知らせ @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 記述はどの値でも (拒むのが仕事)
-pub(in crate::d3d12) fn verify(root: Root<Asked>) -> Result<Verified, Fault> {
+pub fn verify(root: Root<Asked>) -> Result<Verified, Fault> {
     let local = root_flags(root.flags)?;
     let mut bound = Vec::new();
     let mut warning = None;

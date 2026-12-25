@@ -12,7 +12,8 @@ impl Fault {
     /// - 後: Windows の直列化の入口が塊に入れる文 @test(sake::guests d3d12root::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 誤りはどの値でも (文に写すだけ)
-    pub(in crate::d3d12) fn text(&self) -> String {
+    #[must_use]
+    pub fn text(&self) -> String {
         match *self {
             Fault::RootFlags(flags) => format!("Unsupported bit-flag set (root signature flags {flags:x}).\n"),
             Fault::LocalCombined(flags) => {

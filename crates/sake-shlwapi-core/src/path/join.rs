@@ -14,7 +14,7 @@ const LONGEST_PART: usize = 256;
 
 /// 道筋の部分の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::path) enum Part {
+pub enum Part {
     /// `.`。
     Here,
     /// `..`。
@@ -29,7 +29,8 @@ pub(in crate::path) enum Part {
 /// - 後: `.` は `Here`、`..` は `Up`、他は `Name` @kani(path_part_bounds)
 ///
 /// 篩型で絞らない: 部分はどの長さでも (比べるだけ)
-pub(in crate::path) const fn part_of(part: &[u16]) -> Part {
+#[must_use]
+pub const fn part_of(part: &[u16]) -> Part {
     match part {
         [DOT] => Part::Here,
         [DOT, DOT] => Part::Up,
@@ -43,7 +44,8 @@ pub(in crate::path) const fn part_of(part: &[u16]) -> Part {
 /// - 後: `from` から [`step`] で歩いた頭のうち `\` の初めのもの、無ければ長さ @kani(path_part_bounds)
 ///
 /// 篩型で絞らない: 位置はどの値でも (歩くだけ)
-pub(in crate::path) fn part_end(form: Form, s: &[u16], from: usize) -> usize {
+#[must_use]
+pub fn part_end(form: Form, s: &[u16], from: usize) -> usize {
     let mut place = from;
     while place < s.len() && at(s, place) != BACKSLASH {
         place = step(form.walk(), s, place);
@@ -67,7 +69,8 @@ fn written(buffer: &Buffer, n: usize) -> &[u16] {
 /// - 後: どれかの形なら真 @kani(path_bare_root_forms) @test(sake::guests pathpfxw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
-pub(in crate::path) fn bare_root(form: Form, s: &[u16]) -> bool {
+#[must_use]
+pub fn bare_root(form: Form, s: &[u16]) -> bool {
     match s {
         [BACKSLASH] | [BACKSLASH, BACKSLASH] => true,
         [_, COLON, BACKSLASH] => root_drive_at(form, s),
@@ -81,7 +84,8 @@ pub(in crate::path) fn bare_root(form: Form, s: &[u16]) -> bool {
 /// - 後: 終わりの字の頭が `\` ならそれを外す。`up` ならさらに最後の `\` の前まで (無ければ 0) @kani(path_step_back_bounds)
 ///
 /// 篩型で絞らない: 長さはどの値でも (書いた分に限る)
-pub(in crate::path) fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
+#[must_use]
+pub fn step_back(form: Form, buffer: &Buffer, n: usize, up: bool) -> usize {
     let last = |n: usize| heads_of(form.walk(), written(buffer, n), 0, n, BACKSLASH).0;
     let kept = match last(n) {
         Some(slash) if slash.saturating_add(1) == n => slash,
@@ -121,7 +125,8 @@ fn plain(form: Form, path: &[u16]) -> Vec<u16> {
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 #[flux_rs::spec(fn(Form, &[u16], &mut Buffer) -> bool)]
-pub(crate) fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
+#[must_use]
+pub fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
     let path = plain(form, path);
     let mut n = 0usize;
     let mut i = 0usize;
@@ -194,7 +199,8 @@ pub(crate) fn canonicalize(form: Form, path: &[u16], out: &mut Buffer) -> bool {
 /// - 後: `left` の最後の字が `\` ならそのまま、他は `\` を足して `right` を続ける @kani(path_combine_joins)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
-pub(in crate::path) fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u16> {
+#[must_use]
+pub fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u16> {
     let mut whole = left.to_vec();
     let closed = head_before(form.walk(), left, left.len()).is_some_and(|last| at(left, last) == BACKSLASH);
     if !closed {
@@ -210,7 +216,8 @@ pub(in crate::path) fn joined(form: Form, left: &[u16], right: &[u16]) -> Vec<u1
 /// - 後: `\` と根のドライブの文字の `X:` で始まらなければ真 @kani(path_combine_joins) @test(sake::guests pathpfxw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (比べるだけ)
-pub(in crate::path) fn below(form: Form, s: &[u16]) -> bool {
+#[must_use]
+pub fn below(form: Form, s: &[u16]) -> bool {
     !(at(s, 0) == BACKSLASH || root_drive_at(form, s))
 }
 
@@ -224,7 +231,8 @@ pub(in crate::path) fn below(form: Form, s: &[u16]) -> bool {
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
-pub(crate) fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> bool {
+#[must_use]
+pub fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer) -> bool {
     let whole = if right.is_empty() {
         left.to_vec()
     } else if left.is_empty() {
@@ -251,7 +259,8 @@ pub(crate) fn combine(form: Form, left: &[u16], right: &[u16], out: &mut Buffer)
 /// - 後: UNC (W は `\\?\` で始まる名前も) はそのまま、他は初めの `\` を全て外したもの @kani(path_append_names) @test(sake::guests pathjoin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (先頭を外すだけ)
-pub(in crate::path) fn appended(form: Form, more: &[u16]) -> &[u16] {
+#[must_use]
+pub fn appended(form: Form, more: &[u16]) -> &[u16] {
     if is_unc(form, more) || (form.prefixes() && starts(more, b"\\\\?\\", false)) {
         return more;
     }
@@ -268,6 +277,7 @@ pub(in crate::path) fn appended(form: Form, more: &[u16]) -> &[u16] {
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(Form, &[u16], &[u16], &mut Buffer) -> bool)]
-pub(crate) fn append(form: Form, left: &[u16], more: &[u16], out: &mut Buffer) -> bool {
+#[must_use]
+pub fn append(form: Form, left: &[u16], more: &[u16], out: &mut Buffer) -> bool {
     combine(form, left, appended(form, more), out)
 }

@@ -10,7 +10,7 @@ use crate::text::kinds::Kind;
 /// 字の、割り付けでの役。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Role {
+pub enum Role {
     /// 行の幅に数える字と、その折り返しの種類。
     Ink(Kind),
     /// 空白。行の終わりでは幅に数えない。
@@ -29,40 +29,40 @@ pub(super) enum Role {
 
 /// 割り付ける一字。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Letter {
+pub struct Letter {
     /// 役。
-    pub(super) role: Role,
+    pub role: Role,
     /// 送り幅。役が [`Role::Ink`]・[`Role::Space`]・[`Role::Held`] の他なら 0。
-    pub(super) advance: i64,
+    pub advance: i64,
     /// 字の間を広げない送り幅。
-    pub(super) untracked: i64,
+    pub untracked: i64,
     /// 道の区切り (`\`) か。
-    pub(super) separator: bool,
+    pub separator: bool,
 }
 
 /// 削った所に置く点。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Dots {
+pub struct Dots {
     /// 点を作る字の数 (`…` があれば 1、無ければ `.` の 3)。
-    pub(super) pieces: usize,
+    pub pieces: usize,
     /// 字の間を広げない幅。
-    pub(super) plain: i64,
+    pub plain: i64,
     /// 字の間を広げた幅。
-    pub(super) tracked: i64,
+    pub tracked: i64,
 }
 
 /// タブの位置。
 #[derive(Clone, Debug, Default)]
-pub(super) struct Tabs {
+pub struct Tabs {
     /// 行の始まりからの位置 (前から順)。
-    pub(super) stops: Vec<i64>,
+    pub stops: Vec<i64>,
     /// 最後の間隔。その位置より後ろのタブは、この倍数に進む。0 以上。
-    pub(super) last: i64,
+    pub last: i64,
 }
 
 /// 削り方 (`StringTrimming`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Trimming {
+pub enum Trimming {
     /// 削らない。
     None,
     /// 字ごと。
@@ -79,52 +79,52 @@ pub(super) enum Trimming {
 
 /// 割り付けの頼み。
 #[derive(Clone, Debug)]
-pub(super) struct Asked {
+pub struct Asked {
     /// 行の幅の上限。
-    pub(super) limit: Option<i64>,
+    pub limit: Option<i64>,
     /// 上限で折り返すか。
-    pub(super) wraps: bool,
+    pub wraps: bool,
     /// 入る行の数。限らなければ `None`。
-    pub(super) rows: Option<usize>,
+    pub rows: Option<usize>,
     /// 削り方。
-    pub(super) trimming: Trimming,
+    pub trimming: Trimming,
     /// 行の終わりの空白と改行も幅に数えるか。
-    pub(super) trailing: bool,
+    pub trailing: bool,
     /// 改行の幅。
-    pub(super) newline: i64,
+    pub newline: i64,
     /// 点。
-    pub(super) dots: Dots,
+    pub dots: Dots,
     /// タブの位置。
-    pub(super) tabs: Tabs,
+    pub tabs: Tabs,
 }
 
 /// 割り付けた答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Fit {
+pub struct Fit {
     /// 最も広い行の幅。
-    pub(super) width: i64,
+    pub width: i64,
     /// 入った字の数。
-    pub(super) letters: usize,
+    pub letters: usize,
     /// 入った行の数。
-    pub(super) lines: usize,
+    pub lines: usize,
 }
 
 /// 入った一行。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Shown {
+pub struct Shown {
     /// 始めの字の、文章の中の番号。
-    pub(super) start: usize,
+    pub start: usize,
     /// 終わりの次の字の、文章の中の番号。
-    pub(super) end: usize,
+    pub end: usize,
     /// 幅。
-    pub(super) width: i64,
+    pub width: i64,
     /// 削った所に点を置くか。
-    pub(super) dotted: bool,
+    pub dotted: bool,
 }
 
 /// 測っていない組み合わせ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Untold {
+pub enum Untold {
     /// 折り返すか削る段落の、タブかアクセス キーの印。
     Marked,
     /// 行の終わりの空白も数える、削った行。
@@ -182,7 +182,8 @@ impl Tabs {
     /// - 後: `at` より後ろの初めの位置。位置が尽きれば、最後の間隔の倍数。最後の間隔が 0 なら 1 だけ後ろ @kani(gdiplus_text_tabs) @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    pub(super) fn after(&self, at: i64) -> i64 {
+    #[must_use]
+    pub fn after(&self, at: i64) -> i64 {
         if let Some(stop) = self.stops.iter().find(|stop| at < **stop) {
             return *stop;
         }
@@ -198,7 +199,8 @@ impl Tabs {
     /// - 後: タブは [`Tabs::after`]、他は送り幅だけ後ろ @test(sake::guests gdiplay::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    pub(super) fn step(&self, x: i64, letter: &Letter) -> i64 {
+    #[must_use]
+    pub fn step(&self, x: i64, letter: &Letter) -> i64 {
         if letter.role == Role::Tab { self.after(x) } else { x.saturating_add(letter.advance) }
     }
 }
@@ -531,7 +533,7 @@ fn paragraphs<'a>(letters: &'a [Letter], asked: &'a Asked) -> Vec<Paragraph<'a>>
 /// - 後: 入った行の数と字の数と最も広い行の幅、入った行の並び @test(every_short_text_is_laid_out) @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも
-pub(super) fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), Untold> {
+pub fn arrange(letters: &[Letter], asked: &Asked) -> Result<(Fit, Vec<Shown>), Untold> {
     let least = match asked.trimming {
         Trimming::None | Trimming::Character | Trimming::Word => None,
         Trimming::EllipsisCharacter | Trimming::EllipsisWord => Some(asked.dots.plain.saturating_mul(2)),

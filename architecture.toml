@@ -187,7 +187,18 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3d12-core]
+about = "Direct3D 12 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-shader"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -385,7 +396,7 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-vector"]
+dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -736,7 +747,18 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
-dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-quartz-core]
+about = "DirectShow の MPEG の流れの純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-mpeg1", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -840,7 +862,7 @@ process_globals = []
 
 [component.sake-shlwapi-core]
 about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = []
+dependencies = ["flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

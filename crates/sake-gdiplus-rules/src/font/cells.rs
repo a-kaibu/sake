@@ -8,36 +8,36 @@ use sake_vector::real::Real;
 
 /// 書体の表の、寸法を決める値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Measured {
+pub struct Measured {
     /// head の unitsPerEm。
-    pub(super) em: u16,
+    pub em: u16,
     /// OS/2 の fsSelection。
-    pub(super) selection: u16,
+    pub selection: u16,
     /// OS/2 の usWinAscent。
-    pub(super) win_ascent: u16,
+    pub win_ascent: u16,
     /// OS/2 の usWinDescent。
-    pub(super) win_descent: u16,
+    pub win_descent: u16,
     /// OS/2 の sTypoAscender・sTypoDescender・sTypoLineGap。
-    pub(super) typo: [i16; 3],
+    pub typo: [i16; 3],
     /// hhea の ascender・descender・lineGap。
-    pub(super) mac: [i16; 3],
+    pub mac: [i16; 3],
 }
 
 /// 書体の寸法 (em の単位)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Cells {
+pub struct Cells {
     /// em。0 でない。
     #[save(1)]
-    pub(crate) em: u16,
+    pub em: u16,
     /// 上の高さ。
     #[save(2)]
-    pub(crate) ascent: u16,
+    pub ascent: u16,
     /// 下の深さ。
     #[save(3)]
-    pub(crate) descent: u16,
+    pub descent: u16,
     /// 行の高さ。
     #[save(4)]
-    pub(crate) line: u16,
+    pub line: u16,
 }
 
 /// fsSelection の USE_TYPO_METRICS。
@@ -75,7 +75,8 @@ impl Cells {
     ///   hhea の行がそれより高ければ 32767 まで広げた行。どれも 65536 で割った余り @test(sake::guests gdipfam::the_default_host_matches_windows) @kani(gdiplus_font_cells)
     ///
     /// 篩型で絞らない: 書体の値はどの値でも
-    pub(super) fn of(measured: Measured) -> Option<Cells> {
+    #[must_use]
+    pub fn of(measured: Measured) -> Option<Cells> {
         let Measured { em, selection, win_ascent, win_descent, typo: [typo_ascent, typo_descent, typo_gap], mac: [mac_ascent, mac_descent, mac_gap] } = measured;
         if em == 0 {
             return None;
@@ -99,7 +100,8 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: `size` に行の高さを掛けてから em で割った数 @test(sake::guests gdipfont::the_default_host_matches_windows)
-    pub(super) fn height(self, size: Real) -> Real {
+    #[must_use]
+    pub fn height(self, size: Real) -> Real {
         size * Real::from_int(i32::from(self.line)) / Real::from_int(i32::from(self.em))
     }
 }
