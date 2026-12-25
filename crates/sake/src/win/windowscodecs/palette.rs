@@ -13,7 +13,7 @@ use super::source;
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::args::{Bool32, ComObject, DataLength, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};

@@ -8,9 +8,10 @@ repository.workspace = true
 description = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす"
 publish = false
 
-# 依存は architecture.toml の表 (sake、sake-host-fake、sake-jit、sake-wasmi) だけ。
+# 依存は architecture.toml の表だけ。
 [dependencies]
 sake.workspace = true
+sake-windows.workspace = true
 sake-host-fake.workspace = true
 sake-jit.workspace = true
 sake-wasmi.workspace = true

@@ -168,7 +168,7 @@ impl Windows {
 mod tests {
     use super::{IN_GUEST, USERLAND, in_guest};
     use crate::pe::Symbol;
-    use crate::leaves::SHELF;
+    use crate::win::leaf::Shelf;
 
     /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
     /// 食い違わない)。
@@ -179,7 +179,8 @@ mod tests {
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
             assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));
-            assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
+            assert!(!Shelf::BASE.tables(dll).is_empty(), "{dll:?} は本体の DLL でない");
+            assert!(Shelf::BASE.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }
 }

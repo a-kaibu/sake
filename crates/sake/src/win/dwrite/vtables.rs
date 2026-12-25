@@ -11,7 +11,7 @@ use super::mapchars::get_system_font_fallback;
 use super::params::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use super::text::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_trimming, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_trimming, set_vertical_glyph_orientation, set_word_wrapping};
 use super::textlayout::{create_gdi_compatible_text_layout, create_text_layout};
-use crate::win::api::{Api, Dll, api};
+use crate::win::api::{Dll, api};
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDWriteFactory から IDWriteFactory7。

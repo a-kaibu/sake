@@ -1,0 +1,109 @@
+//! 実行に入れる葉の DLL ([`sake::win::leaf`]) の一覧と、その状態。
+//!
+//! 葉の DLL を足すときは、`win/dlls.rs` の `leaf` に名前を、ここに状態と表を足す。状態は、プロセスごとに持つもの (`own`) か、全てのプロセスで一つのもの
+//! (`shared`) のどちらかに書く。
+
+use core::any::Any;
+use std::collections::BTreeMap;
+
+use kome::ProcessId;
+
+use sake::win::api::Dll;
+use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
+
+/// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の葉の DLL の状態で動く DLL。
+macro_rules! leaves {
+    (
+        own { $($own:ident = $own_at:ident: $($own_in:ident)::+;)* }
+        borrowing { $($other:ident = $($other_in:ident)::+;)* }
+    ) => {
+        /// プロセスごとに持つ状態。
+        #[derive(Debug, Default)]
+        struct Own {
+            $($own_at: $($own_in)::+::State,)*
+        }
+
+        /// 全ての葉の DLL の状態。
+        #[derive(Debug, Default)]
+        pub struct All {
+            own: BTreeMap<ProcessId, Own>,
+        }
+
+        impl Leaves for All {
+            const ALL: &'static [&'static Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+            const BUILD: &'static str = crate::trace::BUILD;
+        }
+
+        impl Lender for All {
+            fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
+                match dll {
+                    $(Dll::$own => Some(&mut self.own.entry(process).or_default().$own_at),)*
+                    _ => None,
+                }
+            }
+
+            fn lend_two(&mut self, process: ProcessId, (first, second): (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
+                let own = self.own.entry(process).or_default();
+                let (mut one, mut two): (Option<&mut dyn Any>, Option<&mut dyn Any>) = (None, None);
+                $(if first == Dll::$own {
+                    one = Some(&mut own.$own_at);
+                } else if second == Dll::$own {
+                    two = Some(&mut own.$own_at);
+                })*
+                one.zip(two)
+            }
+
+            fn forget(&mut self, process: ProcessId) {
+                self.own.remove(&process);
+            }
+        }
+    };
+}
+
+leaves! {
+    own {
+        Gdiplus = gdiplus: sake_gdiplus;
+        Appcore = appcore: sake::win::appcore;
+        Avrt = avrt: sake::win::avrt;
+        Combase = combase: sake::win::combase;
+        Comdlg32 = comdlg32: sake::win::comdlg32;
+        Crypt32 = crypt32: sake::win::crypt32;
+        D2d1 = d2d1: sake::win::d2d1;
+        D3d12 = d3d12: sake::win::d3d12;
+        D3d8 = d3d8: sake::win::d3d8;
+        D3d9 = d3d9: sake::win::d3d9;
+        D3dcompiler = d3dcompiler: sake::win::d3dcompiler;
+        D3dx9 = d3dx9: sake::win::d3dx9;
+        Ddraw = ddraw: sake::win::ddraw;
+        Dinput8 = dinput8: sake::win::dinput8;
+        Dnsapi = dnsapi: sake::win::dnsapi;
+        Dwrite = dwrite: sake::win::dwrite;
+        Dxgi = dxgi: sake::win::dxgi;
+        Hid = hid: sake::win::hid;
+        Imagehlp = imagehlp: sake::win::imagehlp;
+        Mpr = mpr: sake::win::mpr;
+        Msdmo = msdmo: sake::win::msdmo;
+        Msimg32 = msimg32: sake::win::msimg32;
+        Msvfw32 = msvfw32: sake::win::msvfw32;
+        Psapi = psapi: sake::win::psapi;
+        Rpcrt4 = rpcrt4: sake::win::rpcrt4;
+        Sfc = sfc: sake::win::sfc;
+        Shcore = shcore: sake::win::shcore;
+        Usp10 = usp10: sake::win::usp10;
+        Uxtheme = uxtheme: sake::win::uxtheme;
+        Winhttp = winhttp: sake::win::winhttp;
+        X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
+        Xinput1_4 = xinput1_4: sake::win::xinput1_4;
+    }
+    borrowing {
+        D3d11 = sake::win::d3d11;
+        Dinput = sake::win::dinput;
+        Xaudio2_8 = sake::win::xaudio2_8;
+        Xaudio2_9 = sake::win::xaudio2_9;
+        Xinput1_3 = sake::win::xinput1_3;
+        Xinput9_1_0 = sake::win::xinput9_1_0;
+    }
+}
+
+/// 全ての葉の DLL の一覧。
+pub const SHELF: Shelf = Shelf::of::<All>();

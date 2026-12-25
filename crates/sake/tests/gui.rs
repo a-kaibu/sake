@@ -28,7 +28,7 @@ mod gui {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Sound, SoundFormat, SoundSample};
     use sake::run::{CodePage, Options, Reference, Speakers};
-    use sake::trace::{self, text};
+    use sake::trace::text;
     use sake::win::gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
 
@@ -102,10 +102,10 @@ mod gui {
             for (millis, event) in events {
                 host.add_input(Instant::from_nanos(millis.saturating_mul(1_000_000)), event);
             }
-            let (outcome, recorded, _) = trace::record(host, &mut Reference, GUI, without_speakers());
+            let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, GUI, without_speakers());
             let parsed = text::parse(&text::write(&recorded)).unwrap();
             prop_assert_eq!(&parsed, &recorded);
-            let replayed = trace::replay(&parsed, &mut Reference, GUI, parsed.header.options().unwrap()).unwrap();
+            let replayed = sake_windows::trace::replay(&parsed, &mut Reference, GUI, parsed.header.options().unwrap()).unwrap();
             prop_assert_eq!(replayed.end, outcome.end);
             prop_assert_eq!(replayed.steps, outcome.steps);
         }

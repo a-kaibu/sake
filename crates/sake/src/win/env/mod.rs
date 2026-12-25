@@ -5,7 +5,7 @@
 //! だけで触れる。実体の表と領域を別々に書き換えて速い経路の表とずれる誤りは、この module の外では
 //! 書けない。
 
-pub(crate) mod abi;
+pub mod abi;
 
 use std::collections::BTreeMap;
 

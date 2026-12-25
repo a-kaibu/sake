@@ -4,7 +4,7 @@
 //! 字母・複雑な文脈の文字・ヘブライ文字・表に無い文字は AL、小書きの仮名は NS、ハングルの音節と絵文字の基底は ID、絵文字の修飾と異体字の
 //! 結合は CM、ZWJ は GL。
 
-use crate::emit::table;
+use sake_tablegen::table;
 use crate::ucd;
 
 /// LineBreak.txt の分類の名前と、まとめた分類の列挙子。

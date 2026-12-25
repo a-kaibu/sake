@@ -22,7 +22,7 @@
 
 use crate::indexed::hex;
 use std::collections::BTreeMap;
-use crate::emit::table;
+use sake_tablegen::table;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 const MARK: u32 = 1234;

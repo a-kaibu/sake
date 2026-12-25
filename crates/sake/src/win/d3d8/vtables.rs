@@ -27,7 +27,7 @@ use super::surface::{create_depth_stencil_surface, create_image_surface, create_
 use super::targets::{begin_scene, end_scene, get_depth_stencil_surface, get_render_target, set_render_target};
 use super::texture::{add_dirty_cube, add_dirty_rect, create_cube_texture, create_texture, create_volume_texture, get_cube_map_surface, get_level_count, get_level_desc, get_lod, get_surface_level, lock_cube, lock_texture, set_lod, unlock_cube, unlock_texture};
 use super::update::update_texture;
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirect3D8。

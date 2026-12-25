@@ -467,7 +467,7 @@ pub(in crate::win) fn issue<D: DllState>(ctx: &mut Ctx<'_, '_, D>, outgoing: Out
 
 /// ファイル全体の読み込みを始めた結果 ([`read_whole`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Started {
+pub enum Started {
     /// ファイルが無い。
     Missing,
     /// 空のファイル (開いて閉じた)。
@@ -478,7 +478,7 @@ pub(in crate::win) enum Started {
 
 /// ファイル全体の読み込みを始められない理由。Windows で測ったかは、呼び出し元の API ごとに違う。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Unstarted {
+pub enum Unstarted {
     /// 途中のディレクトリが無い。
     NoDirectory,
     /// 無いの他の理由で開けない (ディレクトリ、アクセスの拒否)。
@@ -493,7 +493,7 @@ pub(in crate::win) enum Unstarted {
 
 /// ファイル全体を読むあいだの、ほかの書き手の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Writers {
+pub enum Writers {
     /// 書くために開いているものとも並べる (初期化ファイル・ファイルのフォント・実行中に読み込む DLL・動画など。Windows の共有の条件は測っていない)。
     Allowed,
     /// 書くために開いているものとは並べない (ファイルのカーソル、guest/curfile.golden の write_open)。
@@ -513,7 +513,7 @@ pub(in crate::win) enum Writers {
 ///
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, &HostPath, Writers) -> Result<Result<Started, Unstarted>, End>)]
-pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writers: Writers) -> Result<Result<Started, Unstarted>, End> {
+pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writers: Writers) -> Result<Result<Started, Unstarted>, End> {
     let opened = match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => opened,
         Err(StorageError::NotFound) => return Ok(Ok(Started::Missing)),
@@ -553,7 +553,7 @@ pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &H
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
-pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
+pub fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Option<&[u8]>, End> {
     let IoOutcome::Done { transferred } = outcome else { return Ok(None) };
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))

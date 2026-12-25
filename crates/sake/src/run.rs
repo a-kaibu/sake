@@ -23,8 +23,7 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
-use crate::leaves::All;
-use crate::win::leaf::Loans;
+use crate::win::leaf::{Leaves, Loans, Shelf};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
@@ -66,9 +65,9 @@ const GATE: Option<Gate> = Some(Gate { first: GATE_FIRST, last: GATE_LAST });
 /// 15.6 ミリ秒より細かい)。
 const CLOCK_STEPS: u64 = 1 << 16;
 
-/// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run`] は借りたものを、
+/// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run_program`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。
-pub(crate) struct Runtime<H: Host, X: Executor> {
+pub(crate) struct Runtime<H: Host, X: Executor, L: Leaves> {
     kernel: Kernel,
     /// kome の時刻を進める権利。持つのは実行統括だけで、互換層へ貸す環境 ([`Env`]) には渡さない。進めるのは
     /// [`Runtime::advance`] だけで、期限を処理し終えるまで繰り返すので、区切りの途中の状態 (過ぎた期限の一部
@@ -82,7 +81,7 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     host: H,
     executor: X,
     /// 葉の DLL の状態。
-    leaves: All,
+    leaves: L,
     outgoing: BTreeMap<IoId, Outgoing>,
     /// 互換層が写して、まだホストへ知らせていない画素の数。
     drawn: Drawn,
@@ -125,27 +124,15 @@ pub(crate) enum Next {
     Ended(End),
 }
 
-/// 実行ファイル `exe` を `host` の上で、終わるまで実行する。
-///
-/// # 契約
-/// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
-/// - 変える: host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
-pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
-    run_with(host, &mut Reference, exe, options)
-}
-
-/// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す。
+/// プログラム `program` を `host` の上で、葉の DLL `L` を入れて、終わるまで実行する。import は同じ所の DLL (`program.libraries`) からも探す。
 ///
 /// # 契約
 /// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
-pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
+pub fn run_program<L: Leaves, H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     let whole = Slice { steps: u64::MAX, wait: Wait::Sleep };
-    let stopped = match Runtime::launch(host, executor, program, options, Delivery::Host) {
+    let stopped = match Runtime::<_, _, L>::launch(host, executor, program, options, Delivery::Host) {
         Ok((mut runtime, mut win)) => loop {
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
@@ -155,18 +142,6 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
         Err(stopped) => stopped,
     };
     stopped.outcome
-}
-
-/// [`run`] と同じく実行し、命令は `executor` で実行する。
-///
-/// # 契約
-/// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
-/// - 変える: executor, host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
-pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
-    run_program(host, executor, Program::exe(exe), options)
 }
 
 /// 終えた実行: 結果と、渡していない出力と、ホスト。
@@ -251,9 +226,9 @@ pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, E
     }
 }
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 実行ファイルを解析し、プロセスを作り、入口のスレッドを用意する。
-    pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
+    pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X, L>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
             Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
@@ -281,7 +256,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             region,
             host,
             executor,
-            leaves: All::default(),
+            leaves: L::default(),
             outgoing: BTreeMap::new(),
             drawn: Drawn::default(),
             outputs: Vec::new(),
@@ -445,7 +420,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
-        Windows::start(&mut self.env(), image, program, (options, crate::leaves::SHELF))
+        Windows::start(&mut self.env(), image, program, (options, Shelf::of::<L>()))
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が

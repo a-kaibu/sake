@@ -6,7 +6,7 @@
 //! - `row`: lfHeight の値 asked と太さ weight (400 と 700) の TEXTMETRICA の値と、0x20 から 0x7E の一字ずつの幅 ascii (一字 2 桁)。
 //! - 大きさの `row`: 太さ 400 の lfHeight の値 asked と、同じ画素になる MS UI Gothic の em の画素の数 size。太さ 700 も同じ大きさ。
 
-use crate::emit::{Lines, table};
+use sake_tablegen::{Lines, table};
 use crate::indexed::hex;
 
 /// 行 `line` の欄 `name` の字句。

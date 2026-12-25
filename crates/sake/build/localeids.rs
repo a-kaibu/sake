@@ -16,7 +16,7 @@
 //!
 //! 表は実機の出力だけから作る。同じ番号の行があるか、表に無い地域を指すなら、ビルドを失敗させる。
 
-use crate::emit::{Lines, table};
+use sake_tablegen::{Lines, table};
 use crate::oem::word;
 
 /// guest/localetab.golden の一行の欄。

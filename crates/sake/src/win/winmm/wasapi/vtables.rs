@@ -6,7 +6,7 @@
 use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, set_event_handle, start, stop};
 use super::device::{activate, enum_audio_endpoints, get_count, get_data_flow, get_default_audio_endpoint, get_device, get_id, get_state, get_value, item, open_property_store};
 use super::{add_ref, query_interface, release};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IMMDeviceEnumerator。

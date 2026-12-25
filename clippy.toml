@@ -11,6 +11,9 @@ type-complexity-threshold = 400
 arithmetic-side-effects-allowed = [
     "real::Double",
     "win::real::Double",
+    "sake::win::real::Double",
+    "sake::win::real::Real",
+    "sake::win::real::double::Double",
     "sake_vector::real::Double",
     "win::real::Real",
     "win::real::double::Double",

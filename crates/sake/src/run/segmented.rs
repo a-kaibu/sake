@@ -1,5 +1,6 @@
 //! 16 ビットの形で走るスレッドの実行 (sake-cpu の segmented の参照実行器)。
 
+use crate::win::leaf::Leaves;
 use kome::{RunPermit, Stop, ThreadFate};
 use sake_cpu::segmented::SegCpu;
 use sake_cpu::segmented::exec::{self, FarGate, Stop as Stopped};
@@ -11,7 +12,7 @@ use crate::mem::Memory;
 use crate::win::Windows;
 use crate::win::win16::World16;
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// [`Runtime::slice`] と同じく、実行権を借りて 16 ビットの命令を実行し、止まった理由を処理する。
     ///
     /// # 契約

@@ -7,7 +7,7 @@
 //!   `  short=`・`  long=`・`  copyright=`・`  licensing=`・`  features=` の文字列 (ASCII の外は `\xNN`)。
 //! - `  tag 0x00000000 E I,T,B,S,C NAME`: その駆動部の I 番目の形式。
 
-use crate::emit::{Lines, table};
+use sake_tablegen::{Lines, table};
 use crate::indexed::hex;
 
 /// 測った文字列のバイト。

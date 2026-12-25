@@ -168,7 +168,8 @@ fn the_counts_of_a_scenario_are_the_same_every_time() {
 #[test]
 fn a_tallied_host_runs_the_same_as_the_bare_host() {
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, Program, Reference, run_program};
+    use sake::run::{Options, Program, Reference};
+    use sake_windows::run_program;
     let make = || {
         let mut host = FakeHost::new(Behavior { chunk: Some(16), ..Behavior::default() });
         host.add_file("data.txt", sake_testkit::HEADLESS_DATA);

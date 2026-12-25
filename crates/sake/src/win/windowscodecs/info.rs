@@ -13,7 +13,7 @@ use super::{Listed, Windowscodecs};
 use crate::end::End;
 use crate::guest::{Va, len32};
 use crate::win::Reply;
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::api::{Dll, api, unsupported};
 use crate::win::args::{ComObject, DataLength, Index};
 use crate::win::ctx::Ctx;
 use crate::win::state;

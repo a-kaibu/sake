@@ -9,7 +9,7 @@ use super::device::{compact, get_caps as get_device_caps, get_speaker_config, se
 use super::stage::initialize;
 use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock_buffer, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectSound。

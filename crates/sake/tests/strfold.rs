@@ -1,9 +1,6 @@
 //! 部分文字列を探す関数の比べ方の表 (guest/strfold0.c から strfold7.c・strsame.c・strkind.c) と、前の字で変わる印
 //! (guest/strmark.c・strmarkc.c) の、Windows 実機の出力の形を確かめる。
 
-#[path = "../build/emit.rs"]
-pub mod emit;
-
 #[path = "../build/fold.rs"]
 pub mod fold;
 

@@ -10,7 +10,7 @@
 //! 家族と書体の番号が 0 から隙間なく続くこと、face の模倣が書体の模倣と同じこと、模倣した書体の元が同じ家族に
 //! 一つだけあり、寸法・記号の印・字の数が元と同じこと、家族の書体が並べ替えの手順を測った数を超えないことも確かめ、合わなければビルドを失敗させる。
 
-use crate::emit::{Lines, each};
+use sake_tablegen::{Lines, each};
 use crate::localenames::unescape;
 
 /// 測った機械。

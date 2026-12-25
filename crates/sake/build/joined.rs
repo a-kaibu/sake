@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 一画素の三つの窓が覆う標本の数。
 const SAMPLES: u32 = 10;

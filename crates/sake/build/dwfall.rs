@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 測った言語の地域。並びは win/dwrite/fallback.rs の `Tongue` の順。
 const LOCALES: [&str; 6] = ["en-us", "ja-JP", "zh-CN", "zh-TW", "ko-KR", "zh-HK"];

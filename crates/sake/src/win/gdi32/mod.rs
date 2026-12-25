@@ -40,7 +40,7 @@ pub use self::spare::Spare;
 pub mod surface;
 mod syspalette;
 mod tile;
-pub(crate) mod text;
+pub mod text;
 pub(crate) mod wide;
 pub(in crate::win) mod look;
 mod needs;
@@ -367,7 +367,7 @@ pub struct Gdi {
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
-    pub(crate) system: Vec<text::sysface::FontFile>,
+    pub system: Vec<text::sysface::FontFile>,
     /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
     pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
@@ -381,7 +381,7 @@ pub struct Gdi {
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
     tiles: BTreeMap<Hgdi, tile::Tile>,
     /// 書体の列挙が一覧に出す書体。
-    pub(crate) font_list: crate::run::FontList,
+    pub font_list: crate::run::FontList,
 }
 
 impl Default for Gdi {

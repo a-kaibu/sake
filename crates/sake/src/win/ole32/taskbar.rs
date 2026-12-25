@@ -14,7 +14,7 @@ mod proofs;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{api, unsupported};
 use crate::win::args::{ComObject, Flags, Offset};
 use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;

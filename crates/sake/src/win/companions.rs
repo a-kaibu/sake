@@ -381,7 +381,7 @@ pub struct Deeds(u64);
 
 impl Deeds {
     /// 何もしていない。
-    pub(in crate::win) const NONE: Deeds = Deeds(0);
+    pub const NONE: Deeds = Deeds(0);
 
     /// 動作 `deed` をしたと覚える。
     ///

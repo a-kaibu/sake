@@ -218,7 +218,7 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (Mess
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(in crate::win) fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
+pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     super::inherited::refuse_list(user, Hwnd(hwnd))?;
     if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
 }

@@ -40,7 +40,7 @@ mod setcursor;
 mod iconinfo;
 pub(crate) mod icons;
 pub(crate) mod ime;
-pub(crate) mod imewnd;
+pub mod imewnd;
 pub(crate) mod rescursor;
 pub(super) mod bitmap;
 pub(crate) mod accel;

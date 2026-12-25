@@ -3,7 +3,8 @@
 #[cfg(test)]
 mod begin {
     use sake::end::End;
-    use sake::run::{Executor, Options, run_with};
+    use sake::run::{Executor, Options};
+    use sake_windows::run_with;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};

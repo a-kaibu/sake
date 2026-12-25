@@ -26,7 +26,7 @@ use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::api::{Dll, api, unsupported};
 use crate::win::args::{AccessMask, ComObject, DataLength, EnumNumber, Pixel, Span};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};

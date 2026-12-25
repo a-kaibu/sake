@@ -7,7 +7,7 @@
 //!
 //! 表は実機の出力だけから作る。名前が DLL の行より前にあるか、DLL の名前の数が行の names= と合わなければ、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 use std::path::{Path, PathBuf};
 
 /// `guest` の下の、export の名前の golden (`exports*.golden`) のパス (名前の順)。

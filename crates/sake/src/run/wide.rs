@@ -1,5 +1,6 @@
 //! x64 の形で走るスレッドの実行 (sake-x64 の参照実行器)。
 
+use crate::win::leaf::Leaves;
 use kome::{RunPermit, Stop, ThreadFate};
 use sake_isa::{Addr64, Gate};
 use sake_x64::Cpu;
@@ -11,7 +12,7 @@ use crate::host::Host;
 use crate::mem::Memory;
 use crate::win::{GATE_FIRST, GATE_LAST, Windows};
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// [`Runtime::slice`] と同じく、実行権を借りて x64 の命令を実行し、止まった理由を処理する。
     ///
     /// # 契約

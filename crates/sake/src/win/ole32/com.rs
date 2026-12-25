@@ -547,8 +547,9 @@ mod tests {
     #[test]
     fn every_dll_has_functions_or_interfaces() {
         for &dll in crate::win::api::Dll::ALL {
+            let Some(functions) = dll.within() else { continue };
             let interfaces = INTERFACES.iter().any(|interface| interface.module == dll);
-            assert!(!crate::leaves::SHELF.tables(dll).is_empty() || interfaces, "{} の関数もインターフェイスも表に無い", dll.name());
+            assert!(!functions.is_empty() || interfaces, "{} の関数もインターフェイスも表に無い", dll.name());
         }
     }
 

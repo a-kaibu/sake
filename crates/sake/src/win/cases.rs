@@ -14,7 +14,6 @@ pub use super::user32::cases::User32Case;
 pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
-pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
 pub use super::d3d11::cases::D3d11Case;
@@ -64,6 +63,7 @@ pub use super::dwrite::cases::DwriteCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
+#[macro_export]
 macro_rules! cases {
     ($(#[$meta:meta])* $name:ident { $($variant:ident = $text:literal,)* }) => {
         $(#[$meta])*
@@ -99,7 +99,7 @@ macro_rules! cases {
             }
         }
 
-        impl From<$name> for crate::win::cases::Case {
+        impl From<$name> for $crate::win::cases::Case {
             fn from(case: $name) -> Self {
                 Self::new(stringify!($name), case.name(), case.text())
             }

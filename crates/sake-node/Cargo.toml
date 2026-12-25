@@ -17,6 +17,7 @@ crate-type = ["cdylib", "rlib"]
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-windows.workspace = true
 sake-cpu.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
@@ -108,6 +109,7 @@ large_types_passed_by_value = "allow"
 
 [dev-dependencies]
 sake.workspace = true
+sake-windows.workspace = true
 sake-host-native.workspace = true
 sake-meter.workspace = true
 sake-testkit.workspace = true
