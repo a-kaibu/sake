@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
@@ -214,6 +214,14 @@ impl Namespace for JsHost {
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         imports::relocate(&joined(from), &joined(to), relocation_bits(how)).map_err(storage_error)
+    }
+
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        imports::link(&joined(existing), &joined(name)).map_err(|code| storage_error(i64::from(code)))
+    }
+
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        imports::identify(&joined(path)).map_err(|code| storage_error(i64::from(code)))
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
