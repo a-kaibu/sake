@@ -1,5 +1,6 @@
 //! 頂点のテクスチャの座標の作り方 (glTexGen。kikizake の opengl の tex-open-gen-*、Windows 実機)。
 
+use crate::number::narrow;
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
@@ -151,12 +152,15 @@ impl Source {
     /// # 契約
     /// - 後: 目から点への向きを法線で返した向きを、球の絵の 0 から 1 の座標にしたもの @test(sake-gl texture::tests::coordinates_are_generated)
     fn sphere(&self) -> [f32; 2] {
-        let ([x, y, z, _], [across, up, out]) = (self.eye, self.normal);
+        // 長さ・向き・内積は倍精度で続け、反射の向きで単精度に戻す (途中で丸めると下の桁が Windows と違う)。
+        let [x, y, z, _] = self.eye.map(f64::from);
         let length = ((x * x + y * y) + z * z).sqrt();
         let toward = if length > 0.0 { [x / length, y / length, z / length] } else { [0.0; 3] };
         let [ux, uy, uz] = toward;
-        let along = (across * ux + up * uy) + out * uz;
-        let [rx, ry, rz] = [ux - 2.0 * across * along, uy - 2.0 * up * along, uz - 2.0 * out * along];
+        let [across, up, out] = self.normal;
+        let along = (f64::from(across) * ux + f64::from(up) * uy) + f64::from(out) * uz;
+        let reflected = |toward: f64, normal: f32| narrow(toward - f64::from(narrow(f64::from(2.0 * normal) * along)));
+        let [rx, ry, rz] = [reflected(ux, across), reflected(uy, up), reflected(uz, out)];
         let scale = 2.0 * ((rx * rx + ry * ry) + (rz + 1.0) * (rz + 1.0)).sqrt();
         [rx / scale + 0.5, ry / scale + 0.5]
     }

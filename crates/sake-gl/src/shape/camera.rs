@@ -52,7 +52,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 投影と物の座標の行列の積と、光の計算か球の写像があるときに作る法線の行列 @test(vertices_take_the_current_values)
-    /// - 変える: self
     #[must_use]
     pub fn camera(&mut self) -> Camera {
         let needed = self.groups.enables.has(Cap::Lighting) || self.sphere_mapped();
@@ -64,7 +63,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: [`Context::camera`] と同じ行列か、法線をそのまま使うもの @test(sake::guests gltexenv::the_default_host_matches_windows)
-    /// - 変える: self
     #[must_use]
     pub fn raster_camera(&mut self) -> Camera {
         if self.groups.enables.has(Cap::Lighting) || self.woken {
@@ -162,6 +160,7 @@ mod tests {
     use crate::enable::Cap;
     use crate::format::Number;
     use crate::names::Primitive;
+    use crate::command::Given;
 
     fn context(number: u32) -> Context {
         Context::new(Number::new(number).unwrap().format(), 4, 4)
@@ -203,5 +202,20 @@ mod tests {
         indexes.groups.current.index = 3.0;
         indexes.settle_color();
         assert_eq!((indexes.color(), indexes.groups.current.color), ([3.0, 0.0, 0.0, 0.0], [1.0; 4]));
+    }
+
+    #[test]
+    fn raster_maps_the_raw_normal_until_a_normal_matrix_is_made() {
+        let mut context = context(1);
+        for command in [Command::Normal([0.3, -0.2, 0.9]), Command::Scale([2.0; 3]), Command::TexGen(0x2000, 0x2500, Given::One(9218.0)), Command::Enable(Cap::TextureGenS.word(), true)] {
+            context.apply(&command).unwrap();
+        }
+        let across = |context: &mut Context| {
+            let camera = context.raster_camera();
+            context.vertex(&camera, [0.0, 0.0, 1.0, 1.0], Primitive::Points).corner.coords[0]
+        };
+        let raw = across(&mut context);
+        assert_ne!(context.camera(), super::Camera::START);
+        assert_ne!(across(&mut context).to_bits(), raw.to_bits());
     }
 }
