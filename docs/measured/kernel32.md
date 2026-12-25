@@ -907,7 +907,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 手続きの中で積んだものも同じ待ちの中で呼ばれる (nested requeue)。手続きの中の警告可能な待ちは、残りの手続きを先に呼ぶ (nested wait)。
 - 手続きの変えた最後のエラーは待ちの後に残る (queue error)。
 - 始まっていないスレッドに積んだ手続きは開始関数の前に呼ばれる (other resumed)。終わったスレッドは ERROR_GEN_FAILURE、THREAD_SET_CONTEXT の無いハンドルは ERROR_ACCESS_DENIED、NULL とイベントのハンドルは ERROR_INVALID_HANDLE (other)。
-- GetQueuedCompletionStatusEx の行 (port) と、待っている他のスレッドに積む行 (blocked) も同じゲストで測る。
+- GetQueuedCompletionStatusEx は、受けられる知らせがあればそれが先で、手続きは残る。無ければ手続きを呼んで FALSE、最後のエラー 192、数は 0 (port)。
+- 待っている他のスレッドに積むと、待っていた物を取らずに解ける。mutex と完了ポートの知らせは、後の待ちがそのまま受け取れる (blocked)。
+- 自分のプロセスとスレッドは、疑似ハンドルでも写したハンドルでも期限まで待って WAIT_TIMEOUT。SYNCHRONIZE の無いプロセスのハンドルは ERROR_ACCESS_DENIED。WaitForMultipleObjectsEx は疑似ハンドルを ERROR_INVALID_HANDLE で断る (self)。
+
+## 合図してから待つ SignalObjectAndWait (guest/signalwait.golden、2026-12-25)
+
+- 誤りは、合図するハンドルが無い (6)、待つハンドルが待てない (無ければ 6、権利が無ければ 5)、合図できない (種類が違えば 6、権利が無ければ 5、最大のセマフォは 298、持っていない mutex は 288) の順に確かめる。誤りがあれば合図しない (order)。
+- 疑似ハンドルは待つ側に使える。合図する側では、有るが合図できない物になる (joined thread、order process)。
+- 合図した後に積まれた手続きを配るので、WAIT_IO_COMPLETION で戻っても合図は立っている (joined alertable)。
 
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 

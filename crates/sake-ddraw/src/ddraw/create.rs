@@ -10,7 +10,7 @@ mod proofs;
 use super::api::{
     DDERR_INVALIDCAPS, DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, DDERR_NOEXCLUSIVEMODE, DDSD_BACKBUFFERCOUNT, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_NOTIMPL, E_OUTOFMEMORY,
 };
-use super::plane::{Cell, Format};
+use sake_raster::surface::plane::{Cell, Format};
 use super::desc::{Caps2, FORMAT_LEN, PixelFormat, SurfaceDesc};
 use super::faces::DrawVersion;
 use super::formats::{DDPF_FOURCC, DDPF_RGB, DISPLAY, Known, VIDEO_ALIGN, known};

@@ -1,7 +1,7 @@
 //! 作れる画素の形式の表と、記述の形式との照合。規則は Windows 実機の出力 (guest/ddformat.golden) で確かめる。
 
 use super::desc::{FORMAT_LEN, PixelFormat};
-use super::plane::{Cell, Format};
+use sake_raster::surface::plane::{Cell, Format};
 use sake_raster::pixels::Masks;
 
 pub(super) const DDPF_RGB: u32 = 0x40;

@@ -28,7 +28,7 @@ pub trait Growth {
 /// 触れるまで内容を置かないメモリ。
 pub struct Demand<'a, R, G> {
     /// 内容を置いてある所。
-    pub space: &'a mut Space<R>,
+    pub space: Space<'a, R>,
     /// 使われている所。
     pub areas: &'a mut Areas,
     /// 空いている番地に触れたときの決まり。

@@ -5,7 +5,7 @@ use sake::end::End;
 use sake_gdi32::surface::Region;
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::seq::Effect;
-use crate::{Hwnd, Role, User, child, control, exposure, family, grow, msg, moving, place};
+use crate::{Hwnd, Role, User, child, control, exposure, family, grow, iconic, msg, moving, place};
 use sake::win::{Env, state};
 
 /// 状態を変える段を処理する。
@@ -53,6 +53,8 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Reveal(hwnd) => show::reveal_unpainted(user, surfaces, hwnd)?,
         Effect::Hide(hwnd) => show::conceal(user, surfaces, hwnd, Reach::Hidden)?,
         Effect::HideByStyle(hwnd) => show::conceal(user, surfaces, hwnd, Reach::StyleHidden)?,
+        Effect::Park { hwnd, order } => iconic::park(user, hwnd, order)?,
+        Effect::Unpark(hwnd) => iconic::unpark(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;

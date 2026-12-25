@@ -3,7 +3,8 @@
 //! CP932 の変換の表 (`OUT_DIR/cp932_table.rs`) とコードページの表 (`OUT_DIR/pages_table.rs`) は、Windows 実機の出力 guest/cp932.golden から作る
 //! (build/cp932.rs)。1252 の似た文字の表 (`OUT_DIR/bestfit_table.rs`、build/bestfit.rs) は guest/bestfit.golden から作る。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
-//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。
+//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports*.golden から作る (build/exports.rs)。x64 の版との
+//! 違いの表 (`OUT_DIR/x64_exports_table.rs`) は guest/x64exports.golden と合わせて作る。
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! 932 の一つだけのバイトのキーの表 (`OUT_DIR/sortkey_lone_table.rs`) は guest/lonebyte.ja-golden から作る。
@@ -33,10 +34,11 @@ use std::path::Path;
 
 use sake_tablegen::{Done, emit, of, pair, read, write};
 
-/// export の名前の表 (guest/exports*.golden の全てから) と、序数の表。
+/// export の名前の表 (guest/exports*.golden の全てから) と、x64 の版との違いの表、序数の表。
 fn exports_table(guest: &Path, out: &Path) -> Done {
     let text = exports::goldens(guest)?.iter().map(|golden| read(golden)).collect::<Result<String, _>>()?;
     write(out, "exports_table.rs", &of("exports*.golden", exports::generate(&text))?)?;
+    emit(out, &guest.join("x64exports.golden"), "x64_exports_table.rs", |wide| exports::generate_wide(&text, wide))?;
     emit(out, &guest.join("ordinals.golden"), "ordinals_table.rs", exports::generate_ordinals)
 }
 
