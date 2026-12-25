@@ -15,14 +15,14 @@
 
 use crate::end::End;
 use crate::win::api::unsupported;
-use crate::win::callback::{Arg, CreateStep, DestroyStep, Then};
+use crate::win::callback::{Arg, CreateStep, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
-use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY, WS_VISIBLE, send};
+use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};
 use super::childpoint::WS_EX_TRANSPARENT;
@@ -143,8 +143,8 @@ const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
 /// CreateWindowExA で WS_CHILD のウィンドウを作る親 `parent` のクライアントの左上。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・破棄の途中のウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、生きたウィンドウ (子でもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32), User32Case> {
@@ -153,10 +153,11 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
         return Err(User32Case::OtherThreadParent);
     }
     match window.life {
-        Life::Alive => Ok((window.client.left, window.client.top)),
+        // 壊しかけの親の下にも作れる (Windows 実機 guest/destroynest.golden の `t/td/create t`)。木から外した親の下では [`create`] が断る。
+        Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client.left, window.client.top)),
         // 作成の途中の子 (WM_CREATE の間、guest/webhost.golden)。枠が無いので、クライアントの左上は手続きの前から決まっている。
         Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client.left, window.client.top)),
-        Life::Creating | Life::Destroying | Life::DestroyingWithOwner => Err(User32Case::ParentNotAlive),
+        Life::Creating => Err(User32Case::ParentNotAlive),
     }
 }
 
@@ -164,7 +165,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 ///
 /// # 契約
 /// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
+/// - 後: 親が無ければ ERROR_INVALID_WINDOW_HANDLE、クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。親が木から外れていれば、作ったウィンドウへ WM_NCDESTROY だけを送り、ERROR_INVALID_PARAMETER で 0 @test(sake::guests destroynest::the_default_host_matches_windows)。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -175,6 +176,10 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     const API: &str = "CreateWindowExA";
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
+    let freeing = match super::api::window_or_fail(ctx, parent, 0)? {
+        Ok(parent) => parent.life == Life::Freeing,
+        Err(reply) => return Ok(reply),
+    };
     let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
     insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
@@ -230,6 +235,11 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     ctx.parts().1.deeds.mark(crate::win::companions::Deed::Window);
     let user = ctx.dll_mut();
     user.windows.insert(hwnd, window);
+    // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
+    if freeing {
+        ctx.set_last_error(WinError::INVALID_PARAMETER)?;
+        return super::destroy::abandon(ctx, hwnd, 0);
+    }
     user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     user.creating.insert(hwnd, args);
     if let Some(error) = entry_error {
@@ -451,32 +461,29 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
     if super::family::listed(window.family) {
         return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
     }
-    window.life = Life::Destroying;
+    window.life = Life::Alive;
     ctx.dll_mut().creating.remove(&hwnd);
     match step {
-        CreateStep::NcCreate => send(ctx, hwnd, WM_NCDESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::NcDestroy, done: 0 }),
+        CreateStep::NcCreate => super::destroy::abandon(ctx, hwnd, 0),
         CreateStep::MinMax | CreateStep::NcCalcSize | CreateStep::Create | CreateStep::Size | CreateStep::Move => super::destroy::start_destroy(ctx, hwnd, 0),
     }
 }
 
-/// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後: 親へ知らせ、WS_VISIBLE の子を隠してから、破棄を続ける。
+/// 自分で壊す子の WM_UAHDESTROYWINDOW が戻った後に送る列: 親へ知らせ、WS_VISIBLE の子を隠す。
 ///
 /// # 契約
 /// - 拒む: [`hide_steps`] の拒む形か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
-/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, (Hwnd, u32), u32) -> Result<Reply, End>)]
-pub(super) fn leave(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (parent, id): (Hwnd, u32), done: u32) -> Result<Reply, End> {
-    let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_DESTROY, id));
-    if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
-        steps.extend(hide_steps(ctx.dll(), hwnd, parent, "DestroyWindow")?);
-    } else if focused(ctx.dll(), hwnd) {
+pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Vec<Step>, End> {
+    let mut steps = Vec::from_iter(tell_parent(user, hwnd, WM_DESTROY, id));
+    if user.window(hwnd.0).is_some_and(|window| window.visible) {
+        steps.extend(hide_steps(user, hwnd, parent, "DestroyWindow")?);
+    } else if focused(user, hwnd) {
         return Err(unsupported("DestroyWindow", User32Case::DestroyHiddenFocus));
     }
-    seq::run(ctx, thread, steps, Done::Destroy { hwnd, done })
+    Ok(steps)
 }
 
 /// ShowWindow(SW_SHOW) で、隠れたゲストのクラスの子 `hwnd` を親 `parent` の中で見せる。

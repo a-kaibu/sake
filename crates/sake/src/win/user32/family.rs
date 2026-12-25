@@ -417,19 +417,32 @@ fn push_reversed(pending: &mut Vec<Hwnd>, children: &[Hwnd]) {
     }
 }
 
-/// `hwnd` の子孫のうち、子を持たない最初のもの (子孫を子が先の順に並べたときの先頭)。
+/// `hwnd` の、同じ親の中の次の兄弟。親の無いウィンドウか、最後の子なら `None`。
 ///
 /// # 契約
-/// - 拒む: 子が無ければ `None`
-/// - 後: 最初の子から最初の子へ辿った、子を持たないウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 親の子の並びで `hwnd` の次 @test(sake::guests destroynest::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
-    let mut at = *user.windows.get(&hwnd)?.children.first()?;
-    while let Some(next) = user.windows.get(&at).and_then(|window| window.children.first()) {
-        at = *next;
+pub(super) fn next_sibling(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
+    let Family::Child { parent, .. } = user.windows.get(&hwnd)?.family else { return None };
+    let siblings = &user.windows.get(&parent)?.children;
+    let at = siblings.iter().position(|child| *child == hwnd)?;
+    siblings.get(at.checked_add(1)?).copied()
+}
+
+/// 子 `hwnd` を、親の子の並びから外す。
+///
+/// # 契約
+/// - 後: `hwnd` は親の子の並びに無い。`hwnd` から見た親は変わらない @test(sake::guests destroynest::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(super) fn unlink(user: &mut User, hwnd: Hwnd) {
+    if let Some(Family::Child { parent, .. }) = user.windows.get(&hwnd).map(|window| window.family)
+        && let Some(parent) = user.windows.get_mut(&parent)
+    {
+        parent.children.retain(|child| *child != hwnd);
     }
-    Some(at)
 }
 
 /// ウィンドウ `hwnd` が見えるか: 自分と親から上の全てが見える。

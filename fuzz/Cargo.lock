@@ -284,6 +284,7 @@ dependencies = [
  "sake-num",
  "sake-pe",
  "sake-raster",
+ "sake-save",
  "sake-tablegen",
  "sake-variant",
  "sake-vector",

@@ -435,20 +435,6 @@ fn user_window_proc_target() {
     }
 }
 
-/// DestroyWindow の WM_NCDESTROY は、子孫があれば子を持たない最初の子孫へ最後のエラーをそのままに、無ければ壊すウィンドウへ
-/// (親へ知らせる子でなければ最後のエラーを 0 にして) 送る。任意の番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_nc_destroy_target() {
-    let hwnd = crate::win::user32::Hwnd(kani::any());
-    let leaf: Option<crate::win::user32::Hwnd> = if kani::any() { Some(crate::win::user32::Hwnd(kani::any())) } else { None };
-    let (target, step, clears) = crate::win::user32::destroy::nc_destroy_target(hwnd, leaf);
-    match leaf {
-        Some(leaf) => assert!(target == leaf && step == crate::win::callback::DestroyStep::ChildNcDestroy && !clears),
-        None => assert!(target == hwnd && step == crate::win::callback::DestroyStep::NcDestroy && clears),
-    }
-}
-
 /// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
 /// 作った番号で呼ばれる)。任意のハンドルと番号。
 #[kani::proof]

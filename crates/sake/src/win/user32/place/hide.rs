@@ -47,7 +47,7 @@ pub(in crate::win::user32) enum Hiding {
 pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(state("確かめたウィンドウが無い"))?;
-    let lone_top = family::parent_word(window.family) == 0 && family::first_leaf(ctx.dll(), hwnd).is_none() && family::owned(ctx.dll(), hwnd).is_none();
+    let lone_top = family::parent_word(window.family) == 0 && window.children.is_empty() && family::owned(ctx.dll(), hwnd).is_none();
     let desktop = &ctx.dll().desktop;
     let active_behind = desktop.activation.active() == Some(hwnd) && desktop.activation.behind();
     let case = hide_case(lone_top, window.visible, active_behind).map_err(|case| unsupported("SetWindowPos", case))?;

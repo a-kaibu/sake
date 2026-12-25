@@ -20,7 +20,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::callback::{Arg, DestroyStep, Then};
+use crate::win::callback::{Arg, Then};
 use crate::win::cases::{ClipboardCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -119,19 +119,12 @@ pub enum ClipStep {
 }
 
 /// 知らせた後にすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Announced {
     /// この値を返す。
     Value(u32),
     /// 開いていれば壊した持ち主の代わりに無い文字の形式を足し、窓の破棄を続ける。
-    Disowned {
-        /// 壊しているウィンドウ。
-        hwnd: Hwnd,
-        /// 次の段。
-        step: DestroyStep,
-        /// 壊し終えて返す値。
-        done: u32,
-    },
+    Disowned(Box<super::Destruction>),
 }
 
 /// 窓の番号 (0 は無し)。
@@ -240,10 +233,9 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
     }
     match after {
         Announced::Value(value) => Ok(Reply::Return(value)),
-        Announced::Disowned { hwnd, step, done } => {
+        Announced::Disowned(it) => {
             ctx.dll_mut().clipboard.disowned();
-            let thread = ctx.thread();
-            super::destroy::destroy_step(ctx, thread, hwnd, step, done)
+            super::destroy::resume(ctx, it)
         }
     }
 }

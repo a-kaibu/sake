@@ -1213,3 +1213,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## ウィンドウを壊す間の手続きが、ウィンドウを壊す・作る・並べ替える (guest/destroynest.golden、CI の Windows、2026-12-25、2 回同じ)
+
+- WM_DESTROY は親が先に、WM_NCDESTROY は子が先に届く。送っている間もウィンドウは普通に在り、手続きは何でもできる。
+- 次に WM_DESTROY を送る兄弟は、今のウィンドウへ送る前に決まる。そのため、手続きが自分を一番下へ下げると、WM_DESTROY が二度届く (`t/ad/lower a`)。
+  決まっていた兄弟を手続きが壊すと、その後ろの兄弟には WM_DESTROY が届かず、WM_NCDESTROY だけが届く (`t/ad/destroy b` の e)。
+- 壊しかけのウィンドウを DestroyWindow でもう一度壊すと、WM_UAHDESTROYWINDOW から全てを送り直して TRUE。WM_NCDESTROY の中でも同じなので、
+  WM_NCDESTROY が二度届くことがある (`t/tz/destroy t`)。外側の DestroyWindow は、壊れたウィンドウへはもう何も送らずに TRUE を返す。
+- WM_NCDESTROY を送る前に、ウィンドウは親の子の並びから外れる。外れたウィンドウを親にした CreateWindowEx は、新しいウィンドウへ WM_NCDESTROY だけを
+  送り、WM_NCCREATE を送らずに ERROR_INVALID_PARAMETER で NULL を返す (`t/tz/create t`)。外れる前なら、WM_DESTROY の中でも子を作れる。
+- WM_DESTROY を送り始めた DestroyWindow のウィンドウと、外れたウィンドウの SetWindowPos は、ERROR_INVALID_PARAMETER で FALSE。
