@@ -153,6 +153,21 @@ pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; RE
         .collect()
 }
 
+/// 手続きに入ったときのスタック: 戻り先、レジスタの引数の置き場 (32 バイト)、五つ目からの引数。戻り先を積む前の RSP は 16 の倍数。
+///
+/// # 契約
+/// - 後: 入ったときの RSP と、そこから上へ書く語。RSP は 16 の倍数より 8 小さい @test(sake-win64::call tests::the_frame_of_a_callback_is_aligned_and_keeps_the_spilled_arguments)
+///
+/// 篩型で絞らない: 番地はどの値でも (書けなければ書くときに断る)
+#[must_use]
+pub fn entry_frame(rsp: u64, back: u64, args: &[u64]) -> (u64, Vec<u64>) {
+    let mut words = vec![back];
+    words.extend([0; REGISTERS]);
+    words.extend(args.iter().skip(REGISTERS));
+    let bytes = words.iter().skip(1).fold(0u64, |bytes, _| bytes.wrapping_add(8));
+    ((rsp.wrapping_sub(bytes) & !15).wrapping_sub(8), words)
+}
+
 /// 出力の構造体を書いたと分かる答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Written {
