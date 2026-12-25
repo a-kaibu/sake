@@ -306,7 +306,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2", "zerocopy"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -317,7 +317,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -398,6 +398,16 @@ process_globals = []
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
 dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-advapi32]
+about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
+dependencies = ["flux-rs", "kome", "md-5", "sake", "sake-cpu", "sha1", "sha2"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -92,7 +92,7 @@ pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
 ///
 /// 篩型で絞らない: 部分の数はいくつでも (記憶域に渡すだけ)
 #[flux_rs::spec(fn(&mut Env, &[&str]) -> Result<(), End>)]
-pub(in crate::win) fn present(env: &mut Env<'_>, parts: &[&str]) -> Result<(), End> {
+pub fn present(env: &mut Env<'_>, parts: &[&str]) -> Result<(), End> {
     let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
     match env.host.change(&path, Change::CreateTree) {
         Ok(()) | Err(StorageError::AlreadyExists) => Ok(()),

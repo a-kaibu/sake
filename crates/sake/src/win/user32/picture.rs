@@ -159,7 +159,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
 /// - 後: 次の奇数のハンドル @test(sake::guests seldir::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
-pub(in crate::win) fn extract_folder(user: &mut User) -> Option<Hcursor> {
+pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Folder)
 }
 
@@ -173,7 +173,7 @@ pub(in crate::win) fn extract_folder(user: &mut User) -> Option<Hcursor> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表に入れるだけ)
 #[flux_rs::spec(fn(&mut User, u32, crate::pe::Key) -> Option<Hcursor>)]
-pub(in crate::win) fn extract_resource(user: &mut User, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+pub fn extract_resource(user: &mut User, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Resource(module, name))
 }
 

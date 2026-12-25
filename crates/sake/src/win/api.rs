@@ -238,7 +238,7 @@ pub const TRUE: u32 = 1;
 /// 偽の BOOL。
 pub const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
-pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
+pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。

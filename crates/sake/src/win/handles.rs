@@ -3,6 +3,8 @@
 //! ハンドルの数値は 4 の倍数で、下位 2 ビットは無視する (Windows と同じ)。閉じた数値は
 //! 再利用する。内部の ID の世代とは別の契約である。
 
+pub mod key;
+
 use std::collections::BTreeSet;
 
 use kome::ObjectId;
@@ -48,6 +50,10 @@ pub struct MutexRef {
     pub rights: Rights,
 }
 
+/// ソケットの通し番号 (ハンドルの番号は使い回すので、別の番号で引く)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SocketKey(pub u32);
+
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Object {
@@ -68,7 +74,7 @@ pub enum Object {
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(Signal),
     /// レジストリのキー。
-    Key(super::advapi32::registry::KeyId, super::advapi32::registry::KeyRights),
+    Key(key::KeyId, key::KeyRights),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
     Process(u32),
     /// 待機可能タイマ。
@@ -91,7 +97,7 @@ pub enum Object {
     /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
     Station,
     /// ソケット (`socket`)。
-    Socket(super::ws2_32::socket::SocketKey),
+    Socket(SocketKey),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }

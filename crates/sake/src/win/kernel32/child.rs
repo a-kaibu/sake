@@ -18,6 +18,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod shell;
 
 use crate::win::args::{Bool32, Flags};
 use kome::{IoId, ObjectId, ProcessId};
@@ -115,7 +116,7 @@ pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
         Ok(Started::Reading(io, file)) => {
             let Some(command) = command else {
-                return Err(unsupported(api, crate::win::cases::Shell32Case::UnmeasuredFile));
+                return Err(unsupported(api, Kernel32Case::UnmeasuredExecuteFile));
             };
             // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
             let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
@@ -299,13 +300,13 @@ fn create_process_a(
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋にして渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
-pub(in crate::win) fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
+pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
     const API: &str = "ShellExecuteExA";
     let code_page = ctx.core().code_page;
     let current = ctx.dll().current_dir.clone();
     let path = match resolve(file, NamePage::ansi(code_page), &current) {
         Ok(path) => path,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, crate::win::cases::Shell32Case::UnmeasuredFile)),
+        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::UnmeasuredExecuteFile)),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
     };
     let units = match command {

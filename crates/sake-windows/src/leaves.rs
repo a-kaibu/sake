@@ -123,9 +123,12 @@ leaves! {
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake_services::winhttp;
         X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
+        Shell32 = shell32: sake_services::shell32;
+        Ws2_32 = ws2_32: sake_services::ws2_32;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
     shared {
+        Advapi32 = advapi32: sake_advapi32;
         Imm32 = imm32: sake_input::imm32;
         Wtsapi32 = wtsapi32: sake_services::wtsapi32;
     }

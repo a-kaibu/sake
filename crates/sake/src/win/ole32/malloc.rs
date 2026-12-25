@@ -113,7 +113,7 @@ pub const fn did_of(block: u32, ours: bool) -> Did {
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
-pub(in crate::win) fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
+pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
     if let Some(malloc) = ctx.dll().malloc {
         return Ok(malloc);
     }

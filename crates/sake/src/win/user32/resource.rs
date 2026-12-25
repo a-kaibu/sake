@@ -60,7 +60,7 @@ impl ModuleResources {
 
 /// そのハンドルは実行ファイルとゲストの DLL のどちらの基底でもない (資源を問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct NotModule;
+pub struct NotModule;
 
 impl crate::win::Core {
     /// 実行ファイルの資源。
@@ -80,7 +80,7 @@ impl crate::win::Core {
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub(in crate::win) fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
+    pub fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());
         }

@@ -252,6 +252,6 @@ pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, te
 /// 名前の引数: `addr` から 0 で終わる名前を、終わりの 0 を含めずに読む。`max` バイトより長い名前は
 /// 測っていないので `too_long` (API の扱わない使い方) で止める。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize, End) -> Result<Vec<u8>, GuestError>)]
-pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, addr: Va, max: usize, too_long: End) -> Result<Vec<u8>, GuestError> {
+pub fn read_name(process: ProcessId, env: &mut Env<'_>, addr: Va, max: usize, too_long: End) -> Result<Vec<u8>, GuestError> {
     read_c_string(process, env, addr, max.saturating_add(1))?.ok_or(GuestError::End(too_long))
 }

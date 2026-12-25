@@ -6,7 +6,7 @@ pub(super) mod affinity;
 pub mod atoms;
 mod badptr;
 pub(super) mod calendar;
-pub(in crate::win) mod child;
+pub mod child;
 mod cancelio;
 pub(super) mod class;
 pub mod clock;

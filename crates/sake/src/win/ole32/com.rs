@@ -345,7 +345,7 @@ pub const fn released(refs: u32) -> Option<Released> {
 
 /// ゲストへ書く。書けなければ扱わない使い方。
 #[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32, &[u8]) -> Result<(), End>)]
-pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+pub fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
         return Err(crate::win::api::unsupported(api, Ole32Case::NullOrUnwritableOut));
     }
