@@ -171,6 +171,10 @@ static void describe(HWND box) {
             number(" average=", tm.average);
             number(" charset=", tm.charset);
             number(" pitch=", tm.pitch);
+            number(" first=", tm.first);
+            number(" last=", tm.last);
+            number(" default=", tm.fallback);
+            number(" break=", tm.brk);
             put("\r\n");
             measured = 1;
         }
