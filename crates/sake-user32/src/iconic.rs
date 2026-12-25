@@ -291,7 +291,7 @@ const fn moved_steps(hwnd: Hwnd, rect: Rect, flags: Flags) -> [Step; 3] {
 /// ウィンドウ `hwnd` の、WS_VISIBLE の直の子 (Z 順の上から)。
 fn shown_children(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let children = user.window(hwnd.0).map_or(&[][..], |window| &window.children);
-    children.iter().copied().filter(|child| user.window(child.0).is_some_and(|child| child.visible())).collect()
+    children.iter().copied().filter(|child| user.window(child.0).is_some_and(super::Window::visible)).collect()
 }
 
 /// 最小化と元に戻すことを Windows で測った形か: 大きさのある題名の欄つきの、メニューの無い、持ち主の無い見えるウィンドウで、他に見える最上位の
