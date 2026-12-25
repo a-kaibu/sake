@@ -619,10 +619,19 @@ dependencies = [
  "md-5",
  "proptest",
  "sake",
+ "sake-advapi32-core",
  "sake-cpu",
  "sake-save",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "sake-advapi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]

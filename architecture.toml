@@ -421,6 +421,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-advapi32-core]
+about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader"]
@@ -484,7 +495,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sha1", "sha2", "sake-save"]
+dependencies = ["sake-advapi32-core", "flux-rs", "kome", "sake", "sake-cpu", "sha1", "sha2", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
