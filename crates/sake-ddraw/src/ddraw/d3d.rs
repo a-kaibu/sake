@@ -5,6 +5,7 @@
 
 pub(super) mod device;
 pub(super) mod early;
+pub(super) mod early_draw;
 pub(super) mod matter;
 pub(super) mod view;
 mod draw;
@@ -58,8 +59,17 @@ pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> R
     }
 }
 
+/// `this` が Direct3D 6 までの装置の、作ったときに渡したものの他のインターフェイスなら、装置の本体。
+fn face_core(ddraw: &Ddraw, this: u32) -> u32 {
+    match ddraw.objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::DeviceFace { core }) => *core,
+        Some(_) | None => this,
+    }
+}
+
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+    let this = face_core(ddraw, this);
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
@@ -77,6 +87,7 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+    let this = face_core(ddraw, this);
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),

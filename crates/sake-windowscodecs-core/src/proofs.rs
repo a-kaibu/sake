@@ -7,6 +7,8 @@ use super::holds::Kind;
 use super::lock::{Access, Locks};
 use super::rect::{clipped, cut, extent, inside, turned};
 use super::refusal::Refusal;
+use super::turned::Plan;
+use sake_image::Format;
 
 /// 任意の大きさ。
 fn any_size() -> Size {
@@ -170,4 +172,22 @@ fn wic_scaled_sizes() {
     let stride = row.div_ceil(32) * 4;
     let fits = row <= 0x7FFF_FFF8 && stride * u64::from(height) <= u64::from(u32::MAX);
     assert_eq!(scaled(bits, Size { width, height }), if fits { Ok(()) } else { Err(Refusal::ValueOverflow) });
+}
+
+/// 読みは源の矩形の行を、上から一度ずつ覆う。
+#[kani::proof]
+#[kani::unwind(20)]
+fn turned_reads_cover_every_row() {
+    let under = any_size();
+    kani::assume(under.width <= 16 && under.height <= 16);
+    let plan = Plan::new(Turn::of_options(kani::any()), Format::Gray8, [0, 0, kani::any::<u8>().into(), kani::any::<u8>().into()], under);
+    kani::assume(plan.from.size.height <= 16 && plan.from.size.width <= 16);
+    let mut done = 0;
+    let mut rows = 0_u32;
+    while let Ok(Some(piece)) = plan.piece(done) {
+        assert_eq!(piece.rect.y, plan.from.y.wrapping_add(rows));
+        rows += piece.rect.size.height;
+        done = plan.after(done, piece);
+    }
+    assert_eq!(rows, plan.from.size.height);
 }

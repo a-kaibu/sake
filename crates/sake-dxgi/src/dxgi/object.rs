@@ -104,6 +104,9 @@ impl Kind {
             Face::DxgiSurface => &vtables::IDXGISURFACE2,
             Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
             Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
+            Face::D3d10Line => &d3d11::ID3D10TEXTURE1D,
+            Face::D3d10Plane => &d3d11::ID3D10TEXTURE2D,
+            Face::D3d10Volume => &d3d11::ID3D10TEXTURE3D,
             Face::Query1 => &d3d11::ID3D11QUERY1,
             Face::Device10 => &d3d11::ID3D10DEVICE1,
             Face::Multithread => &d3d11::ID3D10MULTITHREAD,
@@ -387,7 +390,11 @@ pub(crate) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, iid: u32)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let name = read_iid(ctx, api, iid.get())?;
-    let answered = name.and_then(|name| ctx.dll().shape(id).map(|shape| shape.answer(name)).transpose()).transpose()?;
+    let shape = ctx.dll().shape(id)?;
+    if name.is_some_and(|name| shape.unported(name)) {
+        return Err(unsupported(api, DxgiCase::Direct3d10Interface));
+    }
+    let answered = name.and_then(|name| shape.answer(name));
     let addr = match answered {
         Some(answered) => {
             ctx.dll_mut().retain(id)?;

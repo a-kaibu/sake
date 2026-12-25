@@ -6,16 +6,14 @@
 //!   他は一行ずつ読む。絵の一部なら、源の矩形を一度に読む。
 //! - 源の矩形の座標は 32 ビットで巻き戻り、絵の外の矩形もそのまま源に渡す。
 
-#[cfg(kani)]
-mod proofs;
 #[cfg(test)]
 mod tests;
 
 use sake_image::{Format, Rect, Size, Turn};
 use sake_save::Save;
 
-use sake_windowscodecs_core::buffer::{aligned, long_enough, span};
-use sake_windowscodecs_core::refusal::Refusal;
+use crate::buffer::{aligned, long_enough, span};
+use crate::refusal::Refusal;
 
 /// 8 行ずつ読むときの行の数。
 const BAND: u32 = 8;
@@ -42,21 +40,21 @@ pub enum Way {
 pub struct Plan {
     /// 向き。
     #[save(1)]
-    pub(super) turn: Turn,
+    pub turn: Turn,
     /// 画素の形式 (初期化のときに源が答えたもの)。
     #[save(2)]
-    pub(super) format: Format,
+    pub format: Format,
     /// 源の矩形。
     #[save(3)]
-    pub(super) from: Rect,
+    pub from: Rect,
     /// 読み方。
     #[save(4)]
-    pub(super) way: Way,
+    pub way: Way,
 }
 
 /// 源への一回の読み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Piece {
+pub struct Piece {
     /// 源の矩形。
     pub rect: Rect,
     /// 置き場 (一行ずつ直に読むなら呼んだ側の行) の行の幅。
@@ -72,7 +70,7 @@ pub(super) struct Piece {
 /// - 後: 一行のバイト数 @test(sake::guests wicguestconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさと行の幅はどの値でも (拒む)
-pub(super) fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
+pub fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
     let row = format.row_bytes(extent.width);
     let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
     if bits > u64::from(u32::MAX) || span(row, stride, extent.height) > u64::from(u32::MAX) {
@@ -88,7 +86,7 @@ pub(super) fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, 
 /// - 後: 全ての行が置き場に入る @test(a_caller_buffer_is_checked_before_reading)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-pub(super) fn holds(format: Format, extent: Size, stride: u32, size: u32) -> Result<(), Refusal> {
+pub fn holds(format: Format, extent: Size, stride: u32, size: u32) -> Result<(), Refusal> {
     let row = bounded(format, extent, stride)?;
     long_enough(row, stride, extent.height, size)
 }
@@ -111,7 +109,7 @@ impl Plan {
     /// - 後: 源の矩形と読み方 @test(rectangles_outside_the_picture_wrap) @test(whole_pictures_are_read_in_bands)
     ///
     /// 篩型で絞らない: 語はどの値でも
-    pub(super) fn new(turn: Turn, format: Format, words: [i32; 4], under: Size) -> Plan {
+    pub fn new(turn: Turn, format: Format, words: [i32; 4], under: Size) -> Plan {
         let [x, y, width, height] = words.map(i32::cast_unsigned);
         let (x, y, width, height) = if turn.swaps() { (y, x, height, width) } else { (x, y, width, height) };
         let from = Rect { x: flipped(turn.across(), under.width, x, width), y: flipped(turn.down(), under.height, y, height), size: Size { width, height } };
@@ -134,7 +132,7 @@ impl Plan {
     /// - 後: 行の幅は 4 の倍数で、8 行ずつなら 8 画素の倍数の幅の行 @test(whole_pictures_are_read_in_bands)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
-    pub(super) fn room(self) -> Result<(u32, u32), Refusal> {
+    pub fn room(self) -> Result<(u32, u32), Refusal> {
         let (width, rows) = match self.way {
             Way::InPlace => return Ok((0, 0)),
             Way::Banded => (self.from.size.width.checked_next_multiple_of(BAND).ok_or(Refusal::ValueOverflow)?, BAND),
@@ -152,7 +150,7 @@ impl Plan {
     /// - 後: 次の読み @kani(turned_reads_cover_every_row) @test(whole_pictures_are_read_in_bands)
     ///
     /// 篩型で絞らない: 行の数はどの値でも
-    pub(super) fn piece(self, done: u32) -> Result<Option<Piece>, Refusal> {
+    pub fn piece(self, done: u32) -> Result<Option<Piece>, Refusal> {
         let height = self.from.size.height;
         let rows = match self.way {
             Way::Whole => {
@@ -180,7 +178,8 @@ impl Plan {
     /// - 後: 進む。一度に読む読み方は、行が無くても読み終える @kani(turned_reads_cover_every_row)
     ///
     /// 篩型で絞らない: 行の数はどの値でも
-    pub(super) const fn after(self, done: u32, piece: Piece) -> u32 {
+    #[must_use]
+    pub const fn after(self, done: u32, piece: Piece) -> u32 {
         match self.way {
             Way::Whole => u32::MAX,
             Way::InPlace | Way::Single | Way::Banded => done.saturating_add(piece.rect.size.height),
@@ -193,7 +192,8 @@ impl Plan {
     /// - 後: 源を下から見る向きは反対の端から @test(turned_pieces_land_from_the_far_side)
     ///
     /// 篩型で絞らない: どの値でも
-    pub(super) const fn lands(self, done: u32, rows: u32) -> u32 {
+    #[must_use]
+    pub const fn lands(self, done: u32, rows: u32) -> u32 {
         match self.way {
             Way::Whole => 0,
             Way::InPlace | Way::Single | Way::Banded => flipped(self.turn.down(), self.from.size.height, done, rows),
