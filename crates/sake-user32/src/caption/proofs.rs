@@ -70,7 +70,7 @@ fn user_icon_sized() {
 
 /// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがある (か、様式から題名の欄を除いたメニューのある) ウィンドウはアイコンを尋ねた後ならいつもメニューの行の
 /// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ねる。題名の欄の無いウィンドウは、値が変わらないか、
-/// メニューも無くて拡張様式が変わるなら何も送らず、他の番号は値が変わらなければ何も送らない。任意の番号・様式・ウィンドウの形。
+/// メニューも無くて拡張様式か全画面の装置の除くビットだけが変わるなら何も送らず、他の番号は値が変わらなければ何も送らない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
@@ -80,7 +80,7 @@ fn user_style_change_asks() {
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
     let captioned_before = captioned || (menu && index == GWL_STYLE && old & 0x00C0_0000 == 0x00C0_0000);
-    let silent = old == new || (index == GWL_EXSTYLE && !menu);
+    let silent = old == new || (!menu && (index == GWL_EXSTYLE || (old ^ new) & !crate::display::fullscreen::REMOVED == 0));
     match style_change_answer(index, [old, new], captioned, menu, asked) {
         Ok(StyleAnswer::InitMenu) => assert!(measured && captioned_before && menu && asked),
         Ok(StyleAnswer::AskIcons) => assert!(measured && captioned_before && !menu && !asked),

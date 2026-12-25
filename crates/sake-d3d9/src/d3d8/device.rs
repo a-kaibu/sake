@@ -9,9 +9,11 @@ use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
 use sake_ordered::BTreeMap;
 
-use super::adapter::{DISPLAY_MODE, device_caps};
+use super::screen::display_mode;
+use super::screen::{self, Change, Finish};
+use super::adapter::{device_caps};
 use super::block::Block;
-use super::chain::{Chain, build, build_depth, put_count, refuse};
+use super::chain::{Chain, build, build_depth, put_count, put_format, refuse};
 use super::image::{get_words, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
@@ -30,7 +32,7 @@ use sake::win::state;
 use sake_user32::cursor::Hcursor;
 
 /// D3DCREATE_FPU_PRESERVE。
-const FPU_PRESERVE: u32 = 2;
+pub(super) const FPU_PRESERVE: u32 = 2;
 /// 測った振る舞いの旗 (D3DCREATE_FPU_PRESERVE・D3DCREATE_MULTITHREADED・頂点の処理・D3DCREATE_DISABLE_DRIVER_MANAGEMENT)。
 const BEHAVIORS: u32 = 0x1F6;
 /// GetClipStatus の初めの値。
@@ -89,6 +91,16 @@ pub(super) struct Device {
     pub(super) cursor: Option<Hcursor>,
 }
 
+impl Device {
+    /// 工場 `factory` が `creation` の頼みで作る、まだ面の無い装置。
+    ///
+    /// # 契約
+    /// - 後: 工場と作成の語の他は初めの値 @test(sake::guests d3d8init::the_default_host_matches_windows)
+    pub(super) fn of(factory: u32, creation: [u32; 4]) -> Device {
+        Device { factory, creation, ..Device::default() }
+    }
+}
+
 /// 装置 `this` に、頼み `frame` の裏の面と深度の面を作って据え、状態を `kept` の他は初めの値にする。
 ///
 /// # 契約
@@ -143,15 +155,27 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
         return Err(unsupported(API, D3d8Case::DeviceBehavior));
     }
     let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
-    let frame = match settle(words, Purpose::Device).map_err(|case| unsupported(API, case))? {
+    let verdict = settle(words, Purpose::Device).map_err(|case| unsupported(API, case))?;
+    put_format(ctx, API, present.get(), words, verdict)?;
+    let frame = match verdict {
         Verdict::Accepted(frame) => frame,
         Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
+        Verdict::Unmoded => {
+            let finish = Finish::Refused { out: Some(out.get()) };
+            return screen::run(ctx, Change::new(None, Some(screen::screen_size(ctx)), None, finish));
+        }
         Verdict::Corrected(count) => {
             ctx.set_last_error(WinError::ACCESS_DENIED)?;
             return refuse(ctx, API, Some(count), present.get(), out.get());
         }
     };
-    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, flags.0], ..Device::default() };
+    if frame.full {
+        let window = if frame.window == 0 { focus.0 } else { frame.window };
+        let cover = screen::covering(ctx, API, window, None)?;
+        let finish = Finish::Create { factory: this.0, creation: [adapter.0, kind.0, focus.0, flags.0], frame, present: present.get(), out: out.get() };
+        return screen::run(ctx, Change::new(None, Some([frame.width, frame.height]), Some(cover), finish));
+    }
+    let device = Device::of(this.0, [adapter.0, kind.0, focus.0, flags.0]);
     let made = new_object(ctx, 1, Some(this.0), Kind::Device(Box::new(device)))?;
     equip(ctx, API, made, frame, Values::new())?;
     if flags.0 & FPU_PRESERVE == 0 {
@@ -213,7 +237,8 @@ pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
 pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDisplayMode";
     ctx.dll().device(API, this.0)?;
-    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
+    let shown = display_mode(ctx);
+    put_words(ctx, API, out.get(), &shown)?;
     Ok(Reply::Return(D3D_OK))
 }
 

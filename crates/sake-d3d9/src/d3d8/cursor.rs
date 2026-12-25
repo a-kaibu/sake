@@ -4,7 +4,7 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use sake::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
-use super::adapter::DISPLAY_MODE;
+use super::screen::display_mode;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -155,17 +155,19 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (ComObject,
 pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetFrontBuffer";
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
-    let [width, height, ..] = DISPLAY_MODE;
+    let [width, height, ..] = display_mode(ctx);
     if shape.pool < POOL_SYSTEMMEM || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shown = screen(ctx, (width, height));
+    // 全画面の装置の表の写しにはアルファが無い (guest/d3d8full.golden の front)。
+    let opaque = if ctx.dll().full.contains_key(&this.0) { 0 } else { 0xFF };
     let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
     let (pitch, _) = shape.rows()?;
     let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
     for (to, from) in rows {
         for ([blue, green, red, alpha], [b, g, r, _]) in to.as_chunks_mut::<4>().0.iter_mut().zip(from.as_chunks::<4>().0) {
-            (*blue, *green, *red, *alpha) = (*b, *g, *r, 0xFF);
+            (*blue, *green, *red, *alpha) = (*b, *g, *r, opaque);
         }
     }
     store(ctx, API, Spot::Object(surface.0), pixels)?;

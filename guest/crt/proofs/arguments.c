@@ -16,6 +16,7 @@
 #include "../msvcrt/env.c"
 #include "../msvcrt/lowio.c"
 #include "../msvcrt/openmode.c"
+#include "../msvcrt/buffer.c"
 #include "../msvcrt/stream.c"
 #include "../msvcrt/stdio.c"
 #include "../msvcrt/float.c"

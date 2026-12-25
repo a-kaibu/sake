@@ -20,7 +20,7 @@ const CULL_COUNTER_CLOCKWISE: u32 = 3;
 
 /// 描く先の形。
 fn target(format: u32) -> Shape {
-    Shape { format, usage: 1, pool: 0, width: SIDE.into(), height: SIDE.into() }
+    Shape { format, usage: 1, pool: 0, width: SIDE.into(), height: SIDE.into(), depth: 1 }
 }
 
 /// 変換した頂点を描く、最初の値の装置の状態。

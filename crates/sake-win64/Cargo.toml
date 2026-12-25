@@ -10,6 +10,7 @@ description = "x64 の Windows の、関数の引数と構造体の幅の写し�
 # 依存は篩型の注釈 (flux-rs) と、番地と CPU の状態の型だけ (architecture.toml)。
 [dependencies]
 flux-rs.workspace = true
+sake-cpu.workspace = true
 sake-isa.workspace = true
 sake-save.workspace = true
 sake-x64.workspace = true

@@ -3,7 +3,6 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-mod adpcm;
 pub mod cases;
 pub mod details;
 pub mod driver;
@@ -11,7 +10,6 @@ mod format;
 pub mod metrics;
 mod needs;
 pub mod own;
-mod pcm;
 pub mod stream;
 pub mod suggest;
 pub mod tags;

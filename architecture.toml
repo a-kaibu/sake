@@ -220,7 +220,7 @@ process_globals = []
 
 [component.sake-win64]
 about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-x64", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-x64", "sake-save", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -389,6 +389,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-d2d1-core]
+about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-d3d11-core", "sake-vector"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-ordered"]
@@ -423,7 +434,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -601,9 +612,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-msacm32-core]
+about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-tablegen", "sake-user32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-tablegen", "sake-user32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
