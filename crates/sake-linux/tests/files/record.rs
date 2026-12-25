@@ -56,7 +56,7 @@ fn arm64_files_answer_as_recorded() {
     let mut record = RECORD.lines();
     let header: Vec<&str> = record.next().unwrap().split(' ').collect();
     let ["identity", user, group, "reading", reading] = header[..] else { panic!("記録の始めの行 {header:?}") };
-    let identity = Identity { user: user.parse().unwrap(), group: group.parse().unwrap(), process: 2, parent: 1 };
+    let identity = Identity { user: user.parse().unwrap(), group: group.parse().unwrap(), process: 2, parent: 1, process_group: 1, session: 1 };
     let reading = if reading == "relative" { Reading::Relative } else { Reading::Always };
     let mut wrong = Vec::new();
     for lines in recorded() {
