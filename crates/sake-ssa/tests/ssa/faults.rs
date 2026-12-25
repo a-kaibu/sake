@@ -60,17 +60,23 @@ fn outcome_reports_the_first_failing_access() {
     assert_eq!(kinds.len(), 2);
 }
 
+/// 最初の命令の後の EAX の値に、指定したビットマスクを足す。
+fn masked_eax(block: &Block, limit: u32) -> Block {
+    let mut masked = block.clone();
+    let eax = masked.steps[0].after.regs[0];
+    let mask = Value(u32::try_from(masked.nodes.len()).unwrap());
+    masked.nodes.push(Node::Const(limit));
+    masked.nodes.push(Node::Bin(Bin::And, eax, mask));
+    masked.steps[0].after.regs[0] = Value(mask.0.checked_add(1).unwrap());
+    assert!(masked.well_formed());
+    masked
+}
+
 /// 1 バイトの読み出しの値は 0 から 0xFF: `movzx eax, byte [ebx]` の EAX を 0xFF との AND にしても同値。
 #[test]
 fn narrow_loads_are_known_to_fit_their_width() {
     let block = lifted(&[0x0F, 0xB6, 0x03]);
-    let mut masked = block.clone();
-    let eax = masked.steps[0].after.regs[0];
-    let mask = Value(u32::try_from(masked.nodes.len()).unwrap());
-    masked.nodes.push(Node::Const(0xFF));
-    masked.nodes.push(Node::Bin(Bin::And, eax, mask));
-    masked.steps[0].after.regs[0] = Value(mask.0.checked_add(1).unwrap());
-    assert!(masked.well_formed());
+    let masked = masked_eax(&block, 0xFF);
     assert_eq!(z3(&[equivalence(&block, &masked).unwrap()]), ["unsat"]);
     assert_eq!(simplify(&masked), simplify(&block));
 }
@@ -92,13 +98,7 @@ fn load_width_facts_remove_only_redundant_masks() {
     let mut queries = Vec::new();
     for &(redundant, code, limit) in cases {
         let block = lifted(code);
-        let mut masked = block.clone();
-        let eax = masked.steps[0].after.regs[0];
-        let mask = Value(u32::try_from(masked.nodes.len()).unwrap());
-        masked.nodes.push(Node::Const(limit));
-        masked.nodes.push(Node::Bin(Bin::And, eax, mask));
-        masked.steps[0].after.regs[0] = Value(mask.0.checked_add(1).unwrap());
-        assert!(masked.well_formed());
+        let masked = masked_eax(&block, limit);
         let optimized = simplify(&masked);
         assert_eq!(optimized == simplify(&block), redundant, "{code:02X?}, {limit:x}");
         queries.push(equivalence(&masked, &optimized).unwrap());
