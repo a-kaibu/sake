@@ -23,7 +23,7 @@
 #undef CSPN
 #undef PBRK
 #undef TOK
-#undef SPLIT
+#undef ARGV_SPLIT
 #undef LWR
 #undef UPR
 #undef DUP

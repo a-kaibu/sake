@@ -23,7 +23,7 @@
 #define CSPN wcscspn
 #define PBRK wcspbrk
 #define TOK wcstok
-#define SPLIT split_units
+#define ARGV_SPLIT split_units
 #define LWR _wcslwr
 #define UPR _wcsupr
 #define DUP _wcsdup
