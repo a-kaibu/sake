@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use sake::win::handles::key::KeyId;
 
 use super::windows;
-use super::values::{REG_EXPAND_SZ, REG_SZ};
+use super::values::{REG_EXPAND_SZ, REG_MULTI_SZ, REG_SZ};
 
 /// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。
 const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
@@ -53,6 +53,9 @@ pub(super) enum TextKind {
     /// REG_EXPAND_SZ (読むときに展開しない)。
     #[save(2)]
     Expand,
+    /// REG_MULTI_SZ (0 で区切った文字列の並び)。
+    #[save(3)]
+    Multi,
 }
 
 impl TextKind {
@@ -61,6 +64,7 @@ impl TextKind {
         match self {
             TextKind::Plain => REG_SZ,
             TextKind::Expand => REG_EXPAND_SZ,
+            TextKind::Multi => REG_MULTI_SZ,
         }
     }
 }

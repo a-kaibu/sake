@@ -177,6 +177,15 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         D::split(self.win, self.lent).0
     }
 
+    /// プロセスの環境変数で UTF-16 の `units` の `%名前%` を展開する。
+    ///
+    /// # Errors
+    ///
+    /// ExpandEnvironmentStringsA の扱わない文字なら、その使い方を `api` の名前で返す。
+    pub fn expand_environment(&self, api: &'static str, units: &[u16]) -> Result<Vec<u16>, End> {
+        super::kernel32::environ::expand::expanded_units(&self.win.own.kernel32.environment, units, self.win.core.code_page)?.map_err(|case| super::api::unsupported(api, case))
+    }
+
     /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。
     ///
     /// # 契約

@@ -1608,6 +1608,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::registry::tree::TextKind` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_advapi32::registry::tree::Value` = {
   1 packed u16,
