@@ -252,7 +252,7 @@ fn expand(mut input: DeriveInput) -> Result<TokenStream> {
         #[automatically_derived]
         impl #generics ::sake_save::Save for #name #arguments #bounds {
             fn save(&self, out: &mut ::sake_save::Writer) { #save }
-            fn load(input: &[u8]) -> ::core::result::Result<Self, ::sake_save::LoadError> { #load }
+            fn load(input: ::sake_save::Input<'_>) -> ::core::result::Result<Self, ::sake_save::LoadError> { #load }
         }
     })
 }

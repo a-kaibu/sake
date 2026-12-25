@@ -2,7 +2,7 @@
 //! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts・dwfresh・dwtypo・dwtypofresh の .golden、932 の設定は日本語版
 //! Windows 11 実機 (808 の PC) の .ja-golden。
 
-use sake_save::{LoadError, Save, Writer};
+use sake_save::{Input, LoadError, Save, Writer};
 
 use super::matching::Shape;
 use super::naming::simulated;
@@ -88,7 +88,7 @@ impl Save for &'static FamilyRow {
         (list, self.names.first().map(|(_, name)| String::from(*name))).save(out);
     }
 
-    fn load(input: &[u8]) -> Result<&'static FamilyRow, LoadError> {
+    fn load(input: Input<'_>) -> Result<&'static FamilyRow, LoadError> {
         let (list, name) = <(Option<u32>, Option<String>)>::load(input)?;
         let (_, rows) = LISTS.iter().find(|(number, _)| Some(*number) == list).ok_or(LoadError::Newer)?;
         rows.iter().find(|row| row.names.first().map(|(_, name)| *name) == name.as_deref()).ok_or(LoadError::Newer)
