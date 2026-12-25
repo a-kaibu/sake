@@ -377,7 +377,7 @@ enum Shape {
     /// ペン。
     Pen(pen::Pen),
     /// フォント。
-    Font(font::Font),
+    Font(Box<font::Font>),
     /// 論理パレットの項目。
     Palette(Vec<u32>),
     /// ブラシ。
@@ -428,7 +428,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Dc(_) => Shape::Dc,
         Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
         Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
-        Object::Font(font, Life::Live) => Shape::Font(*font),
+        Object::Font(font, Life::Live) => Shape::Font(font.clone()),
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries, _) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),

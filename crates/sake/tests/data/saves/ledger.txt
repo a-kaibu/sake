@@ -3434,6 +3434,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   16 `sake::run::options::FontList`,
   17 `sake_gdi32::windowed::WindowSurfaces`,
   18 `sake_gdi32::Local`,
+  19? bool,
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -3555,6 +3556,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 7 packed u32,
   2 array 32 packed u8,
   3 `sake_gdi32::text::font::Bound`,
+  4? { 1? `sake_gdi32::text::logfont::Written`, },
 };
 `sake_gdi32::text::font::Registered` = {
   1 u32,
@@ -3562,13 +3564,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_font::ttf::Ttf`,
   4 packed u8,
 };
+`sake_gdi32::text::font::Scope` = <
+  1 {},
+  2 {},
+>;
 `sake_gdi32::text::font::Source` = <
   1 {},
-  2 { 1 list packed u8, },
+  2 { 1 list packed u8, 2? `sake_gdi32::text::font::Scope`, },
 >;
 `sake_gdi32::text::fontfile::FontRead` = {
   1 { 1 text, 2 text, },
   2 list packed u8,
+  3? `sake_gdi32::text::font::Scope`,
 };
 `sake_gdi32::text::fontlist::Table` = <
   1 {},
@@ -3581,6 +3588,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_gdi32::text::fontlist::Table`,
   4 packed u16,
+};
+`sake_gdi32::text::logfont::Written` = {
+  1 array 160 packed u16,
+  2 u32,
 };
 `sake_gdi32::text::raster::Letter` = {
   1 u16,

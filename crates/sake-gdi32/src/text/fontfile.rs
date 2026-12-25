@@ -25,7 +25,7 @@ use sake::win::args::{Flags, Reserved};
 use kome::{IoId, IoOutcome};
 
 use sake::end::End;
-use sake::host::FoldedPath;
+use sake::host::{FoldedPath, HostPath};
 use sake::svc::files::FileKey;
 use sake::win::leaf::called;
 use sake::win::api::{Api, Dll, TRUE, api, unsupported};
@@ -108,7 +108,27 @@ fn no_name(ctx: &mut Ctx<'_, '_, Gdi>, chars: Chars, name: u32) -> Result<Option
     }
 }
 
-/// 登録の共通: 測った旗か確かめ、名前の先のファイル全体の読み込みを始める。
+/// 登録と外すことの引数 `[名前, 旗, 予約]` を、道筋と範囲にする。
+///
+/// # 契約
+/// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前なら `End`
+/// - 後: 道筋と範囲。NULL と空の名前は [`no_name`] の答え、読めない名前は access violation の答えを `Err` で返す @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests fontpubmix::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, [u32; 3]) -> Result<Result<(HostPath, Scope), Reply>, End>)]
+fn named(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, [name, flags, reserved]: [u32; 3]) -> Result<Result<(HostPath, Scope), Reply>, End> {
+    let Some(scope) = measured_scope(flags, reserved) else {
+        return Err(unsupported(api, Gdi32Case::UnmeasuredFontFileFlags));
+    };
+    if let Some(reply) = no_name(ctx, chars, name)? {
+        return Ok(Err(reply));
+    }
+    Ok(font_path(ctx, api, name, chars)?.map(|path| (path, scope)))
+}
+
+/// 登録の共通: 名前の先のファイル全体の読み込みを始める。
 ///
 /// # 契約
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前、空のファイル、
@@ -121,14 +141,8 @@ fn no_name(ctx: &mut Ctx<'_, '_, Gdi>, chars: Chars, name: u32) -> Result<Option
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
-    let Some(scope) = measured_scope(flags, reserved) else {
-        return Err(unsupported(api, Gdi32Case::UnmeasuredFontFileFlags));
-    };
-    if let Some(reply) = no_name(ctx, chars, name)? {
-        return Ok(reply);
-    }
-    let path = match font_path(ctx, api, name, chars)? {
-        Ok(path) => path,
+    let (path, scope) = match named(ctx, api, chars, [name, flags, reserved])? {
+        Ok(named) => named,
         Err(reply) => return Ok(reply),
     };
     match read_whole(ctx, &path, Writers::Allowed)? {
@@ -168,7 +182,7 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
     Ok(Answered { value: count, error })
 }
 
-/// 外すことの共通: 測った旗か確かめ、名前の道筋の登録を一つ外す。
+/// 外すことの共通: 名前の道筋の登録を一つ外す。
 ///
 /// # 契約
 /// - 拒む: 0 と FR_PRIVATE 以外の旗か NULL でない予約、[`font_path`] の拒む名前なら `End`
@@ -180,14 +194,8 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outco
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn remove(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, flags: u32, reserved: u32) -> Result<Reply, End> {
-    let Some(scope) = measured_scope(flags, reserved) else {
-        return Err(unsupported(api, Gdi32Case::UnmeasuredFontFileFlags));
-    };
-    if let Some(reply) = no_name(ctx, chars, name)? {
-        return Ok(reply);
-    }
-    let path = match font_path(ctx, api, name, chars)? {
-        Ok(path) => Source::File(path.folded(), scope),
+    let path = match named(ctx, api, chars, [name, flags, reserved])? {
+        Ok((path, scope)) => Source::File(path.folded(), scope),
         Err(reply) => return Ok(reply),
     };
     let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.source == path) else {

@@ -473,7 +473,7 @@ pub enum Object {
     Pen(#[save(1)] Pen, #[save(2)] Life),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     #[save(6)]
-    Font(#[save(1)] Font, #[save(2)] Life),
+    Font(#[save(1)] Box<Font>, #[save(2)] Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
     #[save(7)]
     ColorSpace(#[save(1)] colorspace::ColorSpace, #[save(2)] Life),

@@ -470,7 +470,7 @@ fn header_words(head: &[u8]) -> [u32; 7] {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Font) -> Result<Reply, End>)]
 fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
     font.bound = bind(ctx.dll(), &font, ctx.core().code_page);
-    let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Font(Box::new(font), Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -669,7 +669,7 @@ impl Gdi {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
             font.header[6] = u32::from_le_bytes([0, 0, 0, super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed)]);
         }
-        self.insert(Object::Font(font, Life::Live))
+        self.insert(Object::Font(Box::new(font), Life::Live))
     }
 
     /// 論理フォント `font` (0 なら DC を作ったときのフォント SYSTEM_FONT) の LOGFONTA。

@@ -150,6 +150,7 @@ pub(super) fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, si
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     /// 大きさは 260 と 356 で頭打ちになり、ENUMLOGFONTEXDVW は 356 バイト。
     #[test]
@@ -161,6 +162,31 @@ mod tests {
         for (size, answer) in [(1, 1), (60, 60), (92, 60), (188, 188), (260, 260), (261, 260), (u32::MAX, 260)] {
             let (_, got) = narrow_writes(header, b"Kz\0", &written, size, CodePage::Western).unwrap();
             assert_eq!(got, answer, "{size}");
+        }
+    }
+
+    proptest! {
+        /// どの大きさでも、書く場所は返す値 (188 と 260 は書き方の違う構造体の大きさ) の範囲を出ない。
+        #[test]
+        fn narrow_writes_stay_inside(size in 1u32.., header: [u32; 7], face in proptest::collection::vec(any::<u8>(), 32)) {
+            let written = narrow_made(&face, CodePage::Western);
+            let (writes, answer) = narrow_writes(header, &face, &written, size, CodePage::Western).unwrap();
+            let end = writes.iter().map(|(at, bytes)| *at + u32::try_from(bytes.len()).unwrap()).max().unwrap();
+            prop_assert!(end <= answer.max(size.min(answer)));
+            prop_assert!(answer <= NARROW_RECORD_LEN);
+        }
+
+        /// ENUMLOGFONTEXDVW は見出し、名前の欄、印、軸の数 0 を順に持つ。
+        #[test]
+        fn a_record_keeps_what_was_written(header: [u32; 7], units in proptest::collection::vec(any::<u16>(), 0..=NAME_UNITS), stamp: u32) {
+            let record = Written::new(units.iter().copied(), stamp).record(header);
+            prop_assert_eq!(record.len(), sake::guest::host_len(WIDE_RECORD_LEN));
+            let words: Vec<u32> = record.chunks_exact(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect();
+            prop_assert_eq!(&words[..7], &header);
+            let kept: Vec<u16> = record[28..348].chunks_exact(2).map(|unit| u16::from_le_bytes(unit.try_into().unwrap())).collect();
+            prop_assert_eq!(&kept[..units.len()], &units[..]);
+            prop_assert!(kept[units.len()..].iter().all(|&unit| unit == 0));
+            prop_assert_eq!(&words[87..], &[stamp, 0]);
         }
     }
 
