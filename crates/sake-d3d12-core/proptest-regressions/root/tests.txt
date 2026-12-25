@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 058ae88cfcc665859ed94746254757f9e0d00e5d72bc5bdff856336631b2af88 # shrinks to root = Root { parameters: [Parameter { visibility: 0, body: Constants { reg: 1, space: 0, count: 0 } }], samplers: [], flags: 0 }, version = V10, place = 0
+cc d6903f4f7a14f1a89f06ddcf7ff78264d08cf8367b06a9f0d40fdb4d02abc0f0 # shrinks to root = Root { parameters: [Parameter { visibility: 0, body: Table([Range { kind: 0, count: 1, base: 0, space: 0, flags: 0, offset: 4294967295 }]) }], samplers: [], flags: 0 }, version = V11, base = 1
