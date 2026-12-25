@@ -151,10 +151,6 @@ pub enum Case {
     DescriptorControl,
     /// 扱わない形の `clone` (親を止めずにメモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
     Clone,
-    /// プロセスの組を指す `wait4`。
-    Wait,
-    /// プロセスの組を指す `kill`。
-    ProcessGroup,
     /// 子がメモリを手放すのを待っている親を終わらせるシグナル。
     KillWaiter,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
