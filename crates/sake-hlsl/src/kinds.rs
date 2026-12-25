@@ -114,7 +114,7 @@ impl Semantic {
     #[flux_rs::spec(fn(Vec<u8>, Place) -> Option<Self>)]
     pub(super) fn read(name: Vec<u8>, place: Place) -> Option<Self> {
         let mut stem = name.as_slice();
-        while let [rest @ .., last] = stem
+        while let Some((last, rest)) = stem.split_last()
             && last.is_ascii_digit()
         {
             stem = rest;
