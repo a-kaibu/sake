@@ -16,7 +16,8 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::d3d9::draw::Primitive;
-use sake_d3d9_core::d3d9::indices::{Chosen, Width};
+use sake_d3d9_core::common::indices::Width;
+use sake_d3d9_core::d3d9::indices::Chosen;
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;

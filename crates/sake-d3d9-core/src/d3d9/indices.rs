@@ -1,60 +1,7 @@
 //! インデックスの選ぶ頂点。
 
+use crate::common::indices::Width;
 use sake_num::host_len;
-
-/// インデックス一つの幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Width {
-    /// D3DFMT_INDEX16。
-    Short,
-    /// D3DFMT_INDEX32。
-    Long,
-}
-
-impl Width {
-    /// D3DFORMAT の語 `format` の幅。
-    ///
-    /// # 契約
-    /// - 拒む: インデックスの形式でなければ `None`
-    /// - 後: INDEX16 (101) か INDEX32 (102) の幅 @test(sake::guests d3d9copy::the_default_host_matches_windows) @kani(d3d9_index_widths)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    #[must_use]
-    pub const fn from_format(format: u32) -> Option<Self> {
-        match format {
-            101 => Some(Width::Short),
-            102 => Some(Width::Long),
-            _ => None,
-        }
-    }
-
-    /// インデックス一つのバイト数。
-    ///
-    /// # 契約
-    /// - 後: 2 か 4 @kani(d3d9_index_widths)
-    #[flux_rs::spec(fn(Self) -> u32{v: v == 2 || v == 4})]
-    #[must_use]
-    pub const fn bytes(self) -> u32 {
-        match self {
-            Width::Short => 2,
-            Width::Long => 4,
-        }
-    }
-}
-
-/// 小さい端で並ぶ幅 `width` のインデックス `bytes` に `base` を足した、頂点の番号。
-///
-/// # 契約
-/// - 拒む: 足した番号が 32 ビットの符号の無い数にならなければ `None`
-/// - 後: 並びの順の番号 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
-fn numbers(bytes: &[u8], width: Width, base: i32) -> Option<Vec<u32>> {
-    match width {
-        Width::Short => bytes.as_chunks::<2>().0.iter().map(|index| u32::from(u16::from_le_bytes(*index)).checked_add_signed(base)).collect(),
-        Width::Long => bytes.as_chunks::<4>().0.iter().map(|index| u32::from_le_bytes(*index).checked_add_signed(base)).collect(),
-    }
-}
 
 /// 図形の選ぶ頂点の番号。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,7 +24,7 @@ impl Chosen {
     /// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn new(bytes: &[u8], width: Width, base: i32) -> Option<Self> {
-        let numbers = numbers(bytes, width, base)?;
+        let numbers = width.numbers(bytes).into_iter().map(|number| number.checked_add_signed(base)).collect::<Option<Vec<u32>>>()?;
         let (least, most) = (numbers.iter().min().copied()?, numbers.iter().max().copied()?);
         Some(Chosen { numbers, least, most })
     }
@@ -119,7 +66,8 @@ impl Chosen {
 
 #[cfg(test)]
 mod tests {
-    use super::{Chosen, Width};
+    use super::Chosen;
+    use crate::common::indices::Width;
     use proptest::collection::vec;
     use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
