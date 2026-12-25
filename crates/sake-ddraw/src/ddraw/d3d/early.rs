@@ -7,7 +7,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
+use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
@@ -20,7 +20,7 @@ use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_o
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, read_word, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::Known;
@@ -30,7 +30,7 @@ use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;
 
 /// インターフェイスの仮想関数の表。IUnknown は Direct3D 2 の表を渡す。呼べるのは頭の三つの方法だけで、どの表の頭も同じである。
-const fn interface(face: DeviceFace) -> &'static sake::win::ole32::com::Interface {
+const fn interface(face: DeviceFace) -> &'static Interface {
     match face {
         DeviceFace::Unknown | DeviceFace::First => &IDIRECT3DDEVICE,
         DeviceFace::Second => &IDIRECT3DDEVICE2,
@@ -80,7 +80,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120] });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -142,7 +142,7 @@ pub(in crate::ddraw) fn device_of_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'s
 pub(in crate::ddraw) fn query_interface_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::QueryInterface";
     let core = core_of(ctx.dll(), this.0);
-    let edition = early(ctx.dll(), API, core)?.edition;
+    let edition = any_early(ctx.dll(), API, core)?.edition;
     if let Edition::First { counts } = edition {
         // Direct3D 2 の装置は面の集まりの一つで、問い合わせは面が答える。
         return query_interface_surface(ctx, (ComObject(counts), iid, out));
@@ -152,12 +152,12 @@ pub(in crate::ddraw) fn query_interface_device(ctx: &mut Ctx<'_, '_, Ddraw>, (th
         write_out(ctx, API, out.get(), &[0; 4])?;
         return Ok(Reply::Return(E_NOINTERFACE));
     };
-    let known = if face == edition.face() { Some(core) } else { early(ctx.dll(), API, core)?.faces.find(face) };
+    let known = if face == edition.face() { Some(core) } else { any_early(ctx.dll(), API, core)?.faces.find(face) };
     let at = if let Some(at) = known {
         at
     } else {
         let at = new_object(ctx, interface(face), Kind::DeviceFace { core })?;
-        early_mut(ctx.dll_mut(), API, core)?.faces.add(face, at)?;
+        any_early_mut(ctx.dll_mut(), API, core)?.faces.add(face, at)?;
         at
     };
     lend(ctx, API, out.get(), at)?;
@@ -174,13 +174,13 @@ pub(in crate::ddraw) fn get_direct3d_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// Direct3D 6 までの装置 `this` の、版だけの状態。
-fn early<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Early, End> {
+pub(super) fn any_early<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Early, End> {
     any_device7(ddraw, api, this)?.early.as_ref().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
 }
 
-/// [`early`] の書き換える形。
+/// [`any_early`] の書き換える形。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Early, End>)]
-fn early_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Early, End> {
+pub(super) fn any_early_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Early, End> {
     any_device7_mut(ddraw, api, this)?.early.as_mut().ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))
 }
 
@@ -195,7 +195,7 @@ pub(in crate::ddraw) fn get_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 装置の 136 からの状態は描くために光の状態から組むもので、ゲストの置いた値ではない。
-    let later = &early(ctx.dll(), API, core)?.later;
+    let later = &any_early(ctx.dll(), API, core)?.later;
     let given = index.checked_sub(LATER).map_or_else(|| device.states.get(index), |at| later.get(at));
     let value = *given.ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
@@ -209,12 +209,12 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     const TEXTUREHANDLE: usize = 1;
     let core = core_of(ctx.dll(), this.0);
     let index = usize::clamped(index.0);
-    let bound = value.0 == 0 || (early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, value.0).is_ok());
+    let bound = value.0 == 0 || (any_early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, value.0).is_ok());
     if index == 0 || (index == TEXTUREHANDLE && !bound) {
         return Err(unsupported(API, DdrawCase::OtherEarlyState));
     }
     let slot = match index.checked_sub(LATER) {
-        Some(at) => early_mut(ctx.dll_mut(), API, core)?.later.get_mut(at),
+        Some(at) => any_early_mut(ctx.dll_mut(), API, core)?.later.get_mut(at),
         None => any_device7_mut(ctx.dll_mut(), API, core)?.states.get_mut(index),
     };
     *slot.ok_or(unsupported(API, DdrawCase::OtherEarlyState))? = value.0;
@@ -225,7 +225,7 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::GetLightState";
-    let early = early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
+    let early = any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
     let index = usize::clamped(index.0);
     let Some(value) = early.light_states.get(index).copied().filter(|_| has_light_state(early.edition, index)) else { return Ok(Reply::Return(E_INVALIDARG)) };
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
@@ -238,13 +238,13 @@ pub(in crate::ddraw) fn set_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ind
     const API: &str = "IDirect3DDevice3::SetLightState";
     const MATERIAL: usize = 1;
     let core = core_of(ctx.dll(), this.0);
-    let edition = early(ctx.dll(), API, core)?.edition;
+    let edition = any_early(ctx.dll(), API, core)?.edition;
     let index = usize::clamped(index.0);
     if !(1..=8).contains(&index) || (index == MATERIAL && value.0 != 0) {
         return Err(unsupported(API, DdrawCase::OtherEarlyState));
     }
     if has_light_state(edition, index)
-        && let Some(slot) = early_mut(ctx.dll_mut(), API, core)?.light_states.get_mut(index)
+        && let Some(slot) = any_early_mut(ctx.dll_mut(), API, core)?.light_states.get_mut(index)
     {
         *slot = value.0;
     }
@@ -258,7 +258,7 @@ pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal,
     const API: &str = "IDirect3DDevice3::GetCaps";
     let core = core_of(ctx.dll(), this.0);
     let rasterizer = any_device7(ctx.dll(), API, core)?.rasterizer;
-    let edition = early(ctx.dll(), API, core)?.edition;
+    let edition = any_early(ctx.dll(), API, core)?.edition;
     let sizes = [read_word(ctx, API, hal.get())?, read_word(ctx, API, hel.get())?];
     if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -267,5 +267,22 @@ pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal,
     for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
         write_out(ctx, API, out.get(), bytes.get(..sake::guest::host_len(size)).ok_or(state("能力の大きさ"))?)?;
     }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3D2・3 の、作る物の持ち主の DirectDraw。
+pub(super) fn root_owner(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Owner, End> {
+    let Kind::Direct3d { owner, version: _ } = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    Ok(Owner::borrowed(*owner))
+}
+
+/// IDirect3D の作る物 `made` を作って、その番地を書く。参照 1 の物で、IDirect3D の参照は増えない。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (Va, ComObject), &Interface, Kind) -> Result<Reply, End>)]
+pub(super) fn give(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (out, outer): (Va, ComObject), interface: &'static Interface, made: Kind) -> Result<Reply, End> {
+    if outer.0 != 0 {
+        return Err(unsupported(api, DdrawCase::Aggregation));
+    }
+    let at = new_object(ctx, interface, made)?;
+    write_out(ctx, api, out.get(), &at.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

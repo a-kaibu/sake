@@ -6,8 +6,8 @@
 //! ヒープと同じ揃え。guest/heap.golden・guest/x64locks.golden)。FreeType の Windows の ftsystem.c は、プロセスのヒープに
 //! 確保・伸縮・解放を頼む。
 //!
-//! ブロックごとに、ゲストが頼んだ大きさ ([`Requested`]、`HeapSize` が返す数) と、内部で [`align`] の倍数に
-//! 揃えた確保容量 ([`Capacity`]) を別の型で覚える。HEAP_ZERO_MEMORY の伸長が 0 にする範囲は
+//! 置き場所の覚え ([`Heap`]) は `sake-kernel32-core` にあり、ブロックごとに、ゲストが頼んだ大きさ (`HeapSize` が返す数) と、
+//! 内部で [`align`] の倍数に揃えた確保容量を別の型で覚える。HEAP_ZERO_MEMORY の伸長が 0 にする範囲は
 //! 頼んだ大きさで決まり、容量が変わらない伸長でも `[前の大きさ, 新しい大きさ)` を 0 にする。
 //!
 //! `HeapCreate` のヒープは、64 KiB の境の区画の先頭をハンドルにし (guest/heapcreate.golden の create.low)、
@@ -23,7 +23,8 @@ use sake_save::Save;
 use crate::win::args::{DataLength, Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use sake_ordered::{BTreeMap, BTreeSet};
+use sake_ordered::BTreeMap;
+use sake_kernel32_core::memory::heap::{Block, Heap};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -79,54 +80,6 @@ const HEADER: u32 = PAGE;
 const GROWABLE_RESERVE: u32 = 0x1_0000;
 /// 伸びるヒープの初めの区画の確保の粒度。
 const GRANULE: u32 = 0x1_0000;
-
-/// ゲストが頼んだブロックの大きさ (バイト)。`HeapSize` が返し、HEAP_ZERO_MEMORY の伸長が 0 にする範囲を決める。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-struct Requested(u32);
-
-/// ブロックの確保容量 ([`align`] の倍数、1 以上)。値は [`Capacity::of`] からだけ作る。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |capacity: &Capacity| capacity.0 > 0 && capacity.0.is_multiple_of(align(Word::Narrow)))]
-struct Capacity(u32);
-
-impl Capacity {
-    /// 頼まれた大きさを入れる最も小さい容量 (0 バイトの要求も一つ分)。32 ビットを超えれば `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 揃えると 32 ビットを超えれば `None`
-    /// - 後: `size` 以上の最も小さい [`align`] の倍数 (0 なら一つ分) @test(the_heap_scenario_translated_matches_windows) @kani(heap_block_rules)
-    fn of(size: Requested, word: Word) -> Option<Capacity> {
-        align_up(size.0.max(1), align(word)).map(Capacity)
-    }
-
-    /// 容量のバイト数。
-    const fn get(self) -> u32 {
-        self.0
-    }
-}
-
-/// 使っているブロックの覚え。
-#[derive(Debug, Clone, Copy, Save)]
-struct Block {
-    /// ゲストが最後に頼んだ大きさ。
-    #[save(1)]
-    size: Requested,
-    /// 確保容量 (`size` 以上)。
-    #[save(2)]
-    capacity: Capacity,
-}
-
-/// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)、足した領域の先頭。
-#[derive(Debug, Default, Save)]
-struct Heap {
-    #[save(1)]
-    free: BTreeMap<u32, u32>,
-    #[save(2)]
-    used: BTreeMap<u32, Block>,
-    #[save(3)]
-    regions: BTreeSet<u32>,
-}
 
 /// `HeapCreate` で作ったヒープの初めの区画の、確定した範囲の終わりと予約の終わり。
 #[derive(Debug, Clone, Copy, Save)]
@@ -197,130 +150,6 @@ impl Heaps {
     }
 }
 
-impl Heap {
-    /// 新しく確保した領域を空いた範囲に入れる。前後に別の領域が隣り合っていても、範囲はつながない: ブロックは一つの領域の
-    /// 中に収まる。
-    ///
-    /// # 契約
-    /// - 前: `[start, start + len)` は新しく確保した領域の全体
-    /// - 後: 領域の先頭を覚え、その範囲を一つの空いた範囲に入れる @test(sake::guests vwalk::the_default_host_matches_windows)
-    /// - 変える: self.free, self.regions
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    fn add_region(&mut self, start: u32, len: u32) {
-        self.regions.insert(start);
-        self.release(start, len);
-    }
-
-    /// 空いた範囲を入れ、同じ領域の中の前後の空いた範囲とつなぐ。
-    ///
-    /// # 契約
-    /// - 前: `[start, start + len)` は使っているブロックとも空いた範囲とも重ならない
-    /// - 後: その範囲を空いた範囲に入れ、同じ領域の中で隣り合う空いた範囲を一つにする @test(the_heap_scenario_translated_matches_windows)
-    /// - 変える: self.free
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    fn release(&mut self, start: u32, len: u32) {
-        let (mut start, mut len) = (start, len);
-        if !self.regions.contains(&start)
-            && let Some((&before, &size)) = self.free.range(..start).next_back()
-            && before.saturating_add(size) == start
-        {
-            self.free.remove(&before);
-            start = before;
-            len = len.saturating_add(size);
-        }
-        let next = start.saturating_add(len);
-        if !self.regions.contains(&next)
-            && let Some(size) = self.free.remove(&next)
-        {
-            len = len.saturating_add(size);
-        }
-        self.free.insert(start, len);
-    }
-
-    /// `block.capacity` バイトの空いた範囲を先頭から探して取る。無ければ `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 足りる空いた範囲が無ければ `None` で何も変えない
-    /// - 後: 最も低い足りる範囲の先頭から容量のバイトを使っているブロック `block` にし、その先頭を返す @test(the_heap_scenario_translated_matches_windows)
-    /// - 変える: self.free, self.used
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, Block) -> Option<u32>)]
-    fn take(&mut self, block: Block) -> Option<u32> {
-        let len = block.capacity.get();
-        let (&start, &size) = self.free.iter().find(|(_, size)| **size >= len)?;
-        self.free.remove(&start);
-        if size > len {
-            self.free.insert(start.saturating_add(len), size.saturating_sub(len));
-        }
-        self.used.insert(start, block);
-        Some(start)
-    }
-
-    /// 使っているブロックを空いた範囲に戻す。
-    ///
-    /// # 契約
-    /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-    /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-    /// - 変える: self.free, self.used
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
-    fn free(&mut self, start: u32) -> bool {
-        let Some(found) = self.used.remove(&start) else { return false };
-        self.release(start, found.capacity.get());
-        true
-    }
-
-    /// ブロックのすぐ後ろの空いた範囲を使って、容量 `have` のブロックを `block` へその場で伸ばす。
-    ///
-    /// # 契約
-    /// - 前: `start` は容量 `have` の使っているブロック、`block.capacity` は `have` より大きい
-    /// - 拒む: 同じ領域のすぐ後ろに足りる空いた範囲が無ければ `false` で何も変えない
-    /// - 後: ブロックを `block` にし、残りを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-    /// - 変える: self.free, self.used
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, Capacity, Block) -> bool)]
-    fn grow_in_place(&mut self, start: u32, have: Capacity, block: Block) -> bool {
-        let next = start.saturating_add(have.get());
-        if self.regions.contains(&next) {
-            return false;
-        }
-        let Some(&size) = self.free.get(&next) else { return false };
-        let need = block.capacity.get().saturating_sub(have.get());
-        if size < need {
-            return false;
-        }
-        self.free.remove(&next);
-        if size > need {
-            self.free.insert(next.saturating_add(need), size.saturating_sub(need));
-        }
-        self.used.insert(start, block);
-        true
-    }
-
-    /// 容量 `have` のブロックを、容量の小さいか同じ `block` へその場で縮め、余りを空いた範囲に戻す。
-    ///
-    /// # 契約
-    /// - 前: `start` は容量 `have` の使っているブロック、`block.capacity` は `have` 以下
-    /// - 後: ブロックを `block` にし、`[start + 新しい容量, start + have)` を空いた範囲に戻す @test(the_heap_scenario_translated_matches_windows)
-    /// - 変える: self.free, self.used
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, Capacity, Block))]
-    fn shrink_in_place(&mut self, start: u32, have: Capacity, block: Block) {
-        self.used.insert(start, block);
-        if block.capacity < have {
-            self.release(start.saturating_add(block.capacity.get()), have.get().saturating_sub(block.capacity.get()));
-        }
-    }
-}
-
 /// どのヒープか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Which {
@@ -353,7 +182,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
     if !growable {
         return Ok(None);
     }
-    let Some(chunk) = PageLen::covering(block.capacity.get().max(CHUNK)) else { return Ok(None) };
+    let Some(chunk) = PageLen::covering(block.capacity().max(CHUNK)) else { return Ok(None) };
     let Ok(base) = needs::allocate(ctx, chunk, crate::win::kernel32::vm::Origin::Heap)? else { return Ok(None) };
     if let Which::Made(handle) = which
         && let Some(made) = ctx.dll_mut().heaps.made.get_mut(&handle)
@@ -378,7 +207,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Block) -> Result<Option<u32>, End>)]
 fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Result<Option<u32>, End> {
     let reserved = ctx.dll().heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?.reserved;
-    let Some(len) = block.capacity.get().checked_add(align(needs::word(ctx))).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
+    let Some(len) = block.capacity().checked_add(align(needs::word(ctx))).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
     if reserved.end.saturating_sub(reserved.committed) < len {
         return Ok(None);
     }
@@ -409,11 +238,10 @@ fn zero(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, len: u32) -> Result<(), End
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Which, u32, bool) -> Result<Option<u32>, End>)]
 fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
-    let size = Requested(size);
-    let Some(capacity) = Capacity::of(size, needs::word(ctx)) else { return Ok(None) };
-    let Some(start) = allocate_in(ctx, which, Block { size, capacity })? else { return Ok(None) };
+    let Some(block) = Block::new(size, align(needs::word(ctx))) else { return Ok(None) };
+    let Some(start) = allocate_in(ctx, which, block)? else { return Ok(None) };
     if zeroed {
-        zero(ctx, start, size.0)?;
+        zero(ctx, start, size)?;
     }
     Ok(Some(start))
 }
@@ -444,7 +272,7 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
         Which::Process => &ctx.dll().heaps.process,
         Which::Made(handle) => &ctx.dll().heaps.made.get(&handle)?.heap,
     };
-    heap.used.get(&start).map(|block| block.size.0)
+    heap.block(start).map(Block::size)
 }
 
 /// プロセスのヒープの使っているブロックの頼まれた大きさ ([`size_in`])。
@@ -520,20 +348,15 @@ pub fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static 
 fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
     let word = needs::word(ctx);
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
-    let old = *heap.used.get(&start).ok_or(crate::win::state("ヒープのブロックでない"))?;
-    let size = Requested(size);
-    let Some(capacity) = Capacity::of(size, word) else { return Ok(None) };
-    let new = Block { size, capacity };
-    let target = if capacity <= old.capacity {
-        heap.shrink_in_place(start, old.capacity, new);
-        start
-    } else if heap.grow_in_place(start, old.capacity, new) {
+    let old = heap.block(start).ok_or(crate::win::state("ヒープのブロックでない"))?;
+    let Some(new) = Block::new(size, align(word)) else { return Ok(None) };
+    let target = if heap.resize_in_place(start, new).ok_or(crate::win::state("ヒープのブロックでない"))? {
         start
     } else if !may_move {
         return Ok(None);
     } else {
         let Some(moved) = allocate_in(ctx, which, new)? else { return Ok(None) };
-        let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
+        let mut bytes = vec![0u8; host_len(old.size().min(size))];
         abi::read_into(ctx.process(), ctx.env(), Va::new(start), &mut bytes)
             .and_then(|()| abi::write_bytes(ctx.process(), ctx.env(), Va::new(moved), &bytes))
             .or_fault()?
@@ -541,8 +364,8 @@ fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u3
         ctx.dll_mut().heaps.get(which)?.0.free(start);
         moved
     };
-    if zeroed && size > old.size {
-        zero(ctx, target.saturating_add(old.size.0), size.0.saturating_sub(old.size.0))?;
+    if zeroed && size > old.size() {
+        zero(ctx, target.saturating_add(old.size()), size.saturating_sub(old.size()))?;
     }
     Ok(Some(target))
 }
@@ -747,16 +570,6 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Resu
     Ok(Reply::Return(TRUE))
 }
 
-/// ヒープ `free` の一番長い空いた範囲と、予約の残り `rest` の長い方。
-///
-/// # 契約
-/// - 後: 空いた範囲と `rest` の最大 (どちらも無ければ 0) @kani(heap_largest_free) @test(sake::guests heapcompact::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-fn largest<F: Iterator<Item = u32>>(free: F, rest: u32) -> u32 {
-    free.fold(rest, u32::max)
-}
-
 /// 空いた範囲は解放のたびに隣とつないであるので、まとめる仕事は残っていない。答えはヒープの中身から決まり、
 /// Windows の答えとは見出しと区画の並びの分だけ違う (実機でも実行のたびに変わる)。
 ///
@@ -775,10 +588,10 @@ fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Fla
     }
     let heaps = &ctx.dll().heaps;
     let longest = match check(ctx, API, heap.0, 0)? {
-        Which::Process => largest(heaps.process.free.values().copied(), 0),
+        Which::Process => heaps.process.longest_free(0),
         Which::Made(handle) => {
             let made = heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?;
-            largest(made.heap.free.values().copied(), made.reserved.end.saturating_sub(made.reserved.committed))
+            made.heap.longest_free(made.reserved.end.saturating_sub(made.reserved.committed))
         }
     };
     if longest == 0 { Err(unsupported(API, Kernel32Case::HeapWithoutFreeSpace)) } else { Ok(Reply::Return(longest)) }
@@ -798,19 +611,3 @@ impl crate::win::Windows {
 
 #[cfg(kani)]
 mod proofs;
-
-#[cfg(test)]
-mod tests {
-    use super::{Block, Capacity, Heaps, Requested};
-    use crate::win::word::Word;
-
-    /// 解放するのは使っているブロックの先頭だけで、二度目は断り、他のブロックは残る。
-    #[test]
-    fn only_a_used_block_is_freed() {
-        let mut heaps = Heaps::default();
-        let size = Requested(16);
-        let block = Block { size, capacity: Capacity::of(size, Word::Narrow).unwrap() };
-        heaps.process.used.extend([(0x1000, block), (0x3000, block)]);
-        assert_eq!([0x1000, 0x2000, 0x1000, 0x3000].map(|start| heaps.process.free(start)), [true, false, false, true]);
-    }
-}

@@ -1,0 +1,53 @@
+use proptest::prelude::*;
+
+use super::*;
+
+fn mount() -> impl Strategy<Value = Mount> {
+    prop_oneof![Just(Mount::Root), Just(Mount::Processes), Just(Mount::Devices), Just(Mount::Pipes)]
+}
+
+/// `bytes` の `at` からの `width` バイトの数。
+fn read(bytes: &[u8], at: usize, width: usize) -> u64 {
+    let mut word = [0; 8];
+    word[..width].copy_from_slice(&bytes[at..at.checked_add(width).unwrap()]);
+    u64::from_le_bytes(word)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn records_hold_the_numbers(
+        mount in mount(),
+        numbers in proptest::array::uniform4(prop_oneof![0..1000_u64, any::<u64>(), 0xffff_fffd..0x1_0000_0003_u64]),
+    ) {
+        let [blocks, free, files, free_files] = numbers;
+        let volume = Volume { mount, blocks, free, files, free_files };
+        // (欄の位置と幅: blocks bfree bavail files ffree)
+        for (shape, size, start, width, tail) in [(Record::Narrow, 64_usize, 8_usize, 4_usize, 36_usize), (Record::Wide, 84, 8, 8, 56), (Record::Long, 120, 16, 8, 64)] {
+            let fits = width == 8 || numbers.iter().all(|number| u32::try_from(*number).is_ok());
+            let answer = record(volume, shape);
+            if !fits {
+                prop_assert_eq!(answer, Err(Errno::Overflow));
+                continue;
+            }
+            let bytes = answer.unwrap();
+            prop_assert_eq!(bytes.len(), size);
+            for (index, value) in [blocks, free, free, files, free_files].into_iter().enumerate() {
+                prop_assert_eq!(read(&bytes, start.saturating_add(index.saturating_mul(width)), width), value);
+            }
+            let step = if shape == Record::Long { 8 } else { 4 };
+            prop_assert_eq!(read(&bytes, 0, step), mount.magic());
+            prop_assert_eq!(read(&bytes, step, step), 4096);
+            prop_assert_eq!(read(&bytes, tail.saturating_sub(8), 4), mount.id());
+            prop_assert_eq!(read(&bytes, tail, step), 255);
+            prop_assert_eq!(read(&bytes, tail.saturating_add(step), step), 4096);
+            prop_assert_eq!(read(&bytes, tail.saturating_add(step.saturating_mul(2)), step), mount.flags());
+        }
+    }
+}
+
+#[test]
+fn the_mounts_are_listed() {
+    assert_eq!(mounts(2, 3), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+}

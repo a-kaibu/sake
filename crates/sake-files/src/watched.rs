@@ -13,7 +13,7 @@ use sake_num::len64;
 
 use crate::contents::FileId;
 use crate::open::stored;
-use crate::store::{Side, Store, StoreError};
+use crate::store::{Space, Side, Store, StoreError};
 use crate::tree::NodeId;
 use crate::{Answer, Failure, Files};
 
@@ -156,6 +156,10 @@ impl<S: Store> Store for Kept<S> {
 
     fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         self.store.next(file, at, side)
+    }
+
+    fn space(&self) -> Space {
+        self.store.space()
     }
 
     /// 内容を捨てる。

@@ -16,7 +16,8 @@ use sake::win::{Reply, state};
 
 use super::api::E_FAIL;
 use super::compiling::Translation;
-use super::files::{Name, Reading, Step, failure};
+use sake_d3d12_core::compiler::failure;
+use super::files::{Name, Reading, Step};
 use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
 use super::task::{Target, Task, call};
