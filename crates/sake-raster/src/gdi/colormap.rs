@@ -5,6 +5,8 @@
 //! メモリに前から入っていた値になる (guest/dibnear.golden)。ここではそのますを `None` にする。
 //! 規則は Windows の win32kfull の手順を読んで (クリーンルーム)、guest/gradpal.golden で確かめている。
 
+use sake_num::Clamped;
+
 /// ますの数。
 const CELLS: usize = 32 * 32 * 32;
 /// ますの一辺。
@@ -55,7 +57,7 @@ impl Filling<'_> {
     fn put(&mut self, at: i64, distance: i64) {
         let Ok(at) = usize::try_from(at) else { return };
         if let (Some(dist), Some(cell)) = (self.dist.get_mut(at), self.cells.get_mut(at)) {
-            *dist = u32::try_from(distance).unwrap_or(u32::MAX);
+            *dist = u32::clamped(distance);
             *cell = Some(self.index);
         }
     }

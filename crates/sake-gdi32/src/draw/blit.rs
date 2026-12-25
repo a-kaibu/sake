@@ -436,7 +436,7 @@ fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Opt
 /// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
 ///
 /// 篩型で絞らない: 区間はどの値でも (`part` の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink<'_>>, i64, &Span) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
 fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
     let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
@@ -453,7 +453,7 @@ fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: O
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
 /// 篩型で絞らない: 三角形はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink<'_>>, &Shade) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
 fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
     let (top, bottom) = shade.rows();
     for part in clip.areas() {
@@ -480,7 +480,7 @@ const TRIANGLES: u32 = 2;
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
 /// 篩型で絞らない: 矩形はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink<'_>>, &Ramp) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
 fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
     for part in clip.intersect(ramp.area()).areas() {
         for y in part.top..part.bottom {

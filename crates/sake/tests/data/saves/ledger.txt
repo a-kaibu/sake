@@ -3236,11 +3236,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_gdi32::Dc`, },
   2 { 1 `sake_gdi32::Bitmap`, 2 { 1? u32, }, },
   3 { 1 `sake_gdi32::Brush`, },
-  4 { 1 packed u32, },
+  4 { 1 packed u32, 2? `sake_gdi32::PaletteOrigin`, },
   5 { 1 `sake_gdi32::pen::Pen`, 2 `sake_gdi32::pen::Life`, },
   6 { 1 `sake_gdi32::text::font::Font`, 2 `sake_gdi32::pen::Life`, },
   7 { 1 `sake_gdi32::colorspace::ColorSpace`, 2 `sake_gdi32::pen::Life`, },
   8 { 1 `sake_raster::gdi::region::Held`, },
+>;
+`sake_gdi32::PaletteOrigin` = <
+  1 {},
+  2 {},
 >;
 `sake_gdi32::Surface` = <
   1 { 1 u32, },
