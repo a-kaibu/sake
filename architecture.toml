@@ -832,7 +832,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core"]
+dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -991,6 +991,17 @@ process_globals = []
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-version-core]
+about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
