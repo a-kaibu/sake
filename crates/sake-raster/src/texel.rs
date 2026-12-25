@@ -2,12 +2,18 @@
 //!
 //! 欄の並びは Direct3D 11 の形の仕様。実機 (guest/d3d11clears.golden) の塗りつぶしと比べてある。
 
+pub mod encode;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use Channel::{Alpha, Blue, Green, Red};
 use Coding::{Half, Sint, Single, Small, Snorm, Srgb, Uint, Unorm, Unused};
 
 /// 色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Channel {
+pub enum Channel {
     /// 赤。
     Red,
     /// 緑。
@@ -25,7 +31,8 @@ impl Channel {
     /// - 後: 色の順の番の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (選ぶだけ)
-    pub(super) const fn of(self, values: [u32; 4]) -> u32 {
+    #[must_use]
+    pub const fn of(self, values: [u32; 4]) -> u32 {
         let [red, green, blue, alpha] = values;
         match self {
             Red => red,
@@ -38,7 +45,7 @@ impl Channel {
 
 /// 値の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Coding {
+pub enum Coding {
     /// 32 ビットの浮動小数点。
     Single,
     /// 半精度。
@@ -61,13 +68,13 @@ pub(super) enum Coding {
 
 /// 画素の欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Field {
+pub struct Field {
     /// 色。
-    pub(super) channel: Channel,
+    pub channel: Channel,
     /// 書き方。
-    pub(super) coding: Coding,
+    pub coding: Coding,
     /// ビット数。
-    pub(super) width: u32,
+    pub width: u32,
 }
 
 impl Field {
@@ -84,7 +91,8 @@ impl Field {
 /// - 後: 幅の和が画素のビット数になる欄の並び @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) const fn fields(format: u32) -> Option<&'static [Field]> {
+#[must_use]
+pub const fn fields(format: u32) -> Option<&'static [Field]> {
     Some(match format {
         0x02 => const { &[Field::new(Red, Single, 32), Field::new(Green, Single, 32), Field::new(Blue, Single, 32), Field::new(Alpha, Single, 32)] },
         0x03 => const { &[Field::new(Red, Uint, 32), Field::new(Green, Uint, 32), Field::new(Blue, Uint, 32), Field::new(Alpha, Uint, 32)] },
@@ -146,8 +154,9 @@ pub(super) const fn fields(format: u32) -> Option<&'static [Field]> {
 /// - 後: 幅の和を 8 で割った数 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (足すだけ)
-pub(super) fn bytes(fields: &[Field]) -> usize {
-    sake::guest::host_len(fields.iter().map(|field| field.width).fold(0, u32::saturating_add) >> 3)
+#[must_use]
+pub fn bytes(fields: &[Field]) -> usize {
+    sake_num::host_len(fields.iter().map(|field| field.width).fold(0, u32::saturating_add) >> 3)
 }
 
 /// 形 `format` は整数の画素の形か。
@@ -156,6 +165,7 @@ pub(super) fn bytes(fields: &[Field]) -> usize {
 /// - 後: 欄が整数の書き方の形だけ真 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) fn integral(format: u32) -> bool {
+#[must_use]
+pub fn integral(format: u32) -> bool {
     fields(format).is_some_and(|fields| fields.iter().any(|field| matches!(field.coding, Uint | Sint)))
 }

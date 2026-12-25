@@ -3,37 +3,42 @@
 //! 規則は Windows 実機の格子 (guest/gdipmat.c: 選んだ行列と疑似乱数の行列を全ての関数に通した出力、guest/gdipmat.golden) から決めた。
 //! 式の順序と括弧は、丸めた後のビットが全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
 use sake_vector::real::Real;
-use crate::objects::Point;
+use crate::Point;
 
 /// 平面のアフィン変換。点 (x, y) を (x m11 + y m21 + dx, x m12 + y m22 + dy) へ移す。`==` はビットの一致。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Matrix {
+pub struct Matrix {
     /// x の、x への係数。
     #[save(1)]
-    pub(super) m11: Real,
+    pub m11: Real,
     /// x の、y への係数。
     #[save(2)]
-    pub(super) m12: Real,
+    pub m12: Real,
     /// y の、x への係数。
     #[save(3)]
-    pub(super) m21: Real,
+    pub m21: Real,
     /// y の、y への係数。
     #[save(4)]
-    pub(super) m22: Real,
+    pub m22: Real,
     /// x の移動。
     #[save(5)]
-    pub(super) dx: Real,
+    pub dx: Real,
     /// y の移動。
     #[save(6)]
-    pub(super) dy: Real,
+    pub dy: Real,
 }
 
 
 /// 変えるものの順 (`GpMatrixOrder`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Order {
+pub enum Order {
     /// 今の行列の前に効く (MatrixOrderPrepend)。
     Prepend,
     /// 今の行列の後に効く (MatrixOrderAppend)。
@@ -48,7 +53,8 @@ impl Order {
     /// - 後: 0 は前、1 は後
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    pub(crate) const fn of(raw: u32) -> Option<Order> {
+    #[must_use]
+    pub const fn of(raw: u32) -> Option<Order> {
         match raw {
             0 => Some(Order::Prepend),
             1 => Some(Order::Append),
@@ -93,10 +99,11 @@ fn cross(a: Real, b: Real, c: Real, d: Real) -> Real {
 
 impl Matrix {
     /// 恒等。
-    pub(crate) const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+    pub const IDENTITY: Matrix = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
 
     /// 要素の並び (m11, m12, m21, m22, dx, dy) から。
-    pub(crate) const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
+    #[must_use]
+    pub const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
         Matrix { m11, m12, m21, m22, dx, dy }
     }
 
@@ -106,7 +113,8 @@ impl Matrix {
     /// - 後: [`Matrix::of`] に渡せば同じ行列になる並び @kani(gdiplus_matrix_elements)
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
-    pub(crate) const fn elements(&self) -> [Real; 6] {
+    #[must_use]
+    pub const fn elements(&self) -> [Real; 6] {
         [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy]
     }
 
@@ -136,7 +144,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 種類が恒等なら真 @test(the_rules_match_the_windows_grid)
-    pub(super) fn is_identity(&self) -> bool {
+    #[must_use]
+    pub fn is_identity(&self) -> bool {
         self.kind() == Kind::Same
     }
 
@@ -144,7 +153,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 許容の幅は無く、0 と -0 は等しく、NaN のある行列は何とも等しくない @test(the_rules_match_the_windows_grid)
-    pub(super) fn equals(&self, other: &Matrix) -> bool {
+    #[must_use]
+    pub fn equals(&self, other: &Matrix) -> bool {
         self.elements().iter().zip(&other.elements()).all(|(a, b)| a.equals(*b))
     }
 
@@ -152,7 +162,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 種類ごとの式の点。恒等なら `point` のまま @test(the_rules_match_the_windows_grid)
-    pub(crate) fn point(&self, point: Point) -> Point {
+    #[must_use]
+    pub fn point(&self, point: Point) -> Point {
         let Point { x, y } = point;
         match self.kind() {
             Kind::Same => point,
@@ -166,7 +177,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 恒等なら `vector` のまま、他は四つの係数の式 @test(the_rules_match_the_windows_grid)
-    pub(super) fn vector(&self, vector: Point) -> Point {
+    #[must_use]
+    pub fn vector(&self, vector: Point) -> Point {
         let Point { x, y } = vector;
         if self.is_identity() {
             return vector;
@@ -193,7 +205,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら `by`、`self` の順、後なら `self`、`by` の順に効く行列 @test(the_rules_match_the_windows_grid)
-    pub(crate) fn multiplied(&self, by: &Matrix, order: Order) -> Matrix {
+    #[must_use]
+    pub fn multiplied(&self, by: &Matrix, order: Order) -> Matrix {
         match order {
             Order::Prepend => by.then(self),
             Order::Append => self.then(by),
@@ -204,7 +217,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 移動だけが変わる @test(the_rules_match_the_windows_grid)
-    pub(crate) fn translated(&self, x: Real, y: Real, order: Order) -> Matrix {
+    #[must_use]
+    pub fn translated(&self, x: Real, y: Real, order: Order) -> Matrix {
         let (dx, dy) = match order {
             Order::Prepend => (dot(x, self.m11, y, self.m21) + self.dx, dot(x, self.m12, y, self.m22) + self.dy),
             Order::Append => (self.dx + x, self.dy + y),
@@ -216,7 +230,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら四つの係数、後なら全ての要素に倍率が掛かる @test(the_rules_match_the_windows_grid)
-    pub(crate) fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix {
+    #[must_use]
+    pub fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix {
         match order {
             Order::Prepend => Matrix { m11: self.m11 * x, m12: self.m12 * x, m21: self.m21 * y, m22: self.m22 * y, ..*self },
             Order::Append => Matrix { m11: self.m11 * x, m12: self.m12 * y, m21: self.m21 * x, m22: self.m22 * y, dx: self.dx * x, dy: self.dy * y },
@@ -227,7 +242,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら四つの係数、後なら全ての要素に効く @test(the_rules_match_the_windows_grid)
-    pub(super) fn sheared(&self, x: Real, y: Real, order: Order) -> Matrix {
+    #[must_use]
+    pub fn sheared(&self, x: Real, y: Real, order: Order) -> Matrix {
         match order {
             Order::Prepend => Matrix {
                 m11: self.m11 + y * self.m21,
@@ -251,7 +267,8 @@ impl Matrix {
     ///
     /// # 契約
     /// - 後: 前なら四つの係数、後なら全ての要素に効く @test(the_rules_match_the_windows_grid)
-    pub(crate) fn rotated(&self, degrees: Real, order: Order) -> Matrix {
+    #[must_use]
+    pub fn rotated(&self, degrees: Real, order: Order) -> Matrix {
         let (sin, cos) = degrees.sin_cos_degrees();
         match order {
             Order::Prepend => Matrix {
@@ -277,7 +294,8 @@ impl Matrix {
     /// # 契約
     /// - 拒む: 行列式が 0 か、逆の要素に有限でないものがあれば `None`
     /// - 後: 恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた行列 @test(the_rules_match_the_windows_grid)
-    pub(crate) fn inverted(&self) -> Option<Matrix> {
+    #[must_use]
+    pub fn inverted(&self) -> Option<Matrix> {
         if self.is_identity() {
             return Some(*self);
         }
@@ -304,7 +322,8 @@ impl Matrix {
     /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
-    pub(crate) fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
+    #[must_use]
+    pub fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
         let corner = cross(x + width, y + height, x, y);
         let determinant = corner + cross(-height, x, y, width);
         if determinant.abs().below(FLAT) {

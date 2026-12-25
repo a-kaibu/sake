@@ -2,13 +2,13 @@
 
 use super::{LockWaits, Waiting};
 use crate::host::{FileToken, HostPath};
-use crate::svc::files::{FileKey, Files, Hold, Share, Span};
+use crate::svc::files::{Access, FileKey, Files, Hold, Opening, Share, Span};
 use crate::win::threads::some_threads;
 use kome::ThreadId;
 
 fn opened(files: &mut Files, token: u64) -> FileKey {
-    let share = Share { read: true, write: true, delete: true };
-    files.insert(FileToken(token), HostPath::new(Vec::new()).folded(), true, true, share, 0)
+    let opening = Opening { access: Access { read: true, ..Access::WRITE }, share: Share::ALL, vanishes: false };
+    files.insert(FileToken(token), HostPath::new(Vec::new()).folded(), opening, 0)
 }
 
 fn line(waiting: &[(ThreadId, FileKey, u64, Hold)]) -> LockWaits {

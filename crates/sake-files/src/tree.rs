@@ -221,7 +221,7 @@ impl Tree {
     }
 
     /// 番号のディレクトリの中身を変えるために借りる。
-    fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
+    pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
             Body::File | Body::Link(_) | Body::Magic(_) => Err(Refusal::NotDirectory.into()),

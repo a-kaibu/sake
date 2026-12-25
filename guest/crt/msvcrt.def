@@ -248,3 +248,11 @@ __p___initenv
 _controlfp
 _isatty
 _get_osfhandle
+_splitpath
+_splitpath_s
+_makepath
+_makepath_s
+_wsplitpath
+_wsplitpath_s
+_wmakepath
+_wmakepath_s

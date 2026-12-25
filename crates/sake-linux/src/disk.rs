@@ -118,6 +118,17 @@ impl<S: Store> Disk<S> {
         Ok(Disk { files, started: now })
     }
 
+    /// 今のプロセスを写した、番号 `child` のプロセスのファイルを作り、`/proc` に見せる。
+    ///
+    /// # 契約
+    /// - 拒む: もう居る番号なら内部の食い違い
+    /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) fn fork(&mut self, child: Process) -> Answer<()> {
+        self.files.fork(child)?;
+        self.files.reveal(child, SYSTEM)
+    }
+
     /// 記述子 `fd` の指す、外への口。
     ///
     /// # 契約

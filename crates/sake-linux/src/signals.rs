@@ -15,6 +15,8 @@ const KERNEL_ONLY: u64 = 1 << 8 | 1 << 18;
 const DEFAULT: u64 = 0;
 /// 無視 (SIG_IGN)。
 const IGNORE: u64 = 1;
+/// 終わった子を残さない旗 (SA_NOCLDWAIT)。
+const NO_CHILD_WAIT: u64 = 2;
 /// カーネルが覚える動作の旗 (UAPI_SA_FLAGS)。他の旗は消える。
 const ACTION_FLAGS: u64 = 0xDC00_0807;
 /// 別のスタックの旗: その上で動いている (SS_ONSTACK)。
@@ -23,6 +25,17 @@ const ON_STACK: u32 = 1;
 const DISABLED: u32 = 2;
 /// 別のスタックの旗: 配るときに外す (SS_AUTODISARM)。
 const AUTO_DISARM: u32 = 1 << 31;
+/// 子が終わったときの、親の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Children {
+    /// 親が待つまで残す。
+    Kept,
+    /// 残さない。
+    Discarded,
+    /// SIGCHLD をゲストの関数が受ける。
+    Handled,
+}
+
 /// 一つのシグナルの動作 (kernel_sigaction)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Action {
@@ -176,6 +189,7 @@ impl Change {
 pub const fn number(signal: Signal) -> u8 {
     match signal {
         Signal::IllegalInstruction => 4,
+        Signal::Child => 17,
         Signal::Trap => 5,
         Signal::Bus => 7,
         Signal::FloatingPoint => 8,
@@ -363,5 +377,18 @@ impl Signals {
         let index = number(signal).wrapping_sub(1);
         let handler = self.actions.get(usize::from(index)).map_or(DEFAULT, |action| action.handler);
         if handler == DEFAULT || handler == IGNORE || self.blocked >> index & 1 != 0 { Fate::Ends } else { Fate::Handled }
+    }
+
+    /// 子が終わったときの扱い。無視するか SA_NOCLDWAIT なら、子は残さない。
+    ///
+    /// # 契約
+    /// - 後: ゲストの関数が受ければ `Handled`、残さなければ `Discarded`、他は `Kept` @test(processes_behave_like_linux)
+    pub(crate) fn children(&self) -> Children {
+        let action = self.actions.get(usize::from(number(Signal::Child).wrapping_sub(1))).copied().unwrap_or_default();
+        match action.handler {
+            DEFAULT if action.flags & NO_CHILD_WAIT == 0 => Children::Kept,
+            DEFAULT | IGNORE => Children::Discarded,
+            _ => Children::Handled,
+        }
     }
 }

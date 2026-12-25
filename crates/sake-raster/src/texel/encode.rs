@@ -2,8 +2,16 @@
 //!
 //! 実機 (guest/d3d11clears.golden) の規則は docs/measured/d3d11.md。計算は語の整数の演算だけでするので、どのホストでも同じ値になる。
 
-use sake_raster::shading::narrow::{INFINITY, ONE, SIGN, Tie, half, parts, rounded, unorm};
-use super::texel::{Coding, Field, fields};
+use super::{Coding, Field, fields};
+
+/// 32 ビットの浮動小数点の語の 1.0。
+const ONE: u32 = 0x3F80_0000;
+/// 無限大の語。
+const INFINITY: u32 = 0x7F80_0000;
+/// 符号のビット。
+pub const SIGN: u32 = 0x8000_0000;
+/// 半精度の無限大の語 (5 ビットの指数が全て 1)。
+const HALF_INFINITY: u32 = 0x1F << 10;
 
 /// sRGB の値 1 から 255 の、その値になる最小の 12 ビットの線形の値 (実機の描画器は 0 から 4095 に丸めてから表を引く。
 /// 規則は docs/measured/d3d11.md)。
@@ -23,6 +31,68 @@ static SRGB: [u32; 255] = [
     3586, 3620, 3654, 3688, 3722, 3757, 3792, 3827, 3862, 3897, 3933, 3969, 4005, 4041, 4077,
 ];
 
+/// 0 以上の値の語を仮数と 2 の冪 (値は 仮数 / 2^冪) に分ける。
+///
+/// # 契約
+/// - 前: `bits` は 0 以上の有限の値 @caller
+/// - 後: 正規の値は隠れた 1 を足した 24 ビットの仮数 @kani(d3d11_unorm_is_nearest)
+///
+/// 篩型で絞らない: 語はどの値でも (桁を分けるだけ)
+const fn parts(bits: u32) -> (u64, u32) {
+    let [b0, b1, b2, _] = bits.to_le_bytes();
+    let fraction = u64::from_le_bytes([b0, b1, b2 & 0x7F, 0, 0, 0, 0, 0]);
+    let power = (bits >> 23) & 0xFF;
+    if power == 0 { (fraction, 149) } else { (fraction | 0x80_0000, 150u32.wrapping_sub(power)) }
+}
+
+/// 二つの整数の真ん中の値の丸め方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tie {
+    /// 偶数へ。
+    Even,
+    /// 大きい方へ。
+    Up,
+}
+
+/// `value` の下の `drop` ビットを落とし、最も近い整数にする。真ん中の値は `tie` の向きへ丸める。
+///
+/// # 契約
+/// - 前: `drop` は 64 未満 @caller
+/// - 後: 2^`drop` で割った値に最も近い整数 @kani(d3d11_unorm_is_nearest)
+///
+/// 篩型で絞らない: 値はどの値でも (桁を落とすだけ)
+const fn rounded(value: u64, drop: u32, tie: Tie) -> u64 {
+    let (whole, low) = (value >> drop, value & (1u64 << drop).wrapping_sub(1));
+    let half = (1u64 << drop) >> 1;
+    let up = low > half || (low == half && half != 0 && (matches!(tie, Tie::Up) || whole & 1 == 1));
+    if up { whole.wrapping_add(1) } else { whole }
+}
+
+/// 0 から 1 の値の語を 0 から `most` の整数にする。実機の描画器は単精度で掛けてから整数へ丸める。
+///
+/// # 契約
+/// - 後: 数でない値と負の値は 0、1 以上は `most`、他は `most` 倍を単精度に丸めた値の最も近い整数。真ん中の値は `tie` の向き @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_unorm_is_nearest)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn unorm(bits: u32, most: u32, tie: Tie) -> u32 {
+    if bits & SIGN != 0 || bits > INFINITY {
+        return 0;
+    }
+    if bits >= ONE {
+        return most;
+    }
+    // 1 より小さい値の冪は 24 以上で、積の 24 桁より下は 24 桁まで。
+    let (fraction, power) = parts(bits);
+    if power >= 63 {
+        return 0;
+    }
+    let product = fraction.wrapping_mul(sake_mem::guest::long(most));
+    let extra = 40u32.saturating_sub(product.leading_zeros());
+    let [n0, n1, n2, n3, ..] = rounded(rounded(product, extra, Tie::Even), power.wrapping_sub(extra), tie).to_le_bytes();
+    u32::from_le_bytes([n0, n1, n2, n3])
+}
+
 /// -1 から 1 の値の語を `width` ビットの符号つきの値にする。
 ///
 /// # 契約
@@ -41,7 +111,8 @@ const fn snorm(bits: u32, width: u32) -> u32 {
 /// - 後: 数でない値と負の値は 0、入らない値は最大の値、他は小数を捨てた値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_uint_truncates) @kani(d3d11_uint8_truncates)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn uint(bits: u32, width: u32) -> u32 {
+#[must_use]
+pub const fn uint(bits: u32, width: u32) -> u32 {
     if bits & SIGN != 0 || bits > INFINITY || bits < ONE {
         return 0;
     }
@@ -60,7 +131,8 @@ pub(super) const fn uint(bits: u32, width: u32) -> u32 {
 /// - 後: 数でない値は 0、入らない値は近い方の端、他は小数を捨てた値 (2 の補数) @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_sint_truncates)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn sint(bits: u32, width: u32) -> u32 {
+#[must_use]
+pub const fn sint(bits: u32, width: u32) -> u32 {
     let (size, most) = (uint(bits & !SIGN, 32), ones(width) >> 1);
     if bits & SIGN == 0 {
         return if size > most { most } else { size };
@@ -75,7 +147,8 @@ pub(super) const fn sint(bits: u32, width: u32) -> u32 {
 /// - 後: 32 以上なら全てのビットが 1 @kani(d3d11_raw_keeps_low_bits)
 ///
 /// 篩型で絞らない: 幅はどの値でも
-pub(super) const fn ones(width: u32) -> u32 {
+#[must_use]
+pub const fn ones(width: u32) -> u32 {
     if width >= 32 { u32::MAX } else { (1u32 << width).wrapping_sub(1) }
 }
 
@@ -85,9 +158,52 @@ pub(super) const fn ones(width: u32) -> u32 {
 /// - 後: 数でない値と負の値は 0、1 以上は 255、他は 0 から 4095 の整数に丸めてから表を引いた値。真ん中の値は `tie` の向き @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
-pub(super) fn srgb(bits: u32, tie: Tie) -> u32 {
+#[must_use]
+pub fn srgb(bits: u32, tie: Tie) -> u32 {
     let linear = unorm(bits, 4095, tie);
     SRGB.iter().map(|least| u32::from(*least <= linear)).sum()
+}
+
+/// 値の語を半精度の語にする。
+///
+/// # 契約
+/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値は仮数の上の桁を残した静かな値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_half_truncates)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn half(bits: u32) -> u32 {
+    let sign = (bits & SIGN) >> 16;
+    let size = bits & !SIGN;
+    if size > INFINITY {
+        return sign | HALF_INFINITY | 0x200 | ((size >> 13) & 0x3FF);
+    }
+    if size == INFINITY {
+        return sign | HALF_INFINITY;
+    }
+    /// 65536.0 の語 (半精度の有限の値より大きい最小の 2 の冪)。
+    const LARGE: u32 = 0x4780_0000;
+    /// 2^-14 の語 (半精度の最小の正規の値)。
+    const NORMAL: u32 = 0x3880_0000;
+    if size >= LARGE {
+        return sign | (HALF_INFINITY - 1);
+    }
+    if size >= NORMAL {
+        return sign | (size.wrapping_sub(0x3800_0000) >> 13);
+    }
+    let shift = 126u32.wrapping_sub(size >> 23);
+    let fraction = (size & 0x7F_FFFF) | 0x80_0000;
+    if shift < 32 { sign | (fraction >> shift) } else { sign }
+}
+
+/// シェーダーの出した値の語を、描く先の半精度の語にする。実機の描画器は、消すときと違い、数でない値の仮数を残さない。
+///
+/// # 契約
+/// - 後: 数でない値は符号を保って指数と仮数の全ての桁が 1、他は [`half`] @test(half_targets_keep_the_masked_parts) @test(sake::guests d3d11half::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn drawn_half(bits: u32) -> u32 {
+    if bits & !SIGN > INFINITY { (bits & SIGN) >> 16 | 0x7FFF } else { half(bits) }
 }
 
 /// 値の語を、5 ビットの指数と残りの仮数の、符号の無い `width` ビットの値にする。
@@ -97,7 +213,8 @@ pub(super) fn srgb(bits: u32, tie: Tie) -> u32 {
 /// - 後: 数でない値は全てのビットが 1、負の値は 0、他は [`half`] の仮数の上の桁 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn small(bits: u32, width: u32) -> u32 {
+#[must_use]
+pub const fn small(bits: u32, width: u32) -> u32 {
     if bits & !SIGN > INFINITY {
         ones(width)
     } else if bits & SIGN != 0 {
@@ -160,7 +277,8 @@ const SHARED: u32 = 0x43;
 /// - 後: 画素のバイト列 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
+#[must_use]
+pub fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
     let [r, g, b, _] = color;
     if format == SHARED {
         return Some(shared([r, g, b]).to_le_bytes().to_vec());
@@ -181,7 +299,7 @@ pub(super) fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
     };
     let fields = fields(format)?;
     let codes: Vec<(u32, u32)> = fields.iter().map(|field| (code(field), field.width)).collect();
-    Some(packed(&codes, super::texel::bytes(fields)))
+    Some(packed(&codes, super::bytes(fields)))
 }
 
 /// 整数 `values` (赤・緑・青・アルファの語) の下の桁を、そのまま欄に置いた、形 `format` の一画素。
@@ -191,13 +309,38 @@ pub(super) fn color(format: u32, color: [u32; 4]) -> Option<Vec<u8>> {
 /// - 後: 画素のバイト列。R9G9B9E5_SHAREDEXP は 0 @test(sake::guests d3d11clears::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (桁を切るだけ)
-pub(super) fn raw(format: u32, values: [u32; 4]) -> Option<Vec<u8>> {
+#[must_use]
+pub fn raw(format: u32, values: [u32; 4]) -> Option<Vec<u8>> {
     if format == SHARED {
         return Some(vec![0; 4]);
     }
     let fields = fields(format)?;
     let codes: Vec<(u32, u32)> = fields.iter().map(|field| (field.channel.of(values) & ones(field.width), field.width)).collect();
-    Some(packed(&codes, super::texel::bytes(fields)))
+    Some(packed(&codes, super::bytes(fields)))
+}
+
+/// ClearView の値の語を、ステンシルの 8 ビットの値にする。
+///
+/// # 契約
+/// - 後: 数でない値と負の値は 0、255 以上は 255、他は最も近い整数 (真ん中なら偶数) @test(sake::guests d3d11rects::the_default_host_matches_windows) @kani(d3d11_stencil_is_nearest)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn stencil(bits: u32) -> u32 {
+    /// 255.0 の語。
+    const MOST: u32 = 0x437F_0000;
+    if bits & SIGN != 0 || bits > INFINITY {
+        return 0;
+    }
+    if bits >= MOST {
+        return 255;
+    }
+    let (fraction, power) = parts(bits);
+    if power >= 63 {
+        return 0;
+    }
+    let [low, ..] = rounded(fraction, power, Tie::Even).to_le_bytes();
+    u32::from_le_bytes([low, 0, 0, 0])
 }
 
 /// 塗りつぶせる深さの値か。
@@ -206,7 +349,8 @@ pub(super) fn raw(format: u32, values: [u32; 4]) -> Option<Vec<u8>> {
 /// - 後: 0 から 1 (負の 0 を含む) なら真 @test(sake::guests d3d11swap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn depth_range(bits: u32) -> bool {
+#[must_use]
+pub const fn depth_range(bits: u32) -> bool {
     bits <= ONE || bits == SIGN
 }
 
@@ -217,7 +361,8 @@ pub(super) const fn depth_range(bits: u32) -> bool {
 /// - 後: 画素のバイト列と、書くビットが 1 の覆い @test(sake::guests d3d11use::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) fn depth(format: u32, flags: u32, value: u32, stencil: u32) -> Option<(Vec<u8>, Vec<u8>)> {
+#[must_use]
+pub fn depth(format: u32, flags: u32, value: u32, stencil: u32) -> Option<(Vec<u8>, Vec<u8>)> {
     let stencil = stencil & 0xFF;
     let (near, far) = (if flags & 1 == 0 { 0 } else { u32::MAX }, if flags & 2 == 0 { 0 } else { u32::MAX });
     let pair = |a: u32, b: u32| a.to_le_bytes().into_iter().chain(b.to_le_bytes()).collect::<Vec<u8>>();

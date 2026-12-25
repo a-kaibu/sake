@@ -9,7 +9,7 @@
 
 use sake_save::Save;
 use super::math::unit;
-use super::narrow::{Tie, drawn_half, unorm};
+use crate::texel::encode::{Tie, drawn_half, unorm};
 use super::paint::Pixels;
 
 /// 四つの値 (赤・緑・青・アルファ)。

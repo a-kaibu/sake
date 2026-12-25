@@ -305,6 +305,10 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
         if folders.iter().any(coloned) || coloned(last) && text.last().copied().is_some_and(separator) {
             return Err(PathError::Guest(WinError::INVALID_NAME));
         }
+        // ストリームの前のファイルの名前が空の名前 (SQLite の ":memory:") は、名前の形が正しくない (guest/x64text.golden の colon)。
+        if last.to_units().first() == Some(&COLON) {
+            return Err(PathError::Guest(WinError::INVALID_NAME));
+        }
         if coloned(last) {
             return Err(PathError::Unsupported(Kernel32Case::ColonInName));
         }

@@ -5,7 +5,6 @@
 pub mod contents;
 pub mod math;
 pub mod mesh;
-pub mod narrow;
 pub mod output;
 pub mod paint;
 pub mod program;

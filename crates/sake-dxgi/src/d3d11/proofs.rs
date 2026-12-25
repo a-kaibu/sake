@@ -1,9 +1,9 @@
 //! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く。
 
+use super::clear::Sheet;
 use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
-use super::encode::{ones, sint, uint};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
@@ -218,65 +218,6 @@ fn d3d11_query_sizes() {
     }
 }
 
-/// 整数の形の色 `found` は、`bits` の負でない値の小数を捨てた値を `most` (`top`) で止めたもの。
-fn whole(bits: u32, found: u32, (most, top): (u16, f32)) {
-    let value = f32::from_bits(bits);
-    let kept = f32::from(found as u16);
-    if bits >= 0x8000_0000 || value.is_nan() {
-        assert_eq!(found, 0);
-    } else if value >= top {
-        assert_eq!(found, u32::from(most));
-    } else {
-        assert!(found < u32::from(most) && kept <= value && value < kept + 1.0);
-    }
-}
-
-/// 8 ビットの整数の形の色。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_uint8_truncates() {
-    let bits: u32 = kani::any();
-    whole(bits, uint(bits, 8), (255, 255.0));
-}
-
-/// 16 ビットの整数の形の色。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_uint_truncates() {
-    let bits: u32 = kani::any();
-    whole(bits, uint(bits, 16), (65535, 65535.0));
-}
-
-/// 生の値の塗りつぶしは、欄の幅の下の桁だけを残す。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_raw_keeps_low_bits() {
-    let (value, width): (u32, u32) = (kani::any(), kani::any());
-    let kept = value & ones(width);
-    if width >= 32 {
-        assert_eq!(kept, value);
-    } else {
-        assert!(kept >> width == 0 && (value ^ kept) << (31 - width) << 1 == 0);
-        assert_eq!((value ^ kept) >> width, value >> width);
-    }
-}
-
-/// 符号つきの整数の形の色は、小数を捨てた値を端で止める。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_sint_truncates() {
-    let bits: u32 = kani::any();
-    let value = f32::from_bits(bits);
-    let found = f32::from(sint(bits, 16) as u16 as i16);
-    if value.is_nan() {
-        assert!(found == 0.0);
-    } else if value.abs() < 32767.0 {
-        assert!(found.abs() <= value.abs() && value.abs() < found.abs() + 1.0 && found * value >= 0.0);
-    } else {
-        assert!(found == if value > 0.0 { 32767.0 } else if value > -32768.0 { -32767.0 } else { -32768.0 });
-    }
-}
-
 /// 受けた範囲は、寸法が負でなく、深さが 0 から 1 の昇順。
 #[kani::proof]
 #[kani::unwind(7)]
@@ -352,4 +293,26 @@ fn d3d11_surface_maps() {
             _ => None,
         }),
     }
+}
+
+/// 四角で切った面には、四角の中の画素だけが、元の位置のまま入る。
+#[kani::proof]
+fn d3d11_cut_sheets() {
+    // 掛け算を解けるように、面の寸法は 3 ビット。四角はどの値でも。
+    let size = || u32::from(kani::any::<u8>() & 7);
+    let (sheet, rect) = (Sheet { start: size(), pitch: size(), height: size(), width: size() }, kani::any::<[i32; 4]>());
+    let (x, y) = (size(), size());
+    kani::assume(x < sheet.width && y < sheet.height);
+    let [left, top, right, bottom] = rect.map(i64::from);
+    let inside = (left..right).contains(&i64::from(x)) && (top..bottom).contains(&i64::from(y));
+    let found = sheet.cut(4, rect);
+    let place = sheet.start + y * sheet.pitch + x * 4;
+    let hit = found.is_some_and(|cut| {
+        let (dx, dy) = (i64::from(x) - left.max(0), i64::from(y) - top.max(0));
+        assert!(cut.pitch == sheet.pitch && cut.width <= sheet.width && cut.height <= sheet.height);
+        let hit = (0..i64::from(cut.width)).contains(&dx) && (0..i64::from(cut.height)).contains(&dy);
+        assert!(!hit || i64::from(cut.start) + dy * i64::from(cut.pitch) + dx * 4 == i64::from(place));
+        hit
+    });
+    assert_eq!(hit, inside);
 }

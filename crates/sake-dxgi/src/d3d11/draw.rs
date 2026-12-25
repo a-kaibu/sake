@@ -23,7 +23,7 @@ use sake_raster::shading::contents::Contents;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::math::short;
-use sake_raster::shading::narrow::SIGN;
+use sake_raster::texel::encode::SIGN;
 use sake_raster::shading::paint::{self, Action, Element, Field, Pixels, Stream, Slab};
 use sake_raster::shading::program::Recipe;
 use sake_raster::shading::texture::{Reach, Sampler, Texels, Texture};
