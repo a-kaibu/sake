@@ -43,7 +43,7 @@ static void probe_child(const char *kinds) {
     }
     renderer = QUIET;
     if (kinds[0] == 'L') {
-        out = CreateFileA("NUL", 0x40000000u, 3, NULL, 3, 0, NULL);
+        out = CreateFileA("dwprobe.out", 0x40000000u, 3, NULL, 2, 0x80, NULL);
         renderer = LINED;
         kinds++;
     }
