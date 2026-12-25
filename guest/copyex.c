@@ -1,7 +1,7 @@
 /*
  * 進みを知らせるファイルの写しの縦断シナリオ (kernel32 の CopyFileExA・CopyFileExW)。
  *
- * 手続きの呼び出しごとの値と、呼ばれた時点で写し先・写し元に何ができるか、手続きの答え (0 から 4) と取り消しの印が
+ * 手続きの呼び出しごとの値と、呼ばれた時点で写し先・写し元に何ができるか、手続きの答え (1 から 4) と取り消しの印が
  * 残す写し先の長さと中身を書く。中身は 1 MiB ごとに違うバイト (A, B, C, …) で、写し先の 1 MiB の境の前後の
  * バイトを読む (0 は `.`、無ければ `-`)。
  */
@@ -119,10 +119,28 @@ static void opened(const char *name, const char *path, DWORD access, DWORD share
     CloseHandle(file);
 }
 
-/* 手続きに渡ったハンドルの長さと位置。 */
+/* 手続きに渡ったハンドルの長さと位置と、そのハンドルから読める 1 MiB の境の前後のバイト (位置は読んだままにする)。 */
 static void handle(const char *name, HANDLE file) {
+    static const DWORD PLACES[] = {0, BLOCK - 1, BLOCK, 2 * BLOCK - 1, 2 * BLOCK, 0x280000u - 1};
+    char seen[COUNT(PLACES) + 1];
+    unsigned char byte;
+    DWORD done;
+    DWORD i;
     put_value(name, GetFileSize(file, NULL));
     put_value(" at", SetFilePointer(file, 0, NULL, 1));
+    for (i = 0; i < COUNT(PLACES); i++) {
+        byte = 0;
+        done = 0;
+        SetFilePointer(file, (LONG)PLACES[i], NULL, 0);
+        SetLastError(0);
+        ReadFile(file, &byte, 1, &done, NULL);
+        seen[i] = done == 0 ? '-' : byte == 0 ? '.' : (char)byte;
+    }
+    seen[COUNT(PLACES)] = 0;
+    put(" [");
+    put(seen);
+    put("]");
+    put_value(" read", GetLastError());
 }
 
 static DWORD WINAPI progress(LARGE total, LARGE copied, LARGE stream_size, LARGE stream_copied, DWORD stream, DWORD reason, HANDLE from, HANDLE to, LPVOID data) {
@@ -199,6 +217,8 @@ static void during(void) {
     detail = 1;
     copy("during", "copyex\\large", "copyex\\to", progress, NULL, 0);
     DeleteFileA("copyex\\to");
+    /* 手続きが元を消すので、作り直す。 */
+    make("copyex\\large", 0x280000u);
     reset();
     detail = 1;
     make("copyex\\to", 0x300000u);
@@ -215,7 +235,7 @@ static void verdicts(void) {
     DWORD at;
     DWORD over;
     for (flag = 0; flag < COUNT(FLAGS); flag++) {
-        for (kind = 1; kind <= 5; kind++) {
+        for (kind = 1; kind <= 4; kind++) {
             for (at = 0; at <= 3; at++) {
                 for (over = 0; over < 2; over++) {
                     reset();
@@ -276,6 +296,36 @@ static void restarts(void) {
     }
 }
 
+/* 写し先や写し元を開いたまま写す。 */
+static void holds(void) {
+    static const DWORD ACCESS[] = {0, GENERIC_READ, GENERIC_WRITE};
+    static const DWORD SHARES[] = {0, 1, 3, 7};
+    static const char *const HELD[] = {"copyex\\size", "copyex\\to"};
+    DWORD which;
+    DWORD access;
+    DWORD share;
+    for (which = 0; which < COUNT(HELD); which++) {
+        for (access = 0; access < COUNT(ACCESS); access++) {
+            for (share = 0; share < COUNT(SHARES); share++) {
+                HANDLE file;
+                reset();
+                detail = 2;
+                make("copyex\\to", 3);
+                file = CreateFileA(HELD[which], ACCESS[access], SHARES[share], NULL, OPEN_EXISTING, 0, NULL);
+                put_value("hold", which);
+                put_value(" access", ACCESS[access]);
+                put_value(" share", SHARES[share]);
+                SetLastError(MARK);
+                answer(" copy", (DWORD)CopyFileExA("copyex\\size", "copyex\\to", progress, NULL, NULL, 0));
+                put_value(" calls", calls);
+                put("\r\n");
+                CloseHandle(file);
+                DeleteFileA("copyex\\to");
+            }
+        }
+    }
+}
+
 static void marks(void) {
     INFORMATION from;
     INFORMATION to;
@@ -318,6 +368,7 @@ void entry(void) {
     verdicts();
     cancels();
     restarts();
+    holds();
     marks();
     DeleteFileA("copyex\\size");
     DeleteFileA("copyex\\large");
