@@ -433,7 +433,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::kernel32::Kernel32` = {
   1 list { 1 u32, 2 `sake::win::kernel32::vm::Allocation`, },
-  2 `sake::win::kernel32::vm::pagemarks::Marks`,
+  2 `sake_kernel32_core::memory::marks::Marks`,
   3 array 3 list u32,
   4 { 1? `sake::win::kernel32::manifest::CommonControls`, },
   5 `sake::win::kernel32::compare::Sorting`,
@@ -1057,10 +1057,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 {},
   14 { 1 `sake::win::kernel32::vm::view::View`, },
 >;
-`sake::win::kernel32::vm::pagemarks::Marks` = {
-  1 packed u32,
-  2 packed u32,
-};
 `sake::win::kernel32::vm::view::View` = {
   1 u32,
   2 u32,
@@ -4874,6 +4870,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 `sake_kernel32_core::memory::heap::Block`, },
   3 packed u32,
 };
+`sake_kernel32_core::memory::marks::Marks` = {
+  1 packed u32,
+  2 packed u32,
+};
 `sake_kernel32_core::pipe::link::Conduit` = {
   1 usize,
   2 list `sake_kernel32_core::pipe::link::Piece`,
@@ -7882,6 +7882,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_windowscodecs::foreign::convert::Step`, },
   10 { 1 `sake_windowscodecs::foreign::create::Step`, },
   11 { 1 `sake_windowscodecs::foreign::sample::Step`, },
+  12 { 1 `sake_windowscodecs::foreign::scale::Step`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -8007,6 +8008,48 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 { 1 `sake_windowscodecs::foreign::sample::Asking`, },
   14 { 1 `sake_windowscodecs::foreign::sample::Reading`, },
 >;
+`sake_windowscodecs::foreign::scale::Known` = {
+  1 `sake_windowscodecs::foreign::scale::Start`,
+  2 `sake_image::format::Format`,
+};
+`sake_windowscodecs::foreign::scale::Measured` = {
+  1 `sake_windowscodecs::foreign::scale::Known`,
+  2 `sake_image::place::Size`,
+  3 u32,
+};
+`sake_windowscodecs::foreign::scale::Reading` = {
+  1 u32,
+  2 array 4 packed i32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+};
+`sake_windowscodecs::foreign::scale::Scaled` = {
+  1 u32,
+  2 `sake_image::scale::Scaler`,
+  3 `sake_image::scale::order::Held`,
+  4 bool,
+};
+`sake_windowscodecs::foreign::scale::Start` = {
+  1 u32,
+  2 u32,
+  3 `sake_image::place::Size`,
+  4 u32,
+};
+`sake_windowscodecs::foreign::scale::Step` = <
+  1 { 1 `sake_windowscodecs::foreign::scale::Start`, },
+  2 { 1 `sake_windowscodecs::foreign::scale::Start`, },
+  3 { 1 `sake_windowscodecs::foreign::scale::Start`, },
+  4 { 1 `sake_windowscodecs::foreign::scale::Start`, },
+  5 { 1 `sake_windowscodecs::foreign::scale::Start`, },
+  6 { 1 `sake_windowscodecs::foreign::scale::Known`, },
+  7 { 1 `sake_windowscodecs::foreign::scale::Measured`, },
+  8 { 1 `sake_windowscodecs::foreign::scale::Measured`, },
+  9 { 1 `sake_windowscodecs::foreign::scale::Measured`, },
+  10 { 1 `sake_windowscodecs::foreign::scale::Measured`, },
+  11 { 1 `sake_windowscodecs::foreign::scale::Reading`, },
+>;
 `sake_windowscodecs::frame::Progress` = {
   1 `sake_image::file::jpeg::Shrink`,
   2 `sake_image::file::jpeg::groups::Reading`,
@@ -8065,6 +8108,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 { 1 array 16 packed u8, },
   14 { 1 `sake_windowscodecs::transform::Clipper`, },
   15 { 1 `sake_windowscodecs::foreign::Turner`, },
+  16 { 1 `sake_windowscodecs::foreign::scale::Scaled`, },
 >;
 `sake_windowscodecs::reader::Asked` = {
   1 `sake_image::file::meta::Meta`,

@@ -77,7 +77,8 @@ finish(ctx, API, this.0, checked, (data, out))
 - 全ての入力で成り立つ短い計算は、Kani の証明にもする。
 - 状態のある DLL は、それを使うゲストの名前を `crates/sake/tests/dst.rs` の `subjects!` に足す。保存に書き落とした状態と、失敗を差し込んだときの
   panic がそこで見つかる ([dst.md](dst.md))。
-- 規則の組み合わせが多い API は、決まった種の乱数で呼び出しの列を作るゲストを実機で動かし、その記録と比べる (`guest/d3d9random.c`・`guest/d3d11random.c`)。
+- 規則の組み合わせが多い API は、決まった種の乱数で呼び出しの列を作るゲストを実機で動かし、その記録と比べる
+  ([sequence.md](sequence.md))。
 
 ### crate を足す
 

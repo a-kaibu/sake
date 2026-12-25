@@ -9,9 +9,11 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library();
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(5));
-    let data_names: [&[u8]; 3] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard"];
-    for (name, at) in library.symbols.iter().filter(|(name, _)| !data_names.contains(name)) {
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(13));
+    let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
+    // (システムコールを呼ぶ関数は、文字列の関数より前にある)
+    let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
+    for (name, at) in library.symbols.iter().take(wrappers).filter(|(name, _)| !data_names.contains(name)) {
         assert_eq!(at % 16, 0);
         assert_eq!(library.find(name), Some(*at));
         if *name == b"___error" {
@@ -59,6 +61,8 @@ fn aborting_and_the_guard() {
     assert_eq!(word(&library.code, at.saturating_add(1)), 0x200_0014);
     assert_eq!(word(&library.code, at.saturating_add(10)), 6);
     assert_eq!(word(&library.code, at.saturating_add(20)), 0x200_0025);
+    let binder = library.find(b"dyld_stub_binder").unwrap();
+    assert_eq!(library.code.get(binder..binder.saturating_add(2)), Some(&[0x0F, 0x0B][..]));
     let guard = library.find(b"___stack_chk_guard").unwrap();
     assert_eq!(guard.saturating_sub(PAGE), 8);
     let value = library.data.get(8..).unwrap();

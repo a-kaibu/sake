@@ -431,16 +431,21 @@ impl Text<'_> {
         let em = self.ruler.size * dots;
         let sized = |em: Real| {
             let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
-            Ok(Sized { file: self.font.0, face: self.font.1, ppem, bold: self.bold })
+            Ok(Sized { file: self.font.0, face: self.font.1, ppem, bold: self.bold, slanted: self.slanted })
         };
         // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
         let unscaled = self.ruler.size;
         let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
         // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
-        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)?, bold: false };
+        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)?, bold: false, slanted: false };
         let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
-        // 太らせた灰色と三色の字の画素は Windows の実測と合わないので描かない。
-        if self.bold && !matches!(style, Style::Solid | Style::Bare) {
+        // 作る太字と斜体は、Windows の実測と画素が合う描き方だけを描く (docs/measured/gdiplus.md)。
+        let matched = match style {
+            Style::Solid | Style::Bare => true,
+            Style::Fine => !self.bold && matches!(self.hint, Hint::Fitted),
+            Style::Gray | Style::Split | Style::Color => false,
+        };
+        if (self.bold || self.slanted) && !matched {
             return Err(GdiplusCase::DecoratedText);
         }
         let lines = match setting {
@@ -707,7 +712,7 @@ fn pixel(value: Real) -> i64 {
 /// `GdipDrawString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 筆)`。
 ///
 /// # 契約
-/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、傾ける字か、灰色か三色で太らせる字なら `DecoratedText`、
+/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
 ///   アクセス キーの下線を引く並べ方なら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
@@ -726,12 +731,9 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let Order { font, dots, rect, .. } = order;
+    let Order { dots, rect, .. } = order;
     let (hotkey, flags) = (order.format.hotkey, order.format.flags);
     let drawn = set_text(ctx, API, &order, |text, size, setting| {
-        if font.slants(text.font.1) {
-            return Err(GdiplusCase::DecoratedText);
-        }
         if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) {
             return Err(GdiplusCase::UnderlinedHotkey);
         }

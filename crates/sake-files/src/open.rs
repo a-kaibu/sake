@@ -281,7 +281,7 @@ impl<S: Store> Files<S> {
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
             Body::Device(_) => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
-            Body::Process(..) => Err(Failure::Unmeasured(Case::Processes)),
+            Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }
 
@@ -541,7 +541,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Process(..) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }
@@ -569,7 +569,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Process(_, Told::Status | Told::Mounts) = self.tree.node(id)?.body
+        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());

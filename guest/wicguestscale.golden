@@ -1,0 +1,440 @@
+bw mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:8
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,4,4,temp copy:2,5,4,1,4,4,temp copy:2,6,4,1,4,4,temp copy:2,7,4,1,4,4,temp -> copy 0x00000000 0x1e1040eb
+  rect 4,2,2,2  copy:7,4,4,1,4,4,temp copy:7,5,4,1,4,4,temp copy:7,6,4,1,4,4,temp copy:7,7,4,1,4,4,temp -> copy 0x00000000 0x2cf4f41c
+  rect 0,0,7,10  copy:0,0,13,1,4,4,temp copy:0,1,13,1,4,4,temp copy:0,2,13,1,4,4,temp copy:0,3,13,1,4,4,temp copy:0,4,13,1,4,4,temp copy:0,5,13,1,4,4,temp copy:0,6,13,1,4,4,temp copy:0,7,13,1,4,4,temp copy:0,8,13,1,4,4,temp copy:0,9,13,1,4,4,temp copy:0,10,13,1,4,4,temp copy:0,11,13,1,4,4,temp copy:0,12,13,1,4,4,temp copy:0,13,13,1,4,4,temp copy:0,14,13,1,4,4,temp copy:0,15,13,1,4,4,temp copy:0,16,13,1,4,4,temp copy:0,17,13,1,4,4,temp copy:0,18,13,1,4,4,temp -> copy 0x00000000 0xe0f5042e
+  freed refs=1
+gray2 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:8
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,4,4,temp copy:2,5,4,1,4,4,temp copy:2,6,4,1,4,4,temp copy:2,7,4,1,4,4,temp -> copy 0x00000000 0x8b65785b
+  rect 4,2,2,2  copy:7,4,4,1,4,4,temp copy:7,5,4,1,4,4,temp copy:7,6,4,1,4,4,temp copy:7,7,4,1,4,4,temp -> copy 0x00000000 0xc0216610
+  rect 0,0,7,10  copy:0,0,13,1,4,4,temp copy:0,1,13,1,4,4,temp copy:0,2,13,1,4,4,temp copy:0,3,13,1,4,4,temp copy:0,4,13,1,4,4,temp copy:0,5,13,1,4,4,temp copy:0,6,13,1,4,4,temp copy:0,7,13,1,4,4,temp copy:0,8,13,1,4,4,temp copy:0,9,13,1,4,4,temp copy:0,10,13,1,4,4,temp copy:0,11,13,1,4,4,temp copy:0,12,13,1,4,4,temp copy:0,13,13,1,4,4,temp copy:0,14,13,1,4,4,temp copy:0,15,13,1,4,4,temp copy:0,16,13,1,4,4,temp copy:0,17,13,1,4,4,temp copy:0,18,13,1,4,4,temp -> copy 0x00000000 0xecdd7477
+  freed refs=1
+gray4 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:8
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,8,8,temp copy:2,5,4,1,8,8,temp copy:2,6,4,1,8,8,temp copy:2,7,4,1,8,8,temp -> copy 0x00000000 0x2c6c9d31
+  rect 4,2,2,2  copy:7,4,4,1,8,8,temp copy:7,5,4,1,8,8,temp copy:7,6,4,1,8,8,temp copy:7,7,4,1,8,8,temp -> copy 0x00000000 0x4ff31325
+  rect 0,0,7,10  copy:0,0,13,1,8,8,temp copy:0,1,13,1,8,8,temp copy:0,2,13,1,8,8,temp copy:0,3,13,1,8,8,temp copy:0,4,13,1,8,8,temp copy:0,5,13,1,8,8,temp copy:0,6,13,1,8,8,temp copy:0,7,13,1,8,8,temp copy:0,8,13,1,8,8,temp copy:0,9,13,1,8,8,temp copy:0,10,13,1,8,8,temp copy:0,11,13,1,8,8,temp copy:0,12,13,1,8,8,temp copy:0,13,13,1,8,8,temp copy:0,14,13,1,8,8,temp copy:0,15,13,1,8,8,temp copy:0,16,13,1,8,8,temp copy:0,17,13,1,8,8,temp copy:0,18,13,1,8,8,temp -> copy 0x00000000 0x193447d8
+  freed refs=1
+gray8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:8
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,11,11,temp copy:2,5,4,1,11,11,temp copy:2,6,4,1,11,11,temp copy:2,7,4,1,11,11,temp -> copy 0x00000000 0x1cffda95
+  rect 4,2,2,2  copy:7,4,4,1,6,6,temp copy:7,5,4,1,6,6,temp copy:7,6,4,1,6,6,temp copy:7,7,4,1,6,6,temp -> copy 0x00000000 0x4ba9d571
+  rect 0,0,7,10  copy:0,0,13,1,13,13,temp copy:0,1,13,1,13,13,temp copy:0,2,13,1,13,13,temp copy:0,3,13,1,13,13,temp copy:0,4,13,1,13,13,temp copy:0,5,13,1,13,13,temp copy:0,6,13,1,13,13,temp copy:0,7,13,1,13,13,temp copy:0,8,13,1,13,13,temp copy:0,9,13,1,13,13,temp copy:0,10,13,1,13,13,temp copy:0,11,13,1,13,13,temp copy:0,12,13,1,13,13,temp copy:0,13,13,1,13,13,temp copy:0,14,13,1,13,13,temp copy:0,15,13,1,13,13,temp copy:0,16,13,1,13,13,temp copy:0,17,13,1,13,13,temp copy:0,18,13,1,13,13,temp -> copy 0x00000000 0x7bcb080e
+  freed refs=1
+gray16 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,28,28,temp copy:2,5,4,1,28,28,temp copy:2,6,4,1,28,28,temp copy:2,7,4,1,28,28,temp -> copy 0x00000000 0xc6eb6e45
+  rect 4,2,2,2  copy:7,4,4,1,28,28,temp copy:7,5,4,1,28,28,temp copy:7,6,4,1,28,28,temp copy:7,7,4,1,28,28,temp -> copy 0x00000000 0x07e1baa5
+  rect 0,0,7,10  copy:0,0,13,1,28,28,temp copy:0,1,13,1,28,28,temp copy:0,2,13,1,28,28,temp copy:0,3,13,1,28,28,temp copy:0,4,13,1,28,28,temp copy:0,5,13,1,28,28,temp copy:0,6,13,1,28,28,temp copy:0,7,13,1,28,28,temp copy:0,8,13,1,28,28,temp copy:0,9,13,1,28,28,temp copy:0,10,13,1,28,28,temp copy:0,11,13,1,28,28,temp copy:0,12,13,1,28,28,temp copy:0,13,13,1,28,28,temp copy:0,14,13,1,28,28,temp copy:0,15,13,1,28,28,temp copy:0,16,13,1,28,28,temp copy:0,17,13,1,28,28,temp copy:0,18,13,1,28,28,temp -> copy 0x00000000 0x208d16a2
+  freed refs=1
+bgr555 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,28,28,temp copy:2,5,4,1,28,28,temp copy:2,6,4,1,28,28,temp copy:2,7,4,1,28,28,temp -> copy 0x00000000 0xa01f14a8
+  rect 4,2,2,2  copy:7,4,4,1,28,28,temp copy:7,5,4,1,28,28,temp copy:7,6,4,1,28,28,temp copy:7,7,4,1,28,28,temp -> copy 0x00000000 0xba8c332c
+  rect 0,0,7,10  copy:0,0,13,1,28,28,temp copy:0,1,13,1,28,28,temp copy:0,2,13,1,28,28,temp copy:0,3,13,1,28,28,temp copy:0,4,13,1,28,28,temp copy:0,5,13,1,28,28,temp copy:0,6,13,1,28,28,temp copy:0,7,13,1,28,28,temp copy:0,8,13,1,28,28,temp copy:0,9,13,1,28,28,temp copy:0,10,13,1,28,28,temp copy:0,11,13,1,28,28,temp copy:0,12,13,1,28,28,temp copy:0,13,13,1,28,28,temp copy:0,14,13,1,28,28,temp copy:0,15,13,1,28,28,temp copy:0,16,13,1,28,28,temp copy:0,17,13,1,28,28,temp copy:0,18,13,1,28,28,temp -> copy 0x00000000 0xe1b8c7e0
+  freed refs=1
+bgr565 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,28,28,temp copy:2,5,4,1,28,28,temp copy:2,6,4,1,28,28,temp copy:2,7,4,1,28,28,temp -> copy 0x00000000 0x67f788f8
+  rect 4,2,2,2  copy:7,4,4,1,28,28,temp copy:7,5,4,1,28,28,temp copy:7,6,4,1,28,28,temp copy:7,7,4,1,28,28,temp -> copy 0x00000000 0xd259a0de
+  rect 0,0,7,10  copy:0,0,13,1,28,28,temp copy:0,1,13,1,28,28,temp copy:0,2,13,1,28,28,temp copy:0,3,13,1,28,28,temp copy:0,4,13,1,28,28,temp copy:0,5,13,1,28,28,temp copy:0,6,13,1,28,28,temp copy:0,7,13,1,28,28,temp copy:0,8,13,1,28,28,temp copy:0,9,13,1,28,28,temp copy:0,10,13,1,28,28,temp copy:0,11,13,1,28,28,temp copy:0,12,13,1,28,28,temp copy:0,13,13,1,28,28,temp copy:0,14,13,1,28,28,temp copy:0,15,13,1,28,28,temp copy:0,16,13,1,28,28,temp copy:0,17,13,1,28,28,temp copy:0,18,13,1,28,28,temp -> copy 0x00000000 0xebcb0053
+  freed refs=1
+bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,33,33,temp copy:2,5,4,1,33,33,temp copy:2,6,4,1,33,33,temp copy:2,7,4,1,33,33,temp -> copy 0x00000000 0xd45b3cad
+  rect 4,2,2,2  copy:7,4,4,1,18,18,temp copy:7,5,4,1,18,18,temp copy:7,6,4,1,18,18,temp copy:7,7,4,1,18,18,temp -> copy 0x00000000 0xea2a8671
+  rect 0,0,7,10  copy:0,0,13,1,39,39,temp copy:0,1,13,1,39,39,temp copy:0,2,13,1,39,39,temp copy:0,3,13,1,39,39,temp copy:0,4,13,1,39,39,temp copy:0,5,13,1,39,39,temp copy:0,6,13,1,39,39,temp copy:0,7,13,1,39,39,temp copy:0,8,13,1,39,39,temp copy:0,9,13,1,39,39,temp copy:0,10,13,1,39,39,temp copy:0,11,13,1,39,39,temp copy:0,12,13,1,39,39,temp copy:0,13,13,1,39,39,temp copy:0,14,13,1,39,39,temp copy:0,15,13,1,39,39,temp copy:0,16,13,1,39,39,temp copy:0,17,13,1,39,39,temp copy:0,18,13,1,39,39,temp -> copy 0x00000000 0xf033f1d5
+  freed refs=1
+rgb24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:13
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,33,33,temp copy:2,5,4,1,33,33,temp copy:2,6,4,1,33,33,temp copy:2,7,4,1,33,33,temp -> copy 0x00000000 0xd45b3cad
+  rect 4,2,2,2  copy:7,4,4,1,18,18,temp copy:7,5,4,1,18,18,temp copy:7,6,4,1,18,18,temp copy:7,7,4,1,18,18,temp -> copy 0x00000000 0xea2a8671
+  rect 0,0,7,10  copy:0,0,13,1,39,39,temp copy:0,1,13,1,39,39,temp copy:0,2,13,1,39,39,temp copy:0,3,13,1,39,39,temp copy:0,4,13,1,39,39,temp copy:0,5,13,1,39,39,temp copy:0,6,13,1,39,39,temp copy:0,7,13,1,39,39,temp copy:0,8,13,1,39,39,temp copy:0,9,13,1,39,39,temp copy:0,10,13,1,39,39,temp copy:0,11,13,1,39,39,temp copy:0,12,13,1,39,39,temp copy:0,13,13,1,39,39,temp copy:0,14,13,1,39,39,temp copy:0,15,13,1,39,39,temp copy:0,16,13,1,39,39,temp copy:0,17,13,1,39,39,temp copy:0,18,13,1,39,39,temp -> copy 0x00000000 0xf033f1d5
+  freed refs=1
+bgr32 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:14
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,44,44,temp copy:2,5,4,1,44,44,temp copy:2,6,4,1,44,44,temp copy:2,7,4,1,44,44,temp -> copy 0x00000000 0x6e4fa2a5
+  rect 4,2,2,2  copy:7,4,4,1,24,24,temp copy:7,5,4,1,24,24,temp copy:7,6,4,1,24,24,temp copy:7,7,4,1,24,24,temp -> copy 0x00000000 0x494da3f9
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0xb2429059
+  freed refs=1
+bgra mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:15
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,44,44,temp copy:2,5,4,1,44,44,temp copy:2,6,4,1,44,44,temp copy:2,7,4,1,44,44,temp -> copy 0x00000000 0x9555f62a
+  rect 4,2,2,2  copy:7,4,4,1,24,24,temp copy:7,5,4,1,24,24,temp copy:7,6,4,1,24,24,temp copy:7,7,4,1,24,24,temp -> copy 0x00000000 0x437ee26d
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0xbafff3df
+  freed refs=1
+pbgra mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,44,44,temp copy:2,5,4,1,44,44,temp copy:2,6,4,1,44,44,temp copy:2,7,4,1,44,44,temp -> copy 0x00000000 0x6e4fa2a5
+  rect 4,2,2,2  copy:7,4,4,1,24,24,temp copy:7,5,4,1,24,24,temp copy:7,6,4,1,24,24,temp copy:7,7,4,1,24,24,temp -> copy 0x00000000 0x494da3f9
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0xb2429059
+  freed refs=1
+rgb32 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:15
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,52,52,temp copy:2,5,4,1,52,52,temp copy:2,6,4,1,52,52,temp copy:2,7,4,1,52,52,temp -> copy 0x00000000 0x73e79565
+  rect 4,2,2,2  copy:7,4,4,1,52,52,temp copy:7,5,4,1,52,52,temp copy:7,6,4,1,52,52,temp copy:7,7,4,1,52,52,temp -> copy 0x00000000 0x41f227c1
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0x8aad8dae
+  freed refs=1
+rgba mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:15
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,52,52,temp copy:2,5,4,1,52,52,temp copy:2,6,4,1,52,52,temp copy:2,7,4,1,52,52,temp -> copy 0x00000000 0x906473a2
+  rect 4,2,2,2  copy:7,4,4,1,52,52,temp copy:7,5,4,1,52,52,temp copy:7,6,4,1,52,52,temp copy:7,7,4,1,52,52,temp -> copy 0x00000000 0xd75099d9
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0xa2986d8b
+  freed refs=1
+prgba mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:15
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,52,52,temp copy:2,5,4,1,52,52,temp copy:2,6,4,1,52,52,temp copy:2,7,4,1,52,52,temp -> copy 0x00000000 0x8584f5a1
+  rect 4,2,2,2  copy:7,4,4,1,52,52,temp copy:7,5,4,1,52,52,temp copy:7,6,4,1,52,52,temp copy:7,7,4,1,52,52,temp -> copy 0x00000000 0x7f3515f0
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0x67838da8
+  freed refs=1
+rgb48 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,80,80,temp copy:2,5,4,1,80,80,temp copy:2,6,4,1,80,80,temp copy:2,7,4,1,80,80,temp -> copy 0x00000000 0x9503fc91
+  rect 4,2,2,2  copy:7,4,4,1,80,80,temp copy:7,5,4,1,80,80,temp copy:7,6,4,1,80,80,temp copy:7,7,4,1,80,80,temp -> copy 0x00000000 0x81a26ee3
+  rect 0,0,7,10  copy:0,0,13,1,80,80,temp copy:0,1,13,1,80,80,temp copy:0,2,13,1,80,80,temp copy:0,3,13,1,80,80,temp copy:0,4,13,1,80,80,temp copy:0,5,13,1,80,80,temp copy:0,6,13,1,80,80,temp copy:0,7,13,1,80,80,temp copy:0,8,13,1,80,80,temp copy:0,9,13,1,80,80,temp copy:0,10,13,1,80,80,temp copy:0,11,13,1,80,80,temp copy:0,12,13,1,80,80,temp copy:0,13,13,1,80,80,temp copy:0,14,13,1,80,80,temp copy:0,15,13,1,80,80,temp copy:0,16,13,1,80,80,temp copy:0,17,13,1,80,80,temp copy:0,18,13,1,80,80,temp -> copy 0x00000000 0x268b49c6
+  freed refs=1
+rgba64 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,104,104,temp copy:2,5,4,1,104,104,temp copy:2,6,4,1,104,104,temp copy:2,7,4,1,104,104,temp -> copy 0x00000000 0x8625ec44
+  rect 4,2,2,2  copy:7,4,4,1,104,104,temp copy:7,5,4,1,104,104,temp copy:7,6,4,1,104,104,temp copy:7,7,4,1,104,104,temp -> copy 0x00000000 0x34acfe84
+  rect 0,0,7,10  copy:0,0,13,1,104,104,temp copy:0,1,13,1,104,104,temp copy:0,2,13,1,104,104,temp copy:0,3,13,1,104,104,temp copy:0,4,13,1,104,104,temp copy:0,5,13,1,104,104,temp copy:0,6,13,1,104,104,temp copy:0,7,13,1,104,104,temp copy:0,8,13,1,104,104,temp copy:0,9,13,1,104,104,temp copy:0,10,13,1,104,104,temp copy:0,11,13,1,104,104,temp copy:0,12,13,1,104,104,temp copy:0,13,13,1,104,104,temp copy:0,14,13,1,104,104,temp copy:0,15,13,1,104,104,temp copy:0,16,13,1,104,104,temp copy:0,17,13,1,104,104,temp copy:0,18,13,1,104,104,temp -> copy 0x00000000 0x6ed33d0a
+  freed refs=1
+cmyk mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 error=0x00000005 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,52,52,temp copy:2,5,4,1,52,52,temp copy:2,6,4,1,52,52,temp copy:2,7,4,1,52,52,temp -> copy 0x00000000 0x5f4b6238
+  rect 4,2,2,2  copy:7,4,4,1,52,52,temp copy:7,5,4,1,52,52,temp copy:7,6,4,1,52,52,temp copy:7,7,4,1,52,52,temp -> copy 0x00000000 0x1ff57e52
+  rect 0,0,7,10  copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> copy 0x00000000 0x3173f76e
+  freed refs=1
+alpha8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:15
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,16,16,temp copy:2,5,4,1,16,16,temp copy:2,6,4,1,16,16,temp copy:2,7,4,1,16,16,temp -> copy 0x00000000 0xe2a0f515
+  rect 4,2,2,2  copy:7,4,4,1,16,16,temp copy:7,5,4,1,16,16,temp copy:7,6,4,1,16,16,temp copy:7,7,4,1,16,16,temp -> copy 0x00000000 0x1bc30d65
+  rect 0,0,7,10  copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0xd0af9922
+  freed refs=1
+idx1 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,4,4,temp copy:2,5,4,1,4,4,temp copy:2,6,4,1,4,4,temp copy:2,7,4,1,4,4,temp -> copy 0x00000000 0x02dba04b
+  rect 4,2,2,2  copy:7,4,4,1,4,4,temp copy:7,5,4,1,4,4,temp copy:7,6,4,1,4,4,temp copy:7,7,4,1,4,4,temp -> copy 0x00000000 0xbe2b2ddc
+  rect 0,0,7,10  copy:0,0,13,1,4,4,temp copy:0,1,13,1,4,4,temp copy:0,2,13,1,4,4,temp copy:0,3,13,1,4,4,temp copy:0,4,13,1,4,4,temp copy:0,5,13,1,4,4,temp copy:0,6,13,1,4,4,temp copy:0,7,13,1,4,4,temp copy:0,8,13,1,4,4,temp copy:0,9,13,1,4,4,temp copy:0,10,13,1,4,4,temp copy:0,11,13,1,4,4,temp copy:0,12,13,1,4,4,temp copy:0,13,13,1,4,4,temp copy:0,14,13,1,4,4,temp copy:0,15,13,1,4,4,temp copy:0,16,13,1,4,4,temp copy:0,17,13,1,4,4,temp copy:0,18,13,1,4,4,temp -> copy 0x00000000 0x334312b3
+  freed refs=1
+idx2 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,4,4,temp copy:2,5,4,1,4,4,temp copy:2,6,4,1,4,4,temp copy:2,7,4,1,4,4,temp -> copy 0x00000000 0x80999693
+  rect 4,2,2,2  copy:7,4,4,1,4,4,temp copy:7,5,4,1,4,4,temp copy:7,6,4,1,4,4,temp copy:7,7,4,1,4,4,temp -> copy 0x00000000 0x1430bdce
+  rect 0,0,7,10  copy:0,0,13,1,4,4,temp copy:0,1,13,1,4,4,temp copy:0,2,13,1,4,4,temp copy:0,3,13,1,4,4,temp copy:0,4,13,1,4,4,temp copy:0,5,13,1,4,4,temp copy:0,6,13,1,4,4,temp copy:0,7,13,1,4,4,temp copy:0,8,13,1,4,4,temp copy:0,9,13,1,4,4,temp copy:0,10,13,1,4,4,temp copy:0,11,13,1,4,4,temp copy:0,12,13,1,4,4,temp copy:0,13,13,1,4,4,temp copy:0,14,13,1,4,4,temp copy:0,15,13,1,4,4,temp copy:0,16,13,1,4,4,temp copy:0,17,13,1,4,4,temp copy:0,18,13,1,4,4,temp -> copy 0x00000000 0xe045fef1
+  freed refs=1
+idx4 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,8,8,temp copy:2,5,4,1,8,8,temp copy:2,6,4,1,8,8,temp copy:2,7,4,1,8,8,temp -> copy 0x00000000 0x1f6876c0
+  rect 4,2,2,2  copy:7,4,4,1,8,8,temp copy:7,5,4,1,8,8,temp copy:7,6,4,1,8,8,temp copy:7,7,4,1,8,8,temp -> copy 0x00000000 0x1d9da92a
+  rect 0,0,7,10  copy:0,0,13,1,8,8,temp copy:0,1,13,1,8,8,temp copy:0,2,13,1,8,8,temp copy:0,3,13,1,8,8,temp copy:0,4,13,1,8,8,temp copy:0,5,13,1,8,8,temp copy:0,6,13,1,8,8,temp copy:0,7,13,1,8,8,temp copy:0,8,13,1,8,8,temp copy:0,9,13,1,8,8,temp copy:0,10,13,1,8,8,temp copy:0,11,13,1,8,8,temp copy:0,12,13,1,8,8,temp copy:0,13,13,1,8,8,temp copy:0,14,13,1,8,8,temp copy:0,15,13,1,8,8,temp copy:0,16,13,1,8,8,temp copy:0,17,13,1,8,8,temp copy:0,18,13,1,8,8,temp -> copy 0x00000000 0x8bcd52ce
+  freed refs=1
+idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  rect 1,2,2,2  copy:2,4,4,1,16,16,temp copy:2,5,4,1,16,16,temp copy:2,6,4,1,16,16,temp copy:2,7,4,1,16,16,temp -> copy 0x00000000 0xcc988ae5
+  rect 4,2,2,2  copy:7,4,4,1,16,16,temp copy:7,5,4,1,16,16,temp copy:7,6,4,1,16,16,temp copy:7,7,4,1,16,16,temp -> copy 0x00000000 0xcc988ae5
+  rect 0,0,7,10  copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp -> copy 0x00000000 0xfe26f260
+  freed refs=1
+fail 1 after 0 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 1 after 1 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 1 after 2 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 0 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 1 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 2 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 0 bgr24 mode1 7x10 query:0x3b16811b format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 1 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 2 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 0 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 1 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 2 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 0 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 1 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 2 bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 1 after 0 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 1 after 1 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 1 after 2 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 0 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 1 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 2 after 2 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 0 idx8 mode1 7x10 query:0x3b16811b format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 1 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 3 after 2 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 0 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 1 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 4 after 2 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 0 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette -> made 0x80041234 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 1 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+fail 5 after 2 idx8 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size format size palette query:0x3aff9cce -> made 0x00000000 refs=2
+  size: -> size 0x00000000 7x10
+  format: -> format 0x00000000 0x6fddc324:16
+  resolution: resolution -> resolution 0x00000000 0x40520000 0x40590000
+  palette: -> palette 0x88982f45
+  freed refs=1
+refused 0 bgr24 mode1 0x10 query:0x3b16811b format query:0x7543696a -> made 0x80070057 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+ again made= query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce0x00000000
+  twice made= query:0x3b16811b format query:0x7543696a0x88982f04
+  freed refs=1
+refused 1 bgr24 mode1 7x0 query:0x3b16811b format query:0x7543696a -> made 0x80070057 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+ again made= query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce0x00000000
+  twice made= query:0x3b16811b format query:0x7543696a0x88982f04
+  freed refs=1
+refused 2 bgr24 mode1 2147483647x2147483647 query:0x3b16811b format query:0x7543696a format -> made 0x80070216 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+ again made= query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce0x00000000
+  twice made= query:0x3b16811b format query:0x7543696a0x88982f04
+  freed refs=1
+refused 3 bgr24 mode9 7x10 query:0x3b16811b format query:0x7543696a format format -> made 0x80070057 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:12
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+ again made= query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce0x00000000
+  twice made= query:0x3b16811b format query:0x7543696a0x88982f04
+  freed refs=1
+refused 4 bgr24 mode9 0x10 query:0x3b16811b format query:0x7543696a -> made 0x80070057 refs=1
+  size: -> size 0x88982f0c 0x0
+  format: -> format 0x00000000 0x6fddc324:0
+  resolution: -> resolution 0x88982f0c 0x00000000 0x00000000
+  palette: -> palette 0x88982f45
+ again made= query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce0x00000000
+  twice made= query:0x3b16811b format query:0x7543696a0x88982f04
+  freed refs=1
+nulls bgr24 mode1 7x10 query:0x3b16811b format query:0x7543696a format format size query:0x3aff9cce -> made 0x00000000 refs=2
+  null size: -> size 0x80070057
+  null format: -> format 0x80070057
+  null resolution: resolution out null -> resolution 0x80070057
+  null palette: -> palette 0x80070057
+  null out: -> copy 0x80070057
+  outside:  -> copy 0x80070057 0x40cb9dc5
+  negative:  -> copy 0x80070057 0x40cb9dc5
+  empty:  -> copy 0x80070057 0x40cb9dc5
+  narrow:  -> copy 0x80070057 0x40cb9dc5
+  short:  -> copy 0x88982f8c 0x40cb9dc5
+  whole:  copy:0,0,13,1,39,39,temp copy:0,1,13,1,39,39,temp copy:0,2,13,1,39,39,temp copy:0,3,13,1,39,39,temp copy:0,4,13,1,39,39,temp copy:0,5,13,1,39,39,temp copy:0,6,13,1,39,39,temp copy:0,7,13,1,39,39,temp copy:0,8,13,1,39,39,temp copy:0,9,13,1,39,39,temp copy:0,10,13,1,39,39,temp copy:0,11,13,1,39,39,temp copy:0,12,13,1,39,39,temp copy:0,13,13,1,39,39,temp copy:0,14,13,1,39,39,temp copy:0,15,13,1,39,39,temp copy:0,16,13,1,39,39,temp copy:0,17,13,1,39,39,temp copy:0,18,13,1,39,39,temp -> copy 0x00000000 0xf033f1d5
+  freed refs=1
