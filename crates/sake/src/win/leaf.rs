@@ -7,9 +7,9 @@
 //! DLL の状態を動かすこともできない。
 
 use core::any::Any;
-use std::rc::{Rc, Weak};
 
 use kome::{IoId, IoOutcome, ProcessId, ThreadId};
+use sake_save::Save;
 
 use super::api::{Api, At, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
@@ -105,6 +105,8 @@ pub struct Leaf {
     pub classes: &'static [Class],
     /// 本体の出来事を受ける関数。
     pub hooks: Hooks,
+    /// 呼んだ手続きが戻った後の続きの進め方。
+    pub continues: Option<Proceed>,
 }
 
 /// CoCreateInstance の作り手の関数: 呼んだ位置と API の名前と IID から、新しい物の `iid` のポインタを作る。物が答えない IID なら `None` (物は残らない)。
@@ -151,11 +153,13 @@ pub struct Waits {
 }
 
 /// 終わるプロセスの、葉の DLL の片付けの後の続き: DLL への次の知らせと、終了コード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Departure {
     /// 次の知らせの番号。
+    #[save(1)]
     next: u32,
     /// プロセスの終了コード。
+    #[save(2)]
     code: u32,
 }
 
@@ -355,108 +359,75 @@ pub fn enter<'w, 'e, D: DllState>(loans: &'w mut Loans<'_>, (win, env): (&'w mut
     Ok(Ctx::lent(win, lent, env, at))
 }
 
-/// [`Nexts`] に預けた続き一つの印。印を捨てれば (手続きが戻らずに終われば) 続きも要らない。
-#[derive(Clone, Debug)]
-struct Ticket(Rc<()>);
+/// 手続きを呼んで、その答えで次にすることを決める葉の DLL。[`leaf!`] に `continues` で続きの型を書くと、この trait が付き、[`Continues`] を書かないと
+/// コンパイルできない。
+pub trait Continuing {
+    /// 自分の DLL。
+    const DLL: Dll;
 
-/// 手続きが戻るまで葉の DLL の状態に預ける続き。
-#[derive(Debug)]
-pub struct Nexts<T>(Vec<(Weak<()>, T)>);
-
-impl<T> Default for Nexts<T> {
-    fn default() -> Self {
-        Nexts(Vec::new())
-    }
+    /// 手続きが戻った後の続き。呼び出しの記録 ([`Then`]) に、書いた形で入れて待つ。
+    type Next: Save;
 }
 
-impl<T> Nexts<T> {
-    /// 続き `next` を預ける。印を捨てられた続きは消す。
-    fn hold(&mut self, next: T) -> Ticket {
-        self.0.retain(|(held, _)| held.strong_count() > 0);
-        let ticket = Rc::new(());
-        self.0.push((Rc::downgrade(&ticket), next));
-        Ticket(ticket)
-    }
-
-    /// 印 `ticket` の続きを受け取る。
-    fn take(&mut self, ticket: &Ticket) -> Option<T> {
-        let at = self.0.iter().position(|(held, _)| held.as_ptr() == Rc::as_ptr(&ticket.0))?;
-        Some(self.0.swap_remove(at).1)
-    }
-}
-
-/// 呼んだ手続きの答えで次にすることを決める葉の DLL。
-pub trait Continues: DllState {
-    /// 続き。
-    type Next;
-
-    /// 預かっている続き。
-    fn nexts(&mut self) -> &mut Nexts<Self::Next>;
-
+/// 続きの進め方。
+pub trait Continues: DllState + Continuing {
     /// 手続きが `result` で戻った後の続き `next`。`contents` は渡した中身を読み戻したもの。
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Self::Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End>;
 }
 
-/// 預けた続きを受け取って進める関数。
-type Proceed = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, &Ticket, (u32, &[Vec<u8>])) -> Result<Reply, End>;
+/// 書いた続きと、手続きの結果と読み戻した中身から、続きを進める関数。
+type Continue = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, &[u8], (u32, &[Vec<u8>])) -> Result<Reply, End>;
 
-/// 葉の DLL に預けた続き。
-#[derive(Debug)]
+/// [`Continue`]。切れ端への参照と同じ構造体 ([`Leaf`]) に直に置くと Flux が止まるので、包む。
+#[derive(Clone, Copy, Debug)]
+pub struct Proceed(Continue);
+
+impl Proceed {
+    /// DLL `D` の続きの進め方。
+    #[must_use]
+    pub const fn of<D: Continues>() -> Proceed {
+        Proceed(proceed::<D>)
+    }
+}
+
+/// 葉の DLL の続き。どの DLL のものかと、書いた続き。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resume {
-    /// 続きの印。
-    ticket: Ticket,
-    /// 続きを進める関数。
-    proceed: Proceed,
+    dll: Dll,
+    next: Vec<u8>,
 }
-
-impl Clone for Resume {
-    /// 同じ続きを指すもの。(関数のポインタの `clone` を導出すると Flux が止まるので、写して書く。)
-    fn clone(&self) -> Self {
-        Resume { ticket: self.ticket.clone(), proceed: self.proceed }
-    }
-}
-
-impl PartialEq for Resume {
-    /// 同じ続きを指すか。
-    fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.ticket.0, &other.ticket.0)
-    }
-}
-
-impl Eq for Resume {}
 
 impl Resume {
     /// 手続きが `returned` (結果と、読み戻した中身) で戻った後へ進む。
-    pub(in crate::win) fn run(&self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
-        (self.proceed)(loans, process, at, &self.ticket, returned)
+    pub(in crate::win) fn run(&self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), at: At, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
+        let proceed = win.core.leaves.get(self.dll).and_then(|leaf| leaf.continues).ok_or(state("続きを持たない DLL"))?;
+        (proceed.0)(loans, (win, env), at, &self.next, returned)
     }
 }
 
-/// DLL `D` に預けた続き `ticket` を進める。
-fn proceed<D: Continues>(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, ticket: &Ticket, (result, contents): (u32, &[Vec<u8>])) -> Result<Reply, End> {
-    let mut ctx = enter::<D>(loans, process, at)?;
-    let next = ctx.dll_mut().nexts().take(ticket).ok_or(state("預けていない続き"))?;
-    D::returned(&mut ctx, next, result, contents)
+/// DLL `D` の、書いた続き `next` を進める。
+fn proceed<D: Continues>(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, next: &[u8], (result, contents): (u32, &[Vec<u8>])) -> Result<Reply, End> {
+    let next = sake_save::read(next).map_err(|_| state("読めない続き"))?;
+    D::returned(&mut enter::<D>(loans, process, at)?, next, result, contents)
 }
 
 /// 手続き `target` を引数 `args` で呼び、戻ったら `next` を続ける ([`Continues::returned`])。
-pub fn call<D: Continues>(ctx: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, next: D::Next) -> Reply {
-    let ticket = ctx.dll_mut().nexts().hold(next);
-    Reply::Call(Callback { target, args, then: Then::Leaf(Resume { ticket, proceed: proceed::<D> }) })
+pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, next: &D::Next) -> Reply {
+    Reply::Call(Callback { target, args, then: Then::Leaf(Resume { dll: D::DLL, next: sake_save::write(next) }) })
 }
 
 /// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。
 ///
-/// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
+/// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
 /// 戻った後の後始末、`reads` はファイル全体の読み込みの続き、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
 /// 関数 ([`Hooks`])。
 #[macro_export]
 macro_rules! leaf {
     ($dll:ident) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None, classes: &[], hooks: $crate::win::leaf::Hooks::NONE };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None, classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
     };
-    ($dll:ident, $state:ident $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
+    ($dll:ident, $state:ident $(, continues $next:ty)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
@@ -464,7 +435,14 @@ macro_rules! leaf {
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
             classes: $crate::win::leaf::leaf!(@classes $($classes)?),
             hooks: $crate::win::leaf::leaf!(@hooks $($hooks)?),
+            continues: $crate::win::leaf::leaf!(@continues $state $(, $next)?),
         };
+
+        $(impl $crate::win::leaf::Continuing for $state {
+            const DLL: $crate::win::api::Dll = $crate::win::api::Dll::$dll;
+
+            type Next = $next;
+        })?
 
         /// 葉の DLL の状態。
         pub type State = $state;
@@ -502,6 +480,8 @@ macro_rules! leaf {
     (@classes $classes:expr) => { $classes };
     (@hooks) => { $crate::win::leaf::Hooks::NONE };
     (@hooks $hooks:expr) => { $hooks };
+    (@continues $state:ident) => { None };
+    (@continues $state:ident, $next:ty) => { Some($crate::win::leaf::Proceed::of::<$state>()) };
     (@reads) => { None };
     (@reads $reads:expr) => { Some($reads) };
 }

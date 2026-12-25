@@ -3,6 +3,7 @@
 //! 手順 ([`Script`]) はゲストのメモリにも手続きにも触れず、要ることを [`Want`] として頼む。頼んだことの答えを順に覚えて
 //! ([`Answer`])、同じ手順を初めから進め直すと、答えのある所は通り過ぎて次に要ることを頼む (winmm の mmio と同じ作り)。
 
+use sake_save::Save;
 use sake::guest::le_bytes;
 use crate::cases::Msacm32Case;
 
@@ -31,15 +32,19 @@ pub(super) const STREAM_PREPARE: u32 = 0x6051;
 pub(super) const STREAM_UNPREPARE: u32 = 0x6052;
 
 /// 知らせの受け手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Whom {
     /// 手続き (DRIVERPROC) の番地。
+    #[save(1)]
     pub(super) procedure: u32,
     /// HDRVR。
+    #[save(2)]
     pub(super) module: u32,
     /// acmDriverAdd に渡した HINSTANCE。
+    #[save(3)]
     pub(super) owner: u32,
     /// DRV_OPEN の答えた dwDriverId。
+    #[save(4)]
     pub(super) instance: u32,
 }
 
@@ -82,11 +87,13 @@ pub(super) enum Want {
 }
 
 /// 頼んだことの答え。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Answer {
     /// 値。
+    #[save(1)]
     pub(super) value: u32,
     /// 渡した中身を読み戻したもの。
+    #[save(2)]
     pub(super) block: Vec<u8>,
 }
 

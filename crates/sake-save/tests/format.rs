@@ -1,6 +1,7 @@
 //! 保存の並べ方と、版をまたぐ約束。
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::rc::Rc;
 
 use proptest::prelude::*;
 use sake_save::{LoadError, Save, read, write};
@@ -135,6 +136,15 @@ fn another_shape_is_refused() {
     assert_eq!(read::<Step>(&[&write(&Step::Idle)[..], &[0]].concat()), Err(LoadError::Malformed), "種類の後ろの余り");
 }
 
+/// 成否の種類は `Ok` が 1 番、`Err` が 2 番で、値は 1 番の欄。
+#[test]
+fn a_result_is_written_as_two_kinds() {
+    assert_eq!(write(&Ok::<u8, u8>(5)), b"sake\x01\x01\x03\x01\x01\x05");
+    assert_eq!(write(&Err::<u8, u8>(5)), b"sake\x01\x02\x03\x01\x01\x05");
+    assert_eq!(read::<Result<u8, u8>>(b"sake\x01\x03\x03\x01\x01\x05"), Err(LoadError::Newer), "知らない種類");
+    assert_eq!(read::<Result<u8, u8>>(b"sake\x01\x01\x00"), Err(LoadError::Malformed), "値が無い");
+}
+
 #[test]
 fn a_value_that_breaks_its_type_is_refused() {
     assert_eq!(write(&Even(4)), write(&4u32));
@@ -195,6 +205,11 @@ proptest! {
         returns(&(text, map))?;
         returns(&(set, queue))?;
         returns(&points.into_boxed_slice())?;
+    }
+
+    #[test]
+    fn results_and_places_return(answer: Result<Vec<u8>, u32>, at in 0usize..1 << 31, shared: Vec<u16>) {
+        returns(&(answer, at, Rc::<[u16]>::from(shared)))?;
     }
 
     /// どんなバイト列でも、読めるか、理由を付けて拒む。読めたものは書き直すと同じ列になるとは限らない (欄の順) が、同じ値に戻る。

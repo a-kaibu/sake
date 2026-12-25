@@ -425,8 +425,8 @@ impl Msacm32 {
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
-fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param, priority, flags): (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Text, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
+fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, kind: Text, (out, instance, param, priority, flags): (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
@@ -456,7 +456,7 @@ fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param,
     let module = Object::Module.handle(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
     ctx.dll_mut().adds = serial.saturating_add(1);
     let whom = Whom { procedure: param.get(), module, owner: instance.0, instance: 0 };
-    start(ctx, api, Operation::Add { serial, whom, global, others, out: out.get() })
+    start(ctx, Operation::Add { serial, whom, global, others, out: out.get(), kind })
 }
 
 impl Msacm32 {
@@ -476,15 +476,15 @@ impl Msacm32 {
 /// - 後: 全てのプロセスの駆動部が二つなければ `None` で何も変えない。あれば二つを入れ替え、最後のエラーを 0 にして、全ての駆動部へ並びの順に ACMDM_DRIVER_NOTIFY を送った後の `then` の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Refreshed) -> Result<Option<Reply>, End>)]
-pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, then: Refreshed) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, Refreshed) -> Result<Option<Reply>, End>)]
+pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, then: Refreshed) -> Result<Option<Reply>, End> {
     let state = ctx.dll_mut();
     if state.globals.len() < MOST_GLOBALS {
         return Ok(None);
     }
     state.globals.reverse();
     let everyone = state.everyone();
-    start(ctx, api, Operation::Refresh { everyone, then }).map(Some)
+    start(ctx, Operation::Refresh { everyone, then }).map(Some)
 }
 
 /// 終わるプロセスの、残った駆動部を片付ける。片付けた後は `departure` を続ける。
@@ -501,7 +501,7 @@ pub(crate) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, departure: Departure) -> Res
     let state = ctx.dll();
     let globals = if state.globals.len() < MOST_GLOBALS { state.roster(true) } else { Vec::new() };
     let everyone = state.roster(false).into_iter().chain(globals).map(|(_, added)| added.whom).collect();
-    start(ctx, "ExitProcess", Operation::Leave { everyone, departure })
+    start(ctx, Operation::Leave { everyone, departure })
 }
 
 /// acmDriverAddA。手続きで足す駆動部には文字列の引数が無い。
@@ -515,7 +515,7 @@ pub(crate) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, departure: Departure) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
 fn acm_driver_add_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
-    add(ctx, "acmDriverAddA", args)
+    add(ctx, "acmDriverAddA", Text::Ansi, args)
 }
 
 /// acmDriverAddW。手続きで足す駆動部には文字列の引数が無い。
@@ -529,7 +529,7 @@ fn acm_driver_add_a(ctx: &mut Ctx<'_, '_, Msacm32>, args: (Va, Param, Va, Va, Fl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Va, Va, Flags)) -> Result<Reply, End>)]
 fn acm_driver_add_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (Va, Param, Va, Va, Flags)) -> Result<Reply, End> {
-    add(ctx, "acmDriverAddW", args)
+    add(ctx, "acmDriverAddW", Text::Wide, args)
 }
 
 /// acmDriverRemove。
@@ -563,7 +563,7 @@ fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle
     if crowded {
         return Err(unsupported(API, Msacm32Case::CrowdedGlobals));
     }
-    start(ctx, API, Operation::Remove { serial, whom, others })
+    start(ctx, Operation::Remove { serial, whom, others })
 }
 
 /// acmDriverOpen の、足した駆動部の答え。
@@ -575,12 +575,12 @@ fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32) -> Result<Option<Reply>, End>)]
-pub(super) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, id: u32, out: u32) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
+pub(super) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, id: u32, out: u32) -> Result<Option<Reply>, End> {
     let state = ctx.dll();
     let found = state.own_listed(id).and_then(|serial| state.added.get(&serial).map(|added| (serial, added.whom)));
     let Some((serial, whom)) = found else { return Ok(None) };
-    start(ctx, api, Operation::Open { serial, whom, out }).map(Some)
+    start(ctx, Operation::Open { serial, whom, out }).map(Some)
 }
 
 /// acmDriverClose の、足した駆動部の答え。
@@ -592,13 +592,13 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, id: u32, o
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32) -> Result<Option<Reply>, End>)]
-pub(super) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, flags: u32) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Option<Reply>, End>)]
+pub(super) fn close(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, flags: u32) -> Result<Option<Reply>, End> {
     let Some(open) = ctx.dll().opened_own.get(&handle).copied() else { return Ok(None) };
     if flags != 0 {
         return Ok(Some(Reply::Return(INVALFLAG)));
     }
-    start(ctx, api, Operation::Close { handle, whom: open.whom }).map(Some)
+    start(ctx, Operation::Close { handle, whom: open.whom }).map(Some)
 }
 
 /// acmDriverDetailsA/W の、足した駆動部の答え。
@@ -617,7 +617,7 @@ pub(super) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, o
         return Ok(Some(Reply::Return(INVALFLAG)));
     }
     let Some(size) = super::details::room(ctx, api, out, kind)? else { return Ok(Some(Reply::Return(INVALPARAM))) };
-    start(ctx, api, Operation::Details { whom, local, out, size, kind }).map(Some)
+    start(ctx, Operation::Details { whom, local, out, size, kind }).map(Some)
 }
 
 /// acmFormatTagDetailsA/W の、足した駆動部の答え。引数の検めは済んでいる。
@@ -629,8 +629,8 @@ pub(super) fn describe(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (id, o
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (u32, u32, u32), (u32, u32), Text) -> Result<Option<Reply>, End>)]
-pub(super) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, out, flags): (u32, u32, u32), (index, tag): (u32, u32), kind: Text) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32), (u32, u32), Text) -> Result<Option<Reply>, End>)]
+pub(super) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, out, flags): (u32, u32, u32), (index, tag): (u32, u32), kind: Text) -> Result<Option<Reply>, End> {
     const LARGEST: u32 = 2;
     let state = ctx.dll();
     let pick = if handle != 0 {
@@ -641,7 +641,7 @@ pub(super) fn describe_tag(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (h
         state.describer(tag)
     };
     let Pick::Own(whom) = pick else { return Ok(None) };
-    start(ctx, api, Operation::Tag { whom, index, tag, flags, out, kind }).map(Some)
+    start(ctx, Operation::Tag { whom, index, tag, flags, out, kind }).map(Some)
 }
 
 impl Msacm32 {
@@ -714,7 +714,7 @@ pub(super) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
         }
         let sizer = wished.map(|tag| (whom, tag));
         let asked = Suggestion { from, given, to, room, flags, sizer, before: vec![open], built_in: None, after: Vec::new(), searching: false, implied: false };
-        return start(ctx, api, Operation::Suggest(asked)).map(Some);
+        return start(ctx, Operation::Suggest(asked)).map(Some);
     }
     let implied = wished.is_none() && source == u32::from(TAG_PCM);
     let (wished, flags) = if implied { (Some(source), flags | SUGGEST_TAG) } else { (wished, flags) };
@@ -733,7 +733,7 @@ pub(super) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
     }
     let built_in = super::suggest::built_in(ctx, api, Asked { handle, from, to, room, flags }, source, wished)?;
     let asked = Suggestion { from, given, to, room, flags, sizer, before, built_in, after, searching: true, implied };
-    start(ctx, api, Operation::Suggest(asked)).map(Some)
+    start(ctx, Operation::Suggest(asked)).map(Some)
 }
 
 /// 番地 `at` の 16 ビットの欄 (形式の種類の番号か cbSize)。
@@ -802,7 +802,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
     formats.resize(host_len(size), 0);
     let opened = opened.map(|open| (open.serial, open.whom));
     let asked = Beginning { tag, kind, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };
-    start(ctx, api, Operation::Begin { asked, args }).map(Some)
+    start(ctx, Operation::Begin { asked, args }).map(Some)
 }
 
 /// 形式の `size` バイト。

@@ -16,11 +16,12 @@ pub mod stream;
 pub mod suggest;
 pub mod tags;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::end::End;
 use sake::win::ctx::{Ctx, DllState as _};
-use sake::win::leaf::{Continues, Departing, Hooks, Nexts, enter};
+use sake::win::leaf::{Continues, Departing, Hooks, enter};
 use sake::win::{Reply, state};
 
 /// msacm32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
@@ -46,33 +47,30 @@ pub struct Msacm32 {
     opened_own: BTreeMap<u32, own::OpenOwn>,
     /// 開いている HACMSTREAM から、アプリが足した駆動部の流れへ。
     flows: BTreeMap<u32, own::OwnFlow>,
-    /// 呼んだ手続きの続き。
-    nexts: Nexts<Next>,
 }
 
 /// 呼んだ手続きの続き。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub enum Next {
     /// acmDriverEnum の続き。
+    #[save(1)]
     Enum {
         /// 呼び返しのアドレス。
+        #[save(1)]
         target: u32,
         /// 呼び返しに渡すデータ。
+        #[save(2)]
         instance: u32,
         /// 残りの駆動部の HACMDRIVERID と fdwSupport。
+        #[save(3)]
         rest: Vec<(u32, u32)>,
     },
     /// アプリが足した駆動部へ知らせた続き。
-    Own(Box<own::run::Job>),
+    #[save(2)]
+    Own(#[save(1)] Box<own::run::Job>),
 }
 
 impl Continues for Msacm32 {
-    type Next = Next;
-
-    fn nexts(&mut self) -> &mut Nexts<Next> {
-        &mut self.nexts
-    }
-
     #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {
@@ -82,7 +80,7 @@ impl Continues for Msacm32 {
     }
 }
 
-sake::win::leaf::leaf!(Msacm32, Msacm32, hooks Hooks { departing: Some(DEPARTING), ..Hooks::NONE });
+sake::win::leaf::leaf!(Msacm32, Msacm32, continues Next, hooks Hooks { departing: Some(DEPARTING), ..Hooks::NONE });
 
 /// 終わるプロセスに残った駆動部の片付け。
 const DEPARTING: Departing = Departing {

@@ -47,7 +47,7 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
-use sake::win::leaf::{Continues, Nexts};
+use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::end::End;
@@ -66,20 +66,12 @@ pub struct Dwrite {
     first: first::First,
     /// 前に受けた地域の名前。
     names: locale::Names,
-    /// 手続きが戻るのを待つ続き。
-    nexts: Nexts<Box<mapchars::Mapping>>,
 }
 
-sake::win::leaf::leaf!(Dwrite, Dwrite);
+sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping);
 
 impl Continues for Dwrite {
-    type Next = Box<mapchars::Mapping>;
-
-    fn nexts(&mut self) -> &mut Nexts<Box<mapchars::Mapping>> {
-        &mut self.nexts
-    }
-
-    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Box<mapchars::Mapping>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: mapchars::Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         mapchars::source_answered(ctx, next, result, contents)
     }
 }

@@ -355,6 +355,6 @@ pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, contex
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let attached = attachments(ctx.dll(), API, this.0)?;
-    let walk = Box::new(Walk::new(ctx.dll(), target.get(), context.0, version, &attached)?);
+    let walk = Walk::new(ctx.dll(), target.get(), context.0, version, &attached)?;
     call_surface(ctx, walk)
 }

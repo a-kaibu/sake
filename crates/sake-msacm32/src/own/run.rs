@@ -1,5 +1,6 @@
 //! 手順を進める: 頼むことを行い、手続きへの知らせはゲストの呼び出しとして待つ。
 
+use sake_save::Save;
 use super::flow::{self, Beginning, Begun, Head, Start};
 use super::manage::{self, SUPPORT_AT, Suggestion};
 use super::script::{Answer, Param, Script, Step, Stop, Want, Whom, with_word, word};
@@ -21,145 +22,243 @@ use crate::{details, driver, metrics, stream, tags};
 use sake::win::state;
 
 /// 並びを確かめて知らせた後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate) enum Refreshed {
     /// acmDriverEnum の列挙。
+    #[save(1)]
     Enum {
         /// 呼び返しと、その値と、旗。
+        #[save(1)]
         target: u32,
+        #[save(2)]
         instance: u32,
+        #[save(3)]
         flags: u32,
     },
     /// acmMetrics の優先の順位。
+    #[save(2)]
     Priority {
         /// 聞いたハンドルと、書く先。
+        #[save(1)]
         object: u32,
+        #[save(2)]
         out: u32,
     },
 }
 
 /// 進める手順。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Operation {
     /// acmDriverAddA/W。
+    #[save(1)]
     Add {
         /// 足した順の番号と、受け手。
+        #[save(1)]
         serial: u32,
+        #[save(2)]
         whom: Whom,
         /// 全てのプロセスの駆動部として足すか。
+        #[save(3)]
         global: bool,
         /// 他の駆動部。
+        #[save(4)]
         others: Vec<Whom>,
         /// HACMDRIVERID を書く先。
+        #[save(5)]
         out: u32,
+        /// 関数の文字の種類。
+        #[save(6)]
+        kind: Text,
     },
     /// acmDriverRemove。
+    #[save(2)]
     Remove {
         /// 番号と受け手。
+        #[save(1)]
         serial: u32,
+        #[save(2)]
         whom: Whom,
         /// 後で知らせる他の駆動部。
+        #[save(3)]
         others: Option<Vec<Whom>>,
     },
     /// 並びを確かめて入れ替えた知らせ。
+    #[save(3)]
     Refresh {
         /// 全ての駆動部。並びの順。
+        #[save(1)]
         everyone: Vec<Whom>,
         /// 続き。
+        #[save(2)]
         then: Refreshed,
     },
     /// プロセスの終わりの片付け。
+    #[save(4)]
     Leave {
         /// 全ての駆動部。並びの順。
+        #[save(1)]
         everyone: Vec<Whom>,
         /// 片付けた後の続き。
+        #[save(2)]
         departure: Departure,
     },
     /// acmDriverOpen。
+    #[save(5)]
     Open {
         /// 番号と受け手。
+        #[save(1)]
         serial: u32,
+        #[save(2)]
         whom: Whom,
         /// HACMDRIVER を書く先。
+        #[save(3)]
         out: u32,
     },
     /// acmDriverClose。
+    #[save(6)]
     Close {
         /// HACMDRIVER と受け手。
+        #[save(1)]
         handle: u32,
+        #[save(2)]
         whom: Whom,
     },
     /// acmDriverDetailsA/W。
+    #[save(7)]
     Details {
         /// 受け手。
+        #[save(1)]
         whom: Whom,
         /// 説明の fdwSupport に足す印。
+        #[save(2)]
         local: u32,
         /// 写す先と、写すバイト数と、文字の種類。
+        #[save(3)]
         out: u32,
+        #[save(4)]
         size: u32,
+        #[save(5)]
         kind: Text,
     },
     /// acmFormatTagDetailsA/W。
+    #[save(8)]
     Tag {
         /// 受け手。
+        #[save(1)]
         whom: Whom,
         /// dwFormatTagIndex と dwFormatTag と fdwDetails。
+        #[save(2)]
         index: u32,
+        #[save(3)]
         tag: u32,
+        #[save(4)]
         flags: u32,
         /// 写す先と文字の種類。
+        #[save(5)]
         out: u32,
+        #[save(6)]
         kind: Text,
     },
     /// acmFormatSuggest。
-    Suggest(Suggestion),
+    #[save(9)]
+    Suggest(#[save(1)] Suggestion),
     /// acmStreamOpen。
+    #[save(10)]
     Begin {
         /// 開く引数。
+        #[save(1)]
         asked: Beginning,
         /// acmStreamOpen の引数。
+        #[save(2)]
         args: stream::OpenArgs,
     },
     /// acmStreamSize。
+    #[save(11)]
     Size {
         /// 流れ。
+        #[save(1)]
         begun: Begun,
         /// バイト数と、先から元を聞くか。
+        #[save(2)]
         bytes: u32,
+        #[save(3)]
         back: bool,
         /// 書く先。
+        #[save(4)]
         out: u32,
     },
     /// acmStreamPrepareHeader。
+    #[save(12)]
     Prepare {
         /// HACMSTREAM と流れと頭。
+        #[save(1)]
         handle: u32,
+        #[save(2)]
         begun: Begun,
+        #[save(3)]
         head: Head,
     },
     /// acmStreamConvert。
+    #[save(13)]
     Convert {
         /// 流れと頭と旗。
+        #[save(1)]
         begun: Begun,
+        #[save(2)]
         head: Head,
+        #[save(3)]
         flags: u32,
     },
     /// acmStreamUnprepareHeader。
+    #[save(14)]
     Unprepare {
         /// HACMSTREAM と流れと頭。
+        #[save(1)]
         handle: u32,
+        #[save(2)]
         begun: Begun,
+        #[save(3)]
         head: Head,
         /// 用意したときの元と先。
+        #[save(4)]
         before: Buffers,
     },
     /// acmStreamClose。
+    #[save(15)]
     End {
         /// HACMSTREAM と流れ。
+        #[save(1)]
         handle: u32,
+        #[save(2)]
         begun: Begun,
     },
+}
+
+impl Operation {
+    /// 呼ばれた関数の名前。
+    const fn api(&self) -> &'static str {
+        match self {
+            Operation::Add { kind: Text::Ansi, .. } => "acmDriverAddA",
+            Operation::Add { kind: Text::Wide, .. } => "acmDriverAddW",
+            Operation::Remove { .. } => "acmDriverRemove",
+            Operation::Refresh { then: Refreshed::Enum { .. }, .. } => "acmDriverEnum",
+            Operation::Refresh { then: Refreshed::Priority { .. }, .. } => "acmMetrics",
+            Operation::Leave { .. } => "ExitProcess",
+            Operation::Open { .. } => "acmDriverOpen",
+            Operation::Close { .. } => "acmDriverClose",
+            Operation::Details { kind: Text::Ansi, .. } => "acmDriverDetailsA",
+            Operation::Details { kind: Text::Wide, .. } => "acmDriverDetailsW",
+            Operation::Tag { kind: Text::Ansi, .. } => "acmFormatTagDetailsA",
+            Operation::Tag { kind: Text::Wide, .. } => "acmFormatTagDetailsW",
+            Operation::Suggest(_) => "acmFormatSuggest",
+            Operation::Begin { .. } => "acmStreamOpen",
+            Operation::Size { .. } => "acmStreamSize",
+            Operation::Prepare { .. } => "acmStreamPrepareHeader",
+            Operation::Convert { .. } => "acmStreamConvert",
+            Operation::Unprepare { .. } => "acmStreamUnprepareHeader",
+            Operation::End { .. } => "acmStreamClose",
+        }
+    }
 }
 
 /// 手順の終わり。
@@ -185,17 +284,19 @@ enum Done {
 }
 
 /// 進めている関数。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
-    /// 関数の名前。
-    api: &'static str,
     /// 手順。
+    #[save(1)]
     operation: Operation,
     /// 覚えた答え。
+    #[save(2)]
     past: Vec<Answer>,
     /// 手順の間だけ使うヒープの入れ物。
+    #[save(3)]
     memory: Vec<u32>,
     /// 待っている知らせが中身を渡したか。
+    #[save(4)]
     lent: bool,
 }
 
@@ -257,16 +358,16 @@ fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
     })
 }
 
-/// 関数 `api` の手順 `operation` を始める。
+/// 手順 `operation` を始める。
 ///
 /// # 契約
 /// - 拒む: [`advance`] の拒むもの
 /// - 後: [`advance`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Operation) -> Result<Reply, End>)]
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, operation: Operation) -> Result<Reply, End> {
-    advance(ctx, Job { api, operation, past: Vec::new(), memory: Vec::new(), lent: false })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, Operation) -> Result<Reply, End>)]
+pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, operation: Operation) -> Result<Reply, End> {
+    advance(ctx, Job { operation, past: Vec::new(), memory: Vec::new(), lent: false })
 }
 
 /// 手順を、終わるか手続きの戻りを待つまで進める。
@@ -279,7 +380,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, operation
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
     loop {
-        let api = job.api;
+        let api = job.operation.api();
         let outcome = walk(&mut Script::new(&job.past), &job.operation);
         let value = match outcome {
             Ok(done) => return finish(ctx, job, done),
@@ -287,7 +388,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
             Err(Stop::Want(Want::Send { whom, message, first, second })) => {
                 job.lent = matches!(first, Param::Block(_)) || matches!(second, Param::Block(_));
                 let args = vec![Arg::Value(whom.instance), Arg::Value(whom.module), Arg::Value(message), arg(first), arg(second)];
-                return Ok(leaf::call(ctx, whom.procedure, args, Next::Own(Box::new(job))));
+                return Ok(leaf::call(ctx, whom.procedure, args, &Next::Own(Box::new(job))));
             }
             Err(Stop::Want(Want::Place(size))) => {
                 let at = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Msacm32Case::OwnMemory))?;
@@ -348,7 +449,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job, result: u32
 /// - 失敗: 変えうる ctx — 表へ写した後で止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, Done) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply, End> {
-    let Job { api, operation, memory, .. } = job;
+    let Job { operation, memory, .. } = job;
+    let api = operation.api();
     let kept = if let Done::Started(Start::Made(begun)) = &done { begun.at } else { 0 };
     for at in memory.into_iter().filter(|at| *at != kept) {
         needs::heap_free(ctx, at);

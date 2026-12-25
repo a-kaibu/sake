@@ -1,5 +1,6 @@
 //! msacm32 が他の DLL に頼むこと。
 
+use sake_save::Save;
 use super::Msacm32;
 use sake::end::End;
 use sake::guest::le_bytes;
@@ -21,11 +22,13 @@ pub(super) fn driver_icon() -> u32 {
 }
 
 /// 構造体の文字列の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Text {
     /// 既定の ANSI のコードページ。
+    #[save(1)]
     Ansi,
     /// UTF-16。
+    #[save(2)]
     Wide,
 }
 

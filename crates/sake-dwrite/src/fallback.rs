@@ -9,6 +9,7 @@
 //! - 片方だけの代用対は一つの文字として組を引く。
 //! - 文字列は、初めの答えが範囲を全て持てば一度だけ尋ねる。他は、持っている残りが二つより短くなるごとに、読む所から尋ね直す ([`Walk`])。
 
+use sake_save::Save;
 use sake::end::End;
 
 /// 組の番号のビットの数 (build/dwfall.rs の `GROUP_BITS`)。
@@ -162,19 +163,25 @@ pub(super) struct Fallbacks {
 }
 
 /// 表の言語。並びは build/dwfall.rs の `LOCALES` の順。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Tongue {
     /// 下のどれでもない言語。
+    #[save(1)]
     Other,
     /// 日本語。
+    #[save(2)]
     Japanese,
     /// 中国語の簡体字。
+    #[save(3)]
     Simplified,
     /// 中国語の繁体字。
+    #[save(4)]
     Traditional,
     /// 韓国語。
+    #[save(5)]
     Korean,
     /// 香港の中国語。
+    #[save(6)]
     HongKong,
 }
 

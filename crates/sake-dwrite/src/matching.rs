@@ -9,6 +9,7 @@
 //!   並びは比べ方だけでなく、並べ替えの手順 ([`super::sorting`]) と、並べる前の並びでも決まる。並べる前の並びは、家族の番号の順でなく、
 //!   もとの書体の集まりの順 ([`super::fonts::FamilyRow`] の `real`)。
 
+use sake_save::Save;
 use super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE};
 use super::sorting::sorted;
 
@@ -20,13 +21,16 @@ const SIMULATED: i32 = 700;
 const FAR: i32 = 100;
 
 /// 太さ・幅・傾き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shape {
     /// 太さ (DWRITE_FONT_WEIGHT)。
+    #[save(1)]
     pub(super) weight: i32,
     /// 幅 (DWRITE_FONT_STRETCH)。
+    #[save(2)]
     pub(super) stretch: i32,
     /// 傾き (DWRITE_FONT_STYLE)。
+    #[save(3)]
     pub(super) style: i32,
 }
 

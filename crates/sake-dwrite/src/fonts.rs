@@ -2,6 +2,8 @@
 //! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts・dwfresh・dwtypo・dwtypofresh の .golden、932 の設定は日本語版
 //! Windows 11 実機 (808 の PC) の .ja-golden。
 
+use sake_save::{LoadError, Save, Writer};
+
 use super::matching::Shape;
 use super::naming::simulated;
 use sake::win::kernel32::ctype::upper;
@@ -66,6 +68,32 @@ pub(super) struct Collections {
 }
 
 include!(concat!(env!("OUT_DIR"), "/dwfonts_table.rs"));
+
+/// 全ての家族の並びと、保存に書く番号。
+const LISTS: [(u32, &[FamilyRow]); 8] = [
+    (1, WESTERN.shapes),
+    (2, WESTERN.shapes_renewed),
+    (3, WESTERN.typographic),
+    (4, WESTERN.typographic_renewed),
+    (5, JAPANESE.shapes),
+    (6, JAPANESE.shapes_renewed),
+    (7, JAPANESE.typographic),
+    (8, JAPANESE.typographic_renewed),
+];
+
+/// 同じ家族を持つ初めの並びの番号と、家族の初めの名前で書く。並びに家族を足しても、前の保存は同じ家族を指す。
+impl Save for &'static FamilyRow {
+    fn save(&self, out: &mut Writer) {
+        let list = LISTS.iter().find(|(_, rows)| rows.contains(self)).map(|(number, _)| *number);
+        (list, self.names.first().map(|(_, name)| String::from(*name))).save(out);
+    }
+
+    fn load(input: &[u8]) -> Result<&'static FamilyRow, LoadError> {
+        let (list, name) = <(Option<u32>, Option<String>)>::load(input)?;
+        let (_, rows) = LISTS.iter().find(|(number, _)| Some(*number) == list).ok_or(LoadError::Newer)?;
+        rows.iter().find(|row| row.names.first().map(|(_, name)| *name) == name.as_deref()).ok_or(LoadError::Newer)
+    }
+}
 
 /// 集まりから選んだ書体: 表の行と、頼まれた形のために足した模倣。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -224,6 +252,21 @@ pub(super) fn alike(name: &str, given: &[u16]) -> bool {
 /// 篩型で絞らない: 名前はどの並びでも (比べるだけ)
 pub(super) fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usize> {
     families.iter().position(|family| family.names.iter().any(|(_, name)| alike(name, given)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FamilyRow, LISTS};
+    use sake_save::{read, write};
+
+    #[test]
+    fn every_family_comes_back_from_a_save() {
+        for (_, rows) in LISTS {
+            for row in rows {
+                assert!(read::<&'static FamilyRow>(&write(&row)).is_ok_and(|back| back == row), "{:?}", row.names);
+            }
+        }
+    }
 }
 
 #[cfg(kani)]

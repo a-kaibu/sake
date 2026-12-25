@@ -185,7 +185,7 @@ fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (AcmHandle
     load(ctx)?;
     if metric.0 == PRIORITY
         && matches!(subject, Subject::Listed)
-        && let Some(reply) = own::refresh(ctx, "acmMetrics", own::Refreshed::Priority { object: object.0, out: out.get() })?
+        && let Some(reply) = own::refresh(ctx, own::Refreshed::Priority { object: object.0, out: out.get() })?
     {
         return Ok(reply);
     }

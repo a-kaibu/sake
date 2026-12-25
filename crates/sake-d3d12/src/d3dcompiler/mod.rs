@@ -23,7 +23,7 @@ mod reflect;
 pub(crate) mod task;
 pub mod vtables;
 
-use sake::win::leaf::{Continues, Nexts};
+use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::end::End;
@@ -38,19 +38,11 @@ pub struct D3dcompiler {
     blobs: Counted<Blob>,
     /// 作った反映。
     reflections: reflect::Reflections,
-    /// 手続きが戻るのを待つ続き。
-    nexts: Nexts<task::Task>,
 }
 
-sake::win::leaf::leaf!(D3dcompiler, D3dcompiler);
+sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task);
 
 impl Continues for D3dcompiler {
-    type Next = task::Task;
-
-    fn nexts(&mut self) -> &mut Nexts<task::Task> {
-        &mut self.nexts
-    }
-
     fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, next: task::Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         task::returned(ctx, next, result, contents)
     }

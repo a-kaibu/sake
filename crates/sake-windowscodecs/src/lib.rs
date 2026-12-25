@@ -39,7 +39,7 @@ use kome::IoId;
 use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::ctx::{Ctx, DllState as _};
-use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Maker, Nexts, Reads, enter};
+use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Maker, Reads, enter};
 use sake::win::ole32::com::{Counted, guid};
 use sake::win::ole32::shared::SharedObjects;
 use sake::win::{Reply, state};
@@ -75,8 +75,6 @@ pub struct Windowscodecs {
     listed: Listed,
     /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
     greeted: bool,
-    /// メソッドが戻るのを待つ続き。
-    nexts: Nexts<proxies::Counting>,
 }
 
 /// 読んだ部品の表。
@@ -91,7 +89,7 @@ enum Listed {
     Everything,
 }
 
-sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, reads READS, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
+sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues proxies::Counting, reads READS, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
@@ -117,12 +115,6 @@ static CLASSES: [Class; 1] = [Class {
 }];
 
 impl Continues for Windowscodecs {
-    type Next = proxies::Counting;
-
-    fn nexts(&mut self) -> &mut Nexts<proxies::Counting> {
-        &mut self.nexts
-    }
-
     fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: proxies::Counting, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         proxies::counted(ctx, next, result, contents)
     }

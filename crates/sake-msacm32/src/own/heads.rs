@@ -45,10 +45,10 @@ fn begun(ctx: &Ctx<'_, '_, Msacm32>, handle: u32) -> Option<Begun> {
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, _) -> Result<Option<Reply>, End>)]
-fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, operation: F) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, _) -> Result<Option<Reply>, End>)]
+fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, operation: F) -> Result<Option<Reply>, End> {
     let Some(begun) = begun(ctx, handle) else { return Ok(None) };
-    start(ctx, api, operation(begun)).map(Some)
+    start(ctx, operation(begun)).map(Some)
 }
 
 /// acmStreamClose。
@@ -60,9 +60,9 @@ fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'stat
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ `None`)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32) -> Result<Option<Reply>, End>)]
-pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
-    on(ctx, api, handle, |begun| Operation::End { handle, begun })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32) -> Result<Option<Reply>, End>)]
+pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32) -> Result<Option<Reply>, End> {
+    on(ctx, handle, |begun| Operation::End { handle, begun })
 }
 
 /// acmStreamSize。
@@ -74,9 +74,9 @@ pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: 
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, bool, u32) -> Result<Option<Reply>, End>)]
-pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, bytes: u32, back: bool, out: u32) -> Result<Option<Reply>, End> {
-    on(ctx, api, handle, |begun| Operation::Size { begun, bytes, back, out })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, bool, u32) -> Result<Option<Reply>, End>)]
+pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, bytes: u32, back: bool, out: u32) -> Result<Option<Reply>, End> {
+    on(ctx, handle, |begun| Operation::Size { begun, bytes, back, out })
 }
 
 /// acmStreamPrepareHeader。`head` は頭の印と元と先。
@@ -88,9 +88,9 @@ pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle:
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
-pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
-    on(ctx, api, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
+pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
+    on(ctx, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
 }
 
 /// acmStreamUnprepareHeader。`before` は用意したときの元と先。
@@ -102,9 +102,9 @@ pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, hand
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
-pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
-    on(ctx, api, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
+pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
+    on(ctx, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
 }
 
 /// acmStreamConvert。
@@ -116,7 +116,7 @@ pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, ha
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
-pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
-    on(ctx, api, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
+pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
+    on(ctx, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })
 }
