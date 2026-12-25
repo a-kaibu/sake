@@ -44,6 +44,7 @@ int _fltused = 0;
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"
 #include "msvcrt/collate.c"
+#include "msvcrt/nextafter.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

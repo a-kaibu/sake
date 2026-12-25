@@ -159,6 +159,7 @@ void invalid_parameter(void);
 #define EMFILE 24
 #define ENOSPC 28
 #define EPIPE 32
+#define EDOM 33
 #define ERANGE 34
 #define ENOTEMPTY 41
 #define EILSEQ 42
