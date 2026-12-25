@@ -102,36 +102,61 @@ impl Selection {
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> Selection)]
 pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Selection {
     let (mut starts, near) = choose(forward(bus, eip, gate, empty, limit), eip);
+    let scope = RegionScope { eip, gate, empty, limit };
     let mut continuation = None;
-    'callers: for caller in near.iter().copied() {
-        if !starts.contains(&caller.outline.start) || caller.control != Control::Call || starts.len() >= BLOCKS_MOST { continue; }
-        let target = caller.outline.end;
-        let Some(callee) = caller.outline.targets[0] else { continue; };
-        if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { continue; }
-        let page = Page::of(eip);
-        let same = |at| Page::of(at) == page || Page::of(at) == page.after();
-        if !same(target) { continue; }
-        let part = outline_control(bus, target, gate, limit);
-        let next = part.outline;
-        let backward = |at| Page::of(at) == page && (at <= eip || (caller.outline.start <= at && at < target));
-        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(backward) || touches_empty(bus, target, gate, empty, limit) { continue; }
-        let mut insts = next.insts;
-        let mut returns = Vec::new();
-        for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
-            let old = part.outline;
-            if old.end <= old.start || (target < old.end && old.start < next.end) { continue 'callers; }
-            insts = insts.saturating_add(old.insts);
-            if part.control == Control::Return { returns.push(old.start); }
+    for caller in near.iter().copied() {
+        if !starts.contains(&caller.outline.start) { continue; }
+        if let Some(plan) = continuation_for(bus, scope, caller, &starts, &near) {
+            continuation = Some(plan);
+            break;
         }
-        if insts > INSTS_MOST || returns.is_empty() { continue; }
-        continuation = Some(Continuation { target, returns });
-        break;
     }
     if let Some(plan) = &continuation {
         starts.push(plan.target);
         starts.sort_unstable();
     }
     Selection { starts, continuation }
+}
+
+/// 領域の外形を調べるときの入口、ゲート、セグメント、上限。
+#[derive(Clone, Copy)]
+struct RegionScope {
+    eip: u32,
+    gate: Option<Gate>,
+    empty: Empty,
+    limit: BlockLimit,
+}
+
+/// 既に選んだ caller の復帰先を加えられるときの検査済みの候補。
+///
+/// # 契約
+/// - 前: caller は選ばれた外形である @caller
+/// - 後: 同じ頁の後方分岐を持つ、重ならない復帰先と実際の ret の外形、または None @test(a_selected_inner_call_can_resume_without_selecting_its_predecessor_again) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
+/// - 変える: bus
+#[flux_rs::spec(fn<B>(&mut B, RegionScope, ControlledOutline, &[u32], &[ControlledOutline]) -> Option<Continuation>)]
+fn continuation_for<B: Bus>(bus: &mut B, scope: RegionScope, caller: ControlledOutline, starts: &[u32], near: &[ControlledOutline]) -> Option<Continuation> {
+    let RegionScope { eip, gate, empty, limit } = scope;
+    if caller.control != Control::Call || starts.len() >= BLOCKS_MOST { return None; }
+    let target = caller.outline.end;
+    let callee = known(caller).next()?;
+    if target <= eip || target >= callee || !starts.contains(&callee) || starts.contains(&target) || gate.is_some_and(|gate| gate.contains(target)) { return None; }
+    let page = Page::of(eip);
+    let same = |at| Page::of(at) == page || Page::of(at) == page.after();
+    if !same(target) { return None; }
+    let part = outline_control(bus, target, gate, limit);
+    let next = part.outline;
+    let backward = |at| Page::of(at) == page && (at <= eip || (caller.outline.start <= at && at < target));
+    if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(backward) || touches_empty(bus, target, gate, empty, limit) { return None; }
+    let mut insts = next.insts;
+    let mut returns = Vec::new();
+    for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
+        let old = part.outline;
+        if old.end <= old.start || (target < old.end && old.start < next.end) { return None; }
+        insts = insts.saturating_add(old.insts);
+        if part.control == Control::Return { returns.push(old.start); }
+    }
+    if insts > INSTS_MOST || returns.is_empty() { return None; }
+    Some(Continuation { target, returns })
 }
 
 /// 命令のバイトだけで決まる行き先。
