@@ -519,9 +519,8 @@ static void devices(void) {
     number("shared", shared[0]);
 }
 
-// `/proc/<pid>/cmdline` を開く。
-static int cmdline_of(sword pid) {
-    static char path[40];
+// `/proc/<pid><file>` の名前を `path` に作る。
+static void proc_path(char *path, sword pid, const char *file) {
     word used = 0;
     for (const char *head = "/proc/"; *head; head++) path[used++] = *head;
     char digits[24];
@@ -529,8 +528,14 @@ static int cmdline_of(sword pid) {
     word left = (word)pid;
     do digits[count++] = (char)('0' + left % 10); while (left /= 10);
     while (count) path[used++] = digits[--count];
-    for (const char *tail = "/cmdline"; *tail; tail++) path[used++] = *tail;
+    for (const char *tail = file; *tail; tail++) path[used++] = *tail;
     path[used] = 0;
+}
+
+// `/proc/<pid>/cmdline` を開く。
+static int cmdline_of(sword pid) {
+    char path[40];
+    proc_path(path, pid, "/cmdline");
     return (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
 }
 
@@ -622,6 +627,75 @@ static void described(const char *path, int flags) {
     number("blocks", *(unsigned *)(answer + 48));
 }
 
+// `/proc/<pid>/stat` の、名前までと、番号の欄のうち実行の仕方で変わらないものを示す。
+static void status(const char *name, int fd) {
+    char buffer[1024];
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer - 1);
+    if (got <= 0) {
+        number(name, got);
+        return;
+    }
+    text(name);
+    int close = 0, open = 0;
+    while (open < got && buffer[open] != '(') open++;
+    for (int i = 0; i < got; i++)
+        if (buffer[i] == ')') close = i;
+    put(buffer + open, (word)(close + 3 - open));
+    // (欄 4 から。番号と、実行の仕方で変わる値は省かずに 0 かどうかだけを示す)
+    int field = 4;
+    int at = close + 4;
+    while (at < got) {
+        int end = at;
+        while (end < got && buffer[end] != ' ' && buffer[end] != '\n') end++;
+        int exact = (field >= 7 && field <= 9) || (field >= 17 && field <= 21) || field == 25 || (field >= 29 && field <= 38) ||
+                    (field >= 40 && field <= 44) || field == 52;
+        // (失敗の数・始まった時刻・置いたページの数 (Linux は概数)・CPU の番号は、機械で変わる)
+        int varying = field == 10 || field == 11 || field == 22 || field == 24 || field == 39;
+        text(" ");
+        if (varying) text("?");
+        else if (exact) put(buffer + at, (word)(end - at));
+        else text(end - at == 1 && buffer[at] == '0' ? "0" : "+");
+        at = end + 1;
+        field++;
+    }
+    text("\n");
+}
+
+// 子の一行を、状態が `state` になるまで読み直してから示す。
+static void status_of(const char *name, sword pid, const char *file) {
+    char path[32];
+    proc_path(path, pid, file);
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+    status(name, fd);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+static void stats(void) {
+    status_of("self", call3(CALL_GETPID, 0, 0, 0), "/stat");
+    sword pid = fork_process();
+    if (pid == 0) {
+        pause_for(300);
+        leave(3);
+    }
+    pause_for(100);
+    status_of("sleeping", pid, "/stat");
+    pause_for(400);
+    status_of("ended", pid, "/stat");
+    char path[32];
+    proc_path(path, call3(CALL_GETPID, 0, 0, 0), "/stat");
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+    // (途中まで読むと、続きは同じ写し)
+    char first[4], second[4];
+    number("part", call3(CALL_READ, (word)fd, (word)first, 3));
+    number("rest", call3(CALL_READ, (word)fd, (word)second, 3));
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    number("back", call3(CALL_LSEEK, (word)fd, 0, 0));
+    number("again", call3(CALL_READ, (word)fd, (word)second, 3));
+    number("same", first[0] == second[0] && first[1] == second[1] && first[2] == second[2]);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    reap(pid);
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -631,14 +705,7 @@ static void processes(void) {
     }
     listed(own, pid);
     char path[32];
-    word used = 0;
-    for (const char *head = "/proc/"; *head; head++) path[used++] = *head;
-    char digits[24];
-    int count = 0;
-    word left = (word)pid;
-    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
-    while (count) path[used++] = digits[--count];
-    path[used] = 0;
+    proc_path(path, pid, "");
     described(path, 0);
     described("/proc/self", 0x100);
     described("/proc/self/cmdline", 0);
@@ -671,6 +738,7 @@ int start(word *stack) {
     else if (same(scene, "devices")) devices();
     else if (same(scene, "arguments")) arguments(count, words);
     else if (same(scene, "processes")) processes();
+    else if (same(scene, "stats")) stats();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
