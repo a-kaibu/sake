@@ -71,3 +71,10 @@ guest/crttmpnam.golden。
 - 番号は `tmpnam` と `_wtmpnam` で別に数える。同じ名前のファイルがあれば次の番号へ進む。errno は変えない。
 - `NULL` を渡した時の入れ物はスレッドごと。
 - 番号は 32766 まで (Windows で測った)。使い切ると、渡した入れ物には何も書かずにそれを返し、`NULL` を渡していれば `NULL` を返す。errno は変えない。ゲストの命令の上限では呼び切れないので、この境目は guest/crt/proofs/tmpnam.c が示す。
+
+## `fgetwc`・`fputwc`・`getwc`・`putwc`
+
+guest/crtgetwc.golden。
+
+- 文字の形の流れは 1 バイトずつ扱う。255 を超える単位の `fputwc` は WEOF と errno EILSEQ で、流れのエラーの印は立てない。
+- バイトの形の流れは 2 バイトをそのまま扱う。緩衝を読み直して 1 バイトしか読めなければ WEOF を返してエラーの印を立て、そのバイトは捨てる。緩衝に 1 バイトだけ残っていても、読み直す時に捨てる。

@@ -28,7 +28,6 @@ mod arm64 {
     use sake_jit::WideJit;
     use sake_linux::machine::{Arm64, I386};
     use sake_linux::run::{Options, run};
-    use sake_linux::signals::number;
     use sake_linux::stack::{Contents, Identity};
     use sake_process::space::PAGE_BYTES;
     use sake_ssa::arm64::Arm64 as Isa;
@@ -104,7 +103,7 @@ mod arm64 {
     fn ending(end: &End) -> String {
         match end {
             End::Exited(code) => format!("exit {code}"),
-            End::Signaled(signal) => format!("signal {}", number(*signal)),
+            End::Signaled(signal) => format!("signal {}", signal.number()),
             End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => format!("{end:x?}"),
         }
     }

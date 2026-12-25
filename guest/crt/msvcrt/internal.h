@@ -235,7 +235,18 @@ typedef struct {
     int _bufsiz;
     char *_tmpfname;
 } FILE;
+/* 流れの緩衝の大きさ (msvcrt の _INTERNAL_BUFSIZ と _SMALL_BUFSIZ)。 */
+#define INTERNAL_BUFSIZ 4096
+#define SMALL_BUFSIZ 512
+
+int fill_units(FILE *stream, int width);
+/* 流れが開いているか (stream.c)。 */
+int in_use(const FILE *stream);
+extern FILE _iob[];
+int flush_units(int c, FILE *stream, int width);
 #define EOF (-1)
+#define WEOF ((WCHAR)0xFFFF)
+int wctomb(char *to, WCHAR unit);
 #define IOREAD 0x0001
 #define IOWRT 0x0002
 #define IONBF 0x0004

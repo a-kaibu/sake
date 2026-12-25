@@ -7,8 +7,8 @@ use sake::win::args::{Bool32, ComObject, DataLength, Flags, Index};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, read_words, write_out, write_words};
 use super::super::Device7 as Device7State;
-use super::super::raster;
 use sake_raster::soft3d::clip::ClipVertex;
+use sake_raster::soft3d::light::{Bare, Camera, Light, Material, OtherKind, Rig, Source, Sources};
 use sake_raster::soft3d::vertex::Vertex;
 use super::figures::{Figures, Reading};
 use super::render::{Drawing, render};
@@ -31,6 +31,12 @@ struct XyzVertex {
     specular: u32,
     tu: u32,
     tv: u32,
+}
+
+impl XyzVertex {
+    fn bare(&self) -> Bare {
+        Bare { at: [self.x, self.y, self.z].map(f32::from_bits), normal: [self.nx, self.ny, self.nz].map(f32::from_bits), color: self.color, specular: self.specular }
+    }
 }
 
 /// XYZ 系の描画に渡す引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
@@ -164,9 +170,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let (world, view, proj) = read_transforms(dev);
     let wv = mat_mul(&world, &view);
     let total = mat_mul(&mat_mul(&wv, &proj), &UNIT.map(f32::to_bits));
-    // 法線は world×view の 3x3 の逆行列で変換する (実機: d3d7light.golden の lit-ztwo —
-    // z を 2 倍にすると法線の z は 0.5 になる。正規化はしない)
-    let normal_matrix = invert3([wv[0], wv[1], wv[2], wv[4], wv[5], wv[6], wv[8], wv[9], wv[10]]);
+    let rig = if lighting { Some(rig_of(dev, api, fvf, (&view, &wv))?) } else { None };
     let mut verts = Vec::new();
     for rv in &raw_verts {
         // 行ベクトル×行列 — clip[j] = x·m[0][j] + y·m[1][j] + z·m[2][j] + 1·m[3][j]
@@ -179,212 +183,40 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
             }
             *slot = acc;
         }
-        // ライティングが有効なら灯す — 法線が無ければ黒 (実機: d3d7vert.golden)。
-        // 法線があれば方向光・点光の拡散と環境光を足す (d3d7light.golden)
-        let color = if lighting { light_vertex(ctx, api, this, rv, normal_matrix)? } else { rv.color };
+        // 灯すなら、法線の無い頂点は法線が 0 のものとして黒くなる (実機: d3d7vert.golden)。
+        let [color, specular] = match &rig {
+            Some(rig) => rig.shade(&rv.bare()),
+            None => [rv.color, rv.specular],
+        };
         let [x, y, z, w] = clip;
-        verts.push(ClipVertex { x, y, z, w, color, specular: rv.specular, tu: rv.tu, tv: rv.tv });
+        verts.push(ClipVertex { x, y, z, w, color, specular, tu: rv.tu, tv: rv.tv });
     }
     Ok(verts)
 }
 
-/// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
-fn invert3(m: [u32; 9]) -> [u32; 9] {
-    // 標準の並び: m = [[a,b,c],[d,e,f],[g,h,i]] — 行優先
-    let f = |index: usize| f32::from_bits(m.get(index).copied().unwrap_or(0));
-    let (a, b, c) = (f(0), f(1), f(2));
-    let (d, e, ff) = (f(3), f(4), f(5));
-    let (g, h, ii) = (f(6), f(7), f(8));
-    let det = a * (e * ii - ff * h) - b * (d * ii - ff * g) + c * (d * h - e * g);
-    if det == 0.0 || !det.is_finite() {
-        return [0u32; 9];
-    }
-    let inv_det = 1.0 / det;
-    let cofactors = [
-        e * ii - ff * h,
-        c * h - b * ii,
-        b * ff - c * e,
-        ff * g - d * ii,
-        a * ii - c * g,
-        c * d - a * ff,
-        d * h - e * g,
-        b * g - a * h,
-        a * e - b * d,
-    ];
-    let mut out = [0u32; 9];
-    for (slot, cofactor) in out.iter_mut().zip(cofactors.iter()) {
-        *slot = (cofactor * inv_det).to_bits();
-    }
-    out
-}
-
-/// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
-fn channel_f32(value: u32) -> f32 {
-    f32::from(u8::clamped(value & 0xff)) / 255.0
-}
-
-/// 0 から 1 の浮動小数点を 8 ビットのチャンネルに — ×256 の切り捨てで 255 に被える
-/// (実機: d3d7light.golden — 0.5 は 128、1/√2 は 181)。
-fn channel_u8(value: f32) -> u32 {
-    if !value.is_finite() || value <= 0.0 {
-        return 0;
-    }
-    let scaled = value * 256.0;
-    if scaled >= 256.0 {
-        return 255;
-    }
-    // fixed は値 × 2^32 の切り捨て — さらに 32 落とすと整数部だけ残る
-    let fixed = raster::fixed(scaled.to_bits()).unwrap_or(0);
-    u32::clamped(fixed.checked_shr(32).unwrap_or(0))
-}
-
-/// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
-fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
-    let dx = f32::from_bits(data.get(at).copied().unwrap_or(0));
-    let dy = f32::from_bits(data.get(at.saturating_add(1)).copied().unwrap_or(0));
-    let dz = f32::from_bits(data.get(at.saturating_add(2)).copied().unwrap_or(0));
-    let len = (dx * dx + dy * dy + dz * dz).sqrt();
-    if len == 0.0 {
-        return None;
-    }
-    Some((dx / len, dy / len, dz / len))
-}
-
-/// 光ひとつの向き (頂点から光へ) と減衰 — 方向光は direction の正規化、点光とスポットは
-/// 頂点へのベクトルの正規化と距離の減衰。スポットは cone の係数が掛かる。
-fn light_terms(data: &[u32; 26], light_type: u32, rv: &XyzVertex) -> Option<(f32, f32, f32, f32)> {
-    if light_type == 3 {
-        let (ux, uy, uz) = normalized(data, 16)?;
-        return Some((ux, uy, uz, 1.0));
-    }
-    let float = |at: usize| f32::from_bits(data.get(at).copied().unwrap_or(0));
-    let [px, py, pz] = [13, 14, 15].map(float);
-    let vx = f32::from_bits(rv.x) - px;
-    let vy = f32::from_bits(rv.y) - py;
-    let vz = f32::from_bits(rv.z) - pz;
-    let dist = (vx * vx + vy * vy + vz * vz).sqrt();
-    let range = float(19);
-    if dist > range {
-        return None;
-    }
-    let [att0, att1, att2] = [21, 22, 23].map(float);
-    let denom = att0 + att1 * dist + att2 * dist * dist;
-    if denom == 0.0 || dist == 0.0 {
-        return None;
-    }
-    // スポット (2) — cone の係数を減衰に掛ける。theta・phi は**半角にして**効く
-    // (実機: d3d7light.golden の sl-b 系列 — 70 度では灯かず 90 度で灯く境界が
-    // 頂点の角度 35.26 度の半分でなく一致)。遷移帯は cos の空間で補間し
-    // falloff を指数に (sl-in・sl-in2・sl-inhalf の三点で角度空間の補間と分かれる)
-    let cone = if light_type == 2 {
-        let (dx, dy, dz) = normalized(data, 16)?;
-        let cos_angle = (vx / dist) * dx + (vy / dist) * dy + (vz / dist) * dz;
-        let theta = float(24);
-        let phi = float(25);
-        let falloff = float(20);
-        let cos_inner = libm::cosf(theta / 2.0);
-        let cos_outer = libm::cosf(phi / 2.0);
-        if cos_angle >= cos_inner {
-            1.0
-        } else if cos_angle <= cos_outer {
-            return None;
-        } else {
-            libm::powf((cos_angle - cos_outer) / (cos_inner - cos_outer), falloff)
+/// 装置の灯っている光と材料と色の源。
+///
+/// 色の源は、値が 1 なら頂点の拡散の色、2 なら鏡面の色。`fvf` にその色が無ければ材料 (実機: d3d7light.golden・d3d7shine.golden)。
+fn rig_of(dev: &Device7State, api: &'static str, fvf: u32, (view, both): (&[u32; 16], &[u32; 16])) -> Result<Rig, End> {
+    let state = |at: usize| dev.states.get(at).map_or(0, |value| *value);
+    let mut lights = Vec::new();
+    for (_, words, lit) in &dev.lights {
+        if *lit {
+            lights.extend(Light::read(words, view).map_err(|OtherKind| unsupported(api, DdrawCase::OtherLightType))?);
         }
-    } else {
-        1.0
+    }
+    let colored = state(141) != 0;
+    let source = |at: usize| match state(at) {
+        1 if colored && fvf & 0x40 != 0 => Source::Diffuse,
+        2 if colored && fvf & 0x80 != 0 => Source::Specular,
+        _ => Source::Material,
     };
-    Some((vx / dist, vy / dist, vz / dist, cone / denom))
-}
-
-/// 法線のある頂点を灯す — 灯いている方向光それぞれで max(0, n・-d) の拡散を足し、
-/// 環境光 (ステート 139 × 材料の ambient) を足す。拡散の源はステート 145 — 1 (COLOR1)
-/// なら頂点の diffuse、0 なら材料の diffuse (実機: d3d7light.golden)。
-/// 法線は正規化せず生の内積を被えずに使い、光の方向は正規化する。
-fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &XyzVertex, normal_matrix: [u32; 9]) -> Result<u32, End> {
-    let dev = device7(ctx.dll(), api, this)?;
-    // 法線を逆行列で変換 — n' = n × M⁻¹ の行ベクトル。正規化はしない (実機: lit-nzhalf)
-    let (bx, by, bz) = (f32::from_bits(rv.nx), f32::from_bits(rv.ny), f32::from_bits(rv.nz));
-    let mf = |index: usize| f32::from_bits(normal_matrix.get(index).copied().unwrap_or(0));
-    let nx = bx * mf(0) + by * mf(3) + bz * mf(6);
-    let ny = bx * mf(1) + by * mf(4) + bz * mf(7);
-    let nz = bx * mf(2) + by * mf(5) + bz * mf(8);
-    // 拡散の源 — ステート 145 は 1 (COLOR1) が既定で頂点の diffuse
-    let source_vertex = dev.states.get(145).copied().unwrap_or(1) != 0;
-    let specular_on = dev.states.get(29).copied().unwrap_or(0) != 0;
-    let power = f32::from_bits(dev.material.get(16).copied().unwrap_or(0));
-    let power = if power <= 0.0 { 1.0 } else { power };
-    let (px, py, pz) = (f32::from_bits(rv.x), f32::from_bits(rv.y), f32::from_bits(rv.z));
-    let vlen = (px * px + py * py + pz * pz).sqrt();
-    let mut acc = [0.0f32; 3];
-    let mut spec_acc = [0.0f32; 3];
-    for (_, data, enabled) in &dev.lights {
-        if !enabled {
-            continue;
-        }
-        let light_type = data.first().copied().unwrap_or(0);
-        if light_type != 3 && light_type != 1 && light_type != 2 {
-            return Err(unsupported(api, DdrawCase::OtherLightType));
-        }
-        // 光の向きと減衰 — 方向光 (3) は direction を正規化、点光 (1) は頂点への
-        // ベクトルを正規化し距離で減衰する (実機: d3d7light.golden の pl- 系列)
-        let Some((ux, uy, uz, attenuation)) = light_terms(data, light_type, rv) else {
-            continue;
-        };
-        let dot = nx * -ux + ny * -uy + nz * -uz;
-        if dot <= 0.0 {
-            continue;
-        }
-        // 鏡面 — ハーフベクトル h = normalize(l + v) で max(0, n・h)^power。
-        // v は頂点から原点への正規化ベクトル (頂点ごとの視線 — 実機: d3d7light.golden
-        // の spec- 系列。平行視線や反射ベクトルでは値が合わない)
-        if specular_on && vlen != 0.0 {
-            let hx = -ux - px / vlen;
-            let hy = -uy - py / vlen;
-            let hz = -uz - pz / vlen;
-            let hlen = (hx * hx + hy * hy + hz * hz).sqrt();
-            if hlen != 0.0 {
-                let nh = nx * (hx / hlen) + ny * (hy / hlen) + nz * (hz / hlen);
-                if nh > 0.0 {
-                    let spec = libm::powf(nh, power) * attenuation;
-                    for (channel, slot) in spec_acc.iter_mut().enumerate() {
-                        let mat_at = [8usize, 9, 10].get(channel).copied().unwrap_or(8);
-                        let light_at = [5usize, 6, 7].get(channel).copied().unwrap_or(5);
-                        let mat_spec = f32::from_bits(dev.material.get(mat_at).copied().unwrap_or(0));
-                        let light_spec = f32::from_bits(data.get(light_at).copied().unwrap_or(0));
-                        *slot += mat_spec * light_spec * spec;
-                    }
-                }
-            }
-        }
-        let dot = dot * attenuation;
-        // 光の diffuse は 1 から 4 (r,g,b,a)
-        for (channel, slot) in acc.iter_mut().enumerate() {
-            let shift = [16u32, 8, 0].get(channel).copied().unwrap_or(0);
-            let src = if source_vertex { channel_f32(rv.color.checked_shr(shift).unwrap_or(0)) } else { f32::from_bits(dev.material.get(channel).copied().unwrap_or(0)) };
-            let light_at = [1usize, 2, 3].get(channel).copied().unwrap_or(1);
-            let light_color = f32::from_bits(data.get(light_at).copied().unwrap_or(0));
-            *slot += src * light_color * dot;
-        }
-    }
-    // 環境光 — ステート 139 の色 × 材料の ambient (4 から 7)
-    let ambient = dev.states.get(139).copied().unwrap_or(0);
-    for (channel, slot) in acc.iter_mut().enumerate() {
-        let shift = [16u32, 8, 0].get(channel).copied().unwrap_or(0);
-        let state_channel = channel_f32(ambient.checked_shr(shift).unwrap_or(0));
-        let ambient_at = [4usize, 5, 6].get(channel).copied().unwrap_or(4);
-        let mat_ambient = f32::from_bits(dev.material.get(ambient_at).copied().unwrap_or(0));
-        *slot += state_channel * mat_ambient;
-    }
-    // 鏡面と放射 — 放射は材料の emissive (12 から 14) をそのまま足す (実機: emis-half)
-    for (channel, slot) in acc.iter_mut().enumerate() {
-        let emissive_at = [12usize, 13, 14].get(channel).copied().unwrap_or(12);
-        *slot += spec_acc.get(channel).copied().unwrap_or(0.0) + f32::from_bits(dev.material.get(emissive_at).copied().unwrap_or(0));
-    }
-    let r = channel_u8(acc.first().copied().unwrap_or(0.0));
-    let g = channel_u8(acc.get(1).copied().unwrap_or(0.0));
-    let b = channel_u8(acc.get(2).copied().unwrap_or(0.0));
-    Ok((rv.color & 0xff00_0000) | r.checked_shl(16).unwrap_or(0) | g.checked_shl(8).unwrap_or(0) | b)
+    let sources = Sources { diffuse: source(145), ambient: source(147), specular: source(146), emissive: source(148) };
+    let mut rig = Rig::new(lights, Material::read(&dev.material), sources, Camera::new(both, state(143) != 0));
+    rig.shiny = state(29) != 0;
+    rig.local = state(142) != 0;
+    rig.ambient = state(139);
+    Ok(rig)
 }
 
 /// 材料の 17 個のビットを据えて DD_OK。

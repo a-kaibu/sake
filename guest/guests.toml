@@ -82,6 +82,18 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7shine"
+about = "Direct3D 7 の光と材質のゲスト (`guest/d3d7shine.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7text"
+about = "Direct3D 7 のテクスチャと光の残りのゲスト (`guest/d3d7text.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -4644,6 +4656,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9volume"
+about = "Direct3D 9 の立体のテクスチャの段の並び・箱の Lock・UpdateTexture のゲスト (`guest/d3d9volume.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9query"
 about = "Direct3D 9 のクエリの種類ごとの答えと、隠れた面を数える値のゲスト (`guest/d3d9query.c`)。"
 golden = true
@@ -7924,6 +7942,11 @@ about = "名前付きのパイプの非同期の端を完了ポートに結ん�
 golden = true
 
 [[guest]]
+name = "npchild"
+about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true
@@ -8935,6 +8958,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true
@@ -9733,6 +9764,21 @@ about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`gue
 golden = true
 
 [[guest]]
+name = "dxgimore"
+about = "IDXGIFactory と IDXGIAdapter の残りの方法のゲスト (`guest/dxgimore.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiwork"
+about = "IDXGIDevice の面を作る方法と、資源の居場所・手放し・取り戻し・知らせのゲスト (`guest/dxgiwork.c`)。"
+golden = true
+
+[[guest]]
+name = "dxginotify"
+about = "画面の状態の知らせと、資源の手放しの組み合わせのゲスト (`guest/dxginotify.c`)。"
+golden = true
+
+[[guest]]
 name = "crtpath"
 about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
 golden = true
@@ -9840,5 +9886,11 @@ codepage = 1252
 [[guest]]
 name = "crttmpnam"
 about = "msvcrt の tmpnam と _wtmpnam のゲスト (`guest/crttmpnam.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtgetwc"
+about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
 golden = true
 codepage = 1252

@@ -5,7 +5,7 @@
 //! - 行の間隔の方法 1 は高さと基線を与えた値にし、方法 2 はそれぞれに掛け、余りを行の前と後ろに分ける。
 //! - 切り詰めるなら、全体の高さに入らない行は高さも基線も 0 になる。初めの行は必ず残る。
 //! - 行の揃えは後ろの空白を除いた幅で決め、読む向きが右からなら後ろの空白は左に付く。
-//! - 幅は行の幅の最も大きいもの、高さは行の高さの和。左の端は行の左の端の最も小さいもので、0 なら -0 になる。
+//! - 幅は行の幅の最も大きいもの、高さは行の高さの和。左の端は行の左の端の最も小さいもので、初めに揃う行の 0 は -0、余りを分けた 0 は +0 (guest/dwinline.golden)。
 
 use super::super::format::Spacing;
 
@@ -94,7 +94,7 @@ pub(crate) fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, bac
     let start = match (alignment, backward) {
         (2, _) => slack / 2.0,
         (1, false) | (0 | 3, true) => slack,
-        _ => 0.0,
+        _ => -0.0,
     };
     if backward { start - (whole - width) } else { start }
 }
@@ -127,14 +127,14 @@ pub(crate) struct Across {
 /// 行の並びの、左の端と、空白を除く幅と含む幅。
 ///
 /// # 契約
-/// - 後: 左の端の最も小さいもの (0 なら -0) と、それぞれの幅の最も大きいもの @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
+/// - 後: 左の端の最も小さいもの (-0 は +0 より小さい) と、それぞれの幅の最も大きいもの @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (比べるだけ)
 pub(crate) fn bounds(lines: &[Across]) -> Across {
     let mut most = Across { left: f32::INFINITY, width: 0.0, whole: 0.0 };
     for line in lines {
-        let left = if line.left < most.left { line.left } else { most.left };
+        let left = if line.left.total_cmp(&most.left).is_lt() { line.left } else { most.left };
         most = Across { left, width: most.width.max(line.width), whole: most.whole.max(line.whole) };
     }
-    if most.left == 0.0 { Across { left: -0.0, ..most } } else { most }
+    most
 }

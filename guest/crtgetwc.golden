@@ -1,0 +1,29 @@
+crtgetwc: start
+r_text 61 a 62 80 ff 0 63 d 64 ffff e t=d=0!0
+r_binary d61 620a ff80 6300 640d 651a ffff e t=d=0!0
+r_text_bare 61 a 62 80 ff 0 63 d 64 ffff e t=c=0!0
+r_binary_bare d61 620a ff80 6300 640d 651a ffff r t=d=0!0
+r_binary_odd 6261 ffff e t=3=0!0
+r_binary_one ffff r t=1=0!0
+r_binary_odd_bare 6261 ffff r t=3=0!0
+r_binary_plus 6261 6463 ffff e t=4=0!0
+r_empty ffff e t=0=0!0
+r_text_crlf a d a d ffff e t=6=0!0
+r_mixed_text 61 62 63 58 58 64 65 t=5=0!0
+r_mixed_binary 61 6362 64 58 6558 6766 ffffe t=8=0!0
+r_eof_text 61 ffff 62e t=2=0!b7
+r_eof_binary ffff ffff 6362er t=3=0!b7
+w_text 61 a 7f 80 ff d 1a 0  t=9:610d0a7f80ff0d1a00=0!0
+w_binary 61 a 7f 80 ff d 1a 0  t=10:61000a007f008000ff000d001a000000=0!0
+w_text_bare 61 a 7f 80 ff d 1a 0  t=9:610d0a7f80ff0d1a00=0!0
+w_binary_bare 61 a 7f 80 ff d 1a 0  t=10:61000a007f008000ff000d001a000000=0!0
+w_high_text 61 ffff 62 ffff ffff ffff  t=2:6162=0!0 errno 2a
+w_high_binary 61 100 62 ffff 3042 d800  t=c:610000016200ffff423000d8=0!0
+w_high_text_bare 61 ffff 62 ffff ffff ffff  t=2:6162=0!0 errno 2a
+w_read_only ffff r t=0:61626364=0!0 errno 9
+w_read_only_binary ffff r t=0:61626364=0!0 errno 9
+r_write_only ffff r t=0:61626364=0!0
+r_write_only_binary ffff r t=0:61626364=0!0
+n_fgetwc debug:Invalid parameter passed to C runtime function./=ffff errno 16
+n_fputwc debug:Invalid parameter passed to C runtime function./=ffff errno 16
+crtgetwc: end

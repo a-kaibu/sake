@@ -11,10 +11,11 @@ use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
 use super::layout::compositions::composed;
 use super::layout::grains::{Grain, grains};
+use super::layout::measured::{Measured, conditioned};
 use super::layout::marks::is_mark;
 use super::layout::place::Rise;
 use super::layout::state::{Layout, Style};
-use super::layout::wrap::Cluster;
+use super::layout::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
 use super::matching::{Shape, first_match};
 use super::needs;
@@ -23,6 +24,7 @@ use sake::end::End;
 use sake::guest::host_len;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
+use sake::win::state;
 use sake_shape::{Glyph, substituted};
 
 /// 描く一つのグリフ。
@@ -51,6 +53,8 @@ pub(super) struct Piece {
     pub(super) point: u32,
     /// 描くグリフ。
     pub(super) drawn: Vec<Drawn>,
+    /// 行の中のオブジェクトか切り詰めの印 (字のまとまりは 0)。
+    pub(super) object: u32,
 }
 
 /// 一つの書体で書く、続く文字。
@@ -66,6 +70,8 @@ struct Strip<'a> {
     look: Look,
     /// 字を描かない文字か。
     bare: bool,
+    /// 行の中のオブジェクト (字の並びは 0)。
+    object: u32,
 }
 
 /// 字を描かない文字か。
@@ -138,15 +144,16 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
             break;
         }
         let style = span.value;
-        if style.inline != 0 {
-            return Err(unsupported(api, DwriteCase::InlineObject));
-        }
         let (row, base) = base_of(ctx, api, layout.factory, style)?;
+        if style.inline != 0 {
+            strips.push(Strip { first: at, end, style, look: base, bare: false, object: style.inline });
+            continue;
+        }
         let start = strips.len();
         while let Some((point, width)) = layout.text.get(at..end).and_then(character) {
             let next = at.saturating_add(width);
             if is_bare(point) {
-                strips.push(Strip { first: at, end: next, style, look: base, bare: true });
+                strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0 });
                 at = next;
                 continue;
             }
@@ -164,8 +171,8 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
             };
             let reached = at.saturating_add(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
-                Some(before) if before.look == look && !before.bare => before.end = reached,
-                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false }),
+                Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
+                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0 }),
             }
             at = reached;
         }
@@ -279,8 +286,8 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
             piece.cluster.wraps = grain.wraps;
             piece.drawn.extend(glyphs);
         } else {
-            let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps };
-            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().unwrap_or_default(), drawn: glyphs });
+            let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps, forced: false };
+            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().unwrap_or_default(), drawn: glyphs, object: 0 });
         }
         open = taken > covered;
     }
@@ -296,6 +303,50 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward):
     Ok(pieces)
 }
 
+/// 行の中のオブジェクトの並び `strip` の、範囲全体を一つにしたまとまり。`grains` は範囲の文字のまとまり。
+///
+/// # 契約
+/// - 拒む: 測っていないオブジェクトなら `End`
+/// - 後: 幅はオブジェクトの幅 (字の間隔を含む)、上がりは基線、下がりは残りの高さ。折り返せるかは範囲の終わりの文字の折り返しを後ろの条件で
+///   直したもの、空白の印は範囲の全てが空白のとき @test(sake::guests dwinline::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, bool), grains: &[Grain]) -> Result<Piece, End> {
+    let item = measured.item(strip.object).ok_or(state("測っていない行の中のオブジェクト"))?;
+    let [width, height, baseline, _] = item.metrics;
+    let [width, height, baseline] = [width, height, baseline].map(f32::from_bits);
+    let [leading, trailing, least] = strip.style.gaps;
+    let last = grains.last().ok_or(state("行の中のオブジェクトの文字の無い範囲"))?;
+    let (wraps, forced) = conditioned(last.wraps, item.conditions.get(1).copied().unwrap_or_default());
+    let role = if grains.iter().all(|grain| grain.role == Role::Space) { Role::Space } else { Role::Plain };
+    let length = grains.iter().fold(0_u16, |length, grain| length.saturating_add(grain.length));
+    let cluster = Cluster { width: width.max(least) + leading + trailing, length, role, wraps, forced };
+    let rise = Rise { ascent: baseline, descent: height - baseline };
+    let shift = if backward { trailing } else { leading };
+    Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().unwrap_or_default(), drawn: Vec::new(), object: strip.object })
+}
+
+/// 前のまとまりの後ろの折り返しを、後ろのオブジェクトの前の条件で直す。
+///
+/// # 契約
+/// - 後: オブジェクトの前のまとまりだけが [`conditioned`] の折り返しになる @test(sake::guests dwinline::the_default_host_matches_windows)
+/// - 変える: pieces
+///
+/// 篩型で絞らない: まとまりはどの並びでも (隣を見るだけ)
+#[flux_rs::spec(fn(&mut [Piece], &Measured) -> Result<(), End>)]
+fn preceded(pieces: &mut [Piece], measured: &Measured) -> Result<(), End> {
+    for index in 1..pieces.len() {
+        let object = pieces.get(index).map_or(0, |piece| piece.object);
+        if object == 0 {
+            continue;
+        }
+        let condition = measured.item(object).ok_or(state("測っていない行の中のオブジェクト"))?.conditions.first().copied().unwrap_or_default();
+        if let Some(before) = pieces.get_mut(index.wrapping_sub(1)) {
+            (before.cluster.wraps, before.cluster.forced) = conditioned(before.cluster.wraps, condition);
+        }
+    }
+    Ok(())
+}
+
 /// レイアウト `layout` の文字のまとまりと、文字の無い行の書体の寸法。
 ///
 /// # 契約
@@ -306,6 +357,8 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
     let gap = layout.format.spacing.gap != 1;
     let backward = layout.format.choices.get(Choice::Reading) == 1;
     let strips = strips(ctx, api, layout)?;
+    let none = Measured::default();
+    let measured_objects = layout.measured.as_ref().unwrap_or(&none);
     let parts: Vec<usize> = strips.iter().map(|strip| strip.first).collect();
     let grains = grains(&layout.text, &parts);
     let (mut pieces, mut rest) = (Vec::new(), grains.as_slice());
@@ -320,8 +373,13 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
         }
         let (own, after) = rest.split_at_checked(count).unwrap_or((rest, &[]));
         rest = after;
-        pieces.extend(joined(ctx, api, (strip, rise_of(strip.look, strip.style.size, gap), backward), own)?);
+        if strip.object == 0 {
+            pieces.extend(joined(ctx, api, (strip, rise_of(strip.look, strip.style.size, gap), backward), own)?);
+        } else {
+            pieces.push(object_piece(measured_objects, (strip, backward), own)?);
+        }
     }
+    preceded(&mut pieces, measured_objects)?;
     let last = layout.styles.at(measured(layout.text.len())?).value;
     Ok((pieces, rise_of(base_of(ctx, api, layout.factory, last)?.1, last.size, gap)))
 }

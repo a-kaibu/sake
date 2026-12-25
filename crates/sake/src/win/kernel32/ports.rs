@@ -399,7 +399,7 @@ pub(super) fn post(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, packet: Packe
 /// - 後: [`post`] と同じ @test(sake::guests npport::the_default_host_matches_windows)
 /// - 変える: kernel32, env
 /// - 失敗: 変えうる kernel32, env — 積んだ後で起こせずに止まる
-pub(super) fn post_in(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), End> {
+pub(in crate::win) fn post_in(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), End> {
     let Some(entry) = kernel32.ports.ports.get_mut(&port) else { return Ok(()) };
     entry.packets.push_back(packet);
     let woken = kernel32.ports.release(port);
