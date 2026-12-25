@@ -24,7 +24,7 @@ pub(super) struct Tracer {
 ///
 /// # 契約
 /// - 拒む: [`nib`] と [`pen_draw`] の拒むもの
-/// - 後: 上の通り @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 後: 上の通り @test(sake::guests widendraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ペンの描画の印を付けた後で止まる
 pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<Option<Tracer>, End> {
@@ -50,7 +50,7 @@ pub(super) fn shape_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas:
 /// # 契約
 /// - 前: `pen` は PS_NULL でない
 /// - 拒む: ExtCreatePen の破線の太いペン、知らないキャップか継ぎ、写像で伸びる太いペンは `Unsupported`
-/// - 後: 継ぎの限りは DC のもの (SetMiterLimit) @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 後: 継ぎの限りは DC のもの (SetMiterLimit) @test(sake::guests widendraw::the_default_host_matches_windows)
 pub(super) fn nib(api: &'static str, target: &Target, pen: &PenDraw) -> Result<Option<Nib>, End> {
     if pen.cosmetic() {
         return Ok(None);
@@ -85,7 +85,7 @@ pub(in crate::win::gdi32) fn geometric_nib(api: &'static str, dc: &DcState, styl
 ///
 /// # 契約
 /// - 拒む: [`stroke`] の拒むもの
-/// - 後: 太いペンなら、全ての輪郭の跡を合わせた形をペンの色で一度だけ塗る。細いペンなら輪郭ごとに [`stroke`] @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 後: 太いペンなら、全ての輪郭の跡を合わせた形をペンの色で一度だけ塗る。細いペンなら輪郭ごとに [`stroke`] @test(sake::guests widendraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: &Tracer, phase: Phase, figures: &[Figure]) -> Result<(), End> {
@@ -109,7 +109,7 @@ fn trail(nib: &Nib, target: &Target, figures: &[Figure]) -> Rows {
 ///
 /// # 契約
 /// - 拒む: [`pattern`] と [`trace`] の拒むもの
-/// - 後: 中空のブラシなら塗らない。太いペンで中も塗るときは、曲線を折れ線にしてからなぞり、中は跡に入らない画素だけを塗る @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 後: 中空のブラシなら塗らない。太いペンで中も塗るときは、曲線を折れ線にしてからなぞり、中は跡に入らない画素だけを塗る @test(sake::guests widendraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: Option<&Tracer>, phase: Phase, figures: &[Figure], inside: &Rows) -> Result<(), End> {

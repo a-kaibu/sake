@@ -477,7 +477,7 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - ペンが PS_NULL なら、パスに記録する Ellipse・RoundRect・Arc・Chord・Pie も、面に描くときと同じ「枠を引かない図形」の箱から作る。Rectangle は変わらない。
 - AngleArc は半径を符号つきで読み、負か、円の端の座標が 32 ビットに入らなければエラー 87 で FALSE。端を 28.4 にしたときに 32 ビットを越える分は折り返す。
 
-## 太いペン (guest/widenpath.golden・guest/widenscatter.golden・guest/widenblend.golden、CI の Windows、2026-12-25)
+## 太いペン (guest/widenpath.golden・guest/widendraw.golden・guest/widenscatter.golden・guest/widenblend.golden、CI の Windows、2026-12-25)
 
 - 太いペンの形は 28.4 の点の輪で、WidenPath が返す輪と、図形を太いペンで引いて塗る形は同じ。開いた輪郭は一つ、閉じた輪郭は二つの輪になり、WINDING で塗る。
 - 丸いペンの先は、太さ 6 までは表の多角形、7 からは円の曲線を折れ線にした多角形。CreatePen の太いペンは破線の種類でも実線になる。

@@ -1,7 +1,7 @@
 /*
  * 太さ・端・継ぎ・点の散らばった図形の WidenPath と、写像の原点の丸め。
  *
- * 「scattered.図形.番号.太さ.端.継ぎ.points.点の数.0.0#=点の並びをまとめた FNV-1a の値」と「origin.番号.横.縦=点の数 点の並び」。点の書き方は widenpath.c と同じ。
+ * 「scattered.図形.番号.太さ.端.継ぎ.points.点の数.0.0#=点の並びをまとめた値」と「origin.番号.横.縦=点の数 点の並び」。点の書き方は widenpath.c と同じ。
  */
 #include "widen.h"
 

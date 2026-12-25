@@ -681,7 +681,12 @@ golden = true
 
 [[guest]]
 name = "widenpath"
-about = "パスを太いペンでなぞった輪郭にする・太いペンで図形を描くゲスト (`guest/widenpath.c`)。"
+about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/widenpath.c`)。"
+golden = true
+
+[[guest]]
+name = "widendraw"
+about = "太いペンで図形を描くゲスト (`guest/widendraw.c`)。"
 golden = true
 
 [[guest]]

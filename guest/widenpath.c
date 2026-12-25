@@ -1,9 +1,8 @@
 /*
- * WidenPath と、太いペンでなぞる図形の規則。
+ * WidenPath の規則。
  *
  * 「名前=返り値 最後のエラー 点の数 点の並び」の点は 1/16 画素の単位で、前の字が型 (M は始まり、空白は線、C は閉じる線、
- * B は曲線)。測るときは 16 倍の写像で GetPath を呼ぶ。「名前#=値」は同じ形の結果をまとめた FNV-1a の値で、
- * 「名前*=値」は 48x48 の絵の値。
+ * B は曲線)。測るときは 16 倍の写像で GetPath を呼ぶ。「名前#=値」は同じ形の結果をまとめた値。
  * 出力には、実行のたびに変わる値 (ハンドル、アドレス) を含めない。
  */
 #include "widen.h"
@@ -41,8 +40,6 @@ void entry(void) {
     LONG w, c, j;
     HGDIOBJ old;
     static const LONG wide[] = {7, 8, 9, 10, 13, 16, 20, 33, 64, 101};
-    static const LONG drawn[] = {1, 2, 3, 6, 7, 12};
-    static const DWORD modes[] = {13, 7, 6, 1};
     static const float limits[] = {1.0f, 1.5f, 2.0f, 3.0f, 20.0f, 1000.0f};
     out = GetStdHandle((DWORD)-11);
     dc = canvas(32);
@@ -102,48 +99,5 @@ void entry(void) {
     widened(dc, "flat", 0, 0, 0);
     DeleteObject(SelectObject(dc, old));
     maps(dc);
-    /* 絵。 */
-    for (w = 0; w < 6; w++) {
-        for (c = 0; c < 3; c++) {
-            for (j = 0; j < 4; j++) {
-                HGDIOBJ brush = SelectObject(dc, CreateSolidBrush(0x20A050));
-                old = SelectObject(dc, geometric((DWORD)(c << 8 | c << 12), (DWORD)drawn[w]));
-                SetROP2(dc, (int)modes[j]);
-                if (j == 0) {
-                    LONG s;
-                    for (s = 0; s < 11; s++) {
-                        clean(dc);
-                        shape(dc, s);
-                        picture("shape", drawn[w], c, s);
-                    }
-                } else {
-                    clean(dc);
-                    shape(dc, 0);
-                    picture("mode.rectangle", drawn[w], c, j);
-                    clean(dc);
-                    shape(dc, 1);
-                    picture("mode.ellipse", drawn[w], c, j);
-                    clean(dc);
-                    shape(dc, 3);
-                    picture("mode.polygon", drawn[w], c, j);
-                }
-                clean(dc);
-                BeginPath(dc);
-                special(dc, 18);
-                EndPath(dc);
-                StrokePath(dc);
-                picture("stroke", drawn[w], c, j);
-                clean(dc);
-                BeginPath(dc);
-                special(dc, 18);
-                EndPath(dc);
-                StrokeAndFillPath(dc);
-                picture("both", drawn[w], c, j);
-                SetROP2(dc, 13);
-                DeleteObject(SelectObject(dc, old));
-                DeleteObject(SelectObject(dc, brush));
-            }
-        }
-    }
     ExitProcess(42);
 }

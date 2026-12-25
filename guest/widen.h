@@ -138,11 +138,20 @@ static inline void figure(HDC dc, LONG which) {
 
 /* 同じ形の結果をまとめた値。 */
 static DWORD mixed;
+/* 描く面の画素。 */
+static DWORD *pixels;
 
 static inline void mix(LONG value) {
+    mixed ^= (DWORD)value;
+    mixed = (mixed << 5 | mixed >> 27) * 16777619u;
+}
+
+/* 絵の画素をまとめる。 */
+static inline void mix_pixels(int count, DWORD mask) {
     int i;
-    for (i = 0; i < 4; i++) {
-        mixed = (mixed ^ (((DWORD)value >> (8 * i)) & 0xFF)) * 16777619u;
+    mixed = 2166136261u;
+    for (i = 0; i < count; i++) {
+        mix((LONG)(pixels[i] & mask));
     }
 }
 
@@ -288,19 +297,14 @@ static inline void special(HDC dc, LONG which) {
     }
 }
 
-static DWORD *pixels;
 
 static inline void clean(HDC dc) {
     PatBlt(dc, 0, 0, 48, 48, 0x00FF0062u);
 }
 
 static inline void picture(const char *tag, LONG a, LONG b, LONG c) {
-    int i;
     GdiFlush();
-    mixed = 2166136261u;
-    for (i = 0; i < 48 * 48; i++) {
-        mix((LONG)(pixels[i] & 0xFFFFFFu));
-    }
+    mix_pixels(48 * 48, 0xFFFFFFu);
     mixed_row(tag, a, b, c, '*');
 }
 
