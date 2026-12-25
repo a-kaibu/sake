@@ -1,4 +1,4 @@
-//! DirectSound (guest/dsound.c と sake::win::dsound)。
+//! DirectSound (guest/dsound.c と sake_dsound)。
 //!
 //! 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (guest/dsound.golden) と同じ。
 

@@ -121,7 +121,8 @@ impl Windows {
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
-    pub(super) const fn wave_service_gate() -> u32 {
+    #[must_use]
+    pub const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 

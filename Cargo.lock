@@ -687,6 +687,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dsound"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-num",
+]
+
+[[package]]
 name = "sake-files"
 version = "0.1.0"
 dependencies = [
@@ -1066,6 +1076,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-shlwapi"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+ "sake-testkit",
+]
+
+[[package]]
 name = "sake-ssa"
 version = "0.1.0"
 dependencies = [
@@ -1204,11 +1225,26 @@ dependencies = [
  "kome",
  "sake",
  "sake-display",
+ "sake-dsound",
  "sake-gdiplus",
  "sake-input",
  "sake-media",
  "sake-services",
+ "sake-shlwapi",
+ "sake-windowscodecs",
  "sha2",
+]
+
+[[package]]
+name = "sake-windowscodecs"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-image",
+ "sake-num",
+ "sake-tablegen",
 ]
 
 [[package]]

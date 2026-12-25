@@ -113,11 +113,6 @@ pub enum Then {
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
     Stream(Box<crate::win::user32::derived::stream::Streaming>),
-    /// IWICPalette_GetColorCount_Proxy が GetColorCount を呼んだ続き ([`crate::win::windowscodecs::proxies::counted`])。
-    PaletteCount {
-        /// 色の数の出力先。
-        out: u32,
-    },
     /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
     SheetPage(u32),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。

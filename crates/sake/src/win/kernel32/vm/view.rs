@@ -267,7 +267,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<(), WinError>, End>)]
-    pub(in crate::win) fn unmap_view(&mut self, env: &mut Env<'_>, addr: u32) -> Result<Result<(), WinError>, End> {
+    pub fn unmap_view(&mut self, env: &mut Env<'_>, addr: u32) -> Result<Result<(), WinError>, End> {
         let found = self.found_at(addr).0;
         match unmap_answer(found) {
             Unmap::Remove => {}

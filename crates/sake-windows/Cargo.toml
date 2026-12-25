@@ -17,6 +17,9 @@ sake-input.workspace = true
 sake-services.workspace = true
 sake-display.workspace = true
 sake-media.workspace = true
+sake-shlwapi.workspace = true
+sake-windowscodecs.workspace = true
+sake-dsound.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

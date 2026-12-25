@@ -2,7 +2,7 @@
 
 pub mod cases;
 pub(super) mod fileversion;
-pub(in crate::win) mod dllversion;
+pub mod dllversion;
 mod needs;
 pub(super) mod otherfile;
 

@@ -133,7 +133,8 @@ impl Windows {
     /// - 後: import に書かれたか、読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(in crate::win) fn table_loaded(&self, stem: &str) -> bool {
+    #[must_use]
+    pub fn table_loaded(&self, stem: &str) -> bool {
         self.own.kernel32.loaded(stem)
     }
 

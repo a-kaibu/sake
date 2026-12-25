@@ -10,7 +10,7 @@ use crate::guest::Va;
 
 /// 呼び返しが 0 を返したとき。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum OnZero {
+pub enum OnZero {
     /// 残りを呼ばずに終える。
     Stop,
     /// 答えに関わらず残りを呼ぶ。
@@ -34,7 +34,8 @@ pub struct Calls {
 ///
 /// # 契約
 /// - 後: 並びが空なら `value`。他は初めの引数の呼び出しで、`on_zero` が止めるなら 0 が返った所で、他は尽きた所で `value` @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests d3d9rule::the_default_host_matches_windows)
-pub(in crate::win) fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -> Reply {
+#[must_use]
+pub fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -> Reply {
     calls.reverse();
     Box::new(Calls { target, rest: calls, on_zero, value }).next()
 }

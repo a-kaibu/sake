@@ -96,6 +96,21 @@ pub enum Object {
     Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }
 
+impl super::Core {
+    /// ハンドル `handle` のイベントの、kome のオブジェクト。
+    ///
+    /// # 契約
+    /// - 拒む: イベントのハンドルでなければ `None`
+    /// - 後: イベントを立てる kome のオブジェクト @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+    #[must_use]
+    pub fn event(&self, handle: u32) -> Option<ObjectId> {
+        match self.handles.get(Handle(handle)) {
+            Some(Object::Event(event)) => Some(event.object),
+            _ => None,
+        }
+    }
+}
+
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
 /// 確保が増える (変化の通知の 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
 const SLOT_BYTES: usize = 40;

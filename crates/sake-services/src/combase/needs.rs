@@ -2,7 +2,6 @@
 //! 通すときだけ。
 
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::coinit::{self, Apartment};
 
@@ -31,17 +30,4 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Combase>, api: &'static str, want
     let at = ctx.at();
     let (win, env) = ctx.whole();
     coinit::initialize(&mut Ctx::new(win, env, at), api, wanted)
-}
-
-/// 呼んだスレッドの COM の初期化の回数を一つ減らす (ole32 の CoUninitialize と同じ)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: [`coinit::uninitialize`] のとおり @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`coinit::uninitialize`] の失敗
-pub(super) fn uninitialize(ctx: &mut Ctx<'_, '_, Combase>) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    coinit::uninitialize(&mut Ctx::new(win, env, at))
 }

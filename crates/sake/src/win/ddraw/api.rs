@@ -12,7 +12,7 @@ use super::{Clipper, Device, Entries, Kind, Palette, Surface};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
-use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
+use crate::win::ole32::com::CLASS_E_NOAGGREGATION;
 use crate::guest::{Va, host_len};
 use crate::win::api::{Api, api, unsupported};
 use crate::run::CodePage;

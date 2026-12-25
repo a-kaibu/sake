@@ -60,7 +60,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
-    pub(in crate::win) fn kind_ref(&self, addr: u32) -> Option<&K> {
+    pub fn kind_ref(&self, addr: u32) -> Option<&K> {
         Some(&self.bodies.get(self.owners.get(&addr)?)?.kind)
     }
 
@@ -127,7 +127,8 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// - 後: `addr` を作ったときの種類 @test(faces_share_one_reference_count)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    pub(in crate::win) fn face_at(&self, addr: u32) -> Option<F> {
+    #[must_use]
+    pub fn face_at(&self, addr: u32) -> Option<F> {
         let body = self.bodies.get(self.owners.get(&addr)?)?;
         body.faces.iter().find(|(_, made)| **made == addr).map(|(face, _)| *face)
     }
@@ -190,7 +191,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<(Dropped, Option<K>)>)]
-    pub(in crate::win) fn release_kind(&mut self, addr: u32) -> Option<(Dropped, Option<K>)> {
+    pub fn release_kind(&mut self, addr: u32) -> Option<(Dropped, Option<K>)> {
         let id = *self.owners.get(&addr)?;
         let body = self.bodies.get_mut(&id)?;
         match released(body.refs)? {

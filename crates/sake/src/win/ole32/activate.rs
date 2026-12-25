@@ -1,6 +1,6 @@
 //! クラスのオブジェクトの作成 (ole32 の `CoCreateInstance`)。
 //!
-//! sake が作れるクラスは [`Class::of`] の表に並び、作り手は [`super::needs`] が持ち主の DLL から借りる。Windows に
+//! sake が作れるクラスは、本体のものが [`Class::of`] の表に、葉の DLL のものがその定め ([`leaf::Class`]) に並ぶ。Windows に
 //! どのクラスが登録されているかは機械ごとに違うので、表に無いクラスは「登録が無い」と答えずに止まる。
 //!
 //! 全て Windows 実機 (guest/comdsound.golden・guest/comgraph.golden・guest/taskbar.golden) で測った。
@@ -23,9 +23,10 @@ use crate::win::cases::Ole32Case;
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::leaf::{self, Aggregation, Requests};
 use crate::win::ole32::Ole32;
 use crate::win::ole32::clsid::CLSID_WEB_BROWSER;
-use crate::win::ole32::com::{S_OK, com_out, guid};
+use crate::win::ole32::com::{CLASS_E_NOAGGREGATION, S_OK, com_out, guid};
 
 #[cfg(kani)]
 mod proofs;
@@ -40,20 +41,14 @@ pub static APIS: [Api; 2] = [
 const CO_E_NOTINITIALIZED: u32 = 0x8004_01F0;
 /// REGDB_E_CLASSNOTREG。
 const REGDB_E_CLASSNOTREG: u32 = 0x8004_0154;
-/// CLASS_E_NOAGGREGATION。
-const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
 
-/// sake が作れるクラス。
+/// 本体がサーバのクラス。葉の DLL がサーバのもの ([`leaf::Class`]) は、実行に入れた葉の DLL の一覧から探す。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Class {
-    /// CLSID_DirectSound {47D4D946-62E8-11CF-93BC-444553540000}。
-    DirectSound,
-    /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
-    DirectSound8,
     /// CLSID_WebBrowser (ProgID Shell.Explorer) {8856F961-340A-11D0-A96B-00C04FD705A2}。
     WebBrowser,
     /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
@@ -64,8 +59,6 @@ pub(in crate::win) enum Class {
     TaskbarList,
     /// quartz.dll のクラス。
     Quartz(QuartzClass),
-    /// CLSID_WICImagingFactory1 {CACAF262-9370-4615-A13B-9F5539DA4C0A} と CLSID_WICImagingFactory2 {317D06E8-5F24-433D-BDF7-79CE68D8ABC2}。
-    ImagingFactory,
 }
 
 /// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。
@@ -92,11 +85,7 @@ impl QuartzClass {
     }
 }
 
-/// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 0x11, 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00];
-/// CLSID_DirectSound8 の 16 バイト。
-const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
-/// CLSID_WbemLocator の 16 バイト。
+/// CLSID_WbemLocator の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
 /// CLSID_MMDeviceEnumerator の 16 バイト。
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
@@ -106,10 +95,6 @@ const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 
 const CLSID_TASKBAR_LIST: [u8; 16] = [0x44, 0xF3, 0xFD, 0x56, 0x6D, 0xFD, 0xD0, 0x11, 0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90];
 /// CLSID_MemoryAllocator の 16 バイト。
 const CLSID_MEMORY_ALLOCATOR: [u8; 16] = [0xC0, 0x1C, 0x65, 0x1E, 0x99, 0xB1, 0xD0, 0x11, 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45];
-/// CLSID_WICImagingFactory1 の 16 バイト。
-const CLSID_IMAGING_FACTORY1: [u8; 16] = [0x62, 0xF2, 0xCA, 0xCA, 0x70, 0x93, 0x15, 0x46, 0xA1, 0x3B, 0x9F, 0x55, 0x39, 0xDA, 0x4C, 0x0A];
-/// CLSID_WICImagingFactory2 の 16 バイト。
-const CLSID_IMAGING_FACTORY2: [u8; 16] = [0xE8, 0x06, 0x7D, 0x31, 0x24, 0x5F, 0x3D, 0x43, 0xBD, 0xF7, 0x79, 0xCE, 0x68, 0xD8, 0xAB, 0xC2];
 
 impl Class {
     /// CLSID のクラス。
@@ -121,14 +106,11 @@ impl Class {
     /// 篩型で絞らない: CLSID はどのバイト列でも (表を引くだけ)
     const fn of(clsid: &[u8; 16]) -> Option<Class> {
         match *clsid {
-            CLSID_DIRECT_SOUND => Some(Class::DirectSound),
-            CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_WEB_BROWSER => Some(Class::WebBrowser),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
             CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
             CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
-            CLSID_IMAGING_FACTORY1 | CLSID_IMAGING_FACTORY2 => Some(Class::ImagingFactory),
             CLSID_TASKBAR_LIST => Some(Class::TaskbarList),
             _ => None,
         }
@@ -137,41 +119,43 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`]、WebBrowser とタスクバーの一覧は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WebBrowser とタスクバーの一覧は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     const fn deed(self) -> Deed {
         match self {
-            Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
             Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
             // 標本の入れ物だけか、WebBrowser の部品か、タスクバーの一覧を作ったときに読み込まれる DLL は測っていない。
             Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser | Class::TaskbarList => Deed::Unmeasured,
-            Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
         }
     }
-
-    /// 外側のオブジェクトを渡したとき (集約) の扱い。
-    ///
-    /// # 契約
-    /// - 後: DirectSound は断り、WIC の工場は外側を見ずに普通の物を作る。他は測っていない @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows) @kani(ole32_class_rules)
-    const fn aggregation(self) -> Aggregation {
-        match self {
-            Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
-            Class::Quartz(_) | Class::TaskbarList | Class::WbemLocator | Class::MMDeviceEnumerator | Class::WebBrowser => Aggregation::Unmeasured,
-            Class::ImagingFactory => Aggregation::Ignored,
-        }
-    }
 }
 
-/// クラスの集約の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Aggregation {
-    /// CLASS_E_NOAGGREGATION で断る。
-    Refused,
-    /// 外側を見ずに、集約しない物を作る。
-    Ignored,
-    /// 測っていない。
-    Unmeasured,
+/// CLSID の指すクラス。
+#[derive(Clone, Copy, Debug)]
+enum Found {
+    /// 本体のクラス。
+    Own(Class),
+    /// 葉の DLL のクラス。
+    Leaf(&'static leaf::Class),
+}
+
+impl Found {
+    /// サーバの DLL を載せる動作。
+    const fn deed(self) -> Deed {
+        match self {
+            Found::Own(class) => class.deed(),
+            Found::Leaf(class) => class.deed,
+        }
+    }
+
+    /// 外側のオブジェクトを渡したとき (集約) の扱い。本体のクラスはどれも測っていない。
+    const fn aggregation(self) -> Aggregation {
+        match self {
+            Found::Own(_) => Aggregation::Unmeasured,
+            Found::Leaf(class) => class.aggregation,
+        }
+    }
 }
 
 /// CLSCTX の、測った値。
@@ -292,17 +276,17 @@ fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply
     Ok(Reply::Call(Callback { target, args: vec![Arg::Value(iid), Arg::Value(out)], then: Then::Result }))
 }
 
-/// クラス `class` のサーバを使ったことを覚える (一緒に読み込まれた DLL)。
+/// 動作 `deed` で載るサーバのクラスを使ったことを覚える (一緒に読み込まれた DLL)。
 ///
 /// # 契約
-/// - 後: クラスを探したことと、`class` のサーバの DLL を載せる動作 ([`Class::deed`]) をしたことになる @test(sake::guests commods::the_default_host_matches_windows)
+/// - 後: クラスを探したことと、`deed` をしたことになる @test(sake::guests commods::the_default_host_matches_windows)
 /// - 変える: ctx
 ///
-/// 篩型で絞らない: どのクラスでも (印を立てるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, Class))]
-fn served(ctx: &mut Ctx<'_, '_, Ole32>, class: Class) {
+/// 篩型で絞らない: どの動作でも (印を立てるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Deed))]
+fn served(ctx: &mut Ctx<'_, '_, Ole32>, deed: Deed) {
     ctx.parts().1.deeds.mark(Deed::ClassSearch);
-    ctx.parts().1.deeds.mark(class.deed());
+    ctx.parts().1.deeds.mark(deed);
 }
 
 /// # 契約
@@ -312,8 +296,8 @@ fn served(ctx: &mut Ctx<'_, '_, Ole32>, class: Class) {
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va, ValueType, Va, Va)) -> Result<Reply, End>)]
-fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid, out): (Va, Va, ValueType, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Requests, (Va, Va, ValueType, Va, Va)) -> Result<Reply, End>)]
+fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>, (clsid, outer, context, iid, out): (Va, Va, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CoCreateInstance";
     let thread = ctx.thread();
     let initialized = ctx.dll().co_init.initialized(thread);
@@ -328,7 +312,8 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
             (REGDB_E_CLASSNOTREG, 0, Some(error))
         }
         aggregated @ (None | Some(Refusal::NoAggregation)) => {
-            let class = Class::of(&read_guid(ctx, API, clsid.get())?).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+            let id = read_guid(ctx, API, clsid.get())?;
+            let class = Class::of(&id).map(Found::Own).or_else(|| ctx.core().leaves.class(&id).map(Found::Leaf)).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
             match (aggregated.map(|_| ()), class.aggregation()) {
                 (Some(()), Aggregation::Refused) => {
                     ctx.parts().1.deeds.mark(Deed::Unmeasured);
@@ -338,22 +323,20 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 (None, _) | (Some(()), Aggregation::Ignored) => {
                     let wanted = read_guid(ctx, API, iid.get())?;
                     let made = match class {
-                        Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
-                        Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
-                        Class::WebBrowser => return web_browser(ctx, iid.get(), out.get()),
-                        Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
-                        Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
-                        Class::TaskbarList => super::taskbar::activate(ctx, API, wanted)?,
+                        Found::Leaf(class) => requests.make(ctx, class, (API, wanted))?,
+                        Found::Own(Class::WebBrowser) => return web_browser(ctx, iid.get(), out.get()),
+                        Found::Own(Class::WbemLocator) => super::wmi::activate(ctx, API, wanted)?,
+                        Found::Own(Class::MMDeviceEnumerator) => super::needs::find_sound_endpoints(ctx, API, wanted)?,
+                        Found::Own(Class::TaskbarList) => super::taskbar::activate(ctx, API, wanted)?,
                         // 答えも出力先も最後のエラーも、quartz.dll が書く。
-                        Class::Quartz(quartz) => {
+                        Found::Own(Class::Quartz(quartz)) => {
                             let target = super::needs::quartz_export(ctx, "CreateObject")?;
-                            served(ctx, class);
+                            served(ctx, class.deed());
                             let args = [quartz.kind(), iid.get(), out.get()].map(Arg::Value).to_vec();
                             return Ok(Reply::Call(Callback { target, args, then: Then::Result }));
                         }
-                        Class::ImagingFactory => super::needs::make_imaging_factory(ctx, API, wanted)?,
                     };
-                    served(ctx, class);
+                    served(ctx, class.deed());
                     (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
                 }
             }
