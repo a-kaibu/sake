@@ -17,7 +17,7 @@ use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, SUPPORT_CODEC, load, put};
-use super::format::TAG_PCM;
+use sake_msacm32_core::format::TAG_PCM;
 use super::needs::Text;
 use super::stream::{Buffers, OPEN_ASYNC, OpenArgs};
 use sake::end::End;

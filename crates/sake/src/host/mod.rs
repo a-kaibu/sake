@@ -17,14 +17,13 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use sake_save::{Input as Part, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
-use std::borrow::Cow;
 use sake_ordered::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
 pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work};
-use crate::win::drawing::Drawing;
+pub use sake_raster::shown::Shown;
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -727,62 +726,6 @@ pub struct Frame {
     pub at: Instant,
     /// 見せた画素。
     pub shown: Shown,
-}
-
-/// 見せた画面の画素 (一つ 4 バイトの青・緑・赤・0、上の行から)。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Shown {
-    /// 塗った画素。
-    Pixels(Vec<u8>),
-    /// Direct3D の描く命令の列。GPU を持つホストは自分で描き、画素の要るホストは [`Shown::pixels`] で塗る。
-    Drawing(Box<Drawing>),
-}
-
-impl Shown {
-    /// 画素のバイト数 (塗らずに分かる)。
-    ///
-    /// # 契約
-    /// - 後: [`Shown::pixels`] の長さ @test(a_hung_drawing_is_painted_when_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
-    #[must_use]
-    pub fn bytes(&self) -> usize {
-        match self {
-            Shown::Pixels(pixels) => pixels.len(),
-            Shown::Drawing(drawing) => drawing.bytes(),
-        }
-    }
-
-    /// 画素。描く命令の列なら塗る。
-    ///
-    /// # 契約
-    /// - 後: 上の行からの全ての画素 @test(a_hung_drawing_is_painted_when_read)
-    #[must_use]
-    pub fn pixels(&self) -> Cow<'_, [u8]> {
-        match self {
-            Shown::Pixels(pixels) => Cow::Borrowed(pixels),
-            Shown::Drawing(drawing) => Cow::Owned(Drawing::clone(drawing).into_pixels()),
-        }
-    }
-
-    /// 長さを `bytes` に合わせた画素。
-    ///
-    /// # 契約
-    /// - 後: 長さの同じ物は変わらず、他は画素を切るか 0 を足したもの @test(a_hung_drawing_is_painted_when_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (合わせるだけ)
-    #[must_use]
-    pub fn sized(self, bytes: usize) -> Self {
-        if self.bytes() == bytes {
-            return self;
-        }
-        let mut pixels = match self {
-            Shown::Pixels(pixels) => pixels,
-            Shown::Drawing(drawing) => drawing.into_pixels(),
-        };
-        pixels.resize(bytes, 0);
-        Shown::Pixels(pixels)
-    }
 }
 
 /// 画面の出力先。

@@ -1167,6 +1167,7 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-jit",
+ "sake-linux-core",
  "sake-mem",
  "sake-ordered",
  "sake-process",
@@ -1175,6 +1176,15 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-linux-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1328,8 +1338,18 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
+]
+
+[[package]]
+name = "sake-oleaut32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
@@ -1585,6 +1605,18 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

@@ -340,6 +340,15 @@ impl<S: Store> Files<S> {
         self.own.identity
     }
 
+    /// 今のプロセスの番号。
+    ///
+    /// # 契約
+    /// - 後: 作った時か、[`Files::switch`] で替えた先の番号 @test(sake-mac::calls calls::a_process_is_who_it_says)
+    #[must_use]
+    pub const fn process(&self) -> Process {
+        self.tree.process()
+    }
+
     /// umask を変え、前の値を返す。
     ///
     /// # 契約

@@ -5,7 +5,7 @@
 use sake::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
-use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
+use sake_msacm32_core::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
 use super::own::Asked;
 use sake_msacm32_core::pcm::{Bits, Channels, Pcm};
 use sake::end::End;
@@ -405,7 +405,7 @@ impl Source {
         if every().iter().all(|(_, driver)| driver.size(Some(tag)).is_none()) {
             return Ok(Source::Foreign);
         }
-        Format::read(ctx, api, from)?.map(Source::Known).ok_or(unsupported(api, Msacm32Case::SuggestedShape))
+        super::format::read(ctx, api, from)?.map(Source::Known).ok_or(unsupported(api, Msacm32Case::SuggestedShape))
     }
 
     /// 駆動部の扱う種類の番号。

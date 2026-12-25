@@ -16,12 +16,12 @@ use sake_process::space::Spaces;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
-use crate::calls::{self, smallest_stack, Interruption, Await, JobCall, Loaded, Request, Sending, Service, Sharing, Spawn, Wanted};
+use crate::calls::{self, smallest_stack, Interruption, Await, JobCall, Loaded, Request, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
 use crate::stack::Identity;
-use crate::end::{Case, Default as Initial, End, Signal, Unsupported, state};
+use crate::end::{Case, DefaultAction, End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
 use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Layout, ProcessMemory, Waits};
@@ -143,10 +143,10 @@ enum Refused {
 #[flux_rs::spec(fn(&mut Signals, bool, Signal, Cause, Queue) -> Result<u64, Refused>)]
 fn post(signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
     let by_default = signals.defaults(signal);
-    if by_default && signal.default_action() == Initial::Stops {
+    if by_default && signal.default_action() == DefaultAction::Stops {
         return Err(Refused::Signal(signal));
     }
-    if by_default && suspended && signal.default_action() == Initial::Ends {
+    if by_default && suspended && signal.default_action() == DefaultAction::Ends {
         return Err(Refused::Call(Case::KillWaiter));
     }
     Ok(match signals.post(signal, cause, queue) {
@@ -684,13 +684,7 @@ impl<M: Machine> Processes<M> {
                 Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => (task.own.member(), None),
                 Entry::Ended { member, end, .. } => (*member, Some(end)),
             };
-            let matches = match wanted.child {
-                Wanted::Any => true,
-                Wanted::Child(only) => only == *child,
-                Wanted::OwnGroup => member.group == own_group,
-                Wanted::Group(group) => member.group == group,
-            };
-            let chosen = member.parent == pid && matches && !wanted.cloned_only;
+            let chosen = wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only;
             chosen.then_some((*child, end))
         })
     }

@@ -6,6 +6,8 @@ use kome::Resource;
 
 use sake::end::End;
 use sake::guest::{PageLen, Va};
+use sake::host::Shown;
+use sake_raster::shown::Shaded;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::d3d11::cases::D3d11Case;
@@ -117,23 +119,20 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
 
-/// ウィンドウ `hwnd` の中を画素 `pixels` (青・緑・赤・0) にしてホストへ見せる (gdi32 の面の表)。
+/// ウィンドウ `hwnd` の中を裏の面 `face` にしてホストへ見せる (gdi32 の面の表)。画素は塗らない。
 ///
 /// # 契約
-/// - 前: `pixels` はウィンドウの中の画素の数だけある @caller
+/// - 前: `face` はウィンドウの中の画素の数だけある @caller
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: ウィンドウの面が `pixels` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: ウィンドウの面が `face` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を変えた後、ホストへの出力に足せずに止まる
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
-pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Shaded) -> Result<(), End>)]
+pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, face: Shaded) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.draw_over(env, hwnd, |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    desk.gdi.windows.hang_over(env, hwnd, Shown::Shaded(Box::new(face)))
 }
 
 /// ウィンドウ `hwnd` の中を `size` (幅と高さ) にする (user32 の SetWindowPos の列)。

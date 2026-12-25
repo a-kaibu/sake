@@ -16,7 +16,7 @@
 //! 画面は 32x24 の升の平均の色で比べる。記録と同じ画面が見え、違う画面が「動かない間」見えなければ着いたとする。
 //! 位置は最後に着いた画面のウィンドウの左上から数える (着く前は画面の左上から)。
 
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
 
 use kome::{Duration, Instant};
@@ -28,6 +28,10 @@ use crate::end::End;
 
 /// 押してから離すまで。
 const HOLD: Duration = Duration::from_nanos(80_000_000);
+
+/// 着く画面を待つ間、見せた画面を記録と比べる間隔 (記録する側 crates/sake-trials の撮る間隔と同じ)。間に見せた画面は、
+/// 次に比べるまで塗らない。
+const POLL: Duration = Duration::from_nanos(100_000_000);
 
 /// 入れる操作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +73,8 @@ struct Begun {
     press: Option<Instant>,
     /// 記録と同じ画面のウィンドウと、同じになった時刻。
     held: Option<(u32, Instant)>,
+    /// 次に画面を記録と比べてよい時刻。
+    look: Instant,
 }
 
 /// 着いた画面。
@@ -106,6 +112,8 @@ pub struct Scenes {
     /// ウィンドウごとの最後の画面と、それを見せた順。
     shown: BTreeMap<u32, Frame>,
     latest: Option<u32>,
+    /// 着く画面を待つ間に見せて、まだ記録と比べていない画面のウィンドウ。
+    unseen: BTreeSet<u32>,
     /// 操作の位置を数えるウィンドウの左上。
     origin: (i32, i32),
     arrivals: Vec<Arrival>,
@@ -250,21 +258,38 @@ impl Scenes {
     /// 見せた画面を受け取る。
     ///
     /// # 契約
-    /// - 後: ウィンドウの最後の画面を `frame` にし、着く画面を待っているなら、記録と同じになった時刻を覚えるか、違う画面なら忘れる @test(a_screen_that_does_not_hold_still_is_not_an_arrival)
-    /// - 変える: self.shown, self.latest, self.begun
+    /// - 後: ウィンドウの最後の画面を `frame` にし、着く画面を待っているなら、比べる印を付け、前に比べてから間隔が過ぎていればすぐに比べる ([`Scenes::look`]) @test(a_screen_that_does_not_hold_still_is_not_an_arrival) @test(screens_between_looks_are_not_painted)
+    /// - 変える: self.shown, self.latest, self.begun, self.unseen
     pub fn frame(&mut self, frame: Frame) {
-        if let Some(Step::Arrive(goal)) = self.steps.front()
-            && let Some(begun) = self.begun.as_mut()
-        {
-            let holds = begun.held.is_some_and(|(window, _)| window == frame.window);
-            match (Scenes::matches(self.same, self.desktop, goal, &frame), begun.held) {
-                (true, None) => begun.held = Some((frame.window, frame.at)),
+        let (window, now) = (frame.window, frame.at);
+        self.latest = Some(window);
+        self.shown.insert(window, frame);
+        if let (Some(Step::Arrive(_)), Some(_)) = (self.steps.front(), self.begun) {
+            self.unseen.insert(window);
+            self.look(now);
+        }
+    }
+
+    /// 前に比べてから間隔が過ぎていれば、まだ比べていない画面を記録と比べる。
+    ///
+    /// # 契約
+    /// - 後: 時刻 `now` が次に比べてよい時刻の前なら何も変えない。他は印の付いたウィンドウの最後の画面を比べ、記録と同じになった時刻を覚えるか、違う画面なら忘れる。次に比べてよいのは間隔の後 @test(screens_between_looks_are_not_painted)
+    /// - 変える: self.begun, self.unseen
+    fn look(&mut self, now: Instant) {
+        let (Some(Step::Arrive(goal)), Some(begun)) = (self.steps.front(), self.begun.as_mut()) else { return };
+        if self.unseen.is_empty() || now < begun.look {
+            return;
+        }
+        for window in core::mem::take(&mut self.unseen) {
+            let Some(frame) = self.shown.get(&window) else { continue };
+            let holds = begun.held.is_some_and(|(held, _)| held == window);
+            match (Scenes::matches(self.same, self.desktop, goal, frame), begun.held) {
+                (true, None) => begun.held = Some((window, frame.at)),
                 (false, Some(_)) if holds => begun.held = None,
                 (true, Some(_)) | (false, _) => {}
             }
         }
-        self.latest = Some(frame.window);
-        self.shown.insert(frame.window, frame);
+        begun.look = now.checked_add(POLL).unwrap_or(now);
     }
 
     /// 操作を時刻 `now` から入れる。
@@ -288,9 +313,10 @@ impl Scenes {
     ///
     /// # 契約
     /// - 後: 一手を始めた時刻と、着く画面なら今見えている画面が同じかと、繰り返す操作の最初の時刻を決め、操作なら入れる @test(a_program_plays_to_its_end) @test(a_screen_already_shown_counts)
-    /// - 変える: self.pending
+    /// - 変える: self.pending, self.unseen
     fn begin(&mut self, now: Instant) -> Begun {
-        let mut begun = Begun { at: now, press: None, held: None };
+        let mut begun = Begun { at: now, press: None, held: None, look: now };
+        self.unseen.clear();
         match self.steps.front() {
             Some(Step::Act(act)) => {
                 let act = *act;
@@ -301,6 +327,9 @@ impl Scenes {
                 // 閉じたウィンドウの画面も残るので、最後に見せたウィンドウだけを見る。
                 let shown = self.latest.and_then(|window| self.shown.get(&window));
                 begun.held = shown.filter(|frame| Scenes::matches(self.same, self.desktop, goal, frame)).map(|frame| (frame.window, now));
+                if shown.is_some() {
+                    begun.look = now.checked_add(POLL).unwrap_or(now);
+                }
             }
             Some(Step::Wait(_)) | None => {}
         }
@@ -310,14 +339,20 @@ impl Scenes {
     /// 始めた一手 `begun` が次に動く時刻。
     ///
     /// # 契約
-    /// - 後: 待つ手と操作はその終わり、着く画面は、同じ画面が見えていれば着いたと決める時刻と期限の早い方、見えていなければ次の操作と期限の早い方。表せない時刻は最後の時刻 @test(a_program_plays_to_its_end) @test(a_late_screen_stops_the_run)
-    fn due(step: &Step, begun: Begun) -> Instant {
+    /// - 後: 待つ手と操作はその終わり、着く画面は、同じ画面が見えていれば着いたと決める時刻と期限の早い方、見えていなければ次の操作と期限の早い方。比べていない画面があれば、比べる時刻までは着いたと決めない。表せない時刻は最後の時刻 @test(a_program_plays_to_its_end) @test(a_late_screen_stops_the_run)
+    fn due(step: &Step, begun: Begun, unseen: bool) -> Instant {
         let after = |from: Instant, length| from.checked_add(length).unwrap_or(Instant::from_nanos(u64::MAX));
         match step {
             Step::Wait(length) => after(begun.at, *length),
             Step::Act(_) => after(begun.at, HOLD),
             Step::Arrive(goal) => {
-                let next = begun.held.map(|(_, since)| after(since, goal.still)).or(begun.press);
+                let settled = begun.held.map(|(_, since)| after(since, goal.still));
+                let next = match (settled, unseen) {
+                    (Some(_), true) => Some(begun.look),
+                    (Some(at), false) => Some(at),
+                    (None, true) => Some(begun.press.map_or(begun.look, |press| press.min(begun.look))),
+                    (None, false) => begun.press,
+                };
                 after(begun.at, goal.within).min(next.unwrap_or(Instant::from_nanos(u64::MAX)))
             }
         }
@@ -338,8 +373,10 @@ impl Scenes {
                     *self.begun.insert(begun)
                 }
             };
+            self.look(now);
+            let begun = self.begun.unwrap_or(begun);
             let Some(step) = self.steps.front() else { return };
-            if Scenes::due(step, begun) > now {
+            if Scenes::due(step, begun, !self.unseen.is_empty()) > now {
                 return;
             }
             match step {
@@ -384,7 +421,7 @@ impl Scenes {
     /// - 後: 次の入力の時刻と、待っている手の次の時刻の早い方 (始めていない手はすぐ) @test(a_program_plays_to_its_end)
     #[must_use]
     pub fn next_input(&self) -> Option<Instant> {
-        let step = self.steps.front().filter(|_| !self.late).map(|step| self.begun.map_or(Instant::ZERO, |begun| Scenes::due(step, begun)));
+        let step = self.steps.front().filter(|_| !self.late).map(|step| self.begun.map_or(Instant::ZERO, |begun| Scenes::due(step, begun, !self.unseen.is_empty())));
         self.pending.next_due().into_iter().chain(step).min()
     }
 
