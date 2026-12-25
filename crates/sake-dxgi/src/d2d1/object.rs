@@ -9,7 +9,7 @@ use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
 use super::device::Device;
 use super::figure::Outline;
-use super::ids::{Class, Face, Wanted, wanted};
+use sake_d2d1_core::interfaces::{Class, Face, Wanted, wanted};
 use super::needs;
 use super::path::Path;
 use super::stroke::Stroke;
@@ -23,7 +23,7 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::ole32::shared::Dropped;
 use sake_vector::real::Real;
@@ -374,7 +374,7 @@ pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let class = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?.class();
-    let face = match wanted(class, iid).map_err(|case| unsupported(api, case))? {
+    let face = match wanted(class, iid).map_err(|what| unsupported(api, D2d1Case::from(what)))? {
         Wanted::Refused => return Ok(None),
         Wanted::Face(face) => face,
     };

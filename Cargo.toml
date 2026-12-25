@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-num", "crates/sake-ordered", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-hlsl", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdiplus-rules", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-user32-core", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-oleaut32-core", "crates/sake-comctl32-core", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi-core", "crates/sake-shlwapi", "crates/sake-msacm32-core", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite-core", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-d3d11-core", "crates/sake-kernel32-core", "crates/sake-dxgi", "crates/sake-d2d1-core", "crates/sake-d3d9-core", "crates/sake-d3d9", "crates/sake-ddraw-core", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-linux-core", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
+members = ["crates/*"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -10,6 +10,104 @@ rust-version = "1.100"
 repository = "https://github.com/a-kaibu/sake"
 
 [workspace.dependencies]
+# ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
+sake = { path = "crates/sake" }
+sake-advapi32 = { path = "crates/sake-advapi32" }
+sake-advapi32-core = { path = "crates/sake-advapi32-core" }
+sake-arm64 = { path = "crates/sake-arm64" }
+sake-bench = { path = "crates/sake-bench" }
+sake-census = { path = "crates/sake-census" }
+sake-comctl32 = { path = "crates/sake-comctl32" }
+sake-comctl32-core = { path = "crates/sake-comctl32-core" }
+sake-core = { path = "crates/sake-core" }
+sake-cpu = { path = "crates/sake-cpu" }
+sake-crt = { path = "crates/sake-crt" }
+sake-d2d1-core = { path = "crates/sake-d2d1-core" }
+sake-d3d11-core = { path = "crates/sake-d3d11-core" }
+sake-d3d12 = { path = "crates/sake-d3d12" }
+sake-d3d12-core = { path = "crates/sake-d3d12-core" }
+sake-d3d9 = { path = "crates/sake-d3d9" }
+sake-d3d9-core = { path = "crates/sake-d3d9-core" }
+sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
+sake-ddraw = { path = "crates/sake-ddraw" }
+sake-ddraw-core = { path = "crates/sake-ddraw-core" }
+sake-display = { path = "crates/sake-display" }
+sake-dsound = { path = "crates/sake-dsound" }
+sake-dsound-core = { path = "crates/sake-dsound-core" }
+sake-dst = { path = "crates/sake-dst" }
+sake-dwrite = { path = "crates/sake-dwrite" }
+sake-dwrite-core = { path = "crates/sake-dwrite-core" }
+sake-dxgi = { path = "crates/sake-dxgi" }
+sake-files = { path = "crates/sake-files" }
+sake-float = { path = "crates/sake-float" }
+sake-font = { path = "crates/sake-font" }
+sake-gdi32 = { path = "crates/sake-gdi32" }
+sake-gdi32-core = { path = "crates/sake-gdi32-core" }
+sake-gdiplus = { path = "crates/sake-gdiplus" }
+sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
+sake-gl = { path = "crates/sake-gl" }
+sake-guestbuild = { path = "crates/sake-guestbuild" }
+sake-guestmem = { path = "crates/sake-guestmem" }
+sake-harness = { path = "crates/sake-harness" }
+sake-hlsl = { path = "crates/sake-hlsl" }
+sake-host-fake = { path = "crates/sake-host-fake" }
+sake-host-native = { path = "crates/sake-host-native" }
+sake-image = { path = "crates/sake-image" }
+sake-input = { path = "crates/sake-input" }
+sake-isa = { path = "crates/sake-isa" }
+sake-jit = { path = "crates/sake-jit" }
+sake-kernel32-core = { path = "crates/sake-kernel32-core" }
+sake-linux = { path = "crates/sake-linux" }
+sake-linux-core = { path = "crates/sake-linux-core" }
+sake-mac = { path = "crates/sake-mac" }
+sake-macho = { path = "crates/sake-macho" }
+sake-media = { path = "crates/sake-media" }
+sake-mem = { path = "crates/sake-mem" }
+sake-meter = { path = "crates/sake-meter" }
+sake-mpeg1 = { path = "crates/sake-mpeg1" }
+sake-msacm32 = { path = "crates/sake-msacm32" }
+sake-msacm32-core = { path = "crates/sake-msacm32-core" }
+sake-net-core = { path = "crates/sake-net-core" }
+sake-num = { path = "crates/sake-num" }
+sake-ole32-core = { path = "crates/sake-ole32-core" }
+sake-oleaut32 = { path = "crates/sake-oleaut32" }
+sake-oleaut32-core = { path = "crates/sake-oleaut32-core" }
+sake-opengl32 = { path = "crates/sake-opengl32" }
+sake-ordered = { path = "crates/sake-ordered" }
+sake-pe = { path = "crates/sake-pe" }
+sake-process = { path = "crates/sake-process" }
+sake-prof = { path = "crates/sake-prof" }
+sake-quartz = { path = "crates/sake-quartz" }
+sake-quartz-core = { path = "crates/sake-quartz-core" }
+sake-raster = { path = "crates/sake-raster" }
+sake-runner = { path = "crates/sake-runner" }
+sake-save = { path = "crates/sake-save" }
+sake-save-macros = { path = "crates/sake-save-macros" }
+sake-services = { path = "crates/sake-services" }
+sake-shader = { path = "crates/sake-shader" }
+sake-shape = { path = "crates/sake-shape" }
+sake-shell32-core = { path = "crates/sake-shell32-core" }
+sake-shlwapi = { path = "crates/sake-shlwapi" }
+sake-shlwapi-core = { path = "crates/sake-shlwapi-core" }
+sake-ssa = { path = "crates/sake-ssa" }
+sake-tablegen = { path = "crates/sake-tablegen" }
+sake-testkit = { path = "crates/sake-testkit" }
+sake-unit-macros = { path = "crates/sake-unit-macros" }
+sake-user32 = { path = "crates/sake-user32" }
+sake-user32-core = { path = "crates/sake-user32-core" }
+sake-variant = { path = "crates/sake-variant" }
+sake-vector = { path = "crates/sake-vector" }
+sake-wasm = { path = "crates/sake-wasm" }
+sake-wasmi = { path = "crates/sake-wasmi" }
+sake-win16 = { path = "crates/sake-win16" }
+sake-win64 = { path = "crates/sake-win64" }
+sake-windows = { path = "crates/sake-windows" }
+sake-windowscodecs = { path = "crates/sake-windowscodecs" }
+sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
+sake-winmm = { path = "crates/sake-winmm" }
+sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-x64 = { path = "crates/sake-x64" }
+sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
 zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", "arith"] }
 # PNG の zlib の流れの解読 (sake-image)。zlib と同じ順に読むので、壊れた流れも同じ所で止まる。std を入れず、CPU ごとの
@@ -28,93 +126,9 @@ libm = "0.2.16"
 zerocopy = { version = "0.8", features = ["derive"] }
 # kome は revision を固定して使う。更新するときは `sake-ci test ""` (全ての試験) を通す。
 kome = { git = "https://github.com/komodaru/kome", rev = "f512747a71f5f2327961bc19a5dd64250b86a735" }
-sake-core = { path = "crates/sake-core" }
-sake-raster = { path = "crates/sake-raster" }
-sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
-sake-msacm32-core = { path = "crates/sake-msacm32-core" }
-sake-d3d11-core = { path = "crates/sake-d3d11-core" }
-sake-linux-core = { path = "crates/sake-linux-core" }
-sake-oleaut32-core = { path = "crates/sake-oleaut32-core" }
-sake-d2d1-core = { path = "crates/sake-d2d1-core" }
-sake-dwrite-core = { path = "crates/sake-dwrite-core" }
-sake-kernel32-core = { path = "crates/sake-kernel32-core" }
-sake-d3d9-core = { path = "crates/sake-d3d9-core" }
-sake-comctl32-core = { path = "crates/sake-comctl32-core" }
-sake-pe = { path = "crates/sake-pe" }
-sake-shader = { path = "crates/sake-shader" }
-sake-hlsl = { path = "crates/sake-hlsl" }
-sake-font = { path = "crates/sake-font" }
-sake-shape = { path = "crates/sake-shape" }
 # 書体の GSUB の表で文字を組み立てる (HarfBuzz の Rust への移植)。版を固定する。更新は Windows 実機の golden (guest/dwlines・dwcluster) を通す。
 harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
-sake-vector = { path = "crates/sake-vector" }
-sake-variant = { path = "crates/sake-variant" }
-sake-num = { path = "crates/sake-num" }
-sake-ordered = { path = "crates/sake-ordered" }
-sake-save = { path = "crates/sake-save" }
-sake-save-macros = { path = "crates/sake-save-macros" }
-sake-isa = { path = "crates/sake-isa" }
-sake-unit-macros = { path = "crates/sake-unit-macros" }
 linkme = "0.3.40"
-sake-x64 = { path = "crates/sake-x64" }
-sake-win64 = { path = "crates/sake-win64" }
-sake-arm64 = { path = "crates/sake-arm64" }
-sake-cpu = { path = "crates/sake-cpu" }
-sake-win16 = { path = "crates/sake-win16" }
-sake-ssa = { path = "crates/sake-ssa" }
-sake-testkit = { path = "crates/sake-testkit" }
-sake-guestbuild = { path = "crates/sake-guestbuild" }
-sake-crt = { path = "crates/sake-crt" }
-sake-meter = { path = "crates/sake-meter" }
-sake-image = { path = "crates/sake-image" }
-sake-mpeg1 = { path = "crates/sake-mpeg1" }
-sake-mac = { path = "crates/sake-mac" }
-sake-macho = { path = "crates/sake-macho" }
-sake-files = { path = "crates/sake-files" }
-sake-gl = { path = "crates/sake-gl" }
-sake-process = { path = "crates/sake-process" }
-sake-guestmem = { path = "crates/sake-guestmem" }
-sake-mem = { path = "crates/sake-mem" }
-sake-jit = { path = "crates/sake-jit" }
-sake-host-native = { path = "crates/sake-host-native" }
-sake-host-fake = { path = "crates/sake-host-fake" }
-sake-runner = { path = "crates/sake-runner" }
-sake-linux = { path = "crates/sake-linux" }
-sake-prof = { path = "crates/sake-prof" }
-sake-bench = { path = "crates/sake-bench" }
-sake-census = { path = "crates/sake-census" }
-sake-harness = { path = "crates/sake-harness" }
-sake = { path = "crates/sake" }
-sake-windows = { path = "crates/sake-windows" }
-sake-tablegen = { path = "crates/sake-tablegen" }
-sake-ddraw-core = { path = "crates/sake-ddraw-core" }
-sake-ddraw = { path = "crates/sake-ddraw" }
-sake-d3d9 = { path = "crates/sake-d3d9" }
-sake-dxgi = { path = "crates/sake-dxgi" }
-sake-d3d12 = { path = "crates/sake-d3d12" }
-sake-dwrite = { path = "crates/sake-dwrite" }
-sake-advapi32 = { path = "crates/sake-advapi32" }
-sake-winmm = { path = "crates/sake-winmm" }
-sake-comctl32 = { path = "crates/sake-comctl32" }
-sake-oleaut32 = { path = "crates/sake-oleaut32" }
-sake-opengl32 = { path = "crates/sake-opengl32" }
-sake-user32 = { path = "crates/sake-user32" }
-sake-user32-core = { path = "crates/sake-user32-core" }
-sake-gdi32 = { path = "crates/sake-gdi32" }
-sake-gdiplus = { path = "crates/sake-gdiplus" }
-sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
-sake-input = { path = "crates/sake-input" }
-sake-services = { path = "crates/sake-services" }
-sake-display = { path = "crates/sake-display" }
-sake-media = { path = "crates/sake-media" }
-sake-dsound = { path = "crates/sake-dsound" }
-sake-windowscodecs = { path = "crates/sake-windowscodecs" }
-sake-quartz = { path = "crates/sake-quartz" }
-sake-msacm32 = { path = "crates/sake-msacm32" }
-sake-shlwapi = { path = "crates/sake-shlwapi" }
-sake-shlwapi-core = { path = "crates/sake-shlwapi-core" }
-sake-wasm = { path = "crates/sake-wasm" }
-sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
 stacker = "0.1"
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }

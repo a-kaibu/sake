@@ -21,7 +21,9 @@ use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
 use super::reader::{self, IID_READER, MetaReader};
-use super::rules::{Kind, Refusal};
+use super::hresult::code;
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::{self, State};
 use super::stream;
 use super::transform::{self, Clipper, Turning};
@@ -65,6 +67,12 @@ const IID_CLIPPER: [u8; 16] = guid(0xE4FB_CF03, 0x223D, 0x4E81, [0x93, 0x33, 0xD
 /// IID_IWICBitmapFlipRotator。
 const IID_TURNER: [u8; 16] = guid(0x5009_834F, 0x2D6A, 0x41CE, [0x9E, 0x1B, 0x17, 0xC5, 0xAF, 0xF7, 0xA7, 0x82]);
 
+/// Direct2D が絵の源に尋ねる、名前の無い三つの面の一つ目。
+const IID_D2D_FIRST: [u8; 16] = guid(0xFA5B_7BEF, 0xAE88, 0x47BD, [0xBA, 0xB5, 0xF0, 0x53, 0x4C, 0x43, 0x16, 0x01]);
+/// 二つ目。
+const IID_D2D_SECOND: [u8; 16] = guid(0x4494_94BC, 0xB468, 0x4927, [0x96, 0xD7, 0xBA, 0x90, 0xD3, 0x1A, 0xB5, 0x05]);
+/// 三つ目。
+const IID_D2D_LAST: [u8; 16] = guid(0x3D4C_0C61, 0x18A4, 0x41E4, [0xBD, 0x80, 0x48, 0x1A, 0x4F, 0xC9, 0xF4, 0x64]);
 /// IID_IWICStream。
 const IID_WICSTREAM: [u8; 16] = guid(0x135F_F860, 0x22B7, 0x4DDF, [0xB0, 0xF6, 0x21, 0x8F, 0x4F, 0x29, 0x9A, 0x43]);
 
@@ -262,7 +270,7 @@ impl From<End> for Halt {
 
 impl From<Refusal> for Halt {
     fn from(refusal: Refusal) -> Halt {
-        Halt::Answer(Reply::Return(refusal.code()))
+        Halt::Answer(Reply::Return(code(refusal)))
     }
 }
 
@@ -452,6 +460,8 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_FORMAT_INFO | IID_FORMAT_INFO2 => return Ok(Some(Face::FormatInfo)),
         IID_CODEC_INFO => return Ok(None),
         IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
+        // Direct2D の CreateBitmapFromWicBitmap が尋ねる面。絵の源はどれも答えない (guest/d2dwic.golden)。
+        IID_D2D_FIRST | IID_D2D_SECOND | IID_D2D_LAST if matches!(main, Face::Bitmap | Face::Converter | Face::Scaler | Face::Clipper | Face::Turner) => return Ok(None),
         _ => return Err(WindowscodecsCase::UnmeasuredInterface),
     };
     Ok(if main == asked { Some(main) } else { None })

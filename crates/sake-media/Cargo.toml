@@ -14,6 +14,7 @@ kome.workspace = true
 sake.workspace = true
 sake-gdi32.workspace = true
 sake-cpu.workspace = true
+sake-float.workspace = true
 sake-save.workspace = true
 sake-xaudio2-core.workspace = true
 

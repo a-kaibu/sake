@@ -12,7 +12,8 @@ use sake::win::ctx::Ctx;
 use crate::d3dcompiler::blob;
 use sake::win::state;
 
-pub use sake::win::float::{Floats, thread};
+pub use sake_float::Floats;
+pub use sake::win::float::thread;
 use super::D3dx9;
 
 /// `bytes` を中身にした参照 1 の ID3DXBuffer (ID3DBlob と同じオブジェクト) を作り、出力先 `out` (NULL なら作らない) へ書く。

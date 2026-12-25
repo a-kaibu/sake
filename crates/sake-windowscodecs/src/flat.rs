@@ -10,7 +10,9 @@ use super::converter::{self, Converter};
 use super::factory::format_at;
 use super::needs;
 use super::objects::{Halt, Object, drop_reference, given, hand_out, made, settled, write};
-use super::rules::{self, Locks, Refusal};
+use super::hresult::{code, of_windows};
+use sake_windowscodecs_core::lock::Locks;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -53,7 +55,7 @@ fn convert_bitmap_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, under, o
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     if under.0 == 0 {
-        return Ok(Reply::Return(Refusal::InvalidArgument.code()));
+        return Ok(Reply::Return(code(Refusal::InvalidArgument)));
     }
     let made = made(ctx, Object::Converter(Converter::New))?;
     let initialized = converter::initialized(ctx, API, made, under.0, format, converter::CHOSEN);
@@ -135,7 +137,7 @@ fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, he
         Ok(view) => view,
         Err(error) => {
             ctx.set_last_error(error)?;
-            return Err(Halt::Answer(Reply::Return(rules::of_windows(error.number()))));
+            return Err(Halt::Answer(Reply::Return(of_windows(error.number()))));
         }
     };
     ctx.set_last_error(WinError::SUCCESS)?;

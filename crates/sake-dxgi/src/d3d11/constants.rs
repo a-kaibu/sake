@@ -16,7 +16,8 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Id, put};
+use crate::dxgi::object::put;
+use sake_d3d11_core::lives::Id;
 
 /// 範囲を渡さない呼び出し (版 1 の前の関数) の、始まりと長さの並び。
 const NO_RANGES: (Va, Va) = (Va::new(0), Va::new(0));

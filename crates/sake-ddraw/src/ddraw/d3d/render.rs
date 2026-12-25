@@ -171,7 +171,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let shading = shading_of(&dev.states);
     let smooth = dev.states.get(9) != Some(&1);
     let clipping = dev.states.get(136).is_none_or(|value| *value != 0);
-    let cull = dev.states.get(22).copied().unwrap_or(3);
+    let cull = dev.states[22];
     let (view, screen) = (viewport_of(dev.viewport), Screen::of(&dev.viewport));
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
@@ -188,8 +188,8 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     };
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
     let zbuf_id = surface(ddraw, api, surface_id)?.zbuf();
-    let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
-    let zwrite = dev.states.get(14).copied().unwrap_or(1) != 0;
+    let zenable = dev.states[7] != 0;
+    let zwrite = dev.states[14] != 0;
     let zfunc = depth_compare_of(&dev.states);
     let mut zband = None;
     if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {

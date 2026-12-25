@@ -32,11 +32,11 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
         return Err(unsupported(api, DdrawCase::SourceVertexWithoutPosition));
     }
     let (diffuse_slot, specular_slot, uv_slot) = vertex_slots(build_fvf);
-    let tex_pairs = build_fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    let tex_pairs = build_fvf >> 8 & 0x0f;
     let has_normal = build_fvf & 0x10 != 0;
     let mut bytes = Vec::new();
     for index in 0..count {
-        let mut words = vec![0u32; usize::clamped(stride.checked_div(4).unwrap_or(1))];
+        let mut words = vec![0u32; usize::clamped(stride / 4)];
         let read_element = |ctx: &mut Ctx<'_, '_, Ddraw>, array: usize, length: u32| -> Result<Vec<u8>, End> {
             let (ptr, elem_stride) = pair(array);
             let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;

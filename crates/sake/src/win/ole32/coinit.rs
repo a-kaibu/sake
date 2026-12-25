@@ -393,7 +393,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
-            super::errinfo::let_go(ctx)
+            super::classobj::apartment_ends(ctx, last)
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);

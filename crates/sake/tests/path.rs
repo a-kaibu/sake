@@ -73,6 +73,17 @@ mod path {
     }
 
     proptest! {
+        /// 素直な部分の名前は、`\\?\` を付けても同じ道筋になる。正規化で変わる部分があれば断る。
+        #[test]
+        fn a_verbatim_name_is_the_plain_name(parts in prop::collection::vec(plain_part(), 0..4), trailing in any::<bool>(), odd in prop_oneof![Just("."), Just(".."), Just("a."), Just("a "), Just("nul"), Just("a/b"), Just("")]) {
+            let tail = if trailing && !parts.is_empty() { "\\" } else { "" };
+            let plain = format!("C:\\{}{tail}", parts.join("\\"));
+            let wide = |name: &str| Wide::new(name.encode_utf16().collect());
+            prop_assert_eq!(resolve_wide(&wide(&format!("\\\\?\\{plain}")), &root()), Ok(path_of(&parts)));
+            let changed = format!("\\\\?\\C:\\x\\{odd}\\y");
+            prop_assert_eq!(resolve_wide(&wide(&changed), &root()), Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace)));
+        }
+
         #[test]
         fn names_fold_dots_like_the_model(pieces in prop::collection::vec(piece(), 1..8), slashes in prop::collection::vec(any::<bool>(), 8), start in start(), current in prop::collection::vec(plain_part(), 0..3)) {
             let (mut text, mut model) = match start {

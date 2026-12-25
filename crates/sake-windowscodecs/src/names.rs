@@ -13,7 +13,7 @@ use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
 use super::objects::{Halt, Object, add_ref, given, hand_out, object, object_mut, query_interface, release, retain, settled, write};
 use super::reader::{Source, Stir, asked, placed, stirred};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

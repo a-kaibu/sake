@@ -1,6 +1,6 @@
 //! d3d12.dll の関数の表と、根の署名の直列化と読み戻しの入口・読み手の方法。
 //!
-//! 規則は [`super::root`] にあり、ここはゲストのメモリを読み書きする。
+//! 規則は [`sake_d3d12_core::root`] にあり、ここはゲストのメモリを読み書きする。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -16,10 +16,10 @@ use sake::win::ole32::com::S_OK;
 use super::device::{enable_experimental_features, get_debug_interface, get_interface};
 use super::object::{self, Described, E_NOINTERFACE, Kind, create, drop_one, hand, owner};
 use super::opening::create_device;
-use super::root::desc::{self, Head, PARAMETER_LEN, VERSION_LEN};
-use super::root::rts0::{self, Unread};
-use super::root::verify::{Warning, verify};
-use super::root::{Asked, Body, Parameter, Root, Version};
+use sake_d3d12_core::root::desc::{self, Head, PARAMETER_LEN, VERSION_LEN};
+use sake_d3d12_core::root::rts0::{self, Unread};
+use sake_d3d12_core::root::verify::{Warning, verify};
+use sake_d3d12_core::root::{Asked, Body, Parameter, Root, Version};
 use super::{D3d12, needs};
 
 /// 実装している d3d12 の関数。
