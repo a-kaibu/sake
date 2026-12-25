@@ -44,6 +44,7 @@ CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
 CreateIcon@28
+CreateIconIndirect@4
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
