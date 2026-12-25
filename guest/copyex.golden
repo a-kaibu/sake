@@ -397,6 +397,8 @@ copy canceled without progress flags=0x00000000
   answer=0x00000000 error=0x000004d3 shut=0x00000002
 copy canceled onto a file flags=0x00000000
   answer=0x00000000 error=0x000004d3 shut=0x00000002
+cancel unreadable=0x00000000 raised=0xc0000005 write=0x00000000 at=0x00001000 calls=0x00000000 size=0x00280000 [......] delete=0x00000001 error=0x00000000
+cancel unreadable=0x00000001 raised=0xc0000005 write=0x00000000 at=0x00001000 calls=0x00000001 size=0x00280000 [......] delete=0x00000001 error=0x00000000
 copy stopped flags=0x00000002
   call total=0x00280000 copied=0x00000000 stream=0x00280000:=0x00000000 number=0x00000001 reason=0x00000001 data=0x0000004d error=0x00000000
   call total=0x00280000 copied=0x00100000 stream=0x00280000:=0x00100000 number=0x00000001 reason=0x00000000 data=0x0000004d error=0x00000000

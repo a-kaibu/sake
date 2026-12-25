@@ -365,7 +365,7 @@ static void holds(void) {
                 put_value(" share", SHARES[share]);
                 SetLastError(MARK);
                 returned(" copy", (DWORD)CopyFileExA("copyex\\size", "copyex\\to", progress, NULL, NULL, 0));
-                put_value(" made", made);
+                put_value(" calls", made);
                 put("\r\n");
                 CloseHandle(file);
                 DeleteFileA("copyex\\to");
@@ -400,7 +400,7 @@ static void marks(void) {
     detail = 2;
     SetLastError(MARK);
     returned("wide", (DWORD)CopyFileExW(widened("copyex\\size"), widened("copyex\\to"), progress, NULL, &canceled, 0));
-    put_value(" made", made);
+    put_value(" calls", made);
     look("copyex\\to");
     put("\r\n");
     DeleteFileA("copyex\\to");

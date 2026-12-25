@@ -277,7 +277,13 @@ fn advance(ctx: &mut Ctx<'_, '_, Kernel32>, mut job: Job, answer: Verdict) -> Re
     } else {
         match ctx.read_or_raise::<u32>(Va::new(job.cancel))? {
             Ok(flag) => flag != 0,
-            Err(reply) => return Ok(reply),
+            // 中身を写す前の例外は、ハンドルを閉じて 0 のままの写し先を残す (guest/copyex.golden の
+            // cancel unreadable)。
+            Err(reply) if !job.written => {
+                settle(ctx, &job)?;
+                return Ok(reply);
+            }
+            Err(_) => return Err(unsupported("CopyFileExA", Kernel32Case::CopyExCancelLost)),
         }
     };
     match answer {

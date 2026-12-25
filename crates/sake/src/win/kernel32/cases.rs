@@ -262,6 +262,7 @@ cases! {
         CopyVerdictFirst = "進みの手続きが最初の呼び出しで 5 以上を返す CopyFileEx (残る中身を測っていない)",
         CopyExLocked = "写す範囲に錠がある CopyFileEx (答えと残るものを測っていない)",
         CopyExWatched = "ディレクトリの変化の通知があるときに止める CopyFileEx (伝わる変化を測っていない)",
+        CopyExCancelLost = "進みの手続きが pbCancel を読めなくする CopyFileEx (残る写し先を測っていない)",
         CopyExHeld = "写し先を開いたままのハンドルがある CopyFileEx の取り消し (消える順を測っていない)",
         LockConsole = "コンソールのハンドルの LockFile・UnlockFile・FlushFileBuffers (Windows で測っていない)",
         ResizeConsole = "コンソールのハンドルの SetEndOfFile (Windows で測っていない)",
