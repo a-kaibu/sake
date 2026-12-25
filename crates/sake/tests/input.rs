@@ -19,6 +19,7 @@ mod input {
     use sake::trace::text;
     use sake::win::user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_input_scenario_matches_windows() {

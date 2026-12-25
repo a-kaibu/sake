@@ -713,6 +713,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-testkit",
+ "sake-windows",
  "zerocopy",
 ]
 
@@ -845,7 +846,6 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
- "sake-windows",
 ]
 
 [[package]]
@@ -1103,7 +1103,6 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-wasmi",
- "sake-windows",
 ]
 
 [[package]]

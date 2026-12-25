@@ -6,6 +6,7 @@ mod mciwave {
     use sake::run::{CodePage, Options, Speakers};
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::MCIWAVE;
+    use sake_windows::Run;
 
     /// 音の装置の無い Windows 実機 (GitHub の runner) の行。開くのは、無いファイル・知らない種類を調べた後で MCIERR_WAVE_OUTPUTSUNSUITABLE。
     /// 開いていない別名への命令は、初めてのものだけが最後のエラーを 0 にする (その前の失敗した open は数えない)。

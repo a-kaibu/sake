@@ -11,6 +11,7 @@ mod dsound {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::{DSOUND, DSOUND_EXIT, DSOUND_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_dsound_scenario_matches_windows() {

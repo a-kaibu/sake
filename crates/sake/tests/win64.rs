@@ -6,6 +6,7 @@ use sake::end::{Detail, End, Exception, Touch, Unsupported, Violation};
 use sake::run::{Arguments, Options, Program};
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::{X64CALL, X64CALL_EXIT, X64CALL_GOLDEN, X64STOP};
+use sake_windows::Run;
 use sake_win64::types::Lost;
 
 #[path = "common/scenario.rs"]

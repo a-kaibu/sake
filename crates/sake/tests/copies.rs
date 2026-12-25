@@ -10,6 +10,7 @@ mod copies {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::writer;
+    use sake_windows::Run;
 
     /// 書き込みの大きさ。
     const SIZE: u32 = 1 << 20;

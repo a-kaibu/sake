@@ -22,11 +22,12 @@ use crate::pe::Symbol;
 use crate::svc::files::FileKey;
 
 /// 葉の DLL の状態を持つもの (実行を組み立てる側)。
-pub trait Leaves: Lender + Default {
+pub trait Leaves: Lender {
     /// 実行に入れる葉の DLL。
-    const ALL: &'static [&'static Leaf];
+    fn shelf(&self) -> Shelf;
+
     /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る ([`crate::trace::runtime`])。
-    const BUILD: &'static str;
+    fn build(&self) -> &'static str;
 }
 
 /// 葉の DLL の状態を貸すもの。
@@ -39,6 +40,31 @@ pub trait Lender {
 
     /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
     fn forget(&mut self, process: ProcessId);
+}
+
+/// 借りたものも、同じものを貸す。実行を作る crate は、葉の DLL の型を知らずに `&mut dyn Leaves` で実行を作れる。
+impl Lender for &mut (dyn Leaves + '_) {
+    fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
+        (**self).lend(process, dll)
+    }
+
+    fn lend_two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
+        (**self).lend_two(process, dlls)
+    }
+
+    fn forget(&mut self, process: ProcessId) {
+        (**self).forget(process);
+    }
+}
+
+impl Leaves for &mut (dyn Leaves + '_) {
+    fn shelf(&self) -> Shelf {
+        (**self).shelf()
+    }
+
+    fn build(&self) -> &'static str {
+        (**self).build()
+    }
 }
 
 /// 処理の関数を呼ぶ間、組み立てる側から借りている葉の DLL の状態。
@@ -200,10 +226,10 @@ impl Shelf {
     /// 葉の DLL を一つも入れない一覧 (本体の DLL だけ)。
     pub const BASE: Shelf = Shelf(&[]);
 
-    /// `L` の葉の DLL の一覧。
+    /// 葉の DLL `leaves` の一覧。
     #[must_use]
-    pub const fn of<L: Leaves>() -> Shelf {
-        Shelf(L::ALL)
+    pub const fn new(leaves: &'static [&'static Leaf]) -> Shelf {
+        Shelf(leaves)
     }
 
     /// 葉の DLL `dll`。

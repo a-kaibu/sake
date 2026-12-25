@@ -447,7 +447,7 @@ process_globals = []
 
 [component.sake-host-fake]
 about = "制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-windows"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -498,7 +498,7 @@ process_globals = []
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
-dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi", "sake-windows"]
+dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi"]
 unsafe = false
 host_io = []
 io_paths = []
