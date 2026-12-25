@@ -58,7 +58,7 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, rect, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
-    Ok(Reply::Return(lock_image(ctx, "IDirect3DSurface9::LockRect", Spot::Surface(this.0), out.get(), rect.get(), flags.0)?))
+    lock_image(ctx, "IDirect3DSurface9::LockRect", Spot::Surface(this.0), out.get(), rect.get(), flags.0)
 }
 
 /// IDirect3DSurface9::UnlockRect。

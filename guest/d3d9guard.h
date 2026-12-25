@@ -10,7 +10,7 @@ static struct {
     void *object;
     DWORD slot;
     DWORD count;
-    DWORD given[4];
+    DWORD given[5];
     DWORD answer;
 } trying;
 
@@ -26,27 +26,40 @@ static inline void try_now(void) {
     case 3:
         trying.answer = SLOT(CALL3, trying.object, trying.slot)(trying.object, a[0], a[1], a[2]);
         break;
-    default:
+    case 4:
         trying.answer = SLOT(CALL4, trying.object, trying.slot)(trying.object, a[0], a[1], a[2], a[3]);
+        break;
+    default:
+        trying.answer = SLOT(CALL5, trying.object, trying.slot)(trying.object, a[0], a[1], a[2], a[3], a[4]);
         break;
     }
 }
 
 /* 方法の答え。例外なら `raised=` と番号。 */
-static inline void try_line(const char *name, void *object, DWORD slot, DWORD count, DWORD a, DWORD b, DWORD c, DWORD d) {
+static inline void try_call(const char *name, void *object, DWORD slot, DWORD count, const DWORD *given) {
+    DWORD i;
     trying.object = object;
     trying.slot = slot;
     trying.count = count;
-    trying.given[0] = a;
-    trying.given[1] = b;
-    trying.given[2] = c;
-    trying.given[3] = d;
+    for (i = 0; i < count; i++) {
+        trying.given[i] = given[i];
+    }
     put(name);
     if (escapes(try_now)) {
         line(".raised", raised);
     } else {
         line("", trying.answer);
     }
+}
+
+/* 引数が四つまでの方法の [`try_call`]。 */
+static inline void try_line(const char *name, void *object, DWORD slot, DWORD count, DWORD a, DWORD b, DWORD c, DWORD d) {
+    DWORD given[4];
+    given[0] = a;
+    given[1] = b;
+    given[2] = c;
+    given[3] = d;
+    try_call(name, object, slot, count, given);
 }
 
 #endif
