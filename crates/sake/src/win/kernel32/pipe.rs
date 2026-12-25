@@ -547,7 +547,7 @@ impl Pipes {
         short(self.links.values().filter(|pipe| pipe.served && pipe.family.number == family.number).count())
     }
 
-    /// `thread` の、完了ポートに結んでいない非同期の要求がある端と、頼んだプロセス。
+    /// `thread` の非同期の要求がある端と、頼んだプロセス。
     ///
     /// # 契約
     /// - 後: 端ごとに一つ @test(sake::guests npasync::the_default_host_matches_windows)
@@ -556,7 +556,6 @@ impl Pipes {
         for asker in self.askers.values() {
             if asker.thread == thread
                 && let Some(later) = asker.later
-                && self.ends.get(&later.end).is_some_and(|open| open.bound.is_none())
             {
                 ends.insert((later.end, asker.process));
             }
@@ -574,11 +573,11 @@ impl Pipes {
         self.waiters.forget(thread);
         let mut gone = Vec::new();
         for (ticket, asker) in &self.askers {
-            if asker.thread == thread && asker.later.is_none() {
+            if asker.thread == thread {
                 gone.push(*ticket);
             }
         }
-        self.askers.retain(|_, asker| asker.thread != thread || asker.later.is_some());
+        self.askers.retain(|_, asker| asker.thread != thread);
         let mut keys = Vec::new();
         for (key, pipe) in &mut self.links {
             // 前のものが消えると、並んでいた呼び出しが進む。

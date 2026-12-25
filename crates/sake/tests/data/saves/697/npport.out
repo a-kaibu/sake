@@ -50,8 +50,8 @@ bound.trade busy packet: ok=0 error=231 count=0 key=7 ask=3
 == threads
 thread.read: ok=0 error=997 count=0
  at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
-thread.gone packet: ok=0 error=258 count=kept key=kept
-thread.gone: internal=0x00000103 high=8738 event=0 handle=0 [....]
+thread.gone packet: ok=0 error=995 count=0 key=7 ask=5
+thread.gone: internal=0xc0000120 high=0 event=1 handle=0 [....]
 thread.other end writes: ok=1 error=kept count=3
-thread.later packet: ok=1 error=kept count=3 key=7 ask=5
-thread.later: internal=0x00000000 high=3 event=1 handle=0 [abc.]
+thread.later packet: ok=0 error=258 count=kept key=kept
+thread.later: internal=0xc0000120 high=0 event=1 handle=0 [....]
