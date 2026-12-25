@@ -292,3 +292,7 @@ _mbstowcs_l
 wctomb
 wcstombs
 _wcstombs_l
+_isctype_l
+_iswctype_l
+_towlower_l
+_towupper_l

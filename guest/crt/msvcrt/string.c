@@ -152,10 +152,14 @@ int _memicmp(const void *a, const void *b, size_t n) {
     return 0;
 }
 
-int _memicmp_l(const void *a, const void *b, size_t n, const void *locale) {
+void c_locale_only(const char *function, const void *locale) {
     if (locale != NULL) {
-        CrtUnsupported("_memicmp_l", "NULL でないロケール");
+        CrtUnsupported(function, "NULL でないロケール");
     }
+}
+
+int _memicmp_l(const void *a, const void *b, size_t n, const void *locale) {
+    c_locale_only("_memicmp_l", locale);
     return _memicmp(a, b, n);
 }
 
