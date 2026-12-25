@@ -50,6 +50,8 @@ pub struct Stat {
     pub held: u64,
     /// 時刻。
     pub times: Times,
+    /// カーネルが作って見せているもの (`/proc` の下) か。
+    pub kernel: bool,
 }
 
 /// 開いたものの示し方。

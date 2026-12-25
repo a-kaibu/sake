@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -585,6 +585,67 @@ static void arguments(word count, char **words) {
     number("reaped", call3(CALL_READ, (word)reaped, (word)one, 8));
 }
 
+// `/proc` の列挙の中の番号を順に見て、`own` と `child` があるか、番号が増える順かを書く。
+static void listed(sword own, sword child) {
+    static _Alignas(8) char entries[1024];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)"/proc", 0, 0);
+    word found_own = 0, found_child = 0, ascending = 1, last = 0;
+    sword got;
+    while ((got = call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries)) > 0) {
+        for (word at = 0; at < (word)got; at += *(unsigned short *)(entries + at + 16)) {
+            const char *name = entries + at + 19;
+            if (name[0] < '0' || name[0] > '9') continue;
+            word value = 0;
+            while (*name) value = value * 10 + (word)(*name++ - '0');
+            if (value <= last) ascending = 0;
+            last = value;
+            if (value == (word)own) found_own = 1;
+            if (value == (word)child) found_child = 1;
+        }
+    }
+    number("end", got);
+    number("own", found_own);
+    number("child", found_child);
+    number("ascending", ascending);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+// 名前の statx の、番号に依らない欄を書く。
+static void described(const char *path, int flags) {
+    static _Alignas(8) unsigned char answer[256];
+    number("statx", call5(CALL_STATX, (word)-100, (word)path, (word)flags, 0x7ff, (word)answer));
+    number("block", *(unsigned *)(answer + 4));
+    number("links", *(unsigned *)(answer + 16));
+    number("own", *(unsigned *)(answer + 20) == (unsigned)call3(CALL_GETUID, 0, 0, 0));
+    number("mode", *(unsigned short *)(answer + 28));
+    number("size", *(unsigned *)(answer + 40));
+    number("blocks", *(unsigned *)(answer + 48));
+}
+
+static void processes(void) {
+    sword own = call3(CALL_GETPID, 0, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        pause_for(100);
+        leave(0);
+    }
+    listed(own, pid);
+    char path[32];
+    word used = 0;
+    for (const char *head = "/proc/"; *head; head++) path[used++] = *head;
+    char digits[24];
+    int count = 0;
+    word left = (word)pid;
+    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
+    while (count) path[used++] = digits[--count];
+    path[used] = 0;
+    described(path, 0);
+    described("/proc/self", 0x100);
+    described("/proc/self/cmdline", 0);
+    reap(pid);
+    listed(own, pid);
+}
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -609,6 +670,7 @@ int start(word *stack) {
     else if (same(scene, "fed")) fed();
     else if (same(scene, "devices")) devices();
     else if (same(scene, "arguments")) arguments(count, words);
+    else if (same(scene, "processes")) processes();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
