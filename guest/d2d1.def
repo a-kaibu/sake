@@ -2,6 +2,7 @@ LIBRARY d2d1.dll
 EXPORTS
 D2D1ConvertColorSpace@16
 D2D1CreateDevice@12
+D2D1CreateDeviceContext@12
 D2D1CreateFactory@16
 D2D1InvertMatrix@4
 D2D1IsMatrixInvertible@4
