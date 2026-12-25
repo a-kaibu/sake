@@ -257,7 +257,15 @@ impl Element {
 ///
 /// 篩型で絞らない: 並びはどれでも (比べるだけ)
 fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
-    let filled = inputs.iter().all(|input| input.system != 0 || elements.iter().any(|element| element.means(&input.name, input.index)));
+    let mut filled = true;
+    for input in inputs {
+        match source(input.system) {
+            Source::Vertex => filled &= elements.iter().any(|element| element.means(&input.name, input.index)),
+            Source::Counter => {}
+            Source::Position => return Err(BAD),
+            Source::Unmeasured => return Err(Refused::Unmeasured(D3d11Case::LayoutElements)),
+        }
+    }
     if !elements.iter().all(Element::sound) || !filled {
         return Err(BAD);
     }
@@ -272,6 +280,33 @@ fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
         }
     }
     Ok(())
+}
+
+/// 頂点シェーダの入力の値の出どころ。
+enum Source {
+    /// 頂点バッファ (要素が要る)。
+    Vertex,
+    /// 装置が数える番号 (SV_VertexID・SV_PrimitiveID・SV_InstanceID)。
+    Counter,
+    /// SV_Position。画素の段の署名にだけ出て、Windows は並びを作らない (guest/d3d11shader.golden の signature-pixel)。
+    Position,
+    /// ほかのシステムの値。
+    Unmeasured,
+}
+
+/// 入力の並びのシステムの値の番号 `system` (D3D_NAME) の出どころ。
+///
+/// # 契約
+/// - 後: 0 は頂点バッファ、6・7・8 は装置の番号、1 は SV_Position、他は測っていない値 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
+const fn source(system: u32) -> Source {
+    match system {
+        0 => Source::Vertex,
+        6..=8 => Source::Counter,
+        1 => Source::Position,
+        _ => Source::Unmeasured,
+    }
 }
 
 /// ゲストの要素の並びを読む。

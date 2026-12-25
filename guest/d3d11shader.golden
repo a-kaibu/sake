@@ -34,7 +34,7 @@ layout.signature hr=0x00000000 count=0x00000001
 layout.signature hr=0x80070057 out=0x00000000
  part.hr=0x00000000
  part.size=0x00000098
-layout.signature-pixel hr=0x00000000 count=0x00000001
+layout.signature-pixel hr=0x80070057 out=0x00000000
 layout.signature-pixel hr=0x80070057 out=0x00000000
 layout.damaged hr=0x80070057 out=0x00000000
 layout.lowercase hr=0x00000000 count=0x00000001
