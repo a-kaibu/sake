@@ -194,6 +194,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: ./.github/actions/apt
+      - name: wasm-opt
+        uses: ./.github/actions/apt
+        with:
+          has: wasm-opt
+          packages: binaryen
       - uses: ./.github/actions/tools
       - name: 配る wasm
         run: sake-ci ship
