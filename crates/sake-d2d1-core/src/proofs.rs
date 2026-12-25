@@ -7,6 +7,7 @@ use super::surface::{Asked, judge};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form;
 use sake_vector::real::Real;
+use crate::interfaces::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, OWNER_MEASURED, UNKNOWN, Wanted, answered, wanted};
 
 /// 全ての記述・形式・結び付け: 面へ直に描く描画先は、面の形式で、描く先にできる面にだけ作れる。
 #[kani::proof]
@@ -95,5 +96,48 @@ fn d2d_wic_bitmaps() {
         assert!(format == 0 || format == made.code);
         assert!(alpha == 0 || alpha == made.alpha);
         assert!(made.alpha >= 1 && made.alpha <= 3);
+    }
+}
+
+/// 種類ごとの照会: IUnknown と自分のインターフェイスは作ったときのポインタ、ID2D1Multithread は工場だけが別のポインタで答え、答えに拒みと
+/// 答えの両方があることは無い。測った IID は必ず決まった答えを持つ。
+#[kani::proof]
+#[kani::unwind(31)]
+fn d2d_interfaces() {
+    let at: usize = kani::any();
+    kani::assume(at < MEASURED.len());
+    let iid = MEASURED[at];
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
+        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::Context);
+        let own = iid == UNKNOWN || answered(class).contains(&iid);
+        let expected = if own {
+            Wanted::Face(Face::Main)
+        } else if iid == MULTITHREAD && class == Class::Factory {
+            Wanted::Face(Face::Multithread)
+        } else if target && iid == CONTEXT {
+            Wanted::Face(Face::Context)
+        } else if target && iid == INTEROP {
+            Wanted::Face(Face::Interop)
+        } else {
+            Wanted::Refused
+        };
+        assert!(wanted(class, iid.to_le_bytes()) == Ok(expected));
+    }
+}
+
+/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、文脈でない描画先は ID2D1DeviceContext1 に文脈のポインタで答え、他は拒む。工場では測っていない。
+#[kani::proof]
+#[kani::unwind(27)]
+fn d2d_device_interfaces() {
+    let at: usize = kani::any();
+    kani::assume(at < OWNER_MEASURED.len());
+    let iid = OWNER_MEASURED[at].to_le_bytes();
+    let expected = |own: bool| if own { Wanted::Face(Face::Main) } else { Wanted::Refused };
+    assert!(wanted(Class::Device, iid) == Ok(expected(at < 2)));
+    assert!(wanted(Class::Context, iid) == Ok(expected(at == 2)));
+    assert!(wanted(Class::Factory, iid).is_err());
+    for class in [Class::WindowTarget, Class::BitmapTarget] {
+        let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
+        assert!(wanted(class, iid) == Ok(expected));
     }
 }

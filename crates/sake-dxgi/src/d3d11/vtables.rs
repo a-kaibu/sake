@@ -10,11 +10,11 @@ use super::context::{annotation_begin, annotation_end, annotation_mark, annotati
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture3d};
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
-use super::formats::{check_format_support, check_multisample_quality_levels};
-use super::query::{create_predicate, create_query, get_data_size, query_desc};
+use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
+use super::query::{create_predicate, create_query, create_query1, get_data_size, query_desc, query_desc1};
 use super::resource::{get_eviction_priority, resource_desc, resource_type, set_eviction_priority};
 use super::shader::{create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
-use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_sampler_state, depth_desc, raster_desc, raster_desc1, sampler_desc};
+use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_rasterizer_state2, create_sampler_state, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
 use super::view::{create_depth_stencil_view, create_render_target_view, create_shader_resource_view, create_unordered_access_view, get_resource, view_desc};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
@@ -90,15 +90,15 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", get_immediate_context)),
         Slot::Missing("ID3D11Device3::CreateDeferredContext2"),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),
-        Slot::Missing("ID3D11Device3::CheckMultisampleQualityLevels1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", check_multisample_quality_levels1)),
         Slot::Missing("ID3D11Device3::CreateTexture2D1"),
         Slot::Missing("ID3D11Device3::CreateTexture3D1"),
-        Slot::Missing("ID3D11Device3::CreateRasterizerState2"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", create_rasterizer_state2)),
         Slot::Missing("ID3D11Device3::CreateShaderResourceView1"),
         Slot::Missing("ID3D11Device3::CreateUnorderedAccessView1"),
         Slot::Missing("ID3D11Device3::CreateRenderTargetView1"),
-        Slot::Missing("ID3D11Device3::CreateQuery1"),
-        Slot::Missing("ID3D11Device3::GetImmediateContext3"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
         Slot::Missing("ID3D11Device3::CreateDeferredContext3"),
         Slot::Missing("ID3D11Device3::WriteToSubresource"),
         Slot::Missing("ID3D11Device3::ReadFromSubresource"),
@@ -266,7 +266,7 @@ pub static ID3D11BLENDSTATE1: Interface = Interface {
     ],
 };
 
-/// ID3D11RasterizerState1。
+/// ID3D11RasterizerState1。版 2 の面ができる前の保存が指す表。
 pub static ID3D11RASTERIZERSTATE1: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
     name: "ID3D11RasterizerState1",
@@ -280,6 +280,24 @@ pub static ID3D11RASTERIZERSTATE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11RasterizerState1::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetDesc", raster_desc)),
         Slot::Api(api!(D3d11, "ID3D11RasterizerState1::GetDesc1", raster_desc1)),
+    ],
+};
+
+/// ID3D11RasterizerState2。
+pub static ID3D11RASTERIZERSTATE2: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11RasterizerState2",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc", raster_desc)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc1", raster_desc1)),
+        Slot::Api(api!(D3d11, "ID3D11RasterizerState2::GetDesc2", raster_desc2)),
     ],
 };
 
@@ -329,6 +347,24 @@ pub static ID3D11QUERY: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Query::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11Query::GetDataSize", get_data_size)),
         Slot::Api(api!(D3d11, "ID3D11Query::GetDesc", query_desc)),
+    ],
+};
+
+/// ID3D11Query1。
+pub static ID3D11QUERY1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11Query1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11Query1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDataSize", get_data_size)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc", query_desc)),
+        Slot::Api(api!(D3d11, "ID3D11Query1::GetDesc1", query_desc1)),
     ],
 };
 
@@ -414,7 +450,7 @@ pub static ID3D10BUFFER: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 21] = [
+pub static INTERFACES: [&Interface; 23] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -427,9 +463,11 @@ pub static INTERFACES: [&Interface; 21] = [
     &ID3D11UNORDEREDACCESSVIEW,
     &ID3D11BLENDSTATE1,
     &ID3D11RASTERIZERSTATE1,
+    &ID3D11RASTERIZERSTATE2,
     &ID3D11DEPTHSTENCILSTATE,
     &ID3D11SAMPLERSTATE,
     &ID3D11QUERY,
+    &ID3D11QUERY1,
     &ID3D11INPUTLAYOUT,
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,

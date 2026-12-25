@@ -119,10 +119,11 @@ impl Kind {
             Kind::State(state) => match state.class {
                 Class::Blend => &vtables::ID3D11BLENDSTATE1,
                 Class::Depth => &vtables::ID3D11DEPTHSTENCILSTATE,
-                Class::Raster => &vtables::ID3D11RASTERIZERSTATE1,
+                Class::Raster => &vtables::ID3D11RASTERIZERSTATE2,
                 Class::Sampler => &vtables::ID3D11SAMPLERSTATE,
             },
-            Kind::Query(_) => &vtables::ID3D11QUERY,
+            Kind::Query(query) if query.predicate() => &vtables::ID3D11QUERY,
+            Kind::Query(_) => &vtables::ID3D11QUERY1,
             // どの段のシェーダも、表は ID3D11DeviceChild の並び。
             Kind::Shader(Shader { stage: Stage::Vertex, .. }) => &vtables::ID3D11VERTEXSHADER,
             Kind::Shader(_) => &vtables::ID3D11PIXELSHADER,
