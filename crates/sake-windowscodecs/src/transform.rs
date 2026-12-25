@@ -140,7 +140,7 @@ impl Turner {
 /// - 後: WIC の物の表に無ければ真 @test(sake::guests wicguest::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
+pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
     under != 0 && ctx.dll().objects.kind_ref(under).is_none()
 }
 

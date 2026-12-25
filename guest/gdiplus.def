@@ -24,6 +24,10 @@ GdipCreateBitmapFromGraphics@16
 GdipCreateBitmapFromScan0@24
 GdipCreateBitmapFromStream@8
 GdipCreateBitmapFromStreamICM@8
+    GdipLoadImageFromFile@8
+    GdipLoadImageFromFileICM@8
+    GdipCreateBitmapFromFile@8
+    GdipCreateBitmapFromFileICM@8
 GdipCreateCustomLineCap@20
 GdipCreateFont@20
 GdipCreateFontFamilyFromName@12

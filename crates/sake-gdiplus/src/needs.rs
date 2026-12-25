@@ -5,6 +5,7 @@ use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::HostPath;
+use sake::svc::files::FileKey;
 use sake::win::Reply;
 use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
@@ -227,4 +228,46 @@ pub(super) fn count_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, st
     let (win, env) = ctx.whole();
     let mut ole32 = Ctx::new(win, env, at);
     if keep { flow::retain(&mut ole32, api, stream) } else { flow::release(&mut ole32, api, stream) }.map(|_| ())
+}
+
+/// 番地 `name` の UTF-16 の名前の指す道筋。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
+/// - 後: 道筋か、ゲストへ返すエラーか、読めない名前の access violation の答え @test(sake::guests gdipfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Named, End>)]
+pub(super) fn named_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name: u32) -> Result<Named, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Wide)
+}
+
+/// 全体を読んだ要求を終え、ファイル `file` は開いておく。
+///
+/// # 契約
+/// - 後: 要求が一つ減る。表に無ければ何もしない @test(sake::guests gdipfile::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, FileKey))]
+pub(super) fn keep_file(ctx: &mut Ctx<'_, '_, Gdiplus>, file: FileKey) {
+    let (_, core, env) = ctx.parts();
+    core.files.end(file, 0, None, env.host);
+}
+
+/// 全体を読んだファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: 表から外してホストで閉じる。表に無ければ何もしない @test(sake::guests gdipfile::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, FileKey))]
+pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Gdiplus>, file: FileKey) {
+    let (_, core, env) = ctx.parts();
+    core.files.finish_reading(file, 0, env.host);
 }

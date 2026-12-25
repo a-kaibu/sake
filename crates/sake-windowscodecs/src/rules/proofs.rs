@@ -127,14 +127,15 @@ fn wic_cache_options() {
 #[kani::unwind(5)]
 fn wic_ranges_are_cut() {
     let (start, count, length): (u32, u32, u32) = kani::any();
-    let end = u64::from(start) + u64::from(count);
+    let (first, wide) = (i64::from(start.cast_signed()), i64::from(count.cast_signed()));
+    let end = first + wide;
     match cut(start, count, length) {
         Ok((at, kept)) => {
-            assert!(at == start && kept > 0 && kept <= count);
-            assert_eq!(u64::from(at) + u64::from(kept), end.min(u64::from(length)));
+            assert!(i64::from(at) == first.max(0) && kept > 0 && i64::from(kept) <= wide);
+            assert_eq!(i64::from(at) + i64::from(kept), end.min(i64::from(length)));
         }
         Err(refused) => {
-            assert!(count == 0 || start >= length || end > 0x7FFF_FFFF);
+            assert!(wide <= 0 || end <= 0 || first.max(0) >= i64::from(length) || end > 0x7FFF_FFFF);
             assert!(refused == Refusal::InvalidArgument || refused == Refusal::ValueOverflow);
         }
     }

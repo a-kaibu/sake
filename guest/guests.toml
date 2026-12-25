@@ -593,6 +593,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipfile"
+about = "ファイルから絵を読む関数の、状態・最後のエラー・開いている間の共有の条件・読んだ絵の値を測るゲスト (`guest/gdipfile.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -4515,6 +4522,11 @@ golden = true
 [[guest]]
 name = "d3d8full"
 about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8target"
+about = "描く先にしたテクスチャへ描いて貼る Direct3D 8 のゲスト (`guest/d3d8target.c`)。"
 golden = true
 
 [[guest]]
@@ -9315,6 +9327,12 @@ codepage = 1252
 [[guest]]
 name = "wicguest"
 about = "ゲストの作った源 (IWICBitmapSource) の上の切り抜きと向きの変換の、源への要求の順と答えのゲスト (`guest/wicguest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestbmp"
+about = "ゲストの作った源からのビットマップの測定: 呼ぶ順、失敗の答え、聞くたびに変わる形式と大きさ、矩形の切り方を書くゲスト (`guest/wicguestbmp.c`)。"
 golden = true
 codepage = 1252
 
