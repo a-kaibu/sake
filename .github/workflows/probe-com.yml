@@ -1,0 +1,45 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: crtctypel
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crtctypel.exe
+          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
+          B64
+          set +e
+          timeout 60 ./crtctypel.exe < /dev/null > crtctypel.txt
+          echo "exit=$?"
+          sha256sum crtctypel.txt
+          echo BEGIN-crtctypel
+          gzip -9c crtctypel.txt | base64 -w 4000
+          echo END-crtctypel
