@@ -413,6 +413,11 @@ impl Dxgi {
         let id = self.id(api, this)?;
         self.view_of(id).filter(|view| view.role == role).map(|view| (id, view)).ok_or(unsupported(api, D3d11Case::NotView))
     }
+
+    /// 面 `this` の、どの種類でもよい見え方。
+    pub(super) fn any_view(&self, api: &'static str, this: u32) -> Result<&View, End> {
+        self.view_of(self.id(api, this)?).ok_or(unsupported(api, D3d11Case::NotView))
+    }
 }
 
 /// 見え方を作る。
