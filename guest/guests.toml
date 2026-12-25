@@ -9019,3 +9019,8 @@ golden = true
 name = "dxgitags"
 about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`guest/dxgitags.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d8full"
+about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
