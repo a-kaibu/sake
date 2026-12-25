@@ -282,7 +282,7 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
         }
     })?;
     let thread = ctx.thread();
-    if let Some(context) = ctx.dll_mut().current_state(thread) {
+    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
         context.groups.current.raster.advance([right, up]);
     }
     done

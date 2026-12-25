@@ -202,6 +202,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   下位の 4 ビットは見ないが、上位の語のある番号 (0x1F060) は何もしない。
 - 止まっているウィンドウと、マウスを捕まえたウィンドウのある間 (他のウィンドウでも) は何も送らない。
 
+## 持ち続ける DC と後から変わる子 (guest/dcclip.golden、CI の Windows、2026-12-25)
+
+WS_CLIPCHILDREN の親の DC を子を作る前に GetDC して持ち続けても、子を見せる・動かす・隠す・壊す度に、その時に新しく得た DC と同じ
+答え (GetClipBox と PtVisible) になる。CS_OWNDC のクラスでも、そうでないクラスでも同じ。DC の描ける範囲は作った時のものではなく、
+描く時の子の場所で決まる。SkiFree 16bit は、この DC で描く滑走の絵が成績の小窓を避けることに頼る。
+
 ## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
 
 - Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。

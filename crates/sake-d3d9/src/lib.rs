@@ -3,6 +3,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod counts;
 pub mod d3d8;
 pub mod d3d9;
 mod sized;

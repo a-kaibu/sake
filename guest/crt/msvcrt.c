@@ -43,6 +43,7 @@ int _fltused = 0;
 #include "msvcrt/mbctype.c"
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"
+#include "msvcrt/collate.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

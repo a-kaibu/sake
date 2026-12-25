@@ -23,6 +23,7 @@ pub mod pixel;
 pub mod query;
 pub mod raster;
 pub mod shape;
+pub mod shared;
 pub mod shine;
 pub mod stack;
 pub mod state;

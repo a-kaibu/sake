@@ -5,20 +5,10 @@
 use sake_save::Save;
 
 use super::state::{Key, State, Values, Words};
+use crate::common::Scope;
 
 /// 頂点シェーダーの浮動小数点の定数の数 (画素シェーダーはこれより少ない)。
 const FLOATS: u32 = 256;
-
-/// ブロックの覆う状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Scope {
-    /// D3DSTATEBLOCKTYPE の種類。
-    #[save(1)]
-    Kind(#[save(1)] u32),
-    /// 記録で触った状態。
-    #[save(2)]
-    Recorded,
-}
 
 /// IDirect3DStateBlock9 の状態。
 #[derive(Debug, Save)]

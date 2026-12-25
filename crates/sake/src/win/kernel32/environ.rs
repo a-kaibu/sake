@@ -20,7 +20,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
-pub(super) mod expand;
+pub(in crate::win) mod expand;
 mod store;
 pub(super) mod wide;
 

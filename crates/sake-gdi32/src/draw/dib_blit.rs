@@ -96,7 +96,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
     }
-    let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let job = ScaledBlit { api: API, target: &target, area, pat: &pat, pixels: &pixels, source: source.layout.depth(), sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(success))
 }

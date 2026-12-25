@@ -13,6 +13,8 @@ use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, Mat
 use crate::number::narrow;
 use crate::pixel::{Amount, StoreValue, TransferValue};
 use crate::shape::Batch;
+use crate::shared::Shared;
+use crate::texture::Target;
 use crate::texture::coords::GenChange;
 use crate::state::{Area, Current};
 
@@ -198,6 +200,10 @@ pub enum Command {
     ReadBuffer(u32),
     /// glPixelZoom。
     PixelZoom([f32; 2]),
+    /// glBindTexture (種類、名前)。
+    BindTexture(u32, u32),
+    /// glTexParameter (種類、名前、値)。
+    TexParameter(u32, u32, Given),
     /// glTexEnv (先、名前、値)。
     TexEnv(u32, u32, Given),
     /// glTexGen (座標、名前、値)。
@@ -283,10 +289,10 @@ impl Context {
     /// 呼び出し `command` を行う。誤りは記録する。
     ///
     /// # 契約
-    /// - 後: [`Context::apply`] の通り。誤りなら状態は変えず、最初の誤りだけを覚える @test(unknown_words_change_nothing)
-    /// - 変える: self
-    pub fn run(&mut self, command: &Command) {
-        if let Err(error) = self.apply(command) {
+    /// - 後: [`Context::apply`] の通り。最初の誤りだけを覚える @test(unknown_words_change_nothing)
+    /// - 変える: self, shared
+    pub fn run(&mut self, shared: &mut Shared, command: &Command) {
+        if let Err(error) = self.apply(shared, command) {
             self.record(error);
         }
     }
@@ -296,9 +302,9 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間で呼べないものは [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、範囲の外は [`GlError::InvalidValue`]、積み場の端は [`GlError::StackOverflow`] と [`GlError::StackUnderflow`]
     /// - 後: 呼び出しの変える状態だけが変わる @test(values_are_held_to_their_ranges) @test(vector_names_need_a_vector)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
-    pub fn apply(&mut self, command: &Command) -> Result<(), GlError> {
+    /// - 変える: self, shared
+    /// - 失敗: 変えうる self, shared — [`Context::pop_attributes`] だけが変え、他の呼び出しは何も変えない @test(unknown_words_change_nothing) @test(sake-gl texture::tests::popped_attributes_bind_again)
+    pub fn apply(&mut self, shared: &mut Shared, command: &Command) -> Result<(), GlError> {
         if self.drawing.is_some() && !command.inside() {
             return Err(GlError::InvalidOperation);
         }
@@ -391,12 +397,7 @@ impl Context {
             Command::Index(index) => groups.current.index = index,
             Command::Edge(edge) => groups.current.edge = edge,
             Command::Light(light, name, value) => self.set_light(light, name, value)?,
-            Command::LightModel(name, value) => match name {
-                LOCAL_VIEWER => groups.lighting.local_viewer = value.first() != 0.0,
-                TWO_SIDE => groups.lighting.two_sided = value.first() != 0.0,
-                SCENE_AMBIENT => groups.lighting.scene = Glow::new(value.many()?),
-                _ => return Err(GlError::InvalidEnum),
-            },
+            Command::LightModel(name, value) => self.set_scene(name, value)?,
             Command::Material(face, name, value) => self.set_material(face, name, value)?,
             Command::ColorMaterial(face, color) => {
                 groups.lighting.tracking = (known(Face::new(face))?, known(Tracked::new(color))?);
@@ -411,7 +412,9 @@ impl Context {
             Command::ReadBuffer(side) => groups.read = self.format.read(known(Side::new(side))?)?,
             Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
-            Command::PopAttrib => self.pop_attributes()?,
+            Command::PopAttrib => self.pop_attributes(shared)?,
+            Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
+            Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
             Command::TexEnv(target, name, value) => groups.env.set(target, name, value)?,
             Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(axis, name, value)?),
         }
@@ -478,6 +481,24 @@ impl Context {
         let seen = self.matrices.modelview.inverse_transposed().apply(equation);
         if let Some(slot) = self.groups.planes.get_mut(index) {
             *slot = seen;
+        }
+        Ok(())
+    }
+
+    /// 光の全体の値を変える (glLightModel)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない名前と、一つの数で渡した環境光は [`GlError::InvalidEnum`]
+    /// - 後: その値だけが変わる @test(vector_names_need_a_vector)
+    /// - 失敗: 何も変えない @test(unknown_words_change_nothing)
+    #[flux_rs::spec(fn(&mut Self, u32, Given) -> Result<(), GlError>)]
+    fn set_scene(&mut self, name: u32, value: Given) -> Result<(), GlError> {
+        let lighting = &mut self.groups.lighting;
+        match name {
+            LOCAL_VIEWER => lighting.local_viewer = value.first() != 0.0,
+            TWO_SIDE => lighting.two_sided = value.first() != 0.0,
+            SCENE_AMBIENT => lighting.scene = Glow::new(value.many()?),
+            _ => return Err(GlError::InvalidEnum),
         }
         Ok(())
     }
@@ -558,6 +579,7 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use crate::component::Component;
+    use crate::shared::Shared;
     use crate::light::Glow;
     use super::layout::Shape;
     use super::{Command, Given};
@@ -592,9 +614,9 @@ mod tests {
         let all = enums.map(|command| (command, GlError::InvalidEnum)).into_iter().chain(values.map(|command| (command, GlError::InvalidValue))).chain(others);
         for (command, error) in all {
             let mut now = context();
-            assert_eq!(now.apply(&command), Err(error), "{command:?}");
+            assert_eq!(now.apply(&mut Shared::default(), &command), Err(error), "{command:?}");
             assert_eq!(now, context(), "{command:?}");
-            now.run(&command);
+            now.run(&mut Shared::default(), &command);
             assert_eq!(now.ask_error(), Some(error));
         }
     }
@@ -607,7 +629,8 @@ mod tests {
         assert_eq!(shapes(Shape::of_scene, 0xb51..=0xb54), [Shape::One, Shape::One, Shape::Color, Shape::Unknown]);
         assert_eq!(shapes(Shape::of_env, 0x21ff..=0x2202), [Shape::Unknown, Shape::One, Shape::Color, Shape::Unknown]);
         assert_eq!(shapes(Shape::of_gen, 0x24ff..=0x2503), [Shape::Unknown, Shape::One, Shape::Four, Shape::Four, Shape::Unknown]);
-        assert_eq!([Shape::Color, Shape::One].map(|shape| shape.number(i32::MAX)), [i32::MAX.color(), 2_147_483_648.0]);
+        assert_eq!([0x1004, 0x2800, 0x2801, 0x2802, 0x2803, 0x8066, 0x8067].map(Shape::of_texture), [Shape::Color, Shape::One, Shape::One, Shape::One, Shape::One, Shape::Part, Shape::Unknown]);
+        assert_eq!([Shape::Part, Shape::One].map(|shape| shape.number(i32::MAX)), [i32::MAX.color(), 2_147_483_648.0]);
         assert_eq!(shapes(Shape::of_fog, 0xb61..=0xb67), [&[Shape::One; 5][..], &[Shape::Color, Shape::Unknown]].concat());
     }
 
@@ -615,22 +638,22 @@ mod tests {
     fn vector_names_need_a_vector() {
         let mut now = context();
         for name in 0x1200..=0x1204 {
-            assert_eq!(now.apply(&Command::Light(0x4001, name, Given::One(1.0))), Err(GlError::InvalidEnum));
-            now.apply(&Command::Light(0x4001, name, Given::Many([0.0, 0.0, 2.0, 1.0]))).unwrap();
+            assert_eq!(now.apply(&mut Shared::default(), &Command::Light(0x4001, name, Given::One(1.0))), Err(GlError::InvalidEnum));
+            now.apply(&mut Shared::default(), &Command::Light(0x4001, name, Given::Many([0.0, 0.0, 2.0, 1.0]))).unwrap();
         }
-        now.apply(&Command::Light(0x4001, 0x1206, Given::Many([45.0, 9.0, 9.0, 9.0]))).unwrap();
+        now.apply(&mut Shared::default(), &Command::Light(0x4001, 0x1206, Given::Many([45.0, 9.0, 9.0, 9.0]))).unwrap();
         let light = now.groups.lighting.lights[1];
         assert_eq!((light.ambient, light.diffuse, light.specular, light.position), (Glow::new([0.0, 0.0, 2.0, 1.0]), Glow::new([0.0, 0.0, 2.0, 1.0]), Glow::new([0.0, 0.0, 2.0, 1.0]), [0.0, 0.0, 2.0, 1.0]));
         assert_eq!((light.direction, light.cutoff), ([0.0, 0.0, 2.0], 45.0));
         for name in [0x1200, 0x1602, 0x1603] {
-            assert_eq!(now.apply(&Command::Material(0x405, name, Given::One(1.0))), Err(GlError::InvalidEnum));
-            now.apply(&Command::Material(0x405, name, Given::Many([4.0, 3.0, 2.0, 1.0]))).unwrap();
+            assert_eq!(now.apply(&mut Shared::default(), &Command::Material(0x405, name, Given::One(1.0))), Err(GlError::InvalidEnum));
+            now.apply(&mut Shared::default(), &Command::Material(0x405, name, Given::Many([4.0, 3.0, 2.0, 1.0]))).unwrap();
         }
         let [front, back] = now.groups.lighting.materials;
         assert_eq!(front, context().groups.lighting.materials[0]);
         assert_eq!((back.ambient, back.diffuse, back.indexes), ([4.0, 3.0, 2.0, 1.0], [4.0, 3.0, 2.0, 1.0], [4.0, 3.0, 2.0]));
-        assert_eq!([Command::Fog(0xb66, Given::One(1.0)), Command::LightModel(0xb53, Given::One(1.0))].map(|command| now.apply(&command)), [Err(GlError::InvalidEnum); 2]);
-        now.apply(&Command::LightModel(0xb52, Given::One(1.0))).unwrap();
+        assert_eq!([Command::Fog(0xb66, Given::One(1.0)), Command::LightModel(0xb53, Given::One(1.0))].map(|command| now.apply(&mut Shared::default(), &command)), [Err(GlError::InvalidEnum); 2]);
+        now.apply(&mut Shared::default(), &Command::LightModel(0xb52, Given::One(1.0))).unwrap();
         assert!(now.groups.lighting.two_sided && !now.groups.lighting.local_viewer);
     }
 
@@ -642,7 +665,7 @@ mod tests {
             Command::StencilFunc(0x203, 300, 0x1ff), Command::StencilMask(0x10f), Command::AlphaFunc(0x204, 7.0), Command::LineStipple(0, 0xAAAA), Command::LineWidth(0.25), Command::Viewport([-5, 6, 20000, 7]),
             Command::PolygonMode(0x405, 0x1b01), Command::Scale([2.0, 1.0, 1.0]),
         ] {
-            now.apply(&command).unwrap();
+            now.apply(&mut Shared::default(), &command).unwrap();
         }
         let groups = &now.groups;
         assert_eq!((groups.color.clear, groups.clear_accum), ([1.0, 0.0, 0.5, 1.0], [1.0, -1.0, 0.5, 0.0]));
@@ -652,20 +675,20 @@ mod tests {
         assert_eq!((groups.viewport.area.x, groups.viewport.area.width, groups.viewport.area.height), (-5, 16384, 7));
         assert_eq!(groups.polygon.modes, [PolygonMode::Fill, PolygonMode::Line]);
         assert_eq!(now.matrices.modelview.top(), Matrix::IDENTITY.scaled(2.0, 1.0, 1.0));
-        now.apply(&Command::LineStipple(999, 1)).unwrap();
+        now.apply(&mut Shared::default(), &Command::LineStipple(999, 1)).unwrap();
         assert_eq!(now.groups.line.factor, 255);
     }
 
     #[test]
     fn only_vertex_values_change_between_begin_and_end() {
         let mut now = context();
-        now.apply(&Command::Begin(9)).unwrap();
+        now.apply(&mut Shared::default(), &Command::Begin(9)).unwrap();
         assert_eq!(now.drawing, Some(Primitive::Polygon));
         for command in [Command::Begin(0), Command::PushMatrix, Command::PushAttrib(0), Command::Light(0x4000, 0x1205, Given::One(1.0))] {
-            assert_eq!(now.apply(&command), Err(GlError::InvalidOperation));
+            assert_eq!(now.apply(&mut Shared::default(), &command), Err(GlError::InvalidOperation));
         }
         for command in [Command::Flush, Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0))] {
-            now.apply(&command).unwrap();
+            now.apply(&mut Shared::default(), &command).unwrap();
         }
         now.end().unwrap();
         assert_eq!((now.drawing, now.groups.current.index, now.groups.current.edge), (None, 4.0, 0));
@@ -674,13 +697,13 @@ mod tests {
     #[test]
     fn the_current_color_drives_the_material() {
         let mut now = context();
-        now.apply(&Command::ColorMaterial(0x404, 0x1202)).unwrap();
-        now.apply(&Command::Color([0.5, 0.25, 0.125, 1.0])).unwrap();
+        now.apply(&mut Shared::default(), &Command::ColorMaterial(0x404, 0x1202)).unwrap();
+        now.apply(&mut Shared::default(), &Command::Color([0.5, 0.25, 0.125, 1.0])).unwrap();
         assert_eq!(now.groups.lighting.materials, context().groups.lighting.materials);
-        now.apply(&Command::Enable(0xb57, true)).unwrap();
+        now.apply(&mut Shared::default(), &Command::Enable(0xb57, true)).unwrap();
         assert_eq!(now.groups.lighting.tracking.0, Face::Front);
         assert_eq!(now.groups.lighting.materials[0].specular, [0.5, 0.25, 0.125, 1.0]);
-        now.apply(&Command::Color([1.0; 4])).unwrap();
+        now.apply(&mut Shared::default(), &Command::Color([1.0; 4])).unwrap();
         assert_eq!(now.groups.lighting.materials.map(|material| material.specular), [[1.0; 4], [0.0, 0.0, 0.0, 1.0]]);
     }
 }
