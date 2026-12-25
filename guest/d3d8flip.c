@@ -356,6 +356,40 @@ static void edges(void) {
     }
 }
 
+/* 全画面の装置の並びの回り方。裏の面は 2 つ。 */
+static void covering(void) {
+    static const RECT part = {0, 0, 100, 100};
+    DWORD words[PRESENT8_WORDS];
+    void *backs[2];
+    DWORD got[2];
+    DWORD i, round;
+    d3d_fill(words, PRESENT8_WORDS, 0);
+    words[0] = 640;
+    words[1] = 480;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = 2;
+    words[5] = 2;
+    words[6] = (DWORD)window;
+    words[10] = 1;
+    line("covering", call1(DEVICE8_RESET, (DWORD)words));
+    for (i = 0; i < 2; i++) {
+        backs[i] = back_of(i);
+        fill(backs[i], 0xFF000010u + i * 0x20u);
+    }
+    for (round = 0; round < 4; round++) {
+        line(" present", present(NULL, NULL, NULL));
+        for (i = 0; i < 2; i++) {
+            got[i] = first_pixel(backs[i]);
+        }
+        d3d_words("  after", round, got, 2);
+    }
+    line(" rect", present(&part, NULL, NULL));
+    for (i = 0; i < 2; i++) {
+        SLOT(CALL0, backs[i], SURFACE8_RELEASE)(backs[i]);
+    }
+    line(" reset", reset(1, 3));
+}
+
 void entry(void) {
     DWORD count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -374,6 +408,7 @@ void entry(void) {
     clipped();
     fresh();
     edges();
+    covering();
     put("d3d8flip: end\r\n");
     ExitProcess(42);
 }
