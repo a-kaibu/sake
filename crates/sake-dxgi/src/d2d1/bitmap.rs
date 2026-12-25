@@ -273,7 +273,7 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     if let Some(fault) = fault {
         return Ok(Reply::Return(fault.code));
     }
-    let Some(drawn) = target(ctx.dll(), API, from.0)?.place.bitmap() else { return Ok(Reply::Return(RECREATE_TARGET)) };
+    let Some(drawn) = super::target::surface(ctx, API, from.0)? else { return Ok(Reply::Return(RECREATE_TARGET)) };
     let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
     copy(ctx, API, (this.0, point), &image, source)
 }

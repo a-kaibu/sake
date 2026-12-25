@@ -459,9 +459,8 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Target { place, queue, .. } = change(ctx, api, this)?;
-    let Some(bitmap) = place.bitmap() else { return Ok(()) };
-    let mut queue = core::mem::replace(queue, Queue::new());
+    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let mut queue = core::mem::replace(&mut change(ctx, api, this)?.queue, Queue::new());
     queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image);
     change(ctx, api, this)?.queue = queue;
     Ok(())
@@ -478,9 +477,10 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Place::Window { hwnd, bitmap, .. } = &target(ctx.dll(), api, this)?.place else { return Ok(()) };
-    let image = &super::bitmap::bitmap(ctx.dll(), api, *bitmap)?.image;
-    let client = super::needs::client_size(ctx, *hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
-    let (hwnd, pixels) = (*hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
+    let Place::Window { hwnd, .. } = target(ctx.dll(), api, this)?.place else { return Ok(()) };
+    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
+    let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
+    let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
     pixels.map_or(Ok(()), |pixels| super::needs::show_on_window(ctx, hwnd, pixels))
 }

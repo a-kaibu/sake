@@ -329,8 +329,8 @@ fn d2d_context_modes() {
 #[kani::unwind(1)]
 fn d2d_places() {
     let [kind, hwnd, bitmap]: [u32; 3] = kani::any();
-    let window = Place::Window { kind, hwnd, lost: kani::any(), bitmap };
-    assert!(window.bitmap() == Some(bitmap) && window.device_refs() == 5);
+    let window = core::mem::ManuallyDrop::new(Place::Window { kind, hwnd, lost: kani::any(), bitmap, inline: super::image::Image::empty() });
+    assert!(window.bitmap() == (bitmap != 0).then_some(bitmap) && window.device_refs() == 5);
     let child = Place::Bitmap(bitmap);
     assert!(child.bitmap() == Some(bitmap) && child.device_refs() == 3);
     assert!(Place::Context.bitmap().is_none() && Place::Context.device_refs() == 5);

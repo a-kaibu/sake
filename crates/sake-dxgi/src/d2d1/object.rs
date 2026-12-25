@@ -132,10 +132,10 @@ impl Thing {
     /// 属する装置の参照を幾つ持つか。
     ///
     /// # 契約
-    /// - 後: 描画先は [`Place::device_refs`]、他は 1 @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dunset::the_default_host_matches_windows)
-    const fn device_refs(&self) -> usize {
+    /// - 後: 描画先は持っている数、他は 1 @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    fn device_refs(&self) -> usize {
         match self {
-            Thing::Target(target) => target.place.device_refs(),
+            Thing::Target(target) => sake::guest::host_len(target.device_refs),
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => 1,
         }
     }
