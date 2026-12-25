@@ -1,0 +1,105 @@
+//! 同じ木と開いたものを分け合う、幾つかのプロセス。
+//!
+//! 他のモジュールの操作は、いつも今のプロセスとして働く。どのプロセスとして働くかは [`Files::switch`] で替える。
+
+use crate::store::Store;
+use crate::tree::NodeId;
+use crate::{Answer, Failure, Files, Identity};
+
+/// プロセスの番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Process(pub u32);
+
+impl Process {
+    /// `/proc` の中の名前。
+    pub(crate) fn name(self) -> Vec<u8> {
+        self.0.to_string().into_bytes()
+    }
+}
+
+/// プロセスごとに持ち、分け合わないもの (記述子は [`crate::table`] が持つ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Own {
+    /// 利用者とグループ。
+    pub(crate) identity: Identity,
+    /// 作るものから外す権限 (umask)。
+    pub(crate) mask: u16,
+    /// 今のディレクトリ。
+    pub(crate) current: NodeId,
+}
+
+/// 居ないプロセスを指している。
+const ABSENT: Failure = Failure::Broken("居ないプロセス");
+
+impl<S: Store> Files<S> {
+    /// 今のプロセスを写した、新しいプロセス `child` を作る (fork)。今のプロセスは替えない。
+    ///
+    /// # 契約
+    /// - 拒む: もう居る番号なら内部の食い違い @test(processes_share_what_was_open)
+    /// - 後: 子は同じ番号の記述子で同じ開いたものを分け合い、同じ所に居て、同じプログラムを動かす @test(processes_share_what_was_open)
+    pub fn fork(&mut self, child: Process) -> Answer<()> {
+        if self.lives(child) {
+            return Err(Failure::Broken("もう居るプロセス"));
+        }
+        self.tree.hold(self.own.current);
+        let descriptors = self.table.duplicate()?;
+        self.others.insert(child, (self.own, descriptors));
+        let program = self.program();
+        self.tree.run(child, program).map(|_| ())
+    }
+
+    /// この後の操作を、プロセス `process` のものにする。
+    ///
+    /// # 契約
+    /// - 拒む: 居ないか終わったプロセスなら内部の食い違いで、何も変えない @test(processes_share_what_was_open)
+    /// - 後: 今のプロセスは `process` @test(processes_share_what_was_open)
+    pub fn switch(&mut self, process: Process) -> Answer<()> {
+        let before = self.tree.process();
+        if process == before {
+            return Ok(());
+        }
+        let (own, descriptors) = self.others.remove(&process).ok_or(ABSENT)?;
+        let parked = (std::mem::replace(&mut self.own, own), self.table.replace(descriptors));
+        self.others.insert(before, parked);
+        self.tree.enter(process);
+        Ok(())
+    }
+
+    /// 今のプロセスを終え、使っていたものを全て放し、`next` を今のプロセスにする。`/proc` には、[`Files::forget`] まで残る。
+    ///
+    /// # 契約
+    /// - 拒む: `next` が今のプロセスか、居なければ内部の食い違い、閉じたファイルの内容を捨てられなければ `Refusal::Io`
+    /// - 後: 終わったプロセスの記述子は全て閉じていて、今のプロセスは `next` @test(processes_share_what_was_open)
+    pub fn exit(&mut self, next: Process) -> Answer<()> {
+        if !self.others.contains_key(&next) {
+            return Err(ABSENT);
+        }
+        for fd in self.open_between(0, i32::MAX) {
+            self.close(fd)?;
+        }
+        let ended = self.tree.process();
+        self.switch(next)?;
+        let (own, _) = self.others.remove(&ended).ok_or(ABSENT)?;
+        let freed = self.tree.release(own.current)?;
+        self.discard(freed)?;
+        let freed = self.tree.run(ended, None)?;
+        self.discard(freed)
+    }
+
+    /// 終わったプロセス `process` を `/proc` から除く。
+    ///
+    /// # 契約
+    /// - 拒む: 居るプロセスか、`/proc` に見せていなければ内部の食い違い @test(processes_share_what_was_open)
+    /// - 後: `/proc/<番号>` は無い @test(processes_share_what_was_open)
+    pub fn forget(&mut self, process: Process) -> Answer<()> {
+        if self.lives(process) {
+            return Err(Failure::Broken("終わっていないプロセス"));
+        }
+        self.tree.hide(&self.rules, process)
+    }
+
+    /// 居て、終わっていないプロセスか。
+    fn lives(&self, process: Process) -> bool {
+        process == self.tree.process() || self.others.contains_key(&process)
+    }
+}
