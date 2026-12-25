@@ -7,6 +7,7 @@
 //! - 画素は持たない。そのままの向きと切り抜きは源の CopyPixels そのもので、他の向きは [`plan`] の順に読む。
 
 pub mod convert;
+pub mod create;
 mod plan;
 
 use sake_image::{Format, Size, Turn};
@@ -164,6 +165,9 @@ pub enum Step {
     /// 形式の変換器の初期化か写し。
     #[save(9)]
     Convert(#[save(1)] convert::Step),
+    /// 源からビットマップを作る。
+    #[save(10)]
+    Create(#[save(1)] create::Step),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -247,6 +251,18 @@ fn size_in(contents: &[Vec<u8>]) -> Result<Size, Halt> {
     Ok(Size { width: word(width)?, height: word(height)? })
 }
 
+/// GetPixelFormat の答えの形式。
+///
+/// # 契約
+/// - 拒む: 渡した場所が無ければ `End`、知らない形式なら `UnmeasuredFormat` で止まる
+/// - 後: 源の書いた形式 @test(sake::guests wicguestconv::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: バイト列はどれでも (拒む)
+fn format_in(api: &'static str, contents: &[Vec<u8>]) -> Result<Format, Halt> {
+    let guid = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
+    Ok(format_of(*guid).ok_or(unsupported(api, WindowscodecsCase::UnmeasuredFormat))?)
+}
+
 /// HRESULT が失敗か。
 ///
 /// # 契約
@@ -326,8 +342,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return Ok(Reply::Return(result));
             }
-            let guid = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
-            let format = format_of(*guid).ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFormat))?;
+            let format = format_in(API, contents)?;
             if start.turn.swaps() && format.bits() >= 8 {
                 return queried(ctx, start.source, IID_BITMAP, Step::Bitmap(start, format));
             }
@@ -357,6 +372,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         }
         Step::Read(copying) => read_back(ctx, copying, result),
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
+        Step::Create(step) => create::returned(ctx, step, result, contents),
     }
 }
 

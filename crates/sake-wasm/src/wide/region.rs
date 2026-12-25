@@ -9,6 +9,8 @@
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
+use std::collections::BTreeSet;
+
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Step, Value};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
@@ -37,10 +39,16 @@ impl<M: Target> Shared<M> {
     /// # 契約
     /// - 後: ブロック `blocks` のどれかの命令の後で変わる欄の全てと、フラグを書くか @test(x64_runs_match_the_reference_at_every_budget)
     fn of(blocks: &[Block<M>]) -> Shared<M> {
-        let changed = M::Input::all().filter(|input| blocks.iter().any(|block| block.steps.iter().any(|step| changes(block, step).iter().any(|(other, _)| M::slot(*other) == M::slot(*input))))).collect();
+        let slots = changed_slots(blocks);
+        let changed = M::Input::all().filter(|input| slots.contains(&M::slot(*input))).collect();
         let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
         Shared { changed, flags }
     }
+}
+
+/// 命令の状態を一度ずつ調べ、変わる欄の番号を集める。
+fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
+    blocks.iter().flat_map(|block| block.steps.iter().flat_map(move |step| changes(block, step).into_iter().map(|(input, _)| M::slot(input)))).collect()
 }
 
 /// 先頭のアドレスの順に並んだブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
@@ -218,5 +226,47 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::I32Const(0));
         self.op(Instruction::LocalGet(local));
         self.op(Instruction::I64Store(at(offset, 3)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sake_cpu::exec::BlockLimit;
+    use sake_harness::wide::{CODE, Guest, case};
+    use sake_isa::Addr64;
+    use sake_meter::Off;
+    use sake_ssa::{Rounding, lift::Reach};
+    use crate::{compiler::Passes, wide::dispatch::Arch};
+
+    /// 欄ごとの直接の走査と同じ答えを、空の領域・複数のブロック・無作為な命令列でも得る。
+    #[test]
+    fn shared_slots_match_the_direct_state_scan() {
+        fn check<M: Arch>(blocks: &[Block<M>]) {
+            let changed: Vec<_> = M::Input::all().filter(|input| blocks.iter().any(|block| block.steps.iter().any(|step| super::super::changes(block, step).iter().any(|(other, _)| M::slot(*other) == M::slot(*input))))).collect();
+            let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
+            let actual = Shared::of(blocks);
+            assert_eq!(actual.changed, changed);
+            assert_eq!(actual.flags, flags);
+        }
+        fn cases<M: Arch>() where M::Cpu: Guest {
+            check::<M>(&[]);
+            for seed in 0..64u64 {
+                let blocks: Vec<_> = (0..3u64).map(|part| {
+                    let input = case::<M::Cpu>(seed.saturating_mul(3).saturating_add(part), 8, |ram, pc| {
+                        match M::reach(M::decode(ram, Addr64::new(pc)).ok()?) {
+                            Reach::Inside => Some(false),
+                            Reach::Last => Some(true),
+                            Reach::Before(_) => None,
+                        }
+                    });
+                    let raw = M::lift(&mut input.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX, Rounding::Exact);
+                    crate::tier::optimize(raw, Passes::default(), &mut Off).block
+                }).collect();
+                check(&blocks);
+            }
+        }
+        cases::<sake_ssa::x64::X64>();
+        cases::<sake_ssa::arm64::Arm64>();
     }
 }
