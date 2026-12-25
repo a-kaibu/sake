@@ -129,6 +129,8 @@ impl Sizes {
 pub struct Expanded {
     /// 答える文字の形の、0 で終わる中身。
     pub bytes: Vec<u8>,
+    /// 中身の長さ。
+    length: u32,
     /// 展開に要る入れ物の大きさ。
     needed: u32,
 }
@@ -144,8 +146,8 @@ impl Expanded {
             Unit::Byte => 1,
             Unit::Word => 0,
         };
-        let needed = u32::try_from(bytes.len()).ok()?.saturating_add(extra);
-        Some(Expanded { bytes, needed })
+        let length = u32::try_from(bytes.len()).ok()?;
+        Some(Expanded { bytes, length, needed: length.saturating_add(extra) })
     }
 }
 
@@ -203,7 +205,7 @@ pub fn delivery(unit: Unit, value: Stored, room: Option<u32>) -> Delivery {
     {
         stored.resize(full, 0);
     }
-    let Some(Expanded { bytes, needed }) = expanded else {
+    let Some(Expanded { bytes, length, needed }) = expanded else {
         let answer = if full <= room { Ok(()) } else { Err(MORE_DATA) };
         return Delivery { size: full, answer, fill: Some(Fill { under, stored, over: None }) };
     };
@@ -215,7 +217,7 @@ pub fn delivery(unit: Unit, value: Stored, room: Option<u32>) -> Delivery {
         };
         return Delivery { size: full.max(needed), answer: Err(MORE_DATA), fill: Some(Fill { under, stored, over: Some(empty) }) };
     }
-    let size = full.max(u32::try_from(bytes.len()).unwrap_or(u32::MAX));
+    let size = full.max(length);
     Delivery { size, answer: Ok(()), fill: Some(Fill { under, stored, over: Some(bytes) }) }
 }
 
