@@ -49,10 +49,10 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
 /// # 契約
 /// - 後: 名前が Microsoft.Windows.Common-Controls (大文字と小文字は問わない) の `<assemblyIdentity>` のどれかの版が 6. で始まれば版 6。名前だけがあって版 6 でなければ測っていない形 @test(manifests_name_the_common_controls)
 fn wanted(text: &str) -> CommonControls {
-    let mut named = text.split("assemblyIdentity").skip(1).filter_map(|rest| rest.split('>').next()).filter(|tag| attribute(tag, "name").is_some_and(|name| name.eq_ignore_ascii_case("Microsoft.Windows.Common-Controls"))).peekable();
-    let absent = named.peek().is_none();
-    let version6 = named.any(|tag| attribute(tag, "version").is_some_and(|version| version.starts_with("6.")));
-    CommonControls { version6, measured: absent || version6 }
+    let tags = text.split("assemblyIdentity").skip(1).filter_map(|rest| rest.split('>').next());
+    let named: Vec<_> = tags.filter(|tag| attribute(tag, "name").is_some_and(|name| name.eq_ignore_ascii_case("Microsoft.Windows.Common-Controls"))).collect();
+    let version6 = named.iter().any(|tag| attribute(tag, "version").is_some_and(|version| version.starts_with("6.")));
+    CommonControls { version6, measured: named.is_empty() || version6 }
 }
 
 /// 実行ファイルの manifest の求めるコモンコントロール。

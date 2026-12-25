@@ -540,7 +540,6 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
- "sake-image",
  "sake-isa",
  "sake-jit",
  "sake-mem",

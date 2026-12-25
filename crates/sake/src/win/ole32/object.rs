@@ -43,7 +43,7 @@ impl Method {
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn<D: DllState>(&mut Ctx<D>, u32, Method) -> Result<Result<u32, Reply>, End>)]
+#[flux_rs::spec(fn<D>(&mut Ctx<D>, u32, Method) -> Result<Result<u32, Reply>, End>)]
 pub fn target<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method) -> Result<Result<u32, Reply>, End> {
     match ctx.read_or_raise::<u32>(Va::new(object))? {
         Ok(table) => ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(method.offset()))),
@@ -60,7 +60,7 @@ pub fn target<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストの関数を呼ぶだけ)
-#[flux_rs::spec(fn<D: DllState>(&mut Ctx<D>, u32, Method, Vec<Arg>, Then) -> Result<Reply, End>)]
+#[flux_rs::spec(fn<D>(&mut Ctx<D>, u32, Method, Vec<Arg>, Then) -> Result<Reply, End>)]
 pub fn call<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method, rest: Vec<Arg>, then: Then) -> Result<Reply, End> {
     let target = match target(ctx, object, method)? {
         Ok(target) => target,

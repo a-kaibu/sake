@@ -275,7 +275,6 @@ dependencies = [
  "sake-font",
  "sake-gl",
  "sake-guestmem",
- "sake-image",
  "sake-isa",
  "sake-mem",
  "sake-meter",
