@@ -73,10 +73,13 @@ static void configured(const char *name) {
             if (many + first > 2) {
                 continue;
             }
-            for (i = 0; i < 8; i++) {
-                    feature = first;
+            for (i = 0; i < 11; i++) {
+                feature = first;
                 configs = i % 2 == 0 ? NULL : value;
-                sizes = i / 2 == 0 ? NULL : lengths[i / 2 - 1];
+                sizes = i / 2 == 0 ? NULL : lengths[(i / 2 - 1) % 3];
+                /* 8 は読めない設定、9 は読めない大きさ、10 は両方。 */
+                configs = i == 8 || i == 10 ? (void *)4 : configs;
+                sizes = i >= 9 ? (DWORD *)4 : sizes;
                 guarded(name, (many << 8) | (first << 4) | i, enables);
             }
         }
@@ -118,7 +121,7 @@ static void null_outs(void) {
         line("made", (DWORD)D3D12GetInterface(&CLASSES[i][0], &CLASSES[i][1], &object));
         wanted = &CLASSES[i][1];
         guarded("null.own", i, asks);
-        wanted = &IID_UNKNOWN;
+        wanted = (const GUID *)&IID_UNKNOWN;
         guarded("null.unknown", i, asks);
         wanted = &IID_NOBODY;
         guarded("null.nobody", i, asks);
@@ -131,7 +134,7 @@ static void null_outs(void) {
         object = readers[i];
         wanted = &READERS[i];
         guarded("null.reader.own", i, asks);
-        wanted = &IID_UNKNOWN;
+        wanted = (const GUID *)&IID_UNKNOWN;
         guarded("null.reader.unknown", i, asks);
         line("refs", release(object));
     }
