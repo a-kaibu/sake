@@ -2886,6 +2886,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 u32, 3 bool, 4? `sake_vector::image::Image`, 5? u32, },
   2 { 1 u32, },
   3 {},
+  4 { 1 u32, },
 >;
 `sake_dxgi::d2d1::target::Target` = {
   1 u32,

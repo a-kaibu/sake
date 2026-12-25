@@ -6659,6 +6659,11 @@ about = "DXGI の面から作る Direct2D のビットマップのゲスト (`gu
 golden = true
 
 [[guest]]
+name = "d2dswitch"
+about = "Direct2D の文脈の描く先の付け替えと、面に描いた画素のゲスト (`guest/d2dswitch.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
