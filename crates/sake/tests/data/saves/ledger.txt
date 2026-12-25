@@ -858,34 +858,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 u64,
   9 u32,
   10 u32,
-  11 { 1? { 1 `sake::win::kernel32::overlapped::Status`, 2 u32, }, },
+  11 { 1? { 1 `sake_kernel32_core::status::Status`, 2 u32, }, },
 };
 `sake::win::kernel32::overlapped::Quiet` = {
   1 bool,
   2 bool,
 };
-`sake::win::kernel32::overlapped::Status` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
-  8 {},
-  9 {},
-  10 {},
-  11 {},
-  12 {},
-  13 {},
-  14 {},
-  15 {},
-  16 {},
-  17 {},
-  18 {},
-  19 {},
-  20 {},
->;
 `sake::win::kernel32::park::Parked` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 bool,
@@ -916,7 +894,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::kernel32::pipe::Open` = {
   1 u32,
-  2 `sake::win::kernel32::pipe::link::Side`,
+  2 `sake_kernel32_core::pipe::link::Side`,
   3 u32,
   4 u32,
   5 u64,
@@ -932,7 +910,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 u32, 2 `sake::win::kernel32::pipe::Asked`, },
 >;
 `sake::win::kernel32::pipe::Pipe` = {
-  1 `sake::win::kernel32::pipe::link::Link`,
+  1 `sake_kernel32_core::pipe::link::Link`,
   2 { 1? list packed u8, },
   3 `sake::win::kernel32::pipe::Family`,
   4 array 2 packed u32,
@@ -945,7 +923,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u64,
   5 list { 1 u64, 2 `sake::win::kernel32::pipe::Asker`, },
-  6 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::pipe::link::Done`, },
+  6 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_kernel32_core::pipe::link::Done`, },
   7? `sake::win::kernel32::pipe::waits::Waiters`,
   8? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::ports::PortKey`, 3 `sake::win::kernel32::ports::Packet`, },
 };
@@ -968,66 +946,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? { 1? `sake::win::kernel32::ports::Binding`, },
   8? `sake::win::kernel32::overlapped::Quiet`,
 };
-`sake::win::kernel32::pipe::link::Conduit` = {
-  1 usize,
-  2 list `sake::win::kernel32::pipe::link::Piece`,
-  3 list { 1 u64, 2 usize, },
-  4 list u64,
-};
-`sake::win::kernel32::pipe::link::Done` = <
-  1 {},
-  2 { 1 packed u8, 2 bool, },
-  3 { 1 usize, },
-  4 { 1 packed u8, 2 usize, 3 { 1? usize, }, },
-  5 { 1 `sake::win::kernel32::pipe::link::Mode`, },
-  6 { 1 `sake::win::kernel32::overlapped::Status`, },
-  7 { 1 `sake::win::kernel32::overlapped::Status`, },
->;
-`sake::win::kernel32::pipe::link::Link` = {
-  1 bool,
-  2 `sake::win::kernel32::pipe::link::Stage`,
-  3 `sake::win::kernel32::pipe::link::Conduit`,
-  4 `sake::win::kernel32::pipe::link::Conduit`,
-  5 `sake::win::kernel32::pipe::link::Post`,
-  6 `sake::win::kernel32::pipe::link::Post`,
-  7 list u64,
-  8 list { 1 u64, 2 `sake::win::kernel32::pipe::link::Done`, },
-};
-`sake::win::kernel32::pipe::link::Mode` = {
-  1 bool,
-  2 bool,
-};
-`sake::win::kernel32::pipe::link::Piece` = {
-  1 packed u8,
-  2 { 1? { 1 u64, 2 usize, }, },
-};
-`sake::win::kernel32::pipe::link::Post` = {
-  1 bool,
-  2 `sake::win::kernel32::pipe::link::Mode`,
-  3 list { 1 u64, 2 `sake::win::kernel32::pipe::link::Work`, },
-  4 { 1? u64, },
-};
-`sake::win::kernel32::pipe::link::Side` = <
-  1 {},
-  2 {},
->;
-`sake::win::kernel32::pipe::link::Stage` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
-`sake::win::kernel32::pipe::link::Work` = <
-  1 {},
-  2 {},
-  3 { 1 usize, },
-  4 { 1 packed u8, },
-  5 { 1 packed u8, 2 usize, },
-  6 { 1 usize, },
-  7 {},
-  8 { 1 `sake::win::kernel32::pipe::link::Mode`, },
-  9 {},
->;
 `sake::win::kernel32::pipe::waits::Waiter` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1 u32, 2 nonzero u32, 3 u64, },
@@ -1048,7 +966,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::ports::Packet` = {
   1 u32,
   2 u32,
-  3 `sake::win::kernel32::overlapped::Status`,
+  3 `sake_kernel32_core::status::Status`,
   4 u32,
 };
 `sake::win::kernel32::ports::Port` = {
@@ -4804,6 +4722,88 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_input::xinput1_4::pads::Reports` = <
   1 {},
   2 {},
+>;
+`sake_kernel32_core::pipe::link::Conduit` = {
+  1 usize,
+  2 list `sake_kernel32_core::pipe::link::Piece`,
+  3 list { 1 u64, 2 usize, },
+  4 list u64,
+};
+`sake_kernel32_core::pipe::link::Done` = <
+  1 {},
+  2 { 1 packed u8, 2 bool, },
+  3 { 1 usize, },
+  4 { 1 packed u8, 2 usize, 3 { 1? usize, }, },
+  5 { 1 `sake_kernel32_core::pipe::link::Mode`, },
+  6 { 1 `sake_kernel32_core::status::Status`, },
+  7 { 1 `sake_kernel32_core::status::Status`, },
+>;
+`sake_kernel32_core::pipe::link::Link` = {
+  1 bool,
+  2 `sake_kernel32_core::pipe::link::Stage`,
+  3 `sake_kernel32_core::pipe::link::Conduit`,
+  4 `sake_kernel32_core::pipe::link::Conduit`,
+  5 `sake_kernel32_core::pipe::link::Post`,
+  6 `sake_kernel32_core::pipe::link::Post`,
+  7 list u64,
+  8 list { 1 u64, 2 `sake_kernel32_core::pipe::link::Done`, },
+};
+`sake_kernel32_core::pipe::link::Mode` = {
+  1 bool,
+  2 bool,
+};
+`sake_kernel32_core::pipe::link::Piece` = {
+  1 packed u8,
+  2 { 1? { 1 u64, 2 usize, }, },
+};
+`sake_kernel32_core::pipe::link::Post` = {
+  1 bool,
+  2 `sake_kernel32_core::pipe::link::Mode`,
+  3 list { 1 u64, 2 `sake_kernel32_core::pipe::link::Work`, },
+  4 { 1? u64, },
+};
+`sake_kernel32_core::pipe::link::Side` = <
+  1 {},
+  2 {},
+>;
+`sake_kernel32_core::pipe::link::Stage` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_kernel32_core::pipe::link::Work` = <
+  1 {},
+  2 {},
+  3 { 1 usize, },
+  4 { 1 packed u8, },
+  5 { 1 packed u8, 2 usize, },
+  6 { 1 usize, },
+  7 {},
+  8 { 1 `sake_kernel32_core::pipe::link::Mode`, },
+  9 {},
+>;
+`sake_kernel32_core::status::Status` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+  9 {},
+  10 {},
+  11 {},
+  12 {},
+  13 {},
+  14 {},
+  15 {},
+  16 {},
+  17 {},
+  18 {},
+  19 {},
+  20 {},
 >;
 `sake_media::avrt::Avrt` = {
   1 `sake_media::avrt::tasks::Tasks`,
