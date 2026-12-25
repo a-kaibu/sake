@@ -72,9 +72,6 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
             if ctx.dll().pipes.busy(end) {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
-            if ctx.dll().pipes.extent(end).is_none() {
-                return Err(unsupported(api, Kernel32Case::CutPipe));
-            }
             Ok(Target::Pipe(end))
         }
         Some(Object::Null) => Ok(Target::Null),
@@ -187,17 +184,17 @@ const fn moved(origin: u64, distance: i64) -> Option<u64> {
 ///
 /// # 契約
 /// - 拒む: 無いファイルかパイプなら `End`
-/// - 後: ファイルは位置と全てのハンドルで共有する長さ、パイプの端は [`Pipes::extent`]、NUL は位置と 0。扱えないハンドルはその最後のエラー @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
+/// - 後: ファイルは位置と全てのハンドルで共有する長さ、パイプの端は [`Pipes::extent`]、NUL は位置と 0。扱えないハンドルはその最後のエラー、長さだけが分からない端は長さがその最後のエラー @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (移すだけ)
-fn extent(ctx: &Ctx<'_, '_, Kernel32>, target: Target) -> Result<Result<(u64, u64), WinError>, End> {
+fn extent(ctx: &Ctx<'_, '_, Kernel32>, target: Target) -> Result<Result<(u64, Result<u64, WinError>), WinError>, End> {
     Ok(Ok(match target {
         Target::File(key) => {
             let position = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.position();
-            (position, ctx.core().files.length(key).ok_or(state("ファイルの長さが無い"))?)
+            (position, Ok(ctx.core().files.length(key).ok_or(state("ファイルの長さが無い"))?))
         }
         Target::Pipe(end) => ctx.dll().pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))?,
-        Target::Null => (ctx.dll().null_position, 0),
+        Target::Null => (ctx.dll().null_position, Ok(0)),
         Target::Fail(error) => return Ok(Err(error)),
     }))
 }
@@ -234,7 +231,10 @@ fn reach(ctx: &Ctx<'_, '_, Kernel32>, target: Target, distance: i64, method: u32
     let origin = match method {
         FILE_BEGIN => 0,
         FILE_CURRENT => position,
-        FILE_END => length,
+        FILE_END => match length {
+            Ok(length) => length,
+            Err(error) => return Ok(Err(error)),
+        },
         _ => return Ok(Err(WinError::INVALID_PARAMETER)),
     };
     Ok(moved(origin, distance).ok_or(WinError::NEGATIVE_SEEK))
@@ -273,7 +273,7 @@ fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
-    Ok(extent(ctx, target(ctx, api, handle)?)?.map(|(_, length)| length))
+    Ok(extent(ctx, target(ctx, api, handle)?)?.and_then(|(_, length)| length))
 }
 
 /// 長さの下の半分を返し、上の半分を書く。

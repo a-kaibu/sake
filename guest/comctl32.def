@@ -19,6 +19,7 @@ ImageList_GetImageInfo@12
 ImageList_Read@4
 ImageList_Remove@8
 ImageList_ReplaceIcon@12
+ImageList_ReplaceIcon@12
 ImageList_SetBkColor@8
 ImageList_SetIconSize@12
 InitCommonControls@0

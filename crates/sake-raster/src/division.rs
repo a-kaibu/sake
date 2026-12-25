@@ -62,6 +62,13 @@ pub fn ceil_div<T: Divide>(value: T, divisor: T) -> T {
     value.ceil_by(divisor)
 }
 
+/// 数 `value` の下の 32 ビット (32 ビットで回る語を 64 ビットで持つときの切り出し)。
+#[must_use]
+pub const fn low32(value: i64) -> u32 {
+    let [a, b, c, d, ..] = value.to_le_bytes();
+    u32::from_le_bytes([a, b, c, d])
+}
+
 #[cfg(kani)]
 mod proofs;
 

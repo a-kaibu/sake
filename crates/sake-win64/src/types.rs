@@ -5,6 +5,7 @@
 //! [`Lost`] で断り、切り詰めた値は渡さない。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
@@ -138,8 +139,6 @@ pub enum Lost {
     Union,
     /// 並びの長さが構造体の大きさで割り切れないか、長すぎる。
     Length,
-    /// 関数が戻った後も書く構造体。
-    Kept,
 }
 
 /// 名前の順に並ぶ表 `table` の、頭が `kind` の行を、続く欄 `key` で探す。
@@ -187,6 +186,10 @@ impl Save for Kind {
             in_table(&code).and_then(Kind::parse)
         };
         kind.ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        String::shape(shapes)
     }
 }
 

@@ -1,6 +1,7 @@
 //! 呼び出し ([`Context::apply`]) の Kani の証明: ゲストの渡すどの語と数でも、受け付ける範囲と残る値が決めた通りで、誤りなら状態が変わらない。
 
-use super::{Command, Given, Shape};
+use super::layout::Shape;
+use super::{Command, Given};
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -222,10 +223,12 @@ fn gl_command_current() {
     let [x, y, z, w] = color;
     assert!(context.apply(&Command::Color(color)) == Ok(()));
     assert!(context.apply(&Command::Normal([x, y, z])) == Ok(()));
+    assert!(context.apply(&Command::TexCoord(color)) == Ok(()));
     assert!(context.apply(&Command::Index(w)) == Ok(()));
     assert!(context.apply(&Command::Edge(edge)) == Ok(()));
     let current = context.groups.current;
     assert!(current.color.map(f32::to_bits) == color.map(f32::to_bits));
+    assert!(current.coords.map(f32::to_bits) == color.map(f32::to_bits));
     assert!(current.normal.map(f32::to_bits) == [x, y, z].map(f32::to_bits));
     assert!(current.index.to_bits() == w.to_bits() && current.edge == edge);
     let (pair, answer) = done(&Command::PolygonOffset([x, y]));

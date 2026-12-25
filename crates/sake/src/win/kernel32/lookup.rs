@@ -455,7 +455,7 @@ fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let always = ctx.dll().environment.value(b"NoDefaultCurrentDirectoryInExePath").is_none();
+    let always = ctx.dll().environment.value(b"NoDefaultCurrentDirectoryInExePath", ctx.core().code_page)?.is_none();
     Ok(Reply::Return(u32::from(always || name.units().contains(&BACKSLASH))))
 }
 
