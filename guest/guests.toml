@@ -6175,6 +6175,11 @@ about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)
 golden = true
 
 [[guest]]
+name = "userenv"
+about = "userenv の GetUserProfileDirectoryW のゲスト (`guest/userenv.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -8098,7 +8103,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -8146,6 +8151,12 @@ machine = "x64"
 [[guest]]
 name = "x64prng"
 about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64userenv"
+about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
 machine = "x64"
 

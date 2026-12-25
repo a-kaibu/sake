@@ -1,10 +1,10 @@
-//! 後から測った x64 の bcryptprimitives.dll の export の名前 (guest/x64exportsrt.golden) の形を確かめる。名前と x64 から呼べる関数の表の
+//! 後から測った x64 の bcryptprimitives.dll と userenv.dll の export の名前 (guest/x64exportsrt.golden) の形を確かめる。名前と x64 から呼べる関数の表の
 //! 突き合わせは crates/sake/tests/x64exports.rs が行う。
 
 use sake_testkit::X64EXPORTSRT_GOLDEN;
 
-/// golden は bcryptprimitives.dll の一つの DLL の行と、その names= の数の名前の行だけを持つ。
+/// golden は二つの DLL の行と、その names= の数の名前の行だけを持つ。
 #[test]
-fn only_bcryptprimitives_is_listed_with_its_declared_names() -> Result<(), String> {
-    sake_testkit::exports::lists_dlls("x64exportsrt", X64EXPORTSRT_GOLDEN, &[("bcryptprimitives.dll", 0x0b)])
+fn only_the_later_dlls_are_listed_with_its_declared_names() -> Result<(), String> {
+    sake_testkit::exports::lists_dlls("x64exportsrt", X64EXPORTSRT_GOLDEN, &[("bcryptprimitives.dll", 0x0b), ("userenv.dll", 0x01)])
 }

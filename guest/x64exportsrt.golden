@@ -11,4 +11,6 @@ bcryptprimitives.dll functions=0x0000000b names=0x0000000b
  MSCryptConvertRsaPrivateBlobToFullRsaBlob
  ProcessPrng
  ProcessPrngGuid
+userenv.dll functions=0x00000001 names=0x00000001
+ GetUserProfileDirectoryW
 x64exportsrt: end
