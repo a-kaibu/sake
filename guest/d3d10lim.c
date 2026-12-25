@@ -60,7 +60,7 @@ static void limits(void) {
         {8, 8, 1, 6, 0x1C, 1, 0, 0, 8, 0, 4}, {8, 8, 1, 12, 0x1C, 1, 0, 0, 8, 0, 4}, {8, 8, 1, 7, 0x1C, 1, 0, 0, 8, 0, 4},
         {8, 8, 1, 1, 0x62, 1, 0, 0, 8, 0, 0}, {8, 8, 1, 1, 0x5F, 1, 0, 0, 8, 0, 0}, {8, 8, 1, 1, 0x57, 1, 0, 0, 0x28, 0, 0}, {8, 8, 1, 1, 0x57, 1, 0, 0, 0x28, 0, 0x20}, {8, 8, 1, 1, 0x5B, 1, 0, 0, 0x28, 0, 0x20},
         {8, 8, 1, 1, 0x57, 1, 0, 0, 0x20, 0, 0x20}, {8, 8, 1, 1, 0x55, 1, 0, 0, 8, 0, 0}, {8, 8, 1, 1, 0x56, 1, 0, 0, 8, 0, 0}, {8, 8, 1, 1, 0x73, 1, 0, 0, 8, 0, 0},
-        {8, 8, 1, 1, 0x1C, 8, 0, 0, 0x20, 0, 0}, {8, 8, 1, 1, 0x1C, 16, 0, 0, 0x20, 0, 0}, {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 3},
+        {8, 8, 1, 1, 0x1C, 8, 0, 0, 0x20, 0, 0}, {8, 8, 1, 1, 0x1C, 16, 0, 0, 0x20, 0, 0}, {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 3}, {16384, 1, 1, 1, 0x1C, 1, 0, 0, 8, 0, 0}, {16385, 1, 1, 1, 0x1C, 1, 0, 0, 8, 0, 0},
     };
     static const DWORD VOLUMES[][9] = {
         {2048, 1, 1, 1, 0x1C, 0, 8, 0, 0}, {2049, 1, 1, 1, 0x1C, 0, 8, 0, 0}, {1, 1, 2049, 1, 0x1C, 0, 8, 0, 0},
@@ -150,7 +150,7 @@ static void from11(void) {
 }
 
 static void from10(void) {
-    static const DWORD PLANE[11] = {8, 8, 1, 1, 0x57, 1, 0, 0, 0x28, 0, 0};
+    static const DWORD PLANE[11] = {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 0};
     static const DWORD SHARED[11] = {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 2};
     static const DWORD BUFFER[5] = {64, 0, 1, 0, 0};
     static const struct { const DWORD *desc; DWORD slot, iid; } CASES[] = {{PLANE, CREATE_TEXTURE_2D10, 9}, {SHARED, CREATE_TEXTURE_2D10, 9}, {BUFFER, CREATE_BUFFER10, 8}};
@@ -163,6 +163,7 @@ static void from10(void) {
         fill(desc, sizeof desc, 0xCC);
         SLOT(OUT1, face, 10)(face, desc);
         put_value("to11", i);
+        done();
         put_words(desc, i == 2 ? 7 : 12);
         SLOT(COUNT, face, RELEASE)(face);
         SLOT(COUNT, made, RELEASE)(made);
@@ -174,9 +175,9 @@ void entry(void) {
     DWORD answer, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d10lim: start\r\n");
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 3; i++) {
         device10 = NULL;
-        answer = i == 0 ? D3D10CreateDevice(NULL, 5, NULL, 0, 29, &device10) : D3D10CreateDevice1(NULL, 5, NULL, 0, 0xA100, 32, &device10);
+        answer = i == 0 ? D3D10CreateDevice(NULL, 5, NULL, 0, 29, &device10) : i == 1 ? D3D10CreateDevice1(NULL, 5, NULL, 0, 0xA100, 32, &device10) : D3D10CreateDevice(NULL, 5, NULL, 0x20, 29, &device10);
         put_value("create", answer);
         done();
         limits();

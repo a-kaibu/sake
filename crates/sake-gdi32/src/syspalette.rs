@@ -124,7 +124,7 @@ enum Depths<'a> {
 ///
 /// 篩型で絞らない: 色はどの値でも (種類は [`ColorRef::kind`] が全ての値を分ける)
 fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
-    let kind = ColorRef(color).kind();
+    let kind = ColorRef::new(color).kind();
     let wanted = match kind {
         Kind::Rgb(color) => color,
         Kind::Palette(index) => entry(entries, index),
@@ -214,7 +214,7 @@ fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (Hpal
     let Some(entries) = gdi.palette(Hgdi(palette.0)) else {
         return Ok(Reply::Return(CLR_INVALID));
     };
-    let wanted = match ColorRef(color.0).kind() {
+    let wanted = match ColorRef::new(color.0).kind() {
         Kind::Rgb(color) | Kind::Table(_, color) => color,
         Kind::Palette(index) => entry(entries, index),
     };

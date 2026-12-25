@@ -8,7 +8,7 @@
 extern crate flux_core;
 
 pub mod cases;
-pub mod colorref;
+pub use sake_gdi32_core::colorref;
 pub mod api;
 mod brushorigin;
 pub mod buffer;
@@ -367,7 +367,7 @@ const TRANSPARENT: u32 = 1;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef::new(0x00FF_FFFF), mode: OPAQUE, text: ColorRef::new(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef::new(0x00FF_FFFF), pen_color: ColorRef::new(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。

@@ -448,7 +448,7 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (Flags, Color)
     if style.0.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(ColorRef(color.0), style.0))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(ColorRef::new(color.0), style.0))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -463,7 +463,7 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (Flags, Color)
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Reply, End>)]
 pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Reply, End> {
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(ColorRef(color)))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(ColorRef::new(color)))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
