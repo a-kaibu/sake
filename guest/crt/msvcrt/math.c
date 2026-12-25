@@ -493,11 +493,11 @@ static void restore_precision(unsigned short saved) {
     __asm__ volatile("fldcw %0" : : "m"(saved));
 }
 
-/* 双曲線関数の NaN の引数は、静かにして下の 32 ビットを 11 ビット右へ寄せて返し、errno を EDOM にする
- * (Windows 実機の crthyp.golden)。 */
+/* 双曲線関数の NaN の引数は、静かにして、下の 32 ビットの下位 21 ビットをその語の 11 ビット右の値にして返し (上位
+ * 11 ビットは残す)、errno を EDOM にする (Windows 実機の crthyp.golden)。 */
 static double hyperbolic_nan(const unsigned int bits[2]) {
     set_errno(EDOM);
-    return bits_double(bits[1] | 0x00080000u, bits[0] >> 11);
+    return bits_double(bits[1] | 0x00080000u, (bits[0] & 0xFFE00000u) | (bits[0] >> 11));
 }
 
 /* 符号を付けて返し、有限の引数が無限大になれば ERANGE。 */
