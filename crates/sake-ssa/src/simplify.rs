@@ -35,12 +35,30 @@ pub fn simplify<M: Isa>(block: &Block<M>) -> Block<M> {
 /// # 契約
 /// - 後: simplify と同じブロック (約束の成り立たないブロックもそのまま) @test(simplify_is_equivalent_on_random_blocks) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
-pub fn simplify_owned<M: Isa>(mut block: Block<M>) -> Block<M> {
+pub fn simplify_owned<M: Isa>(block: Block<M>) -> Block<M> {
+    simplify_owned_recycling(block, None)
+}
+
+/// 所有するブロックの簡約。置き換えた古い節の領域を、次の持ち上げのため空にして返す。
+/// 大きなブロックの確保領域を引きずらない (4096 節まで)。
+/// # 契約
+/// - 後: simplify_owned と同じブロック。簡約に成功したときだけ有界の空の領域を返す @test(recycled_nodes_do_not_change_lift_or_simplify)
+/// - 変える: recycle (指定時)
+#[must_use]
+pub fn simplify_owned_recycling<M: Isa>(mut block: Block<M>, recycle: Option<&mut Vec<NodeOf<M>>>) -> Block<M> {
     if !block.well_formed() {
         return block;
     }
     let Some((nodes, map)) = fold(&block) else { return block };
-    block.nodes = nodes;
+    let mut old = core::mem::replace(&mut block.nodes, nodes);
+    if let Some(recycle) = recycle
+        && old.capacity() <= 4096
+    {
+        old.clear();
+        *recycle = old;
+    } else {
+        drop(old);
+    }
     remap_refs(&mut block, &map);
     sweep(block, map)
 }

@@ -92,7 +92,16 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 /// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_with(start, gate, limit, |eip| fetch_decode(bus, eip).ok())
+    lift_recycling(bus, start, gate, limit, Vec::new())
+}
+
+/// `lift` と同じブロック。既存の節の確保領域を空にして使い回す。
+/// # 契約
+/// - 後: 領域の以前の内容によらず `lift` と同じ結果 @test(recycled_nodes_do_not_change_lift_or_simplify)
+/// - 変える: bus
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit, Vec<Node>) -> Block)]
+pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit, nodes: Vec<Node>) -> Block {
+    lift_with(start, gate, limit, nodes, |eip| fetch_decode(bus, eip).ok())
 }
 
 /// メモリや実行器のない入力。先頭を `start` に置いた連続する命令バイトだけを読む。
@@ -103,15 +112,16 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLim
 ///
 /// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_with(start, gate, limit, |eip| {
+    lift_with(start, gate, limit, Vec::new(), |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
         decode(bytes.get(offset..)?, eip).ok()
     })
 }
 
 /// 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す。
-fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
-    let mut b = Builder::default();
+fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut nodes: Vec<Node>, mut fetch: F) -> Block {
+    nodes.clear();
+    let mut b = Builder { nodes, ..Builder::default() };
     let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
