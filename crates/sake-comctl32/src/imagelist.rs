@@ -11,6 +11,7 @@
 //! - 最後のエラーは、プロセスで初めて並びを作ったときだけ 0 にする。他は変えない。
 
 pub(super) mod drawing;
+pub(super) mod icons;
 pub(super) mod making;
 #[cfg(kani)]
 mod proofs;

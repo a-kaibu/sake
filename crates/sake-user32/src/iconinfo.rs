@@ -56,7 +56,7 @@ const ARROW_MASK: [[u8; 4]; 19] = [
 
 /// 写し取った面。
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Colors {
+pub enum Colors {
     /// 白黒のカーソル: hbmColor は NULL。
     None,
     /// 色の面の画素と、アルファを持つカーソルなら各画素の上の 8 ビット。
@@ -67,19 +67,19 @@ enum Colors {
 
 /// GetIconInfo の答えの元。
 #[derive(Debug, PartialEq, Eq)]
-struct Planes {
+pub struct Planes {
     /// アイコンか (カーソルなら偽)。
     icon: bool,
     /// ホットスポット。
     hot: (i32, i32),
     /// カーソルの幅と高さ。
-    size: (u32, u32),
+    pub size: (u32, u32),
     /// hbmMask の高さ (白黒は AND と XOR の面を合わせたもの)。
     tall: u32,
     /// hbmMask の画素。
-    mask: Vec<Rgb>,
+    pub mask: Vec<Rgb>,
     /// hbmColor の中身。
-    colors: Colors,
+    pub colors: Colors,
 }
 
 /// 幅 `width` の白黒の面 (行は 2 バイトの境へ揃える) で、上から `y` 行目、左から `x` 番目の画素のバイトの位置とずらす数。
@@ -196,7 +196,7 @@ fn arrow() -> Planes {
 /// - 後: 作ったカーソルか CreateIconIndirect のアイコンか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
+pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if user.cursors.doomed.contains(&handle) {
         return Err(User32Case::UncreatedOrDyingCursor);
     }
