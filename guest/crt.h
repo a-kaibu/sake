@@ -187,6 +187,53 @@ IMPORT unsigned short **__p__wcmdln(void);
 IMPORT unsigned short ***__p___winitenv(void);
 IMPORT int __wgetmainargs(int *argc, unsigned short ***argv, unsigned short ***env, int wildcard, _startupinfo *info);
 IMPORT int _getpid(void);
+
+/* ファイルの属性・名前・一覧。 */
+struct _finddata_t {
+    unsigned int attrib;
+    long time_create;
+    long time_access;
+    long time_write;
+    unsigned long size;
+    char name[260];
+};
+struct _stat {
+    unsigned int st_dev;
+    unsigned short st_ino;
+    unsigned short st_mode;
+    short st_nlink;
+    short st_uid;
+    short st_gid;
+    unsigned int st_rdev;
+    long st_size;
+    long st_atime;
+    long st_mtime;
+    long st_ctime;
+};
+struct _stati64 {
+    unsigned int st_dev;
+    unsigned short st_ino;
+    unsigned short st_mode;
+    short st_nlink;
+    short st_uid;
+    short st_gid;
+    unsigned int st_rdev;
+    long long st_size;
+    long st_atime;
+    long st_mtime;
+    long st_ctime;
+};
+IMPORT int _access(const char *name, int mode);
+IMPORT int _chmod(const char *name, int mode);
+IMPORT int _unlink(const char *name);
+IMPORT int _wunlink(const unsigned short *name);
+IMPORT char *_fullpath(char *out, const char *name, size_t room);
+IMPORT long _findfirst(const char *pattern, struct _finddata_t *entry);
+IMPORT int _findnext(long find, struct _finddata_t *entry);
+IMPORT int _findclose(long find);
+IMPORT int _stat(const char *name, struct _stat *status);
+IMPORT int _stati64(const char *name, struct _stati64 *status);
+IMPORT int _fstat(int fd, struct _stat *status);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT unsigned short *WINAPI GetCommandLineW(void);
 

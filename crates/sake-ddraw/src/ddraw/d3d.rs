@@ -3,10 +3,10 @@
 //! 列挙・装置の状態・頂点バッファ・XYZ 系の変換とライティング・走査に分ける。
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
-mod clip;
 pub(super) mod device;
 mod draw;
 mod enumerate;
+mod figures;
 pub(super) mod hal;
 #[cfg(kani)]
 mod proofs;
@@ -43,15 +43,15 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
-    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
 }
 
 /// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
-        Rasterizer::Rgb | Rasterizer::Hal => Ok(device),
-        Rasterizer::Mmx | Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
+        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
     }
 }
 
@@ -68,7 +68,7 @@ pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) ->
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     let device = any_device7_mut(ddraw, api, this)?;
-    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
