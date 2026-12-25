@@ -200,6 +200,101 @@ static void trimmed(void) {
     }
 }
 
+/* 前後が字のまとまりに据えたときの、折り返せる条件。 */
+static void between(void) {
+    static const DWORD CONDITIONS[][2] = {{0, 0}, {1, 1}, {2, 2}, {3, 3}, {1, 2}, {2, 1}};
+    static const DWORD PLACES[] = {1, 3, 4};
+    DWORD i, k;
+    for (i = 0; i < COUNT(CONDITIONS); i++) {
+        for (k = 0; k < COUNT(PLACES); k++) {
+            Object object = object_of(8, 0x41000000u, 0x41800000u, 0x41400000u);
+            void *layout;
+            object.before = CONDITIONS[i][0];
+            object.after = CONDITIONS[i][1];
+            layout = words(0x447a0000u);
+            set_object(layout, &object, PLACES[k], 1);
+            add_field("conditions ", i);
+            add_field(" at ", PLACES[k]);
+            flush();
+            shown("between", layout);
+            release(layout);
+        }
+    }
+}
+typedef HRESULT(WINAPI *FLAGFN)(void *self, BOOL value, DWORD start, DWORD length);
+typedef HRESULT(WINAPI *RANGEGAPFN)(void *self, DWORD leading, DWORD trailing, DWORD least, DWORD start, DWORD length);
+typedef HRESULT(WINAPI *OBJECTAT)(void *self, DWORD position, void **object, DWORD *range);
+/* 隣り合う範囲、線と字の間隔と描画の効果の掛かるオブジェクト。 */
+static void styled_over(void) {
+    Object first = object_of(9, 0x41a00000u, 0x41800000u, 0x41400000u), second = object_of(10, 0x41a00000u, 0x41800000u, 0x41400000u), effect = object_of(11, 0, 0, 0);
+    void *layout = words(0x447a0000u);
+    set_object(layout, &first, 3, 1);
+    set_object(layout, &first, 4, 1);
+    shown("adjacent same", layout);
+    set_object(layout, &second, 4, 1);
+    shown("adjacent other", layout);
+    release(layout);
+    layout = words(0x447a0000u);
+    set_object(layout, &first, 3, 2);
+    result("under", SLOT(layout, 36, FLAGFN)(layout, 1, 0, 11));
+    result("strike", SLOT(layout, 37, FLAGFN)(layout, 1, 0, 11));
+    result("effect", SLOT(layout, 38, INLINEFN)(layout, &effect, 3, 2));
+    result("gap", SLOT(layout, 69, SPACEDFN)(layout, 0x40000000u, 0x40400000u, 0, 3, 2));
+    shown("lined", layout);
+    release(layout);
+    add_field("references ", first.references);
+    add_field("/", second.references);
+    add_field("/", effect.references);
+    flush();
+}
+/* 区切りの文字と高さで切り詰めた行、揃えた行の印と、印の失敗。 */
+static void trimmed_more(void) {
+    static const DWORD DELIMITERS[][2] = {{0x20, 1}, {0x20, 2}, {0x63, 1}};
+    static const DWORD WIDTHS[] = {0x42200000u, 0x42800000u};
+    DWORD i, k, signed_;
+    for (i = 0; i < COUNT(DELIMITERS); i++) {
+        for (signed_ = 0; signed_ < 2; signed_++) {
+            for (k = 0; k < COUNT(WIDTHS); k++) {
+                Object sign = object_of(12, 0x41a00000u, 0x41800000u, 0x41400000u);
+                void *layout = words(WIDTHS[k]);
+                DWORD trimming[3];
+                trimming[0] = 1;
+                trimming[1] = DELIMITERS[i][0];
+                trimming[2] = DELIMITERS[i][1];
+                SLOT(layout, 5, WRAPFN)(layout, 1);
+                result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, signed_ ? &sign : NULL));
+                shown("delimited", layout);
+                release(layout);
+            }
+        }
+    }
+    for (signed_ = 0; signed_ < 2; signed_++) {
+        for (i = 0; i < 3; i++) {
+            Object sign = object_of(13, 0x41a00000u, 0x41800000u, 0x41400000u);
+            void *format = gothic(0x41800000u), *layout = NULL;
+            DWORD trimming[3] = {1, 0, 0};
+            SLOT(factory, 18, LAYOUTFN)(factory, SPACE_WORDS, COUNT(SPACE_WORDS), format, 0x42200000u, i == 0 ? 0x41a00000u : 0x42200000u, &layout);
+            release(format);
+            SLOT(layout, 3, WRAPFN)(layout, i == 2 ? 1 : 0);
+            SLOT(layout, 9, TRIMFN)(layout, trimming, signed_ ? &sign : NULL);
+            add_field("tall ", i);
+            flush();
+            shown("tall", layout);
+            release(layout);
+        }
+    }
+    for (i = 1; i <= 3; i++) {
+        Object sign = object_of(14, 0x41a00000u, 0x41800000u, 0x41400000u);
+        void *layout = words(0x42800000u);
+        DWORD trimming[3] = {1, 0, 0};
+        sign.failing = i;
+        SLOT(layout, 5, WRAPFN)(layout, 1);
+        result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, &sign));
+        shown("failing sign", layout);
+        release(layout);
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwinline");
@@ -208,6 +303,9 @@ void entry(void) {
     failed();
     shared();
     trimmed();
+    between();
+    styled_over();
+    trimmed_more();
     put("dwinline: done\r\n");
     ExitProcess(42);
 }
