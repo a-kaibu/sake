@@ -56,6 +56,9 @@ typedef struct {
 } Offset;
 
 static void *black;
+static void *brush;
+static DWORD measured_as;
+static int clipped;
 
 static void draw(const char *name, float em, float x, float y, const float *advances, const Offset *offsets, DWORD level) {
     Run run = {0};
@@ -68,7 +71,13 @@ static void draw(const char *name, float em, float x, float y, const float *adva
     run.level = level;
     begin(target);
     clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
-    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(x), bits(y), (DWORD)&run, (DWORD)black, 0);
+    if (clipped) {
+        clip(3.4f, 4.6f, 12.6f, 9.4f, PER_PRIMITIVE);
+    }
+    SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(x), bits(y), (DWORD)&run, (DWORD)brush, measured_as);
+    if (clipped) {
+        unclip();
+    }
     show(name, end(target));
 }
 
@@ -94,7 +103,7 @@ static void places(void) {
 }
 
 static void sizes(void) {
-    static const float ems[] = {7.0f, 9.0f, 11.5f, 12.0f, 12.5f, 12.6f, 13.4f, 13.5f, 14.0f, 16.0f, 22.0f, 23.0f};
+    static const float ems[] = {7.0f, 9.0f, 9.4f, 9.5f, 10.0f, 11.5f, 12.0f, 12.5f, 12.6f, 13.4f, 13.5f, 14.0f, 16.0f, 20.0f, 20.4f, 20.5f, 21.0f, 22.0f, 23.0f};
     DWORD i;
     for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
         draw("size", ems[i], 1.0f, 13.0f, NULL, NULL, 0);
@@ -119,9 +128,43 @@ static void changed(void) {
     smoothing(ALIASED);
     draw("aliased.primitive", 13.0f, 2.3f, 12.4f, NULL, NULL, 0);
     smoothing(PER_PRIMITIVE);
-    clip(3.4f, 4.6f, 12.6f, 9.4f, PER_PRIMITIVE);
+    clipped = 1;
     draw("clip", 13.0f, 2.0f, 12.0f, NULL, NULL, 0);
-    unclip();
+    clipped = 0;
+}
+
+/* 測り方、重なる字の半透明、グラデーションのブラシ、文字の滑らかさ。 */
+static void painted(void) {
+    static const float stops[][5] = {{0.0f, 1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f, 0.5f}};
+    static const float ends[4] = {2.0f, 2.0f, 15.0f, 12.0f};
+    static const float overlapped[2] = {2.0f, 6.0f};
+    static const float places_x[] = {1.75f, 2.0f, 2.25f};
+    void *collection = NULL, *gradient = NULL, *tint = solid(target, 0.9f, 0.3f, 0.1f, 0.4f);
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        for (measured_as = 0; measured_as < 3; measured_as++) {
+            draw("measuring", 13.0f, places_x[i], 12.0f, NULL, NULL, 0);
+        }
+    }
+    measured_as = 0;
+    brush = tint;
+    draw("overlapped", 13.0f, 3.0f, 12.0f, overlapped, NULL, 0);
+    SLOT(CALL5, target, TARGET_CREATE_GRADIENT_STOP_COLLECTION)(target, (DWORD)stops, 2, 0, 0, (DWORD)&collection);
+    SLOT(CALL4, target, TARGET_CREATE_LINEAR_GRADIENT_BRUSH)(target, (DWORD)ends, 0, (DWORD)collection, (DWORD)&gradient);
+    brush = gradient;
+    draw("gradient", 13.0f, 2.0f, 12.0f, NULL, NULL, 0);
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 3.0f, 1.0f);
+    draw("gradient.moved", 13.0f, 2.0f, 12.0f, NULL, NULL, 0);
+    identity_text();
+    brush = black;
+    for (i = 0; i < 4; i++) {
+        SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, i);
+        draw("mode", 13.0f, 2.0f, 12.0f, NULL, NULL, 0);
+    }
+    SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 0);
+    release(gradient);
+    release(collection);
+    release(tint);
 }
 
 void entry(void) {
@@ -129,10 +172,12 @@ void entry(void) {
     paint_start("d2dtext");
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
+    brush = black;
     load(L"MS Gothic");
     places();
     sizes();
     changed();
+    painted();
     release(typeface);
     release(black);
     release(writer);
