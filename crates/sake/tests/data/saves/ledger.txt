@@ -7002,6 +7002,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 u32, 3 u32, 4 u32, },
   11 { 1 `sake_user32::destroy::turn::Destruction`, },
   12 { 1 `sake_user32::props::PropWalk`, },
+  13 { 1 u32, 2 bool, },
 >;
 `sake_user32::then::Wait` = <
   1 {},
