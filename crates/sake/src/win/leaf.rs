@@ -17,13 +17,20 @@ use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
 use super::ole32::com::Interface;
 use super::exports::{Exported, by_ordinal};
+use super::gui::Gui;
 use super::{Answered, Env, Reply, TlsReason, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
 use crate::svc::files::FileKey;
 
-/// 葉の DLL の状態を持つもの (実行を組み立てる側)。
-pub trait Leaves: Lender {
+/// 葉の DLL と画面の DLL の状態を持つもの (実行を組み立てる側)。
+pub trait Leaves {
+    /// 葉の DLL の状態と、画面の DLL の状態を同時に借りる。
+    fn split(&mut self) -> (&mut dyn Lender, &mut dyn Gui);
+
+    /// 画面の DLL の状態を読む。
+    fn gui(&self) -> &dyn Gui;
+
     /// 実行に入れる葉の DLL。
     fn shelf(&self) -> Shelf;
 
@@ -44,21 +51,15 @@ pub trait Lender {
 }
 
 /// 借りたものも、同じものを貸す。実行を作る crate は、葉の DLL の型を知らずに `&mut dyn Leaves` で実行を作れる。
-impl Lender for &mut (dyn Leaves + '_) {
-    fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
-        (**self).lend(process, dll)
-    }
-
-    fn lend_two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
-        (**self).lend_two(process, dlls)
-    }
-
-    fn forget(&mut self, process: ProcessId) {
-        (**self).forget(process);
-    }
-}
-
 impl Leaves for &mut (dyn Leaves + '_) {
+    fn split(&mut self) -> (&mut dyn Lender, &mut dyn Gui) {
+        (**self).split()
+    }
+
+    fn gui(&self) -> &dyn Gui {
+        (**self).gui()
+    }
+
     fn shelf(&self) -> Shelf {
         (**self).shelf()
     }
@@ -68,28 +69,35 @@ impl Leaves for &mut (dyn Leaves + '_) {
     }
 }
 
-/// 処理の関数を呼ぶ間、組み立てる側から借りている葉の DLL の状態。
-pub struct Loans<'a>(&'a mut dyn Lender);
+/// 処理の関数を呼ぶ間、組み立てる側から借りている、葉の DLL の状態と画面の DLL の状態。
+pub struct Loans<'a> {
+    /// 葉の DLL の状態。
+    leaves: &'a mut dyn Lender,
+    /// 画面の DLL の状態。
+    gui: &'a mut dyn Gui,
+}
 
 impl<'a> Loans<'a> {
-    /// `lender` から借りる。
-    pub fn new(lender: &'a mut dyn Lender) -> Self {
-        Loans(lender)
+    /// `leaves` から借りる。
+    pub fn new(leaves: &'a mut dyn Leaves) -> Self {
+        let (leaves, gui) = leaves.split();
+        Loans { leaves, gui }
     }
 
-    /// プロセス `process` の葉の DLL `dll` の状態。
-    pub fn state(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
-        self.0.lend(process, dll)
+    /// 葉の DLL の状態を貸すものと、画面の DLL の状態。
+    pub fn both(&mut self) -> (&mut dyn Lender, &mut dyn Gui) {
+        (self.leaves, self.gui)
     }
 
-    /// プロセス `process` の二つの葉の DLL の状態。
-    pub fn two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
-        self.0.lend_two(process, dlls)
+    /// 画面の DLL の状態。
+    pub fn gui(&mut self) -> &mut dyn Gui {
+        self.gui
     }
 
     /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
     pub(in crate::win) fn forget(&mut self, process: ProcessId) {
-        self.0.forget(process);
+        self.leaves.forget(process);
+        self.gui.forget(process);
     }
 }
 
@@ -422,15 +430,6 @@ impl Shelf {
         self.entries(dll).iter().find(|spec| spec.name == name)
     }
 
-    /// 自分の DLL `dll` の、呼ばれた関数 `name` の行。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無ければ内部の不変条件の違反
-    /// - 後: [`Shelf::find`] の行
-    pub(in crate::win) fn own(self, dll: Dll, name: &str) -> Result<&'static Api, End> {
-        called(self.tables(dll), name)
-    }
-
     /// `dll` の、import の記号の関数。
     ///
     /// # 契約
@@ -566,7 +565,7 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 
 /// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。
 ///
-/// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
+/// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`over` は処理の関数が一緒に借りる下の画面の DLL の状態 ([`Ctx::on`])、`beside` は一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
 /// 戻った後の後始末、`entries` は export しない入口、`reads` はファイル全体の読み込みの続き、`interfaces` は COM のインターフェイスの全て、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
 /// 関数 ([`Hooks`])。
 #[macro_export]
@@ -575,7 +574,7 @@ macro_rules! leaf {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
     };
-    ($dll:ident, $state:ident $(, continues $next:ty)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, entries $entries:expr)? $(, reads $reads:expr)? $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
+    ($dll:ident, $state:ident $(, continues $next:ty)? $(, over $under:ident)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, entries $entries:expr)? $(, reads $reads:expr)? $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
@@ -602,10 +601,14 @@ macro_rules! leaf {
 
             type Side = $crate::win::leaf::leaf!(@side $($side)?);
 
+            type Under = $crate::win::leaf::leaf!(@side $($under)?);
+
             $(const SETTLE: Option<$crate::win::ctx::Settle<Self>> = Some($settle);)?
 
-            fn lend<'l>(loans: &'l mut $crate::win::leaf::Loans<'_>, process: kome::ProcessId) -> Option<(&'l mut Self::Lent, &'l mut Self::Side)> {
-                $crate::win::leaf::leaf!(@lend loans, process, $dll, $state $(, $side)?)
+            fn lend<'l>(loans: &'l mut $crate::win::leaf::Loans<'_>, process: kome::ProcessId) -> Option<$crate::win::ctx::Borrowed<'l, Self>> {
+                let (leaves, gui) = loans.both();
+                let (own, side) = $crate::win::leaf::leaf!(@lend leaves, process, $dll, $state $(, $side)?);
+                Some((own, side, <Self::Under as $crate::win::gui::Beneath>::lend(gui, process)?))
             }
 
             fn split<'a>(win: &'a mut $crate::win::Windows, lent: &'a mut $state) -> (&'a mut Self, &'a mut $crate::win::Core) {
@@ -620,11 +623,11 @@ macro_rules! leaf {
     (@side) => { $crate::win::ctx::Within };
     (@side $side:ident) => { $side };
     (@lend $loans:ident, $process:ident, $dll:ident, $state:ident) => {
-        Some(($loans.state($process, $crate::win::api::Dll::$dll)?.downcast_mut::<$state>()?, &mut []))
+        ($loans.lend($process, $crate::win::api::Dll::$dll)?.downcast_mut::<$state>()?, &mut [])
     };
     (@lend $loans:ident, $process:ident, $dll:ident, $state:ident, $side:ident) => {{
-        let (own, side) = $loans.two($process, ($crate::win::api::Dll::$dll, $crate::win::api::Dll::$side))?;
-        Some((own.downcast_mut::<$state>()?, side.downcast_mut::<$side>()?))
+        let (own, side) = $loans.lend_two($process, ($crate::win::api::Dll::$dll, $crate::win::api::Dll::$side))?;
+        (own.downcast_mut::<$state>()?, side.downcast_mut::<$side>()?)
     }};
     (@entries) => { &[] };
     (@entries $entries:expr) => { $entries };

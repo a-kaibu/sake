@@ -1,13 +1,12 @@
 //! 実装している DLL の一覧。DLL を足すときは、`win/<DLL>/` を作って、ここに一行を足す。
 //!
-//! 一行から、DLL の名前 ([`Dll`])、関数の表 ([`Dll::within`])、プロセスの中の状態の置き場 ([`Own`]・[`Shared`])、処理の関数がその状態を
-//! 借りる道 ([`DllState`]) ができる。状態は、プロセスごとに持つもの (`own`。動くプロセスを替えるときに丸ごと入れ替わる) か、全てのプロセスで一つの
-//! もの (`shared`) のどちらかに書くので、決めずに足すことはできない。
+//! 一行から、DLL の名前 ([`Dll`])、関数の表 ([`Dll::within`])、プロセスごとの状態の置き場 ([`Own`]。動くプロセスを替えるときに丸ごと入れ替わる)、処理の関数がその状態を
+//! 借りる道 ([`DllState`]) ができる。
 
 use sake_save::{Input, LoadError, Save, Writer};
 
 use super::api::Api;
-use super::ctx::{DllState, Within};
+use super::ctx::{Borrowed, DllState, Within};
 use super::leaf::{Loans, by_name, leaf};
 use super::ole32::com::Interface;
 use super::*;
@@ -16,27 +15,24 @@ use super::*;
 macro_rules! dlls {
     (
         own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty $(, interfaces $own_faces:expr)?;)* }
-        shared { $($(#[$shared_doc:meta])* $shared:ident = $shared_name:literal, $shared_at:ident: $shared_state:ty $(, interfaces $shared_faces:expr)?;)* }
         leaf { $($(#[$leaf_doc:meta])* $leaf:ident = $leaf_name:literal;)* }
     ) => {
         /// 互換層が関数を実装する DLL。名前の比べ方 (大文字と小文字・拡張子) を一か所に置き、表の行は列挙子で書く。
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum Dll {
             $($(#[$own_doc])* $own,)*
-            $($(#[$shared_doc])* $shared,)*
             $($(#[$leaf_doc])* $leaf,)*
         }
 
         impl Dll {
             /// 実装している DLL の全て。
-            pub const ALL: &'static [Dll] = &[$(Dll::$own,)* $(Dll::$shared,)* $(Dll::$leaf,)*];
+            pub const ALL: &'static [Dll] = &[$(Dll::$own,)* $(Dll::$leaf,)*];
 
             /// 拡張子の無い小文字の名前。
             #[must_use]
             pub const fn name(self) -> &'static str {
                 match self {
                     $(Dll::$own => $own_name,)*
-                    $(Dll::$shared => $shared_name,)*
                     $(Dll::$leaf => $leaf_name,)*
                 }
             }
@@ -45,7 +41,6 @@ macro_rules! dlls {
             pub(in crate::win) fn within(self) -> Option<&'static [&'static [Api]]> {
                 match self {
                     $(Dll::$own => Some(&$own_at::TABLES),)*
-                    $(Dll::$shared => Some(&$shared_at::TABLES),)*
                     $(Dll::$leaf => None,)*
                 }
             }
@@ -54,7 +49,6 @@ macro_rules! dlls {
             pub(in crate::win) fn interfaces_within(self) -> Option<&'static [&'static Interface]> {
                 match self {
                     $(Dll::$own => Some(leaf!(@interfaces $($own_faces)?)),)*
-                    $(Dll::$shared => Some(leaf!(@interfaces $($shared_faces)?)),)*
                     $(Dll::$leaf => None,)*
                 }
             }
@@ -66,22 +60,17 @@ macro_rules! dlls {
             $(pub(in crate::win) $own_at: $own_state,)*
         }
 
-        /// 全てのプロセスで一つの DLL の状態。
-        #[derive(Debug, Default)]
-        pub struct Shared {
-            $(/** `$shared_at` の状態。 */ pub $shared_at: $shared_state,)*
-        }
-
         by_name!(Own { $($own = $own_at;)* });
-        by_name!(Shared { $($shared = $shared_at;)* });
 
         $(impl DllState for $own_state {
             type Lent = Within;
 
             type Side = Within;
 
-            fn lend<'l>(_: &'l mut Loans<'_>, _: ProcessId) -> Option<(&'l mut Within, &'l mut Within)> {
-                Some((&mut [], &mut []))
+            type Under = Within;
+
+            fn lend<'l>(_: &'l mut Loans<'_>, _: ProcessId) -> Option<Borrowed<'l, Self>> {
+                Some((&mut [], &mut [], &mut []))
             }
 
             fn split<'a>(win: &'a mut Windows, _: &'a mut Within) -> (&'a mut Self, &'a mut Core) {
@@ -90,24 +79,6 @@ macro_rules! dlls {
 
             fn of<'a>(win: &'a Windows, _: &'a Within) -> &'a Self {
                 &win.own.$own_at
-            }
-        })*
-
-        $(impl DllState for $shared_state {
-            type Lent = Within;
-
-            type Side = Within;
-
-            fn lend<'l>(_: &'l mut Loans<'_>, _: ProcessId) -> Option<(&'l mut Within, &'l mut Within)> {
-                Some((&mut [], &mut []))
-            }
-
-            fn split<'a>(win: &'a mut Windows, _: &'a mut Within) -> (&'a mut Self, &'a mut Core) {
-                (&mut win.shared.$shared_at, &mut win.core)
-            }
-
-            fn of<'a>(win: &'a Windows, _: &'a Within) -> &'a Self {
-                &win.shared.$shared_at
             }
         })*
     };
@@ -134,13 +105,11 @@ dlls! {
         /// COM の初期化とストリーム。
         Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
     }
-    shared {
-        /// GDI。
-        Gdi32 = "gdi32", gdi32: gdi32::Gdi;
-        /// ウィンドウ・メッセージ・入力・資源。
-        User32 = "user32", user32: user32::User;
-    }
     leaf {
+        /// GDI。
+        Gdi32 = "gdi32";
+        /// ウィンドウ・メッセージ・入力・資源。
+        User32 = "user32";
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32";
         /// コモンコントロール。

@@ -22,8 +22,8 @@ use crate::host::HostPath;
 use crate::pe::PeError;
 use crate::svc::files::FileKey;
 use crate::text::Wtf8;
-use crate::win::leaf::Shelf;
-use crate::win::api::{Api, Dll, TRUE, unsupported};
+use crate::win::leaf::called;
+use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -305,7 +305,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
     }
     let needs = if path.is_some() { Vec::new() } else { vec![wanted.clone()] };
     let fetch = Fetch { root: wanted.clone(), search, found: BTreeMap::new(), needs, reading: None, refused: None };
-    let row = Shelf::BASE.own(Dll::Kernel32, api)?;
+    let row = called(&crate::win::kernel32::TABLES, api)?;
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: row, phase: Phase::Fetch(fetch) });
     if let Some(path) = path
         && let Some(reply) = open(ctx, api, &wanted, &path)?
@@ -629,7 +629,7 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
     // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
     let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
     let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };
-    let api = Shelf::BASE.own(Dll::Kernel32, API)?;
+    let api = called(&crate::win::kernel32::TABLES, API)?;
     ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api, phase });
     detach(ctx)
 }

@@ -13,8 +13,8 @@ use crate::end::End;
 use crate::guest::{PAGE, host_len, len64};
 use crate::host::{FoldedPath, Payload, Transfer};
 use crate::svc::files::FileKey;
-use crate::win::leaf::Shelf;
-use crate::win::api::{Api, Dll, pseudo, unsupported};
+use crate::win::leaf::called;
+use crate::win::api::{Api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -139,7 +139,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api: Shelf::BASE.own(Dll::Kernel32, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(&crate::win::kernel32::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 

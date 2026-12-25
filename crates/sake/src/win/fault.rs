@@ -24,7 +24,6 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault, Option<kome::MemFault>) -> Result<(), End>)]
     pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if let Some(repair) = kome_fault.and_then(Repair::of) {
             env.repair(self.core.process, repair)?;
             env.kernel.continue_thread(thread)?;

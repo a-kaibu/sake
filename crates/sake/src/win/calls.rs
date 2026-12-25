@@ -62,7 +62,6 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn gate(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
-        self.quiet_ended(env)?;
         let target = self.target_at(addr).cloned();
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
@@ -176,7 +175,6 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — レジスタを書いた後でスレッドを続けられずに止まる @test(sake::guests rdtsc::the_default_host_matches_windows)
     pub fn time_stamp(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        self.quiet_ended(env)?;
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let frame = Frame { ret: cpu.eip.wrapping_add(2), esp: cpu.reg(Reg::Esp) };
         self.resume64(env, thread, frame, time_stamp_count(env.kernel.now()))
@@ -190,7 +188,6 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
-        self.quiet_ended(env)?;
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         if pending.leaves_port() {
@@ -277,7 +274,6 @@ impl Windows {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
     pub fn io_settled(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
-        self.quiet_ended(env)?;
         let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.core.process;
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
@@ -350,7 +346,6 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::guests threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if self.core.records.take_discarded(thread) {
             return Ok(());
         }
@@ -406,7 +401,7 @@ impl Windows {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;
-        super::user32::thread_exited(self, env, thread, alive)?;
+        loans.gui().thread_exited(self, env, thread, alive)?;
         if alive {
             for ended in self.core.leaves.hooks().filter_map(|hooks| hooks.thread_ended) {
                 ended(loans, (&mut *self, &mut *env), thread)?;
@@ -505,7 +500,6 @@ impl Windows {
     /// - 変える: env, self
     fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
-        self.pages_closed(env);
         for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
             release(loans, self.core.process, env);
         }
@@ -519,7 +513,6 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
-        self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
         self.core.handles.clear();

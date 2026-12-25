@@ -78,7 +78,6 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if let Detail::Access(touched) = exception.detail
             && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
         {

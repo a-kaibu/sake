@@ -19,7 +19,7 @@ use sake::win::args::Hwnd;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]> {
-    let (width, height) = ctx.view().shared.user32.window(hwnd)?.client().size();
+    let (width, height) = ctx.under().user.window(hwnd)?.client().size();
     Some([width, height])
 }
 
@@ -30,7 +30,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
-    ctx.view().shared.user32.window(hwnd).is_some_and(sake::win::user32::Window::visible)
+    ctx.under().user.window(hwnd).is_some_and(sake::win::user32::Window::visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にしてホストへ見せる。
@@ -45,11 +45,11 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
-    if !ctx.view().shared.user32.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible() {
+    if !ctx.under().user.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible() {
         return Ok(());
     }
-    let (win, env) = ctx.whole();
-    win.shared.gdi32.windows.draw_over(env, Hwnd(hwnd), |surface| {
+    let (_, desk, _, env) = ctx.layers();
+    desk.gdi.windows.draw_over(env, Hwnd(hwnd), |surface| {
         *surface = pixels;
         Ok(())
     })

@@ -1,5 +1,6 @@
 //! comctl32 の関数と、その状態。
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 
 use sake::end::End;
@@ -63,7 +64,7 @@ impl Continues for Comctl32 {
     }
 }
 
-sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, entries &flat::ENTRIES);
+sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &flat::ENTRIES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: [&[sake::win::api::Api]; 7] = [

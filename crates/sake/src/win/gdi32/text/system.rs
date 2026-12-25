@@ -13,8 +13,7 @@ use super::cleartype::{self, Image};
 use super::font::Font;
 use super::strike::{Dots, StrikeError};
 use super::sysface::{Face, FontFile, Panose};
-use crate::end::{End, Unsupported};
-use crate::run::{CodePage, MachineFont};
+use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932::{Encoded, encode, is_lead};
 use crate::win::kernel32::codepage::{ansi, drawn_japanese, western_unit, wide};
 use crate::win::kernel32::ctype::upper;
@@ -72,22 +71,6 @@ pub enum SystemError {
     Strike(StrikeError),
     /// Windows が面のファイルのグリフでなく、つないだ別のフォントの字を描く文字。
     Linked,
-}
-
-/// 機械のフォントのファイルを読む。
-///
-/// # 契約
-/// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
-/// - 後: 点の文字のファイル ([`super::raster::is_raster`]) を除く、与えた順のファイルの面 @test(the_pgothic_dialog_font_has_measured_base_units)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
-    let mut files = Vec::new();
-    for font in fonts.iter().filter(|font| !super::raster::is_raster(font)) {
-        let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
-        files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
-    }
-    Ok(files)
 }
 
 /// 日本語版の機械のレジストリの FontSubstitutes: 別名 (大文字) と、それが指す面の名前 (大文字)。

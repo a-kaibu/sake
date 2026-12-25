@@ -17,7 +17,9 @@ use super::{Destruction, Filter, Hwnd, Point, User};
 use crate::end::End;
 use crate::win::api::Dll;
 use crate::win::callback::Then;
+use super::desk::Desk;
 use crate::win::ctx::Ctx;
+use crate::win::gui::Beneath;
 use crate::win::leaf::{Continues, Continuing, Hooks, Leaf, Proceed, Reads, Waits, enter, then};
 use crate::win::{Pending, Reply, state};
 
@@ -36,10 +38,15 @@ pub static LEAF: Leaf = Leaf {
     hooks: Hooks {
         waits: Some(Waits {
             woken: |loans, process, at, outcome| woken(&mut enter(loans, process, at)?, outcome),
-            forget: |_, win, thread| {
-                win.shared.user32.waits.remove(&thread);
+            forget: |loans, win, thread| {
+                <Desk as Beneath>::lend(loans.gui(), win.process()).ok_or(state("user32 の状態"))?.user.waits.remove(&thread);
                 Ok(())
             },
+        }),
+        release_host: Some(|loans, process, env| {
+            if let Some(desk) = <Desk as Beneath>::lend(loans.gui(), process) {
+                super::page::closed(&mut desk.user, process, env);
+            }
         }),
         ..Hooks::NONE
     },

@@ -22,6 +22,7 @@ use crate::end::{End, Unsupported};
 use crate::run::{CodePage, MachineFont};
 use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::{Gdi, Hgdi};
+use crate::win::gui::is_raster;
 use crate::win::kernel32::codepage::cp932::is_lead;
 use crate::win::kernel32::codepage::{drawn_japanese, wide};
 
@@ -431,14 +432,6 @@ impl Cell<'_> {
 #[derive(Debug, Default, Save)]
 #[save(transparent)]
 pub(in crate::win) struct Rasters([Option<Raster>; 3]);
-
-/// 点の文字のフォントのファイルか (拡張子 .fon。大文字と小文字は区別しない)。
-///
-/// # 契約
-/// - 後: 名前が .fon で終われば真 @test(the_stock_raster_files_are_read)
-pub(super) fn is_raster(font: &MachineFont<'_>) -> bool {
-    font.name.rsplit_once('.').is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("fon"))
-}
 
 impl Rasters {
     /// 添えた機械のフォント `fonts` から、`code_page` の Windows が標準のフォントに使うものを読む。

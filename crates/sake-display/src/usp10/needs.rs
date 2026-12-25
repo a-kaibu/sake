@@ -33,5 +33,5 @@ pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn measured_font(ctx: &Ctx<'_, '_, Usp10>, dc: u32) -> Option<&'static MeasuredFont> {
-    ctx.view().shared.gdi32.measured_font(dc, ctx.core().code_page)
+    ctx.under().measured_font(dc, ctx.core().code_page)
 }

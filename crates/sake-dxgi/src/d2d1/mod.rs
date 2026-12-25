@@ -9,6 +9,7 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
@@ -48,7 +49,7 @@ pub struct D2d1 {
 
 impl sake::win::ctx::SetsLastError for D2d1 {}
 
-sake::win::leaf::leaf!(D2d1, D2d1, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D2d1, D2d1, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d2d1/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 3] = [

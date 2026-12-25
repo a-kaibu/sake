@@ -6,7 +6,8 @@ use sake_save::Save;
 
 use super::Gdi;
 use crate::end::End;
-use crate::win::Reply;
+use crate::win::gui::Beneath;
+use crate::win::{Reply, state};
 use crate::win::api::Dll;
 use crate::win::callback::Then;
 use crate::win::ctx::Ctx;
@@ -20,8 +21,8 @@ pub static LEAF: Leaf = Leaf {
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::text::fontfile::settled(&mut enter(loans, process, at)?, finished.io, finished.file, finished.outcome, finished.data),
         resumed: None,
-        forget: |_, win, io| {
-            win.shared.gdi32.font_reads.remove(&io);
+        forget: |loans, win, io| {
+            <Gdi as Beneath>::lend(loans.gui(), win.process()).ok_or(state("gdi32 の状態"))?.font_reads.remove(&io);
             Ok(())
         },
     }),

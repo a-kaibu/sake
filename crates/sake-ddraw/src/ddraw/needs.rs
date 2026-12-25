@@ -48,7 +48,7 @@ pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
-    ctx.view().shared.gdi32.windows.screen().size()
+    ctx.under().gdi.windows.screen().size()
 }
 
 /// ウィンドウ `hwnd` (user32 のウィンドウの表)。無いか壊したなら `None`。
@@ -58,7 +58,7 @@ pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
 /// - 後: 今あるウィンドウならその状態 @test(sake::guests ddclip::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&'a Window> {
-    ctx.view().shared.user32.window(hwnd.0)
+    ctx.under().user.window(hwnd.0)
 }
 
 /// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`sake::win::gdi32::windowed::WindowSurfaces::draw_over`])。
@@ -73,8 +73,8 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Hwnd, F) -> Result<(), End>)]
 pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: F) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.shared.gdi32.windows.draw_over(env, hwnd, draw)
+    let (_, desk, _, env) = ctx.layers();
+    desk.gdi.windows.draw_over(env, hwnd, draw)
 }
 
 /// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake::win::gdi32::Gdi::lend`])。
@@ -85,8 +85,8 @@ pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &m
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`sake::win::gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent, End> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
+    let desk = ctx.under_mut();
+    desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))
 }
 
 /// 画面の DC (gdi32 のオブジェクトの表)。
@@ -97,7 +97,7 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトの表に置けずに止まる
 pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
-    ctx.whole().0.shared.gdi32.screen_dc().ok_or(End::Limit(Resource::Objects))
+    ctx.under_mut().gdi.screen_dc().ok_or(End::Limit(Resource::Objects))
 }
 
 /// [`screen_dc`] で作った DC `hdc` を消す。
@@ -106,7 +106,7 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>) -> Result<Hgdi, End> {
 /// - 後: DC が無い @test(sake::guests ddrefs::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
-    ctx.whole().0.shared.gdi32.retire_dc(hdc);
+    ctx.under_mut().gdi.retire_dc(hdc);
 }
 
 /// [`surface_dc`] で借りた DC を返す。
@@ -115,6 +115,6 @@ pub(super) fn drop_screen_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi) {
 /// - 後: DC と面のビットマップが無い @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, lent: &Lent) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.take_back(lent);
+    let desk = ctx.under_mut();
+    desk.gdi.take_back(lent);
 }

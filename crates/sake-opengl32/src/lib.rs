@@ -23,6 +23,7 @@ mod shapes;
 mod transform;
 mod vertex;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -109,7 +110,7 @@ fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Open
     Ok(Opengl32::lend(loans, process).ok_or(state("opengl32 の状態"))?.0)
 }
 
-sake::win::leaf::leaf!(Opengl32, Opengl32, entries &borrowed::ENTRIES, hooks HOOKS);
+sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &borrowed::ENTRIES, hooks HOOKS);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: [&[sake::win::api::Api]; 12] = [

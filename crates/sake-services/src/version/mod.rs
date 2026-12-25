@@ -5,6 +5,7 @@ mod fileversion;
 mod needs;
 mod otherfile;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use sake::win::api::Api;
 use sake::win::ctx::DllState as _;
@@ -32,14 +33,14 @@ pub struct Version {
     reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
 }
 
-sake::win::leaf::leaf!(Version, Version, beside Shell32, reads READS);
+sake::win::leaf::leaf!(Version, Version, over Desk, beside Shell32, reads READS);
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
     settled: |loans, process, at, finished| otherfile::settled(&mut enter(loans, process, at)?, finished),
     resumed: None,
     forget: |loans, win, io| {
-        let (version, _) = Version::lend(loans, win.process()).ok_or(state("version の状態"))?;
+        let (version, _, _) = Version::lend(loans, win.process()).ok_or(state("version の状態"))?;
         version.reads.remove(&io);
         Ok(())
     },

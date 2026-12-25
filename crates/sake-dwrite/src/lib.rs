@@ -47,6 +47,7 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
+use sake::win::gdi32::Gdi;
 use sake_save::Save;
 use sake::win::leaf::Continues;
 use sake::win::Reply;
@@ -74,7 +75,7 @@ pub struct Dwrite {
     names: locale::Names,
 }
 
-sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping, over Gdi, interfaces &vtables::INTERFACES);
 
 impl Continues for Dwrite {
     fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: mapchars::Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

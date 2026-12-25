@@ -1,7 +1,7 @@
 //! 実行に入れる葉の DLL ([`sake::win::leaf`]) の一覧と、その状態。
 //!
 //! 葉の DLL を足すときは、`win/dlls.rs` の `leaf` に名前を、ここに状態と表を足す。状態は、プロセスごとに持つもの (`own`) か、全てのプロセスで一つのもの
-//! (`shared`) のどちらかに書く。
+//! (`shared`) のどちらかに書く。user32 と gdi32 の状態は、葉の DLL も一緒に借りるので、別に持つ ([`Desk`])。
 
 use core::any::Any;
 use std::collections::BTreeMap;
@@ -9,10 +9,12 @@ use std::collections::BTreeMap;
 use kome::ProcessId;
 
 use sake::win::api::Dll;
+use sake::win::gui::Gui;
+use sake::win::user32::desk::Desk;
 use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
 use sake_save::Save;
 
-/// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の葉の DLL の状態で動く DLL。
+/// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の DLL の状態か [`Desk`] で動く DLL。
 macro_rules! leaves {
     (
         own { $($own:ident = $own_at:ident: $($own_in:ident)::+;)* }
@@ -35,20 +37,38 @@ macro_rules! leaves {
         by_name!(Shared { $($shared = $shared_at;)* });
 
         /// 本体と全ての葉の DLL の関数の一覧。
-        pub const SHELF: Shelf = Shelf::new(PARTS);
+        pub const SHELF: Shelf = Shelf::new(LEAVES);
 
-        const PARTS: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+        const LEAVES: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
 
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default, Save)]
-        pub struct All {
+        struct Parts {
             #[save(1)]
             own: BTreeMap<ProcessId, Own>,
             #[save(2)]
             shared: Shared,
         }
 
+        /// 土台の外にある、全ての DLL の状態。
+        #[derive(Debug, Default, Save)]
+        pub struct All {
+            #[save(1)]
+            parts: Parts,
+            /// user32 と gdi32 の状態。
+            #[save(2)]
+            desk: Desk,
+        }
+
         impl Leaves for All {
+            fn split(&mut self) -> (&mut dyn Lender, &mut dyn Gui) {
+                (&mut self.parts, &mut self.desk)
+            }
+
+            fn gui(&self) -> &dyn Gui {
+                &self.desk
+            }
+
             fn shelf(&self) -> Shelf {
                 SHELF
             }
@@ -58,7 +78,7 @@ macro_rules! leaves {
             }
         }
 
-        impl Lender for All {
+        impl Lender for Parts {
             fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
                 match dll {
                     $(Dll::$own => Some(&mut self.own.entry(process).or_default().$own_at),)*
@@ -162,9 +182,9 @@ mod tests {
     use sake_save::{LoadError, Save, Writer, read, read_with, write};
 
     /// 名前と中身の区切りを並べたもの。
-    struct Parts<'a>(&'a [(&'a str, &'a [u8])]);
+    struct Chunks<'a>(&'a [(&'a str, &'a [u8])]);
 
-    impl Save for Parts<'_> {
+    impl Save for Chunks<'_> {
         fn save(&self, out: &mut Writer) {
             for (name, body) in self.0 {
                 out.chunk(|out| String::from(*name).save(out));
@@ -184,13 +204,13 @@ mod tests {
 
     #[test]
     fn a_save_without_a_dll_starts_it_fresh() {
-        assert!(read::<Shared>(&write(&Parts(&[]))).is_ok());
-        assert!(read::<Shared>(&write(&Parts(&[("imm32", &imm32())]))).is_ok());
+        assert!(read::<Shared>(&write(&Chunks(&[]))).is_ok());
+        assert!(read::<Shared>(&write(&Chunks(&[("imm32", &imm32())]))).is_ok());
     }
 
     #[test]
     fn a_dll_that_is_unknown_or_written_twice_is_refused() {
-        let load = |parts: &[(&str, &[u8])]| read::<Shared>(&write(&Parts(parts))).err();
+        let load = |parts: &[(&str, &[u8])]| read::<Shared>(&write(&Chunks(parts))).err();
         assert_eq!(load(&[("nosuch", &[])]), Some(LoadError::Newer));
         assert_eq!(load(&[("gdiplus", &[])]), Some(LoadError::Newer), "プロセスごとの DLL");
         let state = imm32();

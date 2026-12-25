@@ -232,7 +232,6 @@ impl Windows {
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Stop) -> Result<(), End>)]
     pub(crate) fn stopped16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, stop: Stop) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if stop == Stop::Gate(PROCEDURE_RETURN) {
             return self.procedure_returned(env, thread);
         }

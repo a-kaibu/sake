@@ -74,7 +74,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         (false, false) => vec![Step::Effect(Effect::Arranged)],
         (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
-    let restyled = ctx.view().shared.gdi32.windows.style_hidden(handle);
+    let restyled = ctx.under().windows.style_hidden(handle);
     let sorts = ctx.dll_mut().local.unsorted.take_if(|unsorted| *unsorted == handle).is_some();
     let shown = shown_flags(!sorts, ctx.dll().desktop.activation.behind(), restyled).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![

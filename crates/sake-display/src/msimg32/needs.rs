@@ -1,6 +1,7 @@
 //! msimg32 が gdi32 に頼むこと。msimg32 の処理の関数が自分の状態 ([`super::Msimg32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -27,9 +28,7 @@ pub(super) type Mesh = (Hdc, Va, DataLength, Va, DataLength, Number);
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Blend>) -> Result<Reply, End>)]
 pub(super) fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Blend>) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::alpha_blend(&mut Ctx::new(win, env, at), "AlphaBlend", args)
+    draw::alpha_blend(&mut ctx.on::<Gdi>(), "AlphaBlend", args)
 }
 
 /// gdi32 の GdiGradientFill と同じ描画 (`fill_gradient`) を GradientFill として頼む。
@@ -43,9 +42,7 @@ pub(super) fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Blend>)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Mesh) -> Result<Reply, End>)]
 pub(super) fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::fill_gradient(&mut Ctx::new(win, env, at), "GradientFill", args)
+    draw::fill_gradient(&mut ctx.on::<Gdi>(), "GradientFill", args)
 }
 
 /// gdi32 の GdiTransparentBlt と同じ描画 (`transparent_blt`) を TransparentBlt として頼む。
@@ -59,7 +56,5 @@ pub(super) fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Color>) -> Result<Reply, End>)]
 pub(super) fn transparent_blt(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Color>) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::transparent_blt(&mut Ctx::new(win, env, at), "TransparentBlt", args)
+    draw::transparent_blt(&mut ctx.on::<Gdi>(), "TransparentBlt", args)
 }

@@ -17,5 +17,5 @@ use super::Wtsapi32;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn window_thread(ctx: &Ctx<'_, '_, Wtsapi32>, hwnd: Hwnd) -> Option<ThreadId> {
-    ctx.view().shared.user32.window(hwnd.0).map(|window| window.thread)
+    ctx.under().user.window(hwnd.0).map(|window| window.thread)
 }

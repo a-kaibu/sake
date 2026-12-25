@@ -12,6 +12,7 @@ mod buffer;
 pub mod cases;
 mod chain;
 mod clear;
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use sake_shader::validate as code;
 mod constants;
@@ -73,7 +74,7 @@ pub struct D3d9 {
     device_made: bool,
 }
 
-sake::win::leaf::leaf!(D3d9, D3d9, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3d9, D3d9, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d9/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 3] = [

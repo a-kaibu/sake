@@ -1,6 +1,7 @@
 //! uxtheme が他の DLL に頼むこと。uxtheme の処理の関数が自分の状態 ([`super::Uxtheme`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::gdi32::Gdi;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::gdi32::buffer::{self, Buffer};
@@ -21,9 +22,7 @@ use super::Uxtheme;
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, (i32, i32), (i32, i32), Depth) -> Result<Buffer, End>)]
 pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, origin: (i32, i32), size: (i32, i32), depth: Depth) -> Result<Buffer, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    buffer::open(&mut Ctx::new(win, env, at), api, origin, size, depth)
+    buffer::open(&mut ctx.on::<Gdi>(), api, origin, size, depth)
 }
 
 /// バッファの四角を写す先の DC へ写す ([`buffer::show`])。
@@ -37,9 +36,7 @@ pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, ori
 /// 篩型で絞らない: 座標はどの値でも (描く側が切る)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, &Buffer, u32, Rect<i32>, Option<u32>) -> Result<(), End>)]
 pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, shown: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    buffer::show(&mut Ctx::new(win, env, at), api, shown, target, area, blend)
+    buffer::show(&mut ctx.on::<Gdi>(), api, shown, target, area, blend)
 }
 
 /// バッファを消す ([`buffer::close`])。
@@ -50,9 +47,7 @@ pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, sho
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`buffer::close`] に従う
 pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, closed: Buffer) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    buffer::close(&mut Ctx::new(win, env, at), closed)
+    buffer::close(&mut ctx.on::<Gdi>(), closed)
 }
 
 /// `dc` が生きた DC のハンドルか。
@@ -63,7 +58,7 @@ pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, closed: Buffer) -> Re
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
-    ctx.view().shared.gdi32.dc_ref(sake::win::gdi32::Hgdi(dc)).is_some()
+    ctx.under().dc_ref(sake::win::gdi32::Hgdi(dc)).is_some()
 }
 
 /// DC `dc` の論理の点 `at` から、論理の矩形 `clip` があればその中だけに絵を重ねる ([`sprite::draw`])。
@@ -77,7 +72,5 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
 /// 篩型で絞らない: 座標はどの値でも (切り抜く)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, (i32, i32), Option<[i32; 4]>, &Sprite) -> Result<(), End>)]
 pub(super) fn lay_sprite(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, at: (i32, i32), clip: Option<[i32; 4]>, sprite: &Sprite) -> Result<(), End> {
-    let place = ctx.at();
-    let (win, env) = ctx.whole();
-    sprite::draw(&mut Ctx::new(win, env, place), api, dc, at, clip, sprite)
+    sprite::draw(&mut ctx.on::<Gdi>(), api, dc, at, clip, sprite)
 }

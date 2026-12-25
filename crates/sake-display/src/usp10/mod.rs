@@ -6,6 +6,7 @@ mod needs;
 mod proofs;
 mod script;
 
+use sake::win::gdi32::Gdi;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -22,7 +23,7 @@ pub struct Usp10 {
     caches: BTreeMap<u32, &'static MeasuredFont>,
 }
 
-sake::win::leaf::leaf!(Usp10, Usp10);
+sake::win::leaf::leaf!(Usp10, Usp10, over Gdi);
 
 /// この DLL の関数の表。src/usp10/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

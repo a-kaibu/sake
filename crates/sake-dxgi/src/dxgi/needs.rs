@@ -1,6 +1,7 @@
 //! dxgi と d3d11 が他の DLL とプロセス全体に頼むこと。自分の状態 ([`super::Dxgi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::user32::User;
 use kome::Resource;
 
 use sake::end::End;
@@ -24,7 +25,7 @@ use super::Dxgi;
 ///
 /// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
-    desktop_rect(ctx.view().shared.gdi32.windows.screen())
+    desktop_rect(ctx.under().gdi.windows.screen())
 }
 
 /// 写像できる資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
@@ -109,7 +110,7 @@ pub(super) enum WindowFace {
 /// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
-    let window = ctx.view().shared.user32.window(hwnd.0)?;
+    let window = ctx.under().user.window(hwnd.0)?;
     let (width, height) = window.client().size();
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
@@ -126,8 +127,8 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.shared.gdi32.windows.draw_over(env, hwnd, |surface| {
+    let (_, desk, _, env) = ctx.layers();
+    desk.gdi.windows.draw_over(env, hwnd, |surface| {
         *surface = pixels;
         Ok(())
     })
@@ -144,7 +145,5 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Ve
 /// 篩型で絞らない: 寸法はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
 pub(super) fn resize_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    place::fit_client(&mut Ctx::new(win, env, at), api, hwnd, size)
+    place::fit_client(&mut ctx.on::<User>(), api, hwnd, size)
 }

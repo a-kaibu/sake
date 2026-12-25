@@ -20,14 +20,14 @@ use super::object::Gear;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
-    let user = &ctx.view().shared.user32;
+    let user = &ctx.under().user;
     let losses = window.and_then(|hwnd| user.window(hwnd.0)).map(|window| window.deactivations);
     Front { hwnd: user.desktop.activation.foreground(), losses }
 }
 
 /// 今までに届いた、装置 `gear` のキーの出来事の数 (user32 の走査コードの表)。マウスの状態は取得の前の出来事も含むので 0。
 pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
-    let desktop = &ctx.view().shared.user32.desktop;
+    let desktop = &ctx.under().user.desktop;
     match gear {
         Gear::Keyboard => desktop.scans.events(),
         Gear::Mouse(_) => 0,
@@ -36,7 +36,7 @@ pub(super) const fn events(ctx: &Ctx<'_, '_, Dinput8>, gear: Gear) -> u64 {
 
 /// 今までのマウスの動きの合計。
 pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
-    ctx.view().shared.user32.desktop.pointer.travel()
+    ctx.under().user.desktop.pointer.travel()
 }
 
 /// 左・右・中のボタンの状態。
@@ -47,7 +47,7 @@ pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
 ///
 /// 篩型で絞らない: どのボタンの組でも (読むだけ)
 pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
-    ctx.view().shared.user32.desktop.pointer.buttons()
+    ctx.under().user.desktop.pointer.buttons()
 }
 
 /// `since` 個目の後のキーの出来事だけを見た、番号 (DIK_*) ごとのキーの状態。
@@ -58,7 +58,7 @@ pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
-    ctx.view().shared.user32.desktop.scans.since(since)
+    ctx.under().user.desktop.scans.since(since)
 }
 
 /// 協調レベルを結び付けられるウィンドウか: 親の無いウィンドウ (持ち主はあってよい)。
@@ -70,7 +70,7 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn attachable(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
-    match ctx.view().shared.user32.window(hwnd.0).map(|window| &window.family) {
+    match ctx.under().user.window(hwnd.0).map(|window| &window.family) {
         Some(Family::Top | Family::Owned { .. }) => Ok(true),
         Some(Family::Child { .. }) => Ok(false),
         None => Err(unsupported(api, Dinput8Case::MissingWindow)),

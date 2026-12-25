@@ -38,6 +38,7 @@ mod texture;
 mod update;
 pub mod vtables;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -54,7 +55,7 @@ pub struct D3d8 {
     created: bool,
 }
 
-sake::win::leaf::leaf!(D3d8, D3d8, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3d8, D3d8, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, dlls, gdi32, state, user32, win16, win64};
+use super::{Core, Windows, dlls, state, win16, win64};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::affinity::Mask;
@@ -77,12 +77,6 @@ pub(super) struct Parked {
     /// x64 のプログラムの状態。
     #[save(4)]
     pub(super) win64: win64::Win64,
-    /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
-    #[save(5)]
-    pub(super) user32: user32::Local,
-    /// gdi32 のうちプロセスごとのもの。
-    #[save(6)]
-    pub(super) gdi32: gdi32::Local,
 }
 
 impl Parked {
@@ -93,14 +87,12 @@ impl Parked {
             own: dlls::Own::default(),
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
-            user32: user32::Local::default(),
-            gdi32: gdi32::Local::default(),
         }
     }
 }
 
 impl Windows {
-    /// 動いているプロセスの状態 (user32 と gdi32 はプロセスごとの [`user32::Local`] と [`gdi32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表と周期のタイマの表は、
+    /// 動いているプロセスの状態と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表と周期のタイマの表は、
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
@@ -121,8 +113,6 @@ impl Windows {
         core::mem::swap(&mut kernel32.section_reads, &mut rested.section_reads);
         core::mem::swap(&mut self.win16, &mut parked.win16);
         core::mem::swap(&mut self.win64, &mut parked.win64);
-        core::mem::swap(&mut self.shared.user32.local, &mut parked.user32);
-        core::mem::swap(&mut self.shared.gdi32.local, &mut parked.gdi32);
     }
 
     /// `process` を動いているプロセスにする。
@@ -255,7 +245,6 @@ impl Windows {
         if self.core.process == process {
             self.switch_to(root)?;
         }
-        self.shared.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
             self.procs.ended.insert(process, Ended { code: parked.core.exit.unwrap_or(0), affinity: parked.core.records.fresh().mask() });
         }

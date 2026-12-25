@@ -114,7 +114,7 @@ const READS: Reads = Reads {
     settled: |loans, process, at, finished| file::read_through(&mut enter(loans, process, at)?, finished),
     resumed: None,
     forget: |loans, win, io| {
-        let (codecs, _) = Windowscodecs::lend(loans, win.process()).ok_or(state("windowscodecs の状態"))?;
+        let (codecs, _, _) = Windowscodecs::lend(loans, win.process()).ok_or(state("windowscodecs の状態"))?;
         codecs.reads.remove(&io);
         Ok(())
     },

@@ -40,7 +40,7 @@ pub(super) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
 
 /// 実行かプロセスが終わるので、開いた出力を全て閉じる。
 pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((dsound, _)) = Dsound::lend(loans, process) else { return };
+    let Some((dsound, _, _)) = Dsound::lend(loans, process) else { return };
     for (target, object) in &mut dsound.objects {
         if let Kind::Buffer(buffer) = &mut object.kind {
             close(buffer, env, *target);

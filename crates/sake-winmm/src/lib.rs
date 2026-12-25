@@ -34,6 +34,7 @@ pub mod wasapi;
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -208,7 +209,7 @@ impl Winmm {
     }
 }
 
-sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
+sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
 
 impl Continues for Winmm {
     fn returned(ctx: &mut Ctx<'_, '_, Self>, job: mmio::run::Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
@@ -246,7 +247,7 @@ const READS: Reads = Reads {
 const HOOKS: Hooks = Hooks {
     serve: Some(serve),
     release_host: Some(release_host),
-    starved: Some(|loans, process| Winmm::lend(loans, process).map_or_else(Vec::new, |(winmm, _)| winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect())),
+    starved: Some(|loans, process| Winmm::lend(loans, process).map_or_else(Vec::new, |(winmm, _, _)| winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect())),
     waits: Some(Waits {
         woken: |loans, process, at, _| mciwave::woken(&mut enter(loans, process, at)?),
         forget: |loans, win, thread| {
@@ -287,7 +288,7 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 /// - 後: 開いている音の流れを一度だけ閉じる知らせを出す @test(a_step_limit_anywhere_returns_every_host_file)
 /// - 変える: loans, env
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((winmm, _)) = Winmm::lend(loans, process) else { return };
+    let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
     winmm.movies.release(env);
     winmm.audio.close(env);
     winmm.decks.release(env);

@@ -1,6 +1,7 @@
 //! oleaut32 が他の DLL とプロセス全体に頼むこと。oleaut32 の処理の関数が自分の状態 ([`super::Oleaut32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -41,9 +42,7 @@ pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str,
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Layout, &[u8]) -> Result<Hgdi, End>)]
 pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), layout, pixels)
+    sake::win::gdi32::api::picture_dib(&mut ctx.on::<Gdi>(), layout, pixels)
 }
 
 /// [`picture_dib`] で作ったビットマップを消す。
@@ -54,9 +53,7 @@ pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, layout: Layout, pixel
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `delete_dib` に従う
 pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::api::delete_dib(&mut Ctx::new(win, env, at), api, bitmap)
+    sake::win::gdi32::api::delete_dib(&mut ctx.on::<Gdi>(), api, bitmap)
 }
 
 /// 絵のビットマップを DC `dc` の `origin` へそのまま写す。
@@ -70,9 +67,7 @@ pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bit
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc: u32, origin: (i32, i32), bitmap: Hgdi) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), api, dc, origin, bitmap)
+    sake::win::gdi32::draw_bitmap(&mut ctx.on::<Gdi>(), api, dc, origin, bitmap)
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る。`zeroed` なら 0 で埋める (SAFEARRAY)。BSTR の置き場所は埋めない。

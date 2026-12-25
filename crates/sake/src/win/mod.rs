@@ -25,6 +25,7 @@ pub use self::env::abi;
 pub use self::fault::access_violation;
 pub(in crate::win) use self::fault::violation;
 pub mod gdi32;
+pub mod gui;
 pub use sake_raster::geom;
 pub use sake_raster::division;
 mod exports;
@@ -201,17 +202,14 @@ pub struct Windows {
     /// プロセスごとに持つ DLL の状態。
     #[save(2)]
     own: dlls::Own,
-    /// 全てのプロセスで一つの DLL の状態。
-    #[save(3)]
-    pub shared: dlls::Shared,
     /// 16 ビットのプログラムの状態。
-    #[save(4)]
+    #[save(3)]
     win16: win16::Win16,
     /// x64 のプログラムの状態。
-    #[save(5)]
+    #[save(4)]
     win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
-    #[save(6)]
+    #[save(5)]
     procs: procs::Procs,
 }
 
@@ -332,34 +330,10 @@ pub const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
-
-/// 実行に添えた機械のフォント `fonts` の、面を持つファイル。
-///
-/// # 契約
-/// - 拒む: 読めないファイルがあれば `Unsupported::MachineFont` (ファイルの名前)
-/// - 後: 点の文字のファイルを除く、与えた順のファイル @test(sake::saves a_missing_file_or_font_refuses_the_save)
-pub(crate) fn machine_fonts(fonts: &[crate::run::MachineFont<'_>]) -> Result<Vec<sake_font::sysface::FontFile>, End> {
-    gdi32::text::system::load(fonts)
-}
-
 impl Windows {
-    /// 使っている機械のフォント。
-    pub(crate) fn machine_fonts(&self) -> &[sake_font::sysface::FontFile] {
-        &self.shared.gdi32.system
-    }
-
     /// 全てのプロセスの、ホストで開いているファイル。
     pub(crate) fn held_files(&self) -> impl Iterator<Item = crate::svc::files::Held> {
         self.cores().flat_map(|core| core.files.all_held())
-    }
-
-    /// 描いた全てのウィンドウの面を、もう一度ホストへ見せる (保存を開いたホストは、前に見せた画面を受け取っていない)。
-    ///
-    /// # 契約
-    /// - 後: 描いたことのあるウィンドウの面を、番号の順に全てホストへの出力に足した @test(sake::saves the_screen_and_the_sounds_come_back)
-    /// - 変える: self, env
-    pub(crate) fn show_again(&mut self, env: &mut Env<'_>) {
-        self.shared.gdi32.windows.present_all(env);
     }
 
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
@@ -379,15 +353,10 @@ impl Windows {
         let mut win = Windows {
             core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, (options.code_page, options.speakers), (libraries, leaves), Rights::default()),
             own: dlls::Own::default(),
-            shared: dlls::Shared { user32: user32::User::new(options.screen), ..dlls::Shared::default() },
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE)),
         };
-        win.shared.gdi32.system = gdi32::text::system::load(program.fonts)?;
-        win.shared.gdi32.rasters = gdi32::text::raster::Rasters::load(program.fonts, options.code_page)?;
-        win.shared.gdi32.font_list = program.font_list;
-        win.shared.gdi32.windows = gdi32::windowed::WindowSurfaces::new(options.screen);
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         let input = win.standard_input(program.stdin);
