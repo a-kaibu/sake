@@ -1,0 +1,64 @@
+//! HALFTONE の伸縮の性質。
+
+use super::{Picture, QUANTUM, axis, enlarge, stretched};
+use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
+
+fn picture(width: usize, height: usize, seed: u32) -> Picture {
+    let pixels = (0..width.saturating_mul(height))
+        .map(|i| {
+            let v = u32::try_from(i).unwrap().wrapping_mul(0x9e37_79b9).wrapping_add(seed);
+            let [a, b, c, _] = v.to_le_bytes();
+            [a, b, c]
+        })
+        .collect();
+    Picture::new(width, pixels).unwrap()
+}
+
+#[test]
+fn pictures_refuse_uneven_rows() {
+    assert_eq!(Picture::new(0, vec![[0; 3]]), None);
+    assert_eq!(Picture::new(2, Vec::new()), None);
+    assert_eq!(Picture::new(2, vec![[0; 3]; 3]), None);
+    assert_eq!(Picture::new(2, vec![[0; 3]; 4]).map(|p| (p.width(), p.height())), Some((2, 2)));
+}
+
+#[test]
+fn flipped_pictures_turn_over_each_axis() {
+    let p = Picture::new(2, vec![[1; 3], [2; 3], [3; 3], [4; 3]]).unwrap();
+    let values = |p: Picture| p.pixels().iter().map(|x| x.first().copied().unwrap()).collect::<Vec<_>>();
+    assert_eq!(values(p.flipped(true, false)), [2, 1, 4, 3]);
+    assert_eq!(values(p.flipped(false, true)), [3, 4, 1, 2]);
+    assert_eq!(values(p.flipped(true, true)), [4, 3, 2, 1]);
+}
+
+proptest! {
+    #[test]
+    fn stretched_pictures_have_the_asked_size(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, seed in any::<u32>()) {
+        let out = stretched(&picture(sw, sh, seed), w, h).unwrap();
+        prop_assert_eq!((out.width(), out.height()), (w, h));
+    }
+
+    #[test]
+    fn uniform_pictures_stay_uniform(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, colour in any::<[u8; 3]>()) {
+        let source = Picture::new(sw, vec![colour; sw * sh]).unwrap();
+        let out = stretched(&source, w, h).unwrap();
+        prop_assert!(out.pixels().iter().all(|p| *p == colour), "{:?}", out.pixels());
+    }
+
+    #[test]
+    fn taps_stay_inside_the_source(source in 1_usize..200, to in 1_usize..200) {
+        for taps in axis(source, to) {
+            prop_assert!(taps.iter().all(|&(i, _)| i < source));
+        }
+    }
+
+    #[test]
+    fn enlarged_weights_sum_to_the_quantum(source in 1_usize..64, to in 1_usize..160) {
+        if to >= source {
+            for taps in enlarge(source, to) {
+                prop_assert_eq!(taps.iter().map(|&(_, w)| w).sum::<i64>(), QUANTUM);
+                prop_assert!(taps.iter().all(|&(i, _)| i < source));
+            }
+        }
+    }
+}

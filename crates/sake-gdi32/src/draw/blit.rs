@@ -6,6 +6,7 @@ use sake::win::division::floor_div;
 use crate::cases::Gdi32Case;
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::{Rows, replace};
+use sake_raster::gdi::halftone;
 use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -433,6 +434,41 @@ pub(crate) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLeng
 /// COLORONCOLOR。
 const COLORONCOLOR: u32 = 3;
 
+/// HALFTONE。
+const HALFTONE: u32 = 4;
+
+/// HALFTONE で一度に作る画素の数の上限。
+const HALFTONE_PIXELS: usize = 1 << 24;
+
+/// 転送元の矩形の画素 `job.pixels` を HALFTONE で `job.dw`×`job.dh` に伸縮した画素。規則は [`halftone`]。
+///
+/// # 契約
+/// - 拒む: 24・32 ビットでない面、大きすぎる先、測っていない大きな混在の伸縮は Unsupported
+/// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 注文はどの値でも (扱えなければ止める)
+fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
+    let byte_depth = |depth| matches!(depth, Depth::Rgb24 | Depth::Rgb32);
+    if !byte_depth(job.source) || !byte_depth(job.target.pixels.layout().depth()) {
+        return Err(unsupported(job.api, Gdi32Case::HalftoneDepth));
+    }
+    let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
+    let (dw, dh) = (size(job.dw)?, size(job.dh)?);
+    if dw.checked_mul(dh).is_none_or(|count| count > HALFTONE_PIXELS) {
+        return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
+    }
+    if job.pixels.is_empty() || dw == 0 || dh == 0 {
+        return Ok(Vec::new());
+    }
+    let colors = job.pixels.iter().map(|raw| {
+        let [blue, green, red, _] = raw.to_le_bytes();
+        [blue, green, red]
+    });
+    let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
+    let stretched = halftone::stretched(&source, dw, dh).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeMixed))?;
+    Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
+}
+
 /// GDI の StretchBlt: 大きさの違う矩形を伸縮して写す。
 ///
 /// 実機で測った規則 (guest/gdistr.golden):
@@ -467,13 +503,15 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
-    let job = ScaledBlit { target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 伸縮の転送の注文。
 pub(super) struct ScaledBlit<'a> {
+    /// 呼んでいる API の名前。
+    pub(super) api: &'static str,
     /// 転送先。
     pub(super) target: &'a Target,
     /// 転送先の矩形。
@@ -490,6 +528,8 @@ pub(super) struct ScaledBlit<'a> {
     pub(super) dw: i64,
     /// 転送先の高さ。
     pub(super) dh: i64,
+    /// 転送元の画素の形式 (`pixels` に変える前)。
+    pub(super) source: Depth,
     /// 伸縮のモード。
     pub(super) mode: u32,
     /// ROP の番号。
@@ -503,9 +543,6 @@ pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled
         return Ok(edge(at)?..edge(at.checked_add(1).ok_or(state("写像"))?)?);
     }
     let index = match mode {
-        // HALFTONE は両端を合わせる。
-        4 if dst <= 1 => 0,
-        4 => src.checked_sub(1).and_then(|n| at.checked_mul(n)).and_then(|v| v.checked_div(dst.checked_sub(1)?)).ok_or(state("写像"))?,
         // GDI.STRETCH.DDA: 一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす。
         3 if src > 0 && other_unscaled && src.abs_diff(dst) == 1 => at.min(src.saturating_sub(1)),
         // (2i + 1) × 元 ÷ (2 × 先) で画素の中央を選ぶ。
@@ -548,6 +585,12 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
+    if job.mode == HALFTONE {
+        // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
+        let pixels = halftoned(job)?;
+        let painted = ScaledBlit { pixels: &pixels, sw: job.dw, sh: job.dh, mode: COLORONCOLOR, ..*job };
+        return paint_scaled(ctx, &painted);
+    }
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
