@@ -8,7 +8,8 @@ mod common;
 
 #[cfg(test)]
 mod calls {
-    use std::collections::{BTreeMap, VecDeque};
+    use sake_ordered::BTreeMap;
+    use std::collections::VecDeque;
 
     use proptest::prelude::*;
 

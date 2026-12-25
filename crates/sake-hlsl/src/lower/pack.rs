@@ -1,6 +1,6 @@
 //! 同じ計算をする別々の命令を、1つの命令の成分にまとめる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::lower::clean::needs;
 use crate::lower::code::{Inst, Op, Step, Target};

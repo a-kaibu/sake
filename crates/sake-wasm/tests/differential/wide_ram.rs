@@ -1,6 +1,6 @@
 //! 64 ビットの統括の試験のメモリ: 頁の対応 (別名と、実行の合間の変更)・権限・世代・見張り・速い経路の表を持ち、内容は実行器の領域に置く。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_guestmem::backing::{Backing, Fast, FastTable, Filled, Generation, MapId, Space, Stamp};
 use sake_guestmem::region::{BlockRegion, Region};
