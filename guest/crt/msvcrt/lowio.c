@@ -344,11 +344,34 @@ int write_fd(int fd, const void *buffer, unsigned int count) {
     return (int)(done - lf_count);
 }
 
-/* ファイルを開いて番号を返す (msvcrt の _sopen、共有は読み書きとも許す)。失敗は -1、扱わない使い方は OPEN_STD_SWAP。 */
-int open_fd(const char *name, int flags) {
+/* shflag の指定が他の口へ許すこと。SH_SECURE は、読むだけで開く時に限り読みを許す。知らない値は -1。 */
+static int shared_access(int sharing, DWORD access, DWORD *share) {
+    switch (sharing) {
+    case SH_DENYRW:
+        *share = 0;
+        return 0;
+    case SH_DENYWR:
+        *share = FILE_SHARE_READ;
+        return 0;
+    case SH_DENYRD:
+        *share = FILE_SHARE_WRITE;
+        return 0;
+    case SH_DENYNO:
+        *share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+        return 0;
+    case SH_SECURE:
+        *share = access == GENERIC_READ ? FILE_SHARE_READ : 0;
+        return 0;
+    default:
+        return -1;
+    }
+}
+
+/* ファイルを開いて番号を返す (msvcrt の _sopen)。失敗は -1、扱わない使い方は OPEN_STD_SWAP。 */
+int open_fd(FileName name, int flags, int sharing) {
     DWORD access;
     DWORD disposition;
-    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+    DWORD share;
     DWORD attributes = FILE_ATTRIBUTE_NORMAL;
     DWORD type;
     HANDLE handle;
@@ -376,6 +399,10 @@ int open_fd(const char *name, int flags) {
         disposition = CREATE_ALWAYS;
         break;
     }
+    if (shared_access(sharing, access, &share) != 0) {
+        refuse(EINVAL);
+        return -1;
+    }
     if ((flags & O_TEMPORARY) != 0) {
         attributes |= FILE_FLAG_DELETE_ON_CLOSE;
         access |= DELETE_ACCESS;
@@ -397,7 +424,8 @@ int open_fd(const char *name, int flags) {
         fd_release(fd);
         return OPEN_STD_SWAP;
     }
-    handle = CreateFileA(name, access, share, NULL, disposition, attributes, NULL);
+    handle = name.units != NULL ? CreateFileW(name.units, access, share, NULL, disposition, attributes, NULL)
+                                : CreateFileA(name.bytes, access, share, NULL, disposition, attributes, NULL);
     if (handle == INVALID_HANDLE_VALUE) {
         fd_release(fd);
         map_os_error(GetLastError());
