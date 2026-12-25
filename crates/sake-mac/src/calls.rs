@@ -227,7 +227,7 @@ const fn signed(value: i64) -> (u64, u64) {
 /// システムコールが使うもの。
 pub struct Service<'a, R, S, H> {
     /// ゲストのメモリ。
-    pub memory: &'a mut ProcessMemory<R>,
+    pub memory: ProcessMemory<'a, R>,
     /// ファイル。
     pub files: &'a mut Files<S>,
     /// ホスト。

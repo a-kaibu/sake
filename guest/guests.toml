@@ -5617,6 +5617,11 @@ about = "Direct3D 11 の物に付ける札 (ゲストのオブジェクト・優
 golden = true
 
 [[guest]]
+name = "d3d11copies"
+about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSubresource1) と、中身を捨てる方法のゲスト (`guest/d3d11copies.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -8355,6 +8360,12 @@ golden = true
 [[guest]]
 name = "clipmove"
 about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/clipmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "minimize"
+about = "枠つきのウィンドウを最小化して戻すゲスト (`guest/minimize.c`、16 ビットの SkiFree)。"
 golden = true
 codepage = 1252
 
