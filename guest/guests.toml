@@ -7603,6 +7603,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64overlap"
+about = "x64 の OVERLAPPED を渡す読み書きと錠の縦断シナリオのゲスト (`guest/x64overlap.c`、SQLite)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
