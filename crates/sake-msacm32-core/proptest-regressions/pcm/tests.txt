@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 5f24ec8a18ec5b78fc49c23a366972e297b9cca18cdf0e6c16099e234f541bcc # shrinks to from = Pcm { channels: Mono, rate: 8000, bits: Eight }, to = Pcm { channels: Mono, rate: 8000, bits: Eight }, source = [0], room = 1
+cc f9c971ab9bd4631610498259542635b7ce5cbbaf1a1b7b071644d1260263fb83 # shrinks to from = Pcm { channels: Mono, rate: 8000, bits: Eight }, to = Pcm { channels: Mono, rate: 44100, bits: Sixteen }, source = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], room = 12
+cc d560deefa2b89d4403b5f8a2745213650ddccb424aea1ef58d32a58bea22ec58 # shrinks to format = Pcm { channels: Mono, rate: 8000, bits: Eight }, source = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], room = 1

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 62cfefca343b1ff0271b80b7aac20932950a2b4fe25be4f1ef9b70149a732288 # shrinks to channels = Stereo, samples = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], left = 0, right = 1
+cc 22fbf17e4c02de246bfc6367ae3ef3aa1332fb68df11431215eedb95237dbe4e # shrinks to channels = Mono, mut block = [0, 0, 0, 0], indexes = [89, 0]
