@@ -6023,6 +6023,11 @@ about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と�
 golden = true
 
 [[guest]]
+name = "d3d11random"
+about = "Direct3D 11 の文脈の口へ、乱数の呼び出しの列を当てるゲスト (`guest/d3d11random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11stages"
 about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダのゲスト (`guest/d3d11stages.c`)。"
 golden = true
