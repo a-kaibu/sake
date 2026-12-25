@@ -164,6 +164,29 @@ static void good(void) {
     }
 }
 
+IMPORT DWORD WINAPI D3DGetBlobPart(const void *data, DWORD size, DWORD part, DWORD flags, void **blob);
+typedef void *(WINAPI *POINTER)(void *self);
+enum { BLOB_GET_BUFFER_POINTER = 3, BLOB_GET_BUFFER_SIZE };
+
+/* 命令の区画を剥がして入力の署名だけにした入れ物 (D3DGetBlobPart の D3D_BLOB_INPUT_SIGNATURE_BLOB) で並びを作る。 */
+static void signature_layouts(const char *name, const DWORD *code, DWORD size) {
+    void *blob = NULL;
+    put_value("part.hr", D3DGetBlobPart(code, size, 0, 0, &blob));
+    done();
+    DWORD length = SLOT(COUNT, blob, BLOB_GET_BUFFER_SIZE)(blob);
+    const void *bytes = SLOT(POINTER, blob, BLOB_GET_BUFFER_POINTER)(blob);
+    put_value("part.size", length);
+    done();
+    release(layout(name, elements, 3, bytes, length));
+    release(layout(name, elements, 2, bytes, length));
+    SLOT(COUNT, blob, RELEASE)(blob);
+}
+
+static void signatures(void) {
+    signature_layouts("signature", VERTEX, sizeof VERTEX);
+    signature_layouts("signature-pixel", PIXEL, sizeof PIXEL);
+}
+
 static void layouts(void) {
     good();
     release(layout("good", elements, 3, VERTEX, sizeof VERTEX));
@@ -171,6 +194,7 @@ static void layouts(void) {
     release(layout("missing", elements, 2, VERTEX, sizeof VERTEX));
     release(layout("none", elements, 0, VERTEX, sizeof VERTEX));
     release(layout("pixel", elements, 3, PIXEL, sizeof PIXEL));
+    signatures();
     release(layout("damaged", elements, 3, twist(VERTEX, sizeof VERTEX / 4, 1, 0), sizeof VERTEX));
     elements[0].semantic = "position";
     release(layout("lowercase", elements, 3, VERTEX, sizeof VERTEX));

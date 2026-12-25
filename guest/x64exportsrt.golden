@@ -1,0 +1,14 @@
+x64exportsrt: start
+bcryptprimitives.dll functions=0x0000000b names=0x0000000b
+ GetAsymmetricEncryptionInterface
+ GetCipherInterface
+ GetHashInterface
+ GetKeyDerivationInterface
+ GetKeyEncapsulationInterface
+ GetRngInterface
+ GetSecretAgreementInterface
+ GetSignatureInterface
+ MSCryptConvertRsaPrivateBlobToFullRsaBlob
+ ProcessPrng
+ ProcessPrngGuid
+x64exportsrt: end

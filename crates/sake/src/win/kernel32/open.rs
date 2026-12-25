@@ -21,7 +21,8 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::{Access, Obstacle, Opening, Share};
+use crate::svc::files::{Access, FileKey, Obstacle, Opening, Share};
+use crate::host::{FileToken, FoldedPath};
 use crate::svc::stamps::{Entry, Pinned};
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
@@ -223,6 +224,23 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
     }
 }
 
+/// 記憶域で開いたファイル `file` を表に登録して、指すハンドルを作る。ハンドルと表の鍵を返す。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば、登録したファイルを閉じて `Limit`
+/// - 後: 新しいハンドルが `opening` で開いたファイルを指す @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests copyex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ホストのファイルを閉じてから止まる
+pub(super) fn register(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileToken, path: FoldedPath, opening: Opening, len: u64) -> Result<(Handle, FileKey), End> {
+    let key = ctx.parts().1.files.insert(file, path, opening, len);
+    let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
+        let (_, core, env) = ctx.parts();
+        core.files.finish_reading(key, 0, env.host);
+        return Err(End::Limit(Resource::HostMemory));
+    };
+    Ok((handle, key))
+}
+
 /// A 版か W 版の CreateFile。
 ///
 /// # 契約
@@ -335,12 +353,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
             stamps.born(folded.clone(), Entry::File, now);
         }
     }
-    let key = ctx.parts().1.files.insert(opened.file, folded, opening, opened.len);
-    let Some(handle) = ctx.parts().1.handles.insert(Object::File(key)) else {
-        let (_, core, env) = ctx.parts();
-        core.files.finish_reading(key, 0, env.host);
-        return Err(End::Limit(Resource::HostMemory));
-    };
+    let (handle, key) = register(ctx, opened.file, folded, opening, opened.len)?;
     if flags.0 & OVERLAPPED != 0 {
         super::overlapped::opened(ctx, key)?;
     }

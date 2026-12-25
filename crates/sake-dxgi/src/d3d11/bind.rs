@@ -8,9 +8,10 @@ use sake::win::args::{ComObject, DataLength, Index};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
-use super::dxbc::Stage;
-use super::resource::Shape;
-use super::view::{Role, View};
+use sake_d3d11_core::dxbc::Stage;
+use sake_d3d11_core::resource::Shape;
+use super::view::View;
+use sake_d3d11_core::view::Role;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

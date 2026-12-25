@@ -78,6 +78,7 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの座標でも
     #[flux_rs::spec(fn(&mut Self, &mut Frame, [f32; 2], [f32; 2]))]
     pub fn rectangle(&mut self, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
+        self.settle_transfer();
         let camera = self.camera();
         let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
         let mut groups = self.groups;

@@ -1,3 +1,4 @@
+bcryptprimitives	ProcessPrng	-	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
 kernel32	AreFileApisANSI	-	-
@@ -63,6 +64,7 @@ kernel32	GetSystemInfo	-	0
 kernel32	GetSystemTime	-	-
 kernel32	GetSystemTimeAsFileTime	-	-
 kernel32	GetTempPathW	-	-
+kernel32	GetThreadDescription	always	-
 kernel32	GetTickCount64	-	-
 kernel32	GetTimeFormatW	-	-
 kernel32	HeapAlloc	-	-
@@ -84,6 +86,7 @@ kernel32	LoadLibraryA	-	-
 kernel32	LoadLibraryExW	-	-
 kernel32	LoadLibraryW	-	-
 kernel32	LocalFree	-	-
+kernel32	LocalSize	-	-
 kernel32	LockFileEx	-	5
 kernel32	MoveFileExW	-	-
 kernel32	MoveFileW	-	-
@@ -108,6 +111,7 @@ kernel32	SetFileAttributesW	-	-
 kernel32	SetFilePointer	-	-
 kernel32	SetFilePointerEx	-	-
 kernel32	SetStdHandle	-	-
+kernel32	SetThreadDescription	-	-
 kernel32	SetThreadStackGuarantee	-	-
 kernel32	SetUnhandledExceptionFilter	-	0
 kernel32	Sleep	-	-

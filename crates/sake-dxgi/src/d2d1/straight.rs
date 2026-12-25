@@ -19,7 +19,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use crate::dxgi::object::Id;
-use crate::d3d11::resource::BIND_SHADER;
+use sake_d3d11_core::resource::BIND_SHADER;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 

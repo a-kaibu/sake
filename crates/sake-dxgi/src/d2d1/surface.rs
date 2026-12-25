@@ -20,7 +20,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
-use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use crate::dxgi::object::Id;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
@@ -189,7 +189,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, 
 ///
 /// # 契約
 /// - 拒む: 装置の文脈のポインタでないか、切り抜きを積んでいるか残しているか、NULL でも、同じ装置の面のビットマップ (描く先にするなら
-///   BGRA の透けを掛けた値) でもない描く先なら `End`
+///   BGRA) でもない描く先なら `End`
 /// - 後: 溜めた命令を元の描く先に描いてから、描く先を替える。大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持つ。
 ///   TARGET の選択肢の無いビットマップは、描く先を変えずに D2DERR_INVALID_TARGET を覚える @test(sake::guests d2dswitch::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -218,7 +218,7 @@ pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject,
             change(ctx, API, this.0)?.record(INVALID_TARGET);
             return Ok(Reply::Return(0));
         }
-        if made.format != DRAWN {
+        if made.format.code != BGRA {
             return Err(unsupported(API, D2d1Case::UnpaintedFormat));
         }
         Some((image.0, made))

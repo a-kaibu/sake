@@ -216,6 +216,22 @@ const fn covers(over: Rect, under: Rect) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
+    let steps = arranged(ctx, hwnd, parent, request)?;
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
+/// [`arrange`] の送る段。移す形は、移す先を覚えてから WM_WINDOWPOSCHANGING で尋ねる段になる。
+///
+/// # 契約
+/// - 拒む: [`arrangement`] に無い形、ゲストのクラスでないウィンドウ、見える親の中の測っていない形なら `End`
+/// - 後: 送る段 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests defer::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (形を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Vec<Step>, End>)]
+pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Vec<Step>, End> {
     const API: &str = "SetWindowPos";
     let refuse = |case| unsupported(API, case);
     let [after, x, y, cx, cy, flags] = request;
@@ -275,8 +291,7 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
         }
         steps.push(pos(WM_WINDOWPOSCHANGED, place, done));
     }
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
+    Ok(steps)
 }
 
 /// 子 `hwnd` を兄弟の並びの行き先 `slot` へ動かす。
