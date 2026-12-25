@@ -7962,6 +7962,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u16,
   3 `sake_xaudio2_core::format::Sample`,
   4 `sake_xaudio2_core::format::Speakers`,
+  5? { 1? u32, },
 };
 `sake_xaudio2_core::format::Sample` = <
   1 {},
@@ -8037,6 +8038,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u64,
   5 u64,
   6 usize,
+  7? u32,
+  8? u32,
 };
 `sake_xaudio2_core::queue::Stage` = <
   1 {},
@@ -8075,6 +8078,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 bool,
   7 `sake_xaudio2_core::queue::SourceQueue`,
   8 list f32,
+  9? list f32,
 };
 `sake_xaudio2_core::voice::Voice` = {
   1 u32,
