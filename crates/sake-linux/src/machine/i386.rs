@@ -102,6 +102,14 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
+    fn set_pointer(registers: &mut State, pointer: u64) -> Result<(), End> {
+        registers.cpu.set_reg(Reg::Esp, narrow(pointer)?);
+        Ok(())
+    }
+
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     fn pc(registers: &State) -> u64 {
         registers.cpu.eip.into()
     }

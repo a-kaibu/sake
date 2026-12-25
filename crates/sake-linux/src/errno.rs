@@ -13,6 +13,8 @@ pub enum Errno {
     NotPermitted,
     /// ESRCH: 空きが無い (set_thread_area の番号)。
     NoProcess,
+    /// ECHILD: 待つ子が無い。
+    NoChild,
     /// EBADF: 開いていない記述子か、その向きに使えない記述子。
     BadDescriptor,
     /// ENOMEM: メモリか番地の範囲が無い。
@@ -83,6 +85,7 @@ impl Errno {
             Errno::Running => 26,
             Errno::NotPermitted => 1,
             Errno::NoProcess => 3,
+            Errno::NoChild => 10,
             Errno::BadDescriptor => 9,
             Errno::NoMemory => 12,
             Errno::Access => 13,
