@@ -8,9 +8,9 @@ use sake::win::args::{AcmHandle, DataLength, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
-use super::adpcm::{Care, Strides};
+use sake_msacm32_core::adpcm::{Care, Strides};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Object, Place, load, put, searched};
-use super::format::{Conversion, Format, Manner};
+use sake_msacm32_core::format::{Conversion, Format, Manner};
 use super::own::{self, FLAGS, KEPT, OwnFlow};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -267,10 +267,10 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
     if !tags.iter().all(|tag| Place::handled(*tag)) {
         return Ok(false);
     }
-    if tags.iter().any(|tag| !super::format::converted(*tag)) {
+    if tags.iter().any(|tag| !sake_msacm32_core::format::converted(*tag)) {
         return Ok(true);
     }
-    let Some((from, to)) = Format::read(ctx, API, args.from)?.zip(Format::read(ctx, API, args.to)?) else { return Ok(false) };
+    let Some((from, to)) = super::format::read(ctx, API, args.from)?.zip(super::format::read(ctx, API, args.to)?) else { return Ok(false) };
     Ok(Conversion::new(&from, &to, care(args.flags)).is_some_and(|conversion| converter(&conversion, &from, &to, None).is_some()))
 }
 
@@ -364,7 +364,7 @@ pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
     let asked = ctx.dll().open.get(&driver).copied();
     // 片方の種類を扱う駆動部が無ければ、もう片方が測っていない圧縮でも開けない。
     let handled = Place::handled(own::short(ctx, API, from)?) && Place::handled(own::short(ctx, API, to)?);
-    let formats = if handled { Format::read(ctx, API, from)?.zip(Format::read(ctx, API, to)?) } else { None };
+    let formats = if handled { super::format::read(ctx, API, from)?.zip(super::format::read(ctx, API, to)?) } else { None };
     load(ctx)?;
     if filter != 0 {
         return filtered(ctx, filter, formats.is_some_and(|(from, to)| from == to)).map(Reply::Return);

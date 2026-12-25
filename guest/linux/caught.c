@@ -451,6 +451,111 @@ static void sent(void) {
     kill_line("end", CALL_KILL, self, SIGTERM_NUMBER + 1, 0);
 }
 
+enum { CALL_SETPGID = 57, CALL_GETPGRP = 65, CALL_SETSID = 66, CALL_GETPGID = 132, CALL_GETSID = 147, CALL_EXECVE = 11, CALL_DUP2 = 63, READY = 100, GO = 101 };
+
+static void join(const char *name, word process, word group) {
+    line(name, (word)call3(CALL_SETPGID, process, group, 0));
+}
+
+// 親が書く 1 バイトを待ってから終わる子。
+static sword holding(int *go, int code) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        char byte;
+        call3(SYS_read, (word)go[0], (word)&byte, 1);
+        leave(code);
+    }
+    return pid;
+}
+
+static void collect(const char *name, word who) {
+    int status = -1;
+    sword answer = call3(CALL_WAITPID, who, (word)&status, 0);
+    line(name, answer > 0 ? 1 : (word)answer);
+    line("status", answer > 0 ? (word)status : 0);
+}
+
+// 実行するファイルを入れ替えた子: 入れ替えたことを知らせて、親を待つ。
+static void waiter(void) {
+    char byte = 1;
+    call3(SYS_write, READY, (word)&byte, 1);
+    call3(SYS_read, GO, (word)&byte, 1);
+}
+
+static void grouped(void) {
+    word self = (word)call3(CALL_GETPID, 0, 0, 0);
+    line("new session", (word)call3(CALL_SETSID, 0, 0, 0) == self);
+    line("group", (word)call3(CALL_GETPGRP, 0, 0, 0) == self);
+    line("session", (word)call3(CALL_GETSID, 0, 0, 0) == self);
+    line("twice", (word)call3(CALL_SETSID, 0, 0, 0));
+    join("leader", 0, 0);
+    join("negative", 0, (word)-1);
+    join("nobody", 999999, 0);
+    line("nobody group", (word)call3(CALL_GETPGID, 999999, 0, 0));
+    line("nobody session", (word)call3(CALL_GETSID, 999999, 0, 0));
+    int go[2], ready[2], back[2];
+    if (call3(CALL_PIPE, (word)go, 0, 0) || call3(CALL_PIPE, (word)ready, 0, 0) || call3(CALL_PIPE, (word)back, 0, 0)) leave(110);
+    char byte = 1;
+    sword first = holding(go, 1), second = holding(go, 2);
+    join("no such group", (word)first, 999999);
+    join("new group", (word)first, (word)first);
+    join("joined", (word)second, (word)first);
+    line("group of child", (word)call3(CALL_GETPGID, (word)second, 0, 0) == (word)first);
+    line("session of child", (word)call3(CALL_GETSID, (word)second, 0, 0) == self);
+    // 自分のグループの子だけを待つと、当たる子は無い。
+    collect("own group", 0);
+    line("kill group", (word)call3(CALL_KILL, (word)-first, SIGTERM_NUMBER, 0));
+    collect("group", (word)-first);
+    collect("group", (word)-first);
+    collect("empty group", (word)-first);
+    line("kill empty", (word)call3(CALL_KILL, (word)-first, 0, 0));
+    line("kill empty bad", (word)call3(CALL_KILL, (word)-first, 65, 0));
+    line("kill own bad", (word)call3(CALL_KILL, 0, 65, 0));
+    act(SIG_USR, (word)on_sent, SA_SIGINFO, 0);
+    line("kill own", (word)call3(CALL_KILL, 0, SIG_USR, 0));
+    // 終わって受け取られていない子は、グループに残る。
+    sword ended = holding(go, 3);
+    join("to ended", (word)ended, (word)ended);
+    call3(SYS_write, (word)go[1], (word)&byte, 1);
+    struct timespec pause = {0, 100000000};
+    call3(SYS_nanosleep, (word)&pause, 0, 0);
+    line("ended group", (word)call3(CALL_GETPGID, (word)ended, 0, 0) == (word)ended);
+    line("ended kill", (word)call3(CALL_KILL, (word)-ended, 0, 0));
+    collect("ended", (word)-ended);
+    // 子が親を移すことはできない。
+    sword child = call3(CALL_FORK, 0, 0, 0);
+    if (child == 0) {
+        join("parent", self, 0);
+        line("new session in child", (word)call3(CALL_SETSID, 0, 0, 0) > 0);
+        call3(SYS_write, (word)ready[1], (word)&byte, 1);
+        call3(SYS_read, (word)back[0], (word)&byte, 1);
+        leave(4);
+    }
+    call3(SYS_read, (word)ready[0], (word)&byte, 1);
+    join("other session", (word)child, self);
+    call3(SYS_write, (word)back[1], (word)&byte, 1);
+    collect("child", (word)child);
+}
+
+// 実行するファイルを入れ替えた子は、親がグループを移せない。
+static void replaced(void) {
+    int ready[2], back[2];
+    if (call3(CALL_PIPE, (word)ready, 0, 0) || call3(CALL_PIPE, (word)back, 0, 0)) leave(110);
+    char byte = 1;
+    sword child = call3(CALL_FORK, 0, 0, 0);
+    if (child == 0) {
+        call3(CALL_DUP2, (word)ready[1], READY, 0);
+        call3(CALL_DUP2, (word)back[0], GO, 0);
+        const char *arguments[] = {"caught", "waiter", 0};
+        call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, 0);
+        leave(111);
+    }
+    call3(SYS_read, (word)ready[0], (word)&byte, 1);
+    join("executed", (word)child, (word)child);
+    call3(SYS_write, (word)back[1], (word)&byte, 1);
+    collect("any", (word)-1);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -469,6 +574,9 @@ int start(word *stack) {
     else if (same(scene, "forgotten")) forgotten();
     else if (same(scene, "counted")) counted();
     else if (same(scene, "sent")) sent();
+    else if (same(scene, "grouped")) grouped();
+    else if (same(scene, "waiter")) waiter();
+    else if (same(scene, "replaced")) replaced();
     else return 2;
     return 0;
 }

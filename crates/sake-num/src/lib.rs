@@ -81,6 +81,18 @@ clamped! {
     signed i128 => u8, u16, u32, u64, usize, i32, i64;
 }
 
+/// 語の下の 16 ビット (WORD の引数。上の語は呼ぶ側の残り)。
+///
+/// # 契約
+/// - 後: 下の 16 ビット @test(sake::guests charlower::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (上のビットを捨てるだけ)
+#[must_use]
+pub const fn low_half(value: u32) -> u16 {
+    let [low, high, ..] = value.to_le_bytes();
+    u16::from_le_bytes([low, high])
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Clamped, host_len, len32, len64};

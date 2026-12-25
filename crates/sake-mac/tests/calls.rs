@@ -382,6 +382,22 @@ mod calls {
     }
 
     #[test]
+    fn a_process_is_who_it_says() {
+        let mut guest = Guest::new();
+        let mut number = |number| guest.call(number, &[]).unwrap().unwrap().0;
+        let [pid, parent, user, effective_user, group, effective_group] = [20, 39, 24, 25, 47, 43].map(&mut number);
+        assert_eq!((pid, parent, user, effective_user, group, effective_group), (2, 1, 501, 501, 20, 20));
+        // macOS の記録 (kikizake mac/cases/process.txt) の関係
+        assert!(user == effective_user && group == effective_group && pid > 1 && parent > 0 && pid != parent);
+        // 作ったファイルは利用者のもの
+        guest.put(DATA, b"who\0");
+        assert_eq!(guest.call(5, &[DATA, 0x202, 0o644]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(339, &[3, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        assert_eq!(u64::from(u32::from_le_bytes([stat[16], stat[17], stat[18], stat[19]])), effective_user);
+    }
+
+    #[test]
     fn unknown_calls_stop_with_their_number() {
         let mut guest = Guest::new();
         assert_eq!(guest.call(999, &[]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));

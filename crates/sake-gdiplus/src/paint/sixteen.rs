@@ -9,7 +9,7 @@ mod proofs;
 use sake_cpu::alu::low32;
 
 use sake::guest::{host_len, len64};
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::turn::{pixel, set_pixel};
 use crate::paint::mix::{deep_over, low_word, recast};
 

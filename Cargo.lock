@@ -716,11 +716,23 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-comctl32-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-comctl32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -765,6 +777,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-save",
  "sake-vector",
 ]
 
@@ -832,6 +845,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake",
+ "sake-ddraw-core",
  "sake-gdi32",
  "sake-host-fake",
  "sake-num",
@@ -841,6 +855,15 @@ dependencies = [
  "sake-user32",
  "sake-windows",
  "zerocopy",
+]
+
+[[package]]
+name = "sake-ddraw-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
 ]
 
 [[package]]
@@ -969,6 +992,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-image",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-vector",
@@ -1225,9 +1249,20 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -1270,8 +1305,18 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
+]
+
+[[package]]
+name = "sake-oleaut32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
@@ -1517,6 +1562,17 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

@@ -9,7 +9,7 @@ use crate::work::{Op, Errand};
 use crate::{bstr, variant};
 
 use super::Array;
-use super::layout::Owned;
+use sake_oleaut32_core::layout::Owned;
 
 #[cfg(kani)]
 mod proofs;

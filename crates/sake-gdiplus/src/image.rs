@@ -2,11 +2,9 @@
 //! (guest/gdipbmp.golden)。
 
 pub(crate) mod codecs;
+pub(crate) mod file;
 pub(crate) mod load;
-pub(super) mod convert;
-pub(super) mod format;
 pub(super) mod lock;
-pub(super) mod palette;
 pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
@@ -22,8 +20,8 @@ use sake::win::args::{DataLength, Extent, GpImage, Number};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{Plane, Sheet};
 use crate::objects::{self, whole};
 use crate::status::{Answer, Status};

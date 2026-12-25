@@ -757,7 +757,7 @@ pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
 }
 
 /// Linux のコマンドの識別。普通の利用者 (1000) の、最初のプロセスの子。
-const LINUX_IDENTITY: linux::Identity = linux::Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+const LINUX_IDENTITY: linux::Identity = linux::Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
 /// Linux の実行ファイル `exe` を、CPU `abi` の実行器で動かす。
 #[flux_rs::spec(fn(u32, Abi, &[u8], &mut JsInput, linux::Contents, LinuxOptions) -> Result<(LinuxOutcome, Option<(Stats, usize, usize)>), String>)]

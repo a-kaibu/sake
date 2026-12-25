@@ -78,3 +78,10 @@ guest/crtgetwc.golden。
 
 - 文字の形の流れは 1 バイトずつ扱う。255 を超える単位の `fputwc` は WEOF と errno EILSEQ で、流れのエラーの印は立てない。
 - バイトの形の流れは 2 バイトをそのまま扱う。緩衝を読み直して 1 バイトしか読めなければ WEOF を返してエラーの印を立て、そのバイトは捨てる。緩衝に 1 バイトだけ残っていても、読み直す時に捨てる。
+
+## 整数の読み書き
+
+guest/crtprop.golden。任意の文字列と数では、crates/sake/tests/msvcrtprop.rs が Rust の計算と照らす。
+
+- `strtoul` は大きさが 32 ビットに収まらなければ 0xFFFFFFFF を `-` の時に 2 の補数にする。`-4294967296` は 1 で errno ERANGE。
+- `strtol` と `_strtoi64` は、収まらなければ符号の側の端で errno ERANGE。

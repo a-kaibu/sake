@@ -155,6 +155,69 @@ static void wrapped(void) {
         }
     }
 }
+/* 幅を超えるオブジェクトの後の必ず折り返す条件と、続く空白。 */
+static void overflowing(void) {
+    static const DWORD CONDITIONS[][2] = {{0, 0}, {0, 3}, {3, 3}};
+    static const DWORD WRAPPINGS[] = {0, 3, 4};
+    DWORD i, k;
+    for (i = 0; i < COUNT(CONDITIONS); i++) {
+        for (k = 0; k < COUNT(WRAPPINGS); k++) {
+            Object object = object_of(3, 0x42200000u, 0x41800000u, 0x41400000u);
+            void *layout;
+            object.before = CONDITIONS[i][0];
+            object.after = CONDITIONS[i][1];
+            layout = words(0x41800000u);
+            SLOT(layout, 5, WRAPFN)(layout, WRAPPINGS[k]);
+            set_object(layout, &object, 3, 2);
+            add_field("overflowing ", i);
+            add_field(" wrapping ", WRAPPINGS[k]);
+            flush();
+            metrics_and_lines("overflowing", layout);
+            clusters("overflowing", layout);
+            release(layout);
+        }
+    }
+}
+/* 前で折り返せないオブジェクトが行の幅を超えて、続く空白が在る。 */
+static void glued(void) {
+    static const DWORD CONDITIONS[][2] = {{2, 0}, {2, 3}};
+    static const DWORD WRAPPINGS[] = {0, 3, 4};
+    DWORD i, k;
+    for (i = 0; i < COUNT(CONDITIONS); i++) {
+        for (k = 0; k < COUNT(WRAPPINGS); k++) {
+            Object object = object_of(3, 0x42200000u, 0x41800000u, 0x41400000u);
+            void *layout;
+            object.before = CONDITIONS[i][0];
+            object.after = CONDITIONS[i][1];
+            layout = words(0x41800000u);
+            SLOT(layout, 5, WRAPFN)(layout, WRAPPINGS[k]);
+            set_object(layout, &object, 1, 1);
+            add_field("glued ", i);
+            add_field(" wrapping ", WRAPPINGS[k]);
+            flush();
+            metrics_and_lines("glued", layout);
+            clusters("glued", layout);
+            release(layout);
+        }
+    }
+}
+/* 幅を超える単語の後の改行と、続く空白。 */
+static void hard_broken(void) {
+    static const WCHAR TEXT[] = {'a', 'b', '\n', ' ', 'c', 'd'};
+    static const DWORD WRAPPINGS[] = {0, 3, 4};
+    DWORD k;
+    for (k = 0; k < COUNT(WRAPPINGS); k++) {
+        void *format = gothic(0x41800000u), *layout = NULL;
+        SLOT(factory, 18, LAYOUTFN)(factory, TEXT, COUNT(TEXT), format, 0x41000000u, 0x43480000u, &layout);
+        release(format);
+        SLOT(layout, 5, WRAPFN)(layout, WRAPPINGS[k]);
+        add_field("hard wrapping ", WRAPPINGS[k]);
+        flush();
+        metrics_and_lines("hard", layout);
+        clusters("hard", layout);
+        release(layout);
+    }
+}
 /* 方法の失敗。 */
 static void failed(void) {
     DWORD i;
@@ -454,6 +517,9 @@ void entry(void) {
     begin_fonts("dwinline");
     placed();
     wrapped();
+    overflowing();
+    glued();
+    hard_broken();
     failed();
     shared();
     trimmed();
