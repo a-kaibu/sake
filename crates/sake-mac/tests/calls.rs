@@ -17,6 +17,7 @@ mod calls {
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::calls::Service;
+    use sake_mac::input::Whole;
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
     use sake_process::abort::Abort;
@@ -90,11 +91,12 @@ mod calls {
         memory: Empty,
         files: Files<InMemory>,
         host: FakeHost,
+        input: Whole<'static>,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Whole(b"abcdef") };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -116,7 +118,7 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
@@ -288,13 +290,12 @@ mod calls {
         // 引数で番号を渡す形でも同じ番号
         assert_eq!(guest.call(0, &[999]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
         assert_eq!(guest.call(0, &[60, 0o77]), Ok(Ok((0o22, 0))));
-        assert_eq!(guest.call(3, &[0, OUT, 1]), Err(End::Unsupported(Unsupported::Use(3, Case::StandardInput))));
         assert_eq!(guest.call(5, &[DATA, 0x10]), Err(End::Unsupported(Unsupported::Use(5, Case::Flags))));
         assert_eq!(guest.call(12, &[0]), Err(End::Unsupported(Unsupported::Use(12, Case::Address))));
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -325,7 +326,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -365,7 +366,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Whole(b"abcdef") };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");
@@ -499,5 +500,24 @@ mod calls {
         assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
         assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
         assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
+    }
+
+    /// 標準入力は、頼んだ長さまで、届いた順に渡す。終わりなら 0。
+    #[test]
+    fn standard_input_is_read_in_order() {
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, OUT, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(3, &[0, OUT, 4]), Ok(Ok((4, 0))));
+        assert_eq!(guest.get(OUT, 5), b"abcd\0");
+        // 写しても同じ標準入力
+        assert_eq!(guest.call(41, &[0]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(3, &[3, OUT, 16]), Ok(Ok((2, 0))));
+        assert_eq!(guest.get(OUT, 2), b"ef");
+        assert_eq!(guest.call(3, &[0, OUT, 16]), Ok(Ok((0, 0))));
+        // 読めない番地は確かめていない
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, 1, 4]), Err(End::Unsupported(Unsupported::Use(3, Case::Address))));
+        // 書くだけの口は読めない
+        assert_eq!(guest.call(3, &[1, OUT, 4]), Ok(Err(9)));
     }
 }
