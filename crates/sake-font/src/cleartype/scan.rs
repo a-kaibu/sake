@@ -6,7 +6,7 @@
 //! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/textsys.golden) と合う。
 
 use sake_raster::division::{ceil_div, floor_div};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::num::Wrapping;
 
 /// 標本の升目の 1/64 の座標。計算は 3200 までの片だけで行うので回らない (大きさの上限は [`Walk::new`] が拒む)。

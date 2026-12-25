@@ -146,3 +146,25 @@ fn a_full_real_time_queue_keeps_one_of_each() {
     assert_eq!(signals.post(other, CAUSE, Queue::Thread), Sent::Full);
     assert_eq!(signals.pending.len(), PENDING_LIMIT + 1);
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn the_masks_follow_the_actions(operations in prop::collection::vec(operation(), 0..40)) {
+        let mut signals = Signals::default();
+        for operation in operations {
+            apply(&mut signals, operation);
+        }
+        let [pending, blocked, ignored, caught] = signals.masks();
+        for number in 1..=64 {
+            let signal = Signal::numbered(number).unwrap();
+            let handler = signals.clone().action(number, None).unwrap().handler;
+            prop_assert_eq!(ignored & signal.bit() != 0, handler == IGNORE);
+            prop_assert_eq!(caught & signal.bit() != 0, handler != IGNORE && handler != DEFAULT);
+            let waits = signals.pending.iter().any(|waiting| waiting.signal == signal && waiting.queue == Queue::Thread);
+            prop_assert_eq!(pending & signal.bit() != 0, waits);
+        }
+        prop_assert_eq!(blocked, signals.blocked);
+    }
+}

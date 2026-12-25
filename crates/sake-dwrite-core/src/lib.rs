@@ -1,4 +1,4 @@
-//! DirectWrite の計算: 文字の分類、文字のまとまり、行分け、右から読む並び。
+//! DirectWrite の計算: 文字の分類、文字のまとまり、行分け、右から読む並び、行の位置。
 //!
 //! この crate は `sake` を引かない。ゲストのメモリも書体のファイルも名指せず、受けた値から答えを作るだけなので、試験はゲストを
 //! 動かさずに済む。ゲストの引数を読み、答えを書き戻すのは `sake-dwrite` である。
@@ -13,7 +13,9 @@ pub mod gdi;
 pub mod grains;
 pub mod levels;
 pub mod marks;
+pub mod place;
 pub mod scripts;
+pub mod trim;
 pub mod units;
 pub mod wrap;
 

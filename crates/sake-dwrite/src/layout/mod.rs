@@ -2,7 +2,6 @@
 
 pub(super) mod justify;
 pub(super) mod measured;
-pub(super) mod place;
 pub(super) mod shelf;
 pub(super) mod snap;
 pub(super) mod spans;

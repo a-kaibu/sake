@@ -484,7 +484,7 @@ fn smoothed(source: usize, to: usize) -> Vec<Taps> {
     let taps = fir.len().saturating_sub(1);
     (0..to)
         .map(|x| {
-            let mut weights = std::collections::BTreeMap::<usize, f64>::new();
+            let mut weights = sake_ordered::BTreeMap::<usize, f64>::new();
             let first = i64::clamped(taps).saturating_neg();
             for k in first..=i64::clamped(taps) {
                 let weight = fir.get(usize::clamped(k.saturating_abs())).copied().unwrap_or_default() / total;

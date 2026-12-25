@@ -65,7 +65,7 @@ use sake::win::args::{FromArg, Hwnd};
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
-use sake::run::{FontList, MachineFont, Options};
+use sake::run::{CodePage, FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
@@ -85,6 +85,7 @@ use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -557,7 +558,24 @@ impl Gdi {
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
-        Ok(Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() })
+        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
+        gdi.use_stock_fonts(options.code_page);
+        Ok(gdi)
+    }
+
+    /// 標準のフォントを、コードページ `page` の Windows のものにする。
+    ///
+    /// # 契約
+    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
+    fn use_stock_fonts(&mut self, page: CodePage) {
+        match page {
+            CodePage::Western => {}
+            CodePage::Japanese => {
+                for (index, object) in japanese_stock_fonts() {
+                    self.objects.insert(stock(index), object);
+                }
+            }
+        }
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。

@@ -56,14 +56,16 @@ pub(crate) struct Space<'a> {
     pub started: bool,
     /// ファイルの先頭を持つセグメントがあったか。
     pub header: bool,
-    /// 印 `READ_ONLY` のセグメントがあったか。
-    read_only: bool,
+    /// そのセグメントを置いた番地。
+    pub base: u64,
+    /// 印 `READ_ONLY` のセグメントの、頁で見た始まりと終わり。
+    pub sealed: Option<(u64, u64)>,
 }
 
 impl<'a> Space<'a> {
     /// 何も無いメモリ。`entry` は `slide` だけずらした後の番地。
     pub(crate) const fn new(file: &'a [u8], slice: Slice, slide: u64, entry: u64) -> Self {
-        Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, read_only: false }
+        Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, base: 0, sealed: None }
     }
 
     /// 一つのセグメントを置く。
@@ -94,6 +96,7 @@ impl<'a> Space<'a> {
                 return Err(Fault::Header);
             }
             self.header = true;
+            self.base = start;
         }
         Ok(())
     }
@@ -115,14 +118,14 @@ impl<'a> Space<'a> {
     /// 終わりを回って始まりに戻るセグメントは何も置かず、誤りでもない (これも同じ)。
     #[flux_rs::spec(fn(&mut Self, &Segment, u64, u64) -> Result<(), Fault>)]
     fn place(&mut self, segment: &Segment, start: u64, at: u64) -> Result<(), Fault> {
-        if segment.flags & READ_ONLY != 0 {
-            if self.read_only {
-                return Err(Fault::Segment);
-            }
-            self.read_only = true;
-        }
         let end = start.wrapping_add(segment.size);
         let (first, after) = (page_of(start), page_after(end));
+        if segment.flags & READ_ONLY != 0 {
+            if self.sealed.is_some() {
+                return Err(Fault::Segment);
+            }
+            self.sealed = Some((first, after.max(first)));
+        }
         let size = after.checked_sub(first).ok_or(Fault::Space)?;
         if size == 0 {
             return Ok(());

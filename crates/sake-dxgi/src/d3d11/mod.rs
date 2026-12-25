@@ -78,9 +78,9 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
-    pub(crate) const fn shape(&self) -> Shape {
+    pub(crate) const fn shape(&self, multithread: bool) -> Shape {
         match self {
-            Kind::Context(_) => Shape::Context,
+            Kind::Context(_) => Shape::Context { multithread },
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => Shape::Buffer,
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
@@ -107,12 +107,12 @@ impl Kind {
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => &vtables::ID3D11BUFFER,
                 Dimensions::Line => &vtables::ID3D11TEXTURE1D,
-                Dimensions::Plane => &vtables::ID3D11TEXTURE2D,
-                Dimensions::Volume => &vtables::ID3D11TEXTURE3D,
+                Dimensions::Plane => &vtables::ID3D11TEXTURE2D1,
+                Dimensions::Volume => &vtables::ID3D11TEXTURE3D1,
             },
             Kind::View(view) => match view.role {
-                Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW,
-                Role::Target => &vtables::ID3D11RENDERTARGETVIEW,
+                Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW1,
+                Role::Target => &vtables::ID3D11RENDERTARGETVIEW1,
                 Role::Depth => &vtables::ID3D11DEPTHSTENCILVIEW,
                 Role::Unordered => &vtables::ID3D11UNORDEREDACCESSVIEW,
             },

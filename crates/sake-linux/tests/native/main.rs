@@ -22,7 +22,7 @@ mod program;
 #[path = "../real/sake.rs"]
 mod on_sake;
 
-use self::on_sake::{Seen, Start, jit, on, reading};
+use self::on_sake::{Seen, Start, jit, on, reading, sliced};
 use self::program::fixed;
 use self::real::{Finish, Tried};
 
@@ -127,6 +127,35 @@ fn devices_match_linux() {
     }
 }
 
+/// 順番を替える命令の数。どれを選んでも、プロセスの出力は Linux と同じになる。
+const SLICES: [u64; 3] = [17, 257, 4_099];
+
+/// どこで順番が替わっても結果の変わらないことを確かめる (DST)。
+#[test]
+fn processes_do_not_depend_on_where_the_turns_change() {
+    let process = place(linux::PROCESS).unwrap();
+    let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
+    let mut scenes: Vec<(&[&str], &[u8])> = Vec::new();
+    for scene in [&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]] {
+        scenes.push((scene, &[]));
+    }
+    scenes.push((&["fed"], b"abcde"));
+    if !superuser {
+        for scene in [&["exec"], &["borrowed"], &["processes"]] {
+            scenes.push((scene, &[]));
+        }
+    }
+    for (arguments, input) in scenes {
+        let (wanted, identity) = process.native(arguments, input).unwrap();
+        for slice in SLICES {
+            let start = Start { path: &process.path, exe: &process.exe, arguments, environment: &ENVIRONMENT, identity, input };
+            let mut reference = Reference;
+            let seen = sliced(I386::new(&mut reference), &start, reading().unwrap(), STEPS, slice).unwrap();
+            assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
+        }
+    }
+}
+
 #[test]
 fn processes_behave_like_linux() {
     let process = place(linux::PROCESS).unwrap();
@@ -142,6 +171,8 @@ fn processes_behave_like_linux() {
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
         process.compare(&["processes"], &[]).unwrap();
+        process.compare(&["stats"], &[]).unwrap();
+        process.compare(&["volumes"], &[]).unwrap();
     }
 }
 

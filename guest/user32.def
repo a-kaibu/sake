@@ -64,6 +64,7 @@ DestroyIcon@4
 DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
+DialogBoxIndirectParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
@@ -291,6 +292,8 @@ RemovePropA@8
 RemovePropW@8
 ReplyMessage@4
 ScreenToClient@8
+ScrollWindow@20
+ScrollWindowEx@32
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16

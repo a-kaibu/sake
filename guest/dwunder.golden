@@ -148,7 +148,7 @@ draw weight
   strike context=7 at=421fc000,415c0000 414e0000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=42534000,415c0000 41850000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=428ae000,415c0000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 draw spaced
   query d3e0e934
   snap context=7

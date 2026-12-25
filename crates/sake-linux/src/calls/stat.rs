@@ -8,12 +8,13 @@ use sake_guestmem::region::Region;
 use crate::abi::Abi;
 use crate::calls::{Address, Service};
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
-use crate::calls::transfer::SMALL_END;
 use crate::calls::narrow;
 use crate::end::state;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
+use sake_linux_core::inode::{Attributes, Stamp};
+pub(super) use sake_linux_core::inode::Layout;
 
 /// 一つの塊の大きさ (st_blksize)。
 const BLOCK: u32 = 4096;
@@ -23,10 +24,6 @@ const PROC_BLOCK: u32 = 1024;
 const DEVICE: u32 = 32;
 /// パイプの置き場所の番号。0 の組の 14 番。
 const PIPE_DEVICE: u32 = 14;
-/// statx の、必ず答える欄 (STATX_BASIC_STATS)。
-const BASIC: u32 = 0x7FF;
-/// statx の、作った時刻の欄 (STATX_BTIME)。
-const BORN: u32 = 0x800;
 /// statx の、使ってはいけない欄 (STATX__RESERVED)。
 const RESERVED: u32 = 0x8000_0000;
 /// statx の旗: リンクをたどらない・自動で繋がない・空の名前・同期の仕方。
@@ -38,28 +35,20 @@ pub(super) const NO_FOLLOW: u32 = 0x100;
 /// fstatat64 の旗の全て。
 const FSTATAT_FLAGS: u32 = 0x1900;
 
-/// 状態の並びの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Layout {
-    /// i386 の stat64。
-    Wide,
-    /// i386 の古い stat (大きさは 32 ビット)。
-    Narrow,
-    /// Arm64 の stat (asm-generic/stat.h)。
-    Long,
+/// 大きさの欄が 64 ビットの、`abi` の並び。
+///
+/// # 契約
+/// - 後: i386 は stat64、Arm64 は stat @test(files_match_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
+pub(super) const fn whole(abi: Abi) -> Layout {
+    match abi {
+        Abi::I386 => Layout::Wide,
+        Abi::Arm64 => Layout::Long,
+    }
 }
 
-impl Layout {
-    /// 大きさの欄が 64 ビットの、`abi` の並び。
-    ///
-    /// # 契約
-    /// - 後: i386 は stat64、Arm64 は stat @test(files_match_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    pub(super) const fn whole(abi: Abi) -> Layout {
-        match abi {
-            Abi::I386 => Layout::Wide,
-            Abi::Arm64 => Layout::Long,
-        }
-    }
+/// ファイルの層の時刻を、並びにする形に。
+const fn stamp(time: Time) -> Stamp {
+    Stamp { seconds: time.seconds, nanos: time.nanos }
 }
 
 /// 示すもの。
@@ -130,16 +119,27 @@ const fn numbered(device: Device) -> u32 {
     0x100 | minor
 }
 
-/// 値の下の 32 ビット。
-const fn low(value: u64) -> [u8; 4] {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    [a, b, c, d]
-}
-
-/// 値の下の 16 ビット。
-const fn half(value: u32) -> [u8; 2] {
-    let [a, b, ..] = value.to_le_bytes();
-    [a, b]
+impl Shape {
+    /// 並びにする状態。
+    const fn attributes(&self) -> Attributes {
+        let times = self.times;
+        Attributes {
+            device: self.device,
+            number: self.number,
+            mode: self.mode,
+            links: self.links,
+            user: self.owner.user,
+            group: self.owner.group,
+            size: self.size,
+            block: self.block,
+            blocks: self.blocks,
+            accessed: stamp(times.accessed),
+            modified: stamp(times.modified),
+            changed: stamp(times.changed),
+            born: if self.born { Some(stamp(times.born)) } else { None },
+            special: self.special,
+        }
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -223,35 +223,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Shape, Address, Layout) -> Result<u64, Failure>)]
     fn tell(&mut self, shape: Shape, out: Address, layout: Layout) -> Result<u64, Failure> {
-        let mut put = |at: u64, bytes: &[u8]| -> Result<(), Failure> {
-            if self.memory.copy_out(out.wrapping_add(at), bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(()) }
-        };
-        let times = [shape.times.accessed, shape.times.modified, shape.times.changed];
-        let halves = times.iter().flat_map(|time| [low(time.seconds.cast_unsigned()), time.nanos.to_le_bytes()]).collect::<Vec<_>>().concat();
-        match layout {
-            Layout::Long => {
-                let mut bytes = [u64::from(shape.device), shape.number].map(u64::to_le_bytes).concat();
-                bytes.extend([shape.mode, shape.links, shape.owner.user, shape.owner.group].map(u32::to_le_bytes).concat());
-                bytes.extend([shape.special.into(), 0, shape.size, shape.block.into(), shape.blocks].map(u64::to_le_bytes).concat());
-                bytes.extend(times.iter().flat_map(|time| [time.seconds.cast_unsigned(), time.nanos.into()]).flat_map(u64::to_le_bytes));
-                bytes.extend([0; 8]);
-                put(0, &bytes)?;
-            }
-            Layout::Wide => {
-                put(0, &u64::from(shape.device).to_le_bytes())?;
-                put(12, &[low(shape.number), shape.mode.to_le_bytes(), shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.special.to_le_bytes(), [0; 4]].concat())?;
-                put(44, &shape.size.to_le_bytes())?;
-                put(52, &shape.block.to_le_bytes())?;
-                put(56, &shape.blocks.to_le_bytes())?;
-                put(64, &halves)?;
-                put(88, &shape.number.to_le_bytes())?;
-            }
-            Layout::Narrow => {
-                if shape.size > SMALL_END.cast_unsigned() || shape.links > 0xFFFF {
-                    return Err(Errno::Overflow.into());
-                }
-                let words = [shape.mode, shape.links, narrow(shape.owner.user), narrow(shape.owner.group)].map(half).concat();
-                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &shape.special.to_le_bytes(), &low(shape.size), &shape.block.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
+        let mut attributes = shape.attributes();
+        if layout == Layout::Narrow {
+            attributes.user = narrow(attributes.user);
+            attributes.group = narrow(attributes.group);
+        }
+        for (at, bytes) in attributes.fields(layout)? {
+            if self.memory.copy_out(out.wrapping_add(at), &bytes)? < bytes.len() {
+                return Err(Errno::BadAddress.into());
             }
         }
         Ok(0)
@@ -273,14 +252,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let name = self.name_or_empty(name, flags)?;
         let shape = self.shape_at(from, &name, flags)?;
-        let field = |time: Time| [time.seconds.to_le_bytes(), u64::from(time.nanos).to_le_bytes()].concat();
-        // (作った時刻は、頼まれたときだけ、持つものだけが答える)
-        let (known, born) = if shape.born && mask & BORN != 0 { (BASIC | BORN, shape.times.born) } else { (BASIC, Time::default()) };
-        let mut bytes = [known.to_le_bytes(), shape.block.to_le_bytes(), [0; 4], [0; 4], shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.mode.to_le_bytes()].concat();
-        bytes.extend([shape.number, shape.size, shape.blocks, 0].map(u64::to_le_bytes).concat());
-        bytes.extend([shape.times.accessed, born, shape.times.changed, shape.times.modified].map(field).concat());
-        bytes.extend([shape.special >> 8, shape.special & 0xFF, 0, shape.device].map(u32::to_le_bytes).concat());
-        bytes.resize(256, 0);
+        let bytes = shape.attributes().extended(mask);
         if self.memory.copy_out(out, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 }

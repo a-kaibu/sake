@@ -11,10 +11,9 @@
 //!   (終わりの 0 を含む文字数) を返す。成功は最後のエラーを 0、無い名前は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND で
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake_save::Save;
+use sake_version_core::answers::{ascii_unit, full_size, measured_short};
+use sake_version_core::tree::{ansi_text, compares, find, node_len};
 use kome::IoId;
 use sake_num::Clamped;
 
@@ -36,9 +35,6 @@ use sake::svc::files::FileKey;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::text::Wtf8;
 
-/// 何も書かずに失敗すると Windows で測った入れ物の大きさ (GetFileVersionInfoA、guest/krkrpaths.golden の small)。
-const MEASURED_SMALL: u32 = 64;
-
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 6] = [
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
@@ -53,10 +49,6 @@ pub static APIS: [Api; 6] = [
 pub(super) const RT_VERSION: u16 = 16;
 /// GetFileVersionInfoA が資源の後ろに書く印。
 const SIGNATURE: [u8; 4] = *b"FE2X";
-/// 木の節の見出し (wLength・wValueLength・wType) のバイト数。
-const HEADER: usize = 6;
-/// 文字の値の節の wType。
-const TEXT: u16 = 1;
 
 /// 版の情報を求めたファイル。
 enum Target {
@@ -115,16 +107,6 @@ pub(super) fn checked(api: &'static str, bytes: Vec<u8>) -> Result<Vec<u8>, End>
         return Err(unsupported(api, VersionCase::VersionSizeMismatch));
     }
     Ok(bytes)
-}
-
-/// 資源の長さ `len` の版の情報の入れ物の大きさ (写しと印と ANSI の写しの場所)。
-///
-/// # 契約
-/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows) @kani(version_full_size)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-const fn full_size(len: u32) -> u32 {
-    len.saturating_mul(2).saturating_add(4)
 }
 
 /// 版の情報の問い合わせ。
@@ -296,162 +278,8 @@ fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
     version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name.get(), size.0, data.get())
 }
 
-/// 版の情報の木の中で見つけた値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Value {
-    /// 木の先頭からの値の位置。
-    at: usize,
-    /// wValueLength (二進はバイト数、文字は終わりの 0 を含む文字数)。
-    len: u16,
-    /// 文字の値か。
-    text: bool,
-}
-
-/// 木の根の節の wLength。
-///
-/// # 契約
-/// - 拒む: 見出しが `tree` の外なら `None`
-/// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn node_len(tree: &[u8]) -> Option<usize> {
-    u16_at(tree, 0).map(usize::from)
-}
-
-/// 位置 `at` の u16。
-///
-/// # 契約
-/// - 拒む: `tree` の外なら `None`
-/// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_le_bytes([*tree.get(at)?, *tree.get(at.checked_add(1)?)?]))
-}
-
-/// 4 の倍数へ切り上げる。
-///
-/// # 契約
-/// - 拒む: あふれれば `None`
-/// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn align4(at: usize) -> Option<usize> {
-    Some(at.checked_add(3)? & !3)
-}
-
-/// 位置 `at` の節の、名前 (UTF-16)、値、子の始まりと終わり。
-struct Node {
-    key: Vec<u16>,
-    value: Value,
-    children: usize,
-    end: usize,
-}
-
-/// 位置 `at` の節を読む。
-///
-/// # 契約
-/// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
-/// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
-    let len = usize::from(u16_at(tree, at)?);
-    let value_len = u16_at(tree, at.checked_add(2)?)?;
-    let text = u16_at(tree, at.checked_add(4)?)? == TEXT;
-    let end = at.checked_add(len)?;
-    if len < HEADER || end > limit {
-        return None;
-    }
-    let mut cursor = at.checked_add(HEADER)?;
-    let mut key = Vec::new();
-    loop {
-        let unit = u16_at(tree, cursor)?;
-        cursor = cursor.checked_add(2)?;
-        if unit == 0 {
-            break;
-        }
-        key.push(unit);
-    }
-    let value_at = align4(cursor)?;
-    let bytes = if text { usize::from(value_len).checked_mul(2)? } else { usize::from(value_len) };
-    let value_end = value_at.checked_add(bytes)?;
-    if value_end > end {
-        return None;
-    }
-    let children = align4(value_end)?.min(end);
-    Some(Node { key, value: Value { at: value_at, len: value_len, text }, children, end })
-}
-
-/// 版の情報の木 `tree` の道筋 `path` (`\` で区切った ASCII の名前の列) の値。
-///
-/// # 契約
-/// - 拒む: 名前の無い道筋、壊れた木は `Err(())`
-/// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
-    let mut current = node(tree, 0, tree.len()).ok_or(())?;
-    for part in path.split(|byte| *byte == b'\\') {
-        if part.is_empty() {
-            continue;
-        }
-        let mut cursor = current.children;
-        let mut next = None;
-        while cursor < current.end {
-            let child = node(tree, cursor, current.end).ok_or(())?;
-            let same = child.key.len() == part.len()
-                && child.key.iter().zip(part).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)));
-            cursor = align4(child.end).ok_or(())?;
-            if same {
-                next = Some(child);
-                break;
-            }
-        }
-        match next {
-            Some(child) => current = child,
-            None => return Ok(None),
-        }
-    }
-    Ok(Some(current.value))
-}
-
-/// 道筋 `path` を辿ると、名前を根の子の名前と比べるか。
-///
-/// # 契約
-/// - 後: 根に子があり、道筋に空でない名前があれば真 @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests oncefolderq::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn compares(tree: &[u8], path: &[u8]) -> bool {
-    node(tree, 0, tree.len()).is_some_and(|root| root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
-}
-
 /// 道筋の名前の上限 (終わりの 0 を含めない)。
 const SUB_LIMIT: usize = 259;
-
-/// 資源より小さい入れ物が、Windows で測った何も書かずに失敗する入れ物か (64 バイト以下の A 版の入れ物)。
-///
-/// # 契約
-/// - 後: A 版で 64 バイト以下なら真 (guest/krkrpaths.golden の small)、他は偽 (縮め方を測っていないので止める) @test(sake::guests krkrpaths::the_default_host_matches_windows) @kani(version_wide_answers)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[must_use]
-pub const fn measured_short(ansi: bool, size: u32) -> bool {
-    ansi && size <= MEASURED_SMALL
-}
-
-/// UTF-16 の道筋の一文字が ASCII ならそのバイト。
-///
-/// # 契約
-/// - 拒む: 0x80 以上の文字は `None`
-/// - 後: 0x7F 以下の文字はその下位のバイト @test(sake::guests verinfow::the_default_host_matches_windows) @kani(version_wide_answers)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[must_use]
-pub const fn ascii_unit(unit: u16) -> Option<u8> {
-    let [low, high] = unit.to_le_bytes();
-    if high == 0 && low.is_ascii() { Some(low) } else { None }
-}
 
 /// VerQueryValueW の道筋 (UTF-16) を読み、ASCII だけならそのバイトの列にする。
 ///
@@ -513,7 +341,7 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
     if compares(&tree, &path) {
         super::needs::names_compared(ctx);
     }
-    let Some(found) = find(&tree, &path).map_err(|()| unsupported(api, VersionCase::BrokenVersionInfo))? else {
+    let Some(found) = find(&tree, &path).map_err(|_| unsupported(api, VersionCase::BrokenVersionInfo))? else {
         if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_fault()?.is_err() {
             return Err(unsupported(api, VersionCase::UnwritableLengthOut));
         }
@@ -567,59 +395,4 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "VerQueryValueW", Chars::Wide, (block.get(), sub.get()), (value.get(), len.get()))
-}
-
-/// 文字の値 `found` の ANSI の写し (ASCII だけの値はどのコードページでも同じバイト)。
-///
-/// # 契約
-/// - 前: `found` は `tree` の文字の値 @caller
-/// - 拒む: 空、ASCII でない文字、終わりの 0 で終わらない値は `None`
-/// - 後: 各々の文字の下位のバイト (終わりの 0 を含む) @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
-    let units = usize::from(found.len);
-    let bytes = tree.get(found.at..found.at.checked_add(units.checked_mul(2)?)?)?;
-    let text: Vec<u8> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).map(u8::try_from).collect::<Result<_, _>>().ok()?;
-    match text.split_last() {
-        Some((&0, rest)) if rest.iter().all(|byte| *byte != 0 && byte.is_ascii()) => Some(text),
-        _ => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// guest/krkrpaths.golden の GetFileVersionInfoA の資源の部分 (bytes.* の行を len まで)。
-    fn measured_tree() -> Vec<u8> {
-        let golden = include_str!("../../../../guest/krkrpaths.golden");
-        let mut bytes = Vec::new();
-        for line in golden.lines() {
-            let Some(line) = line.trim_end().strip_prefix("bytes.") else { continue };
-            let hex = line.split(' ').nth(1).unwrap_or_default();
-            for pair in hex.as_bytes().chunks(2) {
-                let digits = core::str::from_utf8(pair).unwrap_or_default();
-                bytes.push(u8::from_str_radix(digits, 16).unwrap_or(0));
-            }
-        }
-        let len = node_len(&bytes).unwrap_or(0);
-        bytes.truncate(len);
-        bytes
-    }
-
-    #[test]
-    fn the_measured_tree_answers_the_measured_queries() {
-        let tree = measured_tree();
-        assert_eq!(tree.len(), 0x138);
-        assert_eq!(find(&tree, b"\\"), Ok(Some(Value { at: 0x28, len: 0x34, text: false })));
-        assert_eq!(find(&tree, b"\\VarFileInfo\\Translation"), Ok(Some(Value { at: 0x134, len: 4, text: false })));
-        let version = find(&tree, b"\\StringFileInfo\\041104b0\\FileVersion");
-        assert_eq!(version, Ok(Some(Value { at: 0xb8, len: 8, text: true })));
-        assert_eq!(version.ok().flatten().and_then(|found| ansi_text(&tree, found)), Some(b"1.2.3.4\0".to_vec()));
-        assert_eq!(0xb8 + 0x138 + 4, 0x1f4);
-        assert_eq!(find(&tree, b"\\StringFileInfo\\041104b0\\Missing"), Ok(None));
-        assert_eq!(full_size(0x138), 0x274);
-        assert_eq!(align4(5), Some(8));
-    }
 }

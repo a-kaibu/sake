@@ -1,5 +1,6 @@
 //! 偽のホストの記憶域の名前空間 (開く・閉じる・作る・消す・並べる)。読み書きの転送は lib.rs の `Transfers`。
 
+use std::sync::Arc;
 use sake_num::Clamped;
 use super::*;
 
@@ -40,7 +41,7 @@ impl Namespace for FakeHost {
         let len = self.files.get(&path).map_or(0, |contents| u64::clamped(contents.len()));
         let file = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
-        self.open.insert(file, path);
+        self.open.insert(file, Arc::new(path));
         Ok(Opened { file, existed, len })
     }
 
@@ -157,14 +158,14 @@ impl Namespace for FakeHost {
             }
             Relocate::Move => {
                 self.files.remove(&to);
-                self.open.retain(|_, path| *path != to);
+                self.open.retain(|_, path| **path != to);
                 // 置き換えたファイルの名前は、在った綴りのまま (実ホストは在る名前へ付け替える)。
                 let kept = self.spelled.remove(&to);
                 self.files = std::mem::take(&mut self.files).into_iter().map(|(path, contents)| (rebased(path, &from, &to), contents)).collect();
                 self.directories = std::mem::take(&mut self.directories).into_iter().map(|path| rebased(path, &from, &to)).collect();
                 self.spelled = std::mem::take(&mut self.spelled).into_iter().map(|(path, name)| (rebased(path, &from, &to), name)).collect();
                 for path in self.open.values_mut() {
-                    *path = rebased(std::mem::replace(path, HostPath::new(Vec::new())), &from, &to);
+                    *path = Arc::new(rebased(HostPath::clone(path), &from, &to));
                 }
                 if let Some(name) = kept.or_else(|| spelled_to.parts().last().cloned()) {
                     self.spelled.insert(to.clone(), name);

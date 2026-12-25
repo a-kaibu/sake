@@ -30,6 +30,8 @@ cases! {
         UnknownClass = "sake が作り手を持たないクラス",
         OtherBlanket = "WMI の接続でない代理か、測っていない引数の CoSetProxyBlanket",
         UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",
+        SecurityDescriptor = "CoInitializeSecurity のセキュリティ記述子",
+        SecurityServices = "CoInitializeSecurity の認証の口の列",
         UnmeasuredProgId = "測っていない ProgID (Windows の登録に有るか分からない)",
         UnmeasuredTaskbarInterface = "タスクバーの一覧が答えるか測っていない IID",
         UnmeasuredTaskbarState = "測っていないタスクバーの進み具合の状態",

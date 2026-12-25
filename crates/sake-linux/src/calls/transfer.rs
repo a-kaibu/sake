@@ -11,7 +11,7 @@ use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
 use crate::calls::files::{LARGE, failure};
-use crate::calls::{Address, ArgumentsRead, Piece, Service, TRANSFER_LIMIT, transfer};
+use crate::calls::{Address, ToldRead, Piece, Service, TRANSFER_LIMIT, transfer};
 use crate::calls::time::Shape;
 use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
@@ -94,20 +94,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         })
     }
 
-    /// `read` の記述子が、内容を他のプロセスのメモリから作るものなら、その読み込み。
+    /// `read` の記述子が、内容をプロセスの様子から作るものなら、その読み込み。
     ///
     /// # 契約
-    /// - 後: `/proc/<番号>/cmdline` を読める向きで開いた記述子なら読み込み、他は `None` @test(processes_behave_like_linux)
+    /// - 後: `/proc/<番号>/cmdline` か `stat` を読める向きで開いた記述子なら読み込み、他は `None` @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    pub(super) fn arguments_read(&self, descriptor: u32, at: u64, count: u64) -> Option<ArgumentsRead> {
+    pub(super) fn told_read(&self, descriptor: u32, at: u64, count: u64) -> Option<ToldRead> {
         match self.disk.port(descriptor) {
             Ok(None) => {}
             Ok(Some(_)) | Err(_) => return None,
         }
         let fd = descriptor.cast_signed();
-        let (process, from) = self.disk.files.arguments_read(fd)?;
-        Some(ArgumentsRead { fd, process: process.0, from, at, count })
+        let (process, told, from) = self.disk.files.process_read(fd)?;
+        Some(ToldRead { fd, process: process.0, told, from, at, count })
     }
 
     /// readv・writev の `count` 個の並びを `at` から読む。

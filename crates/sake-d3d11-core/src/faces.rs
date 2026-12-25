@@ -83,14 +83,22 @@ pub enum Iid {
     Texture1D,
     /// ID3D11Texture2D。
     Texture2D,
+    /// ID3D11Texture2D1。
+    Texture2D1,
     /// ID3D11Texture3D。
     Texture3D,
+    /// ID3D11Texture3D1。
+    Texture3D1,
     /// ID3D11View。
     View,
     /// ID3D11ShaderResourceView。
     ShaderResourceView,
+    /// ID3D11ShaderResourceView1。
+    ShaderResourceView1,
     /// ID3D11RenderTargetView。
     RenderTargetView,
+    /// ID3D11RenderTargetView1。
+    RenderTargetView1,
     /// ID3D11DepthStencilView。
     DepthStencilView,
     /// ID3D11UnorderedAccessView。
@@ -133,6 +141,12 @@ pub enum Iid {
     ComputeShader,
     /// Direct3D 11 の装置の子が別の面で答える、バッファの他の Direct3D 10 のインターフェイス。
     Direct3d10,
+    /// ID3D10Device。
+    Device10,
+    /// ID3D10Device1。
+    Device10_1,
+    /// ID3D10Multithread。
+    Multithread,
     /// Windows 10 以後に足されたインターフェイス (guest の試験で測っていない)。
     Later,
 }
@@ -164,6 +178,12 @@ pub enum Face {
     /// 条件にも使える問い合わせの ID3D11Query1 (主な面は ID3D11Predicate)。
     #[save(8)]
     Query1,
+    /// Direct3D 10 の装置の ID3D10Device1 (主な面は ID3D11Device3)。
+    #[save(9)]
+    Device10,
+    /// 装置と文脈の ID3D10Multithread。
+    #[save(10)]
+    Multithread,
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -181,9 +201,17 @@ pub enum Shape {
     /// 画面へ出す鎖。
     SwapChain,
     /// 装置。
-    Device,
+    Device {
+        /// D3D10CreateDevice で作り ID3D10Device に答えるか。
+        ten: bool,
+        /// ID3D10Multithread に答えるか (SINGLETHREADED の旗が無い)。
+        multithread: bool,
+    },
     /// 直ちの文脈。
-    Context,
+    Context {
+        /// ID3D10Multithread に答えるか。
+        multithread: bool,
+    },
     /// バッファ。
     Buffer,
     /// 番が一つの 1D のテクスチャ。
@@ -216,6 +244,7 @@ impl Shape {
     ///
     /// # 契約
     /// - 拒む: 答えないインターフェイスは `None`
+    /// - 後: D3D10 の装置は ID3D10Device と ID3D10Device1 に同じ面で、SINGLETHREADED でない装置と文脈は ID3D10Multithread に答える @test(sake::guests d3d10make::the_default_host_matches_windows)
     /// - 後: 実機の答える面。どの形も IUnknown に答え、DXGI のオブジェクトの IUnknown は主な面、Direct3D 11 のオブジェクトの IUnknown は別の面 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgifirst::the_default_host_matches_windows) @kani(dxgi_every_object_is_an_unknown)
     #[must_use]
     pub const fn answer(self, iid: Iid) -> Option<Face> {
@@ -232,8 +261,8 @@ impl Shape {
                 Shape::SwapChain,
                 Iid::Unknown | Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSwapChain | Iid::DxgiSwapChain1 | Iid::DxgiSwapChain2 | Iid::DxgiSwapChain3,
             )
-            | (Shape::Device, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
-            | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
+            | (Shape::Device { .. }, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
+            | (Shape::Context { .. }, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
             | (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
             | (Shape::Query { predicate: false }, Iid::Query1)
             | (Shape::Query { predicate: true }, Iid::Predicate)
@@ -244,16 +273,18 @@ impl Shape {
             | (Shape::Shader(Stage::Domain), Iid::DomainShader)
             | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
             | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
-            (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
-            (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
+            (Shape::Device { .. }, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
+            (Shape::Context { .. }, Iid::Annotation) => Some(Face::Annotation),
+            (Shape::Device { ten: true, .. }, Iid::Device10 | Iid::Device10_1) => Some(Face::Device10),
+            (Shape::Device { multithread: true, .. } | Shape::Context { multithread: true }, Iid::Multithread) => Some(Face::Multithread),
             (Shape::Query { predicate: true }, Iid::Query1) => Some(Face::Query1),
-            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
+            (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device { .. } | Shape::Context { .. }, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
             (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
             (Shape::View(role), _) => match (role, iid) {
                 (_, Iid::View)
-                | (Role::Shader, Iid::ShaderResourceView)
-                | (Role::Target, Iid::RenderTargetView)
+                | (Role::Shader, Iid::ShaderResourceView | Iid::ShaderResourceView1)
+                | (Role::Target, Iid::RenderTargetView | Iid::RenderTargetView1)
                 | (Role::Depth, Iid::DepthStencilView)
                 | (Role::Unordered, Iid::UnorderedAccessView) => Some(Face::Main),
                 (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
@@ -281,8 +312,8 @@ impl Shape {
             (_, Iid::Resource)
             | (Shape::Buffer, Iid::Buffer)
             | (Shape::Line | Shape::Lines, Iid::Texture1D)
-            | (Shape::Plane | Shape::Planes, Iid::Texture2D)
-            | (Shape::Volume, Iid::Texture3D) => Some(Face::Main),
+            | (Shape::Plane | Shape::Planes, Iid::Texture2D | Iid::Texture2D1)
+            | (Shape::Volume, Iid::Texture3D | Iid::Texture3D1) => Some(Face::Main),
             (_, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiResource | Iid::DxgiResource1) => Some(Face::DxgiResource),
             (Shape::Buffer | Shape::Line | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
             (Shape::Buffer, Iid::D3d10Buffer) => Some(Face::D3d10Buffer),

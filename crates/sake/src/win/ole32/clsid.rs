@@ -1,4 +1,4 @@
-//! 文字列からクラスの GUID を引く ole32 の `CLSIDFromString`。
+//! 文字列からクラスの GUID を引く ole32 の `CLSIDFromString` と `CLSIDFromProgID`。
 //!
 //! Windows 実機 (guest/clsidprog.golden・guest/clsidole.golden) で測った。
 //! - NULL の文字列は 0 の GUID を書いて S_OK。空の文字列は何も書かずに CO_E_CLASSSTRING。
@@ -21,12 +21,15 @@ use crate::win::ole32::com::S_OK;
 use sake_ole32_core::guid::{Clsid, OPEN, braced};
 
 /// 文字列からクラスを引く関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
+    api!(Ole32, "CLSIDFromProgID", clsid_from_prog_id),
     api!(Ole32, "CLSIDFromString", clsid_from_string),
 ];
 
 /// CO_E_CLASSSTRING。
 const CO_E_CLASSSTRING: u32 = 0x8004_01F3;
+/// E_INVALIDARG。
+const E_INVALIDARG: u32 = 0x8007_0057;
 /// 読む単位の上限 (これより長い文字列は測っていない)。
 const TEXT_LIMIT: usize = 256;
 
@@ -59,6 +62,26 @@ fn prog_id(text: &Wide) -> Option<Clsid> {
     None
 }
 
+/// クラスを指す文字列を読む。
+///
+/// # 契約
+/// - 拒む: 読めないか 256 単位より長い文字列は `Unsupported`
+/// - 後: 終わりの 0 を除く単位 @test(sake::guests clsidprog::the_default_host_matches_windows) @test(sake::guests comerrs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, Va) -> Result<Wide, End>)]
+fn class_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: Va) -> Result<Wide, End> {
+    match abi::read_wide(ctx.process(), ctx.env(), at, TEXT_LIMIT).or_fault()? {
+        Ok(Some(text)) => Ok(text),
+        Ok(None) => Err(unsupported(api, Ole32Case::LongClassText)),
+        Err(_) => Err(unsupported(api, Ole32Case::UnreadableText)),
+    }
+}
+
+/// `CLSIDFromString(文字列, 出力先)`。
+///
 /// # 契約
 /// - 拒む: 書けない出力先、読めないか 256 単位より長い文字列、測っていない ProgID (Windows の登録に有るか分からない) は `Unsupported`
 /// - 後: NULL は 0 の GUID と S_OK、空は何も書かず CO_E_CLASSSTRING、`{` で始まれば [`braced`] の書く分と、正しい形なら S_OK で
@@ -74,11 +97,7 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Res
     if text.get() == 0 {
         return write(ctx, API, out.get(), &[0; 16], S_OK);
     }
-    let text = match abi::read_wide(ctx.process(), ctx.env(), text, TEXT_LIMIT).or_fault()? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, Ole32Case::LongClassText)),
-        Err(_) => return Err(unsupported(API, Ole32Case::UnreadableText)),
-    };
+    let text = class_text(ctx, API, text)?;
     match text.units().first() {
         None => Ok(Reply::Return(CO_E_CLASSSTRING)),
         Some(&OPEN) => {
@@ -95,6 +114,37 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Res
             Ok(reply)
         }
     }
+}
+
+/// `CLSIDFromProgID(ProgID, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 書けない出力先、読めないか 256 単位より長い文字列、測っていない ProgID は `Unsupported`
+/// - 後: どちらかが NULL なら何も書かず E_INVALIDARG。空は 0 の GUID と CO_E_CLASSSTRING で最後のエラーは変えない。`{` で始まる
+///   文字列は 0 の GUID と CO_E_CLASSSTRING、測った ProgID はそのクラスと S_OK。この二つは、クラスを返す呼び出しと返さない呼び出しのそれぞれで、プロセスの最初の一度は
+///   最後のエラーを 0、次からは ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests comerrs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — GUID を書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
+fn clsid_from_prog_id(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Result<Reply, End> {
+    const API: &str = "CLSIDFromProgID";
+    if text.get() == 0 || out.get() == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let text = class_text(ctx, API, text)?;
+    let (id, answer) = match text.units().first() {
+        None => return write(ctx, API, out.get(), &[0; 16], CO_E_CLASSSTRING),
+        Some(&OPEN) => ([0; 16], CO_E_CLASSSTRING),
+        Some(_) => (prog_id(&text).ok_or(unsupported(API, Ole32Case::UnmeasuredProgId))?, S_OK),
+    };
+    let reply = write(ctx, API, out.get(), &id, answer)?;
+    let ole32 = ctx.dll_mut();
+    let seen = if answer == S_OK { &mut ole32.prog_id_found } else { &mut ole32.prog_id_missed };
+    let asked = core::mem::replace(seen, true);
+    ctx.set_last_error(if asked { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })?;
+    Ok(reply)
 }
 
 /// `bytes` を出力先 `out` へ書いて `answer` を返す。

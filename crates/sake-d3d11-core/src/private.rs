@@ -4,7 +4,7 @@
 //! (guest/d3d11tags.golden)。参照を増やし、手放すのは、返した番地を受け取った `sake-dxgi` である。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 名前 (GUID) から付けたデータへ。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]

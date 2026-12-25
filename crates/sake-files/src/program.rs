@@ -6,12 +6,13 @@ use crate::path::Path;
 use crate::processes::Process;
 use crate::store::Store;
 use crate::shown::{Device, Kind, Shown};
+use crate::tree::Told;
 use crate::table::Target;
 use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
-/// `/proc/<番号>/cmdline` の権限 (誰でも読める)。
-const ARGUMENT_RIGHTS: u16 = 0o444;
+/// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
+const TOLD_RIGHTS: u16 = 0o444;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` の権限。
@@ -120,7 +121,8 @@ impl<S: Store> Files<S> {
     pub fn show_processes(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
-        self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)
+        self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
     /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
@@ -164,25 +166,27 @@ impl<S: Store> Files<S> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Cmdline(process), (self.own.identity, ARGUMENT_RIGHTS), system)
+        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Process(process, Told::Mounts), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Process(process, Told::Arguments), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Process(process, Told::Status), (self.own.identity, TOLD_RIGHTS), system)
     }
 
-    /// 記述子 `fd` が、内容をそのプロセスのメモリから作るもの (`/proc/<番号>/cmdline`) を読める向きで指すなら、そのプロセスと今の位置。
+    /// 記述子 `fd` が、内容を OS の層が作るもの (`/proc/<番号>/cmdline`・`stat`) を読める向きで指すなら、その中身と今の位置。
     ///
     /// # 契約
     /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
-    pub fn arguments_read(&self, fd: i32) -> Option<(Process, u64)> {
+    pub fn process_read(&self, fd: i32) -> Option<(Process, Told, u64)> {
         let description = self.table.description(fd).ok()?;
         let Target::Node(id) = description.target else { return None };
-        let Body::Cmdline(process) = self.tree.node(id).ok()?.body else { return None };
+        let Body::Process(process, told) = self.tree.node(id).ok()?.body else { return None };
         let offset = u64::try_from(description.offset).ok()?;
-        description.opened.access.reads().then_some((process, offset))
+        description.opened.access.reads().then_some((process, told, offset))
     }
 
-    /// [`Files::arguments_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
+    /// [`Files::process_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
     ///
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
@@ -191,10 +195,34 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
-    pub fn arguments_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
+    pub fn process_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
         let description = self.table.description_mut(fd)?;
         description.offset = i64::try_from(count).ok().and_then(|count| description.offset.checked_add(count)).ok_or(Refusal::Invalid)?;
         Ok(())
+    }
+
+    /// 開いたものに、続きを読むための内容の写しを持たせる。開いたものが無くなれば写しも無くなる。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
+    /// - 後: [`Files::kept`] は `text` @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
+    pub fn keep(&mut self, fd: i32, text: Vec<u8>) -> Answer<()> {
+        self.table.keep(fd, text)
+    }
+
+    /// 開いたものの持つ内容の写し。
+    ///
+    /// # 契約
+    /// - 後: まだ持たせていなければ (開いていない記述子も) `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
+    #[must_use]
+    pub fn kept(&self, fd: i32) -> Option<&[u8]> {
+        self.table.kept(fd)
     }
 
     /// `/proc` の下に一つ置く。
@@ -218,7 +246,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Cmdline(_) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Process(..) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;

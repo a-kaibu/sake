@@ -219,9 +219,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
             (OBJ_BRUSH, [0, color, 0], None) => format!("Object::Brush(Brush::Solid(ColorRef({color:#x})))"),
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
             (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: ColorRef({color:#x}), ext: false }}, Life::Live)"),
-            (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => {
-                format!("Object::Font(Box::new(Font::stock_font([{a:#x}, {b:#x}, {c:#x}, {d:#x}, {e:#x}, {f:#x}, {g:#x}], *b\"{padded}\")), Life::Live)", padded = padded_face(face))
-            }
+            (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => font_object([*a, *b, *c, *d, *e, *f, *g], face),
             (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec(), PaletteOrigin::Listed)".to_owned(),
             (OBJ_COLORSPACE, [], None) => "Object::ColorSpace(colorspace::ColorSpace::STANDARD, Life::Live)".to_owned(),
             (OBJ_BITMAP, words @ [_, _, _, _, _, _], None) => {
@@ -238,6 +236,31 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
     out.line(format_args!("{}\n    ]\n}}", objects.join("\n")));
     out.item("GetStockObject が NULL を返す (最後のエラーは変えない) と測った番号。", format_args!("const ABSENT_STOCK: [u32; {}] = [{}];", absent.len(), absent.join(", ")));
     out.item("既定のビットマップ (DEFAULT_BITMAP) の BITMAP の 6 語。", format_args!("pub const DEFAULT_BITMAP_OBJECT: [u32; 6] = {bitmap};"));
+    Ok(out)
+}
+
+/// 論理フォントの頭の七語 `header` と名前 `face` の、標準のフォントの式。
+fn font_object(header: [u32; 7], face: &str) -> String {
+    let words = header.map(|word| format!("{word:#x}")).join(", ");
+    format!("Object::Font(Box::new(Font::stock_font([{words}], *b\"{padded}\")), Life::Live)", padded = padded_face(face))
+}
+
+/// guest/stock.ja-golden から、日本語版 Windows (コードページ 932) の標準のフォントの表 (`japanese_stock_fonts`) を作る。
+/// フォントでないオブジェクトは 1252 の表 ([`stock_objects`]) と同じ。
+pub fn japanese_stock_fonts(golden: &str) -> Result<String, String> {
+    let mut fonts = Vec::new();
+    for (index, section) in &stock_sections(golden)? {
+        if section.kind != OBJ_FONT || !section.present {
+            continue;
+        }
+        match (section.words.as_slice(), &section.face) {
+            (&[a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => fonts.push(format!("        ({index:#x}, {}),", font_object([a, b, c, d, e, f, g], face))),
+            (words, face) => return Err(format!("番号 {index:#x} の表に収まらないフォント: {words:x?} {face:?}")),
+        }
+    }
+    let mut out = String::new();
+    out.item("日本語版 Windows で測った標準のフォントの番号と中身 (guest/stock.ja-golden から build.rs が作る)。", format_args!("fn japanese_stock_fonts() -> [(u32, Object); {}] {{\n    [", fonts.len()));
+    out.line(format_args!("{}\n    ]\n}}", fonts.join("\n")));
     Ok(out)
 }
 

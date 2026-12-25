@@ -1,0 +1,85 @@
+//! 繋がっている所ごとの大きさ (`statfs`)。
+
+use crate::Case;
+use crate::store::{PAGE, Store};
+use crate::table::Target;
+use crate::tree::{NodeId, Origin};
+use crate::{Answer, Failure, Files, Path};
+
+/// ものの置かれている所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mounted {
+    /// 根の木。
+    Root,
+    /// `/proc`。
+    Processes,
+    /// `/dev`。
+    Devices,
+    /// パイプ。
+    Pipes,
+}
+
+/// 一つの所の大きさ。塊は 4096 バイト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// 所。
+    pub mounted: Mounted,
+    /// 全ての塊の数。
+    pub blocks: u64,
+    /// 空いた塊の数。
+    pub free: u64,
+    /// 持てるものの数。
+    pub files: u64,
+    /// 後いくつ持てるか。
+    pub free_files: u64,
+}
+
+impl<S: Store> Files<S> {
+    /// 名前のものの置かれている所の大きさ。最後のシンボリックリンクはたどる。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、たどれなければその理由
+    /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
+    pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
+        let id = self.existing(path, true)?;
+        self.counted(id)
+    }
+
+    /// 記述子の指すものの置かれている所の大きさ。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、外の口なら `Failure::Unmeasured`
+    /// - 後: [`Files::volume`] と同じで、パイプは全て 0 @test(files_match_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
+    pub fn volume_open(&self, fd: i32) -> Answer<Counts> {
+        match self.table.description(fd)?.target {
+            Target::Node(id) => self.counted(id),
+            Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
+            Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+        }
+    }
+
+    fn counted(&self, id: NodeId) -> Answer<Counts> {
+        let mounted = match self.tree.node(id)?.origin {
+            Origin::User => Mounted::Root,
+            Origin::Devices => Mounted::Devices,
+            Origin::Processes => Mounted::Processes,
+        };
+        let (blocks, free) = match mounted {
+            Mounted::Processes | Mounted::Pipes => (0, 0),
+            Mounted::Root | Mounted::Devices => {
+                let space = self.store.space();
+                (space.total / PAGE, space.free / PAGE)
+            }
+        };
+        // (tmpfs の既定と同じく、持てるものの数は塊の数)
+        let used = match mounted {
+            Mounted::Processes | Mounted::Pipes => 0,
+            Mounted::Root | Mounted::Devices => self.tree.count(),
+        };
+        Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })
+    }
+}
