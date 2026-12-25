@@ -46,7 +46,6 @@ cases! {
         ContextOfRunningThread = "止まっていない他のスレッドの状態",
         ContextPartUnmeasured = "測っていない CONTEXT の旗",
         ConversionOver4GiB = "4 GiB を超える変換",
-        CutPipe = "サーバーが切ったパイプの端への、ファイルの関数",
         CurrentProcessPseudoHandle = "現在のプロセスの疑似ハンドル",
         DatafileWithoutPath = "パスの無いデータファイルの名前",
         DefaultCharLeadByte = "先頭のバイトで始まる既定の文字",
