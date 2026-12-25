@@ -32,22 +32,27 @@ const FEATURE_LEAF: u32 = 1;
 /// RDTSC の長さ。
 const TIME_STAMP_LEN: u32 = 2;
 
-/// i386 の CPU と、実行器 `X`。
+/// i386 の CPU を動かす実行器 `X`。
 #[derive(Debug)]
 pub struct I386<'a, X> {
     executor: &'a mut X,
+}
+
+/// i386 の一つのスレッドの状態。
+#[derive(Clone, Debug)]
+pub struct State {
     cpu: Cpu,
     segments: Segments,
 }
 
 impl<X: Executor> I386<'_, X> {
-    /// 実行器 `executor` で動かす、始める前の CPU。
+    /// 実行器 `executor` で動かす CPU。
     ///
     /// # 契約
-    /// - 後: 記述子の無い CPU。`executor` は動かすまで変わらない @test(thread_areas_match_linux)
+    /// - 後: `executor` は動かすまで変わらない @test(thread_areas_match_linux)
     /// - 変える: executor
-    pub fn new(executor: &mut X) -> I386<'_, X> {
-        I386 { executor, cpu: Cpu::new(0), segments: Segments::default() }
+    pub const fn new(executor: &mut X) -> I386<'_, X> {
+        I386 { executor }
     }
 }
 
@@ -72,6 +77,7 @@ fn narrow(at: u64) -> Result<u32, End> {
 impl<X: Executor> Machine for I386<'_, X> {
     const ABI: Abi = Abi::I386;
     type Region = X::Region;
+    type Cpu = State;
 
     fn begin(&mut self) -> X::Region {
         self.executor.begin()
@@ -86,27 +92,25 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), End>)]
-    fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End> {
+    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
+    fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(narrow(entry)?);
         cpu.set_reg(Reg::Esp, narrow(pointer)?);
         cpu.selectors = Selectors::LINUX;
-        self.cpu = cpu;
-        self.segments = Segments::default();
-        Ok(())
+        Ok(State { cpu, segments: Segments::default() })
     }
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    fn pc(&self) -> u64 {
-        self.cpu.eip.into()
+    fn pc(registers: &State) -> u64 {
+        registers.cpu.eip.into()
     }
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let I386 { executor, cpu, segments } = self;
+    #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+        let (executor, State { cpu, segments }) = (&mut *self.executor, registers);
         let ran = memory.space.turn(thread, left, X::blocks, |memory, budget| {
             let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
             let why = match ran.exit {
@@ -149,25 +153,25 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
+    #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
+    fn own_call(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, request: &Request) -> Result<Option<u64>, Failure> {
         let [at, ..] = request.arguments;
         match request.number {
-            SET_THREAD_AREA => set_thread_area(&mut self.cpu, &mut self.segments, memory, at).map(Some),
-            GET_THREAD_AREA => get_thread_area(&self.segments, memory, at).map(Some),
+            SET_THREAD_AREA => set_thread_area(&mut registers.cpu, &mut registers.segments, memory, at).map(Some),
+            GET_THREAD_AREA => get_thread_area(&registers.segments, memory, at).map(Some),
             _ => Ok(None),
         }
     }
 
     ///
     /// 篩型で絞らない: 答えはどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn answer(&mut self, value: u64) {
-        self.cpu.set_reg(Reg::Eax, low32(value));
+    #[flux_rs::spec(fn(&mut State, u64))]
+    fn answer(registers: &mut State, value: u64) {
+        registers.cpu.set_reg(Reg::Eax, low32(value));
     }
 
-    fn returned(&mut self) {
-        self.cpu.selectors = self.cpu.selectors.returned();
+    fn returned(registers: &mut State) {
+        registers.cpu.selectors = registers.cpu.selectors.returned();
     }
 }
 

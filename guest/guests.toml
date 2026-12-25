@@ -511,6 +511,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipdeco"
+about = "GdipDrawString の下線と打ち消し線の画素を、書体・大きさ・滑らかさ・そろえ方・空白・切り取りの組で測るゲスト (`guest/gdipdeco.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -3875,6 +3882,12 @@ codepage = 1252
 [[guest]]
 name = "signalwait"
 about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する物と待つ物の種類・権利ごとの答えと、誤りを確かめる順を確かめるゲスト (`guest/signalwait.c`)。"
+golden = true
+
+[[guest]]
+name = "timerapc"
+safeseh = false
+about = "待機可能タイマの完了の手続き (SetWaitableTimer・SetWaitableTimerEx) の呼ばれる時・順・引数と、SetWaitableTimerEx の理由の形ごとの答えを確かめるゲスト (`guest/timerapc.c`)。"
 golden = true
 
 [[guest]]
@@ -7480,6 +7493,12 @@ machine = "x64"
 [[guest]]
 name = "x64proc"
 about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64text"
+about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
 golden = true
 machine = "x64"
 
