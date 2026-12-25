@@ -83,8 +83,8 @@ impl Wide {
         let mut out = self;
         for part in &mut out.0 {
             let value = rest << 32 | u64::from(*part);
-            *part = sake_cpu::alu::low32(value.checked_div(10).unwrap_or(0));
-            rest = value.checked_rem(10).unwrap_or(0);
+            *part = sake_cpu::alu::low32(value / 10);
+            rest = value % 10;
         }
         (out, sake_cpu::alu::low32(rest))
     }
@@ -265,9 +265,9 @@ fn shortened(negative: bool, scale: u32, value: u128) -> Result<Decimal, Refused
 /// - 後: 値は変わらず、桁の数が 0 か、終わりの桁が 0 でない @kani(oleaut_decimal_strips)
 ///
 /// 篩型で絞らない: 桁の数は一つずつ減るだけ
-fn stripped(mut value: u128, mut scale: u32) -> (u128, u32) {
+const fn stripped(mut value: u128, mut scale: u32) -> (u128, u32) {
     while scale > 0 && value.is_multiple_of(10) {
-        value = value.checked_div(10).unwrap_or(0);
+        value /= 10;
         scale = scale.saturating_sub(1);
     }
     (value, scale)

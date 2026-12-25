@@ -341,7 +341,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
+dependencies = ["sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -382,7 +382,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster"]
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -591,6 +591,17 @@ process_globals = []
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ole32-core]
+about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -828,6 +839,16 @@ process_globals = []
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
 dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst]
+about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

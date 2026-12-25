@@ -415,7 +415,7 @@ impl Pipes {
     /// - 後: その端のハンドルの数を一つ増やす @test(sake::guests pipedup::the_default_host_matches_windows)
     /// - 変える: self.ends
     #[flux_rs::spec(fn(&mut Pipes, EndKey) -> Option<()>)]
-    pub(super) fn duplicated(&mut self, end: EndKey) -> Option<()> {
+    pub(in crate::win) fn duplicated(&mut self, end: EndKey) -> Option<()> {
         let open = self.ends.get_mut(&end)?;
         open.handles = open.handles.saturating_add(1);
         Some(())
@@ -857,6 +857,19 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
     }
 }
 
+/// パイプの端 `end` を指す、継承の印が `inherit` の新しいハンドル。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `End`
+/// - 後: `end` を指し、継承の印が `inherit` のハンドル @test(sake::guests childpipe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 無変更
+fn end_handle(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool) -> Result<Handle, End> {
+    let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    ctx.parts().1.handles.set_inherited(handle, inherit);
+    Ok(handle)
+}
+
 /// `CreatePipe(hReadPipe, hWritePipe, lpPipeAttributes, nSize)`。
 ///
 /// # 契約
@@ -868,9 +881,7 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, size): (Va, Va, Va, DataLength)) -> Result<Reply, End> {
-    if attributes.get() != 0 {
-        crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
-    }
+    let inherit = attributes.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), "CreatePipe", attributes.get())?;
     let size = room(size.0);
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
@@ -878,7 +889,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let read = pipes.serve(Link::new(false, [host_len(size), 0], Mode::default(), true), family, None, [size; 2], (READ_END, None));
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, WRITE_END, None)).ok_or(state("作ったパイプが無い"))?;
     for (at, end) in [(read_at, read), (write_at, write)] {
-        let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
+        let handle = end_handle(ctx, end, inherit)?;
         if let Err(reply) = ctx.write_or_raise(at, &handle.0.to_le_bytes())? {
             return Ok(reply);
         }

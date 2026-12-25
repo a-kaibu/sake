@@ -116,7 +116,7 @@ impl Windows {
         self.win64.tasks = Some(BTreeMap::new());
         self.place_userland(env)?;
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        let narrow = self.place_environment(env, version, base, exe_path, command, input)?;
+        let narrow = self.place_environment(env, version, base, exe_path, command, crate::win::launch::Streams::Fresh(input))?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.own.kernel32.std_handles)?;
         self.win64.environment = Some(environment);

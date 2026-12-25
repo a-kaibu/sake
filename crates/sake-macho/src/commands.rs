@@ -119,3 +119,6 @@ fn registers(state: &[u8]) -> Option<Start> {
     let general = [at(0)?, at(1)?, at(2)?, at(3)?, at(4)?, at(5)?, at(6)?, at(7)?, at(8)?, at(9)?, at(10)?, at(11)?, at(12)?, at(13)?, at(14)?, at(15)?];
     Some(Start { entry: at(16)?, registers: Registers { general, flags: at(17)? } })
 }
+
+#[cfg(test)]
+mod tests;
