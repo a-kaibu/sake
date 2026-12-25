@@ -11,12 +11,12 @@ use crate::d3dx9::{D3dx9, needs};
 
 pub use sake_float::{Floats, Single};
 pub use sake::win::float::thread;
-use super::super::matrix;
-use super::super::plane;
-use super::super::projection::{self, Irreversible, Placed, Viewport};
-use super::super::rotation;
+use sake_d3dx9_core::matrix;
+use sake_d3dx9_core::plane;
+use sake_d3dx9_core::projection::{self, Irreversible, Placed, Viewport};
+use sake_d3dx9_core::rotation;
 use super::super::target::Target;
-use super::super::vector::{self, Route};
+use sake_d3dx9_core::vector::{self, Route};
 use super::{answer, compute, guest, transform_each};
 
 /// D3DXColorAdjustContrast。

@@ -8,7 +8,7 @@ use core::iter;
 use core::mem;
 use core::ops::{Bound, RangeBounds};
 
-use crate::capacity;
+use crate::{ENTRY_VALUE_BYTES, FIRST_ROWS, capacity};
 use crate::iter::{IntoIter, Iter, IterMut, Rows, parts};
 
 /// 鍵の順に並ぶ対応表。
@@ -273,6 +273,10 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// - 変える: self
     fn room(&mut self, place: Place) -> Place {
         let rows = self.chunk_mut(place.chunk);
+        // 始めの確保は一度にまとめる (4・8 と伸ばすと、行が少ない表でも確保が重なる。標準の B 木の葉は 11 行分を一度に確保する)。
+        if rows.capacity() == 0 {
+            rows.reserve_exact(FIRST_ROWS.min(capacity::<(K, V)>()));
+        }
         let full = rows.len();
         if full < capacity::<(K, V)>() {
             return place;
@@ -455,6 +459,19 @@ impl<K: Ord, V> BTreeMap<K, V> {
 }
 
 /// 鍵一つの行を入れるか変えるための口 ([`BTreeMap::entry`])。
+///
+/// 有る値も区切りから外して入れ直す (panic も `unsafe` も無しに借りを返すため) ので、引くたびに値を二度写す。
+/// 大きい値はコンパイルを拒む:
+///
+/// ```compile_fail
+/// let mut map = sake_ordered::BTreeMap::<u32, [u8; 4096]>::new();
+/// map.entry(1).or_insert([0; 4096]);
+/// ```
+///
+/// ```
+/// let mut map = sake_ordered::BTreeMap::<u32, Box<[u8; 4096]>>::new();
+/// map.entry(1).or_insert_with(|| Box::new([0; 4096]));
+/// ```
 #[derive(Debug)]
 pub struct Entry<'a, K, V> {
     map: &'a mut BTreeMap<K, V>,
@@ -471,18 +488,17 @@ impl<'a, K: Ord, V> Entry<'a, K, V> {
     /// # 契約
     /// - 後: 鍵の値。無ければ `make` の答えを入れてその値 (有れば `make` を呼ばない) @test(entries_match_the_standard_map)
     pub fn or_insert_with(self, make: impl FnOnce() -> V) -> &'a mut V {
-        let Self { map, key } = self;
-        let (place, found) = map.seek(&key);
-        // 有る行は、区切りの中で外して入れ直す (`get_mut` は無いときの答えを要る形でしか返せない)。移るのは高々一つの区切り。
-        let (Place { chunk, row }, pair) = if found { (place, map.chunk_mut(place.chunk).remove(place.row)) } else { (map.room(place), (key, make())) };
-        let (_, value) = map.chunk_mut(chunk).insert_mut(row, pair);
-        value
+        match self.or_try_insert_with(|| Ok::<V, core::convert::Infallible>(make())) {
+            Ok(value) => value,
+            Err(never) => match never {},
+        }
     }
 
     /// # 契約
     /// - 拒む: 鍵が無く `make` が断れば、その答え (表は変えない)
     /// - 後: 鍵の値。無ければ `make` の値を入れてその値 (有れば `make` を呼ばない) @test(entries_match_the_standard_map)
     pub fn or_try_insert_with<E>(self, make: impl FnOnce() -> Result<V, E>) -> Result<&'a mut V, E> {
+        const { assert!(core::mem::size_of::<V>() <= ENTRY_VALUE_BYTES, "entry は有る値も動かすので、大きい値は Box に入れる") };
         let Self { map, key } = self;
         let (place, found) = map.seek(&key);
         let (Place { chunk, row }, pair) = if found {

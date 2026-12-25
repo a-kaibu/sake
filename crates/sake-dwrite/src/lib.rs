@@ -12,6 +12,7 @@ pub mod api;
 pub mod cases;
 mod collection;
 mod color;
+mod compatible;
 mod compose;
 pub mod drawing;
 mod face;

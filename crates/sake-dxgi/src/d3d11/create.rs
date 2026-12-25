@@ -37,7 +37,6 @@ pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
         Refused::Unmeasured(Unmeasured::HugeTexture) => D3d11Case::HugeTexture,
         Refused::Unmeasured(Unmeasured::SharedExponent) => D3d11Case::SharedExponent,
         Refused::Unmeasured(Unmeasured::LogicOp) => D3d11Case::LogicOp,
-        Refused::Unmeasured(Unmeasured::ForcedSamples) => D3d11Case::ForcedSamples,
         Refused::Unmeasured(Unmeasured::LayoutElements) => D3d11Case::LayoutElements,
     };
     Err(unsupported(api, case))
