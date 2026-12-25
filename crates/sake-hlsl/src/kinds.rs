@@ -113,8 +113,13 @@ impl Semantic {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Vec<u8>, Place) -> Option<Self>)]
     pub(super) fn read(name: Vec<u8>, place: Place) -> Option<Self> {
-        let digits = name.iter().rev().take_while(|byte| byte.is_ascii_digit()).count();
-        let (stem, written) = name.split_at(name.len().saturating_sub(digits));
+        let mut stem = name.as_slice();
+        while let [rest @ .., last] = stem
+            && last.is_ascii_digit()
+        {
+            stem = rest;
+        }
+        let written = name.get(stem.len()..)?;
         let number = if written.is_empty() { 0 } else { core::str::from_utf8(written).ok()?.parse().ok()? };
         Some(Self { stem: stem.to_vec(), number, name, place })
     }

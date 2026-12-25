@@ -79,8 +79,10 @@ pub(super) struct Element {
     pub(super) place: Place,
     /// 意味の名前の位置。
     pub(super) mark: Place,
-    /// 書かれた意味の名前と番号。
-    written: (Vec<u8>, u32),
+    /// 書かれた意味の名前。
+    written: Vec<u8>,
+    /// 書かれた番号。
+    number: u32,
 }
 
 /// 並びを作る途中。
@@ -127,8 +129,7 @@ impl Element {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> String)]
     pub(super) fn title(&self) -> String {
-        let (written, number) = &self.written;
-        if *number == self.index { String::from_utf8_lossy(written).into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
+        if self.number == self.index { String::from_utf8_lossy(&self.written).into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
     }
 
     /// 成分の印。
@@ -247,7 +248,8 @@ impl Rows {
                         used: 0,
                         place,
                         mark: name.place,
-                        written: (name.name.clone(), name.number),
+                        written: name.name.clone(),
+                        number: name.number,
                     });
                     next = next.saturating_add(1);
                 }
