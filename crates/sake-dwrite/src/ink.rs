@@ -9,7 +9,8 @@ use sake::end::End;
 use sake::win::state;
 use sake_save::Save;
 
-use super::compose::{Composed, JUSTIFIED, Placed, inked};
+use super::compose::{Composed, JUSTIFIED, Placed};
+use sake_dwrite_core::trim::inked;
 use super::format::Choice;
 use super::fonts::Look;
 use sake_dwrite_core::scripts::{Script, script_of};
@@ -246,7 +247,7 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
         let (listed, next) = shown(own, placed, turned, first);
         if placed.row.shown {
             let widths: Vec<Width> = listed.iter().map(|one| Width { width: one.piece.cluster.width, turned: one.turned }).collect();
-            let end = inked(own);
+            let end = inked(own.iter().map(|piece| &piece.cluster));
             for (one, left) in listed.iter().zip(spots(&widths, placed.across.left, !composed.turned.is_empty())) {
                 let Shown { piece, turned, first: at, sign, after } = *one;
                 let span = layout.styles.at(measured(at)?);

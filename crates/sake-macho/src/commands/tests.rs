@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Command, Start, split, start};
+use super::{Command, Start, main, split, start};
 use crate::{Fault, Registers};
 
 /// 組み立てるコマンドと、読んだ結果。
@@ -21,6 +21,7 @@ impl Built {
             0x5 => Command::Thread(&self.body),
             0x24 | 0x25 | 0x2F | 0x30 | 0x32 => Command::Version,
             0xE => Command::Linker,
+            0x8000_0028 => Command::Main(&self.body),
             _ => Command::Other,
         }
     }
@@ -60,7 +61,10 @@ fn command() -> impl Strategy<Value = Built> {
         any_body().prop_map(|body| built(0x19, body, None)),
         any_body().prop_map(|body| built(0x5, body, None)),
         any_body().prop_map(|body| built(0x1, body, Some(Fault::Segment))),
-        any_body().prop_map(|body| built(0x8000_0028, body, Some(Fault::Start))),
+        any_body().prop_map(|body| {
+            let refused = (body.len() < 16).then_some(Fault::Commands);
+            built(0x8000_0028, body, refused)
+        }),
         (prop_oneof![Just(0x2_u32), Just(0xB), Just(0x1D)], any_body()).prop_map(|(id, body)| built(id, body, None)),
         (sized, 0_usize..24).prop_map(|((id, least), length)| built(id, vec![0; length], (length < least).then_some(Fault::Commands))),
         (platform, 0_usize..24).prop_map(|(platform, length)| {
@@ -172,4 +176,11 @@ fn a_body_must_be_long_enough() {
 #[test]
 fn a_thread_command_needs_a_state() {
     assert_eq!(start(&[]), Err(Fault::Start));
+}
+
+#[test]
+fn a_main_command_names_its_entry() {
+    let body = words(&[0x530, 0, 0x2000, 1], 16);
+    assert_eq!(main(&body), Ok((0x530, 0x1_0000_2000)));
+    assert_eq!(main(&body[..15]), Err(Fault::Commands));
 }

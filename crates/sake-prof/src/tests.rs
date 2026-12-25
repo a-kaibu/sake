@@ -168,7 +168,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         ("run a --args-limit 3", "--args と一緒に使う"),
         ("run a --args x --args-limit 0", "--args-limit の値 0"),
         ("run a --codepage 437", "--codepage の値 437"),
-        ("run a --screen 640x480", "--screen の値 640x480"),
+        ("run a --screen 320x200", "--screen の値 320x200: 1024x768 か 800x600 か 1280x720 か 640x480"),
         ("replay a t --record x", "replay では --record を使えない"),
         ("replay a", "sake の記録がありません"),
         ("summary a -o x", "summary では -o を使えない"),

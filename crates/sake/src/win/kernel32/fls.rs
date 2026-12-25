@@ -13,8 +13,6 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
-use sake_save::Save;
-use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::win::leaf::Loans;
@@ -28,6 +26,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::{Env, Reply, Windows};
 use kome::ThreadId;
+use sake_kernel32_core::thread::fls::{Cleanup, Exhausted, Index, Named};
 
 /// ファイバーごとの記憶域の関数。
 pub static APIS: [Api; 5] = [
@@ -38,32 +37,8 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsFree", fls_free),
 ];
 
-/// 番号の上限 (FLS_MAXIMUM_AVAILABLE、これより小さい番号を使う)。
-const LIMIT: u32 = 4080;
 /// `FlsAlloc` の失敗 (FLS_OUT_OF_INDEXES)。
 const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
-
-/// FLS の番号 (1 から 4079)。値は [`Index::of`] からだけ作る。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |index: &Index| (1..LIMIT).contains(&index.0))]
-pub(in crate::win) struct Index(u32);
-
-impl Index {
-    /// ゲストの番号を範囲で確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 0 は `Ok(None)` でなく扱わない使い方 (Windows で測っていない)、4080 以上は `Ok(None)`
-    /// - 後: 1 から 4079 なら番号 @kani(fls_index_rules)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる (範囲の外は None)
-    fn of(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
-        match raw {
-            0 => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
-            1..LIMIT => Ok(Some(Index(raw))),
-            _ => Ok(None),
-        }
-    }
-}
 
 /// ゲストが渡した番号 (確かめる前)。
 pub(in crate::win) struct Raw(u32);
@@ -76,114 +51,27 @@ impl FromArg for Raw {
     }
 }
 
-/// 一つのスレッドかファイバーの欄。
-#[derive(Debug, Save)]
-struct Slots {
-    /// 欄を作った順 (FlsFree の後始末の順)。
-    #[save(1)]
-    born: u64,
-    /// 0 でない値。
-    #[save(2)]
-    values: BTreeMap<Index, u64>,
-}
-
 /// 番号と、スレッドごとの値。
-#[derive(Debug, Default, Save)]
-pub(in crate::win) struct Fls {
-    /// 使っている番号と後始末の関数 (0 は無し)。
-    #[save(1)]
-    used: BTreeMap<Index, u32>,
-    /// 欄のあるスレッドと、その欄 (ファイバーなら今のファイバーのもの)。
-    #[save(2)]
-    values: BTreeMap<ThreadId, Slots>,
-    /// 眠っているファイバー (記録の番地) の欄。
-    #[save(3)]
-    asleep: BTreeMap<u32, Slots>,
-    /// 次に作る欄の順。
-    #[save(4)]
-    next: u64,
+pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
+
+/// 番号 `raw` の欄 (範囲の外は `None`)。
+///
+/// # 契約
+/// - 拒む: 番号 0 (Windows で測っていない) は `End`
+/// - 後: 1 から 4079 の番号 @test(sake::guests fls::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はゲストが決める
+fn named(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
+    match Index::named(raw) {
+        Named::Zero => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
+        Named::Slot(index) => Ok(Some(index)),
+        Named::Outside => Ok(None),
+    }
 }
 
-impl Fls {
-    /// スレッド `thread` の欄を外す (後始末を呼ばずに終わったスレッド)。
-    pub(in crate::win) fn forget(&mut self, thread: ThreadId) {
-        self.values.remove(&thread);
-    }
-
-    /// スレッド `thread` が終わるときに呼ぶ後始末 (番号の順の、関数と値)。スレッドの欄を外す。
-    pub(in crate::win) fn thread_ends(&mut self, thread: ThreadId) -> Vec<FlsCleanup> {
-        self.values.remove(&thread).map_or(Vec::new(), |slots| self.cleanups_of(slots.values))
-    }
-
-    /// 眠っているファイバー `record` を消すときに呼ぶ後始末 (番号の順の、関数と値)。ファイバーの欄を外す。
-    ///
-    /// # 契約
-    /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に。ファイバーの欄は無くなる @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Fls, u32) -> Vec<FlsCleanup>)]
-    pub(in crate::win) fn fiber_ends(&mut self, record: u32) -> Vec<FlsCleanup> {
-        self.asleep.remove(&record).map_or(Vec::new(), |slots| self.cleanups_of(slots.values))
-    }
-
-    /// スレッド `thread` の欄を眠るファイバー `from` のものにし、`to` の欄をスレッドのものにする。
-    ///
-    /// # 契約
-    /// - 後: スレッドの欄は `to` の眠っていた欄 (無ければ欄なし)、`from` の欄は前のスレッドの欄 @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Fls, ThreadId, u32, u32))]
-    pub(in crate::win) fn switch(&mut self, thread: ThreadId, from: u32, to: u32) {
-        if let Some(values) = self.values.remove(&thread) {
-            self.asleep.insert(from, values);
-        }
-        if let Some(values) = self.asleep.remove(&to) {
-            self.values.insert(thread, values);
-        }
-    }
-
-    /// スレッド `thread` の欄 (無ければ作る) の番号 `index` に値を置く。
-    ///
-    /// # 契約
-    /// - 後: 番号を読めば `value`。新しく作った欄は前のどの欄より後の順を持つ @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
-    #[flux_rs::spec(fn(&mut Fls, ThreadId, Index, u64))]
-    fn set(&mut self, thread: ThreadId, index: Index, value: u64) {
-        let slots = self.values.entry(thread).or_insert_with(|| {
-            let born = self.next;
-            self.next = born.saturating_add(1);
-            Slots { born, values: BTreeMap::new() }
-        });
-        store(&mut slots.values, index, value);
-    }
-
-    /// 全ての欄から番号 `index` の値を外す。
-    ///
-    /// # 契約
-    /// - 後: どの欄にも番号の値は無く、外した 0 でない値を欄を作った順に返す @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
-    #[flux_rs::spec(fn(&mut Fls, Index) -> Vec<u64>)]
-    fn take_all(&mut self, index: Index) -> Vec<u64> {
-        let mut taken: Vec<(u64, u64)> = self.values.values_mut().chain(self.asleep.values_mut()).filter_map(|slots| slots.values.remove(&index).map(|value| (slots.born, value))).collect();
-        taken.sort_unstable();
-        taken.into_iter().map(|(_, value)| value).collect()
-    }
-
-    /// 欄 `values` の後始末 (番号の順の、関数と値)。
-    ///
-    /// # 契約
-    /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に @test(sake::guests flsexit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
-    fn cleanups_of(&self, values: BTreeMap<Index, u64>) -> Vec<FlsCleanup> {
-        values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|function| **function != 0).map(|function| FlsCleanup { function: *function, value })).collect()
-    }
+/// 呼ぶ後始末の並び。
+pub(in crate::win) fn listed(cleanups: Vec<Cleanup>) -> Vec<FlsCleanup> {
+    cleanups.into_iter().map(|(function, value)| FlsCleanup { function, value }).collect()
 }
 
 /// 後始末の関数を順に呼ぶ答え。全て呼んだら `done` へ進む。
@@ -201,55 +89,11 @@ pub(in crate::win) fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> O
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Reply, End> {
-    let top = ctx.dll().fls.used.keys().next_back().map_or(0, |index| index.0);
-    let Some(next) = next_index(top) else {
-        if (1..LIMIT).any(|raw| !ctx.dll().fls.used.contains_key(&Index(raw))) {
-            return Err(unsupported("FlsAlloc", Kernel32Case::FlsReuseAfterTop));
-        }
-        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
-    };
-    ctx.dll_mut().fls.used.insert(next, callback.get());
-    Ok(Reply::Return(next.0))
-}
-
-/// 使っている最も大きい番号 `top` (無ければ 0) の次の番号。
-///
-/// # 契約
-/// - 拒む: 上限に着いていれば `None`
-/// - 後: `top` + 1 が上限より小さければその番号、そうでなければ `None` @kani(fls_index_rules)
-///
-/// 篩型で絞らない: `top` は使っている番号 (0 から 4079) で、範囲は `Index` の作り方が守る
-const fn next_index(top: u32) -> Option<Index> {
-    match top.checked_add(1) {
-        Some(next) if next < LIMIT => Some(Index(next)),
-        _ => None,
+    match ctx.dll_mut().fls.alloc(callback.get()) {
+        Ok(index) => Ok(Reply::Return(index.get())),
+        Err(Exhausted::ReuseAfterTop) => Err(unsupported("FlsAlloc", Kernel32Case::FlsReuseAfterTop)),
+        Err(Exhausted::Full) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES),
     }
-}
-
-/// スレッドの欄 `values` の番号 `index` に値を置く (0 は欄から外す: 読めば 0)。
-///
-/// # 契約
-/// - 後: `index` を読めば `value`。他の番号は変えない @test(sake::guests fls::the_default_host_matches_windows)
-/// - 変える: values
-///
-/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
-#[flux_rs::sig(fn(&mut BTreeMap<Index, u64>, Index, u64))]
-fn store(values: &mut BTreeMap<Index, u64>, index: Index, value: u64) {
-    if value == 0 {
-        values.remove(&index);
-    } else {
-        values.insert(index, value);
-    }
-}
-
-/// スレッドの欄 `values` の番号 `index` の値 (置いていなければ 0)。
-///
-/// # 契約
-/// - 後: 置いた値か 0 @test(sake::guests fls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
-fn slot(values: &BTreeMap<Index, u64>, index: Index) -> u64 {
-    values.get(&index).copied().unwrap_or(0)
 }
 
 /// 呼んだスレッドの番号 `raw` の値を読む。
@@ -270,7 +114,7 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<
 /// 呼んだスレッドの番号 `raw` の値。番号が範囲の外か、呼んだスレッドに欄が無ければ `None`。最後のエラーは変えない。
 fn peek(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<Option<u64>, End> {
     let thread = ctx.thread();
-    Ok(Index::of(api, raw)?.and_then(|index| ctx.dll().fls.values.get(&thread).map(|slots| slot(&slots.values, index))))
+    Ok(named(api, raw)?.and_then(|index| ctx.dll().fls.get(thread, index)))
 }
 
 /// 呼んだスレッドの番号 `raw` に値を置く。
@@ -283,7 +127,7 @@ fn peek(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<Opti
 ///
 /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32, value: u64) -> Result<Reply, End> {
-    let Some(index) = Index::of(api, raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(index) = named(api, raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let thread = ctx.thread();
     ctx.dll_mut().fls.set(thread, index, value);
     Ok(Reply::Return(TRUE))
@@ -349,14 +193,9 @@ pub(in crate::win) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), Wide
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    let Some(index) = Index::of("FlsFree", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let fls = &mut ctx.dll_mut().fls;
-    let Some(callback) = fls.used.remove(&index) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let values = fls.take_all(index);
-    if callback == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    Ok(cleanups(values.into_iter().map(|value| FlsCleanup { function: callback, value }).collect(), FlsDone::Return(TRUE)).unwrap_or(Reply::Return(TRUE)))
+    let Some(index) = named("FlsFree", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(values) = ctx.dll_mut().fls.free(index) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    Ok(cleanups(listed(values), FlsDone::Return(TRUE)).unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 後始末の関数が戻った。残りを呼び、呼び終えたら `done` へ進む。
@@ -380,6 +219,3 @@ pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows,
         FlsDone::End(ending @ Ending::Process(_)) => win.detach(loans, env, thread, ending),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

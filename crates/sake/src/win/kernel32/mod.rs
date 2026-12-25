@@ -191,7 +191,7 @@ pub struct Kernel32 {
     pub(in crate::win) loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
     #[save(25)]
-    pub(in crate::win) slots: slots::Slots,
+    pub(in crate::win) slots: sake_kernel32_core::thread::tls::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
     #[save(26)]
     pub(in crate::win) fls: fls::Fls,
@@ -292,7 +292,7 @@ impl Default for Kernel32 {
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
             loader: dynamic::Loader::default(),
-            slots: slots::Slots::default(),
+            slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),
             missing_languages: message::MissingLanguages::default(),

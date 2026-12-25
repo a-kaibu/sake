@@ -750,7 +750,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,
-    &display::fullscreen::APIS,
     &atoms::APIS,
     &caret::APIS,
     &bytemap::APIS,
