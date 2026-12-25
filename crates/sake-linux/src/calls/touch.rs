@@ -1,24 +1,20 @@
 //! 時刻を変えるシステムコール: utime・utimes・futimesat・utimensat。
 
 use sake_core::host::{Clock, Console, Control};
-use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Path, Stamp, Time, Touch};
 use sake_guestmem::region::Region;
+use sake_linux_core::time::{self, SECOND, Touched};
 
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
 use crate::calls::stat::NO_FOLLOW;
-use crate::calls::time::{Pair, SECOND, Shape};
+use crate::calls::time::{Pair, Shape};
 use crate::calls::{Address, Service};
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
-/// 今の時刻にする、ナノ秒の値 (UTIME_NOW)。
-const NOW: u64 = 0x3FFF_FFFF;
-/// 変えない、ナノ秒の値 (UTIME_OMIT)。
-const OMIT: u64 = 0x3FFF_FFFE;
 
 /// 時刻の組の並びの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,18 +27,17 @@ pub(super) enum Layout {
     Nanos(Shape),
 }
 
-/// 組の一つの頼み。
+/// 組の一つの頼み ([`time::touched`]) を、ファイルの層の形にする。
 ///
 /// # 契約
-/// - 拒む: ナノ秒が 1 秒以上で、今でも変えないでもなければ EINVAL
+/// - 拒む: [`time::touched`] が断ればその理由
 /// - 後: 今の時刻か、変えないか、その時刻 @test(touching_matches_linux)
-const fn stamped((seconds, nanos): Pair) -> Result<Stamp, Errno> {
-    match nanos {
-        NOW => Ok(Stamp::Now),
-        OMIT => Ok(Stamp::Keep),
-        0..SECOND => Ok(Stamp::At(Time { seconds, nanos: low32(nanos) })),
-        SECOND.. => Err(Errno::Invalid),
-    }
+fn stamped(pair: Pair) -> Result<Stamp, Errno> {
+    Ok(match time::touched(pair)? {
+        Touched::Now => Stamp::Now,
+        Touched::Keep => Stamp::Keep,
+        Touched::At { seconds, nanos } => Stamp::At(Time { seconds, nanos }),
+    })
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -64,7 +59,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let size = shape.size(self.abi);
         // (秒だけの組は、一つ分の長さに二つ並ぶ)
         let whole = if layout == Layout::Seconds { size } else { size.saturating_mul(2) };
-        let Some(bytes) = self.given(at, whole)? else { return Ok([(0, NOW); 2]) };
+        let Some(bytes) = self.given(at, whole)? else { return Ok([(0, time::NOW); 2]) };
         let half = whole / 2;
         let pairs = [bytes.get(..half), bytes.get(half..)].map(|half| shape.pair(self.abi, half.unwrap_or(&[])));
         if layout != Layout::Micros {
@@ -88,7 +83,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32, Layout) -> Result<u64, Failure>)]
     pub(super) fn touch(&mut self, from: u32, name: Address, at: Address, flags: u32, layout: Layout) -> Result<u64, Failure> {
         let pairs = self.pairs(at, layout)?;
-        if pairs.iter().all(|(_, nanos)| *nanos == OMIT) {
+        if pairs.iter().all(|(_, nanos)| *nanos == time::OMIT) {
             return Ok(0);
         }
         let [accessed, modified] = pairs.map(stamped);

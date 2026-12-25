@@ -78,9 +78,9 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
-    pub(crate) const fn shape(&self) -> Shape {
+    pub(crate) const fn shape(&self, multithread: bool) -> Shape {
         match self {
-            Kind::Context(_) => Shape::Context,
+            Kind::Context(_) => Shape::Context { multithread },
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => Shape::Buffer,
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
