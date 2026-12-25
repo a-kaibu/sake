@@ -254,7 +254,7 @@ const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: [`target`] と [`wish`] の拒むもの、パイプの端と NUL、ディレクトリの変化の通知があること (伝わる変化を測っていない)
-/// - 後: 書くために開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
+/// - 後: 属性を変えられるように開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。属性を変えられないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -277,7 +277,7 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
         Target::Pipe(_) | Target::Null => return Err(unsupported(API, Kernel32Case::SetTimeOtherHandle)),
         Target::Fail(error) => return ctx.fail(error, FALSE),
     };
-    if !ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable() {
+    if !ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.stampable() {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;

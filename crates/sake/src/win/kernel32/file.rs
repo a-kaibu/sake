@@ -19,7 +19,7 @@ use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{Create, FileToken, HostPath, OpenHow, StorageError, Stream, Transfer};
-use crate::svc::files::{FileKey, OpenFile, Share, Span, Usage};
+use crate::svc::files::{self, FileKey, OpenFile, Opening, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::{Kernel32, pipe};
@@ -520,9 +520,9 @@ pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writer
         Err(StorageError::PathNotFound) => return Ok(Err(Unstarted::NoDirectory)),
         Err(StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed) => return Ok(Err(Unstarted::Unopenable)),
     };
-    let share = Share { read: true, write: writers == Writers::Allowed, delete: false };
+    let opening = Opening { access: files::Access::READ, share: Share { read: true, write: writers == Writers::Allowed, delete: false }, vanishes: false };
     let folded = path.folded();
-    if ctx.core().files.conflicts(&folded, true, false, share) || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
+    if ctx.core().files.obstacle(&folded, opening).is_some() || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }
@@ -534,7 +534,7 @@ pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writer
         ctx.env().host.close(opened.file);
         return Ok(Ok(Started::Empty));
     }
-    let key = ctx.parts().1.files.insert(opened.file, folded, true, false, share, opened.len);
+    let key = ctx.parts().1.files.insert(opened.file, folded, opening, opened.len);
     let outgoing = Outgoing::Storage(Transfer::Read { file: opened.file, offset: 0, len });
     let Some(io) = issue(ctx, outgoing, Some(key))? else {
         let (_, core, env) = ctx.parts();

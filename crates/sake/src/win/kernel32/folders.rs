@@ -22,13 +22,15 @@ use crate::win::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
-use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
+use crate::host::{Change, Create, FoldedPath, HostPath, OpenHow, StorageError};
 use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
+use crate::svc::files::{Access, Opening, Share};
 use crate::svc::stamps::Entry;
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::fullpath::{full_units, name_error};
 use crate::win::kernel32::look::Kind;
+use crate::win::kernel32::open::obstacle_error;
 use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::stat::file_time;
 use crate::win::kernel32::mapping::follow_move;
@@ -304,6 +306,27 @@ pub fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name:
     }
 }
 
+/// 消すか移すためにファイルを開く、DeleteFile と MoveFile の開き方 (guest/movecopy.golden の共有の行)。
+pub(super) const NAME_ONLY: Opening = Opening { access: Access::DELETE, share: Share::ALL, vanishes: false };
+
+/// 道筋 `path` のファイルが時刻 `now` に記憶域から消えたことを、時刻・印の表と、変化の通知と、写像へ伝える。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `path` の印と時刻を忘れ、名前の変化を伝え、`path` を裏にする写像はファイルから離れる @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests closedel::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を立てる途中で止まる
+///
+/// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &FoldedPath, u64) -> Result<(), End>)]
+pub(super) fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
+    let (_, core, env) = ctx.parts();
+    core.files.removed(path, Entry::File, now);
+    notify::removed(core, env, path, Kind::File)?;
+    follow_move(ctx, path, None);
+    Ok(())
+}
+
 /// A 版か W 版の関数 `api` の名前の引数 `name` を、UTF-16 の文字にして読む (ドライブの名前のように、道筋にする前の綴りで決まる関数)。
 ///
 /// # 契約
@@ -334,7 +357,7 @@ pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 ///
 /// # 契約
 /// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や、根が今のディレクトリの `.`) のディレクトリを消すこと、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
+/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION、消えるのを待つファイルなら ERROR_ACCESS_DENIED で FALSE。根を作るなら ERROR_ALREADY_EXISTS、ファイルとして消すなら ERROR_ACCESS_DENIED (guest/mmiowide.golden の delete.folder) で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests secdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
@@ -363,11 +386,11 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         return Err(unsupported(api, Kernel32Case::DeleteCurrentDirectory));
     }
     if matches!(change, Change::RemoveFile) {
-        let shares = ctx.core().files.shares(&path.folded());
-        if shares.iter().any(|share| !share.delete) {
-            return ctx.fail(WinError::SHARING_VIOLATION, FALSE);
+        let folded = path.folded();
+        if let Some(obstacle) = ctx.core().files.obstacle(&folded, NAME_ONLY) {
+            return ctx.fail(obstacle_error(obstacle), FALSE);
         }
-        if !shares.is_empty() {
+        if ctx.core().files.held_at(&folded) {
             return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
         }
     }
@@ -386,11 +409,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
                     notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
                 }
                 Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),
-                Change::RemoveFile => {
-                    core.files.removed(&folded, Entry::File, now);
-                    notify::removed(core, env, &folded, Kind::File)?;
-                    follow_move(ctx, &folded, None);
-                }
+                Change::RemoveFile => file_removed(ctx, &folded, now)?,
                 Change::RemoveDirectory => {
                     core.files.removed(&folded, Entry::Directory, now);
                     notify::removed(core, env, &folded, Kind::Directory)?;
