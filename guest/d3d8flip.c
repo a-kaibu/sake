@@ -19,23 +19,28 @@ static void *back_of(DWORD index) {
     return back;
 }
 
-/* 左上・右上・左下・右下を `color` から違う色で塗る。 */
+/* 左上・右上・左下・右下を `color` から違う色で塗る。画素を一つずつ書くと性質試験で繰り返すには命令が多いので、描く先にして Clear で塗る。 */
 static void fill(void *surface, DWORD color) {
-    DWORD locked[2] = {0, 0};
+    void *bound = NULL;
     DWORD form[8];
-    DWORD x, y;
+    DWORD quarter;
     SLOT(CALL1, surface, SURFACE8_GET_DESC)(surface, (DWORD)form);
-    if (SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)locked, 0, 0) != 0) {
+    call1(DEVICE8_GET_RENDER_TARGET, (DWORD)&bound);
+    if (call2(DEVICE8_SET_RENDER_TARGET, (DWORD)surface, 0) != 0) {
         line("unfilled", color);
-        return;
     }
-    for (y = 0; y < form[7]; y++) {
-        DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
-        for (x = 0; x < form[6]; x++) {
-            row[x] = color + (x * 2 >= form[6] ? 0x00400000u : 0) + (y * 2 >= form[7] ? 0x00004000u : 0);
-        }
+    for (quarter = 0; quarter < 4; quarter++) {
+        DWORD right = quarter & 1;
+        DWORD low = quarter >> 1;
+        DWORD rect[4];
+        rect[0] = right * (form[6] / 2);
+        rect[1] = low * (form[7] / 2);
+        rect[2] = rect[0] + form[6] / 2;
+        rect[3] = rect[1] + form[7] / 2;
+        SLOT(CALL6, dev, DEVICE8_CLEAR)(dev, 1, (DWORD)rect, 1, color + right * 0x00400000u + low * 0x00004000u, 0, 0);
     }
-    SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+    call2(DEVICE8_SET_RENDER_TARGET, (DWORD)bound, 0);
+    SLOT(CALL0, bound, SURFACE8_RELEASE)(bound);
 }
 
 static DWORD first_pixel(void *surface) {
@@ -189,22 +194,26 @@ static void unlocked(DWORD swap) {
     line(" whole", present(NULL, NULL, NULL));
 }
 
-/* 裏の面を画素ごとに違う色にする。 */
+/* 裏の面を画素ごとに違う色にする。色は一度だけ画像の面に作り、CopyRects で写す。 */
 static void noise(void *surface) {
+    static void *image;
     DWORD locked[2] = {0, 0};
     DWORD x, y;
-    seed = 0x2545F491u;
-    if (SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)locked, 0, 0) != 0) {
-        line("unfilled", 0);
-        return;
-    }
-    for (y = 0; y < 240; y++) {
-        DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
-        for (x = 0; x < 320; x++) {
-            row[x] = 0xFF000000u | (word() >> 8);
+    if (image == NULL) {
+        seed = 0x2545F491u;
+        SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, 320, 240, D3DFMT_X8R8G8B8, (DWORD)&image);
+        SLOT(CALL3, image, SURFACE8_LOCK_RECT)(image, (DWORD)locked, 0, 0);
+        for (y = 0; y < 240; y++) {
+            DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
+            for (x = 0; x < 320; x++) {
+                row[x] = 0xFF000000u | (word() >> 8);
+            }
         }
+        SLOT(CALL0, image, SURFACE8_UNLOCK_RECT)(image);
     }
-    SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+    if (SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)image, 0, 0, (DWORD)surface, 0) != 0) {
+        line("unfilled", 1);
+    }
 }
 
 /* 窓の `top` の行の左から 48 画素と、`left` の列の上から 48 画素と、全体の 7 画素おきの要約。 */
