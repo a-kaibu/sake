@@ -151,8 +151,8 @@ static void shapes(void) {
         {"buffer.uav", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, WIDE, 1, 1},
         {"buffer.below", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, LOW, 1, 1},
         {"buffer.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, NULL, 0, 1},
-        {"raw", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 2, 8, 1}, WIDE, 1, 1},
-        {"raw.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 2, 8, 1}, NULL, 0, 1},
+        {"raw", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 4, 8, 1}, WIDE, 1, 1},
+        {"raw.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 4, 8, 1}, NULL, 0, 1},
         {"structured", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x40, 8}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {0, 1, 1, 6, 0}, WIDE, 1, 1},
         {"structured.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x40, 8}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {0, 1, 1, 6, 0}, NULL, 0, 1},
         {"cube.uav", DEVICE3_CREATE_TEXTURE_2D, {4, 2, 1, 3, 42, 1, 0, USAGE_DEFAULT, BIND_UAV, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 5, 0, 1, 2}, RECT, 2, 3},
@@ -197,27 +197,63 @@ static void shapes(void) {
     }
 }
 
-/* 深さの外の値と、書くのを止めた深さの見え方。 */
-static void deep(void) {
-    static const LONG RECT[4] = {1, 1, 3, 3};
-    static const DWORD COLORS[][4] = {{0x40A00000, 0, 0, 0}, {0xBF800000, 0, 0, 0}, {0x7FC00000, 0, 0, 0}, {0x3F000000, 0x42FE0000, 0, 0}};
-    DWORD i, only;
-    for (only = 0; only < 3; only++) {
-        for (i = 0; i < 4; i++) {
-            const DWORD desc[4] = {45, 3, only, 0};
-            void *made = plane(45, USAGE_DEFAULT, BIND_DSV, 0), *view = NULL;
-            put("depth");
-            put_value("only", only);
-            put_value("view", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, made, desc, &view));
-            if (view != NULL) {
-                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, HALF, NULL, 0);
-                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, COLORS[i], RECT, 1);
-                show(made, 45, 4);
+/* 語の並びとして見えるバッファと、整数の形のバッファを、端の値で塗る。 */
+static void words(void) {
+    static const DWORD COLORS[] = {0xC0000000, 0x7FC00000, 0x7F800000, 0xFF800000, 0x4F000000, 0x4F800000, 0x3F7FFFFF};
+    static const struct {
+        const char *name;
+        DWORD misc, stride, view[5];
+    } CASES[] = {{"words.raw", 0x20, 0, {39, 1, 0, 4, 1}}, {"words.structured", 0x40, 4, {0, 1, 0, 4, 0}}, {"words.uint", 0, 0, {42, 1, 0, 4, 0}}, {"words.sint", 0, 0, {43, 1, 0, 4, 0}}};
+    DWORD i, k;
+    for (k = 0; k < sizeof CASES / sizeof CASES[0]; k++) {
+        for (i = 0; i < sizeof COLORS / sizeof COLORS[0]; i++) {
+            const DWORD desc[6] = {16, USAGE_DEFAULT, BIND_UAV, 0, CASES[k].misc, CASES[k].stride}, copy[6] = {16, USAGE_STAGING, 0, CPU_READ, 0, 0}, color[4] = {COLORS[i], 0x3F800000, 0x40000000, 0x40400000};
+            void *made = NULL, *view = NULL, *staging = NULL;
+            MAPPED got = {0};
+            SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, desc, NULL, &made);
+            put(CASES[k].name);
+            put_value("view", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, made, CASES[k].view, &view));
+            CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, color, NULL, 0);
+            SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, copy, NULL, &staging);
+            CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
+            if (CTX(MAP, CONTEXT2_MAP)(context, staging, 0, 1, 0, &got) == 0) {
+                put_words(got.data, 4);
+                CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, 0);
             }
-            put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
             done();
+            drop(staging);
             drop(view);
             drop(made);
+        }
+    }
+}
+
+/* 深さとステンシルの外の値と、書くのを止めた深さの見え方。 */
+static void deep(void) {
+    static const LONG RECT[4] = {1, 1, 3, 3};
+    static const DWORD BASE[4] = {0x3F000000, 0x42B40000, 0, 0};
+    static const DWORD COLORS[][4] = {{0x40A00000, 0, 0, 0}, {0xBF800000, 0xC0000000, 0, 0}, {0x7FC00000, 0x7FC00000, 0, 0}, {0x3E99999A, 0x43960000, 0, 0}, {0x00000001, 0x42FFF000, 0, 0}, {0x7F800000, 0x7F800000, 0, 0}, {0x80000000, 0x3F7FFFFF, 0, 0}, {0xFF800000, 0x437F0000, 0, 0}};
+    static const struct {
+        DWORD format, words, most;
+    } FORMATS[] = {{45, 4, 4}, {40, 4, 2}, {55, 2, 2}, {20, 8, 4}};
+    DWORD i, only, k;
+    for (k = 0; k < sizeof FORMATS / sizeof FORMATS[0]; k++) {
+        for (only = 0; only < FORMATS[k].most; only++) {
+            for (i = 0; i < sizeof COLORS / sizeof COLORS[0]; i++) {
+                const DWORD desc[4] = {FORMATS[k].format, 3, only, 0};
+                void *made = plane(FORMATS[k].format, USAGE_DEFAULT, BIND_DSV, 0), *view = NULL;
+                put("depth");
+                put_value("format", FORMATS[k].format);
+                put_value("only", only);
+                put_value("view", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, made, desc, &view));
+                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, BASE, NULL, 0);
+                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, COLORS[i], RECT, 1);
+                show(made, FORMATS[k].format, FORMATS[k].words);
+                put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+                done();
+                drop(view);
+                drop(made);
+            }
         }
     }
 }
@@ -229,6 +265,7 @@ void entry(void) {
     kinds();
     others();
     shapes();
+    words();
     deep();
     ExitProcess(42);
 }
