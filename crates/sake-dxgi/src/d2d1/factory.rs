@@ -115,6 +115,8 @@ pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, fa
     Ok(ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(failure)))
 }
 
+/// E_OUTOFMEMORY。
+const E_OUTOFMEMORY: u32 = 0x8007_000E;
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 
@@ -132,6 +134,7 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, w
     let failure = match why {
         Refused::Argument => E_INVALIDARG,
         Refused::PixelFormat => UNSUPPORTED_FORMAT,
+        Refused::Memory => E_OUTOFMEMORY,
         Refused::Unmeasured(what) => return Err(unsupported(api, D2d1Case::from(what))),
     };
     refuse(ctx, api, out, failure)

@@ -17,27 +17,21 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Face, Id, Kind, face, put, put_words};
+use super::object::{Kind, face, put, put_words};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use crate::d3d11::Kind as Child;
 use crate::d3d11::create::{code, settle};
 use sake_d3d11_core::describe::plane;
-use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED};
+use super::swap::spec::{USE_SHADER, USE_SHARED, USE_TARGET, USE_UNORDERED, usage_bind};
 
-/// DXGI_USAGE_SHADER_INPUT。
-const USE_SHADER: u32 = 0x10;
-/// DXGI_USAGE_RENDER_TARGET_OUTPUT。
-const USE_TARGET: u32 = 0x20;
 /// DXGI_USAGE_BACK_BUFFER。
 const USE_BACK_BUFFER: u32 = 0x40;
-/// DXGI_USAGE_SHARED。
-const USE_SHARED: u32 = 0x80;
 /// DXGI_USAGE_READ_ONLY。
 const USE_READ_ONLY: u32 = 0x100;
 /// DXGI_USAGE_DISCARD_ON_PRESENT。
 const USE_DISCARD: u32 = 0x200;
-/// DXGI_USAGE_UNORDERED_ACCESS。
-const USE_UNORDERED: u32 = 0x400;
 /// DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY。
 const SHARED_MEMORY: u32 = 2;
 
@@ -54,11 +48,7 @@ const fn surface_bind(usage: u32) -> Option<Result<u32, u32>> {
     if usage & (USE_BACK_BUFFER | USE_DISCARD) != 0 {
         return Some(Err(E_INVALIDARG));
     }
-    let shader = if usage & USE_SHADER == 0 { 0 } else { BIND_SHADER };
-    let target = if usage & USE_TARGET == 0 { 0 } else { BIND_TARGET };
-    let unordered = if usage & USE_UNORDERED == 0 { 0 } else { BIND_UNORDERED };
-    let bind = shader | target | unordered;
-    Some(Ok(bind))
+    Some(Ok(usage_bind(usage)))
 }
 
 /// IDXGIDevice::CreateSurface。

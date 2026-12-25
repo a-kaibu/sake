@@ -7,11 +7,13 @@ use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
 use sake_d3d11_core::view::{self, Role, check};
 use sake::end::End;
-use sake::win::Reply;
+use sake::win::{Reply, state};
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Face, Id, Kind, face, make, put, put_words};
+use crate::dxgi::object::{Kind, face, make, put, put_words};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 
@@ -160,7 +162,7 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
     let id = ctx.dll().id(API, this.0)?;
-    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described();
+    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described().ok_or(state("見え方の次元"))?;
     put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }

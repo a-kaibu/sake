@@ -7,6 +7,7 @@ use super::drivers::is_display;
 use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
 use super::refs::{d3d_face, draw_face, gamma_face, lend, new_object, surface_face, texture_face};
 use super::{Device, Kind};
+use super::d3d::early::device_of_surface;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::ddraw::cases::DdrawCase;
@@ -69,7 +70,7 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (Va, Va, Co
 
 /// 問い合わせの IID。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u8; 16], End>)]
-fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32) -> Result<[u8; 16], End> {
+pub(super) fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32) -> Result<[u8; 16], End> {
     let bytes = read_in(ctx, api, iid, 16)?;
     let mut wanted = [0u8; 16];
     wanted.copy_from_slice(bytes.get(..16).ok_or(sake::win::state("IID の長さ"))?);
@@ -106,7 +107,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (C
     const API: &str = "IDirectDraw7::QueryInterface";
     let draw = match super::api::kind(ctx.dll(), API, this.0)? {
         Kind::Direct3d { owner, version: _ } => *owner,
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) => this.0,
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } => this.0,
     };
     let maker = device(ctx.dll(), API, draw)?.maker;
     if out.get() == 0 {
@@ -131,7 +132,7 @@ pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
     match kind {
         Kind::Device7(_) => Some(IID_IDIRECT3DDEVICE7),
         Kind::VertexBuffer7(_) => Some(IID_IDIRECT3DVERTEXBUFFER7),
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) => None,
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::DeviceFace { .. } => None,
     }
 }
 
@@ -179,7 +180,12 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
         (None, Some(version), _) => texture_face(ctx, API, this.0, version)?,
         (None, None, IID_IDIRECTDRAWGAMMACONTROL) => gamma_face(ctx, API, this.0)?,
         (None, None, IID_IDIRECTDRAWCOLORCONTROL) => return refuse(ctx, API, out.get(), E_NOINTERFACE),
-        (None, None, _) => return refuse(ctx, API, out.get(), maker.no_surface_interface()),
+        (None, None, _) if maker == Maker::Ex => return refuse(ctx, API, out.get(), maker.no_surface_interface()),
+        (None, None, _) => match device_of_surface(ctx, API, this.0, &wanted)? {
+            Ok(device) => device,
+            Err(E_INVALIDARG) => return refuse(ctx, API, out.get(), maker.no_surface_interface()),
+            Err(error) => return refuse(ctx, API, out.get(), error),
+        },
     };
     lend(ctx, API, out.get(), face)?;
     Ok(Reply::Return(DD_OK))

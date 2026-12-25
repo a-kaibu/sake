@@ -1,13 +1,9 @@
 //! GDI+ の長方形の塗りと線の 3 個の関数。どれも最後のエラーを変えない (guest/gdipfill.golden、guest/gdipdraw.golden)。
 
-mod area;
-mod cover;
 mod ink;
 pub(super) mod print;
 mod ramp;
-mod shape;
 mod stroke;
-mod trace;
 
 use std::ops::Range;
 
@@ -28,8 +24,8 @@ use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::{self, Point};
-use crate::paint::area::{Reach, reach};
-use crate::paint::cover::{Cover, Strip};
+use sake_gdiplus_rules::paint::area::{Reach, reach};
+use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::{Ink, shared_color};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;

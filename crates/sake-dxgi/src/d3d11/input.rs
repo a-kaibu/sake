@@ -5,18 +5,18 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset, ValueType};
-use super::bind::{Slot, attach, hand, pointers, spread, within};
+use sake_d3d11_core::pipeline::{STREAMS, Slot};
+use super::bind::{attach, change, hand, pointers, spread, within};
 use super::constants::buffer;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Id, put};
+use crate::dxgi::object::put;
+use sake_d3d11_core::lives::Id;
 
 /// 頂点のバッファの口の数 (D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT)。
 const VERTICES: u32 = 32;
-/// 流し出す先の口の数 (D3D11_SO_BUFFER_SLOT_COUNT)。
-const STREAMS: u32 = 4;
 /// 頂点のバッファにする旗 (D3D11_BIND_VERTEX_BUFFER)。
 const VERTEX: u32 = 1;
 /// 番号のバッファにする旗 (D3D11_BIND_INDEX_BUFFER)。
@@ -36,7 +36,7 @@ fn readable(dxgi: &Dxgi, api: &'static str, context: Id, this: u32, bind: u32) -
     let Some(id) = buffer(dxgi, api, this, bind)? else {
         return Ok(None);
     };
-    let streamed = !dxgi.pipeline(context)?.holding(id, |slot| matches!(slot, Slot::Stream(_))).is_empty();
+    let streamed = dxgi.pipeline(context)?.streamed(id);
     Ok(if streamed { None } else { Some(id) })
 }
 
@@ -199,21 +199,8 @@ pub(super) fn so_set_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, of
     if offsets.get() != 0 {
         pointers(ctx, API, offsets.get(), count.0)?;
     }
-    for id in new.iter().flatten() {
-        for slot in ctx.dll().pipeline(context)?.holding(*id, |slot| matches!(slot, Slot::Vertex(_) | Slot::Index)) {
-            let pipeline = ctx.dll_mut().pipeline_mut(context)?;
-            if let Slot::Vertex(at) = slot {
-                pipeline.vertices.remove(&at);
-            } else {
-                pipeline.index = [0; 2];
-            }
-            attach(ctx, context, slot, None)?;
-        }
-    }
-    for (slot, id) in (0..STREAMS).zip(new.into_iter().chain(core::iter::repeat(None))) {
-        attach(ctx, context, Slot::Stream(slot), id)?;
-    }
-    Ok(Reply::Return(0))
+    let changes = ctx.dll_mut().pipeline_mut(context)?.stream(&new);
+    change(ctx, context, changes)
 }
 
 /// ID3D11DeviceContext::SOGetTargets。

@@ -212,3 +212,6 @@ fn packed(parts: &[([u8; 4], &[u8])]) -> Option<Vec<u8>> {
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests;

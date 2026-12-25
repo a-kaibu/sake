@@ -39,3 +39,17 @@ fn the_segments_are_kept_apart() {
     assert_eq!(segments(Reader { bytes: &holed }), None);
     assert_eq!(segments(Reader { bytes: &bytes[..40] }), None);
 }
+
+/// 送り幅の無い (numberOfHMetrics が 0 の) フォントは、全てのグリフを幅 0 とみなさずに断る。
+#[test]
+fn a_font_without_advances_is_refused() {
+    let advances = |metrics: u16, hmtx: &[u8], count| {
+        let mut hhea = [0; 36];
+        hhea[34..].copy_from_slice(&metrics.to_be_bytes());
+        super::horizontal_advances(&Reader { bytes: &hhea }, Reader { bytes: hmtx }, count)
+    };
+    assert_eq!(advances(2, &[1, 0, 0, 0, 2, 0, 0, 0], 4), Some(vec![0x100, 0x200, 0x200, 0x200]));
+    assert_eq!(advances(3, &[1, 0, 0, 0, 2, 0, 0, 0], 2), Some(vec![0x100, 0x200]));
+    assert_eq!(advances(0, &[], 0), Some(vec![]));
+    assert_eq!(advances(0, &[1, 0, 0, 0], 4), None);
+}

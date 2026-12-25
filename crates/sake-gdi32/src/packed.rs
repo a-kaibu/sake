@@ -162,7 +162,7 @@ pub fn header_of(head: &[u8]) -> Header {
     let fields_len = if compression == 3 { 12 } else { 0 };
     let palette_at = size.saturating_add(fields_len);
     let bits_at = palette_at.saturating_add(palette_len.saturating_mul(entry));
-    let stride = width.saturating_mul(bits).saturating_add(31).checked_div(32).unwrap_or(0).saturating_mul(4);
+    let stride = (width.saturating_mul(bits).saturating_add(31) / 32).saturating_mul(4);
     let bits_len = match coding {
         Coding::Rle8 | Coding::Rle4 if image == 0 => return Header::Unmeasured(Gdi32Case::PackedRleSize),
         Coding::Rle8 | Coding::Rle4 => image,

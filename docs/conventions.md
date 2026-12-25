@@ -80,10 +80,12 @@ finish(ctx, API, this.0, checked, (data, out))
 
 `sake-d3d11-core` の `Cargo.toml` と `lib.rs` を手本にし、次に足す。
 
-- ルートの `Cargo.toml` の `members` と `workspace.dependencies`
-- `architecture.toml` の表と、使う crate の `dependencies`
-- `.cargo/mutants.toml` の `examine_globs`
+- ルートの `Cargo.toml` の `workspace.dependencies` と、`architecture.toml` の表。どちらも末尾でなく名前の順の所に足す (sake-lint が順を照らす)
+- 使う crate の `architecture.toml` の `dependencies`
 - `fuzz` と `checks/*` の `Cargo.lock`
+
+`members` は `crates/*`、変異試験は全ての crate が対象なので、直さない。変異させない crate (試験や開発の道具) だけ `.cargo/mutants.toml` の
+`exclude_globs` に一行足す。
 
 最初の切り出しの例: Direct3D 9 は [PR 649](https://github.com/a-kaibu/sake/pull/649)、Direct3D 11 は [PR 693](https://github.com/a-kaibu/sake/pull/693)。
 参照の数と後始末は [PR 667](https://github.com/a-kaibu/sake/pull/667)。

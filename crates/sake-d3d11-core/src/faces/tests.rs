@@ -1,0 +1,98 @@
+//! QueryInterface の答えの性質。COM の決まり (派生の面に答えれば、元の面にも同じ番地で答える) を、全ての形で確かめる。
+
+use super::{Face, Iid, Shape};
+use crate::dxbc::Stage;
+use crate::states::Class;
+use crate::view::Role;
+
+/// 全ての形。
+fn shapes() -> Vec<Shape> {
+    let mut all = vec![
+        Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device, Shape::Context, Shape::Buffer, Shape::Line,
+        Shape::Lines, Shape::Plane, Shape::Planes, Shape::Volume, Shape::Query { predicate: false }, Shape::Query { predicate: true }, Shape::Layout,
+    ];
+    all.extend([Role::Shader, Role::Target, Role::Depth, Role::Unordered].map(Shape::View));
+    all.extend([Class::Blend, Class::Depth, Class::Raster, Class::Sampler].map(Shape::State));
+    all.extend([Stage::Vertex, Stage::Pixel, Stage::Geometry, Stage::Hull, Stage::Domain, Stage::Compute].map(Shape::Shader));
+    all
+}
+
+/// 派生のインターフェイスと、その元。
+const BASES: [(Iid, Iid); 47] = [
+    (Iid::DxgiDeviceSubObject, Iid::DxgiObject),
+    (Iid::DxgiFactory, Iid::DxgiObject),
+    (Iid::DxgiFactory1, Iid::DxgiFactory),
+    (Iid::DxgiAdapter, Iid::DxgiObject),
+    (Iid::DxgiAdapter1, Iid::DxgiAdapter),
+    (Iid::DxgiAdapter2, Iid::DxgiAdapter1),
+    (Iid::DxgiOutput, Iid::DxgiObject),
+    (Iid::DxgiSwapChain, Iid::DxgiDeviceSubObject),
+    (Iid::DxgiSwapChain1, Iid::DxgiSwapChain),
+    (Iid::DxgiSwapChain2, Iid::DxgiSwapChain1),
+    (Iid::DxgiSwapChain3, Iid::DxgiSwapChain2),
+    (Iid::DxgiDevice, Iid::DxgiObject),
+    (Iid::DxgiDevice1, Iid::DxgiDevice),
+    (Iid::DxgiDevice2, Iid::DxgiDevice1),
+    (Iid::DxgiDevice3, Iid::DxgiDevice2),
+    (Iid::DxgiResource, Iid::DxgiDeviceSubObject),
+    (Iid::DxgiResource1, Iid::DxgiResource),
+    (Iid::DxgiSurface1, Iid::DxgiSurface),
+    (Iid::DxgiSurface2, Iid::DxgiSurface1),
+    (Iid::Device1, Iid::Device),
+    (Iid::Device2, Iid::Device1),
+    (Iid::Device3, Iid::Device2),
+    (Iid::DeviceContext, Iid::DeviceChild),
+    (Iid::DeviceContext1, Iid::DeviceContext),
+    (Iid::DeviceContext2, Iid::DeviceContext1),
+    (Iid::Resource, Iid::DeviceChild),
+    (Iid::Buffer, Iid::Resource),
+    (Iid::Texture1D, Iid::Resource),
+    (Iid::Texture2D, Iid::Resource),
+    (Iid::Texture3D, Iid::Resource),
+    (Iid::View, Iid::DeviceChild),
+    (Iid::ShaderResourceView, Iid::View),
+    (Iid::RenderTargetView, Iid::View),
+    (Iid::DepthStencilView, Iid::View),
+    (Iid::UnorderedAccessView, Iid::View),
+    (Iid::BlendState1, Iid::BlendState),
+    (Iid::RasterizerState1, Iid::RasterizerState),
+    (Iid::Asynchronous, Iid::DeviceChild),
+    (Iid::Query, Iid::Asynchronous),
+    (Iid::Predicate, Iid::Query),
+    (Iid::VertexShader, Iid::DeviceChild),
+    (Iid::PixelShader, Iid::DeviceChild),
+    (Iid::GeometryShader, Iid::DeviceChild),
+    (Iid::ComputeShader, Iid::DeviceChild),
+    (Iid::SamplerState, Iid::DeviceChild),
+    (Iid::DepthStencilState, Iid::DeviceChild),
+    (Iid::InputLayout, Iid::DeviceChild),
+];
+
+/// 派生の面に答える形は、元の面にも同じ面で答える。それぞれの派生に答える形が、少なくとも一つある。
+#[test]
+fn a_derived_interface_brings_its_bases() {
+    for (derived, base) in BASES {
+        let mut answered = false;
+        for shape in shapes() {
+            if let Some(face) = shape.answer(derived) {
+                assert_eq!(shape.answer(base), Some(face), "{shape:?} の {derived:?} と {base:?}");
+                answered = true;
+            }
+        }
+        assert!(answered, "{derived:?} に答える形が無い");
+    }
+}
+
+/// CreateDXGIFactory の工場は、IDXGIFactory2 に答えても IDXGIFactory1 に答えない (guest/dxgifirst.golden)。
+#[test]
+fn the_old_factory_hides_one_version() {
+    let answers = |shape: Shape| [Iid::DxgiFactory, Iid::DxgiFactory1, Iid::DxgiFactory2].map(|iid| shape.answer(iid).is_some());
+    assert_eq!([answers(Shape::Factory), answers(Shape::Factory1)], [[true, false, true], [true; 3]]);
+}
+
+/// 一つの面だけの形は、IDXGISurface にも答える。並びと 3D は答えない。
+#[test]
+fn only_single_surfaces_are_surfaces() {
+    let surfaces: Vec<Shape> = shapes().into_iter().filter(|shape| shape.answer(Iid::DxgiSurface2) == Some(Face::DxgiSurface)).collect();
+    assert_eq!(surfaces, [Shape::Buffer, Shape::Line, Shape::Plane]);
+}
