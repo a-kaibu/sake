@@ -11,8 +11,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use sake_save::Save;
 use kome::{Interruptible, Refusal, ThreadId};
+use sake_save::Save;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -42,7 +42,7 @@ const SET_CONTEXT: u32 = 0x10;
 struct Apc {
     /// 呼ぶ番地。
     #[save(1)]
-    routine: u32,
+    routine: Va,
     /// 渡す値。
     #[save(2)]
     data: u32,
@@ -64,7 +64,6 @@ impl Apcs {
     ///
     /// # 契約
     /// - 後: `thread` の次に取り出すものの並びの終わりが `apc` になる @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: self
     fn push(&mut self, thread: ThreadId, apc: Apc) {
         self.queues.entry(thread).or_default().push_back(apc);
     }
@@ -74,7 +73,6 @@ impl Apcs {
     /// # 契約
     /// - 拒む: 積まれたものが無ければ `None`
     /// - 後: 最も古いものを返し、列から除く @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: self
     fn pop(&mut self, thread: ThreadId) -> Option<Apc> {
         let queue = self.queues.get_mut(&thread)?;
         let apc = queue.pop_front();
@@ -88,7 +86,6 @@ impl Apcs {
     ///
     /// # 契約
     /// - 後: `thread` に積まれたものは無い @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: self
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) {
         self.queues.remove(&thread);
     }
@@ -130,10 +127,6 @@ impl Alert {
 /// # 契約
 /// - 拒む: 積まれた手続きがあれば、それを呼んで `delivered` で終わる答えを `Err` で返す (待たない)
 /// - 後: 警告可能でなければ手続きを受けない待ち (積まれたものは残る)、警告可能なら受ける待ち @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積まれた手続きを列から取り出す
-///
-/// 篩型で絞らない: BOOL はどの値でも (0 と比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Bool32, Delivered) -> Result<Alert, Reply>)]
 pub(in crate::win) fn listen(ctx: &mut Ctx<'_, '_, Kernel32>, alertable: Bool32, delivered: Delivered) -> Result<Alert, Reply> {
     let alert = asked(alertable);
@@ -147,10 +140,7 @@ pub(in crate::win) fn listen(ctx: &mut Ctx<'_, '_, Kernel32>, alertable: Bool32,
 /// 警告可能の指定 `alertable` の待ち。
 ///
 /// # 契約
-/// - 前: 手続きを受ける待ちなら、積まれた手続きを配ってから使う @caller
 /// - 後: 0 なら手続きを受けず、他の全ての値で受ける @kani(only_nonzero_is_alertable)
-///
-/// 篩型で絞らない: BOOL はどの値でも (0 と比べるだけ)
 const fn asked(alertable: Bool32) -> Alert {
     if alertable.0 == 0 { Alert::DEAF } else { Alert(Interruptible::Yes) }
 }
@@ -174,17 +164,15 @@ const fn live(aimed: Aimed) -> Result<ThreadId, WinError> {
 /// # 契約
 /// - 拒む: 積まれたものが無ければ `None`
 /// - 後: 最も古いものを渡す値で呼び、戻れば [`returned`] へ続く @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: apcs
 fn next(apcs: &mut Apcs, thread: ThreadId, delivered: Delivered) -> Option<Reply> {
     let Apc { routine, data } = apcs.pop(thread)?;
-    Some(Reply::Call(Callback { target: routine, args: vec![Arg::Value(data)], then: Then::Apcs(delivered) }))
+    Some(Reply::Call(Callback { target: routine.get(), args: vec![Arg::Value(data)], then: Then::Apcs(delivered) }))
 }
 
 /// 始まるスレッド `thread` の、開始関数へ移る答え。
 ///
 /// # 契約
 /// - 後: 積まれた手続きがあれば全て呼んでから、無ければすぐに開始関数へ移る @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: apcs
 pub(in crate::win) fn started(apcs: &mut Apcs, thread: ThreadId) -> Reply {
     next(apcs, thread, Delivered::Started).unwrap_or(Reply::Return(0))
 }
@@ -194,8 +182,6 @@ pub(in crate::win) fn started(apcs: &mut Apcs, thread: ThreadId) -> Reply {
 /// # 契約
 /// - 拒む: 答えを書けなければ `End`
 /// - 後: 残りがあれば (呼ぶ間に積まれたものも) 次を呼ぶ。無ければ、始まるスレッドは開始関数へ移り、待ちは WAIT_IO_COMPLETION、完了ポートは [`ports::alerted`] の答え @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, delivered: Delivered) -> Result<Reply, End> {
     let thread = ctx.thread();
     if let Some(reply) = next(&mut ctx.dll_mut().apcs, thread, delivered) {
@@ -213,8 +199,6 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, delivered: Deliv
 /// # 契約
 /// - 拒む: 警告可能に待てない待ちか、積まれた手続きが無ければ内部の不変条件の違反
 /// - 後: 待ちの続きを忘れ (mutex とポートの待つものから外れ)、積まれた手続きを呼ぶ @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ちの続きを忘れる途中で止まる
 pub(in crate::win) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending) -> Result<Reply, End> {
     let thread = ctx.thread();
     let delivered = match pending {
@@ -245,10 +229,6 @@ pub(in crate::win) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pend
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルと、[`aimed`] の拒むハンドルなら `Unsupported`。kome の失敗なら `End`
 /// - 後: 疑似ハンドルか THREAD_SET_CONTEXT を持つハンドルの動いているスレッドの列に積み、最後のエラーを変えずに TRUE。スレッドが警告可能に待っていれば、待ちを解いて手続きを呼ぶ。始まっていないスレッドは開始関数の前に呼ぶ。権利が無ければ ERROR_ACCESS_DENIED、終わったスレッドは ERROR_GEN_FAILURE、スレッドでないハンドルか無いハンドルは ERROR_INVALID_HANDLE で 0 @test(sake::guests apcwait::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 積んだ後で待ちを解けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Handle, Param)) -> Result<Reply, End>)]
 fn queue_user_apc(ctx: &mut Ctx<'_, '_, Kernel32>, (routine, thread, data): (Va, Handle, Param)) -> Result<Reply, End> {
     const API: &str = "QueueUserAPC";
@@ -259,7 +239,7 @@ fn queue_user_apc(ctx: &mut Ctx<'_, '_, Kernel32>, (routine, thread, data): (Va,
         Ok(target) => target,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    ctx.dll_mut().apcs.push(target, Apc { routine: routine.get(), data: data.0 });
+    ctx.dll_mut().apcs.push(target, Apc { routine, data: data.0 });
     ctx.parts().1.threads.get_mut(&target).ok_or(state("手続きを積むスレッドの状態が無い"))?.begin_at_gate();
     match ctx.env().kernel.interrupt_wait(target) {
         Ok(()) => ctx.dll_mut().apcs.stirred.push(target),
@@ -275,8 +255,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::wait_done`] の拒むもの
     /// - 後: 中断した全てのスレッドが手続きへ移って実行待ちになる (無ければ何もしない) @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 一部のスレッドを続けた後で止まる
     pub(in crate::win) fn deliver_stirred(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) -> Result<(), End> {
         while let Some(thread) = self.own.kernel32.apcs.stirred.pop() {
             self.wait_done(loans, env, thread, kome::WaitOutcome::Interrupted)?;

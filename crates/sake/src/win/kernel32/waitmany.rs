@@ -17,7 +17,7 @@ use kome::{Deadline, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{WAIT_ABANDONED, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
@@ -93,7 +93,7 @@ fn wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles, a
 /// `WaitForMultipleObjectsEx(nCount, lpHandles, bWaitAll, dwMilliseconds, bAlertable)`。
 ///
 /// # 契約
-/// - 拒む: 読めないハンドルの並び、疑似ハンドル、ファイルとコンソールとプロセスとレジストリのキーのハンドル、2^32 回重ねて持つ mutex は止める
+/// - 拒む: 読めないハンドルの並び、ファイルとコンソールとプロセスとレジストリのキーのハンドル、2^32 回重ねて持つ mutex は止める
 /// - 後: 数とハンドルと「全て」の重なる対象の誤りは WAIT_FAILED (積まれた手続きは残る)。警告可能で積まれた手続きがあれば、対象を取らずにそれを呼んで WAIT_IO_COMPLETION。他は「どれか」([`any`]) か「全て」([`every`]) の答え @test(sake::guests apcwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
@@ -111,10 +111,10 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
     let mut found = Vec::new();
     for (index, word) in (0..count.0).zip(bytes.as_chunks::<4>().0) {
         let handle = u32::from_le_bytes(*word);
-        pseudo(API, handle)?;
         found.push(match waitable(ctx.core(), handle)? {
             Waitable::Object(object) => Target { object, index, mutex: None },
             Waitable::Mutex(key) => Target { object: mutex::signal_of(ctx.dll(), key)?, index, mutex: Some(key) },
+            Waitable::Ourselves => return Err(unsupported(API, Kernel32Case::WaitProcess)),
             Waitable::Refused(case) => return Err(unsupported(API, case)),
             Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
         });

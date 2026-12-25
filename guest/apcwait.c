@@ -8,6 +8,7 @@
  * - port: 完了ポートの知らせを警告可能に待つときの APC と、書かれる数。
  * - other: 始まる前のスレッド・終わったスレッド・違うハンドル。
  * - blocked: 待っている他のスレッドに積む。解けた後に、待っていた物が使えるか。
+ * - self: 自分のプロセスとスレッドのハンドル。疑似ハンドルは一つだけ待つときに使える。
  *
  * calls は呼ばれた手続きの引数の並びで、他のスレッドの分はスレッドの終わりを待ってから書く。
  */
@@ -35,6 +36,10 @@ IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
 IMPORT HANDLE WINAPI OpenThread(DWORD access, BOOL inherit, DWORD id);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
+IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
+IMPORT BOOL WINAPI DuplicateHandle(HANDLE from_process, HANDLE source, HANDLE to_process, HANDLE *target, DWORD access, BOOL inherit, DWORD options);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234u
@@ -315,6 +320,32 @@ static void blockeds(void) {
     blocked("never", 7);
 }
 
+/* 自分のプロセスとスレッドは、待っている間は合図されない。 */
+static void selves(void) {
+    HANDLE both[2];
+    HANDLE copy = NULL;
+    HANDLE limited;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &copy, 0, FALSE, 2);
+    limited = OpenProcess(0x400, FALSE, GetCurrentProcessId());
+    both[0] = GetCurrentThread();
+    both[1] = event_manual;
+    SetLastError(MARK);
+    row("self process", WaitForSingleObject(GetCurrentProcess(), 0));
+    row("self process later", WaitForSingleObject(GetCurrentProcess(), 20));
+    row("self thread", WaitForSingleObject(GetCurrentThread(), 0));
+    row("self thread later", WaitForSingleObject(GetCurrentThread(), 20));
+    row("self copy later", WaitForSingleObject(copy, 20));
+    row("self limited", WaitForSingleObject(limited, 0));
+    QueueUserAPC(plain, GetCurrentThread(), 'a');
+    row("self limited alertable", WaitForSingleObjectEx(limited, 0, TRUE));
+    row("self process alertable", WaitForSingleObjectEx(GetCurrentProcess(), 1000, TRUE));
+    row("self any", WaitForMultipleObjectsEx(2, both, FALSE, 0, FALSE));
+    both[0] = GetCurrentProcess();
+    row("self process any", WaitForMultipleObjectsEx(2, both, FALSE, 0, FALSE));
+    CloseHandle(limited);
+    CloseHandle(copy);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     event_auto = CreateEventA(NULL, FALSE, FALSE, NULL);
@@ -328,6 +359,7 @@ void entry(void) {
     ports();
     other();
     blockeds();
+    selves();
     put("apcwait: end\r\n");
     ExitProcess(42);
 }
