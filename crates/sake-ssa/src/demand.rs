@@ -126,7 +126,13 @@ pub fn demand_at<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>,
     if referenced {
         demand(block, roots).get(target.index()).copied().unwrap_or(zero)
     } else {
-        roots.filter(|(value, _)| *value == target).fold(zero, |bits, (_, next)| bits | next)
+        let mut bits = zero;
+        for (value, next) in roots {
+            if value == target {
+                bits = bits | next;
+            }
+        }
+        bits
     }
 }
 
