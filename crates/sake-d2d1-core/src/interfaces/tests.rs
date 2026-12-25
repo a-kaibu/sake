@@ -41,13 +41,13 @@ fn the_numbers_are_those_of_the_headers() {
     }
 }
 
-/// インターフェイスの親: 図形は ID2D1Geometry を、口の他は ID2D1Resource を継ぐ。
+/// インターフェイスの親: 図形は ID2D1Geometry を、工場と口の他は ID2D1Resource を継ぐ。
 #[test]
 fn objects_answer_their_parent_interfaces() {
     for class in CLASSES {
         let geometry = matches!(class, Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path);
         assert_eq!(wanted(class, bytes("2cd906a1-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), geometry, "{class:?}");
-        assert_eq!(wanted(class, bytes("2cd90691-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), class != Class::Sink, "{class:?}");
+        assert_eq!(wanted(class, bytes("2cd90691-12e2-11dc-9fed-001143a055f9")) == Ok(Wanted::Face(Face::Main)), !matches!(class, Class::Factory | Class::Sink), "{class:?}");
     }
 }
 
