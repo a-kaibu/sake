@@ -7,7 +7,11 @@ use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
 use crate::win::handles::Object;
+use crate::win::kernel32::library::module_file;
 use crate::win::{Env, GateTarget, Windows, peb, state, userland};
+
+/// 置いた x64 の kernelbase.dll の、".dll" を外した名前。
+const KERNELBASE: &str = "kernelbase";
 
 impl Windows {
     /// x64 のイメージの import の入口。
@@ -32,6 +36,17 @@ impl Windows {
         if self.beside_exe(&module) {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
         }
+        self.wide_gate(module, symbol)
+    }
+
+    /// 互換層の関数 `symbol` (DLL は `module`) を x64 から呼ぶ入口。
+    ///
+    /// # 契約
+    /// - 拒む: 入口が尽きれば `End`
+    /// - 後: 表 ([`Wide`]) の関数の入口。表に無ければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
+    fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
         let target = match Wide::find(&module, &symbol) {
             Some(wide) => GateTarget::Wide(Box::new(wide)),
             None => GateTarget::Missing { module, symbol },
@@ -39,7 +54,22 @@ impl Windows {
         self.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
-    /// `module` の `symbol` がゲストの中で動く x64 の関数なら、その番地。
+    /// システムの DLL `module` (".dll" を外した小文字) の関数 `name` を x64 から呼ぶ番地。
+    ///
+    /// # 契約
+    /// - 前: `name` は x64 の `module` が export する @caller
+    /// - 拒む: 入口が尽きれば `End`
+    /// - 後: ゲストの中で動く関数ならその番地、他は [`Windows::wide_gate`] の入口。kernelbase の関数は、kernel32 の同じ名前の関数 @test(sake::guests x64proc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
+    pub(in crate::win) fn wide_entry(&mut self, module: &str, name: &str) -> Result<u32, End> {
+        match self.wide_userland(module, &Symbol::Name(name.to_owned()))? {
+            Some(entry) => Ok(entry),
+            None => self.wide_gate(module_file(if module == KERNELBASE { "kernel32" } else { module }), name.to_owned()),
+        }
+    }
+
+    /// `module` の `symbol` がゲストの中で動く x64 の関数なら、その番地。`module` は import の書いたままか、[`KERNELBASE`]。
     ///
     /// # 契約
     /// - 拒む: export が別の DLL へ送るなら `End`
@@ -47,7 +77,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (置いた所による)
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
-        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, userland::in_guest(module, symbol)) else { return Ok(None) };
+        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest_wide(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {
             Some(Export::Code(rva)) => Ok(Some(base.wrapping_add(*rva))),
             Some(Export::Forward(_)) => Err(state("転送する x64 の kernelbase.dll")),

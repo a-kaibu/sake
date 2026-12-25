@@ -27,6 +27,9 @@ sake::cases! {
         LayoutElements = "測っていない頂点の並び (同じ意味が二つ・同じ口で違う進み方・32 より多い要素)",
         LogicOp = "論理の演算の混ぜ方",
         MapFlags = "STAGING の資源の、待たない写し",
+        MipFlag = "縮小した段を作る旗の無い資源の GenerateMips",
+        MipFormat = "縮小した段を作れない形の GenerateMips (実機の描画器が落ちる)",
+        MipRange = "次の枚の最初の段まで作る見え方の GenerateMips (実機は 1 画素の段の外の記憶を読む)",
         NotContext = "文脈でないオブジェクト",
         NotQuery = "問い合わせでないオブジェクト",
         NotResource = "資源でないオブジェクト",
@@ -47,7 +50,7 @@ sake::cases! {
         TargetLayers = "枚か標本の数の違う描く先と深さ",
         TargetTwice = "同じ番を見る二つの描く先",
         TextureFlags = "測っていないテクスチャの旗",
-        UpdateTarget = "DEFAULT でない資源か、箱を渡した定数のバッファの更新",
+        UpdateTarget = "DEFAULT でないか、標本が二つ以上の資源の更新",
         VideoFormat = "画素の単位の無い形のテクスチャ",
         ViewportCount = "16 より多い描く範囲か切り抜き",
     }

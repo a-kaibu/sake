@@ -19,8 +19,9 @@ pub use sake_raster::gdi::region::{Mode, combine_scanline};
 use sake_raster::gdi::{polygon, round};
 
 /// 領域の関数。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 16] = [
     api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
+    api!(Gdi32, "CreateEllipticRgnIndirect", create_elliptic_rgn_indirect),
     api!(Gdi32, "CreateRectRgn", create_rect_rgn),
     api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
     api!(Gdi32, "SetRectRgn", set_rect_rgn),
@@ -33,6 +34,7 @@ pub static APIS: [Api; 14] = [
     api!(Gdi32, "GetRegionData", get_region_data),
     api!(Gdi32, "GetRgnBox", get_rgn_box),
     api!(Gdi32, "CreatePolygonRgn", create_polygon_rgn),
+    api!(Gdi32, "CreatePolyPolygonRgn", create_poly_polygon_rgn),
     api!(Gdi32, "ExtCreateRegion", ext_create_region),
 ];
 
@@ -74,6 +76,25 @@ pub(super) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, regio
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "CreateEllipticRgn";
     let handle = insert_region(ctx, API, round::elliptic(ordered_box([l.0, t.0, r.0, b.0])))?;
+    Ok(Reply::Return(handle))
+}
+
+/// 矩形の番地で渡す楕円の領域を作る。
+///
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きれば `End`
+/// - 後: 矩形を [`read_rect_bottom_first`](super::draw::read_rect_bottom_first) の順で読み (読めなければ access violation)、[`create_elliptic_rgn`] と同じ領域を作ってハンドルを返す @test(sake::guests rgnpoly::the_default_host_matches_windows) @test(sake::guests gdibadptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 例外を起こす途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_elliptic_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> Result<Reply, End> {
+    let corners = match super::draw::read_rect_bottom_first(ctx, rect)? {
+        Ok(corners) => corners,
+        Err(reply) => return Ok(reply),
+    };
+    let handle = insert_region(ctx, "CreateEllipticRgnIndirect", round::elliptic(ordered_box(corners)))?;
     Ok(Reply::Return(handle))
 }
 
@@ -277,20 +298,100 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, Da
     if points.get() == 0 || count.0 < 2 {
         return Ok(Reply::Return(0));
     }
-    let winding = match mode.0 {
-        1 => false,
-        2 => true,
-        _ => return Ok(Reply::Return(0)),
-    };
-    let mut verts = Vec::new();
-    for i in 0..count.0 {
-        let addr = points.wrapping_add(i.wrapping_mul(8));
-        // 読めない点はエラーを変えずに 0 (guest/gdibadptr.golden の cprgn)。
-        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(addr)? else { return Ok(Reply::Return(0)) };
-        verts.push((sake::win::api::le_i32_at(&bytes, 0), sake::win::api::le_i32_at(&bytes, 1)));
-    }
+    let Some(winding) = is_winding(mode.0) else { return Ok(Reply::Return(0)) };
+    // 読めない点はエラーを変えずに 0 (guest/gdibadptr.golden の cprgn)。
+    let Some(verts) = corners(ctx, points, count.0)? else { return Ok(Reply::Return(0)) };
     let handle = insert_region(ctx, API, polygon::region(&verts, winding))?;
     Ok(Reply::Return(handle))
+}
+
+/// 多角形ごとの点の数の並びを読む。負の数は 2 より小さい数。
+///
+/// # 契約
+/// - 拒む: 読めない数があれば `None`
+/// - 後: 並びの順の数 @test(sake::guests gdibadptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+///
+/// 篩型で絞らない: 番地と数はどの値でも (読めなければ断る)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Va, i32) -> Result<Option<Vec<i32>>, End>)]
+fn polygon_lengths(ctx: &mut Ctx<'_, '_, Gdi>, counts: Va, polygons: i32) -> Result<Option<Vec<i32>>, End> {
+    let mut lengths = Vec::new();
+    for i in 0..polygons.cast_unsigned() {
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 4]>(counts.wrapping_add(i.wrapping_mul(4)))? else { return Ok(None) };
+        lengths.push(i32::from_le_bytes(bytes));
+    }
+    Ok(Some(lengths))
+}
+
+/// 複数の多角形を合わせた領域を作る。
+///
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きれば `End`
+/// - 後: 負の数の多角形は ERROR_INVALID_PARAMETER で NULL。多角形が無いか、知らない塗り方か、読めない点か数があれば、最後のエラーを変えずに NULL。2 より少ない点の多角形があれば ERROR_INVALID_PARAMETER で NULL。他は、全ての多角形を一つの図形として塗る領域 @test(sake::guests rgnpoly::the_default_host_matches_windows) @test(sake::guests gdibadptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+/// - 順序: 多角形の数の符号、塗り方、点の数と点が読めるか、点の数の小ささの順に確かめる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Number, Number)) -> Result<Reply, End>)]
+fn create_poly_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, counts, polygons, mode): (Va, Va, Number, Number)) -> Result<Reply, End> {
+    let polygons = polygons.0.cast_signed();
+    if polygons < 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    let Some(winding) = is_winding(mode.0) else { return Ok(Reply::Return(0)) };
+    if polygons == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let Some(lengths) = polygon_lengths(ctx, counts, polygons)? else { return Ok(Reply::Return(0)) };
+    let mut loops = Vec::new();
+    let mut from = points;
+    for &length in &lengths {
+        let count = length.max(0).cast_unsigned();
+        let Some(corners) = corners(ctx, from, count)? else { return Ok(Reply::Return(0)) };
+        from = from.wrapping_add(count.wrapping_mul(8));
+        loops.push(corners);
+    }
+    if lengths.iter().any(|&length| length < 2) {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    let handle = insert_region(ctx, "CreatePolyPolygonRgn", polygon::regions(&loops, winding))?;
+    Ok(Reply::Return(handle))
+}
+
+/// 多角形の頂点を読む。
+///
+/// # 契約
+/// - 拒む: 読めない点があれば `None`
+/// - 後: 並びの順の頂点 @test(sake::guests gdibadptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+///
+/// 篩型で絞らない: 番地と数はどの値でも (読めなければ断る)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Va, u32) -> Result<Option<Vec<(i32, i32)>>, End>)]
+fn corners(ctx: &mut Ctx<'_, '_, Gdi>, points: Va, count: u32) -> Result<Option<Vec<(i32, i32)>>, End> {
+    let mut found = Vec::new();
+    for i in 0..count {
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(points.wrapping_add(i.wrapping_mul(8)))? else { return Ok(None) };
+        found.push((sake::win::api::le_i32_at(&bytes, 0), sake::win::api::le_i32_at(&bytes, 1)));
+    }
+    Ok(Some(found))
+}
+
+/// 塗り方の番号を、向きの和 (WINDING) か偶奇 (ALTERNATE) に読む。
+///
+/// # 契約
+/// - 拒む: 知らない番号なら `None` @kani(gdi_polygon_fill_modes)
+/// - 後: WINDING なら真 @kani(gdi_polygon_fill_modes)
+///
+/// 篩型で絞らない: 番号はどの値でも (知らないものは断る)
+pub(super) const fn is_winding(mode: u32) -> Option<bool> {
+    match mode {
+        1 => Some(false),
+        2 => Some(true),
+        _ => None,
+    }
 }
 
 /// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。

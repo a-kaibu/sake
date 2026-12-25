@@ -334,3 +334,13 @@ fn gdi_mixed() {
         assert_eq!(whole >> (bits * 3), 0);
     }
 }
+
+/// CreatePolygonRgn と CreatePolyPolygonRgn の塗り方: ALTERNATE (1) と WINDING (2) だけを受け、WINDING だけが向きの和。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_polygon_fill_modes() {
+    let mode: u32 = kani::any();
+    let winding = super::regions::is_winding(mode);
+    assert_eq!(winding.is_some(), mode == 1 || mode == 2);
+    assert_eq!(winding == Some(true), mode == 2);
+}

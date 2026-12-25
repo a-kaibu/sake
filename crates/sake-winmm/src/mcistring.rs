@@ -212,7 +212,7 @@ impl Talk {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (command, at, size, callback): (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
-    let talk = Talk { api: called(&crate::TABLES, api)?, chars, at, size: size.0, silent: false };
+    let talk = Talk { api: called(crate::TABLES, api)?, chars, at, size: size.0, silent: false };
     let text = match needs::command_text(ctx, api, command.get(), chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),

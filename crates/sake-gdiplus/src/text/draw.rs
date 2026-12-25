@@ -15,19 +15,20 @@ use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake_raster::division::floor_div;
-use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Row, Sized, Stamp, plate};
+use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::graphics::page::first_pixel;
-use crate::objects;
-use crate::paint::print::{Print, print};
-use crate::status::Status;
+use crate::objects::{self, Point};
+use crate::paint::print::{Figure, Print, Rule, print};
+use crate::status::{Answer, Status};
 use crate::text::layout::Role;
 use crate::text::measure::{GRID, Size, whole};
 use crate::text::scripts::{Kind, script_of};
 use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
-use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, Text, order_of, set_text};
+use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, settled_at, snapped, thickness};
 
 /// 文章を描く関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
@@ -119,12 +120,22 @@ struct Spot {
 struct Run {
     /// 始まりの x (画素)。
     start: Real,
+    /// 線を引く、始めからの字の数と、その終わりの x (画素)。無ければ線を引かない。
+    ruled: Option<(usize, Real)>,
     /// 字。印とタブは無い。
     spots: Vec<Spot>,
     /// 行の初めの並びか。
     first: bool,
     /// 行の終わりの空白の前の、終わりの並びか。後ろにタブがあれば偽。
     last: bool,
+}
+
+/// 命令の決めた送り幅で並べた字の位置。
+struct Strung {
+    /// 字ごとの位置 (1 画素を分けた数)。
+    places: Vec<i64>,
+    /// 線を引く両端 (画素)。
+    ends: Option<[Real; 2]>,
 }
 
 /// 置いた一行。
@@ -172,14 +183,18 @@ impl Text<'_> {
         let across = |units: i32| (left + self.ruler.world(units)) * dots;
         let mut sum = 0_i32;
         let mut spots = Vec::new();
+        let mut ruled = (0, across(0));
         for (sign, width) in self.signs.iter().zip(widths) {
             if let Some(glyph) = self.shape(*sign)? {
                 spots.push(Spot { glyph, x: across(sum), width: i64::from(*width), untracked: i64::from(*width) });
             }
             sum = sum.wrapping_add(*width);
+            if *sign != Sign::Plain(SPACE) || self.has(TRAILING) {
+                ruled = (spots.len(), across(sum));
+            }
         }
         let above = whole(self.ruler.world(i32::from(self.ruler.cells.ascent)) * dots);
-        Ok(Line { base: top * dots + Real::from_int(above), runs: vec![Run { start: across(0), spots, first: true, last: true }] })
+        Ok(Line { base: top * dots + Real::from_int(above), runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
     }
 
     /// 字 `sign` の後ろの並びの種類。`open` は前の字の並びの種類。
@@ -213,30 +228,37 @@ impl Text<'_> {
             let from = i64::from(shift).saturating_add(i64::from(self.ruler.margins().wrapping_div(2)));
             let across = |x: i64| i32::try_from(from.saturating_add(x)).map(|x| (left + Real::from_int(x) / fineness) * dots).map_err(|_| GdiplusCase::OversizedText);
             let mut x = 0_i64;
-            let mut runs = vec![Run { start: across(0)?, spots: Vec::new(), first: true, last: false }];
+            let mut runs = vec![Run { start: across(0)?, ruled: None, spots: Vec::new(), first: true, last: false }];
             let mut open = Kind::Latin;
             // 行の終わりの空白でない字のある、終わりの並びの番号。
             let mut end = None;
-            for (letter, sign) in laid.letters.iter().zip(self.signs).take(shown.end).skip(shown.start) {
+            let shown = shown.start..shown.end;
+            let letters = laid.letters.iter().take(shown.end).skip(shown.start);
+            let stop = shown.start.saturating_add(ruled(letters.map(|letter| letter.role == Role::Space)));
+            for (at, (letter, sign)) in laid.letters.iter().zip(self.signs).enumerate().take(shown.end).skip(shown.start) {
                 let after = laid.tabs.step(x, letter);
                 match letter.role {
                     Role::Ink(_) | Role::Space | Role::Held => {
                         if let Some(kind) = Self::starts(*sign, open)? {
                             open = kind;
                             let first = runs.iter().all(|run| run.spots.is_empty());
-                            runs.push(Run { start: across(x)?, spots: Vec::new(), first, last: false });
+                            runs.push(Run { start: across(x)?, ruled: None, spots: Vec::new(), first, last: false });
                         }
                         if letter.role != Role::Space {
                             end = runs.len().checked_sub(1);
                         }
                         if let (Some(glyph), Some(run)) = (self.shape(*sign)?, runs.last_mut()) {
                             run.spots.push(Spot { glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
+                            if at < stop {
+                                run.ruled = Some((run.spots.len(), across(after)?));
+                            }
                         }
                     }
                     Role::Tab => {
                         open = Kind::Latin;
                         end = None;
-                        runs.push(Run { start: across(after)?, spots: Vec::new(), first: false, last: false });
+                        runs.push(Run { start: across(x)?, ruled: Some((0, across(after)?)), spots: Vec::new(), first: false, last: false });
+                        runs.push(Run { start: across(after)?, ruled: None, spots: Vec::new(), first: false, last: false });
                     }
                     Role::Feed | Role::Hidden | Role::Mark => {}
                 }
@@ -252,6 +274,17 @@ impl Text<'_> {
         Ok(lines)
     }
 
+    /// 基線 `base` の並びの、`from` から `to` までに引く線。`dots` は描く先の長さ 1 の画素の数。
+    ///
+    fn rules(&self, base: Real, ends: [Real; 2], dots: Real) -> Vec<Rule> {
+        let mut rules = Vec::new();
+        for Mark { down, width } in self.marks.into_iter().flatten() {
+            let y = base + self.ruler.world(down) * dots;
+            rules.push(Rule { ends: ends.map(|x| Point { x, y }), width: thickness(self.ruler.world(width) * dots) });
+        }
+        rules
+    }
+
     /// 描く字の画素。`dots` は描く先の長さ 1 の画素の数。
     ///
     /// # 契約
@@ -260,7 +293,7 @@ impl Text<'_> {
     /// - 後: 上の規則の画素 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも
-    fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Vec<Row>, GdiplusCase> {
+    fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Figure, GdiplusCase> {
         let em = self.ruler.size * dots;
         let sized = |em: Real| {
             let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (1..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
@@ -287,7 +320,7 @@ impl Text<'_> {
         };
         let mut molds = Molds { sized, down: down.rem_euclid(i64::from(FINE)), paced, style, held: BTreeMap::new() };
         let sixth = |value: Real| i64::from(whole(value * SIXTHS));
-        let mut rows = Vec::new();
+        let (mut rows, mut rules) = (Vec::new(), Vec::new());
         for line in lines.each() {
             let base = match (&lines, style) {
                 (Lines::Single(_), Style::Gray) => floor_div(down, i64::from(FINE)),
@@ -295,6 +328,7 @@ impl Text<'_> {
             };
             for run in &line.runs {
                 let mut inked = Vec::new();
+                let mut span = run.ruled.map(|(_, stop)| (line.base, [run.start, stop]));
                 match style {
                     Style::Fine => {
                         for spot in &run.spots {
@@ -315,12 +349,17 @@ impl Text<'_> {
                         }
                     }
                     Style::Solid | Style::Gray | Style::Color => {
-                        let places = match &lines {
-                            _ if self.is_fixed() => run.spots.iter().map(|spot| pixel(spot.x)).collect(),
-                            Lines::Single(_) => self.placed(run, &mut molds, (em, dots))?,
-                            Lines::Stacked(_) => self.spread(run, &mut molds, em)?,
-                        };
                         let parts = i64::from(style.parts());
+                        let places = if self.is_fixed() {
+                            run.spots.iter().map(|spot| pixel(spot.x)).collect()
+                        } else {
+                            let (Strung { places, ends }, base) = match &lines {
+                                Lines::Single(_) => (self.placed(run, &mut molds, (em, dots))?, line.base),
+                                Lines::Stacked(_) => (self.spread(run, &mut molds, em)?, snapped(line.base, em)),
+                            };
+                            span = ends.map(|ends| (base, ends)).or(span.filter(|_| run.spots.is_empty()));
+                            places
+                        };
                         for (spot, place) in run.spots.iter().zip(places) {
                             let rows = &molds.stamp((spot.glyph, place.rem_euclid(parts)))?.rows;
                             inked.extend(rows.iter().map(|row| row.moved(floor_div(place, parts), base)));
@@ -328,9 +367,12 @@ impl Text<'_> {
                     }
                 }
                 rows.extend(plate(&inked).ok_or(GdiplusCase::OversizedText)?);
+                if let Some((base, ends)) = span {
+                    rules.extend(self.rules(base, ends, dots));
+                }
             }
         }
-        Ok(rows)
+        Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine })
     }
 
     /// 等幅の書体として、字の間を詰めも広げもしないか。
@@ -387,8 +429,8 @@ impl Text<'_> {
     /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
     ///
     /// 篩型で絞らない: 大きさはどの値でも
-    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, (Real, Real)) -> Result<Vec<i64>, GdiplusCase>)]
-    fn placed(&self, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<Vec<i64>, GdiplusCase> {
+    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, (Real, Real)) -> Result<Strung, GdiplusCase>)]
+    fn placed(&self, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<Strung, GdiplusCase> {
         let cells = self.cells(run, molds)?;
         let inside = inner(&cells);
         let mut width = 0_i64;
@@ -408,21 +450,28 @@ impl Text<'_> {
             blanks: pixel(long(blank)?),
             narrowest: i64::from(sixth.minus().floored()).saturating_neg(),
         };
-        let start = pixel(run.start);
+        let start = pixel(run.start).saturating_mul(i64::from(molds.style.parts()));
         let mut places = Vec::with_capacity(cells.len());
         let parts = i64::from(molds.style.parts());
-        // 始めの空白の後ろは、測った幅の和を画素に丸めた所。
+        // 始めの空白の後ろは、測った幅の和を、形の細かさに丸めた所。
+        let fine = |width: Real| i64::from(settled_at(width, molds.style.parts()));
         let mut leading = 0_i64;
         for cell in cells.iter().take(inside.start) {
-            places.push(start.saturating_add(pixel(long(leading)?)).saturating_mul(parts));
+            places.push(start.saturating_add(fine(long(leading)?)));
             leading = leading.saturating_add(cell.nominal);
         }
-        let mut at = start.saturating_add(pixel(long(leading)?));
-        for step in fit_summed(&cells, &limits).into_iter().skip(inside.start) {
-            places.push(at.saturating_mul(parts));
-            at = at.saturating_add(step);
+        let mut at = start.saturating_add(fine(long(leading)?));
+        let mut used = 0_i64;
+        for (index, step) in fit_summed(&cells, &limits).into_iter().enumerate().skip(inside.start) {
+            places.push(at);
+            at = at.saturating_add(step.saturating_mul(parts));
+            if index < inside.end {
+                used = used.saturating_add(step);
+            }
         }
-        Ok(places)
+        let from = Real::from_int(whole(run.start)) + long(leading)?;
+        let to = from + Real::from_int(i32::try_from(used).map_err(|_| GdiplusCase::OversizedText)?);
+        Ok(Strung { places, ends: (used > 0).then_some([from, to]) })
     }
 
     /// 行に割り付けた並び `run` の、字ごとの画素の列。`em` は em の画素の数。
@@ -434,24 +483,39 @@ impl Text<'_> {
     /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
     ///
     /// 篩型で絞らない: 大きさはどの値でも
-    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, Real) -> Result<Vec<i64>, GdiplusCase>)]
-    fn spread(&self, run: &Run, molds: &mut Molds<'_>, em: Real) -> Result<Vec<i64>, GdiplusCase> {
+    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, Real) -> Result<Strung, GdiplusCase>)]
+    fn spread(&self, run: &Run, molds: &mut Molds<'_>, em: Real) -> Result<Strung, GdiplusCase> {
         let cells = self.cells(run, molds)?;
         let scale = Scale { em };
+        let letters = inner(&cells).len();
         let tail = sampled(Self::tail(run, &cells, molds)?).ok_or(GdiplusCase::OversizedText)?;
         let slack = Slack { tail: scale.units(tail), margin: if self.ruler.typographic { 0 } else { LEAST }, lead: leading(&cells) };
-        let (change, shift) = settled(scale.missing(&cells), slack, (self.place.align, run.first && cells.len() > 1, run.last));
+        let (change, shift) = settled(scale.missing(&cells), slack, (self.place.align, run.first && letters > 1, run.last));
         let shift = i32::try_from(shift).map_err(|_| GdiplusCase::OversizedText)?;
-        let start = pixel(run.start + Real::from_int(shift) * em / GRID);
-        let mut along = 0_i64;
+        let slid = Real::from_int(shift) * em / GRID;
+        let from = run.start + slid;
+        let start = pixel(from);
+        let (mut along, mut ruled_width) = (0_i64, 0_i64);
+        let count = run.ruled.map_or(0, |(count, _)| count);
         let mut places = Vec::with_capacity(cells.len());
         let parts = molds.style.parts();
         let start = start.saturating_mul(i64::from(parts));
-        for width in scale.fit_laid(&cells, change) {
+        for (index, width) in scale.fit_laid(&cells, change).into_iter().enumerate() {
             places.push(start.saturating_add(scale.parts(along, parts).ok_or(GdiplusCase::OversizedText)?));
             along = along.saturating_add(width);
+            if index < count {
+                ruled_width = along;
+            }
         }
-        Ok(places)
+        let long = |units: i64| i32::try_from(units).map(|units| Real::from_int(units) * em / GRID).map_err(|_| GdiplusCase::OversizedText);
+        let ends = match run.ruled {
+            Some((_, stop)) => {
+                let fitted = if ruled_width > 0 { Some(long(ruled_width)?) } else { None };
+                LaidRun { last: run.last, letters, from, measured: stop + slid, fitted }.ends()
+            }
+            None => None,
+        };
+        Ok(Strung { places, ends })
     }
 }
 
@@ -556,7 +620,7 @@ fn pixel(value: Real) -> i64 {
 /// `GdipDrawString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 筆)`。
 ///
 /// # 契約
-/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、下線・打ち消し線・傾けるか太らせる字なら `DecoratedText`、
+/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、傾けるか太らせる字なら `DecoratedText`、
 ///   アクセス キーの下線を引く並べ方なら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
@@ -586,14 +650,14 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         }
         text.drawn(size, setting, dots)
     })?;
-    let rows = match drawn {
-        Ok(Some(rows)) => rows,
+    let figure = match drawn {
+        Ok(Some(figure)) => figure,
         Ok(None) => return Ok(Status::Ok.reply()),
         Err(status) => return Ok(status.reply()),
     };
     let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
     let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
-    print(ctx, API, graphics, &Print { rows, color, clip })
+    print(ctx, API, graphics, &Print { figure, color, clip })
 }
 
 /// 画素の長方形 `rect` の外を描かない、画素の [列, 行] の範囲。

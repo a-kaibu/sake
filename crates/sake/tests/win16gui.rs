@@ -2,9 +2,14 @@
 //! ウィンドウの手続きに届くメッセージとホストの見せる画面を確かめる。
 
 use self::common::{hosted, kept, passes};
+use kome::Instant;
 use sake::end::{End, Unsupported};
+use sake::host::InputEvent;
+use sake::run::Options;
+use sake_host_fake::{Behavior, FakeHost};
 use sake_gdi32::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
+use sake_windows::Run;
 
 #[path = "common/win16.rs"]
 mod common;
@@ -409,6 +414,36 @@ fn drawing_reaches_the_screen() {
     }
 }
 
+/// 最小化したウィンドウは、利用者が戻す求め (ホストの入力) で投函される WM_SYSCOMMAND を既定の手続きに渡すと元に戻る。
+#[test]
+fn a_minimized_window_is_restored_by_the_user() {
+    let mut program = Program::task();
+    let message = program.room(18);
+    let (mut program, Window { window, .. }) = windowed(program, b"Ski\0", 0x00CF_0000, [200, 120], |_| {});
+    show(&mut program, window);
+    program.call_on("USER", "UPDATEWINDOW", window);
+    program.push_at(window);
+    program.push(6); // SW_MINIMIZE
+    program.call("USER", "SHOWWINDOW");
+    program.call_on("USER", "ISICONIC", window);
+    program.expect(Word::Ax, 1);
+    program.push_far(message);
+    program.push(0);
+    program.push(0x0112);
+    program.push(0x0112);
+    program.call("USER", "GETMESSAGE");
+    program.expect_data(message + 2, &words(&[0x0112, 0xF120]));
+    program.push_far(message);
+    program.call("USER", "DISPATCHMESSAGE");
+    program.call_on("USER", "ISICONIC", window);
+    program.expect(Word::Ax, 0);
+    program.exit(0);
+    let mut host = FakeHost::new(Behavior::default());
+    host.add_input(Instant::from_nanos(1_000_000_000), InputEvent::Restore);
+    let end = host.run(&program.build().unwrap_or_default(), Options::default()).end;
+    assert_eq!(end, End::Exited { code: 0, exception: None });
+}
+
 /// 字の寸法と、フォーカス・最小化・時計・初期化ファイル・アイコンの答えの幅。
 #[test]
 fn small_answers_fit_in_words() {
@@ -427,6 +462,9 @@ fn small_answers_fit_in_words() {
     program.expect_same(Word::Ax, window);
     program.call_on("USER", "ISICONIC", window);
     program.expect(Word::Ax, 0);
+    // 最小化していないウィンドウには何もせず TRUE。
+    program.call_on("USER", "OPENICON", window);
+    program.expect(Word::Ax, 1);
     program.call("USER", "GETTICKCOUNT");
     program.expect(Word::Dx, 0);
     // 実体 0 と番号は、システムのアイコン (IDI_APPLICATION)。

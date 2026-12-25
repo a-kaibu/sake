@@ -16,7 +16,7 @@ use sake::win::leaf::{Continues, Continuing, Hooks, Leaf, Proceed, Reads, enter,
 /// 続きとファイルの読み込みを gdi32 に渡す定め。
 pub static LEAF: Leaf = Leaf {
     dll: Dll::Gdi32,
-    tables: &super::TABLES,
+    tables: super::TABLES,
     entries: &[],
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::text::fontfile::settled(&mut enter(loans, process, at)?, finished.io, finished.file, finished.outcome, finished.data),

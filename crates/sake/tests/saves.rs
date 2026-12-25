@@ -14,7 +14,7 @@ mod saves {
     use sake::run::{CodePage, ExeName, MachineFont, Options, Outcome, Pause, Program, Reference, Slice, Speakers, Wait};
     use sake::session::{Advanced, Ended, Flow, Started, Unopened, Unsaved};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+    use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, X64FLS, X64FLS_GOLDEN, X64LOCKS, X64LOCKS_GOLDEN, X64PROC, X64PROC_GOLDEN};
     use sake_windows::Session;
 
     use super::machine_fonts::with_machine_fonts;
@@ -121,6 +121,19 @@ mod saves {
         assert_eq!(moved, whole);
     }
 
+    /// x64 のプログラムも、32 ビットの関数の中と、そこから呼ばれた x64 の手続きの中を含む、細かく区切った所で保存しても同じ実行になる。
+    #[test]
+    fn a_wide_program_goes_on_in_another_host() {
+        for (exe, golden) in [(X64FLS, X64FLS_GOLDEN), (X64LOCKS, X64LOCKS_GOLDEN), (X64PROC, X64PROC_GOLDEN)] {
+            let (whole, _) = moving(Program::exe(exe), FakeHost::new(Behavior::default()), Behavior::default(), None);
+            assert_eq!(whole.outcome.end, End::Exited { code: EXIT, exception: None });
+            assert_eq!(whole.stdout, String::from_utf8_lossy(golden));
+            let (moved, saves) = moving(Program::exe(exe), FakeHost::new(Behavior::default()), Behavior::default(), Some(whole.outcome.steps / 120));
+            assert!(saves.0 > 40, "{saves:?} 回");
+            assert_eq!(moved, whole);
+        }
+    }
+
     /// `ready` になる所まで進めて、そこまでの出力とともに返す。
     fn until(mut session: Run, steps: u64, ready: impl Fn(&[Output]) -> bool) -> (Run, Vec<Output>) {
         let mut outputs = Vec::new();
@@ -213,9 +226,9 @@ mod saves {
     }
 
     /// 見本にするゲスト。DLL の状態の種類ごとに一つ以上選ぶ。どれも機械のフォントを添えず、`EXIT` で終わり、途中までに書いたファイルが無くても続けられる。
-    const GUESTS: [&str; 30] = [
-        "headless", "gui", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi",
+    const GUESTS: &[&str] = &[
+        "headless", "gui", "iconmade", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
+        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -241,8 +254,15 @@ mod saves {
 
     /// これまでのビルドの見本。足すだけで、書き直さず、消さない (docs/save.md の「前の版の見本」)。
     const SAMPLES: &[Sample] = samples! {
+        "7": "iconmade";
         "1": "headless" "gui" "dialog" "menu" "richedit" "clipboard" "audio" "dsound8" "wasapirender" "acmstream" "dinput8" "critsec" "fiber" "tptimer" "childproc" "pipe" "cxx" "gdibits" "gdippath" "ddflip" "d3d7light"
             "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
+        "2": "apcwait";
+        "3": "x64fls" "x64locks";
+        "4": "minimize";
+        "5": "headless";
+        "6": "timerapc";
+        "7": "d3d9cube";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
@@ -297,14 +317,16 @@ mod saves {
     fn this_build_makes_samples() {
         let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("saves");
         std::fs::create_dir_all(&out).unwrap();
-        for name in GUESTS {
+        for name in GUESTS.iter().copied() {
             let guest = guest(name);
-            let half = finished(launched(guest)).outcome.steps / 2;
+            // 半分の所の iconmade はカーソルを読み戻している。三分の一の所では、作ったアイコンが生きている。
+            let part = if name == "iconmade" { 3 } else { 2 };
+            let point = finished(launched(guest)).outcome.steps / part;
             let mut session = launched(guest);
-            // 転送をするゲストは転送の途中で、他は命令の半分の所で保存する。
+            // 転送をするゲストは転送の途中で、他は命令の `point` の所で保存する。
             let transfers = name == "headless";
-            while if transfers { session.status().requests == 0 } else { session.status().steps < half } {
-                let slice = if transfers { Slice { steps: 100, wait: Wait::Return } } else { Slice { steps: half.saturating_sub(session.status().steps), wait: Wait::Sleep } };
+            while if transfers { session.status().requests == 0 } else { session.status().steps < point } {
+                let slice = if transfers { Slice { steps: 100, wait: Wait::Return } } else { Slice { steps: point.saturating_sub(session.status().steps), wait: Wait::Sleep } };
                 let Advanced::Paused(paused, _) = session.advance(slice) else { panic!("{name}: 保存する前に終わった") };
                 session = paused;
                 while session.output().is_some() {}

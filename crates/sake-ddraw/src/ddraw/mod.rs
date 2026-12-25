@@ -20,8 +20,6 @@ mod lineup;
 pub(crate) mod modes;
 mod needs;
 pub mod d3d;
-pub mod blit;
-pub mod plane;
 mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
@@ -32,7 +30,6 @@ pub(crate) mod search;
 mod tables;
 mod surface;
 mod tex;
-pub mod tint;
 mod transfer;
 pub mod vtables;
 
@@ -41,7 +38,7 @@ use sake_save::Save;
 use std::collections::BTreeMap;
 
 use self::attach::{Links, Role};
-use self::plane::{Format, Plane, Rect};
+use sake_raster::surface::plane::{Format, Plane, Rect};
 use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
 use self::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker, SurfaceVersion, TextureVersion};
@@ -469,7 +466,7 @@ pub(crate) struct Surface {
     /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
     #[save(11)]
     pub(crate) locks: Vec<Held>,
-    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`tint::Key`])。
+    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`sake_raster::surface::tint::Key`])。
     #[save(12)]
     pub(crate) key: Option<u32>,
     /// 付けた色表。
@@ -726,7 +723,7 @@ impl Continues for Ddraw {
 }
 
 /// この DLL の関数の表。win/ddraw/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 2] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &drivers::APIS,
 ];

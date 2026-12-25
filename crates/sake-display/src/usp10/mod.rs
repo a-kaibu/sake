@@ -26,7 +26,7 @@ pub struct Usp10 {
 sake::win::leaf::leaf!(Usp10, Usp10, over Gdi);
 
 /// この DLL の関数の表。src/usp10/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &script::APIS,
 ];
 

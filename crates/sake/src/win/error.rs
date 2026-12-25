@@ -193,8 +193,12 @@ impl WinError {
     pub const HANDLE_EOF: WinError = WinError(38);
     /// WAIT_TIMEOUT を最後のエラーにする関数の時間切れ (guest/iocp.golden の empty.zero)
     pub const TIMED_OUT: WinError = WinError(258);
+    /// WAIT_IO_COMPLETION を最後のエラーにする関数が、積まれた手続きを呼んで解けた (guest/apcwait.golden の port)
+    pub const IO_COMPLETION: WinError = WinError(192);
     /// ERROR_ABANDONED_WAIT_0 (待つ間に完了ポートが閉じた、guest/iocp.golden の closed)
     pub const ABANDONED_WAIT: WinError = WinError(735);
+    /// ERROR_NOT_SUPPORTED
+    pub const NOT_SUPPORTED: WinError = WinError(50);
     /// ERROR_IO_PENDING
     pub const IO_PENDING: WinError = WinError(997);
     /// ERROR_NOT_FOUND (取り消す読み書きが無い、guest/asyncio.golden の cancel.none)
@@ -205,6 +209,9 @@ impl WinError {
     /// 直に使えるのはこの模様だけ (触れられなかったバッファは [`WinError::of_buffer`]、それ以外の場面は
     /// 名前の付いた値)
     const NOACCESS: WinError = WinError(998);
+    /// 奇数の番地の理由の文字列を断る SetWaitableTimerEx の ERROR_NOACCESS (guest/timerapc.golden の reason simple odd)。
+    /// 番地に触れる前に揃えで断る。
+    pub const MISALIGNED_REASON: WinError = WinError::NOACCESS;
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
@@ -388,6 +395,8 @@ pub const STATUS_SINGLE_STEP: u32 = 0x8000_0004;
 pub const WAIT_OBJECT_0: u32 = 0;
 /// WAIT_ABANDONED
 pub const WAIT_ABANDONED: u32 = 0x80;
+/// WAIT_IO_COMPLETION (警告可能な待ちが、積まれた手続きを呼んで解けた)
+pub const WAIT_IO_COMPLETION: u32 = 0xC0;
 /// WAIT_TIMEOUT
 pub const WAIT_TIMEOUT: u32 = 0x102;
 /// WAIT_FAILED

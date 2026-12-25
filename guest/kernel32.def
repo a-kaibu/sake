@@ -37,6 +37,7 @@ CreateEventA@16
 CreateEventExA@16
 CreateEventExW@16
 CreateEventW@16
+CreateFile2@20
 CreateFiber@12
 CreateFiberEx@20
 CreateFileA@28
@@ -111,6 +112,7 @@ FindResourceW@12
 FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
+FlsGetValue2@4
 FlsSetValue@8
 FlushConsoleInputBuffer@4
 FlushFileBuffers@4
@@ -349,6 +351,7 @@ MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4
 NeedCurrentDirectoryForExePathW@4
 OpenEventA@12
+OpenFile@12
 OpenEventW@12
 OpenFileMappingA@12
 OpenFileMappingW@12
@@ -370,6 +373,7 @@ PulseEvent@4
 QueryDepthSList@4
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
+QueueUserAPC@12
 QueueUserWorkItem@12
 RaiseException@16
 ReadConsoleA@20
@@ -436,7 +440,9 @@ SetThreadpoolWait@12
 SetThreadpoolWaitEx@16
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
+SetWaitableTimerEx@28
 SizeofResource@8
+SignalObjectAndWait@16
 Sleep@4
 SleepConditionVariableCS@12
 SleepConditionVariableSRW@16
@@ -477,6 +483,7 @@ VirtualQuery@12
 VirtualQueryEx@16
 VirtualUnlock@8
 WaitForMultipleObjects@16
+WaitForMultipleObjectsEx@20
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
 WaitForThreadpoolTimerCallbacks@8

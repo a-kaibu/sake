@@ -89,7 +89,7 @@ fn write(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
 
 impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
     pub(super) fn new(engine: &Engine, head: &Head, block: &Block<I>, case: &Case<I::Cpu>, table: Table) -> Loaded<I> {
-        let wasm = module::<I>(head, block).expect("module を作れる");
+        let wasm = module::<I>(head, core::slice::from_ref(block)).expect("module を作れる");
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
         let state = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
@@ -233,7 +233,7 @@ pub(super) fn check_zero_comparison<I: Arch<Word = u64, Cpu: Guest>>(case: &Case
     let block = simplify(&lifted::<I>(case));
     let (engine, head) = (Engine::default(), Head::new());
     assert_eq!(u64::try_from(block.steps.len()).unwrap(), expected_steps);
-    let wasm = module::<I>(&head, &block).unwrap();
+    let wasm = module::<I>(&head, core::slice::from_ref(&block)).unwrap();
     super::harness::assert_eqz(&wasm, true);
     let mut loaded = Loaded::new(&engine, &head, &block, case, Table::Full);
     assert_eq!(compare("zero equality", &mut loaded, &block, case, 8), (Code::Next, expected_steps));

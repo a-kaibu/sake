@@ -7,8 +7,10 @@
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
 //! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
+//! | `watched` | 見張っているファイル: 見張り終えるまで保ち、変わった所を覚える |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
 //! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
+//! | `processes` | 木と開いたものを分け合う、幾つかのプロセス |
 //! | `linux` | 名前への操作のうち、Linux が確かめる順 |
 //! | [`store`] | 内容の置き場所。ホストが持てるように、口だけを決める |
 //!
@@ -32,6 +34,7 @@ mod path;
 #[cfg(kani)]
 mod proofs;
 mod pipe;
+mod processes;
 mod program;
 mod shown;
 pub mod store;
@@ -39,21 +42,28 @@ mod table;
 mod times;
 mod touch;
 mod tree;
+mod watched;
 
 pub use crate::contents::FileId;
-pub use crate::listing::Listed;
+pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
 pub use crate::path::{From, Path, Replace};
 pub use crate::pipe::{Capacity, Room};
+pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Kind, Shown, Stat};
+pub use crate::watched::Watched;
 
+use std::collections::BTreeMap;
+
+use crate::processes::Own;
 use crate::store::Store;
-use crate::table::Table;
-use crate::tree::{NodeId, RIGHTS, Tree};
+use crate::table::{Descriptors, Table};
+use crate::tree::{RIGHTS, Tree};
+use crate::watched::Kept;
 
 /// 呼び出しを OS が断る理由。番号は OS の層が付ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +104,8 @@ pub enum Refusal {
     Busy,
     /// 位置か大きさが表せない (`EOVERFLOW`)。
     Overflow,
+    /// この種類のものにはできない操作 (`ENOTSUP`)。
+    NotSupported,
     /// 置き場所が足りない (`ENOSPC`)。
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
@@ -194,6 +206,8 @@ pub enum Reading {
     Relative,
     /// 読むたびに残す (strictatime)。
     Always,
+    /// 変えた時刻より古いものを読んだら、次にその時刻を見るか変えるか閉じるときに残す (macOS の APFS)。
+    Deferred,
 }
 
 /// OS と置き場所ごとに違う意味。
@@ -236,7 +250,7 @@ impl Rules {
         directory_size: DirectorySize { empty: 64, each: 32 },
         directory_links: DirectoryLinks::Entries,
         new_group: NewGroup::OfDirectory,
-        reading: Reading::Relative,
+        reading: Reading::Deferred,
     };
 
     /// Linux の tmpfs。パイプは 16 個のページ。
@@ -267,6 +281,8 @@ pub struct Identity {
 /// 始めるときのプロセスと置き場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Start {
+    /// プロセスの番号。
+    pub process: Process,
     /// プロセスの利用者とグループ。
     pub identity: Identity,
     /// 根のディレクトリの持ち主とグループ。
@@ -281,16 +297,18 @@ pub struct Start {
     pub now: Time,
 }
 
-/// 一つのプロセスから見えるファイル。内容は `S` が持つ。
+/// 幾つかのプロセスの分け合うファイル。操作は、いつも今のプロセスのもの。内容は `S` が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Files<S> {
     rules: Rules,
-    identity: Identity,
-    mask: u16,
-    current: NodeId,
+    /// 今のプロセスのもの。
+    own: Own,
+    /// 今でないプロセスのもの。
+    others: BTreeMap<Process, (Own, Descriptors)>,
+    /// どのプロセスが今かも、木が持つ。
     tree: Tree,
     table: Table,
-    store: S,
+    store: Kept<S>,
 }
 
 impl<S: Store> Files<S> {
@@ -300,9 +318,9 @@ impl<S: Store> Files<S> {
     /// - 後: 根が今のディレクトリで、開いているものは無い @test(every_case_answers_as_macos_did)
     #[must_use]
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
-        let mut tree = Tree::new(start.root, start.mode, start.now);
+        let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, identity: start.identity, mask: start.mask, current: Tree::ROOT, tree, table: Table::new(start.descriptors), store }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, current: Tree::ROOT }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。
@@ -318,7 +336,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 作るものから `mask` の権限を外す。戻り値は前の値 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.mask
+    /// - 変える: self.own.mask
     ///
     /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, u16) -> u16)]
@@ -327,7 +345,7 @@ impl<S: Store> Files<S> {
             Manner::Xnu => 0o7777,
             Manner::Linux => RIGHTS,
         };
-        std::mem::replace(&mut self.mask, mask & kept)
+        std::mem::replace(&mut self.own.mask, mask & kept)
     }
 
     /// 内部の表が互いに合っているかを確かめる。
@@ -336,9 +354,15 @@ impl<S: Store> Files<S> {
     /// - 拒む: 合わない所があれば `Failure::Broken`
     /// - 後: 名前の数、使われている数、親、木のつながり、記述子の数が全て合っている @test(every_case_answers_as_macos_did)
     pub fn audit(&self) -> Answer<()> {
-        let mut holds = self.table.audit()?;
-        holds.push(self.current);
-        holds.extend(self.tree.program().into_iter().flat_map(Program::uses));
+        let mut descriptors = Vec::new();
+        let mut holds = vec![self.own.current];
+        for (own, parked) in self.others.values() {
+            descriptors.push(parked);
+            holds.push(own.current);
+        }
+        holds.extend(self.table.audit(&descriptors)?);
+        holds.extend(self.tree.running());
+        holds.extend(self.store.watched());
         self.tree.audit(&holds)
     }
 }

@@ -13,7 +13,7 @@ fn any_kind() -> Kind {
         5 => Kind::IndexBuffer(buffer()),
         2 => Kind::Declaration(Declaration { device: kani::any(), elements: Vec::new() }),
         4 => Kind::Shader(Shader { device: kani::any(), stage: if kani::any() { Stage::Vertex } else { Stage::Pixel }, words: Vec::new() }),
-        _ => Kind::Surface(Surface::Level { texture: kani::any(), level: kani::any() }),
+        _ => Kind::Surface(Surface::Level { texture: kani::any(), face: kani::any(), level: kani::any() }),
     }
 }
 

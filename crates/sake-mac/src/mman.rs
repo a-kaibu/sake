@@ -12,10 +12,11 @@ use sake_guestmem::region::Region;
 use sake_macho::{END as USER_END, Image, Rights};
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, lowest_gap};
-use sake_process::demand::{Demand, Growth};
+use sake_process::demand::Demand;
 use sake_process::space::{PAGE_BYTES, Space, granting, page_down};
 
 use crate::end::{Case, End, Signal, Unsupported};
+use crate::shares::{Shares, Touching, unused};
 use crate::stack::Taken;
 
 #[cfg(kani)]
@@ -116,13 +117,23 @@ struct Source {
 }
 
 /// 一つのプロセスのメモリ。
-pub struct ProcessMemory<R> {
-    space: Space<R>,
+pub struct ProcessMemory<'a, R> {
+    /// 内容を置いてある所。
+    pub space: Space<'a, R>,
+    /// 使われている所。
+    pub layout: &'a mut Layout,
+}
+
+/// 一つのプロセスの番地の使い方。内容は [`Space`] が持つ。
+#[derive(Debug)]
+pub struct Layout {
     areas: Areas,
     /// これより下は page zero で、何も置けない。
     lowest: u64,
     /// 内容の無いページを持つ対応づけ。
     sources: Vec<Source>,
+    /// ファイルと内容を共有する対応づけ。
+    shares: Shares,
 }
 
 /// 権限の旗の権限。書けるか実行できれば、読める。
@@ -166,24 +177,15 @@ const fn range_end(at: u64, size: u64) -> Option<u64> {
     }
 }
 
-/// どの範囲も伸びない。スタックは初めから全ての大きさがある。
-struct Settled;
-
-impl Growth for Settled {
-    /// 伸ばさない。
-    ///
-    /// # 契約
-    /// - 後: 何も変えず、偽 @test(every_file_ends_as_on_macos)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (見ない)
-    #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
-    fn grow(&self, _: &mut Areas, _: Area, _: u64) -> bool {
-        false
+impl Layout {
+    /// 何も置いていない番地。`lowest` より下は page zero。
+    #[must_use]
+    pub fn new(lowest: u64) -> Layout {
+        Layout { areas: Areas::default(), lowest, sources: Vec::new(), shares: Shares::default() }
     }
 }
 
-impl<R: Region> ProcessMemory<R> {
+impl<R: Region> ProcessMemory<'_, R> {
     /// 実行ファイルの範囲を置く。スタックの上端をファイルが決めていなければ、`stack` のスタックを `stack_top` まで置く。
     ///
     /// # 契約
@@ -191,41 +193,30 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 範囲の内容と続く 0 のページ、塞いだ所の下と 0 のスタック @test(every_file_ends_as_on_macos)
     ///
     /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
-    pub fn new(space: Space<R>, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<ProcessMemory<R>, End> {
-        let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: image.lowest, sources: Vec::new() };
+    pub fn place(&mut self, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<(), End> {
         for region in &image.regions {
             let end = region.start.saturating_add(region.size);
             let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0) };
             let filled = range_end(region.start, len64(region.bytes.len())).unwrap_or(end).min(end);
             if region.start < filled {
-                memory.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
+                self.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
             }
-            memory.areas.insert(area);
+            self.layout.areas.insert(area);
         }
         if image.stack.is_none() {
-            if memory.areas.overlaps(stack.start, stack_top) {
+            if self.layout.areas.overlaps(stack.start, stack_top) {
                 return Err(End::Unsupported(Unsupported::StackTaken));
             }
             let usable = stack_top.saturating_sub(stack.size);
-            memory.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0) });
-            memory.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
+            self.layout.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0) });
+            self.layout.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
         }
-        Ok(memory)
+        Ok(())
     }
 
     /// 触れるまで内容を置かないメモリとして見る。
-    #[flux_rs::spec(fn(&mut Self) -> Demand<R, Settled>)]
-    const fn demand(&mut self) -> Demand<'_, R, Settled> {
-        Demand { space: &mut self.space, areas: &mut self.areas, grow: Settled }
-    }
-
-    /// 内容を置いてある所。スレッドを進めるために借りる。
-    ///
-    /// # 契約
-    /// - 後: 内容を置いてある所を貸す @test(every_file_ends_as_on_macos)
-    /// - 変える: self.space
-    pub const fn space(&mut self) -> &mut Space<R> {
-        &mut self.space
+    const fn demand<'a, S: Store>(&'a mut self, files: &'a mut Files<S>) -> Demand<'a, R, Touching<'a, S>> {
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Touching { shares: &mut self.layout.shares, files } }
     }
 
     /// 失敗したアクセスを、できるなら許されるようにする。許されなければ終わらせるシグナル。
@@ -234,16 +225,16 @@ impl<R: Region> ProcessMemory<R> {
     /// - 前: `at` への `access` は今失敗した @caller
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 内容を置いてやり直せるなら `None`、何も対応していなければ SIGSEGV、許されないか内容が無ければ SIGBUS @test(every_file_ends_as_on_macos)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内容を置く途中で止まる @test(memory_out_of_resources_stops)
+    /// - 変える: self, files
+    /// - 失敗: 変えうる self, files — 内容を置く途中で止まる @test(memory_out_of_resources_stops)
     ///
     /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, Access) -> Result<Option<Signal>, End>)]
-    pub fn touch(&mut self, at: u64, access: Access) -> Result<Option<Signal>, End> {
-        if self.demand().touch(at, access)? {
+    #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, Access) -> Result<Option<Signal>, End>)]
+    pub fn touch<S: Store>(&mut self, files: &mut Files<S>, at: u64, access: Access) -> Result<Option<Signal>, End> {
+        if self.demand(files).touch(at, access)? {
             return Ok(None);
         }
-        let taken = self.areas.at_or_above(at).is_some_and(|area| area.start <= at);
+        let taken = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
         Ok(Some(if taken { Signal::Bus } else { Signal::Segmentation }))
     }
 
@@ -252,13 +243,13 @@ impl<R: Region> ProcessMemory<R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から読めた長さ @test(memory_answers_as_macos_did)
-    /// - 変える: out, self
-    /// - 失敗: 変えうる out, self — 前の部分を読んだ後で止まる @test(memory_out_of_resources_stops)
+    /// - 変える: out, self, files
+    /// - 失敗: 変えうる out, self, files — 前の部分を読んだ後で止まる @test(memory_out_of_resources_stops)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, Abort>)]
-    pub fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, Abort> {
-        self.demand().copy_in(at, out)
+    #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, &mut [u8]) -> Result<usize, Abort>)]
+    pub fn copy_in<S: Store>(&mut self, files: &mut Files<S>, at: u64, out: &mut [u8]) -> Result<usize, Abort> {
+        self.demand(files).copy_in(at, out)
     }
 
     /// ゲストの `at` から `data` を書く。触れられない番地に当たれば、その前までの長さを返す。
@@ -266,18 +257,18 @@ impl<R: Region> ProcessMemory<R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `Abort`
     /// - 後: 先頭から書けた長さ @test(memory_answers_as_macos_did)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 前の部分を書いた後で止まる @test(memory_out_of_resources_stops)
+    /// - 変える: self, files
+    /// - 失敗: 変えうる self, files — 前の部分を書いた後で止まる @test(memory_out_of_resources_stops)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, Abort>)]
-    pub fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, Abort> {
-        self.demand().copy_out(at, data)
+    #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, u64, &[u8]) -> Result<usize, Abort>)]
+    pub fn copy_out<S: Store>(&mut self, files: &mut Files<S>, at: u64, data: &[u8]) -> Result<usize, Abort> {
+        self.demand(files).copy_out(at, data)
     }
 
     /// page zero の番地を求める使い方は、本物で確かめていない。
     const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
-        if at < self.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
+        if at < self.layout.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
     }
 
     /// `start` から `end` までの使われている所を、隙間なく並んでいれば番地の昇順に。
@@ -291,7 +282,7 @@ impl<R: Region> ProcessMemory<R> {
         let mut at = start;
         let mut found = Vec::new();
         while at < end {
-            let area = self.areas.at_or_above(at).filter(|area| area.start <= at).ok_or(Failure::NoMemory)?;
+            let area = self.layout.areas.at_or_above(at).filter(|area| area.start <= at).ok_or(Failure::NoMemory)?;
             at = area.end;
             found.push(area);
         }
@@ -302,11 +293,11 @@ impl<R: Region> ProcessMemory<R> {
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn clear(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         let end = end.min(USER_END);
-        if self.areas.overlaps(start, end) {
+        if self.layout.areas.overlaps(start, end) {
             self.space.unmap(start, end)?.map_err(Abort::Limit)?;
-            self.areas.remove(start, end);
-            let areas = self.areas.as_slice();
-            self.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
+            self.layout.areas.remove(start, end);
+            let areas = self.layout.areas.as_slice();
+            self.layout.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
         }
         Ok(())
     }
@@ -330,7 +321,7 @@ impl<R: Region> ProcessMemory<R> {
     /// mprotect(2)。
     ///
     /// # 契約
-    /// - 拒む: `at` がページの境でないか断る旗なら EINVAL、対応の無い所があれば ENOMEM。page zero、署名の旗、権限の上限を知らない範囲 (実行ファイルとスタック) に権限を足すのは確かめていない使い方
+    /// - 拒む: `at` がページの境でないか断る旗なら EINVAL、対応の無い所があれば ENOMEM、書けない記述子で共有したファイルに書く権限を足すなら EACCES。page zero、署名の旗、権限の上限を知らない範囲 (実行ファイルとスタック) に権限を足すのは確かめていない使い方
     /// - 後: 範囲の権限は `bits` のもの @test(memory_answers_as_macos_did)
     /// - 変える: self
     /// - 失敗: 変えうる self — 断れば何も変えない @test(memory_answers_as_macos_did)
@@ -353,15 +344,23 @@ impl<R: Region> ProcessMemory<R> {
         }
         let prot = protection(bits);
         let raises = |area: &Area| [Access::Read, Access::Write, Access::Execute].into_iter().any(|access| prot.allows(access) && !area.prot.allows(access));
-        if self.mapped(at, end)?.iter().any(|area| area.kind == Kind::Object(0) && raises(area)) {
+        let areas = self.mapped(at, end)?;
+        if bits & PROT_WRITE != 0 && areas.iter().any(|area| self.layout.shares.is_read_only(area)) {
+            return Err(Refusal::Denied.into());
+        }
+        if areas.iter().any(|area| area.kind == Kind::Object(0) && raises(area)) {
             return Err(Failure::Unmeasured(Case::MaximumProtection));
         }
         self.space.protect(at, end, prot)?.map_err(Abort::Limit)?;
-        self.areas.protect(at, end, prot);
+        // (共有する写しは、書かれた印を付けられるように、次に触れたときに置き直す)
+        for area in areas.iter().filter(|area| matches!(area.kind, Kind::Shown(_))) {
+            self.space.unmap(area.start.max(at), area.end.min(end))?.map_err(Abort::Limit)?;
+        }
+        self.layout.areas.protect(at, end, prot);
         Ok(())
     }
 
-    /// msync(2)。共有する対応づけは無いので、書き戻すものは無い。
+    /// msync(2)。共有する対応づけの書いたものは、どのシステムコールの前にも [`ProcessMemory::settle`] がファイルへ戻してある。
     ///
     /// # 契約
     /// - 拒む: `at` がページの境でない、長さが 0、相いれない旗なら EINVAL、対応の無い所があれば ENOMEM、page zero なら確かめていない使い方
@@ -380,8 +379,8 @@ impl<R: Region> ProcessMemory<R> {
     /// mmap(2)。
     ///
     /// # 契約
-    /// - 拒む: macOS と同じ順に、正しくない長さ・旗・番地・印なら EINVAL、開いていない記述子なら EBADF、開き方の許さない権限なら EACCES、置く所が無ければ ENOMEM。ファイルとの共有と、4 GiB より下と page zero は確かめていない使い方
-    /// - 後: 置いた番地 (ファイルなら、ページの中の位置を足す)。長さが 0 なら何も置かずに 0。ファイルの内容は今のもので、後の書き込みは見えない @test(memory_answers_as_macos_did)
+    /// - 拒む: macOS と同じ順に、正しくない長さ・旗・番地・印なら EINVAL、開いていない記述子なら EBADF、開き方の許さない権限なら EACCES、置く所が無ければ ENOMEM。4 GiB より下と page zero は確かめていない使い方
+    /// - 後: 置いた番地 (ファイルなら、ページの中の位置を足す)。長さが 0 なら何も置かずに 0。ファイルの内容は、共有するなら常に同じもの、しないなら今のもので後の書き込みは見えない @test(memory_answers_as_macos_did)
     /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 決まった番地へ置くとき、前の対応を外した後で資源が尽きる @test(memory_out_of_resources_stops)
     ///
@@ -414,13 +413,10 @@ impl<R: Region> ProcessMemory<R> {
             if shared && !access.writes() && bits & PROT_WRITE != 0 || bits != 0 && !access.reads() {
                 return Err(Refusal::Denied.into());
             }
-            Some(file)
+            Some((file, shared.then_some(access.writes())))
         };
         if size == 0 {
             return Ok(0);
-        }
-        if file.is_some() && flags & MAP_SHARED != 0 {
-            return Err(Failure::Unmeasured(Case::SharedFile));
         }
         if anonymous && tag != NO_FILE && tag & TAG_LARGE != 0 {
             return Err(Failure::NoMemory);
@@ -437,15 +433,19 @@ impl<R: Region> ProcessMemory<R> {
         let end = start.checked_add(bytes).filter(|end| *end <= USER_END).ok_or(Failure::NoMemory)?;
         self.clear(start, end)?;
         let prot = protection(if flags & MAP_TPRO != 0 { bits & !PROT_WRITE } else { bits });
-        let Some(file) = file else {
-            self.areas.insert(Area { start, end, prot, kind: Kind::Private });
-            return Ok(start);
+        let origin = start.wrapping_sub(from);
+        let kind = match file {
+            None => Kind::Private,
+            Some((file, Some(writable))) => Kind::Shown(self.layout.shares.add(files, file, origin, writable)?),
+            Some((file, None)) => {
+                let number = unused(self.layout.sources.iter().map(|source| source.number))?;
+                self.layout.sources.push(Source { number, file, origin });
+                Kind::Absent(number)
+            }
         };
-        let number = (0..=u32::MAX).find(|number| self.sources.iter().all(|source| source.number != *number)).unwrap_or(u32::MAX);
-        self.areas.insert(Area { start, end, prot, kind: Kind::Absent(number) });
-        self.sources.push(Source { number, file, origin: start.wrapping_sub(from) });
+        self.layout.areas.insert(Area { start, end, prot, kind });
         self.follow(files)?;
-        Ok(start.saturating_add(within))
+        Ok(if anonymous { start } else { start.saturating_add(within) })
     }
 
     /// 番地 `wish` から上の、`bytes` バイトが入る最初の空き。`wish` が 0 なら、置ける最も低い番地から。
@@ -456,11 +456,32 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (比べるだけ)
     fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
-        let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.lowest);
-        lowest_gap(self.areas.as_slice(), 0, low, USER_END, bytes)
+        let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.layout.lowest);
+        lowest_gap(self.layout.areas.as_slice(), 0, low, USER_END, bytes)
     }
 
-    /// 対応づけたファイルに新しく内容のできたページを、その内容で置く。ファイルの内容を変えた後に必ず呼ぶ。
+    /// 共有する対応づけに書かれたものを、ファイルへ戻す。ファイルの層を使う前に必ず呼ぶ。
+    ///
+    /// # 契約
+    /// - 後: ファイルの内容は、対応づけが見せるものと同じ @test(memory_answers_as_macos_did)
+    /// - 失敗: 変えうる self, files — 途中まで戻すことがある @test(memory_out_of_resources_stops)
+    pub fn settle<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Abort> {
+        self.layout.shares.settle(&mut self.space, &self.layout.areas, files)
+    }
+
+    /// 終わるプロセスの対応づけを全て外し、使っていたファイルを手放す。
+    ///
+    /// # 契約
+    /// - 後: どの番地も使われておらず、対応づけに書かれたものはファイルにある @test(shared_mappings_follow_the_file)
+    /// - 失敗: 変えうる self, files — 途中まで戻すことがある @test(memory_out_of_resources_stops)
+    pub fn leave<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Abort> {
+        self.space.unmap(0, USER_END)?.map_err(Abort::Limit)?;
+        self.layout.areas.remove(0, USER_END);
+        self.layout.sources.clear();
+        self.layout.shares.follow(&mut self.space, &self.layout.areas, files)
+    }
+
+    /// 対応づけを、変わったファイルに合わせる: 共有する写しを読み直し、新しく内容のできたページをその内容で置く。ファイルの内容を変えた後に必ず呼ぶ。
     ///
     /// # 契約
     /// - 拒む: ファイルの層の失敗、kome の失敗と資源の上限なら `Failure`
@@ -468,23 +489,19 @@ impl<R: Region> ProcessMemory<R> {
     /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 前のページを置いた後で止まる @test(memory_out_of_resources_stops)
     pub fn follow<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Failure> {
-        if self.sources.is_empty() {
-            return Ok(());
-        }
-        let absent: Vec<(Area, Source)> = self.areas.as_slice().iter().filter_map(|area| Some((*area, *self.sources.iter().find(|source| area.kind == Kind::Absent(source.number))?))).collect();
+        self.layout.shares.follow(&mut self.space, &self.layout.areas, files)?;
+        let absent: Vec<(Area, Source)> = self.layout.areas.as_slice().iter().filter_map(|area| Some((*area, *self.layout.sources.iter().find(|source| area.kind == Kind::Absent(source.number))?))).collect();
         for (area, source) in absent {
             let from = area.start.wrapping_sub(source.origin);
             let left = files.length(source.file)?.saturating_sub(from).min(area.end.saturating_sub(area.start));
-            if left == 0 {
-                continue;
-            }
+            let Some(left) = left.checked_next_multiple_of(PAGE_BYTES).filter(|left| *left > 0) else { continue };
             let mut contents = Vec::new();
             room(&mut contents, usize::try_from(left).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?)?;
             files.contents(source.file, from, &mut contents)?;
-            let end = area.start.saturating_add(left).checked_next_multiple_of(PAGE_BYTES).unwrap_or(area.end).min(area.end);
+            let end = area.start.saturating_add(left);
             self.space.place(area.start, end, area.prot, &contents)?.map_err(Abort::Limit)?;
-            self.areas.remove(area.start, end);
-            self.areas.insert(Area { end, kind: Kind::Private, ..area });
+            self.layout.areas.remove(area.start, end);
+            self.layout.areas.insert(Area { end, kind: Kind::Private, ..area });
         }
         Ok(())
     }
@@ -502,8 +519,9 @@ pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
 mod tests {
     use kome::{AddrWidth, InstanceId, Kernel, Limits};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Rules, Start, Status, Time};
+    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Process, Rules, Start, Status, Time};
     use sake_guestmem::region::VecRegion;
+    use sake_process::space::Spaces;
 
     use super::*;
 
@@ -511,14 +529,14 @@ mod tests {
     #[test]
     fn sources_last_as_long_as_their_pages() {
         let identity = Identity { user: 501, group: 20 };
-        let mut files = Files::new(Rules::MACOS, Start { identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
+        let mut files = Files::new(Rules::MACOS, Start { process: Process(2), identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
         let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
         let fd = files.open(Path::here(b"f"), how).unwrap();
-        let space = Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
-        let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: SEARCH_LOWEST, sources: Vec::new() };
+        let (mut spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();
+        let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut Layout::new(SEARCH_LOWEST) };
         let request = Request { at: 0, size: 2 * PAGE_BYTES, protection: PROT_READ, flags: 2, fd, offset: 0 };
         let (first, second) = (memory.map(&mut files, request).unwrap(), memory.map(&mut files, request).unwrap());
-        let numbers = |memory: &ProcessMemory<VecRegion>| memory.sources.iter().map(|source| source.number).collect::<Vec<_>>();
+        let numbers = |memory: &ProcessMemory<'_, VecRegion>| memory.layout.sources.iter().map(|source| source.number).collect::<Vec<_>>();
         assert_eq!(numbers(&memory), [0, 1]);
         // 半分だけ外しても、残りのページが内容を待つ
         memory.unmap(first, PAGE_BYTES).unwrap();

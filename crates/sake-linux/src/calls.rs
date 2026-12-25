@@ -12,7 +12,7 @@ use sake_process::space::page_down;
 
 use crate::abi::Abi;
 use crate::disk::Disk;
-use crate::end::{End, Signal, Unsupported};
+use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Failure, ProcessMemory};
@@ -143,6 +143,14 @@ pub enum Call {
     Sync,
     /// execve。
     Execute,
+    /// fork。
+    Fork,
+    /// clone。
+    Clone,
+    /// waitpid。
+    WaitPid,
+    /// wait4。
+    Wait,
     /// execveat。
     ExecuteAt,
     /// 名前と記述子への操作。
@@ -171,6 +179,92 @@ pub enum Outcome {
     Killed(Signal),
     /// 実行するファイルを入れ替えて、始めから続ける。
     Execute(Box<Loaded>),
+    /// プロセスを写す。
+    Spawn(Spawn),
+    /// 子の終わりを受け取る。
+    Await(Await),
+}
+
+/// 写して作るプロセスの頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spawn {
+    /// 子のスタックポインタ。0 なら親と同じ。
+    pub stack: u64,
+    /// 子の番号を親のメモリへ書く番地。
+    pub parent_id_at: Option<u64>,
+    /// 子の番号を子のメモリへ書く番地。
+    pub child_id_at: Option<u64>,
+}
+
+/// 子を待つ頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Await {
+    /// 待つ子の番号。`None` はどの子でも。
+    pub child: Option<u32>,
+    /// 終わり方を書く番地。0 なら書かない。
+    pub status_at: u64,
+    /// 終わった子が無ければ、待たずに 0 を答える。
+    pub at_once: bool,
+    /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
+    pub cloned_only: bool,
+}
+
+/// 終了のシグナルの欄 (CSIGNAL)。
+const EXIT_SIGNAL: u32 = 0xFF;
+/// SIGCHLD の番号。
+const CHILD_SIGNAL: u32 = 17;
+/// 子の番号を親へ書く旗。
+const PARENT_SETTID: u32 = 0x10_0000;
+/// 子が終わるときに番号を 0 にする旗。写した子のメモリは子だけのものなので、誰からも見えない。
+const CHILD_CLEARTID: u32 = 0x20_0000;
+/// 子の番号を子へ書く旗。
+const CHILD_SETTID: u32 = 0x100_0000;
+
+/// clone(2) の、プロセスを写す形。
+///
+/// # 契約
+/// - 拒む: 終了のシグナルが SIGCHLD でないか、他の旗があれば扱わない使い方
+/// - 後: 旗の頼む番地を持つ頼み @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+const fn clone(flags: u32, stack: u64, parent_id_at: u64, child_id_at: u64) -> Result<Spawn, Failure> {
+    if flags & EXIT_SIGNAL != CHILD_SIGNAL || flags & !(EXIT_SIGNAL | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID) != 0 {
+        return Err(Failure::Unsupported(Case::Clone));
+    }
+    let parent_id_at = if flags & PARENT_SETTID == 0 { None } else { Some(parent_id_at) };
+    let child_id_at = if flags & CHILD_SETTID == 0 { None } else { Some(child_id_at) };
+    Ok(Spawn { stack, parent_id_at, child_id_at })
+}
+
+/// 待たない (WNOHANG)。
+const NO_HANG: u32 = 1;
+/// wait4 の受ける旗: WNOHANG・WUNTRACED・WCONTINUED・__WNOTHREAD・__WALL・__WCLONE。
+const WAIT_FLAGS: u32 = 1 | 2 | 8 | 0x2000_0000 | 0x4000_0000 | 0x8000_0000;
+/// SIGCHLD でない子だけを待つ (__WCLONE)。
+const CLONED: u32 = 0x8000_0000;
+/// SIGCHLD の子も待つ (__WALL)。
+const ALL: u32 = 0x4000_0000;
+
+/// wait4(2) と waitpid(2)。
+///
+/// # 契約
+/// - 拒む: 知らない旗なら EINVAL。プロセスの組を指す番号と、使った資源を受け取る番地は扱わない使い方
+/// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
+    if options & !WAIT_FLAGS != 0 {
+        return Err(Failure::Errno(Errno::Invalid));
+    }
+    if usage_at != 0 {
+        return Err(Failure::Unsupported(Case::Wait));
+    }
+    let child = match who.cast_signed() {
+        -1 | 0 => None,
+        number if number > 0 => Some(who),
+        _ => return Err(Failure::Unsupported(Case::Wait)),
+    };
+    Ok(Await { child, status_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
 
 /// レジスタへ戻す答え。
@@ -226,7 +320,7 @@ pub(crate) struct Service<'a, R, H, I, S> {
     /// 実行ファイルの種類。
     pub abi: Abi,
     /// ゲストのメモリ。
-    pub memory: &'a mut ProcessMemory<R>,
+    pub memory: ProcessMemory<'a, R>,
     /// ホスト。
     pub host: &'a mut H,
     /// 標準入力。
@@ -271,6 +365,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
+            Call::Fork => return Ok(Outcome::Spawn(Spawn { stack: 0, parent_id_at: None, child_id_at: None })),
+            Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),
+            Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
+            Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::Read => self.read(first32, &[(second, third)]),
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),

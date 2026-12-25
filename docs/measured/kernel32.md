@@ -81,7 +81,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FindFirstFileEx は FindFirstFile と同じ検索。返す面 0 と 1 を受け、2 は ERROR_INVALID_PARAMETER。探し方 1 (FindExSearchLimitToDirectories) と旗 2 (FIND_FIRST_EX_LARGE_FETCH) は答えを変えない (ファイルも返る)。
 - WIN32_FIND_DATA の名前と別名は 0 までを書き、欄の残りのバイトには触れない (A も W も)。
 - SetFileAttributesW は 0x2020 をそのまま残す。無いファイルは ERROR_FILE_NOT_FOUND。
-- SleepEx は待っている APC が無ければ、警告できる待ちもできない待ちも 0 を返し、最後のエラーを変えない。
+- SleepEx は積まれた APC が無ければ、警告できる待ちもできない待ちも 0 を返し、最後のエラーを変えない。
 
 ## FindResourceW (guest/findresw.golden、808、2026-12-20)
 
@@ -896,7 +896,47 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 1252 の変換 (guest/western.golden、CI の Windows): 旗の決まりは 932 と同じ。U+0080〜U+009F のうち 1252 に文字のある所と代用の単位は既定の文字。文字の無いバイト 81・8D・8F・90・9D は同じ値の単位と行き来し、MB_ERR_INVALID_CHARS でも誤りにならない。
   MB_COMPOSITE は 60 個の文字を基底の文字と記号に分ける (Unicode では分かれない Ø・ø も O・o と U+0338 になる)。
 
+## 警告可能な待ちと QueueUserAPC (guest/apcwait.golden、2026-12-23)
+
+- 積んだ手続きは、そのスレッドが警告可能に待つ所 (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx) で積んだ順に全て呼ばれ、待ちは 0xC0 (WAIT_IO_COMPLETION) を返す。0 ミリ秒でも呼ぶ。警告可能でない待ちは呼ばず、手続きは残る。
+- 待つ物が既に合図していても手続きが先で、合図は次の待ちに残る (signaled)。
+- 数とハンドルの誤りは手続きより先に見つかり、手続きは残る (queue bad)。
+- 手続きの中で積んだものも同じ待ちの中で呼ばれる (nested requeue)。手続きの中の警告可能な待ちは、残りの手続きを先に呼ぶ (nested wait)。
+- 手続きの変えた最後のエラーは待ちの後に残る (queue error)。
+- 始まっていないスレッドに積んだ手続きは開始関数の前に呼ばれる (other resumed)。終わったスレッドは ERROR_GEN_FAILURE、THREAD_SET_CONTEXT の無いハンドルは ERROR_ACCESS_DENIED、NULL とイベントのハンドルは ERROR_INVALID_HANDLE (other)。
+- GetQueuedCompletionStatusEx は、受けられる知らせがあればそれが先で、手続きは残る。無ければ手続きを呼んで FALSE、最後のエラー 192、数は 0 (port)。
+- 待っている他のスレッドに積むと、待っていた物を取らずに解ける。mutex と完了ポートの知らせは、後の待ちがそのまま受け取れる (blocked)。
+- 自分のプロセスとスレッドは、疑似ハンドルでも写したハンドルでも期限まで待って WAIT_TIMEOUT。SYNCHRONIZE の無いプロセスのハンドルは ERROR_ACCESS_DENIED。WaitForMultipleObjectsEx は疑似ハンドルを ERROR_INVALID_HANDLE で断る (self)。
+
+## 合図してから待つ SignalObjectAndWait (guest/signalwait.golden、2026-12-25)
+
+- 誤りは、合図するハンドルが無い (6)、待つハンドルが待てない (無ければ 6、権利が無ければ 5)、合図できない (種類が違えば 6、権利が無ければ 5、最大のセマフォは 298、持っていない mutex は 288) の順に確かめる。誤りがあれば合図しない (order)。
+- 疑似ハンドルは待つ側に使える。合図する側では、有るが合図できない物になる (joined thread、order process)。
+- 合図した後に積まれた手続きを配るので、WAIT_IO_COMPLETION で戻っても合図は立っている (joined alertable)。
+
 ## 関数の入口の機械語 (guest/apistub.golden、808、2026-12-21、体験版 0b71)
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## 待てるタイマの完了の手続きと理由 (guest/timerapc.golden)
+
+- 完了の手続きは、期限が来たら設定したスレッドの APC に積まれ、警告可能な待ちで呼ばれる。渡る二つの値は期限の FILETIME の下位と上位。
+- 呼ばれる前に取り消すか設定し直すと呼ばれない。最後のハンドルを閉じても、積んだ手続きは呼ばれる。
+- 設定したスレッドが終わると、手続きのあるタイマは止まる。手続きの無いタイマは止まらない。
+- `SetWaitableTimerEx` に理由 (REASON_CONTEXT) を渡すと、復帰の指定と同じく、成功して最後のエラーは ERROR_NOT_SUPPORTED (50)。
+- 簡単な形の文字列は、NULL と空なら 87、奇数の番地なら 998。詳しい形はモジュールが NULL でも成功する。
+- 理由は呼び出し元で旗、版、中身の順に読み、読めない番地は access violation。負の周期は理由を読む前に 87。理由はハンドルより先に確かめる。
+
+## CreateFile2 (guest/create2.golden)
+
+- 開き方ごとの答えと最後のエラーは CreateFileW と同じ。余分の引数の属性と旗は、CreateFileW の属性と旗の組と同じに働く。
+- 余分の引数の dwSize が 24 より小さければ、ファイルに触れずに ERROR_INVALID_PARAMETER。大きい値は通る。
+
+## OpenFile (guest/openfile.golden)
+
+- OFSTRUCT は、失敗では nErrCode と szPathName だけを書く。成功で cBytes は 136。fFixedDisk と Reserved (ファイルの書いた時刻の MS-DOS の日付と時刻) は、ハンドルを返すときと OF_PARSE (時刻は 0) だけで書き、OF_DELETE と OF_EXIST では書かない。
+- OF_DELETE と OF_EXIST の成功は 1。OF_EXIST は途中のディレクトリが無くても ERROR_FILE_NOT_FOUND で、OF_VERIFY を比べない。
+- OF_VERIFY は OFSTRUCT の時刻がファイルと違えば、nErrCode と最後のエラーを 0 にして -1。
+- 空の名前は ERROR_INVALID_DATA、OF_REOPEN の空の道筋は ERROR_PATH_NOT_FOUND、OF_PARSE は ERROR_INVALID_NAME のまま 0 を返す。
+- 成功の nErrCode は最後のエラー (OF_CREATE で在ったファイルを空にすれば 183)。

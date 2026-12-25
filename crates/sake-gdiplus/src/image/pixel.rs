@@ -12,7 +12,7 @@ use crate::image::convert;
 use crate::image::palette::Palette;
 use crate::image::sheet::{self, Plane};
 use crate::image::turn::{pixel, set_pixel};
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 画素の関数。
 pub static APIS: [Api; 2] = [

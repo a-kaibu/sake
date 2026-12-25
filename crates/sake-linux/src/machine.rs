@@ -3,6 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
+use kome::ThreadId;
 use sake_core::host::Clock;
 use sake_guestmem::region::Region;
 
@@ -43,6 +44,8 @@ pub trait Machine {
     const ABI: Abi;
     /// ゲストの内容を置く所。
     type Region: Region;
+    /// 一つのスレッドの CPU の状態。写せば、同じ所から同じように進むもう一つのスレッドになる。
+    type Cpu: Clone + core::fmt::Debug;
 
     /// 内容を置く所を作り、実行を始める。
     fn begin(&mut self) -> Self::Region;
@@ -55,59 +58,68 @@ pub trait Machine {
     /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64;
 
-    /// 実行ファイルを始める状態にする。`pointer` はスタックポインタ。
+    /// 実行ファイルを始める CPU の状態。`pointer` はスタックポインタ。
     ///
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
-    /// - 後: `entry` から始まり、他のレジスタは 0 で、前の実行ファイルの状態は残らない @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
+    /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), End>)]
-    fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End>;
+    #[flux_rs::spec(fn(u64, u64) -> Result<Self::Cpu, End>)]
+    fn start(entry: u64, pointer: u64) -> Result<Self::Cpu, End>;
+
+    /// スタックポインタを `pointer` にする (clone の子)。
+    ///
+    /// # 契約
+    /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
+    /// - 後: スタックポインタは `pointer` で、他は変わらない @test(processes_behave_like_linux)
+    /// - 変える: cpu
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (収まるかを確かめる)
+    #[flux_rs::spec(fn(&mut Self::Cpu, u64) -> Result<(), End>)]
+    fn set_pointer(cpu: &mut Self::Cpu, pointer: u64) -> Result<(), End>;
 
     /// 次に実行する命令の番地。
-    fn pc(&self) -> u64;
+    fn pc(cpu: &Self::Cpu) -> u64;
 
-    /// `left` 個までの命令を実行し、止まった理由と実行した数を返す。
+    /// スレッド `thread` で `left` 個までの命令を実行し、止まった理由と実行した数を返す。
     ///
     /// # 契約
     /// - 拒む: 実行器かメモリの経路の障害、kome の失敗、扱わない命令なら `End`
     /// - 後: 止まった理由と、実行した命令の数 @test(the_step_limit_stops_an_endless_program)
-    /// - 変える: host, memory, self
-    /// - 失敗: 変えうる host, memory, self — 実行した後で止まる
+    /// - 変える: cpu, host, memory, self
+    /// - 失敗: 変えうる cpu, host, memory, self — 実行した後で止まる
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<Self::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<Self::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End>;
+    #[flux_rs::spec(fn<H>(&mut Self, &mut Self::Cpu, &mut ProcessMemory<Self::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End>;
 
     /// この CPU だけにあるシステムコールなら行う。
     ///
     /// # 契約
     /// - 拒む: Linux が断れば errno、扱わない使い方なら `Unsupported`、kome の失敗なら `End`
     /// - 後: この CPU だけのものなら成功の答え、他は `None` @test(thread_areas_match_linux)
-    /// - 変える: memory, self
-    /// - 失敗: 変えうる memory, self — 前の部分を書いた後で断る
+    /// - 変える: cpu, memory
+    /// - 失敗: 変えうる cpu, memory — 前の部分を書いた後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, memory: &mut ProcessMemory<Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
+    #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
+    fn own_call(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
 
     /// システムコールの答えを戻す。
     ///
     /// # 契約
     /// - 後: 答えのレジスタは `value`、他はシステムコールの前のまま @test(sort_orders_like_linux)
-    /// - 変える: self
+    /// - 変える: cpu
     ///
     /// 篩型で絞らない: 答えはどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn answer(&mut self, value: u64);
+    #[flux_rs::spec(fn(&mut Self::Cpu, u64))]
+    fn answer(cpu: &mut Self::Cpu, value: u64);
 
     /// カーネルから命令へ戻る。
     ///
     /// # 契約
     /// - 後: 戻る命令が変える状態だけが変わる @test(empty_selectors_come_back_from_a_system_call_as_zero)
-    /// - 変える: self
-    fn returned(&mut self);
+    /// - 変える: cpu
+    fn returned(cpu: &mut Self::Cpu);
 }

@@ -14,6 +14,7 @@ kome = ["dep:kome"]
 [dependencies]
 kome = { workspace = true, optional = true }
 sake-num.workspace = true
+sake-ordered.workspace = true
 sake-save-macros.workspace = true
 
 [dev-dependencies]

@@ -13,7 +13,6 @@ pub(crate) mod create;
 pub(crate) mod device;
 mod draw;
 pub(crate) mod dxbc;
-mod encode;
 mod features;
 pub(crate) mod formats;
 mod input;
@@ -24,9 +23,10 @@ mod query;
 mod raster;
 pub(crate) mod resource;
 mod shader;
+mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
-mod texel;
+pub(crate) mod surface;
 mod unit;
 pub(crate) mod view;
 pub mod vtables;
@@ -143,6 +143,6 @@ impl Kind {
 sake::win::leaf::leaf!(D3d11, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d11/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &device::APIS,
 ];

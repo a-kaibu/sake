@@ -30,7 +30,7 @@ impl Comdlg32 {
 sake::win::leaf::leaf!(Comdlg32, Comdlg32);
 
 /// この DLL の関数の表。src/comdlg32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &title::APIS,
 ];
 

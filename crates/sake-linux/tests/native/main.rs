@@ -91,6 +91,19 @@ fn programs_run_under_the_same_limits_on_every_machine() {
 }
 
 #[test]
+fn processes_behave_like_linux() {
+    let process = place(linux::PROCESS).unwrap();
+    for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "old"] {
+        process.compare(&[scene], &[]).unwrap();
+    }
+    // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
+    let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
+    if !superuser {
+        process.compare(&["exec"], &[]).unwrap();
+    }
+}
+
+#[test]
 fn echo_writes_like_linux() {
     let echo = place(linux::ECHO).unwrap();
     assert_eq!(echo.compare(&["hello", "", "sake  linux", "日本語"], &[]).unwrap().out, "hello  sake  linux 日本語\n");

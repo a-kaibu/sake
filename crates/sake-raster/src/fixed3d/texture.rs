@@ -5,6 +5,7 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
+use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
 use super::color::{Rgba, byte};
@@ -204,7 +205,7 @@ impl Weighted {
                 [(ar, br), (ag, bg), (ab, bb), (aa, ba)].map(|(a, b)| sums.share(a.saturating_mul(rest).saturating_add(b.saturating_mul(part)), WHOLE.saturating_mul(PARTS)))
             }
             (Weighted::Real([ar, ag, ab, aa]), Some(Weighted::Real([br, bg, bb, ba]))) => {
-                let part = small(part) / small(PARTS);
+                let part = low_f32(part) / low_f32(PARTS);
                 [along(ar, br, part), along(ag, bg, part), along(ab, bb, part), along(aa, ba, part)]
             }
             (Weighted::Whole(near), _) => near.map(|sum| sums.share(sum, WHOLE)),
@@ -282,7 +283,7 @@ impl Texture<'_> {
             return Weighted::Whole(sums);
         }
         // 縦に二組を混ぜてから、横に混ぜる。
-        let [across, down] = [far, below].map(|weight| small(weight) / small(STEPS.unsigned_abs()));
+        let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));
         let [near, next, under, last] = parts.map(|(column, row, _)| self.real(level, column, row));
         let mix = |a: Rgba, b: Rgba, t: f32| {
             let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);
@@ -317,7 +318,7 @@ impl Texture<'_> {
             Filter::Anisotropic(most) => Some(footprint().axis(size, most)),
             Filter::Point | Filter::Linear => None,
         };
-        let seat = self.mips.map(|mips| mips.seat(axis.map_or_else(|| (footprint().longest(size), 0.5), |axis| (axis.minor, 1.0))));
+        let seat = self.mips.map(|mips| mips.seat(axis.map_or_else(|| footprint().longest(size), |axis| axis.minor)));
         let Seat { level, part, shrunk } = seat.unwrap_or_default();
         let filter = self.mips.filter(|_| shrunk).map_or(self.filter, |mips| mips.filter);
         let read = |level: &Level<'_>| match (filter, axis) {
@@ -328,16 +329,4 @@ impl Texture<'_> {
         let held = |index: usize| index.checked_sub(1).map_or(Some(&self.level), |index| self.smaller.get(index)).unwrap_or(&self.level);
         read(held(level)).mixed((part != 0).then(|| read(held(level.saturating_add(1)))), part, sums)
     }
-}
-
-/// 16 ビットに収まる整数の単精度の値。
-///
-/// # 契約
-/// - 前: 65535 以下 @caller
-/// - 後: 同じ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は重みと 8 ビットの値だけ
-pub(super) fn small(value: u32) -> f32 {
-    let [low, high, ..] = value.to_le_bytes();
-    f32::from(u16::from_le_bytes([low, high]))
 }

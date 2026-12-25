@@ -45,7 +45,7 @@ process_globals = []
 
 [component.sake-save]
 about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
-dependencies = ["sake-num", "sake-save-macros"]
+dependencies = ["sake-num", "sake-ordered", "sake-save-macros"]
 optional = ["kome"]
 unsafe = false
 host_io = []
@@ -66,6 +66,16 @@ process_globals = []
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ordered]
+about = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい"
 dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
@@ -130,7 +140,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -304,6 +314,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-xaudio2-core]
+about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 # 実行時は翻訳器 (sake-wasm・sake-ssa・sake-wasmi) に依存しない。翻訳の統括は前段が sake-jit で注入する
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
@@ -329,7 +350,17 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-gdiplus-rules]
+about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -569,7 +600,7 @@ process_globals = []
 
 [component.sake-unit-macros]
 about = "sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う"
-dependencies = []
+dependencies = ["syn3"]
 unsafe = false
 host_io = []
 io_paths = []
