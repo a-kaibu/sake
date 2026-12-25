@@ -88,12 +88,19 @@ impl Behavior {
     pub const WALL: WallClock = WallClock::FIXED;
 }
 
+/// 要求の道筋と、ファイルの識別を除いた要求。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Asked {
+    path: Option<HostPath>,
+    transfer: Transfer,
+}
+
 #[derive(Clone, Debug)]
 struct Waiting {
     /// 受けた順の番号。
     order: u64,
     /// 要求の道筋 (開いていないファイルなら無い) と、ファイルの識別を除いた要求。開き直した実行が出し直した要求を見分ける。
-    asked: (Option<HostPath>, Transfer),
+    asked: Asked,
     ready: Instant,
     finished: Finished,
     /// まだ通知する回数。
@@ -286,7 +293,7 @@ impl FakeHost {
     }
 
     /// 脇に置いた要求に同じものがあれば、番号を `ticket` に替えて、受けた順の元の所へ戻す。
-    fn reattach(&mut self, ticket: Ticket, asked: &(Option<HostPath>, Transfer)) -> bool {
+    fn reattach(&mut self, ticket: Ticket, asked: &Asked) -> bool {
         let Some(at) = self.detached.iter().position(|waiting| waiting.asked == *asked) else { return false };
         let mut waiting = self.detached.remove(at);
         waiting.finished.ticket = ticket;
@@ -465,12 +472,15 @@ impl FakeHost {
 
 impl FakeHost {
     /// 要求の道筋と、ファイルの識別を除いた要求。
-    fn asked(&self, transfer: &Transfer) -> (Option<HostPath>, Transfer) {
-        let mut transfer = transfer.clone();
-        let (Transfer::Read { file, .. } | Transfer::Write { file, .. } | Transfer::Resize { file, .. }) = &mut transfer;
-        let path = self.open.get(file).cloned();
-        *file = FileToken(0);
-        (path, transfer)
+    fn asked(&self, transfer: &Transfer) -> Asked {
+        let none = FileToken(0);
+        // 借りた欄を書き換えず、要求を組み直す (Flux は列挙の欄への書き込みで内部の誤りを起こす)。
+        let (file, transfer) = match transfer {
+            Transfer::Read { file, offset, len } => (file, Transfer::Read { file: none, offset: *offset, len: *len }),
+            Transfer::Write { file, offset, data } => (file, Transfer::Write { file: none, offset: *offset, data: data.clone() }),
+            Transfer::Resize { file, len } => (file, Transfer::Resize { file: none, len: *len }),
+        };
+        Asked { path: self.open.get(file).cloned(), transfer }
     }
 }
 
