@@ -191,6 +191,15 @@ pub(crate) enum Rasterizer {
 }
 
 impl Rasterizer {
+    /// ソフトウェアで描くか。
+    /// RGB Emulation と MMX Emulation は同じ画素を描く (kikizake の D3D7.TRI.WALK・D3D7.LINE、guest/d3d7mmx.golden)。
+    pub(crate) const fn draws_in_software(self) -> bool {
+        match self {
+            Self::Rgb | Self::Mmx => true,
+            Self::Hal | Self::Tnl => false,
+        }
+    }
+
     /// 装置が IDirect3D7 の持ち主の DirectDraw のインターフェイスに持つ参照の数。
     ///
     /// # 契約
