@@ -6,7 +6,8 @@ use std::rc::Rc;
 use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
-use super::create::{BAD, Refused, failed};
+use super::create::failed;
+use sake_d3d11_core::describe::{Refused, Unmeasured};
 use sake_d3d11_core::dxbc::{Input, Stage, parse, signature};
 use sake_d3d11_core::formats::support;
 use sake::end::End;
@@ -100,7 +101,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
         return Err(unsupported(api, D3d11Case::ClassLinkage));
     }
     let Some(found) = program(ctx, api, (code, size), parse)?.filter(|found| found.stage == stage) else {
-        return failed(ctx, api, out.get(), BAD);
+        return failed(ctx, api, out.get(), Refused::Bad);
     };
     if found.model > (5, 0) {
         return Err(unsupported(api, D3d11Case::ShaderModel));
@@ -262,20 +263,20 @@ fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
         match source(input.system) {
             Source::Vertex => filled &= elements.iter().any(|element| element.means(&input.name, input.index)),
             Source::Counter => {}
-            Source::Position => return Err(BAD),
-            Source::Unmeasured => return Err(Refused::Unmeasured(D3d11Case::LayoutElements)),
+            Source::Position => return Err(Refused::Bad),
+            Source::Unmeasured => return Err(Refused::Unmeasured(Unmeasured::LayoutElements)),
         }
     }
     if !elements.iter().all(Element::sound) || !filled {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     for (at, element) in elements.iter().enumerate() {
         for other in elements.iter().take(at) {
             if !element.agrees(other) && element.class != other.class {
-                return Err(BAD);
+                return Err(Refused::Bad);
             }
             if !element.agrees(other) || element.means(&other.name, other.index) {
-                return Err(Refused::Unmeasured(D3d11Case::LayoutElements));
+                return Err(Refused::Unmeasured(Unmeasured::LayoutElements));
             }
         }
     }
@@ -374,7 +375,7 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
     const API: &str = "ID3D11Device::CreateInputLayout";
     let device = ctx.dll().device(API, this.0)?.0;
     let elements = read_elements(ctx, API, elements.get(), many.0)?;
-    let checked = program(ctx, API, (code, size), signature)?.ok_or(BAD).and_then(|inputs| matching(&inputs, &elements).map(|()| places(&inputs, &elements)));
+    let checked = program(ctx, API, (code, size), signature)?.ok_or(Refused::Bad).and_then(|inputs| matching(&inputs, &elements).map(|()| places(&inputs, &elements)));
     let places = match checked {
         Ok(places) => places,
         Err(refused) => return failed(ctx, API, out.get(), refused),

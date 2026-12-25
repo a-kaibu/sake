@@ -92,8 +92,16 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
     Suite { name, modules, named, beyond: none, count }
 }
 
+/// wicdecode の場合のうち照らすもの。外すのは TIFF・ICO・DDS の絵 (sake は読まず、呼び出しを止める) と、長さの足りない小さい塊の
+/// データが長い GIF (cuta-gif-1084〜1303)。後の記録の画素はファイルに無い値 (Windows の記憶に残っていた値) を含む。
+fn decoded_pictures(name: &str) -> bool {
+    let kinds = ["tiff", "ico", "dds", "cut-dds", "cut-ico", "cut-tiff", "cuta-tiff", "broken-short-tiff", "broken-tiff", "broken-big-tiff"];
+    let remains = name.strip_prefix("cuta-gif-").and_then(|cut| cut.parse::<u32>().ok()).is_some_and(|cut| (1084..=1303).contains(&cut));
+    !remains && !kinds.iter().any(|kind| name.starts_with(kind))
+}
+
 /// 照らすスイート。
-pub const SUITES: [Suite; 29] = [
+pub const SUITES: [Suite; 30] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 689),
     Suite { name: "xform", modules: &["gdi", "gdiline", "gdixform"], named: every, beyond: pens_through_a_mapping, count: 611 },
@@ -126,6 +134,7 @@ pub const SUITES: [Suite; 29] = [
     // 画素を確かめる。
     Suite { name: "wicscale", modules: &["gdi", "wicimage"], named: |name| !name.starts_with("bigread-whole-"), beyond: averages_wide_channels, count: 2833 },
     suite("wicpalette", &["gdi", "wicimage"], every, 38),
+    suite("wicdecode", &["gdi", "wicimage"], decoded_pictures, 976),
 ];
 
 /// `text` のケース。

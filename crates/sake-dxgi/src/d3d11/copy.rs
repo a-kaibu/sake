@@ -4,7 +4,8 @@
 //! 写し先か写し元の外へ出る箱は装置を外すので、ここでは止める。同じ資源の重なる範囲は、写す前の中身を写す。
 
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number};
-use super::resource::{Part, Resource, Usage};
+use super::resource::Resource;
+use sake_d3d11_core::resource::{Part, Usage};
 use super::store;
 use sake_d3d11_core::unit::{Block, Unit, family};
 use sake::end::End;
@@ -214,7 +215,7 @@ fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
     if found.usage != Usage::Default || found.samples != 1 {
         return Err(unsupported(api, D3d11Case::UpdateTarget));
     }
-    let boxed = found.bind & super::resource::BIND_CONSTANT != 0 && corners.get() != 0;
+    let boxed = found.bind & sake_d3d11_core::resource::BIND_CONSTANT != 0 && corners.get() != 0;
     let unit = found.unit;
     let Some(part) = found.part(sub.0).filter(|_| updates(flags)) else {
         return Ok(Reply::Return(0));
