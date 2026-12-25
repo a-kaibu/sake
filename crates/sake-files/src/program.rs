@@ -7,7 +7,7 @@ use crate::processes::Process;
 use crate::store::Store;
 use crate::shown::{Device, Kind, Shown};
 use crate::table::Target;
-use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, RIGHTS, SEARCH};
+use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
 /// `/proc/<番号>/cmdline` の権限 (誰でも読める)。
@@ -184,7 +184,7 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        self.tree.belong_to_system(planted.node)
+        self.tree.belong_to_system(planted.node, if path.starts_with(b"/proc") { Origin::Processes } else { Origin::Devices })
     }
 
     /// 名前の指す、実行できるファイル。
