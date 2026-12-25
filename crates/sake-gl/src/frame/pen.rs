@@ -25,7 +25,7 @@ pub enum Distance {
 /// 色の成分を整数にするときの丸め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
-    /// 四捨五入 (24 ビットの面だけは切り捨て)。一色の多角形。
+    /// 8 ビットの成分は切り捨て、少ない成分は全ての成分を書くとき 1/32 を足して切り捨て、他は四捨五入。一色の多角形と線。
     Nearest,
     /// 8 ビットの成分は切り捨て、少ない成分は四捨五入。画像と点。
     Image,
@@ -300,7 +300,7 @@ impl Storing {
     /// ビット数 `bits` の成分を切り捨てる前に足す値。
     ///
     /// # 契約
-    /// - 後: ディザの値、0、1/32、半分のどれか @test(colors_are_rounded_as_measured)
+    /// - 後: ディザの値、0、1/32、半分のどれか。8 ビットの成分に半分は足さない @test(colors_are_rounded_as_measured)
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
     fn added(&self, bits: u8) -> f32 {
@@ -309,11 +309,10 @@ impl Storing {
         }
         let thirty_second = 1.0 / 32.0;
         match (self.rounding, bits) {
-            (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image, 8) => 0.0,
+            (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image | Rounding::Nearest, 8) => 0.0,
             (Rounding::Span, 8) => thirty_second,
             // 全ての成分を書くときの、少ないビットの一色の画素。1 ビットの成分だけは半分を足す。
             (Rounding::Nearest | Rounding::Span, 2..8) if self.whole && !matches!(self.color, Color::Bits4) => thirty_second,
-            _ if matches!(self.color, Color::Bits24) => 0.0,
             _ => 0.5,
         }
     }
@@ -408,11 +407,11 @@ mod tests {
     #[test]
     fn colors_are_rounded_as_measured() {
         let stored = |rounding, color, whole| Storing { rounding, threshold: None, color, whole }.stored([0.5, 0.25, 0.75, 0.5], if color == Color::Bits16 { [5, 5, 5, 8] } else { [8, 8, 8, 0] });
-        assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [128, 64, 191, 0]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [127, 63, 191, 0]);
         assert_eq!(stored(Rounding::Nearest, Color::Bits24, true), [127, 63, 191, 0]);
         assert_eq!(stored(Rounding::Image, Color::Bits32, true), [127, 63, 191, 0]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 128]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 128]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 127]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 127]);
         assert_eq!(stored(Rounding::Image, Color::Bits16, true), [16, 8, 23, 127]);
         // 混ぜて、書かない成分とビットの演算を通す。
         let (mut frame, mut groups) = start(5);

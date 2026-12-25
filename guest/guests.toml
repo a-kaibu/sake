@@ -10039,3 +10039,8 @@ name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "glflat"
+about = "端数のある一色の GL の形が面に書く成分を確かめるゲスト (`guest/glflat.c`)。"
+golden = true
