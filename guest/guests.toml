@@ -9657,3 +9657,9 @@ name = "crtcoll"
 about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtnext"
+about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
+golden = true
+codepage = 1252
