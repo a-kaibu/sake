@@ -23,7 +23,7 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::ole32::shared::Dropped;
 use sake_vector::real::Real;

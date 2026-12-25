@@ -20,7 +20,8 @@ use sake_d3d11_core::formats::support;
 use crate::d3d11::store::contents;
 use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
-use crate::dxgi::object::{Id, Kind, let_go, make, put};
+use crate::dxgi::object::{Kind, exchange, make, put};
+use sake_d3d11_core::lives::{Id, Object};
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, UNSUPPORTED};
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
@@ -80,12 +81,8 @@ impl Dxgi {
     /// - 後: 見せる参照があれば真 @test(sake::guests d3d11swap::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn outstanding(&self, buffer: Id) -> Result<bool, End> {
-        let mut owned = self.object(buffer)?.visible();
-        for id in self.ids() {
-            let object = self.object(id)?;
-            owned |= object.visible() && matches!(&object.kind, Kind::Child(Child::View(view)) if view.resource == buffer);
-        }
-        Ok(owned)
+        let seen = |object: &Object<Kind>| object.visible() && matches!(&object.kind, Kind::Child(Child::View(view)) if view.resource == buffer);
+        Ok(self.object(buffer)?.visible() || self.find(seen).is_some())
     }
 }
 
@@ -133,8 +130,7 @@ pub(in crate::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count,
         Err(code) => return Ok(Reply::Return(code)),
     };
     unbind(ctx, old)?;
-    ctx.dll_mut().exchange(id, new)?;
-    let_go(ctx, old)?;
+    exchange(ctx, id, new)?;
     ctx.dll_mut().chain_mut(API, this.0)?.desc = desc;
     Ok(Reply::Return(S_OK))
 }
