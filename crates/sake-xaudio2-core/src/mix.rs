@@ -80,6 +80,15 @@ struct Reached {
     gains: Vec<f32>,
 }
 
+/// 経路の途中の声の送り方。
+#[derive(Clone, Copy)]
+enum Leg {
+    /// ソース声そのもの。番号があれば、その送りだけを通る。
+    Source(Option<usize>),
+    /// ソース声より先の声。
+    Further,
+}
+
 /// ソース声の標本の、送りの枝ごとの一組。
 struct Branch {
     /// この枝だけを通る送りの番号。`None` なら全ての送り。
@@ -156,7 +165,7 @@ impl Engine {
             if matches!(found.kind(), Kind::Master) {
                 return Ok(Some(Route { channels: found.channels(), gains: carried, filtered, moving }));
             }
-            let (sounding, changing) = self.spread(found, own, only.filter(|_| own), &carried, columns, moment, &mut waiting)?;
+            let (sounding, changing) = self.spread(found, if own { Leg::Source(only) } else { Leg::Further }, &carried, columns, moment, &mut waiting)?;
             filtered |= sounding;
             moving |= changing;
         }
@@ -164,16 +173,15 @@ impl Engine {
     }
 
     /// 声 `found` まで届いた音量 `carried` を、送り先へ足す。送りに音を変えるフィルタがあるかと、音量が変わりきっていないかを返す。
-    /// `own` はソース声そのもの。
-    #[expect(clippy::too_many_arguments, reason = "経路を広げる一歩に要る値は、どれも呼ぶ側だけが持つ")]
-    fn spread(&self, found: &Voice, own: bool, only: Option<usize>, carried: &[f32], columns: usize, moment: Moment, waiting: &mut Vec<Reached>) -> Result<(bool, bool), Fault> {
+    /// ソース声の送りのフィルタは数えない。
+    fn spread(&self, found: &Voice, leg: Leg, carried: &[f32], columns: usize, moment: Moment, waiting: &mut Vec<Reached>) -> Result<(bool, bool), Fault> {
         let (mut filtered, mut moving) = (false, false);
         for (at, send) in found.sends().iter().enumerate() {
-            if only.is_some_and(|only| only != at) {
+            if matches!(leg, Leg::Source(Some(only)) if only != at) {
                 continue;
             }
             let Some(target) = self.voice(send.to()) else { continue };
-            filtered |= !own && send.filter().sounds();
+            filtered |= matches!(leg, Leg::Further) && send.filter().sounds();
             let Some((gains, changing)) = send.blend.at(moment.part(target.rate())) else { return Err(Fault::DefaultMatrix) };
             moving |= changing;
             let stage = match target.kind() {
