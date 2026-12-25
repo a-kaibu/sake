@@ -295,6 +295,69 @@ static void trimmed_more(void) {
     }
 }
 
+typedef HRESULT(WINAPI *WIDTHFN)(void *self, DWORD width);
+typedef HRESULT(WINAPI *TRIMGETFN)(void *self, DWORD *trimming, void **sign);
+/* 置き直す契機: 寸法を読んだ後に性質を変えて、また読む。 */
+static void changed(void) {
+    Object object = object_of(15, 0x42200000u, 0x41800000u, 0x41400000u);
+    void *layout = words(0x447a0000u);
+    DWORD trimming[3] = {1, 0, 0};
+    set_object(layout, &object, 3, 2);
+    metrics_and_lines("changed first", layout);
+    metrics_and_lines("changed again", layout);
+    result("width", SLOT(layout, 28, WIDTHFN)(layout, 0x42c80000u));
+    metrics_and_lines("changed width", layout);
+    result("height", SLOT(layout, 29, WIDTHFN)(layout, 0x42c80000u));
+    metrics_and_lines("changed height", layout);
+    result("wrapping", SLOT(layout, 5, WRAPFN)(layout, 1));
+    metrics_and_lines("changed wrapping", layout);
+    result("under", SLOT(layout, 36, FLAGFN)(layout, 1, 0, 1));
+    metrics_and_lines("changed under", layout);
+    result("size", SLOT(layout, 35, RANGEDFN)(layout, 0x41a00000u, 0, 1));
+    metrics_and_lines("changed size", layout);
+    result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, NULL));
+    metrics_and_lines("changed trimming", layout);
+    release(layout);
+    add_field("references ", object.references);
+    flush();
+    layout = words(0x447a0000u);
+    set_object(layout, &object, 3, 2);
+    draw("drawn first", layout, 0, 0);
+    release(layout);
+}
+/* 形式に据えた印と、そこから作るレイアウト。 */
+static void from_format(void) {
+    Object sign = object_of(16, 0x41a00000u, 0x41800000u, 0x41400000u);
+    void *format = gothic(0x41800000u), *layout = NULL, *got = NULL;
+    DWORD trimming[3] = {1, 0, 0}, read[3] = {0, 0, 0};
+    result("trimming", SLOT(format, 9, TRIMFN)(format, trimming, &sign));
+    result("get", SLOT(format, 17, TRIMGETFN)(format, read, &got));
+    add_field("same ", got == &sign);
+    flush();
+    if (got) {
+        release(got);
+    }
+    result("again", SLOT(format, 9, TRIMFN)(format, trimming, &sign));
+    SLOT(factory, 18, LAYOUTFN)(factory, SPACE_WORDS, COUNT(SPACE_WORDS), format, 0x42800000u, 0x43480000u, &layout);
+    add_field("references ", sign.references);
+    flush();
+    release(format);
+    SLOT(layout, 5, WRAPFN)(layout, 1);
+    shown("from format", layout);
+    got = NULL;
+    result("get", SLOT(layout, 17, TRIMGETFN)(layout, read, &got));
+    add_field("same ", got == &sign);
+    flush();
+    if (got) {
+        release(got);
+    }
+    result("remove", SLOT(layout, 9, TRIMFN)(layout, trimming, NULL));
+    shown("unsigned", layout);
+    release(layout);
+    add_field("references ", sign.references);
+    flush();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwinline");
@@ -306,6 +369,8 @@ void entry(void) {
     between();
     styled_over();
     trimmed_more();
+    changed();
+    from_format();
     put("dwinline: done\r\n");
     ExitProcess(42);
 }
