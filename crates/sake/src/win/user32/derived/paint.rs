@@ -557,7 +557,7 @@ pub(in crate::win::user32) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, d
 /// 描いた画素をホストへ見せる。
 ///
 /// # 契約
-/// - 後: [`super::super::paint::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: [`crate::win::gdi32::windowed::WindowSurfaces::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 変える: ctx
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     super::super::needs::present(ctx, hwnd);

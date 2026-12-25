@@ -23,7 +23,7 @@ use crate::win::geom::Rect;
 use crate::win::{Env, state};
 
 mod canvas;
-pub(crate) mod refresh;
+pub mod refresh;
 mod shared;
 
 /// 面の 1 画素のバイト数。

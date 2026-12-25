@@ -10,6 +10,7 @@ pub(in crate::win::user32) mod switch;
 
 use crate::win::args::Index;
 use crate::win::cases::User32Case;
+use crate::win::gdi32::windowed::refresh::FREQUENCY;
 use crate::win::ctx::Ctx;
 use crate::run::Screen;
 use crate::win::user32::User;
@@ -60,8 +61,6 @@ const MODE_FIELDS: u32 = 0x007C_0080;
 const BARE_FIELDS: u32 = 0x0058_0000;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
-/// 一秒に画面を書き直す回数。
-pub const FREQUENCY: u32 = 64;
 /// 番号の順の設定の大きさ (ビット数ごとに同じ並び)。
 pub const SIZES: [(u32, u32); 13] = [
     (640, 480),

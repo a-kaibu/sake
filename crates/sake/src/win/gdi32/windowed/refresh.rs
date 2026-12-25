@@ -12,7 +12,7 @@ use crate::win::{Env, Windows};
 use crate::win::args::Hwnd;
 
 /// 画面の書き換えの周波数 (Hz)。
-pub(in crate::win) const FREQUENCY: u32 = 64;
+pub const FREQUENCY: u32 = 64;
 
 /// 画面を一度書き換える間 (ナノ秒)。
 const PERIOD: u64 = 15_625_000;

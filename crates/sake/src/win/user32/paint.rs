@@ -180,15 +180,6 @@ impl Dcs {
         self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
     }
 
-    /// 返していない DC のどれかがウィンドウ `hwnd` を指すか。
-    ///
-    /// # 契約
-    /// - 後: 指していれば真 @test(sake::guests classdc::the_default_host_matches_windows)
-    #[must_use]
-    pub fn aims_at(&self, hwnd: Hwnd) -> bool {
-        self.given.values().any(|dc| dc.hwnd == hwnd)
-    }
-
     /// DC を返す。
     fn release(&mut self, dc: Hgdi) {
         if let Some(window) = self.given.remove(&dc) {

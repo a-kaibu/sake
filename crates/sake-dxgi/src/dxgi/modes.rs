@@ -14,7 +14,8 @@ use sake::win::args::{ComObject, DxgiFormat, Flags};
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
-use sake::win::user32::display::{FREQUENCY, SIZES};
+use sake::win::gdi32::windowed::refresh::FREQUENCY;
+use sake::win::user32::display::SIZES;
 use sake::win::{Reply, state};
 
 /// 尋ね方の答え。
