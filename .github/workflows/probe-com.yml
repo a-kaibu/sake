@@ -1,0 +1,41 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: crtprop
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crtprop.exe
+          H4sIACm+LmsC/+1WfWwTZRh/rytdHe2uIRQJ4eMm1YjBcl/4sUBSF+j4Y0hx65YIMup2kc3S4vXKFkPI8NrI2+aMBgz8AQjB6ExMNIHMQWRpBQoNThgIhA8R
+          EaRQBCWIjmDP971rt7GNj/iHiYEnee597nl+z+f7tvfOfbUVEAAAI7iTXOD+1Iq4dNLOUrD9se6yTqKqu6xmSVOIWiYG3xB9S6kGXyAQlKjXBUoMB6imADVr
+          XjW1NNgoOB0AeGYDUEUYwZqvzk8rxDsLDMRIohQA04CCbHkuVIVlgw7BVFjBsn6fIuCKakBbPoCtP1SBHBQAM+7V3GIANqDFjHDjwYPTWoTn72F3SkKrhNac
+          MV+QaejwUYjFTrHRJ/kAWEjoCtwzKBmyRy6nDgMWNFNAD58T4RJOUfAHG/SecG9aPMsQXAV4RA8VeavrauUrNcosh3mfpmj+Q7Wvp1xgK6BdgFHjz25AL134
+          CE7JKR8ZkbL5po5oBkqVwzK/ttqjHo0mpFFxFAOtJcS+Vao6CYDl6dS7GA8242ckQUYuokPXhV+UlQRMRtKSnexIy70l0ogYWZm9lqpUQcyUJebJKQPzK9lR
+          Gk1LE+ReSnqc7Eq7kxeMbb3lSo31kOK3fkZWXc7+4J4RgiscRjL6MSp8i9njAjPVIgDCJZmWorxCmUNAKxZSbRb0DMVntqPS1eNMGpq9ykKHrbpWtX+NVPIe
+          C9J9U6tKDlvGjQqV95gRTIUveDEkMRgyOQ+x43h50HYdBHsKoByhgeKoyEufIplRyQ4TmtF4+S9KGkN2JdzJi8YZ5UpV8SFlRTFqqjd7xs0cRqD2H/P2c5rd
+          cEipMSB7T/ZnONqxraUrp6rqHR1HDfmOV6/Hjbq2Yjm2qQiV5A6f9KINtnnqUFEW1f65VqYNpmJjI6c0H4l24xoLsV40DJ6eHjQ20R05BfeHj2dNMIkdVvVq
+          HiMzxcgjriGVlwgtdWoV9qD0xCgvmtSX+fEMyDvVXci5l7hfTgNM9uVbRzxAvk49H84mTYUpLXpfPi8x3LxwsvDpbdah831yWPwmkz7fjAmZY8WRBMyR0Yl/
+          q2rzM6p9LbLh3xc8Dg/E/Y6xcckx+o6YPWD4U0rBEzvNyJb5Ez1gry5nB5/xNXfxdk25yhyu2IE/KvC3Ixl03Eor5KRRvmUOX9NCwd8zmwYHc98lmKAf8Djo
+          C5k6cjV6c0jI5KL6Ba9dqkRirWdLvzvYZ8QfJsAk5rR1WrFCcRHhG8xN+FPtfM8SDFGn438a1b4Z/46mY1d5j3HR7ujhlYu14R2DB/XCLB/eRpvihrdg95HL
+          8jkS9rQl61Yfbeum5VslZMdRsuMEWXGy0FC4sIED9+tleElO3pZzRMsOXO/ubx96aqGAtXCtKNzFbIOvQlS/PKtMv+NIA3Tzka6dGv77sh/pjyH+BfH1PCaH
+          VjPyGYV4HOKnENOIy8v+vQ8As1ubJI8YbBBCIfRWKUjVUuMcX6DRL2DrK4Kv0d2ky3VikyTkX+oFUQwEsba+6TleCvo0Kb+GJFEKIjWWw35dCTSlv08K+8Gb
+          ghgQ/BzrbPT7wdLQ8gZR0sT/Bdn0O6GdHkc/QU+jn6fraYEW6QP0afoCnaWv0yOYp5kKZi6zi/mO+Z45yZxlbjAGdhw7mZ3CzmW97ALWz77NvseuYzeyu9i9
+          7AH2NHuFzbFGroSbwDk5nivnXNxC7i3uHS7OfcB9wSW4NHeQu81Z+TH8eH4y7+UX8H5+JR/hY/z7/Cf8Gf48f5l/dDf7L+gfcQsc2AAOAAA=
+          B64
+          echo cyBhIDAKcyBhIC0wCnMgYSArMTd4eXoKcyBhICAgIAktNDIgCnMgYSAyMTQ3NDgzNjQ3CnMgYSAyMTQ3NDgzNjQ4CnMgYSAtMjE0NzQ4MzY0OApzIGEgLTIxNDc0ODM2NDkKcyBhIDQyOTQ5NjcyOTUKcyBhIDQyOTQ5NjcyOTYKcyBhIC00Mjk0OTY3Mjk1CnMgYSAtNDI5NDk2NzI5NgpzIGEgOTIyMzM3MjAzNjg1NDc3NTgwNwpzIGEgOTIyMzM3MjAzNjg1NDc3NTgwOApzIGEgLTkyMjMzNzIwMzY4NTQ3NzU4MDgKcyBhIC05MjIzMzcyMDM2ODU0Nzc1ODA5CnMgMTAgMHgxRgpzIDEwIDB4CnMgMCAweApzIDAgLTB4MTAKcyAwIDAxMApzIDAgMDgKcyAyIDEwMTIKcyAyNCBaejkKcyBhIApzIGEgLQpzIGEgKyA1CncgYSAwIDAKdyBhIGZmZmZmZmZmIGZmZmZmZmZmCncgMTAgZmZmZmZmZmYgZmZmZmZmZmYKdyAyIDAgODAwMDAwMDAKdyBhIDgwMDAwMDAwIDAKdyAyNCA3ZmZmZmZmZiBmZmZmZmZmZgp3IDggMSBmZmZmZmZmZgo= | base64 -d > stdin.txt
+          set +e
+          timeout 60 ./crtprop.exe < stdin.txt > crtprop.txt
+          echo "exit=$?"
+          sha256sum crtprop.txt
+          echo BEGIN-crtprop
+          gzip -9c crtprop.txt | base64 -w 4000
+          echo END-crtprop
