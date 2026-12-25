@@ -2,8 +2,8 @@
 
 use core::cmp::Ordering;
 
-pub use sake_float::{Floats, Raised, Single, Wide};
-use super::vector::{over_length, reciprocal_length, refined};
+use sake_float::{Floats, Raised, Single, Wide};
+use crate::vector::{over_length, reciprocal_length, refined};
 
 /// 0.5。
 const HALF: u32 = 0x3F00_0000;
@@ -16,7 +16,7 @@ const LUMINANCE: [u32; 3] = [0x3E59_999A, 0x3F37_2474, 0x3D93_A92A];
 /// - 後: 法線と、点を通る距離の平面。法線の長さは 1 にしない @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn from_point_normal(point: [Single; 3], normal: [Single; 3]) -> [Single; 4] {
+pub fn from_point_normal(point: [Single; 3], normal: [Single; 3]) -> [Single; 4] {
     let ([px, py, pz], [nx, ny, nz]) = (point.map(Single::wide), normal);
     let distance = (-((px * nx + py * ny) + pz * nz)).single();
     [nx, ny, nz, distance].map(Single::copied)
@@ -28,7 +28,7 @@ pub(super) fn from_point_normal(point: [Single; 3], normal: [Single; 3]) -> [Sin
 /// - 後: 三点を通る、法線の長さが 1 の平面 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn from_points([ax, ay, az]: [Single; 3], [bx, by, bz]: [Single; 3], [cx, cy, cz]: [Single; 3]) -> [Single; 4] {
+pub fn from_points([ax, ay, az]: [Single; 3], [bx, by, bz]: [Single; 3], [cx, cy, cz]: [Single; 3]) -> [Single; 4] {
     let (ux, uy, uz) = (ax - bx, ay - by, az - bz);
     let (vx, vy, vz) = (ax - cx, ay - cy, az - cz);
     let normal = [vz * uy - uz * vy, vx * uz - ux * vz, vy * ux - uy * vx];
@@ -44,7 +44,7 @@ pub(super) fn from_points([ax, ay, az]: [Single; 3], [bx, by, bz]: [Single; 3], 
 /// - 後: 法線の長さが 1 の平面。法線が短すぎるか NaN なら 0 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn normalize(floats: Floats, [a, b, c, d]: [Single; 4]) -> [Single; 4] {
+pub fn normalize(floats: Floats, [a, b, c, d]: [Single; 4]) -> [Single; 4] {
     over_length(floats, [a, b, c, d], [a, b, c])
 }
 
@@ -55,7 +55,8 @@ pub(super) fn normalize(floats: Floats, [a, b, c, d]: [Single; 4]) -> [Single; 4
 /// - 後: 値のそれぞれに 0 を足す計算が起こす旗 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (旗だけを使う)
-pub(super) fn left_lanes(lanes: [Single; 4]) -> Raised {
+#[must_use]
+pub fn left_lanes(lanes: [Single; 4]) -> Raised {
     Raised::of(&lanes.map(|lane| lane + lane.like(0)))
 }
 
@@ -66,7 +67,7 @@ pub(super) fn left_lanes(lanes: [Single; 4]) -> Raised {
 /// - 後: 直線の上で平面に乗る点 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn intersect_line([a, b, c, d]: [Single; 4], from: [Single; 3], to: [Single; 3]) -> Result<[Single; 3], Raised> {
+pub fn intersect_line([a, b, c, d]: [Single; 4], from: [Single; 3], to: [Single; 3]) -> Result<[Single; 3], Raised> {
     let along = |[x, y, z]: [Single; 3]| (a * x + c * z) + (b * y + b.like(0));
     let (start, end) = (along(from), along(to));
     let slope = -(start - end);
@@ -101,7 +102,7 @@ fn faded([red, green, blue, alpha]: [Single; 4], from: Wide, rate: Single) -> [S
 /// - 後: 明るさだけの灰色からの差を `saturation` 倍にした色 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn saturate([red, green, blue, alpha]: [Single; 4], saturation: Single) -> [Single; 4] {
+pub fn saturate([red, green, blue, alpha]: [Single; 4], saturation: Single) -> [Single; 4] {
     let [wr, wg, wb] = LUMINANCE.map(|bits| red.like(bits).wide());
     let grey = ((red.wide() * wr + green.wide() * wg) + blue.wide() * wb).stored();
     faded([red, green, blue, alpha], grey, saturation)
@@ -113,7 +114,10 @@ pub(super) fn saturate([red, green, blue, alpha]: [Single; 4], saturation: Singl
 /// - 後: 50% の灰色からの差を `contrast` 倍にした色 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn contrast([red, green, blue, alpha]: [Single; 4], contrast: Single) -> [Single; 4] {
+pub fn contrast([red, green, blue, alpha]: [Single; 4], contrast: Single) -> [Single; 4] {
     let half = red.like(HALF).wide();
     faded([red, green, blue, alpha], half, contrast)
 }
+
+#[cfg(test)]
+mod tests;

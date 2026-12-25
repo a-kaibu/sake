@@ -32,9 +32,10 @@ use crate::d3dx9::{D3dx9, needs};
 
 pub use sake_float::{Floats, Raised, Single};
 pub use sake::win::float::thread;
-use super::matrix::{self, Matrix};
-use super::vector::{self, Route};
-use super::target::{Target, laid_apart};
+use sake_d3dx9_core::matrix::{self, Matrix};
+use sake_d3dx9_core::vector::{self, Route};
+use super::target::Target;
+use sake_d3dx9_core::layout::laid_apart;
 
 /// 実装している計算の関数。
 pub static APIS: [Api; 59] = [
