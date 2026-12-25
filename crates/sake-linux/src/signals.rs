@@ -701,3 +701,6 @@ impl Signals {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
