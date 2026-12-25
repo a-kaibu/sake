@@ -166,6 +166,24 @@ void entry(void) {
     ERRS("null.modworld", ModifyWorldTransform(dc, NULL, 2));
     ERRS("null.combine", CombineTransform(NULL, NULL, NULL));
     ERRS("count.zero", LPtoDP(dc, &pt, 0));
+    ERRS("null.setvext", SetViewportExtEx(NULL, 5, 5, NULL));
+    ERRS("null.getvext", GetViewportExtEx(NULL, &sz));
+    ERRS("null.scalevext", ScaleViewportExtEx(NULL, 1, 1, 1, 1, NULL));
+    ERRS("null.getworld.dc", GetWorldTransform(NULL, NULL));
+    ERRS("null.modworld.dc", ModifyWorldTransform(NULL, NULL, 1));
+    ERRS("null.modworld.mode", ModifyWorldTransform(dc, NULL, 4));
+    ERRS("null.getwext.out", GetWindowExtEx(dc, NULL));
+
+    /* MM_ANISOTROPIC の 0 の伸幅を、前の伸幅を受け取る SIZE の有り無しで比べる */
+    SetMapMode(dc, 8);
+    SetWindowExtEx(dc, 8, 4, NULL);
+    ERRS("zero.null", SetWindowExtEx(dc, 0, 5, NULL));
+    sz.cx = -1; sz.cy = -1;
+    ERRS("zero.out", SetWindowExtEx(dc, 0, 5, &sz));
+    line2("zero.out.old", (DWORD)sz.cx, (DWORD)sz.cy);
+    ERRS("zero.viewport", SetViewportExtEx(dc, 5, 0, NULL));
+    GetWindowExtEx(dc, &sz);
+    line2("zero.kept", (DWORD)sz.cx, (DWORD)sz.cy);
 
     DeleteDC(dc);
     put("gdixform: end\r\n");

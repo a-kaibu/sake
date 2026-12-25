@@ -64,15 +64,16 @@ impl Mode {
         }
     }
 
-    /// 固定のモードの、画面の一インチに当たる論理の長さ。伸幅を自由に決められるモードなら `None`。
+    /// 切り替えたときに伸幅を画面の大きさから決めるモードの、画面の一インチに当たる論理の長さ。MM_ISOTROPIC は MM_LOMETRIC の
+    /// 伸幅から始まる。伸幅を変えないモードと MM_TEXT なら `None`。
     const fn per_inch(self) -> Option<i64> {
         match self {
-            Mode::LoMetric => Some(254),
+            Mode::LoMetric | Mode::Isotropic => Some(254),
             Mode::HiMetric => Some(2540),
             Mode::LoEnglish => Some(100),
             Mode::HiEnglish => Some(1000),
             Mode::Twips => Some(1440),
-            Mode::Text | Mode::Isotropic | Mode::Anisotropic => None,
+            Mode::Text | Mode::Anisotropic => None,
         }
     }
 
@@ -237,7 +238,7 @@ impl Mapping {
     /// 単位にした長さで、装置の y は上向き (GDI.MAP.METRIC)。
     ///
     /// # 契約
-    /// - 後: MM_TEXT は伸幅 1、固定のモードは画面の大きさ、他は伸幅を保つ @test(fixed_modes_measure_the_screen)
+    /// - 後: MM_TEXT は伸幅 1、固定のモードと MM_ISOTROPIC は画面の大きさ、MM_ANISOTROPIC は伸幅を保つ @test(fixed_modes_measure_the_screen)
     pub fn set_mode(&mut self, mode: Mode, screen: (i32, i32)) -> Mode {
         self.warm = false;
         self.unsettled = true;

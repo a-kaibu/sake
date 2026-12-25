@@ -115,10 +115,25 @@ pub(super) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
     if ctx.view().is_wide() { Bits::Wide } else { Bits::Narrow }
 }
 
-/// DC `dc` の写像を変えて、`change` の値を返す。NULL の DC なら ERROR_INVALID_PARAMETER で `None`。
-fn changed<T>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, change: impl FnOnce(&mut Mapping) -> T) -> Result<Option<T>, End> {
+/// NULL の DC を渡したときの最後のエラー (guest/gdixform.golden)。
+#[derive(Clone, Copy)]
+enum NullDc {
+    /// ERROR_INVALID_PARAMETER (モードの切り替えと点の変換)。
+    Parameter,
+    /// ERROR_INVALID_HANDLE (伸幅・原点・世界の変換を置く API)。
+    Handle,
+    /// 変えない (値を読む API)。
+    Kept,
+}
+
+/// DC `dc` の写像を変えて、`change` の値を返す。NULL の DC なら `null` の最後のエラーにして `None`。
+fn changed<T>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, null: NullDc, change: impl FnOnce(&mut Mapping) -> T) -> Result<Option<T>, End> {
     if dc.0 == 0 {
-        ctx.set_last_error(WinError::INVALID_PARAMETER)?;
+        match null {
+            NullDc::Parameter => ctx.set_last_error(WinError::INVALID_PARAMETER)?,
+            NullDc::Handle => ctx.set_last_error(WinError::INVALID_HANDLE)?,
+            NullDc::Kept => {}
+        }
         return Ok(None);
     }
     dc_ref_of(ctx.dll(), api, dc.0)?;
@@ -161,7 +176,7 @@ fn matrix_bytes(matrix: Matrix) -> [u8; XFORM_LEN] {
 /// 前のモードを返す。範囲の外の番号は 0 (最後のエラーは変えない)。
 fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     let size = super::needs::screen(ctx).size();
-    let before = changed(ctx, "SetMapMode", dc, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, size).number()))?;
+    let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, size).number()))?;
     Ok(Reply::Return(before.unwrap_or(0)))
 }
 
@@ -179,7 +194,7 @@ fn set_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> R
         GM_ADVANCED => Graphics::Advanced,
         _ => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
-    let before = changed(ctx, "SetGraphicsMode", dc, |map| map.set_graphics(graphics))?;
+    let before = changed(ctx, "SetGraphicsMode", dc, NullDc::Parameter, |map| map.set_graphics(graphics))?;
     Ok(Reply::Return(before.map_or(0, graphics_number)))
 }
 
@@ -198,12 +213,14 @@ fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply,
     Ok(Reply::Return(graphics_number(dc_ref_of(ctx.dll(), "GetGraphicsMode", dc.0)?.map.graphics())))
 }
 
-/// 伸幅を置き、前の伸幅を SIZE に書く。
+/// 伸幅を置き、前の伸幅を SIZE に書く。MM_ANISOTROPIC の 0 の伸幅は伸幅を変えず、前の伸幅を受け取る SIZE が無ければ
+/// FALSE (guest/gdixform.golden)。
 fn set_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    let Some(set) = changed(ctx, api, dc, |map| map.set_extent(side, (x.0, y.0)))? else {
+    let Some((set, mode)) = changed(ctx, api, dc, NullDc::Handle, |map| (map.set_extent(side, (x.0, y.0)), map.mode()))? else {
         return Ok(Reply::Return(FALSE));
     };
     let (answer, before) = match set {
+        Ok(before) if mode == Mode::Anisotropic && (x.0 == 0 || y.0 == 0) && old.get() == 0 => (FALSE, before),
         Ok(before) => (TRUE, before),
         Err(before) => (FALSE, before),
     };
@@ -221,9 +238,12 @@ fn set_viewport_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Va)
 
 /// 読んだ伸幅を SIZE に書いて TRUE。
 fn get_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, size): (Hdc, Va)) -> Result<Reply, End> {
-    let Some(extent) = changed(ctx, api, dc, |map| map.extent(side))? else {
+    let Some(extent) = changed(ctx, api, dc, NullDc::Kept, |map| map.extent(side))? else {
         return Ok(Reply::Return(FALSE));
     };
+    if size.get() == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
     told(ctx, api, size, &origin_bytes(extent))?;
     Ok(Reply::Return(TRUE))
 }
@@ -238,7 +258,7 @@ fn get_viewport_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va)) -> Result<Re
 
 /// 伸幅を掛ける。失敗したビューポートは前の伸幅を書き、ウィンドウは何も書かない。
 fn scale_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, factors, old): (Hdc, [i32; 4], Va)) -> Result<Reply, End> {
-    let Some((scaled, unchanged)) = changed(ctx, api, dc, |map| (map.scale_extent(side, factors), map.extent(side)))? else {
+    let Some((scaled, unchanged)) = changed(ctx, api, dc, NullDc::Handle, |map| (map.scale_extent(side, factors), map.extent(side)))? else {
         return Ok(Reply::Return(FALSE));
     };
     match scaled {
@@ -265,7 +285,7 @@ fn scale_viewport_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x_num, x_den, y_num, y
 
 /// 原点を置くか動かし、前の原点を POINT に書いて TRUE。
 fn move_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, change: fn(&mut Mapping, Side, (i32, i32)) -> (i32, i32), side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    let Some(before) = changed(ctx, api, dc, |map| change(map, side, (x.0, y.0)))? else {
+    let Some(before) = changed(ctx, api, dc, NullDc::Handle, |map| change(map, side, (x.0, y.0)))? else {
         return Ok(Reply::Return(FALSE));
     };
     told_pair(ctx, api, old, before)?;
@@ -309,18 +329,21 @@ fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va)) -> Result<Repl
 
 fn set_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "SetWorldTransform";
-    if dc.0 == 0 || at.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    if at.get() == 0 {
+        return Ok(Reply::Return(FALSE));
     }
     let matrix = read_matrix(ctx, API, at)?;
-    let set = changed(ctx, API, dc, |map| map.set_world(matrix))?;
+    let set = changed(ctx, API, dc, NullDc::Handle, |map| map.set_world(matrix))?;
     Ok(Reply::Return(if set == Some(true) { TRUE } else { FALSE }))
 }
 
 fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetWorldTransform";
     if dc.0 == 0 || at.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+        return Ok(Reply::Return(FALSE));
     }
     let world = dc_ref_of(ctx.dll(), API, dc.0)?.map.world();
     told(ctx, API, at, &matrix_bytes(world))?;
@@ -330,24 +353,27 @@ fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at): (Hdc, Va)) -> Resul
 /// MWT_IDENTITY は行列を読まない。
 fn modify_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at, mode): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "ModifyWorldTransform";
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
     let how = match mode.0 {
         1 => Modify::Reset,
         2 => Modify::Before,
         3 => Modify::After,
         _ => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
-    if dc.0 == 0 || how != Modify::Reset && at.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if how != Modify::Reset && at.get() == 0 {
+        return Ok(Reply::Return(FALSE));
     }
     let matrix = if how == Modify::Reset { sake_raster::gdi::map::IDENTITY } else { read_matrix(ctx, API, at)? };
-    let set = changed(ctx, API, dc, |map| map.modify_world(matrix, how))?;
+    let set = changed(ctx, API, dc, NullDc::Handle, |map| map.modify_world(matrix, how))?;
     Ok(Reply::Return(if set == Some(true) { TRUE } else { FALSE }))
 }
 
 fn combine_transform(ctx: &mut Ctx<'_, '_, Gdi>, (out, first, then): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CombineTransform";
     if out.get() == 0 || first.get() == 0 || then.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+        return Ok(Reply::Return(FALSE));
     }
     let (first, then) = (read_matrix(ctx, API, first)?, read_matrix(ctx, API, then)?);
     told(ctx, API, out, &matrix_bytes(combine(first, then)))?;
@@ -373,7 +399,7 @@ fn convert(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (points, count): (Va, 
 fn lp_to_dp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "LPtoDP";
     let bits = bits(ctx);
-    let Some(map) = changed(ctx, API, dc, |map| {
+    let Some(map) = changed(ctx, API, dc, NullDc::Parameter, |map| {
         map.settle();
         *map
     })?
@@ -381,14 +407,14 @@ fn lp_to_dp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) 
         return Ok(Reply::Return(FALSE));
     };
     let converted = convert(ctx, API, (points, count), |point| Some(map.to_device(point, bits)))?;
-    changed(ctx, API, dc, Mapping::warm)?;
+    changed(ctx, API, dc, NullDc::Parameter, Mapping::warm)?;
     Ok(Reply::Return(if converted { TRUE } else { FALSE }))
 }
 
 /// 写像が戻せなければ、点を変えず FALSE。
 fn dp_to_lp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "DPtoLP";
-    let Some(map) = changed(ctx, API, dc, |map| {
+    let Some(map) = changed(ctx, API, dc, NullDc::Parameter, |map| {
         map.settle();
         *map
     })?
