@@ -1,12 +1,4 @@
 //! 参照実行器: 命令を一つずつ、明示的なメモリアクセス ([`Bus`]) を通して実行する。
-//!
-//! # 契約
-//!
-//! - 一つの命令は、完了するか、状態を何も変えないかのどちらかである。fault や例外を返したとき、CPU の状態と
-//!   メモリは命令の前のままである。
-//! - 一つの命令がメモリへ書くのは一度だけで、他の全ての読み出しと計算の後である。レジスタは、書き込みが
-//!   成功した後に変える。
-//! - 実行量の単位は命令一つ。翻訳の区切りや最適化で変わらない。
 
 use crate::decode::decode;
 use crate::fp::{Control, Status};
@@ -167,7 +159,6 @@ pub const fn completed(exit: Exit) -> u64 {
 /// - 後: `CTR_EL0`・`DCZID_EL0`・`CNTFRQ_EL0` の値 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 ///
 /// 篩型で絞らない: レジスタごとの定数
-#[flux_rs::spec(fn(SystemRegister) -> Option<u64>)]
 #[must_use]
 pub const fn fixed(reg: SystemRegister) -> Option<u64> {
     match reg {
@@ -179,12 +170,6 @@ pub const fn fixed(reg: SystemRegister) -> Option<u64> {
 }
 
 /// システムの命令。捨てるべきコードの行があれば、その番地を返す。
-///
-/// # 契約
-/// - 拒む: 番地に触れられなければ `Fault`、時計を読む命令なら `Counter`
-/// - 後: 命令の状態の変化 (PC は変えない)。IC IVAU なら行の番地
-/// - 変える: cpu, bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
 #[flux_rs::spec(fn(&mut Cpu, &mut B, System) -> Result<Option<Addr64>, Exit>)]
 fn system<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: System) -> Result<Option<Addr64>, Exit> {
     match inst {
@@ -238,7 +223,7 @@ const fn seen(at: Addr64) -> Addr64 {
     Addr64::new(untagged(at.get()))
 }
 
-/// 札を除いた番地 `at` から `out` へ読む。命令がデータを読むのは全てここを通る (sake-lint の owners)。
+/// 札を除いた番地 `at` から `out` へ読む。命令がデータを読むのは全てここを通る。
 ///
 /// # 契約
 /// - 拒む: 読めなければ `Fault`
@@ -252,7 +237,7 @@ fn load_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, out: &mut [u8]) -> Result<
     bus.load(seen(at), out)
 }
 
-/// 札を除いた番地 `at` へ `data` を書く。命令がデータを書くのは全てここを通る (sake-lint の owners)。
+/// 札を除いた番地 `at` へ `data` を書く。命令がデータを書くのは全てここを通る。
 ///
 /// # 契約
 /// - 拒む: 書けなければ `Fault`
@@ -267,25 +252,11 @@ fn store_data<B: Bus<Addr64>>(bus: &mut B, at: Addr64, data: &[u8]) -> Result<()
 }
 
 /// 番地 `at` を含む行の先頭。
-///
-/// # 契約
-/// - 後: `at` 以下で最大の [`LINE`] の倍数
-///
-/// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(u64) -> u64)]
 const fn line(at: u64) -> u64 {
     at & !(LINE - 1)
 }
 
 /// 番地 `at` を読めることを確かめる (キャッシュの操作は、読めない番地で失敗する)。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Fault`
-/// - 後: 読めた (値は捨てる)
-/// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
-///
-/// 篩型で絞らない: 番地は全てのビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut B, u64) -> Result<(), Exit>)]
 fn touch<B: Bus<Addr64>>(bus: &mut B, at: u64) -> Result<(), Exit> {
     load_data(bus, Addr64::new(at), &mut [0]).map_err(Exit::Fault)

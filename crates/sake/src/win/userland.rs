@@ -19,22 +19,22 @@ use crate::pe::Symbol;
 use super::api::Dll;
 use super::calls::return_words_64;
 use super::env::abi::{self, Guest};
-use super::winmm::timer::{tick_count_millis, time_millis};
+use super::ticks::{tick_count_millis, time_millis};
 use super::{Env, Windows, state};
 
 /// ゲストの中で動く関数を持つ DLL。
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
 /// スレッド環境の User32Reserved の三つ目の語: 今の時刻の GetTickCount の値 (guest/crt/kernelbase.c の
-/// TEB_TICK_COUNT と同じ位置、lint teb-offsets)。
+/// TEB_TICK_COUNT と同じ位置)。
 const TEB_TICK_COUNT: u32 = 0xB4;
 
 /// スレッド環境の User32Reserved の四つ目の語: 今の時刻の timeGetTime の値 (guest/crt/kernelbase.c の
-/// TEB_TIME_MILLIS と同じ位置、lint teb-offsets)。
+/// TEB_TIME_MILLIS と同じ位置)。
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 41] = [
+pub const IN_GUEST: [(Dll, &str); 72] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -43,6 +43,7 @@ pub(super) const IN_GUEST: [(Dll, &str); 41] = [
     (Dll::Kernel32, "GetCurrentThreadId"),
     (Dll::Kernel32, "GetCurrentProcessId"),
     (Dll::Kernel32, "IsDebuggerPresent"),
+    (Dll::Kernel32, "DebugBreak"),
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
     (Dll::Kernel32, "GetTickCount"),
@@ -76,14 +77,43 @@ pub(super) const IN_GUEST: [(Dll, &str); 41] = [
     (Dll::Kernel32, "GetOverlappedResultEx"),
     (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
+    (Dll::Kernel32, "SubmitThreadpoolWork"),
+    (Dll::Kernel32, "WaitForThreadpoolWorkCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolWork"),
+    (Dll::Kernel32, "TrySubmitThreadpoolCallback"),
+    (Dll::Kernel32, "SetThreadpoolTimerEx"),
+    (Dll::Kernel32, "SetThreadpoolTimer"),
+    (Dll::Kernel32, "IsThreadpoolTimerSet"),
+    (Dll::Kernel32, "WaitForThreadpoolTimerCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolTimer"),
+    (Dll::Kernel32, "SetThreadpoolWaitEx"),
+    (Dll::Kernel32, "SetThreadpoolWait"),
+    (Dll::Kernel32, "WaitForThreadpoolWaitCallbacks"),
+    (Dll::Kernel32, "CloseThreadpoolWait"),
+    (Dll::Kernel32, "CloseThreadpool"),
+    (Dll::Kernel32, "SetThreadpoolThreadMaximum"),
+    (Dll::Kernel32, "SetThreadpoolThreadMinimum"),
+    (Dll::Kernel32, "CloseThreadpoolCleanupGroupMembers"),
+    (Dll::Kernel32, "CloseThreadpoolCleanupGroup"),
+    (Dll::Kernel32, "CallbackMayRunLong"),
+    (Dll::Kernel32, "DisassociateCurrentThreadFromCallback"),
+    (Dll::Kernel32, "SetEventWhenCallbackReturns"),
+    (Dll::Kernel32, "ReleaseMutexWhenCallbackReturns"),
+    (Dll::Kernel32, "ReleaseSemaphoreWhenCallbackReturns"),
+    (Dll::Kernel32, "LeaveCriticalSectionWhenCallbackReturns"),
+    (Dll::Kernel32, "FreeLibraryWhenCallbackReturns"),
+    (Dll::Kernel32, "CreateThreadpoolWork"),
+    (Dll::Kernel32, "CreateThreadpoolTimer"),
+    (Dll::Kernel32, "CreateThreadpoolWait"),
+    (Dll::Kernel32, "CreateThreadpool"),
+    (Dll::Kernel32, "CreateThreadpoolCleanupGroup"),
 ];
 
 /// モジュール `module` の `symbol` が kernelbase.dll の関数か。
 ///
 /// # 契約
-/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
-#[flux_rs::sig(fn(&str, &Symbol) -> bool)]
-fn in_guest(module: &str, symbol: &Symbol) -> bool {
+/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase)
+pub(super) fn in_guest(module: &str, symbol: &Symbol) -> bool {
     match symbol {
         Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),
         Symbol::Ordinal(_) => false,
@@ -138,18 +168,16 @@ impl Windows {
 mod tests {
     use super::{IN_GUEST, USERLAND, in_guest};
     use crate::pe::Symbol;
-    use crate::win::api::find;
 
-    /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
-    /// 食い違わない)。
+    /// ゲストの中で動くどの関数も kernelbase.dll が export する (互換層の表に無いことは、葉の DLL の表も持つ
+    /// sake-windows の shelf の試験が確かめる)。
     #[test]
-    fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
+    fn every_userland_function_is_exported_by_kernelbase() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
         let image = crate::pe::parse_dll::<u32>(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
             assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));
-            assert!(find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }
 }

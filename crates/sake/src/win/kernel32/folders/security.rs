@@ -36,7 +36,6 @@ pub(in crate::win::kernel32) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, 
 /// - 後: 属性の番地 + 4 (2^32 で回る) @kani(directory_security_fields)
 ///
 /// 篩型で絞らない: 番地はどの値でも (足すだけ)
-#[flux_rs::sig(fn(u32) -> Option<u32>)]
 pub(super) const fn descriptor_field(security: u32) -> Option<u32> {
     match security {
         0 => None,
@@ -50,7 +49,6 @@ pub(super) const fn descriptor_field(security: u32) -> Option<u32> {
 /// - 後: 4 バイトが全て 0 のときだけ真 @kani(directory_security_fields)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::sig(fn([u8; 4]) -> bool)]
 pub(super) const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
     u32::from_le_bytes(descriptor) == 0
 }

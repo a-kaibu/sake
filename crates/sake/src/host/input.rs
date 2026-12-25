@@ -2,98 +2,129 @@
 //! キーの状態にする。ホストの座標とキーはここで Windows の形 (画面の座標、仮想キー、走査コード)
 //! に揃える。出来事は記録と再生の対象である (同じ出来事の列からは同じ実行になる)。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::Instant;
 
 /// 仮想キーの番号 (VK_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct Vk(pub u8);
 
 /// 走査コード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Scan {
     /// 下の 8 ビット。
+    #[save(1)]
     pub code: u8,
     /// 拡張キー (0xE0 の前置き) か。
+    #[save(2)]
     pub extended: bool,
 }
 
 /// マウスのボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Button {
     /// 左。
+    #[save(1)]
     Left,
     /// 右。
+    #[save(2)]
     Right,
     /// 中。
+    #[save(3)]
     Middle,
 }
 
 /// IME の出来事。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Ime {
     /// 変換を始めた。
+    #[save(1)]
     Start,
     /// 変換中の文字列が変わった。
+    #[save(2)]
     Compose {
         /// 変換中の文字列。
+        #[save(1)]
         text: String,
     },
     /// 文字列を確定した。
+    #[save(3)]
     Commit {
         /// 確定した文字列。
+        #[save(1)]
         text: String,
     },
     /// 変換を終えた。
+    #[save(4)]
     End,
 }
 
 /// 入力の機器の出来事一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum InputEvent {
     /// ポインタが画面の座標 (`x`, `y`) へ動いた。
+    #[save(1)]
     Move {
         /// 横。
+        #[save(1)]
         x: i32,
         /// 縦。
+        #[save(2)]
         y: i32,
     },
     /// ボタンを押した・離した。位置はその時のポインタの位置。
+    #[save(2)]
     Button {
         /// ボタン。
+        #[save(1)]
         button: Button,
         /// 押したか。
+        #[save(2)]
         down: bool,
     },
     /// ホイールを回した (120 が一段、正が奥)。
+    #[save(3)]
     Wheel {
         /// 量。
+        #[save(1)]
         delta: i16,
     },
     /// キーを押した・離した。
+    #[save(4)]
     Key {
         /// 仮想キー。
+        #[save(1)]
         vk: Vk,
         /// 走査コード。
+        #[save(2)]
         scan: Scan,
         /// 押したか。
+        #[save(3)]
         down: bool,
     },
     /// 文字を一つ送った (仮想キー VK_PACKET、UTF-16 の単位)。
+    #[save(5)]
     Text {
         /// UTF-16 の単位。
+        #[save(1)]
         unit: u16,
         /// 押したか。
+        #[save(2)]
         down: bool,
     },
     /// ホストのウィンドウがフォーカスを得た・失った (他のアプリへ移った)。
+    #[save(6)]
     Focus {
         /// 得たか。
+        #[save(1)]
         focused: bool,
     },
     /// IME。
-    Ime(Ime),
+    #[save(7)]
+    Ime(#[save(1)] Ime),
 }
 
 /// 届く時刻の順に並べた、まだ届けていない入力。偽のホストと台本の両方が [`Input`] をこれで答える。
@@ -158,7 +189,6 @@ impl Pending {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.0.len()
     }

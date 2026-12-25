@@ -18,7 +18,10 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod shell;
 
+use sake_save::Save;
+use crate::win::args::{Bool32, Flags};
 use kome::{IoId, ObjectId, ProcessId};
 
 use crate::end::End;
@@ -33,6 +36,7 @@ use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use crate::win::kernel32::names::{NamePage, name_page};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::{Pending, Reply, Whole, state};
 
@@ -43,54 +47,58 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildProcess {
     /// kome のプロセス。
+    #[save(1)]
     pub process: ProcessId,
     /// プロセスの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    #[save(2)]
     pub exit: ObjectId,
 }
 
 /// 作った子のプロセスの最初のスレッドのハンドルが指すもの。スレッド ID はプロセス ID から決まる ([`crate::win::main_thread_id`])
 /// ので持たない (ハンドルの表の枠に収める)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildThread {
     /// スレッドの属する kome のプロセス。
+    #[save(1)]
     pub process: ProcessId,
     /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    #[save(2)]
     pub exit: ObjectId,
 }
 
 /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Launch {
     /// 子に見せる実行ファイルのパス (`C:\` から)。
+    #[save(1)]
     pub(in crate::win) exe_path: String,
     /// 子のコマンド行 (既定の ANSI コードページから UTF-16 にしたもの)。
+    #[save(2)]
     pub(in crate::win) command: Vec<u16>,
     /// 起こし終えたときの答え方。
+    #[save(3)]
     pub(in crate::win) answer: Answer,
     /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
+    #[save(4)]
     pub(in crate::win) elevated: bool,
 }
 
 /// 子を起こし終えたときの、親への答え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Answer {
     /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
-    Process(Va),
+    #[save(1)]
+    Process(#[save(1)] Va),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    Shell(Va),
+    #[save(2)]
+    Shell(#[save(1)] Va),
 }
 
 impl Answer {
     /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
-    ///
-    /// # 契約
-    /// - 後: [`Answer::Process`] は `CreateProcessA`、[`Answer::Shell`] は `ShellExecuteExA`
-    ///
-    /// 篩型で絞らない: どの答え方でも (名前を返すだけ)
-    #[flux_rs::spec(fn(Answer) -> &str)]
     pub(in crate::win) const fn api(self) -> &'static str {
         match self {
             Self::Process(_) => "CreateProcessA",
@@ -119,7 +127,7 @@ pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
         Ok(Started::Reading(io, file)) => {
             let Some(command) = command else {
-                return Err(unsupported(api, crate::win::cases::Shell32Case::UnmeasuredFile));
+                return Err(unsupported(api, Kernel32Case::UnmeasuredExecuteFile));
             };
             // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
             let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
@@ -140,36 +148,17 @@ const MAX_COMMAND: usize = 32_767;
 const EXE: &[u8] = b".exe";
 
 /// 測った引数の形か: アプリケーションの名前もセキュリティの属性も継承も旗も環境もディレクトリも無い。
-///
-/// # 契約
-/// - 後: 七つの引数がどれも 0 なら真
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32, u32, u32, u32) -> bool)]
 pub(in crate::win) const fn measured_arguments(application: u32, process_security: u32, thread_security: u32, inherit: u32, flags: u32, environment: u32, directory: u32) -> bool {
     application == 0 && process_security == 0 && thread_security == 0 && inherit == 0 && flags == 0 && environment == 0 && directory == 0
 }
 
 /// 空白かタブか。
-///
-/// # 契約
-/// - 後: 空白 (0x20) かタブ (0x09) なら真
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
 const fn blank(byte: u8) -> bool {
     byte == b' ' || byte == b'\t'
 }
 
 /// コマンド行 `command` から試す実行ファイルの名前の長さ (先頭からのバイト数) の並び。引用符で始まれば一つ (引用符の中)、
 /// 他は空白かタブの前までを短い順に、最後に先頭の語の全体。
-///
-/// # 契約
-/// - 後: `"` で始まれば `[(1, 次の "  の位置か終わり)]`。他は先頭からの空白とタブの位置を短い順に、最後に終わり
-///   (空白とタブの並びの途中は一度だけ)。どの名前も空でない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<(usize, usize)>)]
 pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
     if command.first() == Some(&b'"') {
         return quoted_end(command).map_or_else(Vec::new, |end| vec![(1, end)]);
@@ -190,7 +179,6 @@ pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
 /// - 後: 1 より大きい終わりで、1 から終わりの前までに `"` が無く、終わりは `"` の位置かコマンド行の長さ @kani(child_quoted_end)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<usize>)]
 pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
     let end = command.iter().skip(1).position(|&byte| byte == b'"').map_or(command.len(), |at| at.saturating_add(1));
     (end > 1).then_some(end)
@@ -203,7 +191,6 @@ pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
 /// - 後: `0 < end <= len`、`end - 1` のバイトが空白でもタブでもなく、`end` が終わりか空白かタブの位置なら真 @kani(child_name_ends_at)
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外は偽)
-#[flux_rs::spec(fn(&[u8], usize) -> bool)]
 pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
     let Some(&last) = command.get(end.wrapping_sub(1)) else {
         return false;
@@ -212,12 +199,6 @@ pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
 }
 
 /// 実行ファイルの名前 `name` の最後の部分に拡張子が無ければ `.exe` を足す。
-///
-/// # 契約
-/// - 後: 最後の区切り (`\`・`/`) の後に `.` が無ければ `.exe` を足した名前、あればそのまま
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
     let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map_or(0, |at| at.saturating_add(1));
     let mut out = name.to_vec();
@@ -228,14 +209,6 @@ pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
 }
 
 /// 名前 `name` を探すディレクトリ (区切りかドライブのある名前は現在のディレクトリだけ)。
-///
-/// # 契約
-/// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
-/// - 後: 区切りかドライブがあれば現在のディレクトリだけ。他は親の実行ファイルのディレクトリ・現在のディレクトリ・
-///   `C:\Windows\system32`・`C:\Windows\System`・`C:\Windows`・`PATH` の空でない各ディレクトリ
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &[u8]) -> Result<Vec<HostPath>, End>)]
 fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>, End> {
     if name.iter().any(|&byte| byte == b'\\' || byte == b'/' || byte == b':') {
         return Ok(vec![ctx.dll().current_dir.clone()]);
@@ -247,20 +220,20 @@ fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>
 ///
 /// # 契約
 /// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
-/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\system32`・`C:\Windows\System`・`C:\Windows`・
+/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・
 ///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
 pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
     let current = ctx.dll().current_dir.clone();
-    let code_page = ctx.core().code_page;
+    let page = NamePage::ansi(ctx.core().code_page);
     let root = HostPath::new(Vec::new());
     let refused = |error: PathError| match error {
         PathError::Guest(_) => unsupported(api, Kernel32Case::UnreadableSearchDirectory),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let exe = resolve(&ctx.dll().process_text.exe_ansi, code_page, &root).map_err(refused)?;
+    let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &root).map_err(refused)?;
     let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
     let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
-    let mut dirs = vec![exe_dir, current, windows(&["Windows", "system32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
+    let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
     if let Some(path) = ctx.dll().environment.value(b"PATH") {
         for dir in path.split(|&byte| byte == b';') {
             if dir.is_empty() {
@@ -270,7 +243,7 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
             if !text.ends_with(b"\\") {
                 text.push(b'\\');
             }
-            dirs.push(resolve(&text, code_page, &root).map_err(refused)?);
+            dirs.push(resolve(&text, page, &root).map_err(refused)?);
         }
     }
     Ok(dirs)
@@ -289,22 +262,22 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_process_a(
     ctx: &mut Ctx<'_, '_, Kernel32>,
-    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32),
+    (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CreateProcessA";
-    if !measured_arguments(application, process_security, thread_security, inherit, flags, environment, directory) {
+    if !measured_arguments(application.get(), process_security.get(), thread_security.get(), inherit.0, flags.0, environment.get(), directory.get()) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
     }
-    if command == 0 {
+    if command.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullName));
     }
     let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
-    let line = abi::read_name(ctx.process(), ctx.env(), Va::new(command), MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
+    let line = abi::read_name(ctx.process(), ctx.env(), command, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
     let mut fields = [0u8; 68];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(startup), &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
+    abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
     let (cb, rest) = fields.split_at(4);
     if cb != STARTUP_INFO_SIZE.to_le_bytes() || rest.iter().any(|&byte| byte != 0) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredStartupInfo));
@@ -314,12 +287,12 @@ fn create_process_a(
     for (start, end) in exe_names(&line) {
         let name = with_extension(line.get(start..end).unwrap_or_default());
         for dir in search_dirs(ctx, &name)? {
-            let path = match resolve(&name, code_page, &dir) {
+            let path = match resolve(&name, name_page(ctx), &dir) {
                 Ok(path) => path,
                 Err(PathError::Guest(_)) => continue,
                 Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
             };
-            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(Va::new(information)), false)? {
+            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), false)? {
                 return Ok(reply);
             }
         }
@@ -338,13 +311,13 @@ fn create_process_a(
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (道筋にして渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u8], Option<&[u8]>, Va, bool) -> Result<Option<Reply>, End>)]
-pub(in crate::win) fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
+pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Option<&[u8]>, info: Va, elevated: bool) -> Result<Option<Reply>, End> {
     const API: &str = "ShellExecuteExA";
     let code_page = ctx.core().code_page;
     let current = ctx.dll().current_dir.clone();
-    let path = match resolve(file, code_page, &current) {
+    let path = match resolve(file, NamePage::ansi(code_page), &current) {
         Ok(path) => path,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, crate::win::cases::Shell32Case::UnmeasuredFile)),
+        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::UnmeasuredExecuteFile)),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
     };
     let units = match command {
@@ -373,39 +346,24 @@ pub(in crate::win) fn write_information(process: ProcessId, env: &mut crate::win
 }
 
 /// 読み込み中の実行ファイルの、覚えた起動の内容を外す。
-///
-/// # 契約
-/// - 拒む: 覚えていない要求なら内部の不変条件の違反
-/// - 後: 要求 `io` の起動の内容 (覚えから外す)
-/// - 変える: kernel32
-/// - 失敗: 何も変えない
 pub(in crate::win) fn take_launch(kernel32: &mut Kernel32, io: IoId) -> Result<Launch, End> {
     kernel32.launches.remove(&io).ok_or(state("覚えていない実行ファイルの読み込み"))
 }
 
 /// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。
-///
-/// # 契約
-/// - 拒む: 疑似ハンドルと `OpenProcess` で開いた自分のプロセス (測っていない)、レジストリのキーなら `Unsupported`
-/// - 後: 子のプロセスは動いていれば STILL_ACTIVE、終わっていれば終了コードを書いて TRUE で最後のエラーを変えない
-///   (guest/childproc.golden の exit.before・exit.after)。書けなければ access violation。プロセスでないハンドルと無いハンドルは
-///   ERROR_INVALID_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
+fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeProcess";
-    if handle == CURRENT_PROCESS {
+    if handle.0 == CURRENT_PROCESS {
         return Err(unsupported(API, Kernel32Case::OwnProcessExitCode));
     }
-    let child = match ctx.core().handles.get(Handle(handle)) {
+    let child = match ctx.core().handles.get(handle) {
         Some(Object::ChildProcess(child)) => child,
         Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(
-            Object::ConsoleInput
+            Object::Null
+            | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)
@@ -423,7 +381,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
         | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let code = reported_exit_code(ctx.process_exit_code(child.process)?);
-    super::thread::write_exit_code(ctx, code_out, code)
+    super::thread::write_exit_code(ctx, code_out.get(), code)
 }
 
 /// GetExitCodeProcess・GetExitCodeThread が書く終了コード: 終えていればその終了コード、動いていれば STILL_ACTIVE (0x103。
@@ -433,7 +391,6 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
 /// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
 ///
 /// 篩型で絞らない: 終了コードはどの値でも (そのまま返す)
-#[flux_rs::spec(fn(Option<u32>) -> u32)]
 pub(in crate::win) const fn reported_exit_code(code: Option<u32>) -> u32 {
     match code {
         Some(code) => code,

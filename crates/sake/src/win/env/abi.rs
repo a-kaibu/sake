@@ -9,6 +9,7 @@
 //!
 //! ゲストの構造体は [`Layout`] で一度だけ配置を書き、[`read_value`] で読む。
 
+use zerocopy::{FromBytes, IntoBytes};
 use crate::win::cases::Case;
 use sake_cpu::exec::MemFault;
 
@@ -24,7 +25,7 @@ use crate::text::Wide;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
-pub(crate) enum GuestError {
+pub enum GuestError {
     /// ゲストの番地に触れられなかった (ページが無い・権限が無い)。
     Fault(MemFault),
     /// 実行を止める失敗 (kome の失敗など)。
@@ -38,34 +39,14 @@ impl From<End> for GuestError {
 }
 
 /// ゲストのメモリを読み書きした結果を、呼び出し元の扱い方に合わせて分ける。
-pub(crate) trait Guest<T> {
+pub trait Guest<T> {
     /// 触れられなければ、呼び出したスレッドのアクセス違反の例外の答え (`Err` の返事)。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読み書きできれば値、触れられなければ `at` の access violation の答え
-    /// - 失敗: 何も変えない
     fn or_raise(self, at: At) -> Result<Result<T, Reply>, End>;
     /// 触れられなければ `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読み書きできれば値、触れられなければ `None`
-    /// - 失敗: 何も変えない
     fn or_none(self) -> Result<Option<T>, End>;
     /// 触れられなければ、触れられなかった番地と触れ方。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読み書きできれば値、触れられなければその `MemFault`
-    /// - 失敗: 何も変えない
     fn or_fault(self) -> Result<Result<T, MemFault>, End>;
     /// 触れられなければ、`api` の扱わない使い方 `case` として止める。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ `api` の `case` の `Unsupported`、止める失敗は `End`
-    /// - 後: 読み書きできた値
-    /// - 失敗: 何も変えない
     fn or_unsupported(self, api: &'static str, case: impl Into<Case>) -> Result<T, End>;
 }
 
@@ -93,57 +74,35 @@ impl<T> Guest<T> for Result<T, GuestError> {
 }
 
 /// ゲストのメモリに置く値の配置 (小さい端の順のバイト列)。読むためのバイトはスタックに置き、ヒープから取らない。
-pub(crate) trait Layout: Sized {
+pub trait Layout: Sized {
     /// 値のバイトを `fill` で埋めて読む。
-    ///
-    /// # 契約
-    /// - 拒む: `fill` の失敗
-    /// - 後: `fill` が埋めた値の大きさのバイトを小さい端の順に読んだ値
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<Self, GuestError>)]
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError>;
 }
 
-impl Layout for u32 {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<u32, GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<u32, GuestError> {
-        let mut bytes = [0u8; 4];
-        fill(&mut bytes)?;
-        Ok(Self::from_le_bytes(bytes))
-    }
-}
+// ゲストは小さい端。ホストの値のバイトをそのまま読み書きするので、大きい端のホストでは作らない。
+const _: () = assert!(cfg!(target_endian = "little"));
 
-impl<const N: usize> Layout for [u32; N] {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<[u32; _], GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[u32; N], GuestError> {
-        let mut words = [[0u8; 4]; N];
-        fill(words.as_flattened_mut())?;
-        Ok(words.map(u32::from_le_bytes))
-    }
-}
+/// バイト列との対応を zerocopy が型から決める値。
+pub(crate) trait Plain: FromBytes + IntoBytes {}
 
-impl<const N: usize> Layout for [u8; N] {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<[u8; _], GuestError>)]
-    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<[u8; N], GuestError> {
-        let mut bytes = [0u8; N];
-        fill(&mut bytes)?;
-        Ok(bytes)
+macro_rules! plain {
+    ($($t:ty),*) => { $(impl Plain for $t {})* };
+}
+plain!(u8, u16, u32, u64, i8, i16, i32, i64, f32, f64);
+impl<T: Plain, const N: usize> Plain for [T; N] where [T; N]: FromBytes + IntoBytes {}
+
+/// 整数・浮動小数とその配列は、zerocopy がバイト列との対応を型から決める。
+impl<T: Plain> Layout for T {
+    fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<T, GuestError> {
+        let mut value = T::new_zeroed();
+        fill(value.as_mut_bytes())?;
+        Ok(value)
     }
 }
 
 impl Layout for crate::win::geom::Rect<i32> {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
-    #[flux_rs::spec(fn<F>(F) -> Result<crate::win::geom::Rect<i32>, GuestError>)]
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError> {
         let mut bytes = [0u8; 16];
         fill(&mut bytes)?;
@@ -152,72 +111,40 @@ impl Layout for crate::win::geom::Rect<i32> {
 }
 
 /// `addr` にある `T` を読む。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` からの値の大きさのバイトを読んだ値
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(crate) fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr: Va) -> Result<T, GuestError> {
+pub fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr: Va) -> Result<T, GuestError> {
     T::read_with(|bytes| read_into(process, env, addr, bytes))
 }
 
 /// `addr` から `out` の長さだけ読む。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` からのバイトで `out` を埋めた
-/// - 変える: env, out
-/// - 失敗: 変えうる env, out — 読むために `Env::mem` で書き換えられる形で借りる。途中まで埋めた `out`。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &mut [u8]) -> Result<(), GuestError>)]
-pub(crate) fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
+pub fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.read(addr, out))?.map_err(GuestError::Fault)
 }
 
+/// 置き場を取る前に、読めることを確かめる長さ。長さはゲストが決めるので、確かめずに取ると、読めない長さの分だけホストのメモリを使う。
+const UNCHECKED: usize = 1 << 16;
+
 /// `addr` から `len` バイトを読む。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` からの `len` バイト
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Vec<u8>, GuestError>)]
-pub(crate) fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Vec<u8>, GuestError> {
+pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Vec<u8>, GuestError> {
+    if len > UNCHECKED {
+        probe(process, env, addr, len, sake_cpu::exec::Access::Read)?;
+    }
     let mut bytes = vec![0u8; len];
     read_into(process, env, addr, &mut bytes)?;
     Ok(bytes)
 }
 
 /// `addr` へ `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` から `bytes` を書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub(crate) fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
+pub fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.write(addr, bytes))?.map_err(GuestError::Fault)
 }
 
 
 /// `addr` へ 32 ビットの値 `value` を小さい端の順に書く。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` からの 4 バイトに `value` を書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, u32) -> Result<(), GuestError>)]
-pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
+pub fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
     write_bytes(process, env, addr, &value.to_le_bytes())
 }
 
@@ -246,16 +173,8 @@ pub(crate) fn modify_u32<F: Fn(u32) -> u32>(process: ProcessId, env: &mut Env<'_
 }
 
 /// `addr` から 0 で終わるバイト列を、終わりの 0 を含めずに最大 `limit` バイトまで読む。
-///
-/// # 契約
-/// - 拒む: 終わりまでに触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: 終わりの 0 を含めないバイト列。`limit` バイトまでに 0 が無ければ `None`
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Vec<u8>>, GuestError>)]
-pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
+pub fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
     env.mem(process, |mem| mem.read_c_string(addr, limit))?.map_err(GuestError::Fault)
 }
 
@@ -269,33 +188,17 @@ pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, lim
 ///
 /// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Wide>, GuestError>)]
-pub(crate) fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
+pub fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
     Ok(env.mem(process, |mem| mem.read_wide_string(addr, limit))?.map_err(GuestError::Fault)?.map(Wide::new))
 }
 
 /// `addr` から `len` バイトへ `access` で触れられるかを確かめる。内容は読まない。
-///
-/// # 契約
-/// - 拒む: 範囲のどこかに触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: 範囲の全てへ `access` できる
-/// - 変える: env
-/// - 失敗: 変えうる env — 確かめるために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize, sake_cpu::exec::Access) -> Result<(), GuestError>)]
-pub(crate) fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize, access: sake_cpu::exec::Access) -> Result<(), GuestError> {
+pub fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize, access: sake_cpu::exec::Access) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.probe(addr, len, access))?.map_err(GuestError::Fault)
 }
 
 /// `pieces` の番地へ、それぞれのバイトを前から順に書く。
-///
-/// # 契約
-/// - 拒む: どれかに触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: 全ての番地へ書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 前の部分を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, &[(u32, &[u8])]) -> Result<(), GuestError>)]
 pub(crate) fn write_pieces(process: ProcessId, env: &mut Env<'_>, pieces: &[(u32, &[u8])]) -> Result<(), GuestError> {
     pieces.iter().try_for_each(|(at, bytes)| write_bytes(process, env, Va::new(*at), bytes))
@@ -303,89 +206,43 @@ pub(crate) fn write_pieces(process: ProcessId, env: &mut Env<'_>, pieces: &[(u32
 
 /// 一度借りたゲストのメモリで続けて読み書きする所 ([`batch`])。一バイトずつ読んでは書くような、
 /// 呼ぶたびに借り直すと重い手順に使う。
-pub(crate) struct Batch<'a, 'm> {
+pub struct Batch<'a, 'm> {
     /// 借りたメモリ。
     mem: &'a mut Memory<'m>,
 }
 
 impl Batch<'_, '_> {
     /// `addr` から `out` の長さだけ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ、その fault
-    /// - 後: `addr` からのバイトで `out` を埋めた
-    /// - 変える: self.mem, out
-    /// - 失敗: 変えうる self.mem, out — 理由を覚える
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &mut [u8]) -> Result<(), MemFault>)]
-    pub(crate) fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
+    pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
         self.mem.read(addr, out)
     }
 
     /// `addr` へ `bytes` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ、その fault
-    /// - 後: `addr` から `bytes` を書いた
-    /// - 変える: self.mem
-    /// - 失敗: 変えうる self.mem — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<(), MemFault>)]
-    pub(crate) fn write(&mut self, addr: Va, bytes: &[u8]) -> Result<(), MemFault> {
+    pub fn write(&mut self, addr: Va, bytes: &[u8]) -> Result<(), MemFault> {
         self.mem.write(addr, bytes)
     }
 
     /// `addr` の 32 ビットの値。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ、その fault
-    /// - 後: `addr` からの 4 バイトを小さい端の順に読んだ値
-    /// - 変える: self.mem
-    /// - 失敗: 変えうる self.mem — 理由を覚える
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<u32, MemFault>)]
-    pub(crate) fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
+    pub fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
         self.mem.read_u32(addr)
     }
 
     /// `addr` へ 32 ビットの値 `value` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられなければ、その fault
-    /// - 後: `addr` からの 4 バイトに `value` を書いた
-    /// - 変える: self.mem
-    /// - 失敗: 変えうる self.mem — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, u32) -> Result<(), MemFault>)]
-    pub(crate) fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
+    pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.mem.write_u32(addr, value)
     }
 }
 
 /// ゲストのメモリを一度借りて、`steps` で続けて読み書きする。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `steps` の結果
-/// - 変える: env
-/// - 失敗: 変えうる env — `steps` が書いた所は残る
-pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
+pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
     env.mem(process, |mem| steps(&mut Batch { mem }))
 }
 
 /// `addr` へ `text` と終わりの 0 を書く。
-///
-/// # 契約
-/// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` から `text` を書き、その次に 0 を書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
 pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
     let end = addr.wrapping_add(u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))?);
@@ -394,15 +251,7 @@ pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, te
 
 /// 名前の引数: `addr` から 0 で終わる名前を、終わりの 0 を含めずに読む。`max` バイトより長い名前は
 /// 測っていないので `too_long` (API の扱わない使い方) で止める。
-///
-/// # 契約
-/// - 拒む: 終わりまでに触れられなければ `Fault`。`max` バイトより長ければ `too_long`、kome の失敗なら `End`
-/// - 後: 名前のバイト (終わりの 0 を含めない、長さ `max` まで)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize, End) -> Result<Vec<u8>, GuestError>)]
-pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, addr: Va, max: usize, too_long: End) -> Result<Vec<u8>, GuestError> {
+pub fn read_name(process: ProcessId, env: &mut Env<'_>, addr: Va, max: usize, too_long: End) -> Result<Vec<u8>, GuestError> {
     read_c_string(process, env, addr, max.saturating_add(1))?.ok_or(GuestError::End(too_long))
 }

@@ -1,4 +1,4 @@
-# checks/arm64-oracle/encodings.py が Arm の AARCHMRS (2026-12_rel、BSD 3-Clause) から作った。手で直さない。
+# checks/arm64-oracle が Arm の AARCHMRS (2026-12_rel、BSD 3-Clause) から作った。手で直さない。
 # Copyright (c) 2010-2026 Arm Limited or its affiliates. All rights reserved.
 # Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 # Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.

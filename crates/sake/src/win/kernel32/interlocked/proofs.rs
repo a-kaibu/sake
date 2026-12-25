@@ -3,6 +3,7 @@
 
 use super::{Change, empty_slist_header};
 
+/// 範囲: InitializeSListHead の空の頭は次の項目・深さ・数が 0。
 #[kani::proof]
 #[kani::unwind(1)]
 fn slist_empty_header() {

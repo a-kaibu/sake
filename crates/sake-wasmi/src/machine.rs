@@ -4,6 +4,7 @@
 
 use core::cell::{Cell, RefCell};
 use core::fmt;
+use sake_num::Clamped;
 use std::rc::Rc;
 
 use sake_guestmem::PageOf;
@@ -79,12 +80,6 @@ enum Copied {
 }
 
 /// `bus` の速い経路の表 (領域が `region_at` から始まる、写せるものだけ) と、その全てを写した後の覚え。
-///
-/// # 契約
-/// - 後: `bus` の表が項目の数と領域の先頭の合うものならそれと、その今の内容の覚え。違えば `None` と、何も載っていない表の覚え
-///
-/// 篩型で絞らない: 領域の始まりはどの値でも (比べるだけ)
-#[flux_rs::spec(fn<A, P, B>(&B, u32) -> (Option<Fast>, Copied))]
 fn shown<A, P, B: Backing<A, P>>(bus: &B, region_at: u32) -> (Option<Fast<'_>>, Copied) {
     let ours = bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS && fast.region == region_at);
     let copied = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
@@ -119,13 +114,6 @@ pub struct WasmiRegion {
 
 impl WasmiRegion {
     /// 始まりが `base` で長さが `whole` の領域の `at` から `len` バイトの、`env.guest` の中の範囲。
-    ///
-    /// # 契約
-    /// - 拒む: `at` から `len` バイトが領域か `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
-    /// - 後: `env.guest` の中の `base + at` から `len` バイトの範囲
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Shared, u32, u64, u64, usize) -> Option<core::ops::Range<usize>>)]
     fn span(shared: &Shared, base: u32, whole: u64, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
         if at.checked_add(u64::try_from(len).ok()?)? > whole {
             return None;
@@ -203,19 +191,12 @@ impl Region for WasmiRegion {
 impl BlockRegion for WasmiRegion {
     ///
     /// 篩型で絞らない: 欄を返すだけ (始まりはどの値でもよい)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
         self.base
     }
 }
 
-/// # 契約
-/// - 拒む: 長さが負なら wasmi の誤り
-/// - 後: 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (中断の誤りに載せるだけ)
-#[flux_rs::spec(fn(bool, A, i32) -> Result<i32, Error>)]
+/// 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める。
 pub(crate) fn suspend<A: fmt::Debug + Send + Sync + 'static>(load: bool, addr: A, len: i32) -> Result<i32, Error> {
     let len = u32::try_from(len).map_err(|_| Error::new("負の長さ"))?;
     Err(Error::host(Access { load, addr, len }))
@@ -247,14 +228,6 @@ struct Parts {
 
 /// 新しい Store と、内容が `guest_bytes` (`env.guest` の先頭から) の `env.guest` と、import を全て
 /// 定義した linker。
-///
-/// # 契約
-/// - 拒む: wasmi が記憶・表・つなぎの module・import を作れない、または `guest_bytes` の頁の数が u32 に収まらなければ失敗
-/// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `setup.region_at` バイト)、空のつなぎの表、全ての import を定義した linker
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (記憶の初めの内容)
-#[flux_rs::spec(fn(&[u8], Setup) -> Result<Parts, Failure>)]
 fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
     let engine = wasmi::Engine::default();
     let mut store = Store::new(&engine, ());
@@ -333,13 +306,7 @@ enum Turn<A> {
     Asked(Access<A>, TypedResumableCallHostTrap<i32>),
 }
 
-/// # 契約
-/// - 拒む: 燃料切れか、メモリの import の中断でないなら `State`
-/// - 後: 呼び出しの進み
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 理由の番号はどの値でも
-#[flux_rs::spec(fn<A>(TypedResumableCall<i32>) -> Result<Turn<A>, Failure>)]
+/// 呼び出しの進み。
 fn turn<A: Copy + fmt::Debug + Send + Sync + 'static>(call: TypedResumableCall<i32>) -> Result<Turn<A>, Failure> {
     match call {
         TypedResumableCall::Finished(number) => Ok(Turn::Done(number)),
@@ -411,12 +378,6 @@ impl Machine {
     }
 
     /// まとめた module を読み込む ([`sake_wasm::dispatch::Loader::instantiate`])。
-    ///
-    /// # 契約
-    /// - 拒む: wasmi が module を読み込めなければ失敗
-    /// - 後: `batch` の関数の順のブロック
-    /// - 変える: self.held, self.linker, self.live, self.shared
-    /// - 失敗: 変えうる self.linker, self.shared — Store を借りるだけで、読み込めなかった module は数えない
     pub(crate) fn instantiate(&mut self, batch: &Batch) -> Result<Vec<Block>, Failure> {
         // wasmi の Module::new が検証する (前に別の検証器で検証し直さない)。
         let module = Module::new(&self.engine, batch.bytes())?;
@@ -429,10 +390,6 @@ impl Machine {
     }
 
     /// 返された module を一つ数え、残りが無ければ作り直す。
-    ///
-    /// # 契約
-    /// - 後: 返されていない module が無くなれば作り直す。作り直せなければ、持ったまま次に返されるのを待つ (held はそのまま数える)
-    /// - 変える: self
     pub(crate) fn release(&mut self) {
         self.live = self.live.saturating_sub(1);
         if self.live == 0 && self.held > 0 {
@@ -441,11 +398,7 @@ impl Machine {
         }
     }
 
-    /// # 契約
-    /// - 後: 作り直してから読み込んだ module の Wasm のバイト数
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (表の数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
+    /// 作り直してから読み込んだ module の Wasm のバイト数。
     pub(crate) const fn held(&self) -> usize {
         self.held
     }
@@ -459,14 +412,6 @@ impl Machine {
     }
 
     /// ブロック `module` をつなぎの表の欄 `slot` に置き、欄の印を `tag` (先頭の番地のバイト列) にする。
-    ///
-    /// # 契約
-    /// - 拒む: 状態の記憶か表に書けなければ失敗
-    /// - 後: 欄 `slot` に `module` の関数を置き、その印を `tag` にし、置いた欄を覚える
-    /// - 変える: self.linked, self.links, self.shared
-    /// - 失敗: 変えうる self.links, self.shared — 欄の印だけを書いたかもしれない。印と関数が揃わない欄へは移らない
-    ///
-    /// 篩型で絞らない: 印はどのバイト列でも (表へ載せるだけ)
     #[flux_rs::spec(fn(&mut Self, Slot, &[u8], Block) -> Result<(), Failure>)]
     pub(crate) fn link(&mut self, slot: Slot, tag: &[u8], module: Block) -> Result<(), Failure> {
         let slot = slot.index();
@@ -481,10 +426,6 @@ impl Machine {
 
     /// つなぎの表を空にする。空にできなかったら (欄の番号か関数の型が表に合わない)、以後の呼び出しは全て失敗にする
     /// (つないだままのブロックへ移らせない)。
-    ///
-    /// # 契約
-    /// - 後: つなぎの表が空か、以後の呼び出しが全て失敗する
-    /// - 変える: self.broken, self.linked, self.links, self.shared
     pub(crate) fn unlink(&mut self) {
         if self.clear().is_err() {
             self.broken = true;
@@ -492,12 +433,6 @@ impl Machine {
     }
 
     /// つなぎの表の置いた欄を全て空にする。
-    ///
-    /// # 契約
-    /// - 拒む: Store を借りられない、またはつなぎの表の欄を空にできなければ失敗
-    /// - 後: つなぎの表の置いた欄を全て空にし、置いた欄の並びを空にする
-    /// - 変える: self.linked, self.links, self.shared
-    /// - 失敗: 変えうる self.linked, self.links — 並びは先に空にするので、空にしきれなかった欄が表に残りうる。上は以後の呼び出しを全て失敗にする (`broken`)
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         for slot in self.linked.drain(..) {
@@ -509,15 +444,6 @@ impl Machine {
     /// ブロック `block` を実行量 `budget` で呼び、返るまで、中断したアクセスにゲストのメモリで答える。書き込みは、状態の記憶が
     /// 指す走っているブロック (入口のブロック `code` か、`chain` につないだブロック) に照らす。見張った頁を書いたら、その場で
     /// つなぎを全て外す。
-    ///
-    /// # 契約
-    /// - 前: `block` はこの土台が読み込んで返されていないもの。状態の記憶は書いてある @caller
-    /// - 拒む: つなぎを外せなかった後、受け渡しの領域を越える長さ、状態の記憶を読み書きできない、走っているブロックが分からない、表を写せない、つなぎを外せない、または wasmi が失敗すれば失敗
-    /// - 後: 返った理由の番号と、最後に失敗したアクセスと、つなぎを外したか
-    /// - 変える: bus, self.copied, self.linked, self.links, self.shared
-    /// - 失敗: 変えうる bus, self.copied, self.linked, self.links, self.shared — 失敗の前に実行した分。上は実行器ごと誤りとして扱う
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも
     #[flux_rs::spec(fn<A, P, B>(&mut Self, Block, u64, &mut B, Running<A, P>, &Chain<A, P>) -> Result<Outcome<A>, Failure>)]
     pub(crate) fn run<A: Placed, P: PageOf<A>, B: Backing<A, P>>(&mut self, block: Block, budget: u64, bus: &mut B, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Outcome<A>, Failure> {
         if self.broken {
@@ -545,57 +471,24 @@ impl Machine {
     }
 
     /// 書き込みを行ったブロックの命令。
-    ///
-    /// # 契約
-    /// - 拒む: 状態の記憶を読めないか、その先頭のブロックをつないでいなければ失敗
-    /// - 後: 状態の記憶が指すブロックの命令 (入口のブロックなら `code`)
-    /// - 失敗: 何も変えない
     fn writing<A: Placed, P: PageOf<A>>(&self, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Running<A, P>, Failure> {
         let running = A::running(self)?;
         if running == code.span.start { Ok(code) } else { chain.running(running).ok_or(Failure::State) }
     }
 
     /// `block` を実行量 `budget` で呼び始める。
-    ///
-    /// # 契約
-    /// - 前: `block` はこの土台が読み込んで返されていないもの @caller
-    /// - 拒む: wasmi が失敗すれば失敗
-    /// - 後: 返ったか、最初のメモリの import で中断したところ
-    /// - 変える: self.shared
-    /// - 失敗: 変えうる self.shared — 失敗の前に実行した分
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (i64 に収まらなければ最大にする)
-    #[flux_rs::spec(fn<A>(&Self, Block, u64) -> Result<Turn<A>, Failure>)]
     fn begin<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, block: Block, budget: u64) -> Result<Turn<A>, Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
-        turn(block.0.call_resumable(&mut shared.store, i64::try_from(budget).unwrap_or(i64::MAX))?)
+        turn(block.0.call_resumable(&mut shared.store, i64::clamped(budget))?)
     }
 
     /// 中断した呼び出しに `status` を答えて続ける。
-    ///
-    /// # 契約
-    /// - 前: `trap` は、この土台の呼び出しが中断したもの @caller
-    /// - 拒む: wasmi が失敗すれば失敗
-    /// - 後: 返ったか、次のメモリの import で中断したところ
-    /// - 変える: self.shared
-    /// - 失敗: 変えうる self.shared — 失敗の前に実行した分
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<A>(&Self, TypedResumableCallHostTrap<i32>, i32) -> Result<Turn<A>, Failure>)]
     fn resume<A: Copy + fmt::Debug + Send + Sync + 'static>(&self, trap: TypedResumableCallHostTrap<i32>, status: i32) -> Result<Turn<A>, Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         turn(trap.resume(&mut shared.store, &[Val::I32(status)])?)
     }
 
     /// 中断したアクセスにゲストのメモリで答える。書き込みは、走っているブロックの命令 `running` に照らす。
-    ///
-    /// # 契約
-    /// - 前: 呼び出しが中断したところで、Store を借りていない @caller
-    /// - 拒む: 受け渡しの領域を越える長さ、状態の記憶を読み書きできない、または表を写せなければ失敗
-    /// - 後: 読みなら `bus` から読んだ値を受け渡しの領域に置き、失敗の有無 (0 か 1) を答える。書きなら受け渡しの領域の値を `bus` へ書き、`Stored` の番号を答える。見張った頁を書いたかとアクセスの失敗を添える
-    /// - 変える: bus, self.copied, self.shared
-    /// - 失敗: 変えうる bus, self.copied, self.shared — `bus` へ書いた後に状態の記憶や表で失敗しうる。呼び出しは止まり、上は実行器ごと誤りとして扱う
-    /// - 順序: `bus` への書き込みは、見張った書き込みの数を比べる前に一度だけ
     fn answer<A: Address, P: PageOf<A>, B: Backing<A, P>>(&mut self, access: Access<A>, bus: &mut B, running: Running<A, P>, scratch: Scratch) -> Result<Answer<A>, Failure> {
         if access.len > scratch.bytes {
             return Err(Failure::State);
@@ -626,14 +519,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` から `out` の長さだけ読む。
-    ///
-    /// # 契約
-    /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
-    /// - 後: `out` に状態の記憶の `at` からの `out` の長さを読む
-    /// - 変える: out
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば拒む)
     #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> Result<(), Failure>)]
     pub(crate) fn state_read(&self, at: u32, out: &mut [u8]) -> Result<(), Failure> {
         let shared = self.shared.cell.try_borrow().map_err(|_| Failure::State)?;
@@ -646,15 +531,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` から `data` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
-    /// - 後: 状態の記憶の `at` から `data` を書く
-    /// - 変える: self.shared
-    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Self, u32, &[u8]) -> Result<(), Failure>)]
     pub(crate) fn state_write(&self, at: u32, data: &[u8]) -> Result<(), Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         let at = usize::try_from(at).map_err(|_| Failure::State)?;
@@ -666,14 +542,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` からの 4 バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 状態の記憶の `at` から 4 バイトを読めなければ失敗
-    /// - 後: 状態の記憶の `at` からの 4 バイト (リトルエンディアン)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, Failure>)]
     pub(crate) fn word(&self, at: u32) -> Result<u32, Failure> {
         let mut bytes = [0; 4];
         self.state_read(at, &mut bytes)?;
@@ -681,14 +549,6 @@ impl Machine {
     }
 
     /// 状態の記憶の `at` からの 8 バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 状態の記憶の `at` から 8 バイトを読めなければ失敗
-    /// - 後: 状態の記憶の `at` からの 8 バイト (リトルエンディアン)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (外へ出れば拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<u64, Failure>)]
     pub(crate) fn word64(&self, at: u32) -> Result<u64, Failure> {
         let mut bytes = [0; 8];
         self.state_read(at, &mut bytes)?;

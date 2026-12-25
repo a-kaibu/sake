@@ -1,11 +1,11 @@
-# 実ゲームの体験版 (scripts/ci/trials.sh): エンジン・年代・作りが散らばるように選んだ VN Mirror Archive (https://a-kaibu.github.io/mirror/) の体験版。
+# 実ゲームの体験版 (crates/sake-trials): エンジン・年代・作りが散らばるように選んだ VN Mirror Archive (https://a-kaibu.github.io/mirror/) の体験版。
 # 体験版は GitHub Packages (ghcr.io/<owner>/sake-trials:<sha>) からだけ取る。置くのは .github/workflows/trials-store.yml で、
 # layer はそこで置いた tar.zst の層のダイジェスト (CI は中身をこれで照らす)。行を足したら layer を - にして push し、
 # trials-store が出したダイジェストを書いてコミットする。
 # sha256: 目録の SHA-256 の頭 / codepage: ゲストの既定の ANSI コードページ / steps: 命令の上限 / engine・year: エンジンと年 /
 # exe: 展開した中の実行ファイル / cross: 参照実行器と翻訳した実行 (baseline・最適化) を比べる頭の命令数 (1 以上 steps 以下。
 # 比べない体験版は置かない。参照実行器は遅いので steps より短い頭で止めてよい) /
-# screen: ゲストから見える画面の大きさ (1024x768 か 1280x720) / about: ブランドと作品
+# screen: ゲストから見える画面の大きさ (1024x768 か 800x600 か 1280x720) / about: ブランドと作品
 # sha256	codepage	steps	engine	year	exe	layer	cross	screen	about
 46663181b48b	932	600000000	NScripter	2006	凌辱家庭教師体験版/凌辱家庭教師_体験版.exe	sha256:938f6d92270b50e9969f7e7f6a6f29ba0b0b61faa75c5fcf94e36b3bc9d3ed8d	600000000	1024x768	スタジオセピア 凌○家庭教師 ～汚された制服～
 9ecfad46086a	932	600000000	吉里吉里2	2016	apt073_tr/inkan_tr.exe	sha256:9612dd3407ef1e9f8c6f80f33360e0e55fdbbc9ed2ad103a0f5233eba2635d87	200000000	1024x768	アパタイト 夫に言えない義父との姦淫 ～嫌なのに忘れられなくなりそう～

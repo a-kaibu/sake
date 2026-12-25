@@ -2,6 +2,12 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。装置の形式・協調レベル・取得の規則は DirectInput 8 と同じで、[dinput8.md](dinput8.md) に置く。
 
+## DirectInputCreateEx と CreateDeviceEx (guest/dinput7.golden、体験版 4025)
+
+- DirectInputCreateEx の確かめる順は、NULL の出力先 (E_POINTER)、IID (E_NOINTERFACE)、NULL のモジュール、版。前の二つは出力先に何も書かず、最後のエラーも変えない。後の二つは NULL を書き、答えと最後のエラーは DirectInputCreateA と同じ。
+- DirectInputCreateEx が受け取る IID は IDirectInput・IDirectInput2・IDirectInput7 の A と W だけで、照会では答える IUnknown も断る。
+- CreateDeviceEx は IDirectInputDevice の三つの版の A と W のほかに IUnknown の IID も受け取る。断る IID は出力先に NULL を書き、知らない GUID より先に確かめる。答えは CreateDevice と同じで、成功と知らない GUID は最後のエラーを 0 にする。
+
 ## export する名前 (guest/exportsdi.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
 - dinput.dll は DirectInputCreateA・DirectInputCreateEx・DirectInputCreateW と COM の四つ (DllCanUnloadNow・DllGetClassObject・DllRegisterServer・DllUnregisterServer) の

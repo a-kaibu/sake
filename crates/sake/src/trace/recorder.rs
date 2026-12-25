@@ -2,8 +2,8 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Event, FrameKey, IoKey, PageKey, Polled, SoundKey, TicketKey};
+use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -31,9 +31,6 @@ impl<H> Recorder<H> {
 }
 
 /// 転送の識別の記録の形。
-///
-/// # 契約
-/// - 後: 転送の識別の記録の形 (要求の鍵と部分の番号)
 pub(super) const fn ticket_key(ticket: Ticket) -> TicketKey {
     TicketKey { io: IoKey::of(ticket.io), part: ticket.part }
 }
@@ -175,14 +172,11 @@ impl<H: Clock> Clock for Recorder<H> {
     }
 
     /// # 契約
-    /// - 後: 包んだホストへ実行した命令の数を渡してから、`Ran` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
+    /// - 後: 包んだホストへした仕事を渡してから、`Ran` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.events, self.host
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn ran(&mut self, steps: u64) {
-        self.host.ran(steps);
-        self.events.push(Event::Ran { steps });
+    fn ran(&mut self, work: Work) {
+        self.host.ran(work);
+        self.events.push(Event::Ran { work });
     }
 }
 
@@ -219,6 +213,16 @@ impl<H: Speaker> Speaker for Recorder<H> {
     fn sound(&mut self, sound: Sound) {
         self.events.push(Event::Sound(SoundKey::of(&sound)));
         self.host.sound(sound);
+    }
+}
+
+impl<H: Browser> Browser for Recorder<H> {
+    /// # 契約
+    /// - 後: HTML の部品の記録の形 (部品・場所・時刻・文書の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_page_is_found)
+    /// - 変える: self.events, self.host
+    fn page(&mut self, page: Page) {
+        self.events.push(Event::Page(PageKey::of(&page)));
+        self.host.page(page);
     }
 }
 

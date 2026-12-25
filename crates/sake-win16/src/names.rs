@@ -1,5 +1,6 @@
 //! 32 ビットのハンドルとモジュールの、16 ビットの番号。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 /// 0 と、`HWND_TOPMOST` (-1) のような負の小さい数が、番号ではなく特別な意味を持つ幅。
@@ -10,30 +11,19 @@ const STEP: u16 = 4;
 /// 16 ビットと 32 ビットの、同じものを指す番号の対応。
 pub trait Names {
     /// 32 ビットのハンドルの 16 ビットの番号。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が尽きれば `None`
-    /// - 後: [`Names::wide`] で元の値に戻る番号
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u16>)]
     fn narrow(&mut self, value: u32) -> Option<u16>;
 
     /// 16 ビットの番号の 32 ビットのハンドル。
-    ///
-    /// # 契約
-    /// - 後: 番号を付けたハンドル。付けていない番号は、どのハンドルでもない値
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> u32)]
     fn wide(&self, value: u16) -> u32;
 }
 
 /// ハンドルの対応の表。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Handles {
+    #[save(1)]
     wide: BTreeMap<u16, u32>,
+    #[save(2)]
     narrow: BTreeMap<u32, u16>,
 }
 
@@ -44,7 +34,6 @@ pub struct Handles {
 /// - 後: 下位 16 ビット @kani(special_values_survive_both_ways)
 ///
 /// 篩型で絞らない: 値はどれでも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u16>)]
 fn special(value: u32) -> Option<u16> {
     let small = i16::try_from(value.cast_signed()).ok()?;
     if small.unsigned_abs() < SPECIAL { Some(small.cast_unsigned()) } else { None }
@@ -57,7 +46,6 @@ fn special(value: u32) -> Option<u16> {
 /// - 後: 符号を広げた値 @kani(special_values_survive_both_ways)
 ///
 /// 篩型で絞らない: 値はどれでも (比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<u32>)]
 fn widened(value: u16) -> Option<u32> {
     let small = value.cast_signed();
     if small.unsigned_abs() < SPECIAL { Some(i32::from(small).cast_unsigned()) } else { None }
@@ -109,7 +97,6 @@ impl Names for Handles {
     /// - 後: 特別な値は符号を広げた値、付けた番号はそのハンドル @test(every_handle_has_its_own_number)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> u32)]
     fn wide(&self, value: u16) -> u32 {
         widened(value).or_else(|| self.wide.get(&value).copied()).unwrap_or(u32::from(value))
     }

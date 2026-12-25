@@ -7,13 +7,6 @@ use crate::inst::{Address, AtomicOp, Hint, Inst, MemSize, Memory, Order, Pair, S
 use crate::state::{Gpr, Size};
 
 /// メモリに触れる命令。
-///
-/// # 契約
-/// - 拒む: この CPU に無いか、結果が一つに決まらない組なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     if flag(word, 26) {
         return vector_memory::decode(word);
@@ -32,12 +25,6 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// 番地が PC からの距離で決まる読み出し。
-///
-/// # 契約
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Inst)]
 const fn literal(word: u32) -> Inst {
     let (size, widen) = match field(word, 30, 2) {
         0 => (MemSize::B4, Widen::Zero),
@@ -50,10 +37,6 @@ const fn literal(word: u32) -> Inst {
 }
 
 /// 二つのレジスタが同じ番号で、その番号が 31 でないか。
-///
-/// # 契約
-/// - 後: どちらも同じ番号の X レジスタなら `true` (31 の SP と 0 は別のレジスタ)
-#[flux_rs::spec(fn(Gpr, Gpr) -> bool)]
 const fn same(a: Gpr, b: Gpr) -> bool {
     match (a, b) {
         (Gpr::X(a), Gpr::X(b)) => a.get() == b.get(),
@@ -62,13 +45,6 @@ const fn same(a: Gpr, b: Gpr) -> bool {
 }
 
 /// 続く二つの読み書き (LDP・STP・LDNP・STNP・LDPSW)。
-///
-/// # 契約
-/// - 拒む: 無い組か、書き込み先が重なって結果が決まらなければ `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Memory>)]
 const fn pair(word: u32) -> Option<Memory> {
     let (load, mode) = (flag(word, 22), field(word, 23, 2));
     let (size, widen) = match field(word, 30, 2) {
@@ -91,12 +67,6 @@ const fn pair(word: u32) -> Option<Memory> {
 }
 
 /// 続く二つの読み書きの番地。即値は 2^`scale` 倍する。
-///
-/// # 契約
-/// - 後: 語が表す番地と書き戻し
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32, u32) -> Address)]
 pub(super) const fn moved_pair(word: u32, scale: u32) -> Address {
     let writeback = match field(word, 23, 2) {
         1 => Writeback::After,
@@ -107,13 +77,6 @@ pub(super) const fn moved_pair(word: u32, scale: u32) -> Address {
 }
 
 /// 一つのレジスタの読み書きの番地。ずらす量は `scale`。
-///
-/// # 契約
-/// - 拒む: 番地の形でなければ `None`
-/// - 後: 語が表す番地
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32, u32) -> Option<Address>)]
 pub(super) const fn indexed(word: u32, scale: u32) -> Option<Address> {
     let rn = reg_or_sp(word, 5);
     let unscaled = signed_field(word, 12, 9);
@@ -133,13 +96,6 @@ pub(super) const fn indexed(word: u32, scale: u32) -> Option<Address> {
 }
 
 /// 一つのレジスタの読み書きと先読み、一つの単位としての演算。
-///
-/// # 契約
-/// - 拒む: 無い組か、書き戻しと重なって結果が決まらなければ `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 const fn single(word: u32) -> Option<Inst> {
     let scale = field(word, 30, 2);
     let plain = !flag(word, 24) && !flag(word, 21);
@@ -168,13 +124,6 @@ const fn single(word: u32) -> Option<Inst> {
 }
 
 /// 一つの単位として読んで書き戻す演算 (LDADD・LDCLR・LDEOR・LDSET・LDSMAX・LDSMIN・LDUMAX・LDUMIN・SWP)。
-///
-/// # 契約
-/// - 拒む: 無い組なら `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Memory>)]
 const fn atomic(word: u32) -> Option<Memory> {
     let op = match field(word, 12, 4) {
         0 => AtomicOp::Add,
@@ -193,13 +142,6 @@ const fn atomic(word: u32) -> Option<Memory> {
 }
 
 /// 排他の読み書き、順序つきの読み書き、比べて交換。
-///
-/// # 契約
-/// - 拒む: 無い組か、使わない欄が埋まっているか、レジスタが重なって結果が決まらなければ `None`
-/// - 後: 語が表す命令
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Option<Memory>)]
 const fn exclusive(word: u32) -> Option<Memory> {
     let (load, ordered) = (flag(word, 22), flag(word, 15));
     let size = mem_size(field(word, 30, 2));
@@ -250,13 +192,6 @@ const fn exclusive(word: u32) -> Option<Memory> {
 }
 
 /// ビット `low` からの番号と、その次の番号のレジスタの組 (30 の次は 31 で、0 を読む)。
-///
-/// # 契約
-/// - 拒む: 番号が奇数なら `None`
-/// - 後: 番号の順の二つのレジスタ
-///
-/// 篩型で絞らない: 語はビットの並びで、位置は 32 を法とする
-#[flux_rs::spec(fn(u32, u32) -> Option<Pair>)]
 const fn register_pair(word: u32, low: u32) -> Option<Pair> {
     if flag(word, low) {
         return None;

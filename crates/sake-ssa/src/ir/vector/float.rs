@@ -111,8 +111,7 @@ struct Layout {
     bias: u32,
 }
 
-/// # 契約
-/// - 後: 大きさ `size` の形式
+/// 大きさ `size` の形式。
 const fn layout(size: Size) -> Layout {
     match size {
         Size::Single => Layout { sign: 31, fraction: 23, bias: 127 },
@@ -121,46 +120,21 @@ const fn layout(size: Size) -> Layout {
 }
 
 /// `x` の符号のビット。
-///
-/// # 契約
-/// - 後: 符号のビットだけを残した値
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, u64) -> u64)]
 const fn sign_of(size: Size, x: u64) -> u64 {
     x & 1u64.wrapping_shl(layout(size).sign)
 }
 
 /// NaN か。
-///
-/// # 契約
-/// - 後: 自分との順序が無ければ真
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, u64) -> bool)]
 fn is_nan(size: Size, x: u64) -> bool {
     order(size, x, x).is_none()
 }
 
 /// 二つの値の順序。
-///
-/// # 契約
-/// - 拒む: どちらかが NaN なら `None`
-/// - 後: 二つの値の順序 (+0 と -0 は等しい)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, u64, u64) -> Option<Ordering>)]
 fn order(size: Size, a: u64, b: u64) -> Option<Ordering> {
     ieee::compare(size, a, b, false, false).0
 }
 
 /// 計算の結果 `bits`。NaN なら、決まった NaN。
-///
-/// # 契約
-/// - 後: NaN なら [`NAN32`] か [`NAN64`]、他は `bits`
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, u64) -> u64)]
 fn settled(size: Size, bits: u64) -> u64 {
     match (is_nan(size, bits), size) {
         (true, Size::Single) => NAN32,
@@ -170,24 +144,12 @@ fn settled(size: Size, bits: u64) -> u64 {
 }
 
 /// 指数の欄。
-///
-/// # 契約
-/// - 後: 符号を除いたビット `magnitude` の、仮数の欄より上 (16 ビットに収まる)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, u64) -> u32)]
 fn exponent_of(size: Size, magnitude: u64) -> u32 {
     let [low, high, ..] = magnitude.wrapping_shr(layout(size).fraction).to_le_bytes();
     u32::from(u16::from_le_bytes([low, high]))
 }
 
 /// 整数の値への丸め。
-///
-/// # 契約
-/// - 後: `toward` の向きに丸めた、符号を保つ整数の値 (無限大はそのまま、NaN は決まった NaN)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Size, Toward, u64) -> u64)]
 fn rounded(size: Size, toward: Toward, x: u64) -> u64 {
     if is_nan(size, x) {
         return settled(size, x);
@@ -231,7 +193,6 @@ impl Order {
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(Self, Size, u64, u64) -> bool)]
     pub fn holds(self, size: Size, a: u64, b: u64) -> bool {
         let order = order(size, a, b);
         match self {
@@ -245,20 +206,11 @@ impl Order {
 
 impl FloatBin {
     /// 全ての演算。
-    ///
-    /// # 契約
-    /// - 後: 全ての演算を一度ずつ
     pub(super) fn every() -> impl Iterator<Item = FloatBin> {
         [FloatBin::Add, FloatBin::Sub, FloatBin::Mul, FloatBin::Div, FloatBin::Least, FloatBin::Most].into_iter().chain(Order::ALL.map(FloatBin::Compare))
     }
 
     /// 一つの欄の値。
-    ///
-    /// # 契約
-    /// - 後: 演算の値 (参照実行器の計算と同じ丸め。計算の結果の NaN は決まった NaN)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(Self, Size, u64, u64) -> u64)]
     pub(super) fn apply(self, size: Size, a: u64, b: u64) -> u64 {
         let mode = Mode::NEAREST;
         match self {
@@ -275,20 +227,11 @@ impl FloatBin {
 
 impl FloatUn {
     /// 全ての演算。
-    ///
-    /// # 契約
-    /// - 後: 全ての演算を一度ずつ
     pub(super) fn every() -> impl Iterator<Item = FloatUn> {
         [FloatUn::Abs, FloatUn::Neg, FloatUn::Sqrt].into_iter().chain(Toward::ALL.map(FloatUn::Round))
     }
 
     /// 一つの欄の値。
-    ///
-    /// # 契約
-    /// - 後: 演算の値 (計算の結果の NaN は決まった NaN)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(Self, Size, u64) -> u64)]
     pub(super) fn apply(self, size: Size, a: u64) -> u64 {
         match self {
             FloatUn::Abs => a ^ sign_of(size, a),
@@ -306,7 +249,6 @@ impl FloatUn {
 ///
 /// 篩型で絞らない: ビットの並びはどの値でも
 #[must_use]
-#[flux_rs::spec(fn(Sign, Size, u64) -> u64)]
 pub fn from_word(sign: Sign, size: Size, value: u64) -> u64 {
     let near = |value: u64| ieee::from_int(size, value.cast_signed(), Mode::NEAREST).bits;
     if sign == Sign::Signed || value.cast_signed() >= 0 {
@@ -325,7 +267,6 @@ pub fn from_word(sign: Sign, size: Size, value: u64) -> u64 {
 ///
 /// 篩型で絞らない: ビットの並びはどの値でも
 #[must_use]
-#[flux_rs::spec(fn(Sign, Size, IntWidth, u64) -> u64)]
 pub fn to_word(sign: Sign, size: Size, width: IntWidth, x: u64) -> u64 {
     if is_nan(size, x) {
         return 0;
@@ -362,12 +303,6 @@ pub fn to_word(sign: Sign, size: Size, width: IntWidth, x: u64) -> u64 {
 }
 
 /// 32 ビットの欄の整数を 64 ビットへ広げた値。
-///
-/// # 契約
-/// - 後: 符号つきなら符号を、符号なしなら 0 を広げた値
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(Sign, u64) -> u64)]
 fn widened(sign: Sign, value: u64) -> u64 {
     match sign {
         Sign::Signed => signed(Lane::D, value).cast_unsigned(),
@@ -377,21 +312,12 @@ fn widened(sign: Sign, value: u64) -> u64 {
 
 impl Change {
     /// 全ての変換。
-    ///
-    /// # 契約
-    /// - 後: 全ての変換を一度ずつ
     pub(super) fn every() -> impl Iterator<Item = Change> {
         let ints = [Sign::Signed, Sign::Unsigned].into_iter().flat_map(|sign| SIZES.map(|size| [Change::FromInts(sign, size), Change::ToInts(sign, size)])).flatten();
         [Change::Promote, Change::Demote].into_iter().chain(ints)
     }
 
     /// 値。
-    ///
-    /// # 契約
-    /// - 後: 変換した値 (計算の結果の NaN は決まった NaN)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
-    #[flux_rs::spec(fn(Self, u128) -> u128)]
     pub(super) fn apply(self, a: u128) -> u128 {
         let resized = |from: Size, bits: u64| settled(from.other(), ieee::convert(from, from.other(), bits, Mode::NEAREST).bits);
         // 四つの欄のうち、上の二つは 0。

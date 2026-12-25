@@ -1,0 +1,16 @@
+d3d11stages: start
+device=0x00000000
+make.geometry vertex=0x80070057 pixel=0x80070057 geometry=0x00000000 hull=0x80070057 domain=0x80070057 compute=0x80070057 only=0x00000001
+make.hull vertex=0x80070057 pixel=0x80070057 geometry=0x80070057 hull=0x00000000 domain=0x80070057 compute=0x80070057 only=0x00000001
+make.domain vertex=0x80070057 pixel=0x80070057 geometry=0x80070057 hull=0x80070057 domain=0x00000000 compute=0x80070057 only=0x00000001
+make.compute vertex=0x80070057 pixel=0x80070057 geometry=0x80070057 hull=0x80070057 domain=0x80070057 compute=0x00000000 only=0x00000001
+query.geometry unknown~ child= geometry=
+bind.geometry owner=0x00000001 none=0x00000001 count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001 again=0x00000000 cleared=0x00000001 removed=0x00000000
+query.hull unknown~ child= hull=
+bind.hull owner=0x00000001 none=0x00000001 count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001 again=0x00000000 cleared=0x00000001 removed=0x00000000
+query.domain unknown~ child= domain=
+bind.domain owner=0x00000001 none=0x00000001 count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001 again=0x00000000 cleared=0x00000001 removed=0x00000000
+query.compute unknown~ child= compute=
+bind.compute owner=0x00000001 none=0x00000001 count=0x00000001 same=0x00000001 many=0x00000000 class=0x00000022 release=0x00000001 last=0x00000000 kept=0x00000001 unbound=0x00000001 null=0x00000001 again=0x00000000 cleared=0x00000001 removed=0x00000000
+ context.release=0x00000000 device.release=0x00000000
+d3d11stages: end

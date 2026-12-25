@@ -23,7 +23,6 @@ const CHECK: &str = "(check-sat-using (then simplify (using-params smt :arith.so
 /// - 後: 2 の W::BITS 乗 @test(constant_divisions_become_multiplications)
 ///
 /// 篩型で絞らない: 幅は型ごとの定数で、篩型に書けない
-#[flux_rs::spec(fn<W>() -> i128)]
 const fn modulus<W: Word>() -> i128 {
     1i128.wrapping_shl(W::BITS)
 }
@@ -43,31 +42,18 @@ pub enum Linear {
 type Range = (i128, i128);
 
 /// 値 `k` を符号なしの整数にしたもの。
-///
-/// # 契約
-/// - 後: `k` と同じ値 (一語は 64 ビットまでなので i128 に収まる)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn<W>(W) -> i128)]
 fn unsigned<W: Word>(k: W) -> i128 {
     let k: u128 = k.into();
     k.cast_signed()
 }
 
 /// 一語の値の範囲。
-///
-/// # 契約
-/// - 後: 0 から一語の最大まで
 const fn word<W: Word>() -> Range {
     (0, modulus::<W>().saturating_sub(1))
 }
 
 /// 範囲 `range` の整数の式 `x` を 2 の一語のビット数乗で割った余り。一度だけ回り込む範囲なら `ite` で書く (`mod` は問いの
 /// 変数を増やし、ソルバが遅くなる)。
-///
-/// # 契約
-/// - 前: `x` の値は `range` の中 @caller
-/// - 後: `x` を一語に切った値の式と、その範囲 (回り込まなければ `range` のまま)
 fn wrap<W: Word>(x: &str, range: Range) -> (String, Range) {
     let modulus = modulus::<W>();
     match range {
@@ -86,7 +72,6 @@ fn wrap<W: Word>(x: &str, range: Range) -> (String, Range) {
 /// - 後: 値 `node` を 一語の範囲 の整数とした式 (Bin::apply・Wide::apply と同じ値) と、値の範囲 @test(constant_divisions_become_multiplications)
 ///
 /// 篩型で絞らない: 範囲の並びはどの長さでも (届かない値は線形でないものとして拒む)
-#[flux_rs::spec(fn<M>(char, &Block<M>, &[Range], NodeOf<M>) -> Option<(String, Range)>)]
 fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M>) -> Option<(String, Range)> {
     let (modulus, word) = (modulus::<M::Word>(), word::<M::Word>());
     let half = modulus.wrapping_shr(1);
@@ -156,13 +141,6 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
 
 /// 被除数 `n` (二語の整数の式) を定数 `d` で割る演算 `op` の整数の式 (Wide::apply と同じ: #DE になる入力の商と余りは
 /// 0、溢れは 1)。
-///
-/// # 契約
-/// - 前: `n` は `op` の符号の二語の被除数の式 @caller
-/// - 後: `op` の 一語の範囲 の整数の式。符号つきは 0 の方向へ丸める商と、被除数と同じ符号の余り
-///
-/// 篩型で絞らない: 除数はどの値でも (0 なら Wide::apply と同じく商と余りは 0 の式)
-#[flux_rs::spec(fn<W>(Wide, &str, W) -> String)]
 fn wide<W: Word>(op: Wide, n: &str, d: W) -> String {
     let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
     if d == W::from(0) {

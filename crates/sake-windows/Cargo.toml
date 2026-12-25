@@ -1,0 +1,50 @@
+[package]
+name = "sake-windows"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせる"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+sake-save.workspace = true
+flux-rs.workspace = true
+kome.workspace = true
+sake.workspace = true
+sake-gdiplus.workspace = true
+sake-gdi32.workspace = true
+sake-user32.workspace = true
+sake-opengl32.workspace = true
+sake-oleaut32.workspace = true
+sake-comctl32.workspace = true
+sake-winmm.workspace = true
+sake-advapi32.workspace = true
+sake-dwrite.workspace = true
+sake-d3d12.workspace = true
+sake-dxgi.workspace = true
+sake-d3d9.workspace = true
+sake-ddraw.workspace = true
+sake-input.workspace = true
+sake-services.workspace = true
+sake-display.workspace = true
+sake-media.workspace = true
+sake-shlwapi.workspace = true
+sake-msacm32.workspace = true
+sake-quartz.workspace = true
+sake-windowscodecs.workspace = true
+sake-dsound.workspace = true
+
+[dev-dependencies]
+
+
+[build-dependencies]
+sha2.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

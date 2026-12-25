@@ -37,8 +37,7 @@ pub(super) enum Form {
 }
 
 impl Form {
-    /// # 契約
-    /// - 後: 頭 `head` が `env.float` を import するなら Extended、しなければ精度 `native` の Native
+    /// 頭 `head` が `env.float` を import するなら Extended、しなければ精度 `native` の Native。
     pub(super) const fn of(head: &crate::head::Head, native: Size) -> Form {
         match head.float() {
             Some(float) => Form::Extended(float),
@@ -46,8 +45,7 @@ impl Form {
         }
     }
 
-    /// # 契約
-    /// - 後: 80 ビットの形か
+    /// 80 ビットの形か。
     pub(super) const fn extended(self) -> bool {
         matches!(self, Form::Extended(_))
     }
@@ -93,11 +91,7 @@ pub(super) enum C1 {
     },
 }
 
-/// # 契約
-/// - 後: 相手 `operand` がメモリなら 1、ST(i) なら 0
-///
-/// 篩型で絞らない: 答えは 0 か 1 の定数
-#[flux_rs::spec(fn(Operand) -> u32)]
+/// 相手 `operand` がメモリなら 1、ST(i) なら 0。
 const fn memory(operand: Operand) -> u32 {
     match operand {
         Operand::St(_) => 0,
@@ -118,11 +112,7 @@ pub(super) struct Needs {
     pub(super) written: u8,
 }
 
-/// # 契約
-/// - 後: 相対の欄 `slot` のビット
-///
-/// 篩型で絞らない: 欄は 8 を法として扱う (& 7 で絞る)
-#[flux_rs::spec(fn(usize) -> u8)]
+/// 相対の欄 `slot` のビット。
 const fn bit(slot: usize) -> u8 {
     1u8 << (slot & 7)
 }
@@ -149,12 +139,6 @@ impl Track {
     pub(super) const START: Track = Track { off: 0, fill: [Fill::Entry; 8], value: [None; 8], c1: C1::Entry, ip: None, dead: false };
 
     /// ST(`i`) の相対の欄。
-    ///
-    /// # 契約
-    /// - 後: (off + i) mod 8
-    ///
-    /// 篩型で絞らない: 欄は 8 を法として扱う (& 7 で絞る)
-    #[flux_rs::spec(fn(&Self, u8) -> usize)]
     pub(super) fn slot(&self, i: u8) -> usize {
         usize::from(self.off.wrapping_add(i) & 7)
     }
@@ -204,13 +188,6 @@ impl Track {
     }
 
     /// 相対の欄 `slot` を読む (入口のままなら、入口で埋まって値を読むことを前提にする)。
-    ///
-    /// # 契約
-    /// - 拒む: 空きなら偽
-    /// - 後: 入口のままなら needs.full・loaded に足して埋まっている、とする
-    /// - 変える: self.fill, needs
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (配列の get で読む)
     #[flux_rs::spec(fn(&mut Self, usize, &mut Needs) -> bool)]
     fn read(&mut self, slot: usize, needs: &mut Needs) -> bool {
         match self.fill.get(slot).copied() {
@@ -225,11 +202,7 @@ impl Track {
         }
     }
 
-    /// # 契約
-    /// - 後: 相対の欄 `slot` の埋まり方を `fill` にする
-    /// - 変える: self.fill
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (配列の get_mut で書く)
+    /// 相対の欄 `slot` の埋まり方を `fill` にする。
     #[flux_rs::spec(fn(&mut Self, usize, Fill) -> ())]
     fn set(&mut self, slot: usize, fill: Fill) {
         if let Some(at) = self.fill.get_mut(slot) {
@@ -284,12 +257,6 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
 }
 
 /// 命令が作る新しい値の局所変数の数 (f64、丸めの方向を置く i32)。
-///
-/// # 契約
-/// - 後: 速い経路の命令 `op` が使う新しい f64 の局所変数 (積む値・結果・メモリの相手・FIST の丸めた値) と i32 の局所変数 (FIST・FRNDINT の RC) の数
-///
-/// 篩型で絞らない: 局所変数の数は形ごとの定数
-#[flux_rs::spec(fn(X87) -> (u32, u32))]
 pub(super) const fn fresh(op: X87) -> (u32, u32) {
     match op {
         X87::Load(Operand::St(_))
@@ -323,12 +290,6 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
 }
 
 /// 80 ビットの形で、命令が作る新しい値の組の数。
-///
-/// # 契約
-/// - 後: 命令 `op` が使う新しい値の組の数: [`fresh`] と同じで、整数へ書く命令 (整数は作業用の局所変数で受ける) だけ 0
-///
-/// 篩型で絞らない: 局所変数の数は形ごとの定数
-#[flux_rs::spec(fn(X87) -> u32)]
 const fn fresh_extended(op: X87) -> u32 {
     if matches!(op, X87::Store { .. }) { 0 } else { fresh(op).0 }
 }

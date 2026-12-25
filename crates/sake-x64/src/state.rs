@@ -1,5 +1,6 @@
 //! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR、x87 の状態。
 
+use sake_save::Save;
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_cpu::fpu::Fpu;
@@ -56,7 +57,6 @@ impl Width {
     ///
     /// 篩型で絞らない: ビットの印で、数としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub const fn mask(self) -> u64 {
         match self {
             Width::W8 => 0xFF,
@@ -73,7 +73,6 @@ impl Width {
     ///
     /// 篩型で絞らない: ビットの印で、数としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u64)]
     pub const fn sign(self) -> u64 {
         match self {
             Width::W8 => 0x80,
@@ -90,7 +89,6 @@ impl Width {
     ///
     /// 篩型で絞らない: 値は全てのビットの並び
     #[must_use]
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub const fn sign_extend(self, value: u64) -> u64 {
         let value = value & self.mask();
         // 符号のビットを反転して引くと、立っていれば上が全て 1 になる。
@@ -163,7 +161,6 @@ impl Reg {
     ///
     /// 篩型で絞らない: 番号は剰余で取り、どの値も受け付ける
     #[must_use]
-    #[flux_rs::spec(fn(u8) -> Reg)]
     pub const fn from_bits(bits: u8) -> Reg {
         match bits % 16 {
             0 => Reg::Rax,
@@ -336,7 +333,6 @@ impl RegRef {
     ///
     /// 篩型で絞らない: 番号は剰余で取り、どの値も受け付ける
     #[must_use]
-    #[flux_rs::spec(fn(Width, u8, bool) -> RegRef)]
     pub const fn from_bits(width: Width, bits: u8, rex: bool) -> RegRef {
         match (width, rex, bits % 16) {
             (Width::W8, false, 4) => RegRef::High(ByteHigh::Ah),
@@ -355,7 +351,6 @@ impl RegRef {
 ///
 /// 篩型で絞らない: 番地は全てのビットの並びで、戻り値は真偽
 #[must_use]
-#[flux_rs::spec(fn(u64) -> bool)]
 pub const fn canonical(value: u64) -> bool {
     const TOP: u64 = 1 << 47;
     const LOW: u64 = 0xFFFF_FFFF_FFFF;
@@ -363,37 +358,46 @@ pub const fn canonical(value: u64) -> bool {
 }
 
 /// 一つのスレッドの CPU の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cpu {
     /// 番号の順の汎用レジスタ。
+    #[save(1)]
     regs: Bank<u64>,
     /// 次に実行する命令の番地。
+    #[save(2)]
     pub rip: u64,
     /// RFLAGS (上の 32 ビットは常に 0)。
+    #[save(3)]
     pub flags: Flags,
     /// FS の基底。
+    #[save(4)]
     pub fs_base: u64,
     /// GS の基底。
+    #[save(5)]
     pub gs_base: u64,
     /// 番号の順の XMM レジスタ (小さい順のバイトの 128 ビットの値)。
+    #[save(6)]
     xmm: [u128; 16],
     /// SSE の制御と状態のレジスタ。
+    #[save(7)]
     pub mxcsr: Mxcsr,
     /// x87 の状態 (FIP・FDP は下の 32 ビット)。
+    #[save(8)]
     pub fpu: Fpu,
     /// FIP・FDP の上の 32 ビット。
+    #[save(9)]
     pub fpu_high: High,
 }
 
 /// 汎用レジスタごとに一つの値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Bank<T>([T; 16]);
 
 impl<T: Copy> Bank<T> {
     /// # 契約
     /// - 後: レジスタの番号の順の値 `values` を持つ組 @test(registers_follow_their_encoding)
     #[must_use]
-    #[flux_rs::spec(fn([T; 16]) -> Bank<T>)]
     pub const fn new(values: [T; 16]) -> Bank<T> {
         Bank(values)
     }
@@ -401,7 +405,6 @@ impl<T: Copy> Bank<T> {
     /// # 契約
     /// - 後: レジスタの番号の順の値 @test(registers_follow_their_encoding)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [T; 16])]
     pub const fn values(self) -> [T; 16] {
         self.0
     }
@@ -457,11 +460,13 @@ impl<T: Copy> Bank<T> {
 }
 
 /// x87 の最後の命令とオペランドの番地 (FIP・FDP) の上の 32 ビット。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct High {
     /// FIP の上の 32 ビット。
+    #[save(1)]
     pub ip: u32,
     /// FDP の上の 32 ビット。
+    #[save(2)]
     pub data: u32,
 }
 
@@ -478,7 +483,6 @@ impl Cpu {
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u64) -> Cpu)]
     pub const fn new(rip: u64) -> Cpu {
         Cpu { regs: Bank::new([0; 16]), rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
     }
@@ -490,7 +494,6 @@ impl Cpu {
     ///
     /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Reg) -> u64)]
     pub const fn reg(&self, reg: Reg) -> u64 {
         self.regs.get(reg)
     }
@@ -514,7 +517,6 @@ impl Cpu {
     ///
     /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[must_use]
-    #[flux_rs::spec(fn(&Self, XmmReg) -> u128)]
     pub fn xmm(&self, reg: XmmReg) -> u128 {
         self.xmm.get(usize::from(reg.0)).copied().unwrap_or(0)
     }
@@ -540,7 +542,6 @@ impl Cpu {
     ///
     /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Width, RegRef) -> u64)]
     pub const fn part(&self, width: Width, reg: RegRef) -> u64 {
         match reg {
             RegRef::Low(reg) => self.reg(reg) & width.mask(),
@@ -576,10 +577,6 @@ impl Cpu {
 }
 
 /// `width` が 32 ビットまでなら sake-cpu の同じ幅。
-///
-/// # 契約
-/// - 拒む: 64 ビットなら `None`
-/// - 後: 同じビット数の幅
 pub(crate) const fn narrow(width: Width) -> Option<sake_cpu::Width> {
     match width {
         Width::W8 => Some(sake_cpu::Width::W8),
@@ -589,22 +586,12 @@ pub(crate) const fn narrow(width: Width) -> Option<sake_cpu::Width> {
     }
 }
 
-/// # 契約
-/// - 後: `value` の上の 32 ビット
-///
-/// 篩型で絞らない: 番地は全てのビットの並び
-#[flux_rs::spec(fn(u64) -> u32)]
+/// `value` の上の 32 ビット。
 pub(crate) const fn high32(value: u64) -> u32 {
     low32(value >> 32)
 }
 
 /// 64 ビットの値の、下と上の 32 ビット。
-///
-/// # 契約
-/// - 後: (下の 32 ビット、上の 32 ビット)
-///
-/// 篩型で絞らない: 値は全てのビットの並び
-#[flux_rs::spec(fn(u64) -> (u32, u32))]
 pub(crate) const fn halves(value: u64) -> (u32, u32) {
     (low32(value), low32(value >> 32))
 }

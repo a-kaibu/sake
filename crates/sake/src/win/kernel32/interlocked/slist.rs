@@ -42,7 +42,6 @@ impl Head {
     /// - 後: 先頭の 4 バイトが項目、次の 2 バイトが深さ、最後の 2 バイトが数 @kani(slist_push_pop)
     ///
     /// 篩型で絞らない: バイトはどの値でも (読むだけ)
-    #[flux_rs::spec(fn([u8; _]) -> Head)]
     const fn of([n0, n1, n2, n3, d0, d1, c0, c1]: [u8; super::SLIST_HEADER]) -> Head {
         Head { first: Va::new(u32::from_le_bytes([n0, n1, n2, n3])), depth: u16::from_le_bytes([d0, d1]), count: u16::from_le_bytes([c0, c1]) }
     }
@@ -53,7 +52,6 @@ impl Head {
     /// - 後: [`Head::of`] の逆 @kani(slist_push_pop)
     ///
     /// 篩型で絞らない: 頭はどの値でも (書くだけ)
-    #[flux_rs::spec(fn(Head) -> [u8; _])]
     const fn bytes(self) -> [u8; super::SLIST_HEADER] {
         let [n0, n1, n2, n3] = self.first.get().to_le_bytes();
         let [d0, d1] = self.depth.to_le_bytes();
@@ -95,12 +93,6 @@ impl Head {
 }
 
 /// `head` の頭を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければアクセス違反の返事
-/// - 後: 頭の 8 バイトの [`Head`]
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 fn read(ctx: &mut Ctx<'_, '_, Kernel32>, head: Va) -> Result<Result<Head, Reply>, End> {
     Ok(ctx.read_or_raise::<[u8; super::SLIST_HEADER]>(head)?.map(Head::of))
 }

@@ -57,7 +57,6 @@ static const IID IID_CHAIN2 = {0xa8be2ac4, 0x199f, 0x4946, {0xb3, 0x31, 0x79, 0x
 static const IID IID_CHAIN3 = {0x94d99bdb, 0xf1f8, 0x4ab0, {0xb2, 0x36, 0x7d, 0xa0, 0x17, 0x0e, 0xda, 0xb1}};
 static const IID IID_OBJECT = {0xaec22fb8, 0x76f3, 0x4639, {0x9b, 0xe0, 0x28, 0xeb, 0x43, 0xa6, 0x7a, 0x2e}};
 static const IID IID_DEVICE_CHILD = {0x3d3e0379, 0xf9de, 0x4d58, {0xbb, 0x6c, 0x18, 0xd6, 0x29, 0x92, 0xf1, 0xa6}};
-static const IID IID_DXGI_DEVICE = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
 static const IID IID_DXGI_RESOURCE = {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}};
 static const IID IID_DEVICE = {0xdb6f6ddb, 0xac77, 0x4e88, {0x82, 0x53, 0x81, 0x9d, 0xf9, 0xbb, 0xf1, 0x40}};
 static const IID IID_RESOURCE = {0xdc8e63f3, 0xd12b, 0x4952, {0xb4, 0x7b, 0x5e, 0x45, 0x02, 0x6a, 0x86, 0x2d}};
@@ -393,6 +392,9 @@ static void scissors(void) {
 static void swap(void) {
     static const FULLSCREEN WINDOWED = {0, 0, 0, 0, 1}, RATED = {60, 1, 0, 0, 1};
     static const CHAIN GOOD = {190, 70, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 0};
+    /* Unity の鎖 (画面の設定を切り替えてよい旗 DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH)。 */
+    static const FULLSCREEN UNRATED = {0, 1, 0, 0, 1};
+    static const CHAIN SWITCHING = {190, 70, 0x1C, 0, 1, 0, 0x30, 1, 0, 0, 0, 2};
     static const struct {
         const char *name;
         CHAIN desc;
@@ -578,6 +580,16 @@ static void swap(void) {
     pump("released");
     made = chain("after", device, window, &GOOD, NULL);
     describe("after", made);
+    put_value("chain.release", SLOT(COUNT, made, RELEASE)(made));
+    done();
+    SLOT(PLAIN_CALL, context, CONTEXT2_FLUSH)(context);
+    made = chain("switching", device, window, &SWITCHING, &UNRATED);
+    describe("switching", made);
+    pump("switching");
+    before();
+    after("switching.resize", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 2));
+    done();
+    describe("switching.resize", made);
     put_value("chain.release", SLOT(COUNT, made, RELEASE)(made));
     done();
     listening = 0;

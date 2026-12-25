@@ -209,7 +209,6 @@ impl RegRef {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位のビットを読む
     #[must_use]
-    #[flux_rs::spec(fn(Width, u8) -> RegRef)]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
         match width {
             Width::W8 if bits & 4 == 0 => RegRef { reg: Reg::from_bits(bits), part: Part::Low8 },
@@ -265,8 +264,25 @@ impl RegRef {
 }
 
 /// EFLAGS。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+#[save(through = u32)]
 pub struct Flags(u32);
+
+impl From<&Flags> for u32 {
+    fn from(flags: &Flags) -> u32 {
+        flags.0
+    }
+}
+
+/// 常に 1 のビットが 0 の値を拒む (保存から読むときの確かめ)。
+impl TryFrom<u32> for Flags {
+    type Error = u32;
+
+    fn try_from(bits: u32) -> Result<Flags, u32> {
+        let flags = Flags::from_bits(bits);
+        if flags.0 == bits { Ok(flags) } else { Err(bits) }
+    }
+}
 
 impl Flags {
     /// キャリー。
@@ -312,7 +328,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 生のフラグのビット列なので、どの 32 ビットも受け取る
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Flags)]
     pub const fn from_bits(bits: u32) -> Flags {
         Flags(bits | Flags::FIXED)
     }
@@ -324,7 +339,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -336,7 +350,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 問い合わせるビットの組合せは任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn any(self, mask: u32) -> bool {
         self.0 & mask != 0
     }
@@ -348,7 +361,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: ビットの組合せと値は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> Flags)]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
@@ -360,7 +372,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Flags)]
     pub const fn popped(self, value: u32) -> Flags {
         self.with(Flags::POPF, value)
     }
@@ -372,7 +383,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub const fn word_popped(self, value: u32) -> u32 {
         (self.0 & 0xFFFF_0000) | (value & 0xFFFF)
     }
@@ -384,7 +394,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pushed(self) -> u32 {
         self.0 & !Flags::HIDDEN
     }
@@ -394,15 +403,19 @@ impl Flags {
 ///
 /// 一つの命令は整数の部分の写しの上で実行し、成功したら書き戻す。x87 の状態は x87 の命令の
 /// ときだけ写す (毎命令の写しを小さく保つ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Cpu {
     /// 整数のレジスタ、EIP、フラグ、セグメントの基底。
+    #[save(1)]
     pub regs: Regs,
     /// x87 の状態。
+    #[save(2)]
     pub fpu: crate::fpu::Fpu,
     /// SSE の状態。
+    #[save(3)]
     pub sse: crate::sse::Sse,
     /// セグメントレジスタのセレクタ。
+    #[save(4)]
     pub selectors: crate::segment::Selectors,
 }
 
@@ -414,14 +427,13 @@ impl Cpu {
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
         Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT, selectors: crate::segment::Selectors::WINDOWS }
     }
 
     /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。
     /// 他の crate はこれを使い、結果を match で分ける (`?`・`.ok()`・`.is_err()` で読むと、篩型の検査器 Flux が
-    /// 内部の誤りで止まる。lint flux-ice)。
+    /// 内部の誤りで止まる)。
     ///
     /// # 契約
     /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (何も変えない) @test(a_saved_context_restores_the_same_fpu)
@@ -451,23 +463,35 @@ impl core::ops::DerefMut for Cpu {
 }
 
 /// CPU の整数の部分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Regs {
+    #[save(1)]
     eax: u32,
+    #[save(2)]
     ecx: u32,
+    #[save(3)]
     edx: u32,
+    #[save(4)]
     ebx: u32,
+    #[save(5)]
     esp: u32,
+    #[save(6)]
     ebp: u32,
+    #[save(7)]
     esi: u32,
+    #[save(8)]
     edi: u32,
     /// 次に実行する命令のアドレス。
+    #[save(9)]
     pub eip: u32,
     /// EFLAGS。
+    #[save(10)]
     pub flags: Flags,
     /// FS セグメントの基底 (スレッドごとの領域を指す)。
+    #[save(11)]
     pub fs_base: u32,
     /// GS セグメントの基底。
+    #[save(12)]
     pub gs_base: u32,
 }
 
@@ -479,7 +503,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Regs)]
     pub const fn new(eip: u32) -> Regs {
         Regs {
             eax: 0,
@@ -504,7 +527,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: レジスタの値はどの 32 ビットもありうる
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Reg) -> u32)]
     pub const fn reg(&self, reg: Reg) -> u32 {
         match reg {
             Reg::Eax => self.eax,

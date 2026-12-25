@@ -9,10 +9,12 @@
  *   の 1 回が進めた数)。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、5 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
+ * 実機は実行ごとに揺れるので、15 回 (sleep1.run と period1.sleep*.millis は 101 回) 測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
  * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
  * 1 ミリ秒の格子では、揃える Sleep から起きるのが半ミリ秒遅れただけで値が一つ小さくなる。windows-2025 で 101 回ずつ
  * 測ると 0〜17% がそうなり、5 回の中央の値は 20 組に 0〜3 組が外れた (101 回の中央の値は一度も外れない)。
+ * 既定の格子も、混んだ windows-2025 では 5 回の中央の値が一つ大きくなった (wait1、2026-12-24)。測る間に他のプロセスが割り込みを細かくすると
+ * 待ちが早く解け、一つ小さくなる (sleep32、同じ日)。そこで 15 回測り、前後の格子が既定の間隔の測りだけを使う。
  * timeBeginPeriod(1) の間の続けた Sleep の 1 回あたりは Windows の実行ごとに 2 と 3 に揺れるので書かない
  * (1 回の待ちのミリ秒は period1.sleep*.millis が書く)。
  * 行: <場合>=<値>。
@@ -41,7 +43,9 @@ IMPORT UINT WINAPI timeEndPeriod(UINT period);
 
 #define CREATE_SUSPENDED 0x4u
 #define INFINITE 0xFFFFFFFFu
-#define REPEATS 5u
+#define REPEATS 15u
+/* 既定の間隔の測りを待つ回数の上限。 */
+#define ATTEMPTS 1000u
 #define RUN 101u
 #define SPINS_MOST 1000u
 
@@ -79,7 +83,7 @@ typedef struct {
     DWORD value;
 } Sample;
 
-/* 1 ミリ秒の格子の一回の測りの値。揺れが値の一つ分に近いので、`middle` (5 回) には渡せない (型が違い、コンパイルできない)。 */
+/* 1 ミリ秒の格子の一回の測りの値。揺れが値の一つ分に近いので、`middle` (15 回) には渡せない (型が違い、コンパイルできない)。 */
 typedef struct {
     DWORD millis;
 } FineSample;
@@ -110,9 +114,35 @@ static DWORD middle_of(Sample (*measure)(DWORD), DWORD millis, DWORD count) {
     return middle_value(values, count);
 }
 
-/* `measure(millis)` を 5 回測った中央の値。 */
+/* `measure(millis)` を 15 回測った中央の値。 */
 static DWORD middle(Sample (*measure)(DWORD), DWORD millis) {
     return middle_of(measure, millis, REPEATS);
+}
+
+/* 割り込みが既定の間隔か: 割り込みの直後の Sleep(1) は次の割り込みまで、既定なら 15.625 ミリ秒かかる。細かければ 1、2 ミリ秒で解ける。 */
+static int coarse(void) {
+    DWORD start;
+    align();
+    start = counter();
+    Sleep(1);
+    return (counter() - start) / ticks_per_milli >= 10u;
+}
+
+/* 前後の割り込みが既定の間隔だった `measure(millis)` を 15 回測った中央の値。 */
+static DWORD middle_coarse(Sample (*measure)(DWORD), DWORD millis) {
+    DWORD values[REPEATS];
+    DWORD attempts;
+    DWORD count = 0;
+    int before = coarse();
+    for (attempts = 0; attempts < ATTEMPTS && count < REPEATS; attempts++) {
+        DWORD value = measure(millis).value;
+        int after = coarse();
+        if (before && after) {
+            values[count++] = value;
+        }
+        before = after;
+    }
+    return count < REPEATS ? INFINITE : middle_value(values, REPEATS);
 }
 
 /* 1 ミリ秒の格子の `measure(millis)` を 101 回測った中央の値。 */
@@ -190,18 +220,18 @@ void entry(void) {
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
 
-    line("sleep0.interrupts", middle(sleep_interrupts, 0));
-    line("sleep1.interrupts", middle(sleep_interrupts, 1));
-    line("sleep14.interrupts", middle(sleep_interrupts, 14));
-    line("sleep16.interrupts", middle(sleep_interrupts, 16));
-    line("sleep30.interrupts", middle(sleep_interrupts, 30));
-    line("sleep32.interrupts", middle(sleep_interrupts, 32));
+    line("sleep0.interrupts", middle_coarse(sleep_interrupts, 0));
+    line("sleep1.interrupts", middle_coarse(sleep_interrupts, 1));
+    line("sleep14.interrupts", middle_coarse(sleep_interrupts, 14));
+    line("sleep16.interrupts", middle_coarse(sleep_interrupts, 16));
+    line("sleep30.interrupts", middle_coarse(sleep_interrupts, 30));
+    line("sleep32.interrupts", middle_coarse(sleep_interrupts, 32));
     line("sleep1.run.interrupts", middle_of(next_interrupts, 1, RUN));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
-    line("wait1.interrupts", middle(wait_interrupts, 1));
+    line("wait1.interrupts", middle_coarse(wait_interrupts, 1));
     line("wait1.result", wait_result);
-    line("wait16.interrupts", middle(wait_interrupts, 16));
-    line("wait0.interrupts", middle(wait_interrupts, 0));
+    line("wait16.interrupts", middle_coarse(wait_interrupts, 16));
+    line("wait0.interrupts", middle_coarse(wait_interrupts, 0));
     line("wait0.result", wait_result);
     CloseHandle(event);
 
@@ -211,7 +241,7 @@ void entry(void) {
     line("period1.sleep5.millis", middle_fine(sleep_millis, 5));
     line("period1.sleep1.interrupts", middle(sleep_interrupts, 1));
     line("period1.end", timeEndPeriod(1));
-    line("ended.sleep1.interrupts", middle(sleep_interrupts, 1));
+    line("ended.sleep1.interrupts", middle_coarse(sleep_interrupts, 1));
     put("sleepgrid: exit\r\n");
     ExitProcess(42);
 }

@@ -1,9 +1,14 @@
 //! ファイルの中の範囲 (LockFile の錠と、読み書きする所)。
 
+use sake_save::Save;
+
 /// ファイルの中の範囲。長さは 0 でもよく、終わりは 2 の 64 乗まで。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(valid = |span: &Span| Span::new(span.start, span.len).is_some())]
 pub struct Span {
+    #[save(1)]
     start: u64,
+    #[save(2)]
     len: u64,
 }
 
@@ -15,7 +20,6 @@ impl Span {
     /// - 後: その範囲 @kani(file_span_collisions) @test(sake::guests filelock::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と長さはどの値でも (あふれは戻り値で答える)
-    #[flux_rs::spec(fn(u64, u64) -> Option<Self>)]
     #[must_use]
     pub const fn new(start: u64, len: u64) -> Option<Self> {
         if len > 0 && start.checked_add(len.saturating_sub(1)).is_none() { None } else { Some(Self { start, len }) }
@@ -27,7 +31,6 @@ impl Span {
     /// - 後: `start` から `len` バイト。2 の 64 乗を越える所は含めない @kani(file_span_collisions)
     ///
     /// 篩型で絞らない: 位置と長さはどの値でも (あふれは切る)
-    #[flux_rs::spec(fn(u64, u64) -> Self)]
     #[must_use]
     pub const fn within(start: u64, len: u64) -> Self {
         let room = u64::MAX.saturating_sub(start);
@@ -51,7 +54,6 @@ impl Span {
 /// - 後: `at` が `span` の始まりより前か、始まりからの距離が長さより小さいか @kani(file_span_collisions)
 ///
 /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u64, Span) -> bool)]
 const fn before_end(at: u64, span: Span) -> bool {
     match at.checked_sub(span.start) {
         Some(distance) => distance < span.len,

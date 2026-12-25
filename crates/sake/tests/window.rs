@@ -13,6 +13,7 @@ mod window {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, Outcome};
     use sake_testkit::{WINDOW, WINDOW_EXIT, WINDOW_GOLDEN};
+    use sake_windows::Run;
 
     fn window(behavior: Behavior) -> (Outcome, FakeHost) {
         let mut host = FakeHost::new(behavior);

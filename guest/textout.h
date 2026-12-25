@@ -30,7 +30,7 @@ static const WCHAR plain[] = {'A', 'b', '0', '-', 0};
 static DWORD *bits;
 static HDC dc;
 
-static void ground(void) {
+static inline void ground(void) {
     DWORD i;
     for (i = 0; i < WIDE * TALL; i++) {
         bits[i] = GROUND;
@@ -38,7 +38,7 @@ static void ground(void) {
 }
 
 /* 変わった画素の数と範囲と、全ての画素を混ぜた値。 */
-static void seen(void) {
+static inline void seen(void) {
     DWORD hash = 0x811C9DC5u, changed = 0, i;
     int left = WIDE, top = TALL, right = 0, bottom = 0;
     DWORD row[6];
@@ -63,7 +63,7 @@ static void seen(void) {
     words(" seen", row, 6);
 }
 
-static void where(void) {
+static inline void where(void) {
     POINT at;
     GetCurrentPositionEx(dc, &at);
     words(" at", &at, 2);
@@ -93,7 +93,7 @@ struct shown {
 };
 
 /* 書体を選んで見出しを書き、`draws` を呼んで、書体を戻す。 */
-static void chosen(const struct shown *font, void (*draws)(const struct shown *font)) {
+static inline void chosen(const struct shown *font, void (*draws)(const struct shown *font)) {
     HGDIOBJ made = CreateFontA(font->height, 0, 0, 0, font->weight, 0, 0, 0, font->charset, 0, 0, 0, 0, font->face);
     HGDIOBJ old = SelectObject(dc, made);
     put("# ");

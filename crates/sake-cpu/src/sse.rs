@@ -36,9 +36,6 @@ const FTZ: u16 = 1 << 15;
 const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
 
 /// 欄の大きさ `size` の欄のビット。
-///
-/// # 契約
-/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1 @flux
 #[flux_rs::spec(fn(Size[@s]) -> u64[if s == Size::Single { 4294967295 } else { 18446744073709551615 }])]
 const fn lane_mask(size: Size) -> u64 {
     match size {
@@ -55,7 +52,6 @@ const fn lane_mask(size: Size) -> u64 {
 ///
 /// 篩型で絞らない: 欄のビット `a`・`b` は生の並びで、どの 64 ビットも意味を持つ。結果のビットもビット演算で作るので篩型には載らない
 #[must_use]
-#[flux_rs::spec(fn(Float, Size, u64, u64, Mode) -> Ieee)]
 pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
     let single = || crate::alu::low32(b);
     match op {
@@ -80,7 +76,8 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 pub struct ReservedMxcsr(pub u32);
 
 /// MXCSR の値 (予約のビット 16 から 31 は型で持てない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+#[save(transparent)]
 pub struct Mxcsr(u16);
 
 impl Mxcsr {
@@ -91,7 +88,6 @@ impl Mxcsr {
     /// - 後: 書けるビットが `bits` の値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
-    #[flux_rs::sig(fn(u16) -> Mxcsr)]
     #[must_use]
     pub const fn from_bits(bits: u16) -> Mxcsr {
         Mxcsr(bits)
@@ -117,7 +113,6 @@ impl Mxcsr {
     /// - 後: 下位 16 ビット @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
-    #[flux_rs::sig(fn(&Mxcsr) -> u16)]
     #[must_use]
     pub const fn bits(&self) -> u16 {
         self.0
@@ -130,7 +125,6 @@ impl Mxcsr {
     ///
     /// 篩型で絞らない: 予約のビットは常に 0 だが、ビットの並びとして読む値で、数としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn get(&self) -> u32 {
         u32::from(self.0)
     }
@@ -242,11 +236,13 @@ impl Mxcsr {
 }
 
 /// SSE の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Sse {
     /// XMM0 から XMM7 (小さい順のバイトの 128 ビットの値)。
+    #[save(1)]
     pub xmm: [u128; 8],
     /// MXCSR。
+    #[save(2)]
     pub(crate) mxcsr: Mxcsr,
 }
 
@@ -261,7 +257,6 @@ impl Sse {
     ///
     /// 篩型で絞らない: 予約のビットは常に 0 (65536 未満) だが、その維持はビットごとの OR に依存し、ビット演算の値は篩型に載らない
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub fn mxcsr(&self) -> u32 {
         self.mxcsr.get()
     }
@@ -272,7 +267,6 @@ impl Sse {
     /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(mxcsr_bits_decide_rounding_flush_and_daz)
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
-    #[flux_rs::sig(fn(&Sse) -> u16)]
     #[must_use]
     pub const fn mxcsr_bits(&self) -> u16 {
         self.mxcsr.bits()
@@ -315,7 +309,6 @@ impl Sse {
     /// - 前: `index` は 0 から 7 @flux
     /// - 後: XMM(`index`) の値 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, index: RegBits) -> u128)]
     pub fn reg(&self, index: RegBits) -> u128 {
         self.xmm.get(crate::u8_to_usize(index)).copied().unwrap_or(0)
     }

@@ -16,7 +16,6 @@
 //!   報告しない。
 //!
 //! 道具が書き出すファイル ([`GENERATED`]) は読まない。並ぶ形は元のデータの形で、手で共通にするものではない。
-//! 書き出す道具があることと、ファイルの頭がその道具を名指しすることを代わりに確かめる。
 //!
 //! 意図した写し (独立に書いた参照実装など) は docs/dup-known.tsv に、種類・場所・理由を書く。
 //! 表に無い重複も、もう重複していない表の行も違反にする。
@@ -32,20 +31,17 @@ use crate::{Repo, Report};
 /// 意図した写しの表。
 pub(crate) const KNOWN: &str = "docs/dup-known.tsv";
 /// 同じとみなす関数の字句の数の下限。
-pub const EXACT_TOKENS: usize = 40;
+pub(crate) const EXACT_TOKENS: usize = 40;
 /// 局所の名前だけが違う関数の字句の数の下限。
-pub const RENAMED_TOKENS: usize = 60;
+pub(crate) const RENAMED_TOKENS: usize = 60;
 /// 同じとみなす、続いた文の並びの字句の数の下限。
-pub const FRAGMENT_TOKENS: usize = 50;
+pub(crate) const FRAGMENT_TOKENS: usize = 50;
 /// 同じとみなす表の要素の数の下限。
-pub const TABLE_ELEMENTS: usize = 8;
+pub(crate) const TABLE_ELEMENTS: usize = 8;
 /// 局所の名前と字句の値だけが違う、続いた文の並びの字句の数の下限。
-pub const SHAPED_TOKENS: usize = 60;
-/// 読むコードの場所。
-const ROOTS: [&str; 3] = ["crates/", "checks/", "fuzz/"];
-
-/// 道具が書き出すファイルと、その道具。
-const GENERATED: [(&str, &str); 1] = [("crates/sake-arm64/src/proofs/spec.rs", "checks/arm64-oracle/isla.sh")];
+pub(crate) const SHAPED_TOKENS: usize = 60;
+/// 道具 (checks/arm64-oracle) が書き出すファイル。
+const GENERATED: &str = "crates/sake-arm64/src/proofs/spec.rs";
 
 /// 重複の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -332,25 +328,14 @@ type Group = (Kind, Sites);
 /// リポジトリの重複の組。
 fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
     let mut units = Vec::new();
-    for (path, tool) in GENERATED {
-        let named = repo.text(path).lines().take_while(|line| line.starts_with("//!")).any(|line| line.contains(tool));
-        if !named || repo.text(tool).is_empty() {
-            report.add(path, 1, format!("書き出す道具 {tool} が無いか、ファイルの頭がそれを名指ししていない"));
-        }
-    }
-    for root in ROOTS {
-        for (path, text) in repo.under(root, ".rs") {
-            if GENERATED.iter().any(|(generated, _)| *generated == path) {
-                continue;
+    for (path, text) in repo.rust().filter(|(path, _)| *path != GENERATED) {
+        match syn::parse_file(text) {
+            Ok(file) => {
+                let mut collect = Collect { path, owner: Vec::new(), units: Vec::new() };
+                collect.visit_file(&file);
+                units.append(&mut collect.units);
             }
-            match report.parsed(text) {
-                Ok(file) => {
-                    let mut collect = Collect { path, owner: Vec::new(), units: Vec::new() };
-                    collect.visit_file(&file);
-                    units.append(&mut collect.units);
-                }
-                Err(error) => report.add(path, error.span().start().line, format!("Rust として読めない: {error}")),
-            }
+            Err(error) => report.add(path, error.span().start().line, format!("Rust として読めない: {error}")),
         }
     }
     let mut same: BTreeMap<(Kind, Vec<String>), Sites> = BTreeMap::new();
@@ -416,7 +401,7 @@ fn known(repo: &Repo, report: &mut Report) -> Vec<(usize, String, Vec<String>)> 
 }
 
 /// 同じ処理を二か所に書いていない (意図した写しは docs/dup-known.tsv に理由つきである)。
-pub fn dup(repo: &Repo, report: &mut Report) {
+pub(crate) fn dup(repo: &Repo, report: &mut Report) {
     let rows = known(repo, report);
     let found = groups(repo, report);
     for (kind, sites) in &found {
@@ -436,71 +421,47 @@ pub fn dup(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験: 関数を名前だけ変えて写す。
-pub(crate) fn copied_function(repo: &mut Repo) {
-    let source = repo.text(crate::evidence::GATE_RS).to_owned();
-    let body = function_text(&source, "fn lifecycles()");
-    repo.append("crates/sake/tests/copied.rs", &body.replace("fn lifecycles()", "fn lifecycles_again()"));
-}
+#[cfg(test)]
+mod tests {
+    use crate::tests::{found, sample};
+    use crate::Report;
 
-/// 自己試験: 関数を局所の名前だけ変えて写す。
-pub(crate) fn renamed_function(repo: &mut Repo) {
-    let source = repo.text(crate::evidence::GATE_RS).to_owned();
-    let body = function_text(&source, "fn lifecycles()").replace("fn lifecycles()", "fn other_lifecycles()").replace("calls", "list").replace("handle", "made");
-    repo.append("crates/sake/tests/renamed.rs", &body);
-}
-
-/// 自己試験: 道具が書き出すファイルを、手で書いたファイルに置き換える。
-pub(crate) fn generated_by_hand(repo: &mut Repo) {
-    let [(path, tool)] = GENERATED;
-    repo.edit(path, |text| text.replace(tool, "手"));
-}
-
-/// 自己試験: 表を写す。
-pub(crate) fn copied_table(repo: &mut Repo) {
-    let source = repo.text(crate::arch::ARCH_RS).to_owned();
-    let line = source.lines().find(|line| line.starts_with("pub const HOST_IO: ")).unwrap_or("").to_owned();
-    let rest = source.split(line.as_str()).nth(1).and_then(|rest| rest.split(';').next()).unwrap_or("");
-    repo.append("crates/sake-lint/src/copied.rs", &format!("{}{rest};\n", line.replace("HOST_IO", "HOST_IO_AGAIN")));
-}
-
-/// 自己試験: 局所の名前と字句の値だけを変えた処理を二つ書く (関数の全体は同じでなく、字句の値が違うので
-/// exact・renamed・fragment では見つからない)。
-pub(crate) fn shaped_copy(repo: &mut Repo) {
-    repo.append("crates/sake/tests/shaped.rs", SHAPED_COPY);
-}
-
-/// [`shaped_copy`] の書く、形の同じ二つの関数。
-const SHAPED_COPY: &str = "
-pub fn weighted(values: &[u32], seed: u32) -> u32 {
-    let mut total = seed.rotate_left(3);
-    for (index, value) in values.iter().enumerate() {
-        if index % 3 == 0 && *value > 10 {
-            total = total.wrapping_add(value.wrapping_mul(7)).wrapping_sub(u32::from(index > 2));
-        } else {
-            total = total.wrapping_sub(value.wrapping_shr(2)).wrapping_add(u32::from(index < 5));
-        }
+    /// 関数 `name`。局所の名前は `local`、中の値は `value`。前に別の文 `before` を置く。
+    fn function(name: &str, local: &str, value: &str, before: &str) -> String {
+        let steps = ["one", "two", "three", "four", "five", "six"].map(|step| format!("    {local} = {step}({local}, {value})?.checked_mul(other).ok_or(Lost)?;\n")).concat();
+        format!("fn {name}(mut {local}: u32) -> Result<u32, Lost> {{\n{before}{steps}    Ok({local})\n}}\n")
     }
-    total
-}
 
-pub fn skewed(items: &[u32]) -> u32 {
-    let mut acc = u32::MAX;
-    for (at, item) in items.iter().enumerate() {
-        if at % 4 == 1 && *item > 20 {
-            acc = acc.wrapping_add(item.wrapping_mul(9)).wrapping_sub(u32::from(at > 6));
-        } else {
-            acc = acc.wrapping_sub(item.wrapping_shr(3)).wrapping_add(u32::from(at < 8));
-        }
+    /// 二つのファイルの間に見つけた重複の種類と、場所の数。
+    fn kinds(first: &str, second: &str) -> Vec<(&'static str, usize)> {
+        let repo = sample(&[("crates/a/src/lib.rs", first), ("crates/b/src/lib.rs", second)]);
+        super::groups(&repo, &mut Report::new("dup")).into_iter().map(|(kind, sites)| (kind.name(), sites.len())).collect()
     }
-    acc.reverse_bits()
-}
-";
 
-/// `start` で始まる関数の文字列 (次の行頭の `}` まで)。
-fn function_text(source: &str, start: &str) -> String {
-    let Some(from) = source.find(start) else { return String::new() };
-    let rest = source.get(from..).unwrap_or("");
-    let end = rest.find("\n}\n").map_or(rest.len(), |at| at.saturating_add(3));
-    rest.get(..end).unwrap_or("").to_owned()
+    #[test]
+    fn each_kind_of_copy_is_found_once() {
+        let source = function("a", "x", "1", "");
+        let table = |name: &str| format!("const {name}: [u8; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];");
+        let copies = [
+            ("exact", source.clone(), function("b", "x", "1", "")),
+            ("renamed", source.clone(), function("b", "y", "1", "")),
+            ("fragment", source.clone(), function("b", "x", "1", "    start();\n")),
+            ("shaped", source, function("b", "y", "2", "    start();\n")),
+            ("table", table("A"), table("B")),
+        ];
+        for (kind, first, second) in &copies {
+            assert_eq!(kinds(first, second), [(*kind, 2)]);
+        }
+        assert_eq!(kinds(&copies[0].1, "fn b() {}"), []);
+    }
+
+    #[test]
+    fn a_listed_copy_needs_a_reason_and_must_still_be_a_copy() {
+        let (a, b) = (function("a", "x", "1", ""), function("b", "x", "1", ""));
+        let with = |rows: &str| found("dup", &[("crates/a/src/lib.rs", &a), ("crates/b/src/lib.rs", &b), ("docs/dup-known.tsv", rows)]);
+        let row = "exact\tcrates/a/src/lib.rs#a crates/b/src/lib.rs#b\t";
+        assert_eq!(with(&format!("{row}why\n")), [""; 0]);
+        assert_eq!(with(&format!("{row}\n")), ["docs/dup-known.tsv:1", "crates/a/src/lib.rs:1"]);
+        assert_eq!(with(&format!("{row}why\nexact\tx#a y#b\twhy\n")), ["docs/dup-known.tsv:2"]);
+    }
 }

@@ -1,0 +1,10 @@
+exportssfc: start
+sfc.dll functions=0x00000010 names=0x00000007
+ SRSetRestorePoint
+ SRSetRestorePointA
+ SRSetRestorePointW
+ SfcGetNextProtectedFile
+ SfcIsFileProtected
+ SfcIsKeyProtected
+ SfpVerifyFile
+exportssfc: end

@@ -1,4 +1,4 @@
-//! 小さな GUI (guest/gui.c と sake::win::user32::paint・sake::win::gdi32::surface::Region)。
+//! 小さな GUI (guest/gui.c と sake_user32::paint・sake_gdi32::surface::Region)。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gui.golden`、仮想の音声装置を
 //!   入れた CI) と同じ。'S' のキーで鳴らした音が CALLBACK_WINDOW の通知と一緒に届き、ホストの
@@ -26,11 +26,12 @@ mod gui {
     use super::gui_events::event;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Sound, SoundFormat};
+    use sake::host::{Sound, SoundFormat, SoundSample};
     use sake::run::{CodePage, Options, Reference, Speakers};
-    use sake::trace::{self, text};
-    use sake::win::gdi32::surface::{Area, Region};
+    use sake::trace::text;
+    use sake_gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
+    use sake_windows::Run;
 
     fn without_speakers() -> Options {
         Options { speakers: Speakers::None, code_page: CodePage::Western, ..Options::default() }
@@ -47,7 +48,7 @@ mod gui {
         let square: Vec<u8> = (0..400u32).map(|i| if (i / 10) % 2 != 0 { 0xC0 } else { 0x40 }).collect();
         let played: Vec<u8> = host.sounds().iter().flat_map(|sound| if let Sound::Play { bytes, .. } = sound { bytes.clone() } else { Vec::new() }).collect();
         assert_eq!(played, square);
-        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, bits: 8 }, .. })));
+        assert!(matches!(host.sounds().first(), Some(Sound::Open { format: SoundFormat { rate: 8000, channels: 1, sample: SoundSample::Unsigned8 }, .. })));
         assert!(matches!(host.sounds().last(), Some(Sound::Close { .. })));
     }
 
@@ -102,10 +103,10 @@ mod gui {
             for (millis, event) in events {
                 host.add_input(Instant::from_nanos(millis.saturating_mul(1_000_000)), event);
             }
-            let (outcome, recorded, _) = trace::record(host, &mut Reference, GUI, without_speakers());
+            let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, GUI, without_speakers());
             let parsed = text::parse(&text::write(&recorded)).unwrap();
             prop_assert_eq!(&parsed, &recorded);
-            let replayed = trace::replay(&parsed, &mut Reference, GUI, parsed.header.options().unwrap()).unwrap();
+            let replayed = sake_windows::trace::replay(&parsed, &mut Reference, GUI, parsed.header.options().unwrap()).unwrap();
             prop_assert_eq!(replayed.end, outcome.end);
             prop_assert_eq!(replayed.steps, outcome.steps);
         }

@@ -655,6 +655,20 @@ export class Sake {
     return result;
   }
 
+  // 実行ファイル `exe` を `at` 個の命令まで実行し、そこの実行の全体の保存 (Buffer) を返す。指定は run と同じ。保存する前に終われば投げる。
+  save(exe, at, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932 } = {}) {
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.resetRunMetrics();
+    const status = this.exports.sake_save(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, at) >>> 0;
+    if (status !== 0) throw new Error(this.output());
+    return Buffer.from(this.bytes(this.exports.sake_output(), this.exports.sake_output_len()));
+  }
+
+  // 保存 `saved` の続きを終わるまで実行する。結果は run と同じ。
+  resume(saved, { translate = true } = {}) {
+    return this.measure(saved, () => this.exports.sake_open(translate ? 1 : 0));
+  }
+
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
   // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
   runMac(exe, args, options = {}) {
@@ -665,6 +679,28 @@ export class Sake {
   runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
     return this.command(this.exports.sake_run_linux, exe, args, options);
+  }
+
+  // 実行ファイル `exe` (名前 `name`) を、体験版の場面の台本 `program` (crates/sake-trials の書くテキスト) に従って、仮想の
+  // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
+  // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
+  runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {
+    for (const [font, files] of [[0, libraries], [1, fonts]]) {
+      for (const [file, contents] of files) {
+        const label = Buffer.from(file);
+        const at = this.exports.sake_beside(font, label.length, contents.length);
+        this.bytes(at, label.length).set(label);
+        this.bytes(at + label.length, contents.length).set(contents);
+      }
+    }
+    const words = Buffer.from([name, String(codepage), screen, program].join("\0"));
+    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.resetRunMetrics();
+    const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
+    const report = this.output();
+    if (status !== 0) throw new Error(report);
+    return { report };
   }
 
   // 引数を置いて、コマンドの入口 `start` を呼ぶ。

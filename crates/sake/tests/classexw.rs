@@ -1,7 +1,7 @@
 //! i386 の通常の W クラス。実機との比較は登録と同じ文字種の照会。操作の拒否は別に確かめる。
 
 use sake::end::{End, Unsupported};
-use sake::win::cases::{Case, User32Case};
+use sake_user32::cases::User32Case;
 use sake_host_fake::Behavior;
 use sake::run::{Arguments, Options, Program};
 use sake_testkit::{CLASSEXW, CLASSEXW_EXIT, CLASSEXW_GOLDEN};
@@ -11,9 +11,7 @@ use sake_wasm::{TargetProfile, dispatch::Limits};
 #[path = "common/translate.rs"]
 mod translate;
 
-/// # 契約
-/// - 前: arguments は classexw の一文字の手順か、引数なし
-/// - 後: 参照実行器と強制した二つの Wasm 段で終了・入出力・ホストから見える結果を照合する
+/// 参照実行器と強制した二つの Wasm 段で終了・入出力・ホストから見える結果を照合する。
 #[cfg(test)]
 fn check(arguments: &str, expected: End, stdout: &[u8]) {
     let program = Program::exe(CLASSEXW).with_arguments(Arguments::new(arguments).unwrap());
@@ -45,7 +43,7 @@ fn measured_registration_rows_match_windows() {
 fn unsupported_crossings_stop_by_name_and_atom() {
     for (api, modes) in [("GetClassInfoA", ["q", "Q"]), ("CreateWindowExA", ["c", "C"]), ("UnregisterClassA", ["u", "U"])] {
         for mode in modes {
-            check(mode, End::Unsupported(Unsupported::Api { api, case: Case::User32(User32Case::WideClass) }), &[]);
+            check(mode, End::Unsupported(Unsupported::Api { api, case: User32Case::WideClass.into() }), &[]);
         }
     }
 }
@@ -62,7 +60,7 @@ fn short_does_not_register_and_unmeasured_inputs_stop() {
         ("t", User32Case::OtherWideClassForm),
         ("i", User32Case::OwnAndClassDc),
     ] {
-        check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case: Case::User32(case) }), &[]);
+        check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case: case.into() }), &[]);
     }
 }
 
@@ -76,6 +74,6 @@ fn wide_query_checks_descriptor_bounds_and_class_scope() {
         ("f", User32Case::OtherClassForm),
         ("k", User32Case::UnreadableOrWrongCbSize),
     ] {
-        check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case: Case::User32(case) }), &[]);
+        check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case: case.into() }), &[]);
     }
 }

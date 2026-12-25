@@ -30,7 +30,6 @@ impl Names for Windows {
     /// - 後: [`Handles`](sake_win16::names::Handles) のハンドル @test(sake::win16gui a_window_procedure_sees_narrow_messages)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> u32)]
     fn wide(&self, value: u16) -> u32 {
         self.win16.system.as_ref().map_or(u32::from(value), |system| system.handles.wide(value))
     }
@@ -43,7 +42,6 @@ impl Process for Windows {
     /// - 後: 最初のタスクの自動データのセレクターと、資源を置いたイメージの基底 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self) -> (u16, u32))]
     fn instance(&self) -> (u16, u32) {
         (self.win16.system.as_ref().map_or(0, |system| system.instance), self.core.image_base)
     }
@@ -55,7 +53,6 @@ impl Process for Windows {
     /// - 後: 番号はそのまま、名前は番地 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     fn name(&self, far: u32) -> Option<u32> {
         if far >> 16 == 0 { Some(far) } else { self.linear(far).map(Va::get) }
     }
@@ -67,7 +64,6 @@ impl Process for Windows {
 /// - 後: 番号が尽きたなら資源の限り、長さは内部の障害、指す所が無いのは扱わない使い方 @test(sake::win16 what_is_not_listed_is_named)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(Misfit) -> End)]
 pub(super) fn refused(misfit: Misfit) -> End {
     match misfit {
         Misfit::Numbers => End::Limit(kome::Resource::HostMemory),
@@ -87,8 +83,7 @@ pub(super) fn refused(misfit: Misfit) -> End {
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&Windows, &mut Env, Va, usize) -> Result<Vec<u8>, End>)]
 pub(super) fn bytes16(win: &Windows, env: &mut Env<'_>, at: Va, len: usize) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0; len];
-    abi::read_into(win.core.process, env, at, &mut bytes).or_fault()?.map_err(|_| outside())?;
+    let bytes = abi::read_vec(win.core.process, env, at, len).or_fault()?.map_err(|_| outside())?;
     Ok(bytes)
 }
 

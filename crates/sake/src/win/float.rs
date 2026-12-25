@@ -8,9 +8,9 @@
 //! ([`Raised`]) を持って運び、答えの値の旗を合わせたものが残る旗になる。答えに入らない計算の旗は [`Single::after`] で
 //! 答えに継ぐ。
 
-pub(in crate::win) mod double;
-pub(in crate::win) mod thread;
-pub(in crate::win) mod x87;
+pub mod double;
+pub mod thread;
+pub mod x87;
 
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
@@ -26,13 +26,13 @@ use sake_cpu::sse;
 /// 符号のビット。
 const SIGN: u32 = 0x8000_0000;
 /// 1。
-pub(in crate::win) const ONE: u32 = 0x3F80_0000;
+pub const ONE: u32 = 0x3F80_0000;
 /// 状態語の、積み重ねの誤りの旗 (SF)。
 const STACK_FAULT: u16 = 0x40;
 
 /// 一つの関数の中で、何番目に FSINCOS に渡す角か。範囲の外の角はどちらも、空の登録を一つずつ降ろす。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Angle {
+pub enum Angle {
     /// 一つ目か、一つだけの角。
     First,
     /// 二つ目の角。
@@ -41,7 +41,7 @@ pub(in crate::win) enum Angle {
 
 /// 計算が起こした例外の旗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::win) struct Raised {
+pub struct Raised {
     /// SSE の演算が起こした例外 (MXCSR に残る)。
     sse: Exceptions,
     /// x87 の演算が起こした例外 (状態語に残る)。
@@ -57,8 +57,8 @@ impl Raised {
     /// - 後: SSE の旗が `exceptions` で、x87 の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    #[flux_rs::spec(fn(Exceptions) -> Raised)]
-    pub(in crate::win) const fn sse(exceptions: Exceptions) -> Raised {
+    #[must_use]
+    pub const fn sse(exceptions: Exceptions) -> Raised {
         Raised { sse: exceptions, x87: Exceptions::NONE, popped: [false; 2] }
     }
 
@@ -68,8 +68,8 @@ impl Raised {
     /// - 後: x87 の旗が `exceptions` で、SSE の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    #[flux_rs::spec(fn(Exceptions) -> Raised)]
-    pub(in crate::win) const fn x87(exceptions: Exceptions) -> Raised {
+    #[must_use]
+    pub const fn x87(exceptions: Exceptions) -> Raised {
         Raised { sse: Exceptions::NONE, x87: exceptions, popped: [false; 2] }
     }
 
@@ -79,8 +79,8 @@ impl Raised {
     /// - 後: どちらかに在る旗だけが在る @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
-    #[flux_rs::spec(fn(Raised, Raised) -> Raised)]
-    pub(in crate::win) const fn with(self, other: Raised) -> Raised {
+    #[must_use]
+    pub const fn with(self, other: Raised) -> Raised {
         let ([first, second], [other_first, other_second]) = (self.popped, other.popped);
         Raised { sse: self.sse.with(other.sse), x87: self.x87.with(other.x87), popped: [first || other_first, second || other_second] }
     }
@@ -91,8 +91,8 @@ impl Raised {
     /// - 後: 値のどれかに在る旗だけが在る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (合わせるだけ)
-    #[flux_rs::spec(fn(&[Single]) -> Raised)]
-    pub(in crate::win) fn of(values: &[Single]) -> Raised {
+    #[must_use]
+    pub fn of(values: &[Single]) -> Raised {
         values.iter().fold(Raised::default(), |raised, value| raised.with(value.raised))
     }
 
@@ -102,8 +102,8 @@ impl Raised {
     /// - 後: SSE の旗と、x87 の例外に積み重ねの誤りを足した状態語のビット @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (並べるだけ)
-    #[flux_rs::spec(fn(Raised) -> (Exceptions, u16))]
-    pub(in crate::win) const fn registers(self) -> (Exceptions, u16) {
+    #[must_use]
+    pub const fn registers(self) -> (Exceptions, u16) {
         (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
     }
 
@@ -113,8 +113,8 @@ impl Raised {
     /// - 後: 範囲の外だった角の数 @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 整数を受け取らない (返す数は 0 から 2)
-    #[flux_rs::spec(fn(Raised) -> u32)]
-    pub(in crate::win) const fn popped(self) -> u32 {
+    #[must_use]
+    pub const fn popped(self) -> u32 {
         match self.popped {
             [false, false] => 0,
             [true, false] | [false, true] => 1,
@@ -125,7 +125,7 @@ impl Raised {
 
 /// スレッドの計算の環境: MXCSR の丸め方と、x87 の制御語の精度と丸め。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Floats {
+pub struct Floats {
     /// SSE の丸め方。
     mode: Mode,
     /// x87 の精度。
@@ -141,8 +141,8 @@ impl Floats {
     /// - 後: 精度と丸めは制御語の欄のもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 制御語はどの値でも (欄を読むだけ)
-    #[flux_rs::spec(fn(Mode, u16) -> Floats)]
-    pub(in crate::win) const fn new(mode: Mode, control: u16) -> Floats {
+    #[must_use]
+    pub const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
     }
 
@@ -152,8 +152,7 @@ impl Floats {
     /// - 後: ビットがそのままの、旗の無い値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(Floats, u32) -> Single)]
-    pub(in crate::win) const fn single(self, bits: u32) -> Single {
+    pub const fn single(self, bits: u32) -> Single {
         Single { bits, raised: Raised { sse: Exceptions::NONE, x87: Exceptions::NONE, popped: [false; 2] }, floats: self }
     }
 
@@ -163,8 +162,8 @@ impl Floats {
     /// - 後: 同じ順の、旗の無い値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(Floats, [u32; N]) -> [Single; N])]
-    pub(in crate::win) fn singles<const N: usize>(self, words: [u32; N]) -> [Single; N] {
+    #[must_use]
+    pub fn singles<const N: usize>(self, words: [u32; N]) -> [Single; N] {
         words.map(|bits| self.single(bits))
     }
 
@@ -174,8 +173,7 @@ impl Floats {
     /// - 後: 正の 0 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Floats) -> Single)]
-    pub(in crate::win) const fn zero(self) -> Single {
+    pub const fn zero(self) -> Single {
         self.single(0)
     }
 
@@ -185,8 +183,7 @@ impl Floats {
     /// - 後: 1 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Floats) -> Single)]
-    pub(in crate::win) const fn one(self) -> Single {
+    pub const fn one(self) -> Single {
         self.single(ONE)
     }
 
@@ -196,8 +193,7 @@ impl Floats {
     /// - 後: 最も近い単精度の値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数はどの値でも (丸めるだけ)
-    #[flux_rs::spec(fn(Floats, u32) -> Single)]
-    pub(in crate::win) fn count(self, value: u32) -> Single {
+    pub fn count(self, value: u32) -> Single {
         let counted = ieee::from_int(Size::Single, i64::from(value), self.mode);
         self.single(low32(counted.bits)).after(Raised::sse(counted.raised))
     }
@@ -208,8 +204,7 @@ impl Floats {
     /// - 後: `value` ちょうどの、旗の無い値 @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数はどの値でも (登録の値に全て収まる)
-    #[flux_rs::spec(fn(Floats, u32) -> Wide)]
-    pub(in crate::win) fn integer(self, value: u32) -> Wide {
+    pub fn integer(self, value: u32) -> Wide {
         Wide { value: F80::from_i64(i64::from(value)), raised: Raised::default(), floats: self }
     }
 }
@@ -217,7 +212,7 @@ impl Floats {
 /// 単精度の値。計算は SSE の命令と同じ規則で、演算ごとに単精度へ丸める。
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-pub(in crate::win) struct Single {
+pub struct Single {
     /// IEEE の単精度のビット。
     bits: u32,
     /// この値を求めるまでに起きた旗。
@@ -233,8 +228,8 @@ impl Single {
     /// - 後: IEEE の単精度のビット @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (読むだけ)
-    #[flux_rs::spec(fn(Single) -> u32)]
-    pub(in crate::win) const fn bits(self) -> u32 {
+    #[must_use]
+    pub const fn bits(self) -> u32 {
         self.bits
     }
 
@@ -244,8 +239,7 @@ impl Single {
     /// - 後: ビットが `bits` の、旗の無い値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(Single, u32) -> Single)]
-    pub(in crate::win) const fn like(self, bits: u32) -> Single {
+    pub const fn like(self, bits: u32) -> Single {
         self.floats.single(bits)
     }
 
@@ -255,8 +249,7 @@ impl Single {
     /// - 後: ビットは同じで、旗に `raised` を足した値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
-    #[flux_rs::spec(fn(Single, Raised) -> Single)]
-    pub(in crate::win) const fn after(self, raised: Raised) -> Single {
+    pub const fn after(self, raised: Raised) -> Single {
         Single { raised: self.raised.with(raised), ..self }
     }
 
@@ -266,7 +259,6 @@ impl Single {
     /// - 後: 単精度へ丸めた結果で、二つの値の旗と演算の旗を持つ @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も規則どおりに計算する)
-    #[flux_rs::spec(fn(Single, Float, Single) -> Single)]
     fn apply(self, op: Float, other: Single) -> Single {
         let result = sse::float(op, Size::Single, u64::from(self.bits), u64::from(other.bits), self.floats.mode);
         self.like(low32(result.bits)).after(self.raised.with(other.raised).with(Raised::sse(result.raised)))
@@ -278,8 +270,7 @@ impl Single {
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Single) -> Single)]
-    pub(in crate::win) fn reciprocal(self) -> Single {
+    pub fn reciprocal(self) -> Single {
         Single { bits: ieee::reciprocal(self.bits), ..self }
     }
 
@@ -289,8 +280,7 @@ impl Single {
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Single) -> Single)]
-    pub(in crate::win) fn reciprocal_root(self) -> Single {
+    pub fn reciprocal_root(self) -> Single {
         Single { bits: ieee::reciprocal_root(self.bits), ..self }
     }
 
@@ -300,8 +290,7 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになり、非正規化数と SNaN の例外が旗に残る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (登録の値に全て収まる)
-    #[flux_rs::spec(fn(Single) -> Wide)]
-    pub(in crate::win) fn wide(self) -> Wide {
+    pub fn wide(self) -> Wide {
         let loaded = F80::from_f32_bits(self.bits);
         Wide::kept(loaded, self.raised, self.floats)
     }
@@ -312,8 +301,7 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Single) -> Single)]
-    pub(in crate::win) fn copied(self) -> Single {
+    pub fn copied(self) -> Single {
         self.wide().single()
     }
 
@@ -323,8 +311,8 @@ impl Single {
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
-    #[flux_rs::spec(fn(Single, Single) -> (Option<Ordering>, Raised))]
-    pub(in crate::win) fn order(self, other: Single) -> (Option<Ordering>, Raised) {
+    #[must_use]
+    pub fn order(self, other: Single) -> (Option<Ordering>, Raised) {
         let (order, raised) = ieee::compare(Size::Single, u64::from(self.bits), u64::from(other.bits), true, self.floats.mode.daz);
         (order, self.raised.with(other.raised).with(Raised::sse(raised)))
     }
@@ -335,8 +323,7 @@ impl Single {
     /// - 後: `self` の方が大きいときだけ `self` で、二つの値の旗に比較の旗を足した値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN なら `other`)
-    #[flux_rs::spec(fn(Single, Single) -> Single)]
-    pub(in crate::win) fn max(self, other: Single) -> Single {
+    pub fn max(self, other: Single) -> Single {
         self.apply(Float::Max, other)
     }
 
@@ -346,8 +333,8 @@ impl Single {
     /// - 後: 0 と等しいかと、値の旗に読み込みと比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
-    #[flux_rs::spec(fn(Single) -> (bool, Raised))]
-    pub(in crate::win) fn is_zero(self) -> (bool, Raised) {
+    #[must_use]
+    pub fn is_zero(self) -> (bool, Raised) {
         let (loaded, zero) = (self.wide(), self.floats.integer(0));
         let (order, raised) = loaded.value.compare(zero.value, true);
         (order == Some(Ordering::Equal), loaded.raised.with(Raised::x87(raised)))
@@ -359,8 +346,7 @@ impl Single {
     /// - 後: 符号のビットだけを消した値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを消す)
-    #[flux_rs::spec(fn(Single) -> Single)]
-    pub(in crate::win) const fn abs(self) -> Single {
+    pub const fn abs(self) -> Single {
         Single { bits: self.bits & !SIGN, ..self }
     }
 
@@ -370,8 +356,7 @@ impl Single {
     /// - 後: `negative` なら符号のビットだけを変えた値、でなければ同じ値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
-    #[flux_rs::spec(fn(Single, bool) -> Single)]
-    pub(in crate::win) const fn negated_if(self, negative: bool) -> Single {
+    pub const fn negated_if(self, negative: bool) -> Single {
         if negative { Single { bits: self.bits ^ SIGN, ..self } } else { self }
     }
 
@@ -381,8 +366,8 @@ impl Single {
     /// - 後: 符号のビット @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (読むだけ)
-    #[flux_rs::spec(fn(Single) -> bool)]
-    pub(in crate::win) const fn negative(self) -> bool {
+    #[must_use]
+    pub const fn negative(self) -> bool {
         self.bits & SIGN != 0
     }
 }
@@ -413,7 +398,7 @@ impl Neg for Single {
 /// x87 の登録の値。演算ごとに制御語の精度へ丸め、指数の範囲は 80 ビットのまま。
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-pub(in crate::win) struct Wide {
+pub struct Wide {
     /// 登録の値。
     value: F80,
     /// この値を求めるまでに起きた旗。
@@ -429,7 +414,6 @@ impl Wide {
     /// - 後: 結果の値で、`raised` に演算の旗を足した旗を持つ @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 結果はどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(Rounded, Raised, Floats) -> Wide)]
     const fn kept(result: Rounded, raised: Raised, floats: Floats) -> Wide {
         Wide { value: result.value, raised: raised.with(Raised::x87(result.raised)), floats }
     }
@@ -440,7 +424,6 @@ impl Wide {
     /// - 後: 制御語の精度へ丸めた結果。SNaN を静かにせずに NaN を選ぶ @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も規則どおりに計算する)
-    #[flux_rs::spec(fn(Wide, Arith, Single) -> Wide)]
     fn with_memory(self, op: Arith, other: Single) -> Wide {
         let floats = self.floats;
         let loaded = F80::from_f32_bits(other.bits);
@@ -454,8 +437,7 @@ impl Wide {
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 登録の値はどれでも (収まらなければ無限大か 0 へ丸まる)
-    #[flux_rs::spec(fn(Wide) -> Single)]
-    pub(in crate::win) fn single(self) -> Single {
+    pub fn single(self) -> Single {
         let (bits, raised, _) = self.value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
     }
@@ -466,8 +448,7 @@ impl Wide {
     /// - 後: 単精度で表せる値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 登録の値はどれでも (丸めるだけ)
-    #[flux_rs::spec(fn(Wide) -> Wide)]
-    pub(in crate::win) fn stored(self) -> Wide {
+    pub fn stored(self) -> Wide {
         self.single().wide()
     }
 
@@ -477,8 +458,7 @@ impl Wide {
     /// - 後: 範囲の外 (2^63 以上) では命令が値を積まないので、cos の場所に元の値、sin の場所に空の登録の不定値が残る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲は命令が確かめる)
-    #[flux_rs::spec(fn(Wide, Angle) -> (Wide, Wide))]
-    pub(in crate::win) fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
+    pub fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
         let Wide { value, raised, floats } = self;
         match value.trig(Function::SinCos, floats.rounding) {
             Trig::Values(sin, cos) => (Wide::kept(sin, raised, floats), Wide::kept(cos, raised, floats)),

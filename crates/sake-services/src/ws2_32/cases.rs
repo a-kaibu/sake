@@ -1,0 +1,24 @@
+//! ws2_32 の関数が止める、扱わない使い方。
+
+sake::cases! {
+    /// ws2_32 の、扱わない使い方。
+    Ws2_32Case {
+        HeapExhausted = "inet_ntoa の入れ物を取れないヒープ",
+        LongAddressText = "4096 バイトを超える住所の文字列",
+        NullWsaData = "NULL の WSADATA",
+        ResolveBadPointer = "getaddrinfo の読めないか書けない引数",
+        ResolveHints = "測っていない引き方の getaddrinfo",
+        ResolveOwnName = "よその機械の名前でない名前 (無い名前・数の住所・この機械の名前) の getaddrinfo",
+        SocketBadPointer = "ソケットの関数の読めないか書けない引数",
+        SocketHandleClosed = "CloseHandle で閉じたか下位のビットを立てて閉じたソケットの番号",
+        SocketLowBits = "下位の 2 ビットを立てたソケットの番号",
+        SocketsExhausted = "ソケットの通し番号かハンドルの表の終わり",
+        UnmeasuredSocketArgs = "測っていない組合せのソケットの家族・種類・手順",
+        UnmeasuredSocketCommand = "FIONBIO でない ioctlsocket の命令",
+        UnmeasuredSocketOption = "測っていないソケットの設定",
+        TextBufferFreed = "ゲストが書けなくした inet_ntoa の入れ物",
+        UnmeasuredWinsockVersion = "Windows で測っていない版 (0.x・1.1・2.0・2.2・3.3 の他)",
+        UnreadableAddressText = "読めない住所の文字列",
+        UnwritableWsaData = "書けない WSADATA",
+    }
+}

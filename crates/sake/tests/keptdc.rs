@@ -1,4 +1,4 @@
-//! 返さずに持ち続けた DC への描画 (guest/keptdc.c と `sake::win::user32::refresh`)。
+//! 返さずに持ち続けた DC への描画 (guest/keptdc.c と `sake_user32::refresh`)。
 //!
 //! ゲストは DC を返さないまま三度に分けて描き、Windows 実機では画面の DC から色を読む (`guest/keptdc.golden`)。
 //! sake は画面の DC の画素を読めないのでそこで止まる。止まるまでにホストへ見せた最後の画面が、実機の画面の色と同じことを確かめる。
@@ -14,6 +14,7 @@ mod keptdc {
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{KEPTDC, KEPTDC_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn a_window_drawn_through_a_kept_dc_reaches_the_host() {

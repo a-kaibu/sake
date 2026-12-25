@@ -30,6 +30,8 @@ fn looped_case(seed: u64) -> Case<Cpu> {
 #[test]
 fn x64_modules_run_the_same_as_the_reference() {
     modules_match::<X64>(looped_case);
+    // add rax,rcx; jmp +0 (a standalone block, no repeated rounds).
+    super::wide_module::check_standalone_budget::<X64>(&program(&[0x48, 0x01, 0xC8, 0xEB, 0], 1));
 }
 
 /// 命令の列 `code` と、カウンタ RCX が `rounds` の場合。
@@ -161,4 +163,20 @@ fn an_unknown_lazy_code_changes_nothing() {
     bytes[usize::try_from(abi::LAZY_OP).unwrap()] = 24;
     assert_eq!(X64::decode_state(&bytes, &mut cpu), Some(0));
     assert_eq!(cpu.rip & 0xFF, 0x55);
+}
+
+/// Both the wide word result and conditional use of a comparison retain
+/// their original type and behavior when emitted as i64.eqz.
+#[test]
+fn x64_zero_equality_uses_eqz_and_matches_the_reference() {
+    for (bytes, steps) in [
+        (&[0x48, 0x85, 0xc0, 0x0f, 0x94, 0xc0, 0xeb, 0][..], 3), // test rax,rax; setz al; jmp +0
+        (&[0x48, 0x85, 0xc0, 0x74, 2][..], 2), // test rax,rax; jz +2
+    ] {
+        for value in [0, 1, 0x8000_0000_0000_0000, u64::MAX] {
+            let mut case = program(bytes, 1);
+            case.cpu.set_reg(Reg::Rax, value);
+            super::wide_module::check_zero_comparison::<X64>(&case, steps);
+        }
+    }
 }

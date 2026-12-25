@@ -41,7 +41,6 @@ pub enum MapId {
 }
 
 impl Default for MapId {
-    #[flux_rs::sig(fn() -> MapId)]
     fn default() -> MapId {
         MapId::Space(0)
     }
@@ -67,7 +66,6 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 頁 `page` の世代。その頁に見えている実体の頁の内容か、頁の対応・保護が変わるたびに違う値になる @test(a_host_write_between_runs_retranslates_the_block)
-    #[flux_rs::sig(fn(&Self, page: P) -> Generation)]
     fn generation(&self, page: P) -> Generation;
     /// 頁 `page` の対応と保護 ([`Backing::generation`] の `map` と同じ値)。内容の世代を数えないので、頁の
     /// 世代より安い。統括は、見張りの世代 ([`Backing::watch_epoch`]) が同じ (見張った頁の内容が変わっていない)
@@ -75,20 +73,17 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     ///
     /// # 契約
     /// - 後: 頁 `page` の世代の `map` と同じ値 (頁の対応か保護が変わるたびに違う値になる) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ) @test(a_remapped_linked_block_between_runs_runs_the_new_code)
-    #[flux_rs::sig(fn(&Self, page: P) -> MapId)]
     fn mapping(&self, page: P) -> MapId;
     /// このメモリの識別。
     ///
     /// # 契約
     /// - 後: このメモリの識別 (同じ統括に渡しうる別のメモリとは違う値) @test(another_memory_with_the_same_generations_is_translated_again)
-    #[flux_rs::sig(fn(&Self) -> Space)]
     fn space(&self) -> Space;
     /// メモリ全体の印。分からなければ `None` (統括はいつも頁の世代を数え直す)。
     ///
     /// # 契約
     /// - 拒む: 印を持たないメモリは `None`
     /// - 後: 同じ印を返した二つの時点の間で、どの頁の世代も同じ @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    #[flux_rs::sig(fn(&Self) -> Option<Stamp>)]
     fn stamp(&self) -> Option<Stamp>;
     /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
     /// アドレスからでも) [`Backing::watch_epoch`] を進める。まだ見張っていなかった頁を見張ったときも進める。
@@ -113,14 +108,12 @@ pub trait Backing<A = u32, P = Page>: Bus<A> {
     /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進み、減らない) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     ///
     /// 篩型で絞らない: 世代は進んだかだけを比べ、値そのものに意味は無い
-    #[flux_rs::sig(fn(&Self) -> u64)]
     fn watch_epoch(&self) -> u64;
     /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
     ///
     /// # 契約
     /// - 拒む: 速い経路の表が無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)
     /// - 後: 速い経路の表と領域の先頭 @test(a_loop_over_data_takes_the_fast_path)
-    #[flux_rs::sig(fn(&Self) -> Option<Fast>)]
     fn fast(&self) -> Option<Fast<'_>>;
     /// ブロックが速い経路で外れて遅い経路で答えたアクセスの頁を、載せられれば表に載せる (次からは
     /// 速い経路で当たる)。載せられない頁 (翻訳したコードの頁への書き込みなど) は載せない。
@@ -173,7 +166,6 @@ pub trait FastTable {
     /// - 後: 最初の項目のホストのメモリの中の番地 (表はこの番地から動かない) @test(a_loop_over_data_takes_the_fast_path)
     ///
     /// 篩型で絞らない: ホストのメモリの番地で、どの値もありうる
-    #[flux_rs::sig(fn(&Self) -> usize)]
     fn host_addr(&self) -> usize;
     /// 全ての項目を `out` へ書く (一語 4 バイト、小さい方から)。長さが合わなければ `false`。
     ///
@@ -198,7 +190,6 @@ pub trait FastTable {
     /// - 後: 項目が変わりうる操作のたびに違う値 (同じ値の間は項目が変わらない) @test(a_loop_over_data_takes_the_fast_path)
     ///
     /// 篩型で絞らない: 番号は違うかだけを比べ、値そのものに意味は無い
-    #[flux_rs::sig(fn(&Self) -> u64)]
     fn epoch(&self) -> u64;
 }
 

@@ -1,0 +1,101 @@
+device=0x00000000
+dxgi release=0x00000002
+factory
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+adapter
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+adapter release=0x00000001
+output
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+output -b release=0x00000000
+adapter release=0x00000000
+device
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+ other +b hr=0x00000000 size=0x00000004 b -b
+ face release=0x00000002
+resource
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+ other +b hr=0x00000000 size=0x00000004 b -b
+ face release=0x00000001
+surface
+ null -b hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+ other +b hr=0x00000000 size=0x00000004 b -b
+ face release=0x00000001
+view
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+ other +b hr=0x00000000 size=0x00000004 b -b
+ face release=0x00000001
+view -b release=0x00000000
+plane -b release=0x00000000
+chain=0x00000000
+chain
+ null hr=0x00000000
+ null hr=0x00000000 size=0x00000004 ?
+ first +a hr=0x00000000
+ first +a hr=0x00000000 size=0x00000004 a -a
+ second +b -a hr=0x00000000
+ bytes -b hr=0x00000000
+ again +a hr=0x00000000
+ remove -a hr=0x00000000
+ last +b hr=0x00000000
+chain -b release=0x00000000
+context release=0x00000000
+device -b -b release=0x00000000
+factory -b release=0x00000000
+end first=0x00000001 second=0x00000001

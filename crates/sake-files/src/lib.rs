@@ -6,37 +6,60 @@
 //! | `tree` | ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す |
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
+//! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
+//! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
+//! | `processes` | 木と開いたものを分け合う、幾つかのプロセス |
+//! | `linux` | 名前への操作のうち、Linux が確かめる順 |
 //! | [`store`] | 内容の置き場所。ホストが持てるように、口だけを決める |
 //!
 //! システムコールの番号・引数の詰め方・旗のビット・errno の番号は OS の層が持ち、ここには無い。OS ごとに違う意味は
 //! [`Rules`] で受け取る。本物で確かめていない使い方は、答えを作らずに [`Failure::Unmeasured`] で返す。
 //!
 //! macOS の規則は、本物の macOS 26 が 14,509 件の操作の列に出した答え (komodaru/kikizake の mac/、tests/macos) と
-//! 全て一致する。
+//! 全て一致する。Linux の規則は、その場で本物の Linux の tmpfs と比べる (crates/sake-linux/tests)。
 
-// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (sake-lint の flux-scope)。
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む。
 #[cfg(flux)]
 extern crate flux_core;
 
+mod contents;
+mod directory;
+mod linux;
+mod listing;
 mod name;
 mod open;
 mod path;
 #[cfg(kani)]
 mod proofs;
+mod pipe;
+mod processes;
+mod program;
+mod shown;
 pub mod store;
 mod table;
+mod times;
+mod touch;
 mod tree;
 
+pub use crate::contents::FileId;
+pub use crate::listing::Listed;
 pub use crate::name::Names;
 pub use crate::open::{Create, LastLink, Open, Whence};
-pub use crate::path::{From, Path};
-pub use crate::table::{Access, Opened, Status};
-pub use crate::tree::{Kind, Shown, Stat};
+pub use crate::path::{From, Path, Replace};
+pub use crate::pipe::{Capacity, Room};
+pub use crate::processes::Process;
+pub use crate::program::Program;
+pub use crate::table::{Access, Opened, Ready, Status};
+pub use crate::times::{Stamp, Time, Times, Touch};
+pub use crate::shown::{Kind, Shown, Stat};
 
+use std::collections::BTreeMap;
+
+use crate::processes::Own;
 use crate::store::Store;
-use crate::table::Table;
-use crate::tree::{NodeId, Tree};
+use crate::table::{Descriptors, Table};
+use crate::tree::{RIGHTS, Tree};
 
 /// 呼び出しを OS が断る理由。番号は OS の層が付ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,18 +86,26 @@ pub enum Refusal {
     TooManyOpen,
     /// 位置を持たない (`ESPIPE`)。
     NotSeekable,
+    /// 読む側が全て閉じたパイプ (`EPIPE`)。知らせるシグナルは OS の層が送る。
+    NoReader,
     /// 今は読むものが無い (`EAGAIN`)。待つかは OS の層が決める。
     WouldBlock,
     /// シンボリックリンクが多すぎる (`ELOOP`)。
     TooManyLinks,
     /// 空でない (`ENOTEMPTY`)。
     NotEmpty,
-    /// 位置が表せない (`EOVERFLOW`)。
+    /// 名前が長すぎる (`ENAMETOOLONG`)。
+    TooLong,
+    /// 使われている (`EBUSY`)。
+    Busy,
+    /// 位置か大きさが表せない (`EOVERFLOW`)。
     Overflow,
     /// 置き場所が足りない (`ENOSPC`)。
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
     Io,
+    /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
+    Running,
 }
 
 /// 本物の答えをまだ確かめていない使い方。
@@ -96,6 +127,14 @@ pub enum Case {
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。
     FarWrite,
+    /// 在るものを置き換えない、名前の付け替え。
+    KeepingRename,
+    /// 時刻を頼まれた値にする。
+    Times,
+    /// ディレクトリの列挙。
+    Listing,
+    /// `/proc` の、知らない名前か、知っている名前の大きさ・時刻・変更。
+    Processes,
 }
 
 /// 操作が答えを返せない理由。
@@ -132,6 +171,8 @@ pub struct DirectorySize {
 pub enum DirectoryLinks {
     /// 2 と、中の全ての名前の数。
     Entries,
+    /// 2 と、中のディレクトリの数。
+    Directories,
 }
 
 /// 新しいものの属するグループ。
@@ -139,11 +180,33 @@ pub enum DirectoryLinks {
 pub enum NewGroup {
     /// 入れるディレクトリのグループ。
     OfDirectory,
+    /// 作る利用者のグループ。入れるディレクトリが set-group-ID なら、そのディレクトリのグループで、ディレクトリは印も受け継ぐ。
+    OfCreator,
+}
+
+/// 確かめる順と断り方の流儀。値だけでは表せない違いを、カーネルの系統で分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Manner {
+    /// macOS (XNU)。
+    Xnu,
+    /// Linux。
+    Linux,
+}
+
+/// 読んだ時刻の残し方 (置き場所の付け方で決まる)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reading {
+    /// 変えた時刻のどちらかより新しくないか、一日以上前のときだけ残す (relatime)。
+    Relative,
+    /// 読むたびに残す (strictatime)。
+    Always,
 }
 
 /// OS と置き場所ごとに違う意味。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
+    /// 確かめる順と断り方。
+    pub manner: Manner,
     /// 名前の比べ方。
     pub names: Names,
     /// 名前の一区切りの長さの上限。
@@ -152,27 +215,49 @@ pub struct Rules {
     pub path_max: usize,
     /// たどれるシンボリックリンクの数の上限。
     pub links_max: u32,
+    /// シンボリックリンクの指す名前がこの長さを超えれば、内容と同じに置き場所を使う。
+    pub link_inline: usize,
     /// パイプの入れ物の、確かめた大きさ。
-    pub pipe_max: usize,
+    pub pipe: Capacity,
     /// ディレクトリの大きさ。
     pub directory_size: DirectorySize,
     /// ディレクトリのリンク数。
     pub directory_links: DirectoryLinks,
     /// 新しいもののグループ。
     pub new_group: NewGroup,
+    /// 読んだ時刻の残し方。
+    pub reading: Reading,
 }
 
 impl Rules {
     /// macOS 26 の、普通の APFS (名前の大文字と小文字を保ち、区別しない)。
     pub const MACOS: Rules = Rules {
+        manner: Manner::Xnu,
         names: Names::FoldCase,
         name_max: 255,
         path_max: 1023,
         links_max: 32,
-        pipe_max: 512,
+        link_inline: usize::MAX,
+        pipe: Capacity::Known(512),
         directory_size: DirectorySize { empty: 64, each: 32 },
         directory_links: DirectoryLinks::Entries,
         new_group: NewGroup::OfDirectory,
+        reading: Reading::Relative,
+    };
+
+    /// Linux の tmpfs。パイプは 16 個のページ。
+    pub const LINUX: Rules = Rules {
+        manner: Manner::Linux,
+        names: Names::Exact,
+        name_max: 255,
+        path_max: 4095,
+        links_max: 40,
+        link_inline: 127,
+        pipe: Capacity::Pages(16),
+        directory_size: DirectorySize { empty: 40, each: 20 },
+        directory_links: DirectoryLinks::Directories,
+        new_group: NewGroup::OfCreator,
+        reading: Reading::Relative,
     };
 }
 
@@ -188,6 +273,8 @@ pub struct Identity {
 /// 始めるときのプロセスと置き場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Start {
+    /// プロセスの番号。
+    pub process: Process,
     /// プロセスの利用者とグループ。
     pub identity: Identity,
     /// 根のディレクトリの持ち主とグループ。
@@ -198,15 +285,19 @@ pub struct Start {
     pub mask: u16,
     /// 記述子の数の上限。
     pub descriptors: i32,
+    /// 始めた時刻。
+    pub now: Time,
 }
 
-/// 一つのプロセスから見えるファイル。内容は `S` が持つ。
+/// 幾つかのプロセスの分け合うファイル。操作は、いつも今のプロセスのもの。内容は `S` が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Files<S> {
     rules: Rules,
-    identity: Identity,
-    mask: u16,
-    current: NodeId,
+    /// 今のプロセスのもの。
+    own: Own,
+    /// 今でないプロセスのもの。
+    others: BTreeMap<Process, (Own, Descriptors)>,
+    /// どのプロセスが今かも、木が持つ。
     tree: Tree,
     table: Table,
     store: S,
@@ -219,21 +310,34 @@ impl<S: Store> Files<S> {
     /// - 後: 根が今のディレクトリで、開いているものは無い @test(every_case_answers_as_macos_did)
     #[must_use]
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
-        let mut tree = Tree::new(start.root, start.mode);
+        let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, identity: start.identity, mask: start.mask, current: Tree::ROOT, tree, table: Table::new(start.descriptors), store }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, current: Tree::ROOT }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store }
+    }
+
+    /// この後の操作の時刻を決める。
+    ///
+    /// # 契約
+    /// - 後: 次に決めるまで、読み書きと変更は `now` に起きる @test(times_match_linux)
+    /// - 変える: self.tree
+    pub const fn set_now(&mut self, now: Time) {
+        self.tree.set_now(now);
     }
 
     /// umask を変え、前の値を返す。
     ///
     /// # 契約
     /// - 後: 作るものから `mask` の権限を外す。戻り値は前の値 @test(every_case_answers_as_macos_did)
-    /// - 変える: self.mask
+    /// - 変える: self.own.mask
     ///
-    /// 篩型で絞らない: 権限はどの値でも (下の 12 ビットだけを使う)
+    /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
     #[flux_rs::spec(fn(&mut Self, u16) -> u16)]
     pub const fn umask(&mut self, mask: u16) -> u16 {
-        std::mem::replace(&mut self.mask, mask & 0o7777)
+        let kept = match self.rules.manner {
+            Manner::Xnu => 0o7777,
+            Manner::Linux => RIGHTS,
+        };
+        std::mem::replace(&mut self.own.mask, mask & kept)
     }
 
     /// 内部の表が互いに合っているかを確かめる。
@@ -242,8 +346,14 @@ impl<S: Store> Files<S> {
     /// - 拒む: 合わない所があれば `Failure::Broken`
     /// - 後: 名前の数、使われている数、親、木のつながり、記述子の数が全て合っている @test(every_case_answers_as_macos_did)
     pub fn audit(&self) -> Answer<()> {
-        let mut holds = self.table.audit()?;
-        holds.push(self.current);
+        let mut descriptors = Vec::new();
+        let mut holds = vec![self.own.current];
+        for (own, parked) in self.others.values() {
+            descriptors.push(parked);
+            holds.push(own.current);
+        }
+        holds.extend(self.table.audit(&descriptors)?);
+        holds.extend(self.tree.running());
         self.tree.audit(&holds)
     }
 }

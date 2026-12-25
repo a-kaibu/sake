@@ -42,7 +42,6 @@ impl Imports {
     #[must_use]
     ///
     /// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
-    #[flux_rs::spec(fn(Self) -> &[Import])]
     pub const fn functions(self) -> &'static [Import] {
         match self {
             Imports::All => &Import::ALL,
@@ -110,7 +109,6 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -122,7 +120,6 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn chain(&self) -> u32 {
         self.chain
     }
@@ -135,7 +132,6 @@ impl Head {
     ///
     /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn float(&self) -> Option<u32> {
         self.float
     }
@@ -147,7 +143,6 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn flags(&self) -> u32 {
         self.flags
     }

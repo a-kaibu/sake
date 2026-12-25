@@ -100,9 +100,6 @@ pub struct Compiled {
 
 impl Compiled {
     /// `prepared` から作った module `block` と、その計数。
-    ///
-    /// # 契約
-    /// - 後: `block` と、`prepared` の終わった理由・値の数・作用の数・`deduped`
     const fn of(block: Block, prepared: &Prepared) -> Compiled {
         let ir = &prepared.block;
         Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped }
@@ -167,26 +164,21 @@ impl Compiler {
     /// - 後: 最大 `limit` ([`Compiler::with_limit`]) 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
     ///
     /// 篩型で絞らない: 番地はどの値でも、バイト列はどの長さでも (短ければ読めずに拒む)
-    #[flux_rs::spec(fn(&Self, u32, &[u8], Option<Gate>) -> Result<Compiled, Error>)]
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
-        let block = self.emit(core::slice::from_ref(&prepared.block), self.native, &mut Off)?;
+        let block = self.emit(core::slice::from_ref(&prepared.block), None, self.native, &mut Off)?;
         Ok(Compiled::of(block, &prepared))
     }
 
-    /// # 契約
-    /// - 拒む: 命令がなければ Empty、module を作れなければ Unemitted
-    /// - 後: 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
-    /// - 変える: meter
-    /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
-    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Size, &mut R) -> Result<Block, Error>)]
-    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], native: Size, meter: &mut R) -> Result<Block, Error> {
+    /// 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる。
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&crate::region::Continuation>, Size, &mut R) -> Result<Block, Error>)]
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&crate::region::Continuation>, native: Size, meter: &mut R) -> Result<Block, Error> {
         if let Some(stop) = blocks.first().and_then(nothing) {
             return Err(Error::Empty(stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module_of(&self.head, blocks, self.compact_exits, native);
+        let wasm = tier::module_of(&self.head, blocks, continuation, self.compact_exits, native);
         meter.leave(open);
         wasm.and_then(|wasm| whole(blocks, wasm)).ok_or(Error::Unemitted)
     }
@@ -209,7 +201,6 @@ fn nothing(block: &sake_ssa::ir::Block) -> Option<Stop> {
 /// - 後: 入口から一番遠い終わりまでの範囲・命令の数の和・使う状態の合併と、入口でないブロックの先頭 @test(a_loop_of_many_blocks_is_one_region) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&[sake_ssa::ir::Block], Vec<u8>) -> Option<Block>)]
 fn whole(blocks: &[sake_ssa::ir::Block], wasm: Vec<u8>) -> Option<Block> {
     let start = blocks.first()?.start();
     // 番地は 32 ビットで回るので、終わりは入口からの長さで比べる。

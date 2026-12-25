@@ -1,0 +1,39 @@
+# 篩型の検査器 (Flux) を、Cargo.toml で固定した revision で入れる。main の run が残したものがあれば戻し、無ければソースから作る (約 3 分半)。
+name: flux
+description: Flux を入れる
+runs:
+  using: composite
+  steps:
+    - id: pin
+      shell: bash
+      run: |
+        rev="$(sed -n 's/^flux-rs = { git = "https:\/\/github.com\/flux-rs\/flux", rev = "\([0-9a-f]*\)" }$/\1/p' Cargo.toml)"
+        test -n "$rev" || { echo "Cargo.toml に flux-rs の固定した revision が無い" >&2; exit 1; }
+        echo "rev=$rev" >> "$GITHUB_OUTPUT"
+    - id: kept
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.flux
+          ~/.rustup/toolchains/nightly-*
+        key: flux-tool-${{ steps.pin.outputs.rev }}-${{ hashFiles('.github/actions/flux/action.yml') }}
+    - if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        REV: ${{ steps.pin.outputs.rev }}
+      # ソルバー (z3・fixpoint) は同梱のものを使う。PATH の別の版では、同じ検査が何十倍も遅くなりうる。検査器を作るときだけ要る部品 (rustc-dev など)
+      # は外す: 開いて 1.5 GB のうち 0.9 GB を占め、CI の置き場 (10 GB) を溢れさせていた。
+      run: |
+        git clone --quiet https://github.com/flux-rs/flux "$RUNNER_TEMP/flux"
+        git -C "$RUNNER_TEMP/flux" checkout --quiet "$REV"
+        (cd "$RUNNER_TEMP/flux" && cargo xtask install --bundle-solvers)
+        made="$(sed -n 's/^toolchain = "\(.*\)"$/\1/p' ~/.flux/sysroot/sysroot.toml)"
+        mapfile -t extra < <(rustup component list --toolchain "$made" --installed | grep -Ev '^(cargo|rustc|rust-std)-(x86_64|aarch64)-')
+        rustup component remove --toolchain "$made" "${extra[@]}"
+    - if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.flux
+          ~/.rustup/toolchains/nightly-*
+        key: flux-tool-${{ steps.pin.outputs.rev }}-${{ hashFiles('.github/actions/flux/action.yml') }}

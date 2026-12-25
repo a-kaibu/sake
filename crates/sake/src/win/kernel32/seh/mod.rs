@@ -28,7 +28,8 @@ pub(in crate::win) mod vectored;
 pub use self::unwind::Request;
 
 use crate::win::*;
-use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
+use crate::end::Violation;
+use crate::win::error::{STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
 
 /// 例外の記録 (EXCEPTION_RECORD) のバイト数。
 const RECORD_BYTES: u32 = 80;
@@ -72,12 +73,6 @@ enum Disposition {
 
 impl Disposition {
     /// EAX の値の答え。
-    ///
-    /// # 契約
-    /// - 後: 0 から 3 はその答え、他は Invalid
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32) -> Disposition)]
     const fn of(value: u32) -> Disposition {
         match value {
             0 => Disposition::ContinueExecution,
@@ -103,12 +98,6 @@ struct ExceptionRecord {
 
 impl ExceptionRecord {
     /// 引数の無い記録。
-    ///
-    /// # 契約
-    /// - 後: 番号 `code`、フラグ `flags`、前の記録 `record`、アドレス `address` で、引数の無い記録
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(u32, u32, u32, u32) -> ExceptionRecord)]
     const fn plain(code: u32, flags: u32, record: u32, address: u32) -> ExceptionRecord {
         ExceptionRecord { code, flags, record, address, params: 0, info: [0; 15] }
     }
@@ -144,9 +133,6 @@ impl ExceptionRecord {
     }
 
     /// 実行の終わり方に残す例外 (アクセス違反なら、引数の触れ方とアドレス)。
-    ///
-    /// # 契約
-    /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス。SSE の例外で引数が二つ以上なら、二つ目の MXCSR
     const fn exception(&self) -> Exception {
         let [first, second, ..] = self.info;
         let detail = if self.params < 2 {
@@ -174,7 +160,6 @@ impl ExceptionRecord {
     /// - 後: 番号、フラグ、前の記録、アドレス、引数の数、15 の引数の順の 80 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 80])]
     fn bytes(&self) -> [u8; 80] {
         let head = [self.code, self.flags, self.record, self.address, self.params];
         words_bytes(head.iter().chain(self.info.iter()))
@@ -186,7 +171,6 @@ impl ExceptionRecord {
     /// - 後: [`ExceptionRecord::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&[u8; 80]) -> ExceptionRecord)]
     fn from_bytes(bytes: &[u8; 80]) -> ExceptionRecord {
         // 残りの切れ端の型紙 (`[.., info @ ..]`) は Flux が扱えないので、引数は 5 語目から読む。
         let [code, flags, record, address, params]: [u32; 5] = bytes_words(bytes);
@@ -266,12 +250,6 @@ const BLOCK_POINTERS: u32 = 76;
 
 impl Block {
     /// 種類 `kind` の、記録 `record` と CONTEXT `context` の配送の始め。
-    ///
-    /// # 契約
-    /// - 後: ハンドラを呼ぶ段で、呼んでいる登録も入れ子も無く、巻き戻しの行き先が `target` の状態
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(Kind, u32, u32, u32) -> Block)]
     const fn new(kind: Kind, record: u32, context: u32, target: u32) -> Block {
         Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0, call: [0; 7] }
     }
@@ -283,7 +261,6 @@ impl Block {
     /// - 後: 巻き戻しなら CONTEXT のすぐ上、他は記録の番地 (CONTEXT の下) @test(sake::guests sehframe::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
             Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
@@ -297,7 +274,6 @@ impl Block {
     /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 88 バイト (先頭は入れ子の登録と [`Block::call`]) @kani(seh_block_round_trip) @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> [u8; 88])]
     fn bytes(&self, at: u32) -> [u8; 88] {
         let kind = match self.kind {
             Kind::Exception => 1,
@@ -329,7 +305,6 @@ impl Block {
     /// - 後: [`Block::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8; 88], u32) -> Option<Block>)]
     fn from_bytes(bytes: &[u8; 88], at: u32) -> Option<Block> {
         let words: [u32; 22] = bytes_words(bytes);
         let [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called, magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, origin] = words;
@@ -358,13 +333,6 @@ impl Block {
 }
 
 /// 32 ビットの語を順に並べたバイト列。
-///
-/// # 契約
-/// - 前: 語の数は `N / 4` @caller
-/// - 後: 語を小さい方から 4 バイトずつ並べた `N` バイト (語が足りなければ残りは 0)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (バイトへ並べるだけ)
-#[flux_rs::spec(fn<I>(I) -> [u8; _])]
 fn words_bytes<'a, const N: usize, I: Iterator<Item = &'a u32>>(words: I) -> [u8; N] {
     let mut out = [0u8; N];
     for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
@@ -374,12 +342,6 @@ fn words_bytes<'a, const N: usize, I: Iterator<Item = &'a u32>>(words: I) -> [u8
 }
 
 /// バイト列を 32 ビットの語に読む。
-///
-/// # 契約
-/// - 後: 4 バイトずつ小さい方から読んだ `M` 個の語 (バイトが足りなければ残りは 0)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&[u8; N]) -> [u32; M])]
 fn bytes_words<const N: usize, const M: usize>(bytes: &[u8; N]) -> [u32; M] {
     let mut out = [0u32; M];
     for (word, chunk) in out.iter_mut().zip(bytes.as_chunks::<4>().0) {
@@ -404,7 +366,6 @@ impl Nested {
     /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(sake::guests seh::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> (Disposition, Option<u32>))]
     const fn answer(self, flags: u32, establisher: u32) -> (Disposition, Option<u32>) {
         let unwinding = flags & EXCEPTION_UNWIND != 0;
         match (self, unwinding) {

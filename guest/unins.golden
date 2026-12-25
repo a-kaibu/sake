@@ -1,0 +1,6 @@
+unins: start
+user.trial status=0x00000002 error=0x000004d2 result=0x00000000
+machine.trial status=0x00000002 error=0x000004d2 result=0x00000000
+machine.name status=0x00000002 error=0x000004d2 result=0x00000000
+machine.below status=0x00000002 error=0x000004d2 result=0x00000000
+unins: end

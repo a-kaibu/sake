@@ -7,6 +7,8 @@
 IMPORT HGDIOBJ WINAPI CreateRectRgn(int l, int t, int r, int b);
 IMPORT HGDIOBJ WINAPI CreateEllipticRgn(int l, int t, int r, int b);
 IMPORT HGDIOBJ WINAPI CreatePolygonRgn(const void *pts, int count, int mode);
+IMPORT HGDIOBJ WINAPI CreateRoundRectRgn(int l, int t, int r, int b, int cw, int ch);
+IMPORT BOOL WINAPI SetRectRgn(HGDIOBJ rgn, int l, int t, int r, int b);
 IMPORT BOOL WINAPI PaintRgn(HDC dc, HGDIOBJ rgn);
 IMPORT BOOL WINAPI InvertRgn(HDC dc, HGDIOBJ rgn);
 IMPORT BOOL WINAPI FrameRgn(HDC dc, HGDIOBJ rgn, HBRUSH brush, int w, int h);
@@ -141,6 +143,24 @@ void entry(void) {
     line("null.invert", (DWORD)InvertRgn(NULL, r1));
     line("null.frame", (DWORD)FrameRgn(NULL, r2, (HBRUSH)white, 1, 1));
     line("null.poly", (DWORD)(CreatePolygonRgn(NULL, 0, 1) != 0));
+
+    /* CreateRoundRectRgn: 角の丸い領域と SetRectRgn */
+    {
+        HGDIOBJ rr = CreateRoundRectRgn(4, 4, 20, 16, 6, 4);
+        line("roundrectrgn", (DWORD)(rr != 0));
+        data(rr, "data.rr");
+        ret = (DWORD)SetRectRgn(rr, 2, 3, 14, 10);
+        line("setrectrgn", ret);
+        data(rr, "data.setrect");
+        ret = (DWORD)SetRectRgn(rr, 14, 10, 2, 3);
+        line("setrect.rev", ret);
+        data(rr, "data.rev");
+        ret = (DWORD)SetRectRgn(rr, 5, 5, 5, 9);
+        line("setrect.empty", ret);
+        data(rr, "data.empty");
+        line("null.setrect", (DWORD)SetRectRgn(NULL, 0, 0, 4, 4));
+        DeleteObject(rr);
+    }
 
     DeleteObject(r1);
     DeleteObject(r2);

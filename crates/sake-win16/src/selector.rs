@@ -3,6 +3,7 @@
 //! セレクターは、下の 2 ビットが特権の要求、次の 1 ビットが表の種類 (LDT は 1)、上の 13 ビットが表の中の位置である。
 //! メモリの塊は 64 KiB ごとに続きの位置のセレクターを持つので、プログラムは `__AHINCR` (8) を足して次の 64 KiB へ進める。
 
+use sake_save::Save;
 use core::num::NonZeroU32;
 
 /// 一つのセレクターで届く大きさ。塊はこの大きさごとに次のセレクターを持つ。
@@ -18,11 +19,13 @@ const CAPACITY: usize = 0x2000;
 const FIRST: usize = 4;
 
 /// メモリの塊の使い道。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Usage {
     /// 読んで実行できる。書けない。
+    #[save(1)]
     Code,
     /// 読み書きできる。実行できない。
+    #[save(2)]
     Data,
 }
 
@@ -42,7 +45,6 @@ impl Block {
     /// - 後: 渡した範囲と使い道を持つ @kani(tiles_cover_the_block)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (越えるなら None で返す)
-    #[flux_rs::spec(fn(u32, NonZeroU32, Usage) -> Option<Block>)]
     #[must_use]
     pub const fn new(base: u32, length: NonZeroU32, usage: Usage) -> Option<Block> {
         match base.checked_add(length.get().saturating_sub(1)) {
@@ -58,7 +60,6 @@ impl Block {
     /// - 後: 頭から 64 KiB × `index` の番地から、塊の終わりまで @kani(tiles_cover_the_block)
     ///
     /// 篩型で絞らない: 位置はどの値でも (届かなければ None で返す)
-    #[flux_rs::spec(fn(Self, u32) -> Option<Descriptor>)]
     const fn tile(self, index: u32) -> Option<Descriptor> {
         let Some(offset) = index.checked_mul(TILE) else { return None };
         let last = self.length.get().saturating_sub(1);
@@ -70,18 +71,22 @@ impl Block {
 }
 
 /// 一つのセレクターが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Descriptor {
     /// 位置 0 の番地。
+    #[save(1)]
     pub base: u32,
     /// 届く最後の位置。
+    #[save(2)]
     pub last: u32,
     /// 使い道。
+    #[save(3)]
     pub usage: Usage,
 }
 
 /// 表が配ったセレクター。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Selector(u16);
 
 impl Selector {
@@ -92,7 +97,6 @@ impl Selector {
     /// - 後: [`place_of`] が `index` に戻す @kani(selectors_name_their_place)
     ///
     /// 篩型で絞らない: 位置はどの値でも (越えるなら None で返す)
-    #[flux_rs::spec(fn(usize) -> Option<Selector>)]
     fn of(index: usize) -> Option<Selector> {
         if index >= CAPACITY {
             return None;
@@ -107,7 +111,6 @@ impl Selector {
     /// - 後: LDT を指し、特権の要求は 3 @kani(selectors_name_their_place)
     ///
     /// 篩型で絞らない: 値は作るときに決めたまま
-    #[flux_rs::spec(fn(Self) -> u16)]
     #[must_use]
     pub const fn get(self) -> u16 {
         self.0
@@ -121,20 +124,22 @@ impl Selector {
 /// - 後: 特権の要求によらない位置で、表の大きさより小さい @kani(selectors_name_their_place)
 ///
 /// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
-#[flux_rs::spec(fn(u16) -> Option<usize>)]
 fn place_of(value: u16) -> Option<usize> {
     if value & LDT == 0 { None } else { Some(usize::from(value >> 3)) }
 }
 
 /// 表の一つの欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Slot {
     /// 空き。
+    #[save(1)]
     Free,
     /// 塊の頭。
-    Head(Descriptor),
+    #[save(2)]
+    Head(#[save(1)] Descriptor),
     /// 前の欄と同じ塊の続き。
-    Rest(Descriptor),
+    #[save(3)]
+    Rest(#[save(1)] Descriptor),
 }
 
 /// 続きの空きが足りない。
@@ -146,8 +151,9 @@ pub struct Full;
 pub struct NotHead;
 
 /// セレクターの表。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Selectors {
+    #[save(1)]
     slots: Vec<Slot>,
 }
 
@@ -191,7 +197,6 @@ impl Selectors {
     /// - 後: [`FIRST`] からの位置 @test(blocks_take_the_first_run_that_fits)
     ///
     /// 篩型で絞らない: 数はどの値でも (無ければ None で返す)
-    #[flux_rs::spec(fn(&Self, usize) -> Option<usize>)]
     fn run(&self, count: usize) -> Option<usize> {
         let mut free = 0_usize;
         for (index, slot) in self.slots.iter().enumerate().skip(FIRST) {
@@ -210,7 +215,6 @@ impl Selectors {
     /// - 後: 塊の、そのセレクターから終わりまで。特権の要求の 2 ビットは見ない @test(blocks_take_the_first_run_that_fits)
     ///
     /// 篩型で絞らない: 値はプログラムが作ったまま (どの値でもありうる)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Descriptor>)]
     #[must_use]
     pub fn find(&self, value: u16) -> Option<Descriptor> {
         match self.slots.get(place_of(value)?)? {

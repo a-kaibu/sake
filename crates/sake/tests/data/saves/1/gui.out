@@ -1,0 +1,84 @@
+,0x0000005a,0x0000006e
+paint.blt=0x00000001
+paint.end=0x00000001
+update=0x00000001
+update.again=0x00000001
+after.update
+pixels.update dc=handle 0x00604020 0x00604020 0x000000ff 0x000000ff 0x00604020 0x00604020 0x0000ff00 0x0000ffff 0x00604020 0xffffffff
+release=0x00000001
+direct.pixel=0x00ff0000
+direct.release=0x00000001
+after.direct
+pixels.direct dc=handle 0x00ff0000 0x00604020 0x000000ff 0x000000ff 0x00604020 0x00ff0000 0x0000ff00 0x0000ffff 0x00604020 0xffffffff
+release=0x00000001
+erase.unhandled
+update.invalidate=0x00000001
+proc depth=0x00000000 msg=0x0000000f
+proc depth=0x00000001 msg=0x00000014 wparam=handle
+paint dc=handle same=1 erase=0x00000001 rect=0x0000000a,0x0000000a,0x00000014,0x00000014
+paint.blt=0x00000001
+paint.end=0x00000001
+update=0x00000001
+erase.handled
+update.invalidate=0x00000001
+proc depth=0x00000000 msg=0x0000000f
+proc depth=0x00000001 msg=0x00000014 wparam=handle
+paint dc=handle same=1 erase=0x00000000 rect=0x0000000a,0x0000000a,0x00000014,0x00000014
+paint.blt=0x00000001
+paint.end=0x00000001
+update=0x00000001
+erase.handled.none
+update.invalidate=0x00000001
+proc depth=0x00000000 msg=0x0000000f
+paint dc=handle same=1 erase=0x00000000 rect=0x0000000a,0x0000000a,0x00000014,0x00000014
+paint.blt=0x00000001
+paint.end=0x00000001
+update=0x00000001
+erase.none
+update.invalidate=0x00000001
+proc depth=0x00000000 msg=0x0000000f
+paint dc=handle same=1 erase=0x00000000 rect=0x0000000a,0x0000000a,0x00000014,0x00000014
+paint.blt=0x00000001
+paint.end=0x00000001
+update=0x00000001
+apart.first=0x00000001
+apart.second=0x00000001
+proc depth=0x00000000 msg=0x0000000f
+paint dc=handle same=1 erase=0x00000000 rect=0x0000000a,0x00000032,0x0000003c,0x0000003c
+paint.blt=0x00000001
+paint.end=0x00000001
+apart.update=0x00000001
+apart.left=0x00ff00ff
+apart.gap=0x00604020
+apart.right=0x00ff00ff
+apart.release=0x00000001
+sound.devices=0x00000001
+send=0x00000002
+after.sound
+proc depth=0x00000000 msg=0x00000100 wparam=0x00000053
+sound.open=0x00000000
+sound.prepare=0x00000000
+sound.write=0x00000000
+proc depth=0x00000000 msg=0x00000102 wparam=0x00000073
+proc depth=0x00000000 msg=0x000003bb wparam=handle lparam=0
+proc depth=0x00000000 msg=0x00000101 wparam=0x00000053
+after.sound.done
+proc depth=0x00000000 msg=0x000003bd wparam=handle lparam=header
+sound.unprepare=0x00000000
+sound.close=0x00000000
+proc depth=0x00000000 msg=0x000003bc wparam=handle lparam=0
+proc depth=0x00000000 msg=0x00000090
+proc depth=0x00000000 msg=0x00000046
+proc depth=0x00000000 msg=0x00000047
+proc depth=0x00000000 msg=0x00000086 wparam=0x00000000
+proc depth=0x00000000 msg=0x00000006 wparam=0x00000000
+proc depth=0x00000000 msg=0x0000001c wparam=0x00000000
+proc depth=0x00000000 msg=0x00000008
+proc depth=0x00000000 msg=0x00000281
+proc depth=0x00000001 msg=0x00000282
+proc depth=0x00000000 msg=0x00000002
+proc depth=0x00000000 msg=0x00000082
+destroy=0x00000001
+quit=0x00000007
+unregister=0x00000001
+gui: done

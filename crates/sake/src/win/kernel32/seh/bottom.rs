@@ -23,7 +23,6 @@ pub(super) enum Verdict {
 /// - 後: 負 (最上位のビットが 1) なら続け、他は底まで巻き戻して終える @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(u32) -> Verdict)]
 pub(super) const fn verdict(value: u32) -> Verdict {
     if value & 0x8000_0000 != 0 { Verdict::Continue } else { Verdict::Final }
 }
@@ -42,7 +41,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
-        if self.kernel32.top_filter == 0 {
+        if self.own.kernel32.top_filter == 0 {
             return self.final_unwind(env, thread, at, block);
         }
         let mut block = block;
@@ -50,7 +49,7 @@ impl Windows {
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
         let args = [Self::exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
-        let filter = self.kernel32.top_filter;
+        let filter = self.own.kernel32.top_filter;
         self.enter_guest(env, thread, at, &block, filter, (&args, &[]))
     }
 
@@ -153,11 +152,14 @@ impl Windows {
     /// 例外を覚えて、プロセスを例外の番号で終える。
     ///
     /// # 契約
-    /// - 拒む: プロセスを終えられなければ `End`
+    /// - 拒む: x64 のプログラムなら `Unsupported::WideException` (x64 のハンドラは関数の表にある) @test(sake::win64 an_exception_in_x64_code_is_named)。プロセスを終えられなければ `End`
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: ExceptionRecord) -> Result<(), End> {
+        if self.is_wide() {
+            return Err(End::Unsupported(Unsupported::WideException(record.exception())));
+        }
         self.core.exception = Some(record.exception());
         env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(record.code)))?;
         Ok(())

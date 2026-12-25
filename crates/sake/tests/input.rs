@@ -1,4 +1,4 @@
-//! 入力 (guest/input.c と sake::win::user32::{input, keys})。
+//! 入力 (guest/input.c と sake_user32::{input, keys})。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/input.golden`) と同じ。
 //! - 記録と再生: 無作為な時刻に届くホストの入力 (ポインタ・ボタン・ホイール・キー・文字・
@@ -16,9 +16,10 @@ mod input {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Button, InputEvent, Scan, Vk};
     use sake::run::{CodePage, Options, Reference};
-    use sake::trace::{self, text};
-    use sake::win::user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
+    use sake::trace::text;
+    use sake_user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_input_scenario_matches_windows() {
@@ -63,10 +64,10 @@ mod input {
             for (millis, event) in events {
                 host.add_input(Instant::from_nanos(millis.saturating_mul(1_000_000)), event);
             }
-            let (outcome, recorded, _) = trace::record(host, &mut Reference, INPUT, Options::default());
+            let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, INPUT, Options::default());
             let parsed = text::parse(&text::write(&recorded)).unwrap();
             prop_assert_eq!(&parsed, &recorded);
-            let replayed = trace::replay(&parsed, &mut Reference, INPUT, Options::default()).unwrap();
+            let replayed = sake_windows::trace::replay(&parsed, &mut Reference, INPUT, Options::default()).unwrap();
             prop_assert_eq!(replayed.end, outcome.end);
             prop_assert_eq!(replayed.steps, outcome.steps);
         }

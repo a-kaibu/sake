@@ -1,7 +1,7 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の障害を一つの値へ潰さない。
 
-use sake::end::Broken;
-use sake::host::StorageError;
+use sake_core::end::Broken;
+use sake_core::host::StorageError;
 use sake_process::abort::Abort;
 
 use crate::elf;
@@ -19,6 +19,8 @@ pub enum Signal {
     FloatingPoint,
     /// 触れられない番地か、許されない命令。
     Segmentation,
+    /// 読む側の無いパイプへの書き込み。
+    Pipe,
 }
 
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
@@ -77,6 +79,22 @@ pub enum Case {
     PipeControl,
     /// 起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待つ (`poll`)。
     EndlessPoll,
+    /// ファイルの対応づけ (`mmap2`)。
+    FileMapping,
+    /// ファイルの、本物の答えを確かめていない使い方。
+    File(sake_files::Case),
+    /// 開くときの旗か、開いた後の旗の、扱わないもの (`O_PATH`・`O_TMPFILE`・`O_DIRECT`・`O_NOATIME`・向き 3)。
+    OpenFlags,
+    /// 記述子への、扱わない命令 (`fcntl`)。
+    DescriptorControl,
+    /// 相手がこのプロセスだけのパイプを、限りなく待つ。
+    EndlessPipe,
+    /// パイプへの書き込みのシグナルを、ゲストの関数が処理する。
+    PipeHandler,
+    /// 名前の無い所や、外へつながる記述子の状態を求める使い方 (`AT_EMPTY_PATH`)。
+    EmptyPath,
+    /// 名前の入れ替えか、消した名前を覆う印 (`renameat2`)。
+    ExchangingRename,
     /// 他のプロセスの資源の上限 (`prlimit64`)。
     OtherProcess,
     /// 資源の上限を替える (`prlimit64`)。
@@ -114,8 +132,7 @@ impl From<Abort> for End {
     }
 }
 
-/// # 契約
-/// - 後: 内部の状態の誤り `what` で実行を止める `End`
+/// 内部の状態の誤り `what` で実行を止める `End`。
 pub(crate) const fn state(what: &'static str) -> End {
     End::Aborted(Abort::Broken(Broken::State(what)))
 }

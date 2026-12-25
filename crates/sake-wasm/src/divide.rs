@@ -2,7 +2,7 @@
 //! ブロック ([`crate::wide`]) で同じ形)。
 //!
 //! 最適化の段は本筋の値を時の順に計算するので、割り算の値は #DE の作用より先に計算されることがある。ここで積む
-//! Wasm は #DE になる入力でも止まらない (sake-lint `wasm-divisions-guarded`)。
+//! Wasm は #DE になる入力でも止まらない。
 
 use sake_ssa::ir::{Value, Wide};
 use wasm_encoder::Instruction;
@@ -10,17 +10,9 @@ use wasm_encoder::Instruction;
 /// 割り算の Wasm を積む所: 値 (局所変数か式) と命令を積める。
 pub(crate) trait Stack {
     /// 値 `value` を積む。
-    ///
-    /// # 契約
-    /// - 後: 値 `value` を積む命令を足す
-    /// - 変える: self
     fn value(&mut self, value: Value);
 
     /// 命令 `instruction` を積む。
-    ///
-    /// # 契約
-    /// - 後: 命令 `instruction` を足す
-    /// - 変える: self
     fn op(&mut self, instruction: Instruction<'static>);
 }
 
@@ -47,10 +39,6 @@ enum Dividend {
 }
 
 /// 被除数 `from` (i64) を積む。
-///
-/// # 契約
-/// - 後: 被除数の i64 を積む命令を足す
-/// - 変える: stack
 fn dividend<S: Stack>(stack: &mut S, from: Dividend) {
     match from {
         Dividend::Pair(hi, lo) => {
@@ -69,8 +57,7 @@ fn dividend<S: Stack>(stack: &mut S, from: Dividend) {
 /// 被除数 `from` を、除数 `divisor` で `division` の Wasm の割り算で割る。Wasm の割り算は
 /// 0 で割ると止まり、i64.div_s は -2^63 を -1 で割っても止まるので、除数がそれらの値なら 1 に替えて割る
 /// (#DE になる入力の商と余りは、#DE の作用が先に抜けるので使われない。符号つきの商の -1 は
-/// [`signed_quotient`] が別の枝で求める)。Wasm の割り算の命令はここでだけ積む (sake-lint
-/// `wasm-divisions-guarded`)。
+/// [`signed_quotient`] が別の枝で求める)。Wasm の割り算の命令はここでだけ積む。
 ///
 /// # 契約
 /// - 後: 被除数を、止まらない形に替えた除数で割った i64 を積む命令を足す @test(divisions_in_optimized_blocks_match_the_reference)
@@ -115,10 +102,6 @@ fn divide<S: Stack>(stack: &mut S, division: Division, from: Dividend, divisor: 
 }
 
 /// 除数 `divisor` が -1 かの i32 を積む。
-///
-/// # 契約
-/// - 後: 除数が -1 なら 1、他は 0 を積む命令を足す
-/// - 変える: stack
 fn is_minus_one<S: Stack>(stack: &mut S, from: Dividend, divisor: Value) {
     stack.value(divisor);
     match from {
@@ -135,10 +118,6 @@ fn is_minus_one<S: Stack>(stack: &mut S, from: Dividend, divisor: Value) {
 
 /// 符号つきの商 (i64、Wasm で止まらない形): 除数が -1 なら被除数の符号を反転した値 (-2^63 はそのまま)、
 /// 他は 0 を 1 にした除数で割った商。
-///
-/// # 契約
-/// - 後: 除数が 0 でなければ被除数を除数で割った 64 ビットの商 (2^64 を法とする) を積む命令を足す
-/// - 変える: stack
 fn signed_quotient<S: Stack>(stack: &mut S, from: Dividend, divisor: Value) {
     stack.op(Instruction::I64Const(0));
     dividend(stack, from);

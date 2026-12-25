@@ -7,13 +7,15 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす"
 
-# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表だけ。
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true
-sake.workspace = true
+sake-core.workspace = true
+sake-mem.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true
+sake-files.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-process.workspace = true

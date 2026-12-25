@@ -31,12 +31,6 @@ struct Segment {
 }
 
 /// セグメントの欄を読む。
-///
-/// # 契約
-/// - 拒む: 欄か節の表がコマンドに収まらなければ `Fault::Segment`
-/// - 後: 欄の値
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&[u8]) -> Result<Segment, Fault>)]
 fn segment(body: &[u8]) -> Result<Segment, Fault> {
     let long = |at: usize| long(body, at).ok_or(Fault::Segment);
     let word = |at: usize| word(body, at).ok_or(Fault::Segment);
@@ -68,12 +62,6 @@ pub(crate) struct Space<'a> {
 
 impl<'a> Space<'a> {
     /// 何も無いメモリ。`entry` は `slide` だけずらした後の番地。
-    ///
-    /// # 契約
-    /// - 後: 範囲の無いメモリ
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(&[u8], Slice, u64, u64) -> Self)]
     pub(crate) const fn new(file: &'a [u8], slice: Slice, slide: u64, entry: u64) -> Self {
         Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, read_only: false }
     }
@@ -111,14 +99,6 @@ impl<'a> Space<'a> {
     }
 
     /// 使えない最初の頁 (page zero) を広げる。
-    ///
-    /// # 契約
-    /// - 拒む: `lowest` より下に範囲がある、`lowest` が今より下、または番地の終わり以上なら `Fault::Space`
-    /// - 後: `lowest` より下に何も置けない
-    /// - 変える: self.lowest
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (上げられなければ Fault)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), Fault>)]
     fn raise(&mut self, lowest: u64) -> Result<(), Fault> {
         let below = self.regions.iter().any(|region| region.start < lowest);
@@ -133,14 +113,6 @@ impl<'a> Space<'a> {
     ///
     /// ファイルの頁は、メモリの大きさより多くても全て置く (本物の macOS と同じ)。大きさが番地の
     /// 終わりを回って始まりに戻るセグメントは何も置かず、誤りでもない (これも同じ)。
-    ///
-    /// # 契約
-    /// - 拒む: 置く所が無い、または `READ_ONLY` が二つ目なら `Fault`
-    /// - 後: セグメントの範囲があり、入口を持つなら始められるかを決めた
-    /// - 変える: self.read_only, self.regions, self.started
-    /// - 失敗: 変えうる self.read_only, self.regions — 拒んだファイルのメモリは捨てる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置けなければ Fault)
     #[flux_rs::spec(fn(&mut Self, &Segment, u64, u64) -> Result<(), Fault>)]
     fn place(&mut self, segment: &Segment, start: u64, at: u64) -> Result<(), Fault> {
         if segment.flags & READ_ONLY != 0 {
@@ -178,12 +150,6 @@ impl<'a> Space<'a> {
     }
 
     /// 範囲を足す。
-    ///
-    /// # 契約
-    /// - 拒む: 他の範囲と重なる、`lowest` より下、または番地の終わりを越えれば `Fault::Space`
-    /// - 後: `new` が範囲の最後にある
-    /// - 変える: self.regions
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, Region) -> Result<(), Fault>)]
     fn add(&mut self, new: Region<'a>) -> Result<(), Fault> {
         let end = new.start.checked_add(new.size).ok_or(Fault::Space)?;
@@ -196,13 +162,6 @@ impl<'a> Space<'a> {
     }
 
     /// 番地を持つ範囲の権限。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲が無ければ `None`
-    /// - 後: `at` を持つ範囲の権限
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無ければ None)
-    #[flux_rs::spec(fn(&Self, u64) -> Option<Rights>)]
     pub(crate) fn rights(&self, at: u64) -> Option<Rights> {
         let found = self.regions.iter().find(|region| region.start <= at && at < region.end())?;
         Some(found.rights)
@@ -210,13 +169,6 @@ impl<'a> Space<'a> {
 }
 
 /// 頭とコマンドを読むのに要る頁がファイルにあるか。カーネルはコマンドの終わりまでの頁を丸ごと読む。
-///
-/// # 契約
-/// - 拒む: プログラムの外か、その頁がファイルの終わりを越えるか、2 GiB を越えれば `None`
-/// - 後: プログラムの位置 `from` から `size` バイト
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], &Slice, u64, u64) -> Option<&[u8]>)]
 pub(crate) fn commands<'a>(file: &'a [u8], slice: &Slice, from: u64, size: u64) -> Option<&'a [u8]> {
     let program = file.get(usize::try_from(slice.at).ok()?..)?;
     let end = from.checked_add(size)?;
@@ -228,12 +180,6 @@ pub(crate) fn commands<'a>(file: &'a [u8], slice: &Slice, from: u64, size: u64) 
 }
 
 /// 番地 0 の頁が閉じているか。閉じていないプログラムを macOS は始めない。
-///
-/// # 契約
-/// - 後: 番地 0 の頁に何も置けなければ真
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u64) -> bool)]
 pub(crate) const fn closed(lowest: u64) -> bool {
     lowest >= PAGE
 }

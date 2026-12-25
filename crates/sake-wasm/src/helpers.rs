@@ -20,20 +20,12 @@ pub enum BadCall {
     Code(Import),
 }
 
-/// # 契約
-/// - 後: `value` のビットをそのまま u32 として
-///
-/// 篩型で絞らない: ビットはそのまま動く (値は変わるがビットの同一性は篩型には書けない)
-#[flux_rs::spec(fn(i32) -> u32)]
+/// `value` のビットをそのまま u32 として。
 const fn u(value: i32) -> u32 {
     value.cast_unsigned()
 }
 
-/// # 契約
-/// - 後: `value` のビットをそのまま i32 として
-///
-/// 篩型で絞らない: ビットはそのまま動く (値は変わるがビットの同一性は篩型には書けない)
-#[flux_rs::spec(fn(u32) -> i32)]
+/// `value` のビットをそのまま i32 として。
 const fn i(value: u32) -> i32 {
     value.cast_signed()
 }
@@ -60,11 +52,7 @@ struct Out {
     len: usize,
 }
 
-/// # 契約
-/// - 後: 結果 `values` を先頭に置いた N 個の結果
-///
-/// 篩型で絞らない: 結果は型の中の個数で表す (Out は公開しない)
-#[flux_rs::spec(fn([i32; N]) -> Out)]
+/// 結果 `values` を先頭に置いた N 個の結果。
 fn out<const N: usize>(values: [i32; N]) -> Out {
     const { assert!(N <= MAX_RESULTS) };
     let mut all = [0; MAX_RESULTS];
@@ -74,11 +62,7 @@ fn out<const N: usize>(values: [i32; N]) -> Out {
     Out { values: all, len: N }
 }
 
-/// # 契約
-/// - 後: (結果, 変えるフラグ, フラグの値) の三つの結果
-///
-/// 篩型で絞らない: 整数はどの値でも (ビットの列を写すだけ)
-#[flux_rs::spec(fn(u32, Update) -> Out)]
+/// (結果, 変えるフラグ, フラグの値) の三つの結果。
 fn update(result: u32, update: Update) -> Out {
     out([i(result), i(update.mask()), i(update.value())])
 }
