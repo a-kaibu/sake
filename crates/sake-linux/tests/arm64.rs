@@ -112,7 +112,7 @@ mod arm64 {
     /// fork・wait4 の場面は、本物の Linux と照合している i386 の実行 (tests/native) と同じ出力と終わり方になる。
     #[test]
     fn arm64_processes_behave_like_the_i386_ones() {
-        for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "exec", "held", "borrowed"] {
+        for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "exec", "held", "borrowed", "piped", "broken"] {
             let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
             let (end, out, err) = sake(&case("process", guests::PROCESS, &[scene], &[]), identity);
             let mut host = FakeHost::new(Behavior::default());

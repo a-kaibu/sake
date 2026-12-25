@@ -86,6 +86,17 @@ pub enum Failure {
     End(End),
     /// システムコールの送ったシグナルで終わる。
     Killed(Signal),
+    /// 他のプロセスが進むまで、システムコールは終わらない。
+    Waits(Waits),
+}
+
+/// 途中で待つシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waits {
+    /// どのプロセスも進められないときに、実行を止める扱わない使い方。
+    pub case: Case,
+    /// 待つ前に写し終えた長さ。続きはここから。
+    pub done: u64,
 }
 
 impl From<Errno> for Failure {
@@ -584,7 +595,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_) | Failure::Waits(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
