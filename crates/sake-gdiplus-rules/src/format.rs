@@ -1,12 +1,15 @@
 //! 文字の並べ方の値と、受け取る番号の範囲。guest/gdipfmt.golden の全ての行と一致する。
 
+#[cfg(kani)]
+mod proofs;
+
 use sake_save::Save;
 use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 共有の並べ方の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(crate) enum Generic {
+pub enum Generic {
     /// 既定 (GenericDefault)。
     #[save(1)]
     Default,
@@ -17,58 +20,58 @@ pub(crate) enum Generic {
 
 /// 数字の置き換え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Digits {
+pub struct Digits {
     /// 言語 (LANGID)。
     #[save(1)]
-    pub(crate) language: u16,
+    pub language: u16,
     /// 置き換え方 (`StringDigitSubstitute`)。知らない番号も残る。
     #[save(2)]
-    pub(crate) substitute: u32,
+    pub substitute: u32,
 }
 
 /// 文字の並べ方。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Format {
+pub struct Format {
     /// 旗 (`StringFormatFlags`)。知らないビットも残る。
     #[save(1)]
-    pub(crate) flags: u32,
+    pub flags: u32,
     /// 行の向きの位置 (`StringAlignment`)。
     #[save(2)]
-    pub(crate) align: u32,
+    pub align: u32,
     /// 行の並ぶ向きの位置 (`StringAlignment`)。
     #[save(3)]
-    pub(crate) line_align: u32,
+    pub line_align: u32,
     /// & の扱い (`HotkeyPrefix`)。
     #[save(4)]
-    pub(crate) hotkey: u32,
+    pub hotkey: u32,
     /// 入りきらない文字の削り方 (`StringTrimming`)。
     #[save(5)]
-    pub(crate) trimming: u32,
+    pub trimming: u32,
     /// 数字の置き換え。
     #[save(6)]
-    pub(crate) digits: Digits,
+    pub digits: Digits,
     /// 始めのタブの幅。
     #[save(7)]
-    pub(crate) first_stop: Real,
+    pub first_stop: Real,
     /// タブの位置。
     #[save(8)]
-    pub(crate) stops: Vec<Real>,
+    pub stops: Vec<Real>,
     /// 測る文字の範囲 (始まりと長さ)。
     #[save(9)]
-    pub(super) ranges: Vec<[i32; 2]>,
+    pub ranges: Vec<[i32; 2]>,
     /// 活字の並べ方の写しか。余白と字の間の広げ方が違い、値を替えても残る。
     #[save(10)]
-    pub(crate) typographic: bool,
+    pub typographic: bool,
 }
 
 /// 位置の番号の最大 (StringAlignmentFar)。
-pub(super) const LAST_ALIGN: u32 = 2;
+pub const LAST_ALIGN: u32 = 2;
 /// & の扱いの番号の最大 (HotkeyPrefixHide)。
-pub(super) const LAST_HOTKEY: u32 = 2;
+pub const LAST_HOTKEY: u32 = 2;
 /// 削り方の番号の最大 (StringTrimmingEllipsisPath)。
-pub(super) const LAST_TRIMMING: u32 = 5;
+pub const LAST_TRIMMING: u32 = 5;
 /// 測る範囲の数の最大。
-pub(super) const MOST_RANGES: i32 = 32;
+pub const MOST_RANGES: i32 = 32;
 /// 文字ごとに削る (StringTrimmingCharacter)。
 const TRIM_CHARACTER: u32 = 1;
 /// 活字の並べ方の旗 (NoFitBlackBox・LineLimit・NoClip)。
@@ -80,7 +83,7 @@ const TYPOGRAPHIC_FLAGS: u32 = 0x6004;
 /// - 拒む: `last` より大きければ InvalidParameter @kani(gdiplus_format_numbers)
 /// - 後: 同じ番号
 #[flux_rs::spec(fn(value: u32, last: u32) -> Result<u32{v: v == value && v <= last}, Status>)]
-pub(super) const fn numbered(value: u32, last: u32) -> Result<u32, Status> {
+pub const fn numbered(value: u32, last: u32) -> Result<u32, Status> {
     if value <= last { Ok(value) } else { Err(Status::InvalidParameter) }
 }
 
@@ -91,7 +94,8 @@ impl Format {
     /// - 後: 削り方は文字ごと、他の番号は 0、並びは空 @test(sake::guests gdipfmt::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はゲストの値でどの値でも
-    pub(super) const fn new(flags: u32) -> Format {
+    #[must_use]
+    pub const fn new(flags: u32) -> Format {
         Format { flags, align: 0, line_align: 0, hotkey: 0, trimming: TRIM_CHARACTER, digits: Digits { language: 0, substitute: 0 }, first_stop: Real::ZERO, stops: Vec::new(), ranges: Vec::new(), typographic: false }
     }
 
@@ -99,7 +103,8 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 既定は旗の無い [`Format::new`]、活字は旗が 0x6004 で削らない並べ方 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-    pub(crate) fn shared(which: Generic) -> Format {
+    #[must_use]
+    pub fn shared(which: Generic) -> Format {
         match which {
             Generic::Default => Format::new(0),
             Generic::Typographic => Format { trimming: 0, typographic: true, ..Format::new(TYPOGRAPHIC_FLAGS) },
@@ -116,7 +121,7 @@ impl Format {
     ///
     /// 篩型で絞らない: 値はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, Real, Vec<Real>) -> Result<(), Status>)]
-    pub(super) fn set_stops(&mut self, first: Real, stops: Vec<Real>) -> Result<(), Status> {
+    pub fn set_stops(&mut self, first: Real, stops: Vec<Real>) -> Result<(), Status> {
         if stops.is_empty() {
             return Ok(());
         }

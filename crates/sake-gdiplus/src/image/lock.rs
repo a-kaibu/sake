@@ -22,7 +22,7 @@ use crate::image::sheet::{self, Loan, Plane};
 use crate::image::turn::{self, Side};
 use crate::needs;
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 貸し出しの関数。
 pub static APIS: [Api; 2] = [
