@@ -9679,3 +9679,9 @@ name = "crtnext"
 about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtfsopen"
+about = "msvcrt の _fsopen と _wfsopen のゲスト (`guest/crtfsopen.c`)。"
+golden = true
+codepage = 1252

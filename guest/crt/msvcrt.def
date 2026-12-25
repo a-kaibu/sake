@@ -305,3 +305,5 @@ _wcsxfrm_l
 _strtod_l
 _nextafter
 _time32
+_fsopen
+_wfsopen
