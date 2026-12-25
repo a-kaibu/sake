@@ -68,6 +68,7 @@ DialogBoxIndirectParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
+DrawEdge@16
 DrawFocusRect@8
 DrawIconEx@36
 DrawMenuBar@4
