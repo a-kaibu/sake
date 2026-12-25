@@ -89,7 +89,7 @@ static void soft_end(void) {
 }
 
 /* 描画先を EMPTY、深度を 1 で塗ってから描く。 */
-static HRESULT soft_draw(DWORD kind, const struct corner *corners, DWORD count) {
+__attribute__((unused)) static HRESULT soft_draw(DWORD kind, const struct corner *corners, DWORD count) {
     HRESULT hr;
     ((CLEAR)SLOT(soft_device, 10))(soft_device, 0, NULL, soft_depth != NULL ? 3 : 1, EMPTY, 1.0f, 0);
     ((CALL1)SLOT(soft_device, 5))(soft_device);

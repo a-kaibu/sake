@@ -66,7 +66,7 @@ pub(crate) fn back_buffer([width, height]: [u32; 2], format: u32) -> Result<Reso
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Resource<()>) -> Result<Option<u32>, End>)]
-fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource<()>) -> Result<Option<u32>, End> {
+pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource<()>) -> Result<Option<u32>, End> {
     let Some(len) = resource.allocation() else {
         return Ok(None);
     };

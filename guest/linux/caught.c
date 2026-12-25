@@ -356,6 +356,101 @@ static void counted(void) {
     line("gone", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
 }
 
+enum { CALL_KILL = 37, CALL_GETPID = 20, CALL_TKILL = 238, CALL_TGKILL = 270, SIGKILL_NUMBER = 9, SIGTERM_NUMBER = 15, CONT = 18, TSTP = 20, REALTIME = 35 };
+
+static void on_sent(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    line("got", (word)signal);
+    line("code", (word)info->code);
+    // si_pid は送ったプロセス (自分か親)。
+    line("from self", info->first == (u32)call3(CALL_GETPID, 0, 0, 0));
+    line("from parent", info->first == (u32)call3(SYS_getppid, 0, 0, 0));
+}
+
+static void kill_line(const char *name, word number, word a, word b, word c) {
+    line(name, (word)call3(number, a, b, c));
+}
+
+// 子の終わり方を書く。
+static void finished(sword pid) {
+    int status = -1;
+    line("waited", call3(CALL_WAITPID, (word)pid, (word)&status, 0) == pid);
+    line("status", (word)status);
+}
+
+static void sent(void) {
+    word self = (word)call3(CALL_GETPID, 0, 0, 0);
+    act(SIG_USR, (word)on_sent, SA_SIGINFO, 0);
+    act(SIGTERM_NUMBER, (word)on_sent, SA_SIGINFO, 0);
+    act(REALTIME, (word)on_sent, SA_SIGINFO, 0);
+    kill_line("self", CALL_KILL, self, SIG_USR, 0);
+    kill_line("thread", CALL_TKILL, self, SIG_USR, 0);
+    kill_line("thread group", CALL_TGKILL, self, self, SIG_USR);
+    kill_line("probe", CALL_KILL, self, 0, 0);
+    kill_line("ignored by default", CALL_KILL, self, CONT, 0);
+    kill_line("bad signal", CALL_KILL, self, 65, 0);
+    kill_line("nobody", CALL_KILL, 999999, 65, 0);
+    kill_line("nobody thread", CALL_TKILL, 999999, 0, 0);
+    kill_line("other group", CALL_TGKILL, 999999, self, 0);
+    kill_line("zero thread", CALL_TKILL, 0, 0, 0);
+    kill_line("negative group", CALL_TGKILL, (word)-1, self, 0);
+    kill_line("bad thread signal", CALL_TGKILL, self, self, 65);
+    // 止めている間に送ったシグナル: 実時間でないものは一つ、実時間は送った数だけ。番号の小さい順に積むので、大きい方が先に走る。
+    u32 set[2] = {1u << (SIG_USR - 1) | 1u << (SIGTERM_NUMBER - 1), 1u << (REALTIME - 33)}, waiting[2] = {0, 0};
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    kill_line("held", CALL_KILL, self, REALTIME, 0);
+    kill_line("held", CALL_KILL, self, SIGTERM_NUMBER, 0);
+    kill_line("held", CALL_TKILL, self, SIG_USR, 0);
+    kill_line("held", CALL_KILL, self, SIG_USR, 0);
+    kill_line("held", CALL_TGKILL, self, self, REALTIME);
+    call3(CALL_SIGPENDING, (word)waiting, 8, 0);
+    line("pending", waiting[0]);
+    line("pending high", waiting[1]);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    // 子へ: 受け取って終わる、既定の動作で終わる、終わった後、受け取った後。
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        u32 none[2] = {0, 0};
+        call3(CALL_SIGSUSPEND, (word)none, 8, 0);
+        leave(3);
+    }
+    // 子が書くので、親は子が終わってから書く。
+    sword answer = call3(CALL_KILL, (word)pid, SIG_USR, 0);
+    int status = -1;
+    sword waited = call3(CALL_WAITPID, (word)pid, (word)&status, 0);
+    line("to child", (word)answer);
+    line("waited", waited == pid);
+    line("status", (word)status);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    int ends[2];
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(109);
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        char byte;
+        call3(SYS_read, (word)ends[0], (word)&byte, 1);
+        leave(3);
+    }
+    kill_line("kill blocked child", CALL_KILL, (word)pid, SIGKILL_NUMBER, 0);
+    finished(pid);
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        call3(CALL_PAUSE, 0, 0, 0);
+        leave(3);
+    }
+    kill_line("real-time default", CALL_KILL, (word)pid, REALTIME + 1, 0);
+    finished(pid);
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) leave(5);
+    struct timespec pause = {0, 100000000};
+    call3(SYS_nanosleep, (word)&pause, 0, 0);
+    kill_line("to ended", CALL_KILL, (word)pid, SIGKILL_NUMBER, 0);
+    finished(pid);
+    kill_line("to reaped", CALL_KILL, (word)pid, 0, 0);
+    // 既定の動作で自分が終わる。
+    kill_line("end", CALL_KILL, self, SIGTERM_NUMBER + 1, 0);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -373,6 +468,7 @@ int start(word *stack) {
     else if (same(scene, "held")) held();
     else if (same(scene, "forgotten")) forgotten();
     else if (same(scene, "counted")) counted();
+    else if (same(scene, "sent")) sent();
     else return 2;
     return 0;
 }

@@ -1,7 +1,7 @@
 //! Direct3D 8 の描画の組み立ての性質。ゲストも装置も動かさず、状態の表と頂点のバイト列から面の画素までを確かめる。
 
 use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
-use crate::common::indices::Width;
+use sake_raster::shading::indices::Width;
 use crate::d3d8::state::tests::{PLAIN, change, steps};
 use crate::d3d8::state::{Key, SOFTWARE_VERTICES, State, Values};
 use proptest::collection::vec;
