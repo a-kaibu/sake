@@ -262,19 +262,12 @@ pub(super) fn add_dirty_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, part): (ComObjec
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Shape, Cuboid, (Va, Va)) -> Result<(), End>)]
 fn copy_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, part: Cuboid, (from, to): (Va, Va)) -> Result<(), End> {
     let outside = || state("写す直方体の位置");
-    let (pitch, slice) = (shape.pitch()?, shape.slice_bytes().ok_or_else(outside)?);
-    let blocks = shape.blocks(part.area);
-    let width = part.area.right.checked_sub(part.area.left).ok_or_else(outside)?;
-    let line = host_len(shape.line(width)?);
-    let start = shape.offset(part.area, pitch).ok_or_else(outside)?;
-    for z in part.front..part.back {
-        for row in 0..blocks.bottom.saturating_sub(blocks.top) {
-            let at = z.checked_mul(slice).zip(row.checked_mul(pitch)).and_then(|(slices, rows)| slices.checked_add(rows)?.checked_add(start)).ok_or_else(outside)?;
-            let source = Va::new(from.get().checked_add(at).ok_or_else(outside)?);
-            let target = Va::new(to.get().checked_add(at).ok_or_else(outside)?);
-            let bytes = abi::read_vec(ctx.process(), ctx.env(), source, line).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-            abi::write_bytes(ctx.process(), ctx.env(), target, &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
-        }
+    let (rows, line) = shape.box_rows(part).ok_or_else(outside)?;
+    for at in rows {
+        let source = Va::new(from.get().checked_add(at).ok_or_else(outside)?);
+        let target = Va::new(to.get().checked_add(at).ok_or_else(outside)?);
+        let bytes = abi::read_vec(ctx.process(), ctx.env(), source, host_len(line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+        abi::write_bytes(ctx.process(), ctx.env(), target, &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
     }
     Ok(())
 }

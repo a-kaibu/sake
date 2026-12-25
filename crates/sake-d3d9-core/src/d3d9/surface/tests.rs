@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::{Cuboid, Shape};
+use crate::d3d9::bits::DXT1;
 
 /// D3DFMT_A8R8G8B8 の、一辺が `side` で奥行きが `depth` の段。
 const fn level(side: u32, depth: u32) -> Shape {
@@ -27,5 +28,24 @@ proptest! {
             let at = z >> down;
             prop_assert!(at >= below.front && at < below.back);
         }
+    }
+
+    /// 直方体の行は、直方体にかかる塊のバイトをちょうど覆う。
+    #[test]
+    fn box_rows_cover_exactly_the_blocks_of_the_box(format in prop::sample::select(vec![21u32, 23, DXT1]), words in prop::array::uniform6(0u32..10)) {
+        let shape = Shape { format, ..level(8, 8) };
+        let Some(part) = Cuboid::of(words, shape) else { return Ok(()) };
+        let (rows, line) = shape.box_rows(part).unwrap();
+        let (side, bytes) = shape.cell();
+        let (pitch, slice) = (shape.row_bytes().unwrap(), shape.slice_bytes().unwrap());
+        let touched: Vec<u32> = rows.iter().flat_map(|start| *start..start + line).collect();
+        let wanted: Vec<u32> = (0..shape.total_bytes().unwrap())
+            .filter(|at| {
+                let (z, in_slice) = (at / slice, at % slice);
+                let (x, y) = (in_slice % pitch / bytes * side, in_slice / pitch * side);
+                z >= part.front && z < part.back && in_slice % pitch < shape.line_bytes(shape.width).unwrap() && x >= part.area.left && x < part.area.right && y >= part.area.top && y < part.area.bottom
+            })
+            .collect();
+        prop_assert_eq!(touched, wanted);
     }
 }

@@ -151,6 +151,29 @@ impl Shape {
         self.row_bytes()?.checked_mul(self.height.div_ceil(side))
     }
 
+    /// 直方体 `part` の塊の行の、段の先頭からの位置と、一行のバイト数。
+    ///
+    /// # 契約
+    /// - 前: `part` はこの段の中の直方体 ([`Cuboid::of`] か [`Cuboid::lowered`]) @caller
+    /// - 拒む: 位置が 32 ビットに収まらなければ `None`
+    /// - 後: 手前の枚から順の、直方体にかかる塊の行ごとの位置 @test(box_rows_cover_exactly_the_blocks_of_the_box) @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (収まらなければ拒む)
+    #[must_use]
+    pub fn box_rows(self, part: Cuboid) -> Option<(Vec<u32>, u32)> {
+        let (pitch, slice) = (self.row_bytes()?, self.slice_bytes()?);
+        let blocks = self.blocks(part.area);
+        let line = self.line_bytes(part.area.right.checked_sub(part.area.left)?)?;
+        let start = self.offset(part.area, pitch)?;
+        let mut rows = Vec::new();
+        for z in part.front..part.back {
+            for row in 0..blocks.bottom.saturating_sub(blocks.top) {
+                rows.push(z.checked_mul(slice)?.checked_add(row.checked_mul(pitch)?)?.checked_add(start)?);
+            }
+        }
+        Some((rows, line))
+    }
+
     /// 画素の全てのバイト数。
     ///
     /// # 契約
