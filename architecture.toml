@@ -519,7 +519,7 @@ process_globals = []
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -686,7 +686,7 @@ process_globals = []
 
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
