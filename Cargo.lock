@@ -1181,6 +1181,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ordered"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
@@ -1267,6 +1275,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-save-macros",
 ]
 
