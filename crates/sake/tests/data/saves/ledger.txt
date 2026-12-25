@@ -3707,7 +3707,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_raster::geom::Rect<i32>`,
   2 { 1? u32, },
   3 `sake_gdi32::windowed::Reach`,
-  4 `sake_gdi32::windowed::canvas::Canvas`,
+  4 `sake_raster::shown::Shown`,
   5 bool,
   6? { 1? list `sake_raster::geom::Rect<i64>`, },
 };
@@ -3716,10 +3716,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 `sake_gdi32::windowed::WindowSurface`, },
   3 u64,
 };
-`sake_gdi32::windowed::canvas::Canvas` = <
-  1 { 1 packed u8, },
-  2 { 1 `sake_raster::drawing::Painted`, },
->;
 `sake_gdiplus::Gdiplus` = {
   1 u32,
   2 packed u32,
@@ -5808,6 +5804,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_raster::shading::texture::Texels`,
   3 list `sake_raster::shading::paint::Slab`,
 };
+`sake_raster::shown::Order` = <
+  1 {},
+  2 {},
+>;
+`sake_raster::shown::Shaded` = {
+  1 `sake_raster::shading::contents::Contents`,
+  2 `sake_raster::shown::Order`,
+};
+`sake_raster::shown::Shown` = <
+  1 { 1 packed u8, },
+  2 { 1 `sake_raster::drawing::Painted`, },
+  3 { 1 `sake_raster::shown::Shaded`, },
+>;
 `sake_raster::surface::plane::Cell` = <
   1 {},
   2 {},
