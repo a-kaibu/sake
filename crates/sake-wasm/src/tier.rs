@@ -451,10 +451,10 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 /// - 後: 一つなら [`module_with_exits`]、二つ以上なら [`region::module`] @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-pub(crate) fn module_of(head: &Head, blocks: &[Block], compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
+pub(crate) fn module_of(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     match blocks {
         [block] => module_with_exits(head, block, compact_exits, native),
-        _ => region::module(head, blocks, compact_exits, native),
+        _ => region::module(head, blocks, continuation, compact_exits, native),
     }
 }
 

@@ -426,3 +426,62 @@ fn inverted_region_branches_preserve_flags_faults_and_budgets() {
         }
     }
 }
+
+/// Direct call inside a loop. The callee can return normally, pop arguments, change the
+/// actual return address, or fault reading the stack. The continuation is only entered
+/// on its actual address and carries the flags written by the callee.
+#[test]
+fn guarded_call_continuations_keep_actual_stack_faults_flags_and_budget() {
+    use sake_cpu::Flags;
+    // call +7; continuation: adc edx, 0; dec ecx; jnz start; hlt; callee:
+    let prefix = [0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, 0xf5, 0xf4];
+    let mut changed_return = vec![0xc7, 0x04, 0x24];
+    changed_return.extend(CODE.wrapping_add(11).to_le_bytes());
+    changed_return.push(0xc3);
+    let mut fault_return = vec![0xbc]; // mov esp, unmapped; ret
+    fault_return.extend(0xf000_0000u32.to_le_bytes());
+    fault_return.push(0xc3);
+    let mut changed_code = vec![0xc6, 0x05]; // Rewrite a byte in the continuation.
+    changed_code.extend(CODE.wrapping_add(7).to_le_bytes());
+    changed_code.extend([1, 0xc3]);
+    for callee in [vec![0x83, 0xc0, 1, 0xc3], vec![0x83, 0xc0, 1, 0xc2, 4, 0], changed_return, fault_return, changed_code] {
+        let mut code = prefix.to_vec();
+        code.extend(callee);
+        let (ram, mut cpu) = program(&code);
+        cpu.set_reg(Reg::Ecx, 4);
+        cpu.set_reg(Reg::Eax, u32::MAX);
+        let mut translator = direct();
+        for budget in 0..=48 {
+            same_for(&mut translator, &ram, cpu, None, budget);
+        }
+        // The ordinary path keeps the inline return and the backward loop in one module.
+        let mut translator = direct();
+        same_for(&mut translator, &ram, cpu, None, 1);
+        assert!(translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
+        // At a gate the candidate return is never added to the region.
+        let gate = Gate { first: CODE.wrapping_add(5), last: CODE.wrapping_add(5) };
+        let mut translator = direct();
+        // Inspect the constructed region before the callee can invalidate its code.
+        same_for(&mut translator, &ram, cpu, Some(gate), 1);
+        assert!(!translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
+        same_for(&mut translator, &ram, cpu, Some(gate), 32);
+        let mut tf = cpu;
+        tf.flags = Flags::from_bits(Flags::TF);
+        same_for(&mut direct(), &ram, tf, None, 3);
+    }
+}
+
+/// The matched return must not instantiate a separate continuation block in the hot loop.
+#[test]
+fn a_matched_call_return_keeps_the_loop_in_one_region() {
+    let code = [0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, 0xf5, 0xf4, 0x83, 0xc0, 1, 0xc3];
+    let (ram, mut cpu) = program(&code);
+    cpu.set_reg(Reg::Ecx, 100);
+    cpu.set_reg(Reg::Eax, u32::MAX);
+    let mut translator = direct();
+    let (ran, _) = same_for(&mut translator, &ram, cpu, None, 1_000);
+    assert!(matches!(ran.exit, Exit::Trap(_)));
+    assert!(translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
+    assert!(translator.block(CODE.wrapping_add(5)).is_none());
+    assert_eq!(translator.stats().translated, 2);
+}
