@@ -1,4 +1,5 @@
 next.comctl32 = `sake_comctl32::Next`;
+next.d3d12 = `sake_d3d12::d3d12::opening::Opening`;
 next.d3dcompiler_47 = `sake_d3d12::d3dcompiler::task::Task`;
 next.ddraw = `sake_ddraw::ddraw::search::Walk`;
 next.dwrite = `sake_dwrite::mapchars::Mapping`;
@@ -304,6 +305,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake::win::win64::Win64`,
   5 `sake::win::procs::Procs`,
 };
+`sake::win::adapters::DisplayAdapter` = <
+  1 {},
+  2 {},
+>;
 `sake::win::api::At` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 u32,
@@ -456,7 +461,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   32 { 1? text, },
   33 `sake::win::kernel32::process::Process`,
   34 `sake::win::kernel32::names::NameKind`,
-  35 `sake::win::kernel32::environ::Environment`,
+  35 `sake::win::kernel32::environ::store::Environment`,
   36 `sake::win::kernel32::console::Console`,
   37 list `sake::win::kernel32::console::ConsolePages`,
   38 u32,
@@ -598,10 +603,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 text, 2 text, },
   2 `sake::win::kernel32::dynamic::plug::Phase`,
 };
-`sake::win::kernel32::environ::Environment` = {
+`sake::win::kernel32::environ::store::Environment` = {
   1 list { 1 packed u8, 2 { 1 packed u8, 2 packed u8, }, },
   2 list { 1 u32, 2 u32, },
   3 list { 1 u32, 2 u32, },
+  4? list { 1 packed u16, 2 `sake::win::kernel32::environ::store::Variable`, },
+};
+`sake::win::kernel32::environ::store::Variable` = {
+  1 packed u16,
+  2 packed u16,
+  3 packed u8,
+  4 packed u8,
 };
 `sake::win::kernel32::fiber::Asleep` = {
   1 `sake_cpu::state::Cpu`,
@@ -868,6 +880,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
   6 u32,
+  7? u32,
 };
 `sake::win::kernel32::pipe::Open` = {
   1 u32,
@@ -898,6 +911,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u64,
   5 list { 1 u64, 2 `sake::win::kernel32::pipe::Asker`, },
   6 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::pipe::link::Done`, },
+  7? `sake::win::kernel32::pipe::waits::Waiters`,
 };
 `sake::win::kernel32::pipe::link::Conduit` = {
   1 usize,
@@ -959,6 +973,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake::win::kernel32::pipe::link::Mode`, },
   9 {},
 >;
+`sake::win::kernel32::pipe::waits::Waiter` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1 u32, 2 nonzero u32, 3 u64, },
+  3 list packed u8,
+};
+`sake::win::kernel32::pipe::waits::Waiters` = {
+  1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::pipe::waits::Waiter`, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 < 1 { 1 {}, }, 2 { 1 u32, }, >, },
+};
 `sake::win::kernel32::ports::Binding` = {
   1 `sake::win::kernel32::ports::PortKey`,
   2 u32,
@@ -1355,6 +1378,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17 { 1 text, },
   19 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::pending::Direction`, 3 { 1? u32, }, 4 `sake::win::report::Progress`, 5 { 1? u32, }, 6 { 1? `sake::end::Exception`, }, 7 bool, },
   20 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, 3 `sake::win::pending::Whole`, 4 { 1? `sake::win::pending::Answered`, }, },
+  21 {},
 >;
 `sake::win::pending::Whole` = <
   1 {},
@@ -1759,6 +1783,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 u32, },
   3 { 1? u32, },
   4 bool,
+  5? { 1? u32, },
+  6? bool,
 };
 `sake_d3d12::d3d12::object::Described` = {
   1 `sake_d3d12::d3d12::root::Version`,
@@ -1779,7 +1805,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_d3d12::d3d12::object::Kind`,
   2 array 3 packed u32,
   3 { 1? `sake_d3d12::d3d12::object::Described`, },
+  4? bool,
 };
+`sake_d3d12::d3d12::opening::Opening` = {
+  1 u32,
+  2 `sake_d3d12::d3d12::opening::Request`,
+  3 `sake_d3d12::d3d12::opening::Step`,
+};
+`sake_d3d12::d3d12::opening::Request` = {
+  1 u32,
+  2 u32,
+  3 u32,
+};
+`sake_d3d12::d3d12::opening::Step` = <
+  1 {},
+  2 { 1 { 1? u32, }, },
+  3 { 1 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, 2 u32, },
+  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+>;
 `sake_d3d12::d3d12::root::Version` = <
   1 {},
   2 {},
@@ -2990,6 +3036,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
 >;
 `sake_dxgi::d3d11::view::Range` = {
   1 { 1 u32, 2 u32, },
@@ -3662,6 +3709,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 bool,
   10 list { 1 u32, 2 `sake_gl::state::Groups`, },
   11 { 1? `sake_gl::error::GlError`, },
+  12? bool,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -3804,6 +3852,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 4 list array 4 list f32,
   2 array 4 list array 4 list f32,
   3 array 4 list array 4 list f32,
+  4? array 4 list array 4 list f32,
+  5? bool,
 };
 `sake_gl::shape::camera::Vertex` = {
   1 `sake_gl::shape::corner::Corner`,
@@ -3815,6 +3865,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 f32,
   4 array 6 list f32,
   5 bool,
+  6? array 4 list f32,
 };
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
@@ -3879,6 +3930,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gl::state::Hints`,
   19 `sake_gl::state::Area`,
   20 array 32 packed u32,
+  21? `sake_gl::texture::blend::Env`,
+  22? `sake_gl::texture::coords::Gens`,
 };
 `sake_gl::state::Hints` = {
   1 u32,
@@ -3910,6 +3963,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::state::Viewport` = {
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
+};
+`sake_gl::texture::blend::Env` = {
+  1 u32,
+  2 array 4 list f32,
+};
+`sake_gl::texture::coords::Gen` = {
+  1 u32,
+  2 array 4 list f32,
+  3 array 4 list f32,
+};
+`sake_gl::texture::coords::Gens` = {
+  1 array 4 list `sake_gl::texture::coords::Gen`,
 };
 `sake_image::cmyk::Inking` = {
   1 list array 4 packed u16,
