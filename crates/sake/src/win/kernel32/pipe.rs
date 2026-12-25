@@ -544,7 +544,15 @@ impl Pipes {
     /// # 契約
     /// - 後: 端ごとに一つ @test(sake::guests npasync::the_default_host_matches_windows)
     fn requested(&self, thread: ThreadId) -> BTreeSet<(EndKey, ProcessId)> {
-        self.askers.values().filter(|asker| asker.thread == thread).filter_map(|asker| asker.later.map(|later| (later.end, asker.process))).collect()
+        let mut ends = BTreeSet::new();
+        for asker in self.askers.values() {
+            if asker.thread == thread
+                && let Some(later) = asker.later
+            {
+                ends.insert((later.end, asker.process));
+            }
+        }
+        ends
     }
 
     /// 終わったスレッドの呼び出しと答えを捨て、呼び出しのあったつながりを返す。

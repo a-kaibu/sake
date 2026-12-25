@@ -8,7 +8,7 @@ use sake_save::Save;
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::link::{Done, Work};
-use super::{EndKey, LinkKey, Pipes, advance, short};
+use super::{Asker, EndKey, LinkKey, Pipes, advance, short};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -298,22 +298,23 @@ impl Pipes {
     /// - 後: 返した要求は頼み手の表にも、つながりの待ちにも残らない。頼んだ順 @test(sake::guests npasync::the_default_host_matches_windows)
     /// - 変える: self
     fn withdraw(&mut self, end: EndKey, process: ProcessId, which: Which) -> Vec<(ProcessId, Later)> {
-        let chosen: Vec<_> = self
-            .askers
-            .iter()
-            .filter(|(_, asker)| {
-                asker.process == process
-                    && asker.later.is_some_and(|later| {
-                        later.end == end
-                            && match which {
-                                Which::Thread(thread) => asker.thread == thread,
-                                Which::Overlapped(at) => later.notice.base == at,
-                                Which::All => true,
-                            }
-                    })
-            })
-            .map(|(ticket, _)| *ticket)
-            .collect();
+        let wanted = |asker: &Asker| {
+            asker.process == process
+                && asker.later.is_some_and(|later| {
+                    later.end == end
+                        && match which {
+                            Which::Thread(thread) => asker.thread == thread,
+                            Which::Overlapped(at) => later.notice.base == at,
+                            Which::All => true,
+                        }
+                })
+        };
+        let mut chosen = Vec::new();
+        for (ticket, asker) in &self.askers {
+            if wanted(asker) {
+                chosen.push(*ticket);
+            }
+        }
         let mut gone = Vec::new();
         for ticket in chosen {
             let Some(asker) = self.askers.remove(&ticket) else { continue };
