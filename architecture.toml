@@ -46,6 +46,7 @@ process_globals = []
 [component.sake-save]
 about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
 dependencies = ["sake-num", "sake-save-macros"]
+optional = ["kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -119,6 +120,7 @@ process_globals = []
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
 dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -11,6 +11,7 @@
 
 use kome::{Access, BackingId, ProcessId, Prot};
 use sake_num::Clamped;
+use sake_save::Save;
 
 use sake_guestmem::{PAGE, PAGE_BITS};
 
@@ -36,13 +37,18 @@ pub const fn copy_protect(prot: Prot) -> u32 {
 }
 
 /// 一つのイメージの写しのページ。
+#[derive(Save, Clone, Debug, PartialEq, Eq)]
 struct Image {
+    #[save(1)]
     process: ProcessId,
     /// イメージの内容の実体 (先頭がイメージの基底)。
+    #[save(2)]
     backing: BackingId,
     /// イメージの基底。
+    #[save(3)]
     base: u32,
     /// ページごとの、まだ書いていない写しか (ビットの並び、ページの番号の順)。
+    #[save(4)]
     unwritten: Vec<u64>,
 }
 
@@ -55,8 +61,9 @@ impl Image {
 
 /// まだ書いていない写しのページ (イメージごと)。書き込みのたびに引くので、木ではなくイメージの並びと
 /// ページのビットで持つ (イメージは数えるほどしか無い)。
-#[derive(Default)]
+#[derive(Save, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Copies {
+    #[save(1)]
     images: Vec<Image>,
 }
 
