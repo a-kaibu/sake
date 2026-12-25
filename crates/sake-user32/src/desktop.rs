@@ -134,6 +134,7 @@ impl User {
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
             batches: super::defer::Batches::default(),
+            scroll_shown: false,
             iconics: super::iconic::Iconics::default(),
             exposed: BTreeMap::new(),
             inherited: BTreeMap::new(),

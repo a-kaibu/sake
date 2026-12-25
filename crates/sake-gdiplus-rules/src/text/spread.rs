@@ -13,7 +13,7 @@ use sake_vector::real::Real;
 /// 行に割り付ける細かさの、em の大きさ ([`GRID`]) の整数。
 const EM_UNITS: i64 = 2048;
 /// 詰めた空白の一番狭い幅 (em の 1/6)。
-pub(super) const LEAST: i64 = 341;
+pub const LEAST: i64 = 341;
 
 /// 行の向きの、始めに寄せる位置 (StringAlignmentNear)。
 const NEAR: u32 = 0;
@@ -23,22 +23,23 @@ const FAR: u32 = 2;
 /// 並べる一字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) struct Cell {
+pub struct Cell {
     /// 測った幅。単位は測り方の細かさ。
-    pub(super) nominal: i64,
+    pub nominal: i64,
     /// 字の間を広げない測った幅。単位は同じ。
-    pub(super) untracked: i64,
+    pub untracked: i64,
     /// 命令の決めた送り幅の画素の数。
-    pub(super) step: i32,
+    pub step: i32,
     /// 空白のグリフか。
-    pub(super) blank: bool,
+    pub blank: bool,
 }
 
 /// 並びの、始めと終わりの空白を除いた字の場所。
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら空の範囲。他は、空白でない初めの字から終わりの字まで @kani(gdiplus_text_inner_cells)
-pub(super) fn inner(cells: &[Cell]) -> Range<usize> {
+#[must_use]
+pub fn inner(cells: &[Cell]) -> Range<usize> {
     let leading = cells.iter().take_while(|cell| cell.blank).count();
     let trailing = cells.iter().skip(leading).rev().take_while(|cell| cell.blank).count();
     leading..cells.len().saturating_sub(trailing)
@@ -84,7 +85,8 @@ fn joints(cells: &[Cell], inside: Range<usize>) -> Vec<usize> {
 /// - 後: 商との違いは半分以下 @kani(gdiplus_text_even_shares)
 ///
 /// 篩型で絞らない: 数はどの値でも (溢れは止める)
-pub(super) fn nearest(value: i64, by: i64) -> i64 {
+#[must_use]
+pub fn nearest(value: i64, by: i64) -> i64 {
     floor_div(value.saturating_mul(2).saturating_add(by), by.saturating_mul(2))
 }
 
@@ -94,7 +96,8 @@ pub(super) fn nearest(value: i64, by: i64) -> i64 {
 /// - 後: 全ての分の和は `total`。どの分も、割った数を挟む二つの整数のどちらか @kani(gdiplus_text_even_shares)
 ///
 /// 篩型で絞らない: 数はどの値でも (溢れは止める)
-pub(super) fn share(total: i64, count: i64, at: i64) -> i64 {
+#[must_use]
+pub fn share(total: i64, count: i64, at: i64) -> i64 {
     let until = |at: i64| nearest(total.saturating_mul(at), count);
     until(at.saturating_add(1)).saturating_sub(until(at))
 }
@@ -158,15 +161,15 @@ fn gaps(cells: &[Cell]) -> Gaps {
 
 /// 字を足すだけの行の、画素の幅の決まり。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Limits {
+pub struct Limits {
     /// これより広ければ詰める幅。
-    pub(super) most: i64,
+    pub most: i64,
     /// これより狭ければ広げる幅。
-    pub(super) least: i64,
+    pub least: i64,
     /// 間の空白の測った幅の和。
-    pub(super) blanks: i64,
+    pub blanks: i64,
     /// 詰めた空白の一番狭い幅。
-    pub(super) narrowest: i64,
+    pub narrowest: i64,
 }
 
 impl Limits {
@@ -195,7 +198,8 @@ impl Limits {
 ///
 /// # 契約
 /// - 後: 空白で足りれば均して詰めるか広げ、足りなければ残りを後ろの字の間から 1 画素ずつ吸う @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
-pub(super) fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
+#[must_use]
+pub fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
     let mut widths: Vec<i64> = cells.iter().map(|cell| i64::from(cell.step)).collect();
     let gaps = gaps(cells);
     let used = widths.iter().take(gaps.inside.end).skip(gaps.inside.start).fold(0_i64, |sum, step| sum.saturating_add(*step));
@@ -216,9 +220,9 @@ pub(super) fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
 
 /// 行に割り付ける細かさと画素の換算。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Scale {
+pub struct Scale {
     /// em の画素の数。
-    pub(super) em: Real,
+    pub em: Real,
 }
 
 impl Scale {
@@ -228,7 +232,8 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも
-    pub(super) fn units(self, pixels: Real) -> i64 {
+    #[must_use]
+    pub fn units(self, pixels: Real) -> i64 {
         i64::from(whole(pixels * GRID / self.em))
     }
 
@@ -239,7 +244,8 @@ impl Scale {
     /// - 後: 一番近い整数 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub(super) fn parts(self, units: i64, parts: i32) -> Option<i64> {
+    #[must_use]
+    pub fn parts(self, units: i64, parts: i32) -> Option<i64> {
         i32::try_from(units).ok().map(|units| i64::from(whole(Real::from_int(units) * self.em / GRID * Real::from_int(parts))))
     }
 
@@ -247,7 +253,8 @@ impl Scale {
     ///
     /// # 契約
     /// - 後: 測った幅の和から、命令の決めた幅の和を引いた長さ @test(sake::guests gdippace::the_default_host_matches_windows)
-    pub(super) fn missing(self, cells: &[Cell]) -> i64 {
+    #[must_use]
+    pub fn missing(self, cells: &[Cell]) -> i64 {
         let inside = inner(cells);
         let within = cells.iter().take(inside.end).skip(inside.start);
         within.fold(0_i64, |sum, cell| sum.saturating_add(cell.nominal).saturating_sub(self.hinted(cell)))
@@ -270,7 +277,8 @@ impl Scale {
     ///   変えなければ、間の字はどれも命令の決めた幅 @test(sake::guests gdippace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-    pub(super) fn fit_laid(self, cells: &[Cell], change: i64) -> Vec<i64> {
+    #[must_use]
+    pub fn fit_laid(self, cells: &[Cell], change: i64) -> Vec<i64> {
         let mut widths: Vec<i64> = cells.iter().map(|cell| self.hinted(cell)).collect();
         let gaps = gaps(cells);
         for (width, cell) in widths.iter_mut().zip(cells).take(gaps.inside.start) {
@@ -312,20 +320,21 @@ impl Scale {
 /// 行の終わりの並びの、変えずに残せる余り (em の 1/2048)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) struct Slack {
+pub struct Slack {
     /// 終わりの字の、塗る所の右の余り。
-    pub(super) tail: i64,
+    pub tail: i64,
     /// 行の余白。活字の並べ方なら 0。
-    pub(super) margin: i64,
+    pub margin: i64,
     /// 始めの空白の幅。
-    pub(super) lead: i64,
+    pub lead: i64,
 }
 
 /// 並び `cells` の始めの空白の、字の間を広げない測った幅。
 ///
 /// # 契約
 /// - 後: 空白だけの並びなら全ての幅 @test(sake::guests gdippace::the_default_host_matches_windows)
-pub(super) fn leading(cells: &[Cell]) -> i64 {
+#[must_use]
+pub fn leading(cells: &[Cell]) -> i64 {
     let mut width = 0_i64;
     for cell in cells {
         if !cell.blank {
@@ -344,7 +353,8 @@ pub(super) fn leading(cells: &[Cell]) -> i64 {
 ///   真ん中の行の終わりの並びは、詰める幅に終わりの字の右の余りを足し、一つだけの並びなら変える代わりに半分だけずれる @test(sake::guests gdippace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れは止める)
-pub(super) fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, bool)) -> (i64, i64) {
+#[must_use]
+pub fn settled(missing: i64, slack: Slack, (align, first, last): (u32, bool, bool)) -> (i64, i64) {
     let kept = |least: i64| missing.min(EM_UNITS).max(least.max(0).saturating_neg());
     match align {
         NEAR if last => (missing.saturating_sub(kept(slack.tail.saturating_add(slack.margin))), 0),

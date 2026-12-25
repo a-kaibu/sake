@@ -579,6 +579,7 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-dst",
+ "sake-float",
  "sake-font",
  "sake-gdi32",
  "sake-guestmem",
@@ -804,6 +805,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-float",
  "sake-hlsl",
  "sake-save",
  "sake-shader",
@@ -976,6 +978,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-float"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-font"
 version = "0.1.0"
 dependencies = [
@@ -1043,6 +1054,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
  "sake-vector",
 ]
 
@@ -1272,6 +1284,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-float",
  "sake-gdi32",
  "sake-save",
  "sake-xaudio2-core",

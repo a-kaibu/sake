@@ -8,7 +8,8 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::x3daudio1_7::cases::X3daudioCase;
 use sake::win::ctx::{Ctx, DllState};
-use sake::win::float::{Raised, Single, thread};
+use sake_float::{Raised, Single};
+use sake::win::float::thread;
 
 use super::X3daudio;
 use super::build::{Build, dot};

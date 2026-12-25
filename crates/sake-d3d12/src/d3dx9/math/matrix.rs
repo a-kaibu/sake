@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-pub use sake::win::float::{Floats, Raised, Single};
+pub use sake_float::{Floats, Raised, Single};
 
 /// 四つの値の組 (行列の行か列)。
 type Four = [Single; 4];

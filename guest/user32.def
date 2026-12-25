@@ -74,6 +74,7 @@ DrawTextA@20
 DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
+EnableScrollBar@12
 EnableWindow@8
 EndDeferWindowPos@4
 EndDialog@8
@@ -333,6 +334,7 @@ SetWindowTextW@8
 SetWindowWord@12
 ShowCaret@4
 ShowCursor@4
+ShowScrollBar@12
 ShowWindow@8
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4

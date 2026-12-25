@@ -1,18 +1,13 @@
 //! GDI+ の文章の大きさの関数。
 //!
-//! 測り方は二つある。どの字も [`kinds::Traits::simple`] で、行に収まる文章は、字の幅を足すだけ ([`Ruler::sum`])。他は em を 2048 とする整数で
-//! 行に割り付ける ([`layout::arrange`])。答えの数は [`measure`] が決める。測った出力は guest/gdipsize.golden・guest/gdipmeas.golden (数) と
+//! 測り方は二つある。どの字も [`sake_gdiplus_rules::text::kinds::Traits::simple`] で、行に収まる文章は、字の幅を足すだけ ([`Ruler::sum`])。他は em を 2048 とする整数で
+//! 行に割り付ける ([`sake_gdiplus_rules::text::layout::arrange`])。答えの数は [`sake_gdiplus_rules::text::measure`] が決める。測った出力は guest/gdipsize.golden・guest/gdipmeas.golden (数) と
 //! guest/gdiplay.golden (割り付け) と guest/gdipbrk.golden (字の種類)。
 
-mod kinds;
 pub(super) mod draw;
-mod layout;
-mod measure;
 pub(crate) mod ranges;
 #[cfg(kani)]
 mod proofs;
-mod scripts;
-mod spread;
 
 use sake_save::Save;
 use sake::end::End;
@@ -35,9 +30,10 @@ use crate::status::{Answer, Status};
 use sake_gdiplus_rules::decoration::Mark;
 use sake_vector::real::Real;
 
-use self::kinds::{Kind, traits_of};
-use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
-use self::measure::{Advance, Place, Room, Rows, Ruler, Size};
+use sake_gdiplus_rules::text::{GLUE, SPACE};
+use sake_gdiplus_rules::text::kinds::{Kind, traits_of};
+use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
+use sake_gdiplus_rules::text::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", measure_string)];
@@ -62,10 +58,6 @@ const PLAIN_DIGITS: [u16; 3] = [0, 0x409, 0x411];
 const TO_THE_END: i32 = -1;
 /// アクセス キーの印 (`&`)。
 const MARK: u16 = 0x26;
-/// 空白。
-const SPACE: u16 = 0x20;
-/// 改行しない空白。
-const GLUE: u16 = 0xa0;
 /// 道の区切り (`\`)。
 const SEPARATOR: u16 = 0x5c;
 /// 改行の幅を決める字 (`¶`)。
@@ -343,7 +335,7 @@ impl Text<'_> {
     ///
     /// # 契約
     /// - 拒む: 測っていない字・書体に無い字・測っていない削り方・大き過ぎる長さなら、その場合
-    /// - 後: [`layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    /// - 後: [`sake_gdiplus_rules::text::layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
     fn arranged(&self) -> Result<(Size, Laid), GdiplusCase> {
         let [_, _, width, height] = self.place.rect;
         let limit = match self.ruler.room(width) {
@@ -379,7 +371,7 @@ impl Text<'_> {
             dots: self.dots()?,
             tabs: self.tabs()?,
         };
-        let (fit, lines) = layout::arrange(&letters, &asked).map_err(|untold| match untold {
+        let (fit, lines) = sake_gdiplus_rules::text::layout::arrange(&letters, &asked).map_err(|untold| match untold {
             Untold::Marked => GdiplusCase::MarkedLine,
             Untold::Trailing => GdiplusCase::TrailingTrim,
             Untold::Narrow => GdiplusCase::NarrowTrim,
