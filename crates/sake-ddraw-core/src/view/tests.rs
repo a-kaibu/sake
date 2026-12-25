@@ -128,3 +128,35 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_fill_keeps_each_channel_within_one_step(channels in prop::array::uniform4(-1.0f32..2.0)) {
+        let mut words = [0; 20];
+        for (slot, channel) in words.iter_mut().skip(1).zip(channels) {
+            *slot = channel.to_bits();
+        }
+        let [alpha, red, green, blue] = material_fill(&words).to_be_bytes();
+        for (byte, channel) in [red, green, blue, alpha].into_iter().zip(channels) {
+            let scaled = channel.clamp(0.0, 1.0) * 255.0;
+            prop_assert!(f32::from(byte) <= scaled && scaled < f32::from(byte) + 1.0);
+        }
+    }
+
+    #[test]
+    fn a_lamp_shines_in_its_own_color_unless_told_not_to(kind in 1u32..5, color in prop::array::uniform4(1u32..), flags in 0u32..4) {
+        let mut words = [0; LIGHT2_WORDS];
+        words[1] = kind;
+        words[2..6].copy_from_slice(&color);
+        words[19] = flags;
+        let out = lamp(&words);
+        prop_assert_eq!(out.is_some(), flags & 1 != 0);
+        if let Some(out) = out {
+            prop_assert_eq!(out[0], kind);
+            prop_assert_eq!(&out[1..5], &color);
+            prop_assert_eq!(&out[5..9], if flags & 2 == 0 { &color } else { &[0; 4] });
+        }
+    }
+}
