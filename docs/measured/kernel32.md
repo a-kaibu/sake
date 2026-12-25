@@ -956,3 +956,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - OF_VERIFY は OFSTRUCT の時刻がファイルと違えば、nErrCode と最後のエラーを 0 にして -1。
 - 空の名前は ERROR_INVALID_DATA、OF_REOPEN の空の道筋は ERROR_PATH_NOT_FOUND、OF_PARSE は ERROR_INVALID_NAME のまま 0 を返す。
 - 成功の nErrCode は最後のエラー (OF_CREATE で在ったファイルを空にすれば 183)。
+
+## ReleaseSemaphore の数の誤り (guest/kernelrandom.golden、CI の Windows、2026-12-25)
+
+- 正でない数は、ハンドルを調べる前に ERROR_INVALID_PARAMETER (閉じたハンドルや NULL でも 87。ERROR_INVALID_HANDLE にならない)。
