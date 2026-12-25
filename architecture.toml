@@ -174,6 +174,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-crypt32-core]
+about = "crypt32 の文字列の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-d3d11-core", "sake-save", "sake-vector"]
@@ -843,7 +854,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core"]
+dependencies = ["sake-crypt32-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core"]
 unsafe = false
 host_io = []
 io_paths = []

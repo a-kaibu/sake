@@ -784,6 +784,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-crypt32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-d2d1-core"
 version = "0.1.0"
 dependencies = [
@@ -1620,6 +1628,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-crypt32-core",
  "sake-net-core",
  "sake-num",
  "sake-ole32-core",
