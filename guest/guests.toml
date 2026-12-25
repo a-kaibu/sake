@@ -9456,3 +9456,21 @@ name = "crtenvlong"
 about = "msvcrt の _putenv の仲間の長さの上限のゲスト (`guest/crtenvlong.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "varparse"
+about = "oleaut32 の VarParseNumFromStr のゲスト (`guest/varparse.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparsefail"
+about = "oleaut32 の VarParseNumFromStr の失敗した時の欄のゲスト (`guest/varparsefail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varparseedge"
+about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
+golden = true
+codepage = 1252
