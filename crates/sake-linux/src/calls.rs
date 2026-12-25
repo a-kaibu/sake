@@ -16,6 +16,7 @@ use crate::abi::Abi;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
+pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
@@ -242,19 +243,6 @@ pub enum JobCall {
     Lead,
 }
 
-/// 待つ子。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wanted {
-    /// どの子でも。
-    Any,
-    /// その番号の子。
-    Child(u32),
-    /// 待つプロセスのグループの子。
-    OwnGroup,
-    /// そのグループの子。
-    Group(u32),
-}
-
 /// シグナルを送る頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sending {
@@ -388,12 +376,9 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
     }
-    let child = match who.cast_signed() {
-        -1 => Wanted::Any,
-        0 => Wanted::OwnGroup,
-        i32::MIN => return Err(Failure::Errno(Errno::NoProcess)),
-        number if number > 0 => Wanted::Child(who),
-        number => Wanted::Group(number.unsigned_abs()),
+    let child = match Wanted::numbered(who) {
+        Ok(child) => child,
+        Err(errno) => return Err(Failure::Errno(errno)),
     };
     Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }

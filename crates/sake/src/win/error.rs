@@ -294,6 +294,8 @@ impl WinError {
     pub const INVALID_DWP_HANDLE: WinError = WinError(1405);
     /// ERROR_HWNDS_HAVE_DIFF_PARENT
     pub const HWNDS_HAVE_DIFF_PARENT: WinError = WinError(1441);
+    /// ERROR_INVALID_SCROLLBAR_RANGE
+    pub const INVALID_SCROLLBAR_RANGE: WinError = WinError(1448);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU

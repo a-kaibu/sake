@@ -102,8 +102,8 @@ proptest! {
             prop_assert_eq!(signals.blocked() & signal.bit(), 0);
             prop_assert!(!signals.ignores(signal));
             match due {
-                Due::Ends(_) => prop_assert!(handler == DEFAULT && signal.default_action() == Initial::Ends),
-                Due::Stops(_) => prop_assert!(handler == DEFAULT && signal.default_action() == Initial::Stops),
+                Due::Ends(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Ends),
+                Due::Stops(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Stops),
                 Due::Catch(..) => prop_assert!(handler != DEFAULT && handler != IGNORE),
             }
         }
