@@ -1,0 +1,609 @@
+//! GDI+ の文章を描く関数。
+//!
+//! 字の位置は二つの決め方がある。命令を実行しない白黒 (SingleBitPerPixel) と 16 の標本 (AntiAlias) は、測った幅の位置を画素か画素の 1/4 に
+//! 丸めて置く。他は、同じ種類の字の並び ([`scripts`](super::scripts)) ごとに始まりを画素に丸め、命令の決めた送り幅を、測った幅に合わせて
+//! 詰めるか広げて ([`spread`](super::spread)) 足していく。等幅の書体だけは、字ごとに測った位置を画素に丸める。
+
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
+use crate::cases::GdiplusCase;
+use sake::win::ctx::Ctx;
+use sake::win::division::floor_div;
+use sake::win::gdi32::text::letter::{ACROSS, FINE, POINT, Row, Sized, Stamp, plate};
+use crate::Gdiplus;
+use crate::brush::Brush;
+use crate::graphics::page::first_pixel;
+use crate::objects;
+use crate::paint::print::{Print, print};
+use crate::status::Status;
+use crate::text::layout::Role;
+use crate::text::measure::{GRID, Size, whole};
+use crate::text::scripts::{Kind, script_of};
+use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
+use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, Text, order_of, set_text};
+use sake::win::real::Real;
+
+/// 文章を描く関数。
+pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];
+
+/// 描いて測った em の画素の数の最大。
+const LARGEST: u32 = 64;
+/// 詰めない行の、測った幅から引く余り (1/16 画素)。
+const SLACK: Real = Real::from_bits(0x3d80_0000);
+/// 塗る所が送り幅からはみ出す行の、測った幅から引く余り (3/64 画素)。
+const SPILL: Real = Real::from_bits(0x3d40_0000);
+/// [`POINT`] の実数。
+const POINTS: Real = Real::from_bits(0x4280_0000);
+/// 6。余白と、詰めた空白の一番狭い幅は em の 1/6。
+const SIXTH: i32 = 6;
+/// 同じ数の実数。
+const SIXTHS: Real = Real::from_bits(0x40c0_0000);
+/// PANOSE の bProportion の、等幅 (PAN_PROP_MONOSPACED)。
+const MONOSPACED: u8 = 9;
+/// アクセス キーの下線を引く (HotkeyPrefixShow)。
+const SHOWS_HOTKEY: u32 = 1;
+
+/// 字の形と位置の決め方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Style {
+    /// 命令を実行しない白黒を、測った幅の位置に。
+    Bare,
+    /// 16 の標本を、測った幅の位置に。
+    Fine,
+    /// 三色を、測った幅の位置に。
+    Split,
+    /// 白黒を、命令の決めた送り幅で。
+    Solid,
+    /// 16 の標本を、命令の決めた送り幅で。
+    Gray,
+    /// 三色を、命令の決めた送り幅で。
+    Color,
+}
+
+impl Style {
+    /// 文字の滑らかさ `hint` の、書体の大きさ `sized` での決め方。`fixed` は等幅の書体か。
+    ///
+    /// # 契約
+    /// - 後: AntiAliasGridFit は、書体が灰色のなめらかさを断る大きさなら白黒。ClearTypeGridFit は、埋め込みのビットマップのある大きさなら白黒。SystemDefault は、字を滑らかにしない CI の Windows の設定のとおり SingleBitPerPixelGridFit と同じ。
+    ///   等幅の書体の字は、埋め込みのビットマップと白黒の他は、画素より細かい測った幅の位置に置く @test(sake::guests gdipstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 滑らかさはどの値でも (場合を分けるだけ)
+    fn of(hint: Hint, sized: &Sized<'_>, fixed: bool) -> Style {
+        match hint {
+            Hint::Solid => Style::Solid,
+            Hint::Bare => Style::Bare,
+            Hint::Fitted if sized.stays_solid() => Style::Solid,
+            Hint::Fitted if !fixed => Style::Gray,
+            Hint::Fitted | Hint::Fine => Style::Fine,
+            Hint::Color if sized.has_strike() => Style::Solid,
+            Hint::Color if fixed => Style::Split,
+            Hint::Color => Style::Color,
+        }
+    }
+
+    /// 命令の決めた送り幅で並べる字の位置の、1 画素を分ける数。
+    ///
+    /// # 契約
+    /// - 後: 形が持つ標本の細かさ @test(sake::guests gdipstr::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Style) -> i32{v: 1 <= v && v <= 6})]
+    const fn parts(self) -> i32 {
+        match self {
+            Style::Bare | Style::Solid => 1,
+            Style::Fine | Style::Gray => FINE,
+            Style::Split | Style::Color => SIXTH,
+        }
+    }
+}
+
+/// 置いた一字。
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    /// グリフ。
+    glyph: u16,
+    /// 測った位置の x (画素)。
+    x: Real,
+    /// 測った幅。単位は測り方の細かさ。
+    width: i64,
+    /// 字の間を広げない測った幅。単位は同じ。
+    untracked: i64,
+}
+
+/// 一つの行の中の、同じ種類の字の並び。
+#[derive(Debug)]
+struct Run {
+    /// 始まりの x (画素)。
+    start: Real,
+    /// 字。印とタブは無い。
+    spots: Vec<Spot>,
+    /// 行の初めの並びか。
+    first: bool,
+    /// 行の終わりの空白の前の、終わりの並びか。後ろにタブがあれば偽。
+    last: bool,
+}
+
+/// 置いた一行。
+struct Line {
+    /// 基線の y (画素)。
+    base: Real,
+    /// 字の並び (前から順)。
+    runs: Vec<Run>,
+}
+
+/// 置いた文章。行は、字を足すだけの測り方なら一つ。
+enum Lines {
+    /// 字を足すだけの一行。
+    Single(Line),
+    /// 行に割り付けた行。
+    Stacked(Vec<Line>),
+}
+
+impl Text<'_> {
+    /// 字 `sign` のグリフ。
+    ///
+    /// # 契約
+    /// - 拒む: 面に無い字なら `AbsentGlyph`
+    /// - 後: 印の後ろの空白は空白のグリフ、印には無い @test(sake::guests gdipstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号は書体の値でどの値でも
+    fn shape(&self, sign: Sign) -> Result<Option<u16>, GdiplusCase> {
+        let unit = match sign {
+            Sign::Mark => return Ok(None),
+            Sign::Held => SPACE,
+            Sign::Plain(unit) => unit,
+        };
+        self.found(unit).map(Some)
+    }
+
+    /// 字を足すだけの一行。
+    ///
+    /// # 契約
+    /// - 拒む: [`Text::shape`] の拒むもの
+    /// - 後: 基線は、上から、一番近い画素の数に丸めた上の高さだけ下 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも
+    fn single(&self, [left, top]: [Real; 2], widths: &[i32], dots: Real) -> Result<Line, GdiplusCase> {
+        let left = left + self.ruler.margin();
+        let across = |units: i32| (left + self.ruler.world(units)) * dots;
+        let mut sum = 0_i32;
+        let mut spots = Vec::new();
+        for (sign, width) in self.signs.iter().zip(widths) {
+            if let Some(glyph) = self.shape(*sign)? {
+                spots.push(Spot { glyph, x: across(sum), width: i64::from(*width), untracked: i64::from(*width) });
+            }
+            sum = sum.wrapping_add(*width);
+        }
+        let above = whole(self.ruler.world(i32::from(self.ruler.cells.ascent)) * dots);
+        Ok(Line { base: top * dots + Real::from_int(above), runs: vec![Run { start: across(0), spots, first: true, last: true }] })
+    }
+
+    /// 字 `sign` の後ろの並びの種類。`open` は前の字の並びの種類。
+    ///
+    /// # 契約
+    /// - 拒む: 種類を測っていない字なら `UnmeasuredLetter`
+    /// - 後: 並びを区切って始まる種類。区切らなければ `None` @test(sake::guests gdippace::the_default_host_matches_windows)
+    fn starts(sign: Sign, open: Kind) -> Result<Option<Kind>, GdiplusCase> {
+        match sign {
+            Sign::Mark | Sign::Held => Ok(None),
+            Sign::Plain(unit) => script_of(unit).map(|script| script.starts(open)).ok_or(GdiplusCase::UnmeasuredLetter),
+        }
+    }
+
+    /// 行に割り付けた文章 `laid` の行。
+    ///
+    /// # 契約
+    /// - 拒む: 点を置く行なら `DottedLine`、大き過ぎる長さなら `OversizedText`、[`Text::shape`] の拒むもの
+    /// - 後: 基線は、行の上から、丸めない上の高さだけ下 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    fn stacked(&self, top: Real, laid: &Laid, dots: Real) -> Result<Vec<Line>, GdiplusCase> {
+        let fineness = self.ruler.fineness();
+        let [left, ..] = self.place.rect;
+        let above = self.ruler.world(i32::from(self.ruler.cells.ascent));
+        let mut down = 0_i32;
+        let mut lines = Vec::new();
+        for shown in &laid.lines {
+            if shown.dotted {
+                return Err(GdiplusCase::DottedLine);
+            }
+            let shift = self.ruler.shift(shown.width, self.place).ok_or(GdiplusCase::OversizedText)?;
+            let from = i64::from(shift).saturating_add(i64::from(self.ruler.margins().wrapping_div(2)));
+            let across = |x: i64| i32::try_from(from.saturating_add(x)).map(|x| (left + Real::from_int(x) / fineness) * dots).map_err(|_| GdiplusCase::OversizedText);
+            let mut x = 0_i64;
+            let mut runs = vec![Run { start: across(0)?, spots: Vec::new(), first: true, last: false }];
+            let mut open = Kind::Latin;
+            // 行の終わりの空白でない字のある、終わりの並びの番号。
+            let mut end = None;
+            for (letter, sign) in laid.letters.iter().zip(self.signs).take(shown.end).skip(shown.start) {
+                let after = laid.tabs.step(x, letter);
+                match letter.role {
+                    Role::Ink(_) | Role::Space | Role::Held => {
+                        if let Some(kind) = Self::starts(*sign, open)? {
+                            open = kind;
+                            let first = runs.iter().all(|run| run.spots.is_empty());
+                            runs.push(Run { start: across(x)?, spots: Vec::new(), first, last: false });
+                        }
+                        if letter.role != Role::Space {
+                            end = runs.len().checked_sub(1);
+                        }
+                        if let (Some(glyph), Some(run)) = (self.shape(*sign)?, runs.last_mut()) {
+                            run.spots.push(Spot { glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
+                        }
+                    }
+                    Role::Tab => {
+                        open = Kind::Latin;
+                        end = None;
+                        runs.push(Run { start: across(after)?, spots: Vec::new(), first: false, last: false });
+                    }
+                    Role::Feed | Role::Hidden | Role::Mark => {}
+                }
+                x = after;
+            }
+            if let Some(run) = end.and_then(|end| runs.get_mut(end)) {
+                run.last = true;
+            }
+            let base = (top + Real::from_int(down) / fineness + above) * dots;
+            lines.push(Line { base, runs });
+            down = down.checked_add(self.ruler.line()).ok_or(GdiplusCase::OversizedText)?;
+        }
+        Ok(lines)
+    }
+
+    /// 描く字の画素。`dots` は描く先の長さ 1 の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない大きさなら `UnmeasuredLetterSize`、読めないか測っていない形の字なら `UndrawableLetter`、
+    ///   [`Text::single`] と [`Text::stacked`] と [`Text::placed`] と [`Text::spread`] の拒むもの
+    /// - 後: 上の規則の画素 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    fn drawn(&self, size: Size, setting: Setting, dots: Real) -> Result<Vec<Row>, GdiplusCase> {
+        let em = self.ruler.size * dots;
+        let sized = |em: Real| {
+            let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (1..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
+            Ok(Sized { file: self.font.0, face: self.font.1, ppem })
+        };
+        // 形の大きさは、逆数を通すので、ちょうど .5 の幾つかで一つ小さい。
+        let (paced, sized) = (sized(em)?, sized(em * (em * (Real::ONE / em)))?);
+        let style = Style::of(self.hint, &paced, self.is_fixed());
+        let lines = match setting {
+            Setting::Summed(widths) => {
+                Lines::Single(self.single(size.corner, &widths, dots)?)
+            }
+            Setting::Laid(laid) => {
+                let [_, top] = size.corner;
+                Lines::Stacked(self.stacked(top, &laid, dots)?)
+            }
+        };
+        let quarter = |value: Real| i64::from(whole(value * Real::from_int(FINE)));
+        // 字を足すだけの行の灰色の字は、縦だけ画素より細かく置く。
+        let (paced, down) = match (&lines, style) {
+            (Lines::Single(line), Style::Gray) => (sized, quarter(line.base)),
+            (Lines::Single(_), _) => (sized, 0),
+            (Lines::Stacked(_), _) => (paced, 0),
+        };
+        let mut molds = Molds { sized, down: down.rem_euclid(i64::from(FINE)), paced, style, held: BTreeMap::new() };
+        let sixth = |value: Real| i64::from(whole(value * SIXTHS));
+        let mut rows = Vec::new();
+        for line in lines.each() {
+            let base = match (&lines, style) {
+                (Lines::Single(_), Style::Gray) => floor_div(down, i64::from(FINE)),
+                (Lines::Single(_) | Lines::Stacked(_), _) => pixel(line.base),
+            };
+            for run in &line.runs {
+                let mut inked = Vec::new();
+                match style {
+                    Style::Fine => {
+                        for spot in &run.spots {
+                            inked.extend(sized.fine(spot.glyph, (quarter(spot.x), quarter(line.base))).ok_or(GdiplusCase::UndrawableLetter)?);
+                        }
+                    }
+                    Style::Bare => {
+                        for spot in &run.spots {
+                            let shape = sized.bare(spot.glyph).ok_or(GdiplusCase::UndrawableLetter)?;
+                            inked.extend(shape.iter().map(|row| row.moved(pixel(spot.x), base)));
+                        }
+                    }
+                    Style::Split => {
+                        for spot in &run.spots {
+                            let at = sixth(spot.x);
+                            let shape = sized.colored(spot.glyph, at.rem_euclid(ACROSS)).ok_or(GdiplusCase::UndrawableLetter)?;
+                            inked.extend(shape.rows.iter().map(|row| row.moved(floor_div(at, ACROSS), base)));
+                        }
+                    }
+                    Style::Solid | Style::Gray | Style::Color => {
+                        let places = match &lines {
+                            _ if self.is_fixed() => run.spots.iter().map(|spot| pixel(spot.x)).collect(),
+                            Lines::Single(_) => self.placed(run, &mut molds, (em, dots))?,
+                            Lines::Stacked(_) => self.spread(run, &mut molds, em)?,
+                        };
+                        let parts = i64::from(style.parts());
+                        for (spot, place) in run.spots.iter().zip(places) {
+                            let rows = &molds.stamp((spot.glyph, place.rem_euclid(parts)))?.rows;
+                            inked.extend(rows.iter().map(|row| row.moved(floor_div(place, parts), base)));
+                        }
+                    }
+                }
+                rows.extend(plate(&inked).ok_or(GdiplusCase::OversizedText)?);
+            }
+        }
+        Ok(rows)
+    }
+
+    /// 等幅の書体として、字の間を詰めも広げもしないか。
+    ///
+    /// # 契約
+    /// - 後: post の isFixedPitch か、PANOSE の bProportion が等幅なら真 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    const fn is_fixed(&self) -> bool {
+        let (_, face) = self.font;
+        face.fixed_pitch || face.panose.proportion == MONOSPACED
+    }
+
+    /// 並び `run` の字の、詰め方と広げ方を決める値。
+    ///
+    /// # 契約
+    /// - 拒む: 面に空白が無ければ `AbsentGlyph`、[`Molds::stamp`] の拒むもの
+    /// - 後: 空白のグリフは、印の後ろの空白と改行しない空白も @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    fn cells(&self, run: &Run, molds: &mut Molds<'_>) -> Result<Vec<Cell>, GdiplusCase> {
+        let space = self.found(SPACE)?;
+        let mut cells = Vec::with_capacity(run.spots.len());
+        for spot in &run.spots {
+            cells.push(Cell { nominal: spot.width, untracked: spot.untracked, step: molds.stamp((spot.glyph, 0))?.step, blank: spot.glyph == space });
+        }
+        Ok(cells)
+    }
+
+    /// 並び `run` の右の余り。画素の 1/[`POINT`] で数える。
+    ///
+    /// # 契約
+    /// - 拒む: [`Molds::stamp`] の拒むもの
+    /// - 後: 前後の空白を除いた字を命令の決めた幅で並べたときの、送り幅の和から、最も右まで塗る字の右の端を引いた長さ。空白だけなら 0 @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    #[flux_rs::spec(fn(&Run, &[Cell], &mut Molds) -> Result<i64, GdiplusCase>)]
+    fn tail(run: &Run, cells: &[Cell], molds: &mut Molds<'_>) -> Result<i64, GdiplusCase> {
+        let mut end = 0_i64;
+        let mut reach: Option<i64> = None;
+        for spot in run.spots.get(inner(cells)).unwrap_or_default() {
+            let stamp = molds.stamp((spot.glyph, 0))?;
+            let ink = end.saturating_add(stamp.edge);
+            reach = Some(reach.map_or(ink, |reach| reach.max(ink)));
+            end = end.saturating_add(i64::from(stamp.step).saturating_mul(POINT));
+        }
+        Ok(reach.map_or(0, |reach| end.saturating_sub(reach)))
+    }
+
+    /// 字を足すだけの行の並び `run` の、字ごとの画素の列。`em` は em の、`dots` は長さ 1 の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 大き過ぎる長さなら `OversizedText`、[`Text::cells`] と [`Text::tail`] の拒むもの
+    /// - 後: 始まりを画素に丸め、[`fit_summed`] の幅を足した列 @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, (Real, Real)) -> Result<Vec<i64>, GdiplusCase>)]
+    fn placed(&self, run: &Run, molds: &mut Molds<'_>, (em, dots): (Real, Real)) -> Result<Vec<i64>, GdiplusCase> {
+        let cells = self.cells(run, molds)?;
+        let inside = inner(&cells);
+        let mut width = 0_i64;
+        let mut blank = 0_i64;
+        for cell in cells.iter().take(inside.end).skip(inside.start) {
+            width = width.saturating_add(cell.nominal);
+            blank = blank.saturating_add(if cell.blank { cell.nominal } else { 0 });
+        }
+        let long = |units: i64| i32::try_from(units).map(|units| self.ruler.world(units) * dots).map_err(|_| GdiplusCase::OversizedText);
+        let sixth = em / SIXTHS;
+        let margin = if self.ruler.typographic { 0 } else { i64::from(sixth.floored()) };
+        let past = Self::tail(run, &cells, molds)?;
+        let most = molds.room(long(width)?, past, em).ok_or(GdiplusCase::OversizedText)?;
+        let limits = Limits {
+            most: most.saturating_add(margin),
+            least: pixel(long(width)? - em),
+            blanks: pixel(long(blank)?),
+            narrowest: i64::from(sixth.minus().floored()).saturating_neg(),
+        };
+        let start = pixel(run.start);
+        let mut places = Vec::with_capacity(cells.len());
+        let parts = i64::from(molds.style.parts());
+        // 始めの空白の後ろは、測った幅の和を画素に丸めた所。
+        let mut leading = 0_i64;
+        for cell in cells.iter().take(inside.start) {
+            places.push(start.saturating_add(pixel(long(leading)?)).saturating_mul(parts));
+            leading = leading.saturating_add(cell.nominal);
+        }
+        let mut at = start.saturating_add(pixel(long(leading)?));
+        for step in fit_summed(&cells, &limits).into_iter().skip(inside.start) {
+            places.push(at.saturating_mul(parts));
+            at = at.saturating_add(step);
+        }
+        Ok(places)
+    }
+
+    /// 行に割り付けた並び `run` の、字ごとの画素の列。`em` は em の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 大き過ぎる長さなら `OversizedText`、[`Text::cells`] と [`Text::tail`] の拒むもの
+    /// - 後: [`settled`] の分だけずらして画素に丸めた始まりに、[`Scale::fit_laid`] の幅を足して丸めた画素を足した列 @test(sake::guests gdippace::the_default_host_matches_windows)
+    /// - 変える: molds
+    /// - 失敗: 変えうる molds — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[flux_rs::spec(fn(&Self, &Run, &mut Molds, Real) -> Result<Vec<i64>, GdiplusCase>)]
+    fn spread(&self, run: &Run, molds: &mut Molds<'_>, em: Real) -> Result<Vec<i64>, GdiplusCase> {
+        let cells = self.cells(run, molds)?;
+        let scale = Scale { em };
+        let tail = sampled(Self::tail(run, &cells, molds)?).ok_or(GdiplusCase::OversizedText)?;
+        let slack = Slack { tail: scale.units(tail), margin: if self.ruler.typographic { 0 } else { LEAST }, lead: leading(&cells) };
+        let (change, shift) = settled(scale.missing(&cells), slack, (self.place.align, run.first && cells.len() > 1, run.last));
+        let shift = i32::try_from(shift).map_err(|_| GdiplusCase::OversizedText)?;
+        let start = pixel(run.start + Real::from_int(shift) * em / GRID);
+        let mut along = 0_i64;
+        let mut places = Vec::with_capacity(cells.len());
+        let parts = molds.style.parts();
+        let start = start.saturating_mul(i64::from(parts));
+        for width in scale.fit_laid(&cells, change) {
+            places.push(start.saturating_add(scale.parts(along, parts).ok_or(GdiplusCase::OversizedText)?));
+            along = along.saturating_add(width);
+        }
+        Ok(places)
+    }
+}
+
+impl Lines {
+    /// 全ての行。
+    const fn each(&self) -> &[Line] {
+        match self {
+            Lines::Single(line) => std::slice::from_ref(line),
+            Lines::Stacked(lines) => lines.as_slice(),
+        }
+    }
+}
+
+/// 一つの文章で使う、画素の境に置く字の形。
+struct Molds<'a> {
+    /// 書体の大きさ。
+    sized: Sized<'a>,
+    /// 16 の標本の形を下へずらす、画素の 1/[`FINE`] の数。
+    down: i64,
+    /// 送り幅の大きさ。
+    paced: Sized<'a>,
+    /// 形の決め方。
+    style: Style,
+    /// グリフごとの、作った形。
+    held: BTreeMap<(u16, i64), Stamp>,
+}
+
+impl Molds<'_> {
+    /// 測った幅が `width` 画素の並びに、命令の決めた送り幅で入れてよい画素の数。`past` は画素の 1/[`POINT`] で数えた右の余り、`em` は em の画素の数。
+    ///
+    /// # 契約
+    /// - 拒む: 大き過ぎる余りなら `None`
+    /// - 後: 余りがあれば、測った幅から [`SLACK`] を引いて丸めた数に、[`SIXTH`] に丸めた余りの画素の数と 1 を足す。
+    ///   塗る所が送り幅からはみ出せば、はみ出す長さと [`SPILL`] を引いてから丸める @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    fn room(&self, width: Real, past: i64, em: Real) -> Option<i64> {
+        let near = sampled(past)?;
+        if near.below(Real::ZERO) {
+            return Some(pixel(width + Real::from_int(i32::try_from(past).ok()?) / POINTS - SPILL));
+        }
+        let ppem = Real::from_int(i32::try_from(self.sized.ppem).ok()?);
+        let units = Real::from_int(whole(near * GRID / ppem));
+        Some(pixel(width - SLACK).saturating_add(i64::from((units * em / GRID).floored())).saturating_add(1))
+    }
+
+    /// グリフ `glyph` の形。
+    ///
+    /// # 契約
+    /// - 拒む: 読めないか測っていない形の字なら `UndrawableLetter`
+    /// - 後: [`Style`] の決める形 @test(sake::guests gdipstr::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 形を覚えるだけで、答えは変わらない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[flux_rs::spec(fn(&mut Self, (u16, i64)) -> Result<&Stamp, GdiplusCase>)]
+    fn stamp(&mut self, (glyph, right): (u16, i64)) -> Result<&Stamp, GdiplusCase> {
+        match self.held.entry((glyph, right)) {
+            Entry::Occupied(held) => Ok(held.into_mut()),
+            Entry::Vacant(place) => {
+                let (style, down) = (self.style, self.down);
+                let made = |sized: &Sized<'_>| {
+                    let stamp = match style {
+                        Style::Gray => sized.gray(glyph, (right, down)),
+                        Style::Split | Style::Color => sized.colored(glyph, right),
+                        Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
+                    };
+                    stamp.ok_or(GdiplusCase::UndrawableLetter)
+                };
+                let mut stamp = made(&self.sized)?;
+                if self.paced.ppem != self.sized.ppem {
+                    stamp.step = made(&self.paced)?.step;
+                }
+                Ok(place.insert(stamp))
+            }
+        }
+    }
+}
+
+/// 画素の 1/[`POINT`] で数えた右の余り `past` の、塗る所の右の端を横の標本の数で数え直した画素の数。
+///
+/// # 契約
+/// - 拒む: 大き過ぎる余りなら `None`
+/// - 後: 画素の 1/[`SIXTH`] の一番近い数、同じ近さなら小さい方 @test(sake::guests gdiptail::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも
+fn sampled(past: i64) -> Option<Real> {
+    let spill = Real::from_int(i32::try_from(past).ok()?.checked_neg()?);
+    Some((Real::from_int(whole(spill * SIXTHS / POINTS)) / SIXTHS).minus())
+}
+
+/// 位置 `value` の画素。
+///
+/// # 契約
+/// - 後: 一番近い画素の境 @test(sake::guests gdipstr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+fn pixel(value: Real) -> i64 {
+    i64::from(whole(value))
+}
+
+/// `GdipDrawString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 筆)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、下線・打ち消し線・傾けるか太らせる字なら `DecoratedText`、
+///   アクセス キーの下線を引く並べ方なら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
+/// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
+///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End>)]
+fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, rect, format, brush): (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End> {
+    const API: &str = "GdipDrawString";
+    if let Some(status) = objects::refused_pointers(ctx, &[text, rect]) {
+        return Ok(status.reply());
+    }
+    let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush.0)? else { return Ok(Status::InvalidParameter.reply()) };
+    let (graphics, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
+        Ok(read) => read,
+        Err(reply) => return Ok(reply),
+    };
+    let Order { font, dots, rect, .. } = order;
+    let (hotkey, flags) = (order.format.hotkey, order.format.flags);
+    let drawn = set_text(ctx, API, &order, |text, size, setting| {
+        if font.is_decorated(text.font.1) {
+            return Err(GdiplusCase::DecoratedText);
+        }
+        if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) {
+            return Err(GdiplusCase::UnderlinedHotkey);
+        }
+        text.drawn(size, setting, dots)
+    })?;
+    let rows = match drawn {
+        Ok(Some(rows)) => rows,
+        Ok(None) => return Ok(Status::Ok.reply()),
+        Err(status) => return Ok(status.reply()),
+    };
+    let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
+    let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
+    print(ctx, API, graphics, &Print { rows, color, clip })
+}
+
+/// 画素の長方形 `rect` の外を描かない、画素の [列, 行] の範囲。
+///
+/// # 契約
+/// - 後: 正の幅か高さの向きだけ、両端の [`first_pixel`] の範囲 @test(sake::guests gdipstr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はゲストの値でどの値でも
+fn clipped([left, top, width, height]: [Real; 4]) -> [Option<(i64, i64)>; 2] {
+    [(left, width), (top, height)].map(|(from, length)| {
+        Real::ZERO.below(length).then(|| (i64::from(first_pixel(from)), i64::from(first_pixel(from + length))))
+    })
+}

@@ -13,7 +13,7 @@ use super::reflect::{
     get_resource_binding_desc_by_name, get_thread_group_size, get_variable_by_name, is_sample_frequency_shader, reflection_add_ref,
     reflection_query_interface, reflection_release,
 };
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// ID3DBlob (ID3D10Blob と ID3DXBuffer も同じ IID と同じ並び)。

@@ -18,7 +18,7 @@ use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_st
 use super::view::{create_depth_stencil_view, create_render_target_view, create_shader_resource_view, create_unordered_access_view, get_resource, view_desc};
 use crate::win::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::win::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IUnknown。

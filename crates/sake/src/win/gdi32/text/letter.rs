@@ -14,11 +14,11 @@ use crate::win::division::{floor_div};
 include!(concat!(env!("OUT_DIR"), "/joined_table.rs"));
 
 /// 濃さの標本の、一画素の縦と横の数。
-pub(in crate::win) const FINE: i32 = 4;
+pub const FINE: i32 = 4;
 /// 三色の標本と、字の右の端の細かさの、一画素の横の数。
-pub(in crate::win) const ACROSS: i64 = 6;
+pub const ACROSS: i64 = 6;
 /// 輪郭の点の位置の、1 画素を分ける数。
-pub(in crate::win) const POINT: i64 = 64;
+pub const POINT: i64 = 64;
 /// 三色の形の hmtx の幅を画素に丸めるときに足す、画素の 1/[`POINT`] の数。半分の 32 より 2 大きい (Windows 実機、gdiptail.golden)。
 const NUDGE: i64 = 34;
 
@@ -32,7 +32,7 @@ const NO_COLOR: Depth = Depth::Each([0; 3]);
 
 /// 一画素の濃さ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Depth {
+pub enum Depth {
     /// 全て塗る。
     Whole,
     /// 16 の標本のうち塗る数。
@@ -64,42 +64,43 @@ impl Depth {
 
 /// 一字の黒い箱の一つの行の、画素の濃さ。塗らない画素も持つ (Windows は箱の全ての画素を読んで書き戻す)。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Row {
+pub struct Row {
     /// 行 (下向き)。
-    pub(in crate::win) row: i64,
+    pub row: i64,
     /// 始めの列。
-    pub(in crate::win) left: i64,
+    pub left: i64,
     /// 画素ごとの濃さ。
-    pub(in crate::win) depths: Vec<Depth>,
+    pub depths: Vec<Depth>,
 }
 
 impl Row {
     /// 右に `right`、下に `down` 画素だけ動かした行。
-    pub(in crate::win) fn moved(&self, right: i64, down: i64) -> Row {
+    #[must_use]
+    pub fn moved(&self, right: i64, down: i64) -> Row {
         Row { row: self.row.saturating_add(down), left: self.left.saturating_add(right), depths: self.depths.clone() }
     }
 }
 
 /// 画素の境に置く字。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Stamp {
+pub struct Stamp {
     /// 送り幅の画素の数。命令の決めた幅か、埋め込みのビットマップなら画素に丸めた hmtx の幅。
-    pub(in crate::win) step: i32,
+    pub step: i32,
     /// 塗る所の右の端の、画素の 1/[`POINT`] の数。塗る所が無ければ 0。
-    pub(in crate::win) edge: i64,
+    pub edge: i64,
     /// 基準の点を (0, 0) の画素の左上に置いた形。
-    pub(in crate::win) rows: Vec<Row>,
+    pub rows: Vec<Row>,
 }
 
 /// 書体のファイルの一つの面の、em が `ppem` 画素の大きさ。
 #[derive(Clone, Copy, Debug)]
-pub(in crate::win) struct Sized<'a> {
+pub struct Sized<'a> {
     /// ファイル。
-    pub(in crate::win) file: &'a FontFile,
+    pub file: &'a FontFile,
     /// 面。
-    pub(in crate::win) face: &'a Face,
+    pub face: &'a Face,
     /// em の画素の数。
-    pub(in crate::win) ppem: u32,
+    pub ppem: u32,
 }
 
 /// 書体のファイルの読めない字。
@@ -186,7 +187,8 @@ fn dotted(dots: &Dots) -> Option<Vec<Row>> {
 /// - 後: 箱の全ての画素。塗る画素は前から順に [`Depth::over`] で重ね、残りは塗らない。行が無ければ空 @test(overlapping_letters_share_a_plate)
 ///
 /// 篩型で絞らない: 位置はどの値でも (引くのは止める)
-pub(in crate::win) fn plate(rows: &[Row]) -> Option<Vec<Row>> {
+#[must_use]
+pub fn plate(rows: &[Row]) -> Option<Vec<Row>> {
     let Some(first) = rows.first() else { return Some(Vec::new()) };
     let (mut left, mut right, mut top, mut bottom) = (first.left, first.left, first.row, first.row);
     for row in rows {
@@ -231,7 +233,8 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 後: gasp がその大きさに GASP_DOGRAY を付けなければ真。gasp が決めなければ偽 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    pub(in crate::win) fn stays_solid(&self) -> bool {
+    #[must_use]
+    pub fn stays_solid(&self) -> bool {
         self.face.grays(self.ppem) == Some(false)
     }
 
@@ -242,7 +245,8 @@ impl Sized<'_> {
     /// - 後: 点を 1/64 画素の一番近い位置 (同じ近さなら 0 から遠い方) に丸め、真ん中が輪郭の中にある画素だけを塗る。細い所は補わない @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(in crate::win) fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
+    #[must_use]
+    pub fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
         let mut contours = Vec::new();
         for contour in self.file.contours(self.face, glyph)? {
             let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), i64::from(self.face.upm));
@@ -308,7 +312,8 @@ impl Sized<'_> {
     /// - 後: 埋め込みのビットマップか、命令を実行した輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(in crate::win) fn solid(&self, glyph: u16) -> Option<Stamp> {
+    #[must_use]
+    pub fn solid(&self, glyph: u16) -> Option<Stamp> {
         if let Some(dots) = self.strike(glyph).ok()? {
             return self.mounted(glyph, &dots);
         }
@@ -327,7 +332,8 @@ impl Sized<'_> {
     /// - 後: [`sixteenths`] の行 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
-    pub(in crate::win) fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
+    #[must_use]
+    pub fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
         sixteenths(&self.file.hinted(self.face, glyph, self.square())?, at)
     }
 
@@ -338,7 +344,8 @@ impl Sized<'_> {
     /// - 後: 埋め込みのビットマップがある大きさでも輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(in crate::win) fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
+    #[must_use]
+    pub fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
         Some(Stamp { step: self.step(glyph, (Some(&hinted), self.plain(glyph, 1)?))?, edge: edge(&hinted), rows: sixteenths(&hinted, at)? })
     }
@@ -347,7 +354,8 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 後: 縦横がこの大きさの白黒の見出しがあれば真 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    pub(in crate::win) fn has_strike(&self) -> bool {
+    #[must_use]
+    pub fn has_strike(&self) -> bool {
         self.face.has_strike(self.ppem)
     }
 
@@ -359,7 +367,8 @@ impl Sized<'_> {
     ///   色ごとに 2 つずつずらした窓で数えた形 @test(sake::guests gdipstr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
-    pub(in crate::win) fn colored(&self, glyph: u16, right: i64) -> Option<Stamp> {
+    #[must_use]
+    pub fn colored(&self, glyph: u16, right: i64) -> Option<Stamp> {
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
         let plain = floor_div(self.plain(glyph, POINT)?.saturating_add(NUDGE), POINT);
         let step = self.step(glyph, (Some(&hinted), plain))?;

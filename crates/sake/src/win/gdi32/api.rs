@@ -304,7 +304,7 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
-pub(in crate::win) fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
+pub fn strip_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
     let layout = Layout::new(width.cast_signed(), height.cast_signed(), Depth::Rgb32).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     Ok((insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?.get(), layout, palette: Vec::new() })?, bits))

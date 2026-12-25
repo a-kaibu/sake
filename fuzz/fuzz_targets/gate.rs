@@ -5,7 +5,8 @@
 use libfuzzer_sys::fuzz_target;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Options, run};
+use sake::run::Options;
+use sake_windows::run;
 use sake::win::api::{Dll, module};
 use sake_testkit::synth::{Signature, from_bytes, program};
 

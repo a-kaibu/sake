@@ -23,7 +23,7 @@
 //! guest/d3d9state.golden の `render.I=HR,V`・`stage.S.I=HR,V`・`sampler.S.I=HR,V` は、作ったばかりの装置の描画の状態・段 S の
 //! 状態・標本 S の取り方の番号 I を読んだ答えと値 ([`states`])。
 
-use crate::emit::{Lines, debug_table, table};
+use sake_tablegen::{Lines, debug_table, table};
 use crate::indexed::hex;
 
 /// guest/d3d9caps.c の `display` の形式。

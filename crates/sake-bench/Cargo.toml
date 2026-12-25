@@ -11,6 +11,7 @@ description = "性能を数で守るゲート: 試験のゲストを偽のホス
 [dependencies]
 kome.workspace = true
 sake.workspace = true
+sake-windows.workspace = true
 sake-host-fake.workspace = true
 sake-census.workspace = true
 sake-harness.workspace = true

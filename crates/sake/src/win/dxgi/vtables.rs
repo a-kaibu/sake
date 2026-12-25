@@ -8,7 +8,7 @@ use super::adapter::{enum_adapters, enum_outputs, get_adapter, get_desc, get_des
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
 use super::private::{get_private_data, set_private_data};
 use super::swap::{chain_desc, chain_desc1, chain_full_desc, chain_window, create_swap_chain_for_hwnd, get_buffer, get_containing_output, get_frame_statistics, get_fullscreen_state, get_last_present_count, get_window_association, is_windowed_stereo_enabled, make_window_association, present, resize_buffers, resize_target, set_fullscreen_state};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDXGIFactory2。

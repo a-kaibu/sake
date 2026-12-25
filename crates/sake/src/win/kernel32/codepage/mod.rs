@@ -718,7 +718,8 @@ fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (CodePageNumb
 /// - 後: 932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ単位、1252 は表の文字 @test(sake::guests process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(crate) fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
+#[must_use]
+pub fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     widen(bytes, code_page, Invalid::Fail)
 }
 

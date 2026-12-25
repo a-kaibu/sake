@@ -47,7 +47,8 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
-use sake::run::{Arguments, CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, Stdin, join_arguments, run_program};
+use sake::run::{Arguments, CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, Stdin, join_arguments};
+use sake_windows::run_program;
 use sake::trace::{self, Keep, ReplayError, text};
 
 #[global_allocator]
@@ -286,7 +287,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     run_program(&mut host, &mut Reference, program, options)
                 }
                 Some(path) => {
-                    let (outcome, recorded, _) = trace::record(host, &mut Reference, program, options);
+                    let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, program, options);
                     write(&path, &text::write(&recorded))?;
                     outcome
                 }
@@ -300,7 +301,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Replay { exe, trace: path } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::replay(&recorded, &mut Reference, program, options)) {
+            match recorded.header.options().and_then(|options| sake_windows::trace::replay(&recorded, &mut Reference, program, options)) {
                 Ok(outcome) => {
                     eprintln!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                     Ok(ExitCode::SUCCESS)
@@ -313,7 +314,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Minimize { exe, trace: path, out, keep } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &mut Reference, program, options, &keep)) {
+            match recorded.header.options().and_then(|options| sake_windows::trace::minimize(&recorded, &mut Reference, program, options, &keep)) {
                 Ok(minimized) => {
                     write(&out, &text::write(&minimized))?;
                     eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);

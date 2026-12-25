@@ -23,7 +23,7 @@ use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get
 use crate::end::End;
 use crate::guest::{Va, len32, len64};
 use crate::win::Reply;
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::api::{Dll, api, unsupported};
 use crate::win::args::{ComObject, DataLength};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;

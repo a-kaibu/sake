@@ -1,6 +1,6 @@
 //! Windows 実機の DLL の序数 (guest/ordinals.golden) と、互換層の序数の引き方を突き合わせる。
 
-use sake::leaves::SHELF;
+use sake_windows::SHELF;
 use sake::win::api::{Dll, ORDINALS};
 use sake_testkit::ORDINALS_GOLDEN;
 

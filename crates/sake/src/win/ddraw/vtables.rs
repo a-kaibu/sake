@@ -16,7 +16,7 @@ use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use super::transfer::{blt, blt_fast};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectDraw7。

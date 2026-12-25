@@ -1,6 +1,6 @@
 //! 文字セットの組 (TranslateCharsetInfo) の表を Windows 実機の出力 guest/charset.golden から作る。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 use crate::indexed::{MARK, hex, value_error};
 
 /// `info: ` の語の並び。

@@ -11,6 +11,7 @@ description = "制御できる sake のホスト: 時刻は仮想で、完了の
 [dependencies]
 flux-rs.workspace = true
 sake.workspace = true
+sake-windows.workspace = true
 kome.workspace = true
 sake-num.workspace = true
 

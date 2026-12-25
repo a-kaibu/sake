@@ -10,7 +10,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{api, unsupported};
 use crate::win::args::ComObject;
 use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;

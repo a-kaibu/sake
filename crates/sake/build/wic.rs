@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::emit::table;
+use sake_tablegen::table;
 use crate::indexed::hex;
 
 /// 画素の形式の部品の種類 (WICPixelFormat)。

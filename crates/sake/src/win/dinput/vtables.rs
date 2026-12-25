@@ -3,7 +3,7 @@
 //! 古い版の表は新しい版の表の頭と同じなので、三つの版の照会が一つのポインタを返す (Windows 実機 guest/dinput5.golden)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::dinput8::api::{acquire, add_ref, create_device, create_device_ex, enum_devices, get_device_state, query_interface, release, set_cooperative_level, set_data_format, unacquire};
 use crate::win::ole32::com::{Interface, Slot};
 

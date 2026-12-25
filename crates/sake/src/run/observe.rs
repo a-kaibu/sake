@@ -4,6 +4,7 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
+use crate::win::leaf::Leaves;
 use sake_num::Clamped;
 use std::collections::BTreeMap;
 
@@ -95,7 +96,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     }
 }
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 仮想の時刻 `at_ns` の出来事 `event` を計測器へ伝える。
     ///
     /// # 契約

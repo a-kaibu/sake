@@ -118,13 +118,14 @@ impl TaskHandle {
 }
 
 /// 意味の違う語を、別の型にする。取り違えた引数はコンパイルが通らない。符号つきの値は `i32` で持ち、負の値を大きな正の数と読み違えない。
+#[macro_export]
 macro_rules! word_args {
     ($word:ident, $make:expr; $($(#[$doc:meta])+ $name:ident),+ $(,)?) => {$(
         $(#[$doc])+
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-        pub struct $name(pub(crate) $word);
+        pub struct $name(pub $word);
 
-        impl FromArg for $name {
+        impl $crate::win::args::FromArg for $name {
             ///
             /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
             fn from_arg(raw: u32) -> Self {

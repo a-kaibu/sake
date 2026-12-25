@@ -7,7 +7,8 @@
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{CodePage, Executor, Metered, Options, Outcome, Program, Reference, run_program};
+use sake::run::{CodePage, Executor, Metered, Options, Outcome, Program, Reference};
+use sake_windows::run_program;
 use sake_meter::event::Gauge;
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;

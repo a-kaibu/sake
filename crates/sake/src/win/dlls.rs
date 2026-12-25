@@ -9,7 +9,7 @@ use super::ctx::{DllState, Within};
 use super::leaf::Loans;
 use super::*;
 
-/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。`leaf` は、状態と表を [`crate::leaves`] が持つ葉の DLL ([`super::leaf`])。
+/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
 macro_rules! dlls {
     (
         own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty;)* }
@@ -56,8 +56,8 @@ macro_rules! dlls {
 
         /// 全てのプロセスで一つの DLL の状態。
         #[derive(Debug, Default)]
-        pub(in crate::win) struct Shared {
-            $(pub(in crate::win) $shared_at: $shared_state,)*
+        pub struct Shared {
+            $(/** `$shared_at` の状態。 */ pub $shared_at: $shared_state,)*
         }
 
         $(impl DllState for $own_state {

@@ -25,7 +25,7 @@ use crate::text::Wide;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
-pub(crate) enum GuestError {
+pub enum GuestError {
     /// ゲストの番地に触れられなかった (ページが無い・権限が無い)。
     Fault(MemFault),
     /// 実行を止める失敗 (kome の失敗など)。
@@ -39,7 +39,7 @@ impl From<End> for GuestError {
 }
 
 /// ゲストのメモリを読み書きした結果を、呼び出し元の扱い方に合わせて分ける。
-pub(crate) trait Guest<T> {
+pub trait Guest<T> {
     /// 触れられなければ、呼び出したスレッドのアクセス違反の例外の答え (`Err` の返事)。
     fn or_raise(self, at: At) -> Result<Result<T, Reply>, End>;
     /// 触れられなければ `None`。
@@ -74,7 +74,7 @@ impl<T> Guest<T> for Result<T, GuestError> {
 }
 
 /// ゲストのメモリに置く値の配置 (小さい端の順のバイト列)。読むためのバイトはスタックに置き、ヒープから取らない。
-pub(crate) trait Layout: Sized {
+pub trait Layout: Sized {
     /// 値のバイトを `fill` で埋めて読む。
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError>;
 }
@@ -123,7 +123,7 @@ pub(crate) fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &m
 
 /// `addr` から `len` バイトを読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Vec<u8>, GuestError>)]
-pub(crate) fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Vec<u8>, GuestError> {
+pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> Result<Vec<u8>, GuestError> {
     let mut bytes = vec![0u8; len];
     read_into(process, env, addr, &mut bytes)?;
     Ok(bytes)
@@ -182,7 +182,7 @@ pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, lim
 ///
 /// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Wide>, GuestError>)]
-pub(crate) fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
+pub fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
     Ok(env.mem(process, |mem| mem.read_wide_string(addr, limit))?.map_err(GuestError::Fault)?.map(Wide::new))
 }
 
@@ -200,7 +200,7 @@ pub(crate) fn write_pieces(process: ProcessId, env: &mut Env<'_>, pieces: &[(u32
 
 /// 一度借りたゲストのメモリで続けて読み書きする所 ([`batch`])。一バイトずつ読んでは書くような、
 /// 呼ぶたびに借り直すと重い手順に使う。
-pub(crate) struct Batch<'a, 'm> {
+pub struct Batch<'a, 'm> {
     /// 借りたメモリ。
     mem: &'a mut Memory<'m>,
 }
@@ -208,31 +208,31 @@ pub(crate) struct Batch<'a, 'm> {
 impl Batch<'_, '_> {
     /// `addr` から `out` の長さだけ読む。
     #[flux_rs::spec(fn(&mut Self, Va, &mut [u8]) -> Result<(), MemFault>)]
-    pub(crate) fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
+    pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
         self.mem.read(addr, out)
     }
 
     /// `addr` へ `bytes` を書く。
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<(), MemFault>)]
-    pub(crate) fn write(&mut self, addr: Va, bytes: &[u8]) -> Result<(), MemFault> {
+    pub fn write(&mut self, addr: Va, bytes: &[u8]) -> Result<(), MemFault> {
         self.mem.write(addr, bytes)
     }
 
     /// `addr` の 32 ビットの値。
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<u32, MemFault>)]
-    pub(crate) fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
+    pub fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
         self.mem.read_u32(addr)
     }
 
     /// `addr` へ 32 ビットの値 `value` を書く。
     #[flux_rs::spec(fn(&mut Self, Va, u32) -> Result<(), MemFault>)]
-    pub(crate) fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
+    pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.mem.write_u32(addr, value)
     }
 }
 
 /// ゲストのメモリを一度借りて、`steps` で続けて読み書きする。
-pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
+pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
     env.mem(process, |mem| steps(&mut Batch { mem }))
 }
 

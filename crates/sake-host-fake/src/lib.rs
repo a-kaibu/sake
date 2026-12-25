@@ -15,7 +15,8 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
-use sake::run::{Options, Outcome, Program, Reference, run_program};
+use sake::run::{Options, Outcome, Program, Reference};
+use sake_windows::run_program;
 use sake::text::Wtf8;
 
 mod namespace;
@@ -184,13 +185,13 @@ impl FakeHost {
         }
     }
 
-    /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`sake::run::run_program`] と同じ)。
+    /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`sake_windows::run_program`] と同じ)。
     ///
     /// 実行統括と互換層はホストと実行器の型ごとに作られるので、この実行の分はこの crate で一度だけ作る
     /// (試験の実行ファイルの一つ一つが作り直さない)。
     ///
     /// # 契約
-    /// - 後: sake::run::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 後: sake_windows::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
     pub fn run<'p>(&mut self, program: impl Into<Program<'p>>, options: Options) -> Outcome {
         self.run_reference(program.into(), options)
@@ -199,7 +200,7 @@ impl FakeHost {
     /// [`FakeHost::run`] の、型の引数の無い (この crate だけが作る) 中身。
     ///
     /// # 契約
-    /// - 後: sake::run::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 後: sake_windows::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
     #[inline(never)]
     fn run_reference(&mut self, program: Program<'_>, options: Options) -> Outcome {

@@ -1,6 +1,7 @@
 //! kome の Effect の処理 (待ちの解け・スレッドとプロセスの終わり・回収・読み書きの要求)。どのプロセスのスレッドの出来事も、
 //! 扱う前にそのプロセスへ入れ替える ([`crate::win::Windows::enter_thread`])。
 
+use crate::win::leaf::Leaves;
 use kome::{BackingId, Effect};
 
 use super::{Executor, Runtime};
@@ -9,7 +10,7 @@ use crate::host::Host;
 use crate::mem::{Reclaimed, UnknownBacking};
 use crate::win::Windows;
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// kome が実体を回収した。内容の台帳に照らし、置いてあった内容を解放するか、置けなかった実体の
     /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
     ///

@@ -11,7 +11,6 @@
 //! | [`run`] | 実行統括 |
 //! | [`session`] | 製品から動かす公開の接続 (起動・区切った実行・停止・状態・入出力) |
 //! | [`end`] | 実行の終わり方 |
-//! | [`leaves`] | 実行に入れる葉の DLL の一覧 |
 //! | [`trace`] | 記録と再生 (ホストとのやり取りの列) |
 //! | [`text`] | ゲストの UTF-16 の文字列と、ホストへ渡す WTF-8 の名前 |
 //!
@@ -30,7 +29,6 @@ extern crate sake_unit_macros;
 pub mod compat;
 pub mod end;
 pub mod host;
-pub mod leaves;
 pub mod load;
 pub use sake_pe as pe;
 pub mod run;

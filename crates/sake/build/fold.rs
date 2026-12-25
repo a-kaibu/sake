@@ -10,7 +10,7 @@
 //! 仲間の行 (書き方は guest/strfold.h と strsame.c): `<初め>-<終わり> =<値>` は全て同じ仲間、`+<値>` は 1 ずつ増える仲間。無い単位は
 //! 自分だけ。働きの行 (書き方は guest/strkind.c): `<初め>-<終わり> <印>` で、`i` は重みが無い、`r` は前の字で変わる、`x` は二つ以上の重み。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 前の字で変わる印 (win/shlwapi/find/rules.rs の `mark_group` の単位)。表の `r` は全てこれでなければならない。
 const MARKS: [u16; 16] =

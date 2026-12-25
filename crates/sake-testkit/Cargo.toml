@@ -16,6 +16,7 @@ sake-num.workspace = true
 
 [build-dependencies]
 sake-guestbuild.workspace = true
+sake-tablegen.workspace = true
 
 [lints]
 workspace = true

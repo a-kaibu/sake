@@ -12,7 +12,7 @@
 //! - lower.AAAA=BBBB・upper.AAAA=BBBB: LCMapStringW の LCMAP_LOWERCASE・LCMAP_UPPERCASE で変わる単位 (単位の順)。
 //! - lcm.*: 関数の約束 (表には使わない)。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 16 進の 16 ビット (前置き無し)。
 fn unit(text: &str) -> Result<u16, String> {

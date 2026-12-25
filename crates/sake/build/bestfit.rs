@@ -20,7 +20,7 @@ pub fn generate(golden: &str) -> Result<String, String> {
     if entries.is_empty() {
         return Err("似た文字のバイトになる単位の行が無い".to_owned());
     }
-    Ok(crate::emit::debug_table(
+    Ok(sake_tablegen::debug_table(
         "Windows 実機で測った、1252 の `WideCharToMultiByte` (旗 0) で `?` の他の一バイトになる 0x80 以上の単位とそのバイト (guest/bestfit.golden から build.rs が作る)。",
         "const WESTERN_BEST_FIT",
         "(u16, u8)",

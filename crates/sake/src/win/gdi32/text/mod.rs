@@ -23,7 +23,7 @@ pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
 pub(crate) mod glyphform;
-pub(in crate::win) mod letter;
+pub mod letter;
 
 use crate::run::CodePage;
 use crate::win::cases::Gdi32Case;

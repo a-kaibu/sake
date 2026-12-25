@@ -32,7 +32,7 @@ use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target
 use super::texture::{create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
 use super::update::{add_dirty_rect, update_texture};
 use super::validator::{begin, end, instruction};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirect3D9。

@@ -5,6 +5,7 @@
 //! から、続けて実行したのと同じ結果になる。crates/sake/tests/profile.rs が、計測した実行と
 //! 計測しない実行の終わり方・命令の数・出力が同じことを確かめる。
 
+use crate::win::leaf::Leaves;
 use kome::{Effect, Instant, RunPermit};
 use sake_cpu::Cpu;
 use sake_cpu::exec::{Exit, Ran};
@@ -20,7 +21,7 @@ use crate::win::Windows;
 /// 一度の実行の結果: 実行器の結果と、メモリの経路の障害と、最後に失敗したアクセスの理由。
 pub(super) type Executed = (Result<Ran, &'static str>, Option<MemoryBroken>, Option<kome::MemFault>);
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 計測器があれば、枠 `frame` に入る。
     ///
     /// # 契約

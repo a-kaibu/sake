@@ -15,8 +15,9 @@ use std::process::ExitCode;
 use sake::end::End;
 use sake::host::scenes::Scenes;
 use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
-use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
-use sake::trace::{self, ReplayError, Trace, text};
+use sake::run::{Executor, Metered, Options, Outcome, Program, Reference};
+use sake_windows::run_program;
+use sake::trace::{ReplayError, Trace, text};
 use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
@@ -79,7 +80,7 @@ impl Drive<'_> {
                 let (outcome, host) = match record {
                     None => (run_program(&mut *host, executor, program, options), host),
                     Some(path) => {
-                        let (outcome, recorded, host) = trace::record(*host, executor, program, options);
+                        let (outcome, recorded, host) = sake_windows::trace::record(*host, executor, program, options);
                         write(path, text::write(&recorded)).map_err(Failure::Usage)?;
                         eprintln!("sake prof: sake の記録を {} に書いた ({} のやり取り)", path.display(), recorded.events.len());
                         (outcome, Box::new(host))
@@ -93,8 +94,8 @@ impl Drive<'_> {
                 }
                 Ok(outcome)
             }
-            Drive::Replay { trace, options } => trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
-            Drive::Cross { trace, options } => trace::cross_replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録した実行器の実行と違う: {error:?}"))),
+            Drive::Replay { trace, options } => sake_windows::trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
+            Drive::Cross { trace, options } => sake_windows::trace::cross_replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録した実行器の実行と違う: {error:?}"))),
         }
     }
 }

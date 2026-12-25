@@ -18,7 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::oem::word;
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 行の `name=` の後の、`,` で区切った語。
 pub fn field(line: &str, name: &str) -> Result<Vec<u32>, String> {

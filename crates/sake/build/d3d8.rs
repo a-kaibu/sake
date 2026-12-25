@@ -14,7 +14,7 @@
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
 use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, numbered, put_subjects, put_tables, types};
-use crate::emit::{Lines, table};
+use sake_tablegen::{Lines, table};
 use crate::indexed::hex;
 
 /// guest/d3d8caps.c の `display` の形式。

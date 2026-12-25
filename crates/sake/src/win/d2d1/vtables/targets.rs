@@ -9,7 +9,7 @@ use crate::win::d2d1::factory::get_factory;
 use crate::win::d2d1::object::{add_ref, query_interface, release};
 use crate::win::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
 use crate::win::d2d1::target::{begin_draw, check_window_state, create_compatible_render_target, end_draw, flush, get_bitmap, get_hwnd, resize};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// ウィンドウの描画先。

@@ -13,7 +13,7 @@ use crate::win::d3d11::raster::{om_get_blend_state, om_get_depth_stencil_state, 
 use crate::win::d3d11::shader::{cs_get_shader, cs_set_shader, ds_get_shader, ds_set_shader, gs_get_shader, gs_set_shader, hs_get_shader, hs_set_shader, ia_get_input_layout, ia_set_input_layout, ps_get_shader, ps_set_shader, vs_get_shader, vs_set_shader};
 use crate::win::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::win::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::d3d11::resource::{get_resource_min_lod, set_resource_min_lod};
 use crate::win::ole32::com::{Interface, Slot};
 

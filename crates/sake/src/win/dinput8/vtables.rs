@@ -4,7 +4,7 @@
 //! 処理を指す。実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::api::{acquire, add_ref, create_device, enum_devices, get_device_state, query_interface, release, set_cooperative_level, set_data_format, unacquire};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput8A。

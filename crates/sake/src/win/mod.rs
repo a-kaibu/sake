@@ -12,7 +12,7 @@ mod dlls;
 pub mod callback;
 mod calls;
 mod crt;
-pub(crate) mod ctx;
+pub mod ctx;
 pub mod ddraw;
 pub mod d3dcompiler;
 pub mod d2d1;
@@ -25,13 +25,13 @@ pub mod quartz;
 pub mod dsound;
 pub mod d3d11;
 pub mod dxgi;
-pub(crate) mod hid;
-pub(crate) mod winhttp;
-mod companions;
-pub(crate) mod psapi;
+pub mod hid;
+pub mod winhttp;
+pub mod companions;
+pub mod psapi;
 pub mod dwrite;
 pub mod encoding;
-mod env;
+pub mod env;
 pub mod error;
 use self::gates::GateTarget;
 pub use self::launch::Executable;
@@ -40,7 +40,7 @@ use self::env::abi;
 use self::fault::{access_violation, violation};
 pub mod gdi32;
 pub use sake_raster::geom;
-use sake_raster::division;
+pub use sake_raster::division;
 mod exports;
 mod fault;
 mod flat;
@@ -49,28 +49,27 @@ mod gates;
 pub use sake_raster::drawing;
 pub use sake_raster::pixels;
 use sake_raster::fixed3d;
-pub mod gdiplus;
-pub(crate) mod mpr;
-pub(crate) mod comdlg32;
-pub(crate) mod msimg32;
-pub(crate) mod msvfw32;
+pub mod mpr;
+pub mod comdlg32;
+pub mod msimg32;
+pub mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod d3d;
-pub(crate) mod d3d8;
-pub(crate) mod d3d9;
-pub(crate) mod d3d12;
+pub mod d3d8;
+pub mod d3d9;
+pub mod d3d12;
 mod msacm32;
-pub(crate) mod usp10;
+pub mod usp10;
 mod wtsapi32;
-pub(crate) mod x3daudio1_7;
-pub(crate) mod xaudio2_8;
-pub(crate) mod xaudio2_9;
-pub(crate) mod avrt;
-pub(crate) mod xinput1_3;
-pub(crate) mod xinput1_4;
-pub(crate) mod xinput9_1_0;
-pub(crate) mod uxtheme;
+pub mod x3daudio1_7;
+pub mod xaudio2_8;
+pub mod xaudio2_9;
+pub mod avrt;
+pub mod xinput1_3;
+pub mod xinput1_4;
+pub mod xinput9_1_0;
+pub mod uxtheme;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
@@ -85,7 +84,7 @@ mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
-pub(crate) mod appcore;
+pub mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
@@ -96,7 +95,7 @@ mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
-use sake_vector::real;
+pub use sake_vector::real;
 mod records;
 mod report;
 mod security;
@@ -229,11 +228,11 @@ pub enum Reply {
 #[derive(Debug)]
 pub struct Windows {
     /// プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ)。
-    core: Core,
+    pub core: Core,
     /// プロセスごとに持つ DLL の状態。
     own: dlls::Own,
     /// 全てのプロセスで一つの DLL の状態。
-    shared: dlls::Shared,
+    pub shared: dlls::Shared,
     /// 16 ビットのプログラムの状態。
     win16: win16::Win16,
     /// x64 のプログラムの状態。
@@ -252,7 +251,8 @@ pub struct Core {
     pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
-    pub(in crate::win) files: Files,
+    /// 開いたファイルと、その読み書き。
+    pub files: Files,
     /// FILE_FLAG_OVERLAPPED で開いたファイル。
     pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
@@ -283,7 +283,7 @@ pub struct Core {
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
-    pub(in crate::win) code_page: crate::run::CodePage,
+    pub code_page: crate::run::CodePage,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     pub(in crate::win) tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -317,7 +317,8 @@ const fn main_thread_id(pid: u32) -> u32 {
 }
 
 /// 内部の不変条件の違反 `what` での終わり。
-const fn state(what: &'static str) -> End {
+#[must_use]
+pub const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 

@@ -129,6 +129,7 @@ impl ChosenFont {
     ///
     /// # 契約
     /// - 後: まだ使っていない `handle` @test(sake::guests textkeep::the_default_host_matches_windows)
+    #[must_use]
     pub const fn new(handle: Hgdi) -> ChosenFont {
         ChosenFont { handle, trace: Trace::Fresh }
     }

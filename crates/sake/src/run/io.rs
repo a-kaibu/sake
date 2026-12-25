@@ -1,5 +1,6 @@
 //! 記憶域とコンソールへの要求: ホストへ出し、終端を受け取り、kome とゲストへ伝える。
 
+use crate::win::leaf::Leaves;
 use kome::{Completion, CompletionKind, Error, IoId, IoOutcome, IoSettled, Refusal};
 use sake_num::Clamped;
 
@@ -11,7 +12,7 @@ use crate::host::{Finished, Host, Ticket};
 use crate::win::{Outgoing, Windows};
 use sake_meter::{Frame, KomeOp};
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 要求の中身をホストへ渡す。コンソールへの出力は、その場で終える。
     pub(super) fn submit(&mut self, win: &mut Windows, io: IoId) -> Result<(), End> {
         let outgoing = self.outgoing.remove(&io).ok_or(End::Broken(Broken::State("中身の無い要求")))?;

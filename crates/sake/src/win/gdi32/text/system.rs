@@ -658,7 +658,8 @@ pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
 /// - 後: 対応の並びのその文字のグリフ @test(the_binary_search_finds_what_a_scan_finds)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-pub(in crate::win) fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+#[must_use]
+pub fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     let at = face.cmap.partition_point(|(have, _)| *have < code);
     match face.cmap.get(at) {
         Some((have, glyph)) if *have == code => Some(*glyph),
