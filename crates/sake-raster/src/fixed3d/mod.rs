@@ -29,6 +29,7 @@ mod texgen;
 mod texture;
 mod triangle;
 mod vertex;
+mod words;
 
 #[cfg(kani)]
 mod proofs;
@@ -46,3 +47,4 @@ pub use self::stage::Stage;
 pub use self::texgen::{Coordinates, Matrix};
 pub use self::texture::{Address, Filter, Level, Texture};
 pub use self::vertex::{PointRule, View};
+pub use self::words::{fvf_stride, mat_mul};

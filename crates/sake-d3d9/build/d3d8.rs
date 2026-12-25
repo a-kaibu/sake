@@ -13,8 +13,8 @@
 //! - `stage S V..`: 段 S (0・1・7) の三十の状態の初めの値。段の番号そのものの 11 番 (D3DTSS_TEXCOORDINDEX) の他は、1 と 7 は同じ。
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
-use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, numbered, put_subjects, put_tables, types};
-use sake_tablegen::{Lines, hex, table};
+use crate::d3d9::{caps, checks, devices, identifiers, put_subjects, types};
+use sake_tablegen::{Lines, UNTOUCHED, after, commas, hex, numbered, put_tables, table};
 
 /// guest/d3d8caps.c の `display` の形式。
 const DISPLAY: [u32; 7] = [22, 21, 23, 24, 25, 26, 20];

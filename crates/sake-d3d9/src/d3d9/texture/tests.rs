@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_raster::geom::Rect;
 
 use super::{Form, Place, Request, Texture, starts};
-use crate::d3d9::bits::{A8R8G8B8, full_chain, level_size};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, full_chain, level_size};
 use crate::d3d9::image::{Image, POOL_DEFAULT, Shape};
 
 fn form() -> impl Strategy<Value = Form> {
