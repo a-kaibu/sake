@@ -9964,3 +9964,8 @@ name = "fontpubmix"
 about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "glcopied"
+about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
+golden = true
