@@ -12,6 +12,8 @@
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 
 #define PBM_SETRANGE32 0x0406u
+/* GetTickCount の刻み (ms)。 */
+#define TICK 16u
 
 /* 伸び始めた時刻。 */
 static DWORD begun;
@@ -137,7 +139,7 @@ static void scenes(BOOL lit) {
     before = GetTickCount();
     until(before, 60);
     beat();
-    until(before, 120);
+    until(before, 100);
     beat();
     until(before, 250);
     beat();
@@ -214,10 +216,11 @@ static void scenes(BOOL lit) {
     step(2);
     most = GetTickCount() - before;
     capture();
-    for (ms = least; ms <= most; ms++) {
+    /* GetTickCount は約 16 ms ごとに進むので、測った時間の前後をその分広げる。二つの式の幅は 25 画素を超えて違う。 */
+    for (ms = least - TICK; ms <= most + TICK; ms++) {
         DWORD at;
         shown_fits = shown_fits || grown_from(from, (int)ms);
-        for (at = before - begun; at <= after - begun; at++) {
+        for (at = before - begun - TICK; at <= after - begun + TICK; at++) {
             clock_fits = clock_fits || grown_from(100 + 200 * (int)at / SPAN, (int)ms);
         }
     }
@@ -276,6 +279,7 @@ void entry(void) {
     (void)&picture;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     module = GetModuleHandleA(NULL);
+    activate_varies = 1;
     form = open_wizard(&inner);
     memory = CreateCompatibleDC(NULL);
     SelectObject(memory, CreateDIBSection(NULL, &info, 0, (void **)&bits, NULL, 0));

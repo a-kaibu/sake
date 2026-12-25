@@ -28,6 +28,7 @@ void entry(void) {
     (void)&picture;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     module = GetModuleHandleA(NULL);
+    activate_varies = 1;
     form = open_wizard(&inner);
     memory = CreateCompatibleDC(NULL);
     SelectObject(memory, CreateDIBSection(NULL, &info, 0, (void **)&bits, NULL, 0));
