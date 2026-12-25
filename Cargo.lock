@@ -1191,7 +1191,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]

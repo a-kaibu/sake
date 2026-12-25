@@ -4,7 +4,7 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
-use sake_num::Clamped;
+use sake_kernel32_core::files::seek::{join, moved, split};
 use crate::win::args::{Offset, SeekOrigin};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -83,28 +83,6 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
     }
 }
 
-/// 32 ビットの二つの半分を 64 ビットにする。
-///
-/// # 契約
-/// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::guests seek::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub(super) fn join(low: u32, high: u32) -> u64 {
-    u64::from(high) << 32 | u64::from(low)
-}
-
-/// 64 ビットを下と上の 32 ビットに分ける。
-///
-/// # 契約
-/// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::guests seek::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub(super) fn split(value: u64) -> (u32, u32) {
-    let low = u32::clamped(value & 0xFFFF_FFFF);
-    let high = u32::clamped(value >> 32);
-    (low, high)
-}
-
 /// 位置を動かし、新しい位置の下の半分を返す (`SetFilePointer`)。
 ///
 /// # 契約
@@ -165,20 +143,6 @@ pub(super) fn move_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(new_low))
-}
-
-/// 位置 `origin` から `distance` 動いた位置。
-///
-/// # 契約
-/// - 拒む: 0 より前か、符号つきの 64 ビットに収まらない位置なら `None` @kani(seek_moves_within_signed_positions)
-/// - 後: `origin` に `distance` を足した位置 @kani(seek_moves_within_signed_positions)
-///
-/// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で 64 ビットの全域を確かめる
-const fn moved(origin: u64, distance: i64) -> Option<u64> {
-    match origin.checked_add_signed(distance) {
-        Some(position) if position.cast_signed() >= 0 => Some(position),
-        Some(_) | None => None,
-    }
 }
 
 /// 相手の今の位置と長さ。

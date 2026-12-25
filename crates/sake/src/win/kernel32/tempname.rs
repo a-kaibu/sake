@@ -8,9 +8,7 @@
 //!   作って閉じ、その番号を返す。最後のエラーは 0。
 //! - 無いディレクトリと、ファイルや使えない名前は 0 と ERROR_DIRECTORY で、A 版は名前を書かず、W 版は渡したディレクトリの名前を書く。
 
-#[cfg(kani)]
-mod proofs;
-
+use sake_kernel32_core::files::tempname::{first_number, temp_name, usable_number};
 use crate::win::args::Number;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
@@ -18,7 +16,7 @@ use crate::win::error::WinError;
 use crate::text::Wide;
 use crate::win::kernel32::folders::{Chars, read_text};
 use crate::win::kernel32::lookup::ansi;
-use crate::win::kernel32::path::{BACKSLASH, PathError, resolve_wide, separator, terminated};
+use crate::win::kernel32::path::{BACKSLASH, PathError, resolve_wide, terminated};
 use crate::win::ticks::tick_count_millis;
 use crate::win::Reply;
 use crate::end::End;
@@ -35,56 +33,6 @@ pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetTempFileNameA", get_temp_file_name_a),
     api!(Kernel32, "GetTempFileNameW", get_temp_file_name_w),
 ];
-
-/// 名前の拡張子。
-const EXTENSION: [u16; 4] = [0x2E, 0x74, 0x6D, 0x70];
-/// 接頭辞から使う文字の数。
-const PREFIX_CHARS: usize = 3;
-
-/// ディレクトリの名前 `dir`、接頭辞 `prefix` (先頭の 3 文字を使う)、番号 `number` の一時ファイルの名前。
-///
-/// # 契約
-/// - 後: `dir`、区切りで終わらなければ `\`、`prefix` の先頭の 3 単位、`number` の 16 進の大文字 (0 を詰めない)、`.tmp` を並べたもの @test(sake::guests tmpname::the_default_host_matches_windows) @kani(temp_name_shape)
-///
-/// 篩型で絞らない: 名前はどの長さでも (並べるだけ)
-fn temp_name(dir: &[u16], prefix: &[u16], number: u16) -> Vec<u16> {
-    let mut name = dir.to_vec();
-    if !dir.last().is_some_and(|unit| separator(*unit)) {
-        name.push(BACKSLASH);
-    }
-    name.extend(prefix.iter().take(PREFIX_CHARS));
-    let hex = [12u32, 8, 4, 0].map(|shift| {
-        let digit = number.wrapping_shr(shift) & 0xF;
-        if digit < 10 { digit.wrapping_add(0x30) } else { digit.wrapping_add(0x37) }
-    });
-    let digits: &[u16] = match number {
-        0..=0xF => &hex[3..],
-        0x10..=0xFF => &hex[2..],
-        0x100..=0xFFF => &hex[1..],
-        _ => &hex,
-    };
-    name.extend_from_slice(digits);
-    name.extend_from_slice(&EXTENSION);
-    name
-}
-
-/// 番号 0 のときの最初の番号 (GetTickCount の下位 16 ビット)。
-const fn first_number(millis: u64) -> u16 {
-    let [low, high, ..] = millis.to_le_bytes();
-    u16::from_le_bytes([low, high])
-}
-
-/// 番号 0 の探し方で使う番号: 0 は関数の失敗を表す答えなので、0 なら 1 にする (Windows の GetTempFileName の約束: 成功は
-/// 使った番号を返し、失敗は 0 を返す)。
-///
-/// # 契約
-/// - 後: `number` が 0 なら 1、他はそのまま @kani(temp_name_shape)
-///
-/// 篩型で絞らない: 番号はどの値でも (0 だけを避ける)
-#[flux_rs::sig(fn(u16) -> u16{v: v != 0})]
-const fn usable_number(number: u16) -> u16 {
-    if number == 0 { 1 } else { number }
-}
 
 /// 関数 `api` のディレクトリか作る名前 `name` をホストの道にする。
 fn temp_path(api: &'static str, name: &[u16], current: &crate::host::HostPath) -> Result<crate::host::HostPath, End> {
@@ -207,23 +155,4 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
 fn get_temp_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, Va)) -> Result<Reply, End> {
     temp_file_name(ctx, "GetTempFileNameW", Chars::Wide, args)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::temp_name;
-
-    fn units(text: &str) -> Vec<u16> {
-        text.encode_utf16().collect()
-    }
-
-    #[test]
-    fn every_temp_number_uses_short_uppercase_hex() {
-        for number in 0..=u16::MAX {
-            let expected = format!("C:\\T\\abc{number:X}.tmp");
-            for dir in ["C:\\T", "C:\\T\\"] {
-                assert_eq!(temp_name(&units(dir), &units("abcd"), number), units(&expected));
-            }
-        }
-    }
 }
