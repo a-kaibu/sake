@@ -25,7 +25,7 @@ use crate::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straigh
 use crate::matrix::Matrix;
 use crate::objects::{self, Point, whole};
 use crate::path::Path;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 use self::rules::CLAMP;

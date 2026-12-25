@@ -32,7 +32,7 @@ const STACK_FAULT: u16 = 0x40;
 
 /// 一つの関数の中で、何番目に FSINCOS に渡す角か。範囲の外の角はどちらも、空の登録を一つずつ降ろす。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Angle {
+pub enum Angle {
     /// 一つ目か、一つだけの角。
     First,
     /// 二つ目の角。
@@ -57,7 +57,8 @@ impl Raised {
     /// - 後: SSE の旗が `exceptions` で、x87 の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    pub(in crate::win) const fn sse(exceptions: Exceptions) -> Raised {
+    #[must_use]
+    pub const fn sse(exceptions: Exceptions) -> Raised {
         Raised { sse: exceptions, x87: Exceptions::NONE, popped: [false; 2] }
     }
 
@@ -67,7 +68,8 @@ impl Raised {
     /// - 後: x87 の旗が `exceptions` で、SSE の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    pub(in crate::win) const fn x87(exceptions: Exceptions) -> Raised {
+    #[must_use]
+    pub const fn x87(exceptions: Exceptions) -> Raised {
         Raised { sse: Exceptions::NONE, x87: exceptions, popped: [false; 2] }
     }
 
@@ -100,7 +102,8 @@ impl Raised {
     /// - 後: SSE の旗と、x87 の例外に積み重ねの誤りを足した状態語のビット @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (並べるだけ)
-    pub(in crate::win) const fn registers(self) -> (Exceptions, u16) {
+    #[must_use]
+    pub const fn registers(self) -> (Exceptions, u16) {
         (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
     }
 
@@ -110,7 +113,8 @@ impl Raised {
     /// - 後: 範囲の外だった角の数 @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 整数を受け取らない (返す数は 0 から 2)
-    pub(in crate::win) const fn popped(self) -> u32 {
+    #[must_use]
+    pub const fn popped(self) -> u32 {
         match self.popped {
             [false, false] => 0,
             [true, false] | [false, true] => 1,
@@ -137,7 +141,8 @@ impl Floats {
     /// - 後: 精度と丸めは制御語の欄のもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 制御語はどの値でも (欄を読むだけ)
-    pub(in crate::win) const fn new(mode: Mode, control: u16) -> Floats {
+    #[must_use]
+    pub const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
     }
 
@@ -265,7 +270,7 @@ impl Single {
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
-    pub(in crate::win) fn reciprocal(self) -> Single {
+    pub fn reciprocal(self) -> Single {
         Single { bits: ieee::reciprocal(self.bits), ..self }
     }
 
@@ -275,7 +280,7 @@ impl Single {
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
-    pub(in crate::win) fn reciprocal_root(self) -> Single {
+    pub fn reciprocal_root(self) -> Single {
         Single { bits: ieee::reciprocal_root(self.bits), ..self }
     }
 
@@ -296,7 +301,7 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (写すだけ)
-    pub(in crate::win) fn copied(self) -> Single {
+    pub fn copied(self) -> Single {
         self.wide().single()
     }
 
@@ -328,7 +333,8 @@ impl Single {
     /// - 後: 0 と等しいかと、値の旗に読み込みと比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
-    pub(in crate::win) fn is_zero(self) -> (bool, Raised) {
+    #[must_use]
+    pub fn is_zero(self) -> (bool, Raised) {
         let (loaded, zero) = (self.wide(), self.floats.integer(0));
         let (order, raised) = loaded.value.compare(zero.value, true);
         (order == Some(Ordering::Equal), loaded.raised.with(Raised::x87(raised)))
@@ -340,7 +346,7 @@ impl Single {
     /// - 後: 符号のビットだけを消した値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを消す)
-    pub(in crate::win) const fn abs(self) -> Single {
+    pub const fn abs(self) -> Single {
         Single { bits: self.bits & !SIGN, ..self }
     }
 
@@ -360,7 +366,8 @@ impl Single {
     /// - 後: 符号のビット @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (読むだけ)
-    pub(in crate::win) const fn negative(self) -> bool {
+    #[must_use]
+    pub const fn negative(self) -> bool {
         self.bits & SIGN != 0
     }
 }
@@ -441,7 +448,7 @@ impl Wide {
     /// - 後: 単精度で表せる値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 登録の値はどれでも (丸めるだけ)
-    pub(in crate::win) fn stored(self) -> Wide {
+    pub fn stored(self) -> Wide {
         self.single().wide()
     }
 
@@ -451,7 +458,7 @@ impl Wide {
     /// - 後: 範囲の外 (2^63 以上) では命令が値を積まないので、cos の場所に元の値、sin の場所に空の登録の不定値が残る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲は命令が確かめる)
-    pub(in crate::win) fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
+    pub fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
         let Wide { value, raised, floats } = self;
         match value.trig(Function::SinCos, floats.rounding) {
             Trig::Values(sin, cos) => (Wide::kept(sin, raised, floats), Wide::kept(cos, raised, floats)),

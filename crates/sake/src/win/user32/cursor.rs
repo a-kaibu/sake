@@ -138,6 +138,7 @@ pub const FIRST_SHOWN: i32 = -1;
 /// - 後: `show` なら `count + 1`、他は `count - 1` (32 ビットで回る) @kani(user_cursor_shown_after)
 ///
 /// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
+#[must_use]
 pub const fn shown_after(count: i32, show: bool) -> i32 {
     if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
@@ -200,7 +201,7 @@ impl Cursors {
     /// # 契約
     /// - 後: どのスレッドも選んでいなければ消して真。選んでいれば、選ばれなくなったときに消える印を付けて偽 @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
     /// - 変える: self.cursors, self.doomed
-    pub(in crate::win) fn destroy(&mut self, handle: Hcursor) -> bool {
+    pub fn destroy(&mut self, handle: Hcursor) -> bool {
         if self.is_current(handle) {
             self.doomed.insert(handle);
             return false;
@@ -365,7 +366,8 @@ impl Cursors {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
-    pub(in crate::win) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
+    #[must_use]
+    pub fn of(&self, thread: ThreadId) -> Option<Hcursor> {
         self.current.get(&thread).copied().unwrap_or(Some(ARROW))
     }
 

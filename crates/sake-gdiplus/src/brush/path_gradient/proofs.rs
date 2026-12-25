@@ -4,7 +4,7 @@ use super::rules::PathGradient;
 use crate::brush::blend::Blend;
 use crate::matrix::Matrix;
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 塗り方が `wrap` で、囲む色が `surround` の筆。
 fn with_colors(wrap: u32, surround: Vec<u32>) -> PathGradient {

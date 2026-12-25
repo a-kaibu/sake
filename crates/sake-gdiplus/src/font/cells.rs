@@ -3,7 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 書体の表の、寸法を決める値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

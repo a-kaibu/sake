@@ -12,7 +12,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdiplus;
 use crate::graphics::page::{Page, Unit};
 use crate::objects;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// ペンの関数。

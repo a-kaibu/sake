@@ -16,19 +16,20 @@ use core::marker::PhantomData;
 
 use kome::ThreadId;
 
-use super::api::{At, Call, MAX_ARGS};
+use super::api::{At, Call, Dll, MAX_ARGS};
 use super::companions::Deed;
 use super::error::WinError;
 use super::leaf::{Loans, Requests};
 use super::ole32::com::Interface;
-use super::{Core, Env, Reply, Windows};
-use crate::end::{Broken, End};
+use super::gates::GateTarget;
+use super::{Core, Env, Reply, Windows, state};
+use crate::end::{Broken, End, Unsupported};
 use super::kernel32::affinity::Mask;
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
 /// 処理の関数の答えを受けて、DLL の後始末をする関数。
-pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
+pub type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
 
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub trait DllState: Sized {
@@ -85,7 +86,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 隣の葉の DLL の文脈。隣は、DLL の定め ([`super::leaf::leaf`]) の `beside` に書いた一つだけ。
-    pub(in crate::win) fn beside(&mut self) -> Ctx<'_, 'e, D::Side>
+    pub fn beside(&mut self) -> Ctx<'_, 'e, D::Side>
     where
         D::Side: DllState<Lent = D::Side, Side = Within>,
     {
@@ -102,6 +103,16 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[must_use]
     pub const fn thread(&self) -> ThreadId {
         self.at.thread
+    }
+
+    /// 本体と葉の DLL の関数 `name` の、ゲストから呼べる入口の番地 (同じ関数なら同じ番地)。
+    ///
+    /// # Errors
+    ///
+    /// `module` にその名前の関数が無いか、入口が尽きた。
+    pub fn function_address(&mut self, module: Dll, name: &'static str) -> Result<u32, End> {
+        let target = GateTarget::Api(self.win.core.leaves.find(module, name).ok_or(state("入口を求めた関数が表に無い"))?);
+        self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 
     /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
@@ -194,7 +205,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 
     /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Result<u32, Reply>, End>)]
-    pub(crate) fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
+    pub fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
         match self.read_or_raise::<u32>(Va::new(object))? {
             Ok(table) => self.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
             Err(reply) => Ok(Err(reply)),
@@ -272,7 +283,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// # 契約
     /// - 拒む: 区画を作れなければ `End` (尽きれば `Limit`)
-    /// - 後: 新しい区画の番地 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    /// - 後: 新しい区画の番地 @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.win, self.env — 区画を作る途中で止まる
     ///
@@ -287,7 +298,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 前: `addr` は [`Ctx::com_object`] で作って空けていない区画 @caller
     /// - 拒む: 区画を空けられなければ `End`
-    /// - 後: 区画が空きに戻る @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    /// - 後: 区画が空きに戻る @test(sake-ddraw::ddraw ddraw::the_ddraw_scenario_matches_windows)
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.env — 空ける途中で止まる
     ///
@@ -307,7 +318,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Va, End>)]
-    pub(in crate::win) fn surface_memory(&mut self, len: u32) -> Result<Va, End> {
+    pub fn surface_memory(&mut self, len: u32) -> Result<Va, End> {
         let pages = PageLen::covering(len).ok_or(End::Limit(kome::Resource::BackingBytes))?;
         self.win.allocate(self.env, pages, Origin::Surface)?.map_err(End::Limit)
     }
@@ -321,7 +332,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.win, self.env — 返す途中で止まる
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<(), End>)]
-    pub(in crate::win) fn free_surface_memory(&mut self, base: Va) -> Result<(), End> {
+    pub fn free_surface_memory(&mut self, base: Va) -> Result<(), End> {
         self.win.release(self.env, base)
     }
 

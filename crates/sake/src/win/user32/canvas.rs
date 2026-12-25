@@ -122,7 +122,7 @@ impl User {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd, Drawing) -> Option<()>)]
-    pub(in crate::win) fn hang(&mut self, hwnd: Hwnd, drawing: Drawing) -> Option<()> {
+    pub fn hang(&mut self, hwnd: Hwnd, drawing: Drawing) -> Option<()> {
         let shared = self.shared(hwnd);
         let root = self.root(hwnd)?;
         let window = self.windows.get_mut(&root)?;
@@ -142,7 +142,7 @@ impl User {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
     #[flux_rs::spec(fn(&mut Self, (u32, u32)) -> Vec<u8>)]
-    pub(in crate::win) fn screen_pixels(&mut self, (width, height): (u32, u32)) -> Vec<u8> {
+    pub fn screen_pixels(&mut self, (width, height): (u32, u32)) -> Vec<u8> {
         let mut screen = vec![0; Shared::len((width, height))];
         let whole = super::Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
         for hwnd in self.desktop.stack.front_first().iter().rev() {
@@ -177,7 +177,7 @@ impl User {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<E, F>(&mut Self, Hwnd, F) -> Option<Result<(), E>>)]
-    pub(in crate::win) fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
+    pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
         let shared = self.shared(hwnd);
         let root = self.root(hwnd)?;
         let window = self.windows.get_mut(&root)?;

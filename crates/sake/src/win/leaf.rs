@@ -56,7 +56,7 @@ impl<'a> Loans<'a> {
     }
 
     /// プロセス `process` の二つの葉の DLL の状態。
-    pub(in crate::win) fn two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
+    pub fn two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
         self.0.lend_two(process, dlls)
     }
 

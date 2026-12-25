@@ -1,7 +1,7 @@
 //! フォントの大きさと単位の、全ての値についての性質。
 
 use super::{Font, is_emboldened, is_restyled};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 受け取るのは、0 以下でない大きさ (NaN も) と 0・2 から 6 の単位だけで、値はそのまま残る。
 #[kani::proof]

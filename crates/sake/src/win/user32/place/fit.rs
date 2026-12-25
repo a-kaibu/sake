@@ -63,7 +63,7 @@ pub(in crate::win::user32) const fn fit(class: u32, old: (u32, u32), new: (u32, 
 ///
 /// 篩型で絞らない: 寸法はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
-pub(in crate::win) fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
+pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {

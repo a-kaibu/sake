@@ -4,7 +4,7 @@
 
 use crate::objects::Point;
 use crate::path::Path;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 0 とみなす大きさの境 (2^-23)。

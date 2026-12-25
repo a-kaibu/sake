@@ -10,7 +10,7 @@ use std::ops::Range;
 
 use sake::guest::host_len;
 use crate::paint::shape::Spot;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 画素の幅。
 const PIXEL: i32 = 16;

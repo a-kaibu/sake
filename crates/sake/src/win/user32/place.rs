@@ -33,7 +33,7 @@ pub(in crate::win::user32) mod reframe;
 pub(in crate::win::user32) mod style;
 pub(in crate::win::user32) mod visible;
 
-pub(in crate::win) use self::fit::fit_client;
+pub use self::fit::fit_client;
 
 use crate::win::args::{Coord, Extent, Flags};
 use crate::win::cases::User32Case;

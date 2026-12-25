@@ -267,7 +267,8 @@ const fn joint(byte: u8) -> u8 {
 /// - 後: 大文字と小文字を区別せずに、表のどれかと同じなら真 @test(sake::guests dwlocale::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
-pub(in crate::win) fn is_listed(key: &[u16]) -> bool {
+#[must_use]
+pub fn is_listed(key: &[u16]) -> bool {
     let same = |name: &str| name.len() == key.len() && name.bytes().zip(key).all(|(known, unit)| u8::try_from(*unit).is_ok_and(|unit| joint(known).eq_ignore_ascii_case(&joint(unit))));
     NAMED.iter().any(|named| same(named.name)) || ALTERNATES.iter().any(|&(name, _)| same(name))
 }

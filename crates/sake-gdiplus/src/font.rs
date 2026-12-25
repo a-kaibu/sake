@@ -27,7 +27,7 @@ use crate::font::family::use_cells;
 use crate::graphics::Graphics;
 use crate::graphics::page::{DOTS, Unit};
 use crate::objects;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// フォントの関数。
