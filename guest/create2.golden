@@ -34,9 +34,9 @@ create2 [] disposition=0x00000003 made=0x00000000 error=0x00000003
 create2 [] disposition=0x00000004 made=0x00000000 error=0x00000003
 create2 [] disposition=0x00000005 made=0x00000000 error=0x00000003
 create2 [] disposition=0x00000006 made=0x00000000 error=0x00000057
-create2 size=0x00000000 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
-create2 size=0x00000004 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
-create2 size=0x00000017 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
+create2 size=0x00000000 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000000 error=0x00000057 attributes=0xffffffff error=0x00000002
+create2 size=0x00000004 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000000 error=0x00000057 attributes=0xffffffff error=0x00000002
+create2 size=0x00000017 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000000 error=0x00000057 attributes=0xffffffff error=0x00000002
 create2 size=0x00000018 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
 create2 size=0x00000019 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
 create2 size=0x00000020 attributes=0x00000020 flags=0x00000000 quality=0x00000000 made=0x00000001 error=0x00000000 attributes=0x00000020 error=0x000004d2
