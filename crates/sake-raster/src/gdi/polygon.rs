@@ -138,9 +138,24 @@ fn rectangle(corners: &[(i64, i64)]) -> Option<Rect<i64>> {
 ///
 /// 他の図形の領域は、囲む矩形が図形の最も下の頂点まで届く (kikizake の GDI.RGN.LOOSE)。
 fn simple(corners: &[(i64, i64)]) -> bool {
-    let next = corners.iter().cycle().skip(1);
-    let ways: Vec<bool> = corners.iter().zip(next).filter(|(from, to)| from.1 != to.1).map(|(from, to)| to.1 > from.1).collect();
-    let turns = ways.iter().zip(ways.iter().cycle().skip(1)).filter(|(way, next)| way != next).count();
+    let mut ways = Vec::new();
+    let mut from = corners.last().copied();
+    for &to in corners {
+        if let Some(from) = from
+            && from.1 != to.1
+        {
+            ways.push(to.1 > from.1);
+        }
+        from = Some(to);
+    }
+    let mut before = ways.last().copied();
+    let mut turns = 0_usize;
+    for way in ways {
+        if before.is_some_and(|before| before != way) {
+            turns = turns.saturating_add(1);
+        }
+        before = Some(way);
+    }
     corners.len() <= 40 && turns <= 2
 }
 
