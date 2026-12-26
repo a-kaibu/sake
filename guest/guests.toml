@@ -11194,6 +11194,11 @@ about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos 
 golden = true
 
 [[guest]]
+name = "apisetimport"
+about = "API の集まりの名前 (api-ms-win-core-synch-l1-2-0) で静的に import するゲスト (`guest/apisetimport.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "gdiplarge"
 about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
 golden = true
