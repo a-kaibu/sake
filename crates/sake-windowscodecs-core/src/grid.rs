@@ -38,6 +38,17 @@ impl Grid {
         Grid { at: self.at.wrapping_add(across), stride: self.stride }
     }
 
+    /// 一行目から `size` バイトが、番地の終わりを越えるか。
+    ///
+    /// # 契約
+    /// - 後: 番地と `size` の和が 32 ビットに収まらなければ真 @test(rows_are_a_stride_apart)
+    ///
+    /// 篩型で絞らない: 番地と数はどの値でも
+    #[must_use]
+    pub const fn overruns(self, size: u32) -> bool {
+        self.at.checked_add(size).is_none()
+    }
+
     /// `height` 行の占めるバイト数。
     ///
     /// # 契約
@@ -56,6 +67,40 @@ impl Grid {
     #[must_use]
     pub const fn wrapped_area(self, height: u32) -> u32 {
         self.stride.wrapping_mul(height)
+    }
+}
+
+/// `row` バイトの行の、最後のバイトの行の初めからの位置。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 長さより一つ前 (空の行は 0) @test(the_last_byte_of_a_row_keeps_the_bits_outside)
+///
+/// 篩型で絞らない: 長さはどの値でも (拒む)
+#[must_use]
+pub fn last_byte(row: usize) -> Option<u32> {
+    u32::try_from(row.saturating_sub(1)).ok()
+}
+
+/// 行の最後のバイトの、画素の外に残すビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tail {
+    /// 置き場の元のバイト。
+    pub old: u8,
+    /// 残すビット。
+    pub kept: u8,
+}
+
+impl Tail {
+    /// 書く画素のバイト `new` に、残すビットを重ねる。
+    ///
+    /// # 契約
+    /// - 後: 残すビットは元のまま、ほかは `new` @test(the_last_byte_of_a_row_keeps_the_bits_outside)
+    ///
+    /// 篩型で絞らない: バイトはどの値でも
+    #[must_use]
+    pub const fn over(self, new: u8) -> u8 {
+        (new & !self.kept) | (self.old & self.kept)
     }
 }
 

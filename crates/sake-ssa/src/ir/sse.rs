@@ -137,7 +137,7 @@ impl Float {
     /// # 契約
     /// - 後: 整数への変換と COMIS・UCOMIS なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
-    pub const fn yields(self) -> bool {
+    pub(crate) const fn yields(self) -> bool {
         match self {
             Float::ToInt { .. } | Float::ToIntPair { .. } | Float::CompareFlags { .. } => true,
             Float::Scalar { .. } | Float::Packed { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Resize { .. } | Float::Vector { .. } | Float::Shift { .. } => false,
@@ -150,7 +150,7 @@ impl Float {
     /// - 拒む: XMM を番号で指さない整数への変換なら `None`
     /// - 後: 書く XMM か、COMIS・UCOMIS の一つ目の XMM @test(smt_finds_a_wrong_transformation)
     #[must_use]
-    pub const fn register(self) -> Option<RegBits> {
+    pub(crate) const fn register(self) -> Option<RegBits> {
         match self {
             Float::ToInt { .. } | Float::ToIntPair { .. } => None,
             Float::CompareFlags { a: reg, .. } | Float::Scalar { dst: reg, .. } | Float::Packed { dst: reg, .. } | Float::FromInt { dst: reg, .. } | Float::FromInts { dst: reg, .. } | Float::Resize { dst: reg, .. } | Float::Vector { dst: reg, .. } | Float::Shift { dst: reg, .. } => Some(reg),
@@ -308,7 +308,7 @@ impl Vector {
     /// # 契約
     /// - 後: 同じ演算の [`Binary`] @test(sse_blocks_match_the_reference)
     #[must_use]
-    pub const fn binary(self) -> Binary {
+    pub(crate) const fn binary(self) -> Binary {
         match self {
             Vector::Int(op, lane) => Binary::Int(op, lane),
             Vector::Mix(op) => Binary::Mix(op),

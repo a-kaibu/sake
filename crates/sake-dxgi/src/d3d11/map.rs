@@ -1,5 +1,6 @@
 //! 資源をゲストのメモリに写す方法 (Map・Unmap)。中身は初めからゲストのメモリにあるので、番地と歩幅を答える。
 
+use sake_d3d11_core::address::Table;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake_d3d11_core::map::{Access, allowed, openable};
@@ -84,7 +85,7 @@ pub(super) fn located(api: &'static str, found: &Resource, (sub, kind, flags): (
     }
     let part = found.part(sub).filter(|_| flags == 0 && allowed(found.shape, found.usage, found.cpu, kind));
     Ok(match (&found.memory, part) {
-        (Memory::Guest(base), Some(part)) => base.get().checked_add(part.offset).map(|data| [data, part.level.row, part.level.slice]),
+        (Memory::Guest(base), Some(part)) => Table { base: base.get(), stride: 1 }.at(part.offset).map(|data| [data, part.level.row, part.level.slice]),
         _ => None,
     })
 }

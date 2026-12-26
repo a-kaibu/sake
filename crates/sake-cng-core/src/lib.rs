@@ -9,6 +9,7 @@ mod ecc;
 mod entropy;
 mod rsa_key;
 mod sign;
+pub mod ncrypt;
 pub mod storage;
 mod table;
 mod verify;

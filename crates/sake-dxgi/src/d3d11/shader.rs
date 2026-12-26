@@ -1,5 +1,6 @@
 //! シェーダと頂点の並び (ID3D11InputLayout) を作り、文脈に結び付ける方法。
 
+use sake_d3d11_core::address::Table;
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -198,7 +199,7 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
     }
     let mut found = Vec::new();
     for at in 0..many {
-        let entry = at.checked_mul(28).and_then(|at| elements.checked_add(at)).ok_or_else(bad)?;
+        let entry = Table { base: elements, stride: 28 }.at(at).ok_or_else(bad)?;
         let [name, index, format, slot, offset, class, rate]: [u32; 7] = abi::read_value(ctx.process(), ctx.env(), Va::new(entry)).or_unsupported(api, D3d11Case::BadPointer)?;
         let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), LONGEST_NAME).or_unsupported(api, D3d11Case::BadPointer)?;
         let name = name.ok_or(unsupported(api, D3d11Case::LayoutElements))?;

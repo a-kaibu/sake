@@ -1723,6 +1723,16 @@ about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRec
 golden = true
 
 [[guest]]
+name = "glcoltab"
+about = "色の表 (GL_EXT_paletted_texture) を置いて読み戻すゲスト (`guest/glcoltab.c`)。"
+golden = true
+
+[[guest]]
+name = "glpalidx"
+about = "番号のテクスチャ (GL_EXT_paletted_texture) を入れて、色の表を通して描くゲスト (`guest/glpalidx.c`)。"
+golden = true
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true
@@ -4139,6 +4149,13 @@ name = "pathnet"
 about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "colorhls"
+about = "shlwapi の色の変換 3 個の格子のゲスト (`guest/colorhls.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
 
 [[guest]]
 name = "movecopy"
@@ -7649,6 +7666,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstateparams"
+about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgditext"
 about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
@@ -8983,6 +9006,13 @@ machine = "x64"
 [[guest]]
 name = "x64gui"
 about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64system"
+about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10983,6 +11013,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptkey"
+about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadncrypt"
 about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
@@ -11634,7 +11670,23 @@ about = "インスタンス描画と間接の描画、SV_VertexID と SV_Instanc
 golden = true
 
 [[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
+golden = true
+
+[[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "lpix"
+about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
+golden = true
+
+[[guest]]
+name = "lpixwide"
+about = "lpix の x64 (`guest/lpixwide.c`)。"
+golden = true
+machine = "x64"

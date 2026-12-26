@@ -65,3 +65,11 @@ fn every_edge_halves_down_to_one() {
     assert_eq!(shrunk([u32::MAX, 0, 9], 31), [1, 1, 1]);
     assert_eq!(shrunk([u32::MAX; 3], 40), [1; 3]);
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_volume_takes_one_slice_per_depth(slice in proptest::prelude::any::<u32>(), deep in 0u32..5000) {
+        let level = super::Level { offset: 0, row: 0, slice, size: [1, 1, 1] };
+        proptest::prop_assert_eq!(level.bytes(deep), u32::try_from(u64::from(slice).wrapping_mul(u64::from(deep))).ok());
+    }
+}

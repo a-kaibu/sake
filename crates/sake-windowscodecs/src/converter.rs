@@ -20,6 +20,8 @@ use super::objects::{Halt, Object, add_ref, given, object, object_mut, palette_a
 use super::palette::{predefined_of, sampled};
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::lines;
+use sake_windowscodecs_core::words::{Halves, entries};
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::Va;
@@ -220,7 +222,7 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
-    let threshold = f64::from_bits(u64::from(low.0) | u64::from(high.0).wrapping_shl(32));
+    let threshold = Halves { low: low.0, high: high.0 }.double();
     let asked = Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 };
     if super::transform::guest_source(ctx, under.0) {
         return match foreign::convert::start(ctx, this.0, under.0, format, asked) {
@@ -356,7 +358,7 @@ pub(super) const fn order_of(order: Order<'_>, dither: Dither, clear: u8) -> Ord
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Order, Asked, (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt>)]
 pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, order: Order<'_>, asked: Asked, (read, picked): (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt> {
     let (write, palette) = if let Format::Index(depth) = order.to {
-        let (colors, shown) = chosen(ctx, api, under, asked, (1_usize.wrapping_shl(u32::from(depth.bits())), picked))?;
+        let (colors, shown) = chosen(ctx, api, under, asked, (entries(depth), picked))?;
         (Some(colors), shown)
     } else if asked.palette != 0 {
         palette_at(ctx, api, asked.palette)?;
@@ -472,7 +474,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
         let mut errors = Errors::default();
         for (row, down) in under.bytes.chunks(read.max(1)).zip(y..) {
             let start = bytes.len();
-            bytes.resize(start.saturating_add(write), 0);
+            bytes.extend(std::iter::repeat_n(0, write));
             if let Some(target) = bytes.get_mut(start..) {
                 conversion.row(&mut errors, sake_image::Run { x, y: down, width }, row, target);
             }
@@ -480,12 +482,12 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
         return Ok(Rows { bytes, whole: false });
     }
     let lead = conversion.lead(&ready(ctx, api, this)?.errors, y).absent(Absent::NotFound, y);
-    for down in lead..y.saturating_add(height) {
+    for down in lead..lines(Rect { x, y, size: Size { width, height } }).end {
         let left = if down < y { 0 } else { x };
         let under = source::rows(ctx, api, source, Rect { x: left, y: down, size: Size { width, height: 1 } })?;
         let start = bytes.len();
         if down >= y {
-            bytes.resize(start.saturating_add(write), 0);
+            bytes.extend(std::iter::repeat_n(0, write));
         }
         let target = bytes.get_mut(start..).absent_default(Absent::PastEnd);
         conversion.row(&mut ready(ctx, api, this)?.errors, sake_image::Run { x: left, y: down, width }, &under.bytes, target);

@@ -23,6 +23,20 @@ pub struct Level {
     pub size: [u32; 3],
 }
 
+impl Level {
+    /// 奥行き `deep` の面の並びのバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットを越えれば `None`
+    /// - 後: 面の歩幅と奥行きの積 @test(a_volume_takes_one_slice_per_depth)
+    ///
+    /// 篩型で絞らない: どの奥行きでも定まる
+    #[must_use]
+    pub const fn bytes(self, deep: u32) -> Option<u32> {
+        self.slice.checked_mul(deep)
+    }
+}
+
 /// `value` を `step` の倍数に切り上げる。
 ///
 /// # 契約

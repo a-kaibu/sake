@@ -143,3 +143,17 @@ proptest! {
         }
     }
 }
+
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use crate::surface::{Refused, listing_error};
+
+    proptest! {
+        #[test]
+        fn only_unlisted_formats_are_refused(listed in any::<bool>()) {
+            prop_assert_eq!(listing_error(listed), (!listed).then_some(Refused::InvalidParameter));
+        }
+    }
+}
