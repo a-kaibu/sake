@@ -9,7 +9,7 @@ use crate::descriptors::Unnamed;
 use crate::tree::Held;
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
-use crate::shown::{Shown, SocketKind};
+use crate::shown::{Shown, SocketKind, pipe_number};
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
@@ -281,6 +281,15 @@ impl Table {
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
         self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
         Ok(fd)
+    }
+
+    /// 開いているソケットの種類と inode 番号。作った順。
+    pub(crate) fn sockets(&self) -> Vec<(SocketKind, u64)> {
+        let mut list = Vec::with_capacity(self.sockets.len());
+        for (id, socket) in &self.sockets {
+            list.push((socket.kind, pipe_number(*id)));
+        }
+        list
     }
 
     /// ソケット `id`。
