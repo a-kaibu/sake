@@ -5036,6 +5036,11 @@ about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列
 golden = true
 
 [[guest]]
+name = "d3d8miphalf"
+about = "Direct3D 8 の段間の補間が整数の中点になる色を前後の色と比べるゲスト (`guest/d3d8miphalf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8log"
 about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d8log.c`)。"
 golden = true
