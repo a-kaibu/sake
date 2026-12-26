@@ -632,6 +632,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
