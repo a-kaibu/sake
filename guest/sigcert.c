@@ -162,6 +162,7 @@ void entry(void) {
             property(context, "sha1", 3u);
             property(context, "md5", 4u);
             property(context, "sha256", 107u);
+            property(context, "key_id", 20u);
             property(context, "absent", 11u);
             const CONTEXT *next = CertFindCertificateInStore(found.store, found.encoding, 0, 0xb0000u, &wanted, context);
             line("again", next != NULL);

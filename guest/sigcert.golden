@@ -182,6 +182,13 @@ sha256
  short_error=0x000000ea
  short_size=0x00000020
  value=c83eae95fdffaf705bf96a6bbc0c87483223c0da7248287942f2754c2cbbaba2
+key_id
+ query=0x00000001
+ size=0x00000014
+ short=0x00000000
+ short_error=0x000000ea
+ short_size=0x00000014
+ value=6053938df5077020721935272b7b6e65d1ae1dd2
 absent
  query=0x00000000
  error=0x80092004

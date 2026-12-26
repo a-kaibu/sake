@@ -54,7 +54,7 @@ proptest! {
     #[test]
     fn hashes_have_their_lengths(bytes in proptest::collection::vec(any::<u8>(), 0..80), id in any::<u32>()) {
         match property(&bytes, id) {
-            Property::Value(value) => prop_assert!(matches!(value.len(), 16 | 20 | 32)),
+            Property::Value(value) => prop_assert!(matches!(value.len(), 16 | 20 | 32) || id == 20),
             Property::Missing | Property::Unread => prop_assert!(!matches!(id, 3 | 4 | 107)),
         }
     }

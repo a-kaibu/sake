@@ -4,9 +4,9 @@
 
 use sha1::{Digest as _, Sha1};
 
-use crate::der::Value;
+use crate::der::{OCTET_STRING, Reader, Value};
 use crate::layout::{Layout, Null, words};
-use crate::signed::{Certificate, SignedData};
+use crate::signed::{Certificate, SignedData, certificate};
 
 #[cfg(test)]
 mod tests;
@@ -26,6 +26,10 @@ const EPOCH_GAP: i64 = 11_644_473_600;
 const SHA1_HASH: u32 = 3;
 /// CERT_MD5_HASH_PROP_ID。
 const MD5_HASH: u32 = 4;
+/// CERT_KEY_IDENTIFIER_PROP_ID。
+const KEY_IDENTIFIER: u32 = 20;
+/// subjectKeyIdentifier。
+const SUBJECT_KEY_IDENTIFIER: &str = "2.5.29.14";
 /// CERT_FRIENDLY_NAME_PROP_ID。
 const FRIENDLY_NAME: u32 = 11;
 /// CERT_SHA256_HASH_PROP_ID。
@@ -137,8 +141,20 @@ pub fn property(encoded: &[u8], id: u32) -> Property {
         MD5_HASH => Property::Value(md5::Md5::digest(encoded).to_vec()),
         SHA256_HASH => Property::Value(sha2::Sha256::digest(encoded).to_vec()),
         FRIENDLY_NAME => Property::Missing,
+        KEY_IDENTIFIER => match key_identifier(encoded) {
+            Some(identifier) => Property::Value(identifier),
+            // 拡張の無い証明書の鍵の番号の作り方は測っていない。
+            None => Property::Unread,
+        },
         _ => Property::Unread,
     }
+}
+
+/// 拡張の持つ持ち主の鍵の番号。
+fn key_identifier(encoded: &[u8]) -> Option<Vec<u8>> {
+    let found = certificate(encoded)?;
+    let extension = found.extensions.iter().find(|extension| extension.oid == SUBJECT_KEY_IDENTIFIER)?;
+    Some(Reader::new(extension.value).expect(OCTET_STRING)?.body.to_vec())
 }
 
 /// CERT_FIND_SUBJECT_CERT の探すもの。`serial` は CERT_INFO の並び (小さい桁から)。

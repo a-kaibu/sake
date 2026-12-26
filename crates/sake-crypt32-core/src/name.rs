@@ -168,7 +168,10 @@ pub fn text(name: &[u8], kind: u32) -> Option<Written> {
         let heading = match kind & !(SEMICOLON | CRLF | REVERSE) {
             SIMPLE => None,
             OIDS => Some(entry.oid.clone()),
-            X500 => Some(key(&entry.oid).map_or_else(|| format!("OID.{}", entry.oid), str::to_owned)),
+            X500 => Some(match key(&entry.oid) {
+                Some(known) => known.to_owned(),
+                None => format!("OID.{}", entry.oid),
+            }),
             _ => return None,
         };
         if let Some(heading) = heading {
