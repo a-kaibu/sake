@@ -1634,6 +1634,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gluimage"
+about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
+golden = true
+
+[[guest]]
 name = "glumatrix"
 about = "glu32 の行列・投影・文字列の関数を確かめるゲスト (`guest/glumatrix.c`)。"
 golden = true
@@ -4938,6 +4943,11 @@ about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光�
 golden = true
 
 [[guest]]
+name = "d3d8random"
+about = "Direct3D 8 の状態の塊と二つの段のテクスチャの参照を乱数の列で測るゲスト (`guest/d3d8random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
 golden = true
@@ -7320,6 +7330,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexjpeg"
+about = "d3dx9_35.dll が JPEG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexjpeg.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -7418,6 +7435,11 @@ golden = true
 [[guest]]
 name = "d2dcontext"
 about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dnewiid"
+about = "Direct2D の新しい版の IID (Factory3〜8、Device2〜7、DeviceContext2〜7) の照会と、版ごとの CreateDevice・CreateDeviceContext のゲスト (`guest/d2dnewiid.c`)。"
 golden = true
 
 [[guest]]
@@ -11399,4 +11421,9 @@ golden = true
 [[guest]]
 name = "reparent"
 about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d1exec"
+about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true

@@ -8,7 +8,7 @@
 // 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。sake_node.wasm はブロックを、つなぎの module の呼び口
 // (chain.rs の call) で JavaScript を通らずに呼ぶ: 呼び口が状態の記憶 (abi.rs の STATE_LEN バイト) をブロックの記憶へ
 // 写してから表 blocks の run を呼び、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
-// 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て空にする。
+// 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て、jit_unlink_slot が一つだけ空にする。
 //
 // 状態の記憶・つなぎの表・受け口は番地の幅ごとに一組 (makeSide) あり、実行器が作られるときに自分の組を選ぶ
 // (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。一つの実行が
@@ -279,7 +279,7 @@ export class Sake {
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
     const imports = { env: { state, guest, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
-    return { imports, links, linked: [], call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
+    return { imports, links, linked: new Set(), call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
   }
 
   // 次からのブロックの読み込み・呼び出し・つなぎに `side` を使う。
@@ -435,7 +435,7 @@ export class Sake {
         links.set(slot, block);
         tags[slot * tagWords] = low;
         if (tagWords === 2) tags[slot * 2 + 1] = high;
-        this.side.linked.push(slot);
+        this.side.linked.add(slot);
         this.linkWrites++;
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
         return 0;
@@ -444,8 +444,16 @@ export class Sake {
         const started = this.profile ? process.hrtime.bigint() : 0n;
         const { links, linked } = this.side;
         for (const slot of linked) links.set(slot, null);
-        this.linkWrites += linked.length;
-        linked.length = 0;
+        this.linkWrites += linked.size;
+        linked.clear();
+        if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
+      },
+      jit_unlink_slot: (slot) => {
+        const started = this.profile ? process.hrtime.bigint() : 0n;
+        const { links, linked } = this.side;
+        links.set(slot, null);
+        linked.delete(slot);
+        this.linkWrites++;
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
       },
       jit_narrow: () => this.useSide(this.narrow),
