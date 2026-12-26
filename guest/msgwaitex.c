@@ -20,6 +20,8 @@ IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 IMPORT DWORD WINAPI QueueUserAPC(void *function, HANDLE thread, DWORD data);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT DWORD WINAPI GetQueueStatus(UINT flags);
+IMPORT BOOL WINAPI DuplicateHandle(HANDLE source_process, HANDLE source, HANDLE target_process, HANDLE *target, DWORD access, BOOL inherit, DWORD options);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD ms);
 
@@ -86,6 +88,19 @@ static void WINAPI called(DWORD data) {
     put("apc=");
     put_hex(data);
     put("\r\n");
+}
+
+static HANDLE main_thread;
+
+/* 100 ミリ秒の後に、呼んだスレッドへ手続きを積むか、メッセージを投函するか、イベントを立てる。 */
+static DWORD WINAPI later(LPVOID parameter) {
+    Sleep(100);
+    if (parameter == NULL) {
+        QueueUserAPC((void *)called, main_thread, 4);
+    } else {
+        SetEvent((HANDLE)parameter);
+    }
+    return 0;
 }
 
 void entry(void) {
@@ -192,6 +207,36 @@ void entry(void) {
     wait("flags.8", 0, NULL, 0, QS_ALLINPUT, 8);
     wait("flags.high", 1, &event, 0, QS_ALLINPUT, 0x80000000u);
     wait("all.none", 0, NULL, 0, QS_ALLINPUT, MWMO_WAITALL);
+
+    for (id = 0; id < 32; id++) {
+        put("bit ");
+        put_hex(1u << id);
+        wait("", 0, NULL, 0, QS_ALLINPUT, 1u << id);
+    }
+
+    drain();
+    SetEvent(event);
+    PostMessageA(win, WM_APP, 7, 0);
+    PeekMessageA(&m, NULL, 0, 0, PM_NOREMOVE);
+    wait("all.peeked", 1, &event, 0, QS_ALLINPUT, MWMO_WAITALL);
+    wait("all.peeked.available", 1, &event, 0, QS_ALLINPUT, MWMO_WAITALL | MWMO_INPUTAVAILABLE);
+    wait("all.peeked.again", 1, &event, 0, QS_ALLINPUT, MWMO_WAITALL);
+    wait("posted.kind.available", 0, NULL, 0, 0x100u, MWMO_INPUTAVAILABLE);
+    drain();
+
+    ResetEvent(event);
+    QueueUserAPC((void *)called, GetCurrentThread(), 5);
+    wait("apc.all", 1, &event, 1000, QS_ALLINPUT, MWMO_WAITALL | MWMO_ALERTABLE);
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &main_thread, 0, FALSE, 2);
+    thread = CreateThread(NULL, 0, later, NULL, 0, &id);
+    wait("apc.blocked", 1, &event, 5000, QS_ALLINPUT, MWMO_ALERTABLE);
+    WaitForSingleObject(thread, 5000);
+    CloseHandle(thread);
+    thread = CreateThread(NULL, 0, later, event, 0, &id);
+    wait("apc.object", 1, &event, 5000, QS_ALLINPUT, MWMO_ALERTABLE);
+    WaitForSingleObject(thread, 5000);
+    CloseHandle(thread);
+    CloseHandle(main_thread);
     wait("null.one", 1, &none, 0, QS_ALLINPUT, 0);
     CloseHandle(event);
     put("msgwaitex: done\r\n");
