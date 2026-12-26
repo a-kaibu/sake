@@ -640,6 +640,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         edit::EM_POSFROMCHAR if matches!(kind, Kind::Edit { .. }) => typed::position_of(ctx, handle, wparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
+        // WM_PAINT の始めに受ける WM_NCPAINT は既定の処理へ (guest/sheetshow.golden)。
+        super::defproc::WM_NCPAINT => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         // 見えないコントロールの置き直し (プロパティシートの下のボタン) は、既定の処理が受ける (guest/sheetpage.golden)。
         super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if !super::family::shown(ctx.dll(), handle) => {
             super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam))

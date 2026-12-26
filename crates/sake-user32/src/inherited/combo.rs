@@ -156,6 +156,9 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         return control_proc(ctx, (hwnd, message, wparam, lparam));
     }
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    if holder.visible {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     let new_look = themed(ctx.dll(), holder.hwnd);
     match message.0 {
         WM_NCCREATE if super::super::derived::class::common_controls_6(ctx, API)? => themed_nccreate(ctx, holder, lparam.0),

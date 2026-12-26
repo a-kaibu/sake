@@ -87,6 +87,9 @@ pub enum Stage {
     /// 棒のウィンドウの DC に、棒を描いて画面へ見せ、DC を消す ([`super::progress::draw`])。
     #[save(11)]
     Bar,
+    /// ウィンドウの DC に、タブを描いて画面へ見せ、DC を消す ([`crate::inherited::tab::repainted`])。
+    #[save(12)]
+    Tabs,
 }
 
 /// 描くウィンドウと、その BUTTON か STATIC の状態。
@@ -145,7 +148,7 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
-pub(super) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
+pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
     if *window.update != whole {
@@ -552,6 +555,11 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
             if let Some((_, _, Derived::Progress(bar))) = found {
                 super::progress::draw(ctx, hwnd, bar, dc)?;
             }
+            needs::discard_dc(ctx, dc);
+            present(ctx, hwnd);
+        }
+        (Stage::Tabs, _) => {
+            crate::inherited::tab::repainted(ctx, hwnd, dc)?;
             needs::discard_dc(ctx, dc);
             present(ctx, hwnd);
         }

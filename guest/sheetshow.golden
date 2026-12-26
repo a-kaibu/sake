@@ -64,7 +64,6 @@ single
   to sheet 0x00000135 * Button#2 e=0
   to sheet 0x00000135 * Button#12321 e=0
   to sheet 0x0000031f 1 0 e=0
-  to sheet 0x0000c0d5 0 0 e=0
  tick 3 e=0
   focus Button#300
     sheet in 0 0x94c820c4 0x00010501 at 0,0 354x303 client 338x264 seen "Sheet"

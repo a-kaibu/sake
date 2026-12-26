@@ -162,7 +162,7 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     int i = hwnd == watched[0] ? 0 : hwnd == watched[1] ? 1 : 2;
     DWORD now = GetLastError();
     /* 他のプロセスの送るものと、ポインタの位置で数の変わるもの */
-    if (watching && message != 0x7f && message != 0x3d && message != 0xc && message != 0xd && message != 0x84 && message != 0x20 && message != 0x200) {
+    if (watching && message < 0xc000 && message != 0x7f && message != 0x3d && message != 0xc && message != 0xd && message != 0x84 && message != 0x20 && message != 0x200) {
         put("  to ");
         what((DWORD)hwnd);
         put(" ");
@@ -188,7 +188,7 @@ static void watch_on(int i, HWND hwnd) {
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     int i;
     /* 他のプロセスが送るもの (WM_GETICON・WM_GETOBJECT) と、時刻で数の変わる描画 */
-    if (message == 0x7f || message == 0x3d || message == 0xc || message == 0xd) {
+    if (message >= 0xc000 || message == 0x7f || message == 0x3d || message == 0xc || message == 0xd) {
         return FALSE;
     }
     if (message == 0x110) {

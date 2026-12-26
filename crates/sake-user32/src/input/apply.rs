@@ -150,7 +150,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Expose(hwnd) => {
             let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
             window.renew();
-            window.border.shown(window.role == Role::Guest);
+            window.border.shown(true);
         }
         Effect::Resized { hwnd, old } => exposure::resized(user, hwnd, old)?,
         Effect::Slid { hwnd, old } => exposure::slid(user, hwnd, old)?,
