@@ -639,6 +639,105 @@ static void edges(void) {
     call("multiple.pointer", 1, 1, &made, 0);
 }
 
+/* 型の無いオブジェクトの項目 (mask 4) と素の項目を混ぜた一覧。 */
+static void build_mixed_object(BYTE8 first_type, DWORD first_mask, BYTE8 second_type, DWORD second_mask) {
+    BYTE8 *acl = (BYTE8 *)object_room;
+    const BYTE8 *sid = (const BYTE8 *)users_sid;
+    DWORD sid_size = 8u + 4u * sid[1];
+    DWORD at = 8;
+    DWORD i;
+    DWORD each;
+    for (i = 0; i < 64; i++) {
+        object_room[i] = 0;
+    }
+    for (each = 0; each < 2; each++) {
+        BYTE8 type = each == 0 ? first_type : second_type;
+        DWORD head = type >= 5 && type <= 8 ? 12u : 8u;
+        acl[at] = type;
+        *(WORD16 *)(acl + at + 2) = (WORD16)(head + sid_size);
+        *(DWORD *)(acl + at + 4) = each == 0 ? first_mask : second_mask;
+        for (i = 0; i < sid_size; i++) {
+            acl[at + head + i] = sid[i];
+        }
+        at += head + sid_size;
+    }
+    acl[0] = 4;
+    *(WORD16 *)(acl + 2) = (WORD16)sizeof object_room;
+    *(WORD16 *)(acl + 4) = 2;
+}
+
+static void mixed_objects(void) {
+    static OBJECTS_ with;
+    static NAMED_OBJECTS_ named_objects;
+    static const unsigned short EVERYONE[] = {'E', 'v', 'e', 'r', 'y', 'o', 'n', 'e', 0};
+    static const unsigned short TYPE_NAME[] = {'u', 's', 'e', 'r', 0};
+    static const BYTE8 SETS[][2] = {{0, 1}, {5, 6}, {5, 1}, {6, 0}, {0, 6}, {7, 5}};
+    ENTRY_ made;
+    DWORD i;
+    DWORD mode;
+    with.sid = users_sid;
+    for (i = 0; i < sizeof SETS / sizeof SETS[0]; i++) {
+        for (mode = 1; mode <= 4; mode++) {
+            build_mixed_object(SETS[i][0], 0x4, SETS[i][1], 0x21);
+            made = make_entry(0x1, mode, 0, users_sid);
+            put_hex(SETS[i][0]);
+            put_hex(SETS[i][1]);
+            put(" plain ");
+            put(MODE_LABELS[mode]);
+            put_object_acl("", 1, &made, object_room);
+            with.present = 0;
+            made = make_entry(0x1, mode, 0, &with);
+            made.trustee.form = 3;
+            put_hex(SETS[i][0]);
+            put_hex(SETS[i][1]);
+            put(" object ");
+            put(MODE_LABELS[mode]);
+            put_object_acl("", 1, &made, object_room);
+        }
+    }
+    with.present = 1;
+    for (i = 0; i < 4; i++) {
+        with.type[i] = 0xA3A2A1A0u + 0x04040404u * i;
+    }
+    for (mode = 1; mode <= 4; mode++) {
+        build_object(5, 0, 4, 1);
+        made = make_entry(0x2, mode, 0, &with);
+        made.trustee.form = 3;
+        put(MODE_LABELS[mode]);
+        put_object_acl(" same.guid", 1, &made, object_room);
+    }
+    with.present = 4;
+    made = make_entry(0x1, 1, 0, &with);
+    made.trustee.form = 3;
+    put_object_acl("present.4", 1, &made, 0);
+    with.present = 7;
+    put_object_acl("present.7", 1, &made, 0);
+    with.present = 0;
+    with.sid = broken_room;
+    put_object_acl("objects.sid.broken", 1, &made, 0);
+    named_objects.name = EVERYONE;
+    named_objects.type_name = TYPE_NAME;
+    named_objects.present = 1;
+    made = make_entry(0x1, 1, 0, &named_objects);
+    made.trustee.form = 4;
+    put_object_acl("name.type", 1, &made, 0);
+    named_objects.present = 0;
+    put_object_acl("name.type.absent", 1, &made, 0);
+    named_objects.present = 2;
+    named_objects.type_name = 0;
+    named_objects.inherited_name = TYPE_NAME;
+    put_object_acl("name.inherited", 1, &made, 0);
+    for (mode = 1; mode <= 4; mode++) {
+        static const SHAPE_ ZERO_OTHER = {"zero.other", 2, 3, {{1, 0, 0, 1}, {0, 0, 0, 1}, {0, 0x10, 0, 1}}};
+        build(&ZERO_OTHER);
+        put("zero.other ");
+        one("", mode, 0, shape_room);
+        if (mode == 1) {
+            call("zero.other count.0", 1, 0, 0, shape_room);
+        }
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("setacl: start\r\n");
@@ -653,6 +752,7 @@ void entry(void) {
     orders();
     objects();
     edges();
+    mixed_objects();
     put("setacl: end\r\n");
     ExitProcess(42);
 }
