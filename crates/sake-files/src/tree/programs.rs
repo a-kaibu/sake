@@ -90,6 +90,17 @@ impl Tree {
         })
     }
 
+    /// `/proc` に見せないプロセス `process` を覚える。
+    pub(crate) fn overlook(&mut self, process: Process) {
+        self.unseen.push(process);
+    }
+
+    /// `id` の中の名前 `text` が、どのプロセスのものでもない番号か。`id` が `/proc` でなければ偽。名前が `/proc` に無いときに呼ぶ。
+    pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
+        let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
+        Ok(numbered && self.lists_processes(id)? && !self.unseen.iter().any(|process| process.name() == text))
+    }
+
     /// `/proc` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`self` の後にプロセスが番号の小さい順に並ぶ。
     pub(crate) fn process_from(&self, id: NodeId, at: i64) -> Answer<Option<ProcessName>> {
         let entries = self.directory(id)?.hashed();

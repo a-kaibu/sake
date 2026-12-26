@@ -128,6 +128,17 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
+    /// 実行の外に居るプロセス `process` を覚える。`/proc` に見せず、その番号を無いとも答えない。
+    ///
+    /// # 契約
+    /// - 後: `/proc/<番号>` は、無いと答えずに止める @test(processes_behave_like_linux)
+    /// - 変える: self.tree
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn overlook(&mut self, process: Process) {
+        self.tree.overlook(process);
+    }
+
     /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
     ///
     /// # 契約

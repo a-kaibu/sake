@@ -1000,6 +1000,25 @@ static void waits(void) {
     number("no information", call5(CALL_WAITID, 0, 0, 0, 4, 0));
 }
 
+// 居ないプロセスの `/proc` の名前への答え。
+static void absent(void) {
+    static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
+    static char answer[256];
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        number("open", call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0));
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+    }
+    // 受け取った子の名前も無くなる。
+    sword child = fork_process();
+    if (child == 0) leave(0);
+    reap(child);
+    static char name[32] = "/proc/";
+    word used = 6, digits = 0;
+    for (sword left = child; left; left /= 10) digits++;
+    for (sword left = child, at = used + digits; left; left /= 10) name[--at] = (char)('0' + left % 10);
+    number("reaped", call4(CALL_OPENAT, (word)-100, (word)name, 0, 0));
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -1049,6 +1068,7 @@ int start(word *stack) {
     else if (same(scene, "priorities")) priorities();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
+    else if (same(scene, "absent")) absent();
     else if (same(scene, "flushes")) flushes();
     else if (same(scene, "owners")) owners();
 #ifndef __aarch64__

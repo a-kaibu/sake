@@ -180,6 +180,8 @@ pub(crate) struct Tree {
     process: Process,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
+    /// `/proc` に見せないが、居ないとも答えないプロセス。
+    unseen: Vec<Process>,
 }
 
 impl Tree {
@@ -190,7 +192,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new(), unseen: Vec::new() }
     }
 
     /// 番号のもの。
@@ -339,6 +341,11 @@ impl Tree {
                 Part::Up => (Last::Up, Some(directory.parent)),
                 Part::Named(name) => {
                     let node = directory.entry(&name);
+                    // (`/proc` の居ないプロセスの番号は、たどると無い)
+                    let looked_up = !is_last || matches!(end, End::Follow | End::Keep);
+                    if node.is_none() && looked_up && self.names_nobody(at, name.bytes())? {
+                        return Err(Refusal::NoEntry.into());
+                    }
                     // (`/proc` の知らない名前と、`/proc` の中の名前そのものへの操作)
                     if node.is_none() || (is_last && end == End::Parent) {
                         self.plain(at)?;
