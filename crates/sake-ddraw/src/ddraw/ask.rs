@@ -70,7 +70,7 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (Va, Va, Co
 
 /// 問い合わせの IID。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u8; 16], End>)]
-pub(super) fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32) -> Result<[u8; 16], End> {
+pub(in crate::ddraw) fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32) -> Result<[u8; 16], End> {
     let bytes = read_in(ctx, api, iid, 16)?;
     let mut wanted = [0u8; 16];
     wanted.copy_from_slice(bytes.get(..16).ok_or(sake::win::state("IID の長さ"))?);
@@ -87,7 +87,7 @@ pub(super) fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, iid: u32
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Reply, End>)]
-fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, result: u32) -> Result<Reply, End> {
+pub(in crate::ddraw) fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, result: u32) -> Result<Reply, End> {
     write_out(ctx, api, out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(result))
 }
