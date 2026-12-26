@@ -22,6 +22,9 @@ pub struct Corner {
     /// 目の座標の奥行き。
     #[save(3)]
     pub eye: f32,
+    /// 霧に残る色の割合 (霧が無ければ 1)。
+    #[save(7, absent = 1.0)]
+    pub fog: f32,
     /// 行列を掛けたテクスチャの座標。
     #[save(6, absent = [0.0, 0.0, 0.0, 1.0])]
     pub coords: [f32; 4],
@@ -34,6 +37,17 @@ pub struct Corner {
 }
 
 impl Corner {
+    /// 切り取りの座標の割る数で割った、テクスチャの横・縦・割る数。
+    ///
+    /// # 契約
+    /// - 後: 逆数を掛けた値 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub const fn woven(&self) -> [f32; 3] {
+        let ([s, t, _, q], [_, _, _, w]) = (self.coords, self.clip);
+        let inverse = 1.0 / w;
+        [s * inverse, t * inverse, q * inverse]
+    }
+
     /// 見える範囲と、切り取る面の内側か。
     ///
     /// # 契約
@@ -52,7 +66,7 @@ impl Corner {
     #[must_use]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
-        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), coords: zip(self.coords, outside.coords, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
+        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: zip(self.coords, outside.coords, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
     }
 }
 
@@ -271,7 +285,7 @@ mod tests {
     use crate::enable::{Cap, Enables};
 
     fn at(x: f32, y: f32) -> Corner {
-        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, coords: [0.0; 4], inner: [0.0; 6], edge: false }
+        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, fog: 1.0, coords: [0.0; 4], inner: [0.0; 6], edge: false }
     }
 
     #[test]

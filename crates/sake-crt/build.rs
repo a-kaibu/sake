@@ -46,7 +46,7 @@ fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Strin
 }
 
 /// msvcrt.def のうち、x86 の例外の枠と飛び越し、x86 の呼び方の計算の名前。x64 の msvcrt.dll は持たない。
-const X86_ONLY: [&str; 6] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter"];
+const X86_ONLY: [&str; 5] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3"];
 
 /// .def の一行 `line` が、x64 の msvcrt.dll に置かない名前か。
 fn x86_only(line: &str) -> bool {

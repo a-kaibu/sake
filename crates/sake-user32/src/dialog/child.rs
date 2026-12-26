@@ -13,9 +13,10 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 
 use crate::cases::User32Case;
-use crate::child::{WM_PARENTNOTIFY, notify};
+use crate::child::{WM_PARENTNOTIFY, notify, show_steps};
+use crate::family;
 use crate::control::SystemClass;
-use crate::seq::{self, Done, Effect, Send, Step};
+use crate::seq::{self, Done, Effect, Step};
 use crate::then::UserThen;
 use crate::{Family, Hwnd, Rect, Role, User};
 
@@ -29,15 +30,13 @@ const CHILD_STYLE: u32 = 0x4000_0440;
 const DS_3DLOOK: u32 = 0x0004;
 /// WS_EX_CONTROLPARENT。
 const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
-/// WM_SHOWWINDOW。
-const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_CREATE (WM_PARENTNOTIFY の下の語)。
 const WM_CREATE: u32 = 0x0001;
 
 /// 子のテンプレート `template` を作れる親か確かめる。
 ///
 /// # 契約
-/// - 拒む: モーダル、測った様式の他のテンプレート、無い・他のスレッドの・見える・子の親なら `DialogChild`
+/// - 拒む: モーダル、測った様式の他のテンプレート、無い・他のスレッドの・子の親、見える WS_CLIPCHILDREN の親なら `DialogChild`
 /// - 後: `parent` のウィンドウ @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 /// - 変える: なし
 ///
@@ -48,7 +47,8 @@ pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, 
         return Err(refused());
     }
     let window = ctx.dll().window(parent.0).ok_or_else(refused)?;
-    if window.thread != ctx.at().thread || window.visible() || matches!(window.family, Family::Child { .. }) {
+    let clips = window.visible() && window.style & crate::frame::WS_CLIPCHILDREN != 0;
+    if window.thread != ctx.at().thread || clips || matches!(window.family, Family::Child { .. }) {
         return Err(refused());
     }
     Ok(parent)
@@ -100,17 +100,32 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
 /// WM_INITDIALOG の後で、見えるテンプレートなら見せてダイアログを返す。
 ///
 /// # 契約
-/// - 後: `visible` なら WM_SHOWWINDOW (1) を送って WS_VISIBLE を立て、ダイアログの番号を返す @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+/// - 後: `visible` なら [`reveal`] の段で見せて、ダイアログの番号を返す @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る列を始めて止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
-    let steps = if visible {
-        vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))]
-    } else {
-        Vec::new()
-    };
+    let steps = if visible { reveal(ctx.dll(), hwnd)? } else { Vec::new() };
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
+}
+
+/// 見えるテンプレートの子のダイアログ `hwnd` を見せる段。
+///
+/// # 契約
+/// - 拒む: [`show_steps`] の拒むもの。子でなければ内部の不変条件の違反
+/// - 後: ゲストの子を見せるのと同じ段。画面に見える親の中なら続けて UpdateWindow と同じく、親の更新の領域から子の下を除き、ダイアログと子孫へ WM_PAINT を送る @test(sake::guests dlgtemplatechild::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn reveal(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
+        return Err(state("子のダイアログの親が無い"));
+    };
+    let mut steps = show_steps(user, hwnd, parent, "CreateDialogParamA")?;
+    if family::shown(user, parent) {
+        steps.push(Step::Effect(Effect::ReleaseUnder(hwnd)));
+        steps.extend(core::iter::once(hwnd).chain(family::descendants(user, hwnd)).map(Step::Paint));
+    }
+    Ok(steps)
 }

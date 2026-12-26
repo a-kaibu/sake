@@ -81,6 +81,8 @@ pub enum Told {
     Load,
     /// CPU の時間と数え上げ (`/proc/stat`)。同じく先頭から読むときに作る。
     Statistics,
+    /// AF_UNIX のソケットの並び (`/proc/<番号>/net/unix`)。先頭から読むときに作る。
+    LocalSockets,
     /// 動いている間は変わらないもの。
     Fixed(Fixed),
 }
@@ -88,6 +90,12 @@ pub enum Told {
 /// `/proc` の、内容の変わらないファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fixed {
+    /// TCP のソケットの並び (`/proc/<番号>/net/tcp`)。
+    Tcp,
+    /// UDP のソケットの並び (`/proc/<番号>/net/udp`)。
+    Udp,
+    /// 生の IP のソケットの並び (`/proc/<番号>/net/raw`)。
+    Raw,
     /// 読み込んだモジュールの並び (`/proc/modules`)。
     Modules,
     /// カーネルの版 (`/proc/version`)。

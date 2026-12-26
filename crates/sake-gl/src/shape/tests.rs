@@ -51,7 +51,7 @@ impl Scene {
             self.context.apply(&mut Shared::default(), &Command::Vertex([*x, *y, *z, 1.0])).unwrap();
         }
         let (primitive, vertices) = self.context.end().unwrap();
-        self.context.draw(&mut self.frame, primitive, &vertices);
+        self.context.draw(&Shared::default(), &mut self.frame, primitive, &vertices);
         self.picture()
     }
 
@@ -241,7 +241,7 @@ fn polygons_know_their_face() {
             scene.context.apply(&mut Shared::default(), &Command::Vertex(place)).unwrap();
         }
         let (primitive, vertices) = scene.context.end().unwrap();
-        scene.context.draw(&mut scene.frame, primitive, &vertices);
+        scene.context.draw(&Shared::default(), &mut scene.frame, primitive, &vertices);
         scene.lit() > 0
     };
     assert_ne!(behind(Face::Front), behind(Face::Back));
@@ -260,7 +260,7 @@ fn outlines_follow_the_edge_flags() {
             scene.context.apply(&mut Shared::default(), &Command::Vertex([x, y, 0.0, 1.0])).unwrap();
         }
         let (primitive, vertices) = scene.context.end().unwrap();
-        scene.context.draw(&mut scene.frame, primitive, &vertices);
+        scene.context.draw(&Shared::default(), &mut scene.frame, primitive, &vertices);
         scene.lit()
     };
     assert_eq!([draw(PolygonMode::Point, [1; 4], &[], &[]), draw(PolygonMode::Point, [1, 0, 1, 0], &[], &[])], [4, 2]);
@@ -326,7 +326,7 @@ fn rectangles_have_a_way_through_never() {
     scene.context.groups.depth.compare = Compare::Never;
     scene.context.apply(&mut Shared::default(), &Command::Color(RED)).unwrap();
     let mut count = |from, to| {
-        scene.context.rectangle(&mut scene.frame, from, to);
+        scene.context.rectangle(&mut Shared::default(), &mut scene.frame, from, to);
         scene.lit()
     };
     assert_eq!([count([4.0, 4.0], [9.0, 9.0]), count([1.0, 1.0], [2.0, 2.0]), count([4.0, 4.0], [9.0, 9.0])], [0, 0, 16]);

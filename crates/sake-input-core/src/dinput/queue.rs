@@ -190,6 +190,17 @@ impl Buffer {
     }
 }
 
+/// 装置に届いた出来事の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrival {
+    /// 通し番号も使わず、知らせもしない。
+    Ignored,
+    /// 装置の状態を変えない (通し番号は使う)。
+    Unchanged,
+    /// 装置の状態を変える (SetEventNotification のイベントを立てる)。
+    Changed,
+}
+
 /// 取得している装置が受ける出来事の行き先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Feed {
@@ -247,33 +258,35 @@ impl Feed {
     /// キーを押したか離した。
     ///
     /// # 契約
-    /// - 後: 押したと知らせていないキーを押すか、知らせたキーを離したときだけ出来事を入れる @test(keys_report_only_changes) @test(sake::guests dinputdata::the_default_host_matches_windows)
+    /// - 後: 押したと知らせていないキーを押すか、知らせたキーを離したときだけ出来事を入れて [`Arrival::Changed`]、他は [`Arrival::Unchanged`] @test(keys_report_only_changes) @test(sake::guests dinputdata::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: キーはどの値でも (ビットを引くだけ)
-    pub fn key(&mut self, key: u8, down: bool, stamp: Stamp) {
-        let Some(word) = self.held.get_mut(usize::from(key / 64)) else { return };
+    pub fn key(&mut self, key: u8, down: bool, stamp: Stamp) -> Arrival {
+        let Some(word) = self.held.get_mut(usize::from(key / 64)) else { return Arrival::Ignored };
         let bit = 1_u64 << (key % 64);
         if (*word & bit != 0) == down {
-            return;
+            return Arrival::Unchanged;
         }
         *word ^= bit;
         self.push(Source::Key(key), pressed(down), stamp);
+        Arrival::Changed
     }
 
     /// ボタンが変わった。
-    pub fn button(&mut self, button: u8, down: bool, stamp: Stamp) {
+    pub fn button(&mut self, button: u8, down: bool, stamp: Stamp) -> Arrival {
         self.push(Source::Button(button), pressed(down), stamp);
+        Arrival::Changed
     }
 
     /// 軸が動いた (0 の軸は出来事を入れない)。
     ///
     /// # 契約
-    /// - 後: 合計に足し、0 でない軸ごとに、相対なら動き、絶対なら合計を入れる。同じ通し番号 @test(a_move_shares_one_stamp) @test(sake::guests dinputdata::the_default_host_matches_windows)
+    /// - 後: 合計に足し、0 でない軸ごとに、相対なら動き、絶対なら合計を入れる。同じ通し番号。0 でない軸があれば [`Arrival::Changed`] @test(a_move_shares_one_stamp) @test(sake::guests dinputdata::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 動きはどの値でも (32 ビットで回る)
-    pub fn moved(&mut self, by: [i32; 3], stamp: Stamp) {
+    pub fn moved(&mut self, by: [i32; 3], stamp: Stamp) -> Arrival {
         let [x, y, wheel] = by;
         let [total_x, total_y, total_wheel] = self.total;
         self.total = [total_x.wrapping_add(x), total_y.wrapping_add(y), total_wheel.wrapping_add(wheel)];
@@ -281,6 +294,7 @@ impl Feed {
         self.axis(Axis::X, x, total_x, stamp);
         self.axis(Axis::Y, y, total_y, stamp);
         self.axis(Axis::Wheel, wheel, total_wheel, stamp);
+        if x == 0 && y == 0 && wheel == 0 { Arrival::Unchanged } else { Arrival::Changed }
     }
 
     /// 軸 `axis` が `delta` 動いて合計が `total` になった (0 の動きは出来事を入れない)。
@@ -294,18 +308,16 @@ impl Feed {
     /// SendInput の絶対の位置 `at` (0 から 65535) が届いた (DirectInput 8 の装置)。取得してから初めての位置は動きにしない。
     ///
     /// # 契約
-    /// - 後: 前の位置からの差を [`Feed::moved`] と同じに入れ、[`Feed::placed`] に足して真。初めての位置は偽 (通し番号を使わない) @test(absolute_positions_give_differences) @test(sake::guests dinputdata::the_default_host_matches_windows)
+    /// - 後: 前の位置からの差を [`Feed::moved`] と同じに入れ、[`Feed::placed`] に足す。初めての位置は [`Arrival::Ignored`] @test(absolute_positions_give_differences) @test(sake::guests dinputdata::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    pub fn place(&mut self, at: [i32; 2], stamp: Stamp) -> bool {
-        if let Some(last) = self.last {
-            let ([at_x, at_y], [last_x, last_y], [placed_x, placed_y]) = (at, last, self.placed);
-            let [x, y] = [at_x.wrapping_sub(last_x), at_y.wrapping_sub(last_y)];
-            self.placed = [placed_x.wrapping_add(x), placed_y.wrapping_add(y)];
-            self.moved([x, y, 0], stamp);
-        }
-        self.last.replace(at).is_some()
+    pub fn place(&mut self, at: [i32; 2], stamp: Stamp) -> Arrival {
+        let Some(last) = self.last.replace(at) else { return Arrival::Ignored };
+        let ([at_x, at_y], [last_x, last_y], [placed_x, placed_y]) = (at, last, self.placed);
+        let [x, y] = [at_x.wrapping_sub(last_x), at_y.wrapping_sub(last_y)];
+        self.placed = [placed_x.wrapping_add(x), placed_y.wrapping_add(y)];
+        self.moved([x, y, 0], stamp)
     }
 }
 

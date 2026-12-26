@@ -91,14 +91,14 @@ impl Family {
         }
     }
 
-    /// 旗 `flags` で `bytes` バイトを確保するときに取るもの。
+    /// `asked` を確保するときに取るもの。
     ///
     /// # 契約
     /// - 後: MOVEABLE が無ければ固定のブロック (Global は 0 バイトなら 1、Local はそのまま)、あれば印の付いた動かせるブロック @test(allocation_reads_each_flag) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: MODIFY か組の扱わない旗は `OtherFlags`、固定のブロックの捨てられる印か DDE の共有の印は `FixedDiscardableOrShared`
     ///
     /// 篩型で絞らない: 旗と大きさはゲストの値で、u32 の全ての値をとる
-    pub fn alloc(self, flags: u32, bytes: u32) -> Result<Alloc, AllocRefused> {
+    pub fn alloc(self, Asked { flags, bytes }: Asked) -> Result<Alloc, AllocRefused> {
         if flags & !(self.known() & !MODIFY) != 0 {
             return Err(AllocRefused::OtherFlags);
         }
@@ -127,15 +127,15 @@ impl Family {
         flags & !self.known() == 0
     }
 
-    /// 手の指すもの `block` を旗 `flags` で `bytes` バイトに伸縮するときにすること。
+    /// 手の指すもの `block` を `asked` に伸縮するときにすること。
     ///
     /// # 契約
-    /// - 前: `flags` は [`Family::accepts_resize`] が真 @caller
+    /// - 前: 旗は [`Family::accepts_resize`] が真 @caller
     /// - 後: MODIFY は固定のブロックなら何もせず、動かせるブロックなら捨てられる印を変える。固定のブロックは伸縮する。動かせるブロックは、0 バイトなら鍵があれば何もせずに失敗し、無ければ中身を捨て、他は中身を伸縮する (鍵があれば MOVEABLE のときだけ動かしてよい) @test(reallocation_follows_the_block_and_the_flags) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: 固定のブロックを MODIFY で動かせるブロックにする、固定のブロックを 0 バイトにする、MOVEABLE の無い 0 バイトへの伸縮
     ///
     /// 篩型で絞らない: 旗と大きさはゲストの値で、u32 の全ての値をとる
-    pub const fn resize(self, block: Block, flags: u32, bytes: u32) -> Result<Resize, ResizeRefused> {
+    pub const fn resize(self, block: Block, Asked { flags, bytes }: Asked) -> Result<Resize, ResizeRefused> {
         let zeroed = flags & ZEROINIT != 0;
         let may_move = flags & MOVEABLE != 0;
         let modify = flags & MODIFY != 0;
@@ -151,6 +151,15 @@ impl Family {
             Block::Moveable(block) => Ok(Resize::Data { block, zeroed, may_move: may_move || block.locks == 0 }),
         }
     }
+}
+
+/// 確保と伸縮で頼まれたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 旗 (GMEM_*・LMEM_*)。
+    pub flags: u32,
+    /// 大きさ (バイト)。
+    pub bytes: u32,
 }
 
 /// 手が指すもの。

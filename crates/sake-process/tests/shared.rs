@@ -65,13 +65,13 @@ mod shared {
                         let end = start.checked_add(count).unwrap();
                         let fits = end <= PLACES && from.checked_add(count).unwrap() <= PAGES && places[start..end.min(PLACES)].iter().all(Option::is_none);
                         if let (Some(shared), true) = (&held[which], fits) {
-                            space.place_shared(at(start), at(end), prot, shared, bytes(from)).unwrap().unwrap();
+                            space.place_shared(&(at(start)..at(end)), prot, shared, bytes(from)).unwrap().unwrap();
                             places[start..end].iter_mut().zip(from..).for_each(|(place, page)| *place = Some((which, page, prot)));
                         }
                     }
                     Step::Unmap(start, count) => {
                         let end = start.checked_add(count).unwrap().min(PLACES);
-                        space.unmap(at(start), at(end)).unwrap().unwrap();
+                        space.unmap(&(at(start)..at(end))).unwrap().unwrap();
                         places[start..end].fill(None);
                     }
                     Step::Store(place, value) => {
@@ -137,7 +137,7 @@ mod shared {
         let (mut spaces, maker) = alone();
         let other = spaces.create(AddrWidth::Bits64).unwrap();
         let shared = spaces.of(maker).share(PAGE_BYTES).unwrap().unwrap();
-        assert!(matches!(spaces.of(other).place_shared(BASE, at(1), Prot::READ, &shared, 0), Err(Abort::Broken(Broken::Kernel(_)))));
+        assert!(matches!(spaces.of(other).place_shared(&(BASE..at(1)), Prot::READ, &shared, 0), Err(Abort::Broken(Broken::Kernel(_)))));
         assert!(!spaces.of(other).read(BASE, &mut [0]).unwrap());
         spaces.of(maker).release(shared).unwrap();
         assert_eq!(spaces.of(maker).finish(), Ok(()));

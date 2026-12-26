@@ -36,6 +36,7 @@ pub mod futex;
 pub mod groups;
 pub mod inode;
 pub mod jobcontrol;
+pub mod net;
 pub mod priority;
 pub mod schedule;
 pub mod signal;

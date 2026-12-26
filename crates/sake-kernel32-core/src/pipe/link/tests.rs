@@ -1,6 +1,6 @@
 //! パイプの中身の試験: 任意の呼び出しの並びで、バイトのパイプは流れの模型と同じ答えを返し、メッセージのパイプは区切りを保つ。
 
-use super::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use super::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 use crate::status::Status;
 use proptest::prelude::*;
 
@@ -106,7 +106,7 @@ fn answers(link: &mut Link) -> Vec<(u64, Done)> {
 
 /// つながったパイプ。
 fn joined(message: bool, room: usize, mode: Mode) -> Link {
-    let mut link = Link::new(message, [room; 2], mode, true);
+    let mut link = Link::new(Built { message, rooms: [room; 2], mode, serial: true });
     link.join(true);
     link
 }
@@ -217,6 +217,23 @@ proptest! {
             prop_assert!(sent.starts_with(&got));
             prop_assert!(partial.is_empty() || sent.get(got.len()).is_some_and(|next| next.starts_with(&partial)));
         }
+    }
+}
+
+/// 外から書く標準入力は、書かれるまで読みを待たせ、閉じた後は残りを読むと終わる。
+#[test]
+fn a_fed_input_waits_until_it_is_closed() {
+    let mut link = Link::opened();
+    link.submit(Side::Server, Ticket(0), Work::Read(8));
+    assert_eq!(link.settle(), vec![]);
+    link.feed(b"abc");
+    assert_eq!(link.settle(), vec![(Ticket(0), Done::Read(b"abc".to_vec(), false))]);
+    link.feed(b"defg");
+    assert_eq!(link.unread(), 4);
+    assert!(!link.close(Side::Client));
+    for (ticket, done) in [(1, Done::Read(b"defg".to_vec(), false)), (2, Done::Refused(Status::PipeBroken))] {
+        link.submit(Side::Server, Ticket(ticket), Work::Read(8));
+        assert_eq!(link.settle(), vec![(Ticket(ticket), done)]);
     }
 }
 

@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11slots.golden): 口の見せる範囲は、範囲を渡さなければ 4096 個の全体。範囲は 16 の倍数で 4096 個までで、一つでも
 //! 外れる組があれば呼び出しの全体を無視する。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index};
 use super::bind::{attach, pointers, spread, within};
@@ -97,7 +98,7 @@ fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
     let known = &ctx.dll().pipeline(context)?.ranges;
     let mut lists = [Vec::new(), Vec::new()];
     for (slot, _) in (start.0..BUFFERS).zip(0..count.0) {
-        let range = known.get(&(stage, slot)).copied().unwrap_or([0, WHOLE]);
+        let range = known.get(&(stage, slot)).copied().absent(Absent::Unset, [0, WHOLE]);
         for (list, word) in lists.iter_mut().zip(range) {
             list.extend(word.to_le_bytes());
         }

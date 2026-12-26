@@ -10,6 +10,7 @@
 mod join;
 mod root;
 pub use self::join::{Part, append, appended, bare_root, below, canonicalize, combine, joined, part_end, part_of, step_back};
+use sake_num::{Absent, OrAbsent};
 use self::root::{VOLUME_END, after_root, drive_at, plain_unc, prefixed_disk, prefixed_unc, prefixed_volume, question, root_drive_at, root_only, starts};
 
 /// `\`。
@@ -160,7 +161,7 @@ impl Buffer {
 ///
 /// 篩型で絞らない: 位置はどの値でも (外は 0)
 fn at(s: &[u16], i: usize) -> u16 {
-    s.get(i).copied().unwrap_or(NUL)
+    s.get(i).copied().absent(Absent::PastEnd, NUL)
 }
 
 /// 位置 `t` で切る: `t` を 0 にし、前の字が `\` でその前までが根だけでなければ、それも 0 にする
@@ -177,7 +178,7 @@ fn cut_trimmed(form: Form, s: &[u16], buffer: &mut Buffer, t: usize) {
     buffer.set(t, NUL);
     if let Some(before) = head_before(form.walk(), s, t)
         && at(s, before) == BACKSLASH
-        && !root_only(form, s.get(..t).unwrap_or(s))
+        && !root_only(form, s.get(..t).absent(Absent::PastEnd, s))
     {
         buffer.set(before, NUL);
     }
@@ -402,7 +403,7 @@ pub fn find_extension(form: Form, s: &[u16]) -> usize {
         }
         i = step(form.walk(), s, i);
     }
-    dot.unwrap_or(s.len())
+    dot.absent(Absent::NotFound, s.len())
 }
 
 /// 最後の字の頭 (空なら 0)。
@@ -412,7 +413,7 @@ pub fn find_extension(form: Form, s: &[u16]) -> usize {
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (歩くだけ)
 fn last_head(form: Form, s: &[u16]) -> usize {
-    head_before(form.walk(), s, s.len()).unwrap_or(0)
+    head_before(form.walk(), s, s.len()).absent(Absent::Empty, 0)
 }
 
 /// PathIsRoot。
@@ -476,7 +477,7 @@ pub fn add_backslash(form: Form, s: &[u16], buffer: &mut Buffer) -> Option<usize
 pub fn strip_path(form: Form, s: &[u16], buffer: &mut Buffer) {
     let name = find_file_name(form, s);
     if name != 0 {
-        let mut moved = s.get(name..).unwrap_or_default().to_vec();
+        let mut moved = s.get(name..).absent_default(Absent::PastEnd).to_vec();
         moved.push(NUL);
         buffer.put(0, &moved);
     }
@@ -603,7 +604,7 @@ pub fn unquote_spaces(s: &[u16], buffer: &mut Buffer) -> bool {
     if at(s, 0) != QUOTE || at(s, last) != QUOTE {
         return false;
     }
-    let mut inner = s.get(1..last).unwrap_or_default().to_vec();
+    let mut inner = s.get(1..last).absent_default(Absent::PastEnd).to_vec();
     inner.push(NUL);
     buffer.put(0, &inner);
     buffer.set(last, NUL);
@@ -623,7 +624,7 @@ pub fn remove_blanks(s: &[u16], buffer: &mut Buffer) {
         return;
     }
     let lead = spaces_from(s, 0);
-    let rest = s.get(lead..).unwrap_or_default();
+    let rest = s.get(lead..).absent_default(Absent::PastEnd);
     let mut moved = rest.to_vec();
     moved.push(NUL);
     buffer.put(0, &moved);

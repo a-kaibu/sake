@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -348,7 +349,7 @@ pub(super) const fn load_caption(user: &mut User) -> bool {
 #[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn get_icon(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let kind = Kind::of(wparam).ok_or(unsupported(api, User32Case::OtherGetIcon))?;
-    Ok(Reply::Return(ctx.dll().window(handle.0).map_or(0, |window| window.icons.get(kind))))
+    Ok(Reply::Return(ctx.dll().window(handle.0).map(|window| window.icons.get(kind)).absent(Absent::NotFound, 0)))
 }
 
 /// WM_SETICON の既定の処理。小さいアイコンを作るときの最後のエラーは、元のアイコンの種類で決まる

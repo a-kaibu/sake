@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Negative, Reasoned, TimerFlags, cycle_period, due_nanos};
+use super::{Head, Negative, Reasoned, TimerFlags, cycle_period, due_nanos};
 
 /// 小さい値と、符号や桁の端の値。
 fn times() -> impl Strategy<Value = i64> {
@@ -36,7 +36,7 @@ proptest! {
 
     #[test]
     fn only_three_reason_shapes_exist(version in prop_oneof![0u32..2, any::<u32>()], flags in prop_oneof![0u32..4, Just(0x8000_0000u32), any::<u32>()]) {
-        let got = Reasoned::of(version, flags);
+        let got = Reasoned::of(Head { version, flags });
         prop_assert_eq!(got.is_some(), version == 0 && [1, 2, 0x8000_0000].contains(&flags));
         prop_assert_eq!(got == Some(Reasoned::Simple), version == 0 && flags == 1);
         prop_assert_eq!(got == Some(Reasoned::Detailed), version == 0 && flags == 2);

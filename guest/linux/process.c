@@ -1418,10 +1418,11 @@ static void descriptors_listed(void) {
     call3(CALL_CLOSE, (word)fd, 0, 0);
 }
 
+
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -1522,6 +1523,159 @@ static void unconnected(const char *name, sword type) {
     number("copy polled", polled(copy));
     call3(CALL_CLOSE, (word)copy, 0, 0);
     number("closed", polled(copy));
+}
+
+// ファイルの始めの一行。
+static void headed(const char *path) {
+    static char buffer[256];
+    sword fd = open_path(path, 0);
+    number("opened", fd >= 0);
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    word end = 0;
+    while ((sword)end < got && buffer[end] != '\n') end++;
+    put(buffer, end);
+    text("\n");
+    number("from the end", call3(CALL_LSEEK, (word)fd, 0, 2));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+// `/proc/net/unix` の見出しと、`fd` のソケットの行の番地より後ろ (番号は実行の仕方で変わる)。
+static void listed_socket(sword fd) {
+    static char path[64], to[64], table[65536];
+    descriptor_path(path, fd);
+    sword length = call4(CALL_READLINKAT, (word)-100, (word)path, (word)to, sizeof to);
+    sword file = open_path("/proc/net/unix", 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)file, (word)(table + used), sizeof table - used)) > 0) used += (word)got;
+    call3(CALL_CLOSE, (word)file, 0, 0);
+    int found = 0;
+    for (word start = 0, line = 0; start < used; line++) {
+        word end = start;
+        while (end < used && table[end] != '\n') end++;
+        // (`socket:[番号]` の番号が、行の終わりと同じ)
+        sword digits = length - 9;
+        int same_number = line > 0 && end - start > (word)digits && table[end - digits - 1] == ' ';
+        for (sword i = 0; same_number && i < digits; i++) same_number = table[end - digits + i] == to[8 + i];
+        word from = start;
+        while (from < end && table[from] != ':') from++;
+        word upto = end - (word)digits;
+        while (upto > from && table[upto - 1] == ' ') upto--;
+        if (line == 0) put(table, end);
+        if (same_number) put(table + from, upto - from), found++;
+        if (line == 0 || same_number) text("\n");
+        start = end + 1;
+    }
+    number("found", found);
+}
+
+static void networks(void) {
+    static char to[64];
+    sword got = call4(CALL_READLINKAT, (word)-100, (word) "/proc/net", (word)to, sizeof to);
+    put(to, got < 0 ? 0 : (word)got);
+    text("\n");
+    described("/proc/net", 0x100);
+    described("/proc/self/net/tcp", 0);
+    described("/proc/self/net/unix", 0);
+    headed("/proc/net/tcp");
+    headed("/proc/net/udp");
+    headed("/proc/net/raw");
+    for (word type = 1; type <= 5; type++) {
+        if (type == 3 || type == 4) continue;
+        sword fd = call3(CALL_SOCKET, 1, type, 0);
+        listed_socket(fd);
+        sword child = fork_process();
+        if (child == 0) {
+            listed_socket(fd);
+            leave(0);
+        }
+        reap(child);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+}
+
+// 組の片方の、読めるものと旗と量。
+static void looked(const char *name, sword fd) {
+    number(name, polled(fd));
+    int waiting = -1;
+    call3(SYS_ioctl, (word)fd, 0x541b, (word)&waiting);
+    number("waiting", waiting);
+}
+
+// つながった流れのソケットの組。
+static void pairs(void) {
+    static char buffer[80000], source[80000];
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    for (word i = 0; i < sizeof source; i++) source[i] = (char)('a' + i % 26);
+    int ends[2] = {-1, -1};
+    number("unknown flag", call4(CALL_SOCKETPAIR, 1, 1 | 0x10, 0, (word)ends));
+    number("unwritable", call4(CALL_SOCKETPAIR, 1, 1, 0, 16));
+    number("unknown protocol", call4(CALL_SOCKETPAIR, 1, 1, 2, (word)ends));
+    number("numbers", ends[0] * 100 + ends[1]);
+    number("made", call4(CALL_SOCKETPAIR, 1, 1 | 02000000, 0, (word)ends));
+    number("numbers", ends[0] * 100 + ends[1]);
+    number("descriptor flags", call3(CALL_FCNTL, (word)ends[1], 1, 0));
+    linked("link", ends[0]);
+    listed_socket(ends[0]);
+    looked("empty", ends[0]);
+    number("sent", call3(SYS_write, (word)ends[0], (word) "one", 3));
+    number("sent", call3(SYS_write, (word)ends[0], (word) "two!", 4));
+    number("sent", call3(SYS_write, (word)ends[1], (word) "back", 4));
+    looked("filled", ends[1]);
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer, 2));
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer + 2, 100));
+    put(buffer, 7);
+    text("\n");
+    number("seek", call3(CALL_LSEEK, (word)ends[1], 0, 1));
+    number("nonblocking", call3(CALL_FCNTL, (word)ends[1], 4, 04000));
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer, 1));
+    number("read nothing", call3(CALL_READ, (word)ends[1], (word)buffer, 0));
+    // 子は写しを持ち、片方を閉じれば、読む側は終わりを知る。
+    number("nonblocking off", call3(CALL_FCNTL, (word)ends[1], 4, 2));
+    sword child = fork_process();
+    if (child == 0) {
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+        pause_for(50);
+        call3(SYS_write, (word)ends[0], (word) "hello", 5);
+        leave(0);
+    }
+    number("waited", call3(CALL_READ, (word)ends[1], (word)buffer, sizeof buffer));
+    reap(child);
+    // 大きな内容は塊に分かれ、読めない番地に当たった塊は読まれない。
+    number("large", call3(SYS_write, (word)ends[0], (word)source, 40000));
+    number("large unsent", call3(CALL_READ, (word)ends[1], 16, 100));
+    number("large read", call3(CALL_READ, (word)ends[1], (word)buffer, sizeof buffer));
+    number("from nowhere", call3(SYS_write, (word)ends[0], 16, 100));
+    // 読み残して閉じる。
+    number("sent", call3(SYS_write, (word)ends[0], (word) "unread", 6));
+    number("sent", call3(SYS_write, (word)ends[1], (word) "kept", 4));
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    listed_socket(ends[0]);
+    looked("closed", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    looked("drained", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    looked("after reset", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    child = fork_process();
+    if (child == 0) {
+        call3(SYS_write, (word)ends[0], (word) "x", 1);
+        leave(1);
+    }
+    reap(child);
+    child = fork_process();
+    if (child == 0) {
+        call3(SYS_write, (word)ends[0], 16, 0);
+        leave(1);
+    }
+    reap(child);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+#ifndef __aarch64__
+    static word arguments[4] = {1, 1, 0, 0};
+    arguments[3] = (word)ends;
+    number("through socketcall", call3(CALL_SOCKETS, 8, (word)arguments, 0));
+    number("numbers", ends[0] * 100 + ends[1]);
+#endif
 }
 
 static void sockets(void) {
@@ -2037,6 +2191,8 @@ int start(word *stack) {
     else if (same(scene, "devlinks")) device_links();
     else if (same(scene, "reports_on")) reports_on_processes();
     else if (same(scene, "sockets")) sockets();
+    else if (same(scene, "pairs")) pairs();
+    else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

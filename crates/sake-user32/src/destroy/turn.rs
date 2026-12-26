@@ -3,6 +3,7 @@
 //! ゲストのメモリ・他の DLL・ホストは知らない。返した [`Turn`] を実行するのは [`super`] だけなので、試験はゲストの手続きの代わりをして、
 //! 送るメッセージの間に好きなことができる ([`tests`])。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gdi32::windowed::WindowSurfaces;
 use kome::ThreadId;
 
@@ -355,7 +356,7 @@ fn free(user: &mut User, it: Box<Destruction>, at: Hwnd, mut path: Vec<Hwnd>) ->
             window.children.first().copied()
         });
     }
-    let leaf = path.last().copied().unwrap_or(at);
+    let leaf = path.last().copied().absent(Absent::Empty, at);
     nc_destroy(user, it, leaf, path)
 }
 

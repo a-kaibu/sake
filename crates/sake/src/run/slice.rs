@@ -49,3 +49,12 @@ pub enum Requests {
     /// 終端の時刻の分からない要求がある。終端すれば実行を進め直せる。
     Unannounced,
 }
+
+/// 後から書く標準入力 ([`crate::run::Stdin::Fed`]) への操作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Feed<'a> {
+    /// 書く。
+    Bytes(&'a [u8]),
+    /// 書く側を閉じる (ゲストは残りを読むと終わりになる)。
+    Close,
+}

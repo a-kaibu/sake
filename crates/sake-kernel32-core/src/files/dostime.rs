@@ -4,7 +4,7 @@
 //! (どちらも渡された値をそのまま暦にする)。FILETIME から DOS へは次の 2 秒の境目へ切り上げてから変える
 //! (guest/dostime.golden の to.odd・to.fraction・to.before)。
 
-use sake_variant::calendar::{DAY_SECONDS, civil, month_length};
+use sake_variant::calendar::{DAY_SECONDS, Month, civil, month_length};
 
 /// FILETIME の 1 秒。
 pub const SECOND: u64 = 10_000_000;
@@ -38,6 +38,37 @@ pub fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     Some((u16::try_from(date).ok()?, u16::try_from(time).ok()?))
 }
 
+/// DOS の日付と時刻の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DosTime {
+    /// 年・月・日の語。
+    pub date: u32,
+    /// 時・分・秒の語。
+    pub time: u32,
+}
+
+/// 暦の日付。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Date {
+    /// 年。
+    pub year: u64,
+    /// 月 (1 から)。
+    pub month: u64,
+    /// 日 (1 から)。
+    pub day: u64,
+}
+
+/// 一日の中の時刻。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clock {
+    /// 時。
+    pub hour: u64,
+    /// 分。
+    pub minute: u64,
+    /// 秒。
+    pub second: u64,
+}
+
 /// DOS の日付と時刻の FILETIME。
 ///
 /// # 契約
@@ -46,14 +77,14 @@ pub fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[must_use]
-pub fn from_dos(date: u32, time: u32) -> Option<u64> {
+pub fn from_dos(DosTime { date, time }: DosTime) -> Option<u64> {
     let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
     let (month, day) = (u64::from((date >> 5) & 0xF), u64::from(date & 0x1F));
     let (hour, minute, second) = (u64::from(time >> 11), u64::from((time >> 5) & 0x3F), u64::from(time & 0x1F).saturating_mul(2));
-    if day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 {
+    if day == 0 || day > month_length(Month { year, month }) || hour >= 24 || minute >= 60 || second >= 60 {
         return None;
     }
-    Some(ticks_at((year, month, day), (hour, minute, second)))
+    Some(ticks_at(Date { year, month, day }, Clock { hour, minute, second }))
 }
 
 /// 正しい暦の日付と時刻の、1601 年からの 100 ナノ秒。
@@ -64,8 +95,8 @@ pub fn from_dos(date: u32, time: u32) -> Option<u64> {
 ///
 /// 篩型で絞らない: 欄は暦の値で、正しさは呼び出し元が確かめる
 #[must_use]
-pub fn ticks_at((year, month, day): (u64, u64, u64), (hour, minute, second): (u64, u64, u64)) -> u64 {
-    let days = days_before(year, month).saturating_add(day.saturating_sub(1));
+pub fn ticks_at(Date { year, month, day }: Date, Clock { hour, minute, second }: Clock) -> u64 {
+    let days = days_before(Month { year, month }).saturating_add(day.saturating_sub(1));
     let seconds = days.saturating_mul(DAY_SECONDS).saturating_add(hour.saturating_mul(3600)).saturating_add(minute.saturating_mul(60)).saturating_add(second);
     seconds.saturating_mul(SECOND)
 }
@@ -87,9 +118,9 @@ pub fn from_fields(fields: &[u64]) -> Option<u64> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeFields {
     /// 年・月・日。
-    pub date: (u64, u64, u64),
+    pub date: Date,
     /// 時・分・秒。
-    pub time: (u64, u64, u64),
+    pub time: Clock,
     /// ミリ秒。
     pub milliseconds: u64,
 }
@@ -104,26 +135,26 @@ pub struct TimeFields {
 #[must_use]
 pub fn time_fields(fields: &[u64]) -> Option<TimeFields> {
     let &[year, month, _weekday, day, hour, minute, second, milliseconds] = fields else { return None };
-    if !SYSTEM_YEARS.contains(&year) || day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 || milliseconds >= 1000 {
+    if !SYSTEM_YEARS.contains(&year) || day == 0 || day > month_length(Month { year, month }) || hour >= 24 || minute >= 60 || second >= 60 || milliseconds >= 1000 {
         return None;
     }
-    Some(TimeFields { date: (year, month, day), time: (hour, minute, second), milliseconds })
+    Some(TimeFields { date: Date { year, month, day }, time: Clock { hour, minute, second }, milliseconds })
 }
 
-/// 1601 年 1 月 1 日から、年 `year` の月 `month` の 1 日までの日の数。
+/// 1601 年 1 月 1 日から、その年の月の 1 日までの日の数。
 ///
 /// # 契約
-/// - 前: `year` >= 1601
+/// - 前: 年は 1601 以上
 /// - 後: 日の数
 ///
 /// 篩型で絞らない: 年月はどの値でも (日数を数えるだけ)
 #[must_use]
-pub fn days_before(year: u64, month: u64) -> u64 {
+pub fn days_before(Month { year, month }: Month) -> u64 {
     let years = year.saturating_sub(1601);
     let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);
     let mut earlier = 1u64;
     while earlier < month {
-        days = days.saturating_add(month_length(year, earlier));
+        days = days.saturating_add(month_length(Month { year, month: earlier }));
         earlier = earlier.saturating_add(1);
     }
     days

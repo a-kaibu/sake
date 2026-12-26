@@ -1,6 +1,6 @@
 //! パイプへの問い合わせに返す数の試験。
 
-use super::{kind, message_left, mode_of, room, way};
+use super::{Made, kind, message_left, mode_of, room, way};
 use crate::pipe::link::{Mode, Side};
 use proptest::prelude::*;
 
@@ -10,7 +10,7 @@ proptest! {
     #[test]
     fn kind_bits_name_the_three_properties(server: bool, message: bool, local: bool) {
         let expected: u32 = [(1, server), (4, message), (8, local)].into_iter().filter(|(_, held)| *held).map(|(bit, _)| bit).sum();
-        prop_assert_eq!(kind(if server { Side::Server } else { Side::Client }, message, local), expected);
+        prop_assert_eq!(kind(if server { Side::Server } else { Side::Client }, Made { message, local }), expected);
     }
 
     #[test]

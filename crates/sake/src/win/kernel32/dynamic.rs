@@ -14,6 +14,7 @@
 //! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
 //! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
+use crate::win::companions::closure;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{Flags, Hinstance};
@@ -256,6 +257,44 @@ impl Windows {
     }
 }
 
+
+/// プロセスの終わりまで放さないモジュールの参照の数 (Toolhelp の GlblcntUsage・ProccntUsage。guest/toolmod.golden)。
+const STAYS: u32 = 0xFFFF;
+
+impl Windows {
+    /// 基底 `base` のモジュール (実行ファイルか読み込んだ DLL) の、Windows が覚えているパス (ANSI) と参照の数。
+    ///
+    /// # 契約
+    /// - 拒む: そのパスを測っていない表の DLL か、`base` のモジュールが無ければ `None`
+    /// - 後: 実行ファイルと放さない DLL の数は [`STAYS`]、読み込んだ DLL は読み込んだ数、他の DLL と一緒に読み込まれた DLL は、import に書いた DLL が連れてきたなら [`STAYS`]、実行中に読み込んだ DLL が連れてきたなら 1 (guest/toolmod.golden) @test(sake::guests toolmod::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (探すだけ)
+    pub(in crate::win) fn module_entry(&self, base: u32) -> Option<(&[u8], u32)> {
+        if base == self.core.image_base {
+            return Some((self.module_path(base)?, STAYS));
+        }
+        if let Some(module) = self.core.modules.iter().find(|module| module.base == base) {
+            return Some((module.path.as_bytes(), if module.pinned { STAYS } else { module.loads }));
+        }
+        let (stem, module) = self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base))?;
+        if paths::RESIDENT.iter().any(|(name, _)| name == stem) {
+            return Some((paths::measured(stem)?.as_bytes(), STAYS));
+        }
+        // 読み込んだ DLL は読み込み方で決まるパス、一緒に読み込まれただけの DLL はそのファイルの測ったパス。
+        let path = match self.table_path(base) {
+            TablePath::Known(path) => path,
+            TablePath::Unmeasured | TablePath::NotTable if !module.imported && module.loads == 0 => paths::measured(stem)?,
+            TablePath::Unmeasured | TablePath::NotTable => return None,
+        };
+        let brought_by_import = self.own.kernel32.table_modules.iter().any(|(name, other)| other.imported && closure(name).is_some_and(|loads| loads.contains(&stem.as_str())));
+        let usage = match (module.imported, module.loads) {
+            (true, _) => STAYS,
+            (false, 0) => if brought_by_import { STAYS } else { 1 },
+            (false, loads) => loads,
+        };
+        Some((path.as_bytes(), usage))
+    }
+}
 
 /// 表の DLL `stem` が読み込んでいないものか (import に無く数が 0、状態が無いものも) と、読み込んだ数。
 fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {

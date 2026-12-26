@@ -11,9 +11,10 @@ use std::ffi::CString;
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
+use sake_files::SocketLink;
 use sake_files::store::Store;
 use sake_files::{Fixed, Told};
-use sake_process::abort::{Abort, remaining};
+use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::Spaces;
 
 use sake_cpu::alu::low32;
@@ -25,6 +26,7 @@ use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::jobcontrol::{self, Job};
+use sake_linux_core::net;
 use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::affinity;
@@ -402,7 +404,7 @@ impl<M: Machine> Processes<M> {
             return Err(state("順番の来たプロセスが進められない"));
         };
         let slice = task.own.niceness.slice(options.slice);
-        let left = remaining(host, self.steps, options.step_limit)?.min(slice.saturating_sub(self.used).max(1));
+        let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?.min(slice.saturating_sub(self.used).max(1));
         match self.step(spaces, &mut task, host, input, disk, (options, left))? {
             Step::Again => {
                 if self.used >= slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
@@ -573,7 +575,7 @@ impl<M: Machine> Processes<M> {
         self.load.advance(now, active);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(spaces, task, disk, told, clocks(host))?
         {
@@ -966,7 +968,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(spaces, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, from, count).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(spaces, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -1012,6 +1014,22 @@ impl<M: Machine> Processes<M> {
                 };
                 Some(system::statistics(&counted))
             }
+            Told::LocalSockets => {
+                let open = disk.files.sockets();
+                let mut sockets = Vec::with_capacity(open.len());
+                for (kind, inode, link) in open {
+                    let link = match link {
+                        SocketLink::Alone => net::Link::Alone,
+                        SocketLink::Joined => net::Link::Joined,
+                        SocketLink::Cut => net::Link::Cut,
+                    };
+                    sockets.push((calls::socket_kind(kind), inode, link));
+                }
+                Some(net::local(&sockets))
+            }
+            Told::Fixed(Fixed::Tcp) => Some(net::TCP.to_vec()),
+            Told::Fixed(Fixed::Udp) => Some(net::UDP.to_vec()),
+            Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
             Told::Fixed(Fixed::Modules) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
             Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),

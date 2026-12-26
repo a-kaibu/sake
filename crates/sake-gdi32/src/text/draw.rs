@@ -46,7 +46,7 @@ pub static APIS: [Api; 4] = [
     api!(Gdi32, "ExtTextOutW", ext_text_out_w),
 ];
 
-mod ext;
+pub(crate) mod ext;
 mod laid;
 mod unseen;
 
@@ -92,19 +92,33 @@ pub enum Smoothing {
     Never,
 }
 
+/// 背景の形が不透明のときに、文字の後ろを塗る範囲。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Behind {
+    /// 並べた文字の範囲 (進みの和の左右 1 画素先までと、文字の画素の範囲)。
+    #[default]
+    Own,
+    /// 始まりからこの幅まで (ClearType で描くグリフがあれば、左右へ 1 画素ずつ広い)。
+    Row(i32),
+    /// 塗らない (行の後ろを先に塗った続きの部分)。
+    Nothing,
+}
+
 /// テキスト描画の選択肢 (ExtTextOut の拡張分)。
 struct Opts {
     /// 背景で塗る矩形 (ETO_OPAQUE)。
     opaque: Option<Area>,
     /// 文字を切る矩形 (ETO_CLIPPED)。
     clip: Option<Area>,
+    /// 文字の後ろを塗る範囲。
+    behind: Behind,
     /// 文字ごとのペンの進み (dx の列)。
     pace: Pace,
 }
 
 impl Opts {
     /// TextOut の選択肢 (何も無い)。
-    const PLAIN: Opts = Opts { opaque: None, clip: None, pace: Pace::Natural };
+    const PLAIN: Opts = Opts { opaque: None, clip: None, behind: Behind::Own, pace: Pace::Natural };
 }
 
 /// 描く文字列。
@@ -327,7 +341,12 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::draw::PATCOPY)?;
     }
     target.clip = clip;
-    if attributes.mode == 2 {
+    let back = match opts.behind {
+        Behind::Own => Some(back),
+        Behind::Row(width) => Some(marks.row(i64::from(width), height)),
+        Behind::Nothing => None,
+    };
+    if let Some(back) = back.filter(|_| attributes.mode == 2) {
         fill(ctx, api, &target, moved(back, ox, oy), ground, crate::draw::PATCOPY)?;
     }
 

@@ -11,6 +11,7 @@
 //!   (一バイトの BSTR は単位の無い文字列)。
 //! - 地域の順で比べるプロセスで最初の呼び出しは、最後のエラーを 0 にする。
 
+use sake_num::{Absent, OrAbsent};
 use core::cmp::Ordering;
 
 use sake::end::End;
@@ -112,8 +113,8 @@ fn units(bytes: &[u8]) -> Vec<u16> {
 fn binary(left: &[u8], right: &[u8]) -> Ordering {
     let common = left.len().min(right.len());
     let split = |bytes: &[u8]| {
-        let bytes = bytes.get(..common).unwrap_or_default();
-        (units(bytes), bytes.as_chunks::<2>().1.to_vec())
+        let bytes: Vec<u8> = bytes.iter().take(common).copied().collect();
+        (units(&bytes), bytes.as_chunks::<2>().1.to_vec())
     };
     split(left).cmp(&split(right)).then(left.len().cmp(&right.len()))
 }
@@ -257,7 +258,8 @@ fn read_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string, dated): (u
             Err(end) => return Err(end),
         }
     } else {
-        let lc = found.unwrap_or_else(|| standard(ctx));
+        let fallback = standard(ctx);
+        let lc = found.absent(Absent::Declined, fallback);
         let truth = number.kind == TRUTH;
         if !number::bare(&text, truth) {
             ctx.set_last_error(WinError::SUCCESS)?;
@@ -275,7 +277,7 @@ fn read_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string, dated): (u
         };
         match read {
             _ if truth => {
-                let set = spelled_truth.unwrap_or_else(|| read.is_some_and(|(_, real)| real != 0.0));
+                let set = spelled_truth.absent(Absent::Declined, read.is_some_and(|(_, real)| real != 0.0));
                 Operand { grade: Grade::Short, amount: Amount::Truth(if set { -1 } else { 0 }) }
             }
             Some((read, real)) => {
@@ -340,8 +342,8 @@ fn mixed(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string, hard): (u32,
     match (number.hard, hard) {
         (false, false) => Ok(Ordering::Less),
         (false, true) => written_as(ctx, number, string, settings),
-        (true, false) => Ok(read_as(ctx, number, (string, number.kind == DATE), locale)?.unwrap_or(Ordering::Less)),
-        (true, true) if number.kind == DATE => Ok(read_as(ctx, number, (string, false), locale)?.unwrap_or(Ordering::Less)),
+        (true, false) => Ok(read_as(ctx, number, (string, number.kind == DATE), locale)?.absent(Absent::Windows("varcmphard"), Ordering::Less)),
+        (true, true) if number.kind == DATE => Ok(read_as(ctx, number, (string, false), locale)?.absent(Absent::Windows("varcmphard"), Ordering::Less)),
         (true, _) => {
             let zero = Counted { kind: LONG, stored: Stored { kind: LONG, data: [0, 0], words: [0; 4] }, hard: true };
             let below = read_as(ctx, zero, (string, false), locale)? == Some(Ordering::Greater);
