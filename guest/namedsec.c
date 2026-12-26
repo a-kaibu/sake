@@ -464,6 +464,51 @@ static void successes(void) {
     dump("root", "C:\\");
 }
 
+
+IMPORT BOOL WINAPI MoveFileA(const char *from, const char *to);
+IMPORT BOOL WINAPI CopyFileA(const char *from, const char *to, BOOL fail);
+
+static void more(void) {
+    empty();
+    allow(OI | CI, 0x001F01FFu, user);
+    allow(OI | CI, 0x00120089u, EVERYONE);
+    set("more.parent", "nsec.e", DACL | PROTECTED, 0, 0, list);
+    CreateDirectoryA("nsec.e\\s", 0);
+    touch("nsec.e\\s\\m");
+    empty();
+    allow(INHERITED, 0x001F01FFu, user);
+    allow(INHERITED, 0x00000001u, STRANGER);
+    allow(0, 0x00000002u, STRANGER);
+    deny(INHERITED, 0x00000004u, STRANGER);
+    set("inherited.input", "nsec.e\\s\\m", DACL, 0, 0, list);
+    dump("m", "nsec.e\\s\\m");
+    set("inherited.unprotected", "nsec.e\\s\\m", DACL | UNPROTECTED, 0, 0, list);
+    dump("m", "nsec.e\\s\\m");
+    empty();
+    allow(0, 0x001F01FFu, user);
+    deny(0, 0x00000004u, STRANGER);
+    set("order.input", "nsec.e\\s\\m", DACL, 0, 0, list);
+    dump("m", "nsec.e\\s\\m");
+    empty();
+    allow(OI | CI, 0x001F01FFu, user);
+    set("root.parent", "nsec.d", DACL | PROTECTED, 0, 0, list);
+    line("move", (DWORD)MoveFileA("nsec.e\\s\\m", "nsec.d\\m"));
+    dump("moved", "nsec.d\\m");
+    line("copy", (DWORD)CopyFileA("nsec.d\\m", "nsec.e\\s\\c", TRUE));
+    dump("copied", "nsec.e\\s\\c");
+    line("move.dir", (DWORD)MoveFileA("nsec.e\\s", "nsec.d\\s"));
+    dump("moved.dir", "nsec.d\\s");
+    dump("moved.child", "nsec.d\\s\\c");
+    set("moved.propagate", "nsec.d", DACL, 0, 0, list);
+    dump("moved", "nsec.d\\m");
+    dump("moved.child", "nsec.d\\s\\c");
+    DeleteFileA("nsec.d\\m");
+    touch("nsec.d\\m");
+    dump("again", "nsec.d\\m");
+    dump("cwd", ".");
+    dump("d.drive", "D:\\");
+}
+
 static void probes(void) {
     HANDLE token = 0, limited = 0;
     CreateDirectoryA("nsec.e", 0);
@@ -472,6 +517,7 @@ static void probes(void) {
     set("probe.protect", "nsec.e", DACL | PROTECTED, 0, 0, list);
     touch("nsec.e\\f");
     successes();
+    more();
     enforce();
     OpenProcessToken(GetCurrentProcess(), 0x000F01FFu, &token);
     line("lua.make", (DWORD)CreateRestrictedToken(token, 4, 0, 0, 0, 0, 0, 0, &limited));
