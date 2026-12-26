@@ -9845,11 +9845,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 `sake_windowscodecs_core::incoming::markers::Step`,
   11? bool,
 };
+`sake_windowscodecs_core::incoming::markers::Probe` = <
+  1 {},
+  2 {},
+>;
 `sake_windowscodecs_core::incoming::markers::Segment` = {
   1 u64,
   2 u32,
   3 { 1? { 1 u8, 2 u8, }, },
   4? bool,
+  5? { 1? `sake_windowscodecs_core::incoming::markers::Probe`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
@@ -9863,6 +9868,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 {},
   10 { 1 u32, 2 u32, },
   11 {},
+  12 { 1 u32, },
 >;
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
