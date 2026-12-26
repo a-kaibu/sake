@@ -4714,6 +4714,11 @@ about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/
 golden = true
 
 [[guest]]
+name = "kernelrandom"
+about = "kernel32 の mutex・セマフォ・イベント・名前で開く・複製・閉じると待ちへ、乱数の呼び出しの列を当てるゲスト (`guest/kernelrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9random"
 about = "Direct3D 9 の物の寿命と口と状態のブロックへ、乱数の呼び出しの列を当てるゲスト (`guest/d3d9random.c`)。"
 golden = true
@@ -6892,6 +6897,13 @@ safeseh = false
 [[guest]]
 name = "d3dxstack"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXMatrixStack の返す値・GetTop の番地・操作の行列のゲスト (`guest/d3dxstack.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxprofile"
+about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10395,6 +10407,11 @@ golden = true
 [[guest]]
 name = "ddrandom"
 about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6ask"
+about = "Direct3D 5・6 のビューポートと光の QueryInterface と、装置の EnumTextureFormats を確かめるゲスト (`guest/d3d6ask.c`)。"
 golden = true
 
 [[guest]]
