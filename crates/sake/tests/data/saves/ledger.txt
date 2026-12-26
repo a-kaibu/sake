@@ -3502,6 +3502,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 `sake_display::uxtheme::buffered::Buffered`,
   5? u32,
+  6? `sake_display::uxtheme::dark::PreferredAppMode`,
 };
 `sake_display::uxtheme::buffered::Buffered` = {
   1 u32,
@@ -3516,6 +3517,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake_uxtheme_core::buffered::Form`,
   6 `sake_gdi32::buffer::Buffer`,
 };
+`sake_display::uxtheme::dark::PreferredAppMode` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_dsound::Buffer` = {
   1 `sake_dsound::Version`,
   2 { 1? u32, },

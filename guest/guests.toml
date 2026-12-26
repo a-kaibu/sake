@@ -11663,6 +11663,11 @@ about = "インスタンス描画と間接の描画、SV_VertexID と SV_Instanc
 golden = true
 
 [[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
+golden = true
+
+[[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
