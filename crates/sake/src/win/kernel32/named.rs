@@ -160,7 +160,7 @@ fn held(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared, rights: Rights) -> Resu
 /// - 後: 合図をもう一つ保持して新しいハンドルを返し、名前空間のハンドルの数を一つ増やす。kome の資源が尽きて保持できなければ None (何も変えない) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルが尽きれば保持を放してから止まる
-pub(super) fn another(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared, rights: Rights) -> Result<Option<Handle>, End> {
+pub fn another(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared, rights: Rights) -> Result<Option<Handle>, End> {
     let (process, signal) = (ctx.process(), signal(ctx.dll(), shared)?);
     if or_limit(ctx.env().kernel.retain_object(process, signal))?.is_err() {
         return Ok(None);

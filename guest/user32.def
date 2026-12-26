@@ -281,6 +281,7 @@ MonitorFromWindow@8
 MessageBoxA@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
+MsgWaitForMultipleObjectsEx@20
 OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
