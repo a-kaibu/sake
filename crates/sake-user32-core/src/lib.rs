@@ -18,5 +18,6 @@ pub mod showing;
 pub mod scroll;
 pub mod shift;
 pub mod hit;
+pub mod hotkey;
 pub mod tab;
 pub mod track;

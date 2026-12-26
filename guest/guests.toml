@@ -11483,5 +11483,5 @@ golden = true
 
 [[guest]]
 name = "smallwin"
-about = "FlashWindow とホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
+about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
 golden = true

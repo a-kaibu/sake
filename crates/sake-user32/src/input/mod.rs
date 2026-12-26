@@ -53,7 +53,8 @@ pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
-use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
+use sake_user32_core::hotkey::Chord;
+use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_RWIN, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
 use super::{Family, Hwnd, Message, Point, Role, TickCount, Window};
 use sake::end::End;
@@ -262,6 +263,9 @@ pub struct Desktop {
     /// 取得した DirectInput の装置の出来事の行き先。
     #[save(23, absent = feeds::Feeds::default())]
     pub feeds: feeds::Feeds,
+    /// 登録したホットキー。
+    #[save(25, absent = sake_user32_core::hotkey::HotKeys::default())]
+    pub hot_keys: sake_user32_core::hotkey::HotKeys<crate::hotkey::Target>,
 }
 
 /// 画面 `screen` の中央の点。
@@ -331,6 +335,7 @@ impl Desktop {
             sunk: Vec::new(),
             ime_host: None,
             feeds: feeds::Feeds::default(),
+            hot_keys: sake_user32_core::hotkey::HotKeys::default(),
         }
     }
 }
@@ -767,12 +772,33 @@ pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, orig
     move_cursor(user, env, to.x, to.y, origin)
 }
 
+/// キーのメッセージの lParam の「前は押していた」の印。
+const PREVIOUSLY_DOWN: u32 = 1 << 30;
+
+/// 押している修飾キーの MOD_* の印。
+fn held_modifiers(keys: &Keys) -> u32 {
+    use sake_user32_core::hotkey::{MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN};
+    let mut held = 0;
+    for (vk, modifier) in [(VK_SHIFT, MOD_SHIFT), (VK_CONTROL, MOD_CONTROL), (VK_MENU, MOD_ALT), (VK_LWIN, MOD_WIN), (VK_RWIN, MOD_WIN)] {
+        if keys.down(vk) {
+            held |= modifier;
+        }
+    }
+    held
+}
+
 /// 非同期のキーの状態を変え、`legacy` でこのアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む。
 #[flux_rs::spec(fn(&mut User, &mut Env, KeyEvent, u32) -> Result<(), End>)]
 fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, legacy }: KeyEvent, extra: u32) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
     let was_down = user.desktop.keys.down(side.absent(Absent::Omitted, generic));
     user.desktop.keys.press_async(generic, side, down);
+    // ホットキーの押下はウィンドウへ送らない。離しは送るが、前は押していた印を付けない。
+    let vk = u32::from(generic.0);
+    if down && crate::hotkey::pressed(user, env, Chord { modifiers: held_modifiers(&user.desktop.keys), vk }, was_down)? {
+        return Ok(());
+    }
+    let swallowed = !down && user.desktop.hot_keys.release(vk);
     if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
     }
@@ -781,7 +807,8 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
     }
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
-    let lparam = keys::key_lparam(scan, false, was_down && down, down);
+    let previous = if swallowed { !PREVIOUSLY_DOWN } else { u32::MAX };
+    let lparam = keys::key_lparam(scan, false, was_down && down, down) & previous;
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet }, extra)
 }
 

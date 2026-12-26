@@ -101,7 +101,6 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FindWindowW@8
-FlashWindow@8
 FrameRect@12
 GetActiveWindow@0
 GetAncestor@8

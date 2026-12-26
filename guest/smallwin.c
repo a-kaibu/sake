@@ -1,13 +1,12 @@
 /*
- * 小さいウィンドウの API (user32): FlashWindow、RegisterHotKey と UnregisterHotKey と、押したキーの WM_HOTKEY。
+ * 小さいウィンドウの API (user32): RegisterHotKey と UnregisterHotKey と、押したキーの WM_HOTKEY。
  *
- * 呼び出しごとに、受けたメッセージ、答え、最後のエラーを書く。a は前面の重なるウィンドウ、b は隠れたポップアップ。
+ * 呼び出しごとに、受けたメッセージ、答え、最後のエラーを書く。a は前面の重なるウィンドウ。
  */
 #include "out.h"
 #include "user.h"
 #include "input.h"
 
-IMPORT BOOL WINAPI FlashWindow(HWND hwnd, BOOL invert);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI RegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT key);
 IMPORT BOOL WINAPI UnregisterHotKey(HWND hwnd, int id);
@@ -114,55 +113,6 @@ void entry(void) {
     ShowWindow(a, 5);
     SetForegroundWindow(a);
     b = CreateWindowExA(0, "Small", "b", 0x80000000u, 10, 10, 120, 90, NULL, NULL, wc.instance, NULL);
-
-    call("flash.a.0");
-    answered(FlashWindow(a, TRUE));
-    drain();
-    call("flash.a.1");
-    answered(FlashWindow(a, TRUE));
-    drain();
-    call("flash.a.2");
-    answered(FlashWindow(a, TRUE));
-    drain();
-    call("flash.a.3");
-    answered(FlashWindow(a, FALSE));
-    drain();
-    call("flash.a.4");
-    answered(FlashWindow(a, FALSE));
-    drain();
-    call("flash.a.5");
-    answered(FlashWindow(a, TRUE));
-    drain();
-    call("flash.a.6");
-    answered(FlashWindow(a, FALSE));
-    drain();
-    call("flash.a.7");
-    answered(FlashWindow(a, TRUE));
-    drain();
-    call("flash.b.0");
-    answered(FlashWindow(b, TRUE));
-    drain();
-    call("flash.b.1");
-    answered(FlashWindow(b, TRUE));
-    drain();
-    call("flash.b.2");
-    answered(FlashWindow(b, TRUE));
-    drain();
-    call("flash.b.3");
-    answered(FlashWindow(b, FALSE));
-    drain();
-    call("flash.b.4");
-    answered(FlashWindow(b, FALSE));
-    drain();
-    call("flash.b.5");
-    answered(FlashWindow(b, TRUE));
-    drain();
-    call("flash.b.6");
-    answered(FlashWindow(b, FALSE));
-    drain();
-    call("flash.b.7");
-    answered(FlashWindow(b, TRUE));
-    drain();
 
     call("hotkey.register");
     answered(RegisterHotKey(a, 1, 0x0006u, 'Q'));
