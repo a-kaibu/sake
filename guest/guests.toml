@@ -11759,6 +11759,10 @@ name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "agentmenu"
+about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
