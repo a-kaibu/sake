@@ -7,6 +7,7 @@
 //!   メモリなら書かず、TOP も変えない。
 //! - 不正確: 隠したときと同じ結果を書く。
 
+use crate::state::Masked;
 use crate::f80::{Exceptions, F80, Rounded};
 use crate::inst::x87::{Operand, X87};
 use crate::fpu::{C0, C2, C3, EXCEPTIONS, STACK_FAULT};
@@ -139,11 +140,11 @@ impl<B: Bus> Ctx<'_, B> {
             fpu.last_ip = computed.last_ip;
             // 比べる命令の条件の符号 (C0・C2・C3) は、計算したとおりに書く (実機で確かめた。剰余などは変えない)。
             if matches!(op, X87::Compare { .. } | X87::Test) {
-                fpu.set_status_bits(CONDITION, computed.status());
+                fpu.set_status_bits(Masked { mask: CONDITION, value: computed.status() });
             }
             // 剰余と三角関数は、隠したときの無効な演算と同じく C2 = 0 (終わった・範囲の中) にする (実機で確かめた)。
             if matches!(op, X87::Remainder { .. } | X87::Trig(_)) {
-                fpu.set_status_bits(C2, 0);
+                fpu.set_status_bits(Masked { mask: C2, value: 0 });
             }
             *self.fpu = Some(fpu);
             Done { store: None, ..done }

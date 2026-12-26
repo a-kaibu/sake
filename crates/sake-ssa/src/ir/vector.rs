@@ -388,7 +388,7 @@ impl Lanes for Packed {
             Packed::Shift(op, width, a, by) => {
                 let by = word(by)? & u64::from(width.bits().wrapping_sub(1));
                 let a = vector(a)?;
-                Datum::Vector(lanewise(width, a, 0, |x, _| shift(op, width, x, by)))
+                Datum::Vector(lanewise(width, a, 0, |x, _| shift(op, width, x, sake_cpu::alu::Turns(by))))
             }
             Packed::Pick(mask, [a, b]) => {
                 let mask = vector(mask)?;

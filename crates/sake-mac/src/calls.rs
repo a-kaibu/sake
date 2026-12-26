@@ -333,7 +333,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, first);
         cpu.set_reg(Reg::Rdx, second);
-        cpu.flags = cpu.flags.with(Flags::CF, carry);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: carry });
         Ok(Outcome::Continue)
     }
 
