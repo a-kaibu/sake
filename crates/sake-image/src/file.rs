@@ -20,6 +20,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Format, Palette, Size};
 
+pub use self::jpeg::consume::{Consumed, Reached};
 pub use self::jpeg::{Groups, Reading, Shrink};
 pub use self::inflate::Tally;
 pub use self::png::{Needed, Partial};
