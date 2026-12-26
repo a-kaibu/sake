@@ -15,6 +15,7 @@ use self::refresh::Refresh;
 use self::shared::Shared;
 use super::surface::{Area, Depth, Layout, Region};
 use sake::end::End;
+use sake_num::{Absent, OrAbsent};
 use sake::host::{Frame, Border, Output, Shown};
 use sake::run::Screen;
 use sake::win::args::Hwnd;
@@ -103,6 +104,15 @@ pub struct WindowSurfaces {
     /// GetWindowDC を得たウィンドウの枠の層 (得ていないウィンドウには場所を取らない)。
     #[save(4, absent = Default::default())]
     frames: BTreeMap<Hwnd, FrameLayer>,
+}
+
+/// 面の画素 `pixels` のうち範囲 `range`。面はまだ描かれていなければ短く、そのときの画素は作ったばかりの面の黒。
+///
+/// # 契約
+/// - 後: `range` が面の中ならその画素、他は `range` の長さの 0 @test(a_child_draws_on_the_surface_the_host_sees)
+fn painted(pixels: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
+    let length = range.len();
+    pixels.get(range).map(<[u8]>::to_vec).absent_with(Absent::Unset, || vec![0; length])
 }
 
 /// 長方形 `client` の面の並び (32 ビット、上から下への行)。
@@ -365,12 +375,12 @@ impl WindowSurfaces {
     pub fn pixels_in(&mut self, pane: Pane, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
         let hwnd = match pane {
             Pane::Client(hwnd) => hwnd,
-            Pane::Whole(hwnd) => return self.whole(hwnd).map(|whole| whole.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec)),
+            Pane::Whole(hwnd) => return self.whole(hwnd).map(|whole| painted(&whole, range)),
         };
         let (root, shared) = self.shared(hwnd)?;
         Some(self.windows.get_mut(&root)?.canvas.lend(|pixels| match shared {
             Some(shared) => shared.lift(pixels, range),
-            None => pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec),
+            None => painted(pixels, range),
         }))
     }
 

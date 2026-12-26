@@ -4,6 +4,7 @@
 //! 層の描いていない画素は [`BLANK`]: GDI は 32 ビットの画素の四つ目のバイトに 0 を書くので、描いた画素はこれと違う。
 
 use sake::win::geom::Rect;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::PIXEL;
@@ -94,7 +95,7 @@ impl FrameLayer {
         let mut whole = self.pixels.clone();
         for (at, pixel) in whole.as_chunks_mut::<PIXEL>().0.iter_mut().enumerate() {
             if let Some(inner) = inside(at, self.rect.size().0, offset, size) {
-                *pixel = canvas.as_chunks::<PIXEL>().0.get(inner).copied().unwrap_or_default();
+                *pixel = canvas.as_chunks::<PIXEL>().0.get(inner).copied().absent(Absent::Unset, [0; PIXEL]);
             }
         }
         whole
