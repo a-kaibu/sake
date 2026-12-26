@@ -198,8 +198,9 @@ impl Account {
     /// SID のバイト `sid` の持ち主。版の下の 4 ビットと部分の数を確かめた SID を渡す。
     #[must_use]
     pub fn by_sid(sid: &[u8]) -> Option<&'static Self> {
-        let [_, _, 0, 0, 0, 0, 0, authority, parts @ ..] = sid else { return None };
-        ACCOUNTS.iter().find(|account| account.authority == *authority && account.parts.iter().flat_map(|part| part.to_le_bytes()).eq(parts.iter().copied()))
+        let (head, parts) = sid.split_first_chunk::<8>()?;
+        let [_, _, 0, 0, 0, 0, 0, authority] = *head else { return None };
+        ACCOUNTS.iter().find(|account| account.authority == authority && account.parts.iter().flat_map(|part| part.to_le_bytes()).eq(parts.iter().copied()))
     }
 
     /// 名前 `name` (`領域\名前` の形も。ASCII の大文字と小文字は同じ) の持ち主。
@@ -227,8 +228,16 @@ impl Account {
     /// `wanted` に当てはまって名前 `name` で引けるもの。機械と利用者の名前は大文字と小文字だけが違うので、綴りの同じものを
     /// 先に選ぶ。
     fn preferred(name: &str, wanted: impl Fn(&Self) -> bool) -> Option<&'static Self> {
-        let found = || ACCOUNTS.iter().filter(|account| wanted(account) && account.called(name));
-        found().find(|account| account.forward() == name).or_else(|| found().next())
+        let mut first = None;
+        for account in ACCOUNTS {
+            if wanted(account) && account.called(name) {
+                if account.forward() == name {
+                    return Some(account);
+                }
+                first = first.or(Some(account));
+            }
+        }
+        first
     }
 
     /// 名前から引くときの名前 (領域は領域の名前)。

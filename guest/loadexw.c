@@ -32,6 +32,7 @@ static const char *const names[] = {
     "api-ms-win-appmodel-runtime-l1-1-1",
     "api-ms-win-appmodel-runtime-l1-1-2",
     "api-ms-win-core-datetime-l1-1-1",
+    "api-ms-win-core-fibers-l1-1-0",
     "api-ms-win-core-fibers-l1-1-1",
     "api-ms-win-core-file-l1-2-2",
     "api-ms-win-core-file-l2-1-1",

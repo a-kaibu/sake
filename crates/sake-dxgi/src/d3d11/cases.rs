@@ -51,6 +51,7 @@ sake::cases! {
         ShaderModel = "5.0 より新しい版のシェーダ",
         TargetCount = "8 より多い描く先",
         TextureFlags = "測っていないテクスチャの旗",
+        SubresourceClosed = "番地を渡さない Map で開いていない番の WriteToSubresource か ReadFromSubresource (実機は落ちる)",
         UpdateTarget = "DEFAULT でないか、標本が二つ以上の資源の更新",
         VideoFormat = "画素の単位の無い形のテクスチャ",
         ViewportCount = "16 より多い描く範囲か切り抜き",

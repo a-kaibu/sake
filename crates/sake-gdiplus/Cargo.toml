@@ -17,6 +17,7 @@ sake-gdi32.workspace = true
 sake-gdiplus-rules.workspace = true
 sake-user32.workspace = true
 sake-cpu.workspace = true
+sake-geom.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
