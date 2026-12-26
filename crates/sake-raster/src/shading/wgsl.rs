@@ -15,6 +15,11 @@ use sake_num::{Absent, OrAbsent as _};
 use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write};
 use super::run::{MOST_ROUNDS, inner, word};
 
+pub mod bindings;
+
+/// 標本の関数 `sample` と、それが読むバッファの宣言。`translate` の後ろに足す。
+pub const TEXTURE: &str = include_str!("wgsl/texture.wgsl");
+
 /// どのシェーダーにも共通の宣言と補助の関数。
 const COMMON: &str = include_str!("wgsl/common.wgsl");
 
