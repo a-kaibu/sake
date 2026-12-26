@@ -1,6 +1,7 @@
 //! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
+use sake_user32_core::template::Styles;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
@@ -229,7 +230,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let [ex_style, class_name, title, style, x, y, cx, cy, _parent, menu, instance, _param] = args;
     let screen = ctx.dll().desktop.screen();
     let desk = super::frame::Desk { area: super::spi::area(screen), cascade: ctx.dll().desktop.cascade };
-    let placement = super::frame::placement(api, style, ex_style, [x, y, cx, cy], desk)?;
+    let placement = super::frame::placement(api, Styles { style, ex_style }, [x, y, cx, cy], desk)?;
     // WS_VISIBLE で作るのは、持ち主の無いポップアップだけを測った (guest/createvis.golden)。
     if placement.visible && super::family::owner(family).is_some() {
         return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
@@ -309,7 +310,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         ctx.set_last_error(error)?;
     }
     if placement.min_max {
-        let insets = super::frame::insets(api, super::frame::era(api, ctx.core())?, placement.style, placement.ex_style, false)?;
+        let insets = super::frame::insets(api, super::frame::era(api, ctx.core())?, Styles { style: placement.style, ex_style: placement.ex_style }, false)?;
         let info = super::frame::min_max(ctx.dll().desktop.screen(), insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), UserThen::Create { hwnd, step: CreateStep::MinMax }.then());
     }

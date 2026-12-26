@@ -20,6 +20,8 @@
 
 pub(crate) mod checks;
 mod defdlg;
+use sake_user32_core::template::Styles;
+use crate::control::Surroundings;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
 pub(crate) use sake_user32_core::insets::inset;
 use sake_num::{Absent, OrAbsent};
@@ -653,10 +655,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let (frame_style, frame_ex) = if matches!(upper & !super::frame::WS_CLIPSIBLINGS, MENU_POPUP | THIN_POPUP) {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
-        let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
+        let frame = super::frame::placement(API, Styles { style: upper, ex_style: 0 }, [0, 0, width.cast_unsigned(), height.cast_unsigned()], super::frame::Desk { area: None, cascade: ctx.dll().desktop.cascade })?;
         (frame.style, frame.ex_style)
     };
-    let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
+    let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, Styles { style: frame_style, ex_style: frame_ex }, false)?;
     let outer = insets.outer(Size { width, height });
     let (outer_width, outer_height) = (outer.width, outer.height);
     let work = super::spi::work_area(ctx.dll().desktop.screen()).ok_or(state("作業の領域"))?;
@@ -735,7 +737,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             Name::Text(units) => Wide::new(units.clone()),
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
-        let plan = control::plan(&item.class, item.style, item.ex_style, text.is_empty(), comctl32).map_err(|case| unsupported(API, case))?;
+        let plan = control::plan(&item.class, Styles { style: item.style, ex_style: item.ex_style }, Surroundings { blank: text.is_empty(), comctl32 }).map_err(|case| unsupported(API, case))?;
         let [x, y, cx, cy] = to_pixels([i32::from(item.units.x), i32::from(item.units.y), i32::from(item.units.cx), i32::from(item.units.cy)], units);
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
