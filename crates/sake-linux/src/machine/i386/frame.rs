@@ -175,6 +175,8 @@ fn info(number: u8, cause: Cause) -> Vec<u8> {
         Cause::Sent { process, user } => (0, [process, user, 0, 0, 0]),
         // (SI_TKILL は -6)
         Cause::Directed { process, user } => (6_u32.wrapping_neg(), [process, user, 0, 0, 0]),
+        // (SI_KERNEL)
+        Cause::Kernel => (0x80, [0; 5]),
         Cause::Child { code, process, user, status, ticks } => (code, [process, user, status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
     };

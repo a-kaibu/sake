@@ -6,9 +6,10 @@
 use sake_save::Save;
 use core::ops::Range;
 
-use sake::win::geom::{Point, Rect, Size, Span};
-use sake_gdi32_core::halftone::Channels;
-use sake::win::pixels::{self, Masks, Widen};
+use sake_geom::{Point, Rect, Size, Span};
+use sake_raster::pixels::{self, Masks, Widen};
+
+use crate::halftone::Channels;
 
 /// 画素の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -104,7 +105,7 @@ impl Depth {
     /// 模様を網かけで塗るときの、画素の色が持つ桁。
     ///
     /// # 契約
-    /// - 後: 16 ビットの形式はその色の桁、他は 8 ビットの全て @test(sake::guests dibdither::the_default_host_matches_windows)
+    /// - 後: 16 ビットの形式はその色の桁、他は 8 ビットの全て @test(masks_and_channels_follow_the_depth) @test(sake::guests dibdither::the_default_host_matches_windows)
     #[must_use]
     pub const fn channels(self) -> Channels {
         match self {
@@ -130,7 +131,7 @@ impl Depth {
     ///
     /// # 契約
     /// - 拒む: 色表の番号の形式なら `None` @test(colors_round_trip)
-    /// - 後: 16 ビットは 5-5-5 か 5-6-5、24・32 ビットは 8-8-8、色表の番号は `None` @test(colors_round_trip)
+    /// - 後: 16 ビットは 5-5-5 か 5-6-5、24・32 ビットは 8-8-8、色表の番号は `None` @test(masks_and_channels_follow_the_depth)
     #[must_use]
     pub const fn masks(self) -> Option<Masks> {
         match self {
@@ -181,7 +182,18 @@ pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
 }
 
 /// 転送元をそのまま写す三項の ROP の番号。
-pub(super) const SRCCOPY: u8 = 0xCC;
+pub const SRCCOPY: u8 = 0xCC;
+
+/// 三項の ROP が受ける一画素の三つの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operands {
+    /// ブラシ。
+    pub pattern: u32,
+    /// 転送元。
+    pub source: u32,
+    /// 転送先。
+    pub destination: u32,
+}
 
 /// 三項の ROP の番号 (ROP の値の 16..24 ビット) を、ブラシ `p`・転送元 `s`・転送先 `d` の
 /// ビットごとに適用する。番号の第 (p<<2 | s<<1 | d) ビットが結果のビット。
@@ -191,7 +203,8 @@ pub(super) const SRCCOPY: u8 = 0xCC;
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
+pub fn rop3(code: u8, operands: Operands) -> u32 {
+    let Operands { pattern: p, source: s, destination: d } = operands;
     if code == SRCCOPY {
         return s;
     }
@@ -259,7 +272,8 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn new(width: i32, height: i32, depth: Depth) -> Option<Layout> {
+    pub fn new(size: Size<i32>, depth: Depth) -> Option<Layout> {
+        let Size { width, height } = size;
         let width = u32::try_from(width).ok().filter(|width| *width > 0)?;
         let rows = height.unsigned_abs();
         if rows == 0 {
@@ -274,12 +288,13 @@ impl Layout {
     /// 描く先を借りる並び (DirectDraw の面の GetDC): 上から下で、行の幅は面のものをそのまま使う。
     ///
     /// # 契約
-    /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None`
-    /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(sake::guests dddc::the_default_host_matches_windows)
+    /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None` @test(borrowed_layouts_keep_the_given_stride)
+    /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(borrowed_layouts_keep_the_given_stride) @test(sake::guests dddc::the_default_host_matches_windows)
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn borrowed(width: u32, height: u32, depth: Depth, stride: u32) -> Option<Layout> {
+    pub fn borrowed(size: Size<u32>, depth: Depth, stride: u32) -> Option<Layout> {
+        let Size { width, height } = size;
         stride.checked_mul(height)?;
         Some(Layout { width, height, top_down: true, depth, stride })
     }
@@ -363,7 +378,8 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn band(self, top: u32, bottom: u32) -> Option<Band> {
+    pub fn band(self, rows: Range<u32>) -> Option<Band> {
+        let Range { start: top, end: bottom } = rows;
         if top >= bottom || bottom > self.height {
             return None;
         }
@@ -380,11 +396,12 @@ impl Layout {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn span(self, y: u32, left: u32, right: u32) -> Option<Band> {
+    pub fn span(self, y: u32, columns: Range<u32>) -> Option<Band> {
+        let Range { start: left, end: right } = columns;
         if left >= right || right > self.width {
             return None;
         }
-        let row = self.band(y, y.checked_add(1)?)?;
+        let row = self.band(y..y.checked_add(1)?)?;
         if self.depth.packed() {
             // バイトの境に揃わない画素: 帯は左端をバイトの境の画素へ丸め、バイト列は列の
             // 範囲を含む全体。右端もバイトの境へ切り上げる (読み書きは画素ごとに正確)。
@@ -453,7 +470,8 @@ impl Band {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
+    pub fn get(self, bytes: &[u8], at: Point<u32>) -> Option<u32> {
+        let Point { x, y } = at;
         if self.layout.depth.packed() {
             let bit = self.bit_at(x, y)?;
             let byte = usize::try_from(bit / 8).ok()?;
@@ -474,8 +492,9 @@ impl Band {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, &mut [u8], u32, u32, u32) -> Option<()>)]
-    pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
+    #[flux_rs::spec(fn(Self, &mut [u8], Point<u32>, u32) -> Option<()>)]
+    pub fn put(self, bytes: &mut [u8], at: Point<u32>, raw: u32) -> Option<()> {
+        let Point { x, y } = at;
         let depth = self.layout.depth;
         if depth.packed() {
             let bit = self.bit_at(x, y)?;
@@ -519,7 +538,7 @@ impl Band {
                 return None;
             }
             for x in columns {
-                out.push(self.get(bytes, x, y)?);
+                out.push(self.get(bytes, Point { x, y })?);
             }
             return Some(());
         }
@@ -544,15 +563,16 @@ impl Band {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(Self, &mut [u8], u32, u32, &[u32]) -> Option<()>)]
-    pub fn write_row(self, bytes: &mut [u8], y: u32, left: u32, raws: &[u32]) -> Option<()> {
+    #[flux_rs::spec(fn(Self, &mut [u8], Point<u32>, &[u32]) -> Option<()>)]
+    pub fn write_row(self, bytes: &mut [u8], from: Point<u32>, raws: &[u32]) -> Option<()> {
+        let Point { x: left, y } = from;
         let columns = left..left.checked_add(u32::try_from(raws.len()).ok()?)?;
         if self.layout.depth.packed() {
             if columns.is_empty() {
                 return None;
             }
             for (x, raw) in columns.zip(raws) {
-                self.put(bytes, x, y, *raw)?;
+                self.put(bytes, Point { x, y }, *raw)?;
             }
             return Some(());
         }
@@ -585,3 +605,6 @@ impl Band {
         Some(())
     }
 }
+
+#[cfg(test)]
+mod tests;

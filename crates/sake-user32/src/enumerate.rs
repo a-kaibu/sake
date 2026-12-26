@@ -504,14 +504,29 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
     Ok(Reply::Return(found.map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
 }
 
+/// `hwnd` が在るウィンドウ (ウィンドウ・デスクトップ・自分の既定の IME のウィンドウ) か。
+///
 /// # 契約
 /// - 拒む: 他のスレッドの既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::inherited::refuse_list`]) と、文字の入力のためのウィンドウなら `Unsupported`
-/// - 後: ウィンドウかデスクトップか既定の IME のウィンドウなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
+/// - 後: ウィンドウかデスクトップか既定の IME のウィンドウなら真 @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べて引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<bool, End>)]
+pub(super) fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
+    super::inherited::refuse_list(ctx.dll(), hwnd)?;
+    Ok(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)
+}
+
+/// `IsWindow(ウィンドウ)`。
+///
+/// # 契約
+/// - 拒む: [`exists`] の拒むもの
+/// - 後: [`exists`] なら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    super::inherited::refuse_list(ctx.dll(), hwnd)?;
-    Ok(Reply::Return(u32::from(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)))
+    Ok(Reply::Return(u32::from(exists(ctx, hwnd)?)))
 }
