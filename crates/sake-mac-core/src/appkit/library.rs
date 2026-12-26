@@ -1,8 +1,9 @@
-//! 自前の AppKit の頁: `NSApplication` のメソッドの機械語と、そのデータ (クラス、一つだけのアプリと知らせのオブジェクト、
-//! デリゲートに送るセレクタの名前)。
+//! 自前の AppKit の頁: AppKit のクラスのメソッドの機械語と、そのデータ (クラス、一つだけのアプリと知らせのオブジェクト、
+//! 送るセレクタの名前)。
 //!
-//! `run` と `terminate:` は、ホストに次に送るメッセージを聞いて `objc_msgSend` で送ることをくり返す。ホストは受け手を RDI、
-//! セレクタを RSI、引数を RDX に置いて RAX に 1 を返し、送るものが無ければ RAX に 0 を返す。
+//! メソッドの機械語はホストを呼ぶだけで、状態はホストが持つ。メッセージを送るメソッド (`run`・`terminate:`・
+//! `performClick:`) は、ホストに次に送るものを聞いて `objc_msgSend` で送る。ホストは受け手を RDI、セレクタを RSI、引数を RDX に
+//! 置いて RAX に 1 を返し、送るものが無ければ RAX に 0 を返す。
 
 use sake_num::len64;
 
@@ -14,6 +15,23 @@ use crate::objc::library::{Call, Code, Root, named};
 /// AppKit のインストール名。
 pub const APPKIT: &[u8] = b"/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
 
+/// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Method {
+    /// `NSApplication` のメソッド。
+    Application(Application),
+    /// 次に送るメッセージを聞く。
+    Sending(Sending),
+    /// `NSWindow` のメソッド。
+    Window(Window),
+    /// `NSView` と下のクラスのメソッド。
+    View(View),
+    /// `NSArray` のメソッド。
+    Array(Array),
+    /// 部品を作るクラスのメソッド。
+    Factory(Factory),
+}
+
 /// `NSApplication` のメソッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Application {
@@ -23,10 +41,122 @@ pub enum Application {
     SetActivationPolicy,
     /// `-setDelegate:`
     SetDelegate,
-    /// `-run` が次に送るものを聞く。
+}
+
+/// メッセージを送るメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sending {
+    /// `-[NSApplication run]`
     Run,
-    /// `-terminate:` が次に送るものを聞く。
+    /// `-[NSApplication terminate:]`
     Terminate,
+    /// `-[NSButton performClick:]`
+    PerformClick,
+}
+
+/// `NSWindow` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    /// `-initWithContentRect:styleMask:backing:defer:`
+    Init,
+    /// `-contentView`
+    ContentView,
+    /// `-title`
+    Title,
+    /// `-setTitle:`
+    SetTitle,
+    /// `-makeKeyAndOrderFront:`
+    OrderFront,
+    /// `-isVisible`
+    IsVisible,
+    /// `-close`
+    Close,
+}
+
+/// `NSView` と下のクラスのメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    /// `-initWithFrame:`
+    Init,
+    /// `-addSubview:`
+    AddSubview,
+    /// `-subviews`
+    Subviews,
+    /// `-[NSControl stringValue]`
+    StringValue,
+    /// `-[NSControl setStringValue:]`
+    SetStringValue,
+    /// `-[NSButton title]`
+    ButtonTitle,
+    /// 真偽を聞くメソッド。
+    Is(Flag),
+}
+
+/// 部品の真偽。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flag {
+    /// `-[NSView isFlipped]`
+    Flipped,
+    /// `-[NSControl isEnabled]`
+    Enabled,
+    /// `-[NSTextField isEditable]`
+    Editable,
+    /// `-[NSTextField isSelectable]`
+    Selectable,
+    /// `-[NSTextField isBezeled]`
+    Bezeled,
+}
+
+/// `NSArray` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Array {
+    /// `-count`
+    Count,
+    /// `-objectAtIndex:`
+    ObjectAt,
+}
+
+/// 部品を作るクラスのメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Factory {
+    /// `+[NSTextField labelWithString:]`
+    Label,
+    /// `+[NSButton buttonWithTitle:target:action:]`
+    Button,
+}
+
+impl Method {
+    /// 全ての呼び出し (番号の順)。
+    pub const ALL: [Self; 28] = [
+        Self::Application(Application::Shared),
+        Self::Application(Application::SetActivationPolicy),
+        Self::Application(Application::SetDelegate),
+        Self::Sending(Sending::Run),
+        Self::Sending(Sending::Terminate),
+        Self::Sending(Sending::PerformClick),
+        Self::Window(Window::Init),
+        Self::Window(Window::ContentView),
+        Self::Window(Window::Title),
+        Self::Window(Window::SetTitle),
+        Self::Window(Window::OrderFront),
+        Self::Window(Window::IsVisible),
+        Self::Window(Window::Close),
+        Self::View(View::Init),
+        Self::View(View::AddSubview),
+        Self::View(View::Subviews),
+        Self::View(View::StringValue),
+        Self::View(View::SetStringValue),
+        Self::View(View::ButtonTitle),
+        Self::View(View::Is(Flag::Flipped)),
+        Self::View(View::Is(Flag::Enabled)),
+        Self::View(View::Is(Flag::Editable)),
+        Self::View(View::Is(Flag::Selectable)),
+        Self::View(View::Is(Flag::Bezeled)),
+        Self::Array(Array::Count),
+        Self::Array(Array::ObjectAt),
+        Self::Factory(Factory::Label),
+        Self::Factory(Factory::Button),
+    ];
 }
 
 /// ほかのライブラリから使う番地。
@@ -48,22 +178,86 @@ pub struct Send(pub u64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Exit(pub u64);
 
+/// AppKit の頁にあるクラス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    /// `NSResponder`
+    Responder,
+    /// `NSApplication`
+    Application,
+    /// `NSNotification`
+    Notification,
+    /// `NSWindow`
+    Window,
+    /// `NSView`
+    View,
+    /// `NSControl`
+    Control,
+    /// `NSTextField`
+    TextField,
+    /// `NSButton`
+    Button,
+    /// `NSArray`
+    Array,
+}
+
+impl Class {
+    /// 全てのクラス (データの頁の順)。
+    const ALL: [Self; 9] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array];
+
+    const fn name(self) -> &'static [u8] {
+        match self {
+            Self::Responder => b"NSResponder",
+            Self::Application => b"NSApplication",
+            Self::Notification => b"NSNotification",
+            Self::Window => b"NSWindow",
+            Self::View => b"NSView",
+            Self::Control => b"NSControl",
+            Self::TextField => b"NSTextField",
+            Self::Button => b"NSButton",
+            Self::Array => b"NSArray",
+        }
+    }
+
+    /// 上のクラス。`None` は `NSObject`。
+    const fn superclass(self) -> Option<Self> {
+        match self {
+            Self::Responder | Self::Notification | Self::Array => None,
+            Self::Application | Self::Window | Self::View => Some(Self::Responder),
+            Self::Control => Some(Self::View),
+            Self::TextField | Self::Button => Some(Self::Control),
+        }
+    }
+
+    /// 取り込めるクラスとメタクラスの名前。
+    const fn symbols(self) -> Option<[&'static [u8]; 2]> {
+        match self {
+            Self::Responder => Some([b"_OBJC_CLASS_$_NSResponder", b"_OBJC_METACLASS_$_NSResponder"]),
+            Self::Application => Some([b"_OBJC_CLASS_$_NSApplication", b"_OBJC_METACLASS_$_NSApplication"]),
+            Self::Window => Some([b"_OBJC_CLASS_$_NSWindow", b"_OBJC_METACLASS_$_NSWindow"]),
+            Self::View => Some([b"_OBJC_CLASS_$_NSView", b"_OBJC_METACLASS_$_NSView"]),
+            Self::Control => Some([b"_OBJC_CLASS_$_NSControl", b"_OBJC_METACLASS_$_NSControl"]),
+            Self::TextField => Some([b"_OBJC_CLASS_$_NSTextField", b"_OBJC_METACLASS_$_NSTextField"]),
+            Self::Button => Some([b"_OBJC_CLASS_$_NSButton", b"_OBJC_METACLASS_$_NSButton"]),
+            Self::Notification | Self::Array => None,
+        }
+    }
+}
+
 /// クラスの構造体の大きさ。
 const STRUCT: usize = 40;
-/// データの頁の中の位置: クラスとメタクラス、空のキャッシュ、オブジェクト。
-const APPLICATION: usize = 0;
-const APPLICATION_META: usize = APPLICATION + STRUCT;
-const NOTIFICATION: usize = APPLICATION_META + STRUCT;
-const NOTIFICATION_META: usize = NOTIFICATION + STRUCT;
-const CACHE: usize = NOTIFICATION_META + STRUCT;
+/// データの頁の中の位置: クラスとメタクラスの組、空のキャッシュ、二つのオブジェクト、セレクタの名前。
+const CACHE: usize = Class::ALL.len() * 2 * STRUCT;
 const SHARED: usize = CACHE + 16;
 const NOTE: usize = SHARED + 8;
 const NAMES: usize = NOTE + 8;
 
-/// デリゲートに送るセレクタ。
-const NOTICES: [(Notice, &[u8]); 3] = [
+/// 送るセレクタ。
+const NOTICES: [(Notice, &[u8]); 5] = [
     (Notice::WillFinishLaunching, b"applicationWillFinishLaunching:"),
     (Notice::DidFinishLaunching, b"applicationDidFinishLaunching:"),
+    (Notice::AskAfterLastWindow, b"applicationShouldTerminateAfterLastWindowClosed:"),
+    (Notice::Terminate, b"terminate:"),
     (Notice::WillTerminate, b"applicationWillTerminate:"),
 ];
 
@@ -76,14 +270,14 @@ pub struct AppKit {
     pub data: Vec<u8>,
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
-    /// 登録するクラス (`NSApplication` と `NSNotification`)。
-    pub classes: [Definition; 2],
+    /// 登録するクラス。
+    pub classes: Vec<Definition>,
     /// 一つだけのアプリのオブジェクト。
     pub shared: u64,
     /// デリゲートに渡す知らせのオブジェクト。
     pub note: u64,
-    /// 知らせのセレクタと、その番地。
-    pub selectors: [(Notice, &'static [u8], u64); 3],
+    /// 送るセレクタと、その番地。
+    pub selectors: [(Notice, &'static [u8], u64); 5],
 }
 
 impl AppKit {
@@ -97,74 +291,181 @@ impl AppKit {
     pub fn find(&self, name: &[u8]) -> Option<u64> {
         named(&self.symbols, name)
     }
+
+    /// `class` のクラスとメタクラスの番地。
+    ///
+    /// # 契約
+    /// - 後: 登録するクラスの番地 @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
+    ///
+    /// 篩型で絞らない: どのクラスでも
+    #[must_use]
+    pub fn class(&self, class: Class) -> Option<[u64; 2]> {
+        self.classes.iter().find(|definition| definition.name == class.name()).map(|definition| [definition.at, definition.meta])
+    }
 }
 
-/// 次に送るものを `call` で聞いて `send` で送ることをくり返し、`tail` を行う関数。
-fn drive(code: &mut Code, call: Application, send: Send, tail: impl FnOnce(&mut Code)) -> u64 {
-    code.each(
-        Call::App(call),
-        |code| {
-            code.call(send.0);
-            // mov rdx, rax (答えを次に聞くときに渡す)
-            code.put(&[0x48, 0x89, 0xC2]);
-        },
-        tail,
-    )
+/// 組み立てる先と、ほかのライブラリの番地。
+struct Assembly {
+    code: Code,
+    send: Send,
+}
+
+impl Assembly {
+    /// ホストを呼んで戻る関数。
+    fn ask(&mut self, method: Method) -> u64 {
+        self.code.ask(Call::App(method))
+    }
+
+    /// 送るものを `call` で一度だけ聞き、あれば送って戻る関数。
+    fn once(&mut self, call: Sending) -> u64 {
+        let at = self.code.begin();
+        // push rbx (スタックを 16 の倍数にする)
+        self.code.put(&[0x53]);
+        self.code.host(Call::App(Method::Sending(call)));
+        // test rax, rax ; jz 呼び出し (13 バイト) の後ろ
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x0D]);
+        self.code.call(self.send.0);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+
+    /// 次に送るものを `call` で聞いて送ることをくり返し、`tail` を行う関数。
+    fn drive(&mut self, call: Sending, tail: impl FnOnce(&mut Code)) -> u64 {
+        let send = self.send;
+        self.code.each(
+            Call::App(Method::Sending(call)),
+            |code| {
+                code.call(send.0);
+                // mov rdx, rax (答えを次に聞くときに渡す)
+                code.put(&[0x48, 0x89, 0xC2]);
+            },
+            tail,
+        )
+    }
+}
+
+/// クラスのメソッド。
+type Methods = Vec<(Vec<u8>, u64)>;
+
+fn methods<const N: usize>(list: [(&[u8], u64); N]) -> Methods {
+    list.into_iter().map(|(name, at)| (name.to_vec(), at)).collect()
 }
 
 /// `base` に置く AppKit。
 ///
 /// # 契約
-/// - 後: 取り込める名前と、`NSObject` の下の `NSApplication` と `NSNotification` @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
+/// - 後: 取り込める名前と、`NSObject` の下のクラス @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
 ///
 /// 篩型で絞らない: どの番地でも (番地は 2^64 で回る)
 #[must_use]
 pub fn appkit(base: u64, imports: Imports) -> AppKit {
-    let mut code = Code { bytes: Vec::new(), base };
+    let mut assembly = Assembly { code: Code { bytes: Vec::new(), base }, send: imports.send };
     let place = |offset: usize| base.wrapping_add(len64(PAGE)).wrapping_add(len64(offset));
-    let shared = code.ask(Call::App(Application::Shared));
-    let policy = code.ask(Call::App(Application::SetActivationPolicy));
-    let delegate = code.ask(Call::App(Application::SetDelegate));
-    let run = drive(&mut code, Application::Run, imports.send, |_| {});
-    let terminate = drive(&mut code, Application::Terminate, imports.send, |code| {
+    let shared = assembly.ask(Method::Application(Application::Shared));
+    let policy = assembly.ask(Method::Application(Application::SetActivationPolicy));
+    let delegate = assembly.ask(Method::Application(Application::SetDelegate));
+    let run = assembly.drive(Sending::Run, |_| {});
+    let terminate = assembly.drive(Sending::Terminate, |code| {
         // xor edi, edi
         code.put(&[0x31, 0xFF]);
         code.call(imports.exit.0);
     });
+    let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate)]);
+    let window = methods([
+        (b"initWithContentRect:styleMask:backing:defer:", assembly.ask(Method::Window(Window::Init))),
+        (b"contentView", assembly.ask(Method::Window(Window::ContentView))),
+        (b"title", assembly.ask(Method::Window(Window::Title))),
+        (b"setTitle:", assembly.ask(Method::Window(Window::SetTitle))),
+        (b"makeKeyAndOrderFront:", assembly.ask(Method::Window(Window::OrderFront))),
+        (b"isVisible", assembly.ask(Method::Window(Window::IsVisible))),
+        (b"close", assembly.ask(Method::Window(Window::Close))),
+    ]);
+    let view = methods([
+        (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
+        (b"addSubview:", assembly.ask(Method::View(View::AddSubview))),
+        (b"subviews", assembly.ask(Method::View(View::Subviews))),
+        (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
+    ]);
+    let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
+    let control = methods([
+        (b"stringValue", assembly.ask(Method::View(View::StringValue))),
+        (b"setStringValue:", assembly.ask(Method::View(View::SetStringValue))),
+        (b"isEnabled", assembly.ask(Method::View(View::Is(Flag::Enabled)))),
+    ]);
+    let field = methods([
+        (b"isEditable", assembly.ask(Method::View(View::Is(Flag::Editable)))),
+        (b"isSelectable", assembly.ask(Method::View(View::Is(Flag::Selectable)))),
+        (b"isBezeled", assembly.ask(Method::View(View::Is(Flag::Bezeled)))),
+    ]);
+    let title = assembly.ask(Method::View(View::ButtonTitle));
+    let click = assembly.once(Sending::PerformClick);
+    let button = methods([(b"title", title), (b"performClick:", click)]);
+    let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
+    // mov r10, rcx (4 番目の引数は syscall が壊す) ; ホストを呼ぶ
+    let made = assembly.code.begin();
+    assembly.code.put(&[0x49, 0x89, 0xCA]);
+    assembly.code.host(Call::App(Method::Factory(Factory::Button)));
+    assembly.code.put(&[0xC3]);
+    let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
+
+    let at = |class: Class| {
+        let before = Class::ALL.iter().take_while(|known| **known != class).count();
+        let here = before.saturating_mul(2 * STRUCT);
+        [place(here), place(here.saturating_add(STRUCT))]
+    };
     let mut data = Vec::new();
-    // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(APPLICATION_META), place(APPLICATION_META), place(NOTIFICATION_META), place(APPLICATION_META)] {
-        for word in [meta, 0, place(CACHE), 0, 0] {
-            data.extend_from_slice(&word.to_le_bytes());
+    let mut classes = Vec::new();
+    let mut symbols = Vec::new();
+    let [_, root_meta] = at(Class::Responder);
+    for class in Class::ALL {
+        let [here, meta] = at(class);
+        // クラス: isa はメタクラス。メタクラス: isa は根のメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
+        for isa in [meta, root_meta] {
+            for word in [isa, 0, place(CACHE), 0, 0] {
+                data.extend_from_slice(&word.to_le_bytes());
+            }
+        }
+        let (instance, meta_methods): (&Methods, &[&Methods]) = match class {
+            Class::Application => (&application, &[]),
+            Class::Window => (&window, &[]),
+            Class::View => (&view, &[]),
+            Class::Array => (&array, &[]),
+            Class::Control => (&control, &[]),
+            Class::TextField => (&field, &[&label]),
+            Class::Button => (&button, &[&pushed]),
+            Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
+        };
+        let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
+        if class == Class::Application {
+            class_methods.push((b"sharedApplication".to_vec(), shared));
+        }
+        let superclass = match class.superclass() {
+            Some(superclass) => {
+                let [superclass, _] = at(superclass);
+                superclass
+            }
+            None => imports.object.0,
+        };
+        classes.push(Definition { at: here, meta, superclass: Some(superclass), name: class.name().to_vec(), instance_start: 8, instance_size: 8, methods: instance.clone(), class_methods, ivars: Vec::new() });
+        if let Some([name, meta_name]) = class.symbols() {
+            symbols.push((name, here));
+            symbols.push((meta_name, meta));
         }
     }
     data.resize(SHARED, 0);
-    data.extend_from_slice(&place(APPLICATION).to_le_bytes());
-    data.extend_from_slice(&place(NOTIFICATION).to_le_bytes());
+    for class in [Class::Application, Class::Notification] {
+        let [isa, _] = at(class);
+        data.extend_from_slice(&isa.to_le_bytes());
+    }
     data.resize(NAMES, 0);
     let selectors = NOTICES.map(|(notice, name)| {
-        let at = place(data.len());
+        let here = place(data.len());
         data.extend_from_slice(name);
         data.push(0);
-        (notice, name, at)
+        (notice, name, here)
     });
-    let class = |name: &[u8], at: usize, meta: usize| Definition { at: place(at), meta: place(meta), superclass: Some(imports.object.0), name: name.to_vec(), instance_start: 8, instance_size: 8, ..Definition::default() };
-    let application = Definition {
-        methods: vec![
-            (b"setActivationPolicy:".to_vec(), policy),
-            (b"setDelegate:".to_vec(), delegate),
-            (b"run".to_vec(), run),
-            (b"terminate:".to_vec(), terminate),
-        ],
-        class_methods: vec![(b"sharedApplication".to_vec(), shared)],
-        ..class(b"NSApplication", APPLICATION, APPLICATION_META)
-    };
-    let symbols: Vec<(&'static [u8], u64)> = vec![
-        (b"_OBJC_CLASS_$_NSApplication", place(APPLICATION)),
-        (b"_OBJC_METACLASS_$_NSApplication", place(APPLICATION_META)),
-    ];
-    let classes = [application, class(b"NSNotification", NOTIFICATION, NOTIFICATION_META)];
-    AppKit { code: code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), selectors }
+    AppKit { code: assembly.code.bytes, data, symbols, classes, shared: place(SHARED), note: place(NOTE), selectors }
 }
 
 #[cfg(test)]

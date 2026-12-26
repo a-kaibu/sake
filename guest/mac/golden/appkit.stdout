@@ -1,0 +1,15 @@
+policy 1
+will finish launching
+did finish launching
+title [] visible 0
+field [] editable 1 selectable 1 bezeled 1
+label editable 0 selectable 0 bezeled 0
+button [Convert] value [0] enabled 1
+content subviews 0 flipped 0
+content subviews 3 first is input 1
+visible 1
+convert from button 67
+output [HELLO]
+closed visible 0
+asked whether to terminate after the last window
+will terminate
