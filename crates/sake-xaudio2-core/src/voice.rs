@@ -11,6 +11,7 @@ use crate::filter::Memory;
 use crate::format::Format;
 use crate::levels::Matrix;
 use crate::queue::SourceQueue;
+use crate::rack::Rack;
 use crate::units::{Channels, Frames, Rate, Ratio};
 
 /// 声の名前。
@@ -275,6 +276,9 @@ pub struct Voice {
     /// 声のフィルタの、チャンネルごとの状態。
     #[save(10, absent = Vec::new())]
     pub(crate) memory: Vec<Memory>,
+    /// 効果の列。
+    #[save(11, absent = Rack::default())]
+    pub(crate) rack: Rack,
 }
 
 impl Voice {
@@ -282,7 +286,7 @@ impl Voice {
     #[must_use]
     pub fn new(flags: u32, channels: Channels, rate: Rate, sends: Vec<Send>, kind: Kind) -> Voice {
         let levels = vec![1.0; usize::from(channels.count())];
-        Voice { flags, channels, rate, sends, volume: 1.0, levels, filter: Filter::FIRST, next_filter: None, kind, memory: Vec::new() }
+        Voice { flags, channels, rate, sends, volume: 1.0, levels, filter: Filter::FIRST, next_filter: None, kind, memory: Vec::new(), rack: Rack::default() }
     }
 
     /// 作った時の旗。
@@ -355,7 +359,17 @@ impl Voice {
         let settled = self.next_filter.is_none() && self.sends.iter().all(|send| send.next_filter.is_none());
         // 鳴らす標本の無くなった声は、次の拍でフィルタの状態を初めに戻す。
         let forgotten = self.memory.is_empty() && self.sends.iter().all(|send| send.memory.is_empty());
+        // 混ぜる声の効果は、入力が無くても毎拍音を通す。
+        if matches!(self.kind, Kind::Submix { .. }) && !self.rack.is_empty() {
+            return false;
+        }
         self.source().map_or(settled && forgotten, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
+    }
+
+    /// 効果の列。
+    #[must_use]
+    pub const fn rack(&self) -> &Rack {
+        &self.rack
     }
 
     /// 声の番を終える: 止まったソース声の他は、頼まれたフィルタと、置いてあった音量を使い始める。GetFilterParameters に新しい値が

@@ -162,7 +162,9 @@ pub trait Save: Sized {
         Self: 'a,
     {
         for item in items {
-            out.chunk(|out| item.save(out));
+            let start = out.bytes.len();
+            item.save(out);
+            out.seal(start);
         }
     }
 
@@ -216,6 +218,11 @@ impl Writer {
     pub fn chunk(&mut self, write: impl FnOnce(&mut Writer)) {
         let start = self.bytes.len();
         write(self);
+        self.seal(start);
+    }
+
+    /// `start` から後ろに書いた中身の前へ、その長さを置く。書き方ごとに複製されないように、総称にしない。
+    fn seal(&mut self, start: usize) {
         let end = self.bytes.len();
         self.number(len64(end.saturating_sub(start)));
         // 長さは中身を書くまで決まらないので、後ろに書いてから中身の前へ回す。
@@ -228,7 +235,9 @@ impl Writer {
     /// 番号の付いた欄を足す。
     pub fn field(&mut self, number: u64, value: &impl Save) {
         self.number(number);
-        self.chunk(|out| value.save(out));
+        let start = self.bytes.len();
+        value.save(self);
+        self.seal(start);
     }
 
     /// 列挙の種類の番号と中身を足す。
@@ -272,6 +281,12 @@ fn chunk(input: &[u8]) -> Result<(&[u8], &[u8]), LoadError> {
 /// `numbers` にも `retired` にも無い欄があれば `Newer`、同じ欄が二つあるか形が違えば `Malformed`。
 pub fn fields<'a, const N: usize>(input: Input<'a>, numbers: [u64; N], retired: &[u64]) -> Result<[Option<Input<'a>>; N], LoadError> {
     let mut found: [Option<Input<'_>>; N] = [None; N];
+    place(input, &numbers, retired, &mut found)?;
+    Ok(found)
+}
+
+/// [`fields`] の本体。欄の数ごとに複製されないように、長さを型に持たない。
+fn place<'a>(input: Input<'a>, numbers: &[u64], retired: &[u64], found: &mut [Option<Input<'a>>]) -> Result<(), LoadError> {
     let mut rest = input.bytes;
     while !rest.is_empty() {
         let (field, after) = number(rest)?;
@@ -284,7 +299,20 @@ pub fn fields<'a, const N: usize>(input: Input<'a>, numbers: [u64; N], retired: 
             None => return Err(LoadError::Newer),
         }
     }
-    Ok(found)
+    Ok(())
+}
+
+/// 欄の中身を読む。無い欄は壊れた保存。欄を読む所ごとでなく、型ごとに一つだけ作る。
+///
+/// # Errors
+///
+/// 欄が無ければ `Malformed`、他は [`Save::load`] と同じ。
+#[inline(never)]
+pub fn required<T: Save>(part: Option<Input<'_>>) -> Result<T, LoadError> {
+    match part {
+        Some(part) => T::load(part),
+        None => Err(LoadError::Malformed),
+    }
 }
 
 /// 列挙の種類の番号と中身。

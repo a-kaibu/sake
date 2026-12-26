@@ -11,6 +11,7 @@ description = "Mac Personality: 静的な x86-64 のコマンドを kome の上�
 [dependencies]
 sake-num.workspace = true
 sake-ordered.workspace = true
+sake-scene.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-core.workspace = true
