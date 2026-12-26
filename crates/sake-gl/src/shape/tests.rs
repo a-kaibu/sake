@@ -360,3 +360,34 @@ fn raster_positions_go_through_the_matrices() {
     let raster = scene.context.groups.current.raster;
     assert_eq!((raster.valid, raster.window(8), raster.color), (true, [4.0, 4.0, 0.5], RED));
 }
+
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::{RED, Scene};
+    use crate::shared::Shared;
+
+    proptest! {
+        /// glRect は角の順を入れ替えても、二辺の長さの積の画素を塗る。
+        #[test]
+        fn rectangles_cover_their_area([left, bottom, right, top] in proptest::array::uniform4(0u8..=8)) {
+            let mut scene = Scene::new(1);
+            scene.context.groups.current.color = RED;
+            scene.context.rectangle(&mut Shared::default(), &mut scene.frame, [left, bottom].map(f32::from), [right, top].map(f32::from));
+            prop_assert_eq!(scene.lit(), usize::from(left.abs_diff(right)).saturating_mul(usize::from(bottom.abs_diff(top))));
+        }
+
+        /// ラスタの位置は、見える範囲の点だけが使える。
+        #[test]
+        fn raster_positions_outside_the_view_are_not_used(x in -20.0f32..28.0, y in -20.0f32..28.0) {
+            let mut scene = Scene::new(1);
+            scene.context.move_raster([x, y, 0.0, 1.0], 8);
+            let inside = |at: f32| (0.001..7.999).contains(&at);
+            let outside = |at: f32| !(-0.001..=8.001).contains(&at);
+            let valid = scene.context.groups.current.raster.valid;
+            prop_assert!(!(inside(x) && inside(y)) || valid);
+            prop_assert!(!(outside(x) || outside(y)) || !valid);
+        }
+    }
+}

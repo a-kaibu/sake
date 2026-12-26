@@ -228,6 +228,18 @@ impl Stretch {
     }
 }
 
+/// `at` 番目から `count` 個を飛ばした番目。
+///
+/// # 契約
+/// - 拒む: 番目に収まらなければ `None`
+/// - 後: 和 @test(a_stretch_places_its_positions)
+///
+/// 篩型で絞らない: 番目はどの値でも (拒む)
+#[must_use]
+pub fn skipped(at: usize, count: u32) -> Option<usize> {
+    at.checked_add(usize::try_from(count).ok()?)
+}
+
 /// 位置 `at` から `len` バイト進んだ位置。
 ///
 /// # 契約

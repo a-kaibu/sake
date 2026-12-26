@@ -158,7 +158,7 @@ impl Plane {
     /// # 契約
     /// - 後: 箱は端の点をそのまま結び、右と下の画素も除かない。28.4 にすると 32 ビットに入らない端は折り返す @test(super::figure::tests::angle_arcs_match_the_measured_paths)
     #[must_use]
-    pub fn circle(&self, Point { x, y }: Point<i32>, radius: i64, turn: Turn) -> Option<Circle> {
+    pub(super) fn circle(&self, Point { x, y }: Point<i32>, radius: i64, turn: Turn) -> Option<Circle> {
         let edge = |center: i32, reach: i64| i32::try_from(i64::from(center).saturating_add(reach)).ok();
         let fixed = |at: i64| i32::try_from(at).ok().map(|at| i64::from(at.wrapping_mul(16)));
         let back = radius.saturating_neg();

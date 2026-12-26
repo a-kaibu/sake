@@ -23,6 +23,7 @@ use super::hresult::code;
 use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
 use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
 use super::scaler::State;
 use super::transform::Turning;
 use sake::end::End;
@@ -422,10 +423,11 @@ pub(super) fn pasted(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: Va, line: &[u8], 
         return write(ctx, at, line);
     }
     let row = row_len(format, width)?;
-    let [old] = read::<[u8; 1]>(ctx, Va::new(at.get().wrapping_add(u32::try_from(row.saturating_sub(1)).map_err(|_| state("行の長さ"))?)))?;
+    let end = last_byte(row).ok_or(state("行の長さ"))?;
+    let [old] = read::<[u8; 1]>(ctx, Va::new(Grid { at: at.get(), stride: 0 }.shifted(end).at))?;
     let mut line = line.to_vec();
     if let Some(last) = line.last_mut() {
-        *last = (*last & !kept) | (old & kept);
+        *last = Tail { old, kept }.over(*last);
     }
     write(ctx, at, &line)
 }
@@ -447,7 +449,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
     let words = words_at(ctx, rect, size)?;
     let Some(rect) = asked(ctx, API, this, words, buffer)? else { return Ok(()) };
     // JPEG は、置き場の終わりが番地の終わりを越える大きさだと、読みも書きもしない。
-    if frame::is_jpeg(ctx, this) && out.get().checked_add(buffer.size).is_none() {
+    if frame::is_jpeg(ctx, this) && (Grid { at: out.get(), stride: buffer.stride }).overruns(buffer.size) {
         return Ok(());
     }
     let rows = rows(ctx, API, this, rect)?;
@@ -465,10 +467,9 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buf
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn laid(ctx: &mut Ctx<'_, '_, Windowscodecs>, rows: &Rows, (format, width): (Format, u32), (out, stride): (Va, u32)) -> Result<(), Halt> {
     let row = row_len(format, width)?;
-    let mut at = out.get();
-    for line in rows.bytes.chunks(row.max(1)) {
-        pasted(ctx, Va::new(at), line, (format, width), rows.whole)?;
-        at = at.wrapping_add(stride);
+    let placed = Grid { at: out.get(), stride };
+    for (y, line) in (0..).zip(rows.bytes.chunks(row.max(1))) {
+        pasted(ctx, Va::new(placed.row(y)), line, (format, width), rows.whole)?;
     }
     Ok(())
 }

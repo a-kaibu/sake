@@ -38,7 +38,6 @@ mod query;
 mod rendertarget;
 mod reset;
 mod resource;
-mod scale;
 mod scene;
 mod shader;
 mod state;

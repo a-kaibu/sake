@@ -578,7 +578,7 @@ impl Mapping {
 
     /// ページの写像 (伸幅) が、左右と上下をそれぞれ裏返すか。
     #[must_use]
-    pub const fn page_mirrors(&self) -> (bool, bool) {
+    pub(super) const fn page_mirrors(&self) -> (bool, bool) {
         (self.window_ext.0.is_negative() != self.viewport_ext.0.is_negative(), self.window_ext.1.is_negative() != self.viewport_ext.1.is_negative())
     }
 

@@ -9011,6 +9011,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64system"
+about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64window"
 about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
 golden = true
@@ -11660,3 +11667,14 @@ name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "lpix"
+about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
+golden = true
+
+[[guest]]
+name = "lpixwide"
+about = "lpix の x64 (`guest/lpixwide.c`)。"
+golden = true
+machine = "x64"
