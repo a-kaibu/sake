@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
 use sake::win::args::{Color, Coord, Hdc};
 use crate::colorref::ColorRef;
@@ -286,7 +287,7 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 /// 論理の点の装置の座標。clip の外なら `None`。
 pub(super) fn point(target: &Target, shift: Shift, x: u32, y: u32) -> Option<Area> {
     let (x, y) = shift.point(x.cast_signed(), y.cast_signed());
-    target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))
+    target.clip.contains(Point { x, y }).then_some(Area::at(Point { x, y }, Size { width: 1, height: 1 }))
 }
 
 /// 画素を色にし、書いた画素の色の COLORREF を返す。面か clip の外なら CLR_INVALID。

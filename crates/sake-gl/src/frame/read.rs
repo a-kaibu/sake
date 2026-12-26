@@ -1,6 +1,7 @@
 //! 面の画素をゲストのメモリの並びにする (glReadPixels、kikizake の opengl の read-*・depth-types-*・ci-types-*・
 //! transfer-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
 use crate::format::Depth;
@@ -63,7 +64,7 @@ impl Reader<'_> {
         let places = self.frame.row(y, columns.start, columns.end);
         match image.packing {
             Packing::Bits => {
-                let part = image.format.parts().first().copied().unwrap_or(Part::Stencil);
+                let part = image.format.parts().first().copied().absent(Absent::Empty, Part::Stencil);
                 for (place, at) in places.zip(usize::from(bit)..) {
                     if let Some(byte) = out.get_mut(at / 8) {
                         let mask = store.bit(at);
@@ -117,7 +118,7 @@ impl Reader<'_> {
         let channels = self.frame.channels();
         let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(self.raw(place)), channels.bits());
         let unit = |value: u8, most: u8| f64::from(f32::from(value) * (1.0 / f32::from(most)));
-        let alpha = self.frame.alpha_at(place).map_or(1.0, |alpha| unit(alpha, u8::MAX));
+        let alpha = self.frame.alpha_at(place).map(|alpha| unit(alpha, u8::MAX)).absent(Absent::NotFound, 1.0);
         let color = self.change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow);
         if self.change.transfer.map_color { color.map(|value| (value * 255.0) * (1.0 / 255.0)) } else { color }
     }
@@ -129,7 +130,7 @@ impl Reader<'_> {
     ///
     /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn raw(&self, place: usize) -> u32 {
-        self.frame.pixels(read_plane(self.side)).get(place).copied().unwrap_or(0)
+        self.frame.pixels(read_plane(self.side)).get(place).copied().absent(Absent::PastEnd, 0)
     }
 
     /// 読む色の面の、画素 `place` の番号。

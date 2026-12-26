@@ -69,8 +69,13 @@ enum SentInput {
 enum Sent {
     /// 機器と同じ出来事。
     Event(InputEvent),
-    /// 画面の画素への動き (MOUSEEVENTF_ABSOLUTE)。
-    MoveTo(Point),
+    /// 画面の画素への動き (MOUSEEVENTF_ABSOLUTE) と、呼んだ側の 0 から 65535 の位置。
+    MoveTo {
+        /// 画素の点。
+        to: Point,
+        /// 位置。
+        at: [i32; 2],
+    },
     /// 注入するときのカーソルからの動き (MOUSEEVENTF_MOVE)。
     MoveBy {
         /// 横。
@@ -124,7 +129,7 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
             if flags == MOUSEEVENTF_MOVE_TO {
                 let (width, height) = screen.size();
                 return match (absolute_pixel(dx, width), absolute_pixel(dy, height)) {
-                    (Some(x), Some(y)) => Ok(Sent::MoveTo(Point { x, y })),
+                    (Some(x), Some(y)) => Ok(Sent::MoveTo { to: Point { x, y }, at: [dx, dy] }),
                     (_, _) => Err(unsupported(API, InputCase::OtherMouseEvent)),
                 };
             }
@@ -171,13 +176,13 @@ pub(crate) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, inputs, size): (Da
         match event {
             Sent::Event(event) => super::inject_event(user, env, event, origin)?,
             // 位置への動きが届ける生の入力 (MOUSE_MOVE_ABSOLUTE) は Windows で測っていない。
-            Sent::MoveTo(_) if user.raw_inputs.values().any(|devices| devices.0.contains_key(&(PAGE_GENERIC, USAGE_MOUSE))) => {
+            Sent::MoveTo { .. } if user.raw_inputs.values().any(|devices| devices.0.contains_key(&(PAGE_GENERIC, USAGE_MOUSE))) => {
                 return Err(unsupported(API, InputCase::OtherMouseEvent));
             }
-            Sent::MoveTo(to) => super::move_to(user, env, to, origin)?,
+            Sent::MoveTo { to, at } => super::move_sent(user, env, super::Motion::Absolute { to, at }, origin)?,
             Sent::MoveBy { dx, dy } => {
                 let from = user.desktop.cursor;
-                super::move_to(user, env, Point { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }, origin)?;
+                super::move_sent(user, env, super::Motion::Relative(Point { x: from.x.saturating_add(dx), y: from.y.saturating_add(dy) }), origin)?;
             }
         }
     }

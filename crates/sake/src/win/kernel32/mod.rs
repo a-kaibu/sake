@@ -406,6 +406,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &threadname::APIS,
     &suspend::APIS,
     &processor::APIS,
+    &processor::numa::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
     &link::APIS,

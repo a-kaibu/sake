@@ -159,6 +159,25 @@ impl Looks {
         let edges = self.border.saturating_mul(2);
         [self.width.saturating_sub(edges), self.height.saturating_sub(edges)]
     }
+
+    /// 描くのに使えるか。
+    ///
+    /// # 契約
+    /// - 後: 空の段と番号の段は偽 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
+    pub(super) fn is_drawn(&self) -> bool {
+        self.internal.base != Base::Index && !self.inner().contains(&0)
+    }
+
+    /// 次の段に要る大きさと形式。
+    ///
+    /// # 契約
+    /// - 拒む: 両方の辺が 1 なら `None`
+    /// - 後: 辺を半分 (1 まで) にした、同じ形式と縁 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
+    pub(super) fn halved(&self) -> Option<Looks> {
+        let [wide, high] = self.inner();
+        let side = |length: u32| (length >> 1).max(1).saturating_add(self.border.saturating_mul(2));
+        (wide > 1 || high > 1).then(|| Looks { width: side(wide), height: side(high), ..*self })
+    }
 }
 
 /// 段に渡した画像の大きさと形式。

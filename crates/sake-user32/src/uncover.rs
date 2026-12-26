@@ -1,5 +1,6 @@
 //! 重なるウィンドウの出入りで変わる、下のウィンドウの更新の領域。
 
+use sake_geom::{Point, Size};
 use sake_gdi32::surface::{Area, Region};
 
 use super::{Rect, Window};
@@ -12,7 +13,7 @@ impl Window {
     /// - 変える: self.erase, self.update
     pub(super) fn renew(&mut self) {
         let (width, height) = self.client().size();
-        self.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
+        self.update.replace(Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })));
         self.erase = true;
     }
 

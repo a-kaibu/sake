@@ -1,7 +1,12 @@
-//! 長方形と点。user32 のウィンドウの座標 (`Rect<i32>`)、DirectDraw の面の矩形 (`Rect<i32>`)、GDI の装置の座標
+//! 長方形・点・大きさ・範囲。user32 のウィンドウの座標 (`Rect<i32>`)、DirectDraw の面の矩形 (`Rect<i32>`)、GDI の装置の座標
 //! (`Rect<i64>`) が同じ型を使う。長方形はどれも左と上の辺を含み、右と下の辺を含まない。
 //!
-//! 長方形と点の型はここだけで定義する。
+//! これらの型はここだけで定義する。二つの数を並べて渡すと、順を取り違えてもコンパイルが通る。呼ぶ側は
+//! `Size { width, height }` のように、どの数が何かを名前で書く。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
 
 use sake_save::Save;
 use sake_num::Clamped;
@@ -35,6 +40,44 @@ pub struct Point<T> {
     pub y: T,
 }
 
+/// 大きさ。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub struct Size<T> {
+    /// 幅。
+    #[save(1)]
+    pub width: T,
+    /// 高さ。
+    #[save(2)]
+    pub height: T,
+}
+
+impl<T> From<[T; 2]> for Size<T> {
+    /// 並び `[幅, 高さ]` の大きさ。
+    fn from([width, height]: [T; 2]) -> Self {
+        Size { width, height }
+    }
+}
+
+impl<T> From<Size<T>> for [T; 2] {
+    /// 並び `[幅, 高さ]`。
+    fn from(Size { width, height }: Size<T>) -> Self {
+        [width, height]
+    }
+}
+
+/// 始まりと長さで表す範囲 (番地・バイトの位置・添字)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub struct Span<T> {
+    /// 始まり。
+    #[save(1)]
+    pub start: T,
+    /// 長さ。
+    #[save(2)]
+    pub len: T,
+}
+
 impl Rect<u32> {
     /// 幅と高さが `pixels` の画素の全て。
     ///
@@ -43,8 +86,8 @@ impl Rect<u32> {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     #[must_use]
-    pub const fn whole([right, bottom]: [u32; 2]) -> Rect<u32> {
-        Rect { left: 0, top: 0, right, bottom }
+    pub const fn whole(pixels: Size<u32>) -> Rect<u32> {
+        Rect { left: 0, top: 0, right: pixels.width, bottom: pixels.height }
     }
 
     /// 幅と高さ。
@@ -54,14 +97,21 @@ impl Rect<u32> {
     ///
     /// 篩型で絞らない: 範囲はどの値でも (引くだけ)
     #[must_use]
-    pub const fn sides(self) -> [u32; 2] {
-        [self.right.saturating_sub(self.left), self.bottom.saturating_sub(self.top)]
+    pub const fn sides(self) -> Size<u32> {
+        Size { width: self.right.saturating_sub(self.left), height: self.bottom.saturating_sub(self.top) }
     }
 
     /// 全ての画素の位置 (上の行から、左から)。
     pub fn places(&self) -> impl Iterator<Item = (u32, u32)> {
         let Rect { left, top, right, bottom } = *self;
         (top..bottom).flat_map(move |y| (left..right).map(move |x| (x, y)))
+    }
+}
+
+impl<T> From<[T; 2]> for Point<T> {
+    /// 頂点の並び `[横, 縦]` の点。
+    fn from([x, y]: [T; 2]) -> Self {
+        Point { x, y }
     }
 }
 
@@ -161,8 +211,8 @@ impl<T: Copy + Ord> Rect<T> {
     /// # 契約
     /// - 後: 左と上を含み、右と下を含まない範囲に点があれば真 @test(intersection_is_the_common_points)
     #[must_use]
-    pub fn contains(self, x: T, y: T) -> bool {
-        self.left <= x && x < self.right && self.top <= y && y < self.bottom
+    pub fn contains(self, at: Point<T>) -> bool {
+        self.left <= at.x && at.x < self.right && self.top <= at.y && at.y < self.bottom
     }
 }
 
@@ -240,41 +290,41 @@ impl Rect<i32> {
     ///
     /// # 契約
     /// - 拒む: どれかが 32 ビットの符号つきに収まらなければ `None` @test(rectangles_follow_their_corners)
-    /// - 後: 左上が (left, top)、右下が大きさだけ足した点の矩形 @test(rectangles_follow_their_corners)
+    /// - 後: 左上が `corner`、右下が大きさだけ足した点の矩形 @test(rectangles_follow_their_corners)
     #[must_use]
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
-    pub fn at(left: u32, top: u32, width: u32, height: u32) -> Option<Self> {
-        let left = i32::try_from(left).ok()?;
-        let top = i32::try_from(top).ok()?;
-        Some(Rect { left, top, right: left.checked_add(i32::try_from(width).ok()?)?, bottom: top.checked_add(i32::try_from(height).ok()?)? })
+    pub fn at(corner: Point<u32>, size: Size<u32>) -> Option<Self> {
+        let left = i32::try_from(corner.x).ok()?;
+        let top = i32::try_from(corner.y).ok()?;
+        Some(Rect { left, top, right: left.checked_add(i32::try_from(size.width).ok()?)?, bottom: top.checked_add(i32::try_from(size.height).ok()?)? })
     }
 
     /// 平行に動かす (32 ビットで回る)。
     ///
     /// # 契約
-    /// - 後: 四辺に (dx, dy) を足した矩形で、(-dx, -dy) だけ動かせば元に戻る @kani(user_wrapped_rect)
+    /// - 後: 四辺に `by` を足した矩形で、`by` の符号を反した分だけ動かせば元に戻る @kani(user_wrapped_rect)
     #[must_use]
     ///
     /// 篩型で絞らない: 座標はどの値でも (32 ビットで回して足すだけ)
-    pub const fn wrapped(self, dx: i32, dy: i32) -> Rect<i32> {
-        Rect { left: self.left.wrapping_add(dx), top: self.top.wrapping_add(dy), right: self.right.wrapping_add(dx), bottom: self.bottom.wrapping_add(dy) }
+    pub const fn wrapped(self, by: Point<i32>) -> Rect<i32> {
+        Rect { left: self.left.wrapping_add(by.x), top: self.top.wrapping_add(by.y), right: self.right.wrapping_add(by.x), bottom: self.bottom.wrapping_add(by.y) }
     }
 
     /// 平行に動かす。
     ///
     /// # 契約
     /// - 拒む: どれかの辺があふれれば `None` @test(rectangles_follow_their_corners)
-    /// - 後: 四辺を (dx, dy) だけ動かした矩形 @test(rectangles_follow_their_corners)
+    /// - 後: 四辺を `by` だけ動かした矩形 @test(rectangles_follow_their_corners)
     #[must_use]
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
-    pub fn moved(self, dx: i32, dy: i32) -> Option<Self> {
+    pub fn moved(self, by: Point<i32>) -> Option<Self> {
         Some(Rect {
-            left: self.left.checked_add(dx)?,
-            top: self.top.checked_add(dy)?,
-            right: self.right.checked_add(dx)?,
-            bottom: self.bottom.checked_add(dy)?,
+            left: self.left.checked_add(by.x)?,
+            top: self.top.checked_add(by.y)?,
+            right: self.right.checked_add(by.x)?,
+            bottom: self.bottom.checked_add(by.y)?,
         })
     }
 
@@ -301,27 +351,27 @@ impl Rect<i64> {
     /// 左上と大きさから。
     ///
     /// # 契約
-    /// - 後: 左上が (x, y)、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
+    /// - 後: 左上が `corner`、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (上限で止めて足すだけ)
-    pub const fn at(x: i64, y: i64, width: i64, height: i64) -> Rect<i64> {
-        Rect { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(height) }
+    pub const fn at(corner: Point<i64>, size: Size<i64>) -> Rect<i64> {
+        Rect { left: corner.x, top: corner.y, right: corner.x.saturating_add(size.width), bottom: corner.y.saturating_add(size.height) }
     }
 
     /// 平行に動かす。
     ///
     /// # 契約
-    /// - 後: 各点を (dx, dy) だけ動かした矩形 (上限で止める) @test(regions_hold_exactly_their_points)
+    /// - 後: 各点を `by` だけ動かした矩形 (上限で止める) @test(regions_hold_exactly_their_points)
     #[must_use]
     ///
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
-    pub const fn shift(self, dx: i64, dy: i64) -> Rect<i64> {
+    pub const fn shift(self, by: Point<i64>) -> Rect<i64> {
         Rect {
-            left: self.left.saturating_add(dx),
-            top: self.top.saturating_add(dy),
-            right: self.right.saturating_add(dx),
-            bottom: self.bottom.saturating_add(dy),
+            left: self.left.saturating_add(by.x),
+            top: self.top.saturating_add(by.y),
+            right: self.right.saturating_add(by.x),
+            bottom: self.bottom.saturating_add(by.y),
         }
     }
 
@@ -365,7 +415,7 @@ impl Rect<i64> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (上限で止める)
 #[must_use]
-pub const fn edge([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
-    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
-    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
+pub const fn edge(a: Point<i64>, b: Point<i64>, at: Point<i64>) -> i64 {
+    let across = b.x.saturating_sub(a.x).saturating_mul(at.y.saturating_sub(a.y));
+    across.saturating_sub(b.y.saturating_sub(a.y).saturating_mul(at.x.saturating_sub(a.x)))
 }

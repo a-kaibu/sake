@@ -8,6 +8,8 @@
 //! - 選びが動くと、最後のエラーは ERROR_ACCESS_DENIED になる。動かなければ変わらない。
 //! - 選んだ行は、行の終わりの 1 右まで COLOR_HIGHLIGHT で塗る。何も無い最後の行は塗らない。
 
+use sake_geom::Size;
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -102,7 +104,7 @@ fn lines(letters: &[u16]) -> Option<Vec<Span>> {
     loop {
         let rest = letters.get(head..)?;
         let end = rest.array_windows::<2>().position(|pair| *pair == LINE_END);
-        let count = end.unwrap_or(rest.len());
+        let count = end.absent(Absent::NotFound, rest.len());
         if rest.get(..count)?.iter().any(|letter| *letter < 0x20) {
             return None;
         }
@@ -123,7 +125,7 @@ impl Sheet {
     /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, usize) -> usize)]
     fn line_at(&self, at: usize) -> usize {
-        self.lines.iter().rposition(|line| line.head <= at).unwrap_or(0)
+        self.lines.iter().rposition(|line| line.head <= at).absent(Absent::NotFound, 0)
     }
 
     /// 位置 `at` の、行の中の左端。
@@ -391,7 +393,7 @@ fn placed(sheet: &Sheet, field: Field, message: u32, wparam: u32) -> Option<u32>
         EM_GETLINECOUNT => number(sheet.lines.len()),
         EM_LINEINDEX => {
             let line = if wparam == u32::MAX { sheet.line_at(usize::from(field.selected)) } else { at };
-            sheet.lines.get(line).map_or(Some(u32::MAX), |line| number(line.head))
+            sheet.lines.get(line).map(|line| number(line.head)).absent(Absent::PastEnd, Some(u32::MAX))
         }
         EM_LINELENGTH if wparam != u32::MAX => number(sheet.lines.get(sheet.line_at(at))?.count),
         EM_LINEFROMCHAR if wparam != u32::MAX => number(sheet.line_at(at)),
@@ -514,7 +516,7 @@ pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: 
 /// - 後: [`bar::faded`] の並び @test(sake::wizard wizmemo_matches_japanese_windows)
 pub(in crate::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<Vec<Op>, End> {
     let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
-    Ok(bar::faded(Area::at(whole.left.saturating_add(EDGE), whole.top.saturating_add(EDGE), i64::from(width), i64::from(height))))
+    Ok(bar::faded(Area::at(sake_geom::Point { x: whole.left.saturating_add(EDGE), y: whole.top.saturating_add(EDGE) }, Size { width: i64::from(width), height: i64::from(height) })))
 }
 
 /// 欄 `hwnd` の行と選びを DC `dc` に描く。

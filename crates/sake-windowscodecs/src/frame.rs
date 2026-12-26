@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
 
+use super::flow::Tap;
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
@@ -188,7 +189,7 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 ///
 /// # 契約
 /// - 前: `rect` は `shrink` に縮めた絵に収まる空でない矩形。縮めるのは JPEG だけ @caller
-/// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile` で止まる
+/// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile`、ゲームの流れのデコーダーは `ForeignStream` で止まる
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows) @test(sake::guests wicshrink::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
@@ -196,6 +197,10 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Shrink) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
+    // ゲームの流れのデコーダーは見出ししか持たないので、画素は写さない。
+    if matches!(framed(ctx, api, this)?.0.tap, Tap::Guest(_)) {
+        return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
+    }
     let small = if shrink == Shrink::Whole { None } else { Some(shrunk(ctx, api, this, shrink)?) };
     let whole = shot(ctx, api, this)?;
     let shown = small.as_deref().absent(Absent::Omitted, whole);

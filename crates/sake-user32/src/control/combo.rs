@@ -6,6 +6,7 @@
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN は終わりの NUL を除いた長さで、番号が一覧の外なら -1 (受け取る場所を変えない)。
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN の一覧の外の番号は最後のエラーを ERROR_INVALID_INDEX にし、CBS_SORT の CB_ADDSTRING と選べた CB_SETCURSEL は 0 にする。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use core::cmp::Ordering;
 
@@ -178,7 +179,7 @@ fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<u8>, End>)]
 pub(crate) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let list = list(user, hwnd)?;
-    let mut text = list.selected.and_then(|index| list.items.get(index)).cloned().unwrap_or_default();
+    let mut text = list.selected.and_then(|index| list.items.get(index)).cloned().absent_default(Absent::Unset);
     text.push(0);
     Ok(text)
 }
@@ -213,7 +214,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             Ok(Reply::Return(u32::try_from(place).map_err(|_| too_many())?))
         }
         CB_GETCOUNT => Ok(Reply::Return(list(ctx.dll_mut(), hwnd)?.count().ok_or_else(too_many)?)),
-        CB_GETCURSEL => Ok(Reply::Return(list(ctx.dll_mut(), hwnd)?.selected().unwrap_or(CB_ERR))),
+        CB_GETCURSEL => Ok(Reply::Return(list(ctx.dll_mut(), hwnd)?.selected().absent(Absent::Unset, CB_ERR))),
         CB_GETLBTEXT | CB_GETLBTEXTLEN => {
             let Some(mut bytes) = list(ctx.dll_mut(), hwnd)?.item(wparam).map(<[u8]>::to_vec) else {
                 return ctx.fail(WinError::INVALID_INDEX, CB_ERR);

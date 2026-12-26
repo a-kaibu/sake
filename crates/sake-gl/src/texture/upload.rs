@@ -343,6 +343,6 @@ impl Context {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 #[cfg(kani)]
 mod proofs;

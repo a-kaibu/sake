@@ -9,6 +9,7 @@ use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
 use sake_mac_core::heap::Heap;
+use sake_mac_core::number::{self, Number, Value};
 use sake_mac_core::stdio::{BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
@@ -53,6 +54,12 @@ impl Libc {
     pub(crate) fn new(streams: [(u64, u8); 2]) -> Libc {
         Libc { streams, ..Libc::default() }
     }
+}
+
+/// 基数の引数 (`int`)。
+const fn base(register: u64) -> i32 {
+    let [a, b, c, d, ..] = register.to_le_bytes();
+    i32::from_le_bytes([a, b, c, d])
 }
 
 /// 関数の終わり方。
@@ -353,6 +360,66 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(new)
     }
 
+    /// `at` の文字列の先頭の数を読んで値を返し、`end` があれば読み終えた番地を書く。
+    fn converted(&mut self, at: u64, end: Option<u64>, base: i32, value: fn(Number) -> Value) -> Result<u64, Stop> {
+        let text = self.whole(at)?;
+        let number = number::read(&text, base);
+        if let Some(end) = end.filter(|end| *end != 0) {
+            let past = at.wrapping_add(len64(number.end)).to_le_bytes();
+            if self.memory.copy_out(self.files, end, &past)? < past.len() {
+                return Err(Stop::Unmeasured(Case::Address));
+            }
+        }
+        let value = value(number);
+        if let Some(error) = value.errno {
+            self.set_errno(error)?;
+        }
+        Ok(value.bits)
+    }
+
+    /// `strdup`: 文字列と 0 の写し。
+    fn duplicate(&mut self, at: u64) -> Result<u64, Stop> {
+        let mut text = self.whole(at)?;
+        text.push(0);
+        let copy = self.allocate(len64(text.len()))?;
+        if copy != 0 && self.memory.copy_out(self.files, copy, &text)? < text.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(copy)
+    }
+
+    /// ゲストの 8 バイト。
+    fn word(&mut self, at: u64) -> Result<u64, Stop> {
+        let mut word = [0; 8];
+        if self.memory.copy_in(self.files, at, &mut word)? < word.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(u64::from_le_bytes(word))
+    }
+
+    /// `getenv`: 環境の並びの「名前=値」のうち、名前が `at` の文字列の `=` の手前と同じ最初の値の番地。無ければ NULL。
+    fn variable(&mut self, at: u64) -> Result<u64, Stop> {
+        let mut name = self.whole(at)?;
+        // (macOS は名前を最初の `=` で切る)
+        if let Some(cut) = name.iter().position(|byte| *byte == b'=') {
+            name.truncate(cut);
+        }
+        let slot = LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE.saturating_add(sake_mac_core::libsystem::ENVIRONMENT)));
+        let mut entry = self.word(slot)?;
+        loop {
+            let text = self.word(entry)?;
+            if text == 0 {
+                return Ok(0);
+            }
+            let value = len64(name.len()).saturating_add(1);
+            let known = self.string(text, name.len().saturating_add(1))?;
+            if known.strip_prefix(name.as_slice()) == Some(b"=") {
+                return Ok(text.wrapping_add(value));
+            }
+            entry = entry.wrapping_add(8);
+        }
+    }
+
     fn hosted(&mut self, cpu: &Cpu, function: Function) -> Result<Done, Stop> {
         // (libSystem の関数は、四つめの引数を R10 に移して呼ぶ)
         let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
@@ -426,6 +493,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Function::Snprintf => self.formatted_into(cpu, first, second, third, &[Reg::R10, Reg::R8, Reg::R9]),
             Function::Sprintf => self.formatted_into(cpu, first, u64::MAX, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
+            Function::Strtol => self.converted(first, Some(second), base(third), Number::signed),
+            Function::Strtoul => self.converted(first, Some(second), base(third), Number::unsigned),
+            Function::Atol => self.converted(first, None, 10, Number::signed),
+            // (`atoi` は `int` に切り詰める)
+            Function::Atoi => self.converted(first, None, 10, Number::signed).map(|value| value & u64::from(u32::MAX)),
+            Function::Strdup => self.duplicate(first),
+            Function::Getenv => self.variable(first),
         }?;
         Ok(Done::Value(value))
     }

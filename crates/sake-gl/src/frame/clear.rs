@@ -1,5 +1,6 @@
 //! 面を消す (glClear、kikizake の opengl の clear-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::error::GlError;
 use crate::format::{Color, Format};
@@ -64,16 +65,16 @@ impl Frame {
             }
             if buffers.depth && groups.depth.write != 0 {
                 let value = u64::from(cleared_depth(groups.depth.clear, self.format.depth));
-                self.depth.get_mut(row.clone()).unwrap_or(&mut []).fill(value);
+                self.depth.get_mut(row.clone()).absent(Absent::PastEnd, &mut []).fill(value);
             }
             if buffers.stencil {
                 let (value, mask) = (groups.stencil.clear, groups.stencil.write);
-                self.stencil.get_mut(row.clone()).unwrap_or(&mut []).iter_mut().for_each(|held| *held = *held & !mask | value & mask);
+                self.stencil.get_mut(row.clone()).absent(Absent::PastEnd, &mut []).iter_mut().for_each(|held| *held = *held & !mask | value & mask);
             }
             if buffers.accum {
                 let (_, bits) = self.format.accum();
                 let value = Channel::each(bits, groups.clear_accum, Channel::cleared);
-                self.accum.get_mut(row).unwrap_or(&mut []).fill(value);
+                self.accum.get_mut(row).absent(Absent::PastEnd, &mut []).fill(value);
             }
         }
     }
@@ -193,7 +194,7 @@ impl Clearing {
     /// 篩型で絞らない: どの画素でも
     fn colors(&self, column: Option<u32>, down: u32) -> [u8; 3] {
         let ([red, green, blue, _], [red_bits, green_bits, blue_bits]) = (self.color, self.bits);
-        let add = if self.dithered { column.map_or(0.5, |x| dither(x, down)) } else { self.half };
+        let add = if self.dithered { column.map(|x| dither(x, down)).absent(Absent::Omitted, 0.5) } else { self.half };
         let one = |value: f32, bits: u8| byte(value * f32::from(largest(bits)) + add);
         [one(red, red_bits), one(green, green_bits), one(blue, blue_bits)]
     }
@@ -205,7 +206,7 @@ impl Clearing {
     ///
     /// 篩型で絞らない: どの画素でも
     fn index(&self, index: f32, column: Option<u32>, down: u32) -> u32 {
-        index_word(f64::from(index + column.filter(|_| self.dithered).map_or(0.5, |x| dither(x, down))))
+        index_word(f64::from(index + column.filter(|_| self.dithered).map(|x| dither(x, down)).absent(Absent::Omitted, 0.5)))
     }
 
     /// アルファ。

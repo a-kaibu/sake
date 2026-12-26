@@ -32,7 +32,7 @@ impl Scales {
         }
         let [(red, _), (green, _), (blue, _)] = format.channels();
         let alpha = if format.alpha_bits() == 0 { 8 } else { format.alpha_bits() };
-        Scales([red, green, blue, alpha].map(|bits| f32::from(u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(bits))).unwrap_or(0))))
+        Scales([red, green, blue, alpha].map(|bits| f32::from(u8::MAX.unbounded_shr(u8::BITS.saturating_sub(u32::from(bits))))))
     }
 
     /// 成分ごとの倍率。

@@ -5,7 +5,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::{Rows, normalized};
-use crate::geom::Rect;
+use crate::geom::{Point, Rect};
 
 /// 装置の座標の矩形 (右と下は含まない)。
 pub type Area = Rect<i64>;
@@ -118,8 +118,8 @@ impl Region {
     /// # 契約
     /// - 後: どれかの矩形が点を含めば真 @test(regions_hold_exactly_their_points)
     #[must_use]
-    pub fn contains(&self, x: i64, y: i64) -> bool {
-        self.0.iter().any(|area| area.contains(x, y))
+    pub fn contains(&self, at: Point<i64>) -> bool {
+        self.0.iter().any(|area| area.contains(at))
     }
 
     /// RectInRegion・RectVisible の照会は、幅や高さが 0 でも辺が内部に入れば真。
@@ -155,12 +155,12 @@ impl Region {
     /// ずらした領域。
     ///
     /// # 契約
-    /// - 後: 全ての矩形を dx・dy だけずらした領域 @test(regions_hold_exactly_their_points)
+    /// - 後: 全ての矩形を `by` だけずらした領域 @test(regions_hold_exactly_their_points)
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(regions_hold_exactly_their_points)
     #[must_use]
-    pub fn offset(&self, dx: i64, dy: i64) -> Region {
-        Region(self.0.iter().map(|area| area.shift(dx, dy)).collect())
+    pub fn offset(&self, by: Point<i64>) -> Region {
+        Region(self.0.iter().map(|area| area.shift(by)).collect())
     }
 }
 
@@ -206,10 +206,10 @@ impl Held {
     /// ずらした領域。
     ///
     /// # 契約
-    /// - 後: 点も囲む矩形も (dx, dy) だけ動く @test(rows_become_the_normal_form)
+    /// - 後: 点も囲む矩形も `by` だけ動く @test(rows_become_the_normal_form)
     #[must_use]
-    pub fn offset(&self, dx: i64, dy: i64) -> Held {
-        Held { points: self.points.offset(dx, dy), low: self.low.map(|low| low.saturating_add(dy)) }
+    pub fn offset(&self, by: Point<i64>) -> Held {
+        Held { points: self.points.offset(by), low: self.low.map(|low| low.saturating_add(by.y)) }
     }
 }
 
