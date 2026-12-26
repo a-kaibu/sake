@@ -4120,6 +4120,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "pathnet"
+about = "PathIsNetworkPathA・W のゲスト (`guest/pathnet.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true

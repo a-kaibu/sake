@@ -339,6 +339,8 @@ shlwapi	PathCombineW	-	-
 shlwapi	PathFindExtensionW	-	-
 shlwapi	PathFindFileNameW	-	-
 shlwapi	PathGetDriveNumberW	-	-
+shlwapi	PathIsNetworkPathA	-	-
+shlwapi	PathIsNetworkPathW	-	-
 shlwapi	PathIsRelativeW	-	-
 shlwapi	PathRemoveExtensionW	-	-
 shlwapi	PathRemoveFileSpecW	-	-
