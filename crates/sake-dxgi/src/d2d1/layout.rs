@@ -15,6 +15,8 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{S_OK, guid};
 use sake::win::state;
 use sake_save::Save;
+use sake_vector::cover::hinted;
+use sake_vector::matrix::IDENTITY;
 use sake_vector::paint::{Canvas, Clip};
 use sake_vector::real::Real;
 
@@ -486,7 +488,7 @@ pub(super) fn renderer_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, _context, x
     glyph_run(ctx, painter.target, [x, y], run, painter.brush, measuring.0)
 }
 
-/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き・測り方。GDI の測り方の線は、描画先の設定によらず縁をぼかさない。
+/// 下線と取り消し線の長方形を塗る。`words` は幅・太さ・基線からのずれ・読む向き・測り方。GDI の測り方の線は、画素の境に置き、描画先の設定によらず縁をぼかさない。
 ///
 /// # 契約
 /// - 拒む: 右から左の線と、[`inked`] の断るブラシなら `End`
@@ -504,7 +506,14 @@ fn ruled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, painter: Painter, [x, y
     let top = y + offset;
     let rect = [x, top, x + width, top + thickness];
     paint(ctx, api, painter.target, |dll, canvas: Canvas| {
-        let canvas = Canvas { smooth: canvas.smooth && measuring == 0, ..canvas };
+        // GDI の測り方の線は、画素の境に置いて縁をぼかさない。
+        let (canvas, rect) = match measuring {
+            0 => (canvas, rect),
+            _ => {
+                let kept = (Canvas { smooth: false, ..canvas }, rect);
+                hinted(canvas.matrix, rect).map_or(kept, |snapped| (Canvas { matrix: IDENTITY, smooth: false, ..canvas }, snapped))
+            }
+        };
         inked(dll, api, painter.brush, (&canvas, canvas.place(rect).map_err(D2d1Case::from)))
     })?;
     Ok(Reply::Return(S_OK))
