@@ -1,0 +1,46 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: winorder
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > winorder.exe
+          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
+          B64
+          set +e
+          timeout 60 ./winorder.exe < /dev/null > winorder.txt
+          echo "exit=$?"
+          sha256sum winorder.txt
+          echo BEGIN-winorder
+          gzip -9c winorder.txt | base64 -w 4000
+          echo END-winorder
