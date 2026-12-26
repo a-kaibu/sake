@@ -1926,6 +1926,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_comctl32::flat::Sizing`, },
   2 { 1 `sake_comctl32::imagelist::Reading`, },
   3 { 1 u32, },
+  4 { 1 `sake_comctl32::propsheet::Stage`, },
 >;
 `sake_comctl32::flat::Flat` = {
   1 u32,
@@ -1966,6 +1967,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
+`sake_comctl32::propsheet::Sheet` = {
+  1 u32,
+  2 u32,
+  3 u32,
+};
+`sake_comctl32::propsheet::Stage` = <
+  1 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  2 { 1 u32, 2 u32, },
+  3 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  4 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
+  5 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
+  6 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
+  7 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  8 {},
+>;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
   2 { 1? `sake_comctl32_core::sheet::Duties`, },
@@ -2841,7 +2857,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_d3d9::d3d9::chain::Chain` = {
   1 u32,
-  2 `sake_d3d9::d3d9::settle::Present`,
+  2 `sake_d3d9_core::d3d9::present::Present`,
   3 `sake_d3d9::d3d9::chain::Backs`,
 };
 `sake_d3d9::d3d9::chain::Flip` = {
@@ -2945,21 +2961,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_d3d9::d3d9::query::Asked`,
   3 `sake_d3d9::d3d9::query::Progress`,
 };
-`sake_d3d9::d3d9::settle::AutoDepth` = <
-  1 { 1 u32, },
-  2 { 1 `sake_d3d9_core::d3d9::bits::DepthFormat`, },
->;
-`sake_d3d9::d3d9::settle::Present` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-  6 u32,
-  7 `sake_d3d9::d3d9::settle::AutoDepth`,
-  8 u32,
-  9 u32,
-};
 `sake_d3d9::d3d9::shader::Shader` = {
   1 u32,
   2 `sake_shader::validate::Stage`,
@@ -3049,6 +3050,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_d3d9_core::common::Scope`,
   3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
+};
+`sake_d3d9_core::d3d9::present::AutoDepth` = <
+  1 { 1 u32, },
+  2 { 1 `sake_d3d9_core::d3d9::bits::DepthFormat`, },
+>;
+`sake_d3d9_core::d3d9::present::Present` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 `sake_d3d9_core::d3d9::present::AutoDepth`,
+  8 u32,
+  9 u32,
 };
 `sake_d3d9_core::d3d9::state::Key` = <
   1 { 1 u32, },

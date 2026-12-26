@@ -11518,3 +11518,9 @@ codepage = 1252
 name = "procmem"
 about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
 golden = true
+
+[[guest]]
+name = "sheetinit"
+about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
+golden = true
+codepage = 1252
