@@ -10201,3 +10201,15 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fdiopen"
+about = "cabinet の FDICreate・FDIIsCabinet・FDIDestroy のゲスト (`guest/fdiopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadcab"
+about = "cabinet を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcab.c`)。"
+golden = true
+codepage = 1252
