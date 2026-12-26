@@ -13,7 +13,8 @@ use sake::win::args::{GlEnum, GlInt};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
-use super::commands::{Do, current, run};
+use super::orders::submit;
+use super::commands::{Do, current};
 
 /// 光と材質と霧の関数。
 pub static APIS: [Api; 17] = [
@@ -60,10 +61,10 @@ where
         Shape::Three => ctx.read_or_raise::<[T; 3]>(at)?.map(|[x, y, z]| [value(x), value(y), value(z), 0.0]),
         Shape::Four | Shape::Color => ctx.read_or_raise::<[T; 4]>(at)?.map(|values| values.map(value)),
     };
-    Ok(match values {
-        Ok(values) => run(ctx, &command(Given::Many(values))),
-        Err(reply) => reply,
-    })
+    match values {
+        Ok(values) => submit(ctx, command(Given::Many(values)).into()),
+        Err(reply) => Ok(reply),
+    }
 }
 
 /// # 契約
