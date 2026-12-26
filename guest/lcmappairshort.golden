@@ -1,0 +1,4 @@
+lcmappairshort: start
+pairs.short len=0x00000002 got=0x00000000 error=0x0000007a
+pairs.types len=0x00000002 got=0x00000001 error=0x000004d2
+lcmappairshort: end
