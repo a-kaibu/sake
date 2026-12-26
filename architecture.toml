@@ -127,7 +127,7 @@ executable = true
 
 [component.sake-cng-core]
 about = "CNG の公開鍵の並びと署名の確かめ。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "p256", "p384", "p521", "rsa", "sake-ordered", "sake-save", "sha1", "sha2"]
+dependencies = ["flux-rs", "num-bigint-dig", "num-integer", "num-traits", "p256", "p384", "p521", "rsa", "sake-num", "sake-ordered", "sake-save", "sha1", "sha2"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

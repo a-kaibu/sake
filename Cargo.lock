@@ -1115,11 +1115,15 @@ name = "sake-cng-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "num-bigint-dig",
+ "num-integer",
+ "num-traits",
  "p256",
  "p384",
  "p521",
  "proptest",
  "rsa",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",

@@ -656,10 +656,12 @@ name = "sake-cng-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "num-bigint-dig",
  "p256",
  "p384",
  "p521",
  "rsa",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
@@ -938,6 +940,7 @@ dependencies = [
  "sake-d3d11-core",
  "sake-font",
  "sake-gdi32",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-shader",
