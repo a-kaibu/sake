@@ -5041,6 +5041,11 @@ about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8magfilter"
+about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8mip"
 about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 golden = true
