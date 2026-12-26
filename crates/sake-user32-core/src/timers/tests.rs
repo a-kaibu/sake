@@ -6,7 +6,7 @@ use core::num::NonZeroU64;
 use kome::{AddrWidth, InstanceId, Instant, Kernel, Limits, PageSize, Start, ThreadId};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taking, Timer, Timers, earliest, following, take};
+use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taking, Timer, Timers, earliest, expired, following, take};
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -164,5 +164,18 @@ proptest! {
         let looked = Timer { looked: Some(now), ..start };
         prop_assert_eq!(looked.fires(), next);
         prop_assert_eq!(start.fires(), start.due);
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_expired_timer_is_the_one_asked_for(millis in 0u32..100, later in 0u64..200_000_000) {
+        let thread = threads()[0];
+        let mut table = Table::default();
+        table.timers().set(Key { thread, hwnd: 1, id: 2 }, Setting { millis, proc_addr: 0 }, Instant::from_nanos(0));
+        let fires = table.list.first().map(Timer::fires).unwrap();
+        let now = Instant::from_nanos(later);
+        prop_assert_eq!(expired(&table.list, Key { thread, hwnd: 1, id: 2 }, now), (fires <= now).then_some(fires));
+        prop_assert_eq!(expired(&table.list, Key { thread, hwnd: 1, id: 3 }, now), None);
     }
 }

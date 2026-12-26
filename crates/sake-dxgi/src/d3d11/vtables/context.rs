@@ -5,6 +5,7 @@ use crate::d3d11::resolve::resolve_subresource;
 use crate::d3d11::shrink::generate_mips;
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint, clear_view};
 use crate::d3d11::command::{execute_command_list, finish_command_list};
+use crate::d3d11::context_state::swap_context_state;
 use crate::d3d11::context::{annotation_status, context_end_event, get_context_flags, get_device, get_type, mark_with_number};
 use crate::d3d11::constants::{cs_get_constant_buffers, cs_get_constant_buffers1, cs_get_samplers, cs_set_constant_buffers, cs_set_constant_buffers1, cs_set_samplers, ds_get_constant_buffers, ds_get_constant_buffers1, ds_get_samplers, ds_set_constant_buffers, ds_set_constant_buffers1, ds_set_samplers, gs_get_constant_buffers, gs_get_constant_buffers1, gs_get_samplers, gs_set_constant_buffers, gs_set_constant_buffers1, gs_set_samplers, hs_get_constant_buffers, hs_get_constant_buffers1, hs_get_samplers, hs_set_constant_buffers, hs_set_constant_buffers1, hs_set_samplers, ps_get_constant_buffers, ps_get_constant_buffers1, ps_get_samplers, ps_set_constant_buffers, ps_set_constant_buffers1, ps_set_samplers, vs_get_constant_buffers, vs_get_constant_buffers1, vs_get_samplers, vs_set_constant_buffers, vs_set_constant_buffers1, vs_set_samplers};
 use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_indexed_instanced_indirect, draw_instanced, draw_instanced_indirect, draw_vertices};
@@ -156,7 +157,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetConstantBuffers1", gs_get_constant_buffers1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSGetConstantBuffers1", ps_get_constant_buffers1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers1", cs_get_constant_buffers1)),
-        Slot::Missing("ID3D11DeviceContext2::SwapDeviceContextState"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SwapDeviceContextState", swap_context_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearView", clear_view)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardView1", discard_view1)),
         Slot::Missing("ID3D11DeviceContext2::UpdateTileMappings"),

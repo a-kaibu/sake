@@ -43,7 +43,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 588
+calculations = 503
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -502,7 +502,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 23
+calculations = 16
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -678,7 +678,7 @@ calculations = 41
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-variant"]
+dependencies = ["flux-rs", "kome", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["build.rs"]

@@ -196,6 +196,15 @@ const fn filetime(wall: u64, now: Instant, at: Instant) -> u64 {
     wall.saturating_sub(now.nanos().saturating_sub(at.nanos()) / 100)
 }
 
+/// 警告可能に待つスレッド `thread` に積まれた手続きを呼ぶ答え ([`Ctx::deliver_apcs`])。
+///
+/// # 契約
+/// - 拒む: 積まれたものが無ければ `None`
+/// - 後: [`next`] の答えで、戻った後は WAIT_IO_COMPLETION @test(sake::guests msgwaitex::the_default_host_matches_windows)
+pub(in crate::win) fn waiting_thread(parts: (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId) -> Option<Reply> {
+    next(parts, thread, Delivered::Waited)
+}
+
 /// 始まるスレッド `thread` の、開始関数へ移る答え。
 ///
 /// # 契約
