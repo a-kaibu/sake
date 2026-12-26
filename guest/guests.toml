@@ -9042,7 +9042,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9212,6 +9212,20 @@ machine = "x64"
 [[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64bcrypt"
+about = "x64 のアプリが使う bcrypt のハッシュと HMAC のゲスト (`guest/x64bcrypt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64expand"
+about = "x64 のアプリが呼ぶ ExpandEnvironmentStringsW のゲスト (`guest/x64expand.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -12038,6 +12052,11 @@ golden = true
 [[guest]]
 name = "sigquery"
 about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
+golden = true
+
+[[guest]]
+name = "sigmsg"
+about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`guest/sigmsg.c`)。"
 golden = true
 
 [[guest]]

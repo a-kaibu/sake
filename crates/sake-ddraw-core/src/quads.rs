@@ -58,7 +58,7 @@ pub fn texel_edge(bits: u32, size: u16) -> Option<u16> {
 ///
 /// # 契約
 /// - 拒む: 奥行と rhw が 1 でない、角が半画素ずれの矩形でない、テクスチャの座標がテクセルの境でない、二つの矩形の大きさが違うか空なら `None` @test(sake_ddraw_core::quads::tests::only_aligned_quads_are_copies)
-/// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(sake_ddraw_core::quads::tests::only_aligned_quads_are_copies)
+/// - 後: テクスチャの矩形と描画先の矩形 (描画先からはみ出してもよい) @test(sake_ddraw_core::quads::tests::only_aligned_quads_are_copies) @test(sake_ddraw_core::quads::tests::a_quad_on_the_edges_is_its_two_rects)
 ///
 /// 篩型で絞らない: 頂点の語はどの値でも (届かなければ None で返す全関数)
 #[must_use]

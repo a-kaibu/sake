@@ -7,7 +7,7 @@ use sake_shader::disassemble::{Look, text};
 use sake_shader::dxbc::intact;
 use sake_shader::preprocess::{Naming, Outcome, State, Verdict, sealed};
 
-use super::{Entry, Halted, Order, compile};
+use super::{Entry, Halted, Order, compile, is_library};
 
 /// `source` を `target` で翻訳する。
 fn translate(source: &str, target: &str, flags: u32) -> Result<Outcome, Halted> {
@@ -145,5 +145,19 @@ proptest! {
         prop_assert_eq!(u32::try_from(container.bytes.len()), Ok(container.total));
         let listing = text(&container, Look::of(0).expect("旗の無い書き方"), b"");
         prop_assert!(listing.is_ok_and(|listing| listing.windows(6).any(|line| line == b"ps_5_0")), "{}", source);
+    }
+}
+
+proptest! {
+    /// ライブラリの対象は `lib_` の五つだけで、一文字でも違えばどれでもない。
+    #[test]
+    fn only_whole_library_names_are_libraries(stage in prop::sample::select(vec!["lib", "vs", "ps", "cs", "fx", "LIB"]), version in prop::sample::select(vec!["4_0", "4_1", "5_0", "4_0_level_9_1", "4_0_level_9_3", "5_1", "6_0", ""]), at: prop::sample::Index, byte: u8) {
+        let mut name = format!("{stage}_{version}").into_bytes();
+        let known = stage == "lib" && !["5_1", "6_0", ""].contains(&version);
+        prop_assert_eq!(is_library(&name), known);
+        let at = at.index(name.len());
+        let changed = name.get_mut(at).is_some_and(|slot| std::mem::replace(slot, byte) != byte);
+        let digit = byte == b'0' || byte == b'1' || byte == b'3';
+        prop_assert!(!known || !changed || digit || !is_library(&name));
     }
 }
