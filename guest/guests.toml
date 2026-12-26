@@ -11284,3 +11284,8 @@ golden = true
 name = "finalpath"
 about = "GetFinalPathNameByHandle のゲスト (`guest/finalpath.c`、rg.exe)。"
 golden = true
+
+[[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
+golden = true
