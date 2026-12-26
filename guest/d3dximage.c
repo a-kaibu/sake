@@ -94,12 +94,7 @@ void entry(void) {
     for (i = 0; i < sizeof IMAGES / sizeof IMAGES[0]; i++) {
         const struct image *image = &IMAGES[i];
         probe(image->name, image->bytes, image->size);
-        /* JPEG は途中で切ると d3dx が返ってこない長さがあるので、返ってくることを測った長さだけを渡す。 */
-        if (image->name[0] == 'j' && image->name[1] == 'p') {
-            probe(image->name, image->bytes, image->size - 1);
-            probe(image->name, image->bytes, image->size / 2);
-            probe(image->name, image->bytes, 20);
-        } else {
+        if (image->name[0] != 'j' && !(image->name[0] == 'p' && image->name[1] == 'p')) {
             cuts(image);
         }
     }
@@ -109,6 +104,19 @@ void entry(void) {
     no_info("no_info_junk", "junk", 4);
     no_info("no_info_null", NULL, 4);
     no_info("no_info_empty", "junk", 0);
+    for (i = 2; i < 5; i++) {
+        DWORD size;
+        for (size = 1; size <= IMAGES[i].size; size++) {
+            probe(IMAGES[i].name, IMAGES[i].bytes, size);
+        }
+    }
+    /* JPEG は長い方から切る。返ってこない長さがあればそこで終わる。 */
+    for (i = 0; i < 2; i++) {
+        DWORD size;
+        for (size = IMAGES[i].size; size > 1; size--) {
+            probe(IMAGES[i].name, IMAGES[i].bytes, size);
+        }
+    }
     put("d3dximage: end\r\n");
     ExitProcess(42);
 }
