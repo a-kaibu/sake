@@ -330,12 +330,23 @@ fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) 
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn stream(d3d: &D3d8, api: &'static str, this: u32) -> Result<Stream, End> {
+    numbered_stream(d3d, api, this, 0)
+}
+
+/// 装置 `this` の流れ `number`。
+///
+/// # 契約
+/// - 拒む: 装置でないか、バッファが据えられていなければ `End`
+/// - 後: バッファの番地と長さと歩幅 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(super) fn numbered_stream(d3d: &D3d8, api: &'static str, this: u32, number: u32) -> Result<Stream, End> {
     let state = &d3d.device(api, this)?.state;
-    match state.word(Key::Stream(0), 0) {
+    match state.word(Key::Stream(number), 0) {
         0 => Err(unsupported(api, D3d8Case::DrawVertex)),
         buffer => {
             let buffer = d3d.buffer(api, buffer)?;
-            Ok(Stream { base: buffer.base.get(), stride: state.word(Key::Stream(0), 1), length: Some(buffer.length) })
+            Ok(Stream { base: buffer.base.get(), stride: state.word(Key::Stream(number), 1), length: Some(buffer.length) })
         }
     }
 }

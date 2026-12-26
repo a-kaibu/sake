@@ -4,6 +4,10 @@
 //! 選ぶ前か定数を置いた後の入力、空の宣言。
 
 use crate::d3d8::cases::D3d8Case;
+use sake_d3d9_core::common::shader::input::Format;
+use sake_d3d9_core::common::shader::vs::Program;
+use sake_d3d9_core::common::shader;
+use std::collections::BTreeMap;
 
 /// 宣言の終わり (D3DVSD_END)。
 pub(super) const DECLARATION_END: u32 = 0xFFFF_FFFF;
@@ -39,6 +43,21 @@ pub(super) struct Declaration {
     pub(super) inputs: u32,
     /// 頂点シェーダーを据えるときに置く定数。
     pub(super) constants: Vec<(u32, [u32; 4])>,
+    /// 流れから読む入力の場所。
+    pub(super) elements: Vec<Element>,
+}
+
+/// 流れから一つの入力のレジスターを読む場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Element {
+    /// 流れの番号。
+    pub(super) stream: u32,
+    /// 入力のレジスター。
+    pub(super) register: u32,
+    /// 値の形。
+    pub(super) format: Format,
+    /// 頂点の先頭からのバイト数。
+    pub(super) offset: u32,
 }
 
 /// 宣言の語 `token` の後ろに続く、値だけの語の数。
@@ -76,7 +95,8 @@ pub(super) const fn code_tail(token: u32) -> u32 {
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
     let mut declared = Declaration::default();
-    let mut streaming = false;
+    let mut streaming = None;
+    let mut offsets = BTreeMap::new();
     let mut rest = words;
     loop {
         let (token, after) = rest.split_first().ok_or(Fault::Invalid)?;
@@ -84,15 +104,22 @@ pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
         match (token >> 29, *token) {
             (_, DECLARATION_END) => break,
             (0, 0) => {}
-            (1, token) if token & 0x1FFF_FFF0 == 0 => streaming = true,
+            (1, token) if token & 0x1FFF_FFF0 == 0 => streaming = Some(token & 0xF),
             (2, token) if token & 0x1000_0000 == 0 => {
                 let (kind, register) = ((token >> 16) & 0xF, token & 0x1F);
-                if !streaming || kind > 7 || register >= INPUTS {
+                let (Some(stream), Some(format), true) = (streaming, Format::of(kind), register < INPUTS) else {
                     return Err(Fault::Invalid);
-                }
+                };
                 declared.inputs |= 1 << register;
+                let offset = offsets.entry(stream).or_insert(0_u32);
+                declared.elements.push(Element { stream, register, format, offset: *offset });
+                *offset = offset.saturating_add(format.size());
             }
-            (2, _) if streaming => {}
+            // D3DVSD_SKIP は続く語を飛ばす。
+            (2, token) if streaming.is_some() => {
+                let offset = offsets.entry(streaming.unwrap_or(0)).or_insert(0_u32);
+                *offset = offset.saturating_add(((token >> 16) & 0xF).saturating_mul(4));
+            }
             (4, token) => {
                 let tail = usize::try_from(declaration_tail(token)).or(Err(UNKNOWN))?;
                 let (values, after) = rest.split_at_checked(tail).ok_or(Fault::Invalid)?;
@@ -103,30 +130,13 @@ pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
                     }
                     declared.constants.push((register, *value));
                 }
-                streaming = false;
+                streaming = None;
             }
             (7, _) => return Err(Fault::Invalid),
             _ => return Err(UNKNOWN),
         }
     }
     if declared.inputs == 0 { Err(Fault::Invalid) } else { Ok(declared) }
-}
-
-/// 頂点シェーダーの命令 `code` の引数の数。
-///
-/// # 契約
-/// - 拒む: vs_1_x に無いか測っていない命令なら `None`
-/// - 後: 書く先を含む引数の数 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-const fn vertex_operands(code: u32) -> Option<usize> {
-    match code {
-        0 => Some(0),
-        1 | 6 | 7 | 14 | 15 | 16 | 19 | 78 | 79 => Some(2),
-        2 | 3 | 5 | 8..=13 | 17 | 20..=24 => Some(3),
-        4 => Some(4),
-        _ => None,
-    }
 }
 
 /// 画素シェーダー (`minor` は版の下の数) の命令 `code` の引数の数。
@@ -184,45 +194,18 @@ fn instructions(words: &[u32]) -> Result<Vec<Instruction<'_>>, Fault> {
     }
 }
 
-/// 引数の語のレジスターの (種類、番号)。
-///
-/// # 契約
-/// - 後: 28 から 30 の桁と 0 から 12 の桁 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-const fn register(operand: u32) -> (u32, u32) {
-    ((operand >> 28) & 7, operand & 0x1FFF)
-}
-
-/// 頂点シェーダーのコードを確かめる。`inputs` は宣言の入力の集まり。
+/// 頂点シェーダーのコードを確かめて読む。`inputs` は宣言の入力の集まり。
 ///
 /// # 契約
 /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、測っていない命令なら [`Fault::Unmeasured`]
-/// - 後: vs_1_0 か vs_1_1 で、oPos を書き、宣言した入力だけを読む @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
+/// - 後: 読んだ命令の列 @test(sake::guests d3d8state::the_default_host_matches_windows) @test(sake::guests d3d8vs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-pub(super) fn check_vertex_code(words: &[u32], inputs: u32) -> Result<(), Fault> {
-    let (0xFFFE_0100 | 0xFFFE_0101, body) = words.split_first().ok_or(Fault::Invalid)? else {
-        return Err(Fault::Invalid);
-    };
-    let mut positioned = false;
-    for instruction in instructions(body)? {
-        if vertex_operands(instruction.code) != Some(instruction.operands.len()) {
-            return Err(UNKNOWN);
-        }
-        let Some((target, sources)) = instruction.operands.split_first() else {
-            continue;
-        };
-        positioned |= register(*target) == (4, 0);
-        for source in sources {
-            let (kind, number) = register(*source);
-            if kind == 1 && inputs.checked_shr(number).unwrap_or(0) & 1 == 0 {
-                return Err(Fault::Invalid);
-            }
-        }
-    }
-    if positioned { Ok(()) } else { Err(Fault::Invalid) }
+pub(super) fn parse_vertex_code(words: &[u32], inputs: u32) -> Result<Program, Fault> {
+    Program::parse(words, inputs).map_err(|fault| match fault {
+        shader::Fault::Invalid => Fault::Invalid,
+        shader::Fault::Unmeasured => UNKNOWN,
+    })
 }
 
 /// 画素シェーダーのコードを確かめる。

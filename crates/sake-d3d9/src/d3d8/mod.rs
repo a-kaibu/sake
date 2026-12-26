@@ -22,6 +22,7 @@ mod misc;
 mod needs;
 mod object;
 mod process;
+mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
 mod render;
