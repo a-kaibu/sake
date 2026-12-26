@@ -3,7 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_gdiplus_rules::grid::first_pixel;
+use crate::grid::first_pixel;
 use sake_save::Save;
 use sake_vector::real::Real;
 
@@ -12,7 +12,7 @@ const LEAST_SCALE: Real = Real::from_bits(0x3089_705f);
 /// 受け取る倍率の最大 (1e9)。
 const MOST_SCALE: Real = Real::from_bits(0x4e6e_6b28);
 /// 装置の一インチの画素の数。
-pub(crate) const DOTS: Real = Real::from_bits(0x42c0_0000);
+pub const DOTS: Real = Real::from_bits(0x42c0_0000);
 /// 一インチのポイントの数 (72)。
 const POINTS: Real = Real::from_bits(0x4290_0000);
 /// 一インチの Document の単位の数 (300)。
@@ -22,7 +22,7 @@ const MILLIMETERS: Real = Real::from_bits(0x41cb_3333);
 
 /// 長さの単位 (`GpUnit`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Unit {
+pub enum Unit {
     /// 装置に合わせた単位。絵と画面では画素で、倍率によらない。
     #[save(1)]
     Display,
@@ -51,7 +51,8 @@ impl Unit {
     /// - 後: [`Unit::number`] の逆 @kani(gdiplus_page_units)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    pub(crate) const fn of(raw: u32) -> Option<Unit> {
+    #[must_use]
+    pub const fn of(raw: u32) -> Option<Unit> {
         match raw {
             1 => Some(Unit::Display),
             2 => Some(Unit::Pixel),
@@ -68,7 +69,8 @@ impl Unit {
     /// # 契約
     /// - 後: 1 から 6 の、単位ごとに違う番号 @kani(gdiplus_page_units)
     #[flux_rs::spec(fn(Unit) -> u32{v: 1 <= v && v <= 6})]
-    pub(super) const fn number(self) -> u32 {
+    #[must_use]
+    pub const fn number(self) -> u32 {
         match self {
             Unit::Display => 1,
             Unit::Pixel => 2,
@@ -84,7 +86,8 @@ impl Unit {
     /// # 契約
     /// - 拒む: Display と Pixel は、長さが描く先の画素で決まるので `None`
     /// - 後: ポイントは 72、インチは 1、Document は 300、ミリメートルは 25.4 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    pub(crate) const fn per_inch(self) -> Option<Real> {
+    #[must_use]
+    pub const fn per_inch(self) -> Option<Real> {
         match self {
             Unit::Display | Unit::Pixel => None,
             Unit::Point => Some(POINTS),
@@ -97,24 +100,25 @@ impl Unit {
 
 /// 長さの単位と倍率。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Page {
+pub struct Page {
     /// 単位。
     #[save(1)]
-    pub(crate) unit: Unit,
+    pub unit: Unit,
     /// 倍率。
     #[save(2)]
-    pub(crate) scale: Real,
+    pub scale: Real,
 }
 
 impl Page {
     /// 作ったときの単位と倍率。
-    pub(super) const FIRST: Page = Page { unit: Unit::Display, scale: Real::ONE };
+    pub const FIRST: Page = Page { unit: Unit::Display, scale: Real::ONE };
 
     /// 受け取る倍率か。
     ///
     /// # 契約
     /// - 後: [`LEAST_SCALE`] 以下か [`MOST_SCALE`] より大きければ偽。NaN は真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    pub(super) const fn accepts(scale: Real) -> bool {
+    #[must_use]
+    pub const fn accepts(scale: Real) -> bool {
         !scale.at_most(LEAST_SCALE) && !MOST_SCALE.below(scale)
     }
 
@@ -122,7 +126,8 @@ impl Page {
     ///
     /// # 契約
     /// - 後: Display は 1、Pixel は倍率、他は倍率に [`DOTS`] を掛けてから一インチの数で割る @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    pub(crate) fn dots(self) -> Real {
+    #[must_use]
+    pub fn dots(self) -> Real {
         match self.unit.per_inch() {
             Some(per_inch) => self.scale * DOTS / per_inch,
             None if self.unit == Unit::Display => Real::ONE,
@@ -136,9 +141,13 @@ impl Page {
     /// - 後: 横か縦の両端の [`first_pixel`] が、始まりの方が小さくなければ真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-    pub(crate) fn misses(self, [x, y, width, height]: [Real; 4]) -> bool {
+    #[must_use]
+    pub fn misses(self, [x, y, width, height]: [Real; 4]) -> bool {
         let dots = self.dots();
         let empty = |start: Real, length: Real| first_pixel(start * dots) >= first_pixel((start + length) * dots);
         empty(x, width) || empty(y, height)
     }
 }
+
+#[cfg(test)]
+mod tests;
