@@ -60,6 +60,14 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
+/* A のウィンドウの手続き。 */
+static LRESULT CALLBACK proc_a(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (sweeping) {
+        return 0;
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
+
 static void call(const char *what) {
     put(what);
     put(":");
@@ -131,6 +139,7 @@ void entry(void) {
     static const WCHAR asked_name[] = L"SAKEWCLASS";
     WNDCLASSW wc = {0};
     WNDCLASSW got = {0};
+    WNDCLASSA narrow = {0};
     HWND window;
     ATOM atom;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -167,6 +176,11 @@ void entry(void) {
     call("notify.length");
     answered((DWORD)SendNotifyMessageW(window, 0x000Eu, 0, 0));
     sweep("sweep.w", SendNotifyMessageW, window);
+    narrow.proc = proc_a;
+    narrow.instance = wc.instance;
+    narrow.class_name = "SakeNarrowClass";
+    RegisterClassA(&narrow);
+    window = CreateWindowExA(0, "SakeNarrowClass", "a", 0x80000000u, 0, 0, 40, 30, NULL, NULL, wc.instance, NULL);
     sweep("sweep.a", SendNotifyMessageA, window);
     put("wideclass: end\r\n");
     ExitProcess(42);
