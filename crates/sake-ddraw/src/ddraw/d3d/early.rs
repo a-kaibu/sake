@@ -15,7 +15,6 @@ use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state}
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
 use sake::win::args::{Number, ValueType};
-use crate::ddraw::tables::HAL_DEVICE_CAPS;
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};
@@ -271,7 +270,7 @@ pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal,
     if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let records = [record(&hardware(rasterizer, &HAL_DEVICE_CAPS)), record(software(rasterizer, edition))];
+    let records = [record(hardware(rasterizer)), record(software(rasterizer, edition))];
     for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
         write_out(ctx, API, out.get(), bytes.get(..sake::guest::host_len(size)).ok_or(state("能力の大きさ"))?)?;
     }

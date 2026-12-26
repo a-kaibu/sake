@@ -4,8 +4,8 @@
 use self::common::{hosted, kept, passes};
 use kome::Instant;
 use sake::end::{End, Unsupported};
-use sake::host::InputEvent;
-use sake::run::Options;
+use sake::host::{InputEvent, Scan, Vk};
+use sake::run::{CodePage, Options};
 use sake_host_fake::{Behavior, FakeHost};
 use sake_gdi32::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
@@ -13,6 +13,8 @@ use sake_windows::Run;
 
 #[path = "common/win16.rs"]
 mod common;
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
 
 /// ウィンドウの手続きの引数 lParam・wParam・ウィンドウの、BP からの位置。
 const LONG: u8 = 6;
@@ -621,4 +623,26 @@ fn text_reaches_the_flat_function() {
     write(&mut program);
     program.exit(0);
     assert_eq!(hosted(program).0, End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() }));
+}
+
+#[test]
+fn a_message_box_of_a_16_bit_program_answers_the_button_of_the_key() {
+    let mut program = Program::new();
+    let text = program.data(b"High Scores\0");
+    let caption = program.data(b"SkiFree\0");
+    // MessageBox(NULL, text, caption, MB_OKCANCEL): Esc は IDCANCEL (2)。
+    program.push(0);
+    program.push_far(text);
+    program.push_far(caption);
+    program.push(1);
+    program.call("USER", "MESSAGEBOX");
+    program.expect(Word::Ax, 2);
+    program.exit(0);
+    let exe = program.build().expect("組めるプログラム");
+    let mut host = FakeHost::new(Behavior::default());
+    let at = Instant::from_nanos(2_000_000_000);
+    host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: true });
+    host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: false });
+    let end = machine_fonts::with_machine_fonts(|fonts| Ok(host.run(sake::run::Program::exe(&exe).with_fonts(fonts), Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end)).expect("機械のフォント");
+    assert_eq!(end, End::Exited { code: 0, exception: None });
 }

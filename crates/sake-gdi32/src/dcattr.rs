@@ -100,7 +100,7 @@ impl Gdi {
     /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
     fn pen(&self, handle: Hgdi) -> Option<Pen> {
         match self.objects.get(&handle) {
-            Some(Object::Pen(pen, _)) => Some(*pen),
+            Some(Object::Pen(pen)) => Some(*pen),
             _ => None,
         }
     }

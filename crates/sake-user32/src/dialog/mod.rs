@@ -27,9 +27,10 @@ use sake::win::args::{Hinstance, Param};
 use self::defdlg::def_dlg_proc_a;
 pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
-pub(super) mod modal;
+pub(crate) mod modal;
 mod end;
 pub(crate) mod show;
+pub(crate) use self::show::painted;
 mod units;
 pub use self::units::{centered, to_pixels};
 use sake::win::kernel32::codepage::ansi;
@@ -203,7 +204,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 }
 
 /// ダイアログ `hwnd` の変えられる状態。
-fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
+pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
@@ -427,9 +428,6 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8]
     if mode == Mode::Modeless && owner.is_some() {
         return Err(unsupported(api, User32Case::DialogOwner));
     }
-    if mode == Mode::Modeless && template.style & WS_VISIBLE != 0 {
-        return Err(unsupported(api, User32Case::ModelessVisible));
-    }
     let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode };
     match mode {
         Mode::Modal => owner::disable_then_create(ctx, opening),
@@ -600,7 +598,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
@@ -685,8 +683,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             let state_now = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
             if state_now.mode == Mode::Modeless {
                 let asked = result != 0 && state_now.ended.is_none();
-                ctx.dll_mut().dialogs.remove(&hwnd);
-                return show::modeless(ctx, thread, hwnd, asked);
+                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?;
+                return show::modeless(ctx, thread, hwnd, asked, template.style & WS_VISIBLE != 0);
             }
             if state_now.ended.is_none() {
                 return show::start(ctx, thread, hwnd);

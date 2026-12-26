@@ -200,3 +200,22 @@ fn a_font_of_the_guest_is_saved_with_its_contents() {
     let font = gothic();
     assert!(read::<FontFile>(&write(&font)).is_ok_and(|back| back == font));
 }
+
+/// Windows 実機の MessageBox の書体 (Segoe UI) の 11 画素の印字できる ASCII の幅 (空白から `~`) と hdmx が同じ。
+#[test]
+fn the_device_widths_are_those_of_windows() {
+    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let widths: Vec<u8> = "a@W ".chars().map(|ch| file.device_advance(face, glyph(&file, 0, ch), 11).unwrap()).collect();
+    assert_eq!(widths, [6, 11, 11, 3]);
+    assert_eq!(file.device_advance(face, glyph(&file, 0, 'a'), 200), None);
+}
+
+#[test]
+fn the_device_rows_are_those_of_windows() {
+    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    // ppem 11 の tmAscent と tmDescent は 11 と 2 (guest/msgbox.golden)。usWin の値からは 12 と 3。
+    assert_eq!(file.device_rows(face, 11), Some((11, 2)));
+    assert_eq!(file.device_rows(face, 4096), None);
+}

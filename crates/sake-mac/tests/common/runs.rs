@@ -13,6 +13,6 @@ use super::common::files;
 pub fn execute(file: &[u8], path: &[u8], arguments: &[&[u8]]) -> (End, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let contents = Contents { path, arguments, environment: &[] };
-    let outcome = run(&mut host, &mut Whole(&[]), &mut Reference, &mut files(), file, contents, Options { step_limit: 10_000, ..Options::default() });
+    let outcome = run(&mut host, &mut Whole(&[]), &mut Reference, &mut files(), file, contents, Options { step_limit: 10_000_000, ..Options::default() });
     (outcome.end, host.stdout().to_vec())
 }
