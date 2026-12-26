@@ -11518,3 +11518,8 @@ codepage = 1252
 name = "dwmcolor"
 about = "dwmapi の DwmGetColorizationColor のゲスト (`guest/dwmcolor.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "loaddwm"
+about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
+golden = true
