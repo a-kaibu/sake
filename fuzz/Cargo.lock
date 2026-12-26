@@ -625,6 +625,7 @@ dependencies = [
  "sake-advapi32-core",
  "sake-cng-core",
  "sake-cpu",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
@@ -730,6 +731,7 @@ name = "sake-crypt32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -790,6 +792,7 @@ dependencies = [
  "sake",
  "sake-d3d9-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -859,6 +862,7 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
@@ -928,6 +932,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-font",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
@@ -1006,6 +1011,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1096,6 +1102,7 @@ name = "sake-imagehlp-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-pe",
 ]
 
@@ -1408,6 +1415,7 @@ name = "sake-shell32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -1625,6 +1633,7 @@ name = "sake-winmm-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-save",
 ]
 
