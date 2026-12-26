@@ -10,7 +10,7 @@
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemoryEx(void *device, const void *data, DWORD size, DWORD width, DWORD height, DWORD mips,
     DWORD usage, DWORD format, DWORD pool, DWORD filter, DWORD mip_filter, DWORD key, DWORD *info, void *palette, void **texture);
 
-static void of(const char *name, const void *data, DWORD size, DWORD levels, DWORD format, DWORD filter, DWORD mip_filter) {
+static void of_side(const char *name, const void *data, DWORD size, DWORD side, DWORD levels, DWORD format, DWORD filter, DWORD mip_filter) {
     void *texture = (void *)0xAAAAAAAAu;
     DWORD info[7], i;
     HRESULT hr;
@@ -19,10 +19,20 @@ static void of(const char *name, const void *data, DWORD size, DWORD levels, DWO
     }
     put(name);
     put("\r\n");
-    hr = D3DXCreateTextureFromFileInMemoryEx(device, data, size, D, D, levels, 0, format, POOL_MANAGED, filter, mip_filter, 0, info, NULL, &texture);
+    hr = D3DXCreateTextureFromFileInMemoryEx(device, data, size, side, side, levels, 0, format, POOL_MANAGED, filter, mip_filter, 0, info, NULL, &texture);
     values("info", info, 7);
     ended(hr, texture);
 }
+
+static void of(const char *name, const void *data, DWORD size, DWORD levels, DWORD format, DWORD filter, DWORD mip_filter) {
+    of_side(name, data, size, D, levels, format, filter, mip_filter);
+}
+
+/* 辺が 4 の倍数でない段 (6・3・1) を持つ 12x12 と、ディザの無いフィルタ。 */
+#define TWELVE(n)                                                                                                \
+    of_side("twelve" #n, DDS_TWELVE##n, sizeof DDS_TWELVE##n, NONPOW2, D, 0, D, D);                              \
+    of_side("twelve none" #n, DDS_TWELVE##n, sizeof DDS_TWELVE##n, NONPOW2, D, 0, NONE, NONE);                   \
+    of("same none" #n, DDS_CHAIN##n, sizeof DDS_CHAIN##n, D, 0, NONE, NONE)
 
 #define SAME(n)                                              \
     of("same" #n, DDS_CHAIN##n, sizeof DDS_CHAIN##n, D, 0, D, D); \
@@ -45,6 +55,9 @@ static void all(void) {
     DECODE(3);
     DECODE(4);
     DECODE(5);
+    TWELVE(1);
+    TWELVE(3);
+    TWELVE(5);
     of("levels2", DDS_CHAIN1, sizeof DDS_CHAIN1, 2, 0, D, D);
     of("skip", DDS_CHAIN3, sizeof DDS_CHAIN3, D, 0, D, 1u << 26 | BOX);
     of("x8", DDS_WIDE5, sizeof DDS_WIDE5, 1, X8R8G8B8, NONE, D);
