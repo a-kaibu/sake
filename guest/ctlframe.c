@@ -177,7 +177,7 @@ void entry(void) {
     put("ctlframe: start\r\n");
     wc.proc = parent_proc;
     wc.instance = module;
-    wc.background = (HANDLE)16;
+    wc.background = (HANDLE)14;
     wc.class_name = CLASS_NAME;
     RegisterClassA(&wc);
     window = CreateWindowExA(8, CLASS_NAME, CLASS_NAME, 0x80000000u, 41, 40, WIDTH, 24, NULL, NULL, module, NULL);
