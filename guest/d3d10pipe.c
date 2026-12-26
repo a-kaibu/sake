@@ -397,11 +397,12 @@ static void ranges(void) {
 
 typedef DWORD(WINAPI *QUERY_OF)(void *self, const IID *iid, void **out);
 
+/* D3D10 の装置の ID3D11DeviceContext の呼び出しが何をするか。取り出す方は先に毒を入れた値で呼ぶ。 */
 static void from_eleven(void) {
     static const IID DEVICE11 = {0xdb6f6ddb, 0xac77, 0x4e88, {0x82, 0x53, 0x81, 0x9d, 0xf9, 0xbb, 0xf1, 0x40}};
     static const float FAR[6] = {1.75f, -2.5f, 10.5f, 20.25f, 0.0f, 1.0f};
-    void *d11 = NULL, *context11 = NULL, *srvs[4];
-    DWORD words[6], count = 1, topology = 0, i;
+    void *d11 = NULL, *context11 = NULL, *srvs[4], *shader, *owner = NULL, *state;
+    DWORD words[8], count, topology, mask, value, factor[4], i;
     if (SLOT(QUERY_OF, d10, QUERY_INTERFACE)(d10, &DEVICE11, &d11) != 0) {
         put("noeleven");
         done();
@@ -409,19 +410,56 @@ static void from_eleven(void) {
     }
     C1(d11, DEVICE3_GET_IMMEDIATE_CONTEXT, &context11);
     set();
-    C3(context11, CONTEXT2_PS_GET_SHADER_RESOURCES, 0, 4, srvs);
     put("eleven");
+    put_value("context", context11 != NULL);
+    put_value("type", C0(context11, CONTEXT2_GET_TYPE));
+    put_value("flags", C0(context11, CONTEXT2_GET_CONTEXT_FLAGS));
+    C1(context11, CONTEXT2_GET_DEVICE, &owner);
+    put_value("owner", owner == d11);
+    C0(owner, RELEASE);
+    done();
     for (i = 0; i < 4; i++) {
-        put_value("null", srvs[i] == NULL);
-        if (srvs[i] != NULL) {
-            put_value("same", srvs[i] == made[SRV0] || srvs[i] == made[SRV1]);
-            C0(srvs[i], RELEASE);
-        }
+        srvs[i] = (void *)0x11;
     }
+    C3(context11, CONTEXT2_PS_GET_SHADER_RESOURCES, 0, 4, srvs);
+    put("elevenviews");
+    for (i = 0; i < 4; i++) {
+        put_value("is", (DWORD)srvs[i] == 0x11 ? 0x11 : srvs[i] != NULL);
+    }
+    done();
+    shader = (void *)0x11;
+    count = 7;
+    C3(context11, CONTEXT2_PS_GET_SHADER, &shader, 0, &count);
+    put("elevenshader");
+    put_value("is", (DWORD)shader);
+    put_value("classes", count);
+    done();
+    fill(words, sizeof words, 0xCC);
+    count = 2;
     C2(context11, CONTEXT2_RS_GET_VIEWPORTS, &count, words);
-    put_words(words, 6);
+    put("elevenviewports");
+    put_value("count", count);
+    put_words(words, 8);
+    count = 7;
+    C2(context11, CONTEXT2_RS_GET_VIEWPORTS, &count, 0);
+    put_value("bare", count);
+    done();
+    topology = 0x77;
     C1(context11, CONTEXT2_IA_GET_PRIMITIVE_TOPOLOGY, &topology);
+    state = (void *)0x11;
+    mask = 0x77;
+    fill(factor, sizeof factor, 0xCC);
+    C3(context11, CONTEXT2_OM_GET_BLEND_STATE, &state, factor, &mask);
+    put("elevenstate");
     put_value("topology", topology);
+    put_value("blend", (DWORD)state);
+    put_words(factor, 4);
+    put_value("mask", mask);
+    state = (void *)0x11;
+    value = 0x77;
+    C2(context11, CONTEXT2_GET_PREDICATION, &state, &value);
+    put_value("predicate", (DWORD)state);
+    put_value("value", value);
     done();
     C2(context11, CONTEXT2_RS_SET_VIEWPORTS, 1, FAR);
     viewports("fractions");
@@ -431,8 +469,58 @@ static void from_eleven(void) {
     put_value("is", topology);
     done();
     C0(context11, CONTEXT2_CLEAR_STATE);
+    one("kept", VS_GET_SHADER);
+    {
+        static const DWORD RED[4] = {0x3F800000, 0, 0, 0x3F800000};
+        static const DWORD WHOLE[4] = {0x11111111, 0x22222222, 0x33333333, 0x44444444};
+        DWORD desc[11] = {1, 1, 1, 1, 28, 1, 0, 3, 0, 0x20000, 0};
+        void *target = texture(28, 0x20), *staging = NULL, *rtv = NULL, *bytes = buffer(1, 16);
+        DWORD mapped[3] = {0, 0, 0}, small[5] = {16, 3, 0, 0x20000, 0};
+        void *read = NULL;
+        desc[0] = desc[1] = 8;
+        desc[6] = 3;
+        desc[6] = 0;
+        C3(d10, MAKE_PLANE, desc, 0, &staging);
+        C3(d10, MAKE_RTV, target, 0, &rtv);
+        C2(context11, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, rtv, RED);
+        C2(context11, CONTEXT2_COPY_RESOURCE, staging, target);
+        put("elevenclear");
+        put_value("made", staging != NULL);
+        put_value("map", C5(context11, CONTEXT2_MAP, staging, 0, 1, 0, mapped));
+        if (mapped[0] != 0) {
+            put_value("pixel", *(DWORD *)mapped[0]);
+            C2(context11, CONTEXT2_UNMAP, staging, 0);
+        }
+        done();
+        C3(d10, MAKE_BUFFER, small, 0, &read);
+        C6(context11, CONTEXT2_UPDATE_SUBRESOURCE, bytes, 0, 0, WHOLE, 0, 0);
+        C2(context11, CONTEXT2_COPY_RESOURCE, read, bytes);
+        mapped[0] = 0;
+        put("elevenupdate");
+        put_value("map", C5(context11, CONTEXT2_MAP, read, 0, 1, 0, mapped));
+        if (mapped[0] != 0) {
+            put_value("word", *(DWORD *)mapped[0]);
+            C2(context11, CONTEXT2_UNMAP, read, 0);
+        }
+        done();
+    }
+    C0(context11, CONTEXT2_CLEAR_STATE);
     C0(context11, RELEASE);
     C0(d11, RELEASE);
+}
+
+static void stream_offsets(DWORD offset) {
+    DWORD offsets[2] = {7, 7}, set_to[1];
+    set_to[0] = offset;
+    C3(d10, SO_SET_TARGETS, 1, &made[SOB], set_to);
+    poison();
+    C3(d10, SO_GET_TARGETS, 2, out4, offsets);
+    put("offsets");
+    got(out4[0]);
+    got(out4[1]);
+    put_words(offsets, 2);
+    done();
+    C3(d10, SO_SET_TARGETS, 0, 0, 0);
 }
 
 static void slots(const char *name) {
@@ -538,6 +626,8 @@ void entry(void) {
     counts("let");
     ranges();
     slots("slot15");
+    stream_offsets(0);
+    stream_offsets(0xFFFFFFFF);
     from_eleven();
     asked();
     C0(d10, CLEAR_STATE);
@@ -547,6 +637,15 @@ void entry(void) {
         DWORD strides[1] = {12}, offsets[1] = {0};
         C5(d10, IA_SET_VB, 31, 1, &made[VB0], strides, offsets);
         vertex_buffers(29);
+    }
+    run("tenagain", 0xA000);
+    {
+        DWORD strides[1] = {12}, offsets[1] = {0};
+        C5(d10, IA_SET_VB, 16, 1, &made[VB0], strides, offsets);
+        put("beyond");
+        put_value("removed", C0(d10, REMOVED_REASON));
+        done();
+        vertex_buffers(14);
     }
     put("d3d10pipe: end\r\n");
     ExitProcess(42);
