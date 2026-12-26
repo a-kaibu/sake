@@ -2221,6 +2221,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
   16? u32,
+  17? list { 1 u32, 2 u32, },
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},
@@ -3142,6 +3143,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ddraw_core::tracking::Counts`,
   11? { 1 bool, 2 bool, },
   12? `sake_ddraw_core::matrices::Matrices`,
+  13? `sake_ddraw_core::tracking::Executed`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -3168,6 +3170,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
   15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
   16 { 1 u32, },
+  17 { 1 `sake_ddraw::ddraw::d3d::execute::ExecuteBuffer`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -3245,6 +3248,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 packed u8,
   5 { 1? packed u16, },
   6? u32,
+};
+`sake_ddraw::ddraw::d3d::execute::ExecuteBuffer` = {
+  1 u32,
+  2 u32,
+  3 bool,
+  4 array 12 packed u32,
 };
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
@@ -3369,6 +3378,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+};
+`sake_ddraw_core::tracking::Executed` = {
+  1 { 1? array 4 packed u32, },
 };
 `sake_ddraw_core::view::MaterialVersion` = <
   1 {},
@@ -4011,10 +4023,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
 >;
+`sake_dxgi::d3d11::command::Area` = {
+  1 array 3 packed u32,
+  2 array 3 packed u32,
+};
 `sake_dxgi::d3d11::command::Command` = <
   1 { 1 u32, 2 list `sake_d3d11_core::clear::Sheet`, 3 bool, 4 packed u8, 5 packed u8, },
-  2 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 packed u8, },
-  3 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 u32, 5 u32, 6 { 1 array 3 packed u32, 2 array 3 packed u32, }, },
+  2 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 packed u8, },
+  3 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 u32, 5 u32, 6 `sake_dxgi::d3d11::command::Area`, },
   4 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
   5 { 1 u32, 2 u32, 3 bool, 4 packed u32, },
   6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, },

@@ -8875,6 +8875,13 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64window"
+about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -11414,13 +11421,16 @@ about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初�
 golden = true
 
 [[guest]]
+name = "d3d11subres"
+about = "ID3D11Device3::WriteToSubresource と ReadFromSubresource の答えを確かめるゲスト (`guest/d3d11subres.c`)。"
+golden = true
+
+[[guest]]
 name = "reparent"
 about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
 golden = true
 
 [[guest]]
-name = "x64window"
-about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
+name = "d3d1exec"
+about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
-exit = 42
-machine = "x64"
