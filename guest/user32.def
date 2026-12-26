@@ -229,6 +229,7 @@ IsDlgButtonChecked@8
 IsHungAppWindow@4
 IsIconic@4
 IsMenu@4
+IsProcessDPIAware@0
 IsRectEmpty@4
 IsTouchWindow@8
 IsWindow@4
@@ -309,6 +310,8 @@ ScrollWindowEx@32
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
+SendMessageTimeoutA@28
+SendMessageTimeoutW@28
 SendMessageW@16
 SendNotifyMessageA@16
 SendNotifyMessageW@16
@@ -335,6 +338,7 @@ SetMenuItemInfoA@16
 SetMenuItemInfoW@16
 SetMessageExtraInfo@4
 SetParent@8
+SetProcessDPIAware@0
 SetPropA@12
 SetPropW@12
 SetRect@20
@@ -354,6 +358,7 @@ ShowCaret@4
 ShowCursor@4
 ShowScrollBar@12
 ShowWindow@8
+ShowWindowAsync@8
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4
 SubtractRect@12

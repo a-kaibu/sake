@@ -11694,3 +11694,8 @@ machine = "x64"
 name = "wideclass"
 about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
 golden = true
+
+[[guest]]
+name = "sendtimeout"
+about = "SendMessageTimeoutA・W、ShowWindowAsync、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+golden = true
