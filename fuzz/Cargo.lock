@@ -752,6 +752,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]
