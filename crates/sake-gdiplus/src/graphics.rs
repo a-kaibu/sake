@@ -445,7 +445,11 @@ fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics.0)?;
-    Ok(held.err().unwrap_or(Status::Ok).reply())
+    Ok(match held {
+        Ok(_) => Status::Ok,
+        Err(status) => status,
+    }
+    .reply())
 }
 
 /// `GdipGetCompositingQuality(描く先, 出力先)`。

@@ -4,6 +4,7 @@
 //! 1 画素ずつで吸う。並びの始めと終わりの空白は、数えも変えもしない。決め方は、字を足すだけの行 ([`fit_summed`]、画素で数える) と、
 //! 行に割り付けた行 ([`fit_laid`]、em の 1/2048 で数える) で違う。測った出力は guest/gdippace.golden。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use super::measure::{GRID, whole};
@@ -155,7 +156,7 @@ struct Gaps {
 fn gaps(cells: &[Cell]) -> Gaps {
     let inside = inner(cells);
     let places = blanks(cells, inside.clone());
-    let first = places.first().and_then(|at| cells.get(*at)).copied().unwrap_or(Cell { nominal: 0, untracked: 0, step: 0, blank: true });
+    let first = places.first().and_then(|at| cells.get(*at)).copied().absent(Absent::Empty, Cell { nominal: 0, untracked: 0, step: 0, blank: true });
     Gaps { inside, count: counted(&places), places, first }
 }
 
@@ -206,7 +207,7 @@ pub fn fit_summed(cells: &[Cell], limits: &Limits) -> Vec<i64> {
     let (change, each) = limits.change(used, &gaps);
     for (at, place) in (0..).zip(&gaps.places) {
         if let Some(width) = widths.get_mut(*place) {
-            *width = width.saturating_add(each.unwrap_or_else(|| share(change, gaps.count, at)));
+            *width = width.saturating_add(each.absent_with(Absent::Declined, || share(change, gaps.count, at)));
         }
     }
     let rest = match each {

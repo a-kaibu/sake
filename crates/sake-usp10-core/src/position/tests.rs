@@ -21,6 +21,8 @@ fn every_place_is_answered_by_its_cluster() {
     assert_eq!([0, 2, 3, 4, 7, 8].map(|x| back.char_at(x).expect("文字")), [(1, 2), (1, 2), (1, 0), (1, 0), (0, 1), (0, 0)]);
     let folded = Line::new(&[0, 1, 2], &[2, -3, 6], false, Stops::Every).expect("並び");
     assert_eq!([1, 4].map(|x| folded.char_at(x).expect("文字")), [(0, 1), (2, 1)]);
+    assert_eq!(forward.total(), 22);
+    assert!(forward.covers(0) && forward.covers(21) && forward.covers(22) && !forward.covers(23) && !forward.covers(-1));
     assert_eq!(Line::new(&[1, 0], &[4, 4], false, Stops::Every), None);
     assert_eq!(Line::new(&[0, 2], &[4, 4], false, Stops::Every), None);
     assert_eq!(Line::new(&[0], &[-4], false, Stops::Every).map(|line| line.total), Some(-4));

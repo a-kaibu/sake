@@ -8,6 +8,7 @@ AppendMenuA@16
 AppendMenuW@16
 BeginDeferWindowPos@4
 BeginPaint@8
+CallNextHookEx@16
 CallWindowProcA@20
 ChangeClipboardChain@8
 ChangeDisplaySettingsA@8
@@ -341,6 +342,7 @@ SetWindowPos@28
 SetWindowTextA@8
 SetWindowTextW@8
 SetWindowWord@12
+SetWindowsHookExA@16
 ShowCaret@4
 ShowCursor@4
 ShowScrollBar@12
@@ -358,6 +360,7 @@ TrackMouseEvent@4
 TranslateAcceleratorA@12
 TranslateAcceleratorW@12
 TranslateMessage@4
+UnhookWindowsHookEx@4
 UnionRect@12
 UnregisterClassA@8
 UnregisterClassW@8

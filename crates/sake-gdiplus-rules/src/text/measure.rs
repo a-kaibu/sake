@@ -1,5 +1,6 @@
 //! 文章の大きさの数の決まり方。guest/gdipsize.golden と guest/gdipmeas.golden の全ての答えと一ビットまで一致する。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::font::cells::Cells;
 use crate::text::layout::Fit;
 use sake_vector::real::Real;
@@ -379,7 +380,7 @@ impl Ruler {
                 bounds = [bounds[0], top, bounds[2], height];
             }
         }
-        Some(Size { bounds, corner, letters: fit.map_or(0, |fit| fit.letters), lines: fit.map_or(0, |fit| fit.lines) })
+        Some(Size { bounds, corner, letters: fit.map(|fit| fit.letters).absent(Absent::Empty, 0), lines: fit.map(|fit| fit.lines).absent(Absent::Empty, 0) })
     }
 }
 

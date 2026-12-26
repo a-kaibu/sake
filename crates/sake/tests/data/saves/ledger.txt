@@ -3121,16 +3121,35 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? u32, },
   2 list { 1 u32, 2 { 1 { 1? `sake::run::options::CodePage`, }, 2 array 7 packed u32, 3 packed u8, }, },
   3? list { 1 u32, 2 `sake_display::usp10::cache::Cache`, },
+  4? list { 1 u32, 2 `sake_display::usp10::strings::Analysed`, },
 };
 `sake_display::usp10::cache::Cache` = {
   1 `sake_gdi32::text::font::Font`,
   2 u32,
+  3? bool,
   4 list { 1 u16, 2 `sake_display::usp10::cache::Measure`, },
   5 list { 1 u16, 2 array 3 packed i32, },
 };
 `sake_display::usp10::cache::Measure` = {
   1 `sake_gdi32::text::font::Font`,
   2 `sake_gdi32::text::smooth::Smooth`,
+};
+`sake_display::usp10::strings::Analysed` = {
+  1 { 1? `sake_display::usp10::strings::Run`, },
+  2 bool,
+  3 bool,
+};
+`sake_display::usp10::strings::Part` = {
+  1 usize,
+  2 u16,
+  3 packed u16,
+};
+`sake_display::usp10::strings::Run` = {
+  1 list `sake_display::usp10::strings::Part`,
+  2 packed i32,
+  3 packed i32,
+  4 u32,
+  5 i32,
 };
 `sake_display::uxtheme::Uxtheme` = {
   1 bool,
@@ -6772,6 +6791,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 `sake_user32::notices::Notices`,
   12 u32,
   13 `sake_user32::filter::MessageFilter`,
+  14? `sake_user32::hook::Hooks`,
 };
 `sake_user32::User` = {
   1 `sake_user32::Local`,
@@ -7360,6 +7380,24 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 u32, },
 >;
+`sake_user32::hook::Hook` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
+};
+`sake_user32::hook::HookAfter` = <
+  1 {},
+  2 { 1 `sake_user32::hook::Taken`, },
+>;
+`sake_user32::hook::Hooks` = {
+  1 list { 1 u32, 2 `sake_user32::hook::Hook`, },
+  2 u32,
+  3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 packed u32, },
+};
+`sake_user32::hook::Taken` = {
+  1 u32,
+  2 bool,
+  3 bool,
+};
 `sake_user32::hung::Read` = {
   1 u64,
   2 u64,
@@ -7893,6 +7931,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1 `sake_user32::destroy::turn::Destruction`, },
   12 { 1 `sake_user32::props::PropWalk`, },
   13 { 1 u32, 2 bool, },
+  14 { 1 `sake_user32::hook::HookAfter`, },
 >;
 `sake_user32::then::Wait` = <
   1 {},

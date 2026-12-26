@@ -8,6 +8,8 @@
 //!   済んだ後の、知らない字の後ろも何でも良い。
 //! - CRYPT_STRING_STRICT は、組の後ろの余りと、1 字の組の詰め物を断る。済んだ組の後ろの 3 つまでの `=` は読める。BASE64URI の字は、知らない字があれば読めない。
 
+use sake_num::{Absent, OrAbsent as _};
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -90,7 +92,7 @@ pub const fn blank(unit: u8) -> bool {
 /// 篩型で絞らない: 切れ端はどの長さでも (4 つ目からは見ない)
 fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
     let at = |index: usize| bytes.get(index).copied();
-    let whole = u32::from_be_bytes([0, at(0).unwrap_or(0), at(1).unwrap_or(0), at(2).unwrap_or(0)]);
+    let whole = u32::from_be_bytes([0, at(0).absent(Absent::PastEnd, 0), at(1).absent(Absent::PastEnd, 0), at(2).absent(Absent::PastEnd, 0)]);
     [
         at(0).map(|_| alphabet.unit(whole >> 18)),
         at(0).map(|_| alphabet.unit(whole >> 12)),

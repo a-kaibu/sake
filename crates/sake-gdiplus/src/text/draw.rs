@@ -4,6 +4,7 @@
 //! 丸めて置く。他は、同じ種類の字の並び ([`scripts`](super::scripts)) ごとに始まりを画素に丸め、命令の決めた送り幅を、測った幅に合わせて
 //! 詰めるか広げて ([`spread`](super::spread)) 足していく。等幅の書体だけは、字ごとに測った位置を画素に丸める。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use sake::end::End;
@@ -505,13 +506,13 @@ impl Text<'_> {
     fn tail(run: &Run, cells: &[Cell], molds: &mut Molds<'_>) -> Result<i64, GdiplusCase> {
         let mut end = 0_i64;
         let mut reach: Option<i64> = None;
-        for spot in run.spots.get(inner(cells)).unwrap_or_default() {
+        for spot in run.spots.get(inner(cells)).absent_default(Absent::PastEnd) {
             let stamp = molds.stamp((spot.glyph, 0))?;
             let ink = end.saturating_add(stamp.edge);
-            reach = Some(reach.map_or(ink, |reach| reach.max(ink)));
+            reach = Some(reach.map(|reach| reach.max(ink)).absent(Absent::Unset, ink));
             end = end.saturating_add(i64::from(stamp.step).saturating_mul(POINT));
         }
-        Ok(reach.map_or(0, |reach| end.saturating_sub(reach)))
+        Ok(reach.map(|reach| end.saturating_sub(reach)).absent(Absent::Empty, 0))
     }
 
     /// 字を足すだけの行の並び `run` の、字ごとの画素の列。`em` は em の、`dots` は長さ 1 の画素の数。
@@ -590,7 +591,7 @@ impl Text<'_> {
         let from = run.start + slid;
         let start = pixel(from);
         let (mut along, mut ruled_width) = (0_i64, 0_i64);
-        let count = run.ruled.map_or(0, |(count, _)| count);
+        let count = run.ruled.map(|(count, _)| count).absent(Absent::Unset, 0);
         let mut places = Vec::with_capacity(cells.len());
         let parts = molds.style.parts();
         let start = start.saturating_mul(i64::from(parts));

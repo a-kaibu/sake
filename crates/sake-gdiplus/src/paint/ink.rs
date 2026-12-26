@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::cmp::Ordering;
 use std::ops::Range;
 
@@ -100,7 +101,7 @@ fn covering(color: u32) -> u32 {
 pub(super) fn shared_color(color: u32, count: u32, full: u32) -> u32 {
     let part = |value: u8| {
         let twice = u32::from(value).wrapping_mul(count).wrapping_mul(2).wrapping_add(full);
-        let [low, ..] = twice.checked_div(full.wrapping_mul(2)).unwrap_or(0).to_le_bytes();
+        let [low, ..] = twice.checked_div(full.wrapping_mul(2)).absent(Absent::DividedByZero, 0).to_le_bytes();
         low
     };
     u32::from_le_bytes(color.to_le_bytes().map(part))
@@ -219,7 +220,7 @@ impl Ink {
         match brush {
             Brush::Solid { color } => Ok(Ink::Even(covering(*color))),
             Brush::Hatch { hatch: Hatch { style, fore, back }, .. } => {
-                let rows = usize::try_from(*style).ok().and_then(|style| MESHES.get(style)).copied().unwrap_or([0; 8]);
+                let rows = usize::try_from(*style).ok().and_then(|style| MESHES.get(style)).copied().absent(Absent::NotFound, [0; 8]);
                 Ok(Ink::Mesh { rows, shades: shades(*fore, *back, gamma), origin })
             }
             Brush::Texture(Texture { image, wrap, matrix }) => {
@@ -228,7 +229,7 @@ impl Ink {
                 let plane = sheet_at(ctx, image.sheet)?.plane;
                 Ok(Ink::Tiles(Tiles { plane, across: (matches!(wrap, 1 | 3), once), down: (matches!(wrap, 2 | 3), once), corner }))
             }
-            Brush::Line(line) => Ok(Ramp::of(line, dots).map_or(Ink::Void, Ink::Ramp)),
+            Brush::Line(line) => Ok(Ramp::of(line, dots).map(Ink::Ramp).absent(Absent::Declined, Ink::Void)),
             Brush::PathGradient(_) => Err(unsupported(api, GdiplusCase::PathGradientFill)),
         }
     }
@@ -247,10 +248,10 @@ impl Ink {
         match self {
             Ink::Even(color) => Ok(columns.map(|_| *color).collect()),
             Ink::Mesh { rows, shades, origin: [left, top] } => {
-                let line = rows.get(host_len(y.wrapping_sub(*top) % SIDE)).copied().unwrap_or(0);
+                let line = rows.get(host_len(y.wrapping_sub(*top) % SIDE)).copied().absent(Absent::PastEnd, 0);
                 let shade = |x: u32| {
                     let level = line.rotate_left((x.wrapping_sub(*left) % SIDE).wrapping_mul(2).wrapping_add(2)) & 3;
-                    shades.get(usize::from(level)).copied().unwrap_or(0)
+                    shades.get(usize::from(level)).copied().absent(Absent::PastEnd, 0)
                 };
                 Ok(columns.map(shade).collect())
             }
@@ -281,7 +282,7 @@ impl Tiles {
         let (cells, _) = pixels.as_chunks::<4>();
         let color = |x: u32| {
             let at = laid_at(i64::from(x).wrapping_sub(i64::from(self.corner.0)), self.plane.width, self.across);
-            at.and_then(|at| cells.get(host_len(at))).map_or(0, |cell| u32::from_le_bytes(*cell))
+            at.and_then(|at| cells.get(host_len(at))).map(|cell| u32::from_le_bytes(*cell)).absent(Absent::PastEnd, 0)
         };
         Ok(columns.map(color).collect())
     }

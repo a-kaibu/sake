@@ -41,6 +41,9 @@ pub(super) struct Cache {
     /// 同じ番地を持つ、手放していない SCRIPT_CACHE の数。
     #[save(2)]
     holders: u32,
+    /// ScriptStringAnalyse が使って、手放されなくなったか。
+    #[save(3, absent = false)]
+    lasting: bool,
     /// 測ったグリフの区切り (番号の上の桁) から、測ったときの書体と字の作り方へ。
     #[save(4)]
     blocks: BTreeMap<u16, Measure>,
@@ -68,7 +71,7 @@ impl Cache {
     ///
     /// 篩型で絞らない: 論理フォントはどの値でも (覚えるだけ)
     const fn new(font: Font, holders: u32) -> Cache {
-        Cache { font, holders, blocks: BTreeMap::new(), sides: BTreeMap::new() }
+        Cache { font, holders, lasting: false, blocks: BTreeMap::new(), sides: BTreeMap::new() }
     }
 }
 
@@ -123,10 +126,47 @@ fn adopt(ctx: &mut Ctx<'_, '_, Usp10>, cell: u32, dc: u32) {
     }
 }
 
+/// 論理フォント `font` の SCRIPT_CACHE の番地。無ければ、まだ誰も持たないものを作る。
+///
+/// # 契約
+/// - 拒む: [`free_cell`] の拒むものなら `Unsupported`
+/// - 後: 同じ論理フォントなら同じ番地 @test(sake::guests uspshape::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
+///
+/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Font) -> Result<u32, End>)]
+fn cell_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<u32, End> {
+    if let Some(cell) = ctx.dll().caches.iter().find(|(_, held)| held.font == *font).map(|(cell, _)| *cell) {
+        return Ok(cell);
+    }
+    let cell = free_cell(ctx, api)?;
+    ctx.dll_mut().caches.insert(cell, Cache::new(*font, 0));
+    Ok(cell)
+}
+
+/// 論理フォント `font` の SCRIPT_CACHE を、手放されないものにする (ScriptStringAnalyse)。
+///
+/// # 契約
+/// - 拒む: [`cell_of`] の拒むものなら `Unsupported`
+/// - 後: その番地は、持ち主が全て手放しても残る @test(sake::guests uspkeep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を確保する途中で止まる
+///
+/// 篩型で絞らない: 論理フォントはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Font) -> Result<u32, End>)]
+pub(super) fn lasting_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Result<u32, End> {
+    let cell = cell_of(ctx, api, font)?;
+    if let Some(held) = ctx.dll_mut().caches.get_mut(&cell) {
+        held.lasting = true;
+    }
+    Ok(cell)
+}
+
 /// SCRIPT_CACHE の場所 `cache` の指すもの。空なら DC `dc` のフォントで作って (同じフォントのものがあれば分け合って) 書く。
 ///
 /// # 契約
-/// - 拒む: 読めない場所、作っていない SCRIPT_CACHE、フォントの分からない DC、[`free_cell`] の拒むものなら `Unsupported`
+/// - 拒む: 読めない場所、作っていない SCRIPT_CACHE、フォントの分からない DC、[`cell_of`] の拒むものなら `Unsupported`
 /// - 後: 空で DC が NULL なら `None`。他は区画とそのフォント。作ってあれば DC のフォントを見ない @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests uspshape::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を確保するか書く途中で止まる
@@ -144,14 +184,7 @@ pub(super) fn cached_font(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u
         return Ok(None);
     }
     let font = ctx.under().shaping_font(dc).ok_or(unsupported(api, Usp10Case::UnknownFont))?;
-    let shared = ctx.dll().caches.iter().find(|(_, held)| held.font == font).map(|(cell, _)| *cell);
-    let cell = if let Some(cell) = shared {
-        cell
-    } else {
-        let cell = free_cell(ctx, api)?;
-        ctx.dll_mut().caches.insert(cell, Cache::new(font, 0));
-        cell
-    };
+    let cell = cell_of(ctx, api, &font)?;
     write_words(ctx, api, cache, &[cell])?;
     if let Some(held) = ctx.dll_mut().caches.get_mut(&cell) {
         held.holders = held.holders.saturating_add(1);
@@ -293,7 +326,7 @@ fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Re
     adopt(ctx, known, 0);
     let held = ctx.dll_mut().caches.get_mut(&known).ok_or(unsupported(API, Usp10Case::UnknownCache))?;
     held.holders = held.holders.saturating_sub(1);
-    let last = held.holders == 0;
+    let last = held.holders == 0 && !held.lasting;
     write_words(ctx, API, cache.get(), &[0])?;
     if last {
         ctx.dll_mut().caches.remove(&known);

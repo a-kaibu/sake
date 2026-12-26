@@ -1,5 +1,6 @@
 //! 開いたものへの操作。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::program::Program;
 use crate::tree::{Last, Magic, Origin};
 use sake_num::len64;
@@ -315,7 +316,10 @@ impl<S: Store> Files<S> {
 
     /// 使われなくなったファイルの内容を捨てる。
     pub(crate) fn discard(&mut self, freed: Option<NodeId>) -> Answer<()> {
-        freed.map_or(Ok(()), |id| self.store.remove(id.get()).map_err(stored))
+        match freed {
+            Some(id) => self.store.remove(id.get()).map_err(stored),
+            None => Ok(()),
+        }
     }
 
     /// 記述子を閉じる。
@@ -676,7 +680,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
+        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());
@@ -706,7 +710,7 @@ impl<S: Store> Files<S> {
         let found = self.store.next(id.get(), place(offset)?, side).map_err(stored)?.and_then(|at| i64::try_from(at).ok());
         Ok(match side {
             Side::Data => found,
-            Side::Gap => Some(found.unwrap_or(size)),
+            Side::Gap => Some(found.absent(Absent::PastEnd, size)),
         })
     }
 

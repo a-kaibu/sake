@@ -193,10 +193,9 @@ process_globals = []
 
 [component.sake-crypt32-core]
 about = "crypt32 の文字列の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["sake-num", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -308,7 +307,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num"]
 unsafe = false
 unexplained = 20
 host_io = []
@@ -386,7 +385,6 @@ process_globals = []
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
 dependencies = ["flux-rs", "sake-guestmem", "sake-num", "sake-ordered"]
 unsafe = false
-unexplained = 40
 host_io = []
 io_paths = []
 real_time = []
@@ -439,9 +437,8 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
-unexplained = 60
 host_io = []
 io_paths = []
 real_time = []
@@ -452,7 +449,6 @@ process_globals = []
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
 dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-vector", "sake-ordered"]
 unsafe = false
-unexplained = 60
 host_io = []
 io_paths = []
 real_time = []
@@ -545,10 +541,9 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-pe"]
+dependencies = ["sake-num", "flux-rs", "sake-pe"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []
@@ -623,7 +618,7 @@ executable = true
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
 dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-process", "sake-ordered"]
 unsafe = false
-unexplained = 70
+unexplained = 59
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []
 real_time = []
@@ -977,10 +972,9 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["sake-num", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
