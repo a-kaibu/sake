@@ -78,6 +78,7 @@ cases! {
         UnknownCallbackException = "呼び返しの中の、エラーの分からない例外",
         MultilingualResource = "測っていない言語の組み合わせの資源",
         NonAsciiResourceName = "ASCII でない資源の名前",
+        UnreadableResourceName = "読めない番地の資源の名前",
         ResourceNameHashNotDecimal = "# の後が 16 ビットの十進の数でない資源の名前",
         ResourceNameTooLong = "255 文字を超える資源の名前",
         UpdateNameTooLong = "65535 文字を超える UpdateResource の名前",
