@@ -129,7 +129,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
         };
         self.tree.directory(id)?;
-        if !self.tree.lists_processes(id)? {
+        if !self.tree.numbered(id)? {
             self.tree.plain(id)?;
         }
         if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((id, description.offset)) }
@@ -146,13 +146,14 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Listed>, Failure>)]
     pub fn listed(&mut self, fd: i32) -> Answer<Option<Listed>> {
+        self.settle_descriptors()?;
         let (id, at) = self.listing(fd)?;
         let (place, name, node) = match at {
             0 => (0, &b"."[..], id),
             1 => (1, &b".."[..], self.tree.parent(id)?),
             END => return Ok(None),
             _ => {
-                if self.tree.lists_processes(id)? {
+                if self.tree.numbered(id)? {
                     let Some(found) = self.tree.process_from(id, at)? else {
                         self.table.description_mut(fd)?.offset = END;
                         return Ok(None);
@@ -187,7 +188,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn after(&self, fd: i32) -> Answer<i64> {
         let (id, at) = self.listing(fd)?;
-        if self.tree.lists_processes(id)? && at != 0 {
+        if self.tree.numbered(id)? && at != 0 {
             let next = if at == 1 { FIRST } else { at.saturating_add(1) };
             return Ok(match self.tree.process_from(id, next)? {
                 Some(found) => found.place,

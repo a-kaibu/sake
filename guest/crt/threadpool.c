@@ -115,7 +115,8 @@ struct Object {
     Watch watch;
     Answer *answers;
     Answer *spare;
-    /* 読み書き: 始めると知らされてまだ済んでいない数と、そのうち待つ側が取り消して、済んでも関数を呼ばない数。 */
+    /* 読み書き: 関数を呼ぶ完了の残りの数と、待つ側が取り消して、届いても関数を呼ばない完了の数。完了は先に届いたものから、残りの数を使う
+     * (guest/tpioedge.golden)。 */
     DWORD expected;
     DWORD discard;
     /* BindIoCompletionCallback の次の物。 */
@@ -238,6 +239,15 @@ static void release(Object *object, BOOL cancelled, LPVOID cleanup) {
         FreeLibrary(object->library);
     }
     lock_pool();
+    if (object->discard) {
+        /* 取り消した読み書きの完了はまだ届くので、物は残し、最後の一つが届いたときに放す。 */
+        object->group = 0;
+        object->finalize = 0;
+        object->library = 0;
+        object->held = FALSE;
+        object->closed = TRUE;
+        return;
+    }
     leave_lane(object->lane);
     if (object->spare) {
         give_memory(object->spare);
@@ -747,9 +757,6 @@ void WINAPI CloseThreadpoolCleanupGroupMembers(Group *group, BOOL cancel, LPVOID
     }
     lock_pool();
     while ((object = unheld(group)) != 0) {
-        if (object->expected || object->discard) {
-            CrtUnsupported("CloseThreadpoolCleanupGroupMembers", "済んでいない読み書きのある物");
-        }
         object->held = TRUE;
         stop(object);
         if (cancel) {
@@ -856,13 +863,13 @@ static Object *bound_objects;
 static void deliver(Object *object, IOSTATUS *overlapped, DWORD error, DWORD bytes) {
     Answer *answer;
     if (object->kind == IO) {
-        if (object->discard) {
+        if (!object->expected) {
+            if (!object->discard) {
+                CrtUnsupported("StartThreadpoolIo", "知らせていない読み書きの完了");
+            }
             object->discard--;
             settle_object(object);
             return;
-        }
-        if (!object->expected) {
-            CrtUnsupported("StartThreadpoolIo", "知らせていない読み書きの完了");
         }
         object->expected--;
     } else if (!object->function.bound) {
@@ -943,9 +950,6 @@ void WINAPI StartThreadpoolIo(Object *io) {
         return;
     }
     lock_pool();
-    if (io->discard) {
-        CrtUnsupported("StartThreadpoolIo", "取り消した読み書きが済む前の次の読み書き");
-    }
     io->expected++;
     unlock_pool();
     SetLastError(before);
@@ -975,9 +979,6 @@ void WINAPI WaitForThreadpoolIoCallbacks(Object *io, BOOL cancel) {
 void WINAPI CloseThreadpoolIo(Object *io) {
     if (!given(io)) {
         return;
-    }
-    if (io->expected) {
-        CrtUnsupported("CloseThreadpoolIo", "済んでいない読み書きのある物");
     }
     close_object(io);
 }

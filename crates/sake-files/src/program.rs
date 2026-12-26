@@ -187,6 +187,8 @@ impl<S: Store> Files<S> {
     pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
+        let descriptors = [&inner, b"/fd".as_slice()].concat();
+        self.expose_descriptors(&descriptors, process, system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
@@ -264,6 +266,12 @@ impl<S: Store> Files<S> {
         self.table.kept(fd)
     }
 
+    /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
+    fn expose_descriptors(&mut self, path: &[u8], process: Process, system: Identity) -> Answer<()> {
+        let owner = self.own.identity;
+        self.tree.plant_descriptors(&self.rules, path, process, system, owner)
+    }
+
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
@@ -301,7 +309,7 @@ impl<S: Store> Files<S> {
         }
         match found.last {
             Last::Named(name) => Ok(Program { node, parent: found.parent, name, gone: false }),
-            Last::Program(program) => Ok(program),
+            Last::Program(program) | Last::Opened(program) => Ok(program),
             Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
         }
     }
