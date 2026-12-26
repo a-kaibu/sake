@@ -552,7 +552,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
             }
         }
         Kind::VertexBuffer7(vertices) => {
-            super::needs::release_pixels(ctx, Va::new(vertices.memory))?;
+            ctx.free_pages(Va::new(vertices.memory))?;
             disown(ctx, vertices.owner)?;
         }
         Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } => return Err(state("本体でないものを消した")),
@@ -628,7 +628,7 @@ fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, s
         if bequeath(ctx.dll_mut(), pixels, &surface) {
             return Ok(());
         }
-        super::needs::release_pixels(ctx, Va::new(pixels))?;
+        ctx.free_pages(Va::new(pixels))?;
     }
     if let Some(d3d) = surface.d3d7 {
         drop_ref(ctx, d3d)?;

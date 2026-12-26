@@ -18,7 +18,5 @@ use super::Sfc;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Sfc>, &str, u32) -> Result<Named, End>)]
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Sfc>, api: &'static str, name: u32) -> Result<Named, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Wide)
+    sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Wide)
 }

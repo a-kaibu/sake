@@ -25,7 +25,6 @@ use crate::Oleaut32;
 use sake::win::{Reply, abi::{self, Guest}};
 
 use super::answer::{E_OUTOFMEMORY, Stop, failed, settled, word_at};
-use super::needs;
 
 /// BSTR の関数。
 pub static APIS: [Api; 8] = [
@@ -142,7 +141,7 @@ fn filled(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, block: u32, bytes:
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, Option<Vec<u8>>) -> Result<Option<u32>, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bytes: u32, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
     let Some(size) = byte_room(bytes) else { return Ok(None) };
-    let Some(block) = needs::heap_alloc(ctx, size, false)? else {
+    let Some(block) = ctx.heap_alloc(size)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(None);
     };
@@ -222,7 +221,7 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents:
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<(), End> {
     let Some(block) = block_of(string) else { return Ok(()) };
-    if !needs::heap_free(ctx, block) {
+    if !ctx.heap_free(block) {
         return Err(unsupported(api, Oleaut32Case::BstrNotAllocated));
     }
     ctx.set_last_error(WinError::SUCCESS)
@@ -351,7 +350,7 @@ fn sys_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (text, length): (Va, Da
         Room::Unmeasured => return Err(unsupported(API, Oleaut32Case::BstrLengthUnmeasured)),
     };
     let contents = source(ctx, API, text.get(), bytes)?;
-    let Some(block) = needs::heap_alloc(ctx, size, false)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
+    let Some(block) = ctx.heap_alloc(size)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let string = filled(ctx, API, block, bytes, contents)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(string))
@@ -376,8 +375,8 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     let old = ctx.read_or_raise::<u32>(place)?.or(Err(unsupported(API, Oleaut32Case::BstrUnreadable)))?;
     let contents = source(ctx, API, text.get(), bytes)?;
     let block = match block_of(old) {
-        None => needs::heap_alloc(ctx, size, false)?,
-        Some(old) if needs::heap_holds(ctx, old) => needs::heap_resize(ctx, old, size)?,
+        None => ctx.heap_alloc(size)?,
+        Some(old) if ctx.heap_size(old).is_some() => ctx.heap_resize(old, size)?,
         Some(_) => return Err(unsupported(API, Oleaut32Case::BstrNotAllocated)),
     };
     let block = block.ok_or(unsupported(API, Oleaut32Case::BstrResizeFailed))?;

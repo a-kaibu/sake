@@ -1,0 +1,74 @@
+args turn=0 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 size t.release -> in 0x00000000 refs=3
+res resolution -> resolution 0x00000000 x=1079115776 y=1079574528
+pal palette -> palette 0x00000000
+fmt format -> format 0x00000000
+null rect format t.copy:null;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+part format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xecaedb00
+outside format t.copy:12,18,4,4;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0x9a13ac75
+empty format t.copy:0,0,0,0;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+negative format t.copy:0,0,4294967295,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+narrow format t.copy:1,2,3,2;13,19,bgr24,0,1,4096,+0 -> copy 0x00000000 0x67bbd446
+short format t.copy:1,2,3,2;13,19,bgr24,0,100,10,+0 -> copy 0x00000000 0xecaedb00
+null out -> copy 0x80070057 0x40cb9dc5
+copy fails format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x80041234 0xecaedb00
+copy false format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000001 0xecaedb00
+format fails format -> copy 0x80041234 0x40cb9dc5
+format changed format t.copy:1,2,3,2;13,19,bgra,0,100,4096,+0 -> copy 0x00000000 0x057b5261
+ s.release t.release freed refs=1
+args turn=1 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 size t.release -> in 0x00000000 refs=3
+res resolution -> resolution 0x00000000 x=1079574528 y=1079115776
+pal palette -> palette 0x00000000
+fmt format -> format 0x00000000
+null rect format t.copy:null;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+part format t.copy:1,2,3,2;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0xb4040d9a
+outside format t.copy:12,18,4,4;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0x3eb8df8d
+empty format t.copy:0,0,0,0;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+negative format t.copy:0,0,4294967295,2;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0x40cb9dc5
+narrow format t.copy:1,2,3,2;19,13,bgr24,1,1,4096,+0 -> copy 0x00000000 0xa002022e
+short format t.copy:1,2,3,2;19,13,bgr24,1,100,10,+0 -> copy 0x00000000 0xb4040d9a
+null out -> copy 0x80070057 0x40cb9dc5
+copy fails format t.copy:1,2,3,2;19,13,bgr24,1,100,4096,+0 -> copy 0x80041234 0xb4040d9a
+copy false format t.copy:1,2,3,2;19,13,bgr24,1,100,4096,+0 -> copy 0x00000001 0xb4040d9a
+format fails format -> copy 0x80041234 0x40cb9dc5
+format changed format t.copy:1,2,3,2;19,13,bgra,1,100,4096,+0 -> copy 0x00000000 0xa950bfbd
+ s.release t.release freed refs=1
+fail turn=0 k=0 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 format size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+after copy:1,2,3,2,100,4096,+0 -> copy 0x00000000 0x5f480598
+again -> in 0x88982f04 refs=2
+ s.release freed refs=1
+fail turn=0 k=1 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 size t.release -> in 0x00000000 refs=3
+after format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xecaedb00
+again -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+fail turn=0 k=2 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 size format size t.release s.release t.release -> in 0x80041234 refs=1
+after -> copy 0x88982f0c 0x40cb9dc5
+again query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 size t.release -> in 0x00000000 refs=3
+ s.release t.release freed refs=1
+fail turn=0 k=3 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 size t.release -> in 0x00000000 refs=3
+after format t.copy:1,2,3,2;13,19,bgr24,0,100,4096,+0 -> copy 0x00000000 0xecaedb00
+again -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+fail turn=0 k=4 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 format size t.release s.release t.release -> in 0x80041234 refs=1
+after -> copy 0x88982f0c 0x40cb9dc5
+again query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 format size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+ s.release freed refs=1
+fail turn=1 k=0 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 format query:0x00000121 size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+after size copy:2,15,2,3,8,24,temp -> copy 0x00000000 0x5093604c
+again -> in 0x88982f04 refs=2
+ s.release freed refs=1
+fail turn=1 k=1 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 size t.release -> in 0x00000000 refs=3
+after format t.copy:1,2,3,2;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0xb4040d9a
+again -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+fail turn=1 k=2 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 size format query:0x00000121 size t.release s.release t.release -> in 0x80041234 refs=1
+after -> copy 0x88982f0c 0x40cb9dc5
+again query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 size t.release -> in 0x00000000 refs=3
+ s.release t.release freed refs=1
+fail turn=1 k=3 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 size t.release -> in 0x00000000 refs=3
+after format t.copy:1,2,3,2;19,13,bgr24,1,100,4096,+0 -> copy 0x00000000 0xb4040d9a
+again -> in 0x88982f04 refs=3
+ s.release t.release freed refs=1
+fail turn=1 k=4 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 format query:0x00000121 size t.release s.release t.release -> in 0x80041234 refs=1
+after -> copy 0x88982f0c 0x40cb9dc5
+again query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 format query:0x00000121 size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+ s.release freed refs=1

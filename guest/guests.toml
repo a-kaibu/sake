@@ -4020,6 +4020,11 @@ about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名�
 golden = true
 
 [[guest]]
+name = "linkshare"
+about = "ハードリンクの二つの名前で共通になる属性・時刻・ファイル番号・共有・錠・長さのゲスト (`guest/linkshare.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -10398,6 +10403,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicturned"
+about = "向きを変えた写し (IWICBitmapSourceTransform) を持つ源の上の向きの変換の呼び出し順・引数・失敗の測定 (`guest/wicturned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicturnedb"
+about = "同じ源の上の向きの変換の、向きの指定の語と、画素を読む道に移るときの測定 (`guest/wicturnedb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstack"
 about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
 golden = true
@@ -10587,4 +10604,15 @@ codepage = 1252
 [[guest]]
 name = "qlieconf6"
 about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
+golden = true
+
+[[guest]]
+name = "fdilzx"
+about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "winrandom"
+about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true

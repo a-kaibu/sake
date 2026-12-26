@@ -18,9 +18,7 @@ use super::Version;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32, Chars) -> Result<Named, End>)]
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, chars)
+    sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)
 }
 
 /// kernel32 の覚えている実行ファイルのファイルの名前 (パスの最後の部分)。

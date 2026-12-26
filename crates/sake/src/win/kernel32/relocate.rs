@@ -248,7 +248,7 @@ fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Res
 pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     let files = &ctx.core().files;
-    if let Some(obstacle) = files.obstacle(folded_from, NAME_ONLY) {
+    if let Some(obstacle) = files.name_obstacle(folded_from, NAME_ONLY) {
         return ctx.fail(obstacle_error(obstacle), FALSE);
     }
     // 中のファイルを開いていれば、FILE_SHARE_DELETE でも移さない (move.dir_open_inside・move.dir_open_inside_shared_delete)。
@@ -370,7 +370,7 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
             let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
-            files.stamps().wrote_copy(folded_from, folded_to, over, now);
+            files.wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             let (_, core, env) = ctx.parts();
             notify::copied(core, env, folded_to, before, len)?;
@@ -401,7 +401,7 @@ fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Resu
     ctx.env().host.change(to, Change::RemoveFile).map_err(End::Host)?;
     let now = file_time(ctx);
     let files = &mut ctx.parts().1.files;
-    files.stamps().wrote_copy(folded_from, folded_to, over, now);
+    files.wrote_copy(folded_from, folded_to, over, now);
     files.removed(folded_to, Entry::File, now);
     ctx.fail(WinError::LOCK_VIOLATION, FALSE)
 }

@@ -44,7 +44,7 @@ fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va
     let arguments = if units.is_empty() { vec![needs::exe_path_wide(ctx)] } else { argv::split(&units) };
     // 番地の表の大きさは置く所に依らないので、大きさを先に決めてから置く。
     let size = argv::block(0, &arguments).map(|bytes| bytes.len()).and_then(|len| u32::try_from(len).ok()).ok_or(state("引数のブロックの大きさ"))?;
-    let base = needs::heap_block(ctx, size)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
+    let base = ctx.heap_alloc(size)?.ok_or(unsupported(API, Shell32Case::HeapExhausted))?;
     let bytes = argv::block(base, &arguments).ok_or(state("引数のブロックの番地"))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(base), &bytes).or_unsupported(API, Shell32Case::UnwritableOut)?;
     let number = u32::try_from(arguments.len()).map_err(|_| state("引数の数"))?;

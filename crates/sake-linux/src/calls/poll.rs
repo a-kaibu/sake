@@ -264,7 +264,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Wait::Until(until) => (Some(Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos()))), Some(until)),
             Wait::Forever => (None, None),
         };
-        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false };
+        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false, opened: None };
         // 他のプロセスがあれば、ホストでは待たない。
         let patient = self.others && limit != Some(NOW);
         let arrival = if watches {
