@@ -4020,6 +4020,11 @@ about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名�
 golden = true
 
 [[guest]]
+name = "linkshare"
+about = "ハードリンクの二つの名前で共通になる属性・時刻・ファイル番号・共有・錠・長さのゲスト (`guest/linkshare.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -10596,3 +10601,8 @@ codepage = 1252
 [[guest]]
 name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
+name = "winrandom"
+about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
+golden = true

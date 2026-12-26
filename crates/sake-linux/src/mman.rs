@@ -113,6 +113,8 @@ pub struct Waits {
     pub until: Option<Instant>,
     /// 標準入力に届くのを待っている。
     pub input: bool,
+    /// 名前つきパイプの相手を待っている `open` の、開き終えた記述子。
+    pub opened: Option<i32>,
 }
 
 impl From<Errno> for Failure {

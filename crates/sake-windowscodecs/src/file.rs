@@ -65,7 +65,7 @@ impl Purpose {
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
     let api = purpose.api();
     if access == 0 {
-        let before = needs::last_error(ctx)?;
+        let before = ctx.last_error()?;
         return if before == 0 { Err(unsupported(api, WindowscodecsCase::FileAccess)) } else { Ok(Reply::Return(of_windows(before))) };
     }
     if access != GENERIC_READ {

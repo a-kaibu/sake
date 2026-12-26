@@ -160,12 +160,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake::svc::stamps::Stamps`,
   6 list `sake::svc::files::Lock`,
   7? list list packed u8,
+  8? list { 1 list packed u8, 2 list packed u8, },
+  9? list { 1 list packed u8, 2 `sake::svc::files::Listed`, },
 };
 `sake::svc::files::Held` = {
   1 u64,
   2 list packed u8,
   3 bool,
   4 bool,
+};
+`sake::svc::files::Listed` = {
+  1 { 1? `sake::svc::attributes::Marks`, },
+  2 u64,
+  3 { 1? `sake::svc::stamps::Stamp`, },
 };
 `sake::svc::files::Lock` = {
   1 u32,
@@ -1512,7 +1519,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1? { 1 u32, 2 `sake_pe::exports::Exports`, }, },
 };
 `sake::win::win64::gate::After` = <
-  1 {},
+  1 { 1? { 1? { 1 u32, 2 u32, }, }, },
   2 { 1 { 1 text, 2 text, }, 2 list { 1 `sake_win64::call::Copy`, 2 u32, }, },
 >;
 `sake::win::win64::gate::Level` = <

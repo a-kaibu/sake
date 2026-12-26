@@ -31,7 +31,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, Touch) -> Result<(), Failure>)]
     pub fn touch_open(&mut self, fd: i32, touch: Touch) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => self.touch_node(id, touch),
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.touch_node(id, touch),
             // (パイプの持ち主は、いつも作ったこのプロセスの利用者)
             Target::PipeRead(id) | Target::PipeWrite(id) => {
                 if self.rules.manner == Manner::Xnu {
@@ -71,7 +71,7 @@ impl<S: Store> Files<S> {
     /// - 後: 時刻は macOS の答え。パイプの読んだ時刻は、読む側なら最後に読んだ時、書く側なら作った時 @test(every_time_is_as_on_macos)
     pub fn times_open(&mut self, fd: i32) -> Answer<Times> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => {
+            Target::Node(id) | Target::Fifo { node: id, .. } => {
                 self.tree.look(id)?;
                 self.tree.times(id)
             }

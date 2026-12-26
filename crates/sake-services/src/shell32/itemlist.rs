@@ -16,7 +16,7 @@
 mod proofs;
 
 use sake::win::args::Hwnd;
-use sake::win::args::{Csidl};
+use sake::win::args::Csidl;
 use crate::shell32::cases::Shell32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -182,7 +182,7 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u8], Va) -> Result<(), End>)]
 pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u8], out: Va) -> Result<(), End> {
     let len = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Shell32Case::HeapExhausted))?;
-    let block = super::needs::heap_block(ctx, len)?.ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(len)?.ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Shell32Case::UnwritableBuffer)?;
     abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
 }

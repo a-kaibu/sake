@@ -22,7 +22,6 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::{format_of, guid_of};
 use super::source::Buffer;
-use super::needs;
 use super::objects::{Halt, Object, given, object, object_mut, write};
 use sake_windowscodecs_core::rect::{self, clipped};
 use sake_windowscodecs_core::refusal::Refusal;
@@ -632,7 +631,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, sizing: Sizing, under: Size) -> R
         plan.way = Way::Whole;
     }
     let (_, size) = plan.room()?;
-    let block = if plan.way == Way::InPlace { 0 } else { needs::block(ctx, size)?.ok_or(Refusal::OutOfMemory)? };
+    let block = if plan.way == Way::InPlace { 0 } else { ctx.heap_alloc_zeroed(size)?.ok_or(Refusal::OutOfMemory)? };
     next(ctx, Copying { source: turner.source, plan, out, stride, block, done: 0 })
 }
 
@@ -673,7 +672,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), Halt>)]
 fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
-    if block == 0 || needs::free_block(ctx, block) { Ok(()) } else { Err(state("向きの変換の置き場").into()) }
+    if block == 0 { Ok(()) } else { Ok(ctx.heap_return(block, "向きの変換の置き場")?) }
 }
 
 /// 源の行を読んで戻った後: 向きを変えて呼んだ側の置き場へ写し、次を読む。

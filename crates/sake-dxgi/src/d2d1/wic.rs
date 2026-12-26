@@ -17,7 +17,6 @@ use super::D2d1;
 use super::bitmap::Bitmap;
 use super::cases::D2d1Case;
 use super::factory::{DPI, reals, refused};
-use super::needs;
 use super::object::{Thing, given};
 use super::target::{keep, target};
 use sake::end::End;
@@ -378,7 +377,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
                 let args = vec![Arg::Block(whole(pixels)), Arg::Value(LOCK_READ), Arg::Block(vec![0; 4])];
                 return asked(ctx, bitmap, LOCK, args, Step::Locked(lent));
             }
-            let Some(block) = needs::block(ctx, size.max(1))? else {
+            let Some(block) = ctx.heap_alloc_zeroed(size.max(1))? else {
                 return refused(ctx, API, Va::new(job.out), Refused::Memory);
             };
             let args = vec![Arg::Block(whole(pixels)), Arg::Value(stride), Arg::Value(size), Arg::Value(block)];
@@ -386,9 +385,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
         }
         Step::Copied { job, made, pixels, stride, block } => {
             let answer = copied(ctx, job, made, (pixels, stride, block), result);
-            if !needs::free_block(ctx, block) {
-                return Err(state("WIC の写し先"));
-            }
+            ctx.heap_return(block, "WIC の写し先")?;
             answer
         }
         Step::Locked(lent) => {

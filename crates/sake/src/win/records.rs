@@ -9,7 +9,7 @@ use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::win::kernel32::affinity::{Mask, Placement};
-use crate::win::kernel32::priority::Priority;
+use sake_kernel32_core::thread::priority::Priority;
 use crate::win::kernel32::settings::Habits;
 use crate::win::{Core, state};
 use crate::end::End;
