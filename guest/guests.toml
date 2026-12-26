@@ -11749,6 +11749,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "loadcc6"
+about = "Common-Controls 6 の manifest のある実行ファイルが comctl32 を名前で読み込むゲスト (`guest/loadcc6.c`、Notepad++)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wideclass"
 about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
 golden = true
