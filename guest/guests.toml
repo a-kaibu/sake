@@ -10256,3 +10256,13 @@ name = "d3d6pair"
 about = "Direct3D 5・6 の二つの装置"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "d3d6text"
+about = "Direct3D 5・6 の装置のテクスチャの番号と、レンダーステートと段の状態の関わりを確かめるゲスト (`guest/d3d6text.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6mode"
+about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
+golden = true
