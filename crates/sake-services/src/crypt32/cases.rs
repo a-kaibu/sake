@@ -10,6 +10,12 @@ sake::cases! {
         UnopenableFile = "読めないファイルの CryptQueryObject",
         UnwritableOut = "書けない出力",
         UnknownHandle = "渡していないハンドル",
+        UnreadablePointer = "読めない番地",
+        UnreadCertificate = "並べ方を測っていない証明書",
+        HeapExhausted = "CERT_CONTEXT のヒープが取れない",
+        UnreadSearch = "CERT_FIND_SUBJECT_CERT でない探し方",
+        UnreadName = "測っていない名前の読み方",
+        UnreadProperty = "測っていない証明書の性質",
         UnreadParameter = "読み方を測っていない CryptMsgGetParam の種類か中身",
     }
 }
