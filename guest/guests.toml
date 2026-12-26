@@ -11172,3 +11172,8 @@ golden = true
 name = "termthread"
 about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true
+
+[[guest]]
+name = "showactive"
+about = "最上位のウィンドウの表示と非表示を、活性の移る形も含めて ShowWindow で替えるゲスト (`guest/showactive.c`)。"
+golden = true
