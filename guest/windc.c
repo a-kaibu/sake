@@ -91,6 +91,8 @@ static void drawn(void) {
     line("drawn.in", GetPixel(client, 2, 3));
     line("drawn.left", GetPixel(client, 1, 3));
     line("drawn.right", GetPixel(client, 6, 3));
+    /* 枠 (クライアントの外) の塗り。標準出力には出ず、ホストへ枠の画面として届く (crates/sake/tests/windc.rs)。 */
+    PatBlt(whole, 2, 3, 4, 4, 0x00000042u);
     ReleaseDC(window, whole);
     ReleaseDC(window, client);
     DestroyWindow(window);

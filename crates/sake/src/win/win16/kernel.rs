@@ -452,7 +452,7 @@ fn global_unlock(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn global_size(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let handle = call.only()?;
-    Ok(Reply16::Return(win.win16.running()?.global.get(handle).map(|piece| piece.size).absent(Absent::PastEnd, 0)))
+    Ok(Reply16::Return(win.win16.running()?.global.get(handle).map(|piece| piece.size).absent(Absent::NotFound, 0)))
 }
 
 /// 保護モードではセグメントは動いてもセレクターが変わらないので、錠は渡したセグメントを返すだけ (0xFFFF は自動データ)。

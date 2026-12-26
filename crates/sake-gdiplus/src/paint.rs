@@ -3,6 +3,7 @@
 mod ink;
 pub(super) mod print;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use sake_cpu::exec::MemFault;
@@ -29,7 +30,7 @@ use crate::paint::ink::{Ink, shared_color};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
-use sake_gdiplus_rules::stroke::{reached, stroke};
+use sake_gdiplus_rules::stroke::{reached, stroke, turned};
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
@@ -111,7 +112,7 @@ impl Fill<'_> {
     fn run(&self, memory: &mut Batch<'_, '_>, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
         let depth = deep(self.plane.format);
         let whole = matches!(depth, Deep::Indexed | Deep::Wide);
-        let (full, lines) = self.cover.as_ref().map_or((1, 0..0), |cover| (cover.full(), cover.lines(self.plane.height)));
+        let (full, lines) = self.cover.as_ref().map(|cover| (cover.full(), cover.lines(self.plane.height))).absent(Absent::Empty, (1, 0..0));
         for y in if whole { 0..self.plane.height } else { lines } {
             let [across, down] = &self.clip;
             let strip = match &self.cover {
@@ -190,7 +191,10 @@ fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Canvas, &Brush, Reach) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Reply, End> {
-    Ok(cover_with(ctx, api, canvas, brush, reach)?.map_or_else(|raised| raised, Status::reply))
+    Ok(match cover_with(ctx, api, canvas, brush, reach)? {
+        Ok(status) => status.reply(),
+        Err(raised) => raised,
+    })
 }
 
 /// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗った状態。
@@ -255,9 +259,18 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
     if !held.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let Some(rect) = Matrix::placed(rect, &held.placing()) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
     let dots = held.page.dots();
-    let place = reach(rect.map(|value| value * dots), held.smoothing, canvas.size);
+    let world = held.placing();
+    let place = if let Some(rect) = Matrix::placed(rect, &world) {
+        reach(rect.map(|value| value * dots), held.smoothing, canvas.size)
+    } else {
+        let [x, y, width, height] = rect;
+        let corners = [(x, y), (x + width, y), (x + width, y + height), (x, y + height)].map(|(x, y)| {
+            let moved = world.point(Point { x, y });
+            Point { x: moved.x * dots, y: moved.y * dots }
+        });
+        turned(corners, (width, height), held.smoothing).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?
+    };
     paint(ctx, api, &canvas, &brush, place)
 }
 

@@ -150,6 +150,27 @@ static void painted(void) {
     release(tint);
 }
 
+/* 装置の文脈の DrawGlyphRun (字の並びの説明を受ける版)。説明は描き方を変えない。 */
+static void described(void) {
+    static const Iid context_iid = {0xe8f7fe7a, 0x191c, 0x466d, {0xad, 0x95, 0x97, 0x56, 0x78, 0xbd, 0xa9, 0x98}};
+    static const DWORD words[4] = {0, 0, 0, 0};
+    void *context = NULL;
+    Run run = {0};
+    DWORD i;
+    run.face = typeface;
+    run.em = bits(13.0f);
+    run.count = 4;
+    run.indices = glyphs;
+    line("context", SLOT(CALL2, target, 0)(target, (DWORD)&context_iid, (DWORD)&context));
+    for (i = 0; i < 2; i++) {
+        begin(target);
+        clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
+        SLOT(CALL6, context, CONTEXT_DRAW_GLYPH_RUN)(context, bits(2.0f), bits(12.0f), (DWORD)&run, i ? (DWORD)words : 0, (DWORD)black, 0);
+        show("described", end(target));
+    }
+    release(context);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dtext");
@@ -161,6 +182,7 @@ void entry(void) {
     sizes();
     changed();
     painted();
+    described();
     release(typeface);
     release(black);
     release(writer);

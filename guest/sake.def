@@ -11,3 +11,5 @@ ParkWake@12
 RaiseStatus@4
 ReportFailure@8
 WaitRefusal@4
+SakeTopFilter@0
+SakeUnhandled@4

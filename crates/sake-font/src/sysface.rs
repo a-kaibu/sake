@@ -766,7 +766,7 @@ impl FontFile {
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;
         // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
-        let part = |tag| tables.get(tag).map(|table| table.bytes).absent(Absent::PastEnd, &[][..]);
+        let part = |tag| tables.get(tag).map(|table| table.bytes).absent(Absent::NotFound, &[][..]);
         let (functions, prepare, controls) = (part(*b"fpgm"), part(*b"prep"), part(*b"cvt "));
         let Written { left, contours, code } = self.program(face, glyph)?;
         let sides = self.sides(face, glyph, left)?;

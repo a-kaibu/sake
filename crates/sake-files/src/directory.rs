@@ -3,6 +3,7 @@
 //! 順番と位置は Linux 6.14 からの tmpfs (fs/libfs.c の offset_readdir) の通り: 名前は付けたのが新しい順に並び、位置は名前ごとの
 //! 番号で、付けた順に 3 から増える。0 は `.`、1 は `..`、2 は最も新しい名前を指す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::name::Name;
@@ -116,7 +117,7 @@ impl Directory {
     /// 名前を付ける。`place` は、置き換えた名前の位置。
     #[flux_rs::spec(fn(&mut Self, Name, NodeId, Option<i64>))]
     pub(crate) fn insert(&mut self, name: Name, node: NodeId, place: Option<i64>) {
-        let place = place.unwrap_or_else(|| {
+        let place = place.absent_with(Absent::Omitted, || {
             let place = self.next;
             self.next = place.saturating_add(1);
             place
@@ -148,6 +149,6 @@ impl Directory {
     /// 位置 `at` の名前の、次の位置。
     pub(crate) fn after(&self, at: i64) -> i64 {
         let older = self.places.get(&at).and_then(|turn| self.turns.range(..*turn).next_back());
-        older.and_then(|(_, name)| self.place(name)).unwrap_or(END)
+        older.and_then(|(_, name)| self.place(name)).absent(Absent::PastEnd, END)
     }
 }

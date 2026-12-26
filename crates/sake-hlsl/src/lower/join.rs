@@ -1,5 +1,6 @@
 //! 写すだけの値を、写し先と1つにまとめる。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::small;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -102,7 +103,7 @@ fn turned(names: &BTreeMap<Lane, Lane>, cell: &mut Cell) {
     match &mut cell.base {
         Base::Lane(value, lane) => (*value, *lane) = renamed(names, (*value, *lane)),
         Base::Constant(_, _, _, Some(index)) | Base::Table(_, _, Some(index)) => *index = renamed(names, *index),
-        Base::Word(_) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => {}
+        Base::Word(_) | Base::Input(..) | Base::Special(_) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => {}
     }
 }
 
@@ -184,7 +185,7 @@ pub(super) fn coalesce(steps: &mut Vec<Step>) {
         }
     });
     for value in order {
-        let pairs = packs.remove(&value).unwrap_or_default();
+        let pairs = packs.remove(&value).absent_default(Absent::NotFound);
         if makers.get(&value).is_none_or(|own| own.alone) {
             continue;
         }

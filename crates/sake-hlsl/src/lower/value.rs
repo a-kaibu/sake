@@ -1,6 +1,6 @@
 //! 式の値。
 
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use crate::Refusal;
 use sake_shader::preprocess::Place;
 use crate::kinds::Shape;
@@ -67,7 +67,7 @@ impl Lower<'_> {
             } else {
                 let cells = self.eval(own)?;
                 let (from, width) = member(&own.kind, *at);
-                Ok(cells.get(from..from.saturating_add(width)).unwrap_or(&[]).to_vec())
+                Ok(Cell::part(&cells, from, width))
             },
             Node::Index(own, at) => self.indexed(expr, own, at),
             Node::Mips(own) => self.eval(own),
@@ -261,12 +261,12 @@ impl Lower<'_> {
             return Ok(cells);
         }
         let cells = self.eval(own)?;
-        let index = self.read(at)?.first().copied().unwrap_or(Cell::word(0));
+        let index = Cell::at(&self.read(at)?, 0);
         let width = layout::count(&expr.kind);
         if let Some(value) = index.as_word() {
             self.bounded(own, value, expr.place)?;
             let from = host_len(value).saturating_mul(width);
-            return Ok(cells.get(from..from.saturating_add(width)).unwrap_or(&[]).to_vec());
+            return Ok(Cell::part(&cells, from, width));
         }
         let outer = core::mem::replace(&mut self.current, expr.place);
         let cells = self.used(cells);
@@ -288,10 +288,10 @@ impl Lower<'_> {
     pub(super) fn bounded(&mut self, own: &Expr, value: u32, place: Place) -> Result<(), Stuck> {
         let count = match own.kind.as_array() {
             Some((_, count)) => count,
-            None => own.kind.as_number().map_or(0, |number| match number.shape {
+            None => own.kind.as_number().map(|number| match number.shape {
                 Shape::One => 1,
                 Shape::Vector(count) | Shape::Matrix(count, _) => u32::from(count),
-            }),
+            }).absent(Absent::Omitted, 0),
         };
         if value < count {
             return Ok(());
@@ -504,7 +504,7 @@ impl Lower<'_> {
         let (own, other) = (self.distance(left), self.distance(right));
         let [_, made] = self.divided(&own, &other);
         let minus = self.build.each(Op::INEG, &[&made]);
-        let sign = early.unwrap_or_else(|| self.build.each(Op::AND, &[left, &[SIGN]]));
+        let sign = early.absent_with(Absent::Omitted, || self.build.each(Op::AND, &[left, &[SIGN]]));
         self.build.each(Op::MOVC, &[&sign, &minus, &made])
     }
 
@@ -523,7 +523,7 @@ impl Lower<'_> {
         let known: Option<Vec<Cell>> = right.iter().map(|cell| cell.as_real().map(|value| Cell::real(value.recip()))).collect();
         let over = known.map(|over| self.build.each(Op::MOVC, &[&same, &over, &flip(&over)]));
         let sized = self.build.each(Op::MOVC, &[&same, right, &flip(right)]);
-        let over = over.unwrap_or_else(|| self.build.each(Op::DIV, &[&[Cell::real(1.0)], &sized]));
+        let over = over.absent_with(Absent::Omitted, || self.build.each(Op::DIV, &[&[Cell::real(1.0)], &sized]));
         let parts = self.build.each(Op::MUL, &[&over, left]);
         let rest = self.build.each(Op::FRC, &[&parts]);
         self.build.each(Op::MUL, &[&sized, &rest])

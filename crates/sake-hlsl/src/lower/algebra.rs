@@ -1,5 +1,7 @@
 //! 和と積を、同じ値ごとにまとめる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::lower::build::Builder;
 use crate::lower::code::{Cell, Op};
 
@@ -17,7 +19,7 @@ const LONGEST: u32 = 8;
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell], usize) -> Vec<Cell>)]
 pub(super) fn wide(cells: &[Cell], width: usize) -> Vec<Cell> {
-    if cells.len() == width { cells.to_vec() } else { vec![cells.first().copied().unwrap_or(Cell::word(0)); width] }
+    if cells.len() == width { cells.to_vec() } else { vec![Cell::at(cells, 0); width] }
 }
 
 /// 全部が書かれた値か。
@@ -55,10 +57,10 @@ impl Builder {
         let own = Cell { negative: false, ..cell };
         let (base, scale) = match self.origin(own) {
             Some((Op::MUL, parts)) => match *parts.as_slice() {
-                [base, by] => by.as_real().map_or((own, 1.0), |by| (base, by)),
+                [base, by] => by.as_real().map(|by| (base, by)).absent(Absent::NotFound, (own, 1.0)),
                 _ => (own, 1.0),
             },
-            Some((Op::ADD, parts)) if parts.first() == parts.get(1) => parts.first().map_or((own, 1.0), |&base| (base, 2.0)),
+            Some((Op::ADD, parts)) if parts.first() == parts.get(1) => parts.first().map(|&base| (base, 2.0)).absent(Absent::Empty, (own, 1.0)),
             _ => (own, 1.0),
         };
         if base.negative { (Cell { negative: false, ..base }, -scale * sign) } else { (base, scale * sign) }
@@ -75,7 +77,7 @@ impl Builder {
         let own = Cell { negative: false, ..cell };
         let (base, scale) = match self.origin(own) {
             Some((op @ (Op::IMUL | Op::ISHL), parts)) => match *parts.as_slice() {
-                [base, by] => by.as_word().map_or((own, 1), |by| (base, if op == Op::IMUL { by } else { 1_u32.wrapping_shl(by) })),
+                [base, by] => by.as_word().map(|by| (base, if op == Op::IMUL { by } else { 1_u32.wrapping_shl(by) })).absent(Absent::NotFound, (own, 1)),
                 _ => (own, 1),
             },
             _ => (own, 1),
@@ -160,7 +162,7 @@ impl Builder {
         let all: Option<Vec<(Cell, u32)>> = cells.iter().map(|cell| cell.lane().filter(|_| cell.bare()).and_then(|lane| self.powers.get(&lane)).copied()).collect();
         match all {
             Some(all) if all.iter().all(|own| Some(own.1) == all.first().map(|first| first.1)) => {
-                (all.iter().map(|own| own.0).collect(), all.first().map_or(1, |own| own.1))
+                (all.iter().map(|own| own.0).collect(), all.first().map(|own| own.1).absent(Absent::Empty, 1))
             }
             _ => (cells.to_vec(), 1),
         }
@@ -272,11 +274,11 @@ impl Builder {
                     square = self.direct(Op::MUL, &[&square, &square]);
                 }
             }
-            return whole.unwrap_or_else(|| vec![ONE; cells.len()]);
+            return whole.absent_with(Absent::Omitted, || vec![ONE; cells.len()]);
         }
         let mut squares = vec![cells.to_vec()];
-        for _ in 0..count.checked_ilog2().unwrap_or(0) {
-            let last = squares.last().cloned().unwrap_or_default();
+        for _ in 0..count.checked_ilog2().absent(Absent::OutOfRange, 0) {
+            let last = squares.last().cloned().absent_default(Absent::Empty);
             squares.push(self.direct(Op::MUL, &[&last, &last]));
         }
         let mut whole: Option<Vec<Cell>> = None;
@@ -285,7 +287,7 @@ impl Builder {
                 whole = Some(self.times(own, whole));
             }
         }
-        let made = whole.unwrap_or_else(|| vec![ONE; cells.len()]);
+        let made = whole.absent_with(Absent::Omitted, || vec![ONE; cells.len()]);
         for (cell, &base) in made.iter().zip(cells) {
             if count > 1
                 && let Some(lane) = cell.lane()
@@ -328,7 +330,7 @@ impl Builder {
             return None;
         }
         let count = crate::numbers::truncate_unsigned(f64::from(power.abs()));
-        if count.checked_ilog2().unwrap_or(0).saturating_add(count.count_ones()) > LONGEST.saturating_add(1) {
+        if count.checked_ilog2().absent(Absent::OutOfRange, 0).saturating_add(count.count_ones()) > LONGEST.saturating_add(1) {
             return None;
         }
         let whole = self.power(cells, count, true);

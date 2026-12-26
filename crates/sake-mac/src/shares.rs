@@ -69,7 +69,7 @@ const fn stopped(failure: sake_files::Failure) -> Abort {
     match failure {
         sake_files::Failure::Refused(Refusal::NoSpace) => Abort::Limit(Resource::HostMemory),
         sake_files::Failure::Refused(_) => fault("ファイルの内容の置き場所が壊れた"),
-        sake_files::Failure::Unmeasured(_) => fault("写しのファイルが普通のファイルでない"),
+        sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) => fault("写しのファイルが普通のファイルでない"),
         sake_files::Failure::Broken(what) => fault(what),
     }
 }

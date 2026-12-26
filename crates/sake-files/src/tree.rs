@@ -1,9 +1,11 @@
 //! ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::borrow::Cow;
 use sake_ordered::BTreeMap;
 
 mod names;
+mod descriptors;
 mod programs;
 
 use sake_num::len64;
@@ -15,6 +17,7 @@ use crate::program::Program;
 use crate::shown::{Device, Kind, Stat};
 use crate::store::PAGE;
 use crate::times::{Time, Times, Touch};
+use crate::descriptors::Unnamed;
 use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Reading, Refusal, Rules};
 
 /// 読む権限。
@@ -125,6 +128,22 @@ pub(crate) enum Magic {
     Place(Process),
     /// プロセスの根のディレクトリ (`/proc/<番号>/root`)。どのプロセスも木の根。
     Root,
+    /// 記述子の開いた先 (`/proc/<番号>/fd/<記述子>`)。名前を通らずに、開いた先そのものを指す。
+    Descriptor(Held),
+}
+
+/// 記述子の開いた先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Held {
+    /// 木の中のもの。
+    Node {
+        /// 指すもの。
+        node: NodeId,
+        /// 開いたもの (引いた名前を覚えている)。
+        description: u64,
+    },
+    /// 名前の無いもの。
+    Unnamed(Unnamed),
 }
 
 /// ものを作った者。
@@ -138,6 +157,8 @@ pub(crate) enum Origin {
     Processes,
     /// カーネルが設定を見せるために作ったもの (`/proc/sys` の下)。知っている名前だけがあり、ディレクトリのリンク数は 1。
     Settings,
+    /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
+    Descriptors(Process),
 }
 
 /// 木の中の一つのもの。
@@ -172,6 +193,8 @@ pub(crate) enum Last {
     Long(Refusal),
     /// 動いているプログラムを指すリンクと、そのプログラム。
     Program(Program),
+    /// 記述子の開いた先を指すリンクと、開いたときに引いた名前。
+    Opened(Program),
 }
 
 /// 名前の最後の区切りの扱い。
@@ -217,6 +240,12 @@ pub(crate) struct Tree {
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
     unseen: Vec<Process>,
+    /// プロセスの `fd` のディレクトリ。
+    descriptor_directories: BTreeMap<Process, NodeId>,
+    /// 開いたものを引いた名前。名前の付け外しを追う。
+    openings: BTreeMap<u64, Program>,
+    /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
+    settled: Option<u64>,
 }
 
 impl Tree {
@@ -227,7 +256,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None }
     }
 
     /// 番号のもの。
@@ -418,6 +447,24 @@ impl Tree {
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
                     Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
+                    Body::Magic(Magic::Descriptor(Held::Unnamed(what))) => {
+                        return if is_last && !slash { Err(Failure::Unnamed(*what)) } else { Err(Refusal::NotDirectory.into()) };
+                    }
+                    Body::Magic(Magic::Descriptor(Held::Node { node, description })) => {
+                        let (node, description) = (*node, *description);
+                        if self.is_directory(node)? {
+                            if is_last {
+                                return Ok(Found { parent: self.directory(node)?.parent, node: Some(node), last: Last::Here, slash });
+                            }
+                            at = node;
+                            continue;
+                        }
+                        if !is_last || slash {
+                            return Err(Refusal::NotDirectory.into());
+                        }
+                        let reference = self.opening(description).cloned().ok_or(Failure::Broken("開いたものを引いた名前が無い"))?;
+                        return Ok(Found { parent: reference.parent, node: Some(node), last: Last::Opened(reference), slash });
+                    }
                     Body::Magic(Magic::Place(process)) => {
                         let place = self.place(*process)?;
                         if is_last {
@@ -603,8 +650,12 @@ impl Tree {
         let node = self.node(id)?;
         let shows_processes = match node.origin {
             Origin::User => false,
-            Origin::Processes | Origin::Settings => true,
-            Origin::Devices => return Err(Failure::Unmeasured(Case::Processes)),
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => true,
+            // (`/dev` のリンクは、指す名前だけを持つ。装置とディレクトリは、実機の番号や大きさに依る)
+            Origin::Devices => match &node.body {
+                Body::Link(to) => return Ok(Stat { number: id.0, kind: self.kind(id)?, mode: node.mode, links: node.names, owner: node.owner, size: len64(to.len()), held: 0, times: node.times, kernel: false }),
+                Body::File | Body::Directory(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => return Err(Failure::Unmeasured(Case::Processes)),
+            },
         };
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
@@ -622,6 +673,7 @@ impl Tree {
                     let links = match node.origin {
                         Origin::Settings => 1,
                         Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2),
+                        Origin::Descriptors(_) => 2,
                         Origin::User | Origin::Devices | Origin::Processes => PROCESS_LINKS,
                     };
                     return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, kernel: true });
@@ -669,10 +721,10 @@ impl Tree {
             }
         }
         for (id, node) in &self.nodes {
-            if names.get(id).copied().unwrap_or_default() != node.names {
+            if names.get(id).copied().absent(Absent::NotFound, 0) != node.names {
                 return Err(Failure::Broken("名前の数が合わない"));
             }
-            if holds.get(id).copied().unwrap_or_default() != node.holds {
+            if holds.get(id).copied().absent(Absent::NotFound, 0) != node.holds {
                 return Err(Failure::Broken("使っている数が合わない"));
             }
             if node.names == 0 && node.holds == 0 {
@@ -726,7 +778,7 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
         Last::Here | Last::Up => Err(dots.into()),
         Last::Root => Err(Failure::Unmeasured(Case::Root)),
         Last::Long(refusal) => Err(refusal.into()),
-        Last::Program(_) => Err(Failure::Unmeasured(Case::Processes)),
+        Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
 }
 

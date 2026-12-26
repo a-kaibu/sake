@@ -1,5 +1,6 @@
 //! `register( )` と `packoffset( )`。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::declare::{Marks, Offset};
 use crate::expression::Start;
@@ -85,7 +86,7 @@ impl Compiler {
         {
             space = number;
             if parts.len() > 1 {
-                let place = parts.first().map_or(last.place, |first| span(first.place, last.place));
+                let place = parts.first().map(|first| span(first.place, last.place)).absent(Absent::Empty, last.place);
                 self.wrong(place, "X3721", &[b"space is only supported for shader targets 5.1 and higher"]);
             }
             parts.pop();
@@ -101,12 +102,12 @@ impl Compiler {
         let name = self.read.text(&own).to_vec();
         let (letter, number) = split(&name).ok_or(LARGE)?;
         let exact = name.first() == Some(&b'c') && (number.is_some() || index.is_some());
-        let base = number.unwrap_or(0);
-        let number = base.checked_add(index.unwrap_or(0)).ok_or(LARGE)?;
-        let whole = span(profile.map_or(own.place, |profile| profile.place), own.place);
+        let base = number.absent(Absent::Omitted, 0);
+        let number = base.checked_add(index.absent(Absent::Omitted, 0)).ok_or(LARGE)?;
+        let whole = span(profile.map(|profile| profile.place).absent(Absent::Omitted, own.place), own.place);
         let made = Register {
             letter,
-            written: name.first().copied().unwrap_or(letter),
+            written: name.first().copied().absent(Absent::Empty, letter),
             number,
             base,
             exact,
@@ -160,7 +161,7 @@ impl Compiler {
         let token = self.declarator()?;
         let name = self.read.text(&token).to_vec();
         let mut text = name.clone();
-        let index = self.offset_index()?.unwrap_or(0);
+        let index = self.offset_index()?.absent(Absent::Omitted, 0);
         let mut part = Some(0);
         if self.read.eat(b".")? {
             let after = self.declarator()?;
@@ -186,7 +187,7 @@ impl Compiler {
         if found.is_none() {
             self.homeless(token.place, "X3530", format!("register {shown} not valid"));
         }
-        marks.offset = Some(Offset { number: found.and_then(|own| own.1).unwrap_or(0).saturating_add(index), part, text, place: token.place });
+        marks.offset = Some(Offset { number: found.and_then(|own| own.1).absent(Absent::Omitted, 0).saturating_add(index), part, text, place: token.place });
         Ok(())
     }
 }

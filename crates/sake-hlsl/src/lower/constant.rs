@@ -1,5 +1,7 @@
 //! 書かれた値だけの演算の答えと、値の分かる引数での書き換え。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::lower::code::{Cell, Op};
 
 /// 1つの成分の演算を書き換えた形。
@@ -37,7 +39,7 @@ const OUTSIDE: u32 = 0xffc1_0000;
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(f32, &[f32]) -> u32)]
 fn settled(value: f32, all: &[f32]) -> u32 {
-    let known = all.iter().copied().find(|own| own.is_nan()).unwrap_or(value);
+    let known = all.iter().copied().find(|own| own.is_nan()).absent(Absent::NotFound, value);
     if known.is_nan() && known.to_bits() & 0x7fff_ffff != OUTSIDE & 0x7fff_ffff { NAN } else { known.to_bits() }
 }
 
@@ -386,16 +388,16 @@ pub(super) fn ease(op: Op, all: &[Cell], masked: bool, exact: bool) -> Eased {
 /// 書かれた小数の割り算の余り。
 ///
 /// # 契約
+/// - 拒む: 書かれた小数でない成分があれば `None`
 /// - 後: 書かれた小数の割り算の余り @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-#[flux_rs::spec(fn(&[Cell], &[Cell]) -> Vec<Cell>)]
-pub(super) fn rest(left: &[Cell], right: &[Cell]) -> Vec<Cell> {
-    let at = |cells: &[Cell], lane: usize| cells.get(lane).or_else(|| cells.first()).and_then(|cell| cell.as_real()).unwrap_or(0.0);
-    (0..left.len().max(right.len()))
+#[flux_rs::spec(fn(&[Cell], &[Cell]) -> Option<Vec<Cell>>)]
+pub(super) fn rest(left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
+        (0..left.len().max(right.len()))
         .map(|lane| {
-            let (own, by) = (at(left, lane), at(right, lane));
-            Cell::word(settled(sake_raster::single::narrow(f64::from(own) % f64::from(by)), &[own, by]))
+            let (own, by) = (Cell::spread(left, lane).as_real()?, Cell::spread(right, lane).as_real()?);
+            Some(Cell::word(settled(sake_raster::single::narrow(f64::from(own) % f64::from(by)), &[own, by])))
         })
         .collect()
 }

@@ -2,6 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::ComObject;
+use super::VertexBufferVersion;
 use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, device, read_in, surface, write_out};
 use super::drivers::is_display;
 use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
@@ -19,6 +20,8 @@ use sake::win::Reply;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 
 const IID_IDIRECT3DDEVICE7: [u8; 16] = guid(0xF504_9E79, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
+const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+const IID_IDIRECT3DVERTEXBUFFER: [u8; 16] = guid(0x7A50_3555, 0x4A83, 0x11D1, [0xA5, 0xDB, 0x00, 0xA0, 0xC9, 0x03, 0x67, 0xF8]);
 const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [0xA4, 0x07, 0x00, 0xA0, 0xC9, 0x06, 0x29, 0xA8]);
 const IID_IDIRECTDRAWGAMMACONTROL: [u8; 16] = guid(0x69C1_1C3E, 0xB46B, 0x11D1, [0xAD, 0x7A, 0x00, 0xC0, 0x4F, 0xC2, 0x9B, 0x4E]);
 const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F_0EE0, 0x0D7E, 0x11D0, [0x9B, 0x06, 0x00, 0xA0, 0xC9, 0x03, 0xA3, 0xB8]);
@@ -131,7 +134,10 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (C
 pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
     match kind {
         Kind::Device7(_) => Some(IID_IDIRECT3DDEVICE7),
-        Kind::VertexBuffer7(_) => Some(IID_IDIRECT3DVERTEXBUFFER7),
+        Kind::VertexBuffer7(buffer) => Some(match buffer.version {
+            VertexBufferVersion::First => IID_IDIRECT3DVERTEXBUFFER,
+            VertexBufferVersion::Seventh => IID_IDIRECT3DVERTEXBUFFER7,
+        }),
         Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::Device(_) | Kind::DrawFace { .. } | Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => None,
     }
 }
@@ -148,8 +154,16 @@ pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::QueryInterface";
-    let own = own_iid(super::api::kind(ctx.dll(), API, this.0)?).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
-    if read_iid(ctx, API, iid.get())? != own {
+    let kind = super::api::kind(ctx.dll(), API, this.0)?;
+    let own = own_iid(kind).ok_or(unsupported(API, DdrawCase::OtherDirectDrawKind))?;
+    // Direct3D 6 の頂点バッファは IUnknown にも自らを返す (実機: d3d6vb.golden)。
+    let unknown = matches!(kind, Kind::VertexBuffer7(buffer) if buffer.version == VertexBufferVersion::First);
+    let asked = read_iid(ctx, API, iid.get())?;
+    if asked != own && !(unknown && asked == IID_IUNKNOWN) {
+        // Direct3D 6 の頂点バッファは、断るときに NULL を書く (実機: d3d6vb.golden)。
+        if unknown {
+            write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
+        }
         return Ok(Reply::Return(E_NOINTERFACE));
     }
     lend(ctx, API, out.get(), this.0)?;

@@ -98,7 +98,7 @@ pub(super) const fn lost(api: &'static str, lost: Lost) -> End {
 /// 番地 `rip` の命令が触れる番地 `addr` を、イメージとスタックを置く 32 ビットの空間の番地にする。
 ///
 /// # 契約
-/// - 拒む: 4 GiB から先なら [`Unsupported::WideAddress`] @test(sake::win64 an_exception_in_x64_code_is_named)
+/// - 拒む: 4 GiB から先なら [`Unsupported::WideAddress`] @test(sake::win64 an_exception_in_x64_code_ends_the_process)
 /// - 後: 同じ番地
 ///
 /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
@@ -109,7 +109,7 @@ pub(super) fn near(rip: u64, addr: u64) -> Result<u32, End> {
 /// x64 の CPU の例外 `trap` を、同じ番号の例外になる 32 ビットの CPU の例外にする。
 ///
 /// # 契約
-/// - 後: #GP と #SS は番地の無いアクセス違反、他は同じ例外 @test(sake::win64 an_exception_in_x64_code_is_named)
+/// - 後: #GP と #SS は番地の無いアクセス違反、他は同じ例外 @test(sake::win64 an_exception_in_x64_code_ends_the_process)
 const fn narrow_trap(trap: Trap) -> sake_cpu::inst::Trap {
     use sake_cpu::inst::Trap as Narrow;
     match trap {
@@ -149,14 +149,14 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: x64 のスレッドで、一番内側が x64 のコードなら真 @test(sake::guests x64vectored::the_default_host_matches_windows)
-    pub(super) fn inside_wide(&mut self, thread: ThreadId) -> bool {
+    pub(in crate::win) fn inside_wide(&mut self, thread: ThreadId) -> bool {
         self.task_wide(thread).is_ok_and(|task| task.inside())
     }
 
     /// スレッドが x64 のコードを離れる (例外を配るか、終わる)。x64 のコードの中でなければ何もしない。
     ///
     /// # 契約
-    /// - 後: 以後のスレッドは 32 ビットの形で走る @test(sake::win64 an_exception_in_x64_code_is_named)
+    /// - 後: 以後のスレッドは 32 ビットの形で走る @test(sake::win64 an_exception_in_x64_code_ends_the_process)
     /// - 変える: self.win64
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(in crate::win) fn leave_wide(&mut self, thread: ThreadId) {

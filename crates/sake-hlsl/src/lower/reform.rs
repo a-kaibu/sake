@@ -133,7 +133,7 @@ impl Builder {
             }
             (Op::IMUL, &[left, right]) => self.postponed(op, left, right).or_else(|| {
                 let shift = right.first()?.as_word().filter(|value| value.is_power_of_two())?.trailing_zeros();
-                (shift != 0 && right.iter().all(|cell| cell == right.first().unwrap_or(cell))).then(|| self.banded(Op::ISHL, left, &[Cell::word(shift)]))?
+                (shift != 0 && right.iter().all(|cell| Some(cell) == right.first())).then(|| self.banded(Op::ISHL, left, &[Cell::word(shift)]))?
             }),
             (Op::INEG, &[own]) => {
                 let parts = self.parts(Op::IADD, own)?;
@@ -224,9 +224,9 @@ impl Builder {
     fn shifted(&mut self, op: Op, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         let small = |cells: &[Cell]| -> Option<Vec<u32>> { cells.iter().map(|cell| cell.as_word().filter(|&by| by < 32)).collect() };
         let by = small(right)?;
-        let whole = |first: &[u32]| -> Vec<u32> { first.iter().enumerate().map(|(at, &own)| own.saturating_add(by.get(at).or(by.first()).copied().unwrap_or(0))).collect() };
+        let whole = |first: &[u32]| -> Option<Vec<u32>> { first.iter().enumerate().map(|(at, &own)| Some(own.saturating_add(*by.get(at).or(by.first())?))).collect() };
         if let Some([own, first]) = self.parts(op, left).as_deref() {
-            let sum: Vec<Cell> = whole(&small(first)?).into_iter().map(|own| (own < 32).then_some(Cell::word(own))).collect::<Option<_>>()?;
+            let sum: Vec<Cell> = whole(&small(first)?)?.into_iter().map(|own| (own < 32).then_some(Cell::word(own))).collect::<Option<_>>()?;
             return Some(self.each(op, &[own, &sum]));
         }
         if op != Op::ISHL {
