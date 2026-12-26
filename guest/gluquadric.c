@@ -8,18 +8,6 @@
 
 IMPORT HINSTANCE WINAPI GetModuleHandleA(const char *name);
 IMPORT BOOL WINAPI VirtualProtect(void *at, DWORD size, DWORD protect, DWORD *old);
-IMPORT void *WINAPI gluNewQuadric(void);
-IMPORT void WINAPI gluQuadricDrawStyle(void *quad, DWORD style);
-IMPORT void WINAPI gluQuadricNormals(void *quad, DWORD normals);
-IMPORT void WINAPI gluQuadricOrientation(void *quad, DWORD orientation);
-IMPORT void WINAPI gluQuadricTexture(void *quad, DWORD textured);
-IMPORT void WINAPI gluQuadricCallback(void *quad, DWORD which, void (WINAPI *callback)(DWORD));
-IMPORT void WINAPI gluSphere(void *quad, double radius, int slices, int stacks);
-IMPORT void WINAPI gluCylinder(void *quad, double base, double top, double height, int slices, int stacks);
-IMPORT void WINAPI gluDisk(void *quad, double inner, double outer, int slices, int loops);
-IMPORT void WINAPI gluPartialDisk(void *quad, double inner, double outer, int slices, int loops, double start, double sweep);
-IMPORT void WINAPI gluDeleteQuadric(void *quad);
-
 static int quiet;
 static DWORD counted;
 
