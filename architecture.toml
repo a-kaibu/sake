@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 749
+calculations = 738
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -142,7 +142,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 11
+unproven = 10
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -202,7 +202,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 78
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -314,7 +313,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 16
+unproven = 15
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
@@ -452,7 +451,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 44
+unproven = 43
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -548,7 +547,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 132
+unproven = 128
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -714,7 +713,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 5
-unproven = 12
+unproven = 10
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
@@ -821,7 +820,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 10
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
@@ -963,7 +961,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-prof]
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
@@ -1011,7 +1008,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 68
+unproven = 67
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -1089,7 +1086,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1254,7 +1250,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 25
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
