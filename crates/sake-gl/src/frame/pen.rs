@@ -41,6 +41,17 @@ pub enum Rounding {
     Weighted(u8),
 }
 
+/// 画素を出す図形の種類。8 ビットの成分で混ぜる道を分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Figure {
+    /// 点。
+    Point,
+    /// 線。
+    Line,
+    /// 多角形と画像。
+    Area,
+}
+
 /// 描く画素。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fragment {
@@ -54,6 +65,8 @@ pub struct Fragment {
     pub distance: Distance,
     /// 色の丸め方。
     pub rounding: Rounding,
+    /// 図形の種類。
+    pub figure: Figure,
 }
 
 /// 面 [`Frame`] へ、状態 [`Groups`] の検査を通して画素を書くもの。
@@ -267,8 +280,8 @@ impl<'a> Pen<'a> {
                     Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
                     Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
-                let pair = Pair { source: color.map(rounded), held: [red, green, blue], held_alpha };
-                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair) }
+                let pair = Pair { source: color, held: [red, green, blue], held_alpha };
+                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair, fragment.figure) }
             });
             if self.groups.enables.has(Cap::ColorLogicOp) {
                 new.iter_mut().zip(old).zip(bits).for_each(|((new, old), bits)| {
@@ -351,7 +364,7 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 
 #[cfg(test)]
 mod tests {
-    use super::{Distance, Fragment, Pen, Rounding, Storing};
+    use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
     use crate::enable::Cap;
     use crate::format::{Color, Format, Number};
     use crate::frame::{Frame, Plane};
@@ -367,7 +380,7 @@ mod tests {
     }
 
     fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {
-        Fragment { x, y, color, distance: Distance::Window(0.5), rounding: Rounding::Nearest }
+        Fragment { x, y, color, distance: Distance::Window(0.5), rounding: Rounding::Nearest, figure: Figure::Area }
     }
 
     const WHITE: [f32; 4] = [1.0; 4];
@@ -451,7 +464,7 @@ mod tests {
         for _ in 0..2 {
             Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.25, 1.0, 0.0, 0.25]));
         }
-        assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x0080_0000), Some(128)));
+        assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x007e_0000), Some(126)));
         groups.enables.switch(Cap::ColorLogicOp, true);
         groups.color.logic = LogicOp::Set;
         Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.0; 4]));
