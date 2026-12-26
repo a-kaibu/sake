@@ -953,7 +953,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
-                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.refused(id), banded: true, shut: shut.read })
+                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read })
             }
             Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),

@@ -14,7 +14,7 @@ use sake_mac::run::{self, Options, Program, Progress};
 use sake_mac::stack::Contents;
 
 use crate::input::StandardInput;
-use crate::net::{Guest, Network, operating_system};
+use crate::net::{source_address, Guest, Network, operating_system};
 use crate::{NOT_EXITED, USAGE, read};
 
 /// 使い方。
@@ -72,7 +72,7 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
     })?;
     let mut host = NativeHost::new(std::path::PathBuf::new());
     // 外への接続は、このプロセスのソケットで運ぶ。
-    files.wire().open();
+    files.wire().open(source_address());
     let mut network = Network::new(operating_system);
     let outcome = run::run_between(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &mut files, Program { exe: &exe, contents }, options, |input, files, progress| {
         let guest = match progress {

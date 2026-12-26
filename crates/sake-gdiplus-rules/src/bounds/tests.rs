@@ -1,4 +1,7 @@
 use super::{PerUnit, bounding};
+use crate::Point;
+use crate::matrix::Matrix;
+use crate::stroke::moved_ends;
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -47,5 +50,29 @@ proptest! {
         let [x, y, w, h] = one;
         let ends = real([x, y, x.wrapping_add(w), y.wrapping_add(h)]);
         prop_assert!(same(PerUnit(Real::ONE).rect_of(ends), real(one)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn moving_nothing_under_the_identity_only_changes_the_unit(x in -1000i32..1000, y in -1000i32..1000, width in 0i32..1000, height in 0i32..1000, dots in 1i32..8) {
+        let number = Real::from_int;
+        let unit = PerUnit(number(dots));
+        let rect = [number(x), number(y), number(width), number(height)];
+        let [a, b, c, d] = unit.corners(&Matrix::IDENTITY, rect);
+        let [left, top, across, down] = unit.scaled(rect);
+        prop_assert!(a.x.equals(left) && a.y.equals(top) && c.x.equals(left + across) && c.y.equals(top + down));
+        prop_assert!(b.y.equals(top) && d.x.equals(left));
+        let step = unit.step(&Matrix::IDENTITY, Point { x: number(x), y: number(y) });
+        prop_assert!(step.x.equals(left) && step.y.equals(top));
+    }
+
+    #[test]
+    fn integer_ends_move_by_the_shift(x in -1000i32..1000, y in -1000i32..1000, by in -100i32..100) {
+        let number = Real::from_int;
+        let shift = Point { x: number(by), y: number(by) };
+        let [from, to] = moved_ends([(x, y), (y, x)], (number(1), shift));
+        prop_assert!(from.x.equals(number(x.wrapping_add(by))) && from.y.equals(number(y.wrapping_add(by))));
+        prop_assert!(to.x.equals(from.y) && to.y.equals(from.x));
     }
 }
