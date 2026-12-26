@@ -29,6 +29,23 @@ struct Scan {
     start: usize,
 }
 
+/// `at` から始まる塊の、印と、長さの語の後の中身と、終わりの位置。
+///
+/// # 契約
+/// - 拒む: 塊の印でない所と、途中で切れた塊は `None` @test(sake_image::file::jpeg::cut::tests::files_that_need_no_repair_are_left_alone)
+/// - 後: 塊の印と中身と終わり @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+fn segment(data: &[u8], at: usize) -> Option<(u8, &[u8], usize)> {
+    let [lead, marker, high, low] = *data.get(at..)?.first_chunk::<4>()?;
+    if lead != 0xff {
+        return None;
+    }
+    let length = usize::from(u16::from_be_bytes([high, low])).checked_sub(2)?;
+    let start = at.checked_add(4)?;
+    Some((marker, span(data, start, length).ok()?, start.checked_add(length)?))
+}
+
 /// 走査の見出しまで読む。
 ///
 /// # 契約
@@ -36,34 +53,28 @@ struct Scan {
 /// - 後: 表と走査の始まり @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[flux_rs::trusted(reason = "Flux (2026-12) は、この塊のたどり方で ICE する (flux-infer の impossible case reached)")]
 fn scan(data: &[u8]) -> Option<Scan> {
     let mut head = Head::default();
     let mut parts: Vec<(u8, u8)> = Vec::new();
     let mut kept = data.get(..2)?.to_vec();
     let mut at = 2_usize;
-    loop {
-        let &[0xff, marker, high, low] = data.get(at..)?.first_chunk()? else { return None };
-        let length = usize::from(u16::from_be_bytes([high, low])).checked_sub(2)?;
-        let Ok(body) = span(data, at.checked_add(4)?, length) else { return None };
-        let end = at.checked_add(4)?.checked_add(length)?;
-        let segment = data.get(at..end)?;
-        at = end;
+    let (mut marker, mut body, mut end) = segment(data, at)?;
+    while marker != 0xda {
+        let whole = data.get(at..end)?;
         match marker {
             0xc0 | 0xc1 => {
                 parts = framed(&mut head, body).ok()?;
-                kept.extend_from_slice(segment);
+                kept.extend_from_slice(whole);
             }
             0xc4 => tabled(&mut head, body).ok()?,
-            0xdd => {
-                let &[high, low] = body else { return None };
-                head.interval = u32::from(u16::from_be_bytes([high, low]));
-            }
-            0xda => return laid(head, &parts, body, kept, end),
-            0xdb | 0xe0..=0xef | 0xfe => kept.extend_from_slice(segment),
+            0xdd => head.interval = u32::from(u16::from_be_bytes(body.try_into().ok()?)),
+            0xdb | 0xe0..=0xef | 0xfe => kept.extend_from_slice(whole),
             _ => return None,
         }
+        at = end;
+        (marker, body, end) = segment(data, at)?;
     }
+    laid(head, &parts, body, kept, end)
 }
 
 /// 走査の見出し `body` から、MCU の中身を決める。

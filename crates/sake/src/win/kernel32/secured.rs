@@ -5,6 +5,11 @@ use sake_advapi32_core::inherit::{ADD_FILE, ADD_FOLDER, Above, DELETE, DELETE_CH
 
 use crate::end::End;
 use crate::host::FoldedPath;
+use crate::svc::files::SecurityRights;
+use crate::win::Core;
+use sake_num::{Absent, OrAbsent};
+
+use crate::win::handles::{Handle, Object as Kernel};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::api::unsupported;
@@ -40,6 +45,41 @@ pub fn object(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, cha
         Looked::Fail(error) => Object::Fail(error),
         Looked::Raise(reply) => Object::Raise(reply),
     })
+}
+
+/// ハンドルの指すもの (記述子を読み書きする相手)。
+pub enum Held {
+    /// 開いたファイルかフォルダー。
+    File {
+        /// 開いた (移したなら移した後の) 道筋。
+        path: FoldedPath,
+        /// 種類。
+        node: Node,
+        /// 記述子に触れる権利。
+        rights: SecurityRights,
+    },
+    /// イベント。
+    Event,
+    /// ほかのもの。
+    Other,
+    /// 開いていない。
+    Nothing,
+}
+
+/// ハンドル `handle` の指すもの。
+///
+/// # 契約
+/// - 後: ファイルとフォルダーは道筋と開いたときの権利 @test(sake::guests handlesec::the_default_host_matches_windows)
+#[must_use]
+pub fn held(core: &Core, handle: Handle) -> Held {
+    let files = &core.files;
+    match core.handles.get(handle) {
+        Some(Kernel::File(key)) => files.get(key).map(|file| Held::File { path: file.path().clone(), node: Node::File, rights: file.security_rights() }).absent(Absent::NotFound, Held::Nothing),
+        Some(Kernel::Directory(key)) => files.directory(key).map(|directory| Held::File { path: directory.path().clone(), node: Node::Folder, rights: directory.security() }).absent(Absent::NotFound, Held::Nothing),
+        Some(Kernel::Event(_)) => Held::Event,
+        Some(_) => Held::Other,
+        None => Held::Nothing,
+    }
 }
 
 /// DACL が `path` を `opened` のように開くのを断るか。`node` は有る対象の種類で、`None` は作る。

@@ -137,6 +137,15 @@ pub struct Resource<M> {
     pub opened: BTreeMap<u32, u32>,
 }
 
+/// 番の段と枚。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Subresource {
+    /// 段。
+    pub level: u32,
+    /// 枚。
+    pub slice: u32,
+}
+
 /// 一つの番 (段と枚)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Part {
@@ -168,7 +177,7 @@ impl<M> Resource<M> {
     #[must_use]
     pub fn part(&self, sub: u32) -> Option<Part> {
         let (slice, level) = (sub.checked_div(self.mips)?, sub.checked_rem(self.mips)?);
-        self.at(level, slice)
+        self.at(Subresource { level, slice })
     }
 
     /// 段 `level`・枚 `slice` の段と先頭。
@@ -179,7 +188,7 @@ impl<M> Resource<M> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は拒む)
     #[must_use]
-    pub fn at(&self, level: u32, slice: u32) -> Option<Part> {
+    pub fn at(&self, Subresource { level, slice }: Subresource) -> Option<Part> {
         let level = *self.levels.get(usize::try_from(level).ok()?)?;
         if slice >= self.array {
             return None;

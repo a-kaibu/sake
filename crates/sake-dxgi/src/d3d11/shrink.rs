@@ -49,7 +49,7 @@ pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObjec
     if support(format) & AUTOGEN == 0 || fields(format).is_none() {
         return Err(unsupported(API, D3d11Case::MipFormat));
     }
-    let steps = steps(resource.mips, found.range.mips, found.range.slices).ok_or(unsupported(API, D3d11Case::MipRange))?;
+    let steps = steps(resource.mips, &found.range).ok_or(unsupported(API, D3d11Case::MipRange))?;
     submit(ctx, API, context, Command::Mips { resource: id, format, volume, steps: steps.into_iter().collect() })?;
     Ok(Reply::Return(0))
 }

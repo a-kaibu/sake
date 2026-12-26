@@ -10,6 +10,19 @@ use crate::lower::code::{Cell, Op, Step};
 use crate::lower::convert::{Sort, sort_of};
 use crate::lower::{Lower, Stuck};
 
+/// `switch` の組の命令 `steps` が、値の決まる所と `break` だけなら真。
+///
+/// # 契約
+/// - 後: 値の決まる所と `break` だけなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 型の確かめを通ったどの式でも
+#[flux_rs::spec(fn(&[Step]) -> bool)]
+const fn empty(steps: &[Step]) -> bool {
+    let Some((first, rest)) = steps.split_first() else { return false };
+    let Some((second, rest)) = rest.split_first() else { return false };
+    rest.is_empty() && matches!(first, Step::Hole(_)) && matches!(second, Step::Break)
+}
+
 impl<'a> Lower<'a> {
     /// `switch` の組の終わり方を確かめる。
     ///
@@ -63,8 +76,6 @@ impl<'a> Lower<'a> {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &Expr, &[Group]) -> Result<(), Stuck>)]
     pub(super) fn choose(&mut self, choice: &'a Expr, groups: &'a [Group]) -> Result<(), Stuck> {
         let exact = self.precise.test(choice.place);
@@ -173,7 +184,7 @@ impl<'a> Lower<'a> {
             made.push((labels, self.build.close(outer)));
         }
         let Some(Frame::Switch(exits)) = self.frames.pop() else { return Err(Stuck::Wrong) };
-        let idle = exits.iter().all(|own| own.0 == before) && made.iter().all(|own| matches!(own.1.as_slice(), [Step::Hole(_), Step::Break]));
+        let idle = exits.iter().all(|own| own.0 == before) && made.iter().all(|own| empty(&own.1));
         if !idle {
             self.build.steps.push(Step::Switch(test, made));
         }

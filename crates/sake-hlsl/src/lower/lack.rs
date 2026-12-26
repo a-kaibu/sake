@@ -197,8 +197,6 @@ impl Lower<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, &Expr, Vec<Cell>) -> Vec<Cell>)]
     pub(super) fn sourced(&mut self, expr: &Expr, cells: Vec<Cell>) -> Vec<Cell> {
         if !Self::hollow(&cells) {
@@ -209,11 +207,17 @@ impl Lower<'_> {
         }
         let mut root = expr;
         let mut place = None;
-        while let Node::Member(own, _) | Node::Index(own, _) | Node::Pick(own, _) = &root.node {
-            if matches!(root.node, Node::Index(..)) && listed(&own.kind) && place.is_none() {
-                place = Some(root.place);
+        loop {
+            if let Node::Index(own, _) = &root.node {
+                if listed(&own.kind) && place.is_none() {
+                    place = Some(root.place);
+                }
+                root = own;
+            } else if let Node::Member(own, _) | Node::Pick(own, _) = &root.node {
+                root = own;
+            } else {
+                break;
             }
-            root = own;
         }
         let (Node::Variable(number), Some(place)) = (&root.node, place) else { return cells };
         if !listed(&root.kind) {
