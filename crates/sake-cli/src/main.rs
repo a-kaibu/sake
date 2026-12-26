@@ -280,11 +280,15 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
 /// X11 を使う Linux の実行ファイルを、画面を読んで動かす。
 fn agent_linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     let contents = read(&exe.path)?;
-    let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
-    let started = agent::linux::start(host, &exe.path, &contents, &exe.arguments, mounts).map_err(|message| {
+    use sake::host::Clock as _;
+    let mut host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
+    let failed = |message: String| {
         eprintln!("sake: {message}");
         ExitCode::from(NOT_EXITED)
-    })?;
+    };
+    let words = agent::linux::command_line(&exe.path, &exe.arguments).map_err(failed)?;
+    let mut disk = agent::linux::disk(host.wall(), &words, &contents, mounts).map_err(failed)?;
+    let started = agent::linux::start(&mut host, &mut disk, &words, sake_linux::run::Options::default()).map_err(failed)?;
     match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(None) => Ok(ExitCode::SUCCESS),
         Ok(Some(ended)) => Ok(ended.code()),
