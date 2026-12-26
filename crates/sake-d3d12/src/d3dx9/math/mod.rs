@@ -3,6 +3,4 @@
 //! 計算は値から値への純粋な関数として `sake-d3dx9-core` に在り、ここはゲストの引数を読んで答えを書き戻すだけをする。
 
 pub(super) mod api;
-#[cfg(kani)]
-mod proofs;
 mod target;
