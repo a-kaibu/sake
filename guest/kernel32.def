@@ -531,3 +531,8 @@ lstrcpynA@12
 lstrlenA@4
 lstrlenW@4
 WritePrivateProfileStringA@16
+RtlCaptureContext@4
+RtlLookupFunctionEntry@12
+RtlPcToFileHeader@8
+RtlRestoreContext@8
+RtlVirtualUnwind@32
