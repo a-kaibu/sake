@@ -82,6 +82,11 @@ void entry(void) {
     OF("gamma gray", PNG_GRAYG);
     OF("gamma rgba", PNG_RGBAG);
     OF("interlaced", PNG_WOVEN);
+    OF("short rows", PNG_SHORT);
+    OF("cut stream", PNG_CUTZ);
+    OF("bad stream", PNG_BADZ);
+    OF("bad sum", PNG_NOSUM);
+    OF("bad filter", PNG_FILTER5);
     size = bitmap(4, 4, 24);
     of("bmp palette", file, size, 0);
     of("bmp keyed", file, size, 0xff030201u);
