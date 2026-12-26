@@ -1099,7 +1099,10 @@ static void fifos(void) {
     if (child == 0) {
         pause_for(100);
         int fd = (int)open_path("fifo", READ);
-        number("child got", call3(SYS_read, (word)fd, (word)buffer, sizeof buffer));
+        sword got = call3(SYS_read, (word)fd, (word)buffer, sizeof buffer);
+        // (書いた側とどちらが先に進むかは決まらないので、書く側が書き終えた後に書く)
+        pause_for(100);
+        number("child got", got);
         leave(0);
     }
     out = (int)open_path("fifo", WRITE);
@@ -1130,6 +1133,114 @@ static void fifos(void) {
     number("removed", unlink_path("fifo"));
     number("removed file", unlink_path("plain"));
     number("removed untyped", unlink_path("untyped"));
+}
+
+// `/proc/<pid>/stat` の状態の一字。
+static sword state_of(sword pid) {
+    static char path[64], buffer[512];
+    proc_path(path, pid, "/stat");
+    int fd = (int)open_path(path, 0);
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    for (sword at = got - 2; at > 0; at--)
+        if (buffer[at - 2] == ')') return buffer[at];
+    return 0;
+}
+
+// `wait4` の答えが子かと、様子の語を書く。
+static void changed(const char *name, sword child, word options) {
+    int status = -1;
+    sword got = wait_for(child, &status, (int)options);
+    number(name, got == child ? status : got);
+}
+
+// 子を一つ、パイプから一バイト読んで、その値で終わるように作る。
+static sword reader(int *write_end) {
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte = 0;
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+        call3(SYS_read, (word)ends[0], (word)&byte, 1);
+        // (続いた子が、親の続いた知らせを受け取る前に終わらないようにする)
+        pause_for(100);
+        leave(byte);
+    }
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    *write_end = ends[1];
+    return child;
+}
+
+// ジョブ制御で止めて続ける。
+static void stops(void) {
+    enum { NOHANG = 1, UNTRACED = 2, FOLLOWED = 8, KILL = 9, TERM = 15, CONT = 18, STOP = 19, TSTP = 20 };
+    int out;
+    sword child = reader(&out);
+    pause_for(100);
+    number("kill", call3(CALL_KILL, (word)child, STOP, 0));
+    changed("stopped", child, UNTRACED);
+    changed("told once", child, UNTRACED | NOHANG);
+    call3(SYS_write, (word)out, (word) "A", 1);
+    pause_for(100);
+    changed("still stopped", child, NOHANG);
+    number("state", state_of(child));
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("continued", child, FOLLOWED);
+    changed("ended", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    child = reader(&out);
+    call3(CALL_KILL, (word)child, STOP, 0);
+    waited("stop kept", 1, child, 2 | 0x1000000);
+    waited("stop", 1, child, 2);
+    waited("stop gone", 1, child, 2 | NOHANG);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    waited("continue", 1, child, FOLLOWED);
+    // 止まっている間のシグナルは、続いてから届く。
+    call3(CALL_KILL, (word)child, STOP, 0);
+    changed("stopped", child, UNTRACED);
+    call3(CALL_KILL, (word)child, TERM, 0);
+    pause_for(100);
+    changed("not yet", child, NOHANG);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("terminated", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    child = reader(&out);
+    call3(CALL_KILL, (word)child, STOP, 0);
+    changed("stopped", child, UNTRACED);
+    call3(CALL_KILL, (word)child, KILL, 0);
+    changed("killed", child, 0);
+    call3(CALL_CLOSE, (word)out, 0, 0);
+    // 親の居るグループでは、端末の止めるシグナルでも止まる。
+    child = fork_process();
+    if (child == 0) {
+        call3(CALL_SETPGID, 0, 0, 0);
+        call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), TSTP, 0);
+        leave(6);
+    }
+    changed("terminal stop", child, UNTRACED);
+    call3(CALL_KILL, (word)child, CONT, 0);
+    changed("after", child, 0);
+    // グループが親を失うと、止まったプロセスは SIGHUP と SIGCONT を受ける (受けなければ、読み終わらない)。
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    child = fork_process();
+    if (child == 0) {
+        call3(CALL_SETPGID, 0, 0, 0);
+        sword grandchild = fork_process();
+        if (grandchild == 0) {
+            call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), STOP, 0);
+            pause_for(10000);
+            call3(SYS_write, (word)ends[1], (word) "x", 1);
+            leave(0);
+        }
+        changed("grandchild", grandchild, UNTRACED);
+        leave(0);
+    }
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    changed("middle", child, 0);
+    char byte;
+    number("hung up", call3(SYS_read, (word)ends[0], (word)&byte, 1));
 }
 
 // 居ないプロセスの `/proc` の名前への答え。
@@ -1383,6 +1494,7 @@ int start(word *stack) {
     else if (same(scene, "allocations")) allocations();
     else if (same(scene, "owners")) owners();
     else if (same(scene, "fifos")) fifos();
+    else if (same(scene, "stops")) stops();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

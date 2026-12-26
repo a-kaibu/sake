@@ -160,12 +160,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake::svc::stamps::Stamps`,
   6 list `sake::svc::files::Lock`,
   7? list list packed u8,
+  8? list { 1 list packed u8, 2 list packed u8, },
+  9? list { 1 list packed u8, 2 `sake::svc::files::Listed`, },
 };
 `sake::svc::files::Held` = {
   1 u64,
   2 list packed u8,
   3 bool,
   4 bool,
+};
+`sake::svc::files::Listed` = {
+  1 { 1? `sake::svc::attributes::Marks`, },
+  2 u64,
+  3 { 1? `sake::svc::stamps::Stamp`, },
 };
 `sake::svc::files::Lock` = {
   1 u32,
@@ -973,16 +980,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::kernel32::ports::PortKey`,
   2 bool,
 };
-`sake::win::kernel32::priority::Priority` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
-  8 {},
->;
 `sake::win::kernel32::process::Process` = {
   1 text,
   2 packed u8,
@@ -1390,10 +1387,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1? u32, },
   4 u32,
   5 `sake::win::kernel32::affinity::Placement`,
-  6 `sake::win::kernel32::priority::Priority`,
+  6 `sake_kernel32_core::thread::priority::Priority`,
   7 `sake::win::kernel32::settings::Habits`,
   8 `sake::win::records::Lifespan`,
-  9 { 1? `sake::win::kernel32::priority::Priority`, },
+  9 { 1? `sake_kernel32_core::thread::priority::Priority`, },
   10? packed u16,
 };
 `sake::win::records::Records<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>` = {
@@ -1733,6 +1730,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   39 {},
   40 {},
   41 {},
+  42 {},
 >;
 `sake_cabinet_core::lzx::Kind` = <
   1 {},
@@ -4059,6 +4057,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 array 2 packed u32,
   9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
   10? `sake_gdiplus_rules::matrix::Matrix`,
+  11? `sake_gdiplus_rules::clip::Area`,
+  12? `sake_gdiplus_rules::clip::Area`,
 };
 `sake_gdiplus::graphics::Settings` = {
   1 `sake_gdiplus_rules::page::Page`,
@@ -4069,6 +4069,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 array 2 packed u32,
   8? `sake_gdiplus_rules::matrix::Matrix`,
+  9? `sake_gdiplus_rules::clip::Area`,
+  10? `sake_gdiplus_rules::clip::Area`,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -4185,6 +4187,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 `sake_gdiplus_rules::cap::Arrow`, },
 >;
+`sake_gdiplus_rules::clip::Area` = {
+  1 list `sake_gdiplus_rules::clip::Block`,
+};
+`sake_gdiplus_rules::clip::Block` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+};
 `sake_gdiplus_rules::font::cells::Cells` = {
   1 u16,
   2 u16,
@@ -5213,6 +5224,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u64,
   2 list { 1 u32, 2 u64, },
 };
+`sake_kernel32_core::thread::priority::Priority` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+>;
 `sake_kernel32_core::thread::tls::Slots` = {
   1 packed u32,
 };

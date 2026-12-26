@@ -4020,6 +4020,11 @@ about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名�
 golden = true
 
 [[guest]]
+name = "linkshare"
+about = "ハードリンクの二つの名前で共通になる属性・時刻・ファイル番号・共有・錠・長さのゲスト (`guest/linkshare.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -10527,6 +10532,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipclip"
+about = "GDI+ の切り抜きを確かめるゲスト (`guest/gdipclip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10597,3 +10608,9 @@ codepage = 1252
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
+
+[[guest]]
+name = "fdipartial"
+about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
+golden = true
+codepage = 1252

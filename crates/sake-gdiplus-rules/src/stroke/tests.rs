@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{Nib, stroke};
+use super::{Nib, reached, stroke};
 use crate::Point;
 use crate::paint::area::Reach;
 use crate::paint::cover::Cover;
@@ -32,5 +32,13 @@ proptest! {
         prop_assume!(from != to);
         let reach = stroke([point(from), point(to)], HAIR, (Real::ONE, crate::paint::area::ROUGH), (64, 64));
         prop_assert!(matches!(reach, Reach::Touches(Some(Cover::Trace(_)))), "{reach:?}");
+    }
+
+    #[test]
+    fn the_reached_block_holds_both_ends(from in (-500i32..500, -500i32..500), to in (-500i32..500, -500i32..500)) {
+        let block = reached([point(from), point(to)], HAIR, Real::ONE);
+        for (x, y) in [from, to] {
+            prop_assert!(block.left < x && x < block.right && block.top < y && y < block.bottom, "{block:?}");
+        }
     }
 }

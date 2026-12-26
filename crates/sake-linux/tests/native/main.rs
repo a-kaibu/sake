@@ -100,6 +100,7 @@ fn handlers_run_like_linux() {
     if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
         placed.compare(&["named"], &[]).unwrap();
     }
+    placed.compare(&["stopped"], &[]).unwrap();
 }
 
 #[test]
@@ -145,7 +146,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     }
     scenes.push((&["fed"], b"abcde"));
     if !superuser {
-        for scene in [&["exec"], &["borrowed"], &["processes"], &["fifos"]] {
+        for scene in [&["exec"], &["borrowed"], &["processes"], &["fifos"], &["stops"]] {
             scenes.push((scene, &[]));
         }
     }
@@ -174,7 +175,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
