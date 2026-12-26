@@ -15,7 +15,7 @@ use super::super::super::texture::{Reach, Sampler, Texels, Texture};
 use super::super::bindings::{Bindings, Viewed};
 use super::super::{OUTPUT, TEXTURE};
 use super::super::merging::{merging, testing};
-use super::super::super::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use super::super::super::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use crate::texel::encode::drawn_half;
 use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
@@ -249,7 +249,8 @@ pub(super) fn merges() -> impl Strategy<Value = Merge> {
         [mixes(), mixes()].prop_map(Some),
         Just(None),
     ];
-    (pairs, proptest::array::uniform4(shades()), proptest::array::uniform4(any::<bool>())).prop_map(|(mixes, factor, mask)| Merge { mixes, factor: factor.map(f32::from_bits), mask })
+    let logic = proptest::option::of(0u32..16).prop_map(|number| number.and_then(LogicOp::of));
+    (pairs, proptest::array::uniform4(shades()), proptest::array::uniform4(any::<bool>()), logic).prop_map(|(mixes, factor, mask, logic)| Merge { mixes, factor: factor.map(f32::from_bits), mask, logic })
 }
 
 /// 色の語。0 から 1 の近くと、8 ビットの境目が多い。
