@@ -174,7 +174,7 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
     let pitch = shape.pitch()?;
     let line = host_len(shape.line(width)?);
     let start = shape.offset(place, pitch).ok_or(state("書く矩形の位置"))?;
-    let rows = rows.chunks(host_len(stride).max(1)).take(host_len(height.div_ceil(shape.cell().0)));
+    let rows = rows.chunks(host_len(stride).max(1)).take(host_len(shape.rows(height)));
     if let (Pixels::Host(drawing), Some(format)) = (&mut image.pixels, shape.converted()) {
         let mut raw = vec![0; host_len(shape.bytes()?)];
         lay_rows(raw.get_mut(host_len(start)..).ok_or(state("書く矩形が面の外"))?, pitch, rows, line);
