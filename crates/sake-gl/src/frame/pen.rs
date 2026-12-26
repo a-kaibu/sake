@@ -1,6 +1,7 @@
 //! 画素の一つずつの検査と書き込み (はさみ・アルファ・ステンシル・奥行き・混ぜ方・ディザ・ビットの演算・書く成分、kikizake の
 //! opengl の draw-*・stencil-*・depth-*・dither-*、Windows 実機)。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
@@ -132,7 +133,7 @@ impl<'a> Pen<'a> {
     ///
     /// 篩型で絞らない: どの点でも (外は拒む)
     const fn place(&self, x: u32, y: u32) -> Option<usize> {
-        if self.bounds().contains(x, y) { self.frame.spot(x, y) } else { None }
+        if self.bounds().contains(Point { x, y }) { self.frame.spot(x, y) } else { None }
     }
 
     /// ステンシルの値だけを書く (ステンシルの画像)。
@@ -396,7 +397,7 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 #[cfg(test)]
 mod tests {
     use crate::frame::scene;
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
     use crate::enable::Cap;
     use crate::format::{Color, Format, Number};
@@ -409,7 +410,7 @@ mod tests {
     }
 
     fn start(number: u32) -> (Frame, Groups) {
-        scene(format(number), Dims { width: 4, height: 4 })
+        scene(format(number), Size { width: 4, height: 4 })
     }
 
     fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {
@@ -508,7 +509,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use proptest::prelude::*;
 
     use super::{Pen, writable};
@@ -522,8 +523,8 @@ mod random {
         #[test]
         fn pens_write_inside_the_scissor(x in -20i32..30, y in -20i32..30, width in 0u32..30, height in 0u32..30, scissored in any::<bool>()) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, Dims { width: 8, height: 8 });
-            let mut groups = Groups::new(format, Dims { width: 8, height: 8 });
+            let mut frame = Frame::new(format, Size { width: 8, height: 8 });
+            let mut groups = Groups::new(format, Size { width: 8, height: 8 });
             groups.scissor = Area { x, y, width, height };
             groups.enables.switch(Cap::ScissorTest, scissored);
             let bounds = writable(&frame, &groups);

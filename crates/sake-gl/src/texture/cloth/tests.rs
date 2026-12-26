@@ -1,6 +1,6 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
-use crate::frame::Dims;
+use sake_geom::Size;
 use crate::texture::level::At;
 use crate::query::Ask;
 use crate::names::{PolygonMode, Primitive};
@@ -172,7 +172,7 @@ fn drawn_images_wear_the_raster_coordinates() {
     loom.context.groups.enables.switch(Cap::Texture2d, true);
     loom.context.groups.current.raster = Raster::at([1.0, 0.0, 0.0], 1.0, 1);
     loom.context.groups.current.raster.coords = [0.75, 0.0, 0.0, 1.0];
-    let mut frame = Frame::new(loom.context.format, Dims { width: 4, height: 1 });
+    let mut frame = Frame::new(loom.context.format, Size { width: 4, height: 1 });
     let stamp = Stamp::new([1.0, 0.0], [1.0, 1.0], false, Bounds { left: 0, right: 4, bottom: 0, top: 1 });
     Brush::new(&mut frame, &loom.context.groups, loom.context.cloth(&loom.shared)).row(&stamp, 0, &[Paint::Color([1.0; 4])], 0..1);
     let drawn: Vec<_> = frame.line(Plane::Front, 0).iter().map(|raw| raw & 0x00ff_ffff).collect();

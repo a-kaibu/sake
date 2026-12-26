@@ -1,6 +1,6 @@
 //! テクスチャの試験。
 
-use crate::frame::Dims;
+use sake_geom::Size;
 use crate::query::Ask;
 use crate::command::{Command, Given};
 use crate::context::Context;
@@ -26,7 +26,7 @@ pub(super) struct Loom {
 
 impl Loom {
     pub(super) fn new() -> Loom {
-        Loom { context: Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 }), shared: Shared::default() }
+        Loom { context: Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 }), shared: Shared::default() }
     }
 
     pub(super) fn apply(&mut self, command: &Command) -> Result<(), GlError> {
@@ -43,7 +43,7 @@ impl Loom {
     /// 名前 1 の見つけ方を変えた文脈と、まだ初めの値を見ている他の文脈。
     pub(super) fn watched() -> (Loom, Context) {
         let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 1), Command::TexParameter(TWO, 0x2800, Given::One(9728.0))]);
-        let mut other = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
+        let mut other = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
         assert_eq!(loom.seen(&mut other), Params::START);
         (loom, other)
     }
@@ -108,7 +108,7 @@ fn coordinates_are_generated() {
 
 #[test]
 fn raster_positions_take_generated_coordinates() {
-    let mut context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
+    let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
     for command in [
         Command::TexCoord([1.0, 2.0, 3.0, 4.0]), Command::Enable(Cap::TextureGenT.word(), true), Command::TexGen(0x2001, 0x2500, Given::One(9217.0)), Command::TexGen(0x2001, 0x2501, Given::Many([4.0, 0.0, 0.0, 1.0])),
         Command::MatrixMode(0x1702), Command::Scale([2.0, 0.5, 1.0]),
@@ -174,7 +174,7 @@ fn deleted_names_are_free_again() {
 
 #[test]
 fn deleted_textures_stay_while_they_are_bound() {
-    let (mut loom, mut other) = (Loom::new().with(&[Command::BindTexture(TWO, 1)]), Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 }));
+    let (mut loom, mut other) = (Loom::new().with(&[Command::BindTexture(TWO, 1)]), Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 }));
     other.textures.bind(&mut loom.shared, Target::Plane, 1).unwrap();
     let old = loom.shared.textures.find(1).unwrap();
     other.textures.delete(&mut loom.shared, &[1]);
