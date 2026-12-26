@@ -27,6 +27,7 @@ pub mod heap;
 pub mod layout;
 pub mod link;
 pub mod math;
+pub mod menu;
 pub mod message;
 pub mod names;
 pub mod ne;

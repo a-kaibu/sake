@@ -17,6 +17,7 @@
 mod bottom;
 pub(super) mod context;
 mod dispatch;
+mod guard;
 pub(in crate::win) mod print;
 #[cfg(kani)]
 mod proofs;
@@ -25,6 +26,7 @@ mod tests;
 pub(in crate::win) mod unwind;
 pub(in crate::win) mod vectored;
 
+pub(in crate::win) use self::guard::guard_at;
 pub use self::unwind::Request;
 
 use sake_win64::context::Record;
@@ -212,6 +214,8 @@ enum Kind {
     AnsiText,
     /// 続けられない失敗の知らせ (RtlReportFatalFailure): ベクタ化された例外のハンドラだけに見せて、プロセスを例外の番号で終える。
     Fatal,
+    /// 呼び返しを呼ぶ関数の登録 ([`guard`]) への巻き戻し: 行き先 (`target`) に着いたら、その関数を失敗で戻す。
+    Guard,
 }
 
 /// 配送の今の呼び出し。
@@ -276,7 +280,7 @@ impl Block {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
-            Kind::Unwind | Kind::Final => self.context.wrapping_add(context::CONTEXT_BYTES),
+            Kind::Unwind | Kind::Final | Kind::Guard => self.context.wrapping_add(context::CONTEXT_BYTES),
             Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.record,
         }
     }
@@ -296,6 +300,7 @@ impl Block {
             Kind::WideText => 5,
             Kind::AnsiText => 6,
             Kind::Fatal => 7,
+            Kind::Guard => 8,
         };
         let stage = match self.stage {
             Stage::Handler => 1,
@@ -332,6 +337,7 @@ impl Block {
             5 => Kind::WideText,
             6 => Kind::AnsiText,
             7 => Kind::Fatal,
+            8 => Kind::Guard,
             _ => return None,
         };
         let stage = match stage {

@@ -1,5 +1,6 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
+use crate::array::{Arrays, Saved};
 use sake_save::Save;
 use crate::enable::{Cap, Group, Mask};
 use crate::error::GlError;
@@ -104,6 +105,12 @@ pub struct Context {
     /// 一番外の呼び出しが始まったときのリストの名前の基。
     #[save(19, absent = 0)]
     pub call_base: u32,
+    /// 頂点の配列。
+    #[save(20, absent = Arrays::START)]
+    pub arrays: Arrays,
+    /// 積んだ頂点の配列と画像の並び (glPushClientAttrib)。
+    #[save(21, absent = Vec::new())]
+    pub(crate) client: Vec<Saved>,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
     saved: Vec<Pushed>,
@@ -124,7 +131,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, call_base: 0, arrays: Arrays::START, client: Vec::new(), saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。

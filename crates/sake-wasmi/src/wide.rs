@@ -112,6 +112,9 @@ impl<I> Loader<Addr64> for Wasmi<I> {
 }
 
 impl<I: Arch> Engine<I> for Wasmi<I> {
+    /// 実行器ごとに別の記憶を持つ。
+    const SHARES_GUEST: bool = false;
+
     ///
     /// 篩型で絞らない: 実行量はどの値でも
     #[flux_rs::spec(fn<B>(&mut Self, &Block, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<Called, Failure>)]

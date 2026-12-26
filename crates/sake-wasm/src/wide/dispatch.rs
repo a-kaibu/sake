@@ -125,6 +125,10 @@ pub trait Arch: Target {
 
 /// 64 ビットのブロックの実行器。
 pub trait Engine<I: Arch>: Loader<Addr64> + RegionSource {
+    /// ブロックの記憶 `env.guest` が、32 ビットの実行器 ([`crate::dispatch::Engine`]) と同じ記憶か。同じなら、32 ビットの
+    /// 実行器が作った領域の内容を、64 ビットのブロックも直に読み書きできる。
+    const SHARES_GUEST: bool;
+
     /// `run(budget)` を呼ぶ。状態の記憶は [`Arch::encode`] で作り、返った後に [`Arch::decode_state`] で `cpu` へ戻す。メモリの
     /// import は `bus` で答え、`store` の結果は、実行中のブロックの命令 (状態の記憶の [`super::abi::NEXT`] を `chain` で引いた
     /// もの。つないでいないなら入口のブロックの `code`) に照らして作る。

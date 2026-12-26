@@ -7,10 +7,11 @@
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Hdc, Millis, Number};
 use crate::ddraw::cases::DdrawCase;
-use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
+use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, CO_E_NOTINITIALIZED, device, device_mut, kind_mut, laid_out, not_initialized, read_word, surface, write_out};
 use super::faces::{DrawVersion, SurfaceVersion};
 use super::refs::{draw_version, lend, new_object, surface_face};
 use super::modes::MODES;
+use super::refs::core_of;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
 use sake_gdi32::Lent;
 use sake::end::End;
@@ -228,6 +229,9 @@ pub(super) fn mode_desc(mode: (u32, u32, u32), rate: u32, form: DescForm) -> Res
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDisplayMode";
+    if not_initialized(ctx.dll(), this.0) {
+        return Ok(Reply::Return(CO_E_NOTINITIALIZED));
+    }
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
     let mode = device(ctx.dll(), API, this.0)?.mode;
     let form = draw_version(ctx.dll(), API, this.0)?.surface().form();
@@ -559,6 +563,13 @@ pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComOb
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::Initialize";
+    if not_initialized(ctx.dll(), this.0) {
+        let core = core_of(ctx.dll(), this.0);
+        if let Kind::Device(device) = kind_mut(ctx.dll_mut(), API, core)? {
+            device.pending = false;
+        }
+        return Ok(Reply::Return(DD_OK));
+    }
     device(ctx.dll(), API, this.0)?;
     // 実機: GUID に関わらず 0x88760005 (ddrest.golden)。
     Ok(Reply::Return(0x8876_0005))

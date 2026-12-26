@@ -1,0 +1,410 @@
+enumres: start
+ui=0x00000409
+types A
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  type #=0x0000000a module=0x00000001 param=0x00000007
+  type #=0x0000012c module=0x00000001 param=0x00000007
+  result=0x00000001 error=0x000004d2
+types A
+  type [SAKETYPE] module=0x00000000 param=0x00000007
+  type [ZETA] module=0x00000000 param=0x00000007
+  type #=0x0000000a module=0x00000000 param=0x00000007
+  type #=0x0000012c module=0x00000000 param=0x00000007
+  result=0x00000001 error=0x000004d2
+types A
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  result=0x00000000 error=0x00003b02
+names saketype A
+  name [SAKETYPE] [ALPHA] module=0x00000001 param=0x00000008
+  name [SAKETYPE] [BETA] module=0x00000001 param=0x00000008
+  name [SAKETYPE] #=0x00000005 module=0x00000001 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names rcdata A
+  name #=0x0000000a [DE0DF] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DE0FR0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DE0US] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEEN] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEEN0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFR] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFR0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFRBE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DESYS] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DFJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [EN9EN1] module=0x00000000 param=0x00000008
+  name #=0x0000000a [EN9FR] module=0x00000000 param=0x00000008
+  name #=0x0000000a [ENJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [FRDE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [GBJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [MULTI] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NEDE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NOEN] module=0x00000000 param=0x00000008
+  name #=0x0000000a [SYSJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [USGB] module=0x00000000 param=0x00000008
+  name #=0x0000000a #=0x00000003 module=0x00000000 param=0x00000008
+  name #=0x0000000a #=0x00000007 module=0x00000000 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names hashed A
+  name #=0x0000000a [DE0DF] module=0x00000001 param=0x00000008
+  name #=0x0000000a [DE0FR0] module=0x00000001 param=0x00000008
+  result=0x00000000 error=0x00003b02
+names 300 A
+  name #=0x0000012c [TWO] module=0x00000001 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names none A
+  result=0x00000000 error=0x00000715
+names id-none A
+  result=0x00000000 error=0x00000715
+languages multi A
+  language #=0x0000000a [MULTI] =0x00000000 module=0x00000001 param=0x00000009
+  language #=0x0000000a [MULTI] =0x00000407 module=0x00000001 param=0x00000009
+  language #=0x0000000a [MULTI] =0x00000409 module=0x00000001 param=0x00000009
+  language #=0x0000000a [MULTI] =0x00000411 module=0x00000001 param=0x00000009
+  result=0x00000001 error=0x00000000
+languages stop A
+  language #=0x0000000a [MULTI] =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000000 error=0x00003b02
+languages saketype 5 A
+  language [SAKETYPE] #=0x00000005 =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000001 error=0x00000000
+languages no-name A
+  result=0x00000000 error=0x00000716
+languages no-type A
+  result=0x00000000 error=0x00000715
+types W
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  type #=0x0000000a module=0x00000001 param=0x00000007
+  type #=0x0000012c module=0x00000001 param=0x00000007
+  result=0x00000001 error=0x000004d2
+types W
+  type [SAKETYPE] module=0x00000000 param=0x00000007
+  type [ZETA] module=0x00000000 param=0x00000007
+  type #=0x0000000a module=0x00000000 param=0x00000007
+  type #=0x0000012c module=0x00000000 param=0x00000007
+  result=0x00000001 error=0x000004d2
+types W
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  result=0x00000000 error=0x00003b02
+names saketype W
+  name [saketype] [ALPHA] module=0x00000001 param=0x00000008
+  name [saketype] [BETA] module=0x00000001 param=0x00000008
+  name [saketype] #=0x00000005 module=0x00000001 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names rcdata W
+  name #=0x0000000a [DE0DF] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DE0FR0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DE0US] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEEN] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEEN0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFR] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFR0] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DEFRBE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DESYS] module=0x00000000 param=0x00000008
+  name #=0x0000000a [DFJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [EN9EN1] module=0x00000000 param=0x00000008
+  name #=0x0000000a [EN9FR] module=0x00000000 param=0x00000008
+  name #=0x0000000a [ENJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [FRDE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [GBJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [MULTI] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NEDE] module=0x00000000 param=0x00000008
+  name #=0x0000000a [NOEN] module=0x00000000 param=0x00000008
+  name #=0x0000000a [SYSJA] module=0x00000000 param=0x00000008
+  name #=0x0000000a [USGB] module=0x00000000 param=0x00000008
+  name #=0x0000000a #=0x00000003 module=0x00000000 param=0x00000008
+  name #=0x0000000a #=0x00000007 module=0x00000000 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names hashed W
+  name [#10] [DE0DF] module=0x00000001 param=0x00000008
+  name [#10] [DE0FR0] module=0x00000001 param=0x00000008
+  result=0x00000000 error=0x00003b02
+names 300 W
+  name #=0x0000012c [TWO] module=0x00000001 param=0x00000008
+  result=0x00000001 error=0x000004d2
+names none W
+  result=0x00000000 error=0x00000715
+names id-none W
+  result=0x00000000 error=0x00000715
+languages multi W
+  language #=0x0000000a [multi] =0x00000000 module=0x00000001 param=0x00000009
+  language #=0x0000000a [multi] =0x00000407 module=0x00000001 param=0x00000009
+  language #=0x0000000a [multi] =0x00000409 module=0x00000001 param=0x00000009
+  language #=0x0000000a [multi] =0x00000411 module=0x00000001 param=0x00000009
+  result=0x00000001 error=0x00000000
+languages stop W
+  language #=0x0000000a [multi] =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000000 error=0x00003b02
+languages saketype 5 W
+  language [saketype] #=0x00000005 =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000001 error=0x00000000
+languages no-name W
+  result=0x00000000 error=0x00000716
+languages no-type W
+  result=0x00000000 error=0x00000715
+find MULTI 0000 error=0x000004d2
+  ex=0x00000000 0000 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
+  ex=0x00000409 0409 error=0x000004d2
+  ex=0x00000009 0000 error=0x000004d2
+  ex=0x00000809 0000 error=0x000004d2
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 0000 error=0x000004d2
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c 0000 error=0x000004d2
+find NOEN 0407 error=0x000004d2
+  ex=0x00000000 0407 error=0x000004d2
+  ex=0x00000400 0407 error=0x000004d2
+  ex=0x00000800 0407 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DEEN 0409 error=0x000004d2
+  ex=0x00000000 0409 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
+  ex=0x00000409 0409 error=0x000004d2
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find GBJA 0411 error=0x000004d2
+  ex=0x00000000 0411 error=0x000004d2
+  ex=0x00000400 0411 error=0x000004d2
+  ex=0x00000800 0411 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 0809 error=0x000004d2
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c null error=0x00000717
+find ENJA 0009 error=0x000004d2
+  ex=0x00000000 0009 error=0x000004d2
+  ex=0x00000400 0009 error=0x000004d2
+  ex=0x00000800 0009 error=0x000004d2
+  ex=0x00000409 0009 error=0x000004d2
+  ex=0x00000009 0009 error=0x000004d2
+  ex=0x00000809 0009 error=0x000004d2
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c null error=0x00000717
+find DFJA 0400 error=0x000004d2
+  ex=0x00000000 0400 error=0x000004d2
+  ex=0x00000400 0400 error=0x000004d2
+  ex=0x00000800 0400 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c null error=0x00000717
+find SYSJA 0411 error=0x000004d2
+  ex=0x00000000 0411 error=0x000004d2
+  ex=0x00000400 0411 error=0x000004d2
+  ex=0x00000800 0800 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 0411 error=0x000004d2
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c null error=0x00000717
+find USGB 0409 error=0x000004d2
+  ex=0x00000000 0409 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
+  ex=0x00000409 0409 error=0x000004d2
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 0809 error=0x000004d2
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c 040c error=0x000004d2
+find EN9EN1 0409 error=0x000004d2
+  ex=0x00000000 0409 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
+  ex=0x00000409 0409 error=0x000004d2
+  ex=0x00000009 0009 error=0x000004d2
+  ex=0x00000809 0009 error=0x000004d2
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DEEN0 0009 error=0x000004d2
+  ex=0x00000000 0009 error=0x000004d2
+  ex=0x00000400 0009 error=0x000004d2
+  ex=0x00000800 0009 error=0x000004d2
+  ex=0x00000409 0009 error=0x000004d2
+  ex=0x00000009 0009 error=0x000004d2
+  ex=0x00000809 0009 error=0x000004d2
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DEFR 0407 error=0x000004d2
+  ex=0x00000000 0407 error=0x000004d2
+  ex=0x00000400 0407 error=0x000004d2
+  ex=0x00000800 0407 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c 040c error=0x000004d2
+find DE0DF 0007 error=0x000004d2
+  ex=0x00000000 0007 error=0x000004d2
+  ex=0x00000400 0400 error=0x000004d2
+  ex=0x00000800 0007 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0007 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DESYS 0407 error=0x000004d2
+  ex=0x00000000 0407 error=0x000004d2
+  ex=0x00000400 0407 error=0x000004d2
+  ex=0x00000800 0800 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DE0US 0409 error=0x000004d2
+  ex=0x00000000 0409 error=0x000004d2
+  ex=0x00000400 0409 error=0x000004d2
+  ex=0x00000800 0409 error=0x000004d2
+  ex=0x00000409 0409 error=0x000004d2
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0007 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find EN9FR 0009 error=0x000004d2
+  ex=0x00000000 0009 error=0x000004d2
+  ex=0x00000400 0009 error=0x000004d2
+  ex=0x00000800 0009 error=0x000004d2
+  ex=0x00000409 0009 error=0x000004d2
+  ex=0x00000009 0009 error=0x000004d2
+  ex=0x00000809 0009 error=0x000004d2
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 null error=0x00000717
+  ex=0x0000040c 040c error=0x000004d2
+find DEFRBE 0407 error=0x000004d2
+  ex=0x00000000 0407 error=0x000004d2
+  ex=0x00000400 0407 error=0x000004d2
+  ex=0x00000800 0407 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DEFR0 000c error=0x000004d2
+  ex=0x00000000 000c error=0x000004d2
+  ex=0x00000400 000c error=0x000004d2
+  ex=0x00000800 000c error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c 000c error=0x000004d2
+find FRDE 0407 error=0x000004d2
+  ex=0x00000000 0407 error=0x000004d2
+  ex=0x00000400 0407 error=0x000004d2
+  ex=0x00000800 0407 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c null error=0x00000717
+find DE0FR0 0007 error=0x000004d2
+  ex=0x00000000 0007 error=0x000004d2
+  ex=0x00000400 0007 error=0x000004d2
+  ex=0x00000800 0007 error=0x000004d2
+  ex=0x00000409 null error=0x00000717
+  ex=0x00000009 null error=0x00000717
+  ex=0x00000809 null error=0x00000717
+  ex=0x00000411 null error=0x00000717
+  ex=0x00000011 null error=0x00000717
+  ex=0x00000407 0007 error=0x000004d2
+  ex=0x0000040c 000c error=0x000004d2
+find NEDE 0000 error=0x000004d2
+  ex=0x00000000 0000 error=0x000004d2
+  ex=0x00000400 0000 error=0x000004d2
+  ex=0x00000800 0000 error=0x000004d2
+  ex=0x00000409 0000 error=0x000004d2
+  ex=0x00000009 0000 error=0x000004d2
+  ex=0x00000809 0000 error=0x000004d2
+  ex=0x00000411 0000 error=0x000004d2
+  ex=0x00000011 0000 error=0x000004d2
+  ex=0x00000407 0407 error=0x000004d2
+  ex=0x0000040c 0000 error=0x000004d2
+types A
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  type #=0x0000000a module=0x00000001 param=0x00000007
+  type #=0x0000012c module=0x00000001 param=0x00000007
+  result=0x00000001 error=0x00000037
+types A
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  result=0x00000000 error=0x00003b02
+names saketype A
+  name [SAKETYPE] [ALPHA] module=0x00000001 param=0x00000008
+  name [SAKETYPE] [BETA] module=0x00000001 param=0x00000008
+  name [SAKETYPE] #=0x00000005 module=0x00000001 param=0x00000008
+  result=0x00000001 error=0x00000037
+languages saketype 5 A
+  language [SAKETYPE] #=0x00000005 =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000001 error=0x00000000
+languages stop A
+  language #=0x0000000a [MULTI] =0x00000000 module=0x00000001 param=0x00000009
+  result=0x00000000 error=0x00003b02
+types A
+  type [SAKETYPE] module=0x00000001 param=0x00000007
+  type [ZETA] module=0x00000001 param=0x00000007
+  type #=0x0000000a module=0x00000001 param=0x00000007
+  type #=0x0000012c module=0x00000001 param=0x00000007
+  result=0x00000001 error=0x000004d2
+types null-proc A
+  result=0x00000000 error=0x000003e6
+names null-proc A
+  result=0x00000000 error=0x000003e6
+languages null-proc A
+  result=0x00000000 error=0x000003e6
+types bad-proc result=0x00000000 error=0x000003e6
+types faulting-proc result=0x00000000 error=0x000003e6
+types raising-proc result=0x00000000 error=0xe0000005
+types dividing-proc result=0x00000000 error=0xc0000094
+types invalid-proc result=0x00000000 error=0x00000006
+types catching-proc result=0x00000001 error=0x000004d2
+  caught=0x00000004
+after raised=0xc0000005
+find no-name null error=0x00000716
+find no-type null error=0x00000715
+find wide 0411 error=0x000004d2
+enumres: end

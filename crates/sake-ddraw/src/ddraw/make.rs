@@ -3,7 +3,7 @@
 use sake_raster::geom::Size;
 use sake::guest::Va;
 use sake::win::args::ComObject;
-use super::api::{DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
+use super::api::{CO_E_NOTINITIALIZED, not_initialized, DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
 use sake_raster::surface::plane::{Cell, Format, Plane};
 use super::create::{Body, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_MIPMAPSUBLEVEL, Group, Pixels, Plan, faces_below, first_face, plan};
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
@@ -34,6 +34,9 @@ const API: &str = "IDirectDraw7::CreateSurface";
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
+    if not_initialized(ctx.dll(), this.0) {
+        return Ok(Reply::Return(CO_E_NOTINITIALIZED));
+    }
     let version = draw_version(ctx.dll(), API, this.0)?;
     if outer.0 != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));

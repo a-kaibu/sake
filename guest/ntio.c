@@ -82,7 +82,7 @@ static HANDLE open(DWORD access, DWORD flags) {
 
 void entry(void) {
     static const LONG statuses[] = {0, (LONG)0xC0000005u, (LONG)0xC0000008u, (LONG)0xC000000Du, (LONG)0xC0000011u, (LONG)0xC0000022u,
-                                    (LONG)0xC0000054u, (LONG)0xC000009Au, (LONG)0xC00000E8u};
+                                    (LONG)0xC0000054u, (LONG)0xC000009Au, (LONG)0xC00000E8u, (LONG)0xC0000094u};
     HANDLE file, other;
     OVER range = {{0, 0}, 0, 0, NULL};
     DWORD i;
