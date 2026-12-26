@@ -14,5 +14,6 @@ pub mod mode;
 pub mod number;
 pub mod objc;
 pub mod reader;
+pub mod sort;
 pub mod stdio;
 mod strings;
