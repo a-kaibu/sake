@@ -1,0 +1,57 @@
+numaspin: start
+current.below returned=0x00000001 error=0x000004d2
+current.ex group=0x00000000 below=0x00000001 reserved=0x00000000
+highest returned=0x00000001 error=0x000004d2
+  node=0x00000000
+node=0x00000000
+  mask returned=0x00000001 error=0x000004d2
+    low.is.system=0x00000001
+    low=0x00000000
+    high=0x00000000
+  mask.ex returned=0x00000001 error=0x000004d2
+    low.is.system=0x00000001
+    low=0x00000000
+    group=0x00000000
+    reserved=0x00000000
+node=0x00000001
+  mask returned=0x00000000 error=0x00000057
+    low.is.system=0x00000000
+    low=0x55555555
+    high=0x55555555
+  mask.ex returned=0x00000000 error=0x00000057
+    low.is.system=0x00000000
+    low=0x55555555
+    group=0x00005555
+    reserved=0x00005555
+flush returned=0x00000000 error=0x000004d2
+wow2 returned=0x00000001 error=0x000004d2
+  machine=0x0000014c
+  native=0x00008664
+wow2.no.native returned=0x00000001 error=0x000004d2
+  machine=0x0000014c
+wow2.null.process returned=0x00000001 error=0x000004d2
+  machine=0x00000000
+  native=0x00008664
+spin.plain=0x020007d0
+spin.set.100 returned=0x000007d0 error=0x000004d2
+  field=0x02000064
+spin.set.0 returned=0x00000064 error=0x000004d2
+  field=0x02000000
+spin.set.high returned=0x00000000 error=0x000004d2
+  field=0x02345678
+spin.set.all returned=0x00345678 error=0x000004d2
+  field=0x02ffffff
+spin.counted=0x00000fa0
+spin.set.5 returned=0x00000fa0 error=0x000004d2
+  field=0x00000005
+push.two before=0x00000099 first=0x00000000 depth=0x00000002 count=0x00000000
+  last.next.is.null=0x00000001
+push.ex before=0x00000000 first=0x00000002 depth=0x00000004 count=0x00000000
+  last.next.is.0=0x00000001
+push.miscounted before=0x00000002 first=0x00000004 depth=0x0000000b count=0x00000000
+walk returned=0x00000000 error=0x000004d2
+  value=0x00000004
+  value=0x00000002
+  value=0x00000003
+  value=0x00000000
+  value=0x00000001

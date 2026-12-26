@@ -1,5 +1,6 @@
 //! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR、x87 の状態。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
@@ -518,7 +519,7 @@ impl Cpu {
     /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[must_use]
     pub fn xmm(&self, reg: XmmReg) -> u128 {
-        self.xmm.get(usize::from(reg.0)).copied().unwrap_or(0)
+        self.xmm.get(usize::from(reg.0)).copied().absent(Absent::PastEnd, 0)
     }
 
     /// XMM レジスタの値を書く。

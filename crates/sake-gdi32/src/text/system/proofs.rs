@@ -77,13 +77,14 @@ fn gdi_dialog_charset() {
     assert_eq!(super::dialog_charset(page), if matches!(page, CodePage::Japanese) { 0x80 } else { 0 });
 }
 
-/// 任意の文字集合で、0 と 0x80 はそのまま、932 の 1 だけが 0x80 になり、他は断ること。
+/// 任意の文字集合で、0 と 0x80 はそのまま、1 は 932 なら 0x80、1252 なら 0 になり、他は断ること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_charset() {
     let asked: u8 = kani::any();
     let page = any_code_page();
-    let want = if asked == 0 || asked == 0x80 { Some(asked) } else if asked == 1 && matches!(page, CodePage::Japanese) { Some(0x80) } else { None };
+    let ansi = if matches!(page, CodePage::Japanese) { 0x80 } else { 0 };
+    let want = if asked == 0 || asked == 0x80 { Some(asked) } else if asked == 1 { Some(ansi) } else { None };
     assert_eq!(super::charset(asked, page), want);
 }
 

@@ -1,5 +1,6 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, len64, low_half};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -90,6 +91,9 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::Io => Errno::Io,
         Refusal::Running => Errno::Running,
         Refusal::NoDevice => Errno::NoDevice,
+        Refusal::NotConnected => Errno::NotConnected,
+        Refusal::NotSocket => Errno::NotSocket,
+        Refusal::ConnectionRefused => Errno::ConnectionRefused,
         Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
@@ -116,7 +120,7 @@ pub(super) fn shown(fd: i32) -> u64 {
 }
 
 /// 値の無い答え。
-fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
+pub(super) fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }
 
@@ -214,6 +218,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             FileCall::Pipe => self.pipe(first, 0),
             FileCall::PipeWith => self.pipe(first, second32),
+            FileCall::Socket => self.socket(first32, second32, third32),
+            FileCall::Connect => self.connect(fd, second, third32),
+            FileCall::SocketCall => self.socket_call(first32, second),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
             FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),
@@ -292,11 +299,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // (短い名前のために、ページの終わりか 256 バイトまでずつ読む)
             let mut piece = [0; 256];
             let len = within_page(from, piece.len()).min(most.saturating_sub(name.len()));
-            let room = piece.get_mut(..len).unwrap_or(&mut []);
+            let room = piece.get_mut(..len).ok_or_else(|| state("名前を読む長さ"))?;
             let copied = self.memory.copy_in(from, room)?;
-            let read = room.get(..copied).unwrap_or(&[]);
+            let read = room.get(..copied).ok_or_else(|| state("読めた名前の長さ"))?;
             if let Some(end) = read.iter().position(|byte| *byte == 0) {
-                name.extend_from_slice(read.get(..end).unwrap_or(&[]));
+                name.extend_from_slice(read.get(..end).ok_or_else(|| state("名前の終わり"))?);
                 return Ok(Some(name));
             }
             if copied < len {
@@ -683,7 +690,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.opened(from.cast_signed()).map_err(failure)?;
         }
         let to = self.disk.files.link_target(Path { from: start(from), name: &name }).map_err(failure)?;
-        let to = to.get(..host_len(len)).unwrap_or(&to);
+        let to = to.get(..host_len(len)).absent(Absent::PastEnd, &to);
         if self.memory.copy_out(out, to)? < to.len() {
             return Err(Errno::BadAddress.into());
         }

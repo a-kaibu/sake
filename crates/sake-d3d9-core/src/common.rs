@@ -246,7 +246,7 @@ impl<P> Dirty<P> {
 #[cfg(test)]
 mod tests {
     use super::{Dirty, PARTS};
-    use sake_raster::geom::Rect;
+    use sake_raster::geom::{Point, Rect};
 
     /// 六つまでは足した矩形の画素の和、七つ目からは全体。
     #[test]
@@ -260,8 +260,8 @@ mod tests {
             let parts = dirty.parts();
             for y in 0..SIDE {
                 for x in 0..SIDE {
-                    let union = given.iter().take(index + 2).any(|part| part.contains(x, y));
-                    assert_eq!(parts.iter().any(|part| part.contains(x, y)), union || index + 1 >= PARTS, "{index} ({x},{y})");
+                    let union = given.iter().take(index + 2).any(|part| part.contains(Point { x, y }));
+                    assert_eq!(parts.iter().any(|part| part.contains(Point { x, y })), union || index + 1 >= PARTS, "{index} ({x},{y})");
                 }
             }
         }

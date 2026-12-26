@@ -210,7 +210,7 @@ fn mark(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, how: Ma
     let event = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(event)) => event,
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_)) | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     match set(ctx, event, how)? {
         Ok(()) => Ok(Reply::Return(TRUE)),

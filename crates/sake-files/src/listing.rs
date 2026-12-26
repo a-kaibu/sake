@@ -73,7 +73,7 @@ impl<S: Store> Files<S> {
         let position = description.offset;
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSupported.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) => return Err(Refusal::NotSupported.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         };
         if self.tree.kind(id)? != Kind::Directory || size == 0 {
@@ -131,7 +131,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) => return Err(Refusal::NotDirectory.into()),
         };
         self.tree.directory(id)?;
         if !self.tree.numbered(id)? {

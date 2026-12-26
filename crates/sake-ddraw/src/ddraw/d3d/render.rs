@@ -1,5 +1,6 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_raster::geom::{Point, Size};
 use sake_ddraw_core::texels::texstate_default;
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
@@ -73,7 +74,7 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
 
 /// 描画を許す矩形。
 pub(super) fn viewport_of([x, y, width, height, _, _]: [u32; 6]) -> Rect {
-    Rect::at(x, y, width, height).unwrap_or(Rect { left: 0, top: 0, right: 0, bottom: 0 })
+    Rect::at(Point { x, y }, Size { width, height }).unwrap_or(Rect { left: 0, top: 0, right: 0, bottom: 0 })
 }
 
 /// 描く図形。

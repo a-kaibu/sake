@@ -9,7 +9,6 @@ pub mod division;
 pub mod drawing;
 pub mod fixed3d;
 pub mod gdi;
-pub mod geom;
 pub mod grid;
 pub mod pixels;
 pub mod shading;
@@ -18,3 +17,5 @@ pub mod single;
 pub mod soft3d;
 pub mod surface;
 pub mod texel;
+
+pub use sake_geom as geom;

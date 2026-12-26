@@ -4,7 +4,7 @@
 //! 変換の失敗を 0 や最大値に読み替えると、ゲストへ書く値や表の添字が黙って変わる。標準の `Result` の書き方なので型では
 //! 禁じられない。値の変わらない変換・端で止める変換は sake-num が持ち、それ以外は `?` で拒む。
 
-use crate::arch;
+use crate::arch::{self, Ceiling};
 use crate::syntax::Fallback;
 use crate::{Repo, Report};
 
@@ -56,16 +56,12 @@ pub(crate) fn silent_fallbacks(repo: &Repo, report: &mut Report) {
 pub(crate) fn absent_reasons(repo: &Repo, report: &mut Report) {
     const HOW: &str = "代わりの値は sake_num::OrAbsent の absent(無い理由, 値) で書く。起こらないはずの所は、誤りとして `?` で返す";
     // 言葉を定める sake-num の中だけは、標準の書き方で作る。
-    for component in arch::shipped(repo, report).into_iter().filter(|component| component.name != "sake-num") {
+    for (component, files) in arch::shipped_facts(repo, report).into_iter().filter(|(component, _)| component.name != "sake-num") {
         let mut unexplained = Vec::new();
-        for (relative, path) in arch::sources(repo, &component) {
-            if relative == "build.rs" || relative.ends_with("/tests.rs") || relative.contains("/tests/") || relative.ends_with("/proofs.rs") {
-                continue;
-            }
-            let Some(facts) = repo.facts(path, report) else { continue };
+        for (path, facts) in files {
             for (line, fallback) in &facts.fallbacks {
                 match fallback {
-                    Fallback::Unexplained(name) => unexplained.push((path, *line, name)),
+                    Fallback::Unexplained(name) => unexplained.push((path, *line, format!("`{name}` は無い理由が読めない"))),
                     Fallback::Dropped => report.add(path, *line, "`.ok()` で失敗を捨ててから理由を書いている。どの失敗をどの値にするかを `match` に書く"),
                     Fallback::Golden(name) if !repo.has(&format!("guest/{name}.golden")) => {
                         report.add(path, *line, format!("Absent::Windows(\"{name}\"): guest/{name}.golden が無い"));
@@ -74,16 +70,7 @@ pub(crate) fn absent_reasons(repo: &Repo, report: &mut Report) {
                 }
             }
         }
-        if component.unexplained == 0 {
-            for (path, line, name) in unexplained {
-                report.add(path, line, format!("`{name}` は無い理由が読めない。{HOW}"));
-            }
-        } else if unexplained.is_empty() {
-            report.add(arch::ARCHITECTURE, component.line, format!("{}: 理由の無い代わりの値はもう無い。unexplained を消す", component.name));
-        } else if unexplained.len() > component.unexplained {
-            let (now, most) = (unexplained.len(), component.unexplained);
-            report.add(arch::ARCHITECTURE, component.line, format!("{}: 理由の無い代わりの値が {now} か所あり、上限の {most} を超えた。{HOW}", component.name));
-        }
+        Ceiling { key: "unexplained", most: component.unexplained, what: "理由の無い代わりの値", how: HOW }.hold(&component, &unexplained, report);
     }
 }
 

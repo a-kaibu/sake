@@ -3,6 +3,7 @@
 
 use proptest::prelude::*;
 use super::*;
+use crate::geom::Size;
 
 fn area() -> impl Strategy<Value = Area> {
     (-8i64..8, -8i64..8, 1i64..6, 1i64..6).prop_map(|(left, top, width, height)| Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) })
@@ -13,7 +14,7 @@ fn mode() -> impl Strategy<Value = Mode> {
 }
 
 fn input_point(rects: &[Area], x: i64, y: i64) -> bool {
-    rects.iter().any(|rect| rect.contains(x, y))
+    rects.iter().any(|rect| rect.contains(Point { x, y }))
 }
 
 fn assert_normal(region: &Region) {
@@ -48,7 +49,7 @@ proptest! {
                     Mode::Diff => pa && !pb,
                     Mode::Copy => pa,
                 };
-                prop_assert_eq!(combined.contains(x, y), want, "point ({}, {}) mode {:?}", x, y, mode);
+                prop_assert_eq!(combined.contains(Point { x, y }), want, "point ({}, {}) mode {:?}", x, y, mode);
             }
         }
     }
@@ -57,10 +58,10 @@ proptest! {
     /// 点の集合のとおり。
     #[test]
     fn regions_hold_exactly_their_points(parts in prop::collection::vec(any::<[i8; 4]>(), 0..5), cut: [i8; 4], (dx, dy) in (-20i64..20, -20i64..20)) {
-        let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l / 4), i64::from(t / 4), i64::from(w.unsigned_abs() / 8), i64::from(h.unsigned_abs() / 8));
+        let area = |[l, t, w, h]: [i8; 4]| Area::at(Point { x: i64::from(l / 4), y: i64::from(t / 4) }, Size { width: i64::from(w.unsigned_abs() / 8), height: i64::from(h.unsigned_abs() / 8) });
         let areas: Vec<Area> = parts.iter().map(|part| area(*part)).collect();
         let cut = area(cut);
-        let mut region = Region::rect(Area::at(0, 0, 0, 0));
+        let mut region = Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: 0, height: 0 }));
         prop_assert!(region.is_empty() && region.bounds().is_none());
         for each in &areas {
             region.add(*each);
@@ -74,21 +75,22 @@ proptest! {
         let common = region.intersect_region(&other);
         let mut removed = region.clone();
         removed.remove(cut);
-        let shifted = region.offset(dx, dy);
-        let shifted_cut = cut.shift(dx, dy);
+        let shifted = region.offset(Point { x: dx, y: dy });
+        let shifted_cut = cut.shift(Point { x: dx, y: dy });
         for y in -40i64..60 {
             for x in -40i64..60 {
-                let inside = areas.iter().any(|each| each.contains(x, y));
-                prop_assert_eq!(region.contains(x, y), inside);
-                prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
-                prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
-                prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(x, y)).count(), usize::from(inside && !cut.contains(x, y)));
-                prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
+                let inside = areas.iter().any(|each| each.contains(Point { x, y }));
+                prop_assert_eq!(region.contains(Point { x, y }), inside);
+                let holding = region.areas().iter().filter(|each| each.contains(Point { x, y })).count();
+                prop_assert!(holding <= 1);
+                prop_assert_eq!(intersection.contains(Point { x, y }), inside && cut.contains(Point { x, y }));
+                prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(Point { x, y })).count(), usize::from(inside && !cut.contains(Point { x, y })));
+                prop_assert_eq!(common.contains(Point { x, y }), inside && cut.contains(Point { x, y }));
                 let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
-                prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));
-                prop_assert_eq!(shifted.contains(tx, ty), inside);
+                prop_assert_eq!(shifted_cut.contains(Point { x: tx, y: ty }), cut.contains(Point { x, y }));
+                prop_assert_eq!(shifted.contains(Point { x: tx, y: ty }), inside);
                 let first = areas.first().copied().unwrap_or(cut);
-                prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
+                prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(Point { x, y })).count(), usize::from(cut.contains(Point { x, y }) && !first.contains(Point { x, y })));
                 if inside {
                     any = true;
                     (low_x, low_y, high_x, high_y) = (low_x.min(x), low_y.min(y), high_x.max(x), high_y.max(y));
@@ -104,12 +106,12 @@ proptest! {
     /// 矩形の重なりは、両方に含まれる点の集合と同じ。
     #[test]
     fn intersection_is_the_common_points(a in any::<[i8; 4]>(), b in any::<[i8; 4]>(), x: i8, y: i8) {
-        let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l), i64::from(t), i64::from(w.unsigned_abs()), i64::from(h.unsigned_abs()));
+        let area = |[l, t, w, h]: [i8; 4]| Area::at(Point { x: i64::from(l), y: i64::from(t) }, Size { width: i64::from(w.unsigned_abs()), height: i64::from(h.unsigned_abs()) });
         let (first, second) = (area(a), area(b));
         let (x, y) = (i64::from(x), i64::from(y));
-        prop_assert_eq!(first.intersect(second).contains(x, y), first.contains(x, y) && second.contains(x, y));
+        prop_assert_eq!(first.intersect(second).contains(Point { x, y }), first.contains(Point { x, y }) && second.contains(Point { x, y }));
         let (cx, cy) = (first.left.max(second.left), first.top.max(second.top));
-        prop_assert_eq!(first.intersect(second).is_empty(), !(first.contains(cx, cy) && second.contains(cx, cy)));
+        prop_assert_eq!(first.intersect(second).is_empty(), !(first.contains(Point { x: cx, y: cy }) && second.contains(Point { x: cx, y: cy })));
     }
 
     /// 行の区間から作る領域は、行を一つずつの矩形の和にしたものと同じ正規の形。
@@ -122,7 +124,7 @@ proptest! {
         // 下端だけを延ばした囲む矩形は、ずらしても付いてきて、演算をすると消える。
         let low = Held::reaching(region.clone(), 20);
         prop_assert_eq!(low.points(), &region);
-        prop_assert_eq!(low.offset(0, dy).bounds(), region.bounds().map(|bounds| Area { top: bounds.top.wrapping_add(dy), bottom: dy.wrapping_add(20), ..bounds }));
+        prop_assert_eq!(low.offset(Point { x: 0, y: dy }).bounds(), region.bounds().map(|bounds| Area { top: bounds.top.wrapping_add(dy), bottom: dy.wrapping_add(20), ..bounds }));
         prop_assert_eq!(Held::from(combine_scanline(low.points().areas(), &[], Mode::Or)).bounds(), region.bounds());
     }
 }
@@ -142,7 +144,7 @@ fn exhaustive_region_boolean_algebra() {
                 let region = combine_scanline(&rects(a), &rects(b), mode);
                 assert_normal(&region);
                 for (i, &(x, y)) in cells.iter().enumerate() {
-                    assert_eq!(region.contains(x, y), want & (1 << i) != 0, "{a} {mode:?} {b}");
+                    assert_eq!(region.contains(Point { x, y }), want & (1 << i) != 0, "{a} {mode:?} {b}");
                 }
             }
         }

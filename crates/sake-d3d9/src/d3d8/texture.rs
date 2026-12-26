@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): 段の数 0 は 1x1 までの全ての段。作れない形はどれも D3DERR_INVALIDCALL で NULL を書く。
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use sake_ordered::BTreeMap;
@@ -150,7 +151,7 @@ impl Form {
     pub(super) fn level_count(self) -> Option<u32> {
         let Shape { format, width, height, depth, .. } = self.shape;
         let longest = width.max(height).max(depth);
-        let side = packing(format).map_or(1, |packing| packing.side);
+        let side = packing(format).map(|packing| packing.side).absent(Absent::NotFound, 1);
         let whole = width > 0 && height > 0 && depth > 0 && longest <= EXTENT && width.is_multiple_of(side) && height.is_multiple_of(side);
         let most = u32::BITS.saturating_sub(longest.leading_zeros());
         (whole && self.levels <= most).then_some(if self.levels == 0 { most } else { self.levels })
@@ -205,7 +206,7 @@ impl Form {
         let mut shapes = Vec::new();
         for _ in 0..faces {
             for level in 0..levels {
-                let half = |side: u32| side.checked_shr(level).unwrap_or(0).max(1);
+                let half = |side: u32| side.unbounded_shr(level).max(1);
                 shapes.push(Shape { width: half(self.shape.width), height: half(self.shape.height), depth: half(self.shape.depth), ..self.shape });
             }
         }

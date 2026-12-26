@@ -45,6 +45,8 @@ cases! {
         PoolIoEmptyFailure = "知らせの無い失敗",
         PoolIoNoPort = "完了を受けるポートかスレッドが作れない",
         PoolIoCancelUnannounced = "知らせていない読み書きの取り消し",
+        SListDepthOverflow = "深さが 16 ビットを超える",
+        WideSList = "x64 のリスト",
         PoolWaitExhausted = "対象を待つ記憶かスレッドが取れない",
         PoolWaitReserved = "NULL でない Reserved",
         PoolWithoutThreads = "0 の上限 (残っているスレッドの数で、動く数が変わる)",

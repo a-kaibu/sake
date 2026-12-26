@@ -116,8 +116,9 @@ pub(super) fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
                 *offset = offset.saturating_add(format.size());
             }
             // D3DVSD_SKIP は続く語を飛ばす。
-            (2, token) if streaming.is_some() => {
-                let offset = offsets.entry(streaming.unwrap_or(0)).or_insert(0_u32);
+            (2, token) => {
+                let stream = streaming.ok_or(UNKNOWN)?;
+                let offset = offsets.entry(stream).or_insert(0_u32);
                 *offset = offset.saturating_add(((token >> 16) & 0xF).saturating_mul(4));
             }
             (4, token) => {

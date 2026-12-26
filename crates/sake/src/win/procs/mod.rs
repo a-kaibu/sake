@@ -408,7 +408,7 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         | Object::ChildThread(_)
         | Object::Token(_)
         | Object::Socket(_)
-        | Object::Snapshot(_) => None,
+        | Object::Snapshot(_) | Object::Directory(_) => None,
     }
 }
 

@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機の出力 (guest/d3d7text.golden・guest/d3d7level.golden・guest/d3d7lean.golden) で確かめる。
 
+use crate::geom::Point;
 use sake_num::Clamped;
 
 use crate::pixels::{Masks, Widen};
@@ -197,7 +198,7 @@ impl Texture<'_> {
         let [across, down] = self.address;
         let plane = level.plane;
         let (x, y) = (placed(across, x, i64::from(plane.width())), placed(down, y, i64::from(plane.height())));
-        let raw = plane.get(level.bytes, u32::try_from(x).ok()?, u32::try_from(y).ok()?)?;
+        let raw = plane.get(level.bytes, Point { x: u32::try_from(x).ok()?, y: u32::try_from(y).ok()? })?;
         let [red, green, blue, alpha] = if self.format == Format::Indexed8 {
             let [red, green, blue] = *self.colors.get(usize::try_from(raw).ok()?)?;
             [u32::from(red), u32::from(green), u32::from(blue), 255]

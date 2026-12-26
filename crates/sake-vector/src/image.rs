@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use super::form::{Format, IGNORED};
 use sake_mem::guest::host_len;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Rect, Size};
 
 #[cfg(kani)]
 mod proofs;
@@ -166,10 +166,10 @@ impl Image {
     /// - 後: `area` と同じ大きさで、画素の外の所は 0 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[must_use]
     pub fn crop(&self, area: Area) -> Image {
-        let ([width, _], size) = (area.sides(), self.format.bytes());
+        let (Size { width, .. }, size) = (area.sides(), self.format.bytes());
         let blank = vec![0; host_len(width).saturating_mul(size)];
         let rows = (area.top..area.bottom).flat_map(|y| self.row(area.left, y, width).absent(Absent::PastEnd, &blank));
-        Image { pixels: area.sides(), format: self.format, data: Rc::new(rows.copied().collect()) }
+        Image { pixels: area.sides().into(), format: self.format, data: Rc::new(rows.copied().collect()) }
     }
 
     /// `from` の範囲 `area` の画素を、位置 (`x`, `y`) から写す。
@@ -182,7 +182,7 @@ impl Image {
     #[flux_rs::spec(fn(&mut Self, [u32; 2], &Image, Area))]
     pub fn copy(&mut self, [x, y]: [u32; 2], from: &Image, area: Area) {
         let [width, height] = self.pixels;
-        let [across, down] = area.intersect(Area::whole(from.pixels)).sides();
+        let Size { width: across, height: down } = area.intersect(Area::whole(from.pixels.into())).sides();
         let count = across.min(width.saturating_sub(x));
         for row in 0..down.min(height.saturating_sub(y)) {
             if let Some(bytes) = from.row(area.left, area.top.saturating_add(row), count) {
