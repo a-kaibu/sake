@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
@@ -769,14 +769,14 @@ impl Console for FakeHost {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         self.scripted(Call::Console)?;
         match stream {
             Stream::Out => self.out.extend_from_slice(bytes),
             Stream::Err => self.err.extend_from_slice(bytes),
         }
-        Ok(())
+        Ok(Written::All)
     }
 }
 

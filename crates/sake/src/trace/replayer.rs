@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -328,8 +328,8 @@ impl Console for Replayer {
     /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗か無いという答えなら位置を進める。食い違えばそれを覚える @test(a_removed_event_is_found)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         let event = self.take(|| format!("write {stream:?} {} バイト", bytes.len()), |event| matches!(event, Event::Write { stream: s, bytes: b, .. } if *s == stream && b == bytes));
         let Some(Event::Write { result, .. }) = event else { return Err(StorageError::Failed) };
         result

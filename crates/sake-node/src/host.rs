@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
@@ -339,8 +339,8 @@ impl Input for JsHost {
 impl Console for JsHost {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         if matches!(stream, Stream::Out)
             && let Device::Bench(bench) = &mut self.device
         {

@@ -3,7 +3,7 @@
 //!
 //! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
-use sake_core::host::{Clock, Console};
+use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
@@ -17,7 +17,7 @@ use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::{OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
 use crate::dynamic::LIBRARY;
-use crate::end::{Case, End, Unsupported};
+use crate::end::{Case, End, Signal, Unsupported};
 use crate::mman::{Failure as Unmapped, Request};
 use crate::transfer::{self, Sink};
 
@@ -199,7 +199,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match transfer::sink(outside, None, writes, false)? {
             Sink::Host(stream) => {
                 self.pipe.send(stamp(self.host.wall()));
-                self.host.write(stream, data).map_err(End::Host)?;
+                if self.host.write(stream, data).map_err(End::Host)? == Written::Unread {
+                    return Err(Stop::End(End::Signaled(Signal::Pipe)));
+                }
             }
             Sink::Here => self.files.write(fd, data)?,
             Sink::At(offset) => self.files.write_at(fd, data, offset)?,

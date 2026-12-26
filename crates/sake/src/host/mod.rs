@@ -23,8 +23,12 @@ use sake_ordered::BTreeMap;
 use kome::{Duration, Instant, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
-pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work};
+pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work, Written};
 pub use sake_raster::shown::Shown;
+
+/// 読み手の閉じた出力への書き込み ([`Written::Unread`]) を、kome の要求の終端で表す失敗の番号。記憶域の失敗の番号
+/// ([`StorageError::code`]) とは重ならない。
+pub(crate) const UNREAD: kome::HostError = kome::HostError::new(u32::MAX);
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -57,7 +57,7 @@ use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
 use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
@@ -242,7 +242,8 @@ pub fn line(event: &Event) -> String {
                 Stream::Err => "err",
             };
             match result {
-                Ok(()) => format!("write {stream} {} ok", hex(bytes)),
+                Ok(Written::All) => format!("write {stream} {} ok", hex(bytes)),
+                Ok(Written::Unread) => format!("write {stream} {} unread", hex(bytes)),
                 Err(e) => format!("write {stream} {} err {}", hex(bytes), error(*e)),
             }
         }
@@ -588,9 +589,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             let bytes = words.hex()?;
             let result = match words.word()? {
-                "ok" => Ok(()),
+                "ok" => Ok(Written::All),
+                "unread" => Ok(Written::Unread),
                 "err" => Err(words.error()?),
-                _ => return Err(words.bad("ok か err")),
+                _ => return Err(words.bad("ok か unread か err")),
             };
             Event::Write { stream, bytes, result }
         }

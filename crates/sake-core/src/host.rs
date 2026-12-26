@@ -127,11 +127,21 @@ pub enum Stream {
     Err,
 }
 
+/// コンソールへ書いた結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use = "読み手の閉じた出力は、ゲストの結果 (SIGPIPE や ERROR_NO_DATA) にする"]
+pub enum Written {
+    /// 全部書いた。
+    All,
+    /// 出力の読み手が閉じていて、書けなかった。
+    Unread,
+}
+
 /// コンソール。
 pub trait Console {
-    /// `bytes` を全部書く。
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
+    /// `bytes` を全部書く。出力の読み手が閉じていれば、失敗ではなく [`Written::Unread`]。
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError>;
 }
 
 /// 実行の継続。
@@ -204,7 +214,7 @@ impl<T: Console + ?Sized> Console for &mut T {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         (**self).write(stream, bytes)
     }
 }
