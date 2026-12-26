@@ -3,6 +3,7 @@
 //! 結果の番地は、ゲストの読む寸法と文字の数と切れ目を置いたヒープのブロックで、残りは [`Analysed`] に持つ。
 //! 答えは Windows 実機 (guest/uspstr.golden) で測った。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -172,10 +173,10 @@ impl Request {
         let ends = items.iter().skip(1).map(|item| item.at).chain([units.len()]);
         let (mut parts, mut visible, mut widths) = (Vec::new(), Vec::new(), Vec::new());
         for (item, end) in items.iter().zip(ends) {
-            let text = units.get(item.at..end).unwrap_or_default();
+            let text = units.get(item.at..end).ok_or(unsupported(api, Usp10Case::TooWide))?;
             let (found, script) = match shaped(ctx, api, font, text, u16::from(item.script))? {
                 Some(found) => (found, u16::from(item.script)),
-                None => (shaped(ctx, api, font, text, 0)?.unwrap_or_default(), 0),
+                None => (shaped(ctx, api, font, text, 0)?.ok_or(unsupported(api, Usp10Case::UnmeasuredCharacter))?, 0),
             };
             if self.flags & (FALLBACK | LINK) != 0 && found.glyphs.contains(&0) {
                 return Err(unsupported(api, Usp10Case::FallbackFont));
@@ -189,7 +190,7 @@ impl Request {
         let mut next = 0usize;
         if self.flags & CLIP != 0 {
             size = inside;
-            next = parts.iter().find(|part| fit != 0 && size < self.width && part.at == fit).map_or(0, |part| part.glyphs.len());
+            next = parts.iter().find(|part| fit != 0 && size < self.width && part.at == fit).map(|part| part.glyphs.len()).absent(Absent::NotFound, 0);
             widths.truncate(fit);
             visible.truncate(fit);
             parts.retain(|part| part.at < fit);
@@ -229,7 +230,7 @@ fn units_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, text: u32, count: u
         _ => return Err(unsupported(api, Usp10Case::OtherCharset)),
     };
     if flags & PASSWORD != 0 {
-        let first = units.first().copied().unwrap_or(0);
+        let first = units.first().copied().absent(Absent::Empty, 0);
         units.fill(first);
     }
     Ok(units)
@@ -272,7 +273,10 @@ fn script_string_analyse(
         return ctx.fail(WinError::SUCCESS, E_FAIL);
     }
     let units = units_of(ctx, API, text.get(), count, charset, flags)?;
-    let mode = settings(ctx, API, control, state)?.map_or(Mode::Plain, |(control, state)| mode_of(&units, control, state));
+    let mode = match settings(ctx, API, control, state)? {
+        Some((control, state)) => mode_of(&units, control, state),
+        None => Mode::Plain,
+    };
     let attributes = if flags & BREAK == 0 { Vec::new() } else { breaks(&units).ok_or(unsupported(API, Usp10Case::UnmeasuredCharacter))? };
     let (mut head, mut run) = ([0u32; 3], None);
     if glyphs {
