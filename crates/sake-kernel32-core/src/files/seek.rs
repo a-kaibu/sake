@@ -2,6 +2,15 @@
 
 use sake_num::Clamped;
 
+/// 64 ビットの値の半分ずつ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Halves {
+    /// 下の 32 ビット。
+    pub low: u32,
+    /// 上の 32 ビット。
+    pub high: u32,
+}
+
 /// 32 ビットの二つの半分を 64 ビットにする。
 ///
 /// # 契約
@@ -9,7 +18,7 @@ use sake_num::Clamped;
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[must_use]
-pub fn join(low: u32, high: u32) -> u64 {
+pub fn join(Halves { low, high }: Halves) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
 

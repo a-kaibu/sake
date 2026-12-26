@@ -1,6 +1,6 @@
 //! パイプの中身の試験: 任意の呼び出しの並びで、バイトのパイプは流れの模型と同じ答えを返し、メッセージのパイプは区切りを保つ。
 
-use super::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use super::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 use crate::status::Status;
 use proptest::prelude::*;
 
@@ -106,7 +106,7 @@ fn answers(link: &mut Link) -> Vec<(u64, Done)> {
 
 /// つながったパイプ。
 fn joined(message: bool, room: usize, mode: Mode) -> Link {
-    let mut link = Link::new(message, [room; 2], mode, true);
+    let mut link = Link::new(Built { message, rooms: [room; 2], mode, serial: true });
     link.join(true);
     link
 }

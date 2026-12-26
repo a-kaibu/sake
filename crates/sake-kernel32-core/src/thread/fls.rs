@@ -109,6 +109,15 @@ pub struct Fls<T: Ord> {
     next: u64,
 }
 
+/// ファイバーの切り替え。番号は記録の番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Turn {
+    /// 離れるファイバー。
+    pub from: u32,
+    /// 移る先のファイバー。
+    pub to: u32,
+}
+
 impl<T: Ord> Default for Fls<T> {
     fn default() -> Fls<T> {
         Fls { used: BTreeMap::new(), values: BTreeMap::new(), asleep: BTreeMap::new(), next: 0 }
@@ -214,13 +223,13 @@ impl<T: Ord + Copy> Fls<T> {
         self.asleep.remove(&record).map(|slots| self.cleanups_of(&slots)).absent(Absent::Unset, Vec::new())
     }
 
-    /// `thread` がファイバー `from` から `to` へ切り替える。
+    /// `thread` がファイバーを切り替える。
     ///
     /// # 契約
-    /// - 後: 今の欄は `from` の眠った欄になり、`to` の眠った欄が今の欄になる @test(calls_match_the_plain_table)
+    /// - 後: 今の欄は `turn.from` の眠った欄になり、`turn.to` の眠った欄が今の欄になる @test(calls_match_the_plain_table)
     ///
     /// 篩型で絞らない: 記録の番地はどの値でも (表を引くだけ)
-    pub fn switch(&mut self, thread: T, from: u32, to: u32) {
+    pub fn switch(&mut self, thread: T, Turn { from, to }: Turn) {
         if let Some(values) = self.values.remove(&thread) {
             self.asleep.insert(from, values);
         }

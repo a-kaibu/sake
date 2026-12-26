@@ -11,9 +11,9 @@ use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
+use sake_process::areas::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
 use sake_process::demand::{Demand, Growth};
-use sake_process::space::{PAGE_BYTES, Space, granting, is_accessible, page_down, page_up};
+use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible, page_down, page_up};
 
 use crate::abi::Abi;
 use crate::elf::{Image, Malformed, Segment, StackMark};
@@ -193,7 +193,7 @@ pub struct Layout {
 /// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
 const fn protection(bits: u32) -> Prot {
     // (Arm64 では、実行だけを許す FEAT_EPAN が CPU に無い)
-    granting(bits & PROT_READ != 0, bits & PROT_WRITE != 0, bits & PROT_EXEC != 0)
+    granting(Allowed { read: bits & PROT_READ != 0, write: bits & PROT_WRITE != 0, execute: bits & PROT_EXEC != 0 })
 }
 
 /// `start` から `unit` だけ余分に空いている所の、`unit` の倍数の最も高い番地。
@@ -231,7 +231,7 @@ impl Growth for Stretch {
         if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > STACK_LIMIT || crowded {
             return false;
         }
-        areas.extend_down(area.start, to);
+        areas.extend_down(&(to..area.start));
         true
     }
 
@@ -292,7 +292,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
     pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
         for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
-            self.space.fill(area.start, area.end, area.prot)?;
+            self.space.fill(&(area.start..area.end), area.prot)?;
         }
         Ok(())
     }
@@ -317,7 +317,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let mut found = Vec::new();
         for area in self.layout.areas.as_slice() {
             if let Kind::Shared(number) = area.kind {
-                found.push((number, area.end.saturating_sub(area.start), self.space.resident_between(area.start, area.end)?));
+                found.push((number, area.end.saturating_sub(area.start), self.space.resident_between(&(area.start..area.end))?));
             }
         }
         Ok(found)
@@ -342,7 +342,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let end = middle.saturating_add(segment.zeroes);
         let prot = if self.layout.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
-            self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
+            self.space.place(&(start..middle), prot, &segment.contents)?.map_err(Abort::Limit)?;
             let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind });
         }
@@ -365,7 +365,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let start = wanted.max(end.saturating_sub(STACK_LIMIT)).min(page_down(stack.pointer));
         let runs = self.layout.read_executes || mark == StackMark::Executable;
         let prot = if runs { Prot::READ_WRITE_EXECUTE } else { Prot::READ_WRITE };
-        if self.layout.areas.overlaps(start, end) {
+        if self.layout.areas.overlaps(&(start..end)) {
             return Err(End::BadImage(Malformed::Overlap));
         }
         self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack });
@@ -444,14 +444,14 @@ impl<R: Region> ProcessMemory<'_, R> {
                 stack: area.kind == Kind::Stack,
                 shared,
             });
-            for (first, last) in self.space.placed_between(area.start, area.end)? {
-                let held = last.saturating_sub(first);
+            for placed in self.space.placed_between(&(area.start..area.end))? {
+                let held = placed.end.saturating_sub(placed.start);
                 if shared {
                     sizes.shared = sizes.shared.saturating_add(held);
                 } else {
                     sizes.own = sizes.own.saturating_add(held);
                 }
-                ranges.push((first, last));
+                ranges.push(placed);
             }
         }
         sizes.tables = tables(&ranges);
@@ -460,7 +460,6 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok((sizes, text))
     }
 
-    /// 範囲 `from` から `to` を引く `reach` ずつの表のうち、番号 `next` より前に数えていないもの: ページを置いた数と、次に数える番号。
     /// `/proc/<番号>/stat` に出るメモリの様子。
     ///
     /// # 契約
@@ -544,8 +543,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         self.layout.largest = self.layout.largest.max(self.mapped_bytes());
         self.layout.most = self.layout.most.max(self.resident()?);
-        self.space.unmap(start, end)?.map_err(no_memory)?;
-        self.layout.areas.remove(start, end);
+        self.space.unmap(&(start..end))?.map_err(no_memory)?;
+        self.layout.areas.remove(&(start..end));
         Ok(())
     }
 
@@ -610,9 +609,9 @@ impl<R: Region> ProcessMemory<'_, R> {
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
         let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
-        let covered = self.layout.areas.protect(start, reach, prot);
+        let covered = self.layout.areas.protect(&(start..reach), prot);
         if covered > start {
-            self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
+            self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }
         if covered < end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }
@@ -667,7 +666,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes, flags & MAP_TYPE != MAP_SHARED)? };
         let end = start.saturating_add(bytes);
-        let occupied = self.layout.areas.overlaps(start, end);
+        let occupied = self.layout.areas.overlaps(&(start..end));
         if !replaces && occupied {
             return Err(Errno::Exists.into());
         }
@@ -733,7 +732,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
     fn free(&self, bytes: u64) -> Option<u64> {
         let areas = self.layout.areas.as_slice();
-        highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.layout.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.layout.abi.bottom_up_base(), self.layout.abi.task_end(), bytes))
+        highest_gap(areas, &(SEARCH_LOWEST..self.layout.abi.mmap_base()), Wanted { len: bytes, gap: GUARD_GAP }).or_else(|| lowest_gap(areas, &(self.layout.abi.bottom_up_base()..self.layout.abi.task_end()), Wanted { len: bytes, gap: GUARD_GAP }))
     }
 
     /// 望む番地 `hint` (0 なら無し) から、`bytes` バイトを置く番地を決める。`private` は、このプロセスだけのページか。

@@ -1,6 +1,6 @@
 //! パイプへの問い合わせに返す数の性質。
 
-use super::{kind, message_left, mode_of, room, way};
+use super::{Made, kind, message_left, mode_of, room, way};
 use crate::pipe::link::Side;
 
 /// どの大きさのパイプにも置ける場所があり、「メッセージの残り」は見たバイト数と足して 0 になる。
@@ -23,6 +23,6 @@ fn named_pipe_modes() {
         None => assert!(value > 3),
     }
     let (server, message, local): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let bits = kind(if server { Side::Server } else { Side::Client }, message, local);
+    let bits = kind(if server { Side::Server } else { Side::Client }, Made { message, local });
     assert_eq!((bits & 1 != 0, bits & 4 != 0, bits & 8 != 0, bits & !13), (server, message, local, 0));
 }
