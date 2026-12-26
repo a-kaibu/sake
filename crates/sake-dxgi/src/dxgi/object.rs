@@ -395,7 +395,10 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
                     Kind::Child(Child::Resource(resource)) => if let Memory::Guest(base) = resource.memory {
                         ctx.free_pages(base)?;
                     },
-                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
+                    Kind::Child(Child::Deferred(deferred)) => for mapped in deferred.maps {
+                        ctx.free_pages(mapped.memory())?;
+                    },
+                    Kind::Child(Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) | Child::List(_)) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::Device(_) => {}
                 }
                 ctx.dll_mut().farewells.extend(guests);
             }
