@@ -7666,6 +7666,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstateparams"
+about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgditext"
 about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
