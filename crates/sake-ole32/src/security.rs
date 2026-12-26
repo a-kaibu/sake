@@ -1,15 +1,15 @@
 //! `CoInitializeSecurity`。引数の確かめと状態は [`sake_ole32_core::security`]。
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::Reserved;
-use crate::win::cases::Ole32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::ole32::Ole32;
-use crate::word_args;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::Reserved;
+use sake::win::cases::Ole32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::ole32::Ole32;
+use sake::word_args;
 use sake_ole32_core::security::Request;
 
 /// 安全性の関数。

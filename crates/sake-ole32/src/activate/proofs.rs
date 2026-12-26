@@ -1,7 +1,7 @@
 //! CoCreateInstance の、オブジェクトを作る前に決まる答え (`refusal`・`Context::of`・`Refusal::answer`) の性質。Windows 実機との照合は guest/comdsound.c。
 
 use super::{Context, QuartzClass, Refusal, refusal};
-use crate::win::error::WinError;
+use sake::win::error::WinError;
 
 /// 全ての引数で: 測った文脈だけを受け、初期化していないスレッドは必ず CO_E_NOTINITIALIZED、作ってよいのは拒む理由が
 /// 一つも無いときだけ、拒む理由が重なる組は答えずに止まる。

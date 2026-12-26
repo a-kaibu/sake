@@ -4,12 +4,12 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::{add_ref, connect_server, create_instance_enum, get, next, query_interface, release};
-use crate::win::api::api;
-use crate::win::ole32::com::{Interface, Slot};
+use sake::win::api::api;
+use sake::win::ole32::com::{Interface, Slot};
 
 /// IWbemLocator。
 pub static IWBEMLOCATOR: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IWbemLocator",
     slots: &[
         Slot::Api(api!(Ole32, "IWbemLocator::QueryInterface", query_interface)),
@@ -21,7 +21,7 @@ pub static IWBEMLOCATOR: Interface = Interface {
 
 /// IWbemServices。
 pub static IWBEMSERVICES: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IWbemServices",
     slots: &[
         Slot::Api(api!(Ole32, "IWbemServices::QueryInterface", query_interface)),
@@ -55,7 +55,7 @@ pub static IWBEMSERVICES: Interface = Interface {
 
 /// IEnumWbemClassObject。
 pub static IENUMWBEMCLASSOBJECT: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IEnumWbemClassObject",
     slots: &[
         Slot::Api(api!(Ole32, "IEnumWbemClassObject::QueryInterface", query_interface)),
@@ -71,7 +71,7 @@ pub static IENUMWBEMCLASSOBJECT: Interface = Interface {
 
 /// IWbemClassObject。
 pub static IWBEMCLASSOBJECT: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IWbemClassObject",
     slots: &[
         Slot::Api(api!(Ole32, "IWbemClassObject::QueryInterface", query_interface)),
@@ -103,3 +103,15 @@ pub static IWBEMCLASSOBJECT: Interface = Interface {
         Slot::Missing("IWbemClassObject::GetMethodOrigin"),
     ],
 };
+
+#[cfg(test)]
+mod tests {
+    use super::{IENUMWBEMCLASSOBJECT, IWBEMCLASSOBJECT, IWBEMLOCATOR, IWBEMSERVICES, Interface};
+
+    /// WMI のインターフェイスの表は、SDK の宣言を写したゲストのヘッダの順と同じ。
+    #[test]
+    fn com_vtables() {
+        let tables = [&IWBEMLOCATOR, &IWBEMSERVICES, &IENUMWBEMCLASSOBJECT, &IWBEMCLASSOBJECT].map(Interface::methods);
+        sake_testkit::vtable::same_order(include_str!("../../../../guest/wmi.h"), &tables);
+    }
+}

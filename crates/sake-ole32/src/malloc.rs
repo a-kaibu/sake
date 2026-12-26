@@ -12,16 +12,16 @@
 //! - 取れない大きさの Alloc と Realloc は NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にし、前のブロックは残る
 //!   (guest/guidtext.golden の *.huge)。他はどの関数も最後のエラーを変えない。
 
-use crate::guest::Va;
-use crate::win::args::{ComObject, DataLength, ValueType};
-use crate::win::cases::Ole32Case;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::error::WinError;
-use crate::win::ole32::com::{Interface, S_OK, Slot, com_out};
-use crate::win::Reply;
-use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
-use crate::end::End;
+use sake::guest::Va;
+use sake::win::args::{ComObject, DataLength, ValueType};
+use sake::win::cases::Ole32Case;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::error::WinError;
+use sake::win::ole32::com::{Interface, S_OK, Slot, com_out};
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::Ole32;
+use sake::end::End;
 
 #[cfg(kani)]
 mod proofs;
@@ -36,7 +36,7 @@ pub static APIS: [Api; 4] = [
 
 /// IMalloc (objidl.h の宣言の順)。
 pub static IMALLOC: Interface = Interface {
-    module: crate::win::api::Dll::Ole32,
+    module: sake::win::api::Dll::Ole32,
     name: "IMalloc",
     slots: &[
         Slot::Missing("IMalloc::QueryInterface"),
@@ -273,7 +273,7 @@ fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Rep
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
-pub(super) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
+pub(crate) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
     let freed = block != 0 && ctx.heap_free(block);
     freed_or_null(block, freed).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(0))

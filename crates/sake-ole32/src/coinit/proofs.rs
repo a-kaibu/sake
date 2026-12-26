@@ -2,7 +2,7 @@
 //! 実機との照合は guest/oleinit.c の縦断試験。
 
 use super::{Apartment, Entered, InitStep, OleRelease, apartment_of, init_step, ole_release, release_step};
-use crate::win::cases::Ole32Case;
+use sake::win::cases::Ole32Case;
 
 /// OLE の回数があれば解放し、どちらも 0 なら何もせず、OLE が 0 で COM だけ初期化していれば測っていないとして止める。
 #[kani::proof]

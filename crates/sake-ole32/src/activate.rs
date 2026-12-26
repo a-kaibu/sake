@@ -14,21 +14,21 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{ComObject, Flags, Number, ValueType};
-use crate::win::callback::{Arg, Callback, Then};
-use crate::win::cases::Ole32Case;
-use crate::win::companions::Deed;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::leaf::{self, Aggregation, Requests};
-use crate::win::ole32::Ole32;
-use crate::win::ole32::clsid::CLSID_WEB_BROWSER;
-use crate::win::ole32::com::{CLASS_E_NOAGGREGATION, S_OK, com_out, guid};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{ComObject, Flags, Number, ValueType};
+use sake::win::callback::{Arg, Callback, Then};
+use sake::win::cases::Ole32Case;
+use sake::win::companions::Deed;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf::{self, Aggregation, Requests};
+use sake::win::ole32::Ole32;
+use crate::clsid::CLSID_WEB_BROWSER;
+use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, S_OK, com_out, guid};
 
 #[cfg(kani)]
 mod proofs;
@@ -50,7 +50,7 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// 本体がサーバのクラス。葉の DLL がサーバのもの ([`leaf::Class`]) は、実行に入れた葉の DLL の一覧から探す。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Class {
+pub(crate) enum Class {
     /// CLSID_WebBrowser (ProgID Shell.Explorer) {8856F961-340A-11D0-A96B-00C04FD705A2}。
     WebBrowser,
     /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
@@ -63,7 +63,7 @@ pub(in crate::win) enum Class {
 
 /// ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作るクラス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum QuartzClass {
+pub(crate) enum QuartzClass {
     /// CLSID_FilterGraph {E436EBB3-524F-11CE-9F53-0020AF0BA770}。
     FilterGraph,
     /// CLSID_MemoryAllocator {1E651CC0-B199-11D0-8212-00C04FC32C45}。
@@ -156,7 +156,7 @@ impl Found {
 
 /// CLSCTX の、測った値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Context {
+pub(crate) enum Context {
     /// CLSCTX_INPROC_SERVER を含む (1、CLSCTX_LOCAL_SERVER と合わせた 5、CLSCTX_ALL の 0x17)。
     InProcess,
     /// CLSCTX_LOCAL_SERVER だけ (4)。
@@ -173,7 +173,7 @@ impl Context {
     /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
-    pub(super) const fn of(word: u32) -> Option<Context> {
+    pub(crate) const fn of(word: u32) -> Option<Context> {
         match word {
             1 | 5 | 0x17 => Some(Context::InProcess),
             4 => Some(Context::LocalServer),
@@ -243,7 +243,7 @@ const fn refusal(initialized: bool, null_out: bool, context: u32, aggregated: bo
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<[u8; 16], End>)]
-pub(super) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Result<[u8; 16], End> {
+pub(crate) fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Result<[u8; 16], End> {
     let mut bytes = [0u8; 16];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),

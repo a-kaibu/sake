@@ -12,21 +12,21 @@ mod machine;
 mod proofs;
 pub mod vtables;
 
-use sake_save::Save;
-use crate::win::args::{ComObject, Flags, Millis, Number};
-use self::machine::Class;
-use crate::end::End;
-use crate::guest::{Va, len32};
-use crate::text::Wide;
-use crate::win::{Reply, state};
-use crate::win::abi::{self, Guest};
-use crate::win::api::unsupported;
-use crate::win::cases::Ole32Case;
-use crate::win::companions::Deed;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::ole32::{Ole32, bstr};
-use crate::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, S_OK, com_out, guid};
+use sake::win::args::{ComObject, Flags, Millis, Number};
+use sake::win::ole32::wmi::Thing;
+use sake::end::End;
+use sake::guest::{Va, len32};
+use sake::text::Wide;
+use sake::win::{Reply, state};
+use sake::win::abi::{self, Guest};
+use sake::win::api::unsupported;
+use sake::win::cases::Ole32Case;
+use sake::win::companions::Deed;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::ole32::{Ole32, bstr};
+use self::machine::{named, property as value_of};
+use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, com_out, guid};
 
 /// WBEM_S_FALSE (列挙の終わり)。
 const WBEM_S_FALSE: u32 = 1;
@@ -38,52 +38,6 @@ const FOREVER: u32 = u32::MAX;
 const FORWARD: u32 = 0x30;
 /// 名前を読む上限 (UTF-16 の単位)。
 const NAME_LIMIT: usize = 256;
-
-/// WMI のオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-enum Thing {
-    /// 場所を探す物。
-    #[save(1)]
-    Locator,
-    /// root\cimv2 への接続。
-    #[save(2)]
-    Services,
-    /// クラスのインスタンスの列挙。
-    #[save(3)]
-    Rows {
-        /// クラス。
-        #[save(1)]
-        class: Class,
-        /// 一つだけのインスタンスを渡したか。
-        #[save(2)]
-        passed: bool,
-    },
-    /// インスタンス。
-    #[save(4)]
-    Row(#[save(1)] Class),
-}
-
-/// WMI のオブジェクトの全て。
-#[derive(Debug, Default, Save)]
-pub(super) struct Wmi {
-    /// 区画の番地からオブジェクトへ。
-    #[save(1)]
-    things: Counted<Thing>,
-    /// インスタンスを渡したことがあるか。
-    #[save(2)]
-    passed_any: bool,
-}
-
-impl Wmi {
-    /// 参照の残るオブジェクトが無いか。
-    ///
-    /// # 契約
-    /// - 後: 全てのオブジェクトを放してあれば真 @test(sake::guests wmimods::the_default_host_matches_windows)
-    pub(super) const fn is_empty(&self) -> bool {
-        self.things.counted_none()
-    }
-}
 
 /// IID_IWbemLocator。
 const IID_LOCATOR: [u8; 16] = guid(0xDC12_A687, 0x737F, 0x11CF, [0x88, 0x4D, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
@@ -105,49 +59,47 @@ enum Face {
     Unmeasured,
 }
 
-impl Thing {
-    /// 主なインターフェイスの IID。
-    ///
-    /// # 契約
-    /// - 後: 種類の IID @kani(ole32_wmi_faces)
-    const fn iid(self) -> [u8; 16] {
-        match self {
-            Thing::Locator => IID_LOCATOR,
-            Thing::Services => IID_SERVICES,
-            Thing::Rows { .. } => IID_ROWS,
-            Thing::Row(_) => IID_ROW,
-        }
+/// 主なインターフェイスの IID。
+///
+/// # 契約
+/// - 後: 種類の IID @kani(ole32_wmi_faces)
+const fn own(thing: Thing) -> [u8; 16] {
+    match thing {
+        Thing::Locator => IID_LOCATOR,
+        Thing::Services => IID_SERVICES,
+        Thing::Rows { .. } => IID_ROWS,
+        Thing::Row(_) => IID_ROW,
     }
+}
 
-    /// 仮想関数の表。
-    ///
-    /// # 契約
-    /// - 後: 種類の表 @test(sake::guests wmi::the_default_host_matches_windows)
-    const fn interface(self) -> &'static Interface {
-        match self {
-            Thing::Locator => &vtables::IWBEMLOCATOR,
-            Thing::Services => &vtables::IWBEMSERVICES,
-            Thing::Rows { .. } => &vtables::IENUMWBEMCLASSOBJECT,
-            Thing::Row(_) => &vtables::IWBEMCLASSOBJECT,
-        }
+/// 仮想関数の表。
+///
+/// # 契約
+/// - 後: 種類の表 @test(sake::guests wmi::the_default_host_matches_windows)
+const fn interface(thing: Thing) -> &'static Interface {
+    match thing {
+        Thing::Locator => &vtables::IWBEMLOCATOR,
+        Thing::Services => &vtables::IWBEMSERVICES,
+        Thing::Rows { .. } => &vtables::IENUMWBEMCLASSOBJECT,
+        Thing::Row(_) => &vtables::IWBEMCLASSOBJECT,
     }
+}
 
-    /// `iid` への答え。
-    ///
-    /// # 契約
-    /// - 拒む: WMI の四つと IUnknown の他の IID、代理 (接続と列挙) の IUnknown は `Unmeasured`
-    /// - 後: 自分の IID と、代理でない物の IUnknown は `Itself`。WMI の他の三つは `Refused` @test(sake::guests wmi::the_default_host_matches_windows) @kani(ole32_wmi_faces)
-    ///
-    /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-    fn face(self, iid: [u8; 16]) -> Face {
-        if iid == self.iid() {
-            return Face::Itself;
-        }
-        match (self, iid) {
-            (Thing::Locator | Thing::Row(_), IID_IUNKNOWN) => Face::Itself,
-            (_, IID_LOCATOR | IID_SERVICES | IID_ROWS | IID_ROW) => Face::Refused,
-            _ => Face::Unmeasured,
-        }
+/// `iid` への答え。
+///
+/// # 契約
+/// - 拒む: WMI の四つと IUnknown の他の IID、代理 (接続と列挙) の IUnknown は `Unmeasured`
+/// - 後: 自分の IID と、代理でない物の IUnknown は `Itself`。WMI の他の三つは `Refused` @test(sake::guests wmi::the_default_host_matches_windows) @kani(ole32_wmi_faces)
+///
+/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
+fn face(thing: Thing, iid: [u8; 16]) -> Face {
+    if iid == own(thing) {
+        return Face::Itself;
+    }
+    match (thing, iid) {
+        (Thing::Locator | Thing::Row(_), IID_IUNKNOWN) => Face::Itself,
+        (_, IID_LOCATOR | IID_SERVICES | IID_ROWS | IID_ROW) => Face::Refused,
+        _ => Face::Unmeasured,
     }
 }
 
@@ -173,7 +125,7 @@ fn thing(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<Thing
 /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Thing) -> Result<u32, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Ole32>, thing: Thing) -> Result<u32, End> {
-    let addr = ctx.com_object(thing.interface())?;
+    let addr = ctx.com_object(interface(thing))?;
     ctx.dll_mut().wmi.things.counted_insert(addr, thing);
     Ok(addr)
 }
@@ -188,8 +140,8 @@ fn make(ctx: &mut Ctx<'_, '_, Ole32>, thing: Thing) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    match Thing::Locator.face(iid) {
+pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    match face(Thing::Locator, iid) {
         Face::Itself => make(ctx, Thing::Locator).map(Some),
         Face::Refused => Ok(None),
         Face::Unmeasured => Err(unsupported(api, Ole32Case::WmiInterface)),
@@ -227,7 +179,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
     const API: &str = "IWbemLocator::QueryInterface";
     let thing = thing(ctx, API, this.0)?;
     let wanted = super::activate::read_guid(ctx, API, iid.get())?;
-    let (found, answer) = match thing.face(wanted) {
+    let (found, answer) = match face(thing, wanted) {
         Face::Itself => {
             ctx.dll_mut().wmi.things.counted_add(this.0)?;
             (this.0, S_OK)
@@ -318,7 +270,7 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, thing: Thing, out: 
 /// - 後: `proxy` が WMI の接続なら真 @test(sake::guests wmi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-pub(super) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
+pub(crate) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
     ctx.dll().wmi.things.counted_value(proxy) == Some(Thing::Services)
 }
 
@@ -340,7 +292,7 @@ fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, conte
     if !matches!(flags.0, 0 | FORWARD) || context.get() != 0 {
         return Err(unsupported(API, Ole32Case::WmiEnumerationForm));
     }
-    let class = Class::named(&name(ctx, API, class.get())?).ok_or(unsupported(API, Ole32Case::WmiClass))?;
+    let class = named(&name(ctx, API, class.get())?).ok_or(unsupported(API, Ole32Case::WmiClass))?;
     hand_out(ctx, API, Thing::Rows { class, passed: false }, out)
 }
 
@@ -411,7 +363,7 @@ fn get(ctx: &mut Ctx<'_, '_, Ole32>, (this, property, flags, value, kind, flavor
     if flags.0 != 0 || value.get() == 0 || kind.get() != 0 || flavor.get() != 0 {
         return Err(unsupported(API, Ole32Case::WmiGetForm));
     }
-    let text = class.property(&name(ctx, API, property.get())?).ok_or(unsupported(API, Ole32Case::WmiProperty))?;
+    let text = value_of(class, &name(ctx, API, property.get())?).ok_or(unsupported(API, Ole32Case::WmiProperty))?;
     let string = string(ctx, API, text)?;
     let mut variant = [0; 16];
     let [kind0, kind1, _, _, _, _, _, _, text0, text1, text2, text3, ..] = &mut variant;

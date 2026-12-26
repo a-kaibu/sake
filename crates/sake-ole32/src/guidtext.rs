@@ -10,17 +10,17 @@
 //! - IsEqualGUID は 16 バイトの全てが同じなら TRUE。
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::DataLength;
-use crate::win::cases::Ole32Case;
-use crate::win::ctx::Ctx;
-use crate::win::ole32::Ole32;
-use crate::win::ole32::clsid::write;
-use crate::win::ole32::com::{S_OK, com_out};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::DataLength;
+use sake::win::cases::Ole32Case;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::Ole32;
+use crate::clsid::write;
+use sake::win::ole32::com::{S_OK, com_out};
 use sake_ole32_core::guid::{BRACED_LEN, Clsid, OPEN, TEXT_BYTES, TEXT_COUNT, TEXT_UNITS, braced, equality, holds_text, text_bytes};
 
 /// GUID と文字列の関数。
