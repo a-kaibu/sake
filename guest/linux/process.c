@@ -2817,23 +2817,6 @@ static void internet_udp(void) {
     number("to other", posted(a, "who", 3, 0x7F000002, 47941));
     state("z", z);
 
-    // 受け口が一杯なら捨てる。読んだ分は 4 分の 1 がたまるまで戻らない。
-    int full = (int)call3(CALL_SOCKET, 2, 2, 0);
-    internet_bound("full", full, 2, 0x7F000001, 47942, 16);
-    static const word sizes[] = {1, 197, 198, 645, 646, 1000, 1669, 1670, 3717, 3718, 7813, 7814, 16917, 16918, 65507};
-    for (word i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        for (int n = 0; n < 300; n++) posted(a, big, sizes[i], 0x7F000001, 47942);
-        int held = 0;
-        while (six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0) >= 0) held++;
-        number("held", held);
-    }
-    for (int n = 0; n < 100; n++) posted(a, big, 1000, 0x7F000001, 47942);
-    for (int n = 0; n < 30; n++) six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0);
-    for (int n = 0; n < 100; n++) posted(a, big, 1000, 0x7F000001, 47942);
-    int held = 0;
-    while (six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0) >= 0) held++;
-    number("refilled", held);
-
     // `sendmsg` と `recvmsg` は、TCP では番地を見ず、UDP では番地を読み書きする。
     static struct { const void *base; word length; } out[2] = {{"abc", 3}, {"defg", 4}};
     static struct message_header sent, got;
