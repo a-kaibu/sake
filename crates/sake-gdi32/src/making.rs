@@ -221,7 +221,7 @@ fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Resul
 fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, End> {
     let Some(surface) = gdi.dc_ref(dc).map(|dc| dc.surface) else { return Ok(None) };
     let bitmap = match surface {
-        Surface::Screen | Surface::Window(_) => return Ok(Some(Format::Screen)),
+        Surface::Screen | Surface::Window(_) | Surface::Frame(_) => return Ok(Some(Format::Screen)),
         Surface::Bitmap(bitmap) => bitmap,
     };
     match gdi.bitmap(bitmap) {

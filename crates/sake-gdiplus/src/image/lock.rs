@@ -20,7 +20,6 @@ use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Loan, Plane};
 use crate::image::turn::{self, Side};
-use crate::needs;
 use crate::objects;
 use crate::status::{Answer, Status};
 
@@ -236,7 +235,7 @@ fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (GpImage, Va)) ->
     let apart = lent.kept & (MADE | MINE) != 0;
     let answer = if apart && lent.kept & WRITE != 0 { write_back(ctx, API, key, (loan, lent))? } else { Status::Ok.reply() };
     if made {
-        needs::heap_free(ctx, lent.scan0)?;
+        ctx.heap_return(lent.scan0, "GdipAlloc のブロック")?;
         ctx.dll_mut().pixels.remove(&lent.scan0);
     }
     Ok(answer)

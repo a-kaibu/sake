@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`affinity`] | 動ける CPU の集まり |
+//! | [`clone`] | `clone`・`clone3` の旗と引数 |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
 //! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
@@ -15,6 +16,7 @@
 //! | [`system`] | 負荷の平均と `sysinfo` の並び |
 //! | [`stat`] | `/proc/<番号>/stat` の一行 |
 //! | [`time`] | 時刻と待ち時間の判断と換算 |
+//! | [`waiting`] | `waitid` の引数と `siginfo` の欄 |
 //! | [`volume`] | `statfs` の並びと、`/proc/mounts` の内容 |
 
 // Flux の標準ライブラリの篩型。全ての製品の crate が読む。
@@ -22,13 +24,16 @@
 extern crate flux_core;
 
 pub mod affinity;
+pub mod clone;
 pub mod cmdline;
 pub mod dirent;
 #[cfg(test)]
 mod little;
 pub mod errno;
+pub mod futex;
 pub mod groups;
 pub mod inode;
+pub mod jobcontrol;
 pub mod priority;
 pub mod schedule;
 pub mod signal;
@@ -37,3 +42,4 @@ pub mod stat;
 pub mod system;
 pub mod time;
 pub mod volume;
+pub mod waiting;

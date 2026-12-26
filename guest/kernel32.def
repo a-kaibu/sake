@@ -32,6 +32,8 @@ ConvertFiberToThread@0
 ConvertThreadToFiber@4
 ConvertThreadToFiberEx@8
 CopyFileA@12
+CreateHardLinkA@12
+CreateHardLinkW@12
 CopyFileExA@24
 CopyFileExW@24
 CopyFileW@12
@@ -413,6 +415,7 @@ SetConsoleOutputCP@4
 SetConsoleTextAttribute@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
+SetDefaultDllDirectories@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
 SetEnvironmentVariableW@8

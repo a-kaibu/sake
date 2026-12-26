@@ -7,6 +7,7 @@ extern crate flux_core;
 
 pub mod blend;
 pub mod cap;
+pub mod clip;
 pub mod loaded;
 pub mod codecs;
 pub mod decoration;
@@ -22,6 +23,7 @@ pub mod ramp;
 pub mod path;
 pub mod path_gradient;
 pub mod ranges;
+pub mod states;
 pub mod status;
 pub mod stroke;
 pub mod text;

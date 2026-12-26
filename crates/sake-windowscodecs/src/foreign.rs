@@ -8,9 +8,11 @@
 
 pub mod convert;
 pub mod create;
+pub mod direct;
 pub mod lazy;
 pub mod sample;
 pub mod scale;
+pub mod view;
 
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
@@ -20,7 +22,6 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::{format_of, guid_of};
 use super::source::Buffer;
-use super::needs;
 use super::objects::{Halt, Object, given, object, object_mut, write};
 use sake_windowscodecs_core::rect::{self, clipped};
 use sake_windowscodecs_core::refusal::Refusal;
@@ -35,6 +36,8 @@ use sake::win::ole32::com::{S_OK, guid};
 use sake::win::series::{self, Method};
 use sake::win::state;
 
+/// E_NOINTERFACE。
+const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IWICBitmapSource の仮想関数の表の番号。
 const QUERY_INTERFACE: u32 = 0;
 /// IUnknown の Release。
@@ -89,6 +92,12 @@ pub struct Start {
     /// 向き。
     #[save(3)]
     turn: Turn,
+    /// 向きの指定の語。
+    #[save(4, absent = 0)]
+    options: u32,
+    /// 源の向きを変えた写しのインターフェイス。無ければ 0。
+    #[save(5, absent = 0)]
+    transform: u32,
 }
 
 /// 写しの途中の向きの変換。
@@ -180,6 +189,12 @@ pub enum Step {
     /// ゲストの作った源の上の大きさの変換。
     #[save(12)]
     Scale(#[save(1)] scale::Step),
+    /// 源を毎回読むビットマップの据え付けが、源の写しを聞いた。
+    #[save(13)]
+    View(#[save(1)] view::Locking),
+    /// 向きを変えた写しを持つ源の上の向きの変換。
+    #[save(14)]
+    Direct(#[save(1)] direct::Step),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -224,16 +239,22 @@ fn passed(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Ve
     Ok(Reply::Call(Callback { target, args, then: Then::Result }))
 }
 
-/// 源のインターフェイス `iid` を尋ねる。
+/// 源のインターフェイス `iid` を尋ねる。源が WIC の物なら、尋ねた後の続きをそのまま行う。
+///
+/// 切り抜き・向き・大きさ・形式の変換器・ビットマップの上に重ねた物の測定 (guest/wicstack.golden) では、内側の物に尋ねた答えは
+/// ゲストの源に届かない。
 ///
 /// # 契約
-/// - 拒む: [`asked`] の拒むもの
-/// - 後: QueryInterface の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 拒む: [`asked`] と [`returned`] の拒むもの
+/// - 後: ゲストの作った源なら QueryInterface の呼び出し。WIC の物なら、尋ねずに次の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも
 fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, iid: [u8; 16], step: Step) -> Result<Reply, Halt> {
+    if ctx.dll().objects.kind_ref(source).is_some() {
+        return returned(ctx, step, E_NOINTERFACE, &[]);
+    }
     asked(ctx, source, QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], step)
 }
 
@@ -312,7 +333,7 @@ pub(super) fn clip(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, u32) -> Result<Reply, Halt>)]
 pub(super) fn turn(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32, options: u32) -> Result<Reply, Halt> {
-    let start = Start { this, source, turn: Turn::of_options(options) };
+    let start = Start { this, source, turn: Turn::of_options(options), options, transform: 0 };
     queried(ctx, source, IID_PLANAR, Step::Planar(start))
 }
 
@@ -347,12 +368,15 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             queried(ctx, start.source, IID_TRANSFORM, Step::Transform(start))
         }
         Step::Transform(start) => {
-            alone(API, result)?;
-            asked(ctx, start.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(start))
+            if failed(result) {
+                return formatted(ctx, start);
+            }
+            let out = contents.get(1).and_then(|bytes| bytes.first_chunk()).ok_or(state("QueryInterface に渡した場所"))?;
+            direct::found(ctx, start, u32::from_le_bytes(*out))
         }
         Step::Format(start) => {
             if failed(result) {
-                return Ok(Reply::Return(result));
+                return direct::settled(ctx, start, false, result);
             }
             let format = format_in(API, contents)?;
             if start.turn.swaps() && format.bits() >= 8 {
@@ -360,21 +384,18 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             }
             sized(ctx, start.source, Step::Sized(start, format))
         }
+        Step::Direct(step) => direct::returned(ctx, step, result, contents),
         Step::Bitmap(start, format) => {
             alone(API, result)?;
             sized(ctx, start.source, Step::Sized(start, format))
         }
         Step::Sized(start, format) => {
             if failed(result) {
-                return Ok(Reply::Return(result));
+                return direct::settled(ctx, start, false, result);
             }
             let size = start.turn.size(size_in(contents)?);
-            let held = object_mut(ctx, API, start.this)?;
-            if !matches!(held, Object::Turner(Turning::New | Turning::Refused(_))) {
-                return Err(Refusal::WrongState.into());
-            }
-            *held = Object::GuestTurner(Turner { source: start.source, turn: start.turn, format, size });
-            Ok(series::methods(ctx, vec![Method::add_ref(start.source)], result)?)
+            became(ctx, start.this, Object::GuestTurner(Turner { source: start.source, turn: start.turn, format, size }))?;
+            direct::settled(ctx, start, true, result)
         }
         Step::Sizing(sizing) => {
             if failed(result) {
@@ -387,7 +408,54 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Create(step) => create::returned(ctx, step, result, contents),
         Step::Sample(step) => sample::returned(ctx, step, result, contents),
         Step::Scale(step) => scale::returned(ctx, step, result, contents),
+        Step::View(locking) => view::returned(ctx, locking, result),
     }
+}
+
+/// まだ初期化していない向きの変換 `this` を `turned` にする。
+///
+/// # 契約
+/// - 拒む: 向きの変換でないか初期化した後なら WINCODEC_ERR_WRONGSTATE
+/// - 後: 物は `turned` @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicturned::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+fn became(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, turned: Object) -> Result<(), Halt> {
+    let held = object_mut(ctx, "IWICBitmapSource", this)?;
+    if !matches!(held, Object::Turner(Turning::New | Turning::Refused(_))) {
+        return Err(Refusal::WrongState.into());
+    }
+    *held = turned;
+    Ok(())
+}
+
+/// 画素を読む道の初期化: 源の形式を聞く。
+///
+/// # 契約
+/// - 拒む: [`asked`] の拒むもの
+/// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicturned::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも
+fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Result<Reply, Halt> {
+    asked(ctx, start.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(start))
+}
+
+/// 向きの変換の GetResolution: 出力先を確かめ、縦横を入れ替えるなら出力先も入れ替えて源に尋ねる。
+///
+/// # 契約
+/// - 拒む: 出力先の NULL は E_INVALIDARG
+/// - 後: 源の GetResolution の呼び出し @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicturned::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも
+fn resolved(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, swaps: bool, (across, down): (Va, Va)) -> Result<Reply, Halt> {
+    given(across)?;
+    given(down)?;
+    let (across, down) = if swaps { (down, across) } else { (across, down) };
+    passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])
 }
 
 /// 源がほかのインターフェイスに答えないこと。
@@ -450,6 +518,16 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
         Object::GuestBitmap(_) => return lazy::answered(ctx, this, call).map(Some),
+        Object::GuestDirect(direct) => {
+            let direct = *direct;
+            return direct::answered(ctx, direct, call).map(Some);
+        }
+        Object::Bitmap(bitmap) => {
+            return match (bitmap.guest(), call) {
+                (Some(source), Call::Pixels(rect, stride, size, out)) => view::copy(ctx, source, [rect.get(), stride, size, out]).map(Some),
+                (Some(_), Call::Size(..) | Call::PixelFormat(_) | Call::Resolution(..) | Call::Palette(_)) | (None, _) => Ok(None),
+            };
+        }
         Object::GuestScaler(scaled) => {
             let (source, (size, format)) = (scaled.source, scale::shown(scaled));
             let reply = match call {
@@ -471,7 +549,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
             };
             return Ok(Some(reply));
         }
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
     };
     let swaps = turner.is_some_and(|turner| turner.turn.swaps());
     let reply = match call {
@@ -483,11 +561,10 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Call::Resolution(across, down) => {
             // 向きの変換は出力先を自分で確かめ、切り抜きはそのまま源に渡す。
             if turner.is_some() {
-                given(across)?;
-                given(down)?;
+                resolved(ctx, source, swaps, (across, down))?
+            } else {
+                passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])?
             }
-            let (across, down) = if swaps { (down, across) } else { (across, down) };
-            passed(ctx, source, GET_RESOLUTION, vec![Arg::Value(across.get()), Arg::Value(down.get())])?
         }
         Call::Palette(palette) => passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])?,
         Call::Pixels(asked_rect, stride, bytes, out) => {
@@ -548,9 +625,13 @@ fn copied_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, rect: [u32; 4]
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Sizing, Size) -> Result<Reply, Halt>)]
 fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, sizing: Sizing, under: Size) -> Result<Reply, Halt> {
     let Sizing { turner, words, out, stride } = sizing;
-    let plan = Plan::new(turner.turn, turner.format, words, under);
+    let mut plan = Plan::new(turner.turn, turner.format, words, under);
+    // 縦横を入れ替える向きは、WIC のビットマップなら源の矩形を一度に読む。
+    if plan.way != Way::InPlace && super::source::locks(ctx, turner.source) {
+        plan.way = Way::Whole;
+    }
     let (_, size) = plan.room()?;
-    let block = if plan.way == Way::InPlace { 0 } else { needs::block(ctx, size)?.ok_or(Refusal::OutOfMemory)? };
+    let block = if plan.way == Way::InPlace { 0 } else { ctx.heap_alloc_zeroed(size)?.ok_or(Refusal::OutOfMemory)? };
     next(ctx, Copying { source: turner.source, plan, out, stride, block, done: 0 })
 }
 
@@ -591,7 +672,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), Halt>)]
 fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
-    if block == 0 || needs::free_block(ctx, block) { Ok(()) } else { Err(state("向きの変換の置き場").into()) }
+    if block == 0 { Ok(()) } else { Ok(ctx.heap_return(block, "向きの変換の置き場")?) }
 }
 
 /// 源の行を読んで戻った後: 向きを変えて呼んだ側の置き場へ写し、次を読む。
@@ -682,19 +763,22 @@ fn put(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, at: u32, (x, width)
     write(ctx, Va::new(at), &target)
 }
 
-/// ゲストの作った源の上の物なら、その源。
+/// ゲストの作った源の上の物なら、消すときに参照を返すポインタを返す順に。
 ///
 /// # 契約
-/// - 後: 持つ参照の数と源 @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: 持つ参照の数だけ並ぶ @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicturned::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 物はどれでも (写すだけ)
-pub(super) const fn held(object: &Object) -> Option<(u32, usize)> {
-    match object {
+pub(super) fn held(object: &Object) -> Vec<u32> {
+    let one = match object {
+        Object::GuestDirect(direct) => return direct.held().to_vec(),
         Object::GuestClipper(clipper) => Some((clipper.source, 1)),
         Object::GuestTurner(turner) => Some((turner.source, 1)),
         Object::GuestScaler(scaled) => Some((scaled.source, 1)),
+        Object::Bitmap(bitmap) => bitmap.guest().map(|source| (source, 1)),
         Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
-    }
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
+    };
+    one.map_or_else(Vec::new, |(source, count)| vec![source; count])
 }

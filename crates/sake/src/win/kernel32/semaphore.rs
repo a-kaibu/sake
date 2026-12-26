@@ -137,7 +137,7 @@ fn open_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (A
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
-/// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
+/// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は (ハンドルを調べる前に) ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を増やした後で前の数を書く途中で止まる
 /// - 順序: 数を増やしてから前の数を書く
@@ -145,15 +145,16 @@ fn open_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (A
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va)) -> Result<Reply, End>)]
 fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (Handle, Number, Va)) -> Result<Reply, End> {
+    // 数の誤りはハンドルを調べる前に答える (閉じたハンドルでも ERROR_INVALID_PARAMETER。guest/kernelrandom.golden)。
+    if count.0.cast_signed() <= 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
     pseudo("ReleaseSemaphore", handle.0)?;
     let Some(Object::Semaphore(semaphore)) = ctx.core().handles.get(handle) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     if let Err(error) = semaphore.rights.changes() {
         return ctx.fail(error, FALSE);
-    }
-    if count.0.cast_signed() <= 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let before = match raise(ctx, semaphore.object, count.0)? {
         Ok(before) => before,

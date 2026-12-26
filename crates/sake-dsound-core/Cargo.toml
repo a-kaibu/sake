@@ -9,11 +9,11 @@ description = "DirectSound の、位置・通知の距離・錠の範囲・音�
 
 [dependencies]
 flux-rs.workspace = true
+libm.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]
-libm.workspace = true
 proptest.workspace = true
 
 [lints]

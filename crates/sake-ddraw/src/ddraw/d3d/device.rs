@@ -14,6 +14,7 @@ use super::super::{Device7 as Device7State, Kind, Owner, Rasterizer, Surface};
 use sake_ddraw_core::devices::{Entry, Named, Refusal, rasterizer_of};
 use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, measured7};
 use sake::end::End;
+use sake_ddraw_core::devices::Edition;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake_raster::surface::plane::{Plane, Rect};
@@ -532,11 +533,17 @@ pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr
     };
     let flags = word(&first, 0);
     let status = word(&first, 1);
-    if flags & !3 != 0 {
+    // 版 2 はどの旗も受けて、ビット 2 と 4 のどちらでも範囲を覚える (実機: d3d6count.golden)。
+    let (refused, ranged) = match device7(ctx.dll(), API, this.0)?.early.as_ref().map(|early| early.edition) {
+        None => (!3, 2),
+        Some(Edition::Third) => (4, 2),
+        Some(Edition::First { .. } | Edition::Second) => (0, 6),
+    };
+    if flags & refused != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let mut extents = [0u32; 4];
-    if flags & 2 != 0 {
+    if flags & ranged != 0 {
         let rest = read_in(ctx, API, ptr.get().saturating_add(8), 16)?;
         for (index, slot) in extents.iter_mut().enumerate() {
             *slot = word(&rest, index);
@@ -546,7 +553,7 @@ pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr
     if flags & 1 != 0 {
         dev.clip_status.0 = status;
     }
-    if flags & 2 != 0 {
+    if flags & ranged != 0 {
         dev.clip_status.1 = extents;
     }
     Ok(Reply::Return(DD_OK))

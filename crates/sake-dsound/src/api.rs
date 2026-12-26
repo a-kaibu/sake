@@ -16,7 +16,7 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use super::Dsound;
 use super::endpoint::{self, ENUM_DEVICES, EnumDevice};
-use sake::guest::{PageLen, Va};
+use sake::guest::{PageLen, Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::callback::Arg;
 use sake::win::error::WinError;
@@ -39,6 +39,8 @@ pub(super) const DSERR_ALLOCATED: u32 = 0x8878_000A;
 /// E_NOTIMPL。
 const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
+/// 二次バッファのバイト数の範囲 (DSBSIZE_MIN から DSBSIZE_MAX、Windows 実機 guest/dsoundrandom.golden の create)。
+const BUFFER_BYTES: std::ops::RangeInclusive<u32> = 4..=0x0FFF_FFFF;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。
 pub(super) const DSERR_NODRIVER: u32 = 0x8878_0078;
@@ -137,7 +139,12 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
         if let Some((base, _)) = buffer.memory
             && !ctx.dll_mut().objects.values().any(|other| matches!(&other.kind, Kind::Buffer(b) if b.memory == buffer.memory))
         {
-            super::needs::release_sound(ctx, Va::new(base))?;
+            ctx.free_pages(Va::new(base))?;
+        }
+        if let Some(device) = buffer.primary
+            && let Some(Object { kind: Kind::Device(device), .. }) = ctx.dll_mut().objects.get_mut(&device)
+        {
+            device.primary_kept = Some(buffer);
         }
     }
     ctx.free_com_object(this)?;
@@ -321,7 +328,7 @@ fn new_device(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, stage: Stage) -> 
         Version::Seven => &super::vtables::IDIRECTSOUND,
         Version::Eight => &super::vtables::IDIRECTSOUND8,
     };
-    dnew_object(ctx, table, Kind::Device(Device { version, stage, coop_level: 0, coop_hwnd: 0 }))
+    dnew_object(ctx, table, Kind::Device(Device { version, stage, coop_level: 0, coop_hwnd: 0, primary_kept: None }))
 }
 
 /// 終端の 0 を足したバイト列。
@@ -451,6 +458,7 @@ const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, wave: Wave, p
         notify_object: None,
         notify_hold: false,
         notify_service: None,
+        held: Vec::new(),
     }
 }
 
@@ -506,12 +514,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let bytes = u32_at(&head, 8);
     let wfx = u32_at(&head, 16);
     let primary = flags & PRIMARYBUFFER != 0;
-    let invalid = if primary {
-        wfx != 0 || bytes != 0
-    } else {
-        wfx == 0 || bytes == 0
-    };
-    if invalid {
+    if !described(primary, bytes, wfx) {
         dwrite(ctx, API, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -539,6 +542,14 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         }
         given.kept()
     };
+    // 装置の一次バッファは一つで、生きている間はもう一度作っても同じオブジェクトの参照が増える。
+    if primary
+        && let Some(&made) = ctx.dll().objects.iter().find_map(|(addr, object)| matches!(&object.kind, Kind::Buffer(buffer) if buffer.primary == Some(this.0)).then_some(addr))
+    {
+        dretain(ctx, API, made)?;
+        dwrite(ctx, API, out.get(), &made.to_le_bytes())?;
+        return Ok(Reply::Return(DS_OK));
+    }
     // データの確保 — 一次バッファは持たない
     let capacity = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, wave.align).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
     let memory = if primary {
@@ -546,13 +557,34 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     } else {
         let reserved = PageLen::covering(capacity.get()).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
         let base = super::needs::allocate_sound(ctx, reserved)?;
+        // 8 ビットの PCM の無音は 0x80 (guest/dsoundrandom.golden の lock の holds)。
+        if wave.bits == 8 {
+            dwrite(ctx, API, base.get(), &vec![0x80; host_len(capacity.get())])?;
+        }
         Some((base.get(), capacity.get()))
     };
-    let buffer = new_buffer(version, flags, capacity, wave, primary.then_some(device), memory);
+    let mut buffer = new_buffer(version, flags, capacity, wave, primary.then_some(device), memory);
+    if primary
+        && let Some(Object { kind: Kind::Device(owner), .. }) = ctx.dll_mut().objects.get_mut(&this.0)
+        && let Some(kept) = owner.primary_kept.take()
+    {
+        buffer = Buffer { version, flags, notify_object: None, notify_hold: false, notify_service: None, ..*kept };
+    }
     new_sound(ctx, API, out.get(), buffer)?;
     Ok(Reply::Return(DS_OK))
 }
 
+
+/// DSBUFFERDESC のバイト数と形式の番地の組が、バッファを作れるものか: 一次はどちらも 0、二次は形式があり長さが範囲の中。
+fn described(primary: bool, bytes: u32, wfx: u32) -> bool {
+    if primary { wfx == 0 && bytes == 0 } else { wfx != 0 && BUFFER_BYTES.contains(&bytes) }
+}
+
+/// Initialize に渡す DSBUFFERDESC が、バッファを作れるものか。
+pub(super) fn describes_buffer(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, desc: u32) -> Result<bool, End> {
+    let head = dread(ctx, api, desc, 0x14)?;
+    Ok(described(u32_at(&head, 4) & PRIMARYBUFFER != 0, u32_at(&head, 8), u32_at(&head, 16)))
+}
 
 /// 一次バッファの作ったときの周波数 — 実機は 22050 Hz・2 チャンネル・8 ビット (guest/dsound8.golden の primary-format)。
 const PRIMARY_RATE: u32 = 22050;
@@ -579,7 +611,7 @@ const DSBCAPS_CTRL3D: u32 = 0x10;
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, Buffer) -> Result<(), End>)]
 fn new_sound(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, out: u32, buffer: Buffer) -> Result<(), End> {
     let table = if buffer8(buffer.version, buffer.primary.is_some()) { &super::vtables::IDIRECTSOUNDBUFFER8 } else { &super::vtables::IDIRECTSOUNDBUFFER };
-    let addr = dnew_object(ctx, table, Kind::Buffer(buffer))?;
+    let addr = dnew_object(ctx, table, Kind::Buffer(Box::new(buffer)))?;
     dwrite(ctx, api, out, &addr.to_le_bytes())
 }
 
@@ -587,7 +619,7 @@ fn new_sound(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, out: u32, buffer:
 ///
 /// # 契約
 /// - 拒む: 装置・バッファでない、読めない/書けない出力先なら `End`
-/// - 後: NULL のバッファは出力に触れずに E_INVALIDARG @test(sake::guests comdsound::the_default_host_matches_windows)。バッファは音量・パン・周波数を写し、中身を共有し、位置が 0 の同じ版の別のバッファに複写して DS_OK。最後のエラーは ERROR_SXS_KEY_NOT_FOUND @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)
+/// - 後: NULL のバッファは出力に触れずに E_INVALIDARG @test(sake::guests comdsound::the_default_host_matches_windows)。一次バッファは DSERR_INVALIDCALL @test(sake::guests dsoundrandom::the_default_host_matches_windows)。バッファは音量・パン・周波数を写し、中身を共有し、位置が 0 の同じ版の別のバッファに複写して DS_OK。最後のエラーは ERROR_SXS_KEY_NOT_FOUND @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作るか書く途中で止まる
 ///
@@ -603,6 +635,9 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
     }
     let target = resolve_buffer(ctx, API, buf.0)?;
     let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::DuplicateNonBuffer)) };
+    if buffer.primary.is_some() {
+        return Ok(Reply::Return(DSERR_INVALIDCALL));
+    }
     // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。
     let copied = Buffer {
         volume: buffer.volume,

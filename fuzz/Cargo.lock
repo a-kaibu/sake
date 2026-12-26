@@ -347,6 +347,8 @@ name = "sake-cabinet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-save",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -547,6 +549,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-usp10-core",
  "sake-uxtheme-core",
 ]
 
@@ -569,6 +572,7 @@ name = "sake-dsound-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-save",
 ]
@@ -902,6 +906,8 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-ordered",
+ "sake-save",
 ]
 
 [[package]]
@@ -1141,6 +1147,14 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-usp10-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-tablegen",
 ]
 
 [[package]]

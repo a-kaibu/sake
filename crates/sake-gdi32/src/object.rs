@@ -74,7 +74,7 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Re
 
 /// # 契約
 /// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
-/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
+/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -90,6 +90,10 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
     if object.0 == 0 && kind.is_none() {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
+    // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
+    if ctx.dll().gone(object) == Some(Family::Other) {
+        return Ok(Reply::Return(OBJ_PEN));
+    }
     match kind {
         None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
         Some(None) => Err(unsupported(API, Gdi32Case::ScreenAndWindowDc)),
@@ -99,7 +103,7 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
 
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドル、ビットマップの無い DC のビットマップなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。DeleteDC で消した DC は 0 @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -109,6 +113,9 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) 
     const API: &str = "GetCurrentObject";
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
+    }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
+        return Ok(Reply::Return(0));
     }
     let state = super::api::dc_ref_of(ctx.dll(), API, dc.0)?;
     let handle = match kind.0 {
@@ -144,7 +151,7 @@ const fn kind_of(object: &Object) -> Option<u32> {
         Object::Region(_) => Some(OBJ_REGION),
         Object::Dc(dc) => match dc.state.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
-            Surface::Screen | Surface::Window(_) => None,
+            Surface::Screen | Surface::Window(_) | Surface::Frame(_) => None,
         },
     }
 }
@@ -193,8 +200,8 @@ impl Form {
 /// 消したオブジェクトの GetObject (guest/gdigone.golden)。
 ///
 /// # 契約
-/// - 拒む: 消したビットマップ・パレット・ブラシ・領域・DeleteDC した DC でなく GDI が作ったことのある値か、出力先が NULL で大きさが 0 でなければ `End`
-/// - 後: 何も書かず、ビットマップとパレットは最後のエラーを変えずに 0、ブラシは ERROR_INVALID_PARAMETER で 0。出力先が NULL で大きさ 0 なら種類の大きさ (ビットマップ 24、ブラシ 12、パレット 2)。領域と DC はどちらも ERROR_INVALID_HANDLE で 0。GDI のオブジェクトでない値は最後のエラーを変えずに 0 @test(sake::guests gdigone::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows)
+/// - 拒む: DeleteDC していない消した DC か、出力先が NULL で大きさが 0 でなければ `End`
+/// - 後: 何も書かず、ビットマップとパレットは最後のエラーを変えずに 0、ブラシとペンは ERROR_INVALID_PARAMETER で 0。出力先が NULL で大きさ 0 なら種類の大きさ (ビットマップ 24、ブラシ 12、ペン 16、パレット 2。ExtCreatePen のペンは ERROR_INVALID_PARAMETER で 0)。領域と DC はどちらも ERROR_INVALID_HANDLE で 0。GDI のオブジェクトでない値は最後のエラーを変えずに 0 @test(sake::guests gdigone::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -214,27 +221,14 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
         Family::Brush => (LOGBRUSH_LEN, Some(WinError::INVALID_PARAMETER)),
         Family::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Family::Dc if ctx.dll().is_dead_dc(object) => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Family::Dc | Family::Other => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
+        Family::Other => (pen::LOGPEN_LEN, Some(WinError::INVALID_PARAMETER)),
+        Family::ExtPen => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+        Family::Dc => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
     };
     match error {
         _ if out == 0 => Ok(Reply::Return(length)),
         Some(error) => ctx.fail(error, 0),
         None => Ok(Reply::Return(0)),
-    }
-}
-
-/// 消したフォントの GetObject の答え。出力先が NULL なら `null_length` (LOGFONT の大きさ)。
-///
-/// # 契約
-/// - 拒む: DC に選んだままなら `DeletedFont`
-/// - 後: どの DC にも選んでいなければ、出力先が NULL なら LOGFONT の大きさ、他は 0 (何も書かない。Windows 実機 guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @kani(gdi_deleted_font_object)
-///
-/// 篩型で絞らない: 答えは定数 (証明 gdi_deleted_font_object が確かめる)
-pub const fn deleted_font(selected: bool, null_length: Option<u32>) -> Result<u32, Gdi32Case> {
-    match (selected, null_length) {
-        (true, _) => Err(Gdi32Case::DeletedFont),
-        (false, Some(length)) => Ok(length),
-        (false, None) => Ok(0),
     }
 }
 
@@ -265,8 +259,8 @@ fn get_object_w(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLeng
 /// GetObjectA・GetObjectW: オブジェクトの種類の構造体を書く。
 ///
 /// # 契約
-/// - 拒む: 選んだまま消したペンとフォント、GDI が作ったことのある値でオブジェクトでないもの ([`gone_object`] の答える消したものを除く)、種類ごとの測っていない大きさ (ブラシは 1 から 7、4・8 ビットの DIB の 84 以上、パレットは 124 より大きい、色空間は 0・124・A か W の大きさでない)、書けない出力先なら `End`
-/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは `deleted_font` @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
+/// - 拒む: GDI が作ったことのある値でオブジェクトでないもの ([`gone_object`] の答える消したものを除く)、種類ごとの測っていない大きさ (ブラシは 1 から 7、4・8 ビットの DIB の 84 以上、パレットは 124 より大きい、色空間は 0・124・A か W の大きさでない)、書けない出力先なら `End`
+/// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`、色空間は `color_space_object`。ビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。4・8 ビットでない DIB は 84 以上なら DIBSECTION を書いて 84。領域と DC は ERROR_INVALID_HANDLE で 0。どの DC にも選んでいない消したフォントは、何も書かず、出力先が NULL なら LOGFONT の大きさ、他は 0 (guest/dialog.golden の font.after と guest/objectw.golden の font.gone) @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -277,12 +271,10 @@ fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, o
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
     let words = match ctx.dll().get(object).map_or(Shape::NotObject, shape_of) {
         Shape::NotObject => return gone_object(ctx, form, object, size, out),
-        Shape::DeletedPen => return Err(unsupported(api, Gdi32Case::DeletedSelectedPen)),
+        // 選んだまま消したフォントは、まだ読める (guest/gdirandom.golden)。
+        Shape::DeletedFont(font) if ctx.dll().in_use(object) => return font::font_object(ctx, form, &font, size, out),
         // どの DC にも選んでいない消したフォント (Windows 実機 guest/dialog.golden の font.after: ダイアログが消した書体)。
-        Shape::DeletedFont => {
-            let null_length = (out == 0).then_some(form.logfont_len());
-            return deleted_font(ctx.dll().selected(object, |state| state.font.handle()), null_length).map(Reply::Return).map_err(|case| unsupported(api, case));
-        }
+        Shape::DeletedFont(_) => return Ok(Reply::Return(if out == 0 { form.logfont_len() } else { 0 })),
         Shape::Dc | Shape::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Shape::Pen(pen) => return pen::pen_object(ctx, api, pen, size, out),
         Shape::Font(font) => return font::font_object(ctx, form, &font, size, out),
@@ -370,10 +362,8 @@ enum Shape {
     NotObject,
     /// DC。
     Dc,
-    /// DC に選んだまま消したペン。
-    DeletedPen,
     /// 消したフォント。
-    DeletedFont,
+    DeletedFont(Box<font::Font>),
     /// ペン。
     Pen(pen::Pen),
     /// フォント。
@@ -426,10 +416,9 @@ fn shape_of(object: &Object) -> Shape {
     match object {
         Object::ColorSpace(_, Life::Deleted) => Shape::NotObject,
         Object::Dc(_) => Shape::Dc,
-        Object::Pen(_, Life::Deleted) => Shape::DeletedPen,
-        Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
+        Object::Pen(pen) => Shape::Pen(*pen),
         Object::Font(font, Life::Live) => Shape::Font(font.clone()),
-        Object::Font(_, Life::Deleted) => Shape::DeletedFont,
+        Object::Font(font, Life::Deleted) => Shape::DeletedFont(font.clone()),
         Object::Palette(entries, _) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
         Object::ColorSpace(space, Life::Live) => Shape::ColorSpace(*space),

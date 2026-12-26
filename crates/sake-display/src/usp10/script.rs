@@ -16,6 +16,7 @@ use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
 use super::Usp10;
+use super::memory::{read_word, write_words};
 use super::needs;
 
 include!(concat!(env!("OUT_DIR"), "/scripts_table.rs"));
@@ -28,10 +29,13 @@ pub static APIS: [Api; 4] = [
     api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
 
+/// SCRIPT_ANALYSIS の eScript のビット。
+pub(super) const SCRIPT_BITS: u16 = 0x3FF;
+
 /// S_OK。
-const S_OK: u32 = 0;
+pub(super) const S_OK: u32 = 0;
 /// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
+pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 /// SCRIPT_FONTPROPERTIES の大きさ (cBytes の値)。
 const FONT_PROPERTIES_SIZE: u32 = 16;
 /// SCRIPT_CACHE の区画の大きさ。
@@ -82,23 +86,6 @@ fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     Ok(base)
 }
 
-/// `words` を `out` へ書く。
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, &[u32]) -> Result<(), End>)]
-fn put(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
-    let bytes = sake::guest::le_bytes(words);
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(api, Usp10Case::UnwritableOut))
-}
-
-/// `addr` の一語。
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32) -> Result<u32, End>)]
-fn word(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, addr: u32) -> Result<u32, End> {
-    let mut bytes = [0u8; 4];
-    match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
-        Ok(()) => Ok(u32::from_le_bytes(bytes)),
-        Err(_) => Err(unsupported(api, Usp10Case::UnreadableArgs)),
-    }
-}
-
 /// ScriptGetProperties: 文字の種類ごとの SCRIPT_PROPERTIES へのポインタの並びと、その数。
 ///
 /// # 契約
@@ -116,10 +103,10 @@ fn script_get_properties(ctx: &mut Ctx<'_, '_, Usp10>, (out, count): (Va, Va)) -
     }
     if out.get() != 0 {
         let base = tables(ctx)?;
-        put(ctx, API, out.get(), &[base])?;
+        write_words(ctx, API, out.get(), &[base])?;
     }
     if count.get() != 0 {
-        put(ctx, API, count.get(), &[SCRIPT_COUNT])?;
+        write_words(ctx, API, count.get(), &[SCRIPT_COUNT])?;
     }
     Ok(Reply::Return(S_OK))
 }
@@ -160,7 +147,7 @@ fn script_record_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (locale, out):
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let words = digit_substitution(locale.0, ctx.core().code_page).ok_or(unsupported(API, Usp10Case::OtherLocale))?;
-    put(ctx, API, out.get(), &words)?;
+    write_words(ctx, API, out.get(), &words)?;
     ctx.fail(WinError::SUCCESS, S_OK)
 }
 
@@ -196,8 +183,8 @@ fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Va)) -> Result<Reply, End>)]
 fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (Hdc, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptGetFontProperties";
-    let known = word(ctx, API, cache.get())?;
-    let size = word(ctx, API, out.get())?;
+    let known = read_word(ctx, API, cache.get())?;
+    let size = read_word(ctx, API, out.get())?;
     let font = if known != 0 {
         *ctx.dll().caches.get(&known).ok_or(unsupported(API, Usp10Case::UnknownCache))?
     } else {
@@ -206,7 +193,7 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (H
         }
         let font = needs::measured_font(ctx, dc.0).ok_or(unsupported(API, Usp10Case::UnmeasuredFont))?;
         let cell = free_cell(ctx, API)?;
-        put(ctx, API, cache.get(), &[cell])?;
+        write_words(ctx, API, cache.get(), &[cell])?;
         ctx.dll_mut().caches.insert(cell, font);
         font
     };
@@ -214,7 +201,7 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (H
         return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
     }
     let words = out.checked_add(4).ok_or(unsupported(API, Usp10Case::UnwritableOut))?;
-    put(ctx, API, words.get(), &font.properties)?;
+    write_words(ctx, API, words.get(), &font.properties)?;
     ctx.fail(WinError::SUCCESS, S_OK)
 }
 
@@ -230,12 +217,12 @@ fn script_get_font_properties(ctx: &mut Ctx<'_, '_, Usp10>, (dc, cache, out): (H
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va,)) -> Result<Reply, End>)]
 fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ScriptFreeCache";
-    let known = word(ctx, API, cache.get())?;
+    let known = read_word(ctx, API, cache.get())?;
     if known != 0 {
         if ctx.dll_mut().caches.remove(&known).is_none() {
             return Err(unsupported(API, Usp10Case::UnknownCache));
         }
-        put(ctx, API, cache.get(), &[0])?;
+        write_words(ctx, API, cache.get(), &[0])?;
     }
     ctx.fail(WinError::SUCCESS, S_OK)
 }

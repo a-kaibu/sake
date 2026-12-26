@@ -25,15 +25,15 @@ fn user_tab_select() {
     assert!(if index < count { answer == selected && after == index } else { answer == u32::MAX && after == selected });
 }
 
-/// 中身の長方形は、左右と下で 4、上でフォントの高さ + 9 だけ内側。任意の長方形と高さ。
+/// 中身の長方形は、左右と下で 4、上でフォントの高さ + 行の他の高さだけ内側。任意の長方形と高さ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_tab_inner_rect() {
     let rect: [i32; 4] = kani::any();
-    let height: i32 = kani::any();
-    let [left, top, right, bottom] = inner(rect, height);
+    let (height, row): (i32, i32) = (kani::any(), kani::any());
+    let [left, top, right, bottom] = inner(rect, height, row);
     assert!(left.wrapping_sub(rect[0]) == 4 && rect[2].wrapping_sub(right) == 4 && rect[3].wrapping_sub(bottom) == 4);
-    assert!(top.wrapping_sub(rect[1]) == height.wrapping_add(9));
+    assert!(top.wrapping_sub(rect[1]) == height.wrapping_add(row));
 }
 
 /// 書く文字は渡した場所を超えず、いつも 0 で終わり、前は元の文字の初めのまま。長さ 3 までの文字と任意の場所。

@@ -13,7 +13,7 @@ use sake::win::{Reply, state};
 
 use sake_d3d12_core::compiler::failure;
 use super::task::{Target, Task, call};
-use super::{D3dcompiler, blob, needs};
+use super::{D3dcompiler, blob};
 
 /// 実装している関数。
 pub static APIS: [Api; 2] = [
@@ -132,23 +132,23 @@ impl Reading {
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, &[Vec<u8>]) -> Result<Step, End>)]
     pub(super) fn returned(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32, contents: &[Vec<u8>]) -> Result<Step, End> {
         match self {
-            Self::Open if result == INVALID_HANDLE => Ok(Step::Done(Err(needs::last_error(ctx)?))),
+            Self::Open if result == INVALID_HANDLE => Ok(Step::Done(Err(ctx.last_error()?))),
             Self::Open => Ok(Step::Call(Target::Kernel("GetFileSize"), vec![Arg::Value(result), Arg::Value(0)], Self::Size { file: result })),
             Self::Size { file } if result == 0 => Ok(Self::close(file, Ok(Vec::new()))),
             Self::Size { file } => {
-                let Some(at) = needs::heap_alloc(ctx, result)? else { return Ok(Self::close(file, Err(OUT_OF_MEMORY))) };
+                let Some(at) = ctx.heap_alloc(result)? else { return Ok(Self::close(file, Err(OUT_OF_MEMORY))) };
                 let args = vec![Arg::Value(file), Arg::Value(at), Arg::Value(result), Arg::Block(vec![0; 4]), Arg::Value(0)];
                 Ok(Step::Call(Target::Kernel("ReadFile"), args, Self::Read { file, at }))
             }
             Self::Read { file, at } => {
                 let outcome = if result == 0 {
-                    Err(needs::last_error(ctx)?)
+                    Err(ctx.last_error()?)
                 } else {
                     let count = contents.last().and_then(|bytes| bytes.first_chunk::<4>()).ok_or(state("読んだ数"))?;
                     let count = host_len(u32::from_le_bytes(*count));
                     Ok(abi::read_vec(ctx.process(), ctx.env(), Va::new(at), count).or_none()?.ok_or(state("読んだ中身"))?)
                 };
-                needs::heap_free(ctx, at)?;
+                ctx.heap_return(at, "ID3DBlob の中身のブロック")?;
                 Ok(Self::close(file, outcome))
             }
             Self::Close(outcome) => Ok(Step::Done(outcome)),
@@ -275,7 +275,7 @@ impl Saving {
     pub(super) fn returned(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32) -> Result<Reply, End> {
         let Self { blob, file, writing } = self;
         let (file, target, args, writing) = match writing {
-            Writing::Open if result == INVALID_HANDLE => return Ok(Reply::Return(failure(needs::last_error(ctx)?))),
+            Writing::Open if result == INVALID_HANDLE => return Ok(Reply::Return(failure(ctx.last_error()?))),
             Writing::Open => match ctx.method_at(blob, GET_BUFFER_SIZE)? {
                 Ok(target) => (result, Target::At(target), vec![Arg::Value(blob)], Writing::Size),
                 Err(reply) => return Ok(reply),
@@ -289,7 +289,7 @@ impl Saving {
                 (file, Target::Kernel("WriteFile"), args, Writing::Write)
             }
             Writing::Write => {
-                let answer = if result == 0 { failure(needs::last_error(ctx)?) } else { S_OK };
+                let answer = if result == 0 { failure(ctx.last_error()?) } else { S_OK };
                 (file, Target::Kernel("CloseHandle"), vec![Arg::Value(file)], Writing::Close { answer })
             }
             Writing::Close { answer } => return Ok(Reply::Return(answer)),

@@ -3,7 +3,7 @@
 /* ---- 確保 ---------------------------------------------------------------------------------- */
 
 
-/* 一つの塊の前に置く印。size は印を含む塊の大きさ (8 の倍数)。空いた塊は、次の空いた塊を
+/* 一つの塊の前に置く印。size は印を含む塊の大きさ (印の大きさの倍数)。空いた塊は、次の空いた塊を
  * 中身の先頭に置く (アドレスの順)。 */
 typedef struct Block {
     size_t size;
@@ -24,7 +24,8 @@ CRITICAL_SECTION heap_lock;
 static Free *free_list;
 
 static size_t round_up(size_t n) {
-    return (n + 7u) & ~7u;
+    /* 確保する番地は印の大きさに揃う (Windows と同じく 32 ビットは 8、64 ビットは 16)。 */
+    return (n + HEADER - 1u) & ~(HEADER - 1u);
 }
 
 /* 空いた塊を、アドレスの順に入れ、隣の空いた塊とつなぐ。 */
@@ -92,7 +93,7 @@ void *allocate(size_t n) {
     }
     total = round_up(n + HEADER);
     if (total < (size_t)sizeof(Free)) {
-        total = (size_t)sizeof(Free);
+        total = round_up((size_t)sizeof(Free));
     }
     EnterCriticalSection(&heap_lock);
     block = take(total);

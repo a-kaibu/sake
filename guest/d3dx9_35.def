@@ -7,3 +7,14 @@ D3DXGetShaderOutputSemantics@12
 D3DXGetShaderSamplers@12
 D3DXGetShaderSize@4
 D3DXGetShaderVersion@4
+D3DXCreateMatrixStack@8
+D3DXMatrixMultiply@12
+D3DXMatrixRotationAxis@12
+D3DXMatrixRotationYawPitchRoll@16
+D3DXMatrixScaling@16
+D3DXMatrixTranslation@16
+D3DXCheckVersion@8
+D3DXGetPixelShaderProfile@4
+D3DXGetVertexShaderProfile@4
+D3DXCheckTextureRequirements@28
+D3DXCreateTexture@32

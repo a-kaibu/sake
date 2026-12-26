@@ -30,6 +30,10 @@
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
 
+本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
+ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
+ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
+
 実装した API の一覧は、この表そのものだけである。別の台帳は持たない。
 
 ## 計算と副作用
@@ -93,6 +97,17 @@ finish(ctx, API, this.0, checked, (data, out))
 
 最初の切り出しの例: Direct3D 9 は [PR 649](https://github.com/a-kaibu/sake/pull/649)、Direct3D 11 は [PR 693](https://github.com/a-kaibu/sake/pull/693)。
 参照の数と後始末は [PR 667](https://github.com/a-kaibu/sake/pull/667)。
+
+## マージ
+
+PR の CI は、push した時点の main と合わせた所を確かめる。その後で main に入った変更とは合わせていないので、それぞれ緑の PR が重なって main を
+壊すことがある (#778 と #937 はコンパイル、#884 と #894 は lint)。マージの直前に最新の main を手元で合わせ、次の二つを通す。
+
+```sh
+git fetch origin main && git merge --no-edit origin/main
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked -p sake-lint
+```
 
 ## 規則 (sake-lint)
 

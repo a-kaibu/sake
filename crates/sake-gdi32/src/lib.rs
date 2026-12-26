@@ -252,6 +252,9 @@ pub enum Surface {
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
     #[save(2)]
     Window(#[save(1)] Hwnd),
+    /// 枠を含むウィンドウの全体 (GetWindowDC の DC)。
+    #[save(4)]
+    Frame(#[save(1)] Hwnd),
     /// 画面 (GetDC(NULL) の DC)。
     #[save(3)]
     Screen,
@@ -416,7 +419,7 @@ impl DcState {
     pub const fn bitmap(&self) -> Option<Hgdi> {
         match self.surface {
             Surface::Bitmap(bitmap) => Some(bitmap),
-            Surface::Window(_) | Surface::Screen => None,
+            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => None,
         }
     }
 
@@ -469,9 +472,10 @@ pub enum Object {
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
     #[save(4)]
     Palette(#[save(1)] Vec<u32>, #[save(2, absent = PaletteOrigin::Listed)] PaletteOrigin),
-    /// ペンと、DC に選んだまま消したか。
+    /// ペン。
     #[save(5)]
-    Pen(#[save(1)] Pen, #[save(2)] Life),
+    #[save(retired(2))]
+    Pen(#[save(1)] Pen),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     #[save(6)]
     Font(#[save(1)] Box<Font>, #[save(2)] Life),
@@ -496,6 +500,9 @@ pub struct Gdi {
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     #[save(4)]
     dead_dcs: BTreeSet<Hgdi>,
+    /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
+    #[save(20, absent = BTreeSet::new())]
+    doomed: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
     #[save(5)]
     displays: BTreeMap<Hgdi, display::Display>,
@@ -623,7 +630,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -670,7 +677,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.managed, self.dead_dcs
+    /// - 変える: self
     pub fn retire_dc(&mut self, handle: Hgdi) {
         if let Some(Object::Dc(dc)) = self.objects.remove(&handle) {
             for bitmap in dc.states().filter_map(DcState::bitmap) {
@@ -679,6 +686,7 @@ impl Gdi {
         }
         self.managed.remove(&handle);
         self.dead_dcs.insert(handle);
+        self.bury();
     }
 
     /// DC が作られたときに選ばれているペン。
@@ -696,16 +704,16 @@ impl Gdi {
     /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
-        matches!(self.get(handle), Some(Object::Pen(..))) && self.selected(handle, |state| state.pen.handle())
+        self.selected(handle, |state| state.pen.handle())
     }
 
-    /// ペンかフォントを、消したものにする (ハンドルは残る)。
+    /// フォントか色空間を、消したものにする (ハンドルは残る)。
     ///
     /// # 契約
-    /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
+    /// - 後: フォントか色空間なら、消したもの (Life::Deleted) にする。他は何もしない @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
-        if let Some(Object::Pen(_, life) | Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
+        if let Some(Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
             *life = Life::Deleted;
         }
     }
@@ -782,6 +790,18 @@ impl Gdi {
         self.insert(Object::Dc(dc))
     }
 
+    /// ウィンドウの全体へ描く DC を作る。前に [`windowed::WindowSurfaces::frame`] で枠の層を持たせる。
+    ///
+    /// # 契約
+    /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
+    /// - 後: ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 変える: self.handles, self.objects
+    /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
+    pub fn whole_dc(&mut self, hwnd: Hwnd) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Frame(hwnd), None);
+        self.insert(Object::Dc(dc))
+    }
+
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
     ///
     /// # 契約
@@ -849,7 +869,7 @@ impl Gdi {
     #[must_use]
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
         match self.dc_ref(handle)?.surface {
-            Surface::Window(hwnd) => Some(hwnd),
+            Surface::Window(hwnd) | Surface::Frame(hwnd) => Some(hwnd),
             Surface::Bitmap(_) | Surface::Screen => None,
         }
     }
@@ -918,12 +938,16 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects, self.dimensions, self.tiles
+    /// - 変える: self
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
         let object = self.objects.remove(&handle)?;
         self.dimensions.remove(&handle);
         self.tiles.remove(&handle);
+        self.doomed.remove(&handle);
+        if matches!(object, Object::Dc(_)) {
+            self.bury();
+        }
         Some(object)
     }
 

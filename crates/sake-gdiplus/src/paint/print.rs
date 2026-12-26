@@ -210,9 +210,10 @@ impl Print {
     /// - 後: 範囲と絵の中の画素に、行の順に重ねる @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: memory、mixer
     /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
-    #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer) -> Result<(), MemFault>)]
-    fn run(&self, memory: &mut Batch<'_, '_>, plane: &Plane, pigment: &Pigment, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
-        let [columns, lines] = self.clip;
+    #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer, &[Range<u32>; 2]) -> Result<(), MemFault>)]
+    fn run(&self, memory: &mut Batch<'_, '_>, plane: &Plane, pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
+        let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
+        let (columns, lines) = (span(columns), span(lines));
         for row in &self.figure.rows {
             let touched = within(row.left, len64(row.depths.len()), columns, plane.width);
             let Some(y) = within(row.row, 1, lines, plane.height).next() else { continue };
@@ -239,8 +240,8 @@ impl Print {
 /// - 後: 絵が無ければその状態。絵を貸し出していれば GenericError、他は描いて Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Graphics, &Print) -> Result<Reply, End>)]
-pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics, letters: &Print) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Graphics, &Print) -> Result<Reply, End>)]
+pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics, letters: &Print) -> Result<Reply, End> {
     let canvas = match canvas_of(ctx, api, held)? {
         Ok(canvas) => Canvas { clip: letters.clip, ..canvas },
         Err(status) => return Ok(status.reply()),
@@ -252,9 +253,15 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: Gra
     if !matches!(plane.format, PixelFormat::Rgb32 | PixelFormat::Argb32 | PixelFormat::Pargb32) {
         return Err(unsupported(api, GdiplusCase::PrintedFormat));
     }
-    let Some(pigment) = Pigment::of(letters.color, held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
-    let mut mixer = Mixer::new(plane.format, matches!(held.quality, 2 | 3), &palette);
-    let painted = abi::batch(ctx.process(), ctx.env(), |memory| letters.run(memory, &plane, &pigment, &mut mixer))?;
+    let Some(pigment) = Pigment::of(letters.color, canvas.held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
+    let mut mixer = Mixer::new(plane.format, matches!(canvas.held.quality, 2 | 3), &palette);
+    let areas = canvas.areas();
+    let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
+        for area in &areas {
+            letters.run(memory, &plane, &pigment, &mut mixer, area)?;
+        }
+        Ok(())
+    })?;
     if let Err(raised) = ctx.or_raise(painted) {
         return Ok(raised);
     }

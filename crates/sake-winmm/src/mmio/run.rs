@@ -233,10 +233,10 @@ fn perform(ctx: &mut Ctx<'_, '_, Winmm>, job: &mut Job, file: &File, want: Want)
             abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &words).or_unsupported(api, WinmmCase::UnwritableMmioInfo)?;
             Answer::one(0)
         }
-        Want::Allocate { size } => Answer::one(needs::heap_alloc(ctx, size)?.unwrap_or(0)),
-        Want::Resize { at, size } => Answer::one(needs::heap_resize(ctx, at, size)?.unwrap_or(0)),
+        Want::Allocate { size } => Answer::one(ctx.heap_alloc(size)?.unwrap_or(0)),
+        Want::Resize { at, size } => Answer::one(ctx.heap_resize(at, size)?.unwrap_or(0)),
         Want::Free { at } => {
-            if !needs::heap_free(ctx, at) {
+            if !ctx.heap_free(at) {
                 return Err(unsupported(api, WinmmCase::MmioBufferUnavailable));
             }
             Answer::one(0)

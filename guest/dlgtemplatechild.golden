@@ -1,0 +1,48 @@
+dlgtemplatechild: start
+font.added=0x00000001
+class=0x00000001
+control:
+  own 0x00000210 0x00000001 big
+  msg 0x00000030 big 0
+  msg 0x00000110 0 0x00001234
+  init.param=0x00001234
+control.result=dlg error=0x00000000
+control.window=0x00000001 visible=0x00000000 focus=0 active=0 parent=own
+control.style=0x40000444 ex=0x00010000 outer=0x00000008,0x00000009,0x0000009e,0x00000054 client=0x00000000,0x00000000,0x00000096,0x0000004b
+  msg 0x00000090 0 0
+  own 0x00000210 0x00000002 dlg
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+control.window=0x00000000 visible=0x00000000 focus=0 active=0 parent=0
+control.false:
+  own 0x00000210 0x00000001 big
+  msg 0x00000030 big 0
+  msg 0x00000110 0 0x00001234
+  init.param=0x00001234
+control.false.result=dlg error=0x00000000
+control.false.window=0x00000001 visible=0x00000000 focus=0 active=0 parent=own
+control.false.style=0x40000444 ex=0x00010000 outer=0x00000008,0x00000009,0x0000009e,0x00000054 client=0x00000000,0x00000000,0x00000096,0x0000004b
+  msg 0x00000090 0 0
+  own 0x00000210 0x00000002 dlg
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+control.false.window=0x00000000 visible=0x00000000 focus=0 active=0 parent=0
+control.visible:
+  own 0x00000210 0x00000001 big
+  msg 0x00000030 big 0
+  msg 0x00000110 0 0x00001234
+  init.param=0x00001234
+  msg 0x00000018 0x00000001 0
+control.visible.result=dlg error=0x00000000
+control.visible.window=0x00000001 visible=0x00000000 focus=0 active=0 parent=own
+control.visible.style=0x50000444 ex=0x00010000 outer=0x00000008,0x00000009,0x0000009e,0x00000054 client=0x00000000,0x00000000,0x00000096,0x0000004b
+  msg 0x00000090 0 0
+  own 0x00000210 0x00000002 dlg
+  msg 0x00000018 0 0
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+control.visible.window=0x00000000 visible=0x00000000 focus=0 active=0 parent=0
+dlgtemplatechild: end

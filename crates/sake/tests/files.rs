@@ -12,8 +12,9 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
+    use sake::host::{FileIdentity, Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
+    use sake::svc::attributes::{Attributes, Marks};
     use sake::svc::stamps::{Entry, Wish, Wishes};
 
     use super::stamped::Stamped;
@@ -39,6 +40,12 @@ mod files {
             if *path == named(&["b"]).into_path() { Err(StorageError::AccessDenied) } else { Ok(()) }
         }
         fn relocate(&mut self, _: &HostPath, _: &HostPath, _: Relocation) -> Result<u64, StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn link(&mut self, _: &HostPath, _: &HostPath) -> Result<(), StorageError> {
+            Err(StorageError::NotFound)
+        }
+        fn identify(&mut self, _: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
             Err(StorageError::NotFound)
         }
         fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
@@ -291,22 +298,22 @@ mod files {
         match op {
             StampOp::Asked(now) => {
                 let now = tick(now);
-                let stamp = files.stamps().of(&path(at), now);
+                let stamp = files.stamp(&path(at), now);
                 prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.of(parts, now));
             }
             StampOp::Born(now) => {
                 let now = tick(now);
-                let stamp = files.stamps().born(path(at), Entry::File, now);
+                let stamp = files.born(path(at), Entry::File, now);
                 prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.born(parts, true, now));
             }
             StampOp::BornDirectory(now) => {
                 let now = tick(now);
-                let stamp = files.stamps().born(path(at), Entry::Directory, now);
+                let stamp = files.born(path(at), Entry::Directory, now);
                 prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.born(parts, false, now));
             }
             StampOp::Copied { from, over, now } => {
                 let now = tick(now);
-                files.stamps().wrote_copy(&path(from), &path(at), over, now);
+                files.wrote_copy(&path(from), &path(at), over, now);
                 let (_, _, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
                 let (created, _, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
                 stamped.known.insert(parts.to_vec(), (created, now, written, number));
@@ -593,13 +600,110 @@ mod files {
             let mut reads = 0u32;
             let first = times[0] / 100;
             for time in &times {
-                let shown = files.stamps().clock(Instant::from_nanos(*time), || {
+                let shown = files.clock(Instant::from_nanos(*time), || {
                     reads = reads.saturating_add(1);
                     wall
                 });
                 prop_assert_eq!(shown, wall.wrapping_sub(first).wrapping_add(time / 100));
             }
             prop_assert_eq!(reads, 1);
+        }
+    }
+
+    /// 名前を二つ持つファイルへの操作。`bool` は二つの名前のどちらを使うか。
+    #[derive(Clone, Debug)]
+    enum Shared {
+        Marked(bool, u32),
+        Opened(bool, u64),
+        Locked(usize, u64, u64, bool),
+        Written(usize, u64, u64),
+        Timed(usize, u64, u64),
+        Closed(usize),
+    }
+
+    fn shared() -> impl Strategy<Value = Shared> {
+        prop_oneof![
+            (any::<bool>(), 0u32..0x40).prop_map(|(other, bits)| Shared::Marked(other, bits)),
+            (any::<bool>(), 0u64..64).prop_map(|(other, len)| Shared::Opened(other, len)),
+            (0usize..6, 0u64..8, 1u64..8, any::<bool>()).prop_map(|(at, start, len, exclusive)| Shared::Locked(at, start, len, exclusive)),
+            (0usize..6, 0u64..32, 1u64..64).prop_map(|(at, done, now)| Shared::Written(at, done, now)),
+            (0usize..6, 1u64..64, 1u64..64).prop_map(|(at, written, now)| Shared::Timed(at, written, now)),
+            (0usize..6).prop_map(Shared::Closed),
+        ]
+    }
+
+    /// `op` を、`one` か `two` の名前で行う。開いたファイルの鍵は `keys` に足す。
+    fn shared_step(files: &mut Files, keys: &mut Vec<FileKey>, (one, two): (&FoldedPath, &FoldedPath), op: &Shared) {
+        let name = |other: bool| if other { two } else { one };
+        let key = |at: usize| keys.get(at).copied();
+        match *op {
+            Shared::Marked(other, bits) => files.mark(name(other).clone(), Marks::File(Attributes::set(bits))),
+            Shared::Opened(other, len) => {
+                let len = files.known_length(name(other)).unwrap_or(len);
+                let opening = Opening { access: Access { read: true, write: true, delete: false, attributes: true }, share: Share::ALL, vanishes: false };
+                keys.push(files.insert(FileToken(0), name(other).clone(), opening, len));
+            }
+            Shared::Locked(at, start, len, exclusive) => {
+                if let Some(key) = key(at) {
+                    files.lock(key, Span::new(start, len).unwrap(), if exclusive { Hold::Exclusive } else { Hold::Shared });
+                }
+            }
+            Shared::Written(at, done, now) => {
+                if let Some(key) = key(at) {
+                    files.begin(key);
+                    files.end_at(key, 0, done, Some(now), true, &mut Closes::default());
+                }
+            }
+            Shared::Timed(at, written, now) => {
+                if let Some(key) = key(at) {
+                    files.set_times(key, Wishes { created: Wish::Leave, accessed: Wish::Leave, written: Wish::Set(written) }, now);
+                }
+            }
+            Shared::Closed(at) => {
+                if let Some(key) = key(at) {
+                    drop(files.close(key, &mut Closes::default()));
+                }
+            }
+        }
+    }
+
+    /// 中身ごとの状態 (属性・長さ・錠・時刻) が、名前 `name` から見て `alone` の名前 `lone` と同じ。
+    fn same_content(files: &mut Files, name: &FoldedPath, alone: &mut Files, lone: &FoldedPath) -> Result<(), TestCaseError> {
+        prop_assert_eq!(files.marks(name), alone.marks(lone));
+        prop_assert_eq!(files.known_length(name), alone.known_length(lone));
+        for start in 0..16 {
+            let span = Span::new(start, 1).unwrap();
+            for usage in [Usage::Read, Usage::Write] {
+                prop_assert_eq!(files.locked(name, span, usage), alone.locked(lone, span, usage));
+            }
+        }
+        let (seen, expected) = (files.stamp(name, 100), alone.stamp(lone, 100));
+        prop_assert_eq!((seen.created, seen.written), (expected.created, expected.written));
+        Ok(())
+    }
+
+    proptest! {
+        /// リンクした二つの名前への操作は、一つの名前への同じ操作と同じ中身の状態になる。片方の名前を消しても残りに状態が残る。
+        #[test]
+        fn linked_names_share_one_content(ops in prop::collection::vec(shared(), 0..32), dropped in any::<bool>()) {
+            let (one, two) = (named(&["a"]), named(&["b"]));
+            let mut files = Files::default();
+            let mut alone = Files::default();
+            alone.stamp(&one, 0);
+            files.link(&one, two.clone(), 0, 0);
+            let (mut keys, mut lone_keys) = (Vec::new(), Vec::new());
+            for op in &ops {
+                shared_step(&mut files, &mut keys, (&one, &two), op);
+                shared_step(&mut alone, &mut lone_keys, (&one, &one), op);
+                for name in [&one, &two] {
+                    same_content(&mut files, name, &mut alone, &one)?;
+                }
+            }
+            let (gone, kept) = if dropped { (&two, &one) } else { (&one, &two) };
+            files.removed(gone, Entry::File, 100);
+            prop_assert_eq!(files.marks(kept), alone.marks(&one));
+            prop_assert_eq!(files.stamp(kept, 100).written, alone.stamp(&one, 100).written);
+            prop_assert_eq!(files.marks(gone), None);
         }
     }
 }

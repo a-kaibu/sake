@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -127,6 +127,28 @@ impl Namespace for Replayer {
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let event = self.take(|| format!("relocate {from:?} {to:?} {how:?}"), |event| matches!(event, Event::Relocate { from: f, to: t, how: h, .. } if f == from && t == to && *h == how));
         let Some(Event::Relocate { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+
+    /// # 契約
+    /// - 拒む: 次の記録が同じ二つの道筋の `Link` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_link_is_recorded_and_replayed)
+    /// - 後: 次の記録が同じ二つの道筋の `Link` なら位置を進め、記録した答えを返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗なら位置を進める。食い違えばそれを覚える
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        let event = self.take(|| format!("link {existing:?} {name:?}"), |event| matches!(event, Event::Link { existing: e, name: n, .. } if e == existing && n == name));
+        let Some(Event::Link { result, .. }) = event else { return Err(StorageError::Failed) };
+        result
+    }
+
+    /// # 契約
+    /// - 拒む: 次の記録が同じ道筋の `Identify` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_link_is_recorded_and_replayed)
+    /// - 後: 次の記録が同じ道筋の `Identify` なら位置を進め、記録した答えを返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.at, self.divergence — 記録した失敗なら位置を進める。食い違えばそれを覚える
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        let event = self.take(|| format!("identify {path:?}"), |event| matches!(event, Event::Identify { path: p, .. } if p == path));
+        let Some(Event::Identify { result, .. }) = event else { return Err(StorageError::Failed) };
         result
     }
 

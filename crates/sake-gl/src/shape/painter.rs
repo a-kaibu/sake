@@ -2,7 +2,7 @@
 
 use crate::enable::Cap;
 use crate::format::Format;
-use crate::frame::pen::{Distance, Fragment, Pen, Rounding};
+use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
 use crate::shape::camera::Vertex;
@@ -163,7 +163,7 @@ impl<'a> Painter<'a> {
                 for x in held(columns.start, columns.end, bounds.left, bounds.right) {
                     let covered = disc.covered(i64::from(x), i64::from(y));
                     if covered > 0.0 {
-                        self.pen.put(&Fragment { x, y, color: [red, green, blue, alpha * (covered / 16.0)], distance, rounding: Rounding::Image });
+                        self.pen.put(&Fragment { x, y, color: [red, green, blue, alpha * (covered / 16.0)], distance, rounding: Rounding::Image, figure: Figure::Point });
                     }
                 }
             }
@@ -175,7 +175,7 @@ impl<'a> Painter<'a> {
         let Square { corner: [left, bottom], side } = Square::new(self.window.spot(corner.clip), size);
         for y in held(bottom, bottom.saturating_add(side), bounds.bottom, bounds.top) {
             for x in held(left, left.saturating_add(side), bounds.left, bounds.right) {
-                self.pen.put(&Fragment { x, y, color: corner.color, distance, rounding });
+                self.pen.put(&Fragment { x, y, color: corner.color, distance, rounding, figure: Figure::Point });
             }
         }
     }

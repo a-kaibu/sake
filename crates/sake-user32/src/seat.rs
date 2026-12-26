@@ -138,7 +138,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
-    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、gdi32 の面も同じ所へ移る ([`WindowSurfaces::place`]) @test(placing_a_window_carries_its_children)
+    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、gdi32 の面も同じ所へ移る ([`WindowSurfaces::place`])、枠の層があれば長方形も移る ([`WindowSurfaces::place_frame`]) @test(placing_a_window_carries_its_children) @test(sake::guests windc::the_default_host_matches_windows)
     /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Rect, Rect) -> Option<()>)]
     pub(super) fn place(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
@@ -154,6 +154,7 @@ impl User {
                 entry.window = window;
                 entry.seat.client = client;
                 surfaces.place(target, client);
+                surfaces.place_frame(target, window);
             }
         }
         self.see_family(surfaces, hwnd);

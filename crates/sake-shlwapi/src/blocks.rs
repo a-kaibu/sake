@@ -27,7 +27,7 @@ use sake::win::kernel32::codepage::cp932::{self, Invalid};
 use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
 use sake::run::CodePage;
 
-use super::{Shlwapi, needs};
+use super::Shlwapi;
 
 /// 写しとブロックの関数。
 pub static APIS: [Api; 6] = [
@@ -129,7 +129,7 @@ fn duplicate_size(units: usize) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, &[u16], Va) -> Result<Reply, End>)]
 fn duplicate(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, units: &[u16], out: Va) -> Result<Reply, End> {
     let size = duplicate_size(units.len()).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
-    let block = needs::heap_alloc(ctx, size, false)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
+    let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
     let bytes: Vec<u8> = units.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_unsupported(api, ShlwapiCase::OutOfHeap)?;
     written(ctx, out, block, S_OK)
@@ -226,7 +226,7 @@ fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (Va, D
     } else {
         abi::read_vec(ctx.process(), ctx.env(), data, sake::guest::host_len(size.0)).or_unsupported(API, ShlwapiCase::UnreadableText)?
     };
-    let shared = needs::heap_alloc(ctx, whole, true)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
+    let shared = ctx.heap_alloc_zeroed(whole)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(shared.wrapping_add(HEAD)), &contents).or_unsupported(API, ShlwapiCase::OutOfHeap)?;
     ctx.dll_mut().shared.insert(shared, owner);
     match owner {
@@ -301,7 +301,7 @@ fn sh_free_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBloc
     let gone = freed(shared.0, kept, asked).ok_or(unsupported(API, ShlwapiCase::UnknownShared))?;
     if gone {
         ctx.dll_mut().shared.remove(&shared.0);
-        needs::heap_free(ctx, shared.0);
+        ctx.heap_return(shared.0, "共有のブロック")?;
     }
     Ok(Reply::Return(TRUE))
 }

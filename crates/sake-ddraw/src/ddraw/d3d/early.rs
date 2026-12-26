@@ -11,21 +11,21 @@ use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::texels::Texels;
+use sake_ddraw_core::tracking::{Counts, STATS_BYTES};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
-use sake::win::args::{Number, ValueType};
-use crate::ddraw::tables::HAL_DEVICE_CAPS;
+use sake::win::args::{Index, Number, ValueType};
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, write_words, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::Known;
-use crate::ddraw::refs::{core_of, lend, new_object, retain};
+use crate::ddraw::faces::{Known, TextureVersion};
+use crate::ddraw::refs::{core_of, lend, new_object, retain, texture_face};
 use crate::ddraw::vtables::{IDIRECT3DDEVICE, IDIRECT3DDEVICE2, IDIRECT3DDEVICE3};
 use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;
@@ -81,7 +81,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default() });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true) });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -228,6 +228,40 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 
+/// IDirect3DDevice3::GetTexture。段に据えた面の IDirect3DTexture2 を参照を一つ増やして書く。据えていない段は NULL (実機: d3d6more.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_texture_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::GetTexture";
+    let device = any_device7(ctx.dll(), API, this.0)?;
+    let held = device.textures.iter().find(|(at, _)| *at == stage.0).map(|(_, held)| *held);
+    match held {
+        Some(held) => {
+            let face = texture_face(ctx, API, held, TextureVersion::Second)?;
+            lend(ctx, API, out.get(), face)?;
+        }
+        None => write_out(ctx, API, out.get(), &0u32.to_le_bytes())?,
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::GetStats。版 2 は D3DSTATS の大きさを書いた出力先に数を書き、他は E_INVALIDARG。版 3 は E_NOTIMPL
+/// (実機: d3d6count.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_stats_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice2::GetStats";
+    const E_NOTIMPL: u32 = 0x8000_4001;
+    let early = any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
+    if early.edition == Edition::Third {
+        return Ok(Reply::Return(E_NOTIMPL));
+    }
+    let counts = early.counts;
+    if out.get() == 0 || read_word(ctx, API, out.get())? != STATS_BYTES {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    write_words(ctx, API, out.get(), &counts.words())?;
+    Ok(Reply::Return(DD_OK))
+}
+
 /// IDirect3DDevice2・3::GetLightState。無い番号は E_INVALIDARG。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
@@ -271,7 +305,7 @@ pub(in crate::ddraw) fn get_caps_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hal,
     if !sizes.iter().all(|size| [172, 204, 252].contains(size)) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let records = [record(&hardware(rasterizer, &HAL_DEVICE_CAPS)), record(software(rasterizer, edition))];
+    let records = [record(hardware(rasterizer)), record(software(rasterizer, edition))];
     for ((out, size), bytes) in [hal, hel].into_iter().zip(sizes).zip(records) {
         write_out(ctx, API, out.get(), bytes.get(..sake::guest::host_len(size)).ok_or(state("能力の大きさ"))?)?;
     }

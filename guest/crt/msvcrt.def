@@ -61,6 +61,9 @@ _iob DATA
 fopen
 freopen
 _fdopen
+system
+_popen
+_pclose
 fclose
 ferror
 feof
@@ -118,6 +121,9 @@ acos
 asin
 atan
 log10
+cosh
+sinh
+tanh
 _mkdir
 _access
 _chmod

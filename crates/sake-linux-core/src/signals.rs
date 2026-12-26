@@ -15,6 +15,8 @@ const IGNORE: u64 = 1;
 const NO_CHILD_WAIT: u64 = 2;
 /// カーネルが覚える動作の旗 (UAPI_SA_FLAGS)。他の旗は消える。
 const ACTION_FLAGS: u64 = 0xDC00_0807;
+/// 子が止まるか続くときに SIGCHLD を送らない旗 (SA_NOCLDSTOP)。
+const NO_STOP_NOTICE: u64 = 1;
 /// 別のスタックの旗: その上で動いている (SS_ONSTACK)。
 const ON_STACK: u32 = 1;
 /// 別のスタックの旗: 使わない (SS_DISABLE)。
@@ -472,6 +474,28 @@ impl Signals {
         None
     }
 
+    /// 次に配るものが止める既定の動作なら、取り出す。待っている呼び出しを中断せずに止めるために使う。
+    ///
+    /// # 契約
+    /// - 後: 次に配るのが止めるシグナルのときだけ、それを取り除いて返す @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub fn take_stop(&mut self) -> Option<Signal> {
+        let index = self.next()?;
+        let signal = self.pending.get(index)?.signal;
+        if !self.defaults(signal) || signal.default_action() != DefaultAction::Stops {
+            return None;
+        }
+        self.pending.remove(index);
+        Some(signal)
+    }
+
+    /// 子が止まるか続くことを SIGCHLD で知らせてほしいか。
+    #[must_use]
+    pub fn hears_stops(&self) -> bool {
+        let action = self.disposition(Signal::CHILD);
+        action.handler != IGNORE && action.flags & NO_STOP_NOTICE == 0
+    }
+
     /// 待っている呼び出しを中断するシグナルがあれば、その呼び出しをやり直す動作か。
     ///
     /// # 契約
@@ -562,6 +586,18 @@ impl Signals {
     #[must_use]
     pub const fn forked(&self) -> Signals {
         Signals { actions: self.actions, blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
+    }
+
+    /// 無視でない動作を既定にし、旗と戻り先と止めるシグナルを消す (CLONE_CLEAR_SIGHAND)。
+    ///
+    /// # 契約
+    /// - 後: どの番号も、無視か既定で、他の欄は 0 @test(sake-linux-core signals::tests::cleared_handlers_keep_only_ignoring)
+    /// - 変える: self.actions
+    pub fn reset_handlers(&mut self) {
+        for action in &mut self.actions {
+            let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
+            *action = Action { handler, ..Action::default() };
+        }
     }
 
     /// 子が終わったとき、親が待つまで残すか。

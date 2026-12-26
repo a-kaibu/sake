@@ -8,7 +8,6 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::d3dcompiler::blob;
-use sake::win::kernel32::heap;
 
 use super::D3d12;
 
@@ -23,26 +22,7 @@ use super::D3d12;
 /// 篩型で絞らない: 大きさはどの値でも (確かめて取るだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, u32) -> Result<u32, End>)]
 pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3d12>, len: u32) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), len, false)?.ok_or(End::Limit(Resource::BackingBytes))
-}
-
-/// [`heap_alloc`] で取ったブロック `start` をプロセスのヒープへ返す。
-///
-/// # 契約
-/// - 前: `start` は [`heap_alloc`] が返して空けていないブロック @caller
-/// - 拒む: ゲストが先に解放していれば内部の不変条件の違反
-/// - 後: ブロックを空いた範囲に戻した @test(sake::guests d3d12back::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックでなければ止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d12>, u32) -> Result<(), End>)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3d12>, start: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::return_bytes(&mut Ctx::new(win, env, at), start, "根の署名の記述のブロック")
+    ctx.heap_alloc(len)?.ok_or(End::Limit(Resource::BackingBytes))
 }
 
 /// `bytes` を中身にした参照 1 の ID3DBlob を作り、出力先 `out` へ書く。

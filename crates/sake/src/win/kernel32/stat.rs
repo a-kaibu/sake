@@ -50,7 +50,7 @@ impl Core {
     /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
     pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
-        self.files.stamps().clock(env.kernel.now(), || env.host.wall().utc)
+        self.files.clock(env.kernel.now(), || env.host.wall().utc)
     }
 }
 
@@ -93,13 +93,13 @@ fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
 /// BY_HANDLE_FILE_INFORMATION の欄。
 ///
 /// # 契約
-/// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 1、ファイルの番号の上と下の半分 @kani(stat_fields)
+/// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 `links`、ファイルの番号の上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
+fn handle_information(attributes: u32, stamp: Stamp, len: u64, links: u32) -> [u32; 13] {
     let [attributes, a, b, c, d, e, f, high, low] = attribute_data(attributes, stamp, len);
     let (number_low, number_high) = split(stamp.number);
-    [attributes, a, b, c, d, e, f, VOLUME_SERIAL, high, low, LINKS, number_high, number_low]
+    [attributes, a, b, c, d, e, f, VOLUME_SERIAL, high, low, links, number_high, number_low]
 }
 
 /// パイプの端の BY_HANDLE_FILE_INFORMATION の欄。`len` は長さに見える数、`number` はファイルの番号。
@@ -148,7 +148,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         Kind::Directory => 0,
     };
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
+    let stamp = ctx.parts().1.files.stamp(&seen.path.folded(), now);
     if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
     }
@@ -193,8 +193,11 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let len = files.length(key).ok_or(state("ファイルの長さが無い"))?;
     let attributes = file_bits(files.marks(&path));
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&path, now);
-    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len), times: [stamp.created, stamp.accessed, stamp.written] }))
+    let stamp = ctx.parts().1.files.stamp(&path, now);
+    // ディレクトリの名前の数は 1 (guest/fileinfo.golden)。
+    let host_path = path.clone().into_path();
+    let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map_or(LINKS, |identity| identity.links);
+    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len, links), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 
 /// # 契約

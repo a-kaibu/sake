@@ -208,7 +208,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (まだ届いていなければ、他のプロセスを進めてから続ける)
         if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
-            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true }));
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None }));
         }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).unwrap_or(arrived);
@@ -252,7 +252,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.tick();
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
-        if let Shown::Pipe { .. } = self.disk.files.stat_open(fd).map_err(failure)? {
+        if self.disk.files.queued(fd).is_some() {
             return self.read_pipe(fd, pieces);
         }
         let mut done = 0u64;
@@ -393,7 +393,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None }) })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -715,7 +715,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Some(_) | None => count,
         };
-        let piped = sink == Sink::File && matches!(self.disk.files.stat_open(to.cast_signed()).map_err(failure)?, Shown::Pipe { .. });
+        let piped = sink == Sink::File && self.disk.files.queued(to.cast_signed()).is_some();
         if piped {
             // (パイプへは、読む側と空きを、写す長さより先に確かめる)
             let ready = self.disk.files.ready(to.cast_signed()).map_err(failure)?;
@@ -744,12 +744,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
                         Some((Told::Arguments(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
-                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load, _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        Some((Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
                         None => {}
                     }
                 }
                 // (`/dev/null` は写す元にできない)
-                Kind::Device(Device::Null) => return Err(Errno::Invalid.into()),
+                Kind::Device(Device::Null) | Kind::Fifo => return Err(Errno::Invalid.into()),
                 Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {

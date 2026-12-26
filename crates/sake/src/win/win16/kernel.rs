@@ -42,7 +42,7 @@ const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }
 }
 
-use Param::{Far, Int, Long, Word};
+use Param::{Far, Instance, Int, Long, Word};
 
 /// 関数の表。
 static KERNEL: &[Api16] = &[
@@ -68,6 +68,11 @@ static KERNEL: &[Api16] = &[
     own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
     thunk("WRITEPRIVATEPROFILESTRING", &[Far, Far, Far, Far], "WritePrivateProfileStringA"),
+    thunk("GETPRIVATEPROFILEINT", &[Far, Far, Int, Far], "GetPrivateProfileIntA"),
+    thunk("OUTPUTDEBUGSTRING", &[Far], "OutputDebugStringA"),
+    // 手続きの呼び出しは自動データを AX で渡すので、手続きの番地をそのまま返す。
+    own!("MAKEPROCINSTANCE", &[Long, Instance], |_, _, call| Ok(Reply16::Return(call.args.first().copied().ok_or(state("引数の数"))?))),
+    own!("FREEPROCINSTANCE", &[Long], |_, _, _| Ok(Reply16::Keep)),
 ];
 
 /// `module` の関数 `name`。
@@ -78,7 +83,7 @@ static KERNEL: &[Api16] = &[
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
-    [KERNEL, super::user::USER, super::gdi::GDI].into_iter().flatten().find(|api| api.module == module && api.name == name)
+    [KERNEL, super::user::USER, super::gdi::GDI, super::win87em::WIN87EM].into_iter().flatten().find(|api| api.module == module && api.name == name)
 }
 
 /// コマンド行 (ANSI) の、実行ファイルの名前の後 (空白から)。二バイトの字の二つ目に `"` と空白は現れない。
@@ -103,7 +108,7 @@ pub(super) fn arguments(command: &[u8]) -> Vec<u8> {
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, ThreadId, &[(Reg, u16)]) -> Result<(), End>)]
-fn set_registers(win: &mut Windows, thread: ThreadId, values: &[(Reg, u16)]) -> Result<(), End> {
+pub(super) fn set_registers(win: &mut Windows, thread: ThreadId, values: &[(Reg, u16)]) -> Result<(), End> {
     let cpu = &mut win.task(thread)?.cpu.cpu;
     for (reg, value) in values {
         let value = cpu.reg(*reg) & 0xFFFF_0000 | u32::from(*value);

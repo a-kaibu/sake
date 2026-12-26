@@ -24,6 +24,7 @@ use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::look::length_of;
 use crate::win::kernel32::mapping::{USER_MAPPED_FILE, held};
 use crate::win::kernel32::open::{obstacle_error, register};
+use crate::win::kernel32::link::same_file;
 use crate::win::kernel32::relocate::{Pair, copied, copy_error, guarded, read_pair};
 use crate::win::kernel32::stat::file_time;
 use crate::win::kernel32::{Kernel32, close, notify, overlapped};
@@ -172,7 +173,7 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    if folded_from == folded_to {
+    if same_file(ctx, &from, &to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
     // 元は読むために開き、他の読みと削除を許す。書くハンドルがあれば書きも許す。写し先は共有せずに開き、
@@ -326,7 +327,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, job: &Job) -> Result<(), End> {
     let now = file_time(ctx);
     let files = &mut ctx.parts().1.files;
     files.replaced(&to, job.total);
-    files.stamps().wrote_copy(&from, &to, job.over, now);
+    files.wrote_copy(&from, &to, job.over, now);
     files.mark(to.clone(), Marks::File(copied(job.source, job.target)));
     let (_, core, env) = ctx.parts();
     notify::copied(core, env, &to, job.before, job.total)?;

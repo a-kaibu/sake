@@ -6,11 +6,10 @@ sake::cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
+        WholeWindowRead = "GetWindowDC の DC から画素を読む (枠の画素は実機と同じに描いていない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
-        BitmapSelectedInDc = "DC に選んであるビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
         BlendSurface = "白黒・色表・5-6-5 の面のアルファと透過の転送",
-        BrushSelectedInDc = "DC に選んであるブラシ",
         BrushSizeBelow8 = "ブラシに 8 より小さい大きさ",
         ClassBrushNotBrush = "ブラシでないクラスのブラシ",
         ColorProfile = "道筋か sRGB のプロファイルの名前を付けた種類 0 の色空間",
@@ -23,7 +22,6 @@ sake::cases! {
         DcHandle = "DC のハンドル",
         DcWithoutBitmap = "ビットマップの無い DC",
         DeletedFont = "消したフォント",
-        DeletedSelectedPen = "選んだまま消したペン",
         GradientColorOffTable = "番号の色の面へのグラデーションで、色表の逆引きの表に書かれない色",
         PortOrDevmode = "ポート・DEVMODE の指定",
         DibBadSize = "幅が正でないか高さが 0 か大きすぎる DIB",

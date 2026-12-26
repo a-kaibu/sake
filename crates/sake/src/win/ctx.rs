@@ -4,7 +4,8 @@
 //! 状態 (`winmm::Winmm` など) で、文脈が貸すのはその状態 ([`Ctx::parts`])、プロセスの核 ([`Core`])、
 //! ゲストのメモリの入口 ([`Env`])、呼び出した位置 ([`At`]) だけ。他の DLL の状態には触れられない。
 //! 他の DLL に頼むこと (ウィンドウへの投函、スレッドを作るなど) は、DLL ごとのファイル
-//! `win/<DLL>/needs.rs` の関数だけが [`Ctx::whole`] で書く。その一覧がそのまま DLL の間の境界になる。
+//! `win/<DLL>/needs.rs` の関数だけが [`Ctx::base`] と [`Ctx::whole`] で書く。どの DLL も使うプロセスのヒープ
+//! ([`Ctx::heap_alloc`] など) とページ ([`Ctx::pages`]) は、文脈が直に貸す。その一覧がそのまま DLL の間の境界になる。
 //!
 //! 引数はスタックの 4 バイトの語から [`FromArg`] で型に変える。表の行の引数の数は処理の関数の
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
@@ -115,6 +116,11 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     {
         let (lent, under) = self.under.part();
         Ctx { win: self.win, lent, side: &mut [], under, env: self.env, at: self.at, dll: PhantomData }
+    }
+
+    /// 本体の DLL `T` (kernel32・ole32 など) の文脈。同じスレッドの同じ呼び出しとして頼む。
+    pub fn base<T: DllState<Lent = Within, Side = Within, Under = Within>>(&mut self) -> Ctx<'_, 'e, T> {
+        Ctx::new(self.win, self.env, self.at)
     }
 
     /// 下の画面の DLL の状態を読む。
@@ -381,19 +387,31 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Va, End>)]
     pub fn surface_memory(&mut self, len: u32) -> Result<Va, End> {
         let pages = PageLen::covering(len).ok_or(End::Limit(kome::Resource::BackingBytes))?;
-        self.win.allocate(self.env, pages, Origin::Surface)?.map_err(End::Limit)
+        self.pages(pages, Origin::Surface)
     }
 
-    /// [`Ctx::surface_memory`] で確保した領域を返す。
+    /// 使い道 `origin` の `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
     ///
     /// # 契約
-    /// - 前: `base` は [`Ctx::surface_memory`] の領域の先頭 @caller
+    /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
+    /// - 後: 確保した領域の先頭 @test(sake::guests palrgb::the_default_host_matches_windows)
+    /// - 変える: self.win, self.env
+    /// - 失敗: 変えうる self.win, self.env — 確保する途中で止まる
+    #[flux_rs::spec(fn(&mut Self, PageLen, Origin) -> Result<Va, End>)]
+    pub fn pages(&mut self, len: PageLen, origin: Origin) -> Result<Va, End> {
+        self.win.allocate(self.env, len, origin)?.map_err(End::Limit)
+    }
+
+    /// [`Ctx::pages`] か [`Ctx::surface_memory`] で確保した領域を返す。
+    ///
+    /// # 契約
+    /// - 前: `base` は確保した領域の先頭 @caller
     /// - 拒む: 返せなければ `End`
     /// - 後: 領域が無い @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
     /// - 変える: self.win, self.env
     /// - 失敗: 変えうる self.win, self.env — 返す途中で止まる
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<(), End>)]
-    pub fn free_surface_memory(&mut self, base: Va) -> Result<(), End> {
+    pub fn free_pages(&mut self, base: Va) -> Result<(), End> {
         self.win.release(self.env, base)
     }
 
@@ -422,7 +440,7 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
     }
 
     /// 呼び出し元のスレッドの最後のエラーコード。
-    pub(in crate::win) fn last_error(&mut self) -> Result<u32, End> {
+    pub fn last_error(&mut self) -> Result<u32, End> {
         self.win.last_error(self.env, self.at.thread)
     }
 
