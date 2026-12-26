@@ -16,7 +16,7 @@ enum {
     SYS_close_range = 436, SYS_ioctl = 29, SYS_read = 63, SYS_write = 64, SYS_readv = 65, SYS_writev = 66, SYS_sendfile64 = 71, SYS_ppoll = 73, SYS_lseek = 62, SYS_pread64 = 67, SYS_pwrite64 = 68, SYS_readlinkat = 78,
     SYS_execve = 221, SYS_execveat = 281,
     SYS_exit = 93, SYS_exit_group = 94, SYS_set_tid_address = 96, SYS_set_robust_list = 99, SYS_clock_gettime = 113,
-    SYS_sigaltstack = 132, SYS_rt_sigaction = 134, SYS_rt_sigprocmask = 135, SYS_setgid32 = 144, SYS_setuid32 = 146,
+    SYS_sigaltstack = 132, SYS_rt_sigaction = 134, SYS_rt_sigprocmask = 135, SYS_setgid32 = 144, SYS_setuid32 = 146, SYS_getresuid32 = 148, SYS_getresgid32 = 150,
     SYS_uname = 160, SYS_ugetrlimit = 163, SYS_prctl = 167, SYS_gettimeofday = 169, SYS_getpid = 172, SYS_getppid = 173,
     SYS_getuid32 = 174, SYS_geteuid32 = 175, SYS_getgid32 = 176, SYS_getegid32 = 177, SYS_gettid = 178, SYS_brk = 214,
     SYS_munmap = 215, SYS_mmap = 222, SYS_mprotect = 226, SYS_prlimit64 = 261, SYS_getrandom = 278, SYS_rseq = 293,
@@ -43,7 +43,7 @@ static inline sword call5(word n, word a, word b, word c, word d, word e) { retu
 enum {
     SYS_exit = 1, SYS_read = 3, SYS_write = 4, SYS_open = 5, SYS_close = 6, SYS_chdir = 12, SYS_getpid = 20, SYS_getuid = 24, SYS_brk = 45, SYS_getgid = 47,
     SYS_geteuid = 49, SYS_getegid = 50, SYS_getppid = 64, SYS_munmap = 91, SYS_uname = 122, SYS_mprotect = 125,
-    SYS_readv = 145, SYS_writev = 146, SYS_mmap2 = 192, SYS_getuid32 = 199, SYS_getgid32 = 200, SYS_geteuid32 = 201,
+    SYS_readv = 145, SYS_writev = 146, SYS_mmap2 = 192, SYS_getuid32 = 199, SYS_getgid32 = 200, SYS_geteuid32 = 201, SYS_getresuid32 = 209, SYS_getresgid32 = 211,
     SYS_getegid32 = 202, SYS_gettid = 224,
     SYS_set_thread_area = 243, SYS_get_thread_area = 244, SYS_exit_group = 252, SYS_ioctl = 54,
     SYS_poll = 168, SYS_rt_sigaction = 174, SYS_rt_sigprocmask = 175, SYS_sigaltstack = 186,

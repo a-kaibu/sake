@@ -13,6 +13,8 @@ use super::control::{Control, Kind};
 use super::family::{Family, Role, WS_DISABLED};
 use super::menu::Menus;
 use super::menu::item::{Item, MFS_CHECKED, MFS_GRAYED};
+use super::menu::tracking::Popup;
+use sake_user32_core::popup::press_point;
 use super::{Hwnd, Local, Point, User, Window};
 
 /// ES_PASSWORD。
@@ -53,6 +55,9 @@ fn elements(user: &User, seen: &Seen<'_>, windows: &[Hwnd], stopped: bool) -> Ve
 /// ウィンドウ `hwnd` と見える子孫。`stopped` は先祖のどれかが使えないか。
 fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<Element> {
     let window = user.window(hwnd.0)?;
+    if let Some(popup) = user.popup_menu(hwnd) {
+        return Some(popup_menu(user, window, popup));
+    }
     let stopped = stopped || window.style & WS_DISABLED != 0;
     let child = matches!(window.family, Family::Child { .. });
     let text = Text::new(window.text.units());
@@ -69,6 +74,33 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     let mut children = written(user, seen.drawn, (hwnd, window), takes, stopped);
     children.extend(elements(user, seen, inside, stopped));
     Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window.window, takes, stopped), focused, menu, children })
+}
+
+/// 開いたポップアップと、区切りでない項目。項目の押す点は項目の長方形の中央で、追跡の輪がマウスを捕まえているので
+/// 重なりは見ない。
+fn popup_menu(user: &User, window: &Window, popup: &Popup) -> Element {
+    let items = user.menus.get(popup.menu.0).map(|menu| &menu.items[..]).absent(Absent::NotFound, &[]);
+    let (width, height) = user.desktop.screen().size();
+    let mut children = Vec::new();
+    for (item, row) in items.iter().zip(&popup.rows) {
+        if item.kind.has(MF_SEPARATOR) {
+            continue;
+        }
+        let text = item.text.as_deref().map(Text::new).absent_default(Absent::Unset);
+        let (name, _) = text.split_tab();
+        let middle = press_point(sake_geom::Point { x: window.window.left, y: window.window.top }, *row);
+        let point = At { x: middle.x, y: middle.y };
+        let reach = if item.state.has(MFS_GRAYED | MFS_DISABLED) {
+            Reach::Disabled
+        } else if point.x < 0 || point.y < 0 || point.x >= width || point.y >= height {
+            Reach::OffScreen
+        } else {
+            Reach::At(point)
+        };
+        let kind = Part::MenuItem { checked: item.state.has(MFS_CHECKED), submenu: item.sub.is_some() };
+        children.push(Element { id: Id(popup.hwnd.0), kind, name: name.without_mnemonic(), reach, focused: false, menu: Vec::new(), children: Vec::new() });
+    }
+    Element { id: Id(popup.hwnd.0), kind: Part::UndrawnMenu, name: Text::default(), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
 }
 
 /// ウィンドウ `hwnd` に GDI で描いた文字の部品 (描いた順)。押すと `hwnd` が受ける。

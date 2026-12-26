@@ -2381,6 +2381,7 @@ name = "sake-user32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-geom",
  "sake-input-core",
@@ -2594,6 +2595,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-mpeg1",
  "sake-num",
  "sake-save",
 ]

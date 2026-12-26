@@ -44,7 +44,7 @@ impl Written {
     /// - 後: 他の命令の後なら `ConstantLate`、同じ定数の二度めなら `ConstantTwice`、他は `None` で宣言した @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    pub fn define(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
+    pub(super) fn define(&mut self, register: Register) -> Result<Option<Fault>, Refusal> {
         if register.bank != Bank::Constant {
             return Err(Refusal::UnmeasuredSource);
         }
@@ -145,7 +145,7 @@ impl Written {
     /// - 拒む: 二つの誤りが重なれば `UnmeasuredErrors`
     /// - 後: 出力 r0 に書いていない印があれば `OutputMissing`、計算の命令が 8 を超えれば `TooManyArithmetic`、他は `None` @test(sake::guests asmps10::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    pub fn finish(self) -> Result<Option<Fault>, Refusal> {
+    pub(super) fn finish(self) -> Result<Option<Fault>, Refusal> {
         let missing = Channels::ALL.without(self.holds(Register { bank: Bank::Temporary, number: 0 }));
         match (missing != Channels::NONE, self.arithmetic > MOST_ARITHMETIC) {
             (true, true) => Err(Refusal::UnmeasuredErrors),

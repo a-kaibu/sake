@@ -1024,6 +1024,7 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1532,6 +1533,7 @@ name = "sake-user32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "sake-geom",
  "sake-input-core",
  "sake-num",
@@ -1693,6 +1695,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-mpeg1",
  "sake-num",
  "sake-save",
 ]
