@@ -9,7 +9,9 @@ use sake_gl::number::{index, word};
 use sake_gl::order::{NewLevel, OldLevel, Order};
 use sake_gl::texture::Target;
 use sake_gl::texture::level::{Keep, Level, Offered};
-use sake_gl::texture::upload::{Part, Place, Rect, Size, Whole};
+use sake_gl::texture::level::{Base, Reading};
+use sake_gl::texture::upload::{Part, Place, Rect, Shown, Size, Whole};
+use sake_gl::pixel::Store;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -43,15 +45,18 @@ pub static APIS: [Api; 9] = [
 /// 下の行からの、行ごとの色。
 type Texels = Vec<Vec<[f32; 4]>>;
 
-/// 持ち方が `keep` の段へ渡す、画素が `from` の画像 `image` の色の行。
+/// 画像の一行の、読んだバイトと、一ビットの画像の初めの画素の位置。
+pub(super) type Line = (Vec<u8>, u8);
+
+/// 持ち方が `keep` の段へ渡す、画素が `from` の画像 `image` の、下からの行のバイト。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
-/// - 後: 下の行からの、画素の変え方を通した色 @test(sake::guests gltexel::the_default_host_matches_windows)
+/// - 後: 下の行からのバイト @test(sake::guests gltexel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, Keep, &Pixels) -> Result<Result<Texels, Reply>, End>)]
-fn texels_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, keep: Keep, from: &Pixels<'_>) -> Result<Result<Texels, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, Keep, &Pixels) -> Result<Result<Vec<Line>, Reply>, End>)]
+pub(super) fn lines_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, keep: Keep, from: &Pixels<'_>) -> Result<Result<Vec<Line>, Reply>, End> {
     let store = from.store();
     let (order, mut rows) = (ask(ctx, |context| Ok(context.hurried(image, keep))).flatten(), Vec::new());
     for row in 0..if image.width == 0 { 0 } else { image.height } {
@@ -63,13 +68,20 @@ fn texels_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, keep: Keep, from: &
                 (_, Some(reply)) => Err(reply),
             },
         };
-        let bytes = match read {
-            Ok(bytes) => bytes,
+        match read {
+            Ok(bytes) => rows.push((bytes, piece.bit)),
             Err(reply) => return Ok(Err(reply)),
-        };
-        rows.extend(ask(ctx, |context| Ok(context.change().texels(image, &store, &bytes, piece.bit, image.width))));
+        }
     }
     Ok(Ok(rows))
+}
+
+/// 行 `lines` の、画素の変え方を通した色。
+///
+/// # 契約
+/// - 後: 下の行からの色 @test(sake::guests gltexel::the_default_host_matches_windows)
+pub(super) fn colors_of(context: &Context, image: &Image, store: &Store, lines: &[Line]) -> Texels {
+    lines.iter().map(|(bytes, bit)| context.change().texels(image, store, bytes, *bit, image.width)).collect()
 }
 
 /// 番号の面の番号から、幅と高さが `size` の画素の色を作る使い方で、`api` を止める。
@@ -101,19 +113,27 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, lev
         context.settle_transfer();
         Whole::given(target, word, level, internal, size, kind.into())
     }) else { return done };
-    let mut rows = Vec::new();
+    let mut lines = Vec::new();
     if let Some(from) = from.filter(|_| matches!(whole.place, Place::Bound(_))) {
         colored(ctx, match target { Target::Line => "glTexImage1D", Target::Plane => "glTexImage2D" }, Some(&image), (whole.looks.width, whole.looks.height))?;
-        match texels_at(ctx, &image, whole.looks.internal.keep, from)? {
-            Ok(read) => rows = read,
+        match lines_at(ctx, &image, whole.looks.internal.keep, from)? {
+            Ok(read) => lines = read,
             Err(reply) => return Ok(reply),
         }
     }
+    let store = from.map(Pixels::store).absent(Absent::Omitted, Store::START);
     ask_both(ctx, |context, shared| {
         context.settle_transfer();
         match whole.place {
             Place::Proxy(proxy) => context.try_texture(proxy, &whole),
-            Place::Bound(target) => context.load_texture(shared, target, &whole, filled(&whole, &rows, context.offered(Some(&image)))),
+            Place::Bound(target) => {
+                let level = if whole.looks.internal.base == Base::Index {
+                    numbered_level(context, &whole, &image, &store, &lines)
+                } else {
+                    filled(&whole, &colors_of(context, &image, &store, &lines), context.offered(Some(&image)))
+                };
+                context.load_texture(shared, target, &whole, level);
+            }
         }
         Ok(())
     });
@@ -128,6 +148,18 @@ fn filled(whole: &Whole, rows: &[Vec<[f32; 4]>], given: Offered) -> Level {
     let mut level = Level::new(whole.looks);
     for (row, colors) in (0..).zip(rows) {
         level.put(0, row, colors, given);
+    }
+    level
+}
+
+/// 行 `lines` の番号の、番号の段 `whole` の画像。
+///
+/// # 契約
+/// - 後: 行の無い所は 0 @test(sake::guests glpalidx::the_default_host_matches_windows)
+fn numbered_level(context: &Context, whole: &Whole, image: &Image, store: &Store, lines: &[Line]) -> Level {
+    let mut level = Level::new(whole.looks);
+    for (row, (bytes, bit)) in (0..).zip(lines) {
+        level.put_indices(0, row, &context.change().indices(image, store, bytes, *bit, image.width));
     }
     level
 }
@@ -147,15 +179,23 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, 
     });
     let Some((part, image)) = part else { return Ok(Reply::Return(0)) };
     colored(ctx, match target { Target::Line => "glTexSubImage1D", Target::Plane => "glTexSubImage2D" }, Some(&image), (part.width, part.height))?;
-    let rows = match texels_at(ctx, &image, part.keep, from)? {
-        Ok(rows) => rows,
+    let lines = match lines_at(ctx, &image, part.keep, from)? {
+        Ok(lines) => lines,
         Err(reply) => return Ok(reply),
     };
+    let store = from.store();
     ask_both(ctx, |context, shared| {
         context.settle_transfer();
-        let given = context.offered(Some(&image));
-        for (row, colors) in (0..).zip(&rows) {
-            context.put_texture(shared, &part, row, colors, given);
+        if part.indexed {
+            for (row, (bytes, bit)) in (0..).zip(&lines) {
+                let indices = context.change().indices(&image, &store, bytes, *bit, image.width);
+                context.put_texture_indices(shared, &part, row, &indices);
+            }
+        } else {
+            let given = context.offered(Some(&image));
+            for (row, colors) in (0..).zip(colors_of(context, &image, &store, &lines)) {
+                context.put_texture(shared, &part, row, &colors, given);
+            }
         }
         Ok(())
     });
@@ -203,7 +243,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word
     let api = match target { Target::Line => "glCopyTexSubImage1D", Target::Plane => "glCopyTexSubImage2D" };
     let part = ask_both(ctx, |context, shared| {
         context.outside()?;
-        context.texture_part(shared, target, word, level, rect)
+        context.copied_part(shared, target, word, level, rect)
     });
     if let Some(part) = part {
         colored(ctx, api, None, (part.width, part.height))?;
@@ -332,18 +372,23 @@ const fn piece(word: u32, level: i32, x: i32, width: i32) -> OldLevel {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(format), GlEnum(kind), out): (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let made = ask_both(ctx, |context, shared| {
-        let Some((level, image)) = context.shown_texture(shared, target, level, (format, kind))? else { return Ok(Vec::new()) };
-        let Packing::Elements(element) = image.packing else { return Ok(Vec::new()) };
-        let (store, reading) = (context.pack, context.reading());
+        let (level, palette, image) = match context.shown_texture(shared, target, level, (format, kind))? {
+            Shown::Empty => return Ok(Some(Vec::new())),
+            Shown::Past => return Ok(None),
+            Shown::Read(level, palette, image) => (level, palette, image),
+        };
+        let Packing::Elements(element) = image.packing else { return Ok(Some(Vec::new())) };
+        let (store, reading) = (context.pack, Reading { palette, ..context.reading() });
         let rows = (0..if image.width == 0 { 0 } else { image.height }).map(|row| {
             let piece = image.piece(&store, row, 0, image.width);
             let mut bytes = vec![0; index(word(piece.len))];
             level.read(&reading, &image.format, element, store.swap, row, &mut bytes);
             (piece, bytes, image.unit(false))
         });
-        Ok(rows.collect())
+        Ok(Some(rows.collect::<Vec<_>>()))
     });
-    for (piece, bytes, unit) in made.absent_default(Absent::Unset) {
+    let Some(made) = made.absent_with(Absent::Unset, || Some(Vec::new())) else { return Err(unsupported("glGetTexImage", Opengl32Case::IndexPastTable)) };
+    for (piece, bytes, unit) in made {
         if let Some(reply) = write_part(ctx, place(out, &piece), &bytes, unit)? {
             return Ok(reply);
         }

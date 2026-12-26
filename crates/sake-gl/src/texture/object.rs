@@ -6,6 +6,7 @@ use crate::command::Given;
 use crate::error::GlError;
 use crate::names::gl_enum;
 use crate::texture::level::Level;
+use crate::texture::palette::Palette;
 use crate::texture::{LEVELS, Target, chosen};
 use crate::value::Value;
 
@@ -172,6 +173,9 @@ pub struct Object {
     /// 段ごとの画像。
     #[save(4, absent = [const { None }; LEVELS])]
     levels: [Option<Level>; LEVELS],
+    /// 置いた色の表。番号の画像の段の番号を色にする。
+    #[save(5, absent = None)]
+    pub palette: Option<Palette>,
 }
 
 impl Object {
@@ -181,7 +185,7 @@ impl Object {
     /// - 後: 値は [`Params::START`] @test(sake-gl texture::tests::parameters_are_read_back)
     #[must_use]
     pub const fn new(target: Target) -> Object {
-        Object { target, params: Params::START, resident: false, levels: [const { None }; LEVELS] }
+        Object { target, params: Params::START, resident: false, levels: [const { None }; LEVELS], palette: None }
     }
 
     /// 段 `at` の画像。

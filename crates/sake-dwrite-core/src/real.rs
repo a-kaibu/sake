@@ -2,7 +2,7 @@
 //! (単精度の比較と同じ答えになることを proofs の dwrite_float_ranges が全ての語で確かめる)。
 
 /// 1.0。
-pub(super) const ONE: u32 = 0x3F80_0000;
+pub const ONE: u32 = 0x3F80_0000;
 /// 256.0。
 const LARGEST_GAMMA: u32 = 0x4380_0000;
 /// 正の無限大。
@@ -14,8 +14,9 @@ const NEGATIVE_ZERO: u32 = 0x8000_0000;
 ///
 /// # 契約
 /// - 後: 単精度の値として 0 より大きければ真 @kani(dwrite_float_ranges)
+#[must_use]
 #[flux_rs::spec(fn(bits: u32) -> bool[bits >= 1 && bits <= 0x7F80_0000])]
-pub(super) const fn positive(bits: u32) -> bool {
+pub const fn positive(bits: u32) -> bool {
     bits >= 1 && bits <= INFINITE
 }
 
@@ -23,8 +24,9 @@ pub(super) const fn positive(bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 単精度の値として 0 以上なら真 @kani(dwrite_float_ranges)
+#[must_use]
 #[flux_rs::spec(fn(bits: u32) -> bool[bits <= 0x7F80_0000 || bits == 0x8000_0000])]
-pub(super) const fn not_negative(bits: u32) -> bool {
+pub const fn not_negative(bits: u32) -> bool {
     bits <= INFINITE || bits == NEGATIVE_ZERO
 }
 
@@ -32,8 +34,9 @@ pub(super) const fn not_negative(bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 単精度の値として 0 より大きく 256 以下なら真 @kani(dwrite_float_ranges)
+#[must_use]
 #[flux_rs::spec(fn(bits: u32) -> bool[bits >= 1 && bits <= 0x4380_0000])]
-pub(super) const fn gamma(bits: u32) -> bool {
+pub const fn gamma(bits: u32) -> bool {
     bits >= 1 && bits <= LARGEST_GAMMA
 }
 
@@ -41,8 +44,9 @@ pub(super) const fn gamma(bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 単精度の値として 0 以上 1 以下なら真 @kani(dwrite_float_ranges)
+#[must_use]
 #[flux_rs::spec(fn(bits: u32) -> bool[bits <= 0x3F80_0000 || bits == 0x8000_0000])]
-pub(super) const fn portion(bits: u32) -> bool {
+pub const fn portion(bits: u32) -> bool {
     bits <= ONE || bits == NEGATIVE_ZERO
 }
 
@@ -52,7 +56,8 @@ pub(super) const fn portion(bits: u32) -> bool {
 /// - 後: 単精度の値として NaN でなければ真 @kani(dwrite_float_ranges)
 ///
 /// 篩型で絞らない: 符号のビットを除く演算は篩型に載らない (全ての語は proofs が確かめる)
-pub(super) const fn number(bits: u32) -> bool {
+#[must_use]
+pub const fn number(bits: u32) -> bool {
     bits & !NEGATIVE_ZERO <= INFINITE
 }
 
@@ -82,6 +87,7 @@ const fn twice(bits: u32) -> u32 {
 /// - 後: 単精度で 4 を掛けた値 @kani(dwrite_four_times)
 ///
 /// 篩型で絞らない: 指数の桁の計算は篩型に載らない (全ての正の語は proofs が確かめる)
-pub(super) const fn four_times(bits: u32) -> u32 {
+#[must_use]
+pub const fn four_times(bits: u32) -> u32 {
     twice(twice(bits))
 }

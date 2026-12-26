@@ -284,7 +284,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 222
+calculations = 187
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -298,7 +298,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 19
-unproven = 23
+unproven = 15
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
@@ -415,11 +415,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 138
+calculations = 90
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-raster", "sake-tablegen"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -511,7 +511,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 221
+calculations = 176
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -546,7 +546,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 31
+unproven = 30
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -1336,7 +1336,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 102
+calculations = 87
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"

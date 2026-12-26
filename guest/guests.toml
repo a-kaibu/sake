@@ -1723,6 +1723,16 @@ about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRec
 golden = true
 
 [[guest]]
+name = "glcoltab"
+about = "色の表 (GL_EXT_paletted_texture) を置いて読み戻すゲスト (`guest/glcoltab.c`)。"
+golden = true
+
+[[guest]]
+name = "glpalidx"
+about = "番号のテクスチャ (GL_EXT_paletted_texture) を入れて、色の表を通して描くゲスト (`guest/glpalidx.c`)。"
+golden = true
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true
@@ -10997,6 +11007,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptkey"
+about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadncrypt"
 about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
@@ -11645,3 +11661,14 @@ name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "lpix"
+about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
+golden = true
+
+[[guest]]
+name = "lpixwide"
+about = "lpix の x64 (`guest/lpixwide.c`)。"
+golden = true
+machine = "x64"

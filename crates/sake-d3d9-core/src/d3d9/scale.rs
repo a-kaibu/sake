@@ -5,7 +5,7 @@
 //! 8 ビットへ、どちらも半分を上へ丸める。隣の画素は元の矩形の外でも面の中なら読み、面の端では端の画素を読む。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake::guest::host_len;
+use sake_num::host_len;
 use sake_raster::drawing::Filter;
 
 /// 位置の 1 画素の細かさ。
@@ -26,15 +26,15 @@ struct Reach {
 
 /// 一方向の写し: `start` からの `len` 個の画素を、`made` 個の画素にする。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Axis {
+pub struct Axis {
     /// 元の始まり。
-    pub(super) start: u32,
+    pub start: u32,
     /// 元の長さ。
-    pub(super) len: u32,
+    pub len: u32,
     /// 先の長さ。
-    pub(super) made: u32,
+    pub made: u32,
     /// 元の面の長さ。
-    pub(super) whole: u32,
+    pub whole: u32,
 }
 
 impl Axis {
@@ -96,7 +96,8 @@ fn blend(near: u8, far: u8, weight: u32) -> u8 {
 /// - 後: 冒頭の規則の画素 @test(sake::guests d3d9stretch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (並びの中だけを読む)
-pub(super) fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter: Filter) -> Option<Vec<u8>> {
+#[must_use]
+pub fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter: Filter) -> Option<Vec<u8>> {
     let (columns, rows) = (across.reaches(filter), down.reaches(filter));
     let line = |row: usize| pixels.chunks_exact(host_len(pitch).max(1)).nth(row).map(|line| line.as_chunks::<4>().0);
     let mut made = Vec::with_capacity(columns.len().saturating_mul(rows.len()).saturating_mul(4));
@@ -124,3 +125,6 @@ pub(super) fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests;

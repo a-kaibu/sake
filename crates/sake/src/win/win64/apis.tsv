@@ -124,6 +124,7 @@ kernel32	GetLocaleInfoA	-	-
 kernel32	GetLocaleInfoEx	-	-
 kernel32	GetLocaleInfoW	-	-
 kernel32	GetLogicalDriveStringsW	-	-
+kernel32	GetLogicalProcessorInformationEx	-	1
 kernel32	GetLongPathNameW	-	-
 kernel32	GetModuleFileNameA	-	-
 kernel32	GetModuleFileNameW	-	-
