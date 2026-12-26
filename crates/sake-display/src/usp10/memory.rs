@@ -27,6 +27,20 @@ fn read_values<const N: usize>(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, 
     Ok(bytes.as_chunks::<N>().0.to_vec())
 }
 
+/// `at` からの `count` バイト。
+///
+/// # 契約
+/// - 拒む: [`read_values`] の拒むもの
+/// - 後: 番地の順のバイト @test(sake::guests uspstr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地と数はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32) -> Result<Vec<u8>, End>)]
+pub(super) fn read_text_bytes(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32, count: u32) -> Result<Vec<u8>, End> {
+    Ok(read_values::<1>(ctx, api, at, count)?.concat())
+}
+
 /// `at` からの `count` 個の 16 ビットの語。
 ///
 /// # 契約

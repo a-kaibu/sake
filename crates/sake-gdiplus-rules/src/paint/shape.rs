@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use crate::paint::mix::low_word;
@@ -159,7 +160,7 @@ impl Shape {
         spans.retain(|span| !span.pixels(width).is_empty());
         let start = spans.iter().map(|span| span.pixels(width).start).min();
         let end = spans.iter().map(|span| span.pixels(width).end).max();
-        let columns = start.zip(end).map_or(0..0, |(start, end)| start..end);
+        let columns = start.zip(end).map(|(start, end)| start..end).absent(Absent::Empty, 0..0);
         let count = |x: u32| spans.iter().fold(0u32, |sum, span| sum.wrapping_add(span.count(x)));
         Strip { first: columns.start, counts: columns.map(count).collect() }
     }

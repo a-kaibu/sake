@@ -56,7 +56,13 @@ pub static APIS: [Api; 23] = [
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn path_or_none(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Path, End> {
-    Ok(objects::held_object::<Path>(ctx, api, handle)?.unwrap_or_default())
+    if handle == 0 {
+        return Ok(Path::default());
+    }
+    match objects::held_object::<Path>(ctx, api, handle)? {
+        Ok(path) => Ok(path),
+        Err(_) => Err(unsupported(api, GdiplusCase::UnknownObject)),
+    }
 }
 
 /// ポインタ `handle` の矢じりの一つの値を `part` にする。

@@ -3,6 +3,7 @@
 //! 作る計算は [`rules`] に、他の種類の筆と共通の部分は `kind`・`blend`・`turning` にある。どの関数も最後のエラーを変えない (guest/gdipline.golden)。
 
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -317,7 +318,7 @@ fn get_line_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_line_preset_blend_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
-    tell_count::<Line>(ctx, "GdipGetLinePresetBlendCount", (brush.0, out), |blend| blend.colors().map_or(0, <[_]>::len))
+    tell_count::<Line>(ctx, "GdipGetLinePresetBlendCount", (brush.0, out), |blend| blend.colors().map(<[_]>::len).absent(Absent::Unset, 0))
 }
 
 /// `GdipSetLineColors(筆, 始めの色, 終わりの色)`。

@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::run::CodePage;
@@ -120,7 +121,7 @@ fn read_narrow_log(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, log: Va) -
         Ok(read) => read,
         Err(reply) => return Ok(Err(reply)),
     };
-    let length = name.iter().position(|byte| *byte == 0).unwrap_or(name.len());
+    let length = name.iter().position(|byte| *byte == 0).absent(Absent::NotFound, name.len());
     name.truncate(length);
     let face = wide(&name, ctx.core().code_page).ok_or(unsupported(api, GdiplusCase::UnmeasuredFaceName))?;
     Ok(Ok(LogFont::of(fields, face)))
@@ -134,7 +135,7 @@ impl LogFont {
     ///
     /// 篩型で絞らない: LOGFONT の値はどの値でも
     fn of([height, _, _, _, weight, marks, _]: [u32; 7], face: Vec<u16>) -> LogFont {
-        let face = face.strip_prefix(&[u16::from(b'@')]).map_or(face.clone(), <[u16]>::to_vec);
+        let face = face.strip_prefix(&[u16::from(b'@')]).map(<[u16]>::to_vec).absent(Absent::NotFound, face.clone());
         LogFont { height, weight, marks: marks.to_le_bytes(), face }
     }
 
@@ -279,7 +280,7 @@ pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (f
         Err(status) => return Ok(status.reply()),
     };
     let Ok(family) = objects::held_object::<Family>(ctx, api, font.family)? else { return Ok(Status::InvalidParameter.reply()) };
-    let em = font.per_inch().map_or(font.size * graphics.page.dots(), |per_inch| font.size * DOTS / per_inch);
+    let em = font.per_inch().map(|per_inch| font.size * DOTS / per_inch).absent(Absent::NotFound, font.size * graphics.page.dots());
     let (face, charset) = family.face();
     let face = write(face, ctx.core().code_page).ok_or(unsupported(api, GdiplusCase::UnmeasuredFaceName))?;
     let weight = if font.style & BOLD == 0 { NORMAL_WEIGHT } else { BOLD_WEIGHT };

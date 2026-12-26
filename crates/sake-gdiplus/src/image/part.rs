@@ -1,5 +1,6 @@
 //! 絵の長方形を、筆の持つ新しい絵へ写す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -28,7 +29,7 @@ pub(crate) fn cut_image(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (hand
         Ok(sheet) => (sheet.plane, sheet.palette.clone()),
         Err(status) => return Ok(Err(status.reply())),
     };
-    let Some((Loan { x, y, height }, width)) = inside(&plane, area.unwrap_or([0, 0, plane.width, plane.height])) else {
+    let Some((Loan { x, y, height }, width)) = inside(&plane, area.absent(Absent::Omitted, [0, 0, plane.width, plane.height])) else {
         return Ok(Ok(None));
     };
     let Some(copy) = sheet::fresh_plane(ctx, PixelFormat::Pargb32, (width, height))? else { return Ok(Ok(None)) };

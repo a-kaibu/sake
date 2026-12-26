@@ -1,5 +1,6 @@
 //! MCI の時の単位 (MCI_FORMAT_*) と、位置の直し方。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 /// 位置と長さの単位 (MCI_FORMAT_*)。
@@ -76,7 +77,7 @@ impl Unit {
         match self {
             Unit::Millis => scaled(bytes, 1000, rate),
             Unit::Bytes => bytes,
-            Unit::Samples => bytes.checked_div(block).unwrap_or(bytes),
+            Unit::Samples => bytes.checked_div(block).absent(Absent::DividedByZero, bytes),
         }
     }
 
@@ -93,7 +94,7 @@ impl Unit {
             Unit::Bytes => value,
             Unit::Samples => value.saturating_mul(block),
         };
-        bytes.saturating_sub(bytes.checked_rem(block).unwrap_or(0))
+        bytes.saturating_sub(bytes.checked_rem(block).absent(Absent::DividedByZero, 0))
     }
 }
 
@@ -105,7 +106,7 @@ impl Unit {
 /// 篩型で絞らない: 値はどれでも (64 ビットで計算する)
 fn scaled(value: u32, times: u32, over: u32) -> u32 {
     let product = u64::from(value).saturating_mul(u64::from(times)).saturating_add(u64::from(over >> 1));
-    let quotient = product.checked_div(u64::from(over)).unwrap_or(0).min(u64::from(u32::MAX));
+    let quotient = product.checked_div(u64::from(over)).absent(Absent::DividedByZero, 0).min(u64::from(u32::MAX));
     let [b0, b1, b2, b3, _, _, _, _] = quotient.to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
 }
