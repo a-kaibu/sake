@@ -11598,3 +11598,9 @@ golden = true
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
+
+[[guest]]
+name = "lpixwide"
+about = "lpix の x64 (`guest/lpixwide.c`)。"
+golden = true
+machine = "x64"

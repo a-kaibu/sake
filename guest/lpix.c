@@ -32,7 +32,9 @@ static DWORD zero(const unsigned char *at, DWORD from, DWORD to) {
     return all;
 }
 
-/* 一つの項目の欄。GROUP_AFFINITY は 32 ビットでは 12 バイト (マスク・グループ・予約)。 */
+/* 一つの項目の欄。GROUP_AFFINITY はマスク (ポインタの大きさ)・グループ・予約 6 バイト。 */
+#define MASK ((DWORD)sizeof(void *))
+
 static void shape(const unsigned char *at) {
     DWORD relation = dword(at), size = dword(at + 4);
     line("    relation", relation);
@@ -47,8 +49,8 @@ static void shape(const unsigned char *at) {
         line("    reserved", zero(at, 10, 30));
         line("    groups", word(at + 30));
         line("    mask", dword(at + 32) != 0);
-        line("    group", word(at + 36));
-        line("    group.reserved", zero(at, 38, 44));
+        line("    group", word(at + 32 + MASK));
+        line("    group.reserved", zero(at, 34 + MASK, 40 + MASK));
         break;
     case 1:
     case 6:
@@ -56,8 +58,8 @@ static void shape(const unsigned char *at) {
         line("    reserved", zero(at, 12, 30));
         line("    groups", word(at + 30));
         line("    mask", dword(at + 32) != 0);
-        line("    group", word(at + 36));
-        line("    group.reserved", zero(at, 38, 44));
+        line("    group", word(at + 32 + MASK));
+        line("    group.reserved", zero(at, 34 + MASK, 40 + MASK));
         break;
     case 2:
         line("    level", at[8]);
@@ -68,8 +70,8 @@ static void shape(const unsigned char *at) {
         line("    reserved", zero(at, 20, 38));
         line("    groups", word(at + 38));
         line("    mask", dword(at + 40) != 0);
-        line("    group", word(at + 44));
-        line("    group.reserved", zero(at, 46, 52));
+        line("    group", word(at + 40 + MASK));
+        line("    group.reserved", zero(at, 42 + MASK, 48 + MASK));
         break;
     case 4:
         line("    maximum", word(at + 8));
