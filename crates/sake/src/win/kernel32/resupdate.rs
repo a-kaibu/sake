@@ -47,6 +47,11 @@ pub static APIS: [Api; 6] = [
     api!(Kernel32, "EndUpdateResourceW", end_update_resource_w),
 ];
 
+/// 利用者の番地の終わり。
+const USER_END: u32 = 0x8000_0000;
+/// 固定のブロックとして見たハンドルから、`UpdateResource`・`EndUpdateResource` が最初に読む欄までのバイトの数。
+const UPDATE_FIELD: u32 = 0x18;
+
 /// 資源の名前の最も長い文字の数 (ディレクトリの文字列の長さは 16 ビット)。
 const NAME_LIMIT: usize = 0xFFFF;
 
@@ -213,8 +218,16 @@ fn update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: UpdateArgs) -> Resul
 }
 
 fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Reply, End> {
-    if !ctx.dll().updates.open.contains_key(&handle.0) || kind.get() == 0 || name.get() == 0 {
+    if kind.get() == 0 || name.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    // A 版は文字列を UTF-16 へ直してからハンドルを固定し、W 版はハンドルを固定してから文字列を読む。
+    if let Chars::Wide = chars {
+        match locked(ctx, handle)? {
+            Held::Open => {}
+            Held::Nothing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+            Held::Raised(reply) => return Ok(reply),
+        }
     }
     let kind = match key(ctx, api, chars, kind)? {
         Ok(key) => key,
@@ -224,6 +237,11 @@ fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
+    match locked(ctx, handle)? {
+        Held::Open => {}
+        Held::Nothing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+        Held::Raised(reply) => return Ok(reply),
+    }
     if (data.get() == 0) != (size.0 == 0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -296,13 +314,46 @@ fn end_update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, discard): (Ha
     end(ctx, "EndUpdateResourceW", handle, discard)
 }
 
+/// ハンドルを固定した結果。
+enum Held {
+    /// 開いている更新。
+    Open,
+    /// どの更新も指さず、固定しても番地が得られない。
+    Nothing,
+    /// 固定のブロックとして読もうとして例外になった。
+    Raised(Reply),
+}
+
+/// 更新のハンドル `handle` を、Windows の `GlobalLock` と同じく見る。開いていないハンドルは、下 3 ビットが 4 の
+/// 動かせるブロックの手か利用者の番地でなければ固定のブロックの番地で、0x18 バイト先の欄を読む。
+fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Held, End> {
+    if ctx.dll().updates.open.contains_key(&handle.0) {
+        return Ok(Held::Open);
+    }
+    if handle.0 == 0 || handle.0 & 7 == 4 || handle.0 >= USER_END {
+        return Ok(Held::Nothing);
+    }
+    Ok(match ctx.read_vec_or_raise(Va::new(handle.0.wrapping_add(UPDATE_FIELD)), 4)? {
+        Ok(_) => Held::Nothing,
+        Err(reply) => Held::Raised(reply),
+    })
+}
+
 /// 更新を閉じる。捨てなければ今のファイルを読み、資源の節を書き直して置き換える。
 fn end(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, discard: Bool32) -> Result<Reply, End> {
     if handle.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let Some(open) = ctx.dll().updates.open.get(&handle.0) else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+        return match locked(ctx, handle)? {
+            // 固定できないハンドルを捨てるのは、何も書かずに成功する。
+            Held::Nothing if discard.0 != 0 => {
+                ctx.set_last_error(WinError::SUCCESS)?;
+                Ok(Reply::Return(TRUE))
+            }
+            Held::Open | Held::Nothing => ctx.fail(WinError::INVALID_HANDLE, FALSE),
+            Held::Raised(reply) => Ok(reply),
+        };
     };
     if discard.0 == 0 && open.poisoned {
         return ctx.fail(WinError::INTERNAL_ERROR, FALSE);

@@ -1023,6 +1023,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 資源の書き換え (BeginUpdateResource・UpdateResource・EndUpdateResource、guest/upres.golden)
 
 - Begin は、無いファイルは 2、ディレクトリと読み取り専用・隠し・システムの属性のファイルは 19、共有できないハンドルがあれば 32、PE でなければ 193。
+- 開いていないハンドルは GlobalLock と同じに扱う。下 3 ビットが 4 の値と 0x80000000 以上の値は UpdateResource が 87、End は捨てるなら TRUE、捨てないなら 6。他の値は固定のブロックの番地として 0x18 バイト先を読み、読めなければ例外。A 版は文字列を直してからハンドルを見て、W 版はハンドルを見てから文字列を読む (guest/rawptrk.golden)。
 - UpdateResource の名前は ASCII の英小文字だけを大文字にする。`#12` はそのままの文字列。無い資源を消すと FALSE 87 で、以後の UpdateResource と End は 1359 (End は閉じない)。
 - End は一時ファイルと置き換えるのと同じで、他のハードリンクは前の中身のまま、属性は ARCHIVE、時刻は新しい (トンネリングしない)。ファイルが開かれていれば 110、動いている実行ファイルと途中で読み取り専用にしたファイルは 5、PE でなくなっていれば 30。
 - 書き直した資源の節は、版 4.0 のディレクトリを根から段ごとに、葉、名前の文字列 (種類ごとに種類、その名前)、内容の順。内容は 4 バイトに揃え、詰め物と節の残りは `PADDINGXXPADDING`。葉のコードページは 1252。

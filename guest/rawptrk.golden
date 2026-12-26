@@ -229,24 +229,31 @@ BeginUpdateResourceA.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kep
 BeginUpdateResourceA.guarded raised=0x80000001 write=0x00000000 at=guarded kept
 BeginUpdateResourceW.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
 BeginUpdateResourceW.guarded raised=0x80000001 write=0x00000000 at=guarded kept
-UpdateResourceA.handle result=0x00000000 error=0x00000057 kept
+UpdateResourceA.handle raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
 UpdateResourceA.handle.type_only result=0x00000000 error=0x00000057 kept
 UpdateResourceA.handle.name_only result=0x00000000 error=0x00000057 kept
 UpdateResourceA.handle.data result=0x00000000 error=0x00000057 kept
 UpdateResourceW.handle.names result=0x00000000 error=0x00000057 kept
 UpdateResourceW.handle.type_only result=0x00000000 error=0x00000057 kept
-UpdateResourceA.handle.free result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.free result=0x00000000 error=0x00000006 kept
-UpdateResourceA.handle.one result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.one result=0x00000000 error=0x00000006 kept
-UpdateResourceA.handle.two result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.two result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.free raised=0xc0000005 write=0x00000000 at=0x00001018 kept
+EndUpdateResourceA.handle.free raised=0xc0000005 write=0x00000000 at=0x00001018 kept
+UpdateResourceA.handle.one raised=0xc0000005 write=0x00000000 at=0x00001019 kept
+EndUpdateResourceA.handle.one raised=0xc0000005 write=0x00000000 at=0x00001019 kept
+UpdateResourceA.handle.two raised=0xc0000005 write=0x00000000 at=0x0000101a kept
+EndUpdateResourceA.handle.two raised=0xc0000005 write=0x00000000 at=0x0000101a kept
 UpdateResourceA.handle.four result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.four result=0x00000000 error=0x00000006 kept
-UpdateResourceA.handle.eight result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.eight result=0x00000000 error=0x00000006 kept
-UpdateResourceA.handle.guarded result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.guarded result=0x00000000 error=0x00000006 kept
+EndUpdateResourceA.handle.four result=0x00000001 error=0x00000000 kept
+UpdateResourceA.handle.eight raised=0xc0000005 write=0x00000000 at=0x00001020 kept
+EndUpdateResourceA.handle.eight raised=0xc0000005 write=0x00000000 at=0x00001020 kept
+UpdateResourceA.handle.guarded raised=0x80000001 write=0x00000000 at=guarded kept
+EndUpdateResourceA.handle.guarded raised=0x80000001 write=0x00000000 at=guarded kept
 UpdateResourceA.handle.kernel result=0x00000000 error=0x00000057 kept
-EndUpdateResourceA.handle.kernel result=0x00000000 error=0x00000006 kept
+EndUpdateResourceA.handle.kernel result=0x00000001 error=0x00000000 kept
+UpdateResourceA.handle.no_type result=0x00000000 error=0x00000057 kept
+UpdateResourceA.handle.sizes raised=0xc0000005 write=0x00000000 at=0x00001018 kept
+UpdateResourceA.handle.order raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+UpdateResourceW.handle.order raised=0xc0000005 write=0x00000000 at=0x00001018 kept
+EndUpdateResourceA.handle.keep raised=0xc0000005 write=0x00000000 at=0x00001018 kept
+EndUpdateResourceA.handle.keep.four result=0x00000000 error=0x00000006 kept
+EndUpdateResourceA.handle.high result=0x00000001 error=0x00000000 kept
 rawptrk: end
