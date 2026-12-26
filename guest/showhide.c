@@ -142,7 +142,7 @@ static void cycle(int at) {
 
 void entry(void) {
     WNDCLASSA wc = {0};
-    int i, j;
+    int i;
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "Order";
