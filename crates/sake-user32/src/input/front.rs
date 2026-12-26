@@ -26,10 +26,10 @@ use crate::{Hwnd, User};
 /// 呼び出しの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Call {
-    /// SetWindowPos の SWP_NOACTIVATE つき。
-    Order(To<Hwnd>),
-    /// SetWindowPos の SWP_NOACTIVATE なしと BringWindowToTop。
-    Bring,
+    /// SetWindowPos の SWP_NOACTIVATE つき。`given` は渡した位置と大きさ。
+    Order { to: To<Hwnd>, given: [i32; 4] },
+    /// SetWindowPos の SWP_NOACTIVATE なしと BringWindowToTop。`given` は渡した位置と大きさ。
+    Bring { given: [i32; 4] },
     /// SetActiveWindow。
     Activate,
     /// SetFocus。活性にしてフォーカスを当てた後で、もう一度そのウィンドウ自身からフォーカスを移す。
@@ -75,8 +75,8 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
     let user = ctx.dll();
     let active = user.desktop.activation.active().ok_or(state("活性のウィンドウが無い"))?;
     let to = match call {
-        Call::Order(to) => to,
-        Call::Bring | Call::Activate | Call::Focus => To::Active,
+        Call::Order { to, .. } => to,
+        Call::Bring { .. } | Call::Activate | Call::Focus => To::Active,
     };
     let owner = |window: Hwnd| user.windows.get(&window).and_then(|window| crate::family::owner(window.family));
     let desk = Desk { order: user.desktop.stack.front_first(), ime_host: user.desktop.ime_host };
@@ -86,10 +86,17 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
         return Err(unsupported(api, User32Case::OtherZOrder));
     }
     let send = |window, message, wparam, lparam, check| Step::Send(Send { hwnd: window, message, wparam, lparam, check });
-    let told = |message, one: &Told<Hwnd>, place: fn(WindowPos) -> Param| {
-        send(one.window, message, Param::Value(0), place(WindowPos { hwnd: one.window, after: word(one.behind), rect: [0; 4], flags: one.flags }), Check::Nothing)
+    // 呼び出しのウィンドウの WM_WINDOWPOSCHANGING は、SWP_NOMOVE・SWP_NOSIZE でも渡した位置と大きさを持つ (guest/qlieform.golden)。
+    let given = match call {
+        Call::Order { given, .. } | Call::Bring { given } => given,
+        Call::Activate | Call::Focus => [0; 4],
     };
-    let changing: Vec<Step> = plan.changing.iter().map(|one| told(WM_WINDOWPOSCHANGING, one, Param::Pos)).collect();
+    let told = |one: &Told<Hwnd>| {
+        let rect = if one.window == hwnd { given } else { [0; 4] };
+        let pos = WindowPos { hwnd: one.window, after: word(one.behind), rect, flags: one.flags };
+        send(one.window, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(pos), Check::Nothing)
+    };
+    let changing: Vec<Step> = plan.changing.iter().map(told).collect();
     let mut arranged = Vec::new();
     if plan.moved {
         arranged.push(Step::Effect(match to {
@@ -132,7 +139,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
                 ]);
             }
         }
-        (Call::Bring, true) => {
+        (Call::Bring { .. }, true) => {
             steps.extend(changing.clone());
             steps.extend(arranged);
             steps.extend(yield_steps(active, hwnd));
@@ -141,7 +148,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
             steps.extend(drawn);
             steps.extend(changed);
         }
-        (Call::Order(_) | Call::Bring | Call::Activate | Call::Focus, _) => {
+        (Call::Order { .. } | Call::Bring { .. } | Call::Activate | Call::Focus, _) => {
             steps.extend(changing);
             steps.extend(arranged);
             steps.extend(drawn);

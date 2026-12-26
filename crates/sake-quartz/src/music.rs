@@ -9,6 +9,7 @@
 mod proofs;
 
 use sake_save::Save;
+use kome::{ObjectId, ThreadId};
 use sake::win::args::{ComObject, Millis, Number};
 use sake_ordered::BTreeMap;
 
@@ -82,6 +83,12 @@ pub struct Graph {
     /// EC_CLOCK_CHANGED を出したか。
     #[save(5, absent = false)]
     pub(super) clocked: bool,
+    /// SetNotifyWindow の宛先。
+    #[save(6, absent = None)]
+    pub(super) window: Option<events::Window>,
+    /// 終わりの時刻にメッセージを投函するスレッドと、それを起こす印。
+    #[save(7, absent = None)]
+    pub(super) service: Option<(ThreadId, ObjectId)>,
 }
 
 impl Graph {
@@ -178,6 +185,9 @@ pub(super) fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, thi
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — イベントを放す途中で止まる
 pub(super) fn forget(ctx: &mut Ctx<'_, '_, Quartz>, graph: Graph) -> Result<(), End> {
+    if let Some((_, wake)) = graph.service {
+        ctx.raise_signal(wake)?;
+    }
     events::put_out(ctx, graph.lamp)?;
     let Some((stream, playback)) = graph.song else { return Ok(()) };
     let left = playback.left(ctx.now());
@@ -319,7 +329,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resul
     if before == FilterState::Stopped {
         events::left_stop(ctx, API, this.0)?;
     }
-    events::reflect(ctx, API, this.0)?;
+    events::reschedule(ctx, API, this.0)?;
     started(ctx, before)
 }
 
@@ -344,7 +354,7 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Res
         FilterState::Running => events::emit(ctx, API, this.0, EC_PAUSED)?,
         FilterState::Paused => {}
     }
-    events::reflect(ctx, API, this.0)?;
+    events::reschedule(ctx, API, this.0)?;
     started(ctx, before.state)
 }
 
@@ -364,7 +374,7 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resu
     let Some((stream, playback)) = graph(ctx, "IMediaControl::Stop", this.0)?.song.as_mut() else { return Ok(Reply::Return(S_OK)) };
     let (stream, before) = (*stream, playback.stop(now));
     silence(ctx, stream, before);
-    events::reflect(ctx, "IMediaControl::Stop", this.0)?;
+    events::reschedule(ctx, "IMediaControl::Stop", this.0)?;
     match before.state {
         FilterState::Stopped => Ok(Reply::Return(S_OK)),
         FilterState::Paused | FilterState::Running => cleared(ctx, S_OK),

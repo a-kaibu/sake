@@ -326,6 +326,7 @@ sake::cases! {
         OtherObjectInformation = "UOI_NAME・UOI_TYPE の他の GetUserObjectInformation",
         OtherOverlappedStyle = "題名の欄・システムメニュー・最小化と最大化のボタン・大きさを変える枠以外の様式の重なるウィンドウ",
         OtherProcessWindow = "別のプロセスのウィンドウ",
+        OtherReparent = "子の無いゲストのクラスの子のウィンドウを、同じスレッドのゲストのウィンドウの間で付け替える他の SetParent",
         OtherSetIcon = "ICON_SMALL・ICON_BIG の他の WM_SETICON と、題名の欄が見えるウィンドウの、小さいアイコンか NULL のアイコンの WM_SETICON",
         OtherSetWindowPosFlags = "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",
         OtherShowCommand = "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",

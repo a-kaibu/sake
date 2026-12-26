@@ -77,3 +77,20 @@ proptest! {
         }
     }
 }
+
+/// 戻したバイトは、ブロックの残りより先に読み、`fseek` で捨てる。
+#[test]
+fn a_byte_put_back_is_read_first() {
+    let mut reader = Reader::default();
+    reader.filled(b"abc".to_vec());
+    assert_eq!(reader.take(1), b"a");
+    reader.put_back(b'x');
+    reader.put_back(b'y');
+    assert_eq!(reader.waiting(), 4);
+    assert_eq!(reader.take(1), b"y");
+    assert_eq!(reader.take(9), b"x");
+    assert_eq!(reader.take(9), b"bc");
+    reader.put_back(b'z');
+    assert_eq!(reader.seek(1, 3), Plan::Within);
+    assert_eq!(reader.take(9), b"bc");
+}

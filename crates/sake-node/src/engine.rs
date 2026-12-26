@@ -29,6 +29,7 @@ use sake_isa::{Addr64, Address, MemFault};
 use sake_wasm::abi::{self, Linked, Running, Stored};
 use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine, Loader};
+use sake_wasm::links::Placements;
 use sake_wasm::wide::dispatch::{Arch, Called as WideCalled, Engine as WideEngine};
 
 use crate::imports;
@@ -267,9 +268,9 @@ pub struct JsEngine<A> {
     next_batch: u64,
     /// 返されていない関数のある、まとめた module の Wasm のバイト数の合計。
     held: usize,
-    /// つなぎの表に関数を置いた後、まだ外していない。表は JavaScript の Sake が実行をまたいで持つので、
+    /// つなぎの表に置いてまだ外していない module。表は JavaScript の Sake が実行をまたいで持つので、
     /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
-    linked: bool,
+    placed: Placements<i32>,
     /// JavaScript の側の組の番号 (32 ビットの実行器は 0)。
     side: i32,
 }
@@ -277,14 +278,14 @@ pub struct JsEngine<A> {
 impl<A> JsEngine<A> {
     /// 何も読み込んでいない実行器。
     const fn empty(side: i32) -> JsEngine<A> {
-        JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, linked: false, side }
+        JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, placed: Placements::new(), side }
     }
 
     /// 返されていない module を持ったまま、つなぎを全て外す。
     fn cut(&mut self) {
         select(self.side);
         imports::unlink();
-        self.linked = false;
+        self.placed.clear();
     }
 }
 
@@ -401,8 +402,9 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
     #[flux_rs::spec(fn(&mut Self, i32) -> ())]
     fn release(&mut self, module: i32) {
         // 返す module が表に残っていれば、表から届かなくしてから返す。
-        if self.linked {
-            self.cut();
+        if let Some(slot) = self.placed.remove(module) {
+            select(self.side);
+            imports::unlink_slot(slot.index());
         }
         if let Some(id) = self.modules.remove(&module)
             && let Some((bytes, live)) = self.batches.get_mut(&id)
@@ -430,12 +432,20 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
         if imports::link(*module, slot.index(), start.halves()) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
         }
-        self.linked = true;
+        if let Some(other) = self.placed.put(slot, *module) {
+            imports::unlink_slot(other.index());
+        }
         Ok(())
     }
 
     fn unlink(&mut self) {
         self.cut();
+    }
+
+    fn unlink_slot(&mut self, slot: abi::Slot) {
+        select(self.side);
+        imports::unlink_slot(slot.index());
+        self.placed.empty(slot);
     }
 }
 

@@ -7,11 +7,15 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
+mod table;
+
+use table::Table;
+
 use sake_guestmem::PageOf;
 use sake_guestmem::backing::{Backing, Generation, Stamp};
 use sake_isa::{Address, Gate};
 
-use crate::abi::{Running, Span, Watch};
+use crate::abi::{Linked, Running, Span, Watch};
 use crate::shelf::Placed;
 
 /// コードキャッシュの上限。
@@ -91,18 +95,18 @@ pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, s
 /// 翻訳したブロックの置き場。先頭の番地で引く。
 pub(crate) struct Cache<A, P, M, T> {
     limits: Limits,
-    entries: BTreeMap<A, Entry<A, P, M, T>>,
+    entries: Table<A, Entry<A, P, M, T>>,
     /// 置いたブロックの Wasm のバイト数の合計。
     bytes: usize,
     /// 追い出しの時計の針: 最後に調べたブロックの先頭 (次はこの番地より後の最初のブロック、無ければ最初のブロック)。
     hand: Option<A>,
 }
 
-impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
+impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 後: 上限が `limits` の、何も置いていない置き場 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) const fn new(limits: Limits) -> Cache<A, P, M, T> {
-        Cache { limits, entries: BTreeMap::new(), bytes: 0, hand: None }
+        Cache { limits, entries: Table::new(), bytes: 0, hand: None }
     }
 
     /// # 契約
@@ -135,7 +139,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 先頭が `start` のブロック @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) fn get(&self, start: A) -> Option<&Entry<A, P, M, T>> {
-        self.entries.get(&start)
+        self.entries.get(start)
     }
 
     /// # 契約
@@ -143,7 +147,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 先頭が `start` のブロック (書き換えられる) @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: self.entries
     pub(crate) fn get_mut(&mut self, start: A) -> Option<&mut Entry<A, P, M, T>> {
-        self.entries.get_mut(&start)
+        self.entries.get_mut(start)
     }
 
     /// `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。
@@ -152,7 +156,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。メモリの印が最後に確かめた時と同じなら数え直さずに真 @test(a_host_write_between_runs_retranslates_the_block)
     /// - 変える: self.entries
     pub(crate) fn current<B: Backing<A, P>>(&mut self, bus: &B, start: A, gate: Option<Gate<A>>) -> bool {
-        let Some(entry) = self.entries.get_mut(&start).filter(|entry| entry.gate == gate) else { return false };
+        let Some(entry) = self.entries.get_mut(start).filter(|entry| entry.gate == gate) else { return false };
         let stamp = bus.stamp();
         if stamp.is_some() && entry.checked == stamp {
             return true;
@@ -182,7 +186,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: 外したブロックの module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     /// - 変える: self.entries, self.bytes
     pub(crate) fn remove(&mut self, start: A) -> Option<M> {
-        let entry = self.entries.remove(&start)?;
+        let entry = self.entries.remove(start)?;
         self.bytes = self.bytes.saturating_sub(entry.content.wasm().len());
         Some(entry.module)
     }
@@ -194,7 +198,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 変える: self.entries, self.bytes
     pub(crate) fn drain(&mut self) -> Vec<M> {
         self.bytes = 0;
-        core::mem::take(&mut self.entries).into_values().map(|entry| entry.module).collect()
+        self.entries.drain().map(|entry| entry.module).collect()
     }
 
     /// 中身が `which` を満たすブロックの先頭。
@@ -203,7 +207,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// - 後: `which` が真を返す中身のブロックの先頭 @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
     pub(crate) fn starts<F: Fn(&T) -> bool>(&self, which: F) -> Vec<A> {
         let mut starts = Vec::new();
-        for (start, entry) in &self.entries {
+        for (start, entry) in self.entries.iter() {
             if which(&entry.content) {
                 starts.push(*start);
             }
@@ -221,17 +225,25 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
         self.entries.len() >= self.limits.blocks || held.saturating_add(size) > self.limits.bytes
     }
 
+    /// 実行器が `held` バイトを持っているとき、`size` バイトの module を足しても上限の 1/16 の余りが残らないか。
+    /// 追い出すときはここまで追い出す: 追い出すたびにつなぎを全て外すので、上限ちょうどまでしか追い出さないと、
+    /// 上限に届いた後は読み込むたびに全てをつなぎ直す。
+    ///
+    /// # 契約
+    /// - 後: ブロックの数に上限の 1/16 を足すと上限に届くか、`held` に `size` と上限のバイト数の 1/8 を足すと上限を超えるか @test(a_full_cache_rarely_drops_the_links)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (上限と比べるだけ)
+    pub(crate) fn crowded(&self, held: usize, size: usize) -> bool {
+        self.entries.len().saturating_add(self.limits.blocks / 16) >= self.limits.blocks || held.saturating_add(size).saturating_add(self.limits.bytes / 16) > self.limits.bytes
+    }
+
     /// `running` が真を返す先頭のブロックに、使った印を付ける。
     ///
     /// # 契約
     /// - 後: `linked` が真を返す先頭のブロックは使った印を持つ。他のブロックの印は変えない @test(a_full_cache_keeps_the_blocks_in_use)
     /// - 変える: self.entries
     pub(crate) fn touch(&mut self, linked: impl Fn(A) -> bool) {
-        for (start, entry) in &mut self.entries {
-            if linked(*start) {
-                entry.used = true;
-            }
-        }
+        self.entries.for_each(|start, entry| entry.used |= linked(start));
     }
 
     /// 時計の針の次から、使った印の無い最初のブロックを外し、module を返す (通り過ぎた使った印は消す)。針はそのブロックで止まる。
@@ -245,9 +257,9 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
         // 一周で全ての印を消すので、もう一つ調べれば印の無いブロックが必ず見つかる。
         for _ in 0..=self.entries.len() {
             let after = self.hand.map(Bound::Excluded).absent(Absent::Omitted, Bound::Unbounded);
-            let start = self.entries.range((after, Bound::Unbounded)).next().or_else(|| self.entries.iter().next()).map(|(start, _)| *start)?;
+            let start = self.entries.following(after)?;
             self.hand = Some(start);
-            let entry = self.entries.get_mut(&start)?;
+            let entry = self.entries.get_mut(start)?;
             if !core::mem::replace(&mut entry.used, false) {
                 return self.remove(start);
             }

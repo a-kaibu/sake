@@ -510,6 +510,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
   49? bool,
   50? { 1? `sake::win::kernel32::process::Started`, },
+  51? `sake::win::kernel32::resupdate::Updates`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -1012,6 +1013,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u16,
 };
+`sake::win::kernel32::resupdate::Stage` = <
+  1 { 1 list packed u8, 2 bool, },
+  2 { 1 list packed u8, 2 `sake_pe::update::tree::Tree`, 3 packed u8, },
+  3 {},
+>;
+`sake::win::kernel32::resupdate::Update` = {
+  1 list packed u8,
+  2 `sake_pe::update::tree::Tree`,
+  3 bool,
+};
+`sake::win::kernel32::resupdate::Updates` = {
+  1 list { 1 u32, 2 `sake::win::kernel32::resupdate::Update`, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::resupdate::Stage`, },
+};
 `sake::win::kernel32::seh::vectored::Numbers` = {
   1 u32,
   2 u32,
@@ -1388,6 +1403,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 text, },
   6 {},
   7 {},
+  8 {},
 >;
 `sake::win::procs::Ended` = {
   1 u32,
@@ -3124,6 +3140,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ddraw_core::tracking::Counts`,
   11? { 1 bool, 2 bool, },
   12? `sake_ddraw_core::matrices::Matrices`,
+  13? `sake_ddraw_core::tracking::Executed`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -3150,6 +3167,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
   15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
   16 { 1 u32, },
+  17 { 1 `sake_ddraw::ddraw::d3d::execute::ExecuteBuffer`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -3227,6 +3245,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 packed u8,
   5 { 1? packed u16, },
   6? u32,
+};
+`sake_ddraw::ddraw::d3d::execute::ExecuteBuffer` = {
+  1 u32,
+  2 u32,
+  3 bool,
+  4 array 12 packed u32,
 };
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
@@ -3351,6 +3375,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+};
+`sake_ddraw_core::tracking::Executed` = {
+  1 { 1? array 4 packed u32, },
 };
 `sake_ddraw_core::view::MaterialVersion` = <
   1 {},
@@ -6538,12 +6565,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 packed u32, },
 >;
+`sake_pe::update::tree::Tree` = {
+  1 list { 1 `sake_pe::resources::Key`, 2 list { 1 `sake_pe::resources::Key`, 2 list { 1 u16, 2 packed u8, }, }, },
+};
 `sake_quartz::Quartz` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_quartz::graph::Face, sake_quartz::music::Graph>`,
   2 `sake_quartz::music::Songs`,
   3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_quartz::music::Waiting`, },
   4 `sake_quartz::movie::Movies`,
   5? list { 1 u32, 2 `sake_quartz::notices::Notices`, },
+  6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
 };
 `sake_quartz::events::Lamp` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
@@ -6554,6 +6585,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 { 1? u64, },
+};
+`sake_quartz::events::Window` = {
+  1 u32,
+  2 u32,
+  3 u32,
 };
 `sake_quartz::graph::Face` = <
   1 {},
@@ -6572,6 +6608,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? { 1? `sake_quartz::events::Lamp`, },
   4? u32,
   5? bool,
+  6? { 1? `sake_quartz::events::Window`, },
+  7? { 1? { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
 };
 `sake_quartz::music::Songs` = {
   1 list { 1 u32, 2 packed u8, },
@@ -8456,6 +8494,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   46 { 1 u32, 2 u32, },
   47 { 1 u32, },
   48 { 1 u32, },
+  49 { 1 u32, 2 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
