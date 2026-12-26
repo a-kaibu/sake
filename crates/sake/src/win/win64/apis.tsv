@@ -132,6 +132,7 @@ kernel32	LockResource	-	-
 kernel32	MapViewOfFile	-	-
 kernel32	MoveFileExW	-	-
 kernel32	MoveFileW	-	-
+kernel32	MoveFileWithProgressW	-	2
 kernel32	MulDiv	-	-
 kernel32	MultiByteToWideChar	-	-
 kernel32	OpenEventW	-	-
