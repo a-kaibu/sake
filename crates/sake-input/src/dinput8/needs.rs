@@ -7,6 +7,8 @@ use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake_user32::{Family, Moves, Travel};
+use sake_user32::input::feeds::Watch;
+use sake_num::{Absent, OrAbsent};
 
 use super::Dinput8;
 use super::device::Front;
@@ -43,13 +45,34 @@ const fn seen(edition: Edition, moves: Moves) -> Travel {
 }
 
 /// `window` が最後に活性でなくなったときのマウスの動きの合計 (ウィンドウが無ければ `None`)。
-pub(super) fn left(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, window: Option<Hwnd>) -> Option<Travel> {
-    window.and_then(|hwnd| ctx.under().user.window(hwnd.0)).map(|window| seen(edition, window.left))
+pub(super) fn left(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, window: Option<Hwnd>, feed: u32) -> Option<Travel> {
+    window.and_then(|hwnd| ctx.under().user.window(hwnd.0)).map(|window| plus_placed(ctx, seen(edition, window.left), feed))
 }
 
-/// 今までのマウスの動きの合計。
-pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition) -> Travel {
-    seen(edition, ctx.under().user.desktop.pointer.moves())
+/// 今までのマウスの動きの合計と、行き先 `feed` が数えた SendInput の絶対の位置の差。
+pub(super) fn travel(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, feed: u32) -> Travel {
+    plus_placed(ctx, seen(edition, ctx.under().user.desktop.pointer.moves()), feed)
+}
+
+/// `travel` に行き先 `feed` が数えた絶対の位置の差を足したもの。
+fn plus_placed(ctx: &Ctx<'_, '_, Dinput8>, travel: Travel, feed: u32) -> Travel {
+    let [x, y] = ctx.under().user.desktop.feeds.get(feed).map(|watch| watch.feed.placed()).absent_default(Absent::NotFound);
+    travel.and(Travel { x, y, wheel: 0 })
+}
+
+/// 行き先 `feed`。
+pub(super) fn feed<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, feed: u32) -> Option<&'a mut Watch> {
+    ctx.under_mut().user.desktop.feeds.get_mut(feed)
+}
+
+/// 行き先 `watch` を加えて番号を返す。
+pub(super) fn open(ctx: &mut Ctx<'_, '_, Dinput8>, watch: Watch) -> u32 {
+    ctx.under_mut().user.desktop.feeds.open(watch)
+}
+
+/// 行き先 `feed` を捨てる。
+pub(super) fn close(ctx: &mut Ctx<'_, '_, Dinput8>, feed: u32) {
+    ctx.under_mut().user.desktop.feeds.close(feed);
 }
 
 /// 左・右・中のボタンの状態。

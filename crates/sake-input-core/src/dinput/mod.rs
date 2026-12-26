@@ -7,3 +7,5 @@ pub mod guids;
 pub mod keyboard;
 pub mod layout;
 pub mod mouse;
+pub mod property;
+pub mod queue;

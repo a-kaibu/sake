@@ -4343,6 +4343,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputdata"
+about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -10779,6 +10785,42 @@ codepage = 1252
 [[guest]]
 name = "gdipshift"
 about = "GDI+ の移動だけのワールド変換の下の GdipDrawString と GdipMeasureString を測るゲスト (`guest/gdipshift.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtext"
+about = "GDI+ の拡大と移動の下の文字の画素と寸法を確かめるゲスト (`guest/gdipzoomtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextb"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 3の組を確かめるゲスト (`guest/gdipzoomtextb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextc"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 1.5の組を確かめるゲスト (`guest/gdipzoomtextc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextd"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 0.5の組を確かめるゲスト (`guest/gdipzoomtextd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtexte"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 2 と 3 の組を確かめるゲスト (`guest/gdipzoomtexte.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextf"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 1.5 と 0.5 の組を確かめるゲスト (`guest/gdipzoomtextf.c`)。"
 golden = true
 codepage = 1252
 
