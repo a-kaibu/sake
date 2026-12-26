@@ -1,5 +1,6 @@
 //! Direct3D 9 のオブジェクトの種類と、番地から引くこと。参照の数は [`counts`]。
 
+use sake_d3d9_core::d3d9::sizes::total;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -353,7 +354,7 @@ impl D3d9 {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn video_bytes(&self, device: u32) -> Result<u64, End> {
-        let mut total = 0u64;
+        let mut lengths = Vec::new();
         for object in self.objects.values() {
             if object.kind.owner() != Some(device) {
                 continue;
@@ -363,7 +364,7 @@ impl D3d9 {
                 Kind::Texture(texture) => texture.images(),
                 Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => {
                     if buffer.pool == POOL_DEFAULT {
-                        total = total.saturating_add(u64::from(buffer.length));
+                        lengths.push(buffer.length);
                     }
                     Vec::new()
                 }
@@ -371,11 +372,11 @@ impl D3d9 {
             };
             for image in images {
                 if image.shape.pool == POOL_DEFAULT {
-                    total = total.saturating_add(u64::from(image.shape.bytes()?));
+                    lengths.push(image.shape.bytes()?);
                 }
             }
         }
-        Ok(total)
+        Ok(total(lengths))
     }
 
     /// オブジェクト `this` の装置が失われているか。装置を持たないオブジェクトは偽。
