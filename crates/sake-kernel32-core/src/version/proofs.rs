@@ -1,6 +1,6 @@
 //! VerSetConditionMask・VerifyVersionInfoW の規則の Kani の検証。
 
-use super::{BUILT, GREATER_EQUAL, MAJOR, MINOR, SP_MAJOR, SP_MINOR, Verdict, condition_mask, condition_of, verdict};
+use super::{BUILT, GREATER_EQUAL, MAJOR, MINOR, Requested, SP_MAJOR, SP_MINOR, Verdict, condition_mask, condition_of, verdict};
 
 /// 条件の印は前の値を保ち、一番上のビットの欄へ条件を足して最上位のビットを立てる。9 以上のビットは拒む。
 #[kani::proof]
@@ -27,12 +27,13 @@ fn version_condition_mask() {
 #[kani::unwind(5)]
 fn version_verify_answer() {
     let mask: u64 = kani::any();
-    let requested: [u32; 6] = kani::any();
+    let values: [u32; 6] = kani::any();
+    let requested = Requested(values);
     assert!(verdict(0, mask, requested) == Some(Verdict::BadArguments));
     assert!(verdict(MAJOR, mask & !(7 << 3), requested) == Some(Verdict::Holds));
     let ge = u64::from(GREATER_EQUAL);
     let all = BUILT | ge | (ge << 3) | (ge << 12) | (ge << 15);
-    let [major, minor, _, _, sp_major, sp_minor] = requested;
+    let [major, minor, _, _, sp_major, sp_minor] = values;
     let answer = |holds: bool| Some(if holds { Verdict::Holds } else { Verdict::Older });
     assert!(verdict(MAJOR | MINOR | SP_MAJOR | SP_MINOR, all, requested) == answer((major, minor, sp_major, sp_minor) <= (6, 2, 0, 0)));
     assert!(verdict(MAJOR | MINOR | SP_MAJOR, all, requested) == answer((major, minor, sp_major) <= (6, 2, 0)));
