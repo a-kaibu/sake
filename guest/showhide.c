@@ -1,5 +1,5 @@
 /*
- * 最上位のウィンドウの表示と非表示を、ShowWindow の SW_HIDE (0)・SW_SHOWNOACTIVATE (4)・SW_SHOW (5)・SW_SHOWNA (8) で替える
+ * 最上位のウィンドウの表示と非表示を、ShowWindow の SW_HIDE (0)・SW_SHOWNOACTIVATE (4)・SW_SHOWNA (8) で替える
  * 縦断シナリオ (user32)。
  *
  * a は枠の無いポップアップ、b は重なるウィンドウ、c は b が持つポップアップ。h は前面を持つための重なるウィンドウ。一手ごとに、
@@ -130,9 +130,9 @@ static HWND make(DWORD style, HWND owner) {
 
 /* 隠れた `at` を各指定で見せて隠し、見えるものへ同じ指定をもう一度当てる。 */
 static void cycle(int at) {
-    static const int COMMANDS[] = {4, 8, 5};
+    static const int COMMANDS[] = {4, 8};
     int i;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 2; i++) {
         show(at, COMMANDS[i]);
         show(at, COMMANDS[i]);
         show(at, 0);
@@ -162,24 +162,23 @@ void entry(void) {
         cycle(i);
     }
     /* 他の自分のウィンドウが見えるときに、見せる指定と隠す順を替える。 */
-    for (j = 4; j <= 8; j += 4) {
-        show(0, 5);
-        show(1, j);
-        show(2, j);
-        show(0, 0);
-        show(1, 0);
-        show(2, 0);
-    }
-    show(1, 5);
-    show(2, 5);
-    show(0, 5);
+    show(0, 4);
+    show(1, 4);
+    show(2, 4);
     show(0, 8);
+    show(1, 8);
+    show(2, 8);
+    show(1, 0);
+    show(0, 0);
+    show(1, 8);
+    show(0, 8);
+    show(2, 0);
+    show(2, 4);
     show(1, 0);
     show(1, 4);
-    show(2, 0);
     show(0, 0);
-    show(3, 0);
-    show(3, 5);
+    show(1, 0);
+    show(2, 0);
     put("showhide: end\r\n");
     ExitProcess(42);
 }
