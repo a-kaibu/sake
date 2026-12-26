@@ -81,7 +81,8 @@ proptest! {
         prop_assert_eq!(sid, words[9]);
         let named = ObjectsAndName([words[0], words[1], words[2], words[3], words[4]]);
         prop_assert_eq!(named.split().1, words[4]);
-        prop_assert_eq!(named.names_type(), (words[0] & 1 != 0 && words[2] != 0) || (words[0] & 2 != 0 && words[3] != 0));
+        prop_assert_eq!(named.names_type(), words[0] & 3 != 0);
+        prop_assert_eq!(ObjectsAndSid::sid_field(list), list.wrapping_add(36));
     }
 
     #[test]

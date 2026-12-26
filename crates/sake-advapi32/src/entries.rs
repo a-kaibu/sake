@@ -44,13 +44,18 @@ fn sid(ctx: &mut Ctx<'_, '_, Advapi32>, at: u32) -> Read<Vec<u8>> {
     Ok(read_valid(ctx, Va::new(at))?.ok_or(refused(WinError::INVALID_PARAMETER)))
 }
 
-/// 番地 `at` の名前の持ち主。
+/// 番地 `at` の名前の持ち主。NULL の名前は空の名前と同じ。
 fn named(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, at: u32) -> Read<Trustee> {
-    Ok(match text(ctx, chars, Va::new(at))? {
-        // 長すぎる名前と対になっていないサロゲートのある名前はどれでもない。
-        Ok(name) => name.as_deref().and_then(Trustee::named).ok_or(refused(NONE_MAPPED)),
-        Err(reply) => Err(reply),
-    })
+    let name = if at == 0 {
+        Some(String::new())
+    } else {
+        match text(ctx, chars, Va::new(at))? {
+            Ok(name) => name,
+            Err(reply) => return Ok(Err(reply)),
+        }
+    };
+    // 長すぎる名前と対になっていないサロゲートのある名前はどれでもない。
+    Ok(name.as_deref().and_then(Trustee::named).ok_or(refused(NONE_MAPPED)))
 }
 
 /// 項目 `explicit` の持ち主。
@@ -60,6 +65,9 @@ fn trustee(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, explicit: Explicit) ->
         0 => Ok(sid(ctx, at)?.map(Trustee::plain)),
         1 => named(ctx, chars, at),
         3 => {
+            if let Err(reply) = ctx.read_or_raise::<u32>(Va::new(ObjectsAndSid::sid_field(at)))? {
+                return Ok(Err(reply));
+            }
             let words = match ctx.read_or_raise::<[u8; 40]>(Va::new(at))? {
                 Ok(bytes) => ObjectsAndSid::read(bytes),
                 Err(reply) => return Ok(Err(reply)),

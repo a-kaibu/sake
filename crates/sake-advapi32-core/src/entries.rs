@@ -410,6 +410,12 @@ impl ObjectsAndSid {
         Self(words(&bytes))
     }
 
+    /// 構造体 `at` の SID の番地の欄。Windows はここを先に読む。
+    #[must_use]
+    pub const fn sid_field(at: u32) -> u32 {
+        at.wrapping_add(36)
+    }
+
     /// 型付きの項目の、権利と SID の間のバイトと、SID の番地。
     #[must_use]
     pub fn split(&self) -> (Vec<u8>, u32) {
@@ -429,11 +435,12 @@ impl ObjectsAndName {
         Self(words(&bytes))
     }
 
-    /// 型の名前を引くか。ディレクトリのサービスが無いので、引く名前があれば SetEntriesInAcl は断る。
+    /// 型の名前を引くか (ObjectsPresent のビット 1・2)。ディレクトリのサービスが無いので、引くなら SetEntriesInAcl は断る
+    /// (名前の番地が NULL でも)。
     #[must_use]
     pub const fn names_type(&self) -> bool {
-        let [present, _, object, inherited, _] = self.0;
-        present & 1 != 0 && object != 0 || present & 2 != 0 && inherited != 0
+        let [present, ..] = self.0;
+        present & 3 != 0
     }
 
     /// 型付きの項目の、権利と SID の間のバイトと、持ち主の名前の番地。

@@ -290,7 +290,7 @@ SetEntriesInAclW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 SetEntriesInAclW.out.nothing raised=0xc0000005 write=0x00000001 at=0x00001000 kept
 SetEntriesInAclW.sid.null result=0x00000057 error=0x000004d2 written
 SetEntriesInAclW.sid result=0x00000057 error=0x000004d2 written
-SetEntriesInAclW.name.null raised=0xc0000005 write=0x00000000 at=0x00000000 written
+SetEntriesInAclW.name.null result=0x00000000 error=0x000004d2 written
 SetEntriesInAclW.name raised=0xc0000005 write=0x00000000 at=0xffff0000 written
-SetEntriesInAclW.objects raised=0xc0000005 write=0x00000000 at=0xffff0000 written
+SetEntriesInAclW.objects raised=0xc0000005 write=0x00000000 at=0xffff0024 written
 rawptrk: end

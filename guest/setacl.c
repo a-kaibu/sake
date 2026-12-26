@@ -269,6 +269,7 @@ static void trustees(void) {
     named("admins", OF_NAME, "BUILTIN\\Administrators", ADMINS);
     named("nobody", OF_NAME, "nobody_here", NOBODY);
     named("empty", OF_NAME, "", NOTHING);
+    named("null", OF_NAME, 0, 0);
     broken_room[0] = 0x00000002;
     named("sid.broken", OF_SID, broken_room, broken_room);
     named("form.bad", 2, users_sid, users_sid);
