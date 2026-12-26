@@ -212,7 +212,7 @@ sake::cases! {
         ItemOverflowsRow = "一つで行に収まらない項目",
         KeyToActiveWithoutFocus = "フォーカスの無い活性のウィンドウへのキー",
         KeyNameRoom = "GetKeyNameTextA の、測っていない負の大きさか 1 MiB を超える大きさ",
-        LayOutTopItemKind = "最上段の、区切り・改段・右寄せ・持ち主が描くもの・ビットマップの項目を並べるか描く",
+        LayOutTopItemKind = "最上段の、区切り・改段・持ち主が描くもの・ビットマップの項目を並べるか描く",
         LayeredShownChild = "画面に見える親の中で見せる、透き通る子 (WS_EX_TRANSPARENT)",
         LoadFromFile = "LR_LOADFROMFILE",
         MalformedDialogTemplate = "壊れたダイアログのテンプレート",
