@@ -68,9 +68,9 @@ pub(super) enum Body {
     /// 線の書式。
     #[save(7)]
     Stroke(#[save(1)] Stroke),
-    /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語)。
+    /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語) と、持つ描画の設定 (無ければ 0)。設定の参照を一つ持つ。
     #[save(8)]
-    Block(#[save(1)] [u32; 12]),
+    Block(#[save(1)] [u32; 12], #[save(2, absent = 0)] u32),
 }
 
 /// オブジェクト。
@@ -195,7 +195,7 @@ impl Body {
             Body::Transformed(..) => Class::Transformed,
             Body::Path(..) => Class::Path,
             Body::Stroke(_) => Class::Stroke,
-            Body::Block(_) => Class::Block,
+            Body::Block(..) => Class::Block,
         }
     }
 
@@ -206,7 +206,7 @@ impl Body {
     pub(super) const fn is_geometry(&self) -> bool {
         match self {
             Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Group(_) | Body::Transformed(..) | Body::Path(..) => true,
-            Body::Stroke(_) | Body::Block(_) => false,
+            Body::Stroke(_) | Body::Block(..) => false,
         }
     }
 }
@@ -242,12 +242,13 @@ impl Object {
     /// 消えるときに参照を返すゲストのオブジェクトの呼び出し。
     ///
     /// # 契約
-    /// - 後: 描画先は [`Target::returns`]、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows)
+    /// - 後: 描画先は [`Target::returns`]、描画の設定を持つ描画の状態は設定の Release、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの物でも (並べるだけ)
     fn returns(&self) -> Vec<Method> {
         match self {
             Object::Owned(_, Thing::Target(target)) => target.returns(),
+            Object::Made(_, Body::Block(_, params)) if *params != 0 => vec![Method::release(*params)],
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => Vec::new(),
         }
     }
@@ -282,7 +283,7 @@ impl Object {
             }
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
-            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
+            Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(..)) => vec![*factory],
         }
     }
 }

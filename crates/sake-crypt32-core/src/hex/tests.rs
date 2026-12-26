@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Read, digits, read_plain};
+use super::{Columns, Read, digits, lone_byte, read_columns, read_plain};
 
 /// 番地も字の列も無い読み方は、区切りが在っても無くても、どの区切りでも同じバイトを読み、桁でない字で止まる。
 #[test]
@@ -27,5 +27,23 @@ proptest! {
             text.extend(between.get(number).copied().unwrap_or(" ").bytes());
         }
         prop_assert_eq!(read_plain(&text), Read { bytes: data, whole: true });
+    }
+
+    /// 区切りの後ろの一バイトだけが「一つのバイトで終わる」で、二バイトは違う。
+    #[test]
+    fn a_lone_byte_is_only_one_pair(lead in "[ \t\r\n,-]{0,8}", first in any::<u8>(), second in any::<u8>()) {
+        let mut text = lead.into_bytes();
+        text.extend(digits(first));
+        prop_assert!(lone_byte(&text));
+        text.extend(digits(second));
+        prop_assert!(!lone_byte(&text));
+    }
+
+    /// どんなバイト列を読んでも落ちず、バイトは字の半分より多くない。一つも読めなければ終わりまで読めたと言わない。
+    #[test]
+    fn any_columns_are_answered(text in prop_oneof![proptest::collection::vec(any::<u8>(), 0..120), "[0-9a-f \t\r\n.]{0,120}".prop_map(String::into_bytes)], address in any::<bool>(), units in any::<bool>()) {
+        let read = read_columns(&text, Columns { address, units });
+        prop_assert!(read.bytes.len() <= text.len() / 2);
+        prop_assert!(!(read.whole && read.bytes.is_empty()));
     }
 }

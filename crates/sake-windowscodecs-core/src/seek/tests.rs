@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Cursor, Origin, Part, Stretch, advanced, within};
+use super::{Cursor, Origin, Part, Stretch, advanced, skipped, within};
 
 /// 任意の起点。
 fn origin() -> impl Strategy<Value = Origin> {
@@ -54,5 +54,6 @@ proptest! {
         prop_assert_eq!(advanced(at.into(), len), u64::from(at).wrapping_add(u64::from(len)));
         let part = Part { at: at.into(), size: size.into(), present: size.into() };
         prop_assert_eq!(part.left(), u64::from(size.saturating_sub(at)));
+        prop_assert_eq!(skipped(usize::try_from(at).unwrap(), len), usize::try_from(u64::from(at).wrapping_add(u64::from(len))).ok());
     }
 }

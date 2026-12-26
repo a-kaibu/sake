@@ -13,6 +13,8 @@ use super::objects::{Halt, Object, drop_reference, given, hand_out, made, settle
 use super::hresult::{code, of_windows};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::Grid;
+use sake_windowscodecs_core::mapping::Pixels as Mapped;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -34,8 +36,6 @@ pub static APIS: [Api; 4] = [
 const VERSIONS: [u32; 2] = [0x236, 0x237];
 /// 96 dpi の横と縦の解像度 (double の小さい桁の語から)。
 const SCREEN: [u32; 4] = [0, 0x4058_0000, 0, 0x4058_0000];
-/// 見え方を置ける位置の刻み。
-const GRANULARITY: u32 = 0x1_0000;
 /// 共有メモリのビットマップの、受け取るアクセス (WICSectionAccessLevelRead)。
 const SECTION_READ: u32 = 1;
 
@@ -132,8 +132,8 @@ fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, he
     if access != SECTION_READ {
         return Err(Refusal::InvalidArgument.into());
     }
-    let (low, inner, len) = window(stride, height, offset)?;
-    let view = match needs::map(ctx, api, section, low, len)? {
+    let range = Mapped { stride, height, offset }.view()?;
+    let view = match needs::map(ctx, api, section, range.low, range.len)? {
         Ok(view) => view,
         Err(error) => {
             ctx.set_last_error(error)?;
@@ -141,22 +141,7 @@ fn sectioned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (width, he
         }
     };
     ctx.set_last_error(WinError::SUCCESS)?;
-    let held = Held { at: view.wrapping_add(inner), stride };
+    let held = Held { at: Grid { at: view, stride }.shifted(range.inner).at, stride };
     hand_out(ctx, Object::Bitmap(Bitmap { size: Size { width, height }, format, resolution: SCREEN, palette: None, locks: Locks::Free, pixels: Pixels::Section { held, view } }), out)
 }
 
-/// 位置 `offset` から `height` 行の画素を含む見え方の、始まりの位置・その中の画素の位置・大きさ。
-///
-/// # 契約
-/// - 拒む: 行を全て並べた大きさか、見え方の大きさが 32 ビットに収まらなければ `ValueOverflow` @kani(wic_section_windows_hold_the_rows)
-/// - 後: 始まりは [`GRANULARITY`] の倍数で、始まりと中の位置の和は `offset`、大きさは中の位置と行の和 @kani(wic_section_windows_hold_the_rows) @test(sake::guests wicsection::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (拒む)
-fn window(stride: u32, height: u32, offset: u32) -> Result<(u32, u32, u32), Refusal> {
-    let inner = offset & GRANULARITY.wrapping_sub(1);
-    let len = stride.checked_mul(height).and_then(|rows| rows.checked_add(inner)).ok_or(Refusal::ValueOverflow)?;
-    Ok((offset ^ inner, inner, len))
-}
-
-#[cfg(kani)]
-mod proofs;
