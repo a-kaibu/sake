@@ -1,5 +1,6 @@
 /*
- * 一時の測定: glu32 の立体が opengl32 に出す呼び出しを、glu32 の輸入の表を差し替えて書き出す。
+ * glu32 の立体が opengl32 に出す呼び出しを、glu32 の輸入の表を差し替えて書き出す (Windows 実機だけで動かす)。
+ * 球と円柱の、法線を面ごと (GLU_FLAT) にした塗り以外の描き方は、Windows の glu32 が値を入れていないメモリを読むので呼ばない。
  */
 #include "glbits.h"
 #include "glu.h"
@@ -111,17 +112,11 @@ static void hook_glu(void) {
         DWORD *names = (DWORD *)(base + (entry[0] ? entry[0] : entry[4]));
         DWORD *slots = (DWORD *)(base + entry[4]);
         DWORD i;
-        put("library ");
-        put(library);
-        put("\r\n");
         if ((library[0] | 32) != 'o') {
             continue;
         }
         for (; *names; names++, slots++) {
             const char *name = (const char *)(base + *names + 2);
-            put("import ");
-            put(name);
-            put("\r\n");
             for (i = 0; i < sizeof HOOKS / sizeof HOOKS[0]; i++) {
                 if (same(name, HOOKS[i].name)) {
                     DWORD old;
@@ -141,11 +136,13 @@ static void WINAPI failed(DWORD error) {
     put("\r\n");
 }
 
-static void shapes(void *quad) {
-    put("sphere\r\n");
-    gluSphere(quad, 2.0, 5, 3);
-    put("cylinder\r\n");
-    gluCylinder(quad, 1.0, 0.5, 2.0, 5, 3);
+static void shapes(void *quad, int solids) {
+    if (solids) {
+        put("sphere\r\n");
+        gluSphere(quad, 2.0, 5, 3);
+        put("cylinder\r\n");
+        gluCylinder(quad, 1.0, 0.5, 2.0, 5, 3);
+    }
     put("disk\r\n");
     gluDisk(quad, 0.5, 1.5, 5, 2);
     put("full\r\n");
@@ -162,7 +159,7 @@ static void probe(void) {
     DWORD j;
     gluQuadricCallback(quad, 100103, failed);
     put("defaults\r\n");
-    shapes(quad);
+    shapes(quad, 1);
     gluQuadricTexture(quad, 1);
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 3; j++) {
@@ -172,17 +169,17 @@ static void probe(void) {
             put("\r\n");
             gluQuadricDrawStyle(quad, styles[i]);
             gluQuadricNormals(quad, normals[j]);
-            shapes(quad);
+            shapes(quad, styles[i] == 100012 || normals[j] != 100001);
         }
     }
     gluQuadricDrawStyle(quad, 100012);
     gluQuadricNormals(quad, 100000);
     gluQuadricOrientation(quad, 100021);
     put("inside\r\n");
-    shapes(quad);
+    shapes(quad, 1);
     gluQuadricNormals(quad, 100001);
     put("inside.flat\r\n");
-    shapes(quad);
+    shapes(quad, 1);
     gluQuadricNormals(quad, 100000);
     gluQuadricOrientation(quad, 100020);
     put("bad.style\r\n");
@@ -226,7 +223,7 @@ static void probe(void) {
     for (i = 238; i < 1100; i = i * 2 + 1) {
         counted = 0;
         gluSphere(quad, 1.0, (int)i, 2);
-        put("count.slices");
+        put("count");
         word(i);
         word(counted);
         counted = 0;
@@ -235,12 +232,33 @@ static void probe(void) {
         counted = 0;
         gluDisk(quad, 0.0, 1.0, 3, (int)i);
         word(counted);
+        counted = 0;
+        gluCylinder(quad, 1.0, 1.0, 1.0, 3, (int)i);
+        word(counted);
+        counted = 0;
+        gluCylinder(quad, 1.0, 1.0, 1.0, (int)i, 1);
+        word(counted);
+        counted = 0;
+        gluDisk(quad, 0.0, 1.0, (int)i, 1);
+        word(counted);
         put("\r\n");
     }
     quiet = 0;
+    gluQuadricTexture(quad, 1);
+    for (i = 0; i < 2; i++) {
+        put("precision");
+        word(i);
+        put("\r\n");
+        gluQuadricDrawStyle(quad, i == 0 ? 100012 : 100013);
+        gluSphere(quad, 0.1, 7, 5);
+        gluCylinder(quad, 0.7, 0.3, 1.9, 7, 3);
+        gluCylinder(quad, 1.0 / 3.0, 16777217.0, 1.0 / 7.0, 3, 1);
+        gluDisk(quad, 0.1, 1.3, 7, 3);
+        gluPartialDisk(quad, 1.0 / 3.0, 2.0 / 3.0, 7, 3, 33.3, 77.7);
+        gluPartialDisk(quad, 0.2, 0.9, 3, 1, -100.1, -359.9999999);
+    }
     gluDeleteQuadric(quad);
-    put("none\r\n");
-    gluSphere(0, 1.0, 3, 2);
+    gluDeleteQuadric(0);
 }
 
 void entry(void) {
@@ -253,6 +271,6 @@ void entry(void) {
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     hook_glu();
     probe();
-    put("quadprobe: exit\r\n");
+    put("gluquadric: exit\r\n");
     ExitProcess(42);
 }

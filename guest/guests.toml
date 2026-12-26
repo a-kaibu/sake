@@ -1634,9 +1634,12 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
-name = "quadprobe"
-about = "一時の測定: glu32 の立体の呼び出し (`guest/quadprobe.c`)。"
+name = "gluquadric"
+about = "glu32 の立体が opengl32 に出す呼び出しを書き出すゲスト (`guest/gluquadric.c`)。"
 golden = true
+own = true
+measured_only = true
+tests = "quadric"
 
 [[guest]]
 name = "gluimage"
