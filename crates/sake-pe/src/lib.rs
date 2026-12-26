@@ -265,7 +265,7 @@ fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
 
 /// 中身の `at` からの 32 ビット。
 #[must_use]
-pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+pub fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
     let end = at.checked_add(4)?;
     Some(u32::from_le_bytes(bytes.get(at..end)?.try_into().ok()?))
 }
