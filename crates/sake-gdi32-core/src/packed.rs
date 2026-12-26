@@ -15,11 +15,12 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
-use crate::cases::Gdi32Case;
-use crate::surface::Rgb;
-use sake::win::geom::Span;
-use sake::win::pixels::{Masks, Widen, read_le};
+use sake_raster::color::Rgb;
+use sake_raster::geom::Span;
+use sake_raster::pixels::{Masks, Widen, read_le};
 
 /// BITMAPINFOHEADER の大きさ。
 const INFO: u32 = 40;
@@ -81,6 +82,27 @@ impl Layout {
     }
 }
 
+/// 読まない見出しの理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// 見出しが短い。
+    HeaderShort,
+    /// 見出しの大きさが 40 でも 12 でもない。
+    HeaderSize,
+    /// planes が 1 でない。
+    Planes,
+    /// 幅が正でないか、高さが 0 か、16M 画素を超える。
+    Size,
+    /// BI_BITFIELDS のマスクが連続しないか重なるか幅が 5 未満。
+    Masks,
+    /// 測っていないビット数と圧縮の組。
+    Format,
+    /// biClrUsed が 2^ビット数を超えるか、8 ビットより広い形で 0 でない。
+    ColorsUsed,
+    /// RLE の biSizeImage が 0。
+    RleSize,
+}
+
 /// 見出しの読み方の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Header {
@@ -89,7 +111,7 @@ pub enum Header {
     /// 上から下の DIB (LoadBitmapA は NULL)。画素の行だけが逆に並ぶ。
     TopDown(Layout),
     /// Windows で測っていない形。
-    Unmeasured(Gdi32Case),
+    Unmeasured(Refused),
 }
 
 /// 中身の `at` からの 16 ビット。
@@ -111,24 +133,24 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn header_of(head: &[u8]) -> Header {
-    let Some(size) = word(head, 0) else { return Header::Unmeasured(Gdi32Case::PackedHeaderShort) };
+    let Some(size) = word(head, 0) else { return Header::Unmeasured(Refused::HeaderShort) };
     let fields = match size {
         INFO => info_fields(head),
         CORE => core_fields(head),
-        _ => return Header::Unmeasured(Gdi32Case::PackedHeaderSize),
+        _ => return Header::Unmeasured(Refused::HeaderSize),
     };
     let Some(Fields { width, height, planes, bits, compression, used, image }) = fields else {
-        return Header::Unmeasured(Gdi32Case::PackedHeaderShort);
+        return Header::Unmeasured(Refused::HeaderShort);
     };
     if planes != 1 {
-        return Header::Unmeasured(Gdi32Case::PackedPlanes);
+        return Header::Unmeasured(Refused::Planes);
     }
     let Ok(width) = u32::try_from(width) else {
-        return Header::Unmeasured(Gdi32Case::PackedSize);
+        return Header::Unmeasured(Refused::Size);
     };
     let (top_down, height) = (height < 0, height.unsigned_abs());
     if width == 0 || height == 0 || u64::from(width).saturating_mul(u64::from(height)) > MAX_PIXELS {
-        return Header::Unmeasured(Gdi32Case::PackedSize);
+        return Header::Unmeasured(Refused::Size);
     }
     let masks = || {
         let words = [word(head, 40)?, word(head, 44)?, word(head, 48)?];
@@ -143,13 +165,13 @@ pub fn header_of(head: &[u8]) -> Header {
         (32, 0) => Coding::Rgb32,
         (16, 3) => match masks() {
             Some(found) => Coding::Fields16(found),
-            None => return Header::Unmeasured(Gdi32Case::PackedMasks),
+            None => return Header::Unmeasured(Refused::Masks),
         },
         (32, 3) => match masks() {
             Some(found) => Coding::Fields32(found),
-            None => return Header::Unmeasured(Gdi32Case::PackedMasks),
+            None => return Header::Unmeasured(Refused::Masks),
         },
-        _ => return Header::Unmeasured(Gdi32Case::PackedFormat),
+        _ => return Header::Unmeasured(Refused::Format),
     };
     let indexed = bits <= 8;
     let full = 1u32 << bits.min(8);
@@ -157,7 +179,7 @@ pub fn header_of(head: &[u8]) -> Header {
         (true, 0) => full,
         (true, count) if count <= full => count,
         (false, 0) => 0,
-        (true | false, _) => return Header::Unmeasured(Gdi32Case::PackedColorsUsed),
+        (true | false, _) => return Header::Unmeasured(Refused::ColorsUsed),
     };
     let entry = if size == CORE { 3 } else { 4 };
     let fields_len = if compression == 3 { 12 } else { 0 };
@@ -165,7 +187,7 @@ pub fn header_of(head: &[u8]) -> Header {
     let bits_at = palette_at.saturating_add(palette_len.saturating_mul(entry));
     let stride = (width.saturating_mul(bits).saturating_add(31) / 32).saturating_mul(4);
     let bits_len = match coding {
-        Coding::Rle8 | Coding::Rle4 if image == 0 => return Header::Unmeasured(Gdi32Case::PackedRleSize),
+        Coding::Rle8 | Coding::Rle4 if image == 0 => return Header::Unmeasured(Refused::RleSize),
         Coding::Rle8 | Coding::Rle4 => image,
         Coding::Indexed(_) | Coding::Fields16(_) | Coding::Rgb24 | Coding::Rgb32 | Coding::Fields32(_) => stride.saturating_mul(height),
     };
@@ -381,7 +403,7 @@ fn packed_pixel(layout: &Layout, bytes: &[u8], row: &[u8], x: usize) -> Option<(
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ止まる)
 #[flux_rs::spec(fn(&[u8], bool, usize, usize, &mut [Option<u8>]))]
-pub fn expand_rle(code: &[u8], nibbles: bool, width: usize, height: usize, indexes: &mut [Option<u8>]) {
+fn expand_rle(code: &[u8], nibbles: bool, width: usize, height: usize, indexes: &mut [Option<u8>]) {
     let (mut x, mut y, mut at) = (0usize, 0usize, 0usize);
     let value = |byte: u8, k: usize| if !nibbles { byte } else if k.is_multiple_of(2) { byte >> 4 } else { byte & 0xF };
     while y < height {
