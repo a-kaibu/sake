@@ -80,7 +80,7 @@ pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 と 437 は MultiByteToWideChar(コードページ, 0) と同じ表の文字 @test(sake::guests oemnames::the_default_host_matches_windows) @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(super) fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
+pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
     match page.letters() {
         Letters::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
         Letters::Oem437 => Ok(name.iter().map(|byte| oem437_unit(*byte)).collect()),

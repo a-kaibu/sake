@@ -9,7 +9,7 @@ use sake::run::CodePage;
 use crate::Gdi;
 use crate::text::system::held;
 use sake::win::kernel32::codepage;
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
 #[derive(Debug, Save)]

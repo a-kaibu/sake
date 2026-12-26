@@ -23,24 +23,24 @@ const CATCH_BYTES: u32 = CONTEXT_BYTES + 4;
 
 /// ゲストのメモリの、終わりの 0 を含む文字列。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::kernel32) struct Text {
+pub struct Text {
     /// 先頭の番地。
-    pub(in crate::win::kernel32) at: u32,
+    pub at: u32,
     /// 終わりの 0 を含む単位の数。
-    pub(in crate::win::kernel32) count: u32,
+    pub count: u32,
 }
 
 /// 起こす例外の文字列。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Printed {
     /// UTF-16 の文字列。無ければ ANSI の文字列の例外だけを起こす。
-    pub(in crate::win::kernel32) wide: Option<Text>,
+    pub wide: Option<Text>,
     /// ANSI の文字列。
-    pub(in crate::win::kernel32) ansi: Text,
+    pub ansi: Text,
     /// 文字列を置いた、プロセスのヒープのブロック。配送が終われば解放する。`wide` があれば `ansi` の番地。
-    pub(in crate::win::kernel32) held: Option<u32>,
+    pub held: Option<u32>,
     /// 例外のアドレス。
-    pub(in crate::win::kernel32) address: u32,
+    pub address: u32,
 }
 
 /// 文字列の例外 `code` の記録。

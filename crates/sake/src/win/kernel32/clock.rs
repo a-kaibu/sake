@@ -20,7 +20,7 @@ use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
 pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil};
-pub(in crate::win) use sake_kernel32_core::clock::{SECOND, file_time};
+pub use sake_kernel32_core::clock::{SECOND, file_time};
 use sake_kernel32_core::clock::{LARGEST, Times, calendar, order_of, to_local, to_utc};
 
 /// 時計の関数。
