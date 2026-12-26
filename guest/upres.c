@@ -620,6 +620,32 @@ void entry(void) {
         put("\r\n");
     }
     added_to("", "t.exe");
+    fresh("t2.exe");
+    {
+        static const unsigned short NAME[] = {0x00e9, 0x00df, 0xff41, 0x01c6, 0x03c3, 0x03c2, 0x0131, 0x0451, 0};
+        HANDLE update;
+        put("== upcase\r\n");
+        update = BeginUpdateResourceW(L"t2.exe", 1);
+        SetLastError(MARK);
+        shown(" update", UpdateResourceW(update, ID(10), NAME, 0x409, "u", 1));
+        finish("t2.exe", update, 0);
+    }
+
+    fresh("s2.exe");
+    {
+        DWORD nt = dword(before, 0x3c), header = section_named(".reloc");
+        DWORD address = dword(before, header + 12);
+        HANDLE update;
+        poke(header, 0x6c65722eu);
+        poke(header + 4, 0x32636fu);
+        poke(nt + 24 + 96 + 6 * 8, address + 8);
+        poke(nt + 24 + 96 + 11 * 8, address);
+        rewrite("s2.exe", before_size);
+        put("== directories past the resources\r\n");
+        update = begin("s2.exe", 0);
+        set(update, ID(10), "grow", 0x409, before, 0x1001);
+        finish("s2.exe", update, 0);
+    }
     put("upres: end\r\n");
     ExitProcess(0);
 }
