@@ -186,6 +186,25 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.give(old, &[now.to_le_bytes(), highest.to_le_bytes()].concat())
     }
 
+    /// getresuid(2) と getresgid(2)。実・実効・保存の識別はどれも `id`。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられない番地なら EFAULT
+    /// - 後: `at` の三つの番地へ順に `id` を書く @test(runtime_calls_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — 前の番地を書いた後で断る
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, _, &[u8]) -> Result<u64, Failure>)]
+    pub(super) fn triple(&mut self, at: [u64; 3], id: &[u8]) -> Result<u64, Failure> {
+        for address in at {
+            if self.memory.copy_out(address, id)? < id.len() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        Ok(0)
+    }
+
     /// prctl(2)。
     ///
     /// # 契約

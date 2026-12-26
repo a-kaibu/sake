@@ -1,5 +1,6 @@
 //! ゲストのメモリの長方形の画素を、色の並びを替えて写す。
 
+use crate::image::sheet::Placed as _;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;

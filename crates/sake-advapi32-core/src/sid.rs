@@ -2,6 +2,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod text;
 
 /// SID の版 (SID_REVISION)。
 pub const REVISION: u8 = 1;
@@ -39,4 +40,29 @@ pub struct Head {
 #[must_use]
 pub const fn valid(Head { revision, count }: Head) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
+}
+
+/// 部分の数 `count` の SID の大きさ (ゲストへ返す値)。
+///
+/// # 契約
+/// - 後: [`len`] と同じ値で 8 以上 @kani(sid_places)
+#[flux_rs::spec(fn(u8) -> u32{v: v >= 8})]
+#[must_use]
+pub fn size(count: u8) -> u32 {
+    u32::from(count).saturating_mul(4).saturating_add(8)
+}
+
+/// SID の番地。部分の番号と取り違えないための型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct At(pub u32);
+
+/// 番地 `sid` の SID の、番号 `index` の部分の番地。
+///
+/// # 契約
+/// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(sid_places) @test(sake::guests tokenlevel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
+#[must_use]
+pub const fn sub_authority_at(At(sid): At, index: u32) -> u32 {
+    sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))
 }

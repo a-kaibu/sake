@@ -87,6 +87,25 @@ proptest! {
         prop_assert_eq!(Sample::Float32.values(&bytes)[0].to_bits(), value.cast_unsigned());
     }
 
+    /// 無音の並びは、どの幅でも、全ての値が 0 になる並び。単精度の負の 0 だけは、無音ではないが値は 0。
+    #[test]
+    fn silence_is_all_zeros(sample in prop::sample::select(vec![Sample::Unsigned8, Sample::Signed16, Sample::Signed24, Sample::Signed32, Sample::Float32]), bytes in proptest::collection::vec(prop_oneof![9 => Just(0u8), 1 => Just(0x80u8), 1 => any::<u8>()], 12)) {
+        let zero = if sample == Sample::Unsigned8 { 0x80 } else { 0 };
+        let bytes: Vec<u8> = bytes.into_iter().map(|byte| byte ^ zero).collect();
+        prop_assert_eq!(sample.silent(&bytes), sample.values(&bytes).iter().all(|value| value.to_bits() == 0));
+    }
+
+    /// 話者の配置の旗は、チャンネルの数だけ立ち、その旗を書いた形式は既定の配置と読まれる。
+    #[test]
+    fn the_usual_mask_is_the_usual_layout(count in 1..=64u16) {
+        let mask = Channels::new(u32::from(count)).and_then(mask_of);
+        prop_assert_eq!(mask.map(u32::count_ones), (count <= 8).then_some(u32::from(count)));
+        if let Some(mask) = mask {
+            let Verdict::Accepted(format) = wide(1, wave(1, count, 48_000, 16), 16, mask).verdict() else { return Err(TestCaseError::fail("受ける形式")) };
+            prop_assert_eq!(format.speakers(), Speakers::Usual);
+        }
+    }
+
     /// 並びの端の、一つの値に足りないバイトは読まない。
     #[test]
     fn leftover_bytes_are_ignored(bytes in proptest::collection::vec(any::<u8>(), 0..32)) {

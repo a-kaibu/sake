@@ -333,7 +333,7 @@ impl SourceQueue {
     }
 
     /// 鳴らし始めた先頭のバッファの、残りの繰り返しをやめる (ExitLoop)。
-    pub fn exit_loop(&mut self) {
+    pub(crate) fn exit_loop(&mut self) {
         if let Some(buffer) = self.usable().next()
             && buffer.begun
         {
@@ -354,7 +354,7 @@ impl SourceQueue {
     }
 
     /// 使えるバッファの最後のものを、流れの最後にする (Discontinuity)。
-    pub fn mark(&mut self) {
+    pub(crate) fn mark(&mut self) {
         if let Some(buffer) = self.usable().next_back() {
             buffer.place = Place::Last;
         }

@@ -9,6 +9,9 @@ use super::tree::{Data, Known, Registry, TextKind, Value, units};
 use sake::win::calls::TIME_STAMP_HZ;
 use sake_cpu::exec::cpuid::{NAME, leaf};
 
+/// プロセッサーの周波数 (MHz)。
+const MEGAHERTZ: u64 = TIME_STAMP_HZ / 1_000_000;
+
 /// 予め決まったキー `machine` の下に、一つ目の CPU のキーを足す。
 ///
 /// # 契約
@@ -30,7 +33,7 @@ pub(super) fn add(registry: &mut Registry, machine: KeyId) {
         for (label, text) in [("VendorIdentifier", vendor), ("ProcessorNameString", name)] {
             node.values.push(Value { name: units(label), data: Data::Text(TextKind::Plain, text) });
         }
-        let [a, b, c, d, ..] = (TIME_STAMP_HZ / 1_000_000).to_le_bytes();
+        let [a, b, c, d, ..] = MEGAHERTZ.to_le_bytes();
         node.values.push(Value { name: units("~MHz"), data: Data::Bytes(REG_DWORD, vec![a, b, c, d]) });
     }
 }
