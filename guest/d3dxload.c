@@ -65,9 +65,14 @@ static HRESULT WINAPI get_container(void *self, const void *iid, void **to) {
     return (HRESULT)0x80004002;
 }
 
+static HRESULT desc_refusal, lock_refusal;
+
 static HRESULT WINAPI get_desc(void *self, DWORD *to) {
     (void)self;
     note("GetDesc");
+    if (desc_refusal) {
+        return desc_refusal;
+    }
     to[0] = format_now;
     to[1] = 1;
     to[2] = 0;
@@ -114,6 +119,9 @@ static HRESULT WINAPI lock_rect(void *self, DWORD *locked, const RECT *rect, DWO
         }
         put("/");
         put_hex(flags);
+    }
+    if (lock_refusal) {
+        return lock_refusal;
     }
     locked[0] = pitch_now;
     locked[1] = (DWORD)(bits + (rect ? (DWORD)rect->top * pitch_now + (DWORD)rect->left * bytes_of(format_now) : 0));
@@ -320,6 +328,69 @@ static void scaled(void) {
     }
 }
 
+/* 形式が同じときに写すかどうか、矩形の一部を大きさを変えて読むときの端、面の呼び出しの失敗。 */
+static void parts(void) {
+    static const BYTE grid[6 * 6 * 4] = {
+        1, 2, 3, 4, 40, 41, 42, 43, 80, 81, 82, 83, 120, 121, 122, 123, 160, 161, 162, 163, 200, 201, 202, 203,
+        9, 10, 11, 12, 50, 51, 52, 53, 90, 91, 92, 93, 130, 131, 132, 133, 170, 171, 172, 173, 210, 211, 212, 213,
+        17, 18, 19, 20, 60, 61, 62, 63, 100, 101, 102, 103, 140, 141, 142, 143, 180, 181, 182, 183, 220, 221, 222, 223,
+        25, 26, 27, 28, 70, 71, 72, 73, 110, 111, 112, 113, 150, 151, 152, 153, 190, 191, 192, 193, 230, 231, 232, 233,
+        33, 34, 35, 36, 75, 76, 77, 78, 115, 116, 117, 118, 155, 156, 157, 158, 195, 196, 197, 198, 235, 236, 237, 238,
+        241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 0, 5, 6, 7, 8, 13, 14, 15, 16};
+    static const DWORD filters[] = {NONE, POINT, LINEAR, TRIANGLE, LINEAR | 0x10000u, DEFAULT};
+    static const DWORD same[] = {X8R8G8B8, X1R5G5B5, X4R4G4B4, A8R8G8B8};
+    RECT from = {1, 1, 4, 4}, to = {1, 0, 3, 2}, big = {0, 0, 6, 6}, one = {2, 2, 3, 3}, all = {0, 0, 8, 1};
+    DWORD i, f;
+    for (i = 0; i < COUNT(filters); i++) {
+        DWORD filter = filters[i];
+        for (f = 0; f < COUNT(same); f++) {
+            surface_of(same[f], 6, 6);
+            put("same ");
+            put_hex(same[f]);
+            put(" ");
+            put_hex(filter);
+            result(D3DXLoadSurfaceFromMemory(surface, NULL, &big, grid, same[f], 24, NULL, &big, filter, 0));
+        }
+        surface_of(A8R8G8B8, 4, 4);
+        put("part ");
+        put_hex(filter);
+        result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, grid, A8R8G8B8, 24, NULL, &from, filter, 0));
+        surface_of(A8R8G8B8, 4, 4);
+        put("part.to ");
+        put_hex(filter);
+        result(D3DXLoadSurfaceFromMemory(surface, NULL, &to, grid, A8R8G8B8, 24, NULL, &from, filter, 0));
+        surface_of(A8R8G8B8, 4, 4);
+        put("part.one ");
+        put_hex(filter);
+        result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, grid, A8R8G8B8, 24, NULL, &one, filter, 0));
+    }
+    surface_of(X8R8G8B8, 8, 1);
+    put("key.x ");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, X8R8G8B8, 32, NULL, &all, NONE, 0xFF563412u));
+    surface_of(R5G6B5, 6, 6);
+    put("dither565 ");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, grid, A8R8G8B8, 24, NULL, &big, NONE | DITHER, 0));
+    surface_of(A8L8, 6, 6);
+    put("dither.al ");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, grid, A8R8G8B8, 24, NULL, &big, NONE | DITHER, 0));
+    surface_of(99, 8, 1);
+    logging = 1;
+    put("args destination");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
+    surface_of(A8R8G8B8, 8, 1);
+    desc_refusal = (HRESULT)0x8876086A;
+    put("args desc");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
+    desc_refusal = 0;
+    lock_refusal = (HRESULT)0x8876086A;
+    put("args lock");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
+    lock_refusal = 0;
+    put("args whole");
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, &all, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
+    logging = 0;
+}
+
 void entry(void) {
     DWORD f, t;
     static const unsigned short narrow[8] = {0x0000, 0xFFFF, 0x1234, 0x8410, 0x7BEF, 0x001F, 0x07E0, 0xF800};
@@ -346,6 +417,7 @@ void entry(void) {
     }
     dithered();
     scaled();
+    parts();
     put("d3dxload: end\r\n");
     ExitProcess(42);
 }
