@@ -16,7 +16,6 @@ sake = { path = "crates/sake" }
 sake-advapi32 = { path = "crates/sake-advapi32" }
 sake-advapi32-core = { path = "crates/sake-advapi32-core" }
 sake-arm64 = { path = "crates/sake-arm64" }
-sake-bench = { path = "crates/sake-bench" }
 sake-cabinet-core = { path = "crates/sake-cabinet-core" }
 sake-census = { path = "crates/sake-census" }
 sake-cng-core = { path = "crates/sake-cng-core" }
