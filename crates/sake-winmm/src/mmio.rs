@@ -17,6 +17,7 @@ mod want;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{DataLength, Flags, Fourcc, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
 use sake_ordered::BTreeMap;
@@ -516,7 +517,7 @@ fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, procedure, fl
             }
             procedure.get()
         }
-        Request::Remove => procedures.remove(code.0).unwrap_or(0),
+        Request::Remove => procedures.remove(code.0).absent(Absent::NotFound, 0),
         Request::Find => match procedures.find(code.0) {
             Some(found) => found,
             None if code.0 == DISK || code.0 == MEMORY => built_in(ctx, code.0)?,

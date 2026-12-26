@@ -8,6 +8,7 @@
 //! - 同じ形式への変換は、大きさの他は源の方法そのもの。
 //! - 変換のある写しは、矩形の位置を確かめずに、源を 1 行ずつ、源の全体の幅の行 (4 バイトに揃える) の置き場に読む。
 
+use sake_num::{Absent, OrAbsent};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::callback::Arg;
@@ -627,7 +628,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
         return Ok(Reply::Return(S_OK));
     }
     let [x, y, _, _] = words.map(i32::cast_unsigned);
-    let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).unwrap_or(y) } else { y };
+    let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).absent(Absent::NotFound, y) } else { y };
     let source = ready.source;
     let at_once = source::locks(ctx, source);
     let left = y.wrapping_add(extent.height).wrapping_sub(lead);

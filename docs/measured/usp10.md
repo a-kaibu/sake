@@ -39,6 +39,15 @@
 - 番号の範囲の外のグリフは、U+F71B、U+200B、空白の順で書体にある最初の文字のグリフ (どれも無ければ 0) の幅。
 - 測っていないフォントの SCRIPT_FONTPROPERTIES は、書体がアラビアの伸ばし (U+0640) を持たなければ、空白と無効の番号と伸ばし無し。
 
+- ScriptStringAnalyse の使った書体の幅は、ゲストが全ての SCRIPT_CACHE を手放し、他の 79 の書体を測っても残る (uspkeep.golden の lasting)。
+- 合成の太字は、送り幅が 0 のグリフを広げない (uspkeep.golden の past)。
+
+## ScriptString* の測る側 (guest/uspstr.golden)
+
+- SSA_CLIP は、文字の右の端がちょうど幅と同じならその文字を残す。幅を使い切った所から始まる部分は、幅の無い文字も残さない。
+- SSA_CLIP が部分の境目で終わると、ScriptStringCPtoX は残さなかった最初の部分の番号にも答える。その幅は文字列の始めの文字の幅で、部分の終わりで止まる。
+- 残した文字の無い結果で ScriptStringXtoCP が断ると、その後の ScriptStringFree は E_FAIL を答える (手放しはする)。
+
 ## ScriptShape と ScriptPlace (guest/uspshape.golden・uspmarks.golden)
 
 - 制御文字の種類の部分では、水平タブ・改行・区切り・C1・制御文字でない字 (改ページを除く) は、空白の番号の幅の無い印 (0x54)。他の制御文字は書体の番号の空白の印 (0x14)。他の種類の部分では空白と改ページが 0x114、他が 0x112。

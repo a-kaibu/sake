@@ -6,6 +6,7 @@
 //! - ファイルの流れは、開いている間は書き手を許さない。
 //! - デコーダーは IWICStream の見える参照を増やさずに中の流れを持つので、中の流れの参照は物とは別に数える。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -91,6 +92,9 @@ pub(super) enum Tap {
     /// ole32 の流れ (番地)。
     #[save(2)]
     Outer(#[save(1)] u32),
+    /// ゲームの流れ (番地)。デコーダーを作るときだけ呼ぶので、後の読みは扱わない。
+    #[save(3)]
+    Guest(#[save(1)] u32),
 }
 
 /// 移動の起点。
@@ -307,6 +311,7 @@ pub(super) fn keep(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
     match tap {
         Tap::Inner(number) => ctx.dll_mut().flows.counted_add(number).map(|_| ()),
         Tap::Outer(addr) => needs::retain_outer(ctx, api, addr),
+        Tap::Guest(_) => Err(unsupported(api, WindowscodecsCase::ForeignStream)),
     }
 }
 
@@ -327,6 +332,8 @@ pub(super) fn loosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ta
             needs::release_outer(ctx, api, addr)?;
             return Ok(None);
         }
+        // ゲームの流れの参照は、消した側が流れの Release を呼んで返す ([`super::objects::drop_reference`])。
+        Tap::Guest(_) => return Ok(None),
     };
     match ctx.dll_mut().flows.counted_release(number)?.1 {
         Some(Flow::Over(under) | Flow::Region { under, .. }) => {
@@ -368,6 +375,7 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
     let number = match tap {
         Tap::Inner(number) => number,
         Tap::Outer(addr) => return Ok((u64::from(needs::outer_length(ctx, api, addr)?), false)),
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     match flow(ctx.dll(), number)? {
         Flow::New => Err(Refusal::NotInitialized.into()),
@@ -422,6 +430,7 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
             let to = needs::seek_outer(ctx, api, addr, u32::from_le_bytes([a, b, c, d]), origin.word())?;
             return Ok(u64::from(to.ok_or(Refusal::SeekError)?));
         }
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     let (flow, to) = match flow(ctx.dll(), number)? {
         Flow::New => return Err(Refusal::NotInitialized.into()),
@@ -435,7 +444,7 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
         }
         Flow::Region { under, start, size, at } => {
             let whole = extent(ctx, api, self::tap(ctx, api, under)?)?.0;
-            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).unwrap_or(0) }.sought(origin, by)?;
+            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).absent(Absent::PastEnd, 0) }.sought(origin, by)?;
             (Flow::Region { under, start, size, at: Spot::At(at) }, at)
         }
         Flow::File(at) => {
@@ -495,6 +504,7 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
     let number = match tap {
         Tap::Inner(number) => number,
         Tap::Outer(addr) => return Ok(needs::read_outer(ctx, api, addr, count)?),
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     match flow(ctx.dll(), number)? {
         Flow::New => Err(Refusal::NotInitialized.into()),
@@ -511,7 +521,7 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
         }
         Flow::Region { under, start, size, at } => {
             let (source, at) = (self::tap(ctx, api, under)?, placed(at, api)?);
-            let left = present(start, size, extent(ctx, api, source)?.0).unwrap_or(0).saturating_sub(at);
+            let left = present(start, size, extent(ctx, api, source)?.0).absent(Absent::PastEnd, 0).saturating_sub(at);
             let len = within(count, left);
             if len == 0 {
                 return Ok(Vec::new());
@@ -524,8 +534,8 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
         }
         Flow::File(at) => {
             let (bytes, at) = (contents(ctx.dll(), number)?, placed(at, api)?);
-            let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).unwrap_or(&[]);
-            let read = from.get(..host_len(count)).unwrap_or(from).to_vec();
+            let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).absent_default(Absent::PastEnd);
+            let read = from.get(..host_len(count)).absent(Absent::PastEnd, from).to_vec();
             let len = len32(read.len()).ok_or(state("流れから読んだ長さ"))?;
             set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(at.saturating_add(u64::from(len)))))?;
             ctx.set_last_error(WinError::SUCCESS)?;
@@ -552,6 +562,7 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             needs::write_outer(ctx, api, addr, &bytes)?;
             return Ok(count);
         }
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     match flow(ctx.dll(), number)? {
         Flow::New => Err(Refusal::NotInitialized.into()),
@@ -599,6 +610,7 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
 pub(super) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Option<u64>, End> {
     match tap {
         Tap::Outer(addr) => Ok(Some(u64::from(placed(needs::outer_spot(ctx, api, addr)?, api)?))),
+        Tap::Guest(_) => Err(unsupported(api, WindowscodecsCase::ForeignStream)),
         Tap::Inner(number) => match flow(ctx.dll(), number)? {
             Flow::Over(under) => outer_position(ctx, api, self::tap(ctx, api, under)?),
             Flow::New | Flow::Memory { .. } | Flow::Region { .. } | Flow::File(_) => Ok(None),
@@ -641,6 +653,7 @@ pub(super) fn stream_number(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str,
 pub(super) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<Spot<u64>, Halt> {
     let near = match tap {
         Tap::Outer(addr) => needs::outer_spot(ctx, api, addr)?,
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
         Tap::Inner(number) => match flow(ctx.dll(), number)? {
             Flow::New => return Err(Refusal::NotInitialized.into()),
             Flow::Over(under) => return spot(ctx, api, self::tap(ctx, api, under)?),
@@ -668,6 +681,7 @@ pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
     let number = match tap {
         Tap::Inner(number) => number,
         Tap::Outer(addr) => return Ok(needs::cast_off_outer(ctx, api, addr, reader)?),
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     let flow = match flow(ctx.dll(), number)? {
         Flow::New => return Err(Refusal::NotInitialized.into()),
@@ -692,6 +706,7 @@ pub(super) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 pub(super) fn resets_error(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<bool, End> {
     let number = match tap {
         Tap::Outer(_) => return Ok(true),
+        Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream)),
         Tap::Inner(number) => number,
     };
     match flow(ctx.dll(), number)? {

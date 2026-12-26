@@ -57,7 +57,7 @@ use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Written, Transfer, Vk};
 use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
@@ -242,11 +242,13 @@ pub fn line(event: &Event) -> String {
                 Stream::Err => "err",
             };
             match result {
-                Ok(()) => format!("write {stream} {} ok", hex(bytes)),
+                Ok(Written::All) => format!("write {stream} {} ok", hex(bytes)),
+                Ok(Written::Unread) => format!("write {stream} {} unread", hex(bytes)),
                 Err(e) => format!("write {stream} {} err {}", hex(bytes), error(*e)),
             }
         }
         Event::Frame(key) => outputs::frame(key),
+        Event::Border(key) => outputs::border(key),
         Event::Sound(key) => outputs::sound(key),
         Event::Page(key) => outputs::page(key),
     }
@@ -588,13 +590,15 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             let bytes = words.hex()?;
             let result = match words.word()? {
-                "ok" => Ok(()),
+                "ok" => Ok(Written::All),
+                "unread" => Ok(Written::Unread),
                 "err" => Err(words.error()?),
-                _ => return Err(words.bad("ok か err")),
+                _ => return Err(words.bad("ok か unread か err")),
             };
             Event::Write { stream, bytes, result }
         }
         "frame" => Event::Frame(outputs::read_frame(&mut words)?),
+        "border" => Event::Border(outputs::read_frame(&mut words)?),
         "sound" => Event::Sound(outputs::read_sound(&mut words)?),
         "page" => Event::Page(outputs::read_page(&mut words)?),
         _ => return Err(words.bad("知らないやり取り")),

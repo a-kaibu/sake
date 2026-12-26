@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
-use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 use sake::host::bench::Driver;
 use sake::host::scenes::Scenes;
@@ -303,6 +303,14 @@ impl Screen for JsHost {
             Device::Absent => {}
         }
     }
+
+    // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
+    fn border(&mut self, border: Border) {
+        match &mut self.device {
+            Device::Scenes(scenes, _) => scenes.border(border),
+            Device::Bench(_) | Device::Absent => {}
+        }
+    }
 }
 
 impl Speaker for JsHost {
@@ -339,8 +347,8 @@ impl Input for JsHost {
 impl Console for JsHost {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         if matches!(stream, Stream::Out)
             && let Device::Bench(bench) = &mut self.device
         {
@@ -350,7 +358,7 @@ impl Console for JsHost {
             Stream::Out => 0,
             Stream::Err => 1,
         };
-        if imports::console(number, bytes) == 0 { Ok(()) } else { Err(StorageError::Failed) }
+        if imports::console(number, bytes) == 0 { Ok(Written::All) } else { Err(StorageError::Failed) }
     }
 }
 

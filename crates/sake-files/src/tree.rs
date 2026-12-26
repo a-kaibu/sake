@@ -1,5 +1,6 @@
 //! ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::borrow::Cow;
 use sake_ordered::BTreeMap;
 
@@ -66,6 +67,8 @@ pub enum Told {
     Environment(Process),
     /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
     Status(Process),
+    /// プロセスの様子の欄の並び (`/proc/<番号>/status`)。`stat` と同じく、先頭から読むときに作る。
+    Report(Process),
     /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
     Mounts(Process),
     /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
@@ -720,10 +723,10 @@ impl Tree {
             }
         }
         for (id, node) in &self.nodes {
-            if names.get(id).copied().unwrap_or_default() != node.names {
+            if names.get(id).copied().absent(Absent::NotFound, 0) != node.names {
                 return Err(Failure::Broken("名前の数が合わない"));
             }
-            if holds.get(id).copied().unwrap_or_default() != node.holds {
+            if holds.get(id).copied().absent(Absent::NotFound, 0) != node.holds {
                 return Err(Failure::Broken("使っている数が合わない"));
             }
             if node.names == 0 && node.holds == 0 {

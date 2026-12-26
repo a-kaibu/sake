@@ -56,6 +56,7 @@ pub(super) static USER: &[Api16] = &[
     own!("REGISTERCLASS", &[Long], register_class),
     thunk("GETDC", &[Handle], "GetDC", Outcome::Handle),
     thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Plain),
+    thunk("GETWINDOWDC", &[Handle], "GetWindowDC", Outcome::Handle),
     thunk("FILLRECT", &[Handle, In(RECT), Handle], "FillRect", Outcome::Plain),
     thunk("FRAMERECT", &[Handle, In(RECT), Handle], "FrameRect", Outcome::Plain),
     own!("DEFWINDOWPROC", &[Word, Word, Word, Long], def_window_proc),

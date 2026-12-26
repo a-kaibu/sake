@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use sake_mem::guest::{host_len, len64};
-use sake_core::host::{Clock, Console, Control, Stream};
+use sake_core::host::{Clock, Console, Control, Stream, Written};
 use sake_cpu::alu::low32;
 use sake_files::{Process, Told};
 use sake_files::store::Store;
@@ -445,7 +445,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 match self.disk.files.told(fd) {
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map_or(Sink::File, Sink::Device))
                     }
                 }
@@ -582,8 +582,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
-                self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))?;
-                data.len()
+                match self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))? {
+                    Written::All => data.len(),
+                    Written::Unread => return Err(self.unread()),
+                }
             }
             Sink::File => {
                 let data = self.fitting(fd, None, data)?;
@@ -795,8 +797,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Kind::File => {
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
-                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
-                        Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
                         None => {}
                     }
                 }

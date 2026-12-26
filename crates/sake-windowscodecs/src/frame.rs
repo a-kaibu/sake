@@ -7,11 +7,13 @@
 //! - 読み直す所の流れの中身が、作ったときと違えば止まる。
 //! - 4096 バイトを超える GIF と JPEG の途中までの写しは、どこまで読んだかを測っていないので、流れの位置を読み手だけが知る所にする。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
 use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
 
+use super::flow::Tap;
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
@@ -187,7 +189,7 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 ///
 /// # 契約
 /// - 前: `rect` は `shrink` に縮めた絵に収まる空でない矩形。縮めるのは JPEG だけ @caller
-/// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile` で止まる
+/// - 拒む: 画素の壊れたファイルは [`faulted`]。流れの中身が変わっていれば `ChangedFile`、ゲームの流れのデコーダーは `ForeignStream` で止まる
 /// - 後: 詰めた行の画素 @test(sake::guests wicframe::the_default_host_matches_windows) @test(sake::guests wicpng::the_default_host_matches_windows) @test(sake::guests wicshrink::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
@@ -195,9 +197,13 @@ pub(super) fn facts_of(picture: &Picture) -> Facts {
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect, Shrink) -> Result<Rows, Halt>)]
 pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect, shrink: Shrink) -> Result<Rows, Halt> {
+    // ゲームの流れのデコーダーは見出ししか持たないので、画素は写さない。
+    if matches!(framed(ctx, api, this)?.0.tap, Tap::Guest(_)) {
+        return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
+    }
     let small = if shrink == Shrink::Whole { None } else { Some(shrunk(ctx, api, this, shrink)?) };
     let whole = shot(ctx, api, this)?;
-    let shown = small.as_deref().unwrap_or(whole);
+    let shown = small.as_deref().absent(Absent::Omitted, whole);
     let (reads, below) = (shown.reads, rect.y.saturating_add(rect.size.height) == shown.size.height);
     let seen = caught_up(ctx, api, this, (rect, shrink), (reads, below))?;
     drawn(match &small {
@@ -312,7 +318,7 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
         }
     }
     let before = if turn == Turn::On { before } else { None };
-    let (seen, progress) = before.unwrap_or(Progress { shrink, reading: Reading::default() }).seen(reads, rect);
+    let (seen, progress) = before.absent(Absent::Unset, Progress { shrink, reading: Reading::default() }).seen(reads, rect);
     let left = flow::spot(ctx, api, framed(ctx, api, this)?.0.tap)?;
     let decoding = settle(ctx, api, this)?;
     decoding.left = left;
@@ -453,8 +459,11 @@ pub(super) fn held<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, start: u64, end: u64) -> Result<(), Halt> {
     let decoding = held(ctx, api, this)?;
     let (tap, base, data) = (decoding.tap, decoding.base, Rc::clone(&decoding.data));
-    let within = |at: u64| usize::try_from(at).map_or(data.len(), |at| at.min(data.len()));
-    let known = data.get(within(start)..within(end)).unwrap_or(&[]);
+    let within = |at: u64| match usize::try_from(at) {
+        Ok(at) => at.min(data.len()),
+        Err(core::num::TryFromIntError { .. }) => data.len(),
+    };
+    let known = data.get(within(start)..within(end)).absent_default(Absent::PastEnd);
     flow::placed_at(ctx, api, tap, base.saturating_add(start))?;
     let bytes = flow::pull(ctx, api, tap, len32(known.len()).ok_or(state("流れから読み直す長さ"))?)?;
     if bytes == known { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ChangedFile).into()) }

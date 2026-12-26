@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::pixel::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::{Chooser, Palette};
@@ -51,7 +52,7 @@ pub const fn deep(format: PixelFormat) -> Deep {
 /// 篩型で絞らない: 画素の値はどの値でも
 #[must_use]
 pub fn recast(from: PixelFormat, to: PixelFormat, value: u64) -> u64 {
-    convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).unwrap_or(value)
+    convert::turned(Way::Read, (from, &Palette::default()), to, value, |_| None).absent(Absent::Declined, value)
 }
 
 /// 32 ビットの色の値。
@@ -180,9 +181,9 @@ impl<'a> Mixer<'a> {
             Deep::Indexed => self.over_index(seen, value)?,
             Deep::Wide => {
                 let held = recast(self.format, PixelFormat::Argb32, value);
-                recast(PixelFormat::Argb32, self.format, seen.map_or(held, |color| self.over_color(PixelFormat::Argb32, color, held)))
+                recast(PixelFormat::Argb32, self.format, seen.map(|color| self.over_color(PixelFormat::Argb32, color, held)).absent(Absent::Omitted, held))
             }
-            Deep::Coarse | Deep::Even => seen.map_or(value, |color| self.over_color(self.format, color, value)),
+            Deep::Coarse | Deep::Even => seen.map(|color| self.over_color(self.format, color, value)).absent(Absent::Omitted, value),
         };
         self.last = Some(((source, value), answer));
         Some(answer)

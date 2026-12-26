@@ -141,7 +141,7 @@ mod fake_host {
                     host.close(token);
                 },
                 Op::Write { err: to_err, bytes } => {
-                    prop_assert_eq!(host.write(if to_err { Stream::Err } else { Stream::Out }, &bytes), Ok(()));
+                    prop_assert_eq!(host.write(if to_err { Stream::Err } else { Stream::Out }, &bytes), Ok(sake::host::Written::All));
                     if to_err { self.err.extend_from_slice(&bytes) } else { self.out.extend_from_slice(&bytes) }
                 }
                 Op::SoundOpen { stream, rate } => {

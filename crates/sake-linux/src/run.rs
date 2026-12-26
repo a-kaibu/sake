@@ -32,6 +32,7 @@ use sake_linux_core::cpuinfo;
 use sake_linux_core::waiting::{self, Found};
 use sake_linux_core::priority::{self, Holder, Niceness, Which};
 use sake_linux_core::stat::{self, Activity, Life, Status};
+use sake_linux_core::status::{self, Report};
 use sake_linux_core::volume;
 use sake_linux_core::schedule::{self, Exit, Idle, Reap};
 use crate::stack::Identity;
@@ -154,6 +155,14 @@ impl<C> Entry<C> {
         match self {
             Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some(&mut task.placed),
             Entry::Ended { .. } => None,
+        }
+    }
+
+    /// 利用者 `user` のプロセスなら、残っているシグナルの数。
+    const fn queued_by(&self, user: u32) -> usize {
+        match self {
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => queued_of(&task.own, &task.signals, user),
+            Entry::Ended { own, signals, .. } => queued_of(own, signals, user),
         }
     }
 
@@ -943,12 +952,12 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(spaces, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, from, count).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(spaces, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
-                let text = disk.files.kept(fd).unwrap_or_default();
+                let Some(text) = disk.files.kept(fd) else { return Err(state("写したはずの内容が無い")) };
                 cmdline::part(text, from, count).to_vec()
             }
         };
@@ -967,6 +976,7 @@ impl<M: Machine> Processes<M> {
             Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(spaces, task, process.0)?,
+            Told::Report(process) => self.report_on(spaces, task, disk, process.0)?,
             Told::Mounts(_) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(volume::mounts(root.blocks, root.files))
@@ -1042,6 +1052,45 @@ impl<M: Machine> Processes<M> {
         line.map(Some)
     }
 
+    /// 番号 `process` の `status` の内容。居なければ `None`。
+    fn report_on<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        // (残っているシグナルの数は、利用者ごとに数える)
+        let user = task.own.identity().user;
+        let mut queued = len64(task.signals.queued());
+        for entry in self.tasks.values() {
+            queued = queued.saturating_add(len64(entry.queued_by(user)));
+        }
+        if process == task.own.identity().process {
+            return Self::reported(spaces, task, disk, status::Activity::Running, queued).map(Some);
+        }
+        let Some(mut entry) = self.tasks.remove(&process) else { return Ok(None) };
+        let text = if let Entry::Ended { own, signals, .. } = &entry {
+            Ok(describe(own, signals, status::Life::Ended, queued))
+        } else if let Some((activity, other)) = entry.living() {
+            let activity = match activity {
+                Activity::Running => status::Activity::Running,
+                Activity::Sleeping => status::Activity::Sleeping,
+                Activity::Uninterruptible => status::Activity::Uninterruptible,
+                Activity::Stopped => status::Activity::Stopped,
+            };
+            Self::reported(spaces, other, disk, activity, queued)
+        } else {
+            Err(state("終わったプロセスでも、終わっていないプロセスでもない"))
+        };
+        self.tasks.insert(process, entry);
+        text.map(Some)
+    }
+
+    /// 終わっていないプロセス `task` の `status` の内容。
+    fn reported<S: Store>(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, disk: &Disk<S>, activity: status::Activity, queued: u64) -> Result<Vec<u8>, End> {
+        let process = task.own.identity().process;
+        let Some((umask, descriptors)) = disk.files.holdings(sake_files::Process(process)) else { return Err(state("生きているプロセスの記述子の表が無い")) };
+        let (sizes, text) = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout }.sizes()?;
+        let activity = if task.job.halted().is_some() { status::Activity::Stopped } else { activity };
+        let life = status::Life::Alive { activity, umask, descriptors, sizes, text };
+        Ok(describe(&task.own, &task.signals, life, queued))
+    }
+
     /// 終わっていないプロセス `task` の一行。
     fn living(spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
         let memory = ProcessMemory { space: spaces.of(task.placed.process), layout: &mut task.placed.layout }.measures()?;
@@ -1105,7 +1154,11 @@ impl<M: Machine> Processes<M> {
             M::set_pointer(&mut cpu, spawn.stack)?;
         }
         let thread = spaces.of(process).thread()?;
-        let placed = Placed { cpu, process, layout: parent.placed.layout.clone(), thread };
+        let layout = match spawn.sharing {
+            Sharing::Borrow => parent.placed.layout.clone(),
+            Sharing::Copy | Sharing::CopyAndWait => parent.placed.layout.copied(),
+        };
+        let placed = Placed { cpu, process, layout, thread };
         let mut own = parent.own.forked(pid, spawn.cleared_at);
         own.started = now;
         if spawn.sharing == Sharing::Borrow {
@@ -1637,13 +1690,54 @@ const fn exit(end: &End) -> Result<Exit, End> {
 fn report(own: &Thread, signals: &Signals, life: Life) -> Vec<u8> {
     let Member { process, parent, group, session, executed } = own.member();
     let name = own.name();
-    let name = name.split(|byte| *byte == 0).next().unwrap_or_default();
+    let name = shown(&name);
     let [pending, blocked, ignored, caught] = signals.masks();
     let account = own.account;
     let faults = [account.own.faults, account.children.faults];
     let ticks = [account.own.ticks(), account.children.ticks()];
     let started = own.started / TICK_NANOS;
     stat::line(&Status { process, name, life, parent, group, session, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value() })
+}
+
+/// 利用者 `user` のプロセスなら、残っているシグナルの数。
+const fn queued_of(own: &Thread, signals: &Signals, user: u32) -> usize {
+    if own.identity().user == user { signals.queued() } else { 0 }
+}
+
+/// 名前の欄の、終わりの 0 より前。
+fn shown(name: &[u8]) -> &[u8] {
+    let mut length = 0_usize;
+    for byte in name {
+        if *byte == 0 {
+            break;
+        }
+        length = length.saturating_add(1);
+    }
+    name.split_at(length).0
+}
+
+/// `status` の内容を作る。
+fn describe(own: &Thread, signals: &Signals, life: status::Life, queued: u64) -> Vec<u8> {
+    let Member { process, parent, group, session, .. } = own.member();
+    let identity = own.identity();
+    let name = own.name();
+    let name = shown(&name);
+    let [thread, blocked, ignored, caught] = signals.masks();
+    let used = own.account.own;
+    status::status(&Report {
+        name,
+        life,
+        process,
+        parent,
+        group,
+        session,
+        user: identity.user,
+        user_group: identity.group,
+        queued,
+        queue_limit: calls::SIGNAL_QUEUE,
+        signals: [thread, signals.queued_to_process(), blocked, ignored, caught],
+        switches: [used.voluntary, used.involuntary],
+    })
 }
 
 /// レジスタへ戻す、失敗の答え。

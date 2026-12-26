@@ -515,8 +515,8 @@ fn client_corner(user: &User, hwnd: u32) -> Option<(i32, i32)> {
 }
 
 /// # 契約
-/// - 拒む: 子でない (親の無い) ウィンドウの兄弟と GW_ENABLEDPOPUP などの他の指定なら `End`
-/// - 後: 子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は [`owner`] (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 拒む: GW_ENABLEDPOPUP などの他の指定なら `End`
+/// - 後: 最上位のウィンドウの兄弟はこのプログラムの最上位のウィンドウの重なりの順の最初・最後・次・前 (guest/zorder.golden)。子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は [`owner`] (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -535,7 +535,9 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
             let parent = ctx.dll().windows.get(&parent).ok_or(state("子の親が無い"))?;
             sibling(&parent.children, hwnd, cmd.0).map_err(|NotSibling| state("親の子の並びに子が無い"))?
         }
-        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top | Family::Owned { .. }) => return Err(unsupported(API, User32Case::TopLevelSibling)),
+        (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Top | Family::Owned { .. }) => {
+            sibling(&ctx.dll().listing(), hwnd, cmd.0).map_err(|NotSibling| state("重なりの順に最上位のウィンドウが無い"))?
+        }
         _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
     };
     Ok(Reply::Return(found.map_or(0, |found| found.0)))

@@ -100,3 +100,16 @@ proptest! {
         drop((linear([a, b, c, d, e, f, g, h], profile), buffer([h, i, j, k, a])));
     }
 }
+
+proptest! {
+    /// D3D10 の旗は D3D11 の旗から落とすだけで、赤だけでない形の外は 10.1 が 10.0 の旗を全て持つ。
+    #[test]
+    fn ten_formats_never_gain_uses(format in 0u32..134, uses in any::<u32>()) {
+        let [ten, ten_one] = [0xA000, 0xA100].map(|level| super::format_support(format, level, uses));
+        if !super::after_ten(format) && format != 67 {
+            prop_assert_eq!(ten & !uses, 0);
+            prop_assert_eq!(ten_one & !uses, 0);
+        }
+        prop_assert_eq!(ten & !ten_one, 0);
+    }
+}

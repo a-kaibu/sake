@@ -9,6 +9,7 @@ description = "winmm の MCI の純粋な計算。ゲストの状態もホスト
 
 [dependencies]
 flux-rs.workspace = true
+sake-num.workspace = true
 sake-save.workspace = true
 
 [dev-dependencies]

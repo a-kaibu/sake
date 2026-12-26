@@ -11,6 +11,8 @@ pub mod batch;
 pub mod edge;
 pub mod msgbox;
 pub mod order;
+pub mod restack;
 pub mod scroll;
 pub mod shift;
 pub mod hit;
+pub mod tab;

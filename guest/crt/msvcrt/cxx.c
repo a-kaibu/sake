@@ -1,37 +1,9 @@
 #include "internal.h"
 
-/* ---- C++ の例外 (_CxxThrowException・__CxxFrameHandler) ---------------------------------------- */
-
 /* VC の x86 の C++ の例外の形。関数は FS:[0] に登録 (前の登録、ハンドラ、今の状態) を積み、すぐ上に保った EBP、すぐ下に
  * 本体の ESP を持つ。登録のハンドラは関数ごとの短いコードで、EAX に関数の表 (FunctionInfo) を入れて __CxxFrameHandler へ
  * 飛ぶ。状態は後始末の表の番号で、-1 は後始末の要る物が無い所。catch の本体は関数の枠 (EBP) のまま呼ばれ、続ける所を返す。 */
 
-#define CXX_EXCEPTION 0xE06D7363u
-#define CXX_MAGIC 0x19930520u
-#define CXX_MAGIC_LAST 0x19930522u
-#define CXX_PURE_MAGIC 0x01994000u
-#define LONGJUMP_EXCEPTION 0x80000026u
-#define BREAKPOINT_EXCEPTION 0x80000003u
-#define EXCEPTION_NONCONTINUABLE 1u
-#define NO_STATE (-1)
-
-/* 型の名札 (type_info)。名前は 0 で終わる飾りつきの名前。 */
-typedef struct {
-    const void *vftable;
-    void *plain_name;
-    char name[];
-} TypeInfo;
-
-/* 投げた物の中の、捕まえる型の部分の位置 (物からの差、仮想基底の表の位置、表の中の位置)。 */
-typedef struct {
-    int offset;
-    int table;
-    int entry;
-} Place;
-
-#define TYPE_SIMPLE 1u
-#define TYPE_BY_REFERENCE_ONLY 2u
-#define TYPE_HAS_VIRTUAL_BASE 4u
 typedef struct {
     DWORD properties;
     const TypeInfo *type;
@@ -45,9 +17,6 @@ typedef struct {
     const CatchableType *types[1];
 } CatchableTypes;
 
-/* 投げた物の修飾 (const・volatile・__unaligned) と catch の修飾は同じ番号。 */
-#define QUALIFIERS 7u
-#define THROWN_PURE 8u
 typedef struct {
     DWORD attributes;
     void *destroy;
@@ -55,13 +24,6 @@ typedef struct {
     const CatchableTypes *types;
 } ThrowInfo;
 
-typedef struct {
-    int outer;
-    void *action;
-} Unwind;
-
-#define CATCH_REFERENCE 8u
-#define CATCH_ONLY_CXX 0x40u
 typedef struct {
     DWORD adjectives;
     const TypeInfo *type;
@@ -77,7 +39,6 @@ typedef struct {
     const Catch *catches;
 } Try;
 
-#define FUNCTION_ONLY_CXX 1u
 typedef struct {
     /* 下の 29 ビットが印、上の 3 ビットは他の用途。 */
     DWORD magic;
@@ -114,19 +75,12 @@ struct Catching {
     void *called;
 };
 
-IMPORT void WINAPI RaiseException(DWORD code, DWORD flags, DWORD count, const DWORD *arguments);
-
-__attribute__((noreturn)) void __cdecl terminate(void) __asm__("?terminate@@YAXXZ");
-void __cdecl terminate(void) {
-    abort();
-}
-
 void __stdcall throw_exception(void *object, const ThrowInfo *info) __asm__("__CxxThrowException@8");
 void __stdcall throw_exception(void *object, const ThrowInfo *info) {
-    DWORD arguments[3];
+    __UINTPTR_TYPE__ arguments[3];
     arguments[0] = info != NULL && (info->attributes & THROWN_PURE) != 0 ? CXX_PURE_MAGIC : CXX_MAGIC;
-    arguments[1] = (DWORD)object;
-    arguments[2] = (DWORD)info;
+    arguments[1] = (__UINTPTR_TYPE__)object;
+    arguments[2] = (__UINTPTR_TYPE__)info;
     RaiseException(CXX_EXCEPTION, EXCEPTION_NONCONTINUABLE, 3, arguments);
 }
 
@@ -149,14 +103,6 @@ static void call_method(void *method, void *self) {
     ((void(__thiscall *)(void *))method)(self);
 }
 
-/* C++ の例外が後始末から漏れたら terminate。他の例外は外へ探し続ける。 */
-static int escaped(DWORD code) {
-    if (code == CXX_EXCEPTION) {
-        terminate();
-    }
-    return 0;
-}
-
 static void destroy_thrown(const ExceptionRecord *record) {
     const ThrowInfo *info;
     if (!is_cxx(record)) {
@@ -172,51 +118,11 @@ static void destroy_thrown(const ExceptionRecord *record) {
     }
 }
 
-static void *place_in(void *object, const Place *place) {
-    char *at = (char *)object + place->offset;
-    if (place->table >= 0) {
-        const char *table = *(const char *const *)((char *)object + place->table);
-        at += place->table + *(const int *)(table + place->entry);
-    }
-    return at;
-}
-
-/* catch (...) か。 */
-static int catches_all(const Catch *handler) {
-    return handler->type == NULL || handler->type->name[0] == 0;
-}
-
-static int same_type(const TypeInfo *a, const TypeInfo *b) {
-    const char *p = a->name;
-    const char *q = b->name;
-    if (a == b) {
-        return 1;
-    }
-    while (*p != 0 && *p == *q) {
-        p++;
-        q++;
-    }
-    return *p == *q;
-}
-
-static int catches_type(const Catch *handler, const CatchableType *type, const ThrowInfo *info) {
-    if (catches_all(handler)) {
-        return 1;
-    }
-    if (!same_type(handler->type, type->type)) {
-        return 0;
-    }
-    if ((type->properties & TYPE_BY_REFERENCE_ONLY) != 0 && (handler->adjectives & CATCH_REFERENCE) == 0) {
-        return 0;
-    }
-    return (info->attributes & QUALIFIERS & ~handler->adjectives) == 0;
-}
-
 /* catch の変数を作る。写す関数が例外を投げれば terminate。 */
 static void build_variable(const ExceptionRecord *record, CxxFrame *frame, const Catch *handler, const CatchableType *type) {
     void *object = (void *)record->info[1];
     void *variable;
-    if (catches_all(handler) || handler->object == 0) {
+    if (catches_all(handler->type) || handler->object == 0) {
         return;
     }
     variable = (char *)&frame->ebp + handler->object;
@@ -421,11 +327,11 @@ static int handle_exception(ExceptionRecord *record, CxxFrame *frame, const Func
                 const ThrowInfo *thrown = thrown_info(record);
                 int k;
                 for (k = 0; k < thrown->types->count; k++) {
-                    if (catches_type(handler, thrown->types->types[k], thrown)) {
+                    if (catches(handler->type, handler->adjectives, thrown->types->types[k]->type, thrown->types->types[k]->properties, thrown->attributes)) {
                         enter_catch(record, frame, info, block, handler, thrown->types->types[k], raised, mark);
                     }
                 }
-            } else if (catches_all(handler) && (handler->adjectives & CATCH_ONLY_CXX) == 0) {
+            } else if (catches_all(handler->type) && (handler->adjectives & CATCH_ONLY_CXX) == 0) {
                 enter_catch(record, frame, info, block, handler, NULL, raised, mark);
             }
         }
@@ -464,31 +370,3 @@ __asm__(".text\n"
         "addl $12, %esp\n\t"
         "ret\n"
         ".safeseh ___CxxFrameHandler\n");
-
-/* ---- 型の名札と、純粋仮想関数 ------------------------------------------------------------------ */
-
-/* type_info の仮想関数の表 (片付けて、印があれば解放する関数)。 */
-static void *__thiscall type_info_delete(TypeInfo *self, unsigned int flags);
-static const void *const type_info_table[1] = {(const void *)type_info_delete};
-
-/* type_info::name が作った名前 (無ければ NULL) を解放する。 */
-void __thiscall type_info_destroy(TypeInfo *self) __asm__("??1type_info@@UAE@XZ");
-void __thiscall type_info_destroy(TypeInfo *self) {
-    self->vftable = type_info_table;
-    free(self->plain_name);
-}
-
-static void *__thiscall type_info_delete(TypeInfo *self, unsigned int flags) {
-    type_info_destroy(self);
-    if ((flags & 1u) != 0) {
-        free(self);
-    }
-    return self;
-}
-
-#define PURE_CALL_EXCEPTION 0xC0000002u
-
-int _purecall(void) {
-    RaiseException(PURE_CALL_EXCEPTION, EXCEPTION_NONCONTINUABLE, 0, NULL);
-    return 0;
-}

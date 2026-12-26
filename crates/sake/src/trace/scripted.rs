@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,7 +49,7 @@ pub struct Scripted {
     lists: Vec<(HostPath, Result<Vec<Listed>, StorageError>)>,
     linked: Vec<(HostPath, HostPath, Result<(), StorageError>)>,
     identified: Vec<(HostPath, Result<Option<FileIdentity>, StorageError>)>,
-    writes: Vec<(Stream, Vec<u8>, Result<(), StorageError>)>,
+    writes: Vec<(Stream, Vec<u8>, Result<Written, StorageError>)>,
     parts: BTreeMap<IoKey, Vec<Part>>,
     ready: VecDeque<Finished>,
     /// 記録で届いた入力と、届いた時刻 (届いた順)。
@@ -124,6 +124,7 @@ impl Scripted {
                 | Event::Now { .. }
                 | Event::Sleep { .. }
                 | Event::Frame(_)
+                | Event::Border(_)
                 | Event::Sound(_)
                 | Event::Page(_) => {}
                 Event::Wall { at } => walls.push_back(*at),
@@ -411,6 +412,12 @@ impl Screen for Scripted {
     /// - 後: 何もしない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
+
+    // 枠もゲストへ何も返さないので捨てる。
+    /// # 契約
+    /// - 後: 何もしない (枠は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
+    /// - 変える: なし
+    fn border(&mut self, _border: Border) {}
 }
 
 impl Speaker for Scripted {
@@ -437,8 +444,8 @@ impl Console for Scripted {
     /// - 失敗: 変えうる self.missing, self.writes — 記録した失敗の答えなら台本から外す。記録に無ければ食い違いを覚える @test(a_removed_event_is_found)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         if self.missing.is_none()
             && let Some(at) = self.writes.iter().position(|(s, b, _)| *s == stream && b == bytes)
         {

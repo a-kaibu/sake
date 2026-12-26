@@ -6,6 +6,7 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_image::{Container, Format, Palette, Size};
 
@@ -579,6 +580,21 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<u32, End> {
+    dropped(ctx, api, addr).map(|(left, _)| left)
+}
+
+/// [`drop_reference`] と、消えたデコーダーの持つゲームの流れ (呼んだ側が Release する)。
+///
+/// # 契約
+/// - 拒む: [`drop_reference`] と同じ
+/// - 後: 減らした後の数と、消えたデコーダーの流れ @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(u32, Vec<u32>), End>)]
+fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<(u32, Vec<u32>), End> {
+    let mut streams = Vec::new();
     let mut left = None;
     let mut dropping = vec![addr];
     // 物は作った順にだけ互いを指すので、たどる先は必ず尽きる。
@@ -600,12 +616,17 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Bitmap(bitmap) => bitmap::discard(ctx, &bitmap)?,
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
-                Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
+                Object::Decoder(decoding) => {
+                    if let Tap::Guest(stream) = decoding.tap {
+                        streams.push(stream);
+                    }
+                    dropping.extend(decoder::discard(ctx, api, &decoding)?);
+                }
                 Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }
-    Ok(left.unwrap_or(0))
+    left.map(|left| (left, streams)).ok_or_else(|| unsupported(api, WindowscodecsCase::NotWicObject))
 }
 
 /// 作った物のポインタを、確かめた出力先へ書く。
@@ -652,7 +673,7 @@ fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) ->
     given(out)?;
     let iid = read::<[u8; 16]>(ctx, iid)?;
     let addr = face_of(ctx, API, this, iid)?;
-    write(ctx, out, &addr.unwrap_or(0).to_le_bytes())?;
+    write(ctx, out, &addr.absent(Absent::NotFound, 0).to_le_bytes())?;
     if addr.is_none() {
         return Err(Refusal::NoInterface.into());
     }
@@ -685,11 +706,13 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let held = ctx.dll().objects.kind_ref(this.0).map_or_else(Vec::new, foreign::held);
-    let left = drop_reference(ctx, "IWICUnknown::Release", this.0)?;
-    // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
-    if left == 0 && !held.is_empty() {
-        return series::methods(ctx, held.into_iter().map(Method::release).collect(), left);
+    let held = ctx.dll().objects.kind_ref(this.0).into_iter().flat_map(foreign::held).collect::<Vec<_>>();
+    let (left, streams) = dropped(ctx, "IWICUnknown::Release", this.0)?;
+    // 消えた物がゲストの作った源かゲームの流れを持っていれば、持つ数だけ Release を呼んでから数を返す。
+    let mut released = if left == 0 { held } else { Vec::new() };
+    released.extend(streams);
+    if !released.is_empty() {
+        return series::methods(ctx, released.into_iter().map(Method::release).collect(), left);
     }
     Ok(Reply::Return(left))
 }

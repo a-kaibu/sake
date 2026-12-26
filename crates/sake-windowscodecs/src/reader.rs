@@ -6,6 +6,7 @@
 //! - 居場所は、尋ねた名前をそのままつないだもの。
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::rc::Rc;
@@ -15,6 +16,7 @@ use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
+use super::flow::Tap;
 use super::frame;
 use super::loads;
 use super::names::Listing;
@@ -122,6 +124,9 @@ pub(super) struct Stir {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<u32>, Va) -> Result<(), Halt>)]
 pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, owner: u32, picture: Option<u32>, out: Va) -> Result<(), Halt> {
     let decoding = frame::settle(ctx, api, owner)?;
+    if matches!(decoding.tap, Tap::Guest(_)) {
+        return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
+    }
     let meta = if let Some(asked) = decoding.asked.get(&picture) {
         Rc::clone(&asked.meta)
     } else {
@@ -131,6 +136,11 @@ pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
         meta
     };
     retain(ctx, api, owner)?;
+    // GIF は読み手を作るだけで塊の読み手を作る。
+    if meta.container == Container::Gif {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
     hand_out(ctx, Object::Reader(MetaReader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }), out)
 }
 
@@ -174,6 +184,11 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     let mut cleared = stir.cleared;
     // GIF の塊は、名前を並べるだけでは読まない。
     let read = stir.reached.is_some_and(|reached| reached != 0) && !(container == Container::Gif && stir.listing);
+    // 塊の読み手を作ると、次にゲームの流れから作るデコーダーの名乗りの大きさが変わる。
+    if stir.named || read {
+        let sniffing = ctx.dll().sniffing.read();
+        ctx.dll_mut().sniffing = sniffing;
+    }
     if (stir.named || read) && !ctx.dll().stirred {
         ctx.dll_mut().stirred = true;
         cleared = true;
@@ -186,7 +201,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
         if let (Some(end), false) = (source.meta.end, sought) {
             frame::again(ctx, api, source.owner, 0, end)?;
         }
-        let fresh = source.meta.entries.get(before..reached).unwrap_or(&[]);
+        let fresh = source.meta.entries.get(before..reached).absent_default(Absent::PastEnd);
         cleared |= fresh.iter().any(|entry| matches!(entry, Entry::Block(block) if block.kind == Kind::Itxt));
         if container == Container::Jpeg {
             let decoding = frame::settle(ctx, api, source.owner)?;
@@ -228,7 +243,10 @@ fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> 
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this.0)?.source;
-    let guid = source.meta.block(source.place).map_or_else(|| container_guid(source.meta.container), |block| block.kind.guid());
+    let guid = match source.meta.block(source.place) {
+        Some(block) => block.kind.guid(),
+        None => container_guid(source.meta.container),
+    };
     settled(given(out).and_then(|()| write(ctx, out, &guid)))
 }
 
@@ -314,7 +332,10 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
             if miss == Miss::Slash && whole {
                 loads::photo(ctx)?;
             }
-            Err(missed(miss, whole).map_or_else(|| unsupported(API, WindowscodecsCase::Metadata).into(), Halt::from))
+            Err(match missed(miss, whole) {
+                Some(refusal) => Halt::from(refusal),
+                None => unsupported(API, WindowscodecsCase::Metadata).into(),
+            })
         }
     }
 }

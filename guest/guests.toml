@@ -1170,6 +1170,11 @@ about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測�
 golden = true
 
 [[guest]]
+name = "winpal"
+about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を測るゲスト (`guest/winpal.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -4628,6 +4633,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspstr"
+about = "ScriptStringAnalyse と、その結果を読む関数の答えと、断る引数のゲスト (`guest/uspstr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspkeep"
+about = "SCRIPT_CACHE がグリフの幅をどの DC で測って覚えるかを読むゲスト (`guest/uspkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "uspmarks"
 about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
 golden = true
@@ -6151,6 +6168,11 @@ about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 �
 golden = true
 
 [[guest]]
+name = "d3d10pipe"
+about = "Direct3D 10 の装置の描画の段の結び付けと取り出し、描く範囲、口の上限、装置の問い合わせ、消す・写す・描くのゲスト (`guest/d3d10pipe.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d10objects"
 about = "Direct3D 10 のシェーダ・入力の並び・問い合わせ・数え上げの作成と QueryInterface、問い合わせの答えのゲスト (`guest/d3d10objects.c`)。"
 golden = true
@@ -7017,6 +7039,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dximage"
+about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxformat"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャの形式を装置の受けるものから選ぶ規則のゲスト (`guest/d3dxformat.c`)。"
 golden = true
@@ -7467,6 +7496,11 @@ name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "hookown"
+about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
+golden = true
 
 [[guest]]
 name = "tpioedge"
@@ -8448,6 +8482,14 @@ name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "x64cxx"
+about = "x64 の C++ の例外の縦断シナリオのゲスト (`guest/x64cxx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+language = "c++"
 
 [[guest]]
 name = "x64seh"
@@ -9909,6 +9951,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicincoming"
+about = "ゲームの作った流れ (IStream) の PNG からのデコーダー作りの測定: 流れへの呼び出しの順と大きさ、答え、参照の数と位置、絵の中身、離す順、読みと移動の失敗、メタデータを読んだ後の名乗りの大きさを書くゲスト (`guest/wicincoming.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10624,6 +10672,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "gldecal"
+about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -10687,6 +10740,18 @@ codepage = 1252
 [[guest]]
 name = "gdipturn"
 about = "GDI+ の回転や傾きのある変換の下の塗りを確かめるゲスト (`guest/gdipturn.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoom"
+about = "GDI+ の拡大と移動の下の線を確かめるゲスト (`guest/gdipzoom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomb"
+about = "GDI+ の拡大と移動の下の線のうち、倍率 1.5 と 0.5 と、ミリメートルの描く先を確かめるゲスト (`guest/gdipzoomb.c`)。"
 golden = true
 codepage = 1252
 
@@ -10802,4 +10867,15 @@ codepage = 1252
 [[guest]]
 name = "d3d6vb"
 about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
+golden = true
+
+[[guest]]
+name = "tabpaint"
+about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zorder"
+about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
 golden = true
