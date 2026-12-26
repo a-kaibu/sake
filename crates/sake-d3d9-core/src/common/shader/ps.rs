@@ -100,6 +100,15 @@ struct Written {
     saturated: u8,
 }
 
+/// ps_1_4 の texld・texcrd の書く r# と読む座標の番号。段と違う番号の座標と、割る値の修飾は測っていない。
+fn paired_stage(to: u32, from: u32) -> Result<usize, Fault> {
+    let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
+    if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
+        return Err(Fault::Unmeasured);
+    }
+    Ok(into)
+}
+
 /// 命令の使う枠の数。
 const fn cost(minor: Minor, operation: Operation) -> u32 {
     match (operation, minor) {
@@ -172,25 +181,16 @@ impl Reader {
             return Err(Fault::Invalid);
         }
         let (fetch, written) = match (minor, code, operands) {
-            (Minor::Four, TEX, &[to, from]) => {
-                let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
-                // 段と違う番号の座標と、割る値の修飾は測っていない。
-                if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
-                    return Err(Fault::Unmeasured);
-                }
-                let to = Register::Temp(into);
-                (Fetch::Sample { to, stage: into }, Some((to, ALL)))
-            }
-            (Minor::Four, TEXCOORD, &[to, from]) => {
-                let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
-                if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
-                    return Err(Fault::Unmeasured);
-                }
-                if to >> 16 & 0xF != u32::from(RGB) {
+            (Minor::Four, TEX | TEXCOORD, &[to, from]) => {
+                let stage = paired_stage(to, from)?;
+                let into = Register::Temp(stage);
+                if code == TEX {
+                    (Fetch::Sample { to: into, stage }, Some((into, ALL)))
+                } else if to >> 16 & 0xF == u32::from(RGB) {
+                    (Fetch::Copy { to: into, stage }, Some((into, RGB)))
+                } else {
                     return Err(Fault::Invalid);
                 }
-                let to = Register::Temp(into);
-                (Fetch::Copy { to, stage: into }, Some((to, RGB)))
             }
             (_, TEXKILL, &[to]) => {
                 let (3, stage) = named(to) else { return Err(Fault::Invalid) };
