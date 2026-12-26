@@ -719,7 +719,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 20
+unproven = 14
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
