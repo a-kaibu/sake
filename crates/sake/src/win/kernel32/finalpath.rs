@@ -1,0 +1,169 @@
+//! 開いたファイルとディレクトリの、ディスクの上の名前 (kernel32 の `GetFinalPathNameByHandleA`・`GetFinalPathNameByHandleW`)。
+//!
+//! Windows 実機との照合は guest/finalpath.golden。名前は `\\?\C:\` の形で、各々の部分は開いたときに書いた綴りでなく、
+//! 置かれた綴り。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::HostPath;
+use crate::text::Wtf8;
+use crate::win::Reply;
+use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{DataLength, Flags};
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::handles::{Handle, Object};
+use crate::win::state;
+
+use super::Kernel32;
+use super::folders::{Chars, Out, write_name};
+use super::longname::stored_name;
+use super::lookup::ansi;
+use super::path::{current_units, terminated};
+
+/// 開いたものの名前の関数。
+pub static APIS: [Api; 2] = [
+    api!(Kernel32, "GetFinalPathNameByHandleA", get_final_path_name_by_handle_a),
+    api!(Kernel32, "GetFinalPathNameByHandleW", get_final_path_name_by_handle_w),
+];
+
+/// VOLUME_NAME_GUID
+const VOLUME_NAME_GUID: u32 = 1;
+/// VOLUME_NAME_NT
+const VOLUME_NAME_NT: u32 = 2;
+/// VOLUME_NAME_NONE
+const VOLUME_NAME_NONE: u32 = 4;
+/// FILE_NAME_OPENED
+const FILE_NAME_OPENED: u32 = 8;
+
+/// 名前の頭に付ける形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Volume {
+    /// `\\?\C:` (VOLUME_NAME_DOS)。
+    Dos,
+    /// 無し (VOLUME_NAME_NONE)。
+    None,
+}
+
+/// 旗 `flags` の頭の形。`Err(WinError)` は引数の誤り、`Err` の外の `Ok(None)` は測れないボリュームの名前。
+///
+/// # 契約
+/// - 後: 4 ビット目より上の旗か、ボリュームの形の旗が二つ以上なら ERROR_INVALID_PARAMETER、GUID と NT の形は None、他は頭の形 @test(final_path_flags_choose_the_volume_form)
+pub(super) const fn volume_of(flags: u32) -> Result<Option<Volume>, WinError> {
+    if flags & !(VOLUME_NAME_GUID | VOLUME_NAME_NT | VOLUME_NAME_NONE | FILE_NAME_OPENED) != 0 {
+        return Err(WinError::INVALID_PARAMETER);
+    }
+    match flags & !FILE_NAME_OPENED {
+        0 => Ok(Some(Volume::Dos)),
+        VOLUME_NAME_NONE => Ok(Some(Volume::None)),
+        VOLUME_NAME_GUID | VOLUME_NAME_NT => Ok(None),
+        _ => Err(WinError::INVALID_PARAMETER),
+    }
+}
+
+/// ハンドル `handle` の指すファイルかディレクトリの道筋の、置かれた綴り。
+///
+/// # 契約
+/// - 拒む: ハンドルの指すものが無い `state` の失敗と、記憶域の失敗は `End`
+/// - 後: ファイルとディレクトリは道筋、パイプ・NUL・標準の出力は ERROR_INVALID_FUNCTION、他と無効なハンドルは ERROR_INVALID_HANDLE @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Result<HostPath, WinError>, End> {
+    let folded = match ctx.core().handles.get(handle) {
+        Some(Object::File(key)) => ctx.core().files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone(),
+        Some(Object::Directory(key)) => ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.path().clone(),
+        Some(Object::Pipe(_) | Object::Null | Object::ConsoleOutput(_)) => return Ok(Err(WinError::INVALID_FUNCTION)),
+        Some(
+            Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Port(_) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Snapshot(_),
+        )
+        | None => return Ok(Err(WinError::INVALID_HANDLE)),
+    };
+    let mut stored: Vec<Wtf8> = Vec::new();
+    for part in folded.parts() {
+        let name = stored_name(ctx, &HostPath::new(stored.clone()), part)?;
+        stored.push(name);
+    }
+    Ok(Ok(HostPath::new(stored)))
+}
+
+/// `GetFinalPathNameByHandle(ファイル, 入れ物, 大きさ, 旗)` の共通の手順。
+///
+/// # 契約
+/// - 拒む: GUID と NT の形の名前、NULL の入れ物と 0 でない大きさは `Unsupported`
+/// - 後: [`write_name`] で名前を書く (収まらなければ何も書かずに終わりの 0 を含めた長さ)。ハンドルと旗の誤りはそのエラーで 0 @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Handle, Out, u32) -> Result<Reply, End>)]
+fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, handle: Handle, out: Out, flags: u32) -> Result<Reply, End> {
+    let volume = match volume_of(flags) {
+        Ok(Some(volume)) => volume,
+        Ok(None) => return Err(unsupported(api, Kernel32Case::FinalPathVolumeName)),
+        Err(error) => return ctx.fail(error, 0),
+    };
+    let path = match stored_path(ctx, handle)? {
+        Ok(path) => path,
+        Err(error) => return ctx.fail(error, 0),
+    };
+    let text = current_units(&path);
+    let units: Vec<u16> = match volume {
+        Volume::Dos => r"\\?\".encode_utf16().chain(text).collect(),
+        Volume::None => text.into_iter().skip(2).collect(),
+    };
+    let (bytes, length) = match chars {
+        Chars::Wide => (terminated(&units), units.len()),
+        Chars::Ansi => {
+            let bytes = ansi(ctx, api, &units)?;
+            let length = bytes.len().saturating_sub(1);
+            (bytes, length)
+        }
+    };
+    write_name(ctx, api, out, length, &bytes)
+}
+
+/// `GetFinalPathNameByHandleA(ファイル, 入れ物, 大きさ, 旗)`。
+///
+/// # 契約
+/// - 拒む: [`answer`] の拒むもの
+/// - 後: A の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn get_final_path_name_by_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
+    answer(ctx, "GetFinalPathNameByHandleA", Chars::Ansi, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)
+}
+
+/// `GetFinalPathNameByHandleW(ファイル, 入れ物, 大きさ, 旗)`。
+///
+/// # 契約
+/// - 拒む: [`answer`] の拒むもの
+/// - 後: W の名前の [`answer`] の答え @test(sake::guests finalpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn get_final_path_name_by_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, size, flags): (Handle, Va, DataLength, Flags)) -> Result<Reply, End> {
+    answer(ctx, "GetFinalPathNameByHandleW", Chars::Wide, handle, Out { buffer: buffer.get(), size: size.0 }, flags.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Volume, volume_of};
+    use crate::win::error::WinError;
+
+    #[test]
+    fn final_path_flags_choose_the_volume_form() {
+        assert_eq!(volume_of(0), Ok(Some(Volume::Dos)));
+        assert_eq!(volume_of(8), Ok(Some(Volume::Dos)));
+        assert_eq!(volume_of(4), Ok(Some(Volume::None)));
+        assert_eq!(volume_of(1), Ok(None));
+        assert_eq!(volume_of(2), Ok(None));
+        assert_eq!(volume_of(3), Err(WinError::INVALID_PARAMETER));
+        assert_eq!(volume_of(0x10), Err(WinError::INVALID_PARAMETER));
+    }
+}
