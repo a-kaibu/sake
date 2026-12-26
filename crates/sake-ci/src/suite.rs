@@ -11,7 +11,6 @@
 //! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
 //! - 試験の土台の crate ([`SUPPORT`]: 偽のホストなど) を変えたら、変えたファイルを通る試験を、標本にせず全て走らせる。
 //! - 関数の表の行のあるソース (`row!`・`api!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
-//! - 中身を変えていない crate の `architecture.toml` の上限を下げていないことを、ここで確かめる ([`tightened`])。
 //! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
@@ -96,7 +95,13 @@ fn kept(change: &Change) -> Result<(), String> {
 /// 下げた上限が、その crate を変えた PR のものであること。変えていない crate の上限を今の数に詰めると、同じ時にその余りを使った PR と重なって、
 /// どちらも緑のまま main が上限を超える (crate に触れない PR 1380 が user32 の計算の上限を詰めて main を赤くした)。数え方 (sake-lint) を
 /// 変える変更は、どの crate の数も変えうる。
-fn tightened(change: &Change) -> Result<(), String> {
+///
+/// PR だけで確かめる (`scope`)。main に入った後で落としても、その push の検査が全部飛ぶだけになる。
+///
+/// # Errors
+///
+/// 中身を変えていない crate の上限を下げたか、architecture.toml を読めない。
+pub fn tightened(change: &Change) -> Result<(), String> {
     const CEILINGS: [&str; 4] = ["unexplained", "swappable", "calculations", "unproven"];
     let Some(File { old: Some(old), new: Some(new), .. }) = change.file("architecture.toml") else { return Ok(()) };
     if change.touches(&["crates/sake-lint/"]) {
@@ -312,7 +317,6 @@ fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
 /// ゲストの一覧か Cargo.toml を読めないか、変えた台帳が前の保存を読めない ([`kept`])。
 pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<Picked>, String> {
     kept(change)?;
-    tightened(change)?;
     let Some(map) = map.filter(|_| change.file("rust-toolchain.toml").is_none()) else { return Ok(Choice::All) };
     let mut selection = Selection { map, repo, chosen: Picked::default(), groups: Vec::new() };
     for file in &change.files {
@@ -602,9 +606,10 @@ mod tests {
     #[test]
     fn a_ceiling_of_an_untouched_crate_is_not_lowered() {
         let lowered = edit("architecture.toml", Some("[component.sake]\ncalculations = 5\nunproven = 1\n"), Some("[component.sake]\ncalculations = 4\n"));
-        assert!(picked(vec![lowered.clone()], &table()).is_err());
+        let held = |files: Vec<File>| tightened(&Change { files });
+        assert!(held(vec![lowered.clone()]).is_err());
         for with in [MENU, "crates/sake-lint/src/purity.rs"] {
-            assert!(picked(vec![lowered.clone(), edit(with, Some(MENU_TEXT), Some(MENU_TEXT))], &table()).is_ok(), "{with}");
+            assert!(held(vec![lowered.clone(), edit(with, Some(MENU_TEXT), Some(MENU_TEXT))]).is_ok(), "{with}");
         }
     }
 
