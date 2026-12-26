@@ -49,6 +49,15 @@ pub trait Input {
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize);
 
+    /// 届いた分の後に何も続かない (書き手が閉じた) と分かっているか。届くのは待たない。
+    ///
+    /// # 契約
+    /// - 拒む: ホストが読めなければその理由
+    /// - 後: 偽なら続きが届きうる。真なら、届いた分を読み終えた後は `Ended` @test(a_whole_input_is_closed_from_the_start)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — ホストの読み込みが途中で止まる
+    fn closed(&mut self) -> Result<bool, StorageError>;
+
     /// `out` を乱数で埋める。
     ///
     /// # 契約
@@ -78,6 +87,10 @@ impl Input for Whole<'_> {
         Ok(if self.0.is_empty() { Arrival::Ended } else { Arrival::Bytes })
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        Ok(true)
+    }
+
     ///
     /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
@@ -91,5 +104,19 @@ impl Input for Whole<'_> {
     fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
         out.fill(7);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::{Input as _, Whole};
+
+    proptest! {
+        #[test]
+        fn a_whole_input_is_closed_from_the_start(data: Vec<u8>) {
+            prop_assert_eq!(Whole(&data).closed(), Ok(true));
+        }
     }
 }

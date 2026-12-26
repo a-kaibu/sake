@@ -959,6 +959,8 @@ impl<S: Store> Files<S> {
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),
             Target::Inet(id) if matches!(self.table.attempts().of(id), Some(Attempt::Waiting { .. } | Attempt::Dialing { .. })) => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Inet(id) if let Some(Attempt::Failed { told, .. }) = self.table.attempts().of(id) => Ok(Ready { read: true, write: true, ended: true, unread: !told, banded: false, shut: true }),
+            // (xnu では、繋いでいない TCP は読めも書けもせず、切れてもいない)
+            Target::Inet(_) if self.rules.manner == Manner::Xnu => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
             // (繋がっていない TCP は、書けて、切れている)
             Target::Inet(_) => Ok(Ready { read: false, write: true, ended: true, unread: false, banded: false, shut: false }),
             // (繋がっていない流れは、書けて、切れている)

@@ -1,6 +1,7 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
+use kome::Instant;
 use sake_core::host::{Clock, Console, WallClock, Written};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
@@ -60,6 +61,7 @@ pub const OUTPUT: u32 = 1;
 pub const ERROR: u32 = 2;
 
 mod messaging;
+mod poll;
 mod socket;
 mod stdio;
 pub use stdio::Libc;
@@ -276,6 +278,15 @@ impl StandardPipe {
     }
 }
 
+/// 待つ呼び出しの、同じ呼び出しのやり直しへ持ち越すもの。
+#[derive(Debug, Default)]
+pub struct Pending {
+    /// 外への待つ送りで、もう入れた長さ。
+    pub sent: usize,
+    /// `poll` と `select` の、待つ期限。
+    pub until: Option<Instant>,
+}
+
 /// システムコールが使うもの。
 pub struct Service<'a, R, S, H, I> {
     /// ゲストのメモリ。
@@ -290,8 +301,8 @@ pub struct Service<'a, R, S, H, I> {
     pub pipe: &'a mut StandardPipe,
     /// 動的リンクのコマンドの libSystem の状態。
     pub libc: &'a mut Libc,
-    /// 外への待つ送りで、もう入れた長さ (続きは同じ呼び出しのやり直しで送る)。
-    pub sending: &'a mut usize,
+    /// 待つ呼び出しの、やり直しへ持ち越すもの。
+    pub pending: &'a mut Pending,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -363,6 +374,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
             29..=32 | 97 | 98 | 104..=106 | 118 | 133 | 134 => self.socket_call(number, [a, b, c, d, e, f]),
+            93 => self.select(int(a), (b, c, d), e),
+            230 => self.poll(a, b, int(c)),
             5 => {
                 let how = flags::opening(low32(b), mode(c)).map_err(|refused| match refused {
                     flags::Refused::Direction => Stop::from(Refusal::Invalid),

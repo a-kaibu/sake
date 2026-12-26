@@ -19,7 +19,7 @@ use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
-use crate::calls::{StandardPipe, Libc, stamp};
+use crate::calls::{Pending, StandardPipe, Libc, stamp};
 use crate::dynamic;
 use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
@@ -82,7 +82,7 @@ pub struct Process {
     steps: u64,
     pipe: StandardPipe,
     libc: Libc,
-    sending: usize,
+    pending: Pending,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -203,7 +203,7 @@ impl Process {
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, sending: 0 })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default() })
     }
 
     /// 実行した命令の数。
@@ -245,7 +245,7 @@ impl Process {
         let end = match exit {
             Exit::Budget => return Ok(Progress::Ran),
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, sending: &mut self.sending };
+                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(spaces),
                     Called::Wait => {

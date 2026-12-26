@@ -256,6 +256,21 @@ impl<S: Store> Files<S> {
         Ok(linked || matches!(self.table.attempts().of(id), Some(Attempt::Dialing { .. })))
     }
 
+    /// インターネットのソケットの、もう進まない向き。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、インターネットのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
+    /// - 後: 断られた接続は両方、繋いでいない流れはどちらでもない @test(sake-files internet::tests::halves_follow_shutdown_on_both_ends)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn internet_halves(&self, fd: i32) -> Answer<Shut> {
+        let id = self.internet_number(fd)?;
+        if matches!(self.table.attempts().of(id), Some(Attempt::Failed { .. })) {
+            return Ok(Shut { read: true, write: true });
+        }
+        Ok(if self.table.internet_kind(id)? == SocketKind::Datagram { self.table.datagrams().shut(id) } else { self.table.streams().halves(id) })
+    }
+
     /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
     ///
     /// # 契約

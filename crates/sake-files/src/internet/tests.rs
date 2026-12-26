@@ -123,6 +123,32 @@ fn a_closed_server_port_stays_for_a_minute() {
     assert_eq!(files.socket_facts(again).map(|facts| facts.reuse), Ok(true));
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// 閉じた向きだけが進まなくなり、相手には受ける向きと送る向きが入れ替わって届く。断られた接続は両方。
+    #[test]
+    fn halves_follow_shutdown_on_both_ends(read: bool, write: bool) {
+        let mut files = files();
+        files.rules = crate::Rules::MACOS;
+        let server = files.internet_socket(Status::NONE, false).unwrap();
+        let client = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_halves(client), Ok(Shut::default()));
+        prop_assert_eq!(files.ready(client).map(|ready| (ready.read, ready.write, ready.ended)), Ok((false, false, false)));
+        prop_assert_eq!(files.internet_listen(server, 1), Ok(()));
+        let to = files.internet_endpoint(server).unwrap();
+        prop_assert_eq!(files.internet_connect(client, to), Ok(()));
+        let accepted = files.internet_accept(server, Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_shutdown(client, Shut { read, write }), Ok(()));
+        prop_assert_eq!(files.internet_halves(client), Ok(Shut { read, write }));
+        prop_assert_eq!(files.internet_halves(accepted), Ok(Shut { read: write, write: false }));
+        prop_assert_eq!(files.close(server), Ok(()));
+        let refused = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_connect(refused, to), Err(Refusal::ConnectionRefused.into()));
+        prop_assert_eq!(files.internet_halves(refused), Ok(Shut { read: true, write: true }));
+    }
+}
+
 /// XNU は、断られた後の connect につながっていると答え、つながっていない送りを ENOTCONN で断る。
 #[test]
 fn xnu_remembers_a_refused_connection() {
