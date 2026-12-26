@@ -8228,6 +8228,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menuright"
+about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuload"
 about = "資源とメモリの雛形のメニュー (LoadMenuA・W・LoadMenuIndirectA・W)を確かめるゲスト (`guest/menuload.c`)。"
 golden = true
