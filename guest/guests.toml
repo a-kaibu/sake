@@ -4343,6 +4343,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputdata"
+about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
