@@ -209,6 +209,9 @@ static DWORD draw(DWORD words) {
         chosen[0] = kinds[pick];
         chosen[1] = count;
         d3d_words("draw", way, chosen, 2);
+        if (probing) {
+            d3d_words("list", 0, list, MOST * words);
+        }
     }
     if (way == 0) {
         return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[pick], 0, MOST, count, (DWORD)order, 101, (DWORD)list, 4 * words);
@@ -226,12 +229,52 @@ static DWORD draw(DWORD words) {
     return draw_up(kinds[pick], count, list, words);
 }
 
+static int probing;
+
+static void states_dump(void) {
+    static const DWORD renders[] = {7, 9, 14, 15, 19, 20, 22, 23, 24, 25, 27, 28, 29, 34, 35, 36, 37, 38, 52, 60, 128, 137, 140, 154, 156, 157, 168, 171};
+    static const DWORD staged[] = {1, 2, 3, 4, 5, 6, 11, 13, 14, 16, 17, 24, 26, 27};
+    DWORD got[COUNT(renders)];
+    DWORD i, k;
+    for (i = 0; i < COUNT(renders); i++) {
+        call2(DEVICE8_GET_RENDER_STATE, renders[i], (DWORD)&got[i]);
+    }
+    d3d_words("render", 0, got, COUNT(renders));
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < COUNT(staged); i++) {
+            call3(DEVICE8_GET_TEXTURE_STAGE_STATE, k, staged[i], (DWORD)&got[i]);
+        }
+        d3d_words("stage", k, got, COUNT(staged));
+    }
+}
+
+static void pixels_dump(void) {
+    DWORD locked[2] = {0, 0};
+    DWORD form[8];
+    DWORD y, bytes;
+    SLOT(CALL1, target, SURFACE8_GET_DESC)(target, (DWORD)form);
+    bytes = form[0] == 21 || form[0] == 22 ? 4 : 2;
+    d3d_words("format", form[0], form, 1);
+    SLOT(CALL3, target, SURFACE8_LOCK_RECT)(target, (DWORD)locked, 0, 0x10);
+    for (y = 0; y < SIDE; y++) {
+        d3d_words("row", y, (const DWORD *)(locked[1] + y * locked[0]), SIDE * bytes / 4);
+    }
+    SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
+}
+
 static void scene(const char *name, DWORD number, void *depth, DWORD words) {
+    probing = words == SHADER_WORDS && (number == 27 || number == 65 || number == 85 || number == 89 || number == 157 || number == 162);
     DWORD hr = aim(target_formats[below(COUNT(target_formats))], depth);
     hr |= clear(7, word(), bits(real(0.5f) + 0.5f), below(256));
     call0(DEVICE8_BEGIN_SCENE);
+    if (probing) {
+        states_dump();
+    }
     hr |= draw(words);
     call0(DEVICE8_END_SCENE);
+    if (probing) {
+        pixels_dump();
+    }
     picture(name, number, hr);
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
