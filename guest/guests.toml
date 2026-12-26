@@ -11000,6 +11000,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptkey"
+about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadncrypt"
 about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
