@@ -4922,6 +4922,11 @@ about = "画素シェーダーの三成分の座標と、依存する読み取�
 golden = true
 
 [[guest]]
+name = "d3d8ps14"
+about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
