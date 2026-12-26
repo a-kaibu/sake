@@ -10,9 +10,11 @@ description = "d3dx9 の行列・ベクトル・平面・四元数・色の計�
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
 flux-rs.workspace = true
+libm.workspace = true
 sake-cpu.workspace = true
 sake-float.workspace = true
 sake-geom.workspace = true
+sake-image.workspace = true
 sake-mem.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true

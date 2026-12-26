@@ -13,7 +13,7 @@ sake::cases! {
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",
-        UnmeasuredImage = "読み方を測っていない画像 (BMP の 24・32 bit の非圧縮でない物)",
+        UnmeasuredImage = "読み方を移していない画像 (BMP の 24・32 bit の非圧縮と、深さ 8 のパレットでない PNG 以外)",
         UnmeasuredTextureValue = "測っていないテクスチャの大きさや形式の指定",
         UnmeasuredStaging = "DEFAULT の置き場の写しが作れない",
         UnmeasuredFilter = "測っていないフィルタの旗 (誤差拡散、sRGB)",
