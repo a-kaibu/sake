@@ -3,6 +3,7 @@
 use crate::pixel::format::PixelFormat;
 use sake_geom::{Point, Size};
 use sake_save::Save;
+use std::num::NonZeroU32;
 
 #[cfg(kani)]
 mod proofs;
@@ -30,6 +31,14 @@ pub struct Plane {
 }
 
 impl Plane {
+    /// 番地 `bits` から下の行から順に並ぶ、大きさ `size` の不透明度を掛けた 32 ビットの色の画素。
+    #[must_use]
+    pub const fn upended(size: Size<u32>, bits: u32) -> Plane {
+        let row = size.width.wrapping_mul(4);
+        let scan0 = bits.wrapping_add(size.height.wrapping_sub(1).wrapping_mul(row));
+        Plane { format: PixelFormat::Pargb32, width: size.width, height: size.height, stride: row.wrapping_neg(), scan0 }
+    }
+
     /// 画素 `at` を含むバイトの番地と、そのバイトの中で前にある画素の数。
     ///
     /// # 契約
@@ -53,6 +62,48 @@ impl Plane {
     pub fn span(&self, count: u32) -> usize {
         let bits = self.format.bits();
         if bits < 8 { length(count.div_ceil(self.format.in_byte().get())) } else { length(count).saturating_mul(length(bits / 8)) }
+    }
+}
+
+/// 画素の並びを読むときの、最初の画素より前にバイトの中にある画素の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Skipped(pub u32);
+
+impl Skipped {
+    /// `count` 個の画素を読むバイトの並びの中の、画素の数。
+    #[must_use]
+    pub const fn covering(self, count: u32) -> u32 {
+        count.saturating_add(self.0)
+    }
+
+    /// `index` 番目の画素の、バイトの並びの中の番号。
+    #[must_use]
+    pub const fn at(self, index: u32) -> u32 {
+        index.wrapping_add(self.0)
+    }
+}
+
+/// 読む画素の数 `count` を、バイトの画素の数 `in_byte` の倍数に切り上げたもの。
+#[must_use]
+pub const fn whole_bytes(count: u32, in_byte: NonZeroU32) -> u32 {
+    count.div_ceil(in_byte.get()).saturating_mul(in_byte.get())
+}
+
+/// 長方形の左上 `corner`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Corner(pub Point<u32>);
+
+impl Corner {
+    /// 上から `line` 行目の始まりの画素。
+    #[must_use]
+    pub const fn line(self, line: u32) -> Point<u32> {
+        Point { x: self.0.x, y: self.0.y.wrapping_add(line) }
+    }
+
+    /// 左の端がバイトの境か。
+    #[must_use]
+    pub fn on_byte(self, in_byte: NonZeroU32) -> bool {
+        self.0.x.checked_rem(in_byte.get()) == Some(0)
     }
 }
 
