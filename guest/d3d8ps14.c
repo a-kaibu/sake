@@ -352,6 +352,75 @@ static void orders(void) {
     row("depthold", 0, 0, got);
 }
 
+/* bem の枠の数、数の上限、引数の修飾と並び、texdepth の位置。 */
+static void slots(void) {
+    static const DWORD swizzles[] = {PLAIN, XYZ, 0x00000000u, 0x00FF0000u, 0x00040000u};
+    DWORD count, i, argument, swizzle, form, got;
+    got = 0;
+    for (count = 0; count <= 9; count++) {
+        begin();
+        written();
+        three(89, TEMP(0) | 0x00030000u, TEMP(1) | PLAIN, TEMP(2) | PLAIN);
+        for (i = 0; i < count; i++) {
+            two(1, TEMP(3) | ALL, CONSTANT(0) | PLAIN);
+        }
+        put_word(PHASE);
+        got |= made() << count;
+    }
+    row("bemslots", 0, 0, got);
+    begin();
+    written();
+    three(89, TEMP(0) | 0x00030000u, TEMP(1) | PLAIN, TEMP(2) | PLAIN);
+    three(89, TEMP(3) | 0x00030000u, TEMP(1) | PLAIN, TEMP(2) | PLAIN);
+    put_word(PHASE);
+    row("bemtwice", 0, 0, made());
+    begin();
+    written();
+    two(1, TEMP(3) | ALL, CONSTANT(0) | PLAIN);
+    three(89, TEMP(0) | 0x00030000u, TEMP(1) | PLAIN, TEMP(2) | PLAIN);
+    put_word(PHASE);
+    row("bemtwice", 1, 0, made());
+    for (argument = 0; argument < 2; argument++) {
+        for (swizzle = 0; swizzle < COUNT(swizzles); swizzle++) {
+            got = 0;
+            for (form = 0; form < 9; form++) {
+                DWORD from = swizzles[swizzle] | (form << 24);
+                begin();
+                written();
+                three(89, TEMP(0) | 0x00030000u, TEMP(1) | (argument == 0 ? from : PLAIN), TEMP(2) | (argument == 1 ? from : PLAIN));
+                put_word(PHASE);
+                got |= made() << form;
+            }
+            row("bemsource", argument, swizzle, got);
+        }
+    }
+    got = 0;
+    for (form = 0; form < 8; form++) {
+        static const DWORD results[] = {0, 1u << 20, 1u << 24, 2u << 24, 3u << 24, 0xFu << 24, 0xEu << 24, 0xDu << 24};
+        begin();
+        written();
+        three(89, TEMP(0) | 0x00030000u | results[form], TEMP(1) | PLAIN, TEMP(2) | PLAIN);
+        put_word(PHASE);
+        got |= made() << form;
+    }
+    row("bemresult", 0, 0, got);
+    for (i = 0; i < 2; i++) {
+        begin();
+        two(64, TEMP(5) | 0x00070000u, ADDRESS(1) | XYZ);
+        put_word(PHASE);
+        if (i == 0) {
+            two(1, TEMP(1) | ALL, CONSTANT(0) | PLAIN);
+            put_word(87);
+            put_word(TEMP(5) | ALL);
+        } else {
+            put_word(87);
+            put_word(TEMP(5) | ALL);
+            two(1, TEMP(1) | 0x00070000u, TEMP(5) | PLAIN);
+        }
+        row("depthorder", i, 0, made());
+    }
+}
+
 /* 段の前の、座標を読む引数。 */
 static DWORD coordinate(DWORD stage) {
     DWORD shape = below(3);
@@ -475,6 +544,7 @@ void entry(void) {
     bumps();
     others();
     orders();
+    slots();
     make_textures();
     for (i = 0; i < SCENES; i++) {
         scene(i);
