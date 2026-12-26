@@ -1,4 +1,4 @@
-/* d3d8mip の場面 211 の (0,3) を、段ごとに色が一様な三角形で測る。 */
+/* 横の縮小率 2.5 の前後で、段ごとに色が一様な三角形の (0,3) を測る。 */
 #include "d3d8dev.h"
 
 static void check(DWORD hr) {
@@ -49,13 +49,13 @@ static DWORD sample(float scale, DWORD filter, DWORD first_level) {
 }
 
 void entry(void) {
-    /* 最初は場面 211 で段ごとに読めた色。次は青の 0 と 255 で段間の重みを読む。 */
+    /* 最初は緑の 171 と 40 で丸めの境を見る。次は青の 0 と 255 で段間の重みを読む。 */
     static const DWORD colors[][3] = {{0, 0xdc13ab0c, 0x7e44280c}, {0, 0x3506e300, 0x903963ff}};
     void *texture;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("d3d8mip211\r\n");
-    start("d3d8mip211");
+    put("d3d8mipstep\r\n");
+    start("d3d8mipstep");
     check(aim(21, NULL));
     check(SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 3, 0, 21, 1, (DWORD)&texture));
     check(call2(DEVICE8_SET_RENDER_STATE, 22, 1));
