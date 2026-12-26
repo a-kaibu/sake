@@ -326,7 +326,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 125
+calculations = 123
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -445,7 +445,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 8
 
 [component.sake-font]
 about = "TrueType の解析、ヒンティング命令の実行、ClearType の描画。フォントのバイト列だけを見る"
@@ -844,7 +843,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 20
+unproven = 18
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -891,7 +890,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
+calculations = 41
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
