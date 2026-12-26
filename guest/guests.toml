@@ -4454,6 +4454,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputproperty"
+about = "DirectInput 8 のキーボードとマウスの GetProperty・SetProperty のゲスト (`guest/dinputproperty.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
 golden = true
@@ -9840,6 +9846,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiseg"
+about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcluster"
 about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
 golden = true
@@ -11497,11 +11511,5 @@ golden = true
 [[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "sheetsize"
-about = "comctl32 の PropertySheetA のシートとページと部品の位置が、ページの大きさと旗でどう決まるかを問うゲスト (`guest/sheetsize.c`)。"
 golden = true
 codepage = 1252

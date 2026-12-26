@@ -122,6 +122,7 @@ pub const fn text_fields(flags: u32) -> [Option<u32>; 5] {
 }
 
 pub mod layout;
+pub mod template;
 
 #[cfg(kani)]
 mod proofs;
