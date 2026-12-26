@@ -138,7 +138,7 @@ void entry(void) {
     tried(NULL, "file", 0);
     tried("sl\\new", NULL, 0);
     tried("sl\\new", "file", 4);
-    tried("sl\\new", "file", 0xFFFFFFFFu);
+    tried("sl\\new", "file", 0xFFFFFFFDu);
     for (i = 0; i < sizeof long_name - 1; i++) {
         long_name[i] = 'a';
     }

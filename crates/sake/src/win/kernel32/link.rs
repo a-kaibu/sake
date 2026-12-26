@@ -4,8 +4,8 @@
 //! 足す名前は区切りで終わってもよく、元のファイルの名前が区切りで終われば ERROR_DIRECTORY。安全性の記述子は使わない。
 //! 成功は最後のエラーを変えない。
 //!
-//! シンボリックリンクは SeCreateSymbolicLinkPrivilege が要る。sake の普段のトークンは持たないので、NULL でない読める引数は
-//! 道筋や旗の中身によらず ERROR_PRIVILEGE_NOT_HELD (guest/symlink.golden)。特権を持つ管理者に上げたプロセスは
+//! シンボリックリンクは SeCreateSymbolicLinkPrivilege が要る。sake の普段のトークンは持たないので、NULL でない引数 (ANSI 版は
+//! 読める引数) は道筋や旗の中身によらず ERROR_PRIVILEGE_NOT_HELD (guest/symlink.golden)。特権を持つ管理者に上げたプロセスは
 //! `Unsupported` で止める。
 
 use crate::win::kernel32::look::length_of;
@@ -15,7 +15,6 @@ use crate::guest::Va;
 use crate::host::{HostPath, StorageError};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::access_violation;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
@@ -129,7 +128,7 @@ fn create_hard_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _securit
     create_hard_link(ctx, "CreateHardLinkW", Chars::Wide, name.get(), existing.get())
 }
 
-/// 文字の形 `chars` の文字列 `text` を終わりまで読む (中身は答えを変えないので捨てる)。
+/// ANSI の文字列 `text` を終わりまで読む (中身は答えを変えないので捨てる)。
 ///
 /// # 契約
 /// - 拒む: `MAX_UNICODE_UNITS` を超える文字列なら `api` の `Unsupported`。kome の失敗は `End`
@@ -138,26 +137,18 @@ fn create_hard_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _securit
 /// - 失敗: 変えうる ctx — kome の失敗
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32) -> Result<Option<Reply>, End>)]
-fn touch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, text: u32) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
+fn touch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Option<Reply>, End> {
     let too_long = unsupported(api, Kernel32Case::NameOverMaxPath);
     let at = ctx.at();
-    let text = Va::new(text);
-    Ok(match chars {
-        Chars::Ansi => abi::read_name(ctx.process(), ctx.env(), text, MAX_UNICODE_UNITS, too_long).or_raise(at)?.err(),
-        Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), text, MAX_UNICODE_UNITS.saturating_add(1)).or_fault()? {
-            Ok(Some(_)) => None,
-            Ok(None) => return Err(too_long),
-            Err(fault) => Some(Reply::Raise(access_violation(at.eip, fault))),
-        },
-    })
+    Ok(abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_UNICODE_UNITS, too_long).or_raise(at)?.err())
 }
 
 /// リンクの名前 `name` と指す先 `target` のシンボリックリンクを作る答え。
 ///
 /// # 契約
 /// - 拒む: `touch` の拒むもの、特権を持つ (管理者に上げた) プロセスは `Unsupported`
-/// - 後: どちらかが NULL なら ERROR_INVALID_PARAMETER で FALSE (他方は読まない)。読めなければ access violation。他は道筋と旗によらず ERROR_PRIVILEGE_NOT_HELD で FALSE @test(sake::guests symlink::the_default_host_matches_windows)
+/// - 後: どちらかが NULL なら ERROR_INVALID_PARAMETER で FALSE (他方は読まない)。ANSI で読めなければ access violation。他は道筋と旗によらず ERROR_PRIVILEGE_NOT_HELD で FALSE @test(sake::guests symlink::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
 ///
@@ -167,9 +158,12 @@ fn create_symbolic_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, char
     if name == 0 || target == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    for text in [name, target] {
-        if let Some(reply) = touch(ctx, api, chars, text)? {
-            return Ok(reply);
+    // ANSI 版は特権を調べる前に二つの名前を変換するので、読めなければ例外になる。W 版は名前を読まずに特権を調べる。
+    if chars == Chars::Ansi {
+        for text in [name, target] {
+            if let Some(reply) = touch(ctx, api, text)? {
+                return Ok(reply);
+            }
         }
     }
     if ctx.core().start.elevated {

@@ -30,7 +30,8 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 
 - どちらかの名前が NULL なら ERROR_INVALID_PARAMETER。
 - 他は ERROR_PRIVILEGE_NOT_HELD。名前が在る・途中が無い・空の名前・`*`・無いドライブ・MAX_PATH を超える名前・知らない旗でも同じで、何も作らない。
-- 読めない名前は access violation。片方が NULL なら、もう片方は読まない。
+- CreateSymbolicLinkA は読めない名前で access violation。CreateSymbolicLinkW は読めない名前でも ERROR_PRIVILEGE_NOT_HELD。
+- 片方が NULL なら、もう片方は読まない。
 
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 

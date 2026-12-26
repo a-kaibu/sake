@@ -41,15 +41,15 @@ symlink: start
 [(null)] [file] flags=0x00000000 result=0x00000000 error=0x00000057
 [sl\new] [(null)] flags=0x00000000 result=0x00000000 error=0x00000057 attributes=0xffffffff
 [sl\new] [file] flags=0x00000004 result=0x00000000 error=0x00000522 attributes=0xffffffff
-[sl\new] [file] flags=0xffffffff result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [file] flags=0xfffffffd result=0x00000000 error=0x00000522 attributes=0xffffffff
 long.name result=0x00000000 error=0x00000522
 long.target result=0x00000000 error=0x00000522
 a.bad_name fault=0xc0000005
 a.bad_target fault=0xc0000005
 a.bad_name.null_target result=0x00000000 error=0x00000057
 a.null_name.bad_target result=0x00000000 error=0x00000057
-w.bad_name fault=0xc0000005
-w.bad_target fault=0xc0000005
+w.bad_name result=0x00000000 error=0x00000522
+w.bad_target result=0x00000000 error=0x00000522
 w.bad_name.null_target result=0x00000000 error=0x00000057
 w.null_name.bad_target result=0x00000000 error=0x00000057
 wide result=0x00000000 error=0x00000522
