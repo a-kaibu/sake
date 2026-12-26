@@ -1,9 +1,9 @@
 /*
- * D3DXGetImageInfoFromFileInMemory (d3dx9_35.dll)。
+ * D3DXGetImageInfoFromFile{InMemory,A,W} (d3dx9_35.dll)。
  *
  * d3dximages.h の画像を渡し、答えと D3DXIMAGE_INFO の 7 語 (幅・高さ・奥行き・段・形式・資源の種類・ファイルの形式) を書く。
  * 欄は先に 0xcccccccc で埋め、書かれない欄を分かるようにする。途中で切った長さをすべて渡し、読める最も短い長さと
- * 読めた長さの数も書く。
+ * 読めた長さの数も書く。d3dx が渡した長さを越えて読む画像 (JPEG と、コメントのある PPM) は、長さを選んで渡す。
  */
 #include "out.h"
 #include "guard.h"
@@ -89,13 +89,23 @@ static void no_info(const char *name, const void *data, DWORD size) {
     }
 }
 
+static int same(const char *a, const char *b) {
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
 static void of_file(const char *name, const char *path, const unsigned short *wide) {
     DWORD info[7], i;
     HRESULT result;
     for (i = 0; i < 7; i++) {
         info[i] = 0xcccccccc;
     }
+    SetLastError(0);
     result = wide == NULL ? D3DXGetImageInfoFromFileA(path, info) : D3DXGetImageInfoFromFileW(wide, info);
+    line(name, GetLastError());
     put(name);
     put(" ");
     put_hex((DWORD)result);
@@ -141,7 +151,17 @@ void entry(void) {
     for (i = 0; i < sizeof IMAGES / sizeof IMAGES[0]; i++) {
         const struct image *image = &IMAGES[i];
         probe(image->name, image->bytes, image->size);
-        if (image->name[0] != 'j') {
+        if (same(image->name, "jpg_rgb")) {
+            /* 基準の JPEG は走査の見出しの終わりの 3 バイト手前から読める。 */
+            probe(image->name, image->bytes, 620);
+            probe(image->name, image->bytes, 619);
+        } else if (same(image->name, "jpg_gray")) {
+            probe(image->name, image->bytes, 325);
+            probe(image->name, image->bytes, 324);
+        } else if (same(image->name, "jpg_prog")) {
+            probe(image->name, image->bytes, image->size - 1);
+        } else if (!same(image->name, "jpg_cmyk") && !same(image->name, "ppm6_cm") &&
+            !same(image->name, "ppm_comment_in")) {
             cuts(image);
         }
     }
@@ -152,13 +172,6 @@ void entry(void) {
     no_info("no_info_junk", "junk", 4);
     no_info("no_info_null", NULL, 4);
     no_info("no_info_empty", "junk", 0);
-    /* JPEG は長い方から切る。返ってこない長さがあるので 300 で止める。 */
-    for (i = 0; i < 2; i++) {
-        DWORD size;
-        for (size = IMAGES[i].size; size > 300; size--) {
-            probe(IMAGES[i].name, IMAGES[i].bytes, size);
-        }
-    }
     put("d3dximage: end\r\n");
     ExitProcess(42);
 }

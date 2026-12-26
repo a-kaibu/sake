@@ -9,6 +9,8 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
+use sake::win::kernel32::folders::{Chars, Named, read_path_in};
+use sake::svc::files::FileKey;
 use crate::d3dcompiler::blob;
 use sake::win::state;
 
@@ -81,4 +83,31 @@ pub(super) fn push_single(ctx: &mut Ctx<'_, '_, D3dx9>, bits: u32) -> Result<(),
     }
     fpu.push(F80::from_f32_bits(bits).value);
     Ok(())
+}
+
+/// A 版か W 版の名前の引数を読んで道筋にする (kernel32 の `read_path_in`)。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒むものなら `End`
+/// - 後: kernel32 の `read_path_in` の答え @test(sake::guests d3dximage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, Va, Chars) -> Result<Named, End>)]
+pub(super) fn named_path(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, name: Va, chars: Chars) -> Result<Named, End> {
+    read_path_in(&mut ctx.base(), api, name.get(), chars)
+}
+
+/// 全体を読んだファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: 表から外してホストで閉じる。表に無ければ何もしない @test(sake::guests d3dximage::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, FileKey))]
+pub(super) fn close_file(ctx: &mut Ctx<'_, '_, D3dx9>, file: FileKey) {
+    let (_, core, env) = ctx.parts();
+    core.files.finish_reading(file, 0, env.host);
 }
