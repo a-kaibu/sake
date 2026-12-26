@@ -3,7 +3,7 @@
 use kome::ThreadId;
 use sake_cpu::Reg;
 use sake_cpu::segmented::SegReg;
-use sake_win16::heap::Resized;
+use sake_win16::heap::{Resized, Wanted};
 
 use sake_num::{OrAbsent as _, Absent};
 use super::gate::{Api16, Call, Call16, Handler16, Reply16};
@@ -268,7 +268,7 @@ fn local_realloc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<
     }
     let size = half(size)?;
     let task = win.task(call.thread)?;
-    let Ok(Ok(Resized { handle, from, to })) = task.heap.resize(half(handle)?, size, flags & MOVEABLE != 0) else { return Ok(Reply16::Return(0)) };
+    let Ok(Ok(Resized { handle, from, to })) = task.heap.resize(half(handle)?, Wanted { size, moveable: flags & MOVEABLE != 0 }) else { return Ok(Reply16::Return(0)) };
     let data = task.data;
     if let (Some(old), Some(new)) = (from.at, to.at)
         && old != new
