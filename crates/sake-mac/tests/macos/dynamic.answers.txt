@@ -316,4 +316,49 @@ end
 case getenv_no_name
 run exit 0 5b286e756c6c295d0a
 end
+case stream_small
+run exit 7 73697a653d303b73697a653d333b616263
+end
+case stream_fill
+run exit 1 73697a653d303b73697a653d303b73697a653d343039363b616161616161616173697a653d343039373b6161616161616161
+end
+case stream_large
+run exit 16 73697a653d383139323b616161616161616173697a653d31303030303b6161616161616161
+end
+case stream_after
+run exit 19 73697a653d383139323b616263616161616173697a653d31303030333b6162636161616161
+end
+case stream_flush
+run exit 5 73697a653d333b61626373697a653d353b6162636465
+end
+case stream_bytes
+run exit 68 73697a653d363b786e3d350ac8
+end
+case stream_append
+run exit 5 73697a653d353b616263646573697a653d303b
+end
+case stream_missing
+run exit 2
+end
+case stream_binary
+run exit 4 73697a653d333b616263
+end
+case stream_mode
+run exit 22
+end
+case stream_exclusive
+run exit 18
+end
+case stream_read_only
+run exit 8
+end
+case stream_exit
+run exit 24 6f75740a66696c650a
+end
+case stream_quit
+run exit 0
+end
+case stream_abort
+run signal 6 6f75740a66696c65
+end
 done

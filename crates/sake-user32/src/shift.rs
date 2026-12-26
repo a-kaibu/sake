@@ -6,7 +6,6 @@
 //!   消去を求める。返す値は描き直しの要る所の領域の種類で、SW_INVALIDATE が無くても領域と囲む長方形を返す。
 //! - 見えないウィンドウは何も変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE。
 
-use sake_gdi32::windowed::Pane;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -67,7 +66,7 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     let done = scrolled(bounds, part, clip, by, &window.update);
     if !done.copy.is_empty() {
         let (_, surfaces, _) = needs::surfaces(ctx);
-        let drawn: Option<Result<(), End>> = surfaces.draw(Pane::Client(hwnd), |canvas| {
+        let drawn: Option<Result<(), End>> = surfaces.draw(hwnd, |canvas| {
             copy_within(canvas, width, &done.copy, by);
             Ok(())
         });

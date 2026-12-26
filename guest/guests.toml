@@ -5770,6 +5770,11 @@ about = "ビデオメモリの面と表示モードの絞り込みのゲスト (
 golden = true
 
 [[guest]]
+name = "sysmenurevert"
+about = "GetSystemMenu(TRUE) の答えと、戻した後のメニューを測るゲスト (`guest/sysmenurevert.c`)。"
+golden = true
+
+[[guest]]
 name = "sysmenusingle"
 about = "様式ごとのシステムメニューの項目のゲスト (`guest/sysmenusingle.c`)。"
 golden = true
@@ -8539,6 +8544,13 @@ name = "x64seh"
 about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
 golden = true
 exit = 3758101044
+machine = "x64"
+
+[[guest]]
+name = "x64xcpt"
+about = "x64 の msvcrt.dll の _XcptFilter のゲスト (`guest/x64xcpt.c`)。"
+golden = true
+exit = 42
 machine = "x64"
 
 [[guest]]
