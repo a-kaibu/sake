@@ -178,10 +178,8 @@ fn rsa_holds(key: &Certificate<'_>, hash: Hash, digest: &[u8], signature: &[u8])
     }
     let mut numbers = Reader::new(Reader::new(key.key.bytes).expect(SEQUENCE)?.body);
     let modulus = numbers.expect(INTEGER)?.body;
-    let modulus = match modulus {
-        [0, rest @ ..] => rest,
-        _ => modulus,
-    };
+    // 正の数の先頭の 0 (符号のバイト) は法に入れない。
+    let modulus = if modulus.first() == Some(&0) { modulus.get(1..)? } else { modulus };
     let exponent = numbers.expect(INTEGER)?.body.iter().try_fold(0_u32, |sum, &byte| sum.checked_mul(256)?.checked_add(u32::from(byte)))?;
     Some(Pkcs1Signature { exponent, modulus, named: Some(hash), digest, signature }.holds())
 }
