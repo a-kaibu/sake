@@ -1,0 +1,70 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: wsabind
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wsabind.exe
+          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
+          v3j9D1wJJFwAJAAA
+          B64
+          set +e
+          timeout 60 ./wsabind.exe < /dev/null > wsabind.txt
+          echo "exit=$?"
+          sha256sum wsabind.txt
+          echo BEGIN-wsabind
+          gzip -9c wsabind.txt | base64 -w 4000
+          echo END-wsabind
