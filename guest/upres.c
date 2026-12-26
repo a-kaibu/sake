@@ -306,6 +306,23 @@ static void drop_resources(void) {
     poke(header + 4, 0);
 }
 
+/* `before` に読んだものと、元のファイルが同じ中身か。 */
+static void fresh_compare(void) {
+    DWORD i, same = 1, size = before_size;
+    fresh("cmp.exe");
+    if (size != before_size) {
+        same = 0;
+    } else {
+        after_size = read_all("h2.exe", after);
+        for (i = 0; i < size; i++) {
+            same &= after[i] == before[i];
+        }
+    }
+    put(" h2.unchanged=");
+    put_hex(same);
+    put("\r\n");
+}
+
 static void added_to(const char *title, const char *file) {
     HANDLE update;
     rewrite(file, before_size);
@@ -640,7 +657,6 @@ void entry(void) {
         HANDLE update;
         poke(header, 0x6c65722eu);
         poke(header + 4, 0x32636fu);
-        poke(nt + 24 + 96 + 6 * 8, address + 8);
         poke(nt + 24 + 96 + 11 * 8, address);
         rewrite("s2.exe", before_size);
         put("== directories past the resources\r\n");
@@ -704,6 +720,8 @@ void entry(void) {
         put(" h2=");
         put_hex(read_all("h2.exe", after));
         put("\r\n");
+        before_size = read_all("h2.exe", before);
+        fresh_compare();
     }
 
     {
@@ -715,6 +733,40 @@ void entry(void) {
         set(update, ID(10), ID(1), 0x409, "self", 4);
         ended("end", update, 0);
         ended("end.again", update, 0);
+    }
+    fresh("dbg.exe");
+    {
+        /* .text の後ろの空きに IMAGE_DEBUG_DIRECTORY を一つ置き、その中身を末尾の後ろに足す。 */
+        DWORD nt = dword(before, 0x3c), text = section_named(".text");
+        DWORD raw = dword(before, text + 20), end = dword(before, text + 16);
+        DWORD at = raw + end - 0x40, address = dword(before, text + 12) + end - 0x40;
+        DWORD i, payload = before_size;
+        HANDLE update;
+        poke(text + 8, end);
+        for (i = 0; i < 28; i += 4) {
+            poke(at + i, 0);
+        }
+        poke(at + 12, 2);
+        poke(at + 16, 0x40);
+        poke(at + 24, payload);
+        poke(nt + 24 + 96 + 6 * 8, address);
+        poke(nt + 24 + 96 + 6 * 8 + 4, 28);
+        for (i = 0; i < 0x40; i++) {
+            before[payload + i] = (unsigned char)(i + 1);
+        }
+        rewrite("dbg.exe", payload + 0x40);
+        put("== debug data in the overlay\r\n");
+        update = begin("dbg.exe", 0);
+        set(update, ID(10), "grow", 0x409, before, 0x1001);
+        finish("dbg.exe", update, 0);
+        after_size = read_all("dbg.exe", after);
+        put(" debug.pointer=");
+        put_hex(dword(after, at + 24));
+        put(" was=");
+        put_hex(payload);
+        put(" first=");
+        put_hex(dword(after, dword(after, at + 24)));
+        put("\r\n");
     }
     put("upres: end\r\n");
     ExitProcess(0);
