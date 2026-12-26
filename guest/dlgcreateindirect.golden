@@ -1,0 +1,83 @@
+dlgcreateindirect: start
+font.added=0x00000001
+extended=0x00000000
+focus:
+  msg 0x00000030 big 0
+  msg 0x00000110 c0x00000001 0x00001234
+  init.param=0x00001234
+  msg 0x00000046 0 big flags=0x00000003
+  msg 0x0000001c 0x00000001 thread
+  msg 0x00000086 0 0
+  msg 0x00000006 0x00000001 0
+  msg 0x00000400 0 0
+  msg 0x00000127 0x00000003 0
+focus.result=dlg
+focus.window=0x00000001 visible=0x00000000 focus=c0x00000001 active=dlg
+  msg 0x00000281 0x00000001 big
+  msg 0x00000007 c0x00000001 0
+  msg 0x00000046 0 big flags=0x00000097
+  end=0x00000001
+  end.error=0x00000000
+focus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000090 0 0
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+focus.window=0x00000000 visible=0x00000000 focus=0 active=0
+nofocus:
+  msg 0x00000030 big 0
+  msg 0x00000110 c0x00000001 0x00001234
+  init.param=0x00001234
+  msg 0x00000127 0x00000003 0
+nofocus.result=dlg error=0x00000000
+nofocus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000046 0 big flags=0x00000097
+  end=0x00000001
+  end.error=0x000004d2
+nofocus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000090 0 0
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+nofocus.window=0x00000000 visible=0x00000000 focus=0 active=0
+extended=0x00000001
+focus:
+  msg 0x00000030 big 0
+  msg 0x00000110 c0x00000001 0x00001234
+  init.param=0x00001234
+  msg 0x00000046 0 big flags=0x00000003
+  msg 0x0000001c 0x00000001 thread
+  msg 0x00000086 0 0
+  msg 0x00000006 0x00000001 0
+  msg 0x00000400 0 0
+  msg 0x00000127 0x00000003 0
+focus.result=dlg
+focus.window=0x00000001 visible=0x00000000 focus=c0x00000001 active=dlg
+  msg 0x00000281 0x00000001 big
+  msg 0x00000007 c0x00000001 0
+  msg 0x00000046 0 big flags=0x00000097
+  end=0x00000001
+  end.error=0x00000000
+focus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000090 0 0
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+focus.window=0x00000000 visible=0x00000000 focus=0 active=0
+nofocus:
+  msg 0x00000030 big 0
+  msg 0x00000110 c0x00000001 0x00001234
+  init.param=0x00001234
+  msg 0x00000127 0x00000003 0
+nofocus.result=dlg error=0x00000000
+nofocus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000046 0 big flags=0x00000097
+  end=0x00000001
+  end.error=0x000004d2
+nofocus.window=0x00000001 visible=0x00000000 focus=0 active=0
+  msg 0x00000090 0 0
+  msg 0x00000002 0 0
+  msg 0x00000082 0 0
+  destroy=0x00000001
+nofocus.window=0x00000000 visible=0x00000000 focus=0 active=0
+dlgcreateindirect: end
