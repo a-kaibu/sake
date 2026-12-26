@@ -10,6 +10,8 @@ use crate::{Family, Hwnd, User};
 use crate::input::{WM_ACTIVATE, WM_NCACTIVATE};
 use crate::destroy::{SWP_HIDDEN, SWP_HIDE};
 use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
+use sake::run::CodePage;
+use sake::win::error::WinError;
 use super::{Mode, modal, modal_mut, owner};
 
 /// ダイアログ `hwnd` がモードレスで持ち主があれば、その持ち主。
@@ -47,6 +49,19 @@ fn hand_back(dialog: Hwnd, owner: Hwnd) -> Vec<Step> {
         send(owner, WM_NCACTIVATE, 0, dialog.0),
         send(owner, WM_ACTIVATE, 1, dialog.0),
     ]
+}
+
+/// 持ち主へ活性を戻した後の最後のエラー。作るときの活性化 ([`super::show::activation_error`]) と英語の Windows で違う。
+///
+/// # 契約
+/// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_SUCCESS @test(sake::guests dlgownedless::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: コードページはどちらでも (比べるだけ)
+const fn handed_back_error(code_page: CodePage) -> WinError {
+    match code_page {
+        CodePage::Japanese => WinError::FILE_NOT_FOUND,
+        CodePage::Western => WinError::SUCCESS,
+    }
 }
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
@@ -102,7 +117,7 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
         match owned {
             Some(owner) if held => {
                 steps.extend(hand_back(handle, owner));
-                steps.push(Step::Error(super::show::activation_error(ctx.core().code_page)));
+                steps.push(Step::Error(handed_back_error(ctx.core().code_page)));
             }
             Some(_) | None => steps.push(Step::Effect(Effect::Retire(handle))),
         }

@@ -69,7 +69,7 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
 /// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_INVALID_HANDLE @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: コードページはどちらでも (比べるだけ)
-pub(super) const fn activation_error(code_page: CodePage) -> WinError {
+const fn activation_error(code_page: CodePage) -> WinError {
     match code_page {
         CodePage::Japanese => WinError::FILE_NOT_FOUND,
         CodePage::Western => WinError::INVALID_HANDLE,

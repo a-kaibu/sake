@@ -29,7 +29,7 @@ owned.window=0x00000001 visible=0x00000000 focus=c0x00000001 active=dlg owner.en
   own 0x00000281 0x00000001 big
   own 0x00000007 dlg 0
   end=0x00000001
-  end.error=0x00000006
+  end.error=0x00000000
 owned.window=0x00000001 visible=0x00000000 focus=own active=own owner.enabled=0x00000001 owned=0x00000001
   msg 0x00000090 0 0
   msg 0x00000002 0 0
