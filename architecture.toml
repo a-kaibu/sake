@@ -412,7 +412,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 51
+calculations = 42
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"

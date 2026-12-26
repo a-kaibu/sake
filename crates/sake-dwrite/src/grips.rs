@@ -163,7 +163,7 @@ pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, po
     const API: &str = "IDWriteTextLayout::GetFontCollection";
     let layout = layout_at(ctx, API, this.0)?;
     let span = layout.styles.at(position.0);
-    let (collection, extent) = (span.value.collection, [span.first, span.end.wrapping_sub(span.first)]);
+    let (collection, extent) = (span.value.collection, span.words());
     if collection != 0 {
         referenced(ctx, API, collection)?;
     }
@@ -229,7 +229,7 @@ pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first,
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (Va, Va), _) -> Result<Reply, End>)]
 fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (out, range): (Va, Va), chosen: impl Fn(&Style) -> u32) -> Result<Reply, End> {
     let span = layout_at(ctx, api, this)?.styles.at(position);
-    let (object, extent) = (chosen(span.value), [span.first, span.end.wrapping_sub(span.first)]);
+    let (object, extent) = (chosen(span.value), span.words());
     let mut reply = answered(ctx, out, object)?;
     if matches!(reply, Reply::Return(S_OK)) && range.get() != 0 {
         reply = given(ctx, range, &extent)?;
