@@ -727,10 +727,18 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         return Ok(status.reply());
     }
     let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush.0)? else { return Ok(Status::InvalidParameter.reply()) };
-    let (graphics, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
+    let (graphics, mut order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
+    // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
+    if let Some(shift) = graphics.world.shift() {
+        if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * order.dots; Real::from_int(pixels.floored()).equals(pixels) }) {
+            return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+        }
+        let [x, y, width, height] = order.rect;
+        order.rect = [x + shift.x, y + shift.y, width, height];
+    }
     let Order { dots, rect, .. } = order;
     let (hotkey, flags) = (order.format.hotkey, order.format.flags);
     let drawn = set_text(ctx, API, &order, |text, size, setting| {
