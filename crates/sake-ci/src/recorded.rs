@@ -53,11 +53,6 @@ fn pixel(name: &str) -> bool {
     name.starts_with("pixel-") || name.strip_prefix("dibits-").and_then(|depths| depths.split_once('-')).is_some_and(|depths| !through_palette(depths))
 }
 
-/// 破線の太いペンは sake が拒む (Gdi32Case の DashedWidePen)。
-fn lines(name: &str) -> bool {
-    !name.starts_with("geodash-")
-}
-
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
 /// (accum-undefined・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
 fn opengl(name: &str) -> bool {
@@ -103,7 +98,7 @@ fn decoded_pictures(name: &str) -> bool {
 /// 照らすスイート。
 pub const SUITES: [Suite; 30] = [
     suite("pixel", &["gdi"], pixel, 48),
-    suite("lines", &["gdi", "gdiline"], lines, 689),
+    suite("lines", &["gdi", "gdiline"], every, 692),
     Suite { name: "xform", modules: &["gdi", "gdiline", "gdixform"], named: every, beyond: pens_through_a_mapping, count: 611 },
     suite("path", &["gdi", "gdiline", "gdirgn", "gdixform", "gdipath"], every, 1035),
     suite("region", &["gdi", "gdirgn"], every, 658),
@@ -230,7 +225,7 @@ mod tests {
         assert_eq!(named("pixel", ["pixel-3", "dibits-8-24", "dibits-24-16"]), [true, false, true]);
         assert_eq!(named("pixel", ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
         assert_eq!(named("lines", ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
-        assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-1"]), [true, true, false]);
+        assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-10001"]), [true, true, true]);
         assert_eq!(named("opengl", ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
         assert_eq!(named("path", ["widen-0", "ellipsebig-3", "arcfix-7-1"]), [true, true, true]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));

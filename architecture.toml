@@ -51,7 +51,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 57
+calculations = 52
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -125,7 +125,7 @@ executable = true
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs"]
 thread_locals = []
@@ -623,7 +623,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-imagehlp-core]
 about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
