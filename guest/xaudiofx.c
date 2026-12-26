@@ -279,6 +279,8 @@ static void scene(const char *name, DWORD where) {
     }
     buffer.bytes = sizeof pcm;
     buffer.data = pcm;
+    /* 遅い環境でも、場面の間に鳴り終わらないように繰り返す。 */
+    buffer.loops = 255;
     CALL(source, 21, F2)(source, (DWORD)&buffer, 0);
     put("-- start\r\n");
     code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
@@ -321,6 +323,8 @@ static void scene(const char *name, DWORD where) {
     put("-- destroy\r\n");
     code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&one, &two, 1)));
     CALL(source, 18, F0)(source);
+    Sleep(150);
+    flush();
     if (submix != NULL) {
         CALL(submix, 18, F0)(submix);
     }
