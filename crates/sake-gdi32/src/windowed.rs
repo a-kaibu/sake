@@ -99,7 +99,7 @@ impl WindowSurface {
     }
 
     /// 枠の層があれば、前に見せてから変わったかの印を `unshown` にする。
-    fn mark_frame(&mut self, unshown: bool) {
+    const fn mark_frame(&mut self, unshown: bool) {
         let Some(layer) = &mut self.frame else { return };
         layer.mark(unshown);
     }
