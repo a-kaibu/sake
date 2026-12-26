@@ -3110,6 +3110,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ddraw_core::tracking::Counts`,
   11? { 1 bool, 2 bool, },
   12? `sake_ddraw_core::matrices::Matrices`,
+  13? `sake_ddraw_core::tracking::Executed`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -3136,6 +3137,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
   15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
   16 { 1 u32, },
+  17 { 1 `sake_ddraw::ddraw::d3d::execute::ExecuteBuffer`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -3213,6 +3215,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 packed u8,
   5 { 1? packed u16, },
   6? u32,
+};
+`sake_ddraw::ddraw::d3d::execute::ExecuteBuffer` = {
+  1 u32,
+  2 u32,
+  3 bool,
+  4 array 12 packed u32,
 };
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
@@ -3337,6 +3345,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+};
+`sake_ddraw_core::tracking::Executed` = {
+  1 { 1? array 4 packed u32, },
 };
 `sake_ddraw_core::view::MaterialVersion` = <
   1 {},
