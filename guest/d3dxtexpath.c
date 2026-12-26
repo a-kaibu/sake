@@ -5,6 +5,7 @@
  */
 #include "d3dxtexobject.h"
 
+IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemory(void *device, const void *data, DWORD size, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileA(void *device, const char *path, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileW(void *device, const unsigned short *path, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileExA(void *device, const char *path, DWORD width, DWORD height, DWORD mips, DWORD usage,
@@ -78,6 +79,22 @@ static void cases(void) {
     extended = 0;
 }
 
+/* ファイルを使わない版と D3DXCreateTexture が残す GetLastError。 */
+static void errors(const void *data, DWORD size) {
+    void *texture = (void *)0xAAAAAAAAu;
+    put("memory\r\n");
+    SetLastError(0);
+    last(D3DXCreateTextureFromFileInMemory(device, data, size, &texture), texture);
+    put("memory junk\r\n");
+    texture = (void *)0xAAAAAAAAu;
+    SetLastError(0);
+    last(D3DXCreateTextureFromFileInMemory(device, "junk junk junk", 14, &texture), texture);
+    put("plain texture\r\n");
+    texture = (void *)0xAAAAAAAAu;
+    SetLastError(0);
+    last(D3DXCreateTexture(device, 4, 4, 1, 0, A8R8G8B8, POOL_MANAGED, &texture), texture);
+}
+
 static void failures(void) {
     void *texture = (void *)0xAAAAAAAAu;
     HANDLE held;
@@ -125,6 +142,7 @@ void entry(void) {
     write(EMPTY, "", 0);
     cases();
     failures();
+    errors(file, size);
     DeleteFileA(PICTURE);
     DeleteFileA(CUT);
     DeleteFileA(JUNK);
