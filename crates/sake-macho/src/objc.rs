@@ -212,12 +212,13 @@ impl<'a> Memory<'a> {
 
     /// `at` の欄の指す先。空は `None`。
     fn pointer(&self, at: u64) -> Result<Option<Target>, Unreadable> {
-        match self.fixups.get(&at) {
-            Some(Value::Rebase(to)) => Ok(Some(Target::Local(*to))),
-            Some(Value::Bind { import, addend }) => Ok(Some(Target::Import { import: *import, addend: *addend })),
-            None if self.long(at)? == 0 => Ok(None),
-            None => Err(Unreadable::Pointer(at)),
+        if let Some(value) = self.fixups.get(&at) {
+            return Ok(Some(match value {
+                Value::Rebase(to) => Target::Local(*to),
+                Value::Bind { import, addend } => Target::Import { import: *import, addend: *addend },
+            }));
         }
+        if self.long(at)? == 0 { Ok(None) } else { Err(Unreadable::Pointer(at)) }
     }
 
     fn required(&self, at: u64) -> Result<Target, Unreadable> {
