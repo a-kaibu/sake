@@ -282,8 +282,11 @@ static void pictures(void) {
     line("cursor", arrow != NULL);
     line("cursor_pos", GetCursorPos(&at));
     SetCursor(arrow);
-    line("cursor_count", (DWORD)ShowCursor(0));
-    ShowCursor(1);
+    {
+        int hidden = ShowCursor(0);
+        /* 最初の数は機械で 0 か -1 と違うので、差で書く (guest/showcursor.c と同じ)。 */
+        line("cursor_shown_again", (DWORD)(ShowCursor(1) - hidden));
+    }
     made = CreateIcon(GetModuleHandleW(NULL), 8, 8, 1, 1, shape, shape);
     line("draw_icon", DrawIconEx(dc, 1, 1, made, 8, 8, 0, NULL, 3));
     line("destroy_icon", DestroyIcon(made));
