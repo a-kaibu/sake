@@ -69,8 +69,11 @@ IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT BOOL WINAPI InitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *section, DWORD spin);
 IMPORT DWORD WINAPI SetCriticalSectionSpinCount(CRITICAL_SECTION *section, DWORD spin);
+/* x86 の InterlockedPushListSList は __fastcall。 */
+typedef Entry *(__fastcall *PushList)(HEADER *header, Entry *first, Entry *last, DWORD count);
+IMPORT void *WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(void *module, LPCSTR name);
 IMPORT void WINAPI InitializeSListHead(HEADER *header);
-IMPORT Entry *WINAPI InterlockedPushListSList(HEADER *header, Entry *first, Entry *last, DWORD count);
 IMPORT Entry *WINAPI InterlockedPushListSListEx(HEADER *header, Entry *first, Entry *last, DWORD count);
 IMPORT Entry *WINAPI InterlockedFlushSList(HEADER *header);
 
@@ -199,18 +202,19 @@ static void lists(void) {
     for (i = 0; i < 5; i++) {
         entries[i].value = i;
     }
+    PushList push = (PushList)GetProcAddress(GetModuleHandleA("kernel32.dll"), "InterlockedPushListSList");
     InitializeSListHead(&head);
     entries[0].next = &entries[1];
     entries[1].next = &entries[4];
     SetLastError(MARK);
-    pushed("push.two", InterlockedPushListSList(&head, &entries[0], &entries[1], 2));
+    pushed("push.two", push(&head, &entries[0], &entries[1], 2));
     header(&head);
     line("  last.next.is.null", entries[1].next == NULL);
     entries[2].next = &entries[3];
     pushed("push.ex", InterlockedPushListSListEx(&head, &entries[2], &entries[3], 2));
     header(&head);
     line("  last.next.is.0", entries[3].next == &entries[0]);
-    pushed("push.miscounted", InterlockedPushListSList(&head, &entries[4], &entries[4], 7));
+    pushed("push.miscounted", push(&head, &entries[4], &entries[4], 7));
     header(&head);
     say("walk", 0);
     for (walk = InterlockedFlushSList(&head); walk; walk = walk->next) {
