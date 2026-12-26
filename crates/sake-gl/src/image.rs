@@ -67,7 +67,7 @@ impl Part {
     /// # 契約
     /// - 後: 赤・緑・青・アルファ・明るさなら真 @test(formats_list_their_parts)
     #[must_use]
-    pub const fn is_color(self) -> bool {
+    pub(crate) const fn is_color(self) -> bool {
         match self {
             Part::Red | Part::Green | Part::Blue | Part::Alpha | Part::Luminance => true,
             Part::Depth | Part::Stencil | Part::Index => false,

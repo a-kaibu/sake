@@ -73,7 +73,7 @@ impl From<DestFactor> for Factor {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-pub fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64; 2], [held, held_alpha]: [f64; 2]) -> [f64; 2] {
+pub(crate) fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64; 2], [held, held_alpha]: [f64; 2]) -> [f64; 2] {
     let of = |which: Of| match which {
         Of::Source => drawn,
         Of::SourceAlpha => alpha,
@@ -122,7 +122,7 @@ pub(super) fn byte(value: f32) -> u8 {
 ///
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
-pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: Figure) -> [u8; 4] {
+pub(crate) fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: Figure) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| channel * 255.0);
     let [held_red, held_green, held_blue] = pair.held;
     let held_alpha = pair.held_alpha.absent(Absent::NotFound, u8::MAX);
@@ -180,7 +180,7 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: F
 ///
 /// 篩型で絞らない: どの色の組でも
 #[must_use]
-pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bits: [u8; 3], add: f32) -> [u8; 4] {
+pub(crate) fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bits: [u8; 3], add: f32) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(rounded(channel)) / 255.0);
     let [red_bits, green_bits, blue_bits] = bits;
     let [held_red, held_green, held_blue] = pair.held;
@@ -244,7 +244,7 @@ pub const fn logic(operation: LogicOp, source: u32, held: u32) -> u32 {
 ///
 /// 篩型で絞らない: どの値でも
 #[must_use]
-pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
+pub(crate) const fn passes(compare: Compare, value: u64, held: u64) -> bool {
     match compare {
         Compare::Never => false,
         Compare::Less => value < held,
@@ -264,7 +264,7 @@ pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
 ///
 /// 篩型で絞らない: どの点でも (下の 2 ビットだけを使う)
 #[must_use]
-pub fn dither(x: u32, down: u32) -> f32 {
+pub(crate) fn dither(x: u32, down: u32) -> f32 {
     let row: u32 = match down & 3 {
         0 => 0xa280,
         1 => 0x6e4c,

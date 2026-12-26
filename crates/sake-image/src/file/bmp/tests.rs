@@ -1,5 +1,6 @@
 //! BMP の読み方の試験。
 
+use proptest::strategy::Strategy;
 use crate::file::tests::matched;
 use crate::file::{Fault, File, Unread, cut_bmp};
 
@@ -58,5 +59,18 @@ fn rows_of_a_bitmap_make_a_picture_of_those_rows() {
         assert_eq!(cut.size.height, 2);
         let (cut, whole) = (cut.pixels.unwrap(), whole.pixels.unwrap());
         assert_eq!((cut.row(0), cut.row(1)), (whole.row(1), whole.row(2)));
+    }
+}
+
+proptest::proptest! {
+    /// 見出しだけの読みは、画素がどこまであっても同じ大きさを答え、足りない長さは画素の誤り。
+    #[test]
+    fn bitmap_heads_do_not_depend_on_the_pixels(height in (1_i32..5).prop_flat_map(|height| proptest::sample::select(vec![height, height.saturating_neg()])), short in 1_u64..48) {
+        let data = small(height);
+        let length = u64::try_from(data.len()).unwrap();
+        let head = File::head_of_bmp(&data[..54], length).unwrap();
+        proptest::prop_assert_eq!(&head.pictures[0].size, &File::read(&data).unwrap().pictures[0].size);
+        let cut = short.min(u64::from(height.unsigned_abs()).saturating_mul(12));
+        proptest::prop_assert_eq!(File::head_of_bmp(&data[..54], length.saturating_sub(cut)), Err(Unread::Fault(Fault::Pixels)));
     }
 }

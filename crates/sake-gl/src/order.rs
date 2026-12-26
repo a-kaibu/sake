@@ -205,7 +205,7 @@ impl Order {
     /// # 契約
     /// - 後: glPixelStore・glFlush・glFinish と、確かめるだけの先への画像だけが真 @test(some_orders_are_never_kept) @test(sake::guests gllist::the_default_host_matches_windows)
     #[must_use]
-    pub fn is_immediate(&self) -> bool {
+    pub(crate) fn is_immediate(&self) -> bool {
         match self {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),

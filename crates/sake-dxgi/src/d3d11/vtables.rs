@@ -9,7 +9,7 @@ use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 use crate::d3d11::command::{create_deferred_context, get_list_flags};
 use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_constant_buffers, ps_set_samplers, vs_set_constant_buffers, vs_set_samplers};
 use crate::d3d11::bind::{clear_state, flush, gs_set_shader_resources, om_set_render_targets, ps_set_shader_resources, vs_set_shader_resources};
-use crate::d3d11::draw::{draw_indexed, draw_vertices};
+use crate::d3d11::draw::{draw_indexed, draw_indexed_instanced, draw_instanced, draw_vertices};
 use crate::d3d11::shader::ia_set_input_layout;
 use crate::d3d11::input::{ia_get_primitive_topology, ia_set_index_buffer, ia_set_primitive_topology, so_set_targets};
 use crate::d3d11::query::set_predication;
@@ -836,8 +836,8 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetInputLayout", ia_set_input_layout)),
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetVertexBuffers", ia_set_vertex_buffers10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetIndexBuffer", ia_set_index_buffer)),
-        Slot::Missing("ID3D10Device1::DrawIndexedInstanced"),
-        Slot::Missing("ID3D10Device1::DrawInstanced"),
+        Slot::Api(api!(D3d11, "ID3D10Device1::DrawIndexedInstanced", draw_indexed_instanced)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::DrawInstanced", draw_instanced)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetConstantBuffers", gs_set_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D10Device1::GSSetShader", gs_set_shader10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::IASetPrimitiveTopology", ia_set_primitive_topology)),
