@@ -1,6 +1,7 @@
 //! Direct3D 10 の資源の面: ID3D10Device1 の作成の方法と、ID3D10Buffer・ID3D10Texture1D・2D・3D の方法。
 //! 説明の確かめ方は [`sake_d3d11_core::ten`]。D3D10 の資源は D3D11 の資源そのもので、面だけが違う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake_d3d11_core::describe::Refused;
@@ -171,9 +172,7 @@ fn mapped(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, (sub, kind,
         Shape::Volume => 3,
     };
     let words = located(api, found, (sub, kind, flags))?;
-    if let Some(words) = words {
-        put_words(ctx, api, out, words.into_iter().take(count))?;
-    }
+    put_words(ctx, api, out, words.absent_default(Absent::Declined).into_iter().take(count))?;
     Ok(Reply::Return(if words.is_some() { S_OK } else { E_INVALIDARG }))
 }
 
