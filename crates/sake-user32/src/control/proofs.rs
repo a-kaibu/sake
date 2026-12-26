@@ -24,7 +24,7 @@ fn user_control_dialog_codes() {
     let Some(button) = Kind::PushButton { default }.dialog_code() else { panic!("押しボタンの符号が無い") };
     assert_eq!(button & 0x2000, 0x2000);
     assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
-    let Some(edit) = Kind::Edit { multiline, in_combo, selection: super::edit::Selection::default() }.dialog_code() else { panic!("Edit の符号が無い") };
+    let Some(edit) = Kind::Edit { multiline, in_combo, selection: Selection::default() }.dialog_code() else { panic!("Edit の符号が無い") };
     assert_eq!(edit & 0x2000, 0);
     assert_eq!(edit & 0x0004 != 0, multiline);
     assert_eq!(Kind::TextStatic.dialog_code(), Some(0x0100));
@@ -58,7 +58,7 @@ fn user_control_mouse() {
     let takes = if disabled { super::Mouse::Stopped } else { super::Mouse::Takes };
     assert_eq!(Kind::PushButton { default: kani::any() }.mouse(style), takes);
     assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any() }.mouse(style), takes);
-    let edit = Kind::Edit { multiline: false, in_combo: false, selection: super::edit::Selection::default() }.mouse(style);
+    let edit = Kind::Edit { multiline: false, in_combo: false, selection: Selection::default() }.mouse(style);
     let plain = style & 0xFFFF & !super::ES_AUTOHSCROLL == 0;
     assert_eq!(edit, if disabled { super::Mouse::Stopped } else if plain { super::Mouse::Takes } else { super::Mouse::Unmeasured });
     let text = Kind::TextStatic.mouse(style);
@@ -127,28 +127,11 @@ fn user_control_prepares() {
     let style: u32 = kani::any();
     let scrolled = if style & 0x0020_0000 == 0 { Prepares::Nothing } else { Prepares::Size };
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
-    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: super::edit::Selection::default() }.prepares(style), scrolled);
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: Selection::default() }.prepares(style), scrolled);
     assert_eq!(Kind::RichEdit { limit: kani::any(), whole: kani::any() }.prepares(style), scrolled);
     assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
-}
-
-/// EM_SETSEL の後の選択は、どの引数でも始め ≦ 終わり ≦ 長さで、-1 の始めは前の終わりに揃う。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_edit_selection() {
-    let len: u32 = kani::any();
-    let before = super::edit::Selection::default().chosen(kani::any(), kani::any(), len);
-    let (_, end) = before.ends();
-    let (from, to): (u32, u32) = (kani::any(), kani::any());
-    let (first, last) = before.chosen(from, to, len).ends();
-    assert!(first <= last && last <= len);
-    if from == u32::MAX {
-        assert_eq!((first, last), (end, end));
-    } else {
-        assert_eq!((first, last), (from.min(to).min(len), from.max(to).min(len)));
-    }
 }
 
 /// 進み具合の棒の長さは 0 以上 `room` - 1 以下で、そこに達しなければ正確な長さとの差は半画素以下 (空の範囲は 0)。8 ビットの範囲と幅。
@@ -217,7 +200,8 @@ fn user_combo_arrow() {
     }
 }
 
-use super::super::dialog::template::ItemClass;
+use sake_user32_core::selection::Selection;
+use sake_user32_core::template::ItemClass;
 use super::{Kind, SystemClass, clamp, created_size, plan};
 
 /// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。

@@ -13,10 +13,15 @@
 //!
 //! 記録に無い操作は [`Unmeasured`] を返す。
 
+mod owner;
+mod spot;
 #[cfg(test)]
 mod tests;
 
 use sake_save::Save;
+
+pub use self::owner::{Finished, Told, Tracked, finished};
+pub use self::spot::{Opened, spot};
 
 /// MF_GRAYED と MF_DISABLED: 選べるが実行できない。
 const OFF: u32 = 0x0003;

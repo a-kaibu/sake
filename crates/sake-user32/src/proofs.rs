@@ -1,7 +1,6 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
-use sake::host::Vk;
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, monitors, rects};
 use sake::run::Screen;
 use crate::cases::User32Case;
 

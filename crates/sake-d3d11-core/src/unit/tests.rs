@@ -105,3 +105,13 @@ fn units_follow_the_channel_names() {
         assert_eq!((unit(format), family(format)), (Some(Unit { bytes: 4, block: Block::Pair }), format));
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_plain_format_serves_its_own_support(format in 0u32..0x86, bits in proptest::prelude::any::<u32>()) {
+        if !typeless(format) {
+            proptest::prop_assert_eq!(serves(format, bits), support(format) & bits != 0);
+        }
+        proptest::prop_assert!(!serves(format, 0));
+    }
+}

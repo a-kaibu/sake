@@ -399,43 +399,6 @@ fn ddraw_attachments_hold_every_asked_bit() {
     }
 }
 
-/// Blt の計画: 任意の旗と DDBLTFX で、転送元の無い写しは無く、写しのキーは差し替えの値か面のキーだけで、キーの旗が無ければキーも無い。
-/// 塗りの旗で塗れるのは転送元の無いときだけで、値は渡された値。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_blt_plan() {
-    use super::desc::{BltFx, ColorKey};
-    use super::transfer::{From, Onto, Paint, Work, plan};
-    let flags: u32 = kani::any();
-    let (effects, fill, low): (u32, u32, u32) = kani::any();
-    let fx = BltFx { effects, fill_color: fill, src_key: ColorKey { low, high: kani::any() }, rest: kani::any(), ..BltFx::default() };
-    let onto = Onto { depth: kani::any(), format: any_color() };
-    let from: Option<Option<u32>> = kani::any();
-    let fills = flags & 0x200_0400;
-    match plan(flags, &fx, onto, from.map(From)) {
-        Ok(Work::Copy { mirror, key }) => {
-            assert!(from.is_some() && fills == 0);
-            let expected = if flags & 0x1_0000 != 0 { Some(low) } else if flags & 0x8000 != 0 { from.unwrap() } else { None };
-            assert_eq!(key, expected);
-            assert_eq!((mirror.across, mirror.down), (flags & 0x800 != 0 && effects & 2 != 0, flags & 0x800 != 0 && effects & 4 != 0));
-        }
-        Ok(Work::Paint(Paint(value))) => {
-            if fills != 0 {
-                assert!(from.is_none() && value == fill);
-                assert_eq!(onto.depth, fills == 0x200_0000);
-            } else {
-                assert!(flags & 0x2_0000 != 0 && (value == 0 || value == u32::MAX || value == 0xff_ffff));
-            }
-        }
-        Ok(Work::MirrorOfNothing) => assert!(from.is_none() && flags & 0x800 != 0 && effects & 6 != 0),
-        Err(error) => assert!(error & 0x8000_0000 != 0),
-    }
-    // 転送先のキーはどの組でも受けない。
-    if flags & 0x6000 != 0 {
-        assert!(plan(flags, &fx, onto, from.map(From)).is_err());
-    }
-}
-
 /// 面に付ける組: 任意の種類と大きさの二つの面で、付けられるかは向きに依らず、IDirectDrawSurface7 で付けられる組は前の版でも付けられ、間柄が輪なら輪は両向き、輪でなければどちらから見ても輪でない。
 /// IDirectDrawSurface7 で付く組は、必ず一方から見て深度の面が付く。
 #[kani::proof]

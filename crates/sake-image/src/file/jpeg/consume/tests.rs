@@ -81,3 +81,20 @@ proptest::proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    /// 見出しは長く読むほど届いたままで、解読できたと言う行は解読できる数に入る。
+    #[test]
+    fn longer_reads_keep_the_head(short in 0_usize..5000, more in 0_usize..5000, rows in 1_u32..97) {
+        let data = include_bytes!("data/restart.jpg");
+        let (short, long) = (short.min(data.len()), short.saturating_add(more).min(data.len()));
+        if Consumed::headed(&data[..short]) == Reached::Ready {
+            proptest::prop_assert_eq!(Consumed::headed(&data[..long]), Reached::Ready);
+        }
+        let mut consumed = Consumed::default();
+        if consumed.advance(&data[..long], false, rows) == Reached::Ready {
+            proptest::prop_assert!(consumed.ready(&data[..long]) >= rows.min(80));
+        }
+        proptest::prop_assert!(consumed.ready(&data[..long]) <= 80);
+    }
+}

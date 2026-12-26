@@ -950,10 +950,12 @@ dependencies = [
  "linkme",
  "object 0.37.3",
  "proptest",
+ "sake-advapi32-core",
  "sake-core",
  "sake-cpu",
  "sake-crt",
  "sake-dst",
+ "sake-dst-windows",
  "sake-float",
  "sake-font",
  "sake-gdi32",
@@ -961,6 +963,7 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-input-core",
  "sake-isa",
  "sake-jit",
  "sake-kernel32-core",
@@ -1099,18 +1102,25 @@ dependencies = [
  "kome",
  "sake",
  "sake-bench",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
+ "sake-host-fake",
  "sake-host-native",
  "sake-linux",
  "sake-mac",
  "sake-meter",
+ "sake-process",
  "sake-prof",
  "sake-scene",
  "sake-testkit",
  "sake-windows",
+ "sake-x11",
  "sha2",
+ "socket2",
 ]
 
 [[package]]
@@ -1175,6 +1185,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
@@ -1222,6 +1233,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]
@@ -1401,9 +1413,28 @@ dependencies = [
 name = "sake-dst"
 version = "0.1.0"
 dependencies = [
+ "sake-harness",
+]
+
+[[package]]
+name = "sake-dst-unix"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake-core",
+ "sake-dst",
+ "sake-files",
+ "sake-num",
+ "sake-process",
+]
+
+[[package]]
+name = "sake-dst-windows"
+version = "0.1.0"
+dependencies = [
  "kome",
  "sake",
- "sake-harness",
+ "sake-dst",
  "sake-host-fake",
  "sake-num",
  "sake-save",
@@ -1434,7 +1465,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-font",
  "sake-num",
+ "sake-raster",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -1449,8 +1483,10 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-dwrite-core",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1478,6 +1514,7 @@ name = "sake-float"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-cpu",
 ]
@@ -1506,6 +1543,7 @@ dependencies = [
  "sake",
  "sake-font",
  "sake-gdi32-core",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1521,6 +1559,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1568,6 +1607,7 @@ dependencies = [
 name = "sake-geom"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-num",
  "sake-save",
 ]
@@ -1598,6 +1638,7 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
  "sake-isa",
  "sake-num",
 ]
@@ -1710,6 +1751,7 @@ name = "sake-isa"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -1741,6 +1783,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-tablegen",
  "sake-variant",
 ]
 
@@ -1766,6 +1809,8 @@ dependencies = [
  "sake-arm64",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestmem",
  "sake-harness",
@@ -1790,6 +1835,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]
@@ -1803,6 +1849,8 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestbuild",
  "sake-guestmem",
@@ -2012,6 +2060,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -2208,6 +2257,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "proptest",
 ]
 
 [[package]]
@@ -2332,9 +2382,13 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
+ "sake-input-core",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -2376,6 +2430,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-raster",
@@ -2537,6 +2592,7 @@ name = "sake-winmm-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-num",
  "sake-save",
@@ -2701,6 +2757,16 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+
+[[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
 
 [[package]]
 name = "spin"

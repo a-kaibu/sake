@@ -20,6 +20,61 @@ pub const fn allowed(shape: Shape, usage: Usage, cpu: u32, kind: u32) -> bool {
     }
 }
 
+/// 中身を読み書きする写し方 (D3D11_MAP の READ・WRITE・READ_WRITE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// D3D11_MAP_READ。
+    Read,
+    /// D3D11_MAP_WRITE。
+    Write,
+    /// D3D11_MAP_READ_WRITE。
+    Both,
+}
+
+impl Access {
+    /// 写し方 `kind` (D3D11_MAP)。
+    ///
+    /// # 契約
+    /// - 拒む: 捨てる写し方と無い写し方は `None`
+    /// - 後: 1 は読み、2 は書き、3 は両方 @test(sake::guests d3d11subres::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
+    #[must_use]
+    pub const fn of(kind: u32) -> Option<Self> {
+        match kind {
+            1 => Some(Self::Read),
+            2 => Some(Self::Write),
+            3 => Some(Self::Both),
+            _ => None,
+        }
+    }
+
+    /// 読みを含むか。
+    #[must_use]
+    pub const fn reads(self) -> bool {
+        matches!(self, Self::Read | Self::Both)
+    }
+
+    /// 書きを含むか。
+    #[must_use]
+    pub const fn writes(self) -> bool {
+        matches!(self, Self::Write | Self::Both)
+    }
+}
+
+/// 番地を渡さない (ppData が NULL の) Map を、形 `shape`・使い方 `usage`・CPU の触り方 `cpu` の資源が写し方 `access` で受けるか。
+///
+/// # 契約
+/// - 後: DEFAULT のテクスチャで、CPU の触り方が写し方を許すものだけ真 @test(sake::guests d3d11subres::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn openable(shape: Shape, usage: Usage, cpu: u32, access: Access) -> bool {
+    let readable = !access.reads() || cpu & CPU_READ != 0;
+    let writable = !access.writes() || cpu & CPU_WRITE != 0;
+    matches!(usage, Usage::Default) && !matches!(shape, Shape::Buffer) && readable && writable
+}
+
 /// 旗 DXGI_MAP_READ。
 const READ: u32 = 1;
 

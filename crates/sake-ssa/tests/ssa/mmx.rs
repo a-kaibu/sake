@@ -7,7 +7,7 @@ use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit, Value, X87Step};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 
-use super::harness::{CODE, length, mmx_case};
+use super::harness::{CODE, conversion_case, length, mmx_case};
 use super::lift::rewrites_match;
 use super::smt::wrong_transformations_are_found;
 
@@ -36,6 +36,25 @@ fn mmx_blocks_match_the_reference() {
     }
     assert!(mmx > 15_000 && traps > 50 && faults > 100, "MMX の命令 {mmx} 個、#MF {traps} 回、他の失敗 {faults} 回 (偏っている)");
     assert_eq!(kinds.len(), 12, "持ち上げる形が全て現れない: {kinds:?}");
+}
+
+/// CVTPI2PS・CVTPI2PD・CVTPS2PI・CVTTPS2PI の列 (範囲の外と NaN、MXCSR の丸めと隠していない例外、待っている x87 の
+/// 例外を含む) を持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
+#[test]
+fn conversions_between_mmx_and_xmm_match_the_reference() {
+    let (mut steps, mut pairs, mut simd, mut pending) = (0usize, 0usize, 0usize, 0usize);
+    for seed in 0..6000u64 {
+        let case = conversion_case(seed, length(seed, 8));
+        let block = rewrites_match(seed, &case);
+        steps = steps.wrapping_add(block.steps.len());
+        pairs = pairs.wrapping_add(block.effects.iter().filter(|effect| matches!(effect, Effect::Float(sake_ssa::ir::Float::ToIntPair { .. }))).count());
+        match eval(&block, &case.cpu, &mut case.ram.clone()).unwrap().fault {
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::SimdError(_))) => simd = simd.wrapping_add(1),
+            Some(sake_ssa::eval::Fault::Trap(sake_cpu::inst::Trap::FloatError(_))) => pending = pending.wrapping_add(1),
+            Some(_) | None => {}
+        }
+    }
+    assert!(steps > 8000 && pairs > 4000 && simd > 100 && pending > 100, "命令 {steps} 個、欄の変換 {pairs} 個、#XM {simd} 回、#MF {pending} 回");
 }
 
 /// PUNPCKLBW・PUNPCKLWD・PUNPCKLDQ はメモリから 4 バイトだけを読む: メモリの終わりの 4 バイトを読んでも失敗しない。
@@ -92,43 +111,9 @@ fn mmx_registers_match_the_reference() {
     let mut rng = sake_harness::Rng::new(0x0A11);
     let (mut checked, mut unread) = (0usize, 0usize);
     for seed in 0..20_000u64 {
-        let case = mmx_case(seed, 1);
-        let mut ram = case.ram.clone();
-        let inst = sake_cpu::exec::fetch_decode(&mut ram, CODE).unwrap();
-        let Op::Mmx(op) = inst.op else { panic!("MMX の命令でない") };
-        let Some(lifted) = LiftedMmx::new(op) else { continue };
-        let run = |poison: Option<u64>| {
-            let (mut cpu, mut ram) = (case.cpu, case.ram.clone());
-            if let Some(poison) = poison {
-                let free: Vec<u8> = (0..8).filter(|reg| lifted.reads() & (1 << reg) == 0).collect();
-                let (top, empty) = (cpu.fpu.parts().top, cpu.fpu.parts().empty);
-                for reg in free {
-                    let kept = cpu.fpu.parts().regs[usize::from(reg)];
-                    cpu.fpu.enter_mmx().set(reg, kept.significand ^ poison);
-                }
-                let parts = sake_cpu::fpu::Parts { top, empty, ..cpu.fpu.parts() };
-                cpu.fpu.set_parts(parts);
-            }
-            let end = sake_cpu::exec::step_inst(&mut cpu, &mut ram, inst);
-            (end.is_ok(), cpu, ram)
-        };
-        let ((ok, plain, plain_ram), (again, poisoned, poisoned_ram)) = (run(None), run(Some(rng.next() | 1)));
-        assert_eq!(ok, again);
-        if !ok {
-            continue;
-        }
-        checked = checked.wrapping_add(1);
-        unread = unread.wrapping_add(usize::from(lifted.reads() == 0));
-        assert!(plain_ram.bytes == poisoned_ram.bytes, "種 {seed}: {op:?} のメモリが読まないレジスタで変わる");
-        for reg in sake_cpu::Reg::ALL {
-            assert_eq!(plain.reg(reg), poisoned.reg(reg), "種 {seed}: {op:?} の {reg:?}");
-        }
-        for reg in 0..8u8 {
-            if lifted.writes() == Some(reg) {
-                assert_eq!(plain.fpu.mm(reg), poisoned.fpu.mm(reg), "種 {seed}: {op:?} の MM{reg} が読まないレジスタで変わる");
-            } else {
-                assert_eq!(plain.fpu.mm(reg), case.cpu.fpu.mm(reg), "種 {seed}: {op:?} が MM{reg} を書く");
-            }
+        if let Some(alone) = registers_match(seed, rng.next()) {
+            checked = checked.wrapping_add(1);
+            unread = unread.wrapping_add(usize::from(alone));
         }
     }
     assert!(checked > 10_000 && unread > 300, "確かめた命令 {checked} 個、読まない命令 {unread} 個");
@@ -160,4 +145,45 @@ fn outcome_finds_a_wrong_mmx_transformation() {
         }
     });
     assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
+}
+
+/// 種 `seed` の MMX の命令が、表に無い MM レジスタを読み書きしない。確かめたら、読まない命令か。
+pub(super) fn registers_match(seed: u64, poison: u64) -> Option<bool> {
+    let case = mmx_case(seed, 1);
+    let mut ram = case.ram.clone();
+    let inst = sake_cpu::exec::fetch_decode(&mut ram, CODE).unwrap();
+    let Op::Mmx(op) = inst.op else { panic!("MMX の命令でない") };
+    let lifted = LiftedMmx::new(op)?;
+    let run = |poison: Option<u64>| {
+        let (mut cpu, mut ram) = (case.cpu, case.ram.clone());
+        if let Some(poison) = poison {
+            let free: Vec<u8> = (0..8).filter(|reg| lifted.reads() & (1 << reg) == 0).collect();
+            let (top, empty) = (cpu.fpu.parts().top, cpu.fpu.parts().empty);
+            for reg in free {
+                let kept = cpu.fpu.parts().regs[usize::from(reg)];
+                cpu.fpu.enter_mmx().set(reg, kept.significand ^ poison);
+            }
+            let parts = sake_cpu::fpu::Parts { top, empty, ..cpu.fpu.parts() };
+            cpu.fpu.set_parts(parts);
+        }
+        let end = sake_cpu::exec::step_inst(&mut cpu, &mut ram, inst);
+        (end.is_ok(), cpu, ram)
+    };
+    let ((ok, plain, plain_ram), (again, poisoned, poisoned_ram)) = (run(None), run(Some(poison | 1)));
+    assert_eq!(ok, again);
+    if !ok {
+        return None;
+    }
+    assert!(plain_ram.bytes == poisoned_ram.bytes, "種 {seed}: {op:?} のメモリが読まないレジスタで変わる");
+    for reg in sake_cpu::Reg::ALL {
+        assert_eq!(plain.reg(reg), poisoned.reg(reg), "種 {seed}: {op:?} の {reg:?}");
+    }
+    for reg in 0..8u8 {
+        if lifted.writes() == Some(reg) {
+            assert_eq!(plain.fpu.mm(reg), poisoned.fpu.mm(reg), "種 {seed}: {op:?} の MM{reg} が読まないレジスタで変わる");
+        } else {
+            assert_eq!(plain.fpu.mm(reg), case.cpu.fpu.mm(reg), "種 {seed}: {op:?} が MM{reg} を書く");
+        }
+    }
+    Some(lifted.reads() == 0)
 }

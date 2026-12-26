@@ -1,0 +1,25 @@
+ released=0x00000000
+global.free held=0x00000102 released=0x00000000
+local.realloc held=0x00000102 released=0x00000000
+global.realloc held=0x00000102 released=0x00000000
+local.size held=0x00000102 released=0x00000000
+global.size held=0x00000102 released=0x00000000
+process.size held=0x00000000 released=0x00000000
+flags.raw held=0x00000000 released=0x00000000
+made.raw held=0x00000000 released=0x00000000
+depth.two=0x00000102
+depth.one=0x00000102
+depth.none=0x00000000
+destroy.locked 0x00000001 error=0x000004d2
+fresh
+region flags=0x00000001 index=0x00000000 at=0x00000000 reserved=0x00010000 last=0x00010000
+uncommitted flags=0x00000002 end=0x00010000
+end error=0x00000103
+three
+region flags=0x00000001 index=0x00000000 at=0x00000000 reserved=0x00010000 last=0x00010000
+busy flags=0x00000004 size=0x00000064 region=0x00000000 a
+free.between
+busy flags=0x00000004 size=0x0000012c region=0x00000000 c
+uncommitted flags=0x00000002 end=0x00010000
+end error=0x00000103
+heaplock: end

@@ -78,7 +78,7 @@ impl Matrix {
     /// # 契約
     /// - 後: x から y か y から x の値が 0 でなく、z と w に関わる値が全て 0 で、右下が 1 @test(only_xy_mixing_is_named)
     #[must_use]
-    pub fn mixes_only_xy(&self) -> bool {
+    pub(crate) fn mixes_only_xy(&self) -> bool {
         let Matrix([[_, yx, zx, wx], [xy, _, zy, wy], [xz, yz, _, wz], [_, _, _, ww]]) = *self;
         (xy != 0.0 || yx != 0.0) && [zx, wx, zy, wy, xz, yz, wz] == [0.0; 7] && ww == 1.0
     }

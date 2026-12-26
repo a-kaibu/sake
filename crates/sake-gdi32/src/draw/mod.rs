@@ -40,7 +40,7 @@ pub(super) use self::filled::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub use self::raw::{put_raw_rows, raw_rows};
+pub use self::raw::{Lent, Sheet, lend, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use sake_raster::geom::{Point, Size};

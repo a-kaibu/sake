@@ -53,7 +53,7 @@ impl Context {
     /// # 契約
     /// - 後: 投影と物の座標の行列の積と、光の計算か球の写像があるときに作る法線の行列 @test(vertices_take_the_current_values)
     #[must_use]
-    pub fn camera(&mut self) -> Camera {
+    pub(crate) fn camera(&mut self) -> Camera {
         let needed = self.groups.enables.has(Cap::Lighting) || self.sphere_mapped();
         self.woken |= needed;
         self.camera_with(needed, false)
@@ -64,7 +64,7 @@ impl Context {
     /// # 契約
     /// - 後: [`Context::camera`] と同じ行列か、法線をそのまま使うもの @test(sake::guests gltexenv::the_default_host_matches_windows)
     #[must_use]
-    pub fn raster_camera(&mut self) -> Camera {
+    pub(crate) fn raster_camera(&mut self) -> Camera {
         if self.groups.enables.has(Cap::Lighting) || self.woken {
             self.camera()
         } else {
@@ -146,7 +146,7 @@ impl Context {
     /// # 契約
     /// - 後: 色の形式では、成分の倍率を往復させた色。番号の形式では変わらない @test(drawing_rounds_the_current_color)
     /// - 変える: self
-    pub fn settle_color(&mut self) {
+    pub(crate) fn settle_color(&mut self) {
         if !indexed(self.format) {
             self.groups.current.color = Scales::drawn(self.format).round_trip(self.groups.current.color);
         }

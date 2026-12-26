@@ -115,6 +115,20 @@ impl<S: Store> Files<S> {
         self.store.write(content, 0, contents).map_err(stored)
     }
 
+    /// 始めから在る、`to` を指すシンボリックリンクを、権限を確かめずに置く。途中に無いディレクトリは、誰でもたどれるものを作る。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`
+    /// - 後: `path` は `to` を指すリンクで、`owner` が持つ @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn supply_link(&mut self, path: &[u8], owner: Identity, to: &[u8]) -> Answer<()> {
+        self.tree.plant(&self.rules, path, NewBody::Link(to.into()), owner, owner, RIGHTS)?;
+        Ok(())
+    }
+
     /// プロセスを見せる `/proc` を置き、今のプロセスを見せる。知らない名前は無いと答えずに止める。
     ///
     /// # 契約

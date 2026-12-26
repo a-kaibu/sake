@@ -376,6 +376,88 @@ pub fn instructions(bytes: &[u8]) -> Option<&[u8]> {
     bytes.get(from..from.checked_add(usize::from(r.u16(at)?))?)
 }
 
+/// 複合のグリフの一つの部品。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// 部品のグリフの番号。
+    pub glyph: u16,
+    /// 置く位置 (em の単位)。
+    pub offset: [i16; 2],
+    /// 横と縦の倍率 (2.14)。
+    pub scale: [i16; 2],
+    /// 位置を画素の境に丸めるか (ROUND_XY_TO_GRID)。
+    pub round: bool,
+    /// 複合の字の送り幅の両端をこの部品のものにするか (USE_MY_METRICS)。
+    pub own_metrics: bool,
+}
+
+/// 複合のグリフ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Composite<'a> {
+    /// 境界の矩形の左の端。
+    pub left: i16,
+    /// 部品の並び。
+    pub parts: Vec<Part>,
+    /// 全体の命令。
+    pub code: &'a [u8],
+}
+
+/// 複合のグリフを読む。
+///
+/// # 契約
+/// - 拒む: 単純なグリフか、読めない並びか、点を合わせて置く部品か、2 行 2 列の行列を持つ部品なら `None`
+/// - 後: 部品の並びと、WE_HAVE_INSTRUCTIONS なら続く命令 @test(the_composite_parts_keep_their_places)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[must_use]
+pub fn composite(bytes: &[u8]) -> Option<Composite<'_>> {
+    let r = Reader { bytes };
+    if r.i16(0)? >= 0 {
+        return None;
+    }
+    let left = r.i16(2)?;
+    let mut parts = Vec::new();
+    let mut at = 10_usize;
+    loop {
+        let flags = r.u16(at)?;
+        let glyph = r.u16(at.checked_add(2)?)?;
+        at = at.checked_add(4)?;
+        // ARGS_ARE_XY_VALUES。
+        (flags & 0x0002 != 0 && flags & 0x0080 == 0).then_some(())?;
+        let offset = if flags & 0x0001 == 0 {
+            let [x, y] = *bytes.get(at..at.checked_add(2)?)?.first_chunk()?;
+            at = at.checked_add(2)?;
+            [i16::from(x.cast_signed()), i16::from(y.cast_signed())]
+        } else {
+            let words = [r.i16(at)?, r.i16(at.checked_add(2)?)?];
+            at = at.checked_add(4)?;
+            words
+        };
+        let scale = if flags & 0x0008 != 0 {
+            let both = r.i16(at)?;
+            at = at.checked_add(2)?;
+            [both, both]
+        } else if flags & 0x0040 != 0 {
+            let each = [r.i16(at)?, r.i16(at.checked_add(2)?)?];
+            at = at.checked_add(4)?;
+            each
+        } else {
+            [0x4000, 0x4000]
+        };
+        parts.push(Part { glyph, offset, scale, round: flags & 0x0004 != 0, own_metrics: flags & 0x0200 != 0 });
+        // MORE_COMPONENTS。
+        if flags & 0x0020 == 0 {
+            let code = if flags & 0x0100 == 0 {
+                &[][..]
+            } else {
+                let from = at.checked_add(2)?;
+                bytes.get(from..from.checked_add(usize::from(r.u16(at)?))?)?
+            };
+            return Some(Composite { left, parts, code });
+        }
+    }
+}
+
 /// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
 fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
     let metrics = hhea.u16(34)?.min(count);

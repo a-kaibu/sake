@@ -456,7 +456,7 @@ impl X87 {
     /// # 契約
     /// - 後: 環境を出し入れする命令なら形を [`Layout::real`] にしたもの、他は同じ命令 @test(real_mode_environments_hold_linear_addresses)
     #[must_use]
-    pub const fn in_real_mode(self) -> X87 {
+    pub(crate) const fn in_real_mode(self) -> X87 {
         match self {
             X87::StoreEnv(mem, layout) => X87::StoreEnv(mem, layout.real()),
             X87::LoadEnv(mem, layout) => X87::LoadEnv(mem, layout.real()),

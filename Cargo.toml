@@ -10,6 +10,7 @@ rust-version = "1.100"
 repository = "https://github.com/a-kaibu/sake"
 
 [workspace.dependencies]
+socket2 = "0.6"
 # ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
 sake = { path = "crates/sake" }
 sake-advapi32 = { path = "crates/sake-advapi32" }
@@ -39,6 +40,8 @@ sake-display = { path = "crates/sake-display" }
 sake-dsound = { path = "crates/sake-dsound" }
 sake-dsound-core = { path = "crates/sake-dsound-core" }
 sake-dst = { path = "crates/sake-dst" }
+sake-dst-unix = { path = "crates/sake-dst-unix" }
+sake-dst-windows = { path = "crates/sake-dst-windows" }
 sake-dwrite = { path = "crates/sake-dwrite" }
 sake-dwrite-core = { path = "crates/sake-dwrite-core" }
 sake-dxgi = { path = "crates/sake-dxgi" }
@@ -119,6 +122,7 @@ sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # Windows のハードリンクの数を読む (sake-host-native。標準ライブラリの安定版に無い)。

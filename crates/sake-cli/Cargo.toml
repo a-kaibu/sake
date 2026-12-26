@@ -15,7 +15,10 @@ flux-rs.workspace = true
 getrandom.workspace = true
 sake.workspace = true
 sake-windows.workspace = true
+sake-x11.workspace = true
+sake-geom.workspace = true
 sake-files.workspace = true
+socket2.workspace = true
 sake-guestmem.workspace = true
 sake-host-native.workspace = true
 sake-linux.workspace = true
@@ -30,6 +33,10 @@ path = "src/main.rs"
 [dev-dependencies]
 sake-harness.workspace = true
 sake-testkit.workspace = true
+sake-host-fake.workspace = true
+sake-dst.workspace = true
+sake-dst-unix.workspace = true
+sake-process.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
 

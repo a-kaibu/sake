@@ -2,6 +2,8 @@
 
 pub mod caps;
 pub mod custom;
+pub mod edition;
+pub mod force;
 mod format;
 pub mod guids;
 pub mod keyboard;

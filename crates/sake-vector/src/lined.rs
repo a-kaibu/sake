@@ -70,3 +70,6 @@ impl Canvas {
         self.traced(contours, true).map(Vec::from_iter)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -62,7 +62,7 @@ static inline DWORD next(void) {
     return seed >> 8;
 }
 
-static void *shader(const DWORD *code, DWORD size) {
+static inline void *shader(const DWORD *code, DWORD size) {
     void *made = NULL;
     must("shader", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &made));
     return made;
@@ -108,7 +108,7 @@ static TARGET target_over(DWORD width, DWORD height, DWORD format, DWORD deepnes
     return made;
 }
 
-static TARGET target(DWORD width, DWORD height, DWORD format) { return target_over(width, height, format, DEEP); }
+static inline TARGET target(DWORD width, DWORD height, DWORD format) { return target_over(width, height, format, DEEP); }
 
 static inline void clear(TARGET *into, float red, float green, float blue, float alpha) {
     float color[4] = {red, green, blue, alpha};
@@ -158,7 +158,7 @@ static void show_memory(const char *name, void *memory, const TEXTURE2 *desc, DW
     release(read);
 }
 
-static void show(const char *name, TARGET *from, DWORD raw) { show_memory(name, from->memory, &from->desc, raw); }
+static inline void show(const char *name, TARGET *from, DWORD raw) { show_memory(name, from->memory, &from->desc, raw); }
 
 static inline void use(void *pixel) { CTX(SHADER_CALL, CONTEXT2_PS_SET_SHADER)(context, pixel, NULL, 0); }
 
@@ -173,7 +173,7 @@ static void draw(DWORD many) {
 }
 
 /* 全ての画素を覆う二つの三角形。座標は左上が (u0, v0)、右下が (u1, v1)。 */
-static void whole(float z, float u0, float v0, float u1, float v1, float s, float t) {
+static inline void whole(float z, float u0, float v0, float u1, float v1, float s, float t) {
     corner(0, -1, 1, z, 1, u0, v0, s, t);
     corner(1, 1, 1, z, 1, u1, v0, s, t);
     corner(2, -1, -1, z, 1, u0, v1, s, t);

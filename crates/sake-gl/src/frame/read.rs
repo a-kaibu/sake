@@ -25,6 +25,33 @@ pub struct Overlap {
 }
 
 impl Overlap {
+    /// 窓のかかる所の `step` 番目の列か行。
+    ///
+    /// # 契約
+    /// - 後: `window` に足した番目 (飽和) @test(sake-gl frame::read::tests::overlaps_cover_their_windows)
+    #[must_use]
+    pub const fn window_at(&self, step: u32) -> u32 {
+        self.window.saturating_add(step)
+    }
+
+    /// 画像のかかる所の `step` 番目の列か行。
+    ///
+    /// # 契約
+    /// - 後: `image` に足した番目 (飽和) @test(sake-gl frame::read::tests::overlaps_cover_their_windows)
+    #[must_use]
+    pub const fn image_at(&self, step: u32) -> u32 {
+        self.image.saturating_add(step)
+    }
+
+    /// かかる所の窓の列か行。
+    ///
+    /// # 契約
+    /// - 後: `window` から `count` 個 (飽和) @test(sake-gl frame::read::tests::overlaps_cover_their_windows)
+    #[must_use]
+    pub const fn windows(&self) -> core::ops::Range<u32> {
+        self.window..self.window.saturating_add(self.count)
+    }
+
     /// 窓の `origin` から `size` 個続く画像の、大きさ `limit` の窓にかかる所。
     ///
     /// # 契約
@@ -176,6 +203,18 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn overlaps_cover_their_windows(window in any::<u32>(), image in any::<u32>(), count in any::<u32>()) {
+            let overlap = super::Overlap { window, image, count };
+            prop_assert_eq!([overlap.window_at(count), overlap.image_at(count)], [window.saturating_add(count), image.saturating_add(count)]);
+            let windows = overlap.windows();
+            prop_assert_eq!([windows.start, windows.end], [window, window.saturating_add(count)]);
+        }
+    }
+
     use super::{Overlap, Reader};
     use crate::format::Number;
     use crate::frame::Frame;

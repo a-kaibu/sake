@@ -1,5 +1,8 @@
 LIBRARY shlwapi.dll
 EXPORTS
+ColorAdjustLuma@12
+ColorHLSToRGB@12
+ColorRGBToHLS@16
 FDSA_DeleteItem@8 @211 NONAME
 FDSA_Destroy@4 @209 NONAME
 FDSA_Initialize@20 @208 NONAME
@@ -31,6 +34,8 @@ PathIsDirectoryA@4
 PathIsDirectoryW@4
 PathIsFileSpecA@4
 PathIsFileSpecW@4
+PathIsNetworkPathA@4
+PathIsNetworkPathW@4
 PathIsRelativeA@4
 PathIsRelativeW@4
 PathIsRootA@4

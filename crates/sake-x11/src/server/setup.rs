@@ -63,7 +63,7 @@ pub(super) fn accept(order: Order, client: Client, screen: Size<u16>) -> Vec<u8>
         body = body.u8(depth).u8(bits).u8(32).zeros(5);
     }
     body = body
-        .u32(ROOT)
+        .u32(ROOT.0)
         .u32(COLORMAP)
         .u32(0x00FF_FFFF)
         .u32(0)

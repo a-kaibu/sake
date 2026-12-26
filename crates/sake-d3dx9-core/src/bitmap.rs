@@ -2,12 +2,17 @@
 //!
 //! 読むのは BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ物 (guest/d3dxtexfile.golden で測った物)。
 
+use crate::dxt::Codec;
 use crate::image::{FileFormat, Info};
 use crate::load::Format;
 
 mod indexed;
+mod dds;
+mod jpeg;
 mod png;
+mod tga;
 
+pub use dds::{MipFilter, below};
 pub use indexed::Indexed;
 #[cfg(test)]
 mod tests;
@@ -24,6 +29,8 @@ pub struct Bitmap {
     pub bytes: Vec<u8>,
     /// パレットの画像の索引とパレット。`bytes` はそのパレットで引いた色。
     pub indexed: Option<Indexed>,
+    /// `bytes` が塊の並びならその形式 (このとき `format` は展開した色の形式)。
+    pub blocks: Option<Codec>,
 }
 
 /// 画素を読めない訳。
@@ -38,7 +45,7 @@ pub enum Unread {
 /// `info` の読んだ `data` の画素。
 ///
 /// # 契約
-/// - 拒む: BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG でなければ `Unmeasured` @test(only_plain_bottom_up_bitmaps_are_read)
+/// - 拒む: 画素ごとに並ぶ扱う形式の DDS と、BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG と、三色か灰色の JPEG と TGA でなければ `Unmeasured` @test(only_plain_bottom_up_bitmaps_are_read)
 /// - 後: 画素の流れが壊れた PNG は `Broken` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 上の行から並ぶ A8R8G8B8 (24 bit は X8R8G8B8 でアルファの桁は 0) @test(rows_come_out_top_down)
 ///
@@ -47,8 +54,22 @@ pub fn decode(data: &[u8], info: Info) -> Result<Bitmap, Unread> {
     match info.file {
         FileFormat::Bmp => windows_bitmap(data, info).ok_or(Unread::Unmeasured),
         FileFormat::Png => png::decode(data),
-        FileFormat::Jpg | FileFormat::Tga | FileFormat::Dds | FileFormat::Ppm | FileFormat::Dib | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
+        FileFormat::Jpg => jpeg::decode(data),
+        FileFormat::Tga => tga::decode(data),
+        FileFormat::Dds => dds::level(data, info, 0),
+        FileFormat::Ppm | FileFormat::Dib | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
     }
+}
+
+/// `info` の読んだ `data` の上から `level` 段目の画素。DDS でない画像はどの段も同じ一枚。
+///
+/// # 契約
+/// - 拒む: [`decode`] と同じ。DDS の無い段は `Broken` @test(only_dds_has_lower_levels)
+/// - 後: DDS はファイルのその段 @test(sake::guests d3dxtexdds::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub fn decode_level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
+    if info.file == FileFormat::Dds { dds::level(data, info, level) } else { decode(data, info) }
 }
 
 /// BMP の画素。
@@ -78,7 +99,7 @@ fn windows_bitmap(data: &[u8], info: Info) -> Option<Bitmap> {
             }
         }
     }
-    Some(Bitmap { format, bytes, indexed: None })
+    Some(Bitmap { format, bytes, indexed: None, blocks: None })
 }
 
 /// `side` 以上の最も小さい 2 の冪。2^31 を超えれば `None`。

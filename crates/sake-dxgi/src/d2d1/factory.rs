@@ -11,6 +11,7 @@ use super::stroke::{Stroke, acceptable};
 use sake::end::{Broken, End};
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
+use sake::win::series::{Method, methods};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{ComObject, DataLength, EnumNumber, ValueType};
 use crate::d2d1::cases::D2d1Case;
@@ -408,8 +409,8 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
 /// ID2D1Factory::CreateDrawingStateBlock。
 ///
 /// # 契約
-/// - 拒む: 工場のポインタでないか、NULL の出力先か、文字の描き方を渡したなら `End`
-/// - 後: 記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列 @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 拒む: 工場のポインタでないか、NULL の出力先なら `End`
+/// - 後: 記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。文字の描き方を渡せば持って、参照を一つ足す @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
@@ -417,9 +418,6 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Factory2::CreateDrawingStateBlock";
-    if text.get() != 0 {
-        return Err(unsupported(API, D2d1Case::TextParams));
-    }
     let state = if description.get() == 0 {
         PLAIN_STATE
     } else {
@@ -428,7 +426,12 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
             Err(raised) => return Ok(raised),
         }
     };
-    produce(ctx, API, this.0, Body::Block(state), out)
+    let params = text.get();
+    let made = produce(ctx, API, this.0, Body::Block(state, params), out)?;
+    if params == 0 || !matches!(made, Reply::Return(_)) {
+        return Ok(made);
+    }
+    methods(ctx, vec![Method::add_ref(params)], 0)
 }
 
 /// ID2D1Resource::GetFactory。

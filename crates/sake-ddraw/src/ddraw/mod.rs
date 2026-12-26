@@ -143,6 +143,9 @@ pub(crate) enum Kind {
     /// IDirect3DMaterial2・3。
     #[save(14)]
     Material(#[save(1)] Box<d3d::matter::Material>),
+    /// IDirect3DExecuteBuffer。
+    #[save(17)]
+    ExecuteBuffer(#[save(1)] Box<d3d::execute::ExecuteBuffer>),
     /// IDirect3DLight。
     #[save(15)]
     Light(#[save(1)] d3d::matter::Light),
@@ -166,7 +169,7 @@ impl Kind {
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } | Self::MaterialFace { core } => Some(*core),
-            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) => None,
+            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) | Self::ExecuteBuffer(_) => None,
         }
     }
 }
@@ -237,6 +240,9 @@ pub(crate) struct Early {
     /// IDirect3DDevice の行列。
     #[save(12, absent = sake_ddraw_core::matrices::Matrices::default())]
     pub(crate) matrices: sake_ddraw_core::matrices::Matrices,
+    /// Execute が覚える範囲。
+    #[save(13, absent = sake_ddraw_core::tracking::Executed::default())]
+    pub(crate) executed: sake_ddraw_core::tracking::Executed,
 }
 
 /// IDirect3DDevice7 の状態。

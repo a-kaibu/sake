@@ -118,8 +118,7 @@ fn entry(code: &Recipe) -> String {
         }
     }
     for (register, system) in &code.systems {
-        let System::Position = system;
-        if *register < code.inputs {
+        if *system == System::Position && *register < code.inputs {
             // String への書き込みは失敗しない。
             inputs.write_fmt(format_args!("inputs[{register}] = Reg(bitcast<vec4<u32>>(vec4<f32>(x) + 0.5), bitcast<vec4<u32>>(vec4<f32>(y) + 0.5), plane_lanes(face + 5u, x, y), bitcast<vec4<u32>>(inverse));\n")).ok();
         }

@@ -1,5 +1,6 @@
 //! 資源の中身の読み書き。段と枚の置き方は [`sake_d3d11_core::layout`]。
 
+use sake_d3d11_core::address::Window;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -40,7 +41,7 @@ pub(crate) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
         Memory::Host(contents) => {
             return contents.change(|all| {
-                let place = usize::try_from(offset).ok().and_then(|start| all.get_mut(start..start.checked_add(bytes.len())?));
+                let place = Window { offset, len: bytes.len() }.of_mut(all);
                 place.ok_or(outside())?.copy_from_slice(bytes);
                 Ok(())
             });
@@ -88,6 +89,5 @@ const fn outside() -> End {
 
 /// `bytes` の `offset` から `len` バイト。
 fn cut(bytes: &[u8], offset: u32, len: u32) -> Option<&[u8]> {
-    let start = usize::try_from(offset).ok()?;
-    bytes.get(start..start.checked_add(usize::try_from(len).ok()?)?)
+    Window { offset, len: usize::try_from(len).ok()? }.of(bytes)
 }

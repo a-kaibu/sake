@@ -47,6 +47,7 @@ impl<S: crate::store::Store> Files<S> {
     fn socket_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(id),
+            Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }
@@ -303,7 +304,7 @@ impl<S: crate::store::Store> Files<S> {
     /// 待ち受けているソケットの記述子か。
     #[must_use]
     pub fn listening(&self, fd: i32) -> bool {
-        self.socket_number(fd).is_ok_and(|id| self.table.listening(id))
+        self.socket_number(fd).or_else(|_| self.internet_number(fd)).is_ok_and(|id| self.table.listening(id))
     }
 
     /// ソケットの名前 (`sockaddr_un` の種類より後ろ)。無ければ空。

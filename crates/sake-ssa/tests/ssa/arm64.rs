@@ -25,7 +25,7 @@ use super::harness::length;
 use super::wide::{outlines_agree, random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
-fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
+pub(super) fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
     lift(ram, start, None, limit, Rounding::Rounded)
 }
 
@@ -93,17 +93,12 @@ fn the_arm64_reach_is_where_the_lifter_ends() {
     let mut rng = Rng::new(0xA64);
     let (mut inside, mut last, mut before) = (0, 0, 0);
     for _ in 0..400_000 {
-        let word = if rng.chance() { rng.word() } else { sake_harness::arm64::word(&mut rng, None) };
-        let mut ram = Flat { base: CODE, read_only: u64::MAX, bytes: word.to_le_bytes().into() };
-        let Ok(inst) = fetch_decode(&mut ram, CODE) else { continue };
-        let block = block(&mut ram, CODE, BlockLimit::ONE);
-        let (expected, count) = match reach(inst) {
-            Reach::Inside => ((1, Stop::Limit), &mut inside),
-            Reach::Last => ((1, Stop::Branch), &mut last),
-            Reach::Before(stop) => ((0, stop), &mut before),
-        };
-        assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
-        *count += 1;
+        let Some(reach) = reach_ends(&mut rng) else { continue };
+        *match reach {
+            Reach::Inside => &mut inside,
+            Reach::Last => &mut last,
+            Reach::Before(_) => &mut before,
+        } += 1;
     }
     assert!(inside > 100_000 && last > 10_000 && before > 2_000, "偏っている: {inside} {last} {before}");
 }
@@ -194,4 +189,19 @@ fn arm64_loads_are_not_reused_across_ordered_accesses() {
     for (between, own) in [(0xD503_3BBF, 0), (0xD503_3FDF, 0), (0xC8DF_FC83, 2), (0xC89F_FC83, 2), (0xC85F_7C83, 2), (0xF823_0085, 3), (0xC8A3_7C85, 3)] {
         assert_eq!(loads(between), 2 + own, "{between:#x}");
     }
+}
+
+/// 無作為な命令一つの区切りが、持ち上げの終わりと同じ。解読できなければ `None`。
+pub(super) fn reach_ends(rng: &mut Rng) -> Option<Reach> {
+    let word = if rng.chance() { rng.word() } else { sake_harness::arm64::word(rng, None) };
+    let mut ram = Flat { base: CODE, read_only: u64::MAX, bytes: word.to_le_bytes().into() };
+    let inst = fetch_decode(&mut ram, CODE).ok()?;
+    let block = block(&mut ram, CODE, BlockLimit::ONE);
+    let expected = match reach(inst) {
+        Reach::Inside => (1, Stop::Limit),
+        Reach::Last => (1, Stop::Branch),
+        Reach::Before(stop) => (0, stop),
+    };
+    assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
+    Some(reach(inst))
 }

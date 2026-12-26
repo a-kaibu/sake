@@ -3,9 +3,6 @@
 //! 一覧は 8 バイトの頭 (版・0・大きさ・項目の数・0) と、4 バイトの頭 (種類・旗・大きさ) で始まる項目の並び。呼び出し元のメモリだけを
 //! 触る。確かめる順と、種類ごとの SID の場所は Windows 実機 (guest/acls.golden・guest/aclforms.golden) のとおり。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::ctx::Capacity;
 use sake::win::args::{AccessMask, Flags, Index, InfoClass, Revision};
 use sake::end::End;
@@ -13,11 +10,10 @@ use sake::guest::{Va, len32};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::Advapi32;
-use crate::sid::memory::{read_valid, valid};
-use crate::sid::sid_len;
+use crate::sid::memory::read_valid;
+use sake_advapi32_core::acl::{ALLOWED, DENIED, HEAD, Insertion, Listed, Listing, Plain, Refusal, Verdict, Wanted, ace_offset, information, insert, revision as known_revision, verdict};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::state;
-use sake_num::{Absent, OrAbsent as _};
 use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -35,264 +31,6 @@ pub static APIS: [Api; 9] = [
     api!(Advapi32, "IsValidAcl", is_valid_acl),
 ];
 
-/// 一覧の頭の大きさ。
-const HEAD: usize = 8;
-/// 項目の頭 (種類・旗・大きさ) の大きさ。
-const ACE_HEAD: usize = 4;
-/// 一覧の版の最も小さいもの (ACL_REVISION)。
-const OLDEST: u8 = 2;
-/// 一覧の版の最も大きいもの (ACL_REVISION_DS)。
-const NEWEST: u8 = 4;
-/// 許可と拒みの項目の、頭とマスクの大きさ (SID はこの後)。
-const PLAIN: usize = 8;
-/// 組の項目 (COMPOUND_ACE) の種類の、COMPOUND_ACE_IMPERSONATION。
-const IMPERSONATION: usize = 1;
-/// 条件の頭。
-const CONDITION: &[u8] = b"artx";
-/// ACCESS_ALLOWED_ACE_TYPE。
-const ALLOWED: u8 = 0;
-/// ACCESS_DENIED_ACE_TYPE。
-const DENIED: u8 = 1;
-/// 許可の項目の旗に使えるビット (継承の旗と CRITICAL_ACE_FLAG)。
-const ALLOWED_FLAGS: u32 = 0x3F;
-/// 拒みの項目の旗に使えるビット (継承の旗)。
-const DENIED_FLAGS: u32 = 0x1F;
-
-/// 項目の種類ごとの、SID の置き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
-    /// 項目のこのバイトに SID が一つ。
-    Sid(usize),
-    /// 組になった項目 (ACCESS_ALLOWED_COMPOUND_ACE): 二つの SID が続く。
-    Pair,
-    /// 部分が一つ以上の SID (SYSTEM_SCOPED_POLICY_ID_ACE)。
-    Policy,
-    /// SID の後に、名前の場所で始まる属性 (CLAIM_SECURITY_ATTRIBUTE_RELATIVE_V1) が続く (SYSTEM_RESOURCE_ATTRIBUTE_ACE)。
-    Attribute,
-    /// SID の後に、`artx` で始まる条件が続く (SYSTEM_ACCESS_FILTER_ACE)。
-    Filter,
-    /// SID を確かめない (知らない種類)。
-    Free,
-    /// この版の一覧には置けない。
-    Refused,
-}
-
-/// 確かめた答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Verdict {
-    /// 正しい。
-    Valid,
-    /// 正しくない。
-    Broken,
-    /// SID の後の条件か属性の中身による (測っていない)。
-    Unmeasured,
-}
-
-/// 版 `revision` の一覧の、種類 `kind`・旗 `flags` (物の種類の旗) の項目の SID の置き方。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 許可・拒み・監査・警報と、その条件付き (物の種類の無いもの) は 8 バイト目。物の種類のあるものは版 4 だけで、旗の下の 2 ビットごとに 16 バイト後ろ。組は版 3 から @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類・版・旗はゲストの値で、どの値もとる
-const fn shape(revision: u8, kind: u8, flags: u32) -> Shape {
-    match kind {
-        0..=3 | 9 | 10 | 13 | 14 | 0x11 | 0x14 => Shape::Sid(PLAIN),
-        5..=8 | 11 | 12 | 15 | 0x10 => {
-            if revision < NEWEST {
-                return Shape::Refused;
-            }
-            match flags & 3 {
-                0 => Shape::Sid(12),
-                1 | 2 => Shape::Sid(28),
-                _ => Shape::Sid(44),
-            }
-        }
-        4 if revision > OLDEST => Shape::Pair,
-        4 => Shape::Refused,
-        0x12 => Shape::Attribute,
-        0x13 => Shape::Policy,
-        0x15 => Shape::Filter,
-        0x16.. => Shape::Free,
-    }
-}
-
-/// `bytes` の、位置 `at` の 16 ビットの値。
-///
-/// # 契約
-/// - 拒む: 範囲の外なら `None`
-/// - 後: 小さい桁からの値 @kani(acl_walks)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は断る)
-fn word(bytes: &[u8], at: usize) -> Option<usize> {
-    let low = bytes.get(at)?;
-    let high = bytes.get(at.checked_add(1)?)?;
-    Some(usize::from(u16::from_le_bytes([*low, *high])))
-}
-
-/// 項目 `ace` の位置 `at` の正しい SID の長さ。
-///
-/// # 契約
-/// - 拒む: 正しくないか、項目からはみ出せば `None`
-/// - 後: 版と部分の数が正しく、項目の中に収まるなら長さ @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は断る)
-fn sid_in(ace: &[u8], at: usize) -> Option<usize> {
-    let rest = ace.get(at..)?;
-    let revision = rest.first()?;
-    let count = rest.get(1)?;
-    let len = sid_len(*count);
-    if valid(*revision, *count) && len <= rest.len() { Some(len) } else { None }
-}
-
-/// 項目 `ace` の 8 バイト目の正しい SID の後のバイト (正しくなければ空)。
-///
-/// # 契約
-/// - 後: SID の終わりから項目の終わりまで @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 項目はどの長さでも (範囲の外は空)
-fn after_sid(ace: &[u8]) -> &[u8] {
-    let Some(len) = sid_in(ace, PLAIN) else { return &[] };
-    ace.get(PLAIN.saturating_add(len)..).absent_default(Absent::PastEnd)
-}
-
-/// 属性 `bytes` の頭の、名前の場所が属性の中か。
-///
-/// # 契約
-/// - 後: 先頭の 32 ビットの場所が頭の 16 バイト (場所・種類・旗・値の数) より後で、`bytes` の中なら真 @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 属性はどの長さでも (短ければ偽)
-fn names_attribute(bytes: &[u8]) -> bool {
-    let Some(name) = bytes.first_chunk::<4>().copied().map(u32::from_le_bytes) else { return false };
-    usize::try_from(name).is_ok_and(|name| name >= 16 && name < bytes.len())
-}
-
-/// 版 `revision` の一覧の中の、頭の大きさのとおりの項目 `ace` が正しいか。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 種類の置き方 ([`shape`]) のとおりに正しい SID が収まり、大きさが 4 の倍数なら正しい。知らない種類は 4 バイト以上なら中も倍数も見ない。SID の後に条件か属性のある種類は、その頭の形でなければ正しくなく、頭の形なら `Unmeasured` @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 項目はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-fn ace_verdict(revision: u8, ace: &[u8]) -> Verdict {
-    let Some(&[kind, _, _, _]) = ace.first_chunk::<ACE_HEAD>() else { return Verdict::Broken };
-    let flags = ace.get(PLAIN).copied().absent(Absent::PastEnd, 0);
-    let shape = shape(revision, kind, u32::from(flags));
-    if shape != Shape::Free && !ace.len().is_multiple_of(4) {
-        return Verdict::Broken;
-    }
-    let holds = match shape {
-        Shape::Free => true,
-        Shape::Refused => false,
-        Shape::Sid(at) => sid_in(ace, at).is_some(),
-        Shape::Policy => sid_in(ace, PLAIN).is_some_and(|len| len > sid_len(0)),
-        Shape::Pair => word(ace, PLAIN) == Some(IMPERSONATION) && sid_in(ace, 12).is_some_and(|len| sid_in(ace, len.saturating_add(12)).is_some()),
-        Shape::Attribute => {
-            if names_attribute(after_sid(ace)) {
-                return Verdict::Unmeasured;
-            }
-            false
-        }
-        Shape::Filter => {
-            if after_sid(ace).starts_with(CONDITION) {
-                return Verdict::Unmeasured;
-            }
-            false
-        }
-    };
-    if holds { Verdict::Valid } else { Verdict::Broken }
-}
-
-/// 一覧のバイト `acl` の、番号 `index` の項目の先頭 (`index` が項目の数なら、最後の項目の次)。
-///
-/// # 契約
-/// - 拒む: 途中の項目が一覧からはみ出せば `None`
-/// - 後: 項目の大きさを足して進んだ場所 (頭より小さい大きさも断らない) で、頭より前でなく `acl` の長さを超えない @kani(acl_walks) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-fn ace_at(acl: &[u8], index: usize) -> Option<usize> {
-    let mut at = HEAD;
-    let mut left = index;
-    while left > 0 {
-        let size = word(acl, at.checked_add(2)?)?;
-        at = at.checked_add(size)?;
-        if at > acl.len() {
-            return None;
-        }
-        left = left.saturating_sub(1);
-    }
-    Some(at)
-}
-
-/// 一覧のバイト `acl` (頭の大きさの分) が正しいか。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: 版が 2〜4 で頭が収まり、全ての項目が続けて収まって正しければ正しい。頭の空きと項目の後は見ない @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 一覧はゲストのメモリのもので、どの長さでも (範囲の外は断る)
-fn verdict(acl: &[u8]) -> Verdict {
-    let Some(revision) = acl.first().copied() else { return Verdict::Broken };
-    let Some(count) = word(acl, 4) else { return Verdict::Broken };
-    if !(OLDEST..=NEWEST).contains(&revision) || acl.len() < HEAD {
-        return Verdict::Broken;
-    }
-    let mut at = HEAD;
-    for _ in 0..count {
-        let size = at.checked_add(2).and_then(|place| word(acl, place));
-        let Some(end) = size.and_then(|size| at.checked_add(size)) else { return Verdict::Broken };
-        let Some(ace) = acl.get(at..end) else { return Verdict::Broken };
-        match ace_verdict(revision, ace) {
-            Verdict::Valid => at = end,
-            other @ (Verdict::Broken | Verdict::Unmeasured) => return other,
-        }
-    }
-    Verdict::Valid
-}
-
-/// AddAce に渡した項目の並びを一つ進んだ先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Step {
-    /// 次の項目の位置。
-    Next(u32),
-    /// ちょうど並びの終わり。
-    End,
-    /// 並びをはみ出す。
-    Cut,
-    /// 大きさ 0 の項目 (Windows は進まずに戻らない)。
-    Endless,
-}
-
-/// 長さ `len` の並びの位置 `at` から、大きさ `size` の項目を一つ進む。
-///
-/// # 契約
-/// - 後: 大きさ 0 なら `Endless`、並びの中なら次の位置、ちょうど終われば `End`、超えれば `Cut` @kani(acl_walks) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (32 ビットを超える先は `Cut`)
-fn step(at: u32, size: u16, len: u32) -> Step {
-    if size == 0 {
-        return Step::Endless;
-    }
-    match at.checked_add(u32::from(size)) {
-        Some(next) if next < len => Step::Next(next),
-        Some(next) if next == len => Step::End,
-        Some(_) | None => Step::Cut,
-    }
-}
-
-/// 種類 `kind` の項目を、AddAce に渡した版 `revision` で置けるか (一覧の今の版は見ない)。
-///
-/// # 契約
-/// - 後: 組 (4) は版 3 から、物の種類のある 5〜8 は版 4 から。他はどの版でも @kani(acl_shapes) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と版はゲストの値で、どの値もとる
-const fn placeable(kind: u8, revision: u8) -> bool {
-    match kind {
-        4 => revision > OLDEST,
-        5..=8 => revision >= NEWEST,
-        _ => true,
-    }
-}
 
 /// 番地 `list` の `len` バイトの並びの項目の数 (65535 で止まる) と終わり方。
 ///
@@ -305,26 +43,17 @@ const fn placeable(kind: u8, revision: u8) -> bool {
 /// 篩型で絞らない: 並びはゲストのメモリのもので、どの長さでも
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32, u8) -> Result<Result<Option<u16>, Reply>, End>)]
 fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> Result<Result<Option<u16>, Reply>, End> {
-    if len == 0 {
-        return Ok(Ok(Some(0)));
-    }
-    let mut at = 0u32;
-    let mut count = 1u16;
+    let mut state = Listing::start(len, revision);
     loop {
-        let (kind, size) = match ctx.read_or_raise::<[u8; 4]>(Va::new(list.get().wrapping_add(at)))? {
-            Ok([kind, _, low, high]) => (kind, u16::from_le_bytes([low, high])),
-            Err(reply) => return Ok(Err(reply)),
+        state = match state {
+            Listed::More(listing) => match ctx.read_or_raise::<u32>(Va::new(list.get().wrapping_add(listing.at())))? {
+                Ok(head) => listing.take(head),
+                Err(reply) => return Ok(Err(reply)),
+            },
+            Listed::Items(items) => return Ok(Ok(Some(items))),
+            Listed::Refused => return Ok(Ok(None)),
+            Listed::Endless => return Err(unsupported("AddAce", Advapi32Case::ZeroSizedAce)),
         };
-        if !placeable(kind, revision) {
-            return Ok(Ok(None));
-        }
-        match step(at, size, len) {
-            Step::Next(next) => at = next,
-            Step::End => return Ok(Ok(Some(count))),
-            Step::Cut => return Ok(Ok(None)),
-            Step::Endless => return Err(unsupported("AddAce", Advapi32Case::ZeroSizedAce)),
-        }
-        count = count.saturating_add(1);
     }
 }
 
@@ -384,20 +113,6 @@ pub(super) fn valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl:
     }
 }
 
-/// 頼まれた大きさ `size` の一覧の頭に書く大きさ。
-///
-/// # 契約
-/// - 拒む: 0xFFFC を超えれば `None`
-/// - 後: 4 の倍数に切り下げた大きさ @kani(acl_shapes) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-fn stored_size(size: u32) -> Option<u16> {
-    if size > 0xFFFC {
-        return None;
-    }
-    u16::try_from(size & 0xFFFC).ok()
-}
-
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 大きさが 8 より小さければ ERROR_INSUFFICIENT_BUFFER、版が 2〜4 でないか大きさが 0xFFFC を超えれば ERROR_INVALID_PARAMETER で FALSE。他は版・4 の倍数に切り下げた大きさ・項目 0 の頭だけを書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
@@ -407,15 +122,14 @@ fn stored_size(size: u32) -> Option<u16> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Capacity, Revision)) -> Result<Reply, End>)]
 fn initialize_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, size, revision): (Va, Capacity, Revision)) -> Result<Reply, End> {
-    if size.0 < 8 {
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
-    }
-    let Some([low, high]) = stored_size(size.0).map(u16::to_le_bytes) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let Some(revision) = u8::try_from(revision.0).ok().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    let head = match (Wanted { size: size.0, revision: revision.0 }).head() {
+        Ok(head) => head,
+        Err(Refusal::TooSmall) => return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+        Err(Refusal::OutOfRange) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
+    let [_, _, low, high, ..] = head;
     // 大きさから書く。
-    for (at, bytes) in [(acl.wrapping_add(2), &[low, high][..]), (acl, &[revision, 0, low, high, 0, 0, 0, 0][..])] {
+    for (at, bytes) in [(acl.wrapping_add(2), &[low, high][..]), (acl, &head[..])] {
         if let Err(reply) = ctx.write_or_raise(at, bytes)? {
             return Ok(reply);
         }
@@ -438,19 +152,6 @@ fn is_valid_acl(ctx: &mut Ctx<'_, '_, Advapi32>, (acl,): (Va,)) -> Result<Reply,
     }
 }
 
-/// 足す項目。
-#[derive(Clone, Copy, Debug)]
-struct Plain {
-    /// 種類 ([`ALLOWED`]・[`DENIED`])。
-    kind: u8,
-    /// 使える旗。
-    known_flags: u32,
-    /// 旗。
-    flags: u32,
-    /// 許すか拒む権利。
-    mask: u32,
-}
-
 /// 一覧 `acl` の最後に、SID `sid` の項目 `plain` を足す。
 ///
 /// # 契約
@@ -467,53 +168,17 @@ fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revisi
         Ok([now]) => now,
         Err(reply) => return Ok(reply),
     };
-    let Some(revision) = u8::try_from(revision).ok().filter(|revision| now.max(*revision) <= NEWEST) else { return ctx.fail(WinError::REVISION_MISMATCH, FALSE) };
-    let Some(flags) = u8::try_from(plain.flags).ok().filter(|_| plain.flags & !plain.known_flags == 0) else { return ctx.fail(WinError::INVALID_FLAGS, FALSE) };
+    // 今の版と渡した版の大きい方が 4 を超えれば断る。
+    let newest = 4;
+    let Some(revision) = u8::try_from(revision).ok().filter(|revision| now.max(*revision) <= newest) else { return ctx.fail(WinError::REVISION_MISMATCH, FALSE) };
+    let Some(flags) = plain.flag_byte() else { return ctx.fail(WinError::INVALID_FLAGS, FALSE) };
     let Some(bytes) = valid_acl(ctx, api, acl)? else { return ctx.fail(WinError::INVALID_ACL, FALSE) };
-    let Some(&parts) = sid.get(1) else { return Err(state("読んだ SID の部分の数")) };
-    let [low, high] = ace_size(parts).to_le_bytes();
-    let mut ace = vec![plain.kind, flags, low, high];
-    ace.extend_from_slice(&plain.mask.to_le_bytes());
-    ace.extend_from_slice(&sid);
-    let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
-    let Some(grown) = inserted(&bytes, count, &ace, 1, revision) else { return ctx.fail(WinError::ALLOTTED_SPACE_EXCEEDED, FALSE) };
+    let Some(ace) = plain.ace(flags, &sid) else { return Err(state("読んだ SID の部分の数")) };
+    let Some(grown) = insert(&bytes, Insertion { index: usize::MAX, list: &ace, added: 1, revision }) else { return ctx.fail(WinError::ALLOTTED_SPACE_EXCEEDED, FALSE) };
     if let Err(reply) = ctx.write_or_raise(acl, &grown)? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// 部分が `parts` 個の SID の許可か拒みの項目の大きさ。
-///
-/// # 契約
-/// - 後: 頭とマスクの 8 バイトと SID の長さ @kani(acl_shapes)
-#[flux_rs::spec(fn(u8) -> u16{v: v >= 16})]
-fn ace_size(parts: u8) -> u16 {
-    u16::from(parts).saturating_mul(4).saturating_add(16)
-}
-
-/// 一覧 `acl` の番号 `index` の項目の前に、`added` 個の項目の並び `list` を入れたバイト (最後の項目まで)。
-///
-/// # 契約
-/// - 拒む: 一覧の大きさに入らなければ `None`
-/// - 後: 前の項目・`list`・残りの項目の並びで、頭の数は `added` 増え、版は今の版と `revision` の大きい方 @kani(acl_inserts) @test(sake::guests acls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 一覧と並びはゲストのメモリのもので、どの長さでも (範囲の外は断る)
-fn inserted(acl: &[u8], index: usize, list: &[u8], added: u16, revision: u8) -> Option<Vec<u8>> {
-    let count = u16::try_from(word(acl, 4)?).ok()?;
-    let at = ace_at(acl, index)?;
-    let end = ace_at(acl, usize::from(count))?;
-    if end.checked_add(list.len())? > acl.len() {
-        return None;
-    }
-    let mut bytes = Vec::with_capacity(acl.len());
-    bytes.extend_from_slice(acl.get(..at)?);
-    bytes.extend_from_slice(list);
-    bytes.extend_from_slice(acl.get(at..end)?);
-    let first = bytes.first_mut()?;
-    *first = revision.max(*first);
-    bytes.get_mut(4..6)?.copy_from_slice(&count.checked_add(added)?.to_le_bytes());
-    Some(bytes)
 }
 
 /// # 契約
@@ -525,7 +190,7 @@ fn inserted(acl: &[u8], index: usize, list: &[u8], added: u16, revision: u8) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessAllowedAce", acl, revision.0, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags: 0, mask: mask.0 })
+    add_plain(ctx, "AddAccessAllowedAce", acl, revision.0, sid, Plain { kind: ALLOWED, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
@@ -537,7 +202,7 @@ fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessAllowedAceEx", acl, revision.0, sid, Plain { kind: ALLOWED, known_flags: ALLOWED_FLAGS, flags: flags.0, mask: mask.0 })
+    add_plain(ctx, "AddAccessAllowedAceEx", acl, revision.0, sid, Plain { kind: ALLOWED, flags: flags.0, mask: mask.0 })
 }
 
 /// # 契約
@@ -549,7 +214,7 @@ fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, fl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessDeniedAce", acl, revision.0, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags: 0, mask: mask.0 })
+    add_plain(ctx, "AddAccessDeniedAce", acl, revision.0, sid, Plain { kind: DENIED, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
@@ -561,7 +226,7 @@ fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
 fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
-    add_plain(ctx, "AddAccessDeniedAceEx", acl, revision.0, sid, Plain { kind: DENIED, known_flags: DENIED_FLAGS, flags: flags.0, mask: mask.0 })
+    add_plain(ctx, "AddAccessDeniedAceEx", acl, revision.0, sid, Plain { kind: DENIED, flags: flags.0, mask: mask.0 })
 }
 
 /// # 契約
@@ -587,13 +252,12 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
         Ok(list) => list,
         Err(reply) => return Ok(reply),
     };
-    let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
     // usize に入らない番号は、末尾より後ろ。
     let index = match usize::try_from(index.0) {
-        Ok(index) => index.min(count),
-        Err(std::num::TryFromIntError { .. }) => count,
+        Ok(index) => index,
+        Err(std::num::TryFromIntError { .. }) => usize::MAX,
     };
-    let Some(grown) = inserted(&bytes, index, &list, added, revision) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
+    let Some(grown) = insert(&bytes, Insertion { index, list: &list, added, revision }) else { return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(acl, &grown)? {
         return Ok(reply);
     }
@@ -613,28 +277,12 @@ fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) 
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let known = bytes.first().is_some_and(|revision| (OLDEST..=NEWEST).contains(revision));
-    let index = usize::try_from(index.0).ok().filter(|index| known && word(&bytes, 4).is_some_and(|count| *index < count));
-    let Some(place) = index.and_then(|index| ace_at(&bytes, index)).and_then(len32) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let place = usize::try_from(index.0).ok().and_then(|index| ace_offset(&bytes, index)).and_then(len32);
+    let Some(place) = place else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Err(reply) = ctx.write_or_raise(out, &acl.get().wrapping_add(place).to_le_bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
-}
-
-/// 項目の数 `count`・使ったバイト `used`・全体 `size` から作る ACL_SIZE_INFORMATION。
-///
-/// # 契約
-/// - 拒む: 使ったバイトが全体を超えるか、32 ビットに入らなければ `None`
-/// - 後: 数・使ったバイト・空きのバイトの並び @test(sake::guests acls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (合わない組は断る)
-fn usage(count: usize, used: usize, size: usize) -> Option<Vec<u8>> {
-    let mut told = Vec::with_capacity(12);
-    for value in [count, used, size.checked_sub(used)?] {
-        told.extend_from_slice(&len32(value)?.to_le_bytes());
-    }
-    Some(told)
 }
 
 /// # 契約
@@ -650,18 +298,10 @@ fn get_acl_information(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, out, size, kind): 
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let Some(revision) = bytes.first().copied().filter(|revision| (OLDEST..=NEWEST).contains(revision)) else {
+    if known_revision(&bytes).is_none() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    let told = match kind.0 {
-        1 => Some(u32::from(revision).to_le_bytes().to_vec()),
-        2 => {
-            let Some(count) = word(&bytes, 4) else { return Err(state("一覧の項目の数")) };
-            usage(count, ace_at(&bytes, count).absent(Absent::Windows("aclforms"), bytes.len()), bytes.len())
-        }
-        _ => None,
-    };
-    let Some(told) = told else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    }
+    let Some(told) = information(&bytes, kind.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if usize::try_from(size.0).is_ok_and(|size| size < told.len()) {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }

@@ -43,7 +43,7 @@ fn application() -> Vec<Vec<u8>> {
         request(76, u8::try_from(letters.len()).unwrap(), &body)
     };
     vec![
-        create(WINDOW, super::ROOT, (10, 10), (200, 100), 1 << 15),
+        create(WINDOW, super::ROOT.0, (10, 10), (200, 100), 1 << 15),
         create(BUTTON, WINDOW, (20, 40), (60, 24), 4 | (1 << 15)),
         request(18, 0, &name),
         request(55, 0, &words(&[GC, WINDOW, 0])),
@@ -76,6 +76,19 @@ fn the_screen_is_a_tree_of_windows_and_their_text() {
     let tree = server.scene().to_string();
     for part in ["window", "\"Demo\"", "drawn", "\"Hello\"", "button", "\"OK\""] {
         assert!(tree.contains(part), "{part} が無い:\n{tree}");
+    }
+}
+
+#[test]
+fn a_titled_window_with_the_same_text_is_a_button() {
+    for (title, role) in [(&b"OK"[..], "button \"OK\""), (b"Panel", "pane \"Panel\"")] {
+        let (mut server, client) = running();
+        let mut name = words(&[BUTTON, 39, 31, 8, u32::try_from(title.len()).unwrap()]);
+        name.extend_from_slice(title);
+        name.resize(name.len().next_multiple_of(4), 0);
+        server.receive(client, &request(18, 0, &name)).unwrap().unwrap();
+        let tree = server.scene().to_string();
+        assert!(tree.contains(role), "{role} が無い:\n{tree}");
     }
 }
 
@@ -135,7 +148,7 @@ proptest! {
     }
 
     #[test]
-    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
+    fn any_bytes_are_answered_or_refused(opcode in any::<u8>(), data in any::<u8>(), body in proptest::collection::vec(any::<u8>(), 0..64), ids in proptest::collection::vec(prop_oneof![Just(super::ROOT.0), Just(WINDOW), Just(BUTTON), Just(GC), any::<u32>()], 0..4)) {
         let (mut server, client) = running();
         let mut fields = words(&ids);
         fields.extend(body);
@@ -144,5 +157,41 @@ proptest! {
         prop_assert!(!refused || opcode < 120);
         prop_assert!(server.scene().windows.len() <= 8);
         prop_assert_eq!(server.take(client).len() % 4, 0);
+    }
+}
+
+/// 切り抜きの外に書いた文字は画面の木に出ず、切り抜きを外せば出る。
+#[test]
+fn text_outside_the_clip_is_not_drawn() {
+    let (mut server, client) = running();
+    let halves = |low: i16, high: i16| pair(u16::from_ne_bytes(low.to_ne_bytes()), u16::from_ne_bytes(high.to_ne_bytes()));
+    // 原点 (100, 0) からの 20x20 の長方形だけに切り抜く。
+    let clip = request(59, 0, &words(&[GC, halves(100, 0), halves(0, 0), pair(20, 20)]));
+    let text = |x: u16, letters: &[u8]| {
+        let mut body = words(&[WINDOW, GC, pair(x, 12)]);
+        body.extend_from_slice(letters);
+        request(76, u8::try_from(letters.len()).unwrap(), &body)
+    };
+    for bytes in [clip, text(10, b"Out"), text(105, b"In")] {
+        server.receive(client, &bytes).unwrap().unwrap();
+    }
+    let tree = server.scene().to_string();
+    assert!(tree.contains("\"In\"") && !tree.contains("\"Out\""), "{tree}");
+    for bytes in [request(56, 0, &words(&[GC, 1 << 19, 0])), text(10, b"Out")] {
+        server.receive(client, &bytes).unwrap().unwrap();
+    }
+    assert!(server.scene().to_string().contains("\"Out\""));
+}
+
+/// GXxor の塗りは下の文字を残し、GXcopy の塗りは覆った文字を消す。
+#[test]
+fn an_inverting_fill_keeps_the_text_under_it() {
+    let (mut server, client) = running();
+    let fill = request(70, 0, &words(&[WINDOW, GC, pair(0, 0), pair(200, 30)]));
+    for (function, stays) in [(6, true), (10, true), (3, false)] {
+        for bytes in [request(56, 0, &words(&[GC, 1, function])), fill.clone()] {
+            server.receive(client, &bytes).unwrap().unwrap();
+        }
+        assert_eq!(server.scene().to_string().contains("\"Hello\""), stays, "function {function}");
     }
 }

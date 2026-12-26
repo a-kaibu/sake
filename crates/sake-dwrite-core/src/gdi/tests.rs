@@ -1,4 +1,4 @@
-use super::{Grid, Letter, advance, line};
+use super::{Grid, Hinting, Letter, advance, line};
 use proptest::prelude::*;
 
 fn grid(pixels: f32) -> Grid {
@@ -7,7 +7,7 @@ fn grid(pixels: f32) -> Grid {
 
 /// MS Gothic の字 (`units` は 128 が半角、256 が全角)。
 fn gothic(units: u16, strike: bool) -> Letter {
-    Letter { units, upm: 256, fixed_average: Some(128), device_widths: false, strike }
+    Letter { units, upm: 256, fixed_average: Some(128), hinting: Hinting::Scaled, strike }
 }
 
 #[test]
@@ -39,11 +39,18 @@ fn a_fixed_pitch_full_width_is_two_halves() {
 }
 
 #[test]
-fn instructed_and_smooth_proportional_letters_are_refused() {
-    let letter = Letter { units: 100, upm: 256, fixed_average: None, device_widths: false, strike: false };
+fn smooth_proportional_letters_are_refused() {
+    let letter = Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Scaled, strike: false };
     assert_eq!(advance(letter, grid(30.0), false), Some(12));
     assert_eq!(advance(letter, grid(30.0), true), None);
-    assert_eq!(advance(Letter { device_widths: true, ..letter }, grid(30.0), false), None);
+}
+
+#[test]
+fn instructed_letters_take_the_width_of_their_instructions() {
+    let letter = |pixels| Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Instructed(pixels), strike: false };
+    assert_eq!(advance(letter(Some(13)), grid(30.0), false), Some(13));
+    assert_eq!(advance(letter(Some(13)), grid(30.0), true), None);
+    assert_eq!(advance(letter(None), grid(30.0), false), None);
 }
 
 /// 1 対 1 の比の組が一つで、大きさ 11 に 11 と -2 を持つ VDMX の表。

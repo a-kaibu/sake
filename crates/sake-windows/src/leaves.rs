@@ -131,6 +131,7 @@ leaves! {
         Gdiplus = gdiplus: sake_gdiplus;
         Appcore = appcore: sake_services::appcore;
         Bcrypt = bcrypt: sake_advapi32::bcrypt;
+        Ncrypt = ncrypt: sake_advapi32::ncrypt;
         Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
         Userenv = userenv: sake_advapi32::userenv;
         Avrt = avrt: sake_media::avrt;
@@ -149,6 +150,7 @@ leaves! {
         Dinput8 = dinput8: sake_input::dinput8;
         Dnsapi = dnsapi: sake_services::dnsapi;
         Dsound = dsound: sake_dsound;
+        Dwmapi = dwmapi: sake_display::dwmapi;
         Dwrite = dwrite: sake_dwrite;
         Dxgi = dxgi: sake_dxgi::dxgi;
         Hid = hid: sake_input::hid;
@@ -185,6 +187,7 @@ leaves! {
     }
     borrowing {
         Sakequartz = sake_quartz::host;
+        Sakecomctl32 = sake_comctl32::host;
         Gdi32 = sake_gdi32;
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;

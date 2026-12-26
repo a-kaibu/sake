@@ -14,6 +14,7 @@
 //!   (sake-cpu の exec::step を命令の数だけ) と止まり方・状態・メモリまで一致する (差分試験)。
 //! - missed: 最適化の取りこぼし。後の命令が全て書き直すフラグの計算が、ブロックの終わりの状態に残らない
 //!   (フラグを書かない形の命令の列と、終わりの状態の計算の大きさが同じ)。
+//! - props: 走るたびに新しい種で、上の性質を確かめる。
 //! - rewrite: 自分の命令を書き換えるブロック (直接と別名から) が、書き換えた命令の後で止まり、
 //!   持ち上げ直して続けた結果が参照実行器と一致する。
 //! - support: 持ち上げない命令の台帳の種類ごとに、ブロックがその前で終わる。`support` の答えが
@@ -31,6 +32,7 @@
 mod alias;
 #[cfg(test)]
 mod arm64;
+#[cfg(test)]
 mod arm64_float;
 #[cfg(test)]
 mod atomic;
@@ -46,7 +48,10 @@ mod lazy;
 mod lift;
 #[cfg(test)]
 mod missed;
+#[cfg(test)]
 mod mmx;
+#[cfg(test)]
+mod props;
 #[cfg(test)]
 mod rewrite;
 #[cfg(test)]

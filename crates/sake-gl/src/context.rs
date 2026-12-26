@@ -223,7 +223,7 @@ impl Context {
     /// # 契約
     /// - 後: 選んだ積み場の今の行列と覚えた逆行列だけが単位行列になる @test(steps_change_the_selected_matrix)
     /// - 変える: self
-    pub const fn reset_matrix(&mut self) {
+    pub(crate) const fn reset_matrix(&mut self) {
         match self.groups.matrix {
             MatrixMode::Modelview => self.matrices.modelview.reset(),
             MatrixMode::Projection => self.matrices.projection.reset(),
@@ -238,7 +238,7 @@ impl Context {
     /// - 後: 選んだ積み場が一つ深くなる @test(steps_change_the_selected_matrix)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
-    pub fn push_matrix(&mut self) -> Result<(), GlError> {
+    pub(crate) fn push_matrix(&mut self) -> Result<(), GlError> {
         match self.groups.matrix {
             MatrixMode::Modelview => self.matrices.modelview.push(),
             MatrixMode::Projection => self.matrices.projection.push(),
@@ -253,7 +253,7 @@ impl Context {
     /// - 後: 選んだ積み場が一つ浅くなる @test(steps_change_the_selected_matrix)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(steps_change_the_selected_matrix)
-    pub fn pop_matrix(&mut self) -> Result<(), GlError> {
+    pub(crate) fn pop_matrix(&mut self) -> Result<(), GlError> {
         match self.groups.matrix {
             MatrixMode::Modelview => self.matrices.modelview.pop(),
             MatrixMode::Projection => self.matrices.projection.pop(),
@@ -279,7 +279,7 @@ impl Context {
     /// - 後: 今の状態と `mask` を積む。今の状態は同じ @test(attributes_come_back_in_order)
     /// - 変える: self
     /// - 失敗: 何も変えない @test(attributes_come_back_in_order)
-    pub fn push_attributes(&mut self, mask: Mask) -> Result<(), GlError> {
+    pub(crate) fn push_attributes(&mut self, mask: Mask) -> Result<(), GlError> {
         if self.saved.len() >= ATTRIB_DEPTH {
             return Err(GlError::StackOverflow);
         }
@@ -294,7 +294,7 @@ impl Context {
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
     /// - 変える: self, shared
     /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
-    pub fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
+    pub(crate) fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
         let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
         self.groups.restore(&groups, mask);
         if mask.has(Group::Texture) {
@@ -412,5 +412,50 @@ mod tests {
         assert_eq!((context.attribute_depth(), context.groups.point_size, context.groups.line.width), (15, 15.0, 9.0));
         context.pop_attributes(&mut Shared::default()).unwrap();
         assert_eq!(context.groups.point_size, 14.0);
+    }
+}
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Context;
+    use crate::command::Command;
+    use crate::error::GlError;
+    use crate::format::Number;
+    use crate::shared::Shared;
+
+    fn context() -> Context {
+        Context::new(Number::new(1).unwrap().format(), 8, 8)
+    }
+
+    fn errors() -> impl Strategy<Value = GlError> {
+        prop_oneof![Just(GlError::InvalidEnum), Just(GlError::InvalidValue), Just(GlError::InvalidOperation), Just(GlError::StackOverflow)]
+    }
+
+    proptest! {
+        #[test]
+        fn replayed_errors_replace_only_invalid_operations(before in proptest::option::of(errors()), error in errors()) {
+            let mut context = context();
+            if let Some(before) = before {
+                context.record(before);
+            }
+            context.replay(error);
+            let expected = match before {
+                None | Some(GlError::InvalidOperation) => error,
+                Some(kept) => kept,
+            };
+            prop_assert_eq!(context.error, Some(expected));
+        }
+
+        /// 赤をずらすときだけ、画像の持たない成分の値を覚える。
+        #[test]
+        fn settled_transfers_remember_the_missing_parts(bias in prop_oneof![Just(0.0f32), 0.01f32..1.0]) {
+            let mut context = context();
+            context.apply(&mut Shared::default(), &Command::PixelTransfer(0xd15, bias)).unwrap();
+            context.settle_transfer();
+            prop_assert_eq!(context.absent, (bias != 0.0).then_some([bias, 0.0, 0.0, 1.0]));
+        }
     }
 }

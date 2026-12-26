@@ -13,6 +13,7 @@ flux-rs.workspace = true
 sake-cpu.workspace = true
 
 [dev-dependencies]
+libm.workspace = true
 proptest.workspace = true
 
 [lints]

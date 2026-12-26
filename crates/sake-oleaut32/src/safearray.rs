@@ -26,14 +26,8 @@ use crate::Oleaut32;
 
 use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
 
+use sake_oleaut32_core::descriptor::{Data, HEAD, bounds_len, indices_len};
 use sake_oleaut32_core::layout::{self, Bound, Owned};
-
-/// 記述の前の、型か IID の置き場所の大きさ。
-const HIDDEN: u32 = 16;
-/// 範囲の前までの記述の大きさ。
-const HEAD: u32 = 16;
-/// 範囲一つの大きさ。
-const BOUND: u32 = 8;
 
 /// 番地 `at` の範囲 `count` 個 (置いてある順)。
 ///
@@ -46,7 +40,7 @@ const BOUND: u32 = 8;
 /// 篩型で絞らない: 番地と個数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<Bound>, Stop>)]
 fn bounds_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<Bound>, Stop> {
-    let bytes = bytes_at(ctx, at, u32::from(count).saturating_mul(BOUND))?;
+    let bytes = bytes_at(ctx, at, bounds_len(count))?;
     Ok(bytes.as_chunks::<8>().0.iter().map(|bytes| Bound::from_bytes(*bytes)).collect())
 }
 
@@ -61,7 +55,7 @@ fn bounds_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<
 /// 篩型で絞らない: 番地と個数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<i32>, Stop>)]
 fn indices_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<i32>, Stop> {
-    let bytes = bytes_at(ctx, at, u32::from(count).saturating_mul(4))?;
+    let bytes = bytes_at(ctx, at, indices_len(count))?;
     Ok(bytes.as_chunks::<4>().0.iter().map(|bytes| i32::from_le_bytes(*bytes)).collect())
 }
 
@@ -110,6 +104,11 @@ impl Array {
     /// 旗 `flag` のどれかが立っているか。
     const fn has(self, flag: u16) -> bool {
         self.features & flag != 0
+    }
+
+    /// データの番地と要素の大きさ。
+    const fn stored(self) -> Data {
+        Data { at: self.data, element: self.element }
     }
 
     /// 範囲の置き場所。

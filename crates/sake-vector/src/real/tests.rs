@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_cpu::f80::F80;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::{Double, FAR_TURNS, Real};
+use super::{Double, FAR_TURNS, Real, bell, displayed, heading, light, shown};
 
 /// 数のビット列。0・無限大・NaN・非正規化数・境の数がよく出る。
 fn bits() -> impl Strategy<Value = u32> {
@@ -64,5 +64,50 @@ proptest! {
         let got = Real::from_bits(a).times_plus(Real::from_bits(b), Real::from_bits(c)).bits();
         let want = f32::from_bits(a).mul_add(f32::from_bits(b), f32::from_bits(c));
         prop_assert!(got == want.to_bits() || f32::from_bits(got).is_nan() && want.is_nan());
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_small_number_rounds_to_the_nearest_integer(halves in -1000..1000_i32) {
+        let value = Real::from_int(halves) * Real::HALF;
+        prop_assert_eq!(value.to_int().cast_signed(), halves.strict_add(1).div_euclid(2));
+    }
+
+    #[test]
+    fn a_remainder_of_whole_numbers_is_the_truncated_remainder(left in -5000..5000_i32, right in 1..300_i32) {
+        let found = Real::from_int(left).remainder(Real::from_int(right));
+        let expected = left.strict_rem(right);
+        // 余りが 0 の時の符号は割られる数のもの。
+        let agrees = if expected == 0 { found.is_zero() } else { found == Real::from_int(expected) };
+        prop_assert!(agrees);
+    }
+
+    #[test]
+    fn a_sine_and_a_cosine_are_on_the_circle(degrees in -720..720_i32) {
+        let angle = Real::from_int(degrees);
+        let near = |(sine, cosine): (Real, Real)| (sine * sine + cosine * cosine - Real::ONE).abs().below(Real::of(1e-5));
+        prop_assert!(near(angle.sin_cos_degrees()));
+        prop_assert!(near((angle * super::RADIANS).trig(sake_cpu::f80::Function::SinCos)));
+        let (sine, cosine) = Double::sin_cos_degrees(angle);
+        prop_assert!(near((sine.real(), cosine.real())));
+    }
+
+    #[test]
+    fn a_heading_lies_between_the_half_turns(across in -100..100_i32, down in -100..100_i32) {
+        let found = heading(Real::from_int(across), Real::from_int(down));
+        prop_assert!(found.abs().at_most(Real::of(180.0)));
+    }
+
+    #[test]
+    fn brighter_light_is_never_shown_darker(value in any::<u8>(), step in 0..1023_u16, long in 0..3354_u16) {
+        prop_assert!(light(value).at_most(light(value.saturating_add(1))));
+        prop_assert!(shown(step) <= shown(step.strict_add(1)));
+        prop_assert!(displayed(long) <= displayed(long.strict_add(1)));
+    }
+
+    #[test]
+    fn the_two_halves_of_a_bell_add_to_one(step in any::<u8>()) {
+        prop_assert!(((bell(step) + bell(255_u8.strict_sub(step))) - Real::ONE).abs().below(Real::of(1e-4)));
     }
 }

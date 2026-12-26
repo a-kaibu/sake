@@ -12,6 +12,8 @@ use super::resload::Stored;
 
 /// RT_MENU
 const MENU: u16 = 4;
+/// RT_DIALOG。
+const DIALOG: u16 = 5;
 /// RT_STRING
 const STRING: u16 = 6;
 
@@ -95,6 +97,7 @@ pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<
         let body = match resource.kind {
             Id::Number(STRING) => strings(&resource.bytes, code_page)?,
             Id::Number(MENU) => sake_win16::menu::widened(&resource.bytes, &Ansi(code_page))?,
+            Id::Number(DIALOG) => sake_win16::dialog::widened(&resource.bytes, &Ansi(code_page))?,
             Id::Number(_) | Id::Name(_) => resource.bytes.clone(),
         };
         let rva = u32::try_from(bytes.len()).ok()?;

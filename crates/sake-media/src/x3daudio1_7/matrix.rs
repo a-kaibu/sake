@@ -9,6 +9,7 @@ use sake_float::x87::HugeAngle;
 use sake_media_core::x3daudio::build::{Build, HALF, dot};
 use super::calculate::ZERO_CENTER;
 use sake_media_core::x3daudio::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
+use sake_media_core::x3daudio::math::turned;
 use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
 use super::work::{Step, Work};
 
@@ -26,38 +27,6 @@ struct Column<'a> {
     channel: u32,
     /// 正面の中央の話者を使わない。
     centerless: bool,
-}
-
-/// 音源の位置から見た、軸 `top` の周りに角の余弦 `cos` と正弦 `sin` だけ回した腕 `arm` の先の位置。
-///
-/// # 契約
-/// - 後: `position` に回した腕を足した位置。積と和の順は DLL の作りごとに実機のもの @test(sake::guests x3dscene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-fn turned(build: Build, [ux, uy, uz]: Vector, (cos, sin): (Single, Single), [rx, ry, rz]: Vector, [px, py, pz]: Vector) -> Vector {
-    let rest = cos.like(sake_float::ONE) - cos;
-    let (across_x, across_y, across_z) = (ux * sin, uy * sin, uz * sin);
-    match build {
-        Build::X87 => {
-            let (xy, xz, yz) = (uy * ux * rest, ux * uz * rest, uy * uz * rest);
-            let (xx, yy, zz) = (ux * ux * rest + cos, uy * uy * rest + cos, uz * uz * rest + cos);
-            [
-                xx * rx + (xy - across_z) * ry + (across_y + xz) * rz + px,
-                yy * ry + (yz - across_x) * rz + (across_z + xy) * rx + py,
-                zz * rz + (across_x + yz) * ry + (xz - across_y) * rx + pz,
-            ]
-        }
-        Build::Sse2 => {
-            let (part_x, part_y, part_z) = (ux * rest, uy * rest, uz * rest);
-            let (xy, xz, yz) = (uy * part_x, part_x * uz, part_y * uz);
-            let (xx, yy, zz) = (ux * part_x + cos, part_y * uy + cos, part_z * uz + cos);
-            [
-                xx * rx + (xy - across_z) * ry + (across_y + xz) * rz + px,
-                yy * ry + (across_z + xy) * rx + (yz - across_x) * rz + py,
-                (across_x + yz) * ry + (xz - across_y) * rx + zz * rz + pz,
-            ]
-        }
-    }
 }
 
 /// 聴き手から見た音の位置。

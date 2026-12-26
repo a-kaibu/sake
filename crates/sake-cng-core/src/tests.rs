@@ -2,8 +2,9 @@
 
 use p256::ecdsa::signature::hazmat::PrehashSigner;
 use proptest::prelude::*;
+use sake_ordered::BTreeMap;
 
-use crate::{Algorithm, BlobType, Curve, Hash, Held, INVALID_SIGNATURE, Key, Keys, Named, Padding, Request, SUCCESS, Unfinished, algorithm_named};
+use crate::{Algorithm, BlobType, Curve, Hash, Held, INVALID_HANDLE, INVALID_PARAMETER, INVALID_SIGNATURE, Key, Keys, Named, Padding, Request, SUCCESS, Unfinished, algorithm_named, blob_type};
 
 const P256: Algorithm = Algorithm::Ecdsa { curve: Curve::P256 };
 
@@ -61,8 +62,8 @@ fn signs_and_verifies(algorithm: Algorithm, bits: u32, padding: Padding, flags: 
     let key = started.finish(seed).expect("作れる");
     let secret = key.export(BlobType::Private, Some(8192)).expect("秘密の並び").bytes.expect("書き出せる");
     prop_assert_eq!(Key::import(algorithm, BlobType::Private, &secret), Some(Ok(key.clone())));
-    let signature = key.sign(padding, flags, hash, Some(8192), seed).expect("署名").bytes.expect("署名のバイト列");
-    prop_assert_eq!(key.public().verify(padding, flags, hash, &signature), Some(SUCCESS));
+    let signature = key.sign(padding, key.public().pad_flags(flags), hash, Some(8192), seed).expect("署名").bytes.expect("署名のバイト列");
+    prop_assert_eq!(key.public().verify(padding, key.public().pad_flags(flags), hash, &signature), Some(SUCCESS));
     Ok(())
 }
 
@@ -74,6 +75,7 @@ proptest! {
         signs_and_verifies(P256, 256, Padding::None, 0, seed, &hash)?;
         signs_and_verifies(Algorithm::Rsa, 768, Padding::Pkcs1(Some(Hash::Sha256)), 2, seed, &hash)?;
         signs_and_verifies(Algorithm::Rsa, 768, Padding::Pss { hash: Hash::Sha256, salt: 20 }, 8, seed, &hash)?;
+        signs_and_verifies(Algorithm::Rsa, 768, Padding::Pss { hash: Hash::Sha256, salt: 0 }, 0, seed, &hash)?;
     }
 }
 
@@ -85,13 +87,13 @@ proptest! {
     fn a_changed_signature_does_not_verify(secret in any::<[u8; 32]>(), hash in any::<[u8; 32]>(), at in any::<prop::sample::Index>(), bit in 0..8_u32) {
         let Some((blob, signature)) = signed(secret, &hash) else { return Ok(()) };
         let key = Key::import(P256, BlobType::EccPublic, &blob).expect("公開鍵").expect("曲線の上");
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &hash, &signature), Some(SUCCESS));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &hash, &signature), Some(SUCCESS));
         let mut changed = signature.clone();
         changed[at.index(signature.len())] ^= 1 << bit;
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &hash, &changed), Some(INVALID_SIGNATURE));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &hash, &changed), Some(INVALID_SIGNATURE));
         let mut other = hash;
         other[at.index(other.len())] ^= 1 << bit;
-        prop_assert_eq!(key.public().verify(Padding::None, 0, &other, &signature), Some(INVALID_SIGNATURE));
+        prop_assert_eq!(key.public().verify(Padding::None, key.public().pad_flags(0), &other, &signature), Some(INVALID_SIGNATURE));
         let exported = key.export(BlobType::Public, Some(8192)).expect("公開の種類").bytes.expect("書き出せる");
         prop_assert_eq!(Key::import(P256, BlobType::Public, &exported), Some(Ok(key.clone())));
     }
@@ -104,5 +106,124 @@ proptest! {
             let again = Key::import(algorithm, BlobType::Public, &exported).expect("公開の並び").expect("読める");
             prop_assert_eq!(again.public(), key.public());
         }
+    }
+}
+
+proptest! {
+    /// 仕上げていない RSA の鍵は長さを差し替えられ、楕円曲線の鍵の長さは曲線のビット数。
+    #[test]
+    fn accepted_lengths_replace_the_bits_of_a_pending_key(steps in 8u32..256) {
+        let bits = steps.saturating_mul(64);
+        let rsa = Unfinished::begin(Algorithm::Rsa, Request { bits: 1024, flags: 0 }).unwrap().unwrap();
+        prop_assert_eq!(rsa.with_bits(bits).length(), bits);
+        let curve = Unfinished::begin(Algorithm::Ecdsa { curve: Curve::P384 }, Request { bits: 0, flags: 0 }).unwrap().unwrap();
+        prop_assert_eq!(curve.length(), 384);
+    }
+}
+
+/// 名前の単位の列。
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+/// 表の置き換えの一手。
+#[derive(Debug, Clone)]
+enum Step {
+    Add(Held),
+    Put(usize, Held),
+    Destroy(usize),
+}
+
+/// 使える鍵 (秘密の部分の有無) か、仕上げていない鍵。
+fn held() -> impl Strategy<Value = Held> {
+    let Some((blob, _)) = signed([7; 32], &[1; 32]) else { panic!("鍵を作れる") };
+    let Some(Ok(key)) = Key::import(P256, BlobType::EccPublic, &blob) else { panic!("曲線の上") };
+    let public = key.public().clone();
+    let pending = (8u32..64).prop_map(|steps| Held::Unfinished(Unfinished::begin(Algorithm::Rsa, Request { bits: steps.saturating_mul(64), flags: 0 }).unwrap().unwrap()));
+    let ready = proptest::option::of(proptest::collection::vec(any::<u8>(), 1..8)).prop_map(move |secret| Held::Ready(Key { public: public.clone(), secret }));
+    prop_oneof![pending, ready]
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![held().prop_map(Step::Add), (0usize..6, held()).prop_map(|(at, held)| Step::Put(at, held)), (0usize..6).prop_map(Step::Destroy)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 鍵の表は、番号ごとに一つの鍵を持つ模型と同じ。渡したハンドルは使い回さない。
+    #[test]
+    fn the_key_table_matches_a_model(steps in proptest::collection::vec(step(), 0..16)) {
+        let mut keys = Keys::default();
+        let mut given: Vec<u32> = Vec::new();
+        let mut model: BTreeMap<u32, Held> = BTreeMap::new();
+        for step in steps {
+            match step {
+                Step::Add(held) => {
+                    let handle = keys.add(held.clone()).expect("渡せる");
+                    prop_assert!(!given.contains(&handle));
+                    given.push(handle);
+                    model.insert(handle, held);
+                }
+                Step::Put(at, held) => {
+                    if let Some(&handle) = given.get(at) {
+                        keys.put(handle, held.clone());
+                        model.insert(handle, held);
+                    }
+                }
+                Step::Destroy(at) => {
+                    if let Some(&handle) = given.get(at) {
+                        prop_assert_eq!(keys.destroy(handle), model.remove(&handle).is_some());
+                    }
+                }
+            }
+            for handle in &given {
+                prop_assert_eq!(keys.key(*handle), model.get(handle).cloned());
+            }
+        }
+    }
+
+    /// アルゴリズムの名前は字が同じなら分かり、ASCII の大文字と小文字だけの違いは別に答える。
+    #[test]
+    fn a_name_is_known_or_differs_only_in_case(pick in 0usize..4, lowered in proptest::collection::vec(any::<bool>(), 10), extra in 0u16..3) {
+        let (text, algorithm) = [("RSA", Algorithm::Rsa), ("ECDSA_P256", P256), ("ECDSA_P384", Algorithm::Ecdsa { curve: Curve::P384 }), ("ECDSA_P521", Algorithm::Ecdsa { curve: Curve::P521 })][pick];
+        let mut name: Vec<u16> = text.bytes().zip(lowered).map(|(byte, lower)| u16::from(if lower { byte.to_ascii_lowercase() } else { byte })).collect();
+        let exact = name == wide(text);
+        prop_assert_eq!(algorithm_named(&name), Some(if exact { Named::Known(algorithm) } else { Named::OtherCase }));
+        name.push(extra.saturating_add(0x78));
+        prop_assert_eq!(algorithm_named(&name), None);
+    }
+
+    /// 鍵の BLOB とハッシュの名前は、表の字と同じときだけ分かる。
+    #[test]
+    fn blob_and_hash_names_are_exact(pick in 0usize..7, hash in 0usize..5, extra in 0u16..3) {
+        let (text, kind) = [
+            ("RSAPUBLICBLOB", BlobType::RsaPublic),
+            ("ECCPUBLICBLOB", BlobType::EccPublic),
+            ("PUBLICBLOB", BlobType::Public),
+            ("RSAPRIVATEBLOB", BlobType::RsaPrivate),
+            ("RSAFULLPRIVATEBLOB", BlobType::RsaFull),
+            ("ECCPRIVATEBLOB", BlobType::EccPrivate),
+            ("PRIVATEBLOB", BlobType::Private),
+        ][pick];
+        prop_assert_eq!(blob_type(&wide(text)), kind);
+        prop_assert_eq!(blob_type(&wide(&text.to_ascii_lowercase())), BlobType::Other);
+        let (text, digest) = [("MD5", Hash::Md5), ("SHA1", Hash::Sha1), ("SHA256", Hash::Sha256), ("SHA384", Hash::Sha384), ("SHA512", Hash::Sha512)][hash];
+        let mut name = wide(text);
+        prop_assert_eq!(Hash::named(&name), Some(digest));
+        name.push(extra.saturating_add(0x78));
+        prop_assert_eq!(Hash::named(&name), None);
+        prop_assert_eq!(Hash::named(&wide(&text.to_ascii_lowercase())), None);
+    }
+
+    /// 仕上げていない鍵の断り方はアルゴリズムで決まり、長さによらない。
+    #[test]
+    fn a_pending_key_refuses_by_its_algorithm(steps in 8u32..256) {
+        let rsa = Unfinished::begin(Algorithm::Rsa, Request { bits: steps.saturating_mul(64), flags: 0 }).unwrap().unwrap();
+        prop_assert_eq!(rsa.sign_refusal(), INVALID_HANDLE);
+        prop_assert_eq!(rsa.use_refusal(), Some(INVALID_HANDLE));
+        let curve = Unfinished::begin(P256, Request { bits: 0, flags: 0 }).unwrap().unwrap().with_bits(steps);
+        prop_assert_eq!(curve.sign_refusal(), INVALID_PARAMETER);
+        prop_assert_eq!(curve.use_refusal(), None);
     }
 }

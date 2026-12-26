@@ -234,6 +234,37 @@ pub enum LinuxCpu {
 ///
 /// clang か ld.lld が失敗した。
 pub fn linux_exe(cpu: LinuxCpu, dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
+    let mark = match mark {
+        StackMark::Data => "noexecstack",
+        StackMark::Absent => "nognustack",
+    };
+    linux_link(cpu, dir, name, "-fno-pic", &["-static", "-z", mark], exe)
+}
+
+/// 番地の決まっていない Linux の実行ファイルの、動的リンカ。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Interpreter<'a> {
+    /// PT_INTERP を置かない。
+    Absent,
+    /// PT_INTERP に名前を置く。
+    Named(&'a str),
+}
+
+/// `dir/<名前>.c` を、番地の決まっていない (ET_DYN) Linux の実行ファイル `exe` にする。C のランタイムを使わない。
+///
+/// # Errors
+///
+/// clang か ld.lld が失敗した。
+pub fn linux_relative(cpu: LinuxCpu, dir: &Path, name: &str, interpreter: Interpreter<'_>, exe: &Path) -> Result<(), String> {
+    let interpreter = match interpreter {
+        Interpreter::Absent => "--no-dynamic-linker".to_owned(),
+        Interpreter::Named(path) => format!("--dynamic-linker={path}"),
+    };
+    linux_link(cpu, dir, name, "-fpie", &["-pie", &interpreter, "-z", "noexecstack"], exe)
+}
+
+/// `dir/<名前>.c` を、番地の扱い `code` で翻訳し、`link` で結合して `exe` にする。
+fn linux_link(cpu: LinuxCpu, dir: &Path, name: &str, code: &str, link: &[&str], exe: &Path) -> Result<(), String> {
     let obj = exe.with_extension("o");
     let (target, emulation): (&[&str], _) = match cpu {
         LinuxCpu::I386 => (&["--target=i386-linux-gnu", "-march=i686", "-mno-sse"], "elf_i386"),
@@ -241,15 +272,11 @@ pub fn linux_exe(cpu: LinuxCpu, dir: &Path, name: &str, mark: StackMark, exe: &P
     };
     run(Command::new(tool("clang"))
         .args(target)
-        .args(["-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
+        .args(["-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", code, "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
         .arg(dir.join(format!("{name}.c")))
         .arg("-o")
         .arg(&obj))?;
-    let mark = match mark {
-        StackMark::Data => "noexecstack",
-        StackMark::Absent => "nognustack",
-    };
-    run(Command::new(tool("ld.lld")).args(["-m", emulation, "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
+    run(Command::new(tool("ld.lld")).args(["-m", emulation, "--build-id=none"]).args(link).arg("-o").arg(exe).arg(&obj))
 }
 
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、

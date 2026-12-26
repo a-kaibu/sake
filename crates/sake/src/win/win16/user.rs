@@ -54,6 +54,8 @@ pub(super) static USER: &[Api16] = &[
     thunk("DESTROYWINDOW", &[Handle], "DestroyWindow", Outcome::Frees(0)),
     thunk("MOVEWINDOW", &[Handle, Int, Int, Int, Int, Int], "MoveWindow", Outcome::Plain),
     own!("REGISTERCLASS", &[Long], register_class),
+    own!("DIALOGBOX", &[Word, Long, Word, Long], dialog_box),
+    own!("CREATEDIALOG", &[Word, Long, Word, Long], create_dialog),
     thunk("GETDC", &[Handle], "GetDC", Outcome::Handle),
     thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Releases(Dc::Argument(1))),
     thunk("GETWINDOWDC", &[Handle], "GetWindowDC", Outcome::Handle),
@@ -295,6 +297,49 @@ fn record<const N: usize>(win: &Windows, env: &mut Env<'_>, far: u32) -> Result<
     let mut bytes = [0; N];
     abi::read_into(win.core.process, env, at, &mut bytes).or_fault()?.map_err(|_| outside())?;
     Ok(bytes)
+}
+
+/// ダイアログの手続きを登録して、`name` を呼ぶ。
+///
+/// # 契約
+/// - 拒む: [`dialog_box`] の拒むもの
+/// - 後: `name` を呼ぶ返事 @test(sake::win16gui a_dialog_box_runs_its_procedure)
+/// - 変える: win
+/// - 失敗: 変えうる win — 入口を作った後で止まる
+fn dialog_box_of(win: &mut Windows, name: &'static str, call: &Call16) -> Result<Reply16, End> {
+    let [instance, template, owner, far] = call.args[..] else { return Err(state("引数の数")) };
+    let procedure = win.gate_address(GateTarget::Procedure(Procedure { kind: ProcedureKind::Dialog, far })).ok_or(state("手続きの入口"))?;
+    let instance = if instance == 0 { 0 } else { win.core.image_base };
+    let values = [instance, win.resource_name(template)?, win.wide_handle(owner), procedure, 0];
+    Ok(Reply16::Flat(Flat { dll: User32, name, args: values.map(Arg::Value).to_vec(), back: AfterFlat::Plain, keep: Vec::new() }))
+}
+
+/// ダイアログの雛形の資源から、終わるまで戻らないダイアログを出す (DialogBoxParamA の引数 0)。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、資源の名前が読めないか、入口が尽きたら `End`
+/// - 後: 手続きの入口を渡して DialogBoxParamA を呼ぶ @test(sake::win16gui a_dialog_box_runs_its_procedure)
+/// - 変える: win
+/// - 失敗: 変えうる win — 入口を作った後で止まる
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn dialog_box(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    dialog_box_of(win, "DialogBoxParamA", call)
+}
+
+/// ダイアログの雛形の資源から、ウィンドウを返すダイアログを作る (CreateDialogParamA の引数 0)。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、資源の名前が読めないか、入口が尽きたら `End`
+/// - 後: 手続きの入口を渡して CreateDialogParamA を呼ぶ @test(sake::win16gui a_dialog_box_runs_its_procedure)
+/// - 変える: win
+/// - 失敗: 変えうる win — 入口を作った後で止まる
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn create_dialog(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    dialog_box_of(win, "CreateDialogParamA", call)
 }
 
 /// 手続きを 32 ビットの側から呼べる入口にして RegisterClassA を呼ぶ。

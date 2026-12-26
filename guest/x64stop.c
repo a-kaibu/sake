@@ -5,18 +5,16 @@
 #include "out.h"
 
 IMPORT int WINAPI lstrlenA(LPCSTR text);
-IMPORT void WINAPI GetNativeSystemInfo(LPVOID info);
+IMPORT unsigned int WINAPI SetHandleCount(unsigned int count);
 
 void entry(void) {
     const char *command = GetCommandLineA();
     volatile DWORD none = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     switch (command[length(command) - 1]) {
-    case 'u': {
-        char info[64];
-        GetNativeSystemInfo(info);
+    case 'u':
+        SetHandleCount(1);
         break;
-    }
     case 'l':
         VirtualAlloc(NULL, 0x140000000ull, MEM_RESERVE, PAGE_READWRITE);
         break;

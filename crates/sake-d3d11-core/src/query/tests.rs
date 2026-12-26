@@ -73,3 +73,15 @@ fn a_hinted_predicate_has_no_data() {
     query.advance(Progress::Ended(0));
     assert_eq!([query.data(0, 4, 1, false), query.data(0, 0, 1, true)], [Data::Bad, Data::Bad]);
 }
+
+proptest! {
+    #[test]
+    fn direct3d_10_queries_are_a_part_of_the_later_ones(kind in 0u32..20, misc in 0u32..4, counter in any::<u32>()) {
+        prop_assert_eq!(size10(kind).is_some(), kind <= 7);
+        prop_assert_eq!(creatable10(kind, misc), kind <= 7 && (misc == 0 || (misc == 1 && kind == 5)));
+        prop_assert_eq!(predicable10(kind, misc), creatable10(kind, misc) && (kind == 5 || kind == 7));
+        prop_assert_eq!(known_counter10(counter), counter < 18);
+        let query = Query::new(kind, misc);
+        prop_assert_eq!(query.predicate(), kind % 2 == 1 && (5..=15).contains(&kind));
+    }
+}

@@ -13,7 +13,7 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use super::super::api::{WM_CREATE, send};
-use super::super::dialog::template::ItemClass;
+use sake_user32_core::template::ItemClass;
 use super::super::dialog::{Shape, child_edge, inset, insert};
 use super::super::family::{self, Family};
 use super::super::child::{WM_PARENTNOTIFY, notify};

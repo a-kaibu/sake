@@ -1,0 +1,8 @@
+LIBRARY ncrypt.dll
+EXPORTS
+NCryptEnumAlgorithms@20
+NCryptFreeBuffer@4
+NCryptFreeObject@4
+NCryptIsAlgSupported@12
+NCryptIsKeyHandle@4
+NCryptOpenStorageProvider@12

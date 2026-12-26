@@ -174,3 +174,20 @@ fn shaders_layouts_and_queries_answer_direct3d_10() {
     assert_eq!(Shape::Query { predicate: true, legacy: false }.answer(Iid::Query10), None);
     assert_eq!(Shape::Shader(Stage::Compute).answer(Iid::DeviceChild10), None);
 }
+
+proptest::proptest! {
+    #[test]
+    fn each_state_class_has_its_own_old_face(left in 0usize..4, right in 0usize..4) {
+        let classes = [Class::Blend, Class::Depth, Class::Raster, Class::Sampler];
+        let same = Face::legacy_state(classes[left]) == Face::legacy_state(classes[right]);
+        proptest::prop_assert_eq!(same, left == right);
+    }
+
+    #[test]
+    fn only_the_old_child_interface_is_unported(at in 0usize..64) {
+        for shape in shapes() {
+            let iid = [Iid::DeviceChild10, Iid::DeviceChild, Iid::Unknown][at % 3];
+            proptest::prop_assert!(!shape.unported(iid) || iid == Iid::DeviceChild10);
+        }
+    }
+}

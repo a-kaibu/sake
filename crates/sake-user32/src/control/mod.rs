@@ -29,7 +29,8 @@ use sake::win::ctx::Ctx;
 use crate::User;
 
 use sake::win::{Reply, state};
-use super::dialog::template::ItemClass;
+use sake_user32_core::selection::Selection;
+use sake_user32_core::template::ItemClass;
 use sake::win::callback::{Arg, Then};
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{Encoding, Hwnd, Role};
@@ -176,7 +177,7 @@ pub enum Kind {
         in_combo: bool,
         /// 選んだ文字の範囲。
         #[save(3)]
-        selection: edit::Selection,
+        selection: Selection,
     },
     /// CBS_DROPDOWN の ComboBox。
     #[save(9)]
@@ -408,7 +409,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: edit::Selection::default() } })
+            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: Selection::default() } })
         }
         ItemClass::ComboBox => {
             if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT) != 0 || body & 0x3 != CBS_DROPDOWN {
@@ -699,7 +700,6 @@ pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod typed;
-mod typing;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;

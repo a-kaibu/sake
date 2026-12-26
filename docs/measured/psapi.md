@@ -59,3 +59,9 @@ SetWindowTextA、RegOpenKeyExA、CoTaskMemAlloc、timeGetTime、timeBeginPeriod�
   WNetGetUniversalNameA は何も読み込まない (guest/spimods.golden)。
 - CI の Windows Server 2025 は、DragAcceptFiles の後に wintypes も読み込んでいる (guest/windows-2025/deedmods.diff)。
 - psapi を取り込むゲストの数 (count) は、NAMES の他に exe・ntdll・kernel32・kernelbase・psapi の五つを含む。
+
+## GetProcessMemoryInfo (guest/procmem.golden)
+
+- 長さが 40 (x64 は 72) より短いと、ハンドルを見る前に FALSE で ERROR_INSUFFICIENT_BUFFER (122。NULL のハンドルでも同じ)。他は収まる一番新しい版 (40・44・56) を書き、cb はその長さ。
+- プロセスのハンドルは QUERY_INFORMATION か QUERY_LIMITED_INFORMATION が要る (無ければ ERROR_ACCESS_DENIED)。NULL とスレッドの疑似ハンドルは ERROR_INVALID_HANDLE。
+- sake は確定したページを全て作業セットに入れる (Windows は触るまで入れない)。プールの量は 0。

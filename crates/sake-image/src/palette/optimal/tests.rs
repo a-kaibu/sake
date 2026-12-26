@@ -55,3 +55,15 @@ fn optimal_palettes_cut_the_heaviest_side() {
         assert_eq!(mark(&census.palette(count, transparent).unwrap()), (count, hash), "{count} {transparent}");
     }
 }
+
+proptest::proptest! {
+    /// 選んだパレットは頼んだ数を超えず、透明を頼めば終わりが透明な黒。
+    #[test]
+    fn optimal_palettes_hold_no_more_than_asked(pixels in proptest::collection::vec(proptest::num::u8::ANY, 0..2048), count in 2_usize..300, transparent: bool) {
+        let mut census = Census::default();
+        census.count_row(&pixels);
+        let Some(palette) = census.palette(count, transparent) else { return Ok(()) };
+        proptest::prop_assert!(palette.colors().len() <= count);
+        proptest::prop_assert_eq!(palette.colors().last() == Some(&0), transparent);
+    }
+}

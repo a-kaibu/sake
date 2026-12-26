@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
+use sake_d3d11_core::address::{self, Slots, Table};
 use sake::win::args::{ComObject, DataLength, Index};
 use super::Kind as Child;
 use sake_d3d11_core::dxbc::Stage;
@@ -130,7 +131,7 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<u32>, End>)]
 pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32, count: u32) -> Result<Vec<u32>, End> {
-    let len = usize::try_from(count).ok().and_then(|count| count.checked_mul(4)).ok_or(unsupported(api, D3d11Case::BadPointer))?;
+    let len = address::words(count).ok_or(unsupported(api, D3d11Case::BadPointer))?;
     if len == 0 {
         return Ok(Vec::new());
     }
@@ -311,7 +312,7 @@ pub(super) fn om_get_both(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, de
     within(API, VIEWS, (start.0, many.0))?;
     let context = targets_and_depth(ctx, API, (this, count, targets, depth))?;
     if views.get() != 0 {
-        spread(ctx, API, context, (views.get(), many.0), |at| Slot::OutputView(start.0.saturating_add(at)))?;
+        spread(ctx, API, context, (views.get(), many.0), |at| Slot::OutputView(Slots { start: start.0, count: 0 }.nth(at)))?;
     }
     Ok(Reply::Return(0))
 }
@@ -352,7 +353,7 @@ pub(super) fn cs_get_unordered_access_views(ctx: &mut Ctx<'_, '_, Dxgi>, (this, 
     const API: &str = "ID3D11DeviceContext::CSGetUnorderedAccessViews";
     let context = ctx.dll().context(API, this.0)?;
     within(API, VIEWS, (start.0, count.0))?;
-    spread(ctx, API, context, (out.get(), count.0), |at| Slot::ComputeView(start.0.saturating_add(at)))?;
+    spread(ctx, API, context, (out.get(), count.0), |at| Slot::ComputeView(Slots { start: start.0, count: 0 }.nth(at)))?;
     Ok(Reply::Return(0))
 }
 
@@ -406,7 +407,7 @@ pub(super) fn om_get_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, t
 #[flux_rs::spec(fn<F>(&mut Ctx<Dxgi>, &str, Id, (u32, u32), F) -> Result<(), End>)]
 pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (out, count): (u32, u32), slot: F) -> Result<(), End> {
     for at in 0..count {
-        let place = at.checked_mul(4).and_then(|at| out.checked_add(at)).filter(|place| *place != 0).ok_or(unsupported(api, D3d11Case::BadPointer))?;
+        let place = Table { base: out, stride: 4 }.at(at).filter(|place| *place != 0).ok_or(unsupported(api, D3d11Case::BadPointer))?;
         hand(ctx, api, context, slot(at), place)?;
     }
     Ok(())
@@ -414,7 +415,7 @@ pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'sta
 
 /// 口の範囲を確かめる。
 pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
-    if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
+    if (Slots { start, count }).fits(limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
 }
 
 /// 段 `stage` のシェーダの資源を結び付ける。
@@ -455,7 +456,7 @@ fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (
 fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
     within(api, RESOURCES, (start.0, count.0))?;
-    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Resource(stage, start.0.saturating_add(at)))?;
+    spread(ctx, api, context, (out.get(), count.0), |at| Slot::Resource(stage, Slots { start: start.0, count: 0 }.nth(at)))?;
     Ok(Reply::Return(0))
 }
 

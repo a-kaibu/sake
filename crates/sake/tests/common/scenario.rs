@@ -15,6 +15,11 @@ mod reloading;
 pub trait Measured {
     /// 出力のバイトとコードページ。
     fn measured(&self) -> (&[u8], CodePage);
+
+    /// 出力 `got` が実機の出力 `want` と同じと見るか。
+    fn agrees(&self, got: &str, want: &str) -> bool {
+        got == want
+    }
 }
 
 impl Measured for &[u8] {
@@ -53,7 +58,8 @@ pub fn matches_windows_with_files<'p>(program: impl Into<Program<'p>>, golden: i
 
 /// [`matches_windows_with_files`] を確かめ、ゲストの命令の数を返す。書体の一覧は、測った Windows 実機のもの全て ([`FontList::Measured`])。
 pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior, files: &[(&str, &[u8])]) -> Result<u64, String> {
-    let (golden, code_page) = golden.measured();
+    let measured = golden;
+    let (golden, code_page) = measured.measured();
     let mut host = FakeHost::new(behavior);
     for (path, contents) in files {
         host.add_file(path, contents);
@@ -69,7 +75,7 @@ pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl 
         return Err(format!("終わり方 {:?}", outcome.end));
     }
     let (got, want) = (String::from_utf8_lossy(host.stdout()), String::from_utf8_lossy(golden));
-    if got != want {
+    if !measured.agrees(&got, &want) {
         return Err(format!("標準出力が違う:\n{got}"));
     }
     if host.stderr() != stderr {

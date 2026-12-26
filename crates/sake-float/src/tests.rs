@@ -4,10 +4,11 @@
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
 use proptest::prelude::*;
-use sake_cpu::f80::Exceptions;
+use sake_cpu::f80::{Exceptions, Function};
 use sake_cpu::ieee::Mode;
 
-use super::{Floats, Raised};
+use super::{Angle, Floats, Raised, Single};
+use crate::x87::HugeAngle;
 
 /// Windows の既定の制御語 (倍精度・最も近い値へ丸める)。
 const WINDOWS: u16 = 0x027F;
@@ -29,6 +30,24 @@ fn raised() -> impl Strategy<Value = Raised> {
 fn same(bits: u32, expected: f32) -> bool {
     if expected.is_nan() { f32::from_bits(bits).is_nan() } else { bits == expected.to_bits() }
 }
+
+/// 角。0 の近くと、命令の範囲 (2^63) の両側が出やすい。
+fn angle() -> impl Strategy<Value = f32> {
+    prop_oneof![-1000.0f32..1000.0, any::<f32>().prop_filter("有限でない", |angle| angle.is_finite()), 9.0e18f32..9.4e18]
+}
+
+/// 倍精度で計算した `expected` を単精度へ丸めたものと、隣までの違いか。
+fn near(bits: u32, expected: f64) -> bool {
+    [expected, expected * (1.0 + f64::from(f32::EPSILON)), expected * (1.0 - f64::from(f32::EPSILON))].iter().any(|each| same(bits, rounded(*each)))
+}
+
+/// 倍精度を単精度へ丸めた値。
+fn rounded(value: f64) -> f32 {
+    f32::from_bits(sake_cpu::f80::F80::from_f64_bits(value.to_bits()).value.to_f32_bits(sake_cpu::f80::Rounding::Nearest).0)
+}
+
+/// 命令が読める角の範囲。
+const RANGE: f32 = 9_223_372_036_854_775_808.0;
 
 proptest! {
     #![proptest_config(ProptestConfig { cases: 2048, ..ProptestConfig::default() })]
@@ -98,6 +117,78 @@ proptest! {
             let (order, raised) = answer.order(answer);
             prop_assert!(order.is_some() || f32::from_bits(answer.bits()).is_nan());
             prop_assert_eq!(raised.with(earlier), raised);
+        }
+    }
+
+    /// 三角関数は、範囲の中では数学の値に最も近い単精度の値かその隣で、範囲の外は拒む。旗は入力のものを失わない。
+    #[test]
+    fn trigonometry_is_close_to_the_true_value(angle in angle(), earlier in raised()) {
+        let value = floats().single(angle.to_bits()).after(earlier);
+        let truth = f64::from(angle);
+        for (function, expected) in [(Function::Sin, libm::sin(truth)), (Function::Cos, libm::cos(truth)), (Function::Tan, libm::tan(truth))] {
+            let double = value.double().trig(function);
+            let wide = value.wide().trig(function);
+            if angle.abs() >= RANGE {
+                prop_assert!(matches!(double, Err(HugeAngle)));
+                prop_assert!(matches!(wide, Err(HugeAngle)));
+                continue;
+            }
+            let (Ok(double), Ok(wide)) = (double, wide) else { return Err(TestCaseError::fail("範囲の中の角を拒んだ")) };
+            prop_assert!(near(double.single().bits(), expected), "{function:?} {angle}");
+            prop_assert_eq!(double.single().order(value).1.with(earlier), double.single().order(value).1);
+            // x87 の円周率は 66 ビットなので、大きな角では数学の値から離れる。
+            if angle.abs() < 1000.0 {
+                prop_assert!(near(wide.single().bits(), expected), "{function:?} {angle}");
+            }
+        }
+    }
+
+    /// sin と cos を一度に求める命令は、範囲の中では一つずつ求めた答えと同じ。範囲の外では元の値と空の登録の不定値が残り、何番目の角かの積み重ねの誤りが立つ。
+    #[test]
+    fn both_functions_at_once_match_each_alone(angle in angle(), second in any::<bool>()) {
+        let value = floats().single(angle.to_bits()).wide();
+        let (sin, cos) = value.sin_cos(if second { Angle::Second } else { Angle::First });
+        if angle.abs() >= RANGE {
+            prop_assert!(f32::from_bits(sin.single().bits()).is_nan());
+            prop_assert_eq!(cos.single().bits(), angle.to_bits());
+            prop_assert_eq!(Raised::of(&[sin.single()]).popped(), 1);
+            // 積み重ねの誤りは角ごとに一度だけ数える。もう一つの角も外なら二度になる。
+            prop_assert_eq!(Raised::of(&[sin.single(), cos.single()]).popped(), 1);
+            let other = value.sin_cos(if second { Angle::First } else { Angle::Second });
+            prop_assert_eq!(Raised::of(&[sin.single(), other.1.single()]).popped(), 2);
+        } else {
+            for (both, function) in [(sin, Function::Sin), (cos, Function::Cos)] {
+                prop_assert_eq!(both.single().bits(), value.trig(function).map_err(|_| TestCaseError::fail("範囲の中の角を拒んだ"))?.single().bits());
+            }
+        }
+    }
+
+    /// 二つの辺からの角は、数学の値に最も近い単精度の値かその隣。
+    #[test]
+    fn the_angle_of_two_sides_is_close_to_the_true_value(y in number(), x in number()) {
+        let (tall, wide) = (floats().single(y), floats().single(x));
+        let expected = libm::atan2(f64::from(f32::from_bits(y)), f64::from(f32::from_bits(x)));
+        prop_assert!(near(tall.double().angle_from(wide.double()).single().bits(), expected));
+        prop_assert!(near(tall.wide().angle_from(wide.wide()).single().bits(), expected));
+    }
+
+    /// まとめて載せた値は順もビットもそのままで旗が無く、旗はどの値のものも一つに合わさる。0 かどうかは符号によらず、NaN は 0 でない。
+    #[test]
+    fn values_travel_with_their_flags(words in any::<[u32; 4]>(), earlier in proptest::array::uniform4(raised()), zero in any::<bool>()) {
+        let values = floats().singles(words);
+        prop_assert_eq!(values.map(Single::bits), words);
+        prop_assert_eq!(Raised::of(&values), Raised::default());
+        let [a, b, c, d] = values;
+        let [first, second, third, fourth] = earlier;
+        let flagged = [a.after(first), b.after(second), c.after(third), d.after(fourth)];
+        prop_assert_eq!(Raised::of(&flagged), first.with(second).with(third).with(fourth));
+        let value = if zero { floats().single(words[0] & 0x8000_0000) } else { a };
+        prop_assert_eq!(value.is_zero().0, f32::from_bits(value.bits()) == 0.0);
+        prop_assert_eq!(value.after(first).is_zero().1, value.is_zero().1.with(first));
+        // 倍精度の符号も、符号のビットだけを変える。
+        prop_assert_eq!(f32::from_bits(a.double().flipped().single().bits()).is_nan(), f32::from_bits(a.bits()).is_nan());
+        if !f32::from_bits(a.bits()).is_nan() {
+            prop_assert_eq!(a.double().flipped().single().bits(), a.bits() ^ 0x8000_0000);
         }
     }
 }

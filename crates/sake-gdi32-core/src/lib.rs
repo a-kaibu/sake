@@ -9,5 +9,7 @@ extern crate flux_core;
 
 pub mod colorref;
 pub mod dash;
+pub mod extpen;
 pub mod halftone;
+pub mod metafile;
 pub mod placement;

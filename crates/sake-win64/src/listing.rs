@@ -45,6 +45,7 @@ pub fn row(line: &str) -> Option<Row<'_>> {
         "always" => Written::Always,
         "nonzero" => Written::NonZero,
         "zero" => Written::Zero,
+        "notminusone" => Written::NotMinusOne,
         _ => return None,
     };
     // 型の表 (win32metadata) は、kernel.appcore の関数を kernel32 に載せる。

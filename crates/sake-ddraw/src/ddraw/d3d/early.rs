@@ -13,7 +13,7 @@ use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::matrices::Matrices;
-use sake_ddraw_core::tracking::{Counts, STATS_BYTES};
+use sake_ddraw_core::tracking::{Counts, Executed, STATS_BYTES};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
@@ -86,7 +86,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true), matrices: Matrices::default() });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true), matrices: Matrices::default(), executed: Executed::default() });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 

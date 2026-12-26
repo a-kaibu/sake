@@ -11,6 +11,8 @@ use super::Windowscodecs;
 use super::objects::{Halt, read, write};
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::Grid;
+use sake_windowscodecs_core::words::{Halves, supplied};
 use sake::end::End;
 use sake::guest::{Va, len32};
 use sake::win::api::{Api, api};
@@ -131,8 +133,6 @@ const SET_RESOLUTION: usize = 5;
 const WRITE_SOURCE: usize = 11;
 /// IWICPalette::GetColorCount の番号。
 const GET_COLOR_COUNT: usize = 8;
-/// 通る最小の解像度。
-const FINEST: f64 = f64::EPSILON;
 
 /// メソッドの番号 `SLOT` を同じ引数で呼ぶ関数。
 ///
@@ -155,7 +155,7 @@ fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx
 /// IWICBitmapFrameEncode_SetResolution_Proxy。
 ///
 /// # 契約
-/// - 拒む: `this` の NULL と、[`fine`] でない解像度は E_INVALIDARG。`this` の表を読めなければ access violation
+/// - 拒む: `this` の NULL と、[`Halves::fine`] でない解像度は E_INVALIDARG。`this` の表を読めなければ access violation
 /// - 後: メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
@@ -165,7 +165,7 @@ fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx
 fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; 5]) -> Result<Reply, End> {
     let args = args.map(|Passed(word)| word);
     let [this, x, x_high, y, y_high] = args;
-    if this == 0 || !fine(x, x_high) || !fine(y, y_high) {
+    if this == 0 || !(Halves { low: x, high: x_high }).fine() || !(Halves { low: y, high: y_high }).fine() {
         return Ok(refused());
     }
     called(ctx, SET_RESOLUTION, args.into_iter().map(Arg::Value).collect(), Then::Result)
@@ -290,12 +290,12 @@ fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, the
 /// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, u32) -> Result<Result<u32, Reply>, End>)]
 fn method(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, this: u32) -> Result<Result<u32, Reply>, End> {
-    let offset = len32(slot).ok_or(state("メソッドの番号"))?.wrapping_mul(4);
+    let index = len32(slot).ok_or(state("メソッドの番号"))?;
     let [table] = match ctx.read_or_raise::<[u32; 1]>(Va::new(this))? {
         Ok(table) => table,
         Err(reply) => return Ok(Err(reply)),
     };
-    Ok(ctx.read_or_raise::<[u32; 1]>(Va::new(table.wrapping_add(offset)))?.map(|[target]| target))
+    Ok(ctx.read_or_raise::<[u32; 1]>(Va::new(Grid { at: table, stride: 4 }.row(index)))?.map(|[target]| target))
 }
 
 /// 引数を断る答え。
@@ -306,32 +306,6 @@ const fn refused() -> Reply {
     Reply::Return(code(Refusal::InvalidArgument))
 }
 
-/// `needed` の位の番目の引数が、どれも 0 でないか。
-///
-/// # 契約
-/// - 後: 位の立つ番目の引数が全て 0 でないときだけ真 @kani(wic_proxies_need_their_arguments) @test(sake::guests wicproxy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも
-fn supplied(args: &[u32], needed: u32) -> bool {
-    let mut left = needed;
-    for &arg in args {
-        if left & 1 == 1 && arg == 0 {
-            return false;
-        }
-        left = left.wrapping_shr(1);
-    }
-    true
-}
-
-/// 二つの語の解像度が、通る大きさか。
-///
-/// # 契約
-/// - 後: 通る最小の数以上なら真、非数は偽 @kani(wic_resolutions_are_positive) @test(sake::guests wicproxy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
-fn fine(low: u32, high: u32) -> bool {
-    f64::from_bits(u64::from(high).wrapping_shl(32) | u64::from(low)) >= FINEST
-}
 
 /// 絵を書く矩形 (左・上・幅・高さ) に、画素があるか。
 ///

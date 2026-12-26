@@ -51,6 +51,21 @@ fn flipped_pictures_turn_over_each_axis() {
 }
 
 proptest! {
+    /// 裏返した絵の画素は、裏返した番地の画素。二度裏返すと元に戻る。
+    #[test]
+    fn a_flip_moves_each_pixel_across(width in 1usize..12, height in 1usize..12, seed: u32, across: bool, down: bool) {
+        let (from, turned) = (picture(width, height, seed), Turned { across, down });
+        let made = from.flipped(turned);
+        prop_assert_eq!((made.width(), made.height()), (width, height));
+        for (at, pixel) in made.pixels().iter().enumerate() {
+            let (x, y) = (at.checked_rem(width).unwrap(), at.checked_div(width).unwrap());
+            let x = if across { width.saturating_sub(x).saturating_sub(1) } else { x };
+            let y = if down { height.saturating_sub(y).saturating_sub(1) } else { y };
+            prop_assert_eq!(pixel, &from.pixels()[y.saturating_mul(width).saturating_add(x)]);
+        }
+        prop_assert_eq!(made.flipped(turned), from);
+    }
+
     #[test]
     fn stretched_pictures_have_the_asked_size(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, seed in any::<u32>()) {
         let out = stretched(&picture(sw, sh, seed), Size { width: w, height: h }).unwrap();

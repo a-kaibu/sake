@@ -144,8 +144,11 @@ mod tests {
             assert_eq!(class.to_wide(&[0; 48], &mut vec![0; len]), Err(Lost::Length));
         }
         assert_eq!(class.to_wide(&[0; 47], &mut [0; 80]), Err(Lost::Length));
-        // 窓の手続きの番地は、32 ビットの側の番地のまま渡せない。
-        assert_eq!(class.to_narrow(&[1; 80]), Err(Lost::Function));
+        // 構造体の欄の手続きの番地は、32 ビットに収まれば番地のまま渡し、収まらなければ断る。答えの手続きの番地は広げない。
+        let mut wide = [0; 80];
+        wide[8] = 0x40;
+        assert_eq!(class.to_narrow(&wide).map(|narrow| narrow[8]), Ok(0x40));
+        assert_eq!(class.to_narrow(&[1; 80]), Err(Lost::Large(0x0101_0101_0101_0101)));
         assert_eq!(class.to_wide(&[1; 48], &mut [0; 80]), Err(Lost::Function));
     }
 

@@ -97,6 +97,17 @@
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
 - 同じ実行ファイルを動詞 NULL で起こした子は普段のトークン (3・0・0)。
 
+## 名前と SID の引き合い (LookupAccountSid・LookupAccountName、guest/accounts.golden・rawptrk.golden)
+
+- LookupAccountSid は、入れ物に収まらなければ名前と領域の両方の大きさに 0 を含めた長さを書いて 122。名前の番地が NULL でも大きさが足りれば成功する。SID が NULL か壊れていれば 87、知らなければ 1332。部分の数を版より先に読み、種類を名前より先に書く。
+- LookupAccountName は、成功すると SID の大きさを変えず、領域の大きさに 0 を除く長さを書く。NULL・空・`\` の名前は BUILTIN。
+- `領域\` で引けるのは BUILTIN・機械・NT SERVICE・NT VIRTUAL MACHINE・Window Manager だけで、後の三つは種類が 5 (決まった組)。領域に領域を付けた形は `Mandatory Label\Mandatory Label` だけ引ける。`NT AUTHORITY\Everyone` のように領域の無い組は NT AUTHORITY を付けても引ける。
+- LocalService・NetworkService は引けるが LocalSystem は引けない。NT SERVICE・NT VIRTUAL MACHINE・Window Manager の下の組は領域を付けないと引けない。
+- 機械の名前を引く機械に指すと、成功しても最後のエラーは 203。
+- LookupPrivilegeName は、LUID が NULL なら 1780、特権でなければ 1313。成功の最後のエラーは 0。
+- GetUserNameW は、収まらなくても入る分の文字を書き、大きさに 0 を含めた長さを書いて 122。
+- advapi32 は LookupAccountSidLocal を公開しない。
+
 ## レジストリの値の上書きと削除 (guest/regrandom.golden)
 
 windows-2025 の i686、CP1252 で固定シードの 16 手を 4 列測った。手元の CP932 でも 30 回同じ。各手の後の default と a は
@@ -107,3 +118,37 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - 値が無いと型は 0 になる。データ先が NULL なら長さも 0 になり、データ先があれば渡した長さとデータ先の両方が残る。
 - 4 バイトの REG_BINARY に 3 バイトの領域、または REG_DWORD に 0 バイトの領域を渡すと 234 を返し、型と必要長 4 を書く。データ先は変えない。
   2 バイトの REG_BINARY を 4 バイトの領域に読むと先頭 2 バイトだけを書き、後ろの 2 バイトは残る。
+
+## SetEntriesInAclA・W (guest/setacl.golden)
+
+答えは戻り値の Win32 の番号で、最後のエラーは使わない。
+
+- 受け取り先が NULL なら 87。次に古い一覧を確かめ、正しくなければ (版 1・5、大きさや項目の壊れたもの) 受け取り先に触れずに 87。
+  版 3 は通り、版はそのまま。以後の失敗は受け取り先に NULL を書く。
+- 項目は順に確かめる。MultipleTrusteeOperation が 0 でない、仕方が 1〜6 でない (NOT_USED_ACCESS も)、継承の旗が 0x1F を超える、
+  持ち主の形が 0・1・3・4 でないか SID が正しくなければ 87。知らない名前は 1332。仕方は持ち主より先に確かめる。
+  pMultipleTrustee と TrusteeType は見ない。
+- 名前の `CURRENT_USER` (大小文字は問わない) は今の利用者、他は LookupAccountName と同じ (空の名前と NULL の名前は BUILTIN の領域)。
+- 項目が無ければ古い一覧のまま (順も直さない)。古い一覧も無ければ受け取り先は NULL で 0。
+- 項目を入れるときは、権利が 0 の古い項目 (引き継いだものも) を落とし、引き継いだ項目 (旗 0x10) を後へ移して変えない。
+- 明示の項目に、許しの後の拒みがあると順の崩れた一覧で、GRANT と DENY は古い項目にまとめず、足す許しは明示の項目の最後に置く。
+- 足す拒みと監査は先頭に、足す許しは古い一覧の最初の許しがあった所に、頼んだ順で置く。今回足した項目は後の項目の相手にならない。
+- GRANT は同じ持ち主・同じ旗の拒みから権利を落とし (0 になれば除く)、同じ持ち主・同じ旗の許しの全てに足す (無ければ足す)。
+- SET は持ち主の許しと拒みを旗によらず除いて足す。DENY は同じ旗の拒みの全てに足す (無ければ足す)。
+- REVOKE は持ち主の許し・監査・警報を除き、拒みは残す。
+- 監査 (仕方 5・6) は旗 0x40・0x80 と継承の旗の項目で、同じ継承の旗で同じ成否の監査があれば権利を足す。
+- 継承の旗に 0x10 のある項目は何もしない。
+- OBJECTS_AND_SID と OBJECTS_AND_NAME の持ち主は型付きの項目 (種類 5〜7) を作り、ObjectsPresent はそのまま書く。型付きの持ち主は
+  同じ ObjectsPresent と GUID の型付きの項目だけ、素の持ち主は素の項目だけが相手。OBJECTS_AND_NAME の ObjectsPresent に
+  ビット 1 か 2 があれば 87 (型の名前を引くディレクトリのサービスが無い)。
+- 新しい一覧の大きさは、古い大きさ (無ければ 8) から除いた項目を引いて足した項目を足したもの。0xFFFF を超えれば 87。
+  版は古い版 (無ければ 2) で、型付きの項目があれば 4。
+
+## なりすましのトークン (guest/imperson.golden・guest/rawptrk.golden)
+
+- ImpersonateSelf は呼んだスレッドだけをなりすまさせる (新しく作ったスレッドは継がない)。3 を超える水準は ERROR_BAD_IMPERSONATION_LEVEL で、今のなりすましはそのまま。RevertToSelf はなりすましていなくても TRUE。
+- 匿名と識別の水準の間は、OpenProcessToken・ImpersonateSelf・CreateFile が ERROR_BAD_IMPERSONATION_LEVEL (名前の無い CreateEvent は通る)。OpenThreadToken は匿名なら ERROR_CANT_OPEN_ANONYMOUS、識別で OpenAsSelf が偽なら ERROR_BAD_IMPERSONATION_LEVEL。sake はこの二つの水準の ImpersonateSelf で止まる。
+- OpenThreadToken の調べる順: 受け取り先、スレッドのハンドル、ハンドルの権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION)、なりすまし、求めた権利 (0 は ERROR_ACCESS_DENIED)。
+- DuplicateToken(Ex) の調べる順: 受け取り先、種類 (ERROR_INVALID_PARAMETER)、水準、ハンドル、TOKEN_DUPLICATE、元の水準。DuplicateToken の作るハンドルは TOKEN_DUPLICATE を持たない。
+- 総称の権利: GENERIC_READ は TOKEN_QUERY と TOKEN_DUPLICATE、GENERIC_WRITE は特権を変える権利、GENERIC_EXECUTE はどれも持たない。
+- 疑似ハンドル -4・-5・-6 は GetTokenInformation だけが受ける (複製は ERROR_INVALID_HANDLE)。

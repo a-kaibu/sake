@@ -5,7 +5,6 @@
 //!   DEFAULT でない置き場所はどの旗も受ける。
 //! - 自分の中身を持つ面と立体の段: 面の外か空の矩形、Lock している面の Lock は行の幅と番地に 0 を書く。Lock していない面の Unlock は拒む。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::object::{Kind, Level};
 use super::texture::Layout;
@@ -17,162 +16,9 @@ use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake_raster::geom::Rect;
+pub(super) use sake_d3d9_core::d3d8::image::{Area, Copying, D16_LOCKABLE, Manner, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Shape, Span, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, packing, takes_flags};
+use sake_d3d9_core::d3d8::image::{LockFlags, Placed, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY};
 use sake::win::state;
-
-/// D3DPOOL_DEFAULT。
-pub(super) const POOL_DEFAULT: u32 = 0;
-/// D3DPOOL_MANAGED。
-pub(super) const POOL_MANAGED: u32 = 1;
-/// D3DPOOL_SYSTEMMEM。
-pub(super) const POOL_SYSTEMMEM: u32 = 2;
-/// D3DPOOL_SCRATCH。
-pub(super) const POOL_SCRATCH: u32 = 3;
-
-/// D3DFMT_D16_LOCKABLE。深度の面の形式で CPU が Lock できるのはこれだけ。
-pub(super) const D16_LOCKABLE: u32 = 70;
-/// D3DUSAGE_RENDERTARGET。
-pub(super) const USAGE_RENDERTARGET: u32 = 1;
-/// D3DUSAGE_DEPTHSTENCIL。
-pub(super) const USAGE_DEPTHSTENCIL: u32 = 2;
-
-/// D3DLOCK_READONLY。
-const LOCK_READONLY: u32 = 0x10;
-/// D3DLOCK_NOSYSLOCK。
-const LOCK_NOSYSLOCK: u32 = 0x800;
-/// D3DLOCK_NOOVERWRITE。
-const LOCK_NOOVERWRITE: u32 = 0x1000;
-/// D3DLOCK_DISCARD。
-const LOCK_DISCARD: u32 = 0x2000;
-/// D3DLOCK_NO_DIRTY_UPDATE。
-const LOCK_NO_DIRTY_UPDATE: u32 = 0x8000;
-
-/// 画素の並べ方: `side` 四方の画素の塊が `bytes` バイト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Packing {
-    /// 塊の一辺の画素の数 (圧縮していない形式は 1)。
-    pub(super) side: u32,
-    /// 塊のバイト数。
-    pub(super) bytes: u32,
-}
-
-/// 形式 `format` (D3DFORMAT) の画素の並べ方。
-///
-/// # 契約
-/// - 拒む: Lock できる並びの無い形式 (深度) と無い形式なら `None`
-/// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_packings)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-pub(super) const fn packing(format: u32) -> Option<Packing> {
-    let (side, bytes) = match format {
-        27 | 28 | 41 | 50 | 52 => (1, 1),
-        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
-        20 => (1, 3),
-        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 => (1, 4),
-        36 | 110 | 113 | 115 => (1, 8),
-        116 => (1, 16),
-        0x3154_5844 => (4, 8),
-        0x3254_5844 | 0x3354_5844 | 0x3454_5844 | 0x3554_5844 => (4, 16),
-        _ => return None,
-    };
-    Some(Packing { side, bytes })
-}
-
-/// 面か立体の段の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Shape {
-    /// 形式 (D3DFORMAT)。
-    #[save(1)]
-    pub(super) format: u32,
-    /// 使い道 (D3DUSAGE_*)。
-    #[save(2)]
-    pub(super) usage: u32,
-    /// 置き場所 (D3DPOOL)。
-    #[save(3)]
-    pub(super) pool: u32,
-    /// 標本の数 (D3DMULTISAMPLE_TYPE)。
-    #[save(4)]
-    pub(super) samples: u32,
-    /// 幅。
-    #[save(5)]
-    pub(super) width: u32,
-    /// 高さ。
-    #[save(6)]
-    pub(super) height: u32,
-    /// 奥行。面は 1。
-    #[save(7)]
-    pub(super) depth: u32,
-}
-
-impl Shape {
-    /// 塊の並びの (一行のバイト数、行の数)。行のバイト数は 4 の倍数に切り上げる。
-    ///
-    /// # 契約
-    /// - 拒む: 並びの無い形式か、32 ビットに収まらなければ `End`
-    /// - 後: 塊を単位にした行の幅と行の数 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    pub(super) fn rows(self) -> Result<(u32, u32), End> {
-        let Packing { side, bytes } = packing(self.format).ok_or(state("並びの無い形式の面の行"))?;
-        let pitch = self.width.div_ceil(side).checked_mul(bytes).and_then(|row| row.checked_next_multiple_of(4)).ok_or(state("面の行の幅"))?;
-        Ok((pitch, self.height.div_ceil(side)))
-    }
-
-    /// 画素の全てのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: [`Self::rows`] の拒むものか、32 ビットに収まらなければ `End`
-    /// - 後: 行の幅と行の数と奥行の積 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-    pub(super) fn bytes(self) -> Result<u32, End> {
-        let (pitch, rows) = self.rows()?;
-        pitch.checked_mul(rows).and_then(|slice| slice.checked_mul(self.depth)).ok_or(state("面のバイト数"))
-    }
-
-    /// D3DSURFACE_DESC の八語。`size` は見せるバイト数。
-    ///
-    /// # 契約
-    /// - 後: 形式、D3DRTYPE_SURFACE (1)、使い道、置き場所、`size`、標本の数、幅、高さ @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-    pub(super) const fn surface_desc(self, size: u32) -> [u32; 8] {
-        [self.format, 1, self.usage, self.pool, size, self.samples, self.width, self.height]
-    }
-
-    /// D3DVOLUME_DESC の八語。
-    ///
-    /// # 契約
-    /// - 拒む: [`Self::bytes`] の拒むもの
-    /// - 後: 形式、D3DRTYPE_VOLUME (2)、使い道、置き場所、バイト数、幅、高さ、奥行 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-    pub(super) fn volume_desc(self) -> Result<[u32; 8], End> {
-        Ok([self.format, 2, self.usage, self.pool, self.bytes()?, self.width, self.height, self.depth])
-    }
-
-    /// 面の全ての矩形。
-    ///
-    /// # 契約
-    /// - 後: 左上が 0 で、右下が幅と高さ @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-    pub(super) const fn bounds(self) -> Rect<u32> {
-        Rect { left: 0, top: 0, right: self.width, bottom: self.height }
-    }
-
-    /// 全ての画素の範囲。
-    ///
-    /// # 契約
-    /// - 後: 全ての矩形の、0 から奥行まで @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-    pub(super) const fn area(self) -> Area {
-        Area { rect: self.bounds(), front: 0, back: self.depth }
-    }
-}
 
 /// 画素の置き場所。
 #[derive(Debug, Save)]
@@ -225,7 +71,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
-        let len = shape.bytes()?;
+        let len = shape.bytes().ok_or(state("面のバイト数"))?;
         Ok(Image::new(shape, Place::Host(vec![0; host_len(len)])))
     }
 
@@ -238,7 +84,7 @@ impl Image {
     ///
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     pub(super) fn buried(shape: Shape) -> Result<Self, End> {
-        let count = shape.width.checked_mul(shape.height).ok_or(state("深度の面の画素の数"))?;
+        let count = shape.pixels().ok_or(state("深度の面の画素の数"))?;
         Ok(Image::new(shape, Place::Depth(vec![0; host_len(count)])))
     }
 
@@ -252,108 +98,6 @@ impl Image {
             Place::Guest(base) => Some(base),
             Place::Host(_) | Place::Depth(_) => None,
         }
-    }
-}
-
-/// Lock の作法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Manner {
-    /// テクスチャとその段の面。
-    Loose,
-    /// 立体のテクスチャとその段。
-    Boxed,
-    /// 自分の中身を持つ面。
-    Strict,
-}
-
-/// 旗 `flags` を置き場所 `pool` の面が受けるか。
-///
-/// # 契約
-/// - 後: 平らか立方体のテクスチャで DEFAULT でなければいつも真。他は知られた旗だけで、DISCARD は動的なテクスチャの読むだけでない Lock、NOOVERWRITE は DISCARD と一緒のときだけ真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_lock_flags)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-pub(super) const fn takes_flags(manner: Manner, pool: u32, flags: u32) -> bool {
-    let common = LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE;
-    match (manner, pool, flags & LOCK_DISCARD) {
-        (Manner::Loose, POOL_MANAGED.., _) => true,
-        (Manner::Loose | Manner::Boxed, POOL_DEFAULT, LOCK_DISCARD) => flags & !(LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE | LOCK_NOOVERWRITE | LOCK_DISCARD) == 0,
-        (Manner::Loose | Manner::Boxed | Manner::Strict, _, _) => flags & !common == 0,
-    }
-}
-
-/// Lock する範囲: 矩形と、立体の手前と奥。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Span {
-    /// 矩形。
-    pub(super) rect: Rect<i32>,
-    /// 手前。
-    pub(super) front: i32,
-    /// 奥。
-    pub(super) back: i32,
-}
-
-/// 画素の範囲: 矩形と、立体の手前と奥 (面は 0 と 1)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Area {
-    /// 矩形。
-    #[save(1)]
-    pub(super) rect: Rect<u32>,
-    /// 手前。
-    #[save(2)]
-    pub(super) front: u32,
-    /// 奥 (含まない)。
-    #[save(3)]
-    pub(super) back: u32,
-}
-
-impl Span {
-    /// 形 `shape` の中の部分。
-    ///
-    /// # 契約
-    /// - 拒む: 形の中に画素が無ければ `None`
-    /// - 後: 端を形の中へ寄せた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (中へ寄せるだけ)
-    pub(super) fn within(&self, shape: Shape) -> Option<Area> {
-        let clamp = |at: i32, end: u32| at.max(0).cast_unsigned().min(end);
-        let Rect { left, top, right, bottom } = self.rect;
-        let rect = Rect { left: clamp(left, shape.width), top: clamp(top, shape.height), right: clamp(right, shape.width), bottom: clamp(bottom, shape.height) };
-        let (front, back) = (clamp(self.front, shape.depth), clamp(self.back, shape.depth));
-        (!rect.is_empty() && front < back).then_some(Area { rect, front, back })
-    }
-
-    /// 面の外へ出ず、塊の境に合う、空でない範囲か。
-    ///
-    /// # 契約
-    /// - 後: 左・上・手前が 0 以上、右・下・奥が形の中で、どの向きにも長さがあり、端は塊の境か形の端なら真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_spans)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-    pub(super) fn fits(&self, shape: Shape) -> bool {
-        let side = packing(shape.format).map(|packing| packing.side).absent(Absent::NotFound, 1);
-        let along = |from: i32, to: i32, end: u32| match (u32::try_from(from), u32::try_from(to)) {
-            (Ok(from), Ok(to)) => from < to && to <= end && from.is_multiple_of(side) && (to.is_multiple_of(side) || to == end),
-            _ => false,
-        };
-        let deep = matches!((u32::try_from(self.front), u32::try_from(self.back)), (Ok(front), Ok(back)) if front < back && back <= shape.depth);
-        along(self.rect.left, self.rect.right, shape.width) && along(self.rect.top, self.rect.bottom, shape.height) && deep
-    }
-
-    /// 範囲の左・上・手前の、面の先頭からのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: [`Shape::rows`] の拒むもの
-    /// - 後: 塊の番号 (0 の方へ切り捨てる) に、奥行・行・塊のバイト数を掛けた和 (32 ビットで回る) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-    fn offset(&self, shape: Shape) -> Result<u32, End> {
-        let Packing { side, bytes } = packing(shape.format).ok_or(state("並びの無い形式の Lock"))?;
-        let (pitch, rows) = shape.rows()?;
-        let part = |at: i32, step: u32, unit: u32| i64::from(at).checked_div(i64::from(step)).map(|index| index.wrapping_mul(i64::from(unit))).ok_or(state("塊の一辺が 0"));
-        let slice = pitch.checked_mul(rows).ok_or(state("立体の一枚のバイト数"))?;
-        let total = part(self.rect.left, side, bytes)?.wrapping_add(part(self.rect.top, side, pitch)?).wrapping_add(part(self.front, 1, slice)?);
-        let [a, b, c, d, ..] = total.to_le_bytes();
-        Ok(u32::from_le_bytes([a, b, c, d]))
     }
 }
 
@@ -453,13 +197,11 @@ pub(super) fn lock_spot(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, lock: Lo
     let volume = manner == Manner::Boxed;
     let span = read_span(ctx, api, part, shape, volume)?;
     let words = |pitch: u32, slice: u32, bits: u32| if volume { vec![pitch, slice, bits] } else { vec![pitch, bits] };
-    let Some(base) = base.filter(|_| !locked && takes_flags(manner, shape.pool, flags) && (manner == Manner::Loose || part == 0 || span.fits(shape))) else {
+    let Some(base) = base.filter(|_| !locked && takes_flags(manner, shape.pool, LockFlags(flags)) && (manner == Manner::Loose || part == 0 || span.fits(shape))) else {
         put_words(ctx, api, out, &words(0, 0, 0))?;
         return Ok(INVALIDCALL);
     };
-    let (pitch, rows) = shape.rows()?;
-    let slice = pitch.checked_mul(rows).ok_or(state("立体の一枚のバイト数"))?;
-    let bits = base.get().wrapping_add(span.offset(shape)?);
+    let Placed { pitch, slice, bits } = span.placed(shape, base.get()).ok_or(state("Lock の番地"))?;
     put_words(ctx, api, out, &words(pitch, slice, bits))?;
     let image = spot.look_mut(ctx.dll_mut(), api)?;
     image.locked = true;
@@ -530,7 +272,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -
         Place::Guest(base) => base,
         Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
     };
-    let len = host_len(image.shape.bytes()?);
+    let len = host_len(image.shape.bytes().ok_or(state("面のバイト数"))?);
     abi::read_vec(ctx.process(), ctx.env(), base, len).or_unsupported(api, D3d8Case::UnreadableArgs)
 }
 
@@ -557,26 +299,6 @@ pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, 
         Place::Depth(_) => return Err(unsupported(api, D3d8Case::CopyShape)),
     };
     abi::write_bytes(ctx.process(), ctx.env(), base, &pixels).or_unsupported(api, D3d8Case::UnwritableOut)
-}
-
-/// 画素の並び `from` の塊の矩形を `into` へ写す。行の幅は (元、先)。
-///
-/// # 契約
-/// - 拒む: 並びの外へ出れば `None`
-/// - 後: `into` の `at` (行の先頭からのバイト、行) から、`from` の `part` (バイトの矩形) の写し @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: into
-/// - 失敗: 変えうる into — 途中の行まで写して止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-#[flux_rs::spec(fn(&[u8], &mut [u8], (u32, u32), Rect<u32>, (u32, u32)) -> Option<()>)]
-pub(super) fn copy_rows(from: &[u8], into: &mut [u8], pitches: (u32, u32), part: Rect<u32>, at: (u32, u32)) -> Option<()> {
-    let width = host_len(part.right.checked_sub(part.left)?);
-    for row in 0..part.bottom.checked_sub(part.top)? {
-        let source = host_len(part.top.checked_add(row)?.checked_mul(pitches.0)?.checked_add(part.left)?);
-        let target = host_len(at.1.checked_add(row)?.checked_mul(pitches.1)?.checked_add(at.0)?);
-        into.get_mut(target..target.checked_add(width)?)?.copy_from_slice(from.get(source..source.checked_add(width)?)?);
-    }
-    Some(())
 }
 
 /// `words` を小さい方からのバイトの並びで `out` へ書く。
@@ -619,6 +341,6 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'stat
 pub(super) fn shown_size(kind: &Kind, shape: Shape) -> Result<u32, End> {
     match (kind, shape.usage) {
         (Kind::Surface(_), USAGE_RENDERTARGET | USAGE_DEPTHSTENCIL) => Ok(0),
-        _ => shape.bytes(),
+        _ => shape.bytes().ok_or(state("面のバイト数")),
     }
 }

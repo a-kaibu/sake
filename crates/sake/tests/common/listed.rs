@@ -23,7 +23,11 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
         let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
-        super::scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
+        let stderr = guest.stderr.unwrap_or_default();
+        match super::apart::listed(guest.name) {
+            Some(apart) => super::scenario::steps_matching_windows(program, super::apart::Apart { golden, code_page, apart }, stderr, guest.exit, behavior, &beside),
+            None => super::scenario::steps_matching_windows(program, (golden, code_page), stderr, guest.exit, behavior, &beside),
+        }
     })
 }
 

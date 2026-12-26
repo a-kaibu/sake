@@ -1,6 +1,7 @@
 //! ペンの破線の性質。
 
 use super::{ChosenPen, Phase, dash_lit, dash_pattern};
+use sake_raster::gdi::styled::UserRuns;
 use proptest::prelude::*;
 
 fn phase() -> impl Strategy<Value = Phase> {
@@ -8,7 +9,7 @@ fn phase() -> impl Strategy<Value = Phase> {
 }
 
 /// 帯の長さを一画素ずつに広げた、模様の一周期。
-fn unrolled(pattern: &[u32]) -> Vec<bool> {
+fn unrolled(pattern: &[u64]) -> Vec<bool> {
     pattern.iter().enumerate().flat_map(|(at, &run)| (0..run).map(move |_| at % 2 == 0)).collect()
 }
 
@@ -17,7 +18,7 @@ proptest! {
 
     /// 灯るかは、一周期を一画素ずつに広げた並びの位相番目と同じ。模様が無ければ常に灯る。
     #[test]
-    fn lit_pixels_follow_the_unrolled_pattern(pattern in proptest::collection::vec(0u32..20, 0..7), at in prop_oneof![0u32..100, any::<u32>()]) {
+    fn lit_pixels_follow_the_unrolled_pattern(pattern in proptest::collection::vec(0u64..20, 0..7), at in prop_oneof![0u32..100, any::<u32>()]) {
         let line = unrolled(&pattern);
         let expected = usize::try_from(at).ok().and_then(|at| at.checked_rem(line.len())).and_then(|at| line.get(at).copied()).unwrap_or(true);
         prop_assert_eq!(dash_lit(&pattern, at), expected);
@@ -65,11 +66,12 @@ proptest! {
     }
 }
 
-/// 測った模様 (PS_DASH・PS_DOT・PS_DASHDOT・PS_DASHDOTDOT・PS_ALTERNATE) と、破線でない形。
+/// 測った模様 (PS_DASH・PS_DOT・PS_DASHDOT・PS_DASHDOTDOT・PS_USERSTYLE・PS_ALTERNATE) と、破線でない形。
 #[test]
 fn each_style_has_its_measured_pattern() {
-    let measured: [&[u32]; 10] = [&[], &[18, 6], &[3, 3], &[9, 6, 3, 6], &[9, 3, 3, 3, 3, 3], &[], &[], &[], &[1, 1], &[]];
+    let user = UserRuns::new(&[1, 2, 3]).unwrap();
+    let measured: [&[u64]; 10] = [&[], &[18, 6], &[3, 3], &[9, 6, 3, 6], &[9, 3, 3, 3, 3, 3], &[], &[], &[3, 6, 9, 3, 6, 9], &[1, 1], &[]];
     for (style, pattern) in (0u32..).zip(measured) {
-        assert_eq!(dash_pattern(style), pattern);
+        assert_eq!(dash_pattern(style, &user), pattern);
     }
 }

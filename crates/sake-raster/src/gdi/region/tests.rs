@@ -117,7 +117,7 @@ proptest! {
     /// 行の区間から作る領域は、行を一つずつの矩形の和にしたものと同じ正規の形。
     #[test]
     fn rows_become_the_normal_form(rows in prop::collection::btree_map(-9i64..9, prop::collection::vec((-8i64..8, 1i64..5), 1..4), 0..9), dy in -5i64..5) {
-        let rows: Rows = rows.into_iter().map(|(y, spans)| (y, normalized(spans.into_iter().map(|(left, width)| (left, left.wrapping_add(width))).collect()))).collect();
+        let rows: Rows = rows.into_iter().map(|(y, spans)| (y, sake_geom::bands::joined(spans.into_iter().map(|(left, width)| (left, left.wrapping_add(width))).collect()))).collect();
         let single: Vec<Area> = rows.iter().flat_map(|(y, spans)| spans.iter().map(move |&(left, right)| Area { left, top: *y, right, bottom: y.wrapping_add(1) })).collect();
         let region = Region::of_rows(&rows);
         prop_assert_eq!(&region, &combine_scanline(&single, &[], Mode::Or));

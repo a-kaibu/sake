@@ -36,9 +36,6 @@ const _: () = assert!(PROFILE.len() + 1 == 14, "長さは NEEDED");
 
 /// 今のプロセスのトークンと、今のスレッドが使うトークンの疑似ハンドル。
 const OWN_TOKENS: [u32; 2] = [0xFFFF_FFFC, 0xFFFF_FFFA];
-/// トークンの中身を読む権利 (TOKEN_QUERY)。
-const TOKEN_QUERY: u32 = 8;
-
 /// 長さ `room` 文字の入れ物 (`absent` なら NULL) へ書く文字数 (終わりの 0 を含む)。[`NEEDED`] に足りなければ、入るだけを書いて
 /// 終わりに 0 を置く (Windows 実機 guest/userenv.golden の short)。
 ///
@@ -51,7 +48,7 @@ const fn copied(absent: bool, room: u32) -> u32 {
 }
 
 fn own_token(ctx: &Ctx<'_, '_, Userenv>, token: u32) -> bool {
-    OWN_TOKENS.contains(&token) || matches!(ctx.core().handles.get(Handle(token)), Some(Object::Token(access)) if access & TOKEN_QUERY != 0)
+    OWN_TOKENS.contains(&token) || matches!(ctx.core().handles.get(Handle(token)), Some(Object::Token(rights, _)) if rights.query())
 }
 
 /// 長さを読み、名前を入るだけ書き、長さへ要る長さを書く。

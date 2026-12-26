@@ -70,6 +70,86 @@ pub(crate) enum Claim {
     Take(Slot),
 }
 
+/// 実行器がつなぎの表のどの欄にどの module (`M`) を置いたか。module を返すときに、その欄だけを空にするために使う
+/// (一つの欄に置く module は一つ、一つの module を置く欄も一つ)。
+#[derive(Clone, Debug)]
+pub struct Placements<M> {
+    modules: sake_ordered::BTreeMap<Slot, M>,
+    slots: sake_ordered::BTreeMap<M, Slot>,
+}
+
+impl<M: Copy + Ord> Placements<M> {
+    /// 何も置いていない覚え。
+    ///
+    /// # 契約
+    /// - 後: 何も置いていない @test(placements_keep_one_slot_per_module)
+    #[must_use]
+    pub const fn new() -> Placements<M> {
+        Placements { modules: sake_ordered::BTreeMap::new(), slots: sake_ordered::BTreeMap::new() }
+    }
+
+    /// 欄 `slot` に `module` を置いたと覚える。
+    ///
+    /// # 契約
+    /// - 後: 欄 `slot` の module を `module` にする (欄にあった別の module は忘れる)。`module` が別の欄に残っていれば忘れて、その欄を返す (呼び出し側が空にする) @test(placements_keep_one_slot_per_module)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 欄も module もどの値でも (対応を覚えるだけ)
+    #[must_use = "返した欄は空にする"]
+    pub fn put(&mut self, slot: Slot, module: M) -> Option<Slot> {
+        if let Some(evicted) = self.modules.insert(slot, module) {
+            self.slots.remove(&evicted);
+        }
+        let other = self.slots.insert(module, slot).filter(|other| *other != slot)?;
+        self.modules.remove(&other);
+        Some(other)
+    }
+
+    /// 欄 `slot` を空にしたと覚える。
+    ///
+    /// # 契約
+    /// - 後: 欄 `slot` に置いた module を忘れる @test(placements_keep_one_slot_per_module)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 欄はどの値でも (対応を忘れるだけ)
+    pub fn empty(&mut self, slot: Slot) {
+        if let Some(module) = self.modules.remove(&slot) {
+            self.slots.remove(&module);
+        }
+    }
+
+    /// `module` を置いた欄を忘れて返す。
+    ///
+    /// # 契約
+    /// - 拒む: どの欄にも置いていなければ `None`
+    /// - 後: `module` を置いた欄を忘れて、その欄 @test(placements_keep_one_slot_per_module)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: module はどの値でも (対応を引くだけ)
+    #[must_use = "返した欄は空にする"]
+    pub fn remove(&mut self, module: M) -> Option<Slot> {
+        let slot = self.slots.remove(&module)?;
+        self.modules.remove(&slot);
+        Some(slot)
+    }
+
+    /// 全ての欄を空にしたと覚える。
+    ///
+    /// # 契約
+    /// - 後: 何も置いていない @test(placements_keep_one_slot_per_module)
+    /// - 変える: self
+    pub fn clear(&mut self) {
+        self.modules.clear();
+        self.slots.clear();
+    }
+}
+
+impl<M: Copy + Ord> Default for Placements<M> {
+    fn default() -> Placements<M> {
+        Placements::new()
+    }
+}
+
 /// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
 /// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
 ///
@@ -213,6 +293,27 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
         self.used.is_empty()
     }
 
+    /// 先頭が `start` のブロックが欄を持てば、その欄を空けたと覚える。
+    ///
+    /// # 契約
+    /// - 拒む: 組のどちらの欄も `start` が持たなければ `None`
+    /// - 後: `start` の持つ欄を空にして、その欄。書き込みを照らす命令の覚えは残す @test(a_released_slot_is_taken_again)
+    /// - 変える: self.slots, self.used
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (欄の式で引くだけ)
+    #[flux_rs::spec(fn(&mut Self, A) -> Option<Slot>)]
+    pub(crate) fn release(&mut self, start: A) -> Option<Slot> {
+        let primary = start.slot();
+        let slot = [primary, link_partner(primary)].into_iter().find(|slot| self.holder(*slot) == Some(start))?;
+        let cell = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at))?;
+        cell.occupied = false;
+        cell.owner = A::default();
+        if let Some(at) = self.used.iter().position(|used| *used == slot) {
+            self.used.swap_remove(at);
+        }
+        Some(Slot::new(slot))
+    }
+
     /// 欄 `slot` にブロック `start` (命令 `running`) をつないだと覚える。
     ///
     /// # 契約
@@ -301,3 +402,6 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
         self.pages.clear();
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -50,6 +50,13 @@ pub trait Loader<A> {
     /// - 後: つなぎの表の欄を全て空にする @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self
     fn unlink(&mut self);
+    /// つなぎの表の欄 `slot` だけを空にする。
+    ///
+    /// # 契約
+    /// - 前: `slot` は [`Loader::link`] で置いた欄 @caller
+    /// - 後: 欄 `slot` を空にする。他の欄は変えない @test(a_block_rebuilt_for_a_new_tier_keeps_other_links)
+    /// - 変える: self
+    fn unlink_slot(&mut self, slot: Slot);
     /// 置き場から外した module を返す。返した module は二度と呼ばない。表に関数が残っていれば先に
     /// 全て外す (返した module へ、表からも移らない)。実行器を捨てるときも表を空にする: 表が実行器より
     /// 長く生きる実行環境 (V8 の Sake) でも、捨てた実行器の翻訳へ次の実行から移らない。
@@ -174,29 +181,45 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     /// 冷たい) 入口では何もしない: つないだブロックはどれも置いてあるブロックなので、外すつなぎが無い。
     ///
     /// # 契約
-    /// - 後: 先頭 `start` のブロックを置いていれば、つなぎを外してから捨てて module を返し、捨てた数に数える。置いていなければ何も変えない (つなぎを残す) @test(a_miss_at_a_new_address_keeps_the_links)
+    /// - 後: 先頭 `start` のブロックを置いていれば、つなぎを全て外してから捨てて module を返し、捨てた数に数える。置いていなければ何も変えない (つなぎを残す) @test(a_miss_at_a_new_address_keeps_the_links)
     /// - 変える: self.blocks, self.chain, self.engine, self.stats
     pub(crate) fn remove(&mut self, start: A) {
-        if self.discard(start) {
+        if self.blocks.get(start).is_some() {
+            // 古くなったブロックと同じ頁のブロックも古いかもしれないので、全て外す。
+            self.unlink();
+            self.drop_block(start);
             self.stats.invalidated = self.stats.invalidated.saturating_add(1);
         }
     }
 
-    /// 先頭 `start` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。
+    /// 先頭 `start` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。命令は変わらないので、
+    /// 他のブロックのつなぎは残し、このブロックの欄だけを空にする。
     ///
     /// # 契約
     /// - 拒む: 置いていなければ `false`
-    /// - 後: 先頭 `start` のブロックを置いていれば、つなぎを外してから作り直すために捨てて `true` (捨てた数には数えない)。置いていなければ何も変えない @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up) @test(a_miss_at_a_new_address_keeps_the_links)
+    /// - 後: 先頭 `start` のブロックを置いていれば、その欄だけを空にしてから作り直すために捨てて `true` (捨てた数には数えない)。置いていなければ何も変えない @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up) @test(a_miss_at_a_new_address_keeps_the_links) @test(a_block_rebuilt_for_a_new_tier_keeps_other_links)
     /// - 変える: self.blocks, self.chain, self.engine
     pub(crate) fn discard(&mut self, start: A) -> bool {
         if self.blocks.get(start).is_none() {
             return false;
         }
-        self.unlink();
+        if let Some(slot) = self.chain.release(start) {
+            self.engine.unlink_slot(slot);
+        }
+        self.drop_block(start);
+        true
+    }
+
+    /// つなぎを外してある先頭 `start` のブロックを、置き場から除いて module を返す。
+    ///
+    /// # 契約
+    /// - 前: 先頭 `start` のブロックはつないでいない @caller
+    /// - 後: 置いていれば除いて module を返す @test(a_block_rebuilt_for_a_new_tier_keeps_other_links)
+    /// - 変える: self.blocks, self.engine
+    fn drop_block(&mut self, start: A) {
         if let Some(old) = self.blocks.remove(start) {
             self.engine.release(old);
         }
-        true
     }
 
     /// 置いているブロックを全て捨て、module を実行器へ返す。
@@ -219,7 +242,7 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     /// 確かめてある)。
     ///
     /// # 契約
-    /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、つなぎを外し、届かなくなるまで針の位置から使っていないブロックを追い出して (使ったブロックは印を消して飛ばす) 追い出した回数に数える。置き場が空になったら冷たい入口の数を忘れてコードの頁を外す @test(a_full_cache_keeps_the_blocks_in_use) @test(any_cache_limits_run_the_same_as_the_reference)
+    /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、つなぎを外し、上限の 1/16 の余りができるまで針の位置から使っていないブロックを追い出して (使ったブロックは印を消して飛ばす) 追い出した回数に数える。置き場が空になったら冷たい入口の数を忘れてコードの頁を外す @test(a_full_cache_keeps_the_blocks_in_use) @test(a_full_cache_rarely_drops_the_links) @test(any_cache_limits_run_the_same_as_the_reference)
     /// - 変える: bus, meter, self.blocks, self.chain, self.cold, self.engine, self.stats
     ///
     /// 篩型で絞らない: 大きさはどの値でも (場所を空けるだけ)
@@ -233,7 +256,7 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         let chain = &self.chain;
         self.blocks.touch(|start| chain.running(start).is_some());
         self.unlink();
-        while self.blocks.full(self.engine.held(), size) {
+        while self.blocks.crowded(self.engine.held(), size) {
             let Some(module) = self.blocks.evict() else { break };
             self.engine.release(module);
         }

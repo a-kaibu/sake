@@ -250,6 +250,20 @@ pub struct Draw {
     /// 深さの面と、試し方。
     #[save(15)]
     pub deep: Option<(Slab, Test)>,
+    /// 頂点シェーダーに渡す番号。
+    #[save(16, absent = Numbering::default())]
+    pub numbering: Numbering,
+}
+
+/// 頂点シェーダーに渡す番号の元。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Numbering {
+    /// 頂点の列の番号に足すと SV_VertexID になる値 (2 の 32 乗で折り返す)。
+    #[save(1)]
+    pub vertex: u32,
+    /// SV_InstanceID。
+    #[save(2)]
+    pub instance: u32,
 }
 
 /// 描く先に塗る命令。描く先は色、在れば深さの順。
@@ -380,6 +394,10 @@ pub(super) fn field(bytes: &[u8], field: Field) -> [u32; PARTS] {
     made
 }
 
+/// 一度に通す頂点の数 ([`LANES`]) の、SV_VertexID の進み。
+const BATCH: u32 = 16;
+const _: () = assert!(LANES == 16);
+
 impl Draw {
     /// 全ての頂点を頂点シェーダーに通す。
     ///
@@ -390,7 +408,19 @@ impl Draw {
         let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
         let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
+        let mut base = self.numbering.vertex;
         for start in (0..count).step_by(LANES) {
+            for (register, system) in &self.vertex.code.systems {
+                let Some([made, ..]) = machine.inputs.get_mut(*register) else { continue };
+                for (lane, made) in (0u32..).zip(made.iter_mut()) {
+                    *made = match system {
+                        System::VertexId => base.wrapping_add(lane),
+                        System::InstanceId => self.numbering.instance,
+                        // 画素の位置は画素シェーダーだけが宣言する。
+                        System::Position => *made,
+                    };
+                }
+            }
             for element in &self.elements {
                 let Some(stream) = self.streams.get(element.stream) else { continue };
                 let Some(register) = machine.inputs.get_mut(element.register) else { continue };
@@ -405,6 +435,7 @@ impl Draw {
                 }
             }
             machine.run(&Nothing);
+            base = base.wrapping_add(BATCH);
             let word = |register: usize, part: usize, lane: usize| {
                 let lanes = machine.outputs.get(register).and_then(|register| register.get(part));
                 f32::from_bits(lanes.and_then(|lanes| lanes.get(lane)).copied().absent(Absent::PastEnd, 0))
@@ -549,8 +580,9 @@ impl Draw {
             }
         }
         for (register, system) in &code.systems {
-            let System::Position = system;
-            if let Some([across, down, deep, w]) = machine.inputs.get_mut(*register) {
+            // 画素の段の読むシステムの値は位置だけ (読み手が他を断る)。
+            if *system == System::Position
+                && let Some([across, down, deep, w]) = machine.inputs.get_mut(*register) {
                 let into = across.iter_mut().zip(down).zip(deep.iter_mut().zip(w));
                 for ((((across, down), (deep, w)), [x, y]), inverse) in into.zip(places.each()).zip(inverse) {
                     [*across, *down, *deep, *w] = [f32::from(x) + 0.5, f32::from(y) + 0.5, face.depth.at(x, y), inverse].map(f32::to_bits);

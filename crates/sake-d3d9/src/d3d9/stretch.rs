@@ -7,10 +7,11 @@
 
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
-use super::copy::{extent, paste, texels};
+use sake_d3d9_core::d3d9::copy::extent;
+use super::copy::{paste, texels};
 use super::image::{Extent, Shape, Spot};
 use super::object::Class;
-use super::scale::{Axis, scaled};
+use sake_d3d9_core::d3d9::scale::{Axis, scaled};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};

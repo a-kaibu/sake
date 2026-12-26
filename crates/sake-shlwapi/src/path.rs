@@ -30,7 +30,7 @@ use self::rules::form;
 use sake_shlwapi_core::path::{MAX_PATH, Answer, Buffer, DOT_EXE, Form, Op, apply, walks};
 
 /// パスの関数。
-pub static APIS: [Api; 48] = [
+pub static APIS: [Api; 50] = [
     api!(Shlwapi, "PathRemoveFileSpecA", path_remove_file_spec_a),
     api!(Shlwapi, "PathRemoveFileSpecW", path_remove_file_spec_w),
     api!(Shlwapi, "PathFindFileNameA", path_find_file_name_a),
@@ -47,6 +47,8 @@ pub static APIS: [Api; 48] = [
     api!(Shlwapi, "PathIsRelativeW", path_is_relative_w),
     api!(Shlwapi, "PathIsUNCA", path_is_unc_a),
     api!(Shlwapi, "PathIsUNCW", path_is_unc_w),
+    api!(Shlwapi, "PathIsNetworkPathA", path_is_network_path_a),
+    api!(Shlwapi, "PathIsNetworkPathW", path_is_network_path_w),
     api!(Shlwapi, "PathIsRootA", path_is_root_a),
     api!(Shlwapi, "PathIsRootW", path_is_root_w),
     api!(Shlwapi, "PathStripToRootA", path_strip_to_root_a),
@@ -433,6 +435,40 @@ fn path_is_unc_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_unc_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     run(ctx, "PathIsUNCW", Family::Wide, Op::IsUnc, path.get(), None)
+}
+
+/// PathIsNetworkPathA (ネットワークの道筋か)。互換層にネットワークドライブは無いので、ドライブの文字の道筋は偽で、真になるのは UNC だけ。
+///
+/// # 契約
+/// - 拒む: [`run`] の拒む使い方は `Unsupported`
+/// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`run`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_network_path_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    if path.get() == 0 {
+        return Ok(Reply::Return(0));
+    }
+    run(ctx, "PathIsNetworkPathA", Family::Ansi, Op::IsNetworkPath, path.get(), None)
+}
+
+/// PathIsNetworkPathW (ネットワークの道筋か)。互換層にネットワークドライブは無いので、ドライブの文字の道筋は偽で、真になるのは UNC だけ。
+///
+/// # 契約
+/// - 拒む: [`run`] の拒む使い方は `Unsupported`
+/// - 後: NULL は偽、他は [`run`] の `Op::IsNetworkPath` @test(sake::guests pathnet::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`run`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
+fn path_is_network_path_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
+    if path.get() == 0 {
+        return Ok(Reply::Return(0));
+    }
+    run(ctx, "PathIsNetworkPathW", Family::Wide, Op::IsNetworkPath, path.get(), None)
 }
 
 /// PathIsRootA (根だけか)。

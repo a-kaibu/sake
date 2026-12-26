@@ -5,7 +5,7 @@ use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
 use kome::{Deadline, ProcessId, Resource, SignalOp};
 
-use super::device::{Device, FormatError, Pcm, Settled};
+use super::device::{Buffer, Device, FormatError, Pcm, Settled, WaveFormat};
 use super::needs::{self, Service};
 use super::waveinfo::Route;
 use super::{Notify, Wave, Winmm};
@@ -140,18 +140,18 @@ fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -
     let [tag_channels, rate, avg, align_bits] = words;
     let [tag_low, tag_high, channels_low, channels_high] = tag_channels.to_le_bytes();
     let [align_low, align_high, bits_low, bits_high] = align_bits.to_le_bytes();
-    let pcm = Pcm::new(
-        u16::from_le_bytes([tag_low, tag_high]),
-        u16::from_le_bytes([channels_low, channels_high]),
+    let pcm = Pcm::new(WaveFormat {
+        tag: u16::from_le_bytes([tag_low, tag_high]),
+        channels: u16::from_le_bytes([channels_low, channels_high]),
         rate,
         avg,
-        u16::from_le_bytes([align_low, align_high]),
-        u16::from_le_bytes([bits_low, bits_high]),
-    );
+        block: u16::from_le_bytes([align_low, align_high]),
+        bits: u16::from_le_bytes([bits_low, bits_high]),
+    });
     match pcm {
         Ok(pcm) => Ok(Ok(pcm)),
         Err(FormatError::Bad) => Ok(Err(WAVERR_BADFORMAT)),
-        Err(FormatError::Unsupported(case)) => Err(unsupported(api, case)),
+        Err(FormatError::ManyChannels) => Err(unsupported(api, WinmmCase::ThreeOrMoreChannels)),
     }
 }
 
@@ -161,7 +161,7 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match ctx.core().handles.get(Handle(callback)) {
             Some(Object::Event(event)) => Ok(Notify::Event(event.object)),
-            Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => {
+            Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => {
                 Err(unsupported(api, WinmmCase::CallbackEventNotEvent))
             }
         },
@@ -216,7 +216,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
     }
     winmm.services.insert(service, handle);
     winmm.waves.insert(handle, Wave { device: Device::new(pcm), route, notify, service, wake, calls: std::collections::VecDeque::new(), closed: false });
-    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: pcm.sound() }));
+    env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(handle), format: super::device::sound(pcm) }));
     ctx.set_last_error(WinError::SUCCESS)?;
     announce(ctx, handle, WOM_OPEN)
 }
@@ -405,7 +405,7 @@ fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (WaveOut, 
         return Err(unsupported(API, WinmmCase::LengthNotFrameMultiple));
     }
     set_flags(core.process, env, API, addr.get(), (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
-    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(addr.get(), data, len, settled);
+    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(Buffer { header: addr.get(), data, len }, settled);
     wake(ctx, handle.0)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }

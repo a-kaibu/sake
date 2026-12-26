@@ -23,6 +23,9 @@ pub struct Lifted(X87);
 
 /// 命令がスタックに施すこと: 読む ST(i) (命令の前の TOP から)、積むか、書く ST(i) (積んだ後の TOP から)、下ろす回数。
 /// 参照実行器の x87 の命令と同じ順 (読む、積む、書く、下ろす)。
+///
+/// 角度が 2^63 以上の FSINCOS・FPTAN は、C2 を立てるだけで
+/// 何も動かさず、隠していない例外も動かす前に止まることがある (値を見るまで分からないので、表は終わりまで動く場合を言う)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Moves {
     /// 読む ST(i)。
@@ -193,7 +196,7 @@ impl X87Step {
     ///
     /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
-    pub const fn stored_bits(self) -> Option<u32> {
+    pub(crate) const fn stored_bits(self) -> Option<u32> {
         let op = match self.op {
             Unit::X87(op) => op.0,
             Unit::Mmx(op) => return op.stored_bits(),
@@ -245,7 +248,7 @@ impl X87Step {
     /// # 契約
     /// - 後: FCOMI・FCOMIP・FUCOMI・FUCOMIP と FNSTSW AX、レジスタへ書く MMX の命令 (LiftedMmx::target) なら真 @test(x87_blocks_match_the_reference) @test(mmx_blocks_match_the_reference)
     #[must_use]
-    pub const fn yields(self) -> bool {
+    pub(crate) const fn yields(self) -> bool {
         match self.op {
             Unit::X87(op) => matches!(op.0, X87::CompareFlags { .. } | X87::StoreStatus(StatusTo::Ax)),
             Unit::Mmx(op) => op.target().is_some(),

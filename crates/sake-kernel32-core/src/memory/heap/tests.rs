@@ -2,6 +2,7 @@
 
 use sake_geom::Span;
 use super::{Align, Block, Heap};
+use super::walk::{Kind, Step, walk};
 use proptest::prelude::*;
 
 /// 地図の一マスのバイト数。
@@ -143,5 +144,44 @@ proptest! {
         let block = Block::new(size, align);
         prop_assert_eq!(block.map(|block| u64::from(block.capacity())), u32::try_from(expected).is_ok().then_some(expected));
         prop_assert!(block.is_none_or(|block| block.size() == size));
+    }
+
+    #[test]
+    fn walking_visits_every_byte_once(sizes in prop::collection::vec(0u32..40, 0..12), freed in prop::collection::vec(any::<bool>(), 12)) {
+        let mut heap = Heap::default();
+        for start in REGIONS {
+            heap.add_region(Span { start, len: 0x80 });
+        }
+        let taken: Vec<_> = sizes.iter().filter_map(|&size| heap.take(Block::new(size, Align::Eight)?)).collect();
+        for (&start, &free) in taken.iter().zip(&freed) {
+            if free {
+                prop_assert!(heap.free(start));
+            }
+        }
+        let areas = heap.areas();
+        let mut previous = None;
+        let mut covered = Vec::new();
+        let mut regions = 0;
+        while let Step::Next(entry) = walk(&heap, &areas, previous) {
+            match entry.kind {
+                Kind::Region => {
+                    regions = usize::saturating_add(regions, 1);
+                    covered.push(entry.at);
+                }
+                Kind::Busy => {
+                    let block = heap.block(entry.at);
+                    prop_assert_eq!(block.map(Block::size), Some(entry.size));
+                    covered.push(entry.at.saturating_add(block.map_or(0, Block::capacity)));
+                }
+                Kind::Free => covered.push(entry.at.saturating_add(entry.size)),
+                Kind::Uncommitted => prop_assert!(false, "足した領域は全て確定している"),
+            }
+            previous = Some((entry.at, entry.kind));
+        }
+        prop_assert_eq!(walk(&heap, &areas, previous), Step::Done);
+        prop_assert_eq!(regions, REGIONS.len());
+        prop_assert!(covered.windows(2).all(|pair| pair[0] <= pair[1]));
+        let inside = REGIONS[0].saturating_add(1);
+        prop_assert_eq!(walk(&heap, &areas, Some((inside, Kind::Region))), Step::Stale);
     }
 }

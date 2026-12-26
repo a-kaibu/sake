@@ -6,7 +6,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding, get_class_info_w, register_class_w};
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -17,7 +17,7 @@ use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, send_notify_message_w, call_window_proc_w, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 52] = [
+pub static APIS: [Api; 56] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", unregister_class_a),
@@ -42,6 +42,10 @@ pub static APIS: [Api; 52] = [
     row!(User32, "DefWindowProcW", def_window_proc_w),
     row!(User32, "SendMessageA", send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
+    row!(User32, "SendNotifyMessageW", send_notify_message_w),
+    row!(User32, "CallWindowProcW", call_window_proc_w),
+    row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", post_message_a),
     row!(User32, "PostThreadMessageA", post_thread_message_a),
@@ -158,7 +162,16 @@ pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
 pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
+    Ok(Reply::Call(Callback { target: window.proc_addr, args: procedure_args(hwnd, message, wparam, lparam), then }))
+}
+
+/// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。手続きの呼び出しは全てここを通る。
+pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
+    let lparam = match lparam {
+        Arg::Value(value) => Arg::Signed(value),
+        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
+    };
+    vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam]
 }
 
 /// # 契約

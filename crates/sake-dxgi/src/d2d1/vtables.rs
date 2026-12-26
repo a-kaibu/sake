@@ -16,7 +16,7 @@ use super::geometry::{get_ellipse, get_fill_mode, get_rect, get_rounded_rect, ge
 use super::object::{add_ref, query_interface, release};
 use super::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
 use super::straight::create_surface_target;
-use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, set_description};
+use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, set_block_params, set_description};
 use super::target::create_hwnd_render_target;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -71,7 +71,13 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Missing("ID2D1Factory2::UnregisterEffect"),
         Slot::Missing("ID2D1Factory2::GetRegisteredEffects"),
         Slot::Missing("ID2D1Factory2::GetEffectProperties"),
-        Slot::Missing("ID2D1Factory2::CreateDevice1"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice1", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice2", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice3", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice4", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice5", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice6", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice7", create_device)),
     ],
 };
 
@@ -308,7 +314,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", get_description)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", set_description)),
-        Slot::Missing("ID2D1DrawingStateBlock1::SetTextRenderingParams"),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", set_block_params)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", get_text_rendering_params)),
         Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),
         Slot::Missing("ID2D1DrawingStateBlock1::SetDescription1"),

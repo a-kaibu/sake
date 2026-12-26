@@ -148,7 +148,7 @@ impl<'a> Cloth<'a> {
     /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
     #[must_use]
     pub const fn drops(&self) -> bool {
-        self.env.drops(self.weave.first().looks().internal.base)
+        self.env.drops(self.weave.base())
     }
 
     /// 貼っても色が変わらないか ([`Env::leaves`])。
@@ -157,7 +157,7 @@ impl<'a> Cloth<'a> {
     /// - 後: 貼る段の形式で決まる @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
     pub const fn leaves(&self) -> bool {
-        self.env.leaves(self.weave.first().looks().internal.base)
+        self.env.leaves(self.weave.base())
     }
 
     /// 倍率を掛けた色 `color` に、`worn` の所のテクスチャを合わせ、残る割合の霧を掛けた色。
@@ -165,7 +165,7 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない。色を変えない組の画像には霧を掛けない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
+    pub(crate) fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
         let looks = self.weave.first().looks();
         let [s, t, q] = coords.at;
         let texel = if q == 0.0 {
@@ -175,7 +175,7 @@ impl<'a> Cloth<'a> {
             let size = looks.inner().map(|length| narrow(real(i64::from(length))));
             self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
-        let color = self.env.over(looks.internal.base, color, texel, self.scales, figure);
+        let color = self.env.over(self.weave.base(), color, texel, self.scales, figure);
         // GDI Generic は、テクスチャが色を変えない画像には霧を掛けず、形には角の色に掛ける (貼らないのと同じ)。
         let Some(left) = left.filter(|_| !self.leaves()) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
@@ -188,7 +188,7 @@ impl<'a> Cloth<'a> {
     /// - 拒む: 全ての画素の検査と、混ぜ方・霧・少ないビットの面・アルファのある面・最も近い一つでない見つけ方では `None`
     /// - 後: 合わせ方とディザで決まる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
     #[must_use]
-    pub fn quick(&self, format: Format, groups: &Groups) -> Option<Quick> {
+    pub(crate) fn quick(&self, format: Format, groups: &Groups) -> Option<Quick> {
         let (has, looks, params) = (|cap: Cap| groups.enables.has(cap), self.weave.first().looks(), self.weave.params());
         let tested = [Cap::AlphaTest, Cap::StencilTest, Cap::ColorLogicOp, Cap::PolygonStipple, Cap::Fog].into_iter().any(has);
         let written = !groups.color.mask.contains(&0) && groups.color.draw != Side::FrontAndBack && (!has(Cap::DepthTest) || groups.depth.write != 0);
@@ -202,7 +202,7 @@ impl<'a> Cloth<'a> {
         }
         match self.env.mode {
             Blend::Modulate => Some(Quick::Times { smooth: groups.shade != Shade::Flat }),
-            Blend::Decal if looks.internal.base == Base::Rgba => None,
+            Blend::Decal if self.weave.base() == Base::Rgba => None,
             Blend::Replace | Blend::Decal => Some(if has(Cap::Dither) { Quick::Whole } else { Quick::Copy }),
             Blend::Mix => None,
         }
@@ -213,7 +213,7 @@ impl<'a> Cloth<'a> {
     /// # 契約
     /// - 後: 座標は割らずに、最も近い一つの画素を四捨五入したバイトで合わせる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
     #[must_use]
-    pub fn rushed(&self, quick: Quick, [red, green, blue, alpha]: [f32; 4], coords: &Coords) -> [u8; 4] {
+    pub(crate) fn rushed(&self, quick: Quick, [red, green, blue, alpha]: [f32; 4], coords: &Coords) -> [u8; 4] {
         let [s, t, _] = coords.at;
         let [a, b, c, d] = self.weave.on(self.weave.first(), false, s, t).map(|part| octet(unsigned(part.mul_add(255.0, 0.5))));
         [quick.channel(red, a), quick.channel(green, b), quick.channel(blue, c), quick.channel(alpha, d)]

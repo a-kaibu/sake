@@ -327,7 +327,7 @@ impl Enables {
     /// # 契約
     /// - 後: 組の機能は `saved` の値、他は元のまま @test(pops_restore_the_caps_of_the_mask)
     /// - 変える: self
-    pub fn restore(&mut self, saved: Enables, mask: Mask) {
+    pub(crate) fn restore(&mut self, saved: Enables, mask: Mask) {
         for cap in Cap::ALL {
             if cap.restored(mask) {
                 self.set(*cap, saved.has(*cap));

@@ -19,6 +19,9 @@ sake-x64.workspace = true
 sake-meter.workspace = true
 sake-save.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 

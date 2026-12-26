@@ -1,15 +1,14 @@
 //! 文字のレイアウトの、値を全て調べる証明。
 
 use sake::guest::Va;
-use sake_dwrite_core::levels::{Side, side_of};
+use sake_dwrite_core::ink::is_bare;
+use sake_dwrite_core::levels::{Side, is_backward, side_of};
 use sake_dwrite_core::proofs::any_cluster;
 use sake_dwrite_core::units::is_selector;
-use sake_dwrite_core::wrap::{Role, Wrapping};
+use sake_dwrite_core::wrap::Role;
 
-use super::super::compose::{cluster_flags, is_backward, wrapping_of};
 use super::super::drawing::{Asking, Step, step};
 use super::super::grips::{Grip, gained};
-use super::super::typeset::is_bare;
 use super::measured::conditioned;
 use super::shelf::{Place, Shelf, Word};
 use super::snap::Grid;
@@ -22,21 +21,6 @@ fn dwrite_layout_extents() {
     let (first, length): (u32, u32) = (kani::any(), kani::any());
     let sum = u64::from(first) + u64::from(length);
     assert_eq!(Extent::new(first, length).is_some(), sum <= u64::from(u32::MAX));
-}
-
-/// まとまりの語は、長さと印を別のビットに持つ。改行とハイフンは同時に付かず、改行は空白でもある。
-#[kani::proof]
-#[kani::unwind(6)]
-fn dwrite_cluster_flags() {
-    let (index, cluster) = any_cluster();
-    let turned: bool = kani::any();
-    let words = cluster_flags(cluster, turned);
-    assert_eq!(words & 0xFFFF, u32::from(cluster.length));
-    assert_eq!(words >> 16 & 1 == 1, cluster.wraps);
-    assert_eq!(words >> 17 & 1 == 1, cluster.is_white());
-    assert_eq!(words >> 18 & 1 == 1, index == 5 || cluster.forced);
-    assert_eq!(words >> 19 & 1 == 1, index == 1);
-    assert_eq!(words >> 20, u32::from(turned));
 }
 
 /// MUST_BREAK は必ず折り返し、MAY_NOT_BREAK は折り返さず、他の条件は文字の折り返しのまま。
@@ -60,21 +44,6 @@ fn dwrite_levels_sides() {
         Some(Side::Blank) => assert!(cluster.role == Role::Space),
         Some(Side::Cut) => assert!(is_bare(point)),
         None => {}
-    }
-}
-
-/// 切り詰めると、単語の中で折り返す方法は選ばれない。切り詰めは他の方法を変えない。右から読む文字に ASCII と漢字とかなは入らない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_layout_wrapping() {
-    let value: u32 = kani::any();
-    kani::assume(value < 5);
-    assert_eq!(wrapping_of(value, true) == Wrapping::Word, value == 2);
-    assert_eq!(wrapping_of(value, false) == Wrapping::Never, value == 1);
-    assert!(value == 0 || wrapping_of(value, true) == wrapping_of(value, false));
-    let point: u32 = kani::any();
-    if is_backward(point) {
-        assert!(point >= 0x590 && !(0x3000..0xFB00).contains(&point) && point < 0x2_0000);
     }
 }
 
@@ -115,24 +84,6 @@ fn dwrite_layout_spans() {
     match extent.shared(begin, end) {
         Some((from, to)) => assert_eq!(both, from <= position && position < to),
         None => assert!(!both),
-    }
-}
-
-/// 画素に揃える軸は、行の向きが軸に沿う変換だけにあり、下の向きの倍率は 0 でない。
-#[kani::proof]
-fn dwrite_draw_axis() {
-    let matrix: [f32; 6] = kani::any();
-    let [across, up, along, down, right, below] = matrix;
-    let grid = Grid { pixels: kani::any(), matrix: matrix.map(f32::to_bits) };
-    let level = up == 0.0 && down != 0.0;
-    let upright = across == 0.0 && along != 0.0;
-    match grid.axis() {
-        Some((scale, shift)) => {
-            assert!(scale != 0.0 && (level || upright));
-            let (known, own) = if level { (down, below) } else { (along, right) };
-            assert!(scale.to_bits() == known.to_bits() && shift.to_bits() == own.to_bits());
-        }
-        None => assert!(!level && !upright),
     }
 }
 

@@ -10,7 +10,6 @@ sake::cases! {
         LongDashes = "一つの輪郭に 65536 を超える点と間を置く点線",
         LostWindow = "無くなったウィンドウの描画先の EndDraw",
         NullPointer = "NULL の IID・出力先・記述",
-        TextParams = "文字の描き方 (IDWriteRenderingParams) の指定",
         UnmeasuredFormat = "作れるか測っていない画素の形式",
         UnmeasuredSurface = "ビットマップにできるか測っていない結び付けと作りの面",
         UnmeasuredTarget = "測っていない描く先と、切り抜きを積んだままの描く先の切り替えと、描く先のある文脈の合わせた描画先",

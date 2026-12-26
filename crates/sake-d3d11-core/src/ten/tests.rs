@@ -1,6 +1,6 @@
 //! D3D10 の資源の説明の確かめ方の性質。
 
-use super::{Profile, buffer, described, flags_seen, linear, plane, volume};
+use super::{Profile, buffer, described, flags_seen, linear, plane, shader_model, vertex_slots, volume};
 use crate::describe::{Refused, Unmeasured, plane as plane11};
 use crate::resource::{Resource, Shape};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
@@ -111,5 +111,18 @@ proptest! {
             prop_assert_eq!(ten_one & !uses, 0);
         }
         prop_assert_eq!(ten & !ten_one, 0);
+    }
+}
+
+proptest! {
+    #[test]
+    fn levels_and_flags_match_direct3d_10(level in any::<u32>(), misc in any::<u32>()) {
+        prop_assert_eq!(shader_model(level) == (4, 0), vertex_slots(level) == 16);
+        prop_assert_eq!(shader_model(level) == (4, 1), vertex_slots(level) == 32);
+        let seen = flags_seen(misc);
+        prop_assert_eq!(seen & !0x37, 0);
+        prop_assert_eq!(seen & 7, misc & 7);
+        prop_assert_eq!(seen & 0x10 != 0, misc & 0x100 != 0);
+        prop_assert_eq!(seen & 0x20 != 0, misc & 0x200 != 0);
     }
 }

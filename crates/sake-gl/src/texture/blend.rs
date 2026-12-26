@@ -88,7 +88,7 @@ impl Env {
     /// # 契約
     /// - 後: Decal の、赤緑青の形式でないものだけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub const fn leaves(&self, base: Base) -> bool {
+    pub(crate) const fn leaves(&self, base: Base) -> bool {
         matches!(self.mode, Blend::Decal) && !matches!(base, Base::Rgb | Base::Rgba)
     }
 
@@ -97,7 +97,7 @@ impl Env {
     /// # 契約
     /// - 後: Replace の、アルファの無い色の形式だけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub const fn drops(&self, base: Base) -> bool {
+    pub(crate) const fn drops(&self, base: Base) -> bool {
         matches!(self.mode, Blend::Replace) && matches!(base, Base::Rgb | Base::Luminance)
     }
 
@@ -106,7 +106,7 @@ impl Env {
     /// # 契約
     /// - 後: OpenGL 1.1 の表 3.17 の、倍率を掛けた色。明るさと強さは赤の値を使う @test(sake-gl texture::cloth::tests::environments_follow_the_table)
     #[must_use]
-    pub fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
+    pub(crate) fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales, figure: Figure) -> [f32; 4] {
         let ([red, green, blue, alpha], scales) = (texel, scales.get());
         let parts = match base {
             Base::Alpha => [None, None, None, Some(alpha)],

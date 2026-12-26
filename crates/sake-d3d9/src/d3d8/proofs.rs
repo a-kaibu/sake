@@ -7,7 +7,7 @@ use super::buffer::placeable;
 use super::cursor::scaled;
 use super::factory::accepts;
 use super::fixed::settled_view;
-use super::image::{Area, Manner, Shape, Span, packing, takes_flags};
+use super::image::{Area, Shape};
 use super::render::stage_key;
 use super::settle::{Behavior, behavior, settled_count};
 use super::shading::{code_tail, declaration_tail};
@@ -64,50 +64,6 @@ fn d3d8_back_counts() {
     assert!((1..=most).contains(&count));
     assert!(!(1..=most).contains(&asked) || count == asked);
     assert!(asked <= most || count == most);
-}
-
-/// 塊の一辺は 1 か 4、バイト数は 1 から 16。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_packings() {
-    if let Some(packing) = packing(kani::any()) {
-        assert!(packing.side == 1 || packing.side == 4);
-        assert!((1..=16).contains(&packing.bytes));
-        assert!(packing.side == 1 || packing.bytes >= 8);
-    }
-}
-
-/// 独りの面は書き捨てと上書きしない旗を受けず、DEFAULT のテクスチャは D3DLOCK_READONLY と D3DLOCK_DISCARD を一緒に受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_lock_flags() {
-    let (pool, flags): (u32, u32) = (kani::any(), kani::any());
-    let known = [0x10, 0x800, 0x8000, 0x1000, 0x2000];
-    let plain = flags & !(known[0] | known[1] | known[2]) == 0;
-    assert_eq!(takes_flags(Manner::Strict, pool, flags), plain);
-    assert!(pool == 0 || takes_flags(Manner::Loose, pool, flags));
-    assert_eq!(takes_flags(Manner::Boxed, pool, flags), if pool == 0 { takes_flags(Manner::Loose, 0, flags) } else { plain });
-    if takes_flags(Manner::Loose, 0, flags) {
-        assert!(flags & !(known[0] | known[1] | known[2] | known[3] | known[4]) == 0);
-        assert!(flags & 0x2010 != 0x2010);
-        assert!(flags & 0x1000 == 0 || flags & 0x2000 != 0);
-    }
-}
-
-/// 収まる範囲は、空でなく、面の中にあり、左上が塊の境にある。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_spans() {
-    let format = any_format();
-    let shape = any_shape(format);
-    let rect = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let span = Span { rect, front: kani::any(), back: kani::any() };
-    if span.fits(shape) {
-        assert!(0 <= rect.left && rect.left < rect.right && i64::from(rect.right) <= i64::from(shape.width));
-        assert!(0 <= rect.top && rect.top < rect.bottom && i64::from(rect.bottom) <= i64::from(shape.height));
-        assert!(0 <= span.front && span.front < span.back && i64::from(span.back) <= i64::from(shape.depth));
-        assert!(format != 0x3154_5844 || (rect.left % 4 == 0 && rect.top % 4 == 0));
-    }
 }
 
 /// 段の数は、最後の段で一番長い辺が初めて 1 になる数まで。
@@ -214,23 +170,6 @@ fn d3d8_views() {
         assert!(made[5] == words[5] || near >= far);
         assert!(!(near < far) || made[5] == words[5]);
     }
-}
-
-/// 面と立体の段の記述は、種類の番号と、形の語そのもの。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_descriptions() {
-    let shape = Shape { usage: kani::any(), pool: kani::any(), samples: kani::any(), ..any_shape(21) };
-    let size: u32 = kani::any();
-    let [format, kind, usage, pool, bytes, samples, width, height] = shape.surface_desc(size);
-    assert_eq!((format, kind, usage, pool), (21, 1, shape.usage, shape.pool));
-    assert_eq!((bytes, samples, width, height), (size, shape.samples, shape.width, shape.height));
-    let boxed = shape.volume_desc();
-    if let Ok(words) = &boxed {
-        assert_eq!((words[0], words[1], words[2], words[3]), (21, 2, shape.usage, shape.pool));
-        assert_eq!((words[5], words[6], words[7]), (shape.width, shape.height, shape.depth));
-    }
-    std::mem::forget(boxed);
 }
 
 /// 表示モードは数より小さい番号の全てにあり、大きさは 0 でなく、後ろの半分が R5G6B5。

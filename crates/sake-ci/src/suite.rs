@@ -73,7 +73,7 @@ const TABLES: [&str; 3] = ["sake::exports", "sake::ordinals", "sake-windows::she
 const OPENS: &str = "_still_opens";
 /// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
 /// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
-const SUPPORT: [&str; 5] = ["sake-dst", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
+const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -160,6 +160,18 @@ impl Selection<'_> {
         };
         let owners: Vec<&str> = self.repo.under("crates/", ".rs").filter(|(path, text)| text.contains(name) && reads(path, text)).map(|(path, _)| path).collect();
         for owner in owners {
+            // 結合試験のソースが読むもの (tests/ から src の表を `include_str!` する試験) は、その実行ファイルの試験を選ぶ。
+            if beside(owner).is_some() {
+                let names: Vec<String> = self.repo.under("crates/", ".rs").filter(|(path, _)| *path == owner).flat_map(|(_, text)| functions(text).into_iter().filter(is_test).map(|function| function.name.to_owned()).collect::<Vec<_>>()).collect();
+                for binary in binaries(self.repo, owner) {
+                    if names.is_empty() {
+                        self.chosen.fresh.insert((binary, Part::Whole));
+                    } else {
+                        self.chosen.fresh.extend(names.iter().map(|name| (binary.clone(), Part::Function(name.clone()))));
+                    }
+                }
+                continue;
+            }
             let below = format!("{}/", owner.strip_suffix(".rs").unwrap_or(owner));
             for (path, text) in self.repo.under("crates/", ".rs").filter(|(path, _)| *path == owner || path.starts_with(&below)) {
                 let Some((package, _)) = code::module(path) else { continue };
@@ -444,7 +456,8 @@ mod tests {
         map(&[(DRAWS, &[draw]), (ALPHA, &[draw, pick, run]), (BETA, &[run]), (PICK, &[pick])])
     }
 
-    const FILES: [(&str, &str); 14] = [
+    const FILES: [(&str, &str); 15] = [
+        ("crates/sake/tests/table.rs", "#[test]\nfn all_rows() {\n    include_str!(\"../src/list.tsv\");\n}\n"),
         ("crates/sake/tests/exports.rs", ""),
         (LIB, ""),
         ("crates/sake/Cargo.toml", ""),
@@ -537,7 +550,7 @@ mod tests {
         let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
         assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
         // crate の名前を変えたら、ここも変える。
-        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
+        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-dst-unix/Cargo.toml"), include_str!("../../sake-dst-windows/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
         assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
     }
 
@@ -547,6 +560,12 @@ mod tests {
         assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
         let sources = [include_str!("../../sake/tests/exports.rs"), include_str!("../../sake/tests/ordinals.rs"), include_str!("../../sake-windows/tests/shelf.rs")];
         assert!(sources.iter().all(|source| source.contains("SHELF")));
+    }
+
+    #[test]
+    fn a_table_read_by_an_integration_test_runs_that_test() {
+        let rows = edit("crates/sake/src/list.tsv", Some("a\n"), Some("a\nb\n"));
+        assert!(picked(vec![rows], &table()).is_ok_and(|picked| picked.contains(&"sake::table Function(\"all_rows\")".to_owned())));
     }
 
     #[test]

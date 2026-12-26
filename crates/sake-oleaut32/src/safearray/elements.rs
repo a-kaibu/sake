@@ -1,7 +1,5 @@
 //! 放すものを持つ要素 (BSTR・オブジェクト・VARIANT) を、番地の順に一つずつ放す・写す・入れ替える。
 
-use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
@@ -9,73 +7,8 @@ use crate::answer::{Stop, put, word_at};
 use crate::work::{Op, Errand};
 use crate::{bstr, variant};
 
-use super::Array;
+use sake_oleaut32_core::descriptor::{Elements, Job};
 use sake_oleaut32_core::layout::Owned;
-
-#[cfg(kani)]
-mod proofs;
-
-/// 要素にすること。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(crate) enum Job {
-    /// 放す。
-    #[save(1)]
-    Drop,
-    /// 前の値を放して (0 の要素は何も持たない)、番地 `from` から写す。
-    #[save(2)]
-    Replace {
-        /// 元の要素の番地。
-        #[save(1)]
-        from: u32,
-    },
-}
-
-/// 残りの要素。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-pub(crate) struct Elements {
-    #[save(1)]
-    owned: Owned,
-    /// 次の要素の番地。
-    #[save(2)]
-    at: u32,
-    /// 要素の大きさ。
-    #[save(3)]
-    stride: u32,
-    /// 残りの数。
-    #[save(4)]
-    left: u32,
-    #[save(5)]
-    job: Job,
-}
-
-impl Elements {
-    /// 配列 `array` のデータの `from` バイト目から `to` バイト目の前までの要素。
-    ///
-    /// # 契約
-    /// - 後: 範囲に収まる要素だけ。範囲が空か要素の大きさが 0 なら一つも無い @kani(safearray_elements_stay_inside)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
-    pub(super) fn new(owned: Owned, array: Array, from: u32, to: u32, job: Job) -> Elements {
-        let left = to.saturating_sub(from).checked_div(array.element).absent(Absent::DividedByZero, 0);
-        Elements { owned, at: array.data.wrapping_add(from), stride: array.element, left, job }
-    }
-
-    /// 次の要素の後の残り。
-    ///
-    /// # 契約
-    /// - 拒む: 残っていなければ `None`
-    /// - 後: 一つ少なく、要素と元の番地が要素一つ分進む @kani(safearray_elements_stay_inside)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    fn rest(self) -> Option<Elements> {
-        let left = self.left.checked_sub(1)?;
-        let job = match self.job {
-            Job::Drop => Job::Drop,
-            Job::Replace { from } => Job::Replace { from: from.wrapping_add(self.stride) },
-        };
-        Some(Elements { at: self.at.wrapping_add(self.stride), left, job, ..self })
-    }
-}
 
 /// BSTR `string` の写し。NULL は NULL のまま。
 ///
@@ -102,10 +35,10 @@ pub(super) fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Elements) -> Result<(), Stop>)]
 pub(crate) fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, elements: Elements) -> Result<(), Stop> {
-    let Some(rest) = elements.rest() else { return Ok(()) };
-    let at = elements.at;
+    let Some((element, rest)) = elements.step() else { return Ok(()) };
+    let at = element.at;
     work.next(&[Op::Elements(rest)]);
-    match (elements.owned, elements.job) {
+    match (element.owned, element.job) {
         (Owned::Text, Job::Drop) => {
             let string = word_at(ctx, at)?;
             work.next(&[Op::FreeText(string)]);

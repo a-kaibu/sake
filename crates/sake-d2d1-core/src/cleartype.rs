@@ -11,6 +11,7 @@
 //!
 //! 計算は単精度 ([`Real`])。
 
+use sake_vector::letters::Cover;
 use sake_vector::real::Real;
 
 #[cfg(test)]
@@ -85,6 +86,17 @@ fn rounded(value: Real) -> i32 {
     (value + Real::HALF).floored()
 }
 
+/// 横 4・縦 4 の標本のうち `count` 個が灯る画素の濃さ。
+///
+/// # 契約
+/// - 後: (`count` × 255 + 8) / 16 (`count` が 16 を超えれば 255) @test(sake-d2d1-core cleartype::tests)
+///
+/// 篩型で絞らない: 数はどの値でも
+#[must_use]
+pub fn sampled_level(count: u8) -> u8 {
+    byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4)
+}
+
 /// ちょうど半分は偶数の方へ丸めた数。
 fn even(value: Real) -> i32 {
     let up = rounded(value);
@@ -108,6 +120,52 @@ fn corrected(c: u8, [g0, g1, g2, g3]: [Real; 4]) -> [i32; 2] {
     let plain = rounded(Real::of(255.0) * (x + w * (g1 * x + g3)));
     let tinted = rounded(Real::of(255.0) * w * (g0 * x + g2));
     [plain, tinted]
+}
+
+/// グラデーションのブラシの字の滑らかさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shading {
+    /// 三色ごとの濃さ。コントラストは 0.5。
+    ClearType,
+    /// 一つの濃さ。コントラストは 1。
+    Gray,
+}
+
+impl Shading {
+    /// 濃さ `levels` (赤・緑・青) の画素を、色 `paint` (赤・緑・青・透け。透けを掛けた色を 256 倍した 0 から 65280) で混ぜる値。
+    ///
+    /// 単色の整数の表と違い、重みは単精度の k = z + 4z(1-z)((g1 t + g2)z + g3 t + g4)。z はコントラストの表の値、t は透けを割り戻した
+    /// 色 (灰色は (赤 + 2 緑 + 青) / 4)、g は既定のガンマ 1.8 の係数の 4 分の 1。実機の d2d1.dll の観察から書き起こした。CI の Windows の画素
+    /// (guest/d2dgradtext.golden) との違いは、guest/d2dgradtext.apart の画素の差 1 だけ。
+    ///
+    /// # 契約
+    /// - 後: 上の規則の値。濃さ 0 は 0 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dgradtext::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどれでも (丸めて収めるだけ)
+    #[must_use]
+    pub fn stamp(self, levels: [u8; 3], paint: [u32; 4]) -> Cover {
+        let [red, green, blue, alpha] = paint;
+        let unit = |value: u32| Real::from_int(value.min(65280).cast_signed()) / Real::of(65280.0);
+        let alpha = unit(alpha);
+        let straight = |value: u32| if alpha.is_zero() { Real::ZERO } else { unit(value) / alpha };
+        let [first, second, third] = [red, green, blue].map(straight);
+        let (contrast, tints) = match self {
+            Shading::ClearType => (Real::of(0.5), [first, second, third]),
+            Shading::Gray => (Real::ONE, [(first + second + second + third) * Real::of(0.25); 3]),
+        };
+        let [g0, g1, g2, g3] = Tuning::MACHINE.ratios.map(|ratio| ratio * Real::of(0.25));
+        let factor = |level: u8, tint: Real| {
+            let z = Real::from_int(i32::from(contrasted(level, contrast))) / Real::of(255.0);
+            z + Real::of(4.0) * z * (Real::ONE - z) * ((g0 * tint + g1) * z + g2 * tint + g3)
+        };
+        let [a, b, c] = levels;
+        let [u, v, w] = tints;
+        let factors = [factor(a, u), factor(b, v), factor(c, w)];
+        let whole = |value: Real| byte((value * Real::of(255.0) + Real::HALF).floored());
+        let [r, g, b] = [unit(red), unit(green), unit(blue)];
+        let [k, l, m] = factors;
+        Cover { color: [whole(r * k), whole(g * l), whole(b * m)], alpha: factors.map(|factor| whole(alpha * factor)) }
+    }
 }
 
 impl Weights {
@@ -154,18 +212,6 @@ impl Weights {
         self.ink
     }
 
-    /// 横 4・縦 4 の標本のうち `count` 個が灯る画素の、灰色の滑らかさの重み。
-    ///
-    /// # 契約
-    /// - 後: 濃さ (`count` × 255 + 8) / 16 を三色に使った [`Weights::weigh`] @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (16 を超えれば 16)
-    #[must_use]
-    pub fn weigh_samples(&self, count: u8) -> [u8; 3] {
-        let level = byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4);
-        self.weigh([level; 3])
-    }
-
     /// 三色の濃さ `levels` の重み。
     ///
     /// # 契約
@@ -183,5 +229,37 @@ impl Weights {
         let [plain, tinted] = corrected(contrasted(level, self.contrast), self.ratios);
         let value = byte(plain.saturating_add(tinted.saturating_mul(i32::from(shade)) >> 8));
         byte(rounded(Real::from_int(i32::from(value)) * self.opacity))
+    }
+}
+
+/// IDWriteRenderingParams から読んだ値で決まる、輪郭の字の混ぜ方。
+#[derive(Clone, Copy, Debug)]
+pub struct Rendering {
+    /// ガンマとコントラストの重み。
+    pub tuning: Tuning,
+    /// 画素の並びが BGR か。
+    pub swapped: bool,
+    /// 描画の方法が NATURAL_SYMMETRIC か。
+    pub symmetric: bool,
+}
+
+impl Rendering {
+    /// 読んだ値の並び `read` (ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。描画の設定が無ければ空) の混ぜ方。
+    ///
+    /// # 契約
+    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 1 でないか、方法が 0 と 5 でないか、重みを作れないガンマとコントラストは `None`
+    /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
+    ///
+    /// 篩型で絞らない: 値はどれでも (比べるだけ)
+    #[must_use]
+    pub fn read(read: &[u32]) -> Option<Rendering> {
+        match *read {
+            [] => Some(Rendering { tuning: Tuning::MACHINE, swapped: false, symmetric: false }),
+            [gamma, contrast, level, geometry, mode @ (0 | 5)] if level == Real::ONE.bits() => {
+                let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast))?;
+                Some(Rendering { tuning, swapped: geometry == 2, symmetric: mode == 5 })
+            }
+            _ => None,
+        }
     }
 }

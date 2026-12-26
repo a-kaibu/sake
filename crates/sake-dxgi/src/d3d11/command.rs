@@ -22,6 +22,7 @@ use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::map::allowed;
 use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::query::Progress;
+use sake_d3d11_core::recording::{Mapped, Sub, close, discard, reopen};
 use sake_d3d11_core::resource::Usage;
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::paint::{Action, Fill};
@@ -29,7 +30,8 @@ use sake_save::Save;
 
 use super::Kind as Child;
 use super::copy::{extract, scatter};
-use super::draw::Order;
+use super::draw::{Call, Order};
+use sake_d3d11_core::vertices::Instances;
 use super::store::Memory;
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::needs;
@@ -150,6 +152,21 @@ pub(crate) enum Command {
         count: u32,
         #[save(3)]
         order: Order,
+        #[save(4, absent = Instances::ONE)]
+        instances: Instances,
+    },
+    /// 引数のバッファを実行する時に読んで描く。
+    #[save(9)]
+    Indirect {
+        #[save(1)]
+        pipeline: Box<Pipeline<Id>>,
+        #[save(2)]
+        arguments: Id,
+        #[save(3)]
+        offset: u32,
+        /// 番号の描画か。
+        #[save(4)]
+        listed: bool,
     },
     /// 問い合わせを始める。
     #[save(7)]
@@ -170,33 +187,9 @@ impl Command {
             Command::Write { to, .. } => vec![*to],
             Command::Copy { to, from, .. } | Command::Resolve { to, from, .. } => vec![*to, *from],
             Command::Draw { pipeline, .. } => pipeline.all(),
+            Command::Indirect { pipeline, arguments, .. } => pipeline.all().into_iter().chain([*arguments]).collect(),
             Command::Begin(query) | Command::End(query) => vec![*query],
         }
-    }
-}
-
-/// 遅延コンテキストで写した領域。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Mapped {
-    #[save(1)]
-    resource: Id,
-    #[save(2)]
-    sub: u32,
-    /// 渡したゲストの領域。
-    #[save(3)]
-    memory: Va,
-    /// 領域のバイト数。
-    #[save(4)]
-    len: u32,
-    /// Unmap の前か。
-    #[save(5)]
-    open: bool,
-}
-
-impl Mapped {
-    /// 渡したゲストの領域。
-    pub(crate) const fn memory(&self) -> Va {
-        self.memory
     }
 }
 
@@ -211,7 +204,7 @@ pub(crate) struct Deferred {
     pub(crate) commands: Vec<Command>,
     /// この列で捨てて写した領域 (新しい順に後ろ)。
     #[save(3)]
-    pub(crate) maps: Vec<Mapped>,
+    pub(crate) maps: Vec<Mapped<Va>>,
 }
 
 impl Deferred {
@@ -280,9 +273,15 @@ fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command:
         }
         Command::Resolve { to, to_sub, from, from_sub, format } => super::resolve::resolve(ctx, (to, to_sub), (from, from_sub), format),
         Command::Mips { resource, format, volume, steps } => steps.into_iter().try_for_each(|step| super::shrink::shrink(ctx, resource, format, step, volume)),
-        Command::Draw { pipeline, count, order } => {
+        Command::Draw { pipeline, count, order, instances } => {
             let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
-            super::draw::render(ctx, api, context, count, order)?;
+            super::draw::render(ctx, api, context, Call { count, order, instances })?;
+            *ctx.dll_mut().pipeline_mut(context)? = own;
+            Ok(())
+        }
+        Command::Indirect { pipeline, arguments, offset, listed } => {
+            let own = core::mem::replace(ctx.dll_mut().pipeline_mut(context)?, *pipeline);
+            super::draw::render_indirect(ctx, api, context, arguments, (offset, listed))?;
             *ctx.dll_mut().pipeline_mut(context)? = own;
             Ok(())
         }
@@ -425,7 +424,7 @@ pub(super) fn execute_command_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, res
 /// - 後: 列に書く命令が増える @test(sake::guests d3d11deferred::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録の途中で止まる
-fn record_write(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, mapped: &Mapped) -> Result<(), End> {
+fn record_write(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, mapped: &Mapped<Va>) -> Result<(), End> {
     let len = usize::try_from(mapped.len).map_err(|_| state("写した領域の長さ"))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), mapped.memory, len).or_unsupported(api, D3d11Case::BadPointer)?;
     let part = ctx.dll().resource_of(mapped.resource)?.part(mapped.sub).ok_or(state("資源の番が無い"))?;
@@ -450,23 +449,19 @@ pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
         return Ok(Reply::Return(E_INVALIDARG));
     };
     let [_, _, deep] = part.level.size;
-    let len = part.level.slice.checked_mul(deep).ok_or(state("番の大きさ"))?;
-    let previous = ctx.dll_mut().recording(context)?.maps.iter_mut().rev().find(|mapped| mapped.resource == id && mapped.sub == sub.0);
+    let len = part.level.bytes(deep).ok_or(state("番の大きさ"))?;
+    let at = Sub { resource: id, sub: sub.0 };
     let memory = if kind.0 == NO_OVERWRITE {
-        let Some(mapped) = previous else {
+        let Some(memory) = reopen(&mut ctx.dll_mut().recording(context)?.maps, at) else {
             put(ctx, api, out.get(), &0u32.to_le_bytes())?;
             return Ok(Reply::Return(MAP_WITHOUT_DISCARD));
         };
-        mapped.open = true;
-        mapped.memory
+        memory
     } else {
-        if let Some(mapped) = previous {
-            mapped.open = false;
-        }
         let Some(memory) = needs::allocate_surface(ctx, len)? else {
             return Ok(Reply::Return(E_OUTOFMEMORY));
         };
-        ctx.dll_mut().recording(context)?.maps.push(Mapped { resource: id, sub: sub.0, memory, len, open: true });
+        discard(&mut ctx.dll_mut().recording(context)?.maps, at, memory, len);
         memory
     };
     put_words(ctx, api, out, [memory.get(), 0, 0])?;
@@ -482,10 +477,7 @@ pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
 /// - 失敗: 変えうる ctx — 記録の途中で止まる
 pub(super) fn unmap_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, resource: ComObject, sub: Index) -> Result<Reply, End> {
     let (id, _) = ctx.dll().resource(api, resource.0)?;
-    let open = ctx.dll_mut().recording(context)?.maps.iter_mut().rev().find(|mapped| mapped.resource == id && mapped.sub == sub.0 && mapped.open).map(|mapped| {
-        mapped.open = false;
-        mapped.clone()
-    });
+    let open = close(&mut ctx.dll_mut().recording(context)?.maps, Sub { resource: id, sub: sub.0 });
     if let Some(mapped) = open {
         record_write(ctx, api, context, &mapped)?;
     }

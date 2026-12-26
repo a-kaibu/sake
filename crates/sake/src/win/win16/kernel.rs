@@ -1,6 +1,7 @@
 //! KERNEL の関数と DOS の割り込み。
 
 use kome::ThreadId;
+use crate::win::kernel32::clock::local_words;
 use sake_cpu::Reg;
 use sake_cpu::segmented::SegReg;
 use sake_win16::heap::{Resized, Wanted};
@@ -126,7 +127,7 @@ static KERNEL: &[Api16] = &[
     own!("LSTRCPY", &[Long, Long], lstrcpy),
     own!("LSTRLEN", &[Long], lstrlen),
     own!("INITTASK", &[], init_task),
-    own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
+    own!("DOS3CALL", &[], |win, env, call| dos(win, env, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
     thunk("WRITEPRIVATEPROFILESTRING", &[Far, Far, Far, Far], "WritePrivateProfileStringA"),
     thunk("GETPRIVATEPROFILEINT", &[Far, Far, Int, Far], "GetPrivateProfileIntA"),
@@ -554,8 +555,8 @@ fn lstrlen(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// - 失敗: 変えうる win — 途中で止まる
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, ThreadId) -> Result<Reply16, End>)]
-pub(super) fn dos(win: &mut Windows, thread: ThreadId) -> Result<Reply16, End> {
+#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId) -> Result<Reply16, End>)]
+pub(super) fn dos(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply16, End> {
     let ax = win.task(thread)?.cpu.cpu.reg(Reg::Eax) & 0xFFFF;
     match ax >> 8 {
         0x4C => Ok(Reply16::End(ax & 0xFF)),
@@ -575,6 +576,20 @@ pub(super) fn dos(win: &mut Windows, thread: ThreadId) -> Result<Reply16, End> {
             let far = u32::from(cpu.segments.ds.selector) << 16 | cpu.cpu.reg(Reg::Edx) & 0xFFFF;
             let [vector, ..] = ax.to_le_bytes();
             win.win16.running_mut()?.vectors.insert(vector, far);
+            Ok(Reply16::Keep)
+        }
+        // 日付: CX に年、DH に月、DL に日、AL に曜日 (日曜が 0)。
+        0x2A => {
+            let [year, month, weekday, day, ..] = local_words(env);
+            let byte = |word: u16| word.to_le_bytes()[0];
+            set_registers(win, thread, &[(Reg::Eax, u16::from_le_bytes([byte(weekday), 0x2A])), (Reg::Ecx, year), (Reg::Edx, u16::from_le_bytes([byte(day), byte(month)]))])?;
+            Ok(Reply16::Keep)
+        }
+        // 時刻: CH に時、CL に分、DH に秒、DL に 100 分の 1 秒。
+        0x2C => {
+            let [_, _, _, _, hour, minute, second, millisecond] = local_words(env);
+            let byte = |word: u16| word.to_le_bytes()[0];
+            set_registers(win, thread, &[(Reg::Ecx, u16::from_le_bytes([byte(minute), byte(hour)])), (Reg::Edx, u16::from_le_bytes([byte(millisecond / 10), byte(second)]))])?;
             Ok(Reply16::Keep)
         }
         // DOS の版 5.0。

@@ -119,7 +119,7 @@ pub const fn word(value: u64) -> u32 {
 ///
 /// 篩型で絞らない: どの整数でも (端で止める)
 #[must_use]
-pub const fn octet(value: u32) -> u8 {
+pub(crate) const fn octet(value: u32) -> u8 {
     let [low, ..] = if value >> 8 == 0 { value } else { u32::MAX }.to_le_bytes();
     low
 }
@@ -176,7 +176,7 @@ pub const fn whole(value: f64) -> i64 {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-pub fn real(value: i64) -> f64 {
+pub(crate) fn real(value: i64) -> f64 {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     f64::from(i32::from_le_bytes([e, f, g, h])) * 4_294_967_296.0 + f64::from(u32::from_le_bytes([a, b, c, d]))
 }

@@ -215,6 +215,25 @@ void entry(void) {
         bad[i] = i < 128 ? SIG_SHA1[i] : 0;
     }
     once("sha1.extra", CALG_SHA1, bad, 129, key, 0);
+    /* 法以上の値の署名。 */
+    for (i = 0; i < 128; i++) {
+        bad[i] = PUBLIC[20 + i];
+    }
+    once("sha1.modulus", CALG_SHA1, bad, 128, key, 0);
+    bad[0] = (unsigned char)(bad[0] - 1);
+    once("sha1.below.modulus", CALG_SHA1, bad, 128, key, 0);
+    bad[0] = (unsigned char)(bad[0] + 2);
+    once("sha1.above.modulus", CALG_SHA1, bad, 128, key, 0);
+    for (i = 0; i < 128; i++) {
+        bad[i] = 0xFF;
+    }
+    once("sha1.ff", CALG_SHA1, bad, 128, key, 0);
+    once("sha1.ff.nooid", CALG_SHA1, bad, 128, key, 1);
+    once("sha1.ff.short", CALG_SHA1, bad, 127, key, 0);
+    for (i = 0; i < 129; i++) {
+        bad[i] = 0xFF;
+    }
+    once("sha1.ff.long", CALG_SHA1, bad, 129, key, 0);
     once("sha1.nooid.sig", CALG_SHA1, SIG_NOOID, 128, key, 0);
     once("sha1.nooid", CALG_SHA1, SIG_NOOID, 128, key, 1);
     once("sha1.nooid.oidsig", CALG_SHA1, SIG_SHA1, 128, key, 1);

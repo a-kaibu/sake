@@ -122,7 +122,7 @@ impl Windows {
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
-        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
+        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
         self.reply(env, thread, frame, reply)?;
@@ -213,6 +213,11 @@ impl Windows {
                         self.reply(env, thread, frame, reply)
                     }
                 }
+            }
+            Pending::Heap { heap } => {
+                // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
+                self.heap_waited(env, heap)?;
+                Ok(env.kernel.continue_thread(thread)?)
             }
             Pending::Service => {
                 let reply = self.serve(loans, env, thread)?;

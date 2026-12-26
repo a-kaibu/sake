@@ -9,11 +9,11 @@ use sake_ordered::BTreeMap;
 use std::ffi::CString;
 
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
-use sake_core::host::{Clock, Console, Control};
+use sake_core::host::{Clock, Console, Control, StorageError};
 use sake_mem::guest::len64;
 use sake_files::SocketLink;
 use sake_files::store::Store;
-use sake_files::{Fixed, Told};
+use sake_files::{Fixed, Told, Transport};
 use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::Spaces;
 
@@ -23,7 +23,8 @@ use crate::abi::Abi;
 use crate::calls::time::since_1970;
 use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
-use crate::elf::{self, ElfError, Image};
+use crate::elf::{ElfError, Malformed, Program};
+use crate::program::{self, Unreadable};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::jobcontrol::{self, Job};
 use sake_linux_core::net;
@@ -291,7 +292,19 @@ pub struct Processes<M: Machine> {
 /// # 契約
 /// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux) @test(processes_behave_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 /// - 変える: disk, host, input
-pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options) -> Outcome {
+pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Outcome {
+    // (yields が偽なら、待つのは中で済む)
+    run_between(host, input, disk, machine, contents, options, |_, _, _, _| Ok(()))
+}
+
+/// [`run`] と同じに実行しながら、区切りごとに `between` を呼ぶ。`between` は機械の外との通信 ([`Disk::wire`]) を運び、
+/// 進みが [`Progress::Waiting`] なら、進めるものができるか少し経つまで待つ。
+///
+/// # 契約
+/// - 拒む: `between` の失敗は、実行を止める終わり方にする
+/// - 後: 終わるまで実行した結果 @test(sake-linux::run a_connection_leaves_the_machine_through_the_caller)
+/// - 変える: disk, host, input
+pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options, mut between: impl FnMut(&mut H, &mut I, &mut Disk<S>, &Progress) -> Result<(), sake_files::Failure>) -> Outcome {
     let mut spaces = match spaces(host, machine.begin(), options.limits) {
         Ok(spaces) => spaces,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
@@ -301,10 +314,15 @@ pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match processes.advance(&mut spaces, host, input, disk, options) {
-            // (yields が偽なら、待つのは中で済む)
-            Ok(Progress::Ran | Progress::Waiting) => {}
-            Ok(Progress::Over(end)) | Err(end) => break end,
+        let progress = match processes.advance(&mut spaces, host, input, disk, options) {
+            Ok(progress) => progress,
+            Err(end) => break end,
+        };
+        if let Err(failure) = between(host, input, disk, &progress) {
+            break broken(failure);
+        }
+        if let Progress::Over(end) = progress {
+            break end;
         }
     };
     Outcome { end, steps: processes.steps(), peak_guest_bytes: spaces.peak_bytes() }
@@ -332,15 +350,18 @@ impl<M: Machine> Processes<M> {
         /// - 失敗: 変えうる spaces, host, input, disk — 途中まで置いて止まる
     pub fn load<H: Clock, I: Input, S: Store>(spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Result<Processes<M>, End> {
         let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
-        let exe = disk.files.code(&program).map_err(|_| state("動かすプログラムの内容を読めない"))?;
-        let image = elf::parse(&exe, M::ABI).map_err(|error| match error {
-            ElfError::Unsupported(feature) => End::Unsupported(Unsupported::Image(feature)),
-            ElfError::Malformed(malformed) => End::BadImage(malformed),
+        let exe = disk.files.code(&program).map_err(broken)?;
+        let loaded = program::read(&mut disk.files, &exe, M::ABI).map_err(|error| match error {
+            Unreadable::Program(ElfError::Unsupported(feature)) | Unreadable::Interpreter(ElfError::Unsupported(feature)) => End::Unsupported(Unsupported::Image(feature)),
+            Unreadable::Program(ElfError::Malformed(malformed)) => End::BadImage(malformed),
+            // (置き場所の失敗は、ゲストの実行ファイルの誤りにしない)
+            Unreadable::Open(failure @ (sake_files::Failure::Refused(sake_files::Refusal::Io | sake_files::Refusal::NoSpace) | sake_files::Failure::Broken(_))) => broken(failure),
+            Unreadable::Open(_) | Unreadable::Interpreter(ElfError::Malformed(_)) => End::BadImage(Malformed::Interpreter),
         })?;
         if !Room::holds(contents) {
             return Err(End::ArgumentsTooLong);
         }
-        let placed = place(spaces, input, &machine, &image, contents, options)?;
+        let placed = place(spaces, input, &machine, loaded, contents, options)?;
         let first = contents.identity.process;
         let mut own = Thread::new(contents.path, contents.identity);
         own.started = host.now().nanos();
@@ -365,7 +386,7 @@ const fn outer(first: Identity) -> Member {
     Member { process, parent: 0, group, session, executed: true }
 }
 
-/// 新しいアドレス空間に `image` と最初のスタックを置き、入口から始まる実行待ちのスレッドを作る。
+/// 新しいアドレス空間に `program` と最初のスタックを置き、入口から始まる実行待ちのスレッドを作る。
 ///
 /// # 契約
 /// - 前: 引数と環境は [`Room`] に収まる @caller
@@ -373,18 +394,18 @@ const fn outer(first: Identity) -> Member {
 /// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
 /// - 変える: input, spaces
 /// - 失敗: 変えうる input, spaces — 途中まで置いて止まる
-fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, machine: &M, image: &Image, contents: Contents<'_>, options: Options) -> Result<Placed<M::Cpu>, End> {
+fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, machine: &M, program: Program, contents: Contents<'_>, options: Options) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
     let mut random = [0; 16];
     input.random(&mut random).map_err(End::Host)?;
-    let stack = stack::initial(abi, image, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     let process = spaces.create(abi.width())?;
-    let mut layout = Layout::new(abi, image, options.lowest.absent(Absent::Omitted, abi.lowest()));
+    let mut layout = Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest()));
     let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut layout };
-    memory.place_image(&image.segments)?;
-    memory.place_stack(&stack, image.stack)?;
+    let (start, mark) = memory.place_program(program)?;
+    let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
+    memory.place_stack(&stack, mark)?;
     let thread = memory.space.thread()?;
-    let cpu = M::start(image.entry, stack.pointer)?;
+    let cpu = M::start(start.first, stack.pointer)?;
     Ok(Placed { cpu, process, layout, thread })
 }
 
@@ -474,7 +495,8 @@ impl<M: Machine> Processes<M> {
                     return Self::resume(spaces, task);
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
-                Self::failed(spaces, task, Signal::SEGMENTATION)
+                let signal = if memory.past_file(at, access) { Signal::BUS } else { Signal::SEGMENTATION };
+                Self::failed(spaces, task, signal)
             }
             Stop::Failed(signal) => Self::failed(spaces, task, signal),
         }
@@ -1029,8 +1051,8 @@ impl<M: Machine> Processes<M> {
                 }
                 Some(net::local(&sockets))
             }
-            Told::Fixed(Fixed::Tcp) => Some(net::TCP.to_vec()),
-            Told::Fixed(Fixed::Udp) => Some(net::UDP.to_vec()),
+            Told::Fixed(Fixed::Tcp) => Some(net::tcp(&disk.files.internet_rows(Transport::Stream))),
+            Told::Fixed(Fixed::Udp) => Some(net::udp(&disk.files.internet_rows(Transport::Datagram))),
             Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
             Told::Fixed(Fixed::Modules) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
@@ -1608,7 +1630,8 @@ impl<M: Machine> Processes<M> {
             }
             if !moved {
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
-                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable())) {
+                // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
+                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.blocked())) {
                     return Ok(Progress::Waiting);
                 }
                 if !self.idle(host, input)? {
@@ -1644,6 +1667,11 @@ impl<M: Machine> Processes<M> {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
             Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
         }))
+    }
+
+    /// 途中で待つ呼び出しがあるか。
+    fn blocked(&self) -> bool {
+        self.tasks.values().any(|entry| matches!(entry, Entry::Blocked(task, _) if task.job.halted().is_none()))
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
@@ -1693,12 +1721,12 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
     fn replace<I: Input>(&mut self, spaces: &mut Spaces<M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
-        let Loaded { image, path, arguments, environment } = loaded;
+        let Loaded { program, path, arguments, environment } = loaded;
         self.release(spaces, task)?;
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.own.identity() };
-        task.placed = place(spaces, input, &self.machine, &image, contents, options)?;
+        task.placed = place(spaces, input, &self.machine, program, contents, options)?;
         Ok(())
     }
 }
@@ -1785,7 +1813,15 @@ fn failure(errno: Errno) -> u64 {
     u64::from(errno.number()).wrapping_neg()
 }
 
-/// ファイルの内部の失敗。
-pub(crate) const fn broken(_: sake_files::Failure) -> End {
-    state("プロセスのファイル")
+/// ゲストへ返す答えの無い所 (プログラムを置く、作った内容を置く、プロセスを写し終える) で、ファイルの操作が失敗した理由。
+///
+/// # 契約
+/// - 後: 置き場所の失敗 (空きの不足と入出力) はホストの失敗。他は内部の状態の誤り @test(sake-linux::dst cat)
+pub(crate) const fn broken(failure: sake_files::Failure) -> End {
+    use sake_files::{Failure, Refusal};
+    match failure {
+        Failure::Refused(Refusal::Io | Refusal::NoSpace) => End::Host(StorageError::Failed),
+        Failure::Broken(what) => state(what),
+        Failure::Refused(_) | Failure::Unmeasured(_) | Failure::Unnamed(_) => state("プロセスのファイル"),
+    }
 }

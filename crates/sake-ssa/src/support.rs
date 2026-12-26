@@ -47,8 +47,6 @@ pub enum Unlifted {
     Mmx,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
-    /// CMPXCHG8B (64 ビットの読み書き)。
-    Cmpxchg8b,
     /// RDTSC (時計は実行の統括が持つ)。
     Rdtsc,
     /// セグメントレジスタの MOV (セレクタは参照実行器の状態、記述子の表は実行の統括が持つ)。
@@ -91,6 +89,7 @@ pub const fn support(op: Op) -> Support {
         | Op::BitScan { .. }
         | Op::Xadd { .. }
         | Op::Cmpxchg { .. }
+        | Op::Cmpxchg8b { .. }
         | Op::Nop | Op::MulDiv { .. } | Op::Str { rep: Rep::None, .. } => Support::Body,
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
@@ -119,7 +118,6 @@ pub const fn support(op: Op) -> Support {
                 Support::Stops(Unlifted::Mmx)
             }
         }
-        Op::Cmpxchg8b { .. } => Support::Stops(Unlifted::Cmpxchg8b),
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
         Op::StoreSegment { .. } | Op::LoadSegment { .. } => Support::Stops(Unlifted::Segment),

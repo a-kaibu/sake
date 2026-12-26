@@ -17,13 +17,19 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
     }
     // F2・F3 つきの他の 2 バイト命令は別の命令 (POPCNT、SSE3 以降) を表す。BSF・BSR の F3 は、CPUID が TZCNT・LZCNT を持つと
     // 言わない CPU では無視される (コンパイラは、どの CPU でも同じ答えになる所で BSF をこの形で書く)。
-    if prefixes.rep != Rep::None && !matches!(opcode, 0xBC | 0xBD) {
+    // F3 0F 1E は ENDBR32 と RDSSP で、CET の無い CPU では何もしない (配布されている Linux のライブラリは関数の頭に置く)。
+    if prefixes.rep != Rep::None && !matches!(opcode, 0xBC | 0xBD) && !(opcode == 0x1E && prefixes.rep == Rep::Rep) {
         return Err(DecodeError::Unsupported);
     }
     Ok(match opcode {
         0x0B => Op::Trap(Trap::InvalidOpcode),
         0xA2 => Op::Cpuid,
         0x31 => Op::Rdtsc,
+        0x1E if prefixes.rep == Rep::Rep => {
+            let (_, rm) = modrm(cur, prefixes)?;
+            let _ = rm.place(wide);
+            Op::Nop
+        }
         0x1F => {
             let (_, rm) = modrm(cur, prefixes)?;
             let _ = rm.place(wide);

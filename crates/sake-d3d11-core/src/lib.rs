@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod address;
 pub mod clear;
 pub mod copy;
 pub mod describe;
@@ -30,6 +31,7 @@ pub mod private;
 mod proofs;
 pub mod query;
 pub mod raster;
+pub mod recording;
 pub mod resource;
 pub mod states;
 pub mod ten;

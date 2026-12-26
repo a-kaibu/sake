@@ -106,6 +106,17 @@ fn coordinates(state: &State, stage: u32) -> Option<Coordinates> {
     Coordinates::of(CoordinateCodes { index: word(11), flags: word(24) }, matrix(state, TEXTURE0.saturating_add(stage)))
 }
 
+/// 段 `stage` の凹凸の行列と、明るさの倍率とずれ。
+///
+/// # 契約
+/// - 後: D3DTSS_BUMPENVMAT00 からと D3DTSS_BUMPENVLSCALE からの値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段の番号はどの値でも (表を引くだけ)
+fn relief(state: &State, stage: u32) -> ([f32; 4], [f32; 2]) {
+    let held = |index: u32| real(state, Key::Stage(stage, index), 0);
+    ([7, 8, 9, 10].map(held), [22, 23].map(held))
+}
+
 /// 段 `stage`。使わない段は、働かない段。
 ///
 /// # 契約
@@ -120,8 +131,7 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
     if word(28) != 1 {
         return None;
     }
-    let bump = [7, 8, 9, 10].map(|index| real(state, key(index), 0));
-    let luminance = [22, 23].map(|index| real(state, key(index), 0));
+    let (bump, luminance) = relief(state, stage);
     Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates(state, stage)?, (bump, luminance))
 }
 
@@ -303,7 +313,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
             Some(None) | None => None,
         };
         *place = match shader {
-            Some(_) => idle.clone().sampled(texture, coordinates(state, index).ok_or(Refusal::State)?),
+            Some(_) => idle.clone().sampled(texture, coordinates(state, index).ok_or(Refusal::State)?, relief(state, index)),
             None => stage(state, index, texture).ok_or(Refusal::State)?,
         };
     }

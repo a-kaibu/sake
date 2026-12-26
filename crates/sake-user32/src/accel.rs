@@ -32,7 +32,7 @@ use crate::User;
 use sake::win::abi::{self, Guest};
 
 use super::input::api::WM_CHAR;
-use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
+use sake_user32_core::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
 
 use super::Hwnd;
 use super::family::WS_DISABLED;

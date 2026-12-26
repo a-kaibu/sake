@@ -286,3 +286,6 @@ pub fn flattened(curve: [Mark; 4], seen: [i32; 4]) -> Vec<Mark> {
     let seen = seen.map(Fine::of);
     short(lines, seen).absent_with(Absent::Declined, || long(lines, seen))
 }
+
+#[cfg(test)]
+mod tests;

@@ -144,13 +144,13 @@ pub(crate) const fn frame_request(after: u32, flags: u32, standing: Standing) ->
 /// - 後: SWP_NOACTIVATE が無ければ [`Call::Bring`]、あれば後ろの窓の行き先。HWND_TOPMOST・HWND_NOTOPMOST と他の旗は `None` @test(sake::guests activate::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-const fn front_call(after: u32, flags: u32) -> Option<Call> {
+const fn front_call(after: u32, flags: u32, given: [i32; 4]) -> Option<Call> {
     match (flags, after) {
         (_, HWND_TOPMOST | HWND_NOTOPMOST) => None,
-        (reorder::RAISE, _) => Some(Call::Bring),
-        (reorder::ORDER, HWND_TOP) => Some(Call::Order(To::Top)),
-        (reorder::ORDER, HWND_BOTTOM) => Some(Call::Order(To::Bottom)),
-        (reorder::ORDER, above) => Some(Call::Order(To::Under(Hwnd(above)))),
+        (reorder::RAISE, _) => Some(Call::Bring { given }),
+        (reorder::ORDER, HWND_TOP) => Some(Call::Order { to: To::Top, given }),
+        (reorder::ORDER, HWND_BOTTOM) => Some(Call::Order { to: To::Bottom, given }),
+        (reorder::ORDER, above) => Some(Call::Order { to: To::Under(Hwnd(above)), given }),
         _ => None,
     }
 }
@@ -196,7 +196,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
         return super::child::arrange::arrange(ctx, hwnd, parent, words);
     }
-    if let Some(call) = front_call(after.0, flags.0)
+    if let Some(call) = front_call(after.0, flags.0, [x.0, y.0, cx.0, cy.0])
         && crate::input::front::applies(ctx.dll(), hwnd)
     {
         return crate::input::front::start(ctx, API, hwnd, call, Done::Value(TRUE));

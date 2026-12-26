@@ -5,12 +5,16 @@ use sake_save::Save;
 #[cfg(flux)]
 extern crate flux_core;
 
+mod account;
 mod acl;
 pub mod bcrypt;
+pub mod ncrypt;
 pub mod bcryptprimitives;
 pub mod cases;
+mod cng_guest;
 mod crypt;
 mod descriptor;
+mod entries;
 mod needs;
 mod privilege;
 mod registry;
@@ -39,9 +43,11 @@ sake::win::leaf::leaf!(Advapi32, Advapi32);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &account::APIS,
     &acl::APIS,
     &crypt::APIS,
     &descriptor::APIS,
+    &entries::APIS,
     &registry::APIS,
     &registry::values::APIS,
     &registry::get::APIS,

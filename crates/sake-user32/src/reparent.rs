@@ -35,8 +35,6 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 /// - 後: 親を辿って `ancestor` に着けば真 @test(sake::guests reparent::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-// Flux は親を辿る繰り返しで内部の誤りになるので、本体は信じる。
-#[flux_rs::trusted]
 fn within(user: &User, hwnd: Hwnd, ancestor: Hwnd) -> bool {
     let mut at = hwnd;
     // 子の木に輪は無いので、ウィンドウの数だけ辿れば一番上に着く。
@@ -61,8 +59,6 @@ fn within(user: &User, hwnd: Hwnd, ancestor: Hwnd) -> bool {
 /// - 失敗: 変えうる user, surfaces — 置き直せない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-// Flux はウィンドウの表の参照の組み合わせで内部の誤りになるので、本体は信じる。
-#[flux_rs::trusted]
 pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, parent: Hwnd) -> Result<(), End> {
     let Some(window) = user.windows.get(&hwnd) else { return Ok(()) };
     let Family::Child { parent: old, id } = window.family else { return Ok(()) };
@@ -92,8 +88,6 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-// Flux はウィンドウの表の参照の組み合わせで内部の誤りになるので、本体は信じる。
-#[flux_rs::trusted]
 pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "SetParent";
     let refused = || unsupported(API, User32Case::OtherReparent);

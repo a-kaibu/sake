@@ -118,7 +118,7 @@ impl User {
         User {
             local: super::Local::default(),
             messages: BTreeMap::new(),
-            clipboard: super::clipboard::board::Board::default(),
+            clipboard: super::clipboard::Board::default(),
             windows: super::seat::WindowTable::default(),
             raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),

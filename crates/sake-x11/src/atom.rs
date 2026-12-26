@@ -13,10 +13,14 @@ const PREDEFINED: [&str; 68] = [
     "CAP_HEIGHT", "WM_CLASS", "WM_TRANSIENT_FOR",
 ];
 
+/// 名前の番号。0 はどの名前でもない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Atom(pub(crate) u32);
+
 /// 番号 `STRING`。
-pub(crate) const STRING: u32 = 31;
+pub(crate) const STRING: Atom = Atom(31);
 /// 番号 `WM_NAME`。
-pub(crate) const WM_NAME: u32 = 39;
+pub(crate) const WM_NAME: Atom = Atom(39);
 
 /// 名前の表。番号 `n` の名前は `n - 1` 番目。
 #[derive(Debug)]
@@ -28,24 +32,24 @@ impl Atoms {
     }
 
     /// `name` の番号。無ければ `None`。
-    pub(crate) fn find(&self, name: &[u8]) -> Option<u32> {
+    pub(crate) fn find(&self, name: &[u8]) -> Option<Atom> {
         let at = self.0.iter().position(|known| known == name)?;
-        sake_num::len32(at.checked_add(1)?)
+        sake_num::len32(at.checked_add(1)?).map(Atom)
     }
 
     /// `name` の番号。無ければ足す。番号が尽きれば `None`。
-    pub(crate) fn intern(&mut self, name: &[u8]) -> Option<u32> {
+    pub(crate) fn intern(&mut self, name: &[u8]) -> Option<Atom> {
         if let Some(found) = self.find(name) {
             return Some(found);
         }
         let number = sake_num::len32(self.0.len().checked_add(1)?)?;
         self.0.push(name.to_vec());
-        Some(number)
+        Some(Atom(number))
     }
 
     /// 番号の名前。
-    pub(crate) fn name(&self, atom: u32) -> Option<&[u8]> {
-        let at = sake_num::host_len(atom.checked_sub(1)?);
+    pub(crate) fn name(&self, atom: Atom) -> Option<&[u8]> {
+        let at = sake_num::host_len(atom.0.checked_sub(1)?);
         self.0.get(at).map(Vec::as_slice)
     }
 }

@@ -194,7 +194,7 @@ fn d2d_factory_objects_hold_their_parts() {
     let [factory, path]: [u32; 2] = kani::any();
     assert!(held(Object::Factory).is_empty());
     assert!(held(Object::Sink(path)) == [path]);
-    assert!(held(Object::Made(factory, Body::Block(PLAIN_STATE))) == [factory]);
+    assert!(held(Object::Made(factory, Body::Block(PLAIN_STATE, 0))) == [factory]);
 }
 
 /// 全ての番地: 変換した図形と集まりは、工場に続けて元の図形を (同じ図形でも並びの数だけ) 持つ。
@@ -217,7 +217,7 @@ fn d2d_geometries_are_told_apart() {
     let group = core::mem::ManuallyDrop::new(Body::Group(Group { mode: 0, sources: Vec::new() }));
     assert!(group.is_geometry());
     assert!(core::mem::ManuallyDrop::new(Body::Transformed(source, matrix)).is_geometry());
-    assert!(!core::mem::ManuallyDrop::new(Body::Block(PLAIN_STATE)).is_geometry());
+    assert!(!core::mem::ManuallyDrop::new(Body::Block(PLAIN_STATE, 0)).is_geometry());
 }
 
 /// 全ての番地: 装置は工場を持ち、装置の物は装置と、ブラシは色の並びを持つ。
@@ -265,15 +265,15 @@ fn d2d_device_texture_memory() {
     assert!(device.factory == factory && device.source.is_none());
 }
 
-/// 全てのビットマップのポインタ: 描く先を持たないのは文脈だけで、装置の参照の数は描く先の種類だけで決まる。
+/// 全てのビットマップのポインタ: 描く先を持たないのは文脈だけで、合わせた描画先の他は装置の参照を分け持つ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_places() {
     let [kind, hwnd, bitmap]: [u32; 3] = kani::any();
     let window = core::mem::ManuallyDrop::new(Place::Window { kind, hwnd, lost: kani::any(), bitmap, inline: super::image::Image::empty() });
-    assert!(window.bitmap() == (bitmap != 0).then_some(bitmap) && window.device_refs() == 5);
+    assert!(window.bitmap() == (bitmap != 0).then_some(bitmap) && window.shares_device());
     let child = Place::Bitmap(bitmap);
-    assert!(child.bitmap() == Some(bitmap) && child.device_refs() == 3);
-    assert!(Place::Context.bitmap().is_none() && Place::Context.device_refs() == 5);
-    assert!(Place::Bound(bitmap).bitmap() == Some(bitmap) && Place::Bound(bitmap).device_refs() == 5);
+    assert!(child.bitmap() == Some(bitmap) && !child.shares_device());
+    assert!(Place::Context.bitmap().is_none() && Place::Context.shares_device());
+    assert!(Place::Bound(bitmap).bitmap() == Some(bitmap) && Place::Bound(bitmap).shares_device());
 }

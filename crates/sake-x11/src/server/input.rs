@@ -1,10 +1,10 @@
 //! ポインタとボタンとキー。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
 use sake_geom::Size;
 
-use super::window::mask;
+use super::id::WindowId;
+use super::window::{EventMask, mask};
 use crate::keyboard::{SHIFT, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
@@ -17,7 +17,7 @@ const BUTTON1: u16 = 0x100;
 pub(super) struct Pointer {
     pub(super) at: Point<i32>,
     /// 画面に送った最後の時刻からの、接続の中の位置。
-    pub(super) within: u32,
+    pub(super) within: WindowId,
 }
 
 impl Pointer {
@@ -98,7 +98,7 @@ impl Server {
     }
 
     /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events)。
-    fn cross(&mut self, from: u32, to: u32, crossing: Crossing) {
+    fn cross(&mut self, from: WindowId, to: WindowId, crossing: Crossing) {
         if from == to {
             return;
         }
@@ -135,7 +135,7 @@ impl Server {
         }
     }
 
-    fn crossing(&mut self, window: u32, edge: Edge, crossing: Crossing) {
+    fn crossing(&mut self, window: WindowId, edge: Edge, crossing: Crossing) {
         let events = if edge.code == 7 { mask::ENTER } else { mask::LEAVE };
         let at = self.pointer.at;
         let origin = self.windows.origin(window);
@@ -143,9 +143,9 @@ impl Server {
         for client in self.listeners(window, events) {
             self.event(client, edge.code, edge.detail, |out| {
                 out.u32(time)
-                    .u32(ROOT)
-                    .u32(window)
-                    .u32(edge.child.absent(Absent::NotFound, 0))
+                    .u32(ROOT.0)
+                    .u32(window.0)
+                    .u32(WindowId::or_none(edge.child))
                     .i16(at.x)
                     .i16(at.y)
                     .i16(at.x.saturating_sub(origin.x))
@@ -163,17 +163,17 @@ impl Server {
     }
 
     /// `source` から上へ、`events` を選んだ最初のウィンドウと、そこから `source` への道の子。
-    fn receiver(&self, source: u32, events: u32) -> Option<(u32, u32)> {
-        let mut child = 0;
+    fn receiver(&self, source: WindowId, events: EventMask) -> Option<(WindowId, Option<WindowId>)> {
+        let mut child = None;
         for id in self.windows.lineage(source) {
             let window = self.windows.get(id)?;
             if window.selects(events) {
                 return Some((id, child));
             }
-            if window.do_not_propagate & events != 0 {
+            if window.do_not_propagate.intersects(events) {
                 return None;
             }
-            child = id;
+            child = Some(id);
         }
         None
     }
@@ -185,9 +185,9 @@ impl Server {
         let time = self.time;
         self.event(client, code, detail, |out| {
             out.u32(time)
-                .u32(ROOT)
-                .u32(delivery.event)
-                .u32(delivery.child)
+                .u32(ROOT.0)
+                .u32(delivery.event.0)
+                .u32(WindowId::or_none(delivery.child))
                 .i16(at.x)
                 .i16(at.y)
                 .i16(at.x.saturating_sub(origin.x))
@@ -224,13 +224,13 @@ struct Crossing {
 struct Edge {
     code: u8,
     detail: u8,
-    child: Option<u32>,
+    child: Option<WindowId>,
 }
 
 impl Edge {
     /// ポインタの側から数えて `at` 番目のウィンドウの出入り。`path` は共通の先祖より下の道で、下から。`linear` は片方が他方の
     /// 子孫であること。
-    fn along(path: &[u32], at: usize, linear: bool, code: u8) -> Edge {
+    fn along(path: &[WindowId], at: usize, linear: bool, code: u8) -> Edge {
         let detail = match (at, linear) {
             (0, true) => 0,
             (_, true) => 1,
@@ -244,7 +244,7 @@ impl Edge {
 /// ボタンとキーの出来事の届け先。
 #[derive(Clone, Copy)]
 struct Delivery {
-    event: u32,
-    child: u32,
+    event: WindowId,
+    child: Option<WindowId>,
     state: u16,
 }

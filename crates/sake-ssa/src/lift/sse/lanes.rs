@@ -16,7 +16,7 @@ use crate::ir::{Bin, Span, Value};
 
 /// 欄を選んで読む相手: XMM は選んだ欄だけを読み、メモリは一度に読んだ欄から選ぶ。
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Source {
+pub(in crate::lift) enum Source {
     /// XMM レジスタ。
     Xmm(RegBits),
     /// メモリから読んだ欄 (下位から。8 バイトの読み出しの上の二つは 0)。
@@ -25,7 +25,7 @@ pub(super) enum Source {
 
 impl Exec<'_> {
     /// 欄を選んで読む相手 `src` を用意する。メモリなら大きさ `span` を一度に読む (`aligned` なら番地が 16 の倍数でなければ #GP)。
-    pub(super) fn sse_source(&mut self, src: Xmm, span: Span, aligned: bool) -> Source {
+    pub(in crate::lift) fn sse_source(&mut self, src: Xmm, span: Span, aligned: bool) -> Source {
         match src {
             Xmm::Reg(reg) => Source::Xmm(reg),
             Xmm::Mem(mem) => {
@@ -41,7 +41,7 @@ impl Exec<'_> {
 
     /// 相手 `from` の 32 ビットの欄 `lane` (下位 2 ビット)。
     #[flux_rs::spec(fn(&mut Self, Source, u8) -> Value)]
-    pub(super) fn source_lane(&mut self, from: Source, lane: u8) -> Value {
+    pub(in crate::lift) fn source_lane(&mut self, from: Source, lane: u8) -> Value {
         match from {
             Source::Xmm(reg) => self.xmm_load(reg, lane & 3),
             Source::Read([a, b, c, d]) => match lane & 3 {

@@ -3,7 +3,8 @@
 use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
 use sake_raster::shading::indices::Width;
 use crate::d3d8::state::tests::{PLAIN, change, steps};
-use crate::d3d8::state::{Key, SOFTWARE_VERTICES, State, Values};
+use crate::d3d8::pipeline::{shaded_view, stages_on};
+use crate::d3d8::state::{Key, SOFTWARE_VERTICES, Setup, State, Values, full_view};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_raster::fixed3d::{Format, Level, Target};
@@ -214,4 +215,42 @@ fn only_software_devices_skip_empty_indexed_draws() {
     change(&mut state, &[(Key::Render(SOFTWARE_VERTICES), vec![1])]);
     assert!(is_skipped(&state, 0));
     assert!(!is_skipped(&state, 1));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 使う段の数は、色の演算が DISABLE の初めの段まで。標本できるテクスチャは、画素シェーダーがあれば全ての段。
+    #[test]
+    fn bound_textures_follow_the_used_stages(changes in steps(), off in 0..9u32, shader in prop_oneof![Just(0u32), 1..100u32]) {
+        let mut state = State::new(Values::new(), PLAIN);
+        change(&mut state, &changes);
+        let ops: Vec<_> = (0..8u32).map(|stage| (Key::Stage(stage, 1), vec![if stage == off { 1 } else { 2 }])).collect();
+        change(&mut state, &ops);
+        change(&mut state, &[(Key::PixelShader, vec![shader])]);
+        prop_assert_eq!(stages_on(&state), off.min(8));
+        let used = if shader == 0 { off.min(8) } else { 8 };
+        let expected: Vec<u32> = (0..used).map(|stage| state.word(Key::Texture(stage), 0)).collect();
+        prop_assert_eq!(bound(&state), expected);
+    }
+
+    /// 描かずに済ませるのは、頂点をソフトウェアで処理する装置の、数が 0 の描画だけ。
+    #[test]
+    fn only_an_empty_software_draw_is_skipped(software in prop_oneof![Just(0u32), any::<u32>()], used in prop_oneof![Just(0u32), any::<u32>()]) {
+        let mut state = State::new(Values::new(), PLAIN);
+        change(&mut state, &[(Key::Render(SOFTWARE_VERTICES), vec![software])]);
+        prop_assert_eq!(is_skipped(&state, used), used == 0 && software != 0);
+    }
+
+    /// 頂点シェーダーの出力の変換は、切り取りの面が有効なら答えず、ほかは今のビューポートと D3DRS_CLIPPING を返す。
+    #[test]
+    fn a_shaded_view_refuses_clip_planes(planes in prop_oneof![Just(0u32), 1..64u32], clipping in any::<bool>(), (width, height) in (1..2000u32, 1..2000u32)) {
+        let mut state = State::new(Values::new(), Setup { width, height, ..PLAIN });
+        change(&mut state, &[(Key::Render(152), vec![planes]), (Key::Render(136), vec![u32::from(clipping)])]);
+        let made = shaded_view(&state);
+        prop_assert_eq!(made.is_some(), planes == 0);
+        prop_assert!(made.is_none_or(|(_, clip)| clip == clipping));
+        let view = full_view(width, height);
+        prop_assert_eq!(state.value(Key::Viewport), Some(view.as_slice()));
+    }
 }

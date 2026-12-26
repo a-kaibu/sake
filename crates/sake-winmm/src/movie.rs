@@ -10,7 +10,7 @@ use std::rc::Rc;
 use kome::Duration;
 use sake_mpeg1::{Audio, Broken, Channels, Elementary, Frame, Rate, Size, Streams, Video};
 
-use super::device::Pcm;
+use super::device::{Pcm, WaveFormat};
 
 /// 一秒のナノ秒。
 const NANOS: u64 = 1_000_000_000;
@@ -134,7 +134,7 @@ impl Sounds {
         };
         let block = channels.saturating_mul(SAMPLE_BITS / 8);
         let average = header.rate.saturating_mul(u32::from(block));
-        let pcm = Pcm::new(1, channels, header.rate, average, block, SAMPLE_BITS).map_err(|_| Broken::Header)?;
+        let pcm = Pcm::new(WaveFormat { tag: 1, channels, rate: header.rate, avg: average, block, bits: SAMPLE_BITS }).map_err(|_| Broken::Header)?;
         Ok(Sounds { audio, pcm, start, ready: Vec::new(), sent: 0, ended: false })
     }
 

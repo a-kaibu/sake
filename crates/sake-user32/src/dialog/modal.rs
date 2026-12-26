@@ -70,6 +70,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     if message.message == WM_QUIT {
         return Err(unsupported(API, User32Case::ModalQuit));
     }
+    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = false;
     if KEYS.contains(&message.message) && ctx.dll().message_boxes.contains_key(&hwnd) {
         return crate::msgbox::key(ctx, thread, hwnd, message);
     }
@@ -82,6 +83,29 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
     dispatch_to(ctx, thread, hwnd, message)
+}
+
+/// WM_ENTERIDLE (wParam は MSGF_DIALOGBOX の 0、lParam はダイアログ)。
+pub(crate) const WM_ENTERIDLE: u32 = 0x0121;
+
+/// 輪の取り出すメッセージが無いときに、持ち主へ WM_ENTERIDLE を送る列。送り済みか、持ち主が無ければ `None` (そのまま待つ)。
+/// DS_NOIDLEMSG のあるダイアログは、作るときに扱わない様式として拒んでいる。
+///
+/// # 契約
+/// - 後: 持ち主があって送っていなければ、覚えて送り、戻れば [`next`] @test(sake::guests dlgfront::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えた後で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(crate) fn idle(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Option<Reply>, End> {
+    if ctx.dll().message_boxes.contains_key(&hwnd) {
+        return Ok(None);
+    }
+    let Some(state_now) = modal(ctx.dll(), hwnd) else { return Ok(None) };
+    let (Some(owner), false) = (state_now.owner, state_now.idle_told) else { return Ok(None) };
+    super::modal_mut(ctx.dll_mut(), hwnd)?.idle_told = true;
+    let steps = vec![Step::Send(Send::values(owner, WM_ENTERIDLE, 0, hwnd.0))];
+    seq::run(ctx, thread, steps, Done::Modal(hwnd)).map(Some)
 }
 
 /// メッセージ `message` を宛先の手続きへ送り、戻れば [`next`]。

@@ -83,15 +83,15 @@ impl Place {
         }
     }
 
-    /// 描画先の持つ、装置の参照の数。
+    /// 描画先の持つ、装置の参照の数。合わせた描画先でないものは、装置の上の全てで更に 2 を分け持つ ([`Place::shares_device`])。
+    pub(super) const DEVICE_REFS: u32 = 3;
+
+    /// 装置の上で一つでも生きていれば、装置の参照を 2 つ多く持つ描画先か。
     ///
     /// # 契約
-    /// - 後: 文脈とウィンドウの描画先は 5、合わせた描画先は 3 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
-    pub(super) const fn device_refs(&self) -> u32 {
-        match self {
-            Place::Window { .. } | Place::Context | Place::Bound(_) => 5,
-            Place::Bitmap(_) => 3,
-        }
+    /// - 後: 合わせた描画先の他は `true` @kani(d2d_places) @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+    pub(super) const fn shares_device(&self) -> bool {
+        !matches!(self, Place::Bitmap(_))
     }
 }
 
@@ -158,7 +158,7 @@ impl Target {
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        let device_refs = place.device_refs();
+        let device_refs = Place::DEVICE_REFS;
         Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, device_refs, params: 0, cached: 0 }
     }
 }

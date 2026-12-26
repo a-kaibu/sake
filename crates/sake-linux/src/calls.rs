@@ -23,7 +23,7 @@ use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 pub use crate::groups::Wanted;
 use crate::input::Input;
-use crate::mman::{Failure, ProcessMemory, Waits};
+use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
 use crate::thread::Thread;
 
@@ -703,13 +703,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Write => self.write(first32, &[(second, third)]),
             Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
-            Call::Map => {
-                let file = self.mappable(fifth32, sixth);
-                self.memory.map(first, second, third32, fourth32, file)
-            }
+            Call::Map => self.map_memory(FileMap { at: first, len: second, bits: third32, flags: fourth32, descriptor: fifth32, offset: sixth.saturating_mul(u64::from(sake_mem::guest::PAGE)) }),
             Call::MapBytes => {
-                let file = self.mappable(fifth32, sixth);
-                if page_down(sixth) == sixth { self.memory.map(first, second, third32, fourth32, file) } else { Err(Errno::Invalid.into()) }
+                if page_down(sixth) == sixth { self.map_memory(FileMap { at: first, len: second, bits: third32, flags: fourth32, descriptor: fifth32, offset: sixth }) } else { Err(Errno::Invalid.into()) }
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),

@@ -225,6 +225,18 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
         self.entries.len() >= self.limits.blocks || held.saturating_add(size) > self.limits.bytes
     }
 
+    /// 実行器が `held` バイトを持っているとき、`size` バイトの module を足しても上限の 1/16 の余りが残らないか。
+    /// 追い出すときはここまで追い出す: 追い出すたびにつなぎを全て外すので、上限ちょうどまでしか追い出さないと、
+    /// 上限に届いた後は読み込むたびに全てをつなぎ直す。
+    ///
+    /// # 契約
+    /// - 後: ブロックの数に上限の 1/16 を足すと上限に届くか、`held` に `size` と上限のバイト数の 1/8 を足すと上限を超えるか @test(a_full_cache_rarely_drops_the_links)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (上限と比べるだけ)
+    pub(crate) fn crowded(&self, held: usize, size: usize) -> bool {
+        self.entries.len().saturating_add(self.limits.blocks / 16) >= self.limits.blocks || held.saturating_add(size).saturating_add(self.limits.bytes / 16) > self.limits.bytes
+    }
+
     /// `running` が真を返す先頭のブロックに、使った印を付ける。
     ///
     /// # 契約

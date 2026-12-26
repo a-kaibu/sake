@@ -235,3 +235,6 @@ fn string(dir: &[u8], at: u32) -> Result<Vec<u16>, PeError> {
     }
     Ok(units)
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,9 @@
 //! 状態に依らない規則と、状態の番号の証明: 段の大きさ、Clear の旗と Lock の範囲、深度の形式、変換の番号、頂点の並びの語、図形とインデックスの数。Windows 実機との
 //! 照合は guest/d3d9init.c・d3d9pure.c・d3d9block.c の縦断試験。
 
+use super::copy::{Corner, extent, placed};
+use super::surface::Shape;
+use super::present::{Defaults, Present};
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::draw::Primitive;
 use super::reset::{clears_last_error, failed_words, refuses, used_interval_one};
@@ -203,4 +206,38 @@ fn d3d9_reset_rules() {
     let (was_lost, used, interval): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
     assert_eq!(clears_last_error(was_lost, used, interval), was_lost || (interval == 1 && !used));
     assert!(!clears_last_error(false, used_interval_one(used, interval), interval));
+}
+
+/// 受けた設定の語は、読んで書いて変わらない。
+#[kani::proof]
+#[kani::unwind(58)]
+fn d3d9_present_round_trip() {
+    let words: [u32; 14] = kani::any();
+    if let Some(present) = Present::from_words(words) {
+        assert_eq!(present.words(), words);
+        assert_eq!(words[8], 1);
+        let settled = present.settled(Defaults { width: kani::any(), height: kani::any(), format: 22 }).words();
+        assert!(settled[3] >= 1 && settled[2] == if words[2] == 0 { 22 } else { words[2] });
+        for index in 4..14 {
+            assert_eq!(settled[index], words[index]);
+        }
+    }
+}
+
+/// UpdateSurface の写した先の矩形は、面の中に収まるときだけ同じ左上で受ける。写す矩形の幅と高さは右と左、下と上の差。
+#[kani::proof]
+#[kani::unwind(3)]
+fn d3d9_copies_stay_inside() {
+    let part = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
+    let [width, height] = extent(part);
+    assert_eq!(i64::from(width), (i64::from(part.right) - i64::from(part.left)).max(0));
+    assert_eq!(i64::from(height), (i64::from(part.bottom) - i64::from(part.top)).max(0));
+    let shape = Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), width: kani::any(), height: kani::any(), depth: 1 };
+    let corner: [i32; 2] = [kani::any(), kani::any()];
+    let [left, top] = corner.map(i64::from);
+    let inside = left >= 0 && top >= 0 && left + i64::from(width) <= i64::from(shape.width) && top + i64::from(height) <= i64::from(shape.height);
+    match placed(Corner { left: corner[0], top: corner[1] }, part, shape) {
+        Some(found) => assert!(inside && i64::from(found.left) == left && i64::from(found.top) == top),
+        None => assert!(!inside),
+    }
 }

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use sake_geom::{Point, Size};
 
-use super::{Axis, Filter, Format, Image, Kind, Precision, bias, halved, kernel, load};
+use super::{Axis, Colors, Filter, Format, Image, Kind, Precision, bias, halved, kernel, load, load_colors};
 use crate::samples::config;
 
 fn formats() -> impl Strategy<Value = Format> {
@@ -45,6 +45,11 @@ fn only_exact_halves_use_the_box() {
 
 proptest! {
     #![proptest_config(config())]
+
+    #[test]
+    fn rows_hold_every_pixel(format in formats(), width in 0u32..4096) {
+        prop_assert_eq!(format.row_bytes(width), width.saturating_mul(format.bytes()));
+    }
 
     #[test]
     fn decoded_colors_are_in_range(format in formats(), bytes in pixel()) {
@@ -122,5 +127,43 @@ fn odd_rows_shift_the_dither_by_the_width() {
         assert_eq!(bias(true, Point { x, y: 1 }, 6).to_bits(), bias(true, Point { x: x + 2, y: 1 }, 8).to_bits());
         assert_eq!(bias(true, Point { x, y: 1 }, 7).to_bits(), bias(true, Point { x: x + 1, y: 1 }, 8).to_bits());
         assert_eq!(bias(true, Point { x, y: 2 }, 6).to_bits(), bias(true, Point { x, y: 2 }, 8).to_bits());
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_full_chain_ends_at_one_texel(width in 1u32.., height in 1u32..) {
+        let levels = super::level_count(0, sake_geom::Size { width, height });
+        proptest::prop_assert_eq!(width.max(height) >> levels.saturating_sub(1), 1);
+        proptest::prop_assert_eq!(super::level_count(levels, sake_geom::Size { width, height }), levels);
+    }
+}
+
+proptest::proptest! {
+    /// 同じ色の 2x2 は、どの 8 ビット以下の形式でも縮めて同じ画素。
+    #[test]
+    fn halving_a_flat_block_keeps_it(which in 0usize..17, pixel in proptest::prelude::any::<[u8; 8]>()) {
+        let format = super::Format::ALL.get(which).copied().unwrap_or(super::Format::A8R8G8B8);
+        let stride = usize::try_from(format.bytes()).unwrap_or(0);
+        let kept = if format == super::Format::X8R8G8B8 { super::Format::A8R8G8B8 } else { format };
+        let one = kept.encode(kept.decode(pixel.get(..stride).unwrap_or_default()), 0.5, super::Precision::Double);
+        let one = one.get(..stride).unwrap_or_default();
+        let four = one.repeat(4);
+        let source = super::Image { format, width: 2, height: 2, pitch: format.bytes().saturating_mul(2), bytes: &four };
+        let filter = super::Filter { kind: super::Kind::Box, mirror_u: false, mirror_v: false, dither: false };
+        let made = super::load(source, format, sake_geom::Size { width: 1, height: 1 }, filter, 0);
+        if format.narrow() {
+            proptest::prop_assert_eq!(made.as_deref(), Some(one));
+        }
+    }
+
+    #[test]
+    fn colors_load_like_packed_pixels(bytes in proptest::collection::vec(any::<u8>(), 64..65), to in formats(), width in 1u32..5, height in 1u32..5, filter in filter()) {
+        let format = Format::A8R8G8B8;
+        let image = Image { format, width: 4, height: 4, pitch: 16, bytes: &bytes };
+        let colors: Vec<[f32; 4]> = bytes.as_chunks::<4>().0.iter().map(|pixel| format.decode(pixel)).collect();
+        let size = Size { width, height };
+        let source = Colors { size: Size { width: 4, height: 4 }, colors: &colors };
+        prop_assert_eq!(load_colors(source, to, size, filter, 0), load(image, to, size, filter, 0));
     }
 }

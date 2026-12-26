@@ -140,3 +140,6 @@ impl Copies {
 fn pages(image: &Image) -> u32 {
     u32::clamped(image.unwritten.len().saturating_mul(64))
 }
+
+#[cfg(test)]
+mod tests;

@@ -8,7 +8,7 @@ use super::cases::DwriteCase;
 use super::first::Work;
 use super::fonts::Word;
 use super::held::{face_at, kind_at};
-use super::measure::{design_metrics, gdi_metrics, recommended, stretched};
+use super::measure::{Asked, Sizing, design_metrics, gdi_metrics, recommended, stretched};
 use super::object::{Kind, Lent};
 use super::params::params;
 use super::text::{given, measured, read_items};
@@ -300,7 +300,7 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
     }
     let chosen = params(ctx, API, settings.0)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
-    match recommended(chosen, (em.0, ratio.0), measuring.0, file.table(face, *b"gasp").absent_default(Absent::NotFound)) {
+    match recommended(Asked { chosen, measuring: measuring.0 }, Sizing { em: em.0, ratio: ratio.0 }, file.table(face, *b"gasp").absent_default(Absent::NotFound)) {
         Some(mode) => given(ctx, out, &[mode]),
         None => Ok(Reply::Return(E_INVALIDARG)),
     }
@@ -326,7 +326,7 @@ pub(super) fn get_gdi_compatible_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, e
             Err(reply) => return Ok(reply),
         }
     };
-    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, (em.0, ratio.0), stretch));
+    let metrics = stretch.and_then(|stretch| gdi_metrics(look.row.metrics, Sizing { em: em.0, ratio: ratio.0 }, stretch));
     let result = if metrics.is_some() { S_OK } else { E_INVALIDARG };
     Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&metrics.absent_default(Absent::Omitted)))?, Reply::Return(result)))
 }

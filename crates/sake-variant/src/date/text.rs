@@ -96,7 +96,7 @@ struct Scanner<'a> {
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-pub fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
+pub(crate) fn items(units: &[u16], locale: Locale) -> Result<Vec<Item>, Refused> {
     let mut scanner = Scanner { cursor: Cursor::new(units, locale), items: Vec::new(), apart: false };
     loop {
         let spaced = scanner.cursor.blanks();

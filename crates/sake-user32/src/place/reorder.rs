@@ -31,6 +31,17 @@ const HWND_BOTTOM: u32 = 1;
 const HWND_TOPMOST: u32 = u32::MAX;
 const HWND_NOTOPMOST: u32 = u32::MAX - 1;
 
+/// 最上位のウィンドウの全てが、隠れていて常に手前でもないか。
+fn all_hidden(user: &User) -> bool {
+    let mut all = true;
+    for window in user.windows.values() {
+        if crate::family::listed(window.family) {
+            all = all && !window.visible() && window.ex_style & crate::frame::WS_EX_TOPMOST == 0;
+        }
+    }
+    all
+}
+
 /// この形で扱える呼び出しか。
 ///
 /// # 契約
@@ -39,7 +50,6 @@ const HWND_NOTOPMOST: u32 = u32::MAX - 1;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/zorder.golden の試験で守る。
-#[flux_rs::trusted]
 pub(crate) fn applies(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> bool {
     let activation = &user.desktop.activation;
     matches!(flags, RAISE | ORDER)
@@ -47,7 +57,7 @@ pub(crate) fn applies(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> bool {
         && user.window(hwnd.0).is_some_and(|window| crate::family::listed(window.family))
         && activation.foreground().is_none()
         && activation.coming().is_none()
-        && user.windows.values().filter(|window| crate::family::listed(window.family)).all(|window| !window.visible() && window.ex_style & crate::frame::WS_EX_TOPMOST == 0)
+        && all_hidden(user)
 }
 
 /// 後ろの窓の語。
@@ -72,7 +82,6 @@ const fn word(after: After<Hwnd>) -> u32 {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
-#[flux_rs::trusted]
 pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, after: u32, flags: u32) -> Result<Reply, End> {
     const TRUE: u32 = 1;
     const FALSE: u32 = 0;
@@ -93,13 +102,12 @@ pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
         return Err(unsupported(api, User32Case::OtherZOrder));
     }
     let plan: Plan<Hwnd> = ctx.dll().restack_plan(hwnd, place).map_err(|_unmeasured| unsupported(api, User32Case::OtherZOrder))?;
-    let send = |window, message, wparam, lparam, check| Step::Send(Send { hwnd: window, message, wparam, lparam, check });
-    let flags_of = |window: Hwnd| if window == hwnd { flags } else { ORDER };
-    let changing: Vec<Step> = plan
-        .changing
-        .iter()
-        .map(|(window, after)| send(*window, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: *window, after: word(*after), rect: [0; 4], flags: flags_of(*window) }), Check::Nothing))
-        .collect();
+    let mut changing = Vec::new();
+    for (window, after) in &plan.changing {
+        let flags = if *window == hwnd { flags } else { ORDER };
+        let pos = WindowPos { hwnd: *window, after: word(*after), rect: [0; 4], flags };
+        changing.push(Step::Send(Send { hwnd: *window, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(pos), check: Check::Nothing }));
+    }
     let mut steps = changing.clone();
     steps.push(Step::Effect(Effect::Restack { hwnd, after }));
     if switching {
@@ -107,18 +115,32 @@ pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
             steps.extend(handed_over(previous));
         }
         // 活性にする段の 2 回目の WM_WINDOWPOSCHANGING は、組の前から活性にするウィンドウまで (Windows 実機)。
-        let upto = plan.changing.iter().position(|(window, _)| *window == hwnd).ok_or(sake::win::state("動かすウィンドウへ知らせていない"))?.saturating_add(1);
-        steps.extend(changing.into_iter().take(upto));
+        let mut reached = false;
+        for (step, (window, _)) in changing.into_iter().zip(&plan.changing) {
+            if !reached {
+                steps.push(step);
+                reached = *window == hwnd;
+            }
+        }
+        if !reached {
+            return Err(sake::win::state("動かすウィンドウへ知らせていない"));
+        }
         steps.push(Step::Effect(Effect::ActivateInPlace(hwnd)));
         if active.is_none() {
-            let user = ctx.dll();
-            steps.extend(plan.order.iter().copied().filter(|window| user.window(window.0).is_some_and(|window| window.thread == thread)).map(|window| Step::Send(Send::values(window, WM_ACTIVATEAPP, 1, OTHER_APP_THREAD))));
+            for window in &plan.order {
+                if ctx.dll().window(window.0).is_some_and(|window| window.thread == thread) {
+                    steps.push(Step::Send(Send::values(*window, WM_ACTIVATEAPP, 1, OTHER_APP_THREAD)));
+                }
+            }
         }
-        steps.push(send(hwnd, WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing));
-        steps.push(send(hwnd, WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing));
+        steps.push(Step::Send(Send::values(hwnd, WM_NCACTIVATE, 0, 0)));
+        steps.push(Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, 0)));
         steps.push(Step::FocusIfNone(hwnd));
     }
-    steps.extend(plan.changed.iter().map(|(window, after)| send(*window, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: *window, after: word(*after), flags: MOVED }, Check::Nothing)));
+    for (window, after) in &plan.changed {
+        let lparam = Param::Placed { hwnd: *window, after: word(*after), flags: MOVED };
+        steps.push(Step::Send(Send { hwnd: *window, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam, check: Check::Nothing }));
+    }
     let owner_moved = ctx.dll().ime_owner(thread) == Some(hwnd) && matches!(place, Place::Top | Place::Bottom);
     if activate || owner_moved {
         ctx.set_last_error(WinError::SUCCESS)?;

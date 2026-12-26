@@ -8,9 +8,10 @@ mod live;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::program::{CONSTANTS, PixelProgram};
+use super::program::{CONSTANTS, Inputs, PixelProgram, Place};
 use super::aniso::Footprint;
 use super::color::Rgba;
+use super::format::Format;
 use super::texgen::Coordinates;
 use super::texture::{Sums, Texture};
 use crate::single::narrow;
@@ -299,7 +300,9 @@ impl<'a> Stage<'a> {
     /// # 契約
     /// - 後: 演算の無い段にテクスチャと座標を持たせたもの @test(sake::guests d3d8ps::the_default_host_matches_windows)
     #[must_use]
-    pub fn sampled(mut self, texture: Option<Texture<'a>>, coordinates: Coordinates) -> Self {
+    pub fn sampled(mut self, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Self {
+        self.bump = bump;
+        self.luminance = luminance;
         self.texture = texture;
         self.coordinates = coordinates;
         self
@@ -425,6 +428,12 @@ pub(super) trait Varied {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn coordinates(&self, stage: usize) -> [f64; 2];
 
+    /// 段 `stage` の座標の三つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+    fn third(&self, stage: usize) -> f32;
+
     /// 段 `stage` のテクスチャの座標の足跡。
     ///
     /// # 契約
@@ -515,6 +524,19 @@ impl<'a> Chain<'a> {
         Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)) }
     }
 
+    /// 描く先の形式 `format` に書く手順。
+    ///
+    /// # 契約
+    /// - 後: 画素シェーダーの手順は、1 画素が 4 バイトの先なら、選んで写す段の和を切り捨てる @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 形式はどれでも
+    pub(super) const fn onto(mut self, format: Format) -> Self {
+        if self.shader.is_some() && format.bytes() == 4 {
+            self.sums = Sums::Floored;
+        }
+        self
+    }
+
     /// 画素を捨てることがあるか。
     ///
     /// # 契約
@@ -530,12 +552,7 @@ impl<'a> Chain<'a> {
     pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Rgba> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
-            let sample = |index: usize| {
-                let texture = stages.get(index).and_then(|stage| stage.texture.as_ref());
-                // テクスチャの無い段の標本。
-                texture.map(|texture| texture.sample(input.coordinates(index), || input.footprint(index), self.sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
-            };
-            return program.run([diffuse, input.specular()], constants, sample, |index| input.coordinates(index).map(narrow));
+            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, program });
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
@@ -591,6 +608,38 @@ impl Stage<'_> {
         let ahead = |combine: &Combine| combine.operation == Operation::First { ahead: true };
         let [red, green, blue] = if ahead(&self.color) { [red * r, green * g, blue * b] } else { [r, g, b] };
         [red, green, blue, if ahead(&self.alpha) { alpha * a } else { a }]
+    }
+}
+
+/// 画素シェーダーの読む、一画素の段の値。
+struct Pixel<'a, V> {
+    input: &'a V,
+    stages: &'a [Stage<'a>; STAGES],
+    sums: Sums,
+    program: &'a PixelProgram,
+}
+
+impl<V: Varied> Inputs for Pixel<'_, V> {
+    fn coordinates(&self, stage: usize) -> [f32; 3] {
+        let [u, v] = self.input.coordinates(stage).map(narrow);
+        [u, v, self.input.third(stage)]
+    }
+
+    fn sample(&self, stage: usize, place: Place) -> Rgba {
+        let [u, v] = self.input.coordinates(stage);
+        let at = match place {
+            Place::Own => [u, v],
+            Place::Moved([du, dv]) => [u + du, v + dv],
+            Place::At(at) => at,
+        };
+        let texture = self.stages.get(stage).and_then(|stage| stage.texture.as_ref());
+        // テクスチャの無い段の標本。
+        let sums = if self.program.selects(stage) { self.sums } else { Sums::Kept };
+        texture.map(|texture| texture.sample(at, || self.input.footprint(stage), sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
+    }
+
+    fn bump(&self, stage: usize) -> ([f32; 4], [f32; 2]) {
+        self.stages.get(stage).map(|stage| (stage.bump, stage.luminance)).absent_default(Absent::PastEnd)
     }
 }
 

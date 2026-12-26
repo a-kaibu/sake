@@ -100,6 +100,10 @@ impl<I> Loader<Addr64> for Wasmi<I> {
         self.machine.unlink();
     }
 
+    fn unlink_slot(&mut self, slot: Slot) {
+        self.machine.unlink_slot(slot);
+    }
+
     fn release(&mut self, _module: Block) {
         self.machine.release();
     }

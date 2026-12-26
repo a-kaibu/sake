@@ -54,6 +54,13 @@ sha1.short answer=0x00000000 error=0x80090006
 sha1.long answer=0x00000000 error=0x80090006
 sha1.zero answer=0x00000000 error=0x80090006
 sha1.extra answer=0x00000000 error=0x80090006
+sha1.modulus answer=0x00000000 error=0x00000057
+sha1.below.modulus answer=0x00000000 error=0x80090006
+sha1.above.modulus answer=0x00000000 error=0x00000057
+sha1.ff answer=0x00000000 error=0x00000057
+sha1.ff.nooid answer=0x00000000 error=0x00000057
+sha1.ff.short answer=0x00000000 error=0x80090006
+sha1.ff.long answer=0x00000000 error=0x80090006
 sha1.nooid.sig answer=0x00000001 error=0x000004d2
 sha1.nooid answer=0x00000001 error=0x000004d2
 sha1.nooid.oidsig answer=0x00000000 error=0x80090006

@@ -4,8 +4,6 @@
 mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
-#[path = "build/stretch.rs"]
-mod stretch;
 
 use std::path::Path;
 
@@ -23,7 +21,7 @@ fn dwfonts_table(guest: &Path, out: &Path) -> Done {
     dwfall_table(guest, out)
 }
 
-/// DirectWrite の代わりの書体の表 (機械ごと) と両端揃えの広がり方の表を全ての文字の測った出力から作る。
+/// DirectWrite の代わりの書体の表 (機械ごと) を全ての文字の測った出力から作る。
 fn dwfall_table(guest: &Path, out: &Path) -> Done {
     let mut source = String::new();
     for machine in &dwfonts::MACHINES {
@@ -33,9 +31,6 @@ fn dwfall_table(guest: &Path, out: &Path) -> Done {
         for (name, bytes) in files {
             write_bytes(out, &name, &bytes)?;
         }
-        let golden = format!("dwjustset.{}", machine.extension);
-        let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;
-        write_bytes(out, &format!("dwstretch_{}.bin", machine.name), &stretches)?;
     }
     write(out, "dwfall_table.rs", &source)
 }

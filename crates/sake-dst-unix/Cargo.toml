@@ -1,0 +1,21 @@
+[package]
+name = "sake-dst-unix"
+version = "0.1.0"
+edition.workspace = true
+license = "PolyForm-Noncommercial-1.0.0"
+rust-version.workspace = true
+repository.workspace = true
+description = "Linux と Mac のゲストの決定的シミュレーション試験の世界: ホスト・標準入力・ファイルの置き場所の失敗と遅れ、資源の上限、順番の区切り"
+publish = false
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+kome.workspace = true
+sake-core.workspace = true
+sake-dst.workspace = true
+sake-files.workspace = true
+sake-num.workspace = true
+sake-process.workspace = true
+
+[lints]
+workspace = true

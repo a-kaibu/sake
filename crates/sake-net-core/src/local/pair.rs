@@ -248,6 +248,17 @@ impl Pairs {
         }
     }
 
+    /// まだ知らせていない切断があれば、知らせたことにして `true` (`SO_ERROR`)。
+    ///
+    /// # 契約
+    /// - 後: 同じ切断は二度知らせない @test(sake-net-core local::pair::tests::a_reset_is_taken_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn fault(&mut self, id: u64) -> bool {
+        self.0.get_mut(&id).is_some_and(|end| std::mem::take(&mut end.reset))
+    }
+
     /// つながりの様子。
     #[must_use]
     pub fn link(&self, id: u64) -> SocketLink {

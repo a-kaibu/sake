@@ -666,8 +666,8 @@ impl Windows {
     /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
-    pub(in crate::win) fn commit_reserved(&self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
+    pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
         let end = first.checked_add(len).ok_or(state("確定の範囲の終わり"))?;
         self.commit_pages(env, Pages { first, end }, Prot::READ_WRITE)
     }
@@ -703,7 +703,7 @@ impl Windows {
     /// - 後: プロセスが生きていればそのページを外す @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 外す途中で止まる
-    pub(in crate::win) fn release_system_page(&self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
+    pub(in crate::win) fn release_system_page(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
         if !(SYSTEM_FIRST..=SYSTEM_LAST).contains(&base.get()) {
             return Err(state("システムの範囲の外のページを記録なしに外す"));
         }
@@ -711,12 +711,14 @@ impl Windows {
     }
 
     /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
-    #[flux_rs::spec(fn(&Self, &mut Env, Va, u32) -> Result<(), End>)]
-    fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(), End>)]
+    fn unmap(&mut self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
         {
+            let before = self.mapped_bytes(env)?;
             env.unmap(&RECORDING, self.core.process, range)?;
+            self.note_returned(env, before)?;
         }
         Ok(())
     }
@@ -886,7 +888,7 @@ impl Windows {
 
     /// `pages` を確定し、`prot` にする。確定済みのページは内容を保ったまま権限だけ変える。
     /// 失敗したとき (資源の上限) は、このときに確定したページを予約へ戻す。
-    fn commit_pages(&self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
+    fn commit_pages(&mut self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
         let runs = self.runs(env, pages)?;
         let mut done: Vec<Pages> = Vec::new();
         for (run, committed) in runs {
@@ -919,9 +921,11 @@ impl Windows {
     }
 
     /// 確定したページを予約だけへ戻す。
-    fn decommit_run(&self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
+    fn decommit_run(&mut self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
         let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
+        let before = self.mapped_bytes(env)?;
         env.unmap(&RECORDING, self.core.process, range)?;
+        self.note_returned(env, before)?;
         // 外した直後の同じ範囲なので、マッピングの数は増えない。
         env.reserve(&RECORDING, self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
     }

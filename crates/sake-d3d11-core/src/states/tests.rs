@@ -200,3 +200,23 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn the_old_blend_description_reads_back(coverage in 0u32..2, enables in uniform8(0u32..2), mask in uniform8(0u32..16), from in number(2), to in number(2)) {
+        let [e0, e1, e2, e3, e4, e5, e6, e7] = enables;
+        let bytes = mask.map(|mask| mask.to_le_bytes()[0]);
+        let [m0, m1, m2, m3, m4, m5, m6, m7] = bytes;
+        let low = u32::from_le_bytes([m0, m1, m2, m3]);
+        let high = u32::from_le_bytes([m4, m5, m6, m7]);
+        let desc = [coverage, e0, e1, e2, e3, e4, e5, e6, e7, from.max(1), to.max(1), 1, 1, 1, 1, low, high];
+        if let Ok(words) = blend10(&desc) {
+            // 読み戻した説明は、同じ状態を作る。
+            prop_assert_eq!(blend10(&described10(&words)), Ok(words.clone()));
+            // D3D10.1 の形は、覆いと別々の旗に、番ごとの 8 語。
+            let later = described101(&words);
+            prop_assert_eq!(later.len(), 2 + 8 * 8);
+            prop_assert_eq!(later.first().copied(), Some(coverage));
+        }
+    }
+}

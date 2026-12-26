@@ -40,7 +40,8 @@ const CS_SAVEBITS: u32 = 0x0800;
 const CS_BYTEALIGNCLIENT: u32 = 0x1000;
 const CS_BYTEALIGNWINDOW: u32 = 0x2000;
 /// WNDCLASSA の大きさ。
-const WNDCLASSA_LEN: usize = 40;
+/// WNDCLASSA・WNDCLASSW の語の数。
+const WNDCLASSA_WORDS: usize = 10;
 /// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
 const WNDCLASSEX_LEN: u32 = 48;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
@@ -60,11 +61,28 @@ const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
-    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_LEN / 4]>(wc)? {
+    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_WORDS]>(wc)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     register_class(ctx, API, Encoding::Ansi, fields, 0)
+}
+
+/// # 契約
+/// - 拒む: [`register_class`] と同じ。読めなければ access violation
+/// - 後: W のクラスとして [`register_class`] と同じ @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — WNDCLASSW と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
+    const API: &str = "RegisterClassW";
+    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_WORDS]>(wc)? {
+        Ok(fields) => fields,
+        Err(reply) => return Ok(reply),
+    };
+    register_class(ctx, API, Encoding::Wide, fields, 0)
 }
 
 /// # 契約
@@ -258,6 +276,56 @@ const fn wide_info_measured(class: &Class) -> bool {
     matches!(class.encoding, Encoding::Wide) && matches!(class.icons, icon::ClassIcons { big: 0, small: icon::Small::Missing, replaced: false }) && class.menu_name.is_none()
 }
 
+/// GetClassInfoW と GetClassInfoExW が照会する W のクラス: アトムと WNDCLASSEXW の 12 語。
+///
+/// # 契約
+/// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外は End
+/// - 後: 見つけたクラスのアトムと [`wide_info`]。名前を読めなければ access violation の答え @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va) -> Result<Result<(u16, [u32; 12]), Reply>, End>)]
+fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, class_name: Va) -> Result<Result<(u16, [u32; 12]), Reply>, End> {
+    if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
+        return Err(unsupported(api, User32Case::OtherClassQuery));
+    }
+    let key = match self::class_name(ctx, api, Encoding::Wide, class_name.get())? {
+        Ok(Ok(text)) => class_key(text),
+        Ok(Err(_)) => return Err(unsupported(api, User32Case::OtherClassQuery)),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
+        return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
+    }
+    let atom = ctx.dll().find_class(&key, instance.0).ok_or(unsupported(api, User32Case::OtherClassForm))?;
+    let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
+        .ok_or(unsupported(api, User32Case::OtherClassForm))?;
+    Ok(Ok((atom, wide_info(class, ctx.dll().local.class_extra(atom), class_name.get()))))
+}
+
+/// # 契約
+/// - 拒む: [`wide_class`] の拒むものと、書けない WNDCLASSW は End
+/// - 後: WNDCLASSW の 10 語を書きクラスのアトムを返す。最後のエラーは変えない (guest/wideclass.golden の info) @test(sake::guests wideclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn get_class_info_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "GetClassInfoW";
+    let (atom, fields) = match wide_class(ctx, API, instance, class_name)? {
+        Ok(found) => found,
+        Err(reply) => return Ok(reply),
+    };
+    let [_, style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name, _] = fields;
+    let bytes: Vec<u8> = sake::guest::le_bytes(&[style, proc_addr, class_extra, window_extra, owner, icon, cursor, background, menu_name, name]);
+    if abi::write_bytes(ctx.core().process, ctx.env(), wc, &bytes).or_fault()?.is_err() {
+        return Err(unsupported(API, User32Case::UnwritableWndClassA));
+    }
+    Ok(Reply::Return(u32::from(atom)))
+}
+
 /// # 契約
 /// - 拒む: 実行ファイルの通常の W のクラス ([`wide_info_measured`]) を名前で見つけた場合以外、書けない WNDCLASSEXW と cbSize 48 以外は End
 /// - 後: cbSize はそのまま、残りの WNDCLASSEXW を書きクラスのアトムを返す。最後のエラーとクラスの表は変えない @test(sake::classexw measured_registration_rows_match_windows)
@@ -269,21 +337,10 @@ const fn wide_info_measured(class: &Class) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExW";
-    if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
-        return Err(unsupported(API, User32Case::OtherClassQuery));
-    }
-    let key = match self::class_name(ctx, API, Encoding::Wide, class_name.get())? {
-        Ok(Ok(text)) => class_key(text),
-        Ok(Err(_)) => return Err(unsupported(API, User32Case::OtherClassQuery)),
+    let (atom, fields) = match wide_class(ctx, API, instance, class_name)? {
+        Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
-        return Err(unsupported(API, User32Case::EmptyNameOrSystemClass));
-    }
-    let atom = ctx.dll().find_class(&key, instance.0).ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let class = ctx.dll().local.classes.get(&atom).filter(|class| wide_info_measured(class))
-        .ok_or(unsupported(API, User32Case::OtherClassForm))?;
-    let fields = wide_info(class, ctx.dll().local.class_extra(atom), class_name.get());
     if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), wc).or_fault()?, Ok([WNDCLASSEX_LEN])) {
         return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }

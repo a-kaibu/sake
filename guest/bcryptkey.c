@@ -164,7 +164,8 @@ static void rsa_cases(void) {
     verified("short signature", rsa, &sha256, HASH256, 32, RSA_PKCS1_SHA256, 255, 2);
     verified("long signature", rsa, &sha256, HASH256, 32, RSA_PKCS1_SHA256, 257, 2);
     verified("short hash", rsa, &sha256, HASH256, 31, RSA_PKCS1_SHA256, 256, 2);
-    verified("no flags", rsa, &sha256, HASH256, 32, RSA_PKCS1_SHA256, 256, 0);
+    verified("no flags", rsa, &pss, HASH256, 32, RSA_PSS_SHA256, 256, 0);
+    verified("no flags pkcs1 signature", rsa, &pss, HASH256, 32, RSA_PKCS1_SHA256, 256, 0);
     verified("no padding info", rsa, NULL, HASH256, 32, RSA_PKCS1_SHA256, 256, 2);
     verified("flags 1", rsa, &sha256, HASH256, 32, RSA_PKCS1_SHA256, 256, 1);
     verified("flags 4", rsa, &sha256, HASH256, 32, RSA_PKCS1_SHA256, 256, 4);

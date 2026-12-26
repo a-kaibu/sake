@@ -8,6 +8,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod bands;
+
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
 use sake_num::Clamped;
 

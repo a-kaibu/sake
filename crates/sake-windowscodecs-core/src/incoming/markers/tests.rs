@@ -89,13 +89,31 @@ fn failures_follow_windows() {
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
-        &[0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &[0xff, 0xd8, 0xff, 0xe2, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
+        &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xfe, 0, 2, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0x00],
     ] {
         assert!(Markers::new(&found(data, 0)).is_none(), "{data:?}");
     }
     assert!(Markers::new(&found(&[0xff, 0xd8, 0xff, 0xda, 0, 2], 0)).is_some());
+}
+
+#[test]
+fn unknown_segments_are_read_whole() {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe5, 0, 40];
+    data.resize(data.len().saturating_add(38), 7);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let (trace, done) = run(&data, None);
+    assert!(trace.contains("s0:4 r2 ") && trace.contains("s0:2n r33 ") && trace.contains("s0:2n r42 "), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+}
+
+#[test]
+fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown };
+    assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
 #[test]
@@ -110,4 +128,20 @@ fn the_stream_is_read_again_from_its_start() {
     assert_eq!(read(7, &[0; 16]), Marked::Failed(BAD_IMAGE));
     assert_eq!(read(7, &data), Marked::Unmeasured);
     assert_eq!(read(0, &[0; 16]), Marked::Unmeasured);
+}
+
+#[test]
+fn an_app14_segment_reads_the_header_again() {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xee, 0, 14];
+    data.extend_from_slice(b"Adobe\0d\x80\0\0\0\x01");
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let start = format!("s0:0 r{end} s1:0 s0:0 r{end} s1:0 s1:0 s0:4 r2 s0:{end}n s1:0 s0:2n r16 ");
+    assert!(trace.starts_with(&start), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+    // 読み直しの移動と読みの失敗は測っていない。
+    for fail in [3, 4] {
+        assert_eq!(run(&data, Some(fail)).1, Marked::Unmeasured, "{fail}");
+    }
 }

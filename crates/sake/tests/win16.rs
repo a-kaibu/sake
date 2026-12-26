@@ -7,6 +7,7 @@ use sake::run::{Arguments, Options};
 use sake::win::cases::Win16Case;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::ne::{HEAP, Program, STACK, Word};
+use sake::host::WallClock;
 use sake_windows::Run;
 
 use self::common::{hosted, kept, passes};
@@ -334,6 +335,25 @@ proptest! {
     }
 }
 
+/// DOS の日付 (AH=2Ah) と時刻 (AH=2Ch) は地方時を返す。
+#[test]
+fn the_dos_clock_is_the_local_time() {
+    let mut program = Program::task();
+    // 2026-12-26 (土) 09:30:45.67 UTC は、日本の標準時で 18:30:45.67。
+    program.raw(&[0xB4, 0x2A, 0xCD, 0x21]);
+    program.expect(Word::Ax, 0x2A06);
+    program.expect(Word::Cx, 2026);
+    program.expect(Word::Dx, 0x0C1A);
+    program.raw(&[0xB4, 0x2C, 0xCD, 0x21]);
+    program.expect(Word::Cx, 0x121E);
+    program.expect(Word::Dx, 0x2D43);
+    program.exit(0);
+    let behavior = Behavior { wall: WallClock { utc: 134_427_510_456_700_000, bias: -540 }, ..Behavior::default() };
+    let exe = program.build().expect("組めるプログラム");
+    let end = FakeHost::new(behavior).run(sake::run::Program::exe(&exe), Options::default()).end;
+    assert_eq!(end, End::Exited { code: 0, exception: None });
+}
+
 #[test]
 fn what_is_not_listed_is_named() {
     // 表に無い関数は、呼んだときに名前で止まる。
@@ -344,7 +364,7 @@ fn what_is_not_listed_is_named() {
     program.raw(&[0xCD, 0x10]);
     assert_eq!(run(program), End::Unsupported(Unsupported::Interrupt(0x10)));
     let mut program = Program::task();
-    program.raw(&[0xB4, 0x2A, 0xCD, 0x21]);
+    program.raw(&[0xB4, 0x0E, 0xCD, 0x21]);
     assert_eq!(run(program), End::Unsupported(Unsupported::Interrupt(0x21)));
     // セグメントの無い far ポインター。
     for (name, first) in [("LSTRLEN", None), ("LSTRCPY", Some(()))] {

@@ -24,6 +24,8 @@ sake-linux-core.workspace = true
 sake-process.workspace = true
 
 [dev-dependencies]
+sake-dst.workspace = true
+sake-dst-unix.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true
 sake-host-fake.workspace = true

@@ -334,3 +334,6 @@ impl Ruler<'_> {
         Err(Refusal::LongDashes)
     }
 }
+
+#[cfg(test)]
+mod tests;

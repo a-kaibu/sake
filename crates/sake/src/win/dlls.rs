@@ -133,6 +133,8 @@ dlls! {
         Advapi32 = "advapi32";
         /// CNG の乱数の提供者。
         Bcrypt = "bcrypt";
+        /// CNG の鍵の保管 (ncrypt)。
+        Ncrypt = "ncrypt";
         /// プロセスの乱数 (ProcessPrng)。
         Bcryptprimitives = "bcryptprimitives";
         /// 利用者のフォルダー (userenv)。
@@ -177,6 +179,8 @@ dlls! {
         Dnsapi = "dnsapi";
         /// DirectSound。
         Dsound = "dsound";
+        /// デスクトップの合成。
+        Dwmapi = "dwmapi";
         /// DirectWrite。
         Dwrite = "dwrite";
         /// 画面のアダプタと、画面へ出す鎖。
@@ -207,6 +211,8 @@ dlls! {
         Quartz = "quartz";
         /// RPC の UUID と文字列。
         Rpcrt4 = "rpcrt4";
+        /// comctl32 が作るウィンドウの手続きの入口 (Windows の comctl32 が export しないもの)。
+        Sakecomctl32 = "sakecomctl32";
         /// ゲストの quartz.dll (guest/crt/quartz.c) が呼ぶ、動画の復号と音楽の口。
         Sakequartz = "sakequartz";
         /// ゲストの kernelbase.dll と sakeweb.dll が user32 に頼む口と、システムのコントロールの手続き。

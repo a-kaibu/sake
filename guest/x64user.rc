@@ -1,0 +1,16 @@
+// guest/x64user.c の資源: メニュー 1 と文字列 1。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "E&xit", 101
+    END
+END
+
+STRINGTABLE
+BEGIN
+    1 "sake"
+END

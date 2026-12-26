@@ -1,13 +1,20 @@
-//! 描く先の画素の値を行のまま出し入れする口 (opengl32 が自分で描いた面を、DIB やウィンドウに置く)。
+//! 描く先の画素の値を行のまま出し入れする口 (opengl32 が自分で描いた面を、DIB やウィンドウに置く。gdiplus は
+//! DC やウィンドウの画素を借りて塗る)。
 //!
 //! 行は opengl32 の数え方で数える: DIB は (上から並ぶものも) メモリの順、他は下から。
 
 use core::ops::Range;
 
-use super::{Area, Pixels, band_of, source_target, paint, read_target_band};
+use super::{Area, Pixels, band_of, draw_target, source_target, paint, read_target_band, write_band};
 use sake::end::End;
+use sake::guest::host_len;
 use sake::win::ctx::Ctx;
-use crate::{Gdi, Hgdi};
+use sake_geom::Size;
+use crate::surface::{Band, Depth};
+use crate::windowed::Pane;
+use crate::{Format, Gdi, Hgdi};
+use sake::win::args::Hwnd;
+use sake_raster::gdi::region::Region;
 use sake::win::state;
 
 /// 画素 `pixels` の、opengl32 の数える行 `rows` の、上から数えた行の続きと、逆の順か。
@@ -83,4 +90,132 @@ pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, fir
     let mut values = inside.into_iter().flat_map(|line| (0..width).zip(line.iter().copied().map(Some).chain(core::iter::repeat(None))).map(|(_, value)| value));
     let area = Area { left: 0, top: i64::from(rows.start), right: i64::from(width), bottom: i64::from(rows.end) };
     paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().unwrap_or(held)))
+}
+
+/// 別の DLL が画素を借りて描く先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sheet {
+    /// DC の描く画素。
+    Dc(Hgdi),
+    /// ウィンドウのクライアント域。
+    Client(Hwnd),
+}
+
+/// 借りた描く先: 画素と、塗ってよい所。
+pub struct Lent {
+    pixels: Pixels,
+    clip: Region,
+}
+
+/// 描く先 `sheet` を借りる。
+///
+/// # 契約
+/// - 拒む: [`draw_target`] の拒む DC なら `End`
+/// - 後: 画素と、面を DC のシステムの領域と clip (ウィンドウなら描ける所) で切った領域 @test(sake::guests gdipddb::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, Sheet) -> Result<Lent, End>)]
+pub fn lend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
+    match sheet {
+        Sheet::Dc(dc) => draw_target(ctx, api, dc.0).map(|target| Lent { pixels: target.pixels, clip: target.clip }),
+        Sheet::Client(window) => {
+            let windows = &ctx.dll().windows;
+            let pane = Pane::Client(window);
+            let mut clip = Region::rect(windows.area(pane));
+            if let Some(seen) = windows.seen(window) {
+                clip = clip.intersect_region(seen);
+            }
+            Ok(Lent { pixels: Pixels::Window { pane, layout: windows.layout(pane) }, clip })
+        }
+    }
+}
+
+impl Lent {
+    /// 面の行 `rows` の帯。画素が無ければ `None`。
+    fn band(&self, rows: &Range<u32>) -> Result<Option<Band>, End> {
+        let width = self.size().width;
+        if rows.is_empty() || width == 0 {
+            return Ok(None);
+        }
+        band_of(&self.pixels, Area { left: 0, top: i64::from(rows.start), right: i64::from(width), bottom: i64::from(rows.end) }).map(Some)
+    }
+
+    /// 面の (幅, 高さ)。
+    #[must_use]
+    pub const fn size(&self) -> Size<u32> {
+        let layout = self.pixels.layout();
+        Size { width: layout.width(), height: layout.height() }
+    }
+
+    /// 画素が装置のもの (ウィンドウか装置のビットマップ) か。DIB でも既定のビットマップでもない。
+    #[must_use]
+    pub const fn on_device(&self) -> bool {
+        matches!(self.pixels, Pixels::Window { .. } | Pixels::Device { .. })
+    }
+
+    /// 画素が 32 ビットの色か。
+    #[must_use]
+    pub fn colored(&self) -> bool {
+        match &self.pixels {
+            Pixels::Guest(dib) => dib.layout.depth() == Depth::Rgb32,
+            Pixels::Window { layout, .. } => layout.depth() == Depth::Rgb32,
+            Pixels::Device { format, .. } => *format != Format::Mono,
+            Pixels::Nowhere { .. } => false,
+        }
+    }
+
+    /// 塗ってよい所の、重ならない矩形。
+    #[must_use]
+    pub fn clip(&self) -> &[Area] {
+        self.clip.areas()
+    }
+
+    /// 面の行 `rows` の画素の値を、上の行から、行の中は左から並べたもの。
+    ///
+    /// # 契約
+    /// - 前: `rows` は面の中
+    /// - 拒む: 読めない画素なら `End`
+    /// - 後: 幅 × 行の数の画素の値 @test(sake::guests gdipddb::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: どの行でも (面の外は拒む)
+    #[flux_rs::spec(fn(&Self, &mut Ctx<Gdi>, Range<u32>) -> Result<Vec<u32>, End>)]
+    pub fn read(&self, ctx: &mut Ctx<'_, '_, Gdi>, rows: Range<u32>) -> Result<Vec<u32>, End> {
+        let mut values = Vec::new();
+        let Some(band) = self.band(&rows)? else { return Ok(values) };
+        let width = self.size().width;
+        let bytes = read_target_band(ctx, &self.pixels, band)?;
+        let mut row = Vec::new();
+        for y in rows {
+            band.read_row(&bytes, y, 0..width, &mut row).ok_or(state("帯の外の画素"))?;
+            values.extend_from_slice(&row);
+        }
+        Ok(values)
+    }
+
+    /// 面の行 `rows` を、[`Lent::read`] の並びの値 `values` にする。
+    ///
+    /// # 契約
+    /// - 前: `rows` は面の中で、`values` は幅 × 行の数
+    /// - 拒む: 読み書きできない画素なら `End`
+    /// - 後: 行の画素がその値になる @test(sake::guests gdipddb::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: どの行でも (面の外は拒む)
+    #[flux_rs::spec(fn(&Self, &mut Ctx<Gdi>, Range<u32>, &[u32]) -> Result<(), End>)]
+    pub fn write(&self, ctx: &mut Ctx<'_, '_, Gdi>, rows: Range<u32>, values: &[u32]) -> Result<(), End> {
+        let Some(band) = self.band(&rows)? else { return Ok(()) };
+        let width = self.size().width;
+        let mut bytes = read_target_band(ctx, &self.pixels, band)?;
+        let mut lines = values.chunks_exact(host_len(width));
+        for y in rows {
+            let row = lines.next().ok_or(state("帯より少ない画素"))?;
+            band.write_row(&mut bytes, y, 0, row).ok_or(state("帯の外の画素"))?;
+        }
+        write_band(ctx, &self.pixels, band, &bytes)
+    }
 }

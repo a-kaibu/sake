@@ -7,7 +7,7 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
-use super::form::{END, Element, elements_of, form_of};
+use sake_d3d9_core::d3d9::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child, new_object};
 use super::state::{Key, Layout, layout, set_value};

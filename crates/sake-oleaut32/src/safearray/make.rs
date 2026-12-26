@@ -6,7 +6,6 @@
 //! - SafeArrayAllocDescriptorEx はどの型も断らず、型か IID を置く。要素の大きさは 0 のまま。
 //! - SafeArrayAllocData は錠も前のデータも見ず、新しいデータに替える。
 
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -16,8 +15,9 @@ use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
-use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, VT_DISPATCH, VT_RECORD, size};
-use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, HEAD, HIDDEN, S_OK, Stop, after, block, bounds_at, failed, free, put, settled};
+use sake_oleaut32_core::descriptor::{Front, HIDDEN, VECTOR_DATA, block_len, vector_room};
+use sake_oleaut32_core::layout::{self, Bound, CREATE_VECTOR, VT_RECORD, size};
+use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, S_OK, Stop, after, block, bounds_at, failed, free, put, settled};
 
 /// 配列を作る関数。
 pub static APIS: [Api; 6] = [
@@ -29,33 +29,13 @@ pub static APIS: [Api; 6] = [
     api!(Oleaut32, "SafeArrayCreateVector", safe_array_create_vector),
 ];
 
-/// IID の、IDispatch と IUnknown で違う最初の語と、残り。
-const IID_DISPATCH: u32 = 0x0002_0400;
-const IID_REST: [u8; 12] = [0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
-/// 記述とデータを合わせた大きさの上限 (SafeArrayCreateVector)。
-const VECTOR_MOST: u32 = 0x7FFF_FFFF;
-
 /// 型の引数 `vartype` の、使われる下位の 16 ビット。
 const fn kind(vartype: u32) -> u16 {
     let [low, high, ..] = vartype.to_le_bytes();
     u16::from_le_bytes([low, high])
 }
 
-/// 記述に書く欄。
-#[derive(Debug, Clone, Copy)]
-struct Plan {
-    dims: u16,
-    /// 型 (SafeArrayAllocDescriptor は `None`)。
-    vartype: Option<u16>,
-    /// 要素の大きさ。
-    element: u32,
-    /// 前に置くものの旗の他の旗。
-    features: u16,
-    /// 記述の後ろに続けるデータの大きさ。
-    room: u32,
-}
-
-/// `plan` の記述。
+/// `front` の欄の記述。後ろに `room` バイトのデータを続ける。
 ///
 /// # 契約
 /// - 拒む: 取れなければ `None` で最後のエラーは ERROR_NOT_ENOUGH_MEMORY。kome の失敗なら `End`
@@ -64,23 +44,12 @@ struct Plan {
 /// - 失敗: 変えうる ctx — 記述を書く途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Plan) -> Result<Option<u32>, Stop>)]
-fn descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, plan: Plan) -> Result<Option<u32>, Stop> {
-    let bounds = u32::from(plan.dims).saturating_mul(BOUND);
-    let Some(start) = block(ctx, plan.room.saturating_add(bounds).saturating_add(HIDDEN).saturating_add(HEAD))? else {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Front, u32) -> Result<Option<u32>, Stop>)]
+fn descriptor(ctx: &mut Ctx<'_, '_, Oleaut32>, front: Front, room: u32) -> Result<Option<u32>, Stop> {
+    let Some(start) = block(ctx, block_len(front.dims, room))? else {
         return Ok(None);
     };
-    let kept = plan.vartype.map(layout::hidden).absent(Absent::Omitted, 0);
-    if kept == layout::HAVE_IID {
-        let first = if plan.vartype == Some(VT_DISPATCH) { IID_DISPATCH } else { 0 };
-        put(ctx, Va::new(start), &first.to_le_bytes())?;
-        put(ctx, after(start, 4), &IID_REST)?;
-    } else if let Some(vartype) = plan.vartype.filter(|_| kept == layout::HAVE_VARTYPE) {
-        put(ctx, after(start, HIDDEN - 4), &u32::from(vartype).to_le_bytes())?;
-    }
-    let ([a, b], [c, d]) = (plan.dims.to_le_bytes(), (plan.features | kept).to_le_bytes());
-    put(ctx, after(start, HIDDEN), &[a, b, c, d])?;
-    put(ctx, after(start, HIDDEN + 4), &plan.element.to_le_bytes())?;
+    put(ctx, Va::new(start), &front.bytes())?;
     Ok(Some(after(start, HIDDEN).get()))
 }
 
@@ -99,7 +68,7 @@ fn describe(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: Option<u16>, dims: u32, ou
     if out == 0 {
         return Err(failed(E_POINTER));
     }
-    let made = descriptor(ctx, Plan { dims, vartype, element: 0, features: 0, room: 0 })?.ok_or(failed(E_OUTOFMEMORY))?;
+    let made = descriptor(ctx, Front { dims, vartype, element: 0, features: 0 }, 0)?.ok_or(failed(E_OUTOFMEMORY))?;
     put(ctx, Va::new(out), &made.to_le_bytes())?;
     Ok(S_OK)
 }
@@ -140,7 +109,7 @@ fn create(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, dims
 pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, bounds: &[Bound]) -> Result<u32, Stop> {
     let (element, features) = layout::element(vartype).ok_or(failed(0))?;
     let dims = u16::try_from(bounds.len()).map_err(|_| failed(0))?;
-    let made = descriptor(ctx, Plan { dims, vartype: Some(vartype), element, features, room: 0 })?.ok_or(failed(0))?;
+    let made = descriptor(ctx, Front { dims, vartype: Some(vartype), element, features }, 0)?.ok_or(failed(0))?;
     let bytes: Vec<u8> = bounds.iter().flat_map(|bound| bound.to_bytes()).collect();
     let array = Array::read(ctx, made, 0)?;
     put(ctx, array.bounds(), &bytes)?;
@@ -180,11 +149,11 @@ fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, bounds: &[Bound]) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u16, Bound) -> Result<u32, Stop>)]
 fn vector(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: u16, bound: Bound) -> Result<u32, Stop> {
     let (element, features) = layout::element(vartype).ok_or(failed(0))?;
-    let room = size(element, &[bound]).filter(|room| *room <= VECTOR_MOST - HEAD - BOUND).ok_or(failed(0))?;
-    let made = descriptor(ctx, Plan { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR, room })?.ok_or(failed(0))?;
+    let room = vector_room(element, bound).ok_or(failed(0))?;
+    let made = descriptor(ctx, Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR }, room)?.ok_or(failed(0))?;
     let array = Array::read(ctx, made, 0)?;
     put(ctx, array.bounds(), &bound.to_bytes())?;
-    array.set_data(ctx, after(made, HEAD + BOUND).get())?;
+    array.set_data(ctx, after(made, VECTOR_DATA).get())?;
     Ok(made)
 }
 

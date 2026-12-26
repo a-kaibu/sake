@@ -101,6 +101,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
         "user32", "win32u", "winmm",
     ]),
     ("mswsock", &["rpcrt4", "ucrtbase", "ws2_32"]),
+    ("ncrypt", &["ntasn1", "sechost"]),
     ("netapi32", &["msvcrt"]),
     ("ole32", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("oleaut32", &["combase", "msvcp_win", "rpcrt4", "ucrtbase"]),

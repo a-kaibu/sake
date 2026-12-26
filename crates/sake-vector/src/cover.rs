@@ -138,3 +138,6 @@ impl Cover {
         level
     }
 }
+
+#[cfg(test)]
+mod tests;

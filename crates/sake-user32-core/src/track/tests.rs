@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use proptest::prelude::*;
 
-use super::{Chosen, Effect, Event, Item, Key, MenuId, Menus, Pick, Root, Slot, Spot, Start, Track, Unmeasured};
+use super::{Chosen, Effect, Event, Finished, Item, Key, MenuId, Menus, Pick, Root, Slot, Spot, Start, Told, Track, Tracked, Unmeasured, finished};
 
 /// Windows 実機で guest の `menutrack.c` が書いた記録。
 const RECORD: &str = include_str!("record.txt");
@@ -86,40 +86,44 @@ impl Run {
     fn take(&mut self, effects: Vec<Effect>) -> Result<(), Unmeasured> {
         for effect in effects {
             match effect {
-                Effect::EnterLoop { popup } => self.message(0x211, u32::from(popup), ""),
-                Effect::ExitLoop { popup } => self.message(0x212, u32::from(popup), ""),
-                Effect::ReleaseCapture => self.message(0x215, 0, ""),
-                Effect::InitMenu(menu) => self.lines.push(format!("msg=0x00000116 menu={} lparam=0x00000000", name(Some(menu)))),
-                Effect::InitPopup { menu, position, system } => {
-                    self.lines.push(format!("msg=0x00000117 menu={} lparam=0x{:08x}", name(Some(menu)), (u32::from(system) << 16) | position));
-                }
-                Effect::Uninit { menu, system } => {
-                    self.lines.push(format!("msg=0x00000125 menu={} lparam=0x{:08x}", name(Some(menu)), if system { 0x2000_0000u32 } else { 0 }));
-                }
-                Effect::Select { param, menu } => self.message(0x11F, param, &format!(" menu={}", name(menu))),
-                Effect::MenuChar { param, .. } => self.message(0x120, param, ""),
                 Effect::SelectFirst => self.feed(Event::SelectFirst)?,
                 Effect::Finish(chosen) => self.finish(chosen),
                 Effect::Show(_) | Effect::Hide(_) | Effect::Replay => {}
+                Effect::EnterLoop { .. }
+                | Effect::ExitLoop { .. }
+                | Effect::ReleaseCapture
+                | Effect::InitMenu(_)
+                | Effect::InitPopup { .. }
+                | Effect::Uninit { .. }
+                | Effect::Select { .. }
+                | Effect::MenuChar { .. } => self.tell(effect.told().unwrap()),
             }
         }
         Ok(())
     }
 
+    /// 持ち主の受けるメッセージを、記録の書き方で書く (メニューのハンドルは名前)。
+    fn tell(&mut self, Told { message, wparam, lparam }: Told) {
+        let named = |value: u32| name((value != 0).then_some(MenuId(value)));
+        match message {
+            0x116 | 0x117 | 0x125 => self.lines.push(format!("msg=0x{message:08x} menu={} lparam=0x{lparam:08x}", named(wparam))),
+            0x11F => self.message(message, wparam, &format!(" menu={}", named(lparam))),
+            _ => self.message(message, wparam, ""),
+        }
+    }
+
     fn finish(&mut self, chosen: Option<Chosen>) {
-        if self.popup {
-            let result = match chosen {
-                Some(chosen) if self.return_command => chosen.id,
-                None if self.return_command => 0,
-                // TPM_RETURNCMD が無ければ、選んでも取り消しても同じ。
-                Some(_) | None => 1,
-            };
+        let tracked = match (self.popup, self.return_command) {
+            (false, _) => Tracked::Bar,
+            (true, true) => Tracked::PopupReturning,
+            (true, false) => Tracked::Popup,
+        };
+        let Finished { result, post } = finished(tracked, chosen);
+        if let Some(result) = result {
             self.lines.push(format!("result=0x{result:08x}"));
         }
-        if let Some(chosen) = chosen
-            && !self.return_command
-        {
-            self.message(if chosen.system { 0x112 } else { 0x111 }, chosen.id, "");
+        if let Some(Told { message, wparam, .. }) = post {
+            self.message(message, wparam, "");
         }
     }
 }

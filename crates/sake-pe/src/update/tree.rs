@@ -93,7 +93,7 @@ impl Tree {
     /// 節の形にする。`rva` は節のイメージの中の位置。4 GiB を超える、項目や文字列が 16 ビットに収まらない
     /// 表は `None`。
     #[must_use]
-    pub fn serialize(&self, rva: u32) -> Option<Vec<u8>> {
+    pub(crate) fn serialize(&self, rva: u32) -> Option<Vec<u8>> {
         let kinds = ordered(&self.kinds);
         let mut names = Vec::new();
         for (_, each) in &kinds {
