@@ -1,0 +1,19 @@
+// guest/dlgtemplatechild.c の資源: WS_CHILD のテンプレートの子のダイアログ (ボタンと編集欄)。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+CONTROLDLG DIALOG 5, 6, 100, 50
+STYLE 0x40000440
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Accept", 1, "Button", 0x50010001, 20, 20, 60, 14
+    CONTROL "", 2, "Edit", 0x50810000, 20, 2, 60, 12
+END
+
+VISIBLEDLG DIALOG 5, 6, 100, 50
+STYLE 0x50000440
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Accept", 1, "Button", 0x50010001, 20, 20, 60, 14
+END

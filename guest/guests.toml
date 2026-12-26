@@ -10613,6 +10613,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgtemplatechild"
+about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
+golden = true
+
+[[guest]]
 name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
