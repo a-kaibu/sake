@@ -2928,7 +2928,14 @@ static void privileged_on(const char *title, word path) {
     number("swapon", call3(CALL_SWAPON, path, 0, 0));
     number("swapon flag", call3(CALL_SWAPON, path, (word)-1, 0));
     number("swapoff", call3(CALL_SWAPOFF, path, 0, 0));
-    number("pivot", call3(CALL_PIVOT_ROOT, path, path, 0));
+}
+
+// pivot_root の権限と名前の順はカーネルの版で違う (7.0 から名前が先) ので、本物とは比べず、名乗る版 6.8 の答えを試験が持つ。
+static void pivot_order(void) {
+    number("unmapped", call3(CALL_PIVOT_ROOT, 1, 1, 0));
+    number("file", call3(CALL_PIVOT_ROOT, (word)"/bin", (word)"/nonexistent", 0));
+    number("missing", call3(CALL_PIVOT_ROOT, (word)"/nonexistent", (word)"/nonexistent", 0));
+    number("empty", call3(CALL_PIVOT_ROOT, (word)"", (word)"", 0));
 }
 
 static void privileged(void) {
@@ -2937,6 +2944,7 @@ static void privileged(void) {
     call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"privileged-file", 0101, 0600), 0, 0);
     privileged_on("unmapped", 1);
     privileged_on("directory", (word)".");
+    number("pivot", call3(CALL_PIVOT_ROOT, (word)".", (word)".", 0));
     privileged_on("file", (word)"privileged-file");
     privileged_on("missing", (word)"/nonexistent");
     privileged_on("long", (word)long_name);
@@ -3756,6 +3764,7 @@ int start(word *stack) {
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
     else if (same(scene, "privileged")) privileged();
+    else if (same(scene, "pivot_order")) pivot_order();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();

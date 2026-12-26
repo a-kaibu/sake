@@ -185,6 +185,14 @@ fn processes_behave_like_linux() {
     }
 }
 
+/// pivot_root は、名乗る版 6.8 の順で、名前をたどる前に権限で断る (v6.8 の `fs/namespace.c` の `may_mount`)。
+#[test]
+fn pivot_root_refuses_before_looking_at_names() {
+    let process = place(linux::PROCESS).unwrap();
+    let seen = process.sake(Reference, Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 }, &["pivot_order"], &[]).unwrap();
+    assert_eq!(seen.out, "unmapped -1\nfile -1\nmissing -1\nempty -1\n");
+}
+
 #[test]
 fn echo_writes_like_linux() {
     let echo = place(linux::ECHO).unwrap();
