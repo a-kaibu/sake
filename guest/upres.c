@@ -3,7 +3,7 @@
  * 資源を書き換えて、書き直されたファイルの見出し・節の表・資源の節のバイトを書く。失敗する呼び方は戻り値と最後の
  * エラーと、ファイルが変わったかを書く。
  */
-#include "out.h"
+#include "sehseen.h"
 
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
@@ -59,7 +59,15 @@ static void put_byte(unsigned char value) {
 
 /* 0 だけでない行を 16 バイトずつ書く。 */
 static void put_bytes(const unsigned char *bytes, DWORD from, DWORD length) {
-    DWORD at, i;
+    DWORD at, i, sum = 0;
+    for (at = 0x400; at < length; at++) {
+        sum = sum * 31u + bytes[from + at];
+    }
+    if (length > 0x400) {
+        put_value("  rest", sum);
+        put("\r\n");
+        length = 0x400;
+    }
     for (at = 0; at < length; at += 16) {
         DWORD any = 0;
         for (i = 0; i < 16 && at + i < length; i++) {
@@ -187,6 +195,87 @@ static BOOL set(HANDLE update, const void *type, const void *name, DWORD languag
     return result;
 }
 
+static HANDLE held_update;
+static const void *held_type;
+static const void *held_name;
+static const void *held_data;
+static DWORD held_size;
+static DWORD answered;
+
+static void call_update(void) {
+    answered = (DWORD)UpdateResourceA(held_update, held_type, held_name, 0x409, held_data, held_size);
+}
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    (void)ctx;
+    seen = *record;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+/* 読めない番地を渡す書き換え。 */
+static void tried(const char *title, HANDLE update, const void *type, const void *name, const void *data, DWORD size) {
+    Registration frame;
+    DWORD error;
+    held_update = update;
+    held_type = type;
+    held_name = name;
+    held_data = data;
+    held_size = size;
+    put(title);
+    SetLastError(MARK);
+    if (attempt(&frame, on_fault, call_update) == 0) {
+        error = GetLastError();
+        put_value(" result", answered);
+        put_value(" error", error);
+    } else {
+        put_value(" raised", seen.code);
+        put_value(" at", seen.info[1]);
+    }
+    put("\r\n");
+}
+
+/* 読み込んだ `before` を直してから `name` に書き直す。 */
+static void rewrite(const char *name, DWORD size) {
+    HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80u, NULL);
+    DWORD written = 0;
+    WriteFile(file, before, size, &written, NULL);
+    CloseHandle(file);
+    before_size = read_all(name, before);
+}
+
+/* 見出しの中の、資源のディレクトリの位置を持つ節の見出し。 */
+static DWORD section_of_resources(void) {
+    DWORD nt = dword(before, 0x3c), opt = nt + 24, table = opt + (dword(before, nt + 20) & 0xFFFFu), i;
+    DWORD rsrc = dword(before, opt + 96 + 16);
+    for (i = 0; i < (dword(before, nt + 6) & 0xFFFFu); i++) {
+        if (dword(before, table + 40 * i + 12) == rsrc) {
+            return table + 40 * i;
+        }
+    }
+    return 0;
+}
+
+static void poke(DWORD at, DWORD value) {
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        before[at + i] = (unsigned char)(value >> (8 * i));
+    }
+}
+
+static void one_delete(const char *title, const void *type, const void *name, DWORD language) {
+    HANDLE update;
+    put(title);
+    put("\r\n");
+    fresh("i.exe");
+    update = begin("i.exe", 0);
+    set(update, type, name, language, NULL, 0);
+    set(update, ID(10), "later", 0x409, "y", 1);
+    SetLastError(MARK);
+    shown("end", EndUpdateResourceA(update, 0));
+}
+
 static const char LONG_DATA[] = "0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz";
 
 void entry(void) {
@@ -287,16 +376,88 @@ void entry(void) {
     fresh("h.exe");
     update = begin("h.exe", 0);
     set(update, ID(10), ID(1), 0x409, NULL, 5);
-    set(update, ID(10), ID(1), 0x409, (const void *)0x1000, 5);
-    set(update, ID(10), ID(1), 0x409, "abc", 0);
-    set(update, (const void *)0x20000000, ID(1), 0x409, "abc", 3);
-    set(update, ID(10), (const void *)0x20000000, 0x409, "abc", 3);
-    set(update, "#12", "#13", 0x10409, "hash", 4);
     finish("h.exe", update, 0);
     SetLastError(MARK);
     shown("end.again", EndUpdateResourceA(update, 0));
     SetLastError(MARK);
     shown("update.after", UpdateResourceA(update, ID(10), ID(1), 0x409, "x", 1));
+
+    put("== faults\r\n");
+    fresh("j.exe");
+    update = begin("j.exe", 0);
+    tried("data", update, ID(10), ID(1), (const void *)0x1000, 5);
+    tried("type", update, (const void *)0x20000000, ID(1), "abc", 3);
+    tried("name", update, ID(10), (const void *)0x20000000, "abc", 3);
+    tried("data.null", update, ID(10), ID(1), NULL, 5);
+    tried("data.empty", update, ID(10), ID(1), "abc", 0);
+    tried("fine", update, ID(10), ID(1), "abc", 3);
+    finish("j.exe", update, 0);
+
+    put("== hashed and language\r\n");
+    fresh("k.exe");
+    update = begin("k.exe", 0);
+    set(update, "#12", "#13", 0x10409, "hash", 4);
+    set(update, "#", "#x", 0x409, "bad", 3);
+    set(update, ID(10), "", 0x409, "empty", 5);
+    finish("k.exe", update, 0);
+
+    one_delete("== delete missing name", ID(10), "never", 0x409);
+    one_delete("== delete missing type", ID(11), "alpha", 0x409);
+    one_delete("== delete missing language", ID(10), "alpha", 0x411);
+    one_delete("== delete missing id", ID(10), ID(99), 0x409);
+
+    put("== order\r\n");
+    fresh("l.exe");
+    update = begin("l.exe", 1);
+    set(update, "b", "b", 0x409, "1", 1);
+    set(update, "B_", "aa", 0x409, "2", 1);
+    set(update, "a_", "a_", 0x409, "3", 1);
+    set(update, "aA", "a0", 0x409, "4", 1);
+    set(update, "a", "A[", 0x409, "5", 1);
+    set(update, "a", "a", 0x409, "6", 1);
+    set(update, ID(0xFFFF), ID(0), 0x409, "7", 1);
+    set(update, ID(1), ID(0x7FFF), 0x409, "8", 1);
+    finish("l.exe", update, 0);
+
+    put("== remove all of a type\r\n");
+    fresh("m.exe");
+    update = begin("m.exe", 0);
+    set(update, ID(1), "zed", 0x409, NULL, 0);
+    finish("m.exe", update, 0);
+
+    put("== overlay and checksum\r\n");
+    fresh("n.exe");
+    {
+        DWORD nt = dword(before, 0x3c), i;
+        poke(nt + 24 + 64, 0x1234);
+        for (i = 0; i < 0x40; i++) {
+            before[before_size + i] = (unsigned char)(i + 1);
+        }
+        rewrite("n.exe", before_size + 0x40);
+    }
+    update = begin("n.exe", 0);
+    set(update, ID(10), "big", 0x409, before, 0x1001);
+    finish("n.exe", update, 0);
+
+    put("== shrink\r\n");
+    before_size = read_all("g.exe", before);
+    update = begin("g.exe", 0);
+    set(update, ID(10), "big", 0x409, NULL, 0);
+    finish("g.exe", update, 0);
+
+    put("== no resources\r\n");
+    fresh("o.exe");
+    {
+        DWORD nt = dword(before, 0x3c), header = section_of_resources();
+        poke(nt + 24 + 96 + 16, 0);
+        poke(nt + 24 + 96 + 20, 0);
+        poke(header, 0x7a7a7a2eu);
+        poke(header + 4, 0);
+        rewrite("o.exe", before_size);
+    }
+    update = begin("o.exe", 0);
+    set(update, ID(10), ID(1), 0x409, "added", 5);
+    finish("o.exe", update, 0);
     put("upres: end\r\n");
     ExitProcess(0);
 }
