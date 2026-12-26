@@ -2,6 +2,7 @@
  * ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト。
  * 前半は CreatePixelShader が受ける形を、置き場所と引数の形ごとにビットで書く。後半は二つの段のある乱数の場面を描き、画素の FNV-1a を書く。
  */
+#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define SCENES 120u

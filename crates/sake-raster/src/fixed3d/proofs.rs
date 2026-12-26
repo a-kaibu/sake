@@ -121,17 +121,17 @@ fn fixed3d_values() {
     let word = || f32::from(kani::any::<i16>());
     let (z, rhw, fog) = (word(), word(), word());
     let (diffuse, specular) = ([word(), word(), word(), word()], [word(), word(), word(), word()]);
-    let mut sets = [[0.0; 4]; 8];
+    let mut sets = [[0.0; 5]; 8];
     let stage = usize::from(kani::any::<u8>());
-    let own = [word(), word(), word(), word()];
+    let own = [word(), word(), word(), word(), word()];
     if let Some(set) = sets.get_mut(stage) {
         *set = own;
     }
     let made = Values::new((z, rhw), fog, (diffuse, specular), sets);
     assert_eq!((made.depth(), made.rhw(), made.fog()), (z, rhw, fog));
     assert_eq!((made.diffuse(), made.specular()), (diffuse, specular));
-    let [u, v, q, third] = if stage < 8 { own } else { [0.0; 4] };
-    assert_eq!((made.coordinates_of(stage), made.third_of(stage)), ([u, v, q], third));
+    let [u, v, q, third, fourth] = if stage < 8 { own } else { [0.0; 5] };
+    assert_eq!((made.coordinates_of(stage), made.third_of(stage), made.fourth_of(stage)), ([u, v, q], third, fourth));
 }
 
 /// 頂点のバイト数は、位置と印のある欄と、二つの桁ごとの座標の数の和。

@@ -11,6 +11,11 @@ impl Inputs for Flat {
         self.0
     }
 
+    fn raw(&self, _set: usize) -> [f32; 4] {
+        let [u, v, w] = self.0;
+        [u, v, w, 1.0]
+    }
+
     fn sample(&self, _stage: usize, _place: Place) -> Rgba {
         [0.0; 4]
     }

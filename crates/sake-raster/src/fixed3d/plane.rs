@@ -166,6 +166,17 @@ impl Slopes {
         let scale = if self.near == Near::Even { 1.0 } else { 1.0 / self.planes.rhw().at(at) };
         self.planes.third_of(stage).at(at) * scale
     }
+
+    /// 段 `stage` の座標の四つ目の成分の、位置 `at` の値。
+    ///
+    /// # 契約
+    /// - 後: 横と縦と同じに遠近を戻した値 @test(sake::guests d3d8ps14::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    fn fourth(&self, stage: usize, at: [f32; 2]) -> f32 {
+        let scale = if self.near == Near::Even { 1.0 } else { 1.0 / self.planes.rhw().at(at) };
+        self.planes.fourth_of(stage).at(at) * scale
+    }
 }
 
 impl Near {
@@ -273,6 +284,10 @@ impl Varied for Spot<'_> {
         self.surface.third(stage, self.center)
     }
 
+    fn fourth(&self, stage: usize) -> f32 {
+        self.surface.fourth(stage, self.center)
+    }
+
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     fn footprint(&self, stage: usize) -> Footprint {
         let [left, top] = self.first;
@@ -313,6 +328,10 @@ impl Varied for Even {
 
     fn third(&self, stage: usize) -> f32 {
         self.0.third_of(stage)
+    }
+
+    fn fourth(&self, stage: usize) -> f32 {
+        self.0.fourth_of(stage)
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
@@ -359,6 +378,10 @@ impl Varied for Run {
 
     fn third(&self, stage: usize) -> f32 {
         self.values.third_of(stage)
+    }
+
+    fn fourth(&self, stage: usize) -> f32 {
+        self.values.fourth_of(stage)
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)

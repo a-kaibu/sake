@@ -11,16 +11,18 @@ use super::process::Shaded;
 use super::layout::{Layout, Raw};
 use super::space::{Frames, Seat, Space};
 use super::stage::{STAGES, Stage};
-use super::texgen::{Seen, Stray};
+use super::texgen::{Read, Seen, Stray};
 
-/// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値、段ごとの座標の三つ目の成分、霧の割合。
-const COUNT: usize = 43;
+/// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値、段ごとの座標の三つ目と四つ目の成分、霧の割合。
+const COUNT: usize = 51;
 /// 遠近で割る値の始まり。
 const NEAR: usize = 2;
 /// 段の座標の始まり。
 const SETS: usize = 10;
 /// 段の座標の三つ目の成分の始まり。
 const THIRDS: usize = SETS + 3 * STAGES;
+/// 段の座標の四つ目の成分の始まり。
+const FOURTHS: usize = THIRDS + STAGES;
 
 /// 頂点の持つ値の一揃い。その平面も同じ形で持つ。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,11 +35,12 @@ impl Values {
     /// - 後: 渡した値を持つ一揃い @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_values)
     ///
     /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
-    pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [[f32; 4]; STAGES]) -> Self {
+    pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [Read; STAGES]) -> Self {
         let mut made = [0.0; COUNT];
-        let planar = sets.into_iter().flat_map(|[u, v, q, _]| [u, v, q]);
-        let thirds = sets.into_iter().map(|[_, _, _, third]| third);
-        let parts = [z, rhw].into_iter().chain(diffuse).chain(specular).chain(planar).chain(thirds).chain([fog]);
+        let planar = sets.into_iter().flat_map(|[u, v, q, _, _]| [u, v, q]);
+        let thirds = sets.into_iter().map(|[_, _, _, third, _]| third);
+        let fourths = sets.into_iter().map(|[_, _, _, _, fourth]| fourth);
+        let parts = [z, rhw].into_iter().chain(diffuse).chain(specular).chain(planar).chain(thirds).chain(fourths).chain([fog]);
         for (place, value) in made.iter_mut().zip(parts) {
             *place = value;
         }
@@ -222,6 +225,17 @@ impl<T: Copy + Default> Values<T> {
     pub(super) fn third_of(&self, stage: usize) -> T {
         let thirds = self.0.get(THIRDS..).and_then(<[T]>::first_chunk::<STAGES>);
         thirds.and_then(|thirds| thirds.get(stage)).copied().absent_default(Absent::PastEnd)
+    }
+
+    /// 段 `stage` の座標の四つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
+    ///
+    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
+    pub(super) fn fourth_of(&self, stage: usize) -> T {
+        let fourths = self.0.get(FOURTHS..).and_then(<[T]>::first_chunk::<STAGES>);
+        fourths.and_then(|fourths| fourths.get(stage)).copied().absent_default(Absent::PastEnd)
     }
 
     /// 霧の掛からない割合。

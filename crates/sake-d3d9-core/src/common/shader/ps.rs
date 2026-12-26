@@ -2,10 +2,11 @@
 //!
 //! 受ける形は実機 (guest/d3d8psvalid.golden) で測ったもの。測っていない語は [`Fault::Unmeasured`]。
 
+mod four;
 #[cfg(test)]
 mod tests;
 
-use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS};
+use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Register, Scale, Step, TEMPS};
 
 use super::{DEF, Fault, instructions};
 
@@ -35,6 +36,8 @@ const TEXCOORD: u32 = 64;
 const TEXKILL: u32 = 65;
 /// tex と texld の命令の番号。
 const TEX: u32 = 66;
+/// bem の命令の番号。
+const BEM: u32 = 89;
 /// 前の命令と並べて実行する印 (D3DSI_COISSUE)。
 const COISSUE: u32 = 0x4000_0000;
 /// ps_1_1 から ps_1_3 のテクスチャのレジスターの数。
@@ -120,19 +123,10 @@ struct Written {
     saturated: u8,
 }
 
-/// ps_1_4 の texld・texcrd の書く r# と読む座標の番号。段と違う番号の座標と、割る値の修飾は測っていない。
-fn paired_stage(to: u32, from: u32) -> Result<usize, Fault> {
-    let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
-    if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
-        return Err(Fault::Unmeasured);
-    }
-    Ok(into)
-}
-
 /// 命令の使う枠の数。
 const fn cost(minor: Minor, operation: Operation) -> u32 {
     match (operation, minor) {
-        (Operation::Positive(..), Minor::One | Minor::Two | Minor::Three) => 2,
+        (Operation::Positive(..), Minor::One | Minor::Two | Minor::Three) | (Operation::Bump(..), _) => 2,
         (
             Operation::Positive(..)
             | Operation::Move(..)
@@ -205,25 +199,14 @@ impl Reader {
             return Err(Fault::Invalid);
         }
         let (fetch, written) = match (minor, code, operands) {
-            (Minor::Four, TEX | TEXCOORD, &[to, from]) => {
-                let stage = paired_stage(to, from)?;
-                let into = Register::Temp(stage);
-                if code == TEX {
-                    (Fetch::Sample { to: into, stage }, Some((into, ALL)))
-                } else if to >> 16 & 0xF == u32::from(RGB) {
-                    (Fetch::Copy { to: into, stage }, Some((into, RGB)))
-                } else {
-                    return Err(Fault::Invalid);
-                }
-            }
             (_, TEXKILL, &[to]) => {
                 let (3, stage) = named(to) else { return Err(Fault::Invalid) };
-                if stage >= SAMPLERS || (minor != Minor::Four && stage >= TEXTURES) {
+                if stage >= TEXTURES {
                     return Err(Fault::Invalid);
                 }
                 (Fetch::Kill { stage }, None)
             }
-            (Minor::One | Minor::Two | Minor::Three, TEX | TEXCOORD, &[to]) => {
+            (_, TEX | TEXCOORD, &[to]) => {
                 let (3, stage) = named(to) else { return Err(Fault::Invalid) };
                 if stage >= TEXTURES {
                     return Err(Fault::Invalid);
@@ -238,12 +221,11 @@ impl Reader {
             return Err(Fault::Unmeasured);
         }
         // ps_1_3 までの t# の命令は、番号の順に一度ずつ。
-        if minor != Minor::Four {
-            let stage = match fetch {
-                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Copy { stage, .. } | Fetch::Dependent { stage, .. } | Fetch::Kill { stage } => stage,
-            };
-            self.order(stage)?;
-        }
+        let stage = match fetch {
+            Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Dependent { stage, .. } | Fetch::Kill { stage } | Fetch::Load { stage, .. } => stage,
+            Fetch::KillTemp(_) | Fetch::Copy { .. } => return Err(Fault::Invalid),
+        };
+        self.order(stage)?;
         if let Some((to, lanes)) = written {
             self.written(to).ok_or(Fault::Invalid)?.lanes |= lanes;
         }
@@ -336,7 +318,7 @@ impl Reader {
 
     fn arithmetic(&mut self, minor: Minor, token: u32, operands: &[u32]) -> Result<(), Fault> {
         let (code, paired) = (token & !COISSUE, token & COISSUE != 0);
-        if !matches!(code, 1..=5 | 8 | 9 | 18 | 80 | 88) {
+        if !matches!(code, 1..=5 | 8 | 9 | 18 | 80 | 88 | BEM) {
             return Err(Fault::Unmeasured);
         }
         let (&to, sources) = operands.split_first().ok_or(Fault::Invalid)?;
@@ -352,6 +334,7 @@ impl Reader {
             (18, &[a, b, c]) => Operation::Interpolate(a, b, c),
             (80, &[a, b, c]) => Operation::Above(a, b, c),
             (88, &[a, b, c]) if minor >= Minor::Two => Operation::Positive(a, b, c),
+            (BEM, &[a, b]) if minor == Minor::Four => Operation::Bump(a, b),
             _ => return Err(Fault::Invalid),
         };
         let (kind, number) = named(to);
@@ -401,7 +384,8 @@ impl Reader {
             | Operation::MultiplyAdd(..)
             | Operation::Dot3(..)
             | Operation::Dot4(..)
-            | Operation::Interpolate(..) => operation,
+            | Operation::Interpolate(..)
+            | Operation::Bump(..) => operation,
         };
         let step = Step { operation, to: held, mask, saturate, scale };
         if paired {
@@ -414,7 +398,7 @@ impl Reader {
             let fits = |step: Step| match step.operation {
                 Operation::Dot4(..) => false,
                 Operation::Dot3(..) => step.mask == RGB,
-                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) => true,
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) | Operation::Bump(..) => true,
             };
             if !apart || !fits(first) || !fits(step) {
                 return Err(Fault::Invalid);
@@ -453,7 +437,8 @@ impl Reader {
             | Operation::MultiplyAdd(..)
             | Operation::Dot3(..)
             | Operation::Interpolate(..)
-            | Operation::Above(..) => {}
+            | Operation::Above(..)
+            | Operation::Bump(..) => {}
         }
         self.slots = self.slots.saturating_add(slots);
         if self.slots > SLOTS || self.compares > 3 || (minor != Minor::Four && self.dots > 4) {
@@ -472,7 +457,7 @@ impl Reader {
             let need = match operation {
                 Operation::Dot3(..) => RGB,
                 Operation::Dot4(..) => ALL,
-                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) => mask,
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) | Operation::Bump(..) => mask,
             };
             self.readable(minor, *source, need)?;
         }
@@ -483,7 +468,7 @@ impl Reader {
             && match operation {
                 Operation::Interpolate(share, ..) => !matches!(share.modifier, Modifier::Plain | Modifier::Complement),
                 Operation::Above(test, ..) => test != (Operand { register: Register::Temp(0), replicate: Some(3), modifier: Modifier::Plain }),
-                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Dot3(..) | Operation::Dot4(..) | Operation::Positive(..) => false,
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Dot3(..) | Operation::Dot4(..) | Operation::Positive(..) | Operation::Bump(..) => false,
             };
         if refused {
             return Err(Fault::Invalid);
@@ -503,6 +488,9 @@ pub fn parse(words: &[u32]) -> Result<PixelProgram, Fault> {
     let (&version, body) = words.split_first().ok_or(Fault::Invalid)?;
     let minor = Minor::of(version).ok_or(Fault::Unmeasured)?;
     let mut reader = Reader::default();
+    if minor == Minor::Four {
+        return reader.read_four(&instructions(body)?);
+    }
     for (token, operands) in instructions(body)? {
         match token {
             DEF => reader.define(operands)?,

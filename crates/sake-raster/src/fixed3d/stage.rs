@@ -434,6 +434,12 @@ pub(super) trait Varied {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
     fn third(&self, stage: usize) -> f32;
 
+    /// 段 `stage` の座標の四つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8ps14::the_default_host_matches_windows)
+    fn fourth(&self, stage: usize) -> f32;
+
     /// 段 `stage` のテクスチャの座標の足跡。
     ///
     /// # 契約
@@ -623,6 +629,11 @@ impl<V: Varied> Inputs for Pixel<'_, V> {
     fn coordinates(&self, stage: usize) -> [f32; 3] {
         let [u, v] = self.input.coordinates(stage).map(narrow);
         [u, v, self.input.third(stage)]
+    }
+
+    fn raw(&self, set: usize) -> [f32; 4] {
+        let [u, v, w] = self.coordinates(set);
+        [u, v, w, self.input.fourth(set)]
     }
 
     fn sample(&self, stage: usize, place: Place) -> Rgba {

@@ -100,6 +100,8 @@ pub enum Operation {
     Above(Operand, Operand, Operand),
     /// a >= 0 なら b、他は c。
     Positive(Operand, Operand, Operand),
+    /// bem: a の赤と緑に、書く r# の番号の段の凹凸の行列を掛けた b の赤と緑を足す。
+    Bump(Operand, Operand),
 }
 
 /// 答えに掛ける倍率。
@@ -159,6 +161,26 @@ pub struct Issue {
     pub second: Option<Step>,
 }
 
+/// ps_1_4 の texld と texcrd の座標の元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TexOrigin {
+    /// t# (番号の組の座標)。
+    Set(usize),
+    /// r# (段の前で書いた値)。
+    Temp(usize),
+}
+
+/// ps_1_4 の texld と texcrd の座標の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TexSource {
+    /// 元。
+    pub from: TexOrigin,
+    /// 三つ目の成分に四つ目を読むか (.xyw)。
+    pub fourth: bool,
+    /// 横と縦を三つ目の成分で割るか (_dz と _dw)。
+    pub divide: bool,
+}
+
 /// テクスチャの命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fetch {
@@ -176,12 +198,21 @@ pub enum Fetch {
         /// 座標の番号。
         stage: usize,
     },
-    /// texcrd: 段の座標を赤緑青にそのまま置く。
+    /// ps_1_4 の texld: 段の番号のテクスチャを、引数の座標で読む。
+    Load {
+        /// 書く r#。
+        to: Register,
+        /// 段の番号。
+        stage: usize,
+        /// 座標の引数。
+        source: TexSource,
+    },
+    /// texcrd: 引数の座標を置く。割るなら赤と緑、他は赤緑青。
     Copy {
         /// 書く r#。
         to: Register,
-        /// 座標の番号。
-        stage: usize,
+        /// 座標の引数。
+        source: TexSource,
     },
     /// 先に読んだレジスターの値で、次を読むか計算する命令。
     Dependent {
@@ -199,6 +230,8 @@ pub enum Fetch {
         /// 座標の番号。
         stage: usize,
     },
+    /// ps_1_4 の texkill の r#: 赤緑青に負の成分があれば画素を捨てる。
+    KillTemp(usize),
 }
 
 /// 読んだ値 s と段の座標の使い方。
@@ -250,6 +283,12 @@ pub(super) trait Inputs {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8psco::the_default_host_matches_windows)
     fn coordinates(&self, stage: usize) -> [f32; 3];
 
+    /// 番号 `set` の組の座標の四成分 (割る値の旗のない段の横と縦と三つ目と四つ目)。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8ps14::the_default_host_matches_windows)
+    fn raw(&self, set: usize) -> [f32; 4];
+
     /// 段のテクスチャの、`place` の色。
     ///
     /// # 契約
@@ -276,6 +315,17 @@ pub struct PixelProgram {
     pub fetches: Vec<Fetch>,
     /// def の定数。
     pub defined: Vec<(usize, Rgba)>,
+    /// 演算。
+    pub steps: Vec<Issue>,
+    /// ps_1_4 の phase の後の命令。phase が無ければ空。
+    pub later: Phase,
+}
+
+/// phase の後の段の命令。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Phase {
+    /// テクスチャの命令。
+    pub fetches: Vec<Fetch>,
     /// 演算。
     pub steps: Vec<Issue>,
 }
@@ -305,13 +355,18 @@ impl Machine<'_> {
         value.map(|part| operand.modifier.apply(part))
     }
 
-    fn evaluate(&self, operation: Operation) -> Rgba {
+    fn evaluate(&self, operation: Operation, bump: [f32; 4]) -> Rgba {
         let zip = |a: Rgba, b: Rgba, f: fn(f32, f32) -> f32| {
             let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);
             [f(ar, br), f(ag, bg), f(ab, bb), f(aa, ba)]
         };
         match operation {
             Operation::Move(a) => self.read(a),
+            Operation::Bump(a, b) => {
+                let ([ar, ag, ab, aa], [du, dv, _, _]) = (self.read(a), self.read(b));
+                let [m00, m01, m10, m11] = bump;
+                [ar + m00 * du + m10 * dv, ag + m01 * du + m11 * dv, ab, aa]
+            }
             Operation::Add(a, b) => zip(self.read(a), self.read(b), |a, b| a + b),
             Operation::Subtract(a, b) => zip(self.read(a), self.read(b), |a, b| a - b),
             Operation::Multiply(a, b) => zip(self.read(a), self.read(b), |a, b| a * b),
@@ -380,11 +435,72 @@ impl Machine<'_> {
     }
 
     /// 命令 `step` の、倍率と飽和を掛けた答え。
-    fn made(&self, step: Step) -> Rgba {
-        self.evaluate(step.operation).map(|part| {
+    fn made(&self, step: Step, inputs: &impl Inputs) -> Rgba {
+        let bump = match step.to {
+            Register::Temp(index) => inputs.bump(index).0,
+            Register::Color(_) | Register::Constant(_) | Register::Texture(_) => [0.0; 4],
+        };
+        self.evaluate(step.operation, bump).map(|part| {
             let scaled = part * step.scale.factor();
             if step.saturate { scaled.clamp(0.0, 1.0) } else { scaled }
         })
+    }
+
+    /// ps_1_4 の座標の引数の値。割るなら横と縦を三つ目で割る。
+    fn coordinate(&self, source: TexSource, inputs: &impl Inputs) -> [f32; 3] {
+        let [x, y, z, w] = match source.from {
+            TexOrigin::Set(set) => inputs.raw(set),
+            TexOrigin::Temp(index) => self.temps.get(index).copied().absent_default(Absent::PastEnd),
+        };
+        let third = if source.fourth { w } else { z };
+        if source.divide { [x / third, y / third, third] } else { [x, y, third] }
+    }
+
+    /// テクスチャの命令を一つ実行する。捨てる画素は `false`。
+    fn fetch(&mut self, fetch: Fetch, inputs: &impl Inputs) -> bool {
+        match fetch {
+            Fetch::Sample { to, stage } => self.write(to, inputs.sample(stage, Place::Own)),
+            Fetch::Coordinate { to, stage } => {
+                let [u, v, w] = inputs.coordinates(stage).map(|part| part.clamp(0.0, 1.0));
+                self.write(to, [u, v, w, 1.0]);
+            }
+            Fetch::Load { to, stage, source } => {
+                let [u, v, _] = self.coordinate(source, inputs);
+                self.write(to, inputs.sample(stage, Place::At([f64::from(u), f64::from(v)])));
+            }
+            Fetch::Copy { to, source } => {
+                let [u, v, w] = self.coordinate(source, inputs);
+                self.write(to, [u, v, w, 0.0]);
+            }
+            Fetch::Dependent { to, stage, source, lookup } => {
+                let made = self.dependent(stage, self.read(source), lookup, inputs);
+                self.write(to, made);
+            }
+            Fetch::Kill { stage } => return !inputs.coordinates(stage).iter().any(|part| *part < 0.0),
+            Fetch::KillTemp(index) => {
+                let [r, g, b, _] = self.temps.get(index).copied().absent_default(Absent::PastEnd);
+                return ![r, g, b].iter().any(|part| *part < 0.0);
+            }
+        }
+        true
+    }
+
+    /// 命令の並びを順に実行する。捨てる画素は `false`。
+    fn phase(&mut self, fetches: &[Fetch], steps: &[Issue], inputs: &impl Inputs) -> bool {
+        for fetch in fetches {
+            if !self.fetch(*fetch, inputs) {
+                return false;
+            }
+        }
+        for issue in steps {
+            let first = self.made(issue.first, inputs);
+            let second = issue.second.map(|step| (step, self.made(step, inputs)));
+            self.store(issue.first, first);
+            if let Some((step, made)) = second {
+                self.store(step, made);
+            }
+        }
+        true
     }
 
     /// 命令 `step` の書く成分に `made` を置く。
@@ -430,10 +546,11 @@ impl PixelProgram {
     ///
     /// 篩型で絞らない: 段の番号はどの値でも (命令が無ければ演算だけで決まる)
     pub(super) fn selects(&self, stage: usize) -> bool {
-        let moves = self.steps.iter().all(|issue| matches!(issue.first.operation, Operation::Move(_)) && issue.second.is_none());
-        let used = self.fetches.iter().any(|fetch| match *fetch {
+        let moves = self.steps.iter().chain(&self.later.steps).all(|issue| matches!(issue.first.operation, Operation::Move(_)) && issue.second.is_none());
+        let used = self.fetches.iter().chain(&self.later.fetches).any(|fetch| match *fetch {
             Fetch::Dependent { stage: at, source, lookup, .. } => source.register == Register::Texture(stage) || at == stage && lookup == (Lookup::Bump { lit: true }),
-            Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Copy { .. } | Fetch::Kill { .. } => false,
+            Fetch::Load { source, .. } | Fetch::Copy { source, .. } => source.from == TexOrigin::Temp(stage),
+            Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Kill { .. } | Fetch::KillTemp(_) => false,
         });
         moves && !used
     }
@@ -444,7 +561,7 @@ impl PixelProgram {
     /// - 後: texkill があれば真 @test(sake::guests d3d8psco::the_default_host_matches_windows)
     #[must_use]
     pub(super) fn kills(&self) -> bool {
-        self.fetches.iter().any(|fetch| matches!(fetch, Fetch::Kill { .. }))
+        self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(fetch, Fetch::Kill { .. } | Fetch::KillTemp(_)))
     }
 
     /// 頂点の色 `colors`、定数 `constants`、段の値 `inputs` の画素の色。
@@ -461,35 +578,8 @@ impl PixelProgram {
         // 定数は -1 から 1 で読む。一時の値は止めない。
         let held = held.map(|constant| constant.map(|part| part.clamp(-1.0, 1.0)));
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held };
-        for fetch in &self.fetches {
-            match *fetch {
-                Fetch::Sample { to, stage } => machine.write(to, inputs.sample(stage, Place::Own)),
-                Fetch::Coordinate { to, stage } => {
-                    let [u, v, w] = inputs.coordinates(stage).map(|part| part.clamp(0.0, 1.0));
-                    machine.write(to, [u, v, w, 1.0]);
-                }
-                Fetch::Copy { to, stage } => {
-                    let [u, v, w] = inputs.coordinates(stage);
-                    machine.write(to, [u, v, w, 0.0]);
-                }
-                Fetch::Dependent { to, stage, source, lookup } => {
-                    let made = machine.dependent(stage, machine.read(source), lookup, inputs);
-                    machine.write(to, made);
-                }
-                Fetch::Kill { stage } => {
-                    if inputs.coordinates(stage).iter().any(|part| *part < 0.0) {
-                        return None;
-                    }
-                }
-            }
-        }
-        for issue in &self.steps {
-            let first = machine.made(issue.first);
-            let second = issue.second.map(|step| (step, machine.made(step)));
-            machine.store(issue.first, first);
-            if let Some((step, made)) = second {
-                machine.store(step, made);
-            }
+        if !machine.phase(&self.fetches, &self.steps, inputs) || !machine.phase(&self.later.fetches, &self.later.steps, inputs) {
+            return None;
         }
         Some(machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0)))
     }
