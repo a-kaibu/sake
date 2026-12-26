@@ -18,5 +18,16 @@ IMPORT int WINAPI gluUnProject(double wx, double wy, double wz, const double *mo
 IMPORT int WINAPI gluScaleImage(DWORD format, int width_in, int height_in, DWORD type_in, const void *data_in, int width_out, int height_out, DWORD type_out, void *data_out);
 IMPORT int WINAPI gluBuild1DMipmaps(DWORD target, int components, int width, DWORD format, DWORD type, const void *data);
 IMPORT int WINAPI gluBuild2DMipmaps(DWORD target, int components, int width, int height, DWORD format, DWORD type, const void *data);
+IMPORT void *WINAPI gluNewQuadric(void);
+IMPORT void WINAPI gluDeleteQuadric(void *quad);
+IMPORT void WINAPI gluQuadricDrawStyle(void *quad, DWORD style);
+IMPORT void WINAPI gluQuadricNormals(void *quad, DWORD normals);
+IMPORT void WINAPI gluQuadricOrientation(void *quad, DWORD orientation);
+IMPORT void WINAPI gluQuadricTexture(void *quad, DWORD textured);
+IMPORT void WINAPI gluQuadricCallback(void *quad, DWORD which, void (WINAPI *callback)(DWORD));
+IMPORT void WINAPI gluSphere(void *quad, double radius, int slices, int stacks);
+IMPORT void WINAPI gluCylinder(void *quad, double base, double top, double height, int slices, int stacks);
+IMPORT void WINAPI gluDisk(void *quad, double inner, double outer, int slices, int loops);
+IMPORT void WINAPI gluPartialDisk(void *quad, double inner, double outer, int slices, int loops, double start, double sweep);
 
 #endif

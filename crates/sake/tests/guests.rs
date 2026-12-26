@@ -7,6 +7,9 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/apart.rs"]
+mod apart;
+#[cfg(test)]
 #[path = "common/japanese.rs"]
 mod japanese;
 #[cfg(test)]

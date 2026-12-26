@@ -1,5 +1,8 @@
 //! 表示リストの名前と、作り方の試験。値の照合は guest/gllist と kikizake (Windows 実機)。
 
+use proptest::prelude::*;
+use sake_ordered::BTreeSet;
+
 use super::{Asked, Lists, NESTING, NameKind, Names};
 use crate::command::Command;
 use crate::context::Context;
@@ -90,4 +93,70 @@ fn list_errors_replace_only_invalid_operations() {
     context.record(GlError::InvalidEnum);
     context.replace_error(GlError::InvalidValue);
     assert_eq!(context.ask_error(), Some(GlError::InvalidValue));
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Call {
+    Reserve(u32),
+    Put(u32),
+    Delete(u32, u32),
+}
+
+/// 下の方と上の端の名前。
+fn names() -> impl Strategy<Value = u32> {
+    prop_oneof![8 => 1..24u32, 1 => (u32::MAX - 3)..=u32::MAX]
+}
+
+fn calls() -> impl Strategy<Value = Vec<Call>> {
+    let call = prop_oneof![
+        (0..6u32).prop_map(Call::Reserve),
+        names().prop_map(Call::Put),
+        (names(), 0..12u32).prop_map(|(first, count)| Call::Delete(first, count)),
+    ];
+    proptest::collection::vec(call, 0..40)
+}
+
+/// 名前を一つずつ数える模型の glGenLists。
+fn reserve(model: &mut BTreeSet<u32>, count: u32) -> Option<u32> {
+    if count == 0 {
+        return None;
+    }
+    let first = match model.first() {
+        None => 1,
+        Some(&lowest) if lowest > count && lowest < 0x8000_0000 => lowest.saturating_sub(count),
+        Some(_) => (1..=u32::MAX).find(|first| first.checked_add(count.saturating_sub(1)).is_some_and(|last| (*first..=last).all(|name| !model.contains(&name))))?,
+    };
+    model.extend(first..=first.checked_add(count.saturating_sub(1))?);
+    Some(first)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn lists_follow_a_set_of_names(calls in calls()) {
+        let mut lists = Lists::default();
+        let mut model = BTreeSet::new();
+        for call in calls {
+            match call {
+                Call::Reserve(count) => prop_assert_eq!(lists.reserve(count), reserve(&mut model, count)),
+                Call::Put(name) => {
+                    lists.put(name, Vec::new());
+                    model.insert(name);
+                }
+                Call::Delete(first, count) => {
+                    lists.delete(Names { first, count });
+                    // 32 ビットを越えて回る並びは何も消さない。ちょうど端までは消す。
+                    let end = u64::from(first).saturating_add(u64::from(count));
+                    if end <= 1 << 32 {
+                        model.retain(|name| *name < first || u64::from(*name) >= end);
+                    }
+                }
+            }
+            prop_assert_eq!(lists.is_empty(), model.is_empty());
+            for name in (0..40).chain((u32::MAX - 16)..=u32::MAX) {
+                prop_assert_eq!(lists.orders(name).is_some(), model.contains(&name), "{}", name);
+            }
+        }
+    }
 }

@@ -1,6 +1,7 @@
 //! 命令の番号と計算の証明。
 
-use super::op::{Binary, Op, Unary};
+use super::op::{Binary, Flow, Op, Unary};
+use super::round::Round;
 use super::{PIXEL, scaled};
 
 /// 任意のバイトで、積む命令は仕様の範囲 (NPUSHB・NPUSHW・PUSHB・PUSHW) だけで、数と語の別が番号の通りであること。
@@ -16,7 +17,7 @@ fn gdi_bytecode_ops() {
         _ => None,
     };
     let got = match Op::of(byte) {
-        Some(Op::Push { count, wide }) => Some((count, wide)),
+        Some(Op::Flow(Flow::Push { count, wide })) => Some((count, wide)),
         _ => None,
     };
     assert_eq!(got, want);
@@ -52,4 +53,21 @@ fn gdi_bytecode_scaled() {
     }
     assert_eq!(scaled(value, by, 0), None);
     assert_eq!(scaled(i64::MAX, 2, 1), None);
+}
+
+/// 任意の 16 ビットの距離を、画素と半画素の丸め方で丸めると、大きさは 64 (半画素の丸めは 32) の倍数の格子に乗り、動きは 1 画素以内で、
+/// 0 でない距離の符号の反対は反対の値になること。
+#[kani::proof]
+#[kani::unwind(6)]
+fn gdi_bytecode_rounding() {
+    let distance = i64::from(kani::any::<i16>());
+    for (round, step, shift) in [(Round::Grid, 64, 0), (Round::Half, 64, 32), (Round::Double, 32, 0), (Round::Down, 64, 0), (Round::Up, 64, 0)] {
+        let got = round.of(distance).unwrap();
+        assert!((got.unsigned_abs() + 64 - shift) % step == 0);
+        assert!(got.abs_diff(distance) <= 64);
+        // 距離 0 は正の側に丸める (中央への丸めは 32)。
+        if distance != 0 {
+            assert_eq!(round.of(-distance), Some(-got));
+        }
+    }
 }

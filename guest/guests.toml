@@ -1634,6 +1634,19 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gluquad"
+about = "glu32 の立体を描くゲスト (`guest/gluquad.c`)。"
+golden = true
+
+[[guest]]
+name = "gluquadric"
+about = "glu32 の立体が opengl32 に出す呼び出しを書き出すゲスト (`guest/gluquadric.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "quadric"
+
+[[guest]]
 name = "gluimage"
 about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
 golden = true
@@ -4150,6 +4163,12 @@ golden = true
 [[guest]]
 name = "sids"
 about = "SID を作り・調べ・写し・文字にする advapi32 の関数の、部分の数・壊れた SID・入れ物の大きさ・文字の形・決まった SID の種類ごとの答えのゲスト (`guest/sids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accounts"
+about = "利用者と組の名前と SID を引き合う advapi32 の関数と、GetUserNameW・LookupPrivilegeName の、SID・名前・入れ物の大きさごとの答えのゲスト (`guest/accounts.c`)。"
 golden = true
 codepage = 1252
 
@@ -7343,6 +7362,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtextga"
+about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -7569,6 +7595,12 @@ exit = 42
 [[guest]]
 name = "d2dgray"
 about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgradtext"
+about = "Direct2D の線形グラデーションのブラシで字を描く画素のゲスト (`guest/d2dgradtext.c`)。"
 golden = true
 exit = 42
 
@@ -9808,6 +9840,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiseg"
+about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcluster"
 about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
 golden = true
@@ -11461,3 +11501,9 @@ golden = true
 name = "heaplock"
 about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレッドの呼び出しと、ブロックの並びで確かめるゲスト (`guest/heaplock.c`)。"
 golden = true
+
+[[guest]]
+name = "dlghelp"
+about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
+golden = true
+codepage = 1252
