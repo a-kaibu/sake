@@ -94,6 +94,54 @@ static void draw(const char *name, const Run *run, DWORD antialias) {
     SLOT(CALL1, target, TARGET_SET_TEXT_ANTIALIAS_MODE)(target, 0);
 }
 
+static void params(void) {
+    void *made = NULL;
+    union {
+        float value;
+        DWORD bits;
+    } got;
+    DWORD i;
+    line("params", SLOT(CALL1, writer, 10)(writer, (DWORD)&made));
+    for (i = 3; i < 6; i++) {
+        got.value = ((float(WINAPI *)(void *))(*(void ***)made)[i])(made);
+        line("value", got.bits);
+    }
+    line("geometry", SLOT(CALL0, made, 6)(made));
+    line("rendering", SLOT(CALL0, made, 7)(made));
+    release(made);
+}
+
+/* 下地と字の色を変えて、ClearType の濃さと画素の対応を測る。 */
+static void colors(void) {
+    static const float pairs[][7] = {
+        {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+        {1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f},
+        {0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f},
+        {0.0f, 0.0f, 0.0f, 1.0f, 0.5f, 0.5f, 0.5f},
+        {0.8f, 0.2f, 0.4f, 1.0f, 0.1f, 0.6f, 0.9f},
+        {0.0f, 0.0f, 0.0f, 0.5f, 1.0f, 1.0f, 1.0f},
+        {0.9f, 0.3f, 0.1f, 0.4f, 0.25f, 0.5f, 0.75f},
+    };
+    static const DWORD which[] = {0, 1, 4};
+    DWORD i, glyph;
+    for (i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
+        void *ink = solid(target, pairs[i][0], pairs[i][1], pairs[i][2], pairs[i][3]);
+        line("pair", i);
+        for (glyph = 0; glyph < 3; glyph++) {
+            Run run = {0};
+            run.face = typeface;
+            run.em = bits(23.0f);
+            run.count = 1;
+            run.indices = glyphs + which[glyph];
+            begin(target);
+            clear(target, pairs[i][4], pairs[i][5], pairs[i][6], 1.0f);
+            SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)&run, (DWORD)ink, 0);
+            show("colored", end(target));
+        }
+        release(ink);
+    }
+}
+
 static void sizes(void) {
     static const float ems[] = {23.0f, 24.0f, 27.5f, 32.0f, 48.0f};
     DWORD size, glyph;
@@ -128,6 +176,8 @@ void entry(void) {
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     load(L"MS Gothic");
     sizes();
+    params();
+    colors();
     release(typeface);
     release(black);
     release(writer);
