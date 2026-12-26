@@ -12,6 +12,12 @@ const WESTERN_HIGH: [(u16, u8); 27] = [
     (0x2122, 0x99), (0x0161, 0x9A), (0x203A, 0x9B), (0x0153, 0x9C), (0x017E, 0x9E), (0x0178, 0x9F),
 ];
 
+/// 1252 の 0x80 から 0x9F の文字を、バイトの順に並べた表 ([`WESTERN_HIGH`] から作る。表に文字の無いバイトは同じ値)。
+const WESTERN_UNITS: [u16; 32] = [
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+    0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+];
+
 /// UTF-16 の一文字の、1252 のバイト (表のそのままの対応だけ。最も近い文字への置き換えはしない)。
 ///
 /// # 契約
@@ -51,13 +57,11 @@ pub fn western_fit(unit: u16) -> u8 {
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 pub fn western_unit(byte: u8) -> u16 {
-    // 閉包で選ぶ繰り返し (`find`) の後の組の型紙は Flux が扱いにくいので、`for` で読む。
-    for &(unit, high) in &WESTERN_HIGH {
-        if high == byte {
-            return unit;
-        }
+    // 一バイトごとに呼ばれるので、表を探さず位置で引く。
+    match byte.checked_sub(0x80).and_then(|at| WESTERN_UNITS.get(usize::from(at))) {
+        Some(&unit) => unit,
+        None => u16::from(byte),
     }
-    u16::from(byte)
 }
 
 /// UTF-16 の一文字の、WideCharToMultiByte(1252) の変換。似た文字へ置き換えるのは `best_fit` のときだけ。
@@ -108,6 +112,15 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
 
 #[cfg(test)]
 mod tests {
+    /// 位置で引く表は、対応の表と同じ: 表の文字はそのバイトの位置にあり、他の位置はバイトと同じ値。
+    #[test]
+    fn units_by_position_are_the_table() {
+        for byte in 0..=u8::MAX {
+            let listed = super::WESTERN_HIGH.iter().find(|(_, high)| *high == byte).map(|(unit, _)| *unit);
+            assert_eq!(super::western_unit(byte), listed.unwrap_or(u16::from(byte)), "{byte:#04x}");
+        }
+    }
+
     /// 1252 の似た文字: 表の文字はそのまま、表に無い文字は測った文字か `?`。
     #[test]
     fn western_fit_matches_windows() {
