@@ -173,8 +173,8 @@ fn head(data: &[u8]) -> Result<Head, Stop> {
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop> {
-    let &[8, h1, h0, w1, w0, count, ref rest @ ..] = body else { return Err(Stop::Unmeasured) };
-    if !matches!(count, 1 | 3) {
+    let (&[precision, h1, h0, w1, w0, count], rest) = body.split_first_chunk::<6>().ok_or(Stop::Unmeasured)?;
+    if precision != 8 || !matches!(count, 1 | 3) {
         return Err(Stop::Unmeasured);
     }
     head.height = u32::from(u16::from_be_bytes([h1, h0]));
