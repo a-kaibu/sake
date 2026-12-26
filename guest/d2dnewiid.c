@@ -40,6 +40,25 @@ static void ask(const char *name, void *object) {
     }
 }
 
+/* 一つの装置の文脈を重ねて作り、放したときの、装置の参照の数。 */
+static void several(void) {
+    void *device = device_new(), *made[3];
+    DWORD i;
+    line("device.alone", references(device));
+    for (i = 0; i < 3; i++) {
+        made[i] = context_new(device, 0);
+        line("device.after.made", references(device));
+    }
+    for (i = 0; i < 3; i++) {
+        release_line("context.release", made[i]);
+        line("device.after.release", references(device));
+    }
+    made[0] = context_new(device, 0);
+    line("device.again", references(device));
+    release_line("context.release", made[0]);
+    release_line("device.release", device);
+}
+
 /* ウィンドウの描画先と、合わせた描画先の照会。 */
 static void targets(void) {
     void *window_target, *compatible = UNTOUCHED;
@@ -100,6 +119,7 @@ void entry(void) {
     }
     release_line("context.release", context);
     release_line("device.release", device);
+    several();
     measure_end("d2dnewiid");
     targets();
     ExitProcess(42);
