@@ -162,6 +162,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-num",
  "sake-save",
 ]
 
