@@ -131,7 +131,7 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
 }
 
 /// world (1)・view (2)・projection (3) の行列を読む。
-fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
+pub(super) fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
     let at = |index: usize| dev.transforms.get(index).copied().unwrap_or([0u32; 16]);
     (at(1), at(2), at(3))
 }

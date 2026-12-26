@@ -71,30 +71,7 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
     } else {
         None
     };
-    let mut areas = Vec::new();
-    if count.0 == 0 {
-        // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
-        if bounds.left < bounds.right && bounds.top < bounds.bottom {
-            areas.push(bounds);
-        }
-    } else {
-        let bytes = read_in(ctx, API, rects.get(), count.0.checked_mul(16).ok_or(sake::win::state("矩形の大きさ"))?)?;
-        for index in 0..usize::clamped(count.0) {
-            let at = index.checked_mul(16).ok_or(sake::win::state("矩形の番号"))?;
-            let mut sixteen = [0u8; 16];
-            sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(sake::win::state("矩形の大きさ"))?).ok_or(sake::win::state("矩形の読み"))?);
-            let rect = Rect::from_bytes(sixteen);
-            let clipped = Rect {
-                left: rect.left.max(bounds.left),
-                top: rect.top.max(bounds.top),
-                right: rect.right.min(bounds.right),
-                bottom: rect.bottom.min(bounds.bottom),
-            };
-            if clipped.left < clipped.right && clipped.top < clipped.bottom {
-                areas.push(clipped);
-            }
-        }
-    }
+    let areas = cleared_areas(ctx, API, (count, rects), bounds)?;
     let target = color_raw.filter(|_| flags.0 & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
     for area in areas {
         for (id, raw, broken) in [target, depth].into_iter().flatten() {
@@ -108,6 +85,35 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
 
 
 
+
+/// Clear の塗る矩形。数 0 は `bounds` の全体、ほかは渡された矩形を `bounds` で切り詰めたもの (空の矩形は除く)。
+pub(super) fn cleared_areas(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (count, rects): (DataLength, Va), bounds: Rect) -> Result<Vec<Rect>, End> {
+    let mut areas = Vec::new();
+    if count.0 == 0 {
+        // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
+        if bounds.left < bounds.right && bounds.top < bounds.bottom {
+            areas.push(bounds);
+        }
+        return Ok(areas);
+    }
+    let bytes = read_in(ctx, api, rects.get(), count.0.checked_mul(16).ok_or(state("矩形の大きさ"))?)?;
+    for index in 0..usize::clamped(count.0) {
+        let at = index.checked_mul(16).ok_or(state("矩形の番号"))?;
+        let mut sixteen = [0u8; 16];
+        sixteen.copy_from_slice(bytes.get(at..at.checked_add(16).ok_or(state("矩形の大きさ"))?).ok_or(state("矩形の読み"))?);
+        let rect = Rect::from_bytes(sixteen);
+        let clipped = Rect {
+            left: rect.left.max(bounds.left),
+            top: rect.top.max(bounds.top),
+            right: rect.right.min(bounds.right),
+            bottom: rect.bottom.min(bounds.bottom),
+        };
+        if clipped.left < clipped.right && clipped.top < clipped.bottom {
+            areas.push(clipped);
+        }
+    }
+    Ok(areas)
+}
 
 /// TLVERTEX の描画の引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
 struct TlDrawArgs {

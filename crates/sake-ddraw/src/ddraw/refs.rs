@@ -50,7 +50,7 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: _ }) => *owner,
-        Some(Kind::Texture { core } | Kind::DeviceFace { core }) => *core,
+        Some(Kind::Texture { core } | Kind::DeviceFace { core } | Kind::MaterialFace { core }) => *core,
         Some(Kind::Device7(device)) => match device.early.as_ref().map(|early| early.edition) {
             Some(Edition::First { counts }) => counts,
             Some(Edition::Second | Edition::Third) | None => this,
@@ -70,7 +70,7 @@ pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Resul
     match super::api::kind(ddraw, api, this)? {
         Kind::Device(device) => Ok(device.faces.made()),
         Kind::DrawFace { core: _, version } => Ok(*version),
-        Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
     }
 }
 
@@ -85,7 +85,7 @@ pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Re
     match super::api::kind(ddraw, api, this)? {
         Kind::Surface(surface) => Ok(surface.faces.made()),
         Kind::SurfaceFace { core: _, version } => Ok(*version),
-        Kind::Device(_) | Kind::DrawFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        Kind::Device(_) | Kind::DrawFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
     }
 }
 
@@ -197,8 +197,8 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
         (Kind::Viewport(_), true) => "IDirect3DViewport3::AddRef",
         (Kind::Viewport(_), false) => "IDirect3DViewport3::Release",
-        (Kind::Material(_), true) => "IDirect3DMaterial3::AddRef",
-        (Kind::Material(_), false) => "IDirect3DMaterial3::Release",
+        (Kind::Material(_) | Kind::MaterialFace { .. }, true) => "IDirect3DMaterial3::AddRef",
+        (Kind::Material(_) | Kind::MaterialFace { .. }, false) => "IDirect3DMaterial3::Release",
         (Kind::Light(_), true) => "IDirect3DLight::AddRef",
         (Kind::Light(_), false) => "IDirect3DLight::Release",
     }
@@ -281,8 +281,10 @@ fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
 /// 参照を一つ減らし、残りの数を返す。どの版の参照も尽きれば壊す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    if !ctx.dll().objects.contains_key(&this.0) {
-        return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject));
+    let Some(object) = ctx.dll().objects.get(&this.0) else { return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject)) };
+    // ほかの版の参照で生きている面の、参照の尽きた版の Release は 0 を返すだけ (guest/d3d6part.golden の swaps の終わり)。
+    if object.refs == 0 && matches!(object.kind, Kind::SurfaceFace { .. }) {
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(drop_ref(ctx, this.0)?))
 }
@@ -342,7 +344,7 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
         Kind::Device(device) => (device.faces.others(), None),
         Kind::Surface(surface) if surface.chain.is_part() => return false,
         Kind::Surface(surface) => (surface.faces.others(), surface.gamma),
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => return object.refs == 0,
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } => return object.refs == 0,
     };
     object.refs == 0 && faces.into_iter().chain([gamma]).flatten().all(none)
 }
@@ -422,7 +424,7 @@ fn maker_of(kind: &Kind) -> Option<u32> {
         Kind::Viewport(viewport) => Some(viewport.owner.face),
         Kind::Material(material) => Some(material.owner.face),
         Kind::Light(light) => Some(light.owner.face),
-        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Device(_) | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } => None,
+        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Device(_) | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } | Kind::MaterialFace { .. } => None,
     }
 }
 
@@ -544,7 +546,12 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
         }
         Kind::Surface(surface) => destroy_surface(ctx, api, core, *surface)?,
         Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) => disown(ctx, owner)?,
-        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Material(_) | Kind::Light(_) => {}
+        Kind::Material(material) => {
+            for at in material.faces.all().into_iter().flatten() {
+                forget(ctx, at)?;
+            }
+        }
+        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Light(_) => {}
         Kind::Device7(device7) => destroy_device(ctx, *device7)?,
         Kind::Viewport(viewport) => {
             for light in viewport.lights {
@@ -558,7 +565,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
             ctx.free_pages(Va::new(vertices.memory))?;
             disown(ctx, vertices.owner)?;
         }
-        Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } => return Err(state("本体でないものを消した")),
+        Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } | Kind::MaterialFace { .. } => return Err(state("本体でないものを消した")),
     }
     Ok(())
 }
