@@ -154,7 +154,10 @@ fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (Sock
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
 fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va, Va)) -> Result<Reply, End> {
-    let error = find(ctx, "getsockname", socket.0)?.err().unwrap_or(WinError::WSA_INVALID);
+    let error = match find(ctx, "getsockname", socket.0)? {
+        Ok(_) => WinError::WSA_INVALID,
+        Err(error) => error,
+    };
     ctx.fail(error, SOCKET_ERROR)
 }
 
@@ -169,6 +172,9 @@ fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
 fn getpeername(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _, _): (SocketHandle, Va, Va)) -> Result<Reply, End> {
-    let error = find(ctx, "getpeername", socket.0)?.err().unwrap_or(WinError::WSA_NOT_CONNECTED);
+    let error = match find(ctx, "getpeername", socket.0)? {
+        Ok(_) => WinError::WSA_NOT_CONNECTED,
+        Err(error) => error,
+    };
     ctx.fail(error, SOCKET_ERROR)
 }

@@ -41,6 +41,7 @@ pub mod schedule;
 pub mod signal;
 pub mod signals;
 pub mod stat;
+pub mod status;
 pub mod system;
 pub mod time;
 pub mod volume;

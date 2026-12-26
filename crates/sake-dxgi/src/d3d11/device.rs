@@ -74,6 +74,16 @@ pub(crate) struct Device {
 const LATENCY: u32 = 3;
 
 impl Device {
+    /// D3D10 の装置としての、D3D11 の旗が `support` の形 `format` の旗。
+    pub(crate) const fn ten_support(&self, format: u32, support: u32) -> u32 {
+        sake_d3d11_core::ten::format_support(format, self.level, support)
+    }
+
+    /// D3D10 の装置としての頂点のバッファの口の数。
+    pub(crate) const fn vertex_slots(&self) -> u32 {
+        sake_d3d11_core::ten::vertex_slots(self.level)
+    }
+
     /// 青が先の形式で描けるか (D3D11_CREATE_DEVICE_BGRA_SUPPORT)。
     pub(crate) const fn draws_bgra(&self) -> bool {
         self.flags & BGRA_SUPPORT != 0

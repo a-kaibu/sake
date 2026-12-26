@@ -271,11 +271,11 @@ fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind,
     let Some(Spot { window: [x, y, _], zoom, bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
-    on_surface(ctx, "glDrawPixels", Touch::Draw, |Stage { context, frame, .. }| {
-        context.settle_transfer();
+    on_surface(ctx, "glDrawPixels", Touch::Draw, |Stage { context, shared, frame }| {
+        context.settle(shared);
         let columns = stamp.across.reach(image.width);
         let change = context.change();
-        let mut brush = Brush::new(frame, &context.groups);
+        let mut brush = Brush::new(frame, &context.groups, context.cloth(shared));
         for (row, bytes, bit) in &rows {
             let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, columns.end.saturating_sub(columns.start));
             brush.row(&stamp, columns.start, &paints, stamp.up.cells(*row));
@@ -302,9 +302,9 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
     if let Some(reply) = stopped {
         return Ok(reply);
     }
-    on_surface(ctx, "glBitmap", Touch::Draw, |Stage { context, frame, .. }| {
-        context.settle_transfer();
-        let mut brush = Brush::new(frame, &context.groups);
+    on_surface(ctx, "glBitmap", Touch::Draw, |Stage { context, shared, frame }| {
+        context.settle(shared);
+        let mut brush = Brush::new(frame, &context.groups, context.cloth(shared));
         for (row, bytes, bit) in &rows {
             brush.bits(&stamp, &store, stamp.across.reach(image.width), (bytes, *bit), stamp.up.cells(*row));
         }

@@ -358,6 +358,8 @@ word_args! {
     ClipboardFormat,
     /// スレッドの番号 (ID)。
     ThreadNumber,
+    /// ウィンドウのフックのハンドル (HHOOK)。
+    HookHandle,
     /// 文字コードのページの番号。
     CodePageNumber,
     /// 機器の知らせの登録のハンドル (HDEVNOTIFY)。

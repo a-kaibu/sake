@@ -13,7 +13,7 @@ use sake_cpu::exec::Access;
 
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{StorageError, Transfer};
+use crate::host::{StorageError, Transfer, UNREAD};
 use crate::svc::files::{FileKey, OpenFile, Span, Usage};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -188,6 +188,7 @@ pub(in crate::win) fn ended(outcome: IoOutcome) -> Result<(u32, Status), End> {
     let (transferred, status) = match outcome {
         IoOutcome::Done { transferred } => (transferred, Status::Success),
         IoOutcome::Cancelled { transferred } => (transferred, Status::Cancelled),
+        IoOutcome::Failed { error: UNREAD, transferred } => (transferred, Status::PipeClosing),
         IoOutcome::Failed { error: code, transferred } => match StorageError::from_code(code) {
             Some(StorageError::AccessDenied) => (transferred, Status::Denied),
             Some(

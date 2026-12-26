@@ -2,6 +2,7 @@
 //!
 //! 実機 (guest/d3d9state.golden・guest/d3d9param.golden・guest/d3d9bind.golden): 据えても見せる参照は増えず、読むと一つ増える。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index, Number, Offset};
 use super::code::Stage;
@@ -35,7 +36,7 @@ fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, out
     if let Some(object) = bound {
         retain(ctx.dll_mut(), api, object)?;
     }
-    put_words(ctx, api, out, &[bound.unwrap_or(0)])
+    put_words(ctx, api, out, &[bound.absent(Absent::Unset, 0)])
 }
 
 /// IDirect3DDevice9::SetTexture。
@@ -260,7 +261,7 @@ fn set_shader(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, this
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Stage, u32, u32) -> Result<Reply, End>)]
 fn get_shader(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, stage: Stage, this: u32, out: u32) -> Result<Reply, End> {
     let bound = ctx.dll().device(api, this)?.state.bound(shader_key(stage));
-    if let Err(raised) = put_or_raise(ctx, out, &[bound.unwrap_or(0)])? {
+    if let Err(raised) = put_or_raise(ctx, out, &[bound.absent(Absent::Unset, 0)])? {
         return Ok(raised);
     }
     if let Some(shader) = bound {

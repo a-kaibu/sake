@@ -8,6 +8,7 @@
 //! - MEMORYPRESSURE の追い出したバイト数と効率の悪さの段は、機械の様子で変わる。
 //! - 答えの大きさより長く求めると、求めた長さまで書く。実機の後ろの分は実機の作業領域の残りで決まりが無く、ここでは 0。短ければ初めの分だけ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::chain::lend;
 use super::object::{Kind, give_child};
@@ -249,7 +250,7 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flag
     } else {
         Progress::Ended(match asked {
             Asked::Event => 1,
-            Asked::Occlusion => counting.remove(&this).map_or(0, |drawn| drawn & u64::from(u32::MAX)),
+            Asked::Occlusion => counting.remove(&this).map(|drawn| drawn & u64::from(u32::MAX)).absent(Absent::Windows("d3d9query"), 0),
             Asked::Timestamp => now,
             Asked::Frequency => PERFORMANCE_FREQUENCY,
             Asked::Disjoint | Asked::Pressure => 0,

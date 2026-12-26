@@ -14,7 +14,7 @@ use crate::texture::upload::{Part, Place, Rect, Size, Whole, inside, numbered, s
 use crate::value::Value;
 
 /// 成分が 8 ビットずつの面の、倍率を往復する渡し方。
-const SCALED: Offered = Offered { scales: Scales::EIGHT, plain: None };
+pub(in crate::texture) const SCALED: Offered = Offered { scales: Scales::EIGHT, plain: None };
 
 /// 倍率を往復した値。
 fn trip(value: f32) -> f32 {
@@ -23,13 +23,13 @@ fn trip(value: f32) -> f32 {
 }
 
 /// GL_TEXTURE_2D。
-const TWO: u32 = 0xde1;
+pub(in crate::texture) const TWO: u32 = 0xde1;
 /// GL_RGBA の、バイトの画像。
 const BYTES: (u32, u32) = (0x1908, 0x1401);
 
 impl Loom {
     /// 段 `level` を、中の形式 `internal` の `width` x `height` の色 `colors` にする。
-    fn load(&mut self, level: i32, internal: u32, [width, height]: [i32; 2], colors: &[[f32; 4]]) {
+    pub(in crate::texture) fn load(&mut self, level: i32, internal: u32, [width, height]: [i32; 2], colors: &[[f32; 4]]) {
         let (whole, _) = Whole::given(Target::Plane, TWO, level, internal, Size { width, height, border: 0 }, BYTES).unwrap();
         let mut image = Level::new(whole.looks);
         for (row, colors) in (0..).zip(colors.chunks(usize::try_from(width).unwrap())) {
@@ -43,12 +43,12 @@ impl Loom {
     }
 }
 
-fn level(internal: u32, [width, height]: [u32; 2], border: u32) -> Level {
+pub(in crate::texture) fn level(internal: u32, [width, height]: [u32; 2], border: u32) -> Level {
     Level::new(Looks { width, height, border, internal: Internal::new(internal, false).unwrap() })
 }
 
-const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub(in crate::texture) const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+pub(in crate::texture) const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 #[test]
 fn images_are_kept_as_their_format() {

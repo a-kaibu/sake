@@ -1,7 +1,7 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_core::host::{Clock, Console, WallClock};
+use sake_core::host::{Clock, Console, WallClock, Written};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -15,7 +15,7 @@ use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
 use crate::dynamic::LIBRARY;
-use crate::end::{Case, End, Unsupported, state};
+use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
 use crate::stat;
@@ -662,7 +662,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match transfer::sink(outside, offset, writes, cut)? {
             Sink::Host(stream) => {
                 self.pipe.send(stamp(self.host.wall()));
-                self.host.write(stream, &data).map_err(End::Host)?;
+                if self.host.write(stream, &data).map_err(End::Host)? == Written::Unread {
+                    return Err(Stop::End(End::Signaled(Signal::Pipe)));
+                }
             }
             Sink::Here => self.files.write(fd, &data)?,
             Sink::At(offset) => self.files.write_at(fd, &data, offset)?,

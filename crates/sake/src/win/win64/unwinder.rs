@@ -29,8 +29,9 @@ const HEADER: usize = 0x1000;
 const EHANDLER: u64 = 1;
 /// UNW_FLAG_UHANDLER。
 const UHANDLER: u64 = 2;
-/// RtlRestoreContext が例外の記録を見て別の動きをする番号 (STATUS_UNWIND_CONSOLIDATE と STATUS_LONGJUMP)。
-const RESTORING_CODES: [u32; 2] = [0x8000_0029, 0x8000_0026];
+/// RtlRestoreContext が飛び越し (longjmp) の記録として扱う番号 (STATUS_LONGJUMP)。まとめた巻き戻しの記録は
+/// ゲストの RtlRestoreContext (guest/crt/seh64.c) が扱う。
+const LONG_JUMP: u32 = 0x8000_0026;
 /// ソフトウェアの例外の番号で、Windows が落とすビット。
 const RESERVED_CODE_BIT: u32 = 0x1000_0000;
 /// EXCEPTION_NONCONTINUABLE。
@@ -70,8 +71,8 @@ const NAMES: [(&str, &str, Primitive); 8] = [
     ("kernel32", "RtlCaptureContext", Primitive::Capture),
     ("kernel32", "RtlLookupFunctionEntry", Primitive::Lookup),
     ("kernel32", "RtlPcToFileHeader", Primitive::FileHeader),
-    ("kernel32", "RtlRestoreContext", Primitive::Restore),
-    ("kernel32", "RtlVirtualUnwind", Primitive::Unwind),
+        ("kernel32", "RtlVirtualUnwind", Primitive::Unwind),
+    ("sake", "SakeRestoreContext", Primitive::Restore),
     ("sake", "SakeTopFilter", Primitive::TopFilter),
     ("sake", "SakeUnhandled", Primitive::Unhandled),
 ];
@@ -222,7 +223,7 @@ impl Windows {
                 memory.write(first, &context)?;
             }
             Primitive::Restore => {
-                if second != 0 && RESTORING_CODES.contains(&u32::from_le_bytes(memory.read(second)?)) {
+                if second != 0 && u32::from_le_bytes(memory.read(second)?) == LONG_JUMP {
                     return Err(refused("RtlRestoreContext", Kernel32Case::UnwindConsolidation));
                 }
                 let context = memory.context(first)?;
