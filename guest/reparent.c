@@ -21,6 +21,7 @@ IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetAncestor(HWND hwnd, UINT flags);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 
 #define MARK 1234u
 #define GW_HWNDFIRST 0u
