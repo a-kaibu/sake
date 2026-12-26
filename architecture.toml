@@ -127,7 +127,7 @@ about = "sake のコマンド: 実行ファイルを OS のホストで実行し
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2"]
 optional = ["proptest"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs", "src/net.rs"]
 thread_locals = []
@@ -716,7 +716,7 @@ unproven = 14
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
@@ -727,7 +727,7 @@ swappable = 3
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["sake-num", "flux-rs", "sake-macho", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = []
 io_paths = []

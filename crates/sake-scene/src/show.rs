@@ -81,7 +81,7 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         Reach::Covered => out.write_str(" [covered]")?,
         Reach::OffScreen => out.write_str(" [offscreen]")?,
         Reach::Disabled => out.write_str(" [disabled]")?,
-        Reach::At(_) | Reach::Inert => {}
+        Reach::At(_) | Reach::Press | Reach::Inert => {}
     }
     out.write_char('\n')?;
     if !menu.is_empty() {

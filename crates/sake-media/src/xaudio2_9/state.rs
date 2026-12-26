@@ -101,6 +101,9 @@ pub struct Xaudio2 {
     /// 拍の終わりを待っているスレッドの、待った後で行うこと。
     #[save(5)]
     pub(super) resting: BTreeMap<ThreadId, Resting>,
+    /// 拍の終わりを待っている、作る途中の効果の列。
+    #[save(6, absent = BTreeMap::new())]
+    pub(super) building: BTreeMap<ThreadId, super::chain::Build>,
 }
 
 /// 拍の終わりを待った後で行うこと。
@@ -140,6 +143,13 @@ pub(super) enum Resting {
         #[save(2)]
         voice: u32,
     },
+    /// 効果の列を外す。作る途中のものは [`Xaudio2::building`] にある。
+    #[save(5)]
+    Chain {
+        /// エンジン。
+        #[save(1)]
+        engine: u32,
+    },
 }
 
 /// 今の時刻。
@@ -151,6 +161,7 @@ impl Xaudio2 {
     /// 終わったスレッドの、拍の終わりの待ちを忘れる。
     pub(super) fn forget_wait(&mut self, thread: ThreadId) {
         self.resting.remove(&thread);
+        self.building.remove(&thread);
     }
 
     /// エンジン `engine`。

@@ -175,6 +175,7 @@ impl Run {
                                 let bytes = vec![0; usize::try_from(bytes).expect("size")];
                                 self.engine.took(voice, &bytes).expect("pcm");
                             }
+                            Step::Effect(job) => self.engine.processed(job.samples, job.silent),
                             Step::Play(_) | Step::Rest => {}
                         }
                     }

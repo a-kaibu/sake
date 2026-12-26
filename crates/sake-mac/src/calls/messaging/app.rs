@@ -5,12 +5,15 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use std::collections::VecDeque;
+
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
-use sake_mac_core::appkit::views::{self, Action, Child, Kind, Opening, Screen, Target};
-use sake_mac_core::appkit::{Lifecycle, Notice};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
+use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
 use super::{Messaging, unhandled};
@@ -30,6 +33,10 @@ pub(super) struct App {
     screen: Screen,
     /// `NSArray` の番地から、中のオブジェクト。
     arrays: BTreeMap<u64, Vec<u64>>,
+    /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
+    interactive: bool,
+    /// 操作で送ることになった、まだ送っていないメッセージ。
+    pressed: VecDeque<Message>,
 }
 
 const fn receiver() -> Stop {
@@ -42,7 +49,37 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), interactive: false, pressed: VecDeque::new() }
+    }
+
+    /// 画面を操作する呼ぶ側がいることにする。
+    pub(super) const fn interact(&mut self) {
+        self.interactive = true;
+    }
+
+    /// 今の画面の木。
+    pub(super) fn scene(&self) -> Scene {
+        scene::scene(&self.screen)
+    }
+
+    /// 番号 `serial` の部品を押す。ボタンの動作は、`run` が次に送る。
+    ///
+    /// # 契約
+    /// - 拒む: 押せない部品は、その理由
+    /// - 後: ボタンなら動作を一つ溜める @test(sake-mac::messaging an_agent_types_and_presses)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(super) fn press(&mut self, serial: u32) -> Result<(), Refused> {
+        match self.screen.press(serial)? {
+            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Message { receiver, selector, argument: sender }),
+            Pressed::Focused => {}
+        }
+        Ok(())
+    }
+
+    /// 入力先の欄に打つ。
+    pub(super) fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
+        self.screen.type_text(units)
     }
 
     /// `class` のクラスの番地。
@@ -69,6 +106,7 @@ impl App {
 }
 
 /// 送るメッセージ。
+#[derive(Clone, Copy, Debug)]
 struct Message {
     receiver: u64,
     selector: u64,
@@ -229,7 +267,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(0)
             }
             Window::OrderFront => {
-                Self::shown(messaging, this)?.visible = true;
+                Self::shown(messaging, this)?;
+                app(messaging)?.screen.order_front(this);
                 Ok(0)
             }
             Window::IsVisible => Ok(u64::from(Self::shown(messaging, this)?.visible)),
@@ -273,7 +312,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let kind = if isa == app(messaging)?.class(Class::View)? {
                     Kind::View
                 } else if isa == app(messaging)?.class(Class::TextField)? {
-                    Kind::Field { value: Vec::new() }
+                    Kind::Field { value: Vec::new(), caret: Caret::End }
                 } else {
                     return Err(receiver());
                 };
@@ -301,14 +340,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::SetStringValue => {
                 let units = self.units(messaging, value)?;
                 match Self::kind(messaging, this)? {
-                    Kind::Field { value } | Kind::Label { value } => *value = units,
+                    Kind::Field { value, caret } => (*caret, *value) = (Caret::after_setting(&units), units),
+                    Kind::Label { value } => *value = units,
                     Kind::View | Kind::Button { .. } => return Err(receiver()),
                 }
                 Ok(0)
             }
             View::StringValue => {
                 let units = match Self::kind(messaging, this)? {
-                    Kind::Field { value } | Kind::Label { value } => value.clone(),
+                    Kind::Field { value, .. } | Kind::Label { value } => value.clone(),
                     Kind::Button { .. } => RELEASED.to_vec(),
                     Kind::View => return Err(receiver()),
                 };
@@ -342,12 +382,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             };
             yes = false;
             let Some(notice) = notice else {
-                // (`run` は起動の後はイベントを待つ。コマンドには送ってくるものが無い)
-                if next == Next::Run {
-                    return Err(unhandled(end::Messaging::Events));
+                if next == Next::Terminate {
+                    send(cpu, None);
+                    return Ok(());
                 }
-                send(cpu, None);
-                return Ok(());
+                // (`run` は起動の後は操作を待つ。操作する呼ぶ側がいなければ、送ってくるものは無い)
+                let state = app(messaging)?;
+                return match state.pressed.pop_front() {
+                    Some(message) => {
+                        send(cpu, Some(message));
+                        Ok(())
+                    }
+                    None if state.interactive => Err(Stop::Wait),
+                    None => Err(unhandled(end::Messaging::Events)),
+                };
             };
             // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
             if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {
