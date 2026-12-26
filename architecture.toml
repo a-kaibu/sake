@@ -51,7 +51,7 @@ process_globals = []
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

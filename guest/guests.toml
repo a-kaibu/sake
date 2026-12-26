@@ -7009,6 +7009,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptrc4"
+about = "暗号のサービスの RC4 の鍵 (CryptDeriveKey・CryptEncrypt など) を確かめるゲスト (`guest/cryptrc4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
