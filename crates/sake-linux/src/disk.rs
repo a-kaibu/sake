@@ -135,6 +135,9 @@ impl<S: Store> Disk<S> {
         files.supply(b"/etc/passwd", SYSTEM, ACCOUNTS_MODE, users(identity).as_bytes())?;
         files.supply(b"/etc/group", SYSTEM, ACCOUNTS_MODE, groups(identity).as_bytes())?;
         files.show_processes(SYSTEM)?;
+        // (番号 1 と始めの親は実行の外に居る)
+        files.overlook(Process(1));
+        files.overlook(Process(identity.parent));
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();

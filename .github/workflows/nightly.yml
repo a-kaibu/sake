@@ -135,7 +135,7 @@ jobs:
           git diff "$(git rev-list -1 --before='25 hours ago' HEAD)" HEAD -- crates > "$RUNNER_TEMP/day.diff"
           found=$(cargo mutants --list --in-diff "$RUNNER_TEMP/day.diff" | wc -l)
           shards=$((found > 640 ? (found + 79) / 80 : 8))
-          CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --timeout 480
+          CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo run -q --locked -p sake-ci -- mutants --in-place --no-shuffle --in-diff "$RUNNER_TEMP/day.diff" --shard "${{ matrix.shard }}/$shards" --timeout 480
 
   records:
     # 80386 の実モードの記録 (SingleStepTests、580 MB) の全てと、sake-cpu のセグメントのある実行の比較。
@@ -194,6 +194,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: ./.github/actions/apt
+      - name: wasm-opt
+        uses: ./.github/actions/apt
+        with:
+          has: wasm-opt
+          packages: binaryen
       - uses: ./.github/actions/tools
       - name: 配る wasm
         run: sake-ci ship

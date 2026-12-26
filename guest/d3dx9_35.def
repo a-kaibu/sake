@@ -13,3 +13,6 @@ D3DXMatrixRotationAxis@12
 D3DXMatrixRotationYawPitchRoll@16
 D3DXMatrixScaling@16
 D3DXMatrixTranslation@16
+D3DXCheckVersion@8
+D3DXGetPixelShaderProfile@4
+D3DXGetVertexShaderProfile@4

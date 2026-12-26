@@ -59,3 +59,12 @@
 - 掛ける方法は D3DXMatrixMultiply と同じ計算で、`Local` の付かないものは 今の行列 × 掛ける行列、付くものはその逆。回転・拡大・平行移動の行列は同じ名前の関数の答えと同じ (x87 の精度が単精度でも倍精度でも)。
 - QueryInterface は IUnknown と ID3DXMatrixStack に同じポインタを返し、他の IID には E_NOINTERFACE を返して出力先に何も書かない。
 - LoadMatrix・MultMatrix・RotateAxis の引数が NULL なら access violation。
+
+## 版の確認とシェーダーのプロファイル名 (guest/d3dxprofile.golden)
+
+- D3DXCheckVersion は、Direct3D の版が 32 (最上位の旗は問わない) で D3DX の版が 35 のときだけ TRUE。
+- プロファイル名は装置の GetDeviceCaps を一度呼んで決める。失敗の HRESULT と NULL の装置では NULL。
+- 版の語は下の 16 ビットだけを見る (上の 0xFFFE・0xFFFF は問わない)。
+- 頂点: 1.1 は vs_1_1、2.x は vs_2_0 (述語の能力があり、動的な深さ 24 以上、一時レジスタ 13 以上なら vs_2_a)、3.0 以上は vs_3_0。
+- 画素: 1.1〜1.4 は同じ版の名前、3.0 以上は ps_3_0。2.x は、能力の旗の下 5 ビットが全て立ち一時レジスタが 22 以上なら ps_2_a、そうでなく 0x10 の旗があり 32 以上なら ps_2_b、他は ps_2_0。命令の数と流れの制御の深さは使わない。
+- 2.0 の能力の欄は符号つきで比べる (全ビットが 1 の装置は vs_2_0・ps_2_0)。
