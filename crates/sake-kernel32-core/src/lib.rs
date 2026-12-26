@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod files;
 pub mod memory;
 pub mod pipe;
+pub mod process;
 pub mod status;
 pub mod thread;
 pub mod wait;

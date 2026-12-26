@@ -5,6 +5,7 @@ pub mod depth;
 pub mod draw;
 pub mod pipeline;
 pub mod present;
+pub mod shaded;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
