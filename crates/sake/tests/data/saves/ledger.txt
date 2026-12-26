@@ -1480,6 +1480,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 {},
   7 {},
   8 {},
+  9 { 1 { 1 text, 2 text, }, },
 >;
 `sake::win::win16::gate::Entry` = <
   1 { 1 { 1 text, 2 text, }, },
@@ -8342,6 +8343,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_win16::names::Handles` = {
   1 list { 1 u16, 2 u32, },
   2 list { 1 u32, 2 u16, },
+  3? packed u16,
 };
 `sake_win16::selector::Descriptor` = {
   1 u32,
