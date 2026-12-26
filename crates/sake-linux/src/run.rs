@@ -45,7 +45,7 @@ use crate::input::{Input, Span};
 use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{MACHINE_MEMORY, Layout, ProcessMemory, Waits};
 use crate::errno::Errno;
-use crate::signals::{Cause, Change, Due, Handlers, Queue, Sent, Signals};
+use crate::signals::{Cause, Change, Due, ProcessSignals, Queue, Sent, Signals};
 use crate::stack::{self, Contents, Room};
 use crate::thread::Thread;
 use crate::usage::TICK_NANOS;
@@ -143,7 +143,7 @@ struct Task<C> {
     placed: Placed<C>,
     own: Thread,
     /// プロセスのシグナルの動作。
-    handlers: Handlers,
+    handlers: ProcessSignals,
     signals: Signals,
     lease: Lease,
     /// ジョブ制御の様子。
@@ -172,7 +172,7 @@ enum Entry<C> {
     /// 子がメモリを手放すのを待っている (vfork)。
     Suspended(Task<C>),
     /// 終わって、親が受け取るのを待っている。
-    Ended { own: Thread, handlers: Handlers, signals: Signals, end: End },
+    Ended { own: Thread, handlers: ProcessSignals, signals: Signals, end: End },
 }
 
 impl<C> Entry<C> {
@@ -187,8 +187,8 @@ impl<C> Entry<C> {
     /// 利用者 `user` のプロセスなら、残っているシグナルの数。
     const fn queued_by(&self, user: u32) -> usize {
         match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => queued_of(&task.own, &task.signals, user),
-            Entry::Ended { own, signals, .. } => queued_of(own, signals, user),
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => queued_of(&task.own, &task.handlers, &task.signals, user),
+            Entry::Ended { own, handlers, signals, .. } => queued_of(own, handlers, signals, user),
         }
     }
 
@@ -235,9 +235,9 @@ impl<C> Entry<C> {
     }
 
     /// 終わっていないプロセスのシグナルの設定。
-    const fn signals(&mut self) -> Option<(&Handlers, &mut Signals)> {
+    const fn signals(&mut self) -> Option<(&mut ProcessSignals, &mut Signals)> {
         match self {
-            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some((&task.handlers, &mut task.signals)),
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some((&mut task.handlers, &mut task.signals)),
             Entry::Ended { .. } => None,
         }
     }
@@ -390,7 +390,7 @@ impl<M: Machine> Processes<M> {
         let mut own = Thread::new(contents.path, contents.identity);
         own.started = host.now().nanos();
         let load = Load::new(own.started);
-        let task = Task { placed, own, handlers: Handlers::default(), signals: Signals::default(), lease: Lease::Own, job: Job::default() };
+        let task = Task { placed, own, handlers: ProcessSignals::default(), signals: Signals::default(), lease: Lease::Own, job: Job::default() };
         let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
         Ok(Processes { machine, tasks, layouts, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
@@ -490,7 +490,7 @@ impl<M: Machine> Processes<M> {
     /// `task` を、`left` 個までの命令と、そこで止まった理由の処理だけ進める。
     fn step<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, left): (Options, u64)) -> Result<Step, End> {
         // (カーネルから命令へ戻る前に、残っているシグナルを配る)
-        while let Some(due) = task.signals.due(&task.handlers) {
+        while let Some(due) = task.signals.due(&mut task.handlers) {
             match due {
                 Due::Ends(signal) => return Ok(Step::Over(End::Signaled(signal))),
                 Due::Stops(signal) => {
@@ -625,7 +625,7 @@ impl<M: Machine> Processes<M> {
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
         // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
-        let others = self.alive().is_some() || task.signals.any_pending() || task.own.timer.deadline().is_some() || options.yields;
+        let others = self.alive().is_some() || task.signals.any_pending(&task.handlers) || task.own.timer.deadline().is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.load.advance(now, active);
@@ -979,7 +979,7 @@ impl<M: Machine> Processes<M> {
         let mut continued = Vec::new();
         for recipient in recipients {
             if recipient == sender.process {
-                answer = schedule::post(&task.handlers, &mut task.signals, false, signal, cause, queue).map_err(unsendable)?;
+                answer = schedule::post(&mut task.handlers, &mut task.signals, false, signal, cause, queue).map_err(unsendable)?;
                 continue;
             }
             let Some(entry) = self.tasks.get_mut(&recipient) else { continue };
@@ -1145,7 +1145,7 @@ impl<M: Machine> Processes<M> {
     fn report_on<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         // (残っているシグナルの数は、利用者ごとに数える)
         let user = task.own.identity().user;
-        let mut queued = len64(task.signals.queued());
+        let mut queued = len64(task.signals.queued(&task.handlers));
         for entry in self.tasks.values() {
             queued = queued.saturating_add(len64(entry.queued_by(user)));
         }
@@ -1251,7 +1251,7 @@ impl<M: Machine> Processes<M> {
             // (同じメモリの子には、届けたやり直せる区間は引き継がれない)
             own.unregister();
         }
-        let mut handlers = parent.handlers;
+        let mut handlers = parent.handlers.forked();
         let signals = parent.signals.forked();
         if spawn.resets_handlers {
             handlers.reset();
@@ -1424,7 +1424,7 @@ impl<M: Machine> Processes<M> {
                 let (code, value) = exit(&end)?.child();
                 let ticks = low32(task.own.account.own.ticks());
                 // (SIGCHLD の既定は無視なので、送って終わることは無い)
-                match other.signals.send(&other.handlers, Signal::CHILD, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }, Queue::Process) {
+                match other.signals.send(&mut other.handlers, Signal::CHILD, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }, Queue::Process) {
                     Sent::Ends | Sent::Passed | Sent::Full => {}
                 }
                 other.handlers.keeps_children()
@@ -1453,7 +1453,7 @@ impl<M: Machine> Processes<M> {
         if let Some(task) = caller
             && task.own.identity().process == child.parent
         {
-            hear(&task.handlers, &mut task.signals, cause);
+            hear(&mut task.handlers, &mut task.signals, cause);
         } else if let Some(entry) = self.tasks.get_mut(&child.parent)
             && let Some((handlers, signals)) = entry.signals()
         {
@@ -1479,7 +1479,7 @@ impl<M: Machine> Processes<M> {
         if !task.own.timer.ring(now) {
             return Ok(false);
         }
-        schedule::post(&task.handlers, &mut task.signals, suspended, Signal::ALARM, Cause::Kernel, Queue::Process).map_err(|_| state("SIGALRM を残せない"))?;
+        schedule::post(&mut task.handlers, &mut task.signals, suspended, Signal::ALARM, Cause::Kernel, Queue::Process).map_err(|_| state("SIGALRM を残せない"))?;
         Ok(true)
     }
 
@@ -1490,7 +1490,7 @@ impl<M: Machine> Processes<M> {
             return false;
         }
         let member = entry.member();
-        let Some(signal) = entry.task().and_then(|task| task.signals.take_stop(&task.handlers)) else { return false };
+        let Some(signal) = entry.task().and_then(|task| task.signals.take_stop(&mut task.handlers)) else { return false };
         if signal != Signal::STOP && groups::orphaned(&self.members_alive(None), member.group) {
             return false;
         }
@@ -1555,7 +1555,7 @@ impl<M: Machine> Processes<M> {
                 let Some(other) = self.tasks.get_mut(&process).and_then(Entry::task) else { continue };
                 // (カーネルが送るので、送ったプロセスは 0)
                 for signal in [Signal::HANG_UP, Signal::CONTINUE] {
-                    match other.signals.post(&other.handlers, signal, Cause::Sent { process: 0, user: 0 }, Queue::Process) {
+                    match other.signals.post(&mut other.handlers, signal, Cause::Sent { process: 0, user: 0 }, Queue::Process) {
                         Sent::Ends | Sent::Passed | Sent::Full => {}
                     }
                 }
@@ -1780,7 +1780,7 @@ impl<M: Machine> Processes<M> {
 }
 
 /// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。
-fn hear(handlers: &Handlers, signals: &mut Signals, cause: Cause) {
+fn hear(handlers: &mut ProcessSignals, signals: &mut Signals, cause: Cause) {
     if handlers.hears_stops() {
         // (SIGCHLD の既定は無視なので、送って終わることは無い)
         match signals.send(handlers, Signal::CHILD, cause, Queue::Process) {
@@ -1803,7 +1803,7 @@ const fn exit(end: &End) -> Result<Exit, End> {
 }
 
 /// スレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
-fn report(own: &Thread, handlers: &Handlers, signals: &Signals, life: Life) -> Vec<u8> {
+fn report(own: &Thread, handlers: &ProcessSignals, signals: &Signals, life: Life) -> Vec<u8> {
     let Member { process, parent, group, session, executed } = own.member();
     let name = own.name();
     let name = shown(&name);
@@ -1816,8 +1816,8 @@ fn report(own: &Thread, handlers: &Handlers, signals: &Signals, life: Life) -> V
 }
 
 /// 利用者 `user` のプロセスなら、残っているシグナルの数。
-const fn queued_of(own: &Thread, signals: &Signals, user: u32) -> usize {
-    if own.identity().user == user { signals.queued() } else { 0 }
+const fn queued_of(own: &Thread, handlers: &ProcessSignals, signals: &Signals, user: u32) -> usize {
+    if own.identity().user == user { signals.queued(handlers) } else { 0 }
 }
 
 /// 名前の欄の、終わりの 0 より前。
@@ -1833,7 +1833,7 @@ fn shown(name: &[u8]) -> &[u8] {
 }
 
 /// `status` の内容を作る。
-fn describe(own: &Thread, handlers: &Handlers, signals: &Signals, life: status::Life, queued: u64) -> Vec<u8> {
+fn describe(own: &Thread, handlers: &ProcessSignals, signals: &Signals, life: status::Life, queued: u64) -> Vec<u8> {
     let Member { process, parent, group, session, .. } = own.member();
     let identity = own.identity();
     let name = own.name();
@@ -1851,7 +1851,7 @@ fn describe(own: &Thread, handlers: &Handlers, signals: &Signals, life: status::
         user_group: identity.group,
         queued,
         queue_limit: calls::SIGNAL_QUEUE,
-        signals: [thread, signals.queued_to_process(), blocked, ignored, caught],
+        signals: [thread, handlers.queued(), blocked, ignored, caught],
         switches: [used.voluntary, used.involuntary],
     })
 }
