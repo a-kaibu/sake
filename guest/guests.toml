@@ -10843,6 +10843,60 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjs"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsb"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsc"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsd"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjse"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsf"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsg"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsh"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsi"
+about = "ゲームの作った流れの JPEG の絵の上の割合を変えて写すの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true

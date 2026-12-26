@@ -6,6 +6,7 @@
 mod bmp;
 pub(super) mod copy;
 mod jpg;
+mod pulled;
 
 use sake::win::args::ComObject;
 use std::rc::Rc;
