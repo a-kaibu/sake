@@ -57,6 +57,20 @@ fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control: Va, state:
     Ok(Some((control, state)))
 }
 
+/// 数の出力先 `found` が NULL でなければ `count` を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ `Unsupported`
+/// - 後: NULL でない出力先に `count` @test(sake::guests uspitem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, Va, u32) -> Result<(), End>)]
+fn tell(ctx: &mut Ctx<'_, '_, Usp10>, found: Va, count: u32) -> Result<(), End> {
+    if found.get() == 0 { Ok(()) } else { write_words(ctx, "ScriptItemize", found.get(), &[count]) }
+}
+
 /// ScriptItemize: 文字列を文字の種類で区切り、SCRIPT_ITEM の並びを書く。
 ///
 /// # 契約
@@ -67,10 +81,10 @@ fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control: Va, state:
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, TextUnits, ItemRoom, Va, Va, Va, Va)) -> Result<Reply, End>)]
-fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(units_count), ItemRoom(room), control, state, out, found): (Va, TextUnits, ItemRoom, Va, Va, Va, Va)) -> Result<Reply, End> {
+fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, units_count, room, control, state, out, found): (Va, TextUnits, ItemRoom, Va, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptItemize";
-    let tell = |ctx: &mut Ctx<'_, '_, Usp10>, count: u32| if found.get() == 0 { Ok(()) } else { write_words(ctx, API, found.get(), &[count]) };
-    tell(ctx, 0)?;
+    let (units_count, room) = (units_count.0, room.0);
+    tell(ctx, found, 0)?;
     if text.get() == 0 || out.get() == 0 || units_count <= 0 || room < 2 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -80,7 +94,7 @@ fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(units_count), I
         Some((control, state)) => (mode_of(&units, control, state), state),
         None => (Mode::Plain, 0),
     };
-    let items = divided(&units, mode).ok_or(unsupported(API, Usp10Case::UnmeasuredCharacter))?;
+    let Some(items) = divided(&units, mode) else { return Err(unsupported(API, Usp10Case::UnmeasuredCharacter)) };
     let count_items = u32::try_from(items.len()).map_err(|_| unsupported(API, Usp10Case::UnreadableArgs))?;
     match room_for(count_items, count, room.cast_unsigned()) {
         Room::Short => return Ok(Reply::Return(E_OUTOFMEMORY)),
@@ -97,7 +111,7 @@ fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(units_count), I
     bytes.extend(count.to_le_bytes());
     bytes.extend(u32::from(if mode == Mode::Plain { CONTROL } else { 0 }).to_le_bytes());
     store_bytes(ctx, API, out.get(), &bytes)?;
-    tell(ctx, count_items)?;
+    tell(ctx, found, count_items)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -111,8 +125,9 @@ fn script_itemize(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(units_count), I
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Va, TextUnits, Va, Va)) -> Result<Reply, End>)]
-fn script_break(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(count), analysis, out): (Va, TextUnits, Va, Va)) -> Result<Reply, End> {
+fn script_break(ctx: &mut Ctx<'_, '_, Usp10>, (text, count, analysis, out): (Va, TextUnits, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScriptBreak";
+    let count = count.0;
     if text.get() == 0 || analysis.get() == 0 || out.get() == 0 || count < 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -120,7 +135,7 @@ fn script_break(ctx: &mut Ctx<'_, '_, Usp10>, (text, TextUnits(count), analysis,
         return ctx.fail(WinError::SUCCESS, E_FAIL);
     }
     let units = read_units(ctx, API, text.get(), count.cast_unsigned())?;
-    let attributes = breaks(&units).ok_or(unsupported(API, Usp10Case::UnmeasuredCharacter))?;
+    let Some(attributes) = breaks(&units) else { return Err(unsupported(API, Usp10Case::UnmeasuredCharacter)) };
     store_bytes(ctx, API, out.get(), &attributes)?;
     ctx.fail(WinError::SUCCESS, S_OK)
 }
