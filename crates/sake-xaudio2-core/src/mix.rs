@@ -95,9 +95,9 @@ struct Work {
     /// 結果を受けたか。
     #[save(2)]
     done: bool,
-    /// 混ぜる声なら、[`Mixing`] の何番目か。
+    /// 混ぜる声の効果か。
     #[save(3)]
-    bus: Option<u32>,
+    bus: bool,
 }
 
 /// 拍の音を作る途中。
@@ -483,7 +483,7 @@ impl Engine {
             let (voice, fed) = (bus.voice, bus.fed);
             let samples = std::mem::take(&mut bus.input);
             mixing.next = mixing.next.saturating_add(1);
-            self.bus_turn(mixing, voice, (samples, fed), at)?;
+            self.bus_turn(mixing, voice, (samples, fed))?;
         }
     }
 
@@ -507,7 +507,7 @@ impl Engine {
             let mut samples = taken;
             self.fill(voice, rate, &mut samples);
             self.filtered(voice, &mut samples);
-            self.begin(mixing, (voice, samples, silent), None);
+            self.begin(mixing, (voice, samples, silent), false);
             return Ok(());
         }
         if taken.is_empty() {
@@ -516,14 +516,16 @@ impl Engine {
         }
         let (branches, converted) = self.taken(voice, taken)?;
         // 周波数の変換を受ける標本は足し合わせられないので、混ぜる声を通り抜ける。音を変えるフィルタがあれば `emit` が拒む。
-        let into: &mut [Bus] = if converted { &mut [] } else { &mut mixing.buses };
+        let mut buses = std::mem::take(&mut mixing.buses);
+        let into: &mut [Bus] = if converted { &mut [] } else { &mut buses };
         let piece = self.emit(voice, &branches, rate, ratio, into)?;
+        mixing.buses = buses;
         mixing.pieces.extend(piece);
         Ok(())
     }
 
-    /// 混ぜる声 `voice` の番。`at` は足し合わせる声の中の番号。効果があれば、入力が無くても通す。
-    fn bus_turn(&mut self, mixing: &mut Mixing, voice: VoiceId, (mut samples, fed): (Vec<f32>, bool), at: usize) -> Result<(), Fault> {
+    /// 混ぜる声 `voice` の番。効果があれば、入力が無くても通す。
+    fn bus_turn(&mut self, mixing: &mut Mixing, voice: VoiceId, (mut samples, fed): (Vec<f32>, bool)) -> Result<(), Fault> {
         let Some(found) = self.voice(voice) else { return Ok(()) };
         let racked = !found.rack().is_empty();
         if !fed && !racked {
@@ -532,27 +534,26 @@ impl Engine {
         }
         self.filtered(voice, &mut samples);
         if racked {
-            self.begin(mixing, (voice, samples, !fed), Some(u32::clamped(at)));
+            self.begin(mixing, (voice, samples, !fed), true);
             return Ok(());
         }
-        self.send_bus(mixing, voice, samples, at)
+        self.send_bus(mixing, voice, samples)
     }
 
     /// 混ぜる声 `voice` の標本を送る。
-    fn send_bus(&mut self, mixing: &mut Mixing, voice: VoiceId, samples: Vec<f32>, at: usize) -> Result<(), Fault> {
+    fn send_bus(&mut self, mixing: &mut Mixing, voice: VoiceId, samples: Vec<f32>) -> Result<(), Fault> {
         let Some(rate) = self.voice(voice).map(Voice::rate) else { return Ok(()) };
         let branches = self.branched(voice, samples);
-        let higher = match mixing.buses.get_mut(at.saturating_add(1)..) {
-            Some(higher) => higher,
-            None => &mut [],
-        };
-        let piece = self.emit(voice, &branches, rate, Ratio::ONE, higher)?;
+        // 送り先は必ず上の段なので、下の段の混ぜる声には足されない。
+        let mut buses = std::mem::take(&mut mixing.buses);
+        let piece = self.emit(voice, &branches, rate, Ratio::ONE, &mut buses)?;
+        mixing.buses = buses;
         mixing.pieces.extend(piece);
         Ok(())
     }
 
     /// 声の効果の列の初めの効果に、標本を通す頼みを置く。
-    fn begin(&mut self, mixing: &mut Mixing, (voice, samples, silent): (VoiceId, Vec<f32>, bool), bus: Option<u32>) {
+    fn begin(&mut self, mixing: &mut Mixing, (voice, samples, silent): (VoiceId, Vec<f32>, bool), bus: bool) {
         let Some(found) = self.voices.get_mut(&voice) else { return };
         mixing.work = found.rack.job(voice, 0, samples, silent).map(|job| Work { job, done: false, bus });
     }
@@ -570,13 +571,15 @@ impl Engine {
             mixing.work = Some(Work { job, done: false, bus });
             return Ok(());
         }
-        if let Some(at) = bus {
-            return self.send_bus(mixing, voice, samples, usize::clamped(at));
+        if bus {
+            return self.send_bus(mixing, voice, samples);
         }
         let Some(source) = self.voice(voice).and_then(Voice::source) else { return Ok(()) };
         let (rate, ratio) = (source.format().rate(), source.ratio());
         let branches = self.branched(voice, samples);
-        let piece = self.emit(voice, &branches, rate, ratio, &mut mixing.buses)?;
+        let mut buses = std::mem::take(&mut mixing.buses);
+        let piece = self.emit(voice, &branches, rate, ratio, &mut buses)?;
+        mixing.buses = buses;
         mixing.pieces.extend(piece);
         Ok(())
     }
