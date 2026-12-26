@@ -8542,6 +8542,13 @@ exit = 3758101044
 machine = "x64"
 
 [[guest]]
+name = "x64xcpt"
+about = "x64 の msvcrt.dll の _XcptFilter のゲスト (`guest/x64xcpt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64unwind"
 about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
 golden = true
