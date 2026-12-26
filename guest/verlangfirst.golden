@@ -1,0 +1,8 @@
+verlangfirst
+w=0x00000017
+w.error=0x00000000
+a=0x00000017
+a.error=0x000004d2
+w.again=0x00000010
+w.again.error=0x000004d2
+verlangfirst: end

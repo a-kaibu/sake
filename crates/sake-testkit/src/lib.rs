@@ -154,6 +154,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("strgridw", JapaneseGolden(include_bytes!("../../../guest/strgridw.ja-golden"))),
     ("themebtn", JapaneseGolden(include_bytes!("../../../guest/themebtn.ja-golden"))),
     ("themebar", JapaneseGolden(include_bytes!("../../../guest/themebar.ja-golden"))),
+    ("verlang", JapaneseGolden(include_bytes!("../../../guest/verlang.ja-golden"))),
     ("wizrange", JapaneseGolden(include_bytes!("../../../guest/wizrange.ja-golden"))),
     ("wizbeat", JapaneseGolden(include_bytes!("../../../guest/wizbeat.ja-golden"))),
     ("wizprog", JapaneseGolden(include_bytes!("../../../guest/wizprog.ja-golden"))),
