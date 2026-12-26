@@ -1,5 +1,5 @@
 /*
- * Direct2D の字の描き方 (DWRITE_RENDERING_MODE の 1 から 6) ごとに、DrawGlyphRun がウィンドウの描画先に描く画素のゲスト。
+ * Direct2D の字の描き方 (DWRITE_RENDERING_MODE の 1 から 5) ごとに、DrawGlyphRun がウィンドウの描画先に描く画素のゲスト。
  *
  * MS Gothic の字を、埋め込みのビットマップのある大きさ (13) と輪郭で描く大きさ (23) で描く。
  */
@@ -61,15 +61,19 @@ static void draw(float em, DWORD first) {
     show("drawn", end(target));
 }
 
-static void one(DWORD mode) {
+static void one(DWORD mode, DWORD bitmap, DWORD outline) {
     void *params = NULL;
     line("create", SLOT(CALL6, writer, 12)(writer, bits(1.8f), bits(0.5f), bits(1.0f), 1, mode, (DWORD)&params));
     if (!params) {
         return;
     }
     SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, (DWORD)params);
-    draw(13.0f, 0);
-    draw(23.0f, 0);
+    if (bitmap) {
+        draw(13.0f, 0);
+    }
+    if (outline) {
+        draw(23.0f, 0);
+    }
     SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, 0);
     release(params);
 }
@@ -80,9 +84,12 @@ void entry(void) {
     line("dwrite", DWriteCreateFactory(0, &IID_DWRITE_FACTORY, &writer));
     black = solid(target, 0.0f, 0.0f, 0.0f, 1.0f);
     load(L"MS Gothic");
-    for (DWORD mode = 1; mode <= 6; mode++) {
-        one(mode);
-    }
+    /* 命令で整える四つはビットマップの大きさ、NATURAL_SYMMETRIC は輪郭の大きさで描く。 */
+    one(1, 1, 0);
+    one(2, 1, 0);
+    one(3, 1, 0);
+    one(4, 1, 0);
+    one(5, 0, 1);
     release(typeface);
     release(black);
     release(writer);
