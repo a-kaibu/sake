@@ -48,25 +48,49 @@ static HANDLE pipe(void) {
     return CreateNamedPipeA(PIPE, 3 | ASYNC, 0, 1, 64, 64, 0, NULL);
 }
 
+/* 関数は別のスレッドで動くので、書かずに見た値を残し、待った側が書く (行が混ざらないように)。 */
+static struct {
+    BOOL bound;
+    DWORD instance, context, overlapped, result, bytes, io, internal;
+} seen_call;
+
 static void WINAPI completed(HANDLE instance, LPVOID context, OVERLAPPED *o, DWORD result, DWORD count, HANDLE io) {
-    line("  call.instance", instance != NULL);
-    line("  call.context", (DWORD)context);
-    line("  call.overlapped", o == &overlapped);
-    line("  call.result", result);
-    line("  call.bytes", count);
-    line("  call.io", io == seen_io);
-    line("  call.internal", o->internal);
+    seen_call.bound = FALSE;
+    seen_call.instance = instance != NULL;
+    seen_call.context = (DWORD)context;
+    seen_call.overlapped = o == &overlapped;
+    seen_call.result = result;
+    seen_call.bytes = count;
+    seen_call.io = io == seen_io;
+    seen_call.internal = o->internal;
     calls_seen++;
     SetEvent(done);
 }
 
 static void WINAPI bound(DWORD error, DWORD count, OVERLAPPED *o) {
-    line("  call.error", error);
-    line("  call.bytes", count);
-    line("  call.overlapped", o == &overlapped);
-    line("  call.internal", o->internal);
+    seen_call.bound = TRUE;
+    seen_call.result = error;
+    seen_call.bytes = count;
+    seen_call.overlapped = o == &overlapped;
+    seen_call.internal = o->internal;
     calls_seen++;
     SetEvent(done);
+}
+
+/* 関数を `ms` まで待ち、呼ばれれば見た値を書く。 */
+static void called(const char *name, DWORD ms) {
+    if (waited(name, done, ms) != 0) {
+        return;
+    }
+    if (!seen_call.bound) {
+        line("  call.instance", seen_call.instance);
+        line("  call.context", seen_call.context);
+        line("  call.io", seen_call.io);
+    }
+    line("  call.overlapped", seen_call.overlapped);
+    line("  call.result", seen_call.result);
+    line("  call.bytes", seen_call.bytes);
+    line("  call.internal", seen_call.internal);
 }
 
 static void clear(DWORD offset) {
@@ -93,11 +117,11 @@ static BOOL transfer(const char *name, BOOL reading, HANDLE file, DWORD offset, 
 static void through(const char *name, HANDLE io, BOOL reading, HANDLE file, DWORD offset, DWORD size, void *buffer) {
     StartThreadpoolIo(io);
     if (transfer(name, reading, file, offset, size, buffer)) {
-        waited(name, done, SOON);
+        called(name, SOON);
         WaitForThreadpoolIoCallbacks(io, FALSE);
     } else {
         CancelThreadpoolIo(io);
-        waited(name, done, QUIET);
+        called(name, QUIET);
     }
 }
 
@@ -185,21 +209,21 @@ static void cancelling(void) {
     seen_io = io;
     StartThreadpoolIo(io);
     transfer("pipe.read", TRUE, server, 0, 16, bytes);
-    waited("pipe.pending", done, QUIET);
+    called("pipe.pending", QUIET);
     SetLastError(MARK);
     say("pipe.cancel", CancelIoEx(server, &overlapped));
-    waited("pipe.cancelled", done, SOON);
+    called("pipe.cancelled", SOON);
     WaitForThreadpoolIoCallbacks(io, FALSE);
     StartThreadpoolIo(io);
     transfer("pipe.read.again", TRUE, server, 0, 16, bytes);
     SetLastError(MARK);
     say("pipe.write", WriteFile(client, "hello", 5, NULL, NULL));
-    waited("pipe.arrived", done, SOON);
+    called("pipe.arrived", SOON);
     WaitForThreadpoolIoCallbacks(io, FALSE);
     StartThreadpoolIo(io);
     transfer("pipe.read.broken", TRUE, server, 0, 16, bytes);
     CloseHandle(client);
-    waited("pipe.broken", done, SOON);
+    called("pipe.broken", SOON);
     WaitForThreadpoolIoCallbacks(io, FALSE);
     CloseThreadpoolIo(io);
     CloseHandle(server);
@@ -213,16 +237,16 @@ static void binding(void) {
     make("create.after_bind", file, completed, NULL);
     calls_seen = 0;
     if (transfer("bound.read", TRUE, file, 0, 16, bytes)) {
-        waited("bound.read", done, SOON);
+        called("bound.read", SOON);
     }
     if (transfer("bound.read.end", TRUE, file, SIZE, 16, bytes)) {
-        waited("bound.read.end", done, SOON);
+        called("bound.read.end", SOON);
     }
     if (transfer("bound.write", FALSE, file, 10, 8, bytes)) {
-        waited("bound.write", done, SOON);
+        called("bound.write", SOON);
     }
     transfer("bound.read.bad_buffer", TRUE, file, 0, 16, (void *)16);
-    waited("bound.quiet", done, QUIET);
+    called("bound.quiet", QUIET);
     line("  calls", calls_seen);
     CloseHandle(file);
 }
