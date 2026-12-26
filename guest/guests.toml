@@ -6887,6 +6887,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxprofile"
+about = "D3DX 9 (d3dx9_35.dll) のシェーダーのプロファイルの名前と版の確認のゲスト (`guest/d3dxprofile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
