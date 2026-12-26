@@ -1,5 +1,6 @@
 //! 命令を、シェーダーの区画の語の並びにする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::numbers::{short, small};
@@ -35,6 +36,8 @@ pub(super) struct Writer<'a> {
     pub(super) modern: bool,
     /// 並びに書いた命令の数。
     pub(super) count: u32,
+    /// あるはずの成分か割り当てが無かった (翻訳を拒む)。
+    pub(super) lost: bool,
 }
 
 /// 引数の読み方。
@@ -79,8 +82,8 @@ fn swizzle(lanes: [u8; 4]) -> u32 {
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[(u8, u8)]) -> [u8; 4])]
 fn spread(lanes: &[(u8, u8)]) -> [u8; 4] {
-    let first = lanes.iter().min_by_key(|own| own.0).map_or(0, |own| own.1);
-    [0, 1, 2, 3].map(|to| lanes.iter().find(|own| own.0 == to).map_or(first, |own| own.1))
+    let first = lanes.iter().min_by_key(|own| own.0).map(|own| own.1).absent(Absent::Empty, 0);
+    [0, 1, 2, 3].map(|to| lanes.iter().find(|own| own.0 == to).map(|own| own.1).absent(Absent::NotFound, first))
 }
 
 /// 番号の語。
@@ -139,26 +142,71 @@ impl Writer<'_> {
     /// 値の成分の割り当て。
     ///
     /// # 契約
-    /// - 後: 値の成分の割り当て @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 後: 値の成分の割り当て。無ければ失ったと印を付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self.lost
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    #[flux_rs::spec(fn(&Self, (usize, u8)) -> (u32, u8))]
-    fn seat(&self, lane: (usize, u8)) -> (u32, u8) {
-        self.seats.get(&lane).copied().unwrap_or((0, 0))
+    #[flux_rs::spec(fn(&mut Self, (usize, u8)) -> (u32, u8))]
+    fn seat(&mut self, lane: (usize, u8)) -> (u32, u8) {
+        let found = self.seats.get(&lane).copied();
+        self.kept(found, (0, 0))
+    }
+
+    /// 番号の成分の割り当て。
+    ///
+    /// # 契約
+    /// - 後: 番号があれば、その割り当て @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self.lost
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&mut Self, Option<(usize, u8)>) -> Option<(u32, u8)>)]
+    fn moved(&mut self, index: Option<(usize, u8)>) -> Option<(u32, u8)> {
+        index.map(|lane| self.seat(lane))
+    }
+
+    /// あるはずの物 `found`。無ければ失ったと印を付け (翻訳を拒む)、語の形だけを保つ `shape` を返す。
+    ///
+    /// # 契約
+    /// - 後: `found` の中身。無ければ `shape` で、`lost` が真 @test(sake-hlsl lower::emit::tests::a_missing_value_marks_the_writer)
+    /// - 変える: self.lost
+    ///
+    /// 篩型で絞らない: どの物でも
+    #[flux_rs::spec(fn(&mut Self, Option<T>, T) -> T)]
+    fn kept<T>(&mut self, found: Option<T>, shape: T) -> T {
+        self.lost |= found.is_none();
+        found.absent(Absent::NotFound, shape)
     }
 
     /// 成分 `cell` の、レジスタの中の成分。
     ///
     /// # 契約
     /// - 後: 成分 `cell` の、レジスタの中の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self.lost
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    #[flux_rs::spec(fn(&Self, Cell) -> u8)]
-    fn lane(&self, cell: Cell) -> u8 {
+    #[flux_rs::spec(fn(&mut Self, Cell) -> u8)]
+    fn lane(&mut self, cell: Cell) -> u8 {
         match cell.base {
             Base::Lane(value, lane) => self.seat((value, lane)).1,
             Base::Input(_, lane) | Base::Constant(_, _, lane, _) | Base::Table(_, lane, _) => lane,
             Base::Word(_) | Base::Special(_) | Base::Thing(..) | Base::Unset(_) => 0,
+            Base::Lost => self.kept(None, 0),
+        }
+    }
+
+    /// 書かれた値の並びの中の成分 `cell` の語。決まっていない成分は 0。
+    ///
+    /// # 契約
+    /// - 後: 書かれた値。決まっていなければ 0、他なら失ったと印を付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self.lost
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&mut Self, Cell) -> u32)]
+    fn literal(&mut self, cell: Cell) -> u32 {
+        match cell.base {
+            Base::Word(value) => value,
+            Base::Unset(_) => 0,
+            Base::Lane(..) | Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Special(_) | Base::Thing(..) | Base::Lost => self.kept(None, 0),
         }
     }
 
@@ -173,34 +221,39 @@ impl Writer<'_> {
     fn source(&mut self, cells: &[Cell], lanes: &[(u8, u8)], shape: Shape, array: Option<crate::lower::code::ArrayAt>) {
         let Some(&first) = cells.first() else { return };
         if first.as_word().is_some() {
-            let word = |at: u8| cells.get(usize::from(at)).and_then(|cell| cell.as_word()).unwrap_or(0);
             if shape == Shape::Single {
-                let value = word(lanes.first().map_or(0, |own| own.1));
+                let value = self.literal(Cell::at(cells, lanes.first().map(|own| usize::from(own.1)).absent(Absent::Empty, 0)));
                 self.words.extend([0x4001, value]);
             } else {
                 self.words.push(0x4002);
-                self.words.extend([0, 1, 2, 3].map(|to| lanes.iter().find(|own| own.0 == to).map_or(0, |own| word(own.1))));
+                for to in 0..4 {
+                    let word = lanes.iter().find(|own| own.0 == to).map(|own| self.literal(Cell::at(cells, usize::from(own.1))));
+                    self.words.push(word.absent(Absent::NotFound, 0));
+                }
             }
             return;
         }
         let mapped: Vec<(u8, u8)> =
             lanes.iter().filter_map(|&(to, from)| Some((to, self.lane(cells.get(usize::from(from)).copied()?)))).collect();
         let picks = match shape {
-            Shape::Single => 0xa | (u32::from(mapped.first().map_or(0, |own| own.1)) << 4),
+            Shape::Single => 0xa | (u32::from(mapped.first().map(|own| own.1).absent(Absent::Empty, 0)) << 4),
             Shape::Four => 0x6 | (swizzle(spread(&mapped)) << 4),
         };
         let modifier = u32::from(first.negative) | (u32::from(first.absolute) << 1);
-        let moved = |index: Option<(usize, u8)>| index.map(|lane| self.seat(lane));
         let (own, all): (u32, Vec<Index>) = match (first.base, array) {
             (Base::Table(slot, _, _), Some((number, _, index))) => {
-                (kind::ARRAY, vec![(short(number), None), (slot, moved(index))])
+                (kind::ARRAY, vec![(short(number), None), (slot, self.moved(index))])
             }
-            (Base::Table(slot, _, index), None) => (kind::TABLE, vec![(slot, moved(index))]),
+            (Base::Table(slot, _, index), None) => (kind::TABLE, vec![(slot, self.moved(index))]),
             (Base::Lane(value, lane), _) => (kind::TEMP, vec![(self.seat((value, lane)).0, None)]),
             (Base::Input(register, _), _) => (kind::INPUT, vec![(register, None)]),
-            (Base::Constant(block, slot, _, index), _) => (kind::CONSTANT, vec![(self.blocks.get(&block).copied().unwrap_or(0), None), (slot, moved(index))]),
+            (Base::Constant(block, slot, _, index), _) => {
+                let block = self.blocks.get(&block).copied();
+                (kind::CONSTANT, vec![(self.kept(block, 0), None), (slot, self.moved(index))])
+            }
             (Base::Special(own), _) => (own, Vec::new()),
             (Base::Word(_) | Base::Thing(..) | Base::Unset(_), _) => (kind::NULL, Vec::new()),
+            (Base::Lost, _) => (self.kept(None, kind::NULL), Vec::new()),
         };
         self.operand(picks | (own << 12), modifier, &all);
     }
@@ -220,7 +273,7 @@ impl Writer<'_> {
         };
         let (own, all, lanes): (u32, Vec<Index>, Vec<(u8, u8)>) = match &out.target {
             Target::Value(value) => {
-                let register = out.lanes.first().map_or(0, |&(lane, _)| self.seat((*value, lane)).0);
+                let register = out.lanes.first().map(|&(lane, _)| self.seat((*value, lane)).0).absent(Absent::Empty, 0);
                 let lanes = out.lanes.iter().map(|&(lane, from)| (self.seat((*value, lane)).1, from)).collect();
                 (kind::TEMP, vec![(register, None)], lanes)
             }
@@ -287,10 +340,11 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 書かれたとおりに計算する命令の、頭の語に付ける成分の印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self.lost
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    #[flux_rs::spec(fn(&Self, &Inst) -> u32)]
-    fn exactness(&self, own: &Inst) -> u32 {
+    #[flux_rs::spec(fn(&mut Self, &Inst) -> u32)]
+    fn exactness(&mut self, own: &Inst) -> u32 {
         if !own.precise || !self.modern {
             return 0;
         }
@@ -337,7 +391,7 @@ impl Writer<'_> {
                     let all: Vec<(u8, u8)> = crate::lower::build::whole(source.len());
                     writer.source(source, &all, Shape::Four, None);
                 } else if matches!(own.op, Op::DIV | Op::NE) && at == 0 && single && literal {
-                    let from = lanes.first().map_or(0, |own| own.1);
+                    let from = lanes.first().map(|own| own.1).absent(Absent::Empty, 0);
                     writer.source(source, &[(0, from), (1, from), (2, from), (3, from)], Shape::Four, None);
                 } else {
                     writer.source(source, &lanes, if single || (at == 1 && !writer.modern && own.op.shifts()) { Shape::Single } else { Shape::Four }, own.array);
@@ -365,7 +419,7 @@ impl Writer<'_> {
         }
         let mut extended = Vec::new();
         if fetch.offset != [0; 3] {
-            let part = |at: usize| u32::from(fetch.offset.get(at).copied().unwrap_or(0).cast_unsigned() & 15);
+            let part = |at: usize| u32::from(fetch.offset.get(at).copied().absent(Absent::PastEnd, 0).cast_unsigned() & 15);
             extended.push(1 | (part(0) << 9) | (part(1) << 13) | (part(2) << 17));
         }
         let plain = matches!(own.op, Op::LOD | Op::SAMPLE_POS | Op::SAMPLE_INFO);
@@ -437,11 +491,11 @@ impl Writer<'_> {
             let mut own = [0; 4];
             for (to, slot) in own.iter_mut().enumerate() {
                 let found = lanes.iter().find(|own| usize::from(own.0) == to).map(|own| own.1);
-                *slot = found.unwrap_or_else(|| if left.is_empty() { 0 } else { left.remove(0) });
+                *slot = found.absent_with(Absent::Omitted, || if left.is_empty() { 0 } else { left.remove(0) });
             }
             own
         };
-        self.operand(0x6 | (swizzle(picks) << 4) | (kind::RESOURCE << 12), 0, &[(bound.map_or(0, |own| own.slot), None)]);
+        self.operand(0x6 | (swizzle(picks) << 4) | (kind::RESOURCE << 12), 0, &[(bound.map(|own| own.slot).absent(Absent::Omitted, 0), None)]);
     }
 
     /// 並び。
@@ -503,20 +557,22 @@ impl Writer<'_> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Copies) -> ())]
     fn transcribed(&mut self, copies: &Copies) {
-        let seat = |own: &Self, cell: Cell| cell.lane().map(|lane| own.seat(lane));
+        // 割り当ての無い成分は、写しを書く所で失ったと印が付く。
+        let seats = self.seats;
+        let seat = |cell: Cell| cell.lane().and_then(|lane| seats.get(&lane)).copied();
         let mut left: Vec<((u32, u8), Cell)> = copies
             .iter()
             .map(|&(to, cell)| (self.seat(to), cell))
-            .filter(|&(to, cell)| !(cell.bare() && seat(self, cell) == Some(to)))
+            .filter(|&(to, cell)| !(cell.bare() && seat(cell) == Some(to)))
             .collect();
         let mut moved: Vec<((u32, u8), (u32, u8))> = Vec::new();
         while !left.is_empty() {
-            let used = |own: &Self, to: (u32, u8), skip: usize| {
+            let used = |to: (u32, u8), skip: usize| {
                 left.iter().enumerate().any(|(at, (_, cell))| {
-                    at != skip && (seat(own, *cell) == Some(to) && !moved.iter().any(|one| one.0 == to) || cell.index().map(|lane| own.seat(lane)) == Some(to))
+                    at != skip && (seat(*cell) == Some(to) && !moved.iter().any(|one| one.0 == to) || cell.index().and_then(|lane| seats.get(&lane)) == Some(&to))
                 })
             };
-            let ready: Vec<usize> = (0..left.len()).filter(|&at| left.get(at).is_some_and(|(to, _)| !used(self, *to, at))).collect();
+            let ready: Vec<usize> = (0..left.len()).filter(|&at| left.get(at).is_some_and(|(to, _)| !used(*to, at))).collect();
             let Some(&first) = ready.first() else {
                 let Some(&(to, _)) = left.first() else { return };
                 let lane = to.1;
@@ -529,9 +585,9 @@ impl Writer<'_> {
                 continue;
             };
             let Some(&(to, cell)) = left.get(first) else { return };
-            let from = |own: &Self, cell: Cell| {
-                let place = seat(own, cell)?;
-                Some(moved.iter().find(|one| one.0 == place).map_or(place, |one| one.1))
+            let from = |cell: Cell| {
+                let place = seat(cell)?;
+                Some(moved.iter().find(|one| one.0 == place).map(|one| one.1).absent(Absent::NotFound, place))
             };
             let group: Vec<usize> = ready
                 .into_iter()
@@ -540,7 +596,7 @@ impl Writer<'_> {
                         other.0 == to.0
                             && own.negative == cell.negative
                             && own.absolute == cell.absolute
-                            && match (from(self, cell), from(self, own)) {
+                            && match (from(cell), from(own)) {
                                 (Some(left), Some(right)) => left.0 == right.0,
                                 (None, None) => cell.mates(own),
                                 (_, _) => false,
@@ -549,9 +605,9 @@ impl Writer<'_> {
                 })
                 .collect();
             let parts: Vec<((u32, u8), Cell)> = group.iter().filter_map(|&at| left.get(at)).copied().collect();
-            let place = from(self, cell);
+            let place = from(cell);
             let lanes: Vec<(u8, u8)> = parts.iter().enumerate().map(|(at, (to, _))| (to.1, small(at))).collect();
-            let picks: Vec<(u8, u8)> = parts.iter().filter_map(|&(to, own)| Some((to.1, from(self, own)?.1))).collect();
+            let picks: Vec<(u8, u8)> = parts.iter().filter_map(|&(to, own)| Some((to.1, from(own)?.1))).collect();
             let cells: Vec<Cell> = parts.iter().map(|own| own.1).collect();
             self.instruction(u32::from(Op::MOV.0), |own| {
                 let mask = lanes.iter().fold(0_u32, |sum, &(lane, _)| sum | (1 << (lane & 3)));
@@ -575,5 +631,18 @@ impl Writer<'_> {
                 keep
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BTreeMap, Seats, Writer};
+
+    #[test]
+    fn a_missing_value_marks_the_writer() {
+        let seats = Seats::default();
+        let mut writer = Writer { words: Vec::new(), seats: &seats, spare: 0, spared: false, blocks: BTreeMap::new(), things: BTreeMap::new(), modern: true, count: 0, lost: false };
+        assert_eq!((writer.kept(Some(7), 0), writer.lost), (7, false));
+        assert_eq!((writer.seat((3, 0)), writer.lost), ((0, 0), true));
     }
 }

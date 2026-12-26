@@ -3,6 +3,7 @@
 use sake_core::end::Broken;
 use sake_core::host::StorageError;
 use sake_macho::Refusal;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
 
 /// プロセスを終わらせるシグナル。
@@ -103,7 +104,7 @@ impl Name {
 
 impl std::fmt::Debug for Name {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(out, "{:?}", String::from_utf8_lossy(self.bytes.get(..self.length).unwrap_or_default()))
+        write!(out, "{:?}", String::from_utf8_lossy(self.bytes.get(..self.length).absent_default(Absent::PastEnd)))
     }
 }
 

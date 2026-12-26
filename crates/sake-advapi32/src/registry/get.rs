@@ -15,6 +15,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::folders::Chars;
 use sake::win::{Reply, state};
+use sake_num::{Absent, OrAbsent as _};
 
 /// 値を型を絞って読む関数。
 pub static APIS: [Api; 2] = [
@@ -48,7 +49,7 @@ fn read_as(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, data: &
     let sizes = Sizes::of(shape, form, raw, once, closed);
     let (kind, expanded) = match data {
         Data::Text(TextKind::Expand, units) if flags & NOEXPAND == 0 => {
-            let text = units.split(|unit| *unit == 0).next().unwrap_or_default();
+            let text = units.iter().position(|unit| *unit == 0).and_then(|end| units.get(..end)).absent(Absent::NotFound, units);
             let text = Data::Text(TextKind::Plain, ctx.expand_environment(api, text)?);
             let Answer { kind, bytes, under: _ } = answer_of(api, chars, &text)?;
             (kind, Some(Expanded::new(form, bytes).ok_or_else(|| state("値の大きさ"))?))

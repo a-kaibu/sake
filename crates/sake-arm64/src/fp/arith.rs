@@ -19,9 +19,9 @@ fn sum(precision: Precision, a: Value, b: Value, env: &mut Env) -> u64 {
     let (a, b) = (raised(a), raised(b));
     let (large, small) = if a.exponent >= b.exponent { (a, b) } else { (b, a) };
     let distance = large.exponent.wrapping_sub(small.exponent).cast_unsigned();
-    let shifted = small.significand.checked_shr(distance).unwrap_or(0);
+    let shifted = small.significand.unbounded_shr(distance);
     // ずらして落ちたビットを、最下位のビットに残す。仮数の下に 15 ビットの余りがあるので、丸めは変わらない。
-    let lost = shifted.checked_shl(distance).unwrap_or(0) != small.significand;
+    let lost = shifted.unbounded_shl(distance) != small.significand;
     let shifted = shifted | u128::from(lost);
     let (negative, significand) = if large.negative == small.negative {
         (large.negative, large.significand.wrapping_add(shifted))

@@ -17,7 +17,7 @@ use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
 use sake_save::Save;
 
-use super::draw::{clear, draw_bytes, draw_indexed_primitive, draw_primitive};
+use super::draw::{clear, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
 use super::early::{any_early, any_early_mut};
 use crate::ddraw::Early;
 use super::{any_device7, any_device7_mut};
@@ -77,7 +77,7 @@ fn fvf_of(ddraw: &Ddraw, api: &'static str, this: u32, form: u32) -> Result<u32,
 ///
 /// 実機: 光を当てるのは、法線のある頂点を、材料を据えて描くときだけ。材料が無ければ白で描く (guest/d3d6draw.golden の no material)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
-fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, flags: u32) -> Result<Option<u32>, End> {
+pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, flags: u32) -> Result<Option<u32>, End> {
     if flags & !FLAGS != 0 {
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
@@ -138,7 +138,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, form: u3
 }
 
 /// 描けたら、渡した頂点の数を統計に足す。
-fn counted(ddraw: &mut Ddraw, core: u32, vertices: u32, drawn: Reply) -> Result<Reply, End> {
+pub(super) fn counted(ddraw: &mut Ddraw, core: u32, vertices: u32, drawn: Reply) -> Result<Reply, End> {
     if matches!(drawn, Reply::Return(DD_OK)) {
         let counts = &mut any_early_mut(ddraw, "IDirect3DDevice3::DrawPrimitive", core)?.counts;
         counts.vertices = counts.vertices.wrapping_add(vertices);
@@ -164,6 +164,30 @@ pub(in crate::ddraw) fn draw_indexed_primitive_early(ctx: &mut Ctx<'_, '_, Ddraw
     match prepared(ctx, "IDirect3DDevice3::DrawIndexedPrimitive", this.0, form.0, flags.0)? {
         Ok((core, fvf)) => {
             let drawn = draw_indexed_primitive(ctx, (ComObject(core), kind, Flags(fvf), vertices, count, indices, index_count, Flags(0)))?;
+            counted(ctx.dll_mut(), core, count.0, drawn)
+        }
+        Err(answer) => Ok(Reply::Return(answer)),
+    }
+}
+
+/// IDirect3DDevice3::DrawPrimitiveStrided。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn draw_primitive_strided_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, form, data, count, flags): (ComObject, ValueType, Flags, Va, DataLength, Flags)) -> Result<Reply, End> {
+    match prepared(ctx, "IDirect3DDevice3::DrawPrimitiveStrided", this.0, form.0, flags.0)? {
+        Ok((core, fvf)) => {
+            let drawn = draw_primitive_strided(ctx, (ComObject(core), kind, Flags(fvf), data, count, Flags(0)))?;
+            counted(ctx.dll_mut(), core, count.0, drawn)
+        }
+        Err(answer) => Ok(Reply::Return(answer)),
+    }
+}
+
+/// IDirect3DDevice3::DrawIndexedPrimitiveStrided。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn draw_indexed_primitive_strided_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, form, data, count, indices, index_count, flags): (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags)) -> Result<Reply, End> {
+    match prepared(ctx, "IDirect3DDevice3::DrawIndexedPrimitiveStrided", this.0, form.0, flags.0)? {
+        Ok((core, fvf)) => {
+            let drawn = draw_indexed_primitive_strided(ctx, (ComObject(core), kind, Flags(fvf), data, count, indices, index_count, Flags(0)))?;
             counted(ctx.dll_mut(), core, count.0, drawn)
         }
         Err(answer) => Ok(Reply::Return(answer)),

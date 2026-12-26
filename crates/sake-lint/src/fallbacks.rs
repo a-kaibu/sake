@@ -136,6 +136,8 @@ mod tests {
             ("match a { Some(x) => x, _ => return 1 }", 0),
             ("match a { Some(x) => x, None => match f()? { Ok(x) => x, Err(why) => return why } }", 0),
             ("match a { Some(x) => x, None => match b { Some(x) => x, None => 0 } }", 2),
+            ("if let Some(x) = a { x } else { let y = f()?; g(y); y }", 0),
+            ("match a { Some(x) => x, None => run(|| f()?) }", 1),
             ("match a { Some(x) => x, None => panic!() }", 0),
             ("match a { Some(x) => x, None => { panic!(); } }", 0),
             ("match a { Ok(x) => x, Err(ParseIntError { .. }) => 0 }", 0),

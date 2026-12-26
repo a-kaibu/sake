@@ -65,6 +65,8 @@ struct Chunks<'a> {
     density: Option<[u8; 9]>,
     /// 画素の流れ。
     pixels: Vec<u8>,
+    /// 画素の塊の見出しがあるか。
+    reached: bool,
     /// 流れを渡す切れ目 (それまでのバイト数)。
     seams: Vec<usize>,
     /// 初めの画素の塊の、ファイルの中の始まり。
@@ -77,7 +79,7 @@ impl<'a> Chunks<'a> {
     /// 塊を終わりの塊かファイルの終わりまで読む。
     ///
     /// # 契約
-    /// - 拒む: 絵の見出しか画素が無ければ `Header` @test(pictures_match_the_measured_files)
+    /// - 拒む: 絵の見出しか画素の塊が無ければ `Header` @test(pictures_match_the_measured_files)
     /// - 後: 見出しとパレットは初め、透明色と解像度は終わりの塊。途中で終わる塊は、初めの画素の塊だけがあるだけ残る @test(pictures_match_the_measured_files)
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
@@ -92,6 +94,7 @@ impl<'a> Chunks<'a> {
             // 塊の後の 4 バイトの検査の数まであって、塊が全て揃う。
             let Some(body) = after.get(..length).filter(|_| after.len().saturating_sub(length) >= 4) else {
                 if &name == b"IDAT" && found.pixels.is_empty() {
+                    found.reached = true;
                     found.start = start;
                     found.portions(after.get(..length).absent(Absent::PastEnd, after));
                 }
@@ -111,6 +114,7 @@ impl<'a> Chunks<'a> {
                         found.end = Some(start.saturating_add(length).saturating_add(NAMED.wrapping_mul(2).wrapping_add(4)));
                     }
                     started = true;
+                    found.reached = true;
                     found.portions(body);
                 }
                 b"IEND" => break,
@@ -118,7 +122,7 @@ impl<'a> Chunks<'a> {
             }
             rest = after.get(length.saturating_add(4)..).absent(Absent::PastEnd, &[]);
         }
-        if found.header.is_none() || found.pixels.is_empty() { Err(Fault::Header) } else { Ok(found) }
+        if found.header.is_none() || !found.reached { Err(Fault::Header) } else { Ok(found) }
     }
 
     /// 絵を作り終えたときの、流れの位置。
@@ -172,6 +176,31 @@ impl<'a> Chunks<'a> {
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
     let found = Chunks::read(data)?;
+    if found.pixels.is_empty() {
+        return Err(Fault::Header.into());
+    }
+    described(&found)
+}
+
+/// 画素の流れをまだ読んでいない PNG の、見出しだけの絵。画素は空の行になる。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じ。画素の塊は見出しがあれば足りる @test(a_head_tells_what_the_whole_file_tells)
+/// - 後: [`read`] と同じ大きさ・形式・解像度・パレット @test(a_head_tells_what_the_whole_file_tells)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub(super) fn head(data: &[u8]) -> Result<Picture, Unread> {
+    described(&Chunks::read(data)?).map(|(picture, _)| picture)
+}
+
+/// 拾った塊の絵。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じ
+/// - 後: [`read`] と同じ @test(pictures_match_the_measured_files)
+///
+/// 篩型で絞らない: 塊はどれでも (拒む)
+fn described(found: &Chunks<'_>) -> Result<(Picture, u64), Unread> {
     let Some([w0, w1, w2, w3, h0, h1, h2, h3, depth, kind, _, _, laced]) = found.header else { return Err(Fault::Header.into()) };
     let size = Size { width: u32::from_be_bytes([w0, w1, w2, w3]), height: u32::from_be_bytes([h0, h1, h2, h3]) };
     let color = match (kind, depth) {
@@ -198,7 +227,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, u64), Unread> {
         Color::Rgb | Color::GrayAlpha | Color::Rgba => None,
     };
     let bits = u32::from(depth).wrapping_mul(color.samples());
-    let raw = if laced == 1 { woven(&found, size, bits) } else { straight(&found, size, bits) }?;
+    let raw = if laced == 1 { woven(found, size, bits) } else { straight(found, size, bits) }?;
     let mut rows = Rows::new(layout.row(&raw.blank));
     for (y, row) in raw.held {
         rows.put(y, layout.row(&row));
