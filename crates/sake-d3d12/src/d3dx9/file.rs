@@ -149,7 +149,7 @@ pub struct Ask {
     #[save(14)]
     out: Va,
     /// 画像の出所。
-    #[save(15)]
+    #[save(15, absent = Source::Memory)]
     source: Source,
 }
 

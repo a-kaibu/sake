@@ -10,6 +10,7 @@ use sake::win::api::{Api, api};
 use sake::win::args::{ComObject, D3dFormat, Extent as Side, Flags, ValueType};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::leaf;
 use sake::win::state;
 use sake_geom::Size;
@@ -640,6 +641,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
 /// 篩型で絞らない: 値はどの値でも (書くか呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, Extent, u32) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> Result<Reply, End> {
+    // d3dx は能力から値を直すと、ERROR_MOD_NOT_FOUND を最後のエラーに残す (guest/d3dxtexpath.golden)。
+    ctx.set_last_error(WinError::MOD_NOT_FOUND)?;
     match job.goal {
         Goal::Check { width, height, mips, format: to, depth } => {
             for (at, value) in [(width, size.width), (height, size.height), (depth, size.depth), (mips, size.mips), (to, format)] {
