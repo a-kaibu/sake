@@ -6512,6 +6512,11 @@ about = "待つ connect・accept・recv と、待ち受けの列の長さのゲ�
 golden = true
 
 [[guest]]
+name = "winselect"
+about = "select が読める・書ける・例外と答える場面と、残す順のゲスト (`guest/winselect.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
