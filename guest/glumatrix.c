@@ -176,26 +176,39 @@ static void narrow(const BYTE *text) {
     }
 }
 
+static void message(DWORD code) {
+    const BYTE *text = gluErrorString(code);
+    const WCHAR *wide = gluErrorUnicodeStringEXT(code);
+    if (text == NULL && wide == NULL) {
+        return;
+    }
+    put("text.error");
+    word(code);
+    narrow(text);
+    word((DWORD)(text == gluErrorString(code)));
+    if (wide == NULL) {
+        put(" null");
+    } else {
+        /* GL_TESS_ERROR7 と 8 は狭い文字の文を返すので、その後のメモリは読まない。 */
+        DWORD left = code == 100157 || code == 100158 ? 14 : 100;
+        for (; left != 0 && *(const volatile WCHAR *)wide != 0; wide++, left--) {
+            word(*wide);
+        }
+    }
+    close_line();
+}
+
+/* 文のある番号を全て (番号の範囲を順に当たる)。 */
 static void texts(void) {
-    static const DWORD errors[] = {0, 1, 0x500, 0x501, 0x502, 0x503, 0x504, 0x505, 0x506, 0x8031, 100900, 100901, 100902, 100903, 100904,
-                                   100151, 100152, 100153, 100154, 100155, 100156, 100157, 100158, 100251, 100252, 100258, 100905, 0xFFFFFFFFu};
+    static const DWORD ranges[][2] = {{0, 8}, {0x4FE, 0x510}, {0x8030, 0x8036}, {99990, 100200}, {100200, 100320}, {100890, 100920}, {0xFFFFFFFFu, 0}};
     static const DWORD names[] = {0, 100800, 100801, 100802, 0x1F02};
     DWORD i;
-    for (i = 0; i < COUNT(errors); i++) {
-        const BYTE *text = gluErrorString(errors[i]);
-        const WCHAR *wide = gluErrorUnicodeStringEXT(errors[i]);
-        put("text.error");
-        word(errors[i]);
-        narrow(text);
-        word((DWORD)(text == gluErrorString(errors[i])));
-        if (wide == NULL) {
-            put(" null");
-        } else {
-            for (; *(const volatile WCHAR *)wide != 0; wide++) {
-                word(*wide);
-            }
-        }
-        close_line();
+    for (i = 0; i < COUNT(ranges); i++) {
+        DWORD code = ranges[i][0];
+        do {
+            message(code);
+            code++;
+        } while (code != ranges[i][1] && code != 0);
     }
     for (i = 0; i < COUNT(names); i++) {
         put("text.name");
