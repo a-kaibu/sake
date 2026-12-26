@@ -24,6 +24,7 @@ use sake_net_core::winsock::{Denied, NAME, read};
 use crate::ws2_32::Ws2_32;
 use crate::ws2_32::bound::{AF_INET, error_of, owner, put_name, too_short, traits, write_name};
 use crate::ws2_32::cases::Ws2_32Case;
+use crate::ws2_32::selected;
 use crate::ws2_32::socket::{SOCKET_ERROR, find};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
 
@@ -87,6 +88,7 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
         Call::Accept { name, length } => accepting(ctx, key, (name, length)),
         Call::Send { data, len } => sending(ctx, key, (data, len)),
         Call::Receive { data, filling, keep } => receiving(ctx, key, data, (filling, keep)),
+        Call::Select(selection) => selected::selecting(ctx, selection),
     }
 }
 

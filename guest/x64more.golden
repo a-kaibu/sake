@@ -42,3 +42,6 @@ local_year=0x000007ea
 prog=0x00000000
 prog_id=0x8856f961
 no_version=0x00000000
+colorization=0x00000000
+colorization.opaque=0x00000001
+dpi=0x00000060

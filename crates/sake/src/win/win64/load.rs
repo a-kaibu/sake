@@ -1,6 +1,7 @@
 //! PE32+ のイメージをプロセスに置き、最初のスレッドを x64 の形で始める。
 
 use crate::win::api::Dll;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use super::apis::Wide;
@@ -37,7 +38,8 @@ impl Windows {
             Symbol::Name(name) => name.clone(),
             Symbol::Ordinal(ordinal) => match by_ordinal(module_stem(&file_name(&module)), *ordinal) {
                 Some(Exported::Named(name)) => name.to_owned(),
-                Some(Exported::Nameless | Exported::Absent) | None => format!("#{ordinal}"),
+                Some(Exported::Nameless) => crate::win::api::nameless_or_number(module_stem(&file_name(&module)), *ordinal),
+                Some(Exported::Absent) | None => format!("#{ordinal}"),
             },
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
@@ -53,6 +55,8 @@ impl Windows {
         if self.beside_exe(&module) {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
         }
+        // import した DLL は読み込まれている (32 ビットの [`Windows::bind`] と同じ)。
+        self.imported_table(crate::win::kernel32::dynamic::apiset_host(&module).absent(Absent::NotFound, &module));
         self.wide_gate(module, symbol)
     }
 
