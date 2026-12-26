@@ -10464,3 +10464,8 @@ codepage = 1252
 name = "qlieconf6"
 about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "winrandom"
+about = "ウィンドウを作る・見せる・重ねる・活性にする・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
+golden = true
