@@ -2,4 +2,5 @@
 
 pub mod build;
 pub mod layout;
+pub mod math;
 pub mod scene;

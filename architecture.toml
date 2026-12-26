@@ -768,7 +768,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 185
+calculations = 97
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
