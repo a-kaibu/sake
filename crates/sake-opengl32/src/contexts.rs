@@ -13,7 +13,7 @@ use sake_gl::shared::Shared;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{GlBits};
+use sake::win::args::GlBits;
 use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, FromArg};
 use sake_gl::surface::{Link, Refused, Usage, copied, link};
@@ -234,6 +234,9 @@ impl Opengl32 {
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
             let (across, before) = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, (width, height));
             held.make_current(across, before);
+            if let Some((state, _)) = held.state() {
+                state.made_current();
+            }
         }
         if let Some(number) = chosen {
             self.fit(target, number, (width, height));
@@ -276,7 +279,7 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 拒む: 同じ文脈どうしは Windows が落ちるので `End`
-    /// - 後: 同じ組にして 1。文脈でないハンドルは ERROR_INVALID_HANDLE、もう他の文脈と組になっている `to` と、名前の付いたテクスチャを持つ `to` は ERROR_INVALID_PARAMETER で 0 @test(sake::guests wglctx::the_default_host_matches_windows)
+    /// - 後: 同じ組にして 1。文脈でないハンドルは ERROR_INVALID_HANDLE、もう他の文脈と組になっている `to` と、名前の付いたテクスチャかリストを持つ `to` は ERROR_INVALID_PARAMETER で 0 @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn share(&mut self, from: Hglrc, to: Hglrc) -> Result<Answer, End> {
         held::share(&mut self.contexts, &mut self.shared, ContextHandle(from.0), ContextHandle(to.0)).map_err(halted("wglShareLists"))

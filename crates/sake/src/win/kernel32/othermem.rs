@@ -10,7 +10,10 @@ use crate::end::End;
 use crate::guest::{PAGE, Va, host_len};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::ProcessNumber;
+use crate::win::cases::Kernel32Case;
+use crate::win::kernel32::toolhelp::{REGISTRY_ID, SYSTEM_ID};
 use crate::win::args::{DataLength, Number, Protection};
 use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
@@ -22,7 +25,7 @@ use crate::win::kernel32::{Kernel32, memory, needs};
 use sake_cpu::exec::Access;
 
 /// 関数の表。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "VirtualAllocEx", virtual_alloc_ex),
     api!(Kernel32, "VirtualFreeEx", virtual_free_ex),
     api!(Kernel32, "VirtualProtectEx", virtual_protect_ex),
@@ -31,6 +34,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "WriteProcessMemory", write_process_memory),
     api!(Kernel32, "VirtualLock", virtual_lock),
     api!(Kernel32, "VirtualUnlock", virtual_unlock),
+    api!(Kernel32, "Toolhelp32ReadProcessMemory", toolhelp_read_process_memory),
 ];
 
 /// PROCESS_VM_OPERATION
@@ -278,6 +282,29 @@ const fn whole(done: u32, size: u32) -> Result<(), WinError> {
 fn read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size, count): (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     if let Err(error) = own_process(ctx, "ReadProcessMemory", process.0, READ)? {
         return counted(ctx, count.get(), 0, Err(error));
+    }
+    let done = transfer(ctx, from.get(), to.get(), size.0)?;
+    counted(ctx, count.get(), done, whole(done, size.0))
+}
+
+/// `Toolhelp32ReadProcessMemory(プロセスの番号, 読む所, 書く先, 大きさ, 読んだ数)`。
+///
+/// ハンドルでなく番号で指す ReadProcessMemory。番号 0 も開けない番号と同じに断る (guest/procmisc.golden の current)。
+///
+/// # 契約
+/// - 拒む: 他のプロセスと System・Registry の番号は `Unsupported`
+/// - 後: 自分の番号なら ReadProcessMemory と同じ (全て読めれば TRUE、途中で止まれば ERROR_PARTIAL_COPY)。無い番号は ERROR_INVALID_PARAMETER で FALSE、数の受け取り先には触れない @test(sake::guests procmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中か、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ProcessNumber, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
+fn toolhelp_read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size, count): (ProcessNumber, Va, Va, DataLength, Va)) -> Result<Reply, End> {
+    if process.0 != ctx.core().pid {
+        if matches!(process.0, SYSTEM_ID | REGISTRY_ID) || needs::running_processes(ctx).iter().any(|member| member.pid == process.0) {
+            return Err(unsupported("Toolhelp32ReadProcessMemory", Kernel32Case::OtherProcessMemory));
+        }
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let done = transfer(ctx, from.get(), to.get(), size.0)?;
     counted(ctx, count.get(), done, whole(done, size.0))

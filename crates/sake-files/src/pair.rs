@@ -3,6 +3,7 @@
 //! Linux は書いた内容を塊 (skb) に分けて相手の列に入れ、読めない番地に当たると、その塊は読まなかったことになる。送り側が
 //! 待ち始める量は塊の実の大きさの合計で決まるので、実の大きさより必ず大きい量を数え、それが上限に届く使い方は止める。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
@@ -38,6 +39,8 @@ struct End {
     inbox: VecDeque<Chunk>,
     /// 相手が閉じた。
     hung: bool,
+    /// 閉じた相手の名前。
+    gone: Vec<u8>,
     /// 相手が、届いた内容を読み残して閉じた (次の読みが一度だけ ECONNRESET)。
     reset: bool,
 }
@@ -205,11 +208,29 @@ impl Pairs {
         Ok(Ready { read: !end.inbox.is_empty() || end.hung, write: true, ended: end.hung, unread: end.reset, banded: true, shut: end.hung })
     }
 
-    /// `id` の開いたものが無くなった。
-    pub(crate) fn leave(&mut self, id: u64) {
+    /// `id` の相手の名前。組でなければ `None`。`live` は開いている相手の名前。
+    pub(crate) fn peer_name(&self, id: u64, live: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+        let end = self.0.get(&id)?;
+        Some(if end.hung { end.gone.clone() } else { live(end.peer).absent(Absent::NotFound, Vec::new()) })
+    }
+
+    /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。
+    pub(crate) fn abandon(&mut self, id: u64, name: Option<Vec<u8>>) {
+        let peer = self.0.get(&id).map(|end| end.peer);
+        self.leave(id, name);
+        if let Some(end) = peer.and_then(|peer| self.0.get_mut(&peer)) {
+            end.reset = true;
+        }
+    }
+
+    /// `id` の開いたものが無くなった。`name` はその名前。
+    pub(crate) fn leave(&mut self, id: u64, name: Option<Vec<u8>>) {
         let Some(gone) = self.0.remove(&id) else { return };
         if let Some(peer) = self.0.get_mut(&gone.peer) {
             peer.hung = true;
+            if let Some(name) = name {
+                peer.gone = name;
+            }
             peer.reset |= !gone.inbox.is_empty();
         }
     }

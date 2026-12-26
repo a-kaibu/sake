@@ -24,6 +24,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod bound;
 mod contents;
 mod directory;
 mod linux;
@@ -58,7 +59,8 @@ pub use crate::processes::Process;
 pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
-pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, Stat, outside_number, pipe_number};
+pub use crate::bound::SocketName;
+pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
@@ -88,6 +90,12 @@ pub enum Refusal {
     Denied,
     /// 既に在る (`EEXIST`)。
     Exists,
+    /// 名前は使われている (`EADDRINUSE`)。
+    AddressInUse,
+    /// もうつながっている (`EISCONN`)。
+    AlreadyConnected,
+    /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
+    WrongType,
     /// ディレクトリでない (`ENOTDIR`)。
     NotDirectory,
     /// ディレクトリである (`EISDIR`)。
@@ -151,6 +159,8 @@ pub enum Case {
     FullPipe,
     /// ソケットの送り側が待ち始めるかもしれない量。
     FullSocket,
+    /// 伝文や区切りのあるソケットを相手にする接続。
+    MessagePeer,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。

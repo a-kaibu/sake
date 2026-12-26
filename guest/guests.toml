@@ -94,6 +94,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d7vfog"
+about = "Direct3D 7 の頂点の霧 (FOGVERTEXMODE) のゲスト (`guest/d3d7vfog.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -1610,6 +1616,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gllist"
+about = "表示リストの名前・作り方・呼び方と、呼び出しを取っておく時と値を読む時を確かめるゲスト (`guest/gllist.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexel"
 about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
 golden = true
@@ -2929,6 +2940,13 @@ codepage = 1252
 name = "oncecharupper"
 about = "CharUpperA が一度だけの GetSystemMetrics の準備を済ませないか (CharUpperA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharupper.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "enumres"
+about = "資源の列挙 (EnumResource*) と言語を指定した検索 (FindResourceEx*) のゲスト (`guest/enumres.c`)。"
+golden = true
+safeseh = false
 codepage = 1252
 
 [[guest]]
@@ -4377,6 +4395,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputobjects"
+about = "DirectInput 8 のキーボードとマウスの EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo のゲスト (`guest/dinputobjects.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -4765,6 +4789,16 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8ps"
+about = "画素シェーダー (ps_1_x) を測る Direct3D 8 のゲスト (`guest/d3d8ps.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psvalid"
+about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
 
 [[guest]]
@@ -7177,6 +7211,20 @@ safeseh = false
 [[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexfile"
+about = "d3dx9_35.dll の D3DXCreateTextureFromFileInMemory{,Ex} が装置とテクスチャに呼ぶ方法と書く画素のゲスト (`guest/d3dxtexfile.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpath"
+about = "d3dx9_35.dll の D3DXCreateTextureFromFile{,Ex}{A,W} がファイルを開いてから装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexpath.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10108,6 +10156,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreambmp"
+about = "ゲームの作った流れの BMP のデコーダーと画素の写しの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicloadmeta"
+about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10636,6 +10696,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptsign"
+about = "bcrypt の鍵の生成と署名と秘密鍵のゲスト (`guest/bcryptsign.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bcryptrng"
 about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
 golden = true
@@ -11123,6 +11189,38 @@ about = "最上位のウィンドウの表示と非表示を ShowWindow で替�
 golden = true
 
 [[guest]]
+name = "d3d10mt"
+about = "ID3D10Multithread の守りの旗と Enter・Leave のゲスト (`guest/d3d10mt.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipdc"
+about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "toolmod"
 about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6fog"
+about = "Direct3D 5・6 の光の状態の霧 (FOGMODE・FOGSTART・FOGEND・FOGDENSITY) で描く画素を確かめるゲスト (`guest/d3d6fog.c`)。"
+golden = true
+
+[[guest]]
+name = "termthread"
+about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
+golden = true
+
+[[guest]]
+name = "showactive"
+about = "最上位のウィンドウの表示と非表示を、活性の移る形も含めて ShowWindow で替えるゲスト (`guest/showactive.c`)。"
+golden = true
+
+[[guest]]
+name = "procmisc"
+about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true

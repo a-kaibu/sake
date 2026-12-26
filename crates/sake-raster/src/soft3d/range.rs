@@ -94,7 +94,7 @@ impl Bound {
 ///
 /// 切り捨てた 4 バイト (実機: guest/d3d7range.golden の -0.5/0.5/0.5 の 7f7f00、guest/d3d7prims.golden の projected)。
 #[must_use]
-pub fn tinted(start: u32, end: u32, share: f32) -> u32 {
+pub(super) fn tinted(start: u32, end: u32, share: f32) -> u32 {
     let mut bytes = start.to_le_bytes();
     for (byte, end) in bytes.iter_mut().zip(end.to_le_bytes()) {
         *byte = super::float::byte(mixed(f32::from(*byte), f32::from(end), share));

@@ -5,6 +5,7 @@ use sake_save::Save;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::arc::wrap_i32;
+use crate::geom::{Point, Size};
 use crate::single::narrow;
 
 /// 世界の変換。並びは XFORM の eM11・eM12・eM21・eM22・eDx・eDy。
@@ -134,11 +135,20 @@ pub enum Modify {
     After,
 }
 
+/// 掛ける比 `num / den`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ratio {
+    /// 分子。
+    pub num: i32,
+    /// 分母。
+    pub den: i32,
+}
+
 /// Scale*ExtEx の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scaled {
     /// 成功。前の伸幅。
-    Done((i32, i32)),
+    Done(Size<i32>),
     /// 失敗して何も変えない。ウィンドウは前の伸幅を書かない。
     Refused,
 }
@@ -239,27 +249,29 @@ impl Mapping {
 
     /// 原点。
     #[must_use]
-    pub const fn origin(&self, side: Side) -> (i32, i32) {
-        match side {
+    pub const fn origin(&self, side: Side) -> Point<i32> {
+        let (x, y) = match side {
             Side::Window => self.window_org,
             Side::Viewport => self.viewport_org,
-        }
+        };
+        Point { x, y }
     }
 
     /// 原点を置き、前の原点を返す。
-    pub const fn set_origin(&mut self, side: Side, to: (i32, i32)) -> (i32, i32) {
+    pub const fn set_origin(&mut self, side: Side, to: Point<i32>) -> Point<i32> {
         self.warm = false;
         let slot = match side {
             Side::Window => &mut self.window_org,
             Side::Viewport => &mut self.viewport_org,
         };
-        std::mem::replace(slot, to)
+        let (x, y) = std::mem::replace(slot, (to.x, to.y));
+        Point { x, y }
     }
 
     /// 原点を動かし、前の原点を返す。
-    pub const fn offset_origin(&mut self, side: Side, by: (i32, i32)) -> (i32, i32) {
-        let (x, y) = self.origin(side);
-        self.set_origin(side, (x.wrapping_add(by.0), y.wrapping_add(by.1)))
+    pub const fn offset_origin(&mut self, side: Side, by: Point<i32>) -> Point<i32> {
+        let Point { x, y } = self.origin(side);
+        self.set_origin(side, Point { x: x.wrapping_add(by.x), y: y.wrapping_add(by.y) })
     }
 
     /// マッピングモードを変え、前のモードを返す。固定のモードの伸幅は、画面の画素の大きさ `screen` (96 dpi) をモードの
@@ -267,7 +279,7 @@ impl Mapping {
     ///
     /// # 契約
     /// - 後: MM_TEXT は伸幅 1、固定のモードと MM_ISOTROPIC は画面の大きさ、MM_ANISOTROPIC は伸幅を保つ @test(fixed_modes_measure_the_screen)
-    pub fn set_mode(&mut self, mode: Mode, screen: (i32, i32)) -> Mode {
+    pub fn set_mode(&mut self, mode: Mode, screen: Size<i32>) -> Mode {
         self.warm = false;
         self.unsettled = true;
         if let Some(units) = mode.per_inch() {
@@ -275,8 +287,8 @@ impl Mapping {
                 let scaled = i64::from(pixels).saturating_mul(units).saturating_mul(2).saturating_add(96);
                 i32::clamped(scaled.checked_div_euclid(192).absent(Absent::DividedByZero, 0))
             };
-            self.window_ext = (logical(screen.0), logical(screen.1));
-            self.viewport_ext = (screen.0, screen.1.saturating_neg());
+            self.window_ext = (logical(screen.width), logical(screen.height));
+            self.viewport_ext = (screen.width, screen.height.saturating_neg());
         } else if mode == Mode::Text {
             self.window_ext = (1, 1);
             self.viewport_ext = (1, 1);
@@ -296,47 +308,43 @@ impl Mapping {
     ///
     /// # 契約
     /// - 後: 上の通り @test(extents_change_only_in_the_free_modes)
-    pub fn set_extent(&mut self, side: Side, to: (i32, i32)) -> Result<(i32, i32), (i32, i32)> {
+    pub fn set_extent(&mut self, side: Side, to: Size<i32>) -> Result<Size<i32>, Size<i32>> {
         self.warm = false;
-        let zero = to.0 == 0 || to.1 == 0;
+        let zero = to.width == 0 || to.height == 0;
         let mode = self.mode;
         let slot = match side {
             Side::Window => &mut self.window_ext,
             Side::Viewport => &mut self.viewport_ext,
         };
-        let before = *slot;
+        let before = Size { width: slot.0, height: slot.1 };
         if zero && (mode == Mode::Isotropic || mode == Mode::Anisotropic && side == Side::Window) {
             return Err(before);
         }
         if mode.free() && !zero {
-            *slot = to;
+            *slot = (to.width, to.height);
         }
         self.unsettled = true;
         Ok(before)
     }
 
-    /// 伸幅を `num / den` 倍 (0 へ切り捨て) にする。固定のモードは何も変えずに成功する。
+    /// 伸幅の幅と高さを、それぞれ `by` の比の倍 (0 へ切り捨て) にする。固定のモードは何も変えずに成功する。
     ///
     /// # 契約
     /// - 後: 四つの数のどれかが 0 か、結果が 0 か 32 ビットに収まらなければ `Refused` @test(scaling_truncates_and_refuses_zero)
-    pub fn scale_extent(&mut self, side: Side, [x_num, x_den, y_num, y_den]: [i32; 4]) -> Scaled {
+    pub fn scale_extent(&mut self, side: Side, by: Size<Ratio>) -> Scaled {
         self.warm = false;
-        self.settle();
-        let before = match side {
-            Side::Window => self.window_ext,
-            Side::Viewport => self.viewport_ext,
-        };
+        let before = self.extent(side);
         if !self.mode.free() {
             return Scaled::Done(before);
         }
-        let scale = |value: i32, num: i32, den: i32| {
+        let scale = |value: i32, Ratio { num, den }: Ratio| {
             if num == 0 {
                 return None;
             }
             let scaled = i64::from(value).saturating_mul(i64::from(num)).checked_div(i64::from(den))?;
             i32::try_from(scaled).ok().filter(|&result| result != 0)
         };
-        let (Some(x), Some(y)) = (scale(before.0, x_num, x_den), scale(before.1, y_num, y_den)) else {
+        let (Some(x), Some(y)) = (scale(before.width, by.width), scale(before.height, by.height)) else {
             return Scaled::Refused;
         };
         match side {
@@ -383,12 +391,13 @@ impl Mapping {
     }
 
     /// 読んだ伸幅。
-    pub fn extent(&mut self, side: Side) -> (i32, i32) {
+    pub fn extent(&mut self, side: Side) -> Size<i32> {
         self.settle();
-        match side {
+        let (width, height) = match side {
             Side::Window => self.window_ext,
             Side::Viewport => self.viewport_ext,
-        }
+        };
+        Size { width, height }
     }
 
     /// 写像が平行移動だけなら、その量。画素ごとの丸めが無いので、どの描画もこの量を足せばよい。
@@ -396,11 +405,11 @@ impl Mapping {
     /// # 契約
     /// - 後: `Some` なら [`Mapping::to_device`] はどの点も量を足した点 @test(a_shift_is_what_the_points_do)
     #[must_use]
-    pub fn shift(&self) -> Option<(i64, i64)> {
+    pub fn shift(&self) -> Option<Point<i64>> {
         let plain = self.world == IDENTITY && self.window_ext == self.effective() && self.window_ext == self.for_points();
         plain.then(|| {
             let axis = |viewport: i32, window: i32| i64::from(viewport).saturating_sub(i64::from(window));
-            (axis(self.viewport_org.0, self.window_org.0), axis(self.viewport_org.1, self.window_org.1))
+            Point { x: axis(self.viewport_org.0, self.window_org.0), y: axis(self.viewport_org.1, self.window_org.1) }
         })
     }
 
@@ -461,13 +470,13 @@ impl Mapping {
     /// # 契約
     /// - 後: [`Mapping::to_fixed`] の点を、中央を上へ画素にする。伸縮も回転もなければ、点に画素のずれを足す @test(points_follow_the_measured_rounding) @test(sake::guests mapbig::the_default_host_matches_windows)
     #[must_use]
-    pub fn to_device(&self, point: (i32, i32), bits: Bits) -> (i32, i32) {
+    pub fn to_device(&self, point: Point<i32>, bits: Bits) -> Point<i32> {
         let pixel = |fixed: i32| fixed.wrapping_add(8).div_euclid(16);
         if let Some((across, down)) = self.slide() {
-            return (point.0.wrapping_add(pixel(across)), point.1.wrapping_add(pixel(down)));
+            return Point { x: point.x.wrapping_add(pixel(across)), y: point.y.wrapping_add(pixel(down)) };
         }
         let (x, y) = self.sixteenths(point, bits);
-        (pixel(x), pixel(y))
+        Point { x: pixel(x), y: pixel(y) }
     }
 
     /// 論理の点の、28.4 の装置の点。
@@ -475,20 +484,20 @@ impl Mapping {
     /// # 契約
     /// - 後: 単精度の行列を掛けた点と原点の分を、それぞれ 28.4 に丸めて 32 ビットで足す @test(points_follow_the_measured_rounding) @test(sake::guests mapbig::the_default_host_matches_windows)
     #[must_use]
-    pub fn to_fixed(&self, point: (i32, i32), bits: Bits) -> (i64, i64) {
+    pub fn to_fixed(&self, point: Point<i32>, bits: Bits) -> (i64, i64) {
         let (x, y) = self.sixteenths(point, bits);
         (i64::from(x), i64::from(y))
     }
 
     /// [`Mapping::to_fixed`] の点。
-    fn sixteenths(&self, point: (i32, i32), bits: Bits) -> (i32, i32) {
+    fn sixteenths(&self, point: Point<i32>, bits: Bits) -> (i32, i32) {
         if let Some((across, down)) = self.slide() {
-            return (point.0.wrapping_mul(16).wrapping_add(across), point.1.wrapping_mul(16).wrapping_add(down));
+            return (point.x.wrapping_mul(16).wrapping_add(across), point.y.wrapping_mul(16).wrapping_add(down));
         }
         let Some([a, b, c, d, x, y]) = self.device_matrix() else {
             return (0, 0);
         };
-        let (across, down) = (single(point.0), single(point.1));
+        let (across, down) = (single(point.x), single(point.y));
         let truncated = self.truncates(bits);
         let axis = |first: f32, second: f32, offset: f32| {
             let scaled = across * (first * 16.0) + down * (second * 16.0);
@@ -504,11 +513,11 @@ impl Mapping {
     ///   GDI.XFORM.WORLDINV) @test(points_follow_the_measured_rounding)
     /// - 後: 伸縮も回転もなければ、28.4 のずれを画素へ切り下げて引く @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
-    pub fn to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+    pub fn to_logical(&self, point: Point<i32>) -> Option<Point<i32>> {
         if let Some((across, down)) = self.slide() {
-            return Some((point.0.wrapping_sub(across.div_euclid(16)), point.1.wrapping_sub(down.div_euclid(16))));
+            return Some(Point { x: point.x.wrapping_sub(across.div_euclid(16)), y: point.y.wrapping_sub(down.div_euclid(16)) });
         }
-        let (px, py) = (single(point.0.wrapping_mul(16)), single(point.1.wrapping_mul(16)));
+        let (px, py) = (single(point.x.wrapping_mul(16)), single(point.y.wrapping_mul(16)));
         if self.worldly() {
             return self.through_matrix((px, py));
         }
@@ -529,10 +538,10 @@ impl Mapping {
             };
             scaled.wrapping_add(offset)
         };
-        Some((
-            axis(px, down / determinant, self.window_org.0, self.viewport_org.0),
-            axis(py, across / determinant, self.window_org.1, self.viewport_org.1),
-        ))
+        Some(Point {
+            x: axis(px, down / determinant, self.window_org.0, self.viewport_org.0),
+            y: axis(py, across / determinant, self.window_org.1, self.viewport_org.1),
+        })
     }
 
     /// 28.4 の装置の点の論理の点 (GetPath)。写像が戻せなければ `None`。
@@ -541,16 +550,16 @@ impl Mapping {
     /// - 後: 写像の種類によらず、世界の変換と伸幅と原点を合わせた単精度の行列の逆行列で戻す @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
     /// - 後: 伸縮も回転もなければ、最も近い画素の [`Mapping::to_logical`] @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
-    pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+    pub fn fixed_to_logical(&self, point: super::figure::Sixteenths) -> Option<Point<i32>> {
         if self.slide().is_some() {
-            let (x, y) = super::path::nearest(point);
-            return self.to_logical((i32::clamped(x), i32::clamped(y)));
+            let Point { x, y } = super::path::nearest(point);
+            return self.to_logical(Point { x: i32::clamped(x), y: i32::clamped(y) });
         }
-        self.through_matrix((single(point.0), single(point.1)))
+        self.through_matrix((single(point.0.x), single(point.0.y)))
     }
 
     /// 28.4 の装置の点を、合わせた単精度の行列の逆行列で論理の点へ戻す。
-    fn through_matrix(&self, (px, py): (f32, f32)) -> Option<(i32, i32)> {
+    fn through_matrix(&self, (px, py): (f32, f32)) -> Option<Point<i32>> {
         let [a, b, c, d, x, y] = self.device_matrix()?;
         let determinant = a * d - b * c;
         if determinant == 0.0 {
@@ -559,7 +568,7 @@ impl Mapping {
         let [e, f, g, h] = [d / determinant, -b / determinant, -c / determinant, a / determinant];
         let (left, top) = (-(x * e + y * g), -(x * f + y * h));
         let axis = |first: f32, second: f32, offset: f32| fixed(px * (first / 16.0) + py * (second / 16.0)).wrapping_add(fixed(offset));
-        Some((axis(e, g, left), axis(f, h, top)))
+        Some(Point { x: axis(e, g, left), y: axis(f, h, top) })
     }
 
     /// LPtoDP の後: 32 ビットの GDI は同じ写像の次の点を切り捨てる。

@@ -223,6 +223,24 @@ impl Windows {
         self.narrow(value).ok_or(End::Limit(kome::Resource::HostMemory))
     }
 
+    /// 無くなった DC の番号を、他に空きが無くなれば付けられる番号にする ([`Handles::retire`])。
+    ///
+    /// # 契約
+    /// - 拒む: 16 ビットに収まらなければ `End`
+    /// - 後: 番号は [`Handles::retire`] の通り @test(sake::win16gui released_dc_numbers_are_reused)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
+    fn retire_handle(&mut self, value: u32) -> Result<(), End> {
+        let value = u16::try_from(value).map_err(|_| super::state("16 ビットのハンドル"))?;
+        if let Some(system) = self.win16.system.as_mut() {
+            system.handles.retire(value);
+        }
+        Ok(())
+    }
+
     /// 無くなったハンドルの番号を空ける。
     ///
     /// # 契約

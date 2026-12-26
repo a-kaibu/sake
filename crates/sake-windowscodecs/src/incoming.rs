@@ -3,6 +3,7 @@
 //! 次に呼ぶ方法は [`sake_windowscodecs_core::incoming`] が決め、ここは流れを呼んで答えを渡す。呼び出しを待つ間の状態は番号で
 //! DLL の状態に持つので、どこで保存しても続きから動く。
 
+mod bmp;
 pub(super) mod copy;
 
 use std::rc::Rc;
@@ -17,6 +18,8 @@ use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
+use sake_windowscodecs_core::incoming::bitmap::Bitmap;
+use sake_windowscodecs_core::incoming::metadata::{Reading, Taken};
 use sake_windowscodecs_core::incoming::onload::{Walk, Walked};
 use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
 
@@ -102,6 +105,9 @@ struct Walking {
     /// 読んだ見出しの終わりの所。
     #[save(2)]
     head: Head,
+    /// たどり終えて、メタデータを読んでいるところ。
+    #[save(3, absent = None)]
+    reading: Option<Reading>,
 }
 
 /// 読み終えた見出し。
@@ -210,18 +216,39 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     let mut making = ctx.dll_mut().openings.remove(&ticket).ok_or(state("作り途中のデコーダー"))?;
     let answer = answered(ctx, making.waiting, result, contents)?;
     if let Some(mut walking) = making.walking.take() {
-        return match walking.walk.step(&answer) {
-            Walked::Ask(ask) => {
+        let taken = match walking.reading.as_mut() {
+            Some(reading) => reading.step(&answer),
+            None => match walking.walk.step(&answer) {
+                Walked::Ask(ask) => Taken::Ask(ask),
+                Walked::Done => {
+                    // 色の種類は IHDR の中身の 10 バイト目。
+                    let colour = *walking.head.data.get(25).ok_or(state("一度読めた PNG の見出し"))?;
+                    let (reading, taken) = Reading::new(walking.walk.blocks().to_vec(), colour);
+                    walking.reading = Some(reading);
+                    taken
+                }
+                Walked::Unmeasured => Taken::Unmeasured,
+            },
+        };
+        return match taken {
+            Taken::Ask(ask) => {
                 making.walking = Some(walking);
                 asked(ctx, ticket, making, ask)
             }
-            Walked::Done => made(ctx, &making, walking.head),
-            Walked::Metadata => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+            Taken::Done => {
+                let names = walking.walk.blocks().iter().map(|block| block.name);
+                let sniffing = ctx.dll().sniffing.listed(names);
+                ctx.dll_mut().sniffing = sniffing;
+                made(ctx, &making, walking.head)
+            }
+            Taken::Failed(result) => given_up(ctx, ticket, making, result),
+            Taken::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
         };
     }
     match making.opening.step(&answer) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
+        Next::Bitmap(found) => bitmapped(ctx, ticket, making, found),
         Next::Refused(refused) => {
             decoder::searched(ctx)?;
             Ok(Reply::Return(refused))
@@ -274,12 +301,7 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
     let data = opened.file().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
     match File::head_of_png(&data) {
         Ok(_) => {}
-        Err(Unread::Fault(fault)) => {
-            return match making.opening.give_up(code(faulted(fault))) {
-                Next::Ask(ask) => asked(ctx, ticket, making, ask),
-                Next::Opened(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
-            };
-        }
+        Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),
         Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     }
     let [a, b, c, d, ..] = opened.pixels;
@@ -287,14 +309,51 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
     if !making.on_load {
         return made(ctx, &making, head);
     }
-    let (walk, ask) = Walk::new(opened.base, opened.size);
-    making.walking = Some(Walking { walk, head });
+    let color = opened.chunks.iter().find(|chunk| chunk.header.ends_with(b"iCCP"));
+    let (walk, ask) = Walk::new(opened.base, opened.size, color);
+    making.walking = Some(Walking { walk, head, reading: None });
     asked(ctx, ticket, making, ask)
 }
 
-/// 読み終えた見出しのデコーダーを出力先に書く。
+/// BMP の見出しを読み終えた後。読めるファイルならデコーダーを書き、読めなければ流れを返して断る。
 ///
-/// ここまで来る OnLoad のファイルはメタデータの塊を持たず、次の名乗りの大きさを変えない (実機で測った)。
+/// WICDecodeMetadataCacheOnLoad でも呼び順と次の名乗りの大きさは変わらない (実機で測った)。
+///
+/// # 契約
+/// - 拒む: 読み方を測っていない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreambmp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
+fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, found: Bitmap) -> Result<Reply, Halt> {
+    let file = match File::head_of_bmp(&found.bytes, found.size) {
+        Ok(file) => file,
+        Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),
+        Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    };
+    decoder::searched(ctx)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (found.base, None), Rc::from(found.bytes), file)?;
+    hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// 流れを返してから `result` で断る。
+///
+/// # 契約
+/// - 後: 始まりへ戻す呼び出し @test(sake::guests wiconload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置き場を取った後で断る
+///
+/// 篩型で絞らない: HRESULT はどの値でも
+fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
+    match making.opening.give_up(result) {
+        Next::Ask(ask) => asked(ctx, ticket, making, ask),
+        Next::Opened(_) | Next::Bitmap(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+    }
+}
+
+/// 読み終えた見出しのデコーダーを出力先に書く。
 ///
 /// # 契約
 /// - 拒む: 出力先に書けなければ [`hand_out`] と同じ
@@ -307,7 +366,7 @@ fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Re
     let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
     decoder::searched(ctx)?;
     let idat = copy::Idat::new(head.at, head.len, head.size);
-    let decoding = decoder::of_stream(ctx, making.stream, (head.base, idat), Rc::from(head.data), file)?;
+    let decoding = decoder::of_stream(ctx, making.stream, (head.base, Some(idat)), Rc::from(head.data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }

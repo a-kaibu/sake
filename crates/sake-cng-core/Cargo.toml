@@ -10,10 +10,14 @@ description = "CNG の公開鍵の並びと署名の確かめ。ゲストにも�
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
 flux-rs.workspace = true
+num-bigint-dig.workspace = true
+num-integer.workspace = true
+num-traits.workspace = true
 p256.workspace = true
 p384.workspace = true
 p521.workspace = true
 rsa.workspace = true
+sake-num.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
 sha1.workspace = true

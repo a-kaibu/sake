@@ -2,7 +2,7 @@
 //!
 //! ここはゲストのメモリに触れない。規則は Windows 実機の出力 (guest/ddraw.golden・guest/ddformat.golden) で確かめる。
 
-use crate::geom::{Point, Size};
+use crate::geom::{Point, Size, Span};
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -376,7 +376,7 @@ impl Plane {
     #[must_use]
     pub fn get(self, bytes: &[u8], at: Point<u32>) -> Option<u32> {
         let at = usize::try_from(self.offset(at)?).ok()?;
-        pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)
+        pixels::read_le(bytes, Span { start: at, len: usize::try_from(self.format.bytes()).ok()? })
     }
 
     /// 画素の生の値を書く。
@@ -386,7 +386,7 @@ impl Plane {
     /// - 後: その画素のバイトだけに、値の形式のビットを書く @test(planes_address_each_pixel_once)
     pub fn put(self, bytes: &mut [u8], at: Point<u32>, raw: u32) -> Option<()> {
         let at = usize::try_from(self.offset(at)?).ok()?;
-        pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)
+        pixels::write_le(bytes, Span { start: at, len: usize::try_from(self.format.bytes()).ok()? }, raw)
     }
 
     /// 行 `y` の始まりから `x` 画素だけ進んだ番地。行の右の端を越えると、余白と次の行へ続く。
@@ -402,7 +402,7 @@ impl Plane {
     /// - 後: 行の右の端を越えた分は、余白と次の行の始めの画素 @test(pixels_beyond_the_right_edge_are_the_next_row)
     #[must_use]
     pub fn beyond_right(self, bytes: &[u8], at: [u32; 2]) -> Option<u32> {
-        pixels::read_le(bytes, self.run_on(at)?, usize::try_from(self.format.bytes()).ok()?)
+        pixels::read_le(bytes, Span { start: self.run_on(at)?, len: usize::try_from(self.format.bytes()).ok()? })
     }
 
     /// 行の右の端を越えて続く番地へ画素を書く。
@@ -411,6 +411,6 @@ impl Plane {
     /// - 拒む: バイト列の外なら `None` (何も書かない) @test(pixels_beyond_the_right_edge_are_the_next_row)
     /// - 後: [`Plane::beyond_right`] が読む所へ書く @test(pixels_beyond_the_right_edge_are_the_next_row)
     pub fn put_beyond_right(self, bytes: &mut [u8], at: [u32; 2], raw: u32) -> Option<()> {
-        pixels::write_le(bytes, self.run_on(at)?, usize::try_from(self.format.bytes()).ok()?, raw)
+        pixels::write_le(bytes, Span { start: self.run_on(at)?, len: usize::try_from(self.format.bytes()).ok()? }, raw)
     }
 }

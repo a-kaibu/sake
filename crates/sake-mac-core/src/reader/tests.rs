@@ -1,0 +1,79 @@
+use proptest::prelude::*;
+
+use super::{Plan, Reader};
+use crate::stdio::BLOCK;
+
+/// 記述子の代わり: ファイルの中身と位置。
+struct File {
+    bytes: Vec<u8>,
+    offset: usize,
+}
+
+impl File {
+    fn block(&mut self) -> Vec<u8> {
+        let rest = self.bytes.get(self.offset..).unwrap_or_default();
+        let block = rest.get(..BLOCK).unwrap_or(rest).to_vec();
+        self.offset = self.offset.saturating_add(block.len());
+        block
+    }
+
+    fn read(&mut self, reader: &mut Reader, wanted: usize) -> Vec<u8> {
+        let mut out = Vec::new();
+        while out.len() < wanted {
+            if reader.ahead().is_empty() {
+                let block = self.block();
+                if block.is_empty() {
+                    break;
+                }
+                reader.filled(block);
+            }
+            out.extend_from_slice(reader.take(wanted.saturating_sub(out.len())));
+        }
+        out
+    }
+
+    fn seek(&mut self, reader: &mut Reader, target: usize) {
+        match reader.seek(u64::try_from(target).unwrap(), u64::try_from(self.offset).unwrap()) {
+            Plan::Within => {}
+            Plan::Move(at) => self.offset = usize::try_from(at).unwrap(),
+            Plan::Refill { at, skip } => {
+                self.offset = usize::try_from(at).unwrap();
+                let block = self.block();
+                if !reader.realigned(block, skip) {
+                    self.offset = target;
+                }
+            }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 読みと `fseek` のどんな並びでも、位置からのファイルの中身が順に返る。
+    #[test]
+    fn a_reader_returns_the_file_in_order(
+        length in 0..3 * BLOCK,
+        steps in proptest::collection::vec(prop_oneof![(0..2 * BLOCK).prop_map(Ok), (0..4 * BLOCK).prop_map(Err)], 0..12),
+    ) {
+        let bytes: Vec<u8> = (0..length).map(|at| at.to_le_bytes()[0]).collect();
+        let mut file = File { bytes: bytes.clone(), offset: 0 };
+        let mut reader = Reader::default();
+        let mut position = 0_usize;
+        for step in steps {
+            match step {
+                Ok(wanted) => {
+                    let got = file.read(&mut reader, wanted);
+                    let rest = bytes.get(position..).unwrap_or_default();
+                    prop_assert_eq!(&got[..], rest.get(..wanted).unwrap_or(rest));
+                    position = position.saturating_add(got.len());
+                }
+                Err(target) => {
+                    file.seek(&mut reader, target);
+                    position = target;
+                }
+            }
+            prop_assert_eq!(file.offset.saturating_sub(reader.ahead().len()), position);
+        }
+    }
+}

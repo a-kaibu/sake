@@ -233,6 +233,7 @@ impl Windows {
                 | GateTarget::NestedException
                 | GateTarget::NestedUnwind
                 | GateTarget::BottomHandler
+                | GateTarget::GuardHandler
                 | GateTarget::Segmented
                 | GateTarget::Procedure(_)
                 | GateTarget::WideReturn,

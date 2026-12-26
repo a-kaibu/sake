@@ -3,6 +3,7 @@
 use proptest::prelude::{any, prop_assert_eq, proptest};
 
 use super::{Order, Shaded, Shown};
+use crate::geom::Size;
 use crate::shading::contents::Contents;
 
 proptest! {
@@ -11,7 +12,7 @@ proptest! {
         let pixel = |x: u32, y: u32| fill.wrapping_add(y.saturating_mul(6).saturating_add(x).to_le_bytes()[0]) | 1;
         let old: Vec<u8> = (0..before.1).flat_map(|y| (0..before.0).flat_map(move |x| [pixel(x, y); 4])).collect();
         let mut canvas = Shown::Pixels(old.clone());
-        canvas.reflow(before, after);
+        canvas.reflow(Size { width: before.0, height: before.1 }, Size { width: after.0, height: after.1 });
         let new = canvas.lend(std::mem::take);
         if old.is_empty() {
             prop_assert_eq!(new.len(), 0);

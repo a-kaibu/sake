@@ -1,6 +1,10 @@
 //! gdiplus が他の DLL とプロセス全体に頼むこと。gdiplus の処理の関数が自分の状態 ([`super::Gdiplus`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::geom::Point;
+use sake_gdi32::surface::Depth;
+use crate::image::sheet::Plane;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
@@ -41,6 +45,28 @@ pub(super) fn threads_are_watched(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<bool
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
     ctx.under().gdi.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
+}
+
+/// DC `dc` の描く画素。画素は DC の選んでいる 32 ビットの DIB のもので、GDI+ はそれを 32bppRGB の絵と同じに塗る (guest/gdipdc.golden)。
+///
+/// # 契約
+/// - 拒む: 32 ビットの DIB を選んだメモリ DC でないか、写像・切り抜き・左右の反転が作ったときと違えば `None` (測っていない)
+/// - 後: DIB の画素の並び @test(sake::guests gdipdc::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
+pub(super) fn dc_plane(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<Plane> {
+    let gdi = &ctx.under().gdi;
+    let state = gdi.dc_ref(Hgdi(dc))?;
+    let plain = state.clip.is_none() && state.system.is_none() && state.attributes.layout == 0 && state.place().map().shift() == Some(Point { x: 0, y: 0 });
+    let dib = gdi.dib_of(state).filter(|dib| plain && dib.layout.depth() == Depth::Rgb32)?;
+    let (width, height, stride) = (dib.layout.width(), dib.layout.height(), dib.layout.stride());
+    let (scan0, stride) = if dib.layout.top_down() {
+        (dib.bits.get(), stride)
+    } else {
+        (dib.bits.get().wrapping_add(height.wrapping_sub(1).wrapping_mul(stride)), stride.wrapping_neg())
+    };
+    Some(Plane { format: PixelFormat::Rgb32, width, height, stride, scan0 })
 }
 
 /// ウィンドウ `window` があるか。

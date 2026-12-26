@@ -7,6 +7,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake_d3d9_core::common::shader::input::Format;
 use sake_d3d9_core::common::shader::vs::Program;
 use sake_d3d9_core::common::shader;
+use sake_d3d9_core::common::shader::ps;
 use sake_ordered::BTreeMap;
 
 /// 宣言の終わり (D3DVSD_END)。
@@ -181,6 +182,12 @@ pub(super) fn parse_vertex_code(words: &[u32], inputs: u32) -> Result<Program, F
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub(super) fn check_pixel_code(words: &[u32]) -> Result<(), Fault> {
+    match ps::parse(words) {
+        Ok(_program) => return Ok(()),
+        Err(shader::Fault::Invalid) => return Err(Fault::Invalid),
+        // 実行しない命令は、版と引数の数を確かめて持つ。描画はその命令で止まる。
+        Err(shader::Fault::Unmeasured) => {}
+    }
     let (version @ 0xFFFF_0100..=0xFFFF_0104, body) = words.split_first().ok_or(Fault::Invalid)? else {
         return Err(Fault::Invalid);
     };
