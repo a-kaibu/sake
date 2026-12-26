@@ -10,53 +10,35 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: winwait
+      - name: wincap
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > winwait.exe
-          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
+          base64 -d <<'B64' | gunzip > wincap.exe
+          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
+          7ZAOSr9JJ6Qz0gXp7pe/Vf4BCTNJtQAQAAA=
           B64
           set +e
-          timeout 60 ./winwait.exe < /dev/null > winwait.txt
+          timeout 60 ./wincap.exe < /dev/null > wincap.txt
           echo "exit=$?"
-          sha256sum winwait.txt
-          echo BEGIN-winwait
-          gzip -9c winwait.txt | base64 -w 4000
-          echo END-winwait
+          sha256sum wincap.txt
+          echo BEGIN-wincap
+          gzip -9c wincap.txt | base64 -w 4000
+          echo END-wincap
