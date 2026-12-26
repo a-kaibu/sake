@@ -752,6 +752,11 @@ about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "halfposition"
+about = "HALFTONE で追加の一色を置く行と色の値による拡大の切り替えを測る (`guest/halfposition.c`)。"
+golden = true
+
+[[guest]]
 name = "imageicon"
 about = "同じ大きさ・倍の大きさ・半分の幅のアイコンを ImageList_ReplaceIcon で足し、帯と最後のエラーを問うゲスト (`guest/imageicon.c`)。"
 golden = true
