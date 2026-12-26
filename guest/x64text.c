@@ -28,6 +28,10 @@ IMPORT void WINAPI OutputDebugStringA(const char *text);
 IMPORT void WINAPI OutputDebugStringW(const WCHAR *text);
 IMPORT int WINAPI LCMapStringW(DWORD locale, DWORD flags, const WCHAR *from, int count, WCHAR *to, int size);
 IMPORT BOOL WINAPI GetStringTypeW(DWORD type, const WCHAR *text, int count, unsigned short *types);
+IMPORT BOOL WINAPI GetStringTypeExW(DWORD locale, DWORD type, const WCHAR *text, int count, unsigned short *types);
+IMPORT BOOL WINAPI GetStringTypeExA(DWORD locale, DWORD type, const char *text, int count, unsigned short *types);
+IMPORT int WINAPI CompareStringW(DWORD locale, DWORD flags, const WCHAR *first, int first_count, const WCHAR *second, int second_count);
+IMPORT WCHAR *WINAPI lstrcpynW(WCHAR *to, const WCHAR *from, int count);
 IMPORT BOOL WINAPI GetCPInfo(DWORD page, CPINFO *info);
 IMPORT BOOL WINAPI IsValidCodePage(DWORD page);
 IMPORT BOOL WINAPI IsValidLocale(DWORD locale, DWORD flags);
@@ -138,6 +142,54 @@ static void strings(void) {
     text_answer("message", count, text);
 }
 
+/* 語の比べ方・長さを限った写し・地域を取る文字の種類。 */
+static void words(void) {
+    static const DWORD locales[] = {0x400, 0x800, 0x409, 0x411, 0x7f};
+    static unsigned short types[8];
+    static WCHAR room[8];
+    DWORD i;
+    SetLastError(MARK);
+    for (i = 0; i < sizeof(locales) / sizeof(locales[0]); i++) {
+        answer("compare.less", (DWORD)CompareStringW(locales[i], 0, L"apple", -1, L"Banana", -1));
+        answer("compare.case", (DWORD)CompareStringW(locales[i], 0, L"abc", -1, L"ABC", -1));
+        answer("compare.ignore", (DWORD)CompareStringW(locales[i], 1, L"abc", -1, L"ABC", -1));
+        answer("compare.hyphen", (DWORD)CompareStringW(locales[i], 0, L"co-op", -1, L"coop", -1));
+        answer("compare.string", (DWORD)CompareStringW(locales[i], 0x1000, L"co-op", -1, L"coop", -1));
+    }
+    answer("compare.counted", (DWORD)CompareStringW(0x400, 0, L"abcX", 3, L"abcY", 3));
+    answer("compare.empty", (DWORD)CompareStringW(0x400, 0, L"a", 0, L"", -1));
+    answer("compare.null", (DWORD)CompareStringW(0x400, 0, NULL, -1, L"a", -1));
+    answer("compare.flags", (DWORD)CompareStringW(0x400, 0x80000000u, L"a", -1, L"a", -1));
+    for (i = 0; i < 8; i++) {
+        room[i] = L'.';
+    }
+    room[7] = 0;
+    line("copy.zero", lstrcpynW(room, L"abcdef", 0) == room);
+    text_answer("copy.zero", 7, room);
+    line("copy.one", lstrcpynW(room, L"abcdef", 1) == room);
+    put_wide(room);
+    put("\r\n");
+    line("copy.cut", lstrcpynW(room, L"abcdef", 4) == room);
+    put_wide(room);
+    put("\r\n");
+    line("copy.fit", lstrcpynW(room, L"ab", 7) == room);
+    put_wide(room);
+    put("\r\n");
+    line("copy.null", lstrcpynW(room, NULL, 4) == NULL);
+    answer("types.ex", (DWORD)GetStringTypeExW(0x400, 1, L"aZ1 ", 4, types));
+    for (i = 0; i < 4; i++) {
+        line("type", types[i]);
+    }
+    answer("types.ex.ja", (DWORD)GetStringTypeExW(0x411, 4, L"a\x3042\x30a2 ", 4, types));
+    for (i = 0; i < 4; i++) {
+        line("type", types[i]);
+    }
+    answer("types.exa", (DWORD)GetStringTypeExA(0x409, 1, "aZ1 ", 4, types));
+    for (i = 0; i < 4; i++) {
+        line("type", types[i]);
+    }
+}
+
 static void environment(void) {
     WCHAR *block, *allocated = NULL;
     DWORD count;
@@ -206,6 +258,7 @@ void entry(void) {
     console();
     strings();
     environment();
+    words();
     startup();
     put("x64text: end\r\n");
     ExitProcess(42);
