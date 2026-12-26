@@ -7,6 +7,7 @@
 
 IMPORT BOOL WINAPI CopyFileA(LPCSTR from, LPCSTR to, BOOL fail);
 IMPORT DWORD WINAPI GetFileSize(HANDLE file, DWORD *high);
+IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT HANDLE WINAPI BeginUpdateResourceA(LPCSTR name, BOOL delete_existing);
 IMPORT HANDLE WINAPI BeginUpdateResourceW(const unsigned short *name, BOOL delete_existing);
 IMPORT BOOL WINAPI UpdateResourceA(HANDLE update, const void *type, const void *name, DWORD language, const void *data, DWORD size);
@@ -276,6 +277,43 @@ static void one_delete(const char *title, const void *type, const void *name, DW
     shown("end", EndUpdateResourceA(update, 0));
 }
 
+static void ended(const char *title, HANDLE update, BOOL discard) {
+    SetLastError(MARK);
+    shown(title, EndUpdateResourceA(update, discard));
+}
+
+/* `before` の節の見出しのうち名前が `name` のもの。無ければ 0。 */
+static DWORD section_named(const char *name) {
+    DWORD nt = dword(before, 0x3c), table = nt + 24 + (dword(before, nt + 20) & 0xFFFFu), i, k;
+    for (i = 0; i < (dword(before, nt + 6) & 0xFFFFu); i++) {
+        for (k = 0; name[k] != 0 && before[table + 40 * i + k] == (unsigned char)name[k]; k++) {
+        }
+        if (name[k] == 0) {
+            return table + 40 * i;
+        }
+    }
+    return 0;
+}
+
+/* 資源のディレクトリを消し、資源の節の名前を .zzz にする。 */
+static void drop_resources(void) {
+    DWORD nt = dword(before, 0x3c), header = section_of_resources();
+    poke(nt + 24 + 96 + 16, 0);
+    poke(nt + 24 + 96 + 20, 0);
+    poke(header, 0x7a7a7a2eu);
+    poke(header + 4, 0);
+}
+
+static void added_to(const char *title, const char *file) {
+    HANDLE update;
+    rewrite(file, before_size);
+    put(title);
+    put("\r\n");
+    update = begin(file, 0);
+    set(update, ID(10), ID(1), 0x409, "added", 5);
+    finish(file, update, 0);
+}
+
 static const char LONG_DATA[] = "0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz";
 
 void entry(void) {
@@ -458,6 +496,96 @@ void entry(void) {
     update = begin("o.exe", 0);
     set(update, ID(10), ID(1), 0x409, "added", 5);
     finish("o.exe", update, 0);
+
+    put("== poisoned\r\n");
+    fresh("p.exe");
+    update = begin("p.exe", 0);
+    set(update, ID(10), "never", 0x409, NULL, 0);
+    set(update, ID(10), ID(1), 0x409, NULL, 5);
+    set(update, ID(10), NULL, 0x409, "x", 1);
+    set((HANDLE)0x1234, ID(10), ID(1), 0x409, "x", 1);
+    ended("end.discard", update, 1);
+    ended("end.again", update, 0);
+    fresh("p.exe");
+    update = begin("p.exe", 0);
+    set(update, ID(10), "never", 0x409, NULL, 0);
+    ended("end", update, 0);
+    ended("end.again", update, 0);
+    put("== null arguments\r\n");
+    fresh("q.exe");
+    update = begin("q.exe", 0);
+    set(update, NULL, ID(1), 0x409, "x", 1);
+    set(update, ID(10), NULL, 0x409, "x", 1);
+    set(update, ID(10), ID(0x10000), 0x409, "x", 1);
+    finish("q.exe", update, 0);
+
+    put("== two updates\r\n");
+    fresh("r.exe");
+    {
+        HANDLE other;
+        update = begin("r.exe", 0);
+        other = begin("r.exe", 0);
+        set(update, ID(10), ID(1), 0x409, "first", 5);
+        set(other, ID(10), ID(2), 0x409, "second", 6);
+        ended("end.first", update, 0);
+        ended("end.second", other, 0);
+        after_size = read_all("r.exe", after);
+        report();
+    }
+
+    put("== removed file\r\n");
+    fresh("s.exe");
+    update = begin("s.exe", 0);
+    set(update, ID(10), ID(1), 0x409, "x", 1);
+    SetLastError(MARK);
+    shown("delete", DeleteFileA("s.exe"));
+    ended("end", update, 0);
+
+    put("== read only\r\n");
+    fresh("u.exe");
+    SetLastError(MARK);
+    shown("attributes", SetFileAttributesA("u.exe", 1));
+    update = begin("u.exe", 0);
+    set(update, ID(10), ID(1), 0x409, "x", 1);
+    ended("end", update, 0);
+
+    put("== overlay kept size\r\n");
+    fresh("v.exe");
+    {
+        DWORD i;
+        for (i = 0; i < 0x40; i++) {
+            before[before_size + i] = (unsigned char)(i + 1);
+        }
+        rewrite("v.exe", before_size + 0x40);
+    }
+    update = begin("v.exe", 0);
+    finish("v.exe", update, 0);
+
+    fresh("x.exe");
+    drop_resources();
+    {
+        DWORD header = section_named(".reloc");
+        poke(header, 0x6c65722eu);
+        poke(header + 4, 0x32636fu);
+    }
+    added_to("== no resources, renamed reloc", "x.exe");
+
+    fresh("y.exe");
+    drop_resources();
+    {
+        DWORD nt = dword(before, 0x3c);
+        poke(nt + 24 + 96 + 40, 0);
+        poke(nt + 24 + 96 + 44, 0);
+    }
+    added_to("== no resources, no relocation directory", "y.exe");
+
+    fresh("z.exe");
+    {
+        DWORD nt = dword(before, 0x3c);
+        poke(nt + 24 + 96 + 16, 0);
+        poke(nt + 24 + 96 + 20, 0);
+    }
+    added_to("== resources section without a directory", "z.exe");
     put("upres: end\r\n");
     ExitProcess(0);
 }
