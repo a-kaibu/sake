@@ -120,13 +120,13 @@ macro_rules! leaves {
                 one.zip(two)
             }
 
-            fn forget(&mut self, process: ProcessId) {
+            fn forget(&mut self, process: ProcessId) -> Vec<sake::win::leaf::Bell> {
                 self.own.remove(&process);
-                self.shared.sakenet.ended(process);
+                self.shared.sakenet.ended(process)
             }
 
-            fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) {
-                self.shared.sakenet.closed((process, socket));
+            fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<sake::win::leaf::Bell> {
+                self.shared.sakenet.closed((process, socket))
             }
         }
     };
@@ -203,6 +203,7 @@ leaves! {
         D3d101 = sake_dxgi::d3d10_1;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
+        Xaudio2_7 = sake_media::xaudio2_7;
         Xaudio2_8 = sake_media::xaudio2_8;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;

@@ -1,7 +1,8 @@
 use proptest::prelude::*;
+use crate::insets::placed;
 use sake_geom::{Point, Rect, Size};
 
-use super::{mnemonic, on_screen, press_point, request, select_state, window};
+use super::{mnemonic, on_screen, press_point, request, select_state};
 use crate::popup::{Across, Down, Layout};
 
 fn any_point() -> impl Strategy<Value = Point<i32>> {
@@ -45,7 +46,7 @@ proptest! {
         prop_assert!(item.contains(press_point(origin, row)));
         prop_assert_eq!(Point { x: item.left.saturating_sub(origin.x), y: item.top.saturating_sub(origin.y) }, Point { x: row.left, y: row.top });
         let size = Size { width, height };
-        let layout = Layout::of(window(origin, size), vec![row]);
+        let layout = Layout::of(placed(origin, size), vec![row]);
         prop_assert_eq!(layout.size, size);
         prop_assert_eq!(layout.rows, vec![row]);
     }

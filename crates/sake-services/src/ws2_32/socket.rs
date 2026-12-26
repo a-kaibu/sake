@@ -49,7 +49,7 @@ pub(super) const fn error_of(refusal: Refusal) -> WinError {
 }
 
 /// ハンドルの表で番号 `handle` が指す物。
-fn held(ctx: &Ctx<'_, '_, Ws2_32>, handle: Handle) -> Held<SocketKey> {
+pub(super) fn held(ctx: &Ctx<'_, '_, Ws2_32>, handle: Handle) -> Held<SocketKey> {
     match ctx.core().handles.get(handle) {
         None => Held::Nothing,
         Some(Object::Socket(key)) => Held::Socket(key),

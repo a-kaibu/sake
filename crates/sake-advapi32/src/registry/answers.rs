@@ -16,10 +16,12 @@ pub(super) const KEY_WOW64_32KEY: u32 = 0x200;
 /// 開くキーの見え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum View {
-    /// 渡したキーのまま (32 ビットのプロセスの既定の見え方)。
+    /// 渡したキーのまま (プロセスの既定の見え方)。
     Own,
     /// 64 ビットの見え方の HKEY_LOCAL_MACHINE。
     Machine64,
+    /// 32 ビットの見え方の HKEY_LOCAL_MACHINE。
+    Machine32,
     /// 両方の印は選べない (ERROR_INVALID_PARAMETER)。
     Both,
 }
@@ -28,7 +30,7 @@ pub(super) enum View {
 ///
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE の他のキーへの印なら `None` (Windows で測っていない)
-/// - 後: 印が無いか KEY_WOW64_32KEY なら渡したキーのまま、KEY_WOW64_64KEY なら HKEY_LOCAL_MACHINE だけが 64 ビットの見え方、両方なら選べない @test(sake::guests cpukey::the_default_host_matches_windows) @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 後: 印が無ければ渡したキーのまま、KEY_WOW64_32KEY と KEY_WOW64_64KEY は HKEY_LOCAL_MACHINE だけがその幅の見え方 (HKEY_CURRENT_USER はそのまま)、両方なら選べない @test(sake::guests cpukey::the_default_host_matches_windows) @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
 pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
@@ -38,9 +40,9 @@ pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
         (false, false) => Some(View::Own),
         _ if !matches!(key, HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE) => None,
         (true, true) => Some(View::Both),
-        (true, false) if key == HKEY_CURRENT_USER => Some(View::Own),
+        (true, false) | (false, true) if key == HKEY_CURRENT_USER => Some(View::Own),
         (true, false) => Some(View::Machine64),
-        (false, true) => Some(View::Own),
+        (false, true) => Some(View::Machine32),
     }
 }
 

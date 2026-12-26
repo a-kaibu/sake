@@ -6,16 +6,20 @@ mod listeners;
 mod mail;
 mod pair;
 
+use sake_save::Save;
+
 pub use listeners::{Arrival, Listeners};
 pub use mail::{LARGEST, Mail, Peering, Received, Route, Taking};
 pub use pair::{CHUNK, Ends, Pairs};
 
 /// 閉じる向き。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Shut {
     /// 受ける向き。
+    #[save(1)]
     pub read: bool,
     /// 送る向き。
+    #[save(2)]
     pub write: bool,
 }
 

@@ -15,13 +15,23 @@ use sake_xaudio2_core::engine::{Caller, Idling, OperationSet};
 use sake_xaudio2_core::voice::{Listener, VoiceId};
 
 use super::cases::Xaudio2Case;
-use super::state::{Resting, Xaudio2, caller, owner, time, relax_clock};
+use super::state::{Generation, Resting, Xaudio2, any_owner, caller, owner, time, relax_clock};
 use super::{REFUSED, S_OK, output, service, vtables};
 
 /// IID_IXAudio2 (2.9)。
 const IID_IXAUDIO2: [u8; 16] = guid(0x2B02_E3CF, 0x2E0B, 0x4EC3, [0xBE, 0x45, 0x1B, 0x2A, 0x3F, 0xE7, 0x21, 0x0D]);
+/// IID_IXAudio2 (2.7)。
+pub(super) const IID_IXAUDIO27: [u8; 16] = guid(0x8BCF_1F58, 0x9FE7, 0x4583, [0x8A, 0xC6, 0xE2, 0xAD, 0xC4, 0x65, 0xC8, 0xBB]);
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
+/// 版ごとの IXAudio2 の IID。
+pub(super) const fn iid_of(generation: Generation) -> [u8; 16] {
+    match generation {
+        Generation::Current => IID_IXAUDIO2,
+        Generation::Legacy { .. } => IID_IXAUDIO27,
+    }
+}
+
 /// どの方法も断る操作の組 (XAUDIO2_INVALID_OPSET)。
 pub(super) const NO_SET: u32 = 0xFFFF_FFFF;
 
@@ -33,14 +43,15 @@ pub(super) fn operation_set(set: u32) -> Option<OperationSet> {
 /// IXAudio2::QueryInterface — IXAudio2 は同じエンジン、IUnknown はエンジンに一つの別のポインタ。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Xaudio2>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    let engine = owner(ctx, "IXAudio2::QueryInterface", this.0)?;
+    let engine = any_owner(ctx, "IXAudio2::QueryInterface", this.0)?;
     let wanted = match wanted_iid(ctx, iid, out)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
+    let generation = ctx.dll().instance(engine)?.generation;
     let found = match wanted {
-        IID_IXAUDIO2 => engine,
         IID_IUNKNOWN => unknown_of(ctx, engine)?,
+        wanted if wanted == iid_of(generation) => engine,
         _ => return Ok(Reply::Return(E_NOINTERFACE)),
     };
     let held = ctx.dll_mut().instance_mut(engine)?;
@@ -50,11 +61,15 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Xaudio2>, (this, iid, out): 
 
 /// エンジンの IUnknown。初めて求められた時に作る。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<u32, End>)]
-fn unknown_of(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<u32, End> {
+pub(super) fn unknown_of(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<u32, End> {
     if let Some(known) = ctx.dll().instance(engine)?.unknown {
         return Ok(known);
     }
-    let made = ctx.com_object(&vtables::IXAUDIO2_UNKNOWN)?;
+    let interface = match ctx.dll().instance(engine)?.generation {
+        Generation::Current => &vtables::IXAUDIO2_UNKNOWN,
+        Generation::Legacy { .. } => &super::legacy_vtables::IXAUDIO2_UNKNOWN,
+    };
+    let made = ctx.com_object(interface)?;
     ctx.dll_mut().unknowns.insert(made, engine);
     ctx.dll_mut().instance_mut(engine)?.unknown = Some(made);
     Ok(made)
@@ -63,7 +78,7 @@ fn unknown_of(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<u32, End> {
 /// IXAudio2::AddRef。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Xaudio2>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let engine = owner(ctx, "IXAudio2::AddRef", this.0)?;
+    let engine = any_owner(ctx, "IXAudio2::AddRef", this.0)?;
     let held = ctx.dll_mut().instance_mut(engine)?;
     held.refs = held.refs.saturating_add(1);
     Ok(Reply::Return(held.refs))
@@ -73,7 +88,7 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Xaudio2>, (this,): (ComObject,)) -> 
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Xaudio2>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IXAudio2::Release";
-    let engine = owner(ctx, API, this.0)?;
+    let engine = any_owner(ctx, API, this.0)?;
     let held = ctx.dll_mut().instance_mut(engine)?;
     if held.refs > 1 {
         held.refs = held.refs.saturating_sub(1);

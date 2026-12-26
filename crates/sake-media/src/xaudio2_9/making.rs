@@ -1,6 +1,6 @@
 //! 声を作る IXAudio2 の方法と、送り先の列の読み込み。
 
-use super::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, StreamCategory, VoiceCallbackRef, VoiceFlags};
+use super::args::{ChannelCount, DeviceIndex, EngineRef, ProcessingStage, SampleRate, StreamCategory, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -15,7 +15,7 @@ use sake_xaudio2_core::units::{Channels, Rate, Ratio};
 use sake_xaudio2_core::voice::{Kind, Listener, Send, SendFiltering, Source, Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
-use super::state::{Xaudio2, caller, owner, time, sharpen_clock};
+use super::state::{Generation, Xaudio2, caller, owner, time, sharpen_clock};
 use super::{REFUSED, S_OK, service, vtables};
 use sake_xaudio2_core::engine::Caller;
 
@@ -157,12 +157,17 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     let Some(most) = most.filter(|_| caller(ctx, engine) == Ok(Caller::Other) && out.get() != 0 && wave.get() != 0 && flags & !(NO_PITCH | NO_SRC | USE_FILTER) == 0) else {
         return Ok(Reply::Return(REFUSED));
     };
+    let legacy = ctx.dll().instance(engine)?.generation != Generation::Current;
+    if legacy && ctx.dll().instance(engine)?.engine.master().is_none() {
+        return Err(unsupported(API, Xaudio2Case::SourceWithoutMaster));
+    }
     let wave = match wave_at(ctx, wave)? {
         Ok(wave) => wave,
         Err(reply) => return Ok(reply),
     };
     let format: Format = match wave.verdict() {
         Verdict::Accepted(format) => format,
+        Verdict::Refused if legacy => return Err(unsupported(API, Xaudio2Case::LegacyFormat)),
         Verdict::Refused => return Ok(Reply::Return(REFUSED)),
         Verdict::Compressed(Compression::Wma) => return Err(unsupported(API, Xaudio2Case::WmaSource)),
     };
@@ -177,7 +182,8 @@ pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     let listener = (callback != 0).then_some(Listener(callback));
     let kind = Kind::Source(Box::new(Source::new(format, most, listener)));
     let voice = Voice::new(flags, format.channels(), format.rate(), sends, kind);
-    Ok(Reply::after(keep(ctx, engine, out, &vtables::IXAUDIO2SOURCEVOICE, voice)?, Reply::Return(S_OK)))
+    let interface = if legacy { &super::legacy_vtables::IXAUDIO2SOURCEVOICE } else { &vtables::IXAUDIO2SOURCEVOICE };
+    Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)))
 }
 
 /// IXAudio2::CreateSubmixVoice。
@@ -201,7 +207,11 @@ pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(thi
     }
     let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);
     let voice = Voice::new(flags, channels, rate, sends, Kind::Submix { stage });
-    Ok(Reply::after(keep(ctx, engine, out, &vtables::IXAUDIO2SUBMIXVOICE, voice)?, Reply::Return(S_OK)))
+    let interface = match ctx.dll().instance(engine)?.generation {
+        Generation::Current => &vtables::IXAUDIO2SUBMIXVOICE,
+        Generation::Legacy { .. } => &super::legacy_vtables::IXAUDIO2SUBMIXVOICE,
+    };
+    Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)))
 }
 
 /// IXAudio2::CreateMasteringVoice。
@@ -210,10 +220,7 @@ pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(
     const API: &str = "IXAudio2::CreateMasteringVoice";
     let engine = owner(ctx, API, this)?;
     let taken = ctx.dll().instance(engine)?.engine.master().is_some();
-    let channels = Channels::new(if channels == 0 { DEFAULT_OUT.0 } else { channels });
-    let rate = Rate::new(if rate == 0 { DEFAULT_OUT.1 } else { rate });
-    let asked = channels.zip(rate);
-    let Some((channels, rate)) = asked.filter(|_| caller(ctx, engine) == Ok(Caller::Other) && !taken && out.get() != 0 && flags == 0) else {
+    let Some(wanted) = asked(channels, rate).filter(|_| caller(ctx, engine) == Ok(Caller::Other) && !taken && out.get() != 0 && flags == 0) else {
         return Ok(Reply::Return(REFUSED));
     };
     if category >= CATEGORIES {
@@ -230,9 +237,47 @@ pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(
     if chain.get() != 0 {
         return Err(unsupported(API, Xaudio2Case::EffectChain));
     }
-    let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);
-    let voice = Voice::new(MASTER_FLAGS, channels, rate, Vec::new(), Kind::Master);
-    if let Err(reply) = keep(ctx, engine, out, &vtables::IXAUDIO2MASTERINGVOICE, voice)? {
+    master(ctx, engine, out, wanted)
+}
+
+/// IXAudio2::CreateMasteringVoice (2.7) — 出力先は文字列でなく装置の番号で、装置は一つ。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (EngineRef, Va, ChannelCount, SampleRate, VoiceFlags, DeviceIndex, Va)) -> Result<Reply, End>)]
+pub(super) fn create_mastering_voice_legacy(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(this), out, ChannelCount(channels), SampleRate(rate), VoiceFlags(flags), DeviceIndex(index), chain): (EngineRef, Va, ChannelCount, SampleRate, VoiceFlags, DeviceIndex, Va)) -> Result<Reply, End> {
+    const API: &str = "IXAudio2::CreateMasteringVoice";
+    let engine = owner(ctx, API, this)?;
+    if flags != 0 {
+        return Err(unsupported(API, Xaudio2Case::LegacyMasterFlags));
+    }
+    if ctx.dll().instance(engine)?.engine.master().is_some() {
+        return Err(unsupported(API, Xaudio2Case::SecondMaster));
+    }
+    let Some(wanted) = asked(channels, rate).filter(|_| caller(ctx, engine) == Ok(Caller::Other) && out.get() != 0 && index == 0) else {
+        return Ok(Reply::Return(REFUSED));
+    };
+    if chain.get() != 0 {
+        return Err(unsupported(API, Xaudio2Case::EffectChain));
+    }
+    master(ctx, engine, out, wanted)
+}
+
+/// 頼まれたチャンネルの数と周波数 (0 は仮想の終端の形式)。受けなければ `None`。
+fn asked(channels: u32, rate: u32) -> Option<(Channels, Rate)> {
+    let channels = Channels::new(if channels == 0 { DEFAULT_OUT.0 } else { channels });
+    let rate = Rate::new(if rate == 0 { DEFAULT_OUT.1 } else { rate });
+    channels.zip(rate)
+}
+
+/// 受けた主の声を作り、鳴らすスレッドを用意する。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Va, (Channels, Rate)) -> Result<Reply, End>)]
+fn master(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, out: Va, (channels, rate): (Channels, Rate)) -> Result<Reply, End> {
+    let instance = ctx.dll().instance(engine)?;
+    let rate = instance.engine.quantum().rate(rate);
+    let (flags, interface) = match instance.generation {
+        Generation::Current => (MASTER_FLAGS, &vtables::IXAUDIO2MASTERINGVOICE),
+        Generation::Legacy { .. } => (0, &super::legacy_vtables::IXAUDIO2MASTERINGVOICE),
+    };
+    let voice = Voice::new(flags, channels, rate, Vec::new(), Kind::Master);
+    if let Err(reply) = keep(ctx, engine, out, interface, voice)? {
         return Ok(reply);
     }
     sharpen_clock(ctx)?;

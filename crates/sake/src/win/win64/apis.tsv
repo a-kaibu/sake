@@ -18,6 +18,7 @@ advapi32	RegCreateKeyExW	zero	-
 advapi32	RegDeleteKeyW	-	-
 advapi32	RegDeleteValueW	-	-
 advapi32	RegEnumKeyExW	-	-
+advapi32	RegOpenKeyExA	zero	-
 advapi32	RegOpenKeyExW	zero	-
 advapi32	RegQueryInfoKeyW	-	-
 advapi32	RegQueryValueExA	-	-
