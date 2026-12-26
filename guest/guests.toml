@@ -1634,6 +1634,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gluimage"
+about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
+golden = true
+
+[[guest]]
 name = "glumatrix"
 about = "glu32 の行列・投影・文字列の関数を確かめるゲスト (`guest/glumatrix.c`)。"
 golden = true
