@@ -3,6 +3,8 @@
 
 use std::marker::PhantomData;
 
+use sake_gl::context::Context;
+use sake_gl::error::GlError;
 use sake_gl::order::Order;
 
 use sake::end::End;
@@ -15,6 +17,7 @@ use sake::win::{Env, Reply, Windows};
 
 use super::Opengl32;
 use super::orders::submit;
+use super::query::ask;
 
 /// 引数の値で呼び出しを作る関数 (glColor3f など)。
 #[derive(Clone, Copy)]
@@ -33,6 +36,26 @@ pub(crate) struct Read<T>(PhantomData<fn() -> T>);
 /// 一つの引数の指す数の並びを、最後の数から読んで呼び出しを作る関数 (glTexCoord2fv など)。
 #[derive(Clone, Copy)]
 pub(super) struct Backward<F>(pub(super) F);
+
+/// 今の文脈に、引数の値を覚えさせる関数 (glVertexPointer など)。リストを作っている間も、すぐに行う。
+#[derive(Clone, Copy)]
+pub(super) struct Tell<F>(pub(super) F);
+
+impl<F, A: Args> Handle<Made<A>> for Tell<F>
+where
+    F: Copy + Fn(&mut Context, A) -> Result<(), GlError>,
+{
+    const ARGS: u8 = arg_byte(A::COUNT);
+
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        let Tell(told) = self;
+        let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| {
+            ask(ctx, |context| told(context, args));
+            Ok(Reply::Return(0))
+        };
+        Handle::<Typed<Opengl32, A>>::handle(run, loans, process, call)
+    }
+}
 
 impl<F, A: Args, R: Into<Order>> Handle<Made<A>> for Do<F>
 where

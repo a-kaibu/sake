@@ -1,0 +1,125 @@
+//! 頂点の配列の覚え方と、要素の読み方の試験。値の照合は guest/glarray と kikizake (Windows 実機)。
+
+use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
+use crate::command::Command;
+use crate::context::Context;
+use crate::error::GlError;
+use crate::format::Number;
+
+#[test]
+fn picks_are_read_by_their_kind() {
+    let bytes = [1, 0xff, 0, 0x80, 7];
+    let kinds = [(0x1401, 1, vec![1, 0xff, 0, 0x80, 7]), (0x1403, 2, vec![0xff01, 0x8000]), (0x1405, 4, vec![0x8000_ff01])];
+    for (word, size, picks) in kinds {
+        let kind = PickKind::new(word).unwrap();
+        assert_eq!((kind.size(), kind.picks(&bytes)), (size, picks));
+    }
+}
+
+#[test]
+fn pointers_are_checked_in_order() {
+    for (array, name) in Array::ALL.iter().zip(PlaceName::ALL) {
+        let mut arrays = Arrays::START;
+        arrays.enable(*array, true);
+        let before = arrays;
+        assert_eq!(arrays.point(*array, Shape { size: 9, kind: 0, stride: -1 }, 1), Err(GlError::InvalidEnum));
+        let kind = array.kinds().first().unwrap().word();
+        assert_eq!(arrays.point(*array, Shape { size: 9, kind, stride: 0 }, 1), Err(GlError::InvalidValue));
+        let size = *array.sizes().first().unwrap();
+        assert_eq!(arrays.point(*array, Shape { size, kind, stride: -1 }, 1), Err(GlError::InvalidValue));
+        assert_eq!(arrays, before);
+        arrays.point(*array, Shape { size, kind, stride: 7 }, 0x1234).unwrap();
+        let track = arrays.get(*array);
+        assert_eq!((track.size, track.kind.word(), track.stride, arrays.place(*name), track.enabled), (size, kind, 7, 0x1234, true));
+        assert_eq!(Array::ALL.iter().filter(|other| arrays.get(**other) != before.get(**other)).count(), 1);
+    }
+    let mut arrays = Arrays::START;
+    let taken = |array: Array, arrays: &mut Arrays| Kind::ALL.iter().filter(|kind| arrays.point(array, Shape { size: *array.sizes().first().unwrap(), kind: kind.word(), stride: 0 }, 0).is_ok()).count();
+    assert_eq!(Array::ALL.iter().map(|array| taken(*array, &mut arrays)).collect::<Vec<_>>(), [4, 5, 8, 5, 4, 1]);
+}
+
+#[test]
+fn woven_arrays_follow_their_form() {
+    let mut arrays = Arrays::START;
+    arrays.enable(Array::Index, true);
+    arrays.enable(Array::Edge, true);
+    let before = arrays;
+    assert_eq!((arrays.weave(Woven { form: 0x2a1f, stride: -1 }, 0), arrays.weave(Woven { form: 0x2a2e, stride: 0 }, 0), arrays.weave(Woven { form: 0x2a20, stride: -1 }, 0)), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Err(GlError::InvalidValue)));
+    assert_eq!(arrays, before);
+    // GL_T2F_C4UB_V3F: 間を渡さなければ、一つ分の大きさになる。
+    arrays.weave(Woven { form: 0x2a29, stride: 0 }, 100).unwrap();
+    let shown = |arrays: &Arrays, array| {
+        let track = arrays.get(array);
+        track.enabled.then_some((track.size, track.kind, track.stride, track.at))
+    };
+    assert_eq!(Array::ALL.iter().map(|array| shown(&arrays, *array)).collect::<Vec<_>>(), [Some((3, Kind::Float, 24, 112)), None, Some((4, Kind::UnsignedByte, 24, 108)), None, Some((2, Kind::Float, 24, 100)), None]);
+    // GL_N3F_V3F: 形に無い配列は、使わなくなるだけで並びは同じ。
+    arrays.weave(Woven { form: 0x2a25, stride: 64 }, 0).unwrap();
+    assert_eq!((shown(&arrays, Array::Normal), shown(&arrays, Array::Vertex), shown(&arrays, Array::Color)), (Some((3, Kind::Float, 64, 0)), Some((3, Kind::Float, 64, 12)), None));
+    assert_eq!(arrays.get(Array::Color).at, 108);
+}
+
+#[test]
+fn elements_become_their_calls() {
+    let memory: Vec<u8> = (0..=255).collect();
+    let mut read = |at: u32, out: &mut [u8]| {
+        let from = usize::try_from(at).unwrap();
+        out.copy_from_slice(memory.get(from..from + out.len()).ok_or(at)?);
+        Ok::<(), u32>(())
+    };
+    let mut arrays = Arrays::START;
+    arrays.point(Array::Vertex, Shape { size: 2, kind: 0x1402, stride: 0 }, 0).unwrap();
+    arrays.point(Array::Color, Shape { size: 3, kind: 0x1401, stride: 5 }, 1).unwrap();
+    arrays.point(Array::Normal, Shape { size: 3, kind: 0x1400, stride: 0 }, 10).unwrap();
+    arrays.point(Array::Index, Shape { size: 1, kind: 0x1401, stride: 0 }, 50).unwrap();
+    arrays.point(Array::Coord, Shape { size: 1, kind: 0x1404, stride: 0 }, 0).unwrap();
+    arrays.point(Array::Edge, Shape { size: 1, kind: 0x1401, stride: 2 }, 8).unwrap();
+    let mut made = Vec::new();
+    arrays.element(1, &mut read, &mut made).unwrap();
+    assert_eq!(made, []);
+    for array in Array::ALL {
+        arrays.enable(*array, true);
+    }
+    arrays.element(1, &mut read, &mut made).unwrap();
+    let color = [6.0f32, 7.0, 8.0].map(|part| part / 255.0);
+    let normal = [13.0f32, 14.0, 15.0].map(|part| (2.0 * part + 1.0) / 255.0);
+    let expected = [
+        Command::Edge(10),
+        Command::TexCoord([f32::from_bits(0x4ce0_c0a0), 0.0, 0.0, 1.0]),
+        Command::Color([color[0], color[1], color[2], 1.0]),
+        Command::Index(51.0),
+        Command::Normal(normal),
+        Command::Vertex([1284.0, 1798.0, 0.0, 1.0]),
+    ];
+    assert_eq!(made, expected);
+    // 倍精度の一つの要素は 32 バイトまで。読めない配列より前の呼び出しは残る。
+    made.clear();
+    arrays.point(Array::Vertex, Shape { size: 4, kind: 0x140a, stride: 0 }, 0).unwrap();
+    assert_eq!((arrays.element(8, &mut read, &mut made), made.len()), (Err(256), 5));
+    // 負の番号は、番地の前へ回る。
+    made.clear();
+    for array in [Array::Edge, Array::Coord, Array::Color, Array::Index, Array::Normal] {
+        arrays.enable(array, false);
+    }
+    arrays.point(Array::Vertex, Shape { size: 2, kind: 0x1402, stride: 0 }, 8).unwrap();
+    arrays.element(u32::MAX, &mut read, &mut made).unwrap();
+    assert_eq!(made, [Command::Vertex([1284.0, 1798.0, 0.0, 1.0])]);
+}
+
+#[test]
+fn client_state_comes_back() {
+    let mut context = Context::new(Number::new(1).unwrap().format(), 16, 16);
+    assert_eq!(context.pop_client(), Err(GlError::StackUnderflow));
+    for (mask, arrays_come, stores_come) in [(0, false, false), (1, false, true), (2, true, false), (u32::MAX, true, true)] {
+        let (arrays, store) = (context.arrays, context.unpack);
+        context.push_client(mask).unwrap();
+        context.arrays.weave(Woven { form: 0x2a20, stride: 0 }, mask).unwrap();
+        context.unpack.skip_rows = context.unpack.skip_rows.wrapping_add(1);
+        context.pop_client().unwrap();
+        assert_eq!((context.arrays == arrays, context.unpack == store), (arrays_come, stores_come));
+    }
+    for _ in 0..CLIENT_DEPTH {
+        context.push_client(0).unwrap();
+    }
+    assert_eq!((context.push_client(0), context.client.len()), (Err(GlError::StackOverflow), CLIENT_DEPTH));
+}

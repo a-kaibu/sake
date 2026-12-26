@@ -4676,6 +4676,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_gl::array::Arrays` = {
+  1 `sake_gl::array::Track`,
+  2 `sake_gl::array::Track`,
+  3 `sake_gl::array::Track`,
+  4 `sake_gl::array::Track`,
+  5 `sake_gl::array::Track`,
+  6 `sake_gl::array::Track`,
+};
+`sake_gl::array::Saved` = {
+  1 u32,
+  2 `sake_gl::array::Arrays`,
+  3 `sake_gl::pixel::Store`,
+  4 `sake_gl::pixel::Store`,
+};
+`sake_gl::array::Track` = {
+  1 i32,
+  2 u32,
+  3 i32,
+  4 u32,
+  5 bool,
+};
 `sake_gl::command::Command` = <
   1 { 1 u32, },
   2 { 1 array 4 list f32, },
@@ -4764,6 +4785,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17? u32,
   18? bool,
   19? u32,
+  20? `sake_gl::array::Arrays`,
+  21? list `sake_gl::array::Saved`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -4944,6 +4967,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 u32, },
   19 { 1 < 1 { 1 packed u32, }, 2 { 1 `sake_gl::error::GlError`, }, >, },
   20 { 1 `sake_gl::error::GlError`, },
+  21 { 1 u32, 2 list `sake_gl::command::Command`, },
   99 { 1 `sake_gl::error::GlError`, },
 >;
 `sake_gl::order::Picture` = {
