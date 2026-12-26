@@ -127,7 +127,8 @@ fn from_file(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars, path
             ctx.dll_mut().image_reads.insert(io, info);
             return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(sake::win::api::Dll::D3dx9), answer: None }));
         }
-        Ok(Started::Empty) => return Ok(Reply::Return(INVALIDCALL)),
+        // d3dx は空のファイルを割り付けられず、ERROR_INVALID_HANDLE を残す。
+        Ok(Started::Empty) => return ctx.fail(WinError::INVALID_HANDLE, INVALIDCALL),
         Ok(Started::Missing) => WinError::FILE_NOT_FOUND,
         Err(Unstarted::NoDirectory) => WinError::PATH_NOT_FOUND,
         Err(Unstarted::Shared) => WinError::SHARING_VIOLATION,
