@@ -16,6 +16,8 @@ pub enum Layout {
 pub enum Kind {
     /// 文字の装置 (DT_CHR)。
     Device,
+    /// 名前つきパイプ。
+    Fifo,
     /// ディレクトリ (DT_DIR)。
     Directory,
     /// 普通のファイル (DT_REG)。
@@ -29,6 +31,7 @@ impl Kind {
     const fn value(self) -> u8 {
         match self {
             Kind::Device => 2,
+            Kind::Fifo => 1,
             Kind::Directory => 4,
             Kind::File => 8,
             Kind::Link => 10,

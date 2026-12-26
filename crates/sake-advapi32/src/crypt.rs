@@ -20,7 +20,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
 use self::digest::{Algorithm, Hashing};
-use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen_random};
+use self::provider::{crypt_acquire_context_a, crypt_acquire_context_w, crypt_gen_random, gen_random};
 
 mod digest;
 mod provider;
@@ -28,7 +28,8 @@ mod provider;
 pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
+    api!(Advapi32, "SystemFunction036", gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
     api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
     api!(Advapi32, "CryptGenRandom", crypt_gen_random),

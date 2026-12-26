@@ -20,7 +20,7 @@ use crate::Next;
 use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Duties, SMALLEST, acceptable, text_fields};
 use sake::win::leaf;
 use crate::cases::Comctl32Case;
-use crate::{Comctl32, needs};
+use crate::Comctl32;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
 
@@ -185,7 +185,7 @@ pub(crate) fn released(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Rep
     }
     if let Some(known) = ctx.dll_mut().pages.remove(&page) {
         for block in known.texts.into_iter().chain([page]) {
-            needs::heap_free(ctx, block);
+            ctx.heap_return(block, "プロパティシートのページのブロック")?;
         }
     }
     Ok(Reply::Return(TRUE))
@@ -281,7 +281,7 @@ fn text_bytes(ctx: &mut Ctx<'_, '_, Comctl32>, text: u32, wide: bool) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &[u8]) -> Result<u32, End>)]
 fn block_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Comctl32Case::OutOfHeap))?;
-    let block = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Comctl32Case::OutOfHeap))?;
+    let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, Comctl32Case::OutOfHeap))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Comctl32Case::OutOfHeap)?;
     Ok(block)
 }

@@ -124,7 +124,7 @@ fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32
     let text = needs::plain_text(&id);
     let wide = encoding == Encoding::Wide;
     let bytes: Vec<u8> = if wide { text.iter().flat_map(|unit| [*unit, 0]).collect() } else { text.to_vec() };
-    let block = needs::heap_alloc(ctx, TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
     if let Err(raised) = ctx.write_or_raise(Va::new(block), &bytes)? {
         return Ok(raised);
     }
@@ -237,7 +237,7 @@ fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (Va,)) -> Result<Repl
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
-    if text != 0 && !needs::heap_free(ctx, text) {
+    if text != 0 && !ctx.heap_free(text) {
         return Err(unsupported("RpcStringFree", Rpcrt4Case::TextNotAllocated));
     }
     answer(ctx, slot.get(), &[0; 4], RPC_S_OK)

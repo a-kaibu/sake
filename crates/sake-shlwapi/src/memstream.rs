@@ -281,13 +281,13 @@ fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u3
     let mut data = *ctx.dll().memory.data.get(&id).ok_or(state("メモリの流れの中身"))?;
     if length > data.capacity {
         let wished = data.capacity.saturating_mul(2).max(length);
-        let (block, capacity) = match needs::heap_alloc(ctx, wished, false)? {
+        let (block, capacity) = match ctx.heap_alloc(wished)? {
             Some(block) => (block, wished),
-            None => (needs::heap_alloc(ctx, length, false)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?, length),
+            None => (ctx.heap_alloc(length)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?, length),
         };
         let bytes = contents(ctx, api, data.block, data.length)?;
         store(ctx, api, block, &bytes)?;
-        needs::heap_free(ctx, data.block);
+        ctx.heap_return(data.block, "メモリの流れの伸ばす前のブロック")?;
         (data.block, data.capacity) = (block, capacity);
     }
     if let Some(gap) = length.checked_sub(data.length) {
@@ -405,7 +405,7 @@ fn sh_create_mem_stream(ctx: &mut Ctx<'_, '_, Shlwapi>, (from, size): (Va, DataL
     let bytes = contents(ctx, API, from.get(), if from.get() == 0 { 0 } else { size.0 })?;
     let length = u32::try_from(bytes.len()).map_err(|_| unsupported(API, ShlwapiCase::OutOfHeap))?;
     let capacity = length.max(FIRST_CAPACITY);
-    let block = needs::heap_alloc(ctx, capacity, false)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
+    let block = ctx.heap_alloc(capacity)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
     store(ctx, API, block, &bytes)?;
     let memory = &mut ctx.dll_mut().memory;
     let id = memory.next;
@@ -486,7 +486,7 @@ fn release(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Repl
             Released::Last => {
                 let block = shared.block;
                 memory.data.remove(&id);
-                needs::heap_free(ctx, block);
+                ctx.heap_return(block, "メモリの流れのブロック")?;
             }
         }
         ctx.free_com_object(this.0)?;

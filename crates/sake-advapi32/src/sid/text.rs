@@ -318,7 +318,7 @@ fn text_of(sid: &[u8]) -> String {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, &[u8], Va) -> Result<Reply, End>)]
 fn hand_over(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, bytes: &[u8], out: Va) -> Result<Reply, End> {
     let size = len32(bytes.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
-    let block = needs::heap_block(ctx, size)?.ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
     if let Err(reply) = ctx.write_or_raise(out, &block.to_le_bytes())? {
         return Ok(reply);
