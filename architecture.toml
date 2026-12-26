@@ -298,13 +298,11 @@ about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。�
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-float", "sake-geom", "sake-image", "sake-mem", "sake-num", "sake-raster"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 16
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 7
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "

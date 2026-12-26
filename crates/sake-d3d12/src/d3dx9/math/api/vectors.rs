@@ -13,7 +13,7 @@ pub use sake_float::{Floats, Single};
 pub use sake::win::float::thread;
 use sake_d3dx9_core::matrix;
 use sake_d3dx9_core::plane;
-use sake_d3dx9_core::projection::{self, Irreversible, Placed, Viewport};
+use sake_d3dx9_core::projection::{self, Irreversible, Placed, Viewport, ViewportWords};
 use sake_d3dx9_core::rotation;
 use super::super::target::Target;
 use sake_d3dx9_core::vector::{self, Route};
@@ -394,7 +394,7 @@ pub(super) fn through_scene(
     let floats = needs::floats(ctx, api)?;
     let matrices = [(world, first), (view, second), (projection, third)]
         .map(|(words, route)| words.map(|words| Placed { matrix: matrix::read(floats, words), route }));
-    match rule(floats, floats.singles(point), viewport.map(|words| Viewport::read(floats, words)), matrices) {
+    match rule(floats, floats.singles(point), viewport.map(|[left, top, width, height, near, far]| Viewport::read(floats, ViewportWords { left, top, width, height, near, far })), matrices) {
         Ok(moved) => answer(ctx, out, moved),
         Err(Irreversible) => Err(unsupported(api, D3dx9Case::SingularUnproject)),
     }

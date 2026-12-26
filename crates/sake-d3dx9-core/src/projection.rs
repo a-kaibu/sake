@@ -1,5 +1,6 @@
 //! 射影と視点の行列、画面の座標への射影とその逆。
 
+use sake_num::{Absent, OrAbsent};
 use sake_float::{Angle, Floats, Raised, Single, Wide};
 use crate::matrix::{Inverse, Matrix, identity, inverse, multiply};
 use crate::vector::{Route, coord3, normalize3};
@@ -213,6 +214,23 @@ pub fn look_at(floats: Floats, hand: Hand, eye: [Single; 3], at: [Single; 3], up
     [[xx, yx, zx, o], [xy, yy, zy, o], [xz, yz, zz, o], [sx, sy, sz, i]]
 }
 
+/// D3DVIEWPORT9 の 6 語。
+#[derive(Clone, Copy, Debug)]
+pub struct ViewportWords {
+    /// X。
+    pub left: u32,
+    /// Y。
+    pub top: u32,
+    /// Width。
+    pub width: u32,
+    /// Height。
+    pub height: u32,
+    /// MinZ の単精度のビット。
+    pub near: u32,
+    /// MaxZ の単精度のビット。
+    pub far: u32,
+}
+
 /// D3DVIEWPORT9。
 #[derive(Clone, Copy, Debug)]
 pub struct Viewport {
@@ -230,7 +248,7 @@ impl Viewport {
     /// # 契約
     /// - 後: 左・上・幅・高さは整数、奥行きの範囲は単精度のビューポート @test(sake::guests dxnear::the_default_host_matches_windows)
     #[must_use]
-    pub const fn read(floats: Floats, [left, top, width, height, near, far]: [u32; 6]) -> Viewport {
+    pub const fn read(floats: Floats, ViewportWords { left, top, width, height, near, far }: ViewportWords) -> Viewport {
         Viewport { origin: [left, top], size: [width, height], depth: Depth { near: floats.single(near), far: floats.single(far) } }
     }
 
@@ -320,9 +338,9 @@ fn chained(matrices: [Option<Placed>; 3]) -> Option<Placed> {
 /// # 契約
 /// - 後: 画面の座標。ビューポートが無ければ射影した座標 @test(sake::guests dxnear::the_default_host_matches_windows)
 pub fn project(floats: Floats, point: [Single; 3], viewport: Option<Viewport>, matrices: [Option<Placed>; 3]) -> [Single; 3] {
-    let Placed { matrix, route } = chained(matrices).unwrap_or(Placed { matrix: identity(floats), route: Route::Aligned });
+    let Placed { matrix, route } = chained(matrices).absent(Absent::Omitted, Placed { matrix: identity(floats), route: Route::Aligned });
     let moved = coord3(point, &matrix, route);
-    viewport.map_or(moved, |viewport| viewport.screen(floats, moved))
+    viewport.map(|viewport| viewport.screen(floats, moved)).absent(Absent::Omitted, moved)
 }
 
 /// 画面の座標を世界の座標へ戻せない (行列が一つだけで逆にできない)。実機は初期化しない記憶の行列で変換する。
@@ -347,7 +365,7 @@ pub fn unproject(floats: Floats, point: [Single; 3], viewport: Option<Viewport>,
             }
         }
     };
-    let point = viewport.map_or(point, |viewport| viewport.flattened(floats, point));
+    let point = viewport.map(|viewport| viewport.flattened(floats, point)).absent(Absent::Omitted, point);
     Ok(coord3(point, &matrix, Route::Aligned).map(|value| value.after(raised)))
 }
 
