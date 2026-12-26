@@ -115,6 +115,19 @@ fn identity(path: &Path) -> io::Result<FileIdentity> {
     Ok(FileIdentity { node: information.file_index(), links: u32::clamped(information.number_of_links()) })
 }
 
+/// 開いたファイル `file` を指す名前の数。
+#[cfg(unix)]
+fn links_of(file: &fs::File) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(file.metadata()?.nlink())
+}
+
+/// 開いたファイル `file` を指す名前の数。
+#[cfg(windows)]
+fn links_of(file: &fs::File) -> io::Result<u64> {
+    Ok(winapi_util::file::information(file)?.number_of_links())
+}
+
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
 fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(os_name(name));
@@ -266,10 +279,11 @@ impl Namespace for NativeHost {
         options.read(how.read || !how.write).write(how.write || alters).create(!existed).truncate(how.truncate);
         let file = options.open(&target).map_err(|error| storage_error(&error))?;
         let len = file.metadata().map_err(|error| storage_error(&error))?.len();
+        let linked = links_of(&file).map_err(|error| storage_error(&error))? > 1;
         let token = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(token, disk::Disk::new(file));
-        Ok(Opened { file: token, existed, len })
+        Ok(Opened { file: token, existed, len, linked })
     }
 
     /// # 契約

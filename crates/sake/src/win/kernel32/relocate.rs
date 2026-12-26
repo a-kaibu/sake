@@ -5,6 +5,7 @@
 //! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。W 版は
 //! 名前を UTF-16 で読む他は A 版と同じ (同じ列を W 版で動かした guest/movecopyw.golden)。
 
+use crate::win::kernel32::look::{marks_of_name, obstacle_at};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
@@ -270,7 +271,7 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
             return Err(unsupported(api, Kernel32Case::ReplaceClosedAwaitingRequests));
         }
         // 読み取り専用のファイルは置き換えない (guest/fileattr.golden の target.replace_readonly)。
-        if guarded(files.marks(folded_to), attributes::READONLY) {
+        if guarded(marks_of_name(ctx, folded_to), attributes::READONLY) {
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
     }
@@ -284,10 +285,10 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
                 files.renamed(folded_from, folded_to, over, now);
                 follow_move(ctx, folded_from, Some(folded_to));
             }
-            let files = &mut ctx.parts().1.files;
             // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
             let mut archived = false;
-            if let Some(Marks::File(marks)) = files.marks(folded_to) {
+            if let Some(Marks::File(marks)) = marks_of_name(ctx, folded_to) {
+                let files = &mut ctx.parts().1.files;
                 archived = marks != marks.archived();
                 files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
@@ -345,11 +346,10 @@ pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool
     if same_file(ctx, from, to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
-    let files = &ctx.core().files;
-    if let Some(obstacle) = files.obstacle(folded_from, SOURCE).or_else(|| files.obstacle(folded_to, TARGET)) {
+    if let Some(obstacle) = obstacle_at(ctx, folded_from, SOURCE).or_else(|| obstacle_at(ctx, folded_to, TARGET)) {
         return ctx.fail(obstacle_error(obstacle), FALSE);
     }
-    let (source, target) = (files.marks(folded_from), files.marks(folded_to));
+    let (source, target) = (marks_of_name(ctx, folded_from), marks_of_name(ctx, folded_to));
     // 読み取り専用・隠し・システムのファイルへは写さない (attr.readonly.copy_onto・target.copy_onto_hidden・target.copy_onto_system)。
     if !fail && guarded(target, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
