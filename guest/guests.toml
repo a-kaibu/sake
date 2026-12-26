@@ -11383,3 +11383,8 @@ golden = true
 name = "metricafter"
 about = "GetSysColor と RegisterWindowMessageW の後のプロセスで最初の GetSystemMetrics の最後のエラー (`guest/metricafter.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "ntversion"
+about = "ntdll の RtlGetNtVersionNumbers のゲスト (`guest/ntversion.c`、Notepad++)。"
+golden = true
