@@ -1,6 +1,6 @@
 //! ELF の実行ファイルの解析: バイト列から、置く前のイメージ。
 //!
-//! 受け付けるのは i386 と Arm64 の、番地の決まった静的リンクの実行ファイル (ET_EXEC、PT_INTERP 無し)。ページの内容は
+//! 受け付けるのは i386 と Arm64 の実行ファイル (ET_EXEC と ET_DYN) と、PT_INTERP の指す動的リンカ。ページの内容は
 //! Linux と同じに作る: 区画は、ファイルのページをそのまま写して置く。区画の先頭より前と、ファイルの部分の終わりより後の
 //! バイトも同じページのファイルの内容が見え、メモリの部分がファイルの部分より長いときだけ、その続きをページの終わりまで
 //! 0 にして、残りのページを 0 で足す。
@@ -8,6 +8,7 @@
 use sake_linux_core::stat::Span;
 use kome::{Access, AddrWidth, Prot};
 use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::{page_down, page_up};
 
 use crate::abi::Abi;
@@ -20,10 +21,6 @@ mod tests;
 pub enum Feature {
     /// x86-64 の実行ファイル。
     X64,
-    /// 番地の決まっていない実行ファイル (ET_DYN)。
-    PositionIndependent,
-    /// 動的リンク (PT_INTERP)。
-    Interpreter,
     /// ファイルの終わりより後のページを見せる区画 (Linux では触れると SIGBUS)。
     PastEndOfFile,
 }
@@ -41,6 +38,8 @@ pub enum Malformed {
     Segment,
     /// 区画どうしか、区画とスタックが同じページに重なる。
     Overlap,
+    /// PT_INTERP の名前が正しくないか、指す動的リンカが開けないか ELF でない。
+    Interpreter,
 }
 
 /// 読めない実行ファイル。
@@ -82,9 +81,24 @@ pub enum StackMark {
     Data,
 }
 
+/// 番地の決め方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Addressing {
+    /// 番地が決まっている (ET_EXEC)。
+    Fixed,
+    /// 番地は置く側が決める (ET_DYN)。区画の番地は、置く所からの差。
+    Relative,
+}
+
 /// 置く前のイメージ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
+    /// 番地の決め方。
+    pub addressing: Addressing,
+    /// 区画の揃え (PT_LOAD の p_align のうち 2 の冪の最も大きいものを、ページへ切り上げたもの)。
+    pub align: u64,
+    /// PT_INTERP の指す動的リンカの名前。
+    pub interpreter: Option<Vec<u8>>,
     /// 入口の番地。
     pub entry: u64,
     /// メモリの中のプログラムヘッダの番地 (どの区画にも入っていなければ 0)。
@@ -123,6 +137,8 @@ const EM_AARCH64: u16 = 183;
 const EM_X86_64: u16 = 62;
 /// プログラムヘッダの表のバイト数の上限 (load_elf_phdrs)。
 const TABLE_LIMIT: usize = 65536;
+/// PT_INTERP の名前の長さの上限 (PATH_MAX)。
+const PATH_MAX: u64 = 4096;
 /// 区画の種類: メモリに置く。
 const PT_LOAD: u32 = 1;
 /// 区画の種類: 動的リンカの名前。
@@ -209,16 +225,17 @@ struct ProgramHeader {
     file_len: u64,
     memory_len: u64,
     flags: u32,
+    align: u64,
 }
 
 /// `bytes` の `at` にあるプログラムヘッダ。
 fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHeader> {
-    let (offset, address, file_len, memory_len, flags) = match width {
-        AddrWidth::Bits32 => (4, 8, 16, 20, 24),
-        AddrWidth::Bits64 => (8, 16, 32, 40, 4),
+    let (offset, address, file_len, memory_len, flags, align) = match width {
+        AddrWidth::Bits32 => (4, 8, 16, 20, 24, 28),
+        AddrWidth::Bits64 => (8, 16, 32, 40, 4, 48),
     };
     let field = |index: usize| wide(bytes, at.checked_add(index)?, width);
-    Some(ProgramHeader { kind: word(bytes, at)?, offset: field(offset)?, address: field(address)?, file_len: field(file_len)?, memory_len: field(memory_len)?, flags: word(bytes, at.checked_add(flags)?)? })
+    Some(ProgramHeader { kind: word(bytes, at)?, offset: field(offset)?, address: field(address)?, file_len: field(file_len)?, memory_len: field(memory_len)?, flags: word(bytes, at.checked_add(flags)?)?, align: field(align)? })
 }
 
 /// 区画の旗の権限。
@@ -302,11 +319,79 @@ pub fn machine(exe: &[u8]) -> Option<Abi> {
     })
 }
 
+/// 動かすプログラム: 実行ファイルと、PT_INTERP の指す動的リンカ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Program {
+    /// 実行ファイル。
+    pub main: Image,
+    /// 動的リンカ (実行ファイルに PT_INTERP が無ければ無い)。
+    pub interpreter: Option<Image>,
+}
+
+/// PT_INTERP `header` の指す名前 (最初の 0 の前まで)。
+///
+/// # 契約
+/// - 拒む: 長さが 2 未満か PATH_MAX を超える、ファイルの外へ出る、最後が 0 でないなら `Malformed::Interpreter`
+/// - 後: 名前 @test(sake-linux elf::tests::the_interpreter_is_named)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+fn interpreter(exe: &[u8], header: ProgramHeader) -> Result<Vec<u8>, Malformed> {
+    if !(2..=PATH_MAX).contains(&header.file_len) {
+        return Err(Malformed::Interpreter);
+    }
+    let from = usize::try_from(header.offset).map_err(|_| Malformed::Interpreter)?;
+    let len = usize::try_from(header.file_len).map_err(|_| Malformed::Interpreter)?;
+    let text = exe.get(from..from.checked_add(len).ok_or(Malformed::Interpreter)?).ok_or(Malformed::Interpreter)?;
+    if text.last() != Some(&0) {
+        return Err(Malformed::Interpreter);
+    }
+    Ok(text.iter().copied().take_while(|byte| *byte != 0).collect())
+}
+
+impl Image {
+    /// 全ての番地を `bias` だけ後ろへずらしたもの。
+    ///
+    /// # 契約
+    /// - 拒む: 区画が `abi` の利用者の番地の終わりを超えるなら `None`
+    /// - 後: 入口、プログラムヘッダ、区画、終わり、命令とデータの所の番地が `bias` だけ増える。番地は決まったもの (`Fixed`) になる @test(sake-linux elf::tests::a_moved_image_keeps_its_shape)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (超えれば断る)
+    #[must_use]
+    pub fn moved(mut self, bias: u64, abi: Abi) -> Option<Image> {
+        let limit = abi.task_end();
+        for segment in &mut self.segments {
+            segment.start = segment.start.checked_add(bias)?;
+            segment.start.checked_add(len64(segment.contents.len()))?.checked_add(segment.zeroes).filter(|end| *end <= limit)?;
+        }
+        let along = |span: Span| Span { start: span.start.saturating_add(bias), end: span.end.saturating_add(bias) };
+        self.entry = self.entry.wrapping_add(bias);
+        self.headers = self.headers.wrapping_add(bias);
+        self.end = self.end.saturating_add(bias);
+        self.code = along(self.code);
+        self.data = along(self.data);
+        self.addressing = Addressing::Fixed;
+        Some(self)
+    }
+
+    /// 最初の区画の先頭と、最後の区画の終わり。
+    ///
+    /// # 契約
+    /// - 後: 区画が無ければ両方 0 @test(sake-linux elf::tests::a_moved_image_keeps_its_shape)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    pub fn extent(&self) -> Span {
+        let start = self.segments.first().map(|segment| segment.start).absent(Absent::Empty, 0);
+        let end = self.segments.last().map(|segment| segment.start.saturating_add(len64(segment.contents.len())).saturating_add(segment.zeroes)).absent(Absent::Empty, 0);
+        Span { start, end }
+    }
+}
+
 /// `abi` の実行ファイル `exe` を読む。区画は、利用者の番地の終わりより前に置けるものだけを受け付ける。
 ///
 /// # 契約
-/// - 拒む: ELF でない・`abi` の CPU でない・表や区画が正しくないなら `Malformed`、番地の決まっていないもの・動的リンク・ファイルの後ろを見せる区画なら `Unsupported` @test(sake-linux elf::tests::other_files_are_refused_with_their_reason) @test(sake-linux elf::tests::any_bytes_parse_without_panicking)
-/// - 後: 入口、メモリの中のプログラムヘッダ、番地の昇順で重ならない区画、メモリの部分の終わり、スタックの印 @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
+/// - 拒む: ELF でない・`abi` の CPU でない・表や区画や PT_INTERP が正しくないなら `Malformed`、x86-64 とファイルの後ろを見せる区画なら `Unsupported` @test(sake-linux elf::tests::other_files_are_refused_with_their_reason) @test(sake-linux elf::tests::any_bytes_parse_without_panicking)
+/// - 後: 番地の決め方、入口、メモリの中のプログラムヘッダ、番地の昇順で重ならない区画、メモリの部分の終わり、スタックの印、動的リンカの名前 @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
@@ -334,13 +419,10 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
         let at = first.checked_add(usize::from(index).saturating_mul(usize::from(size))).ok_or(Malformed::ProgramHeaders)?;
         headers.push(program_header(exe, at, width).ok_or(Malformed::ProgramHeaders)?);
     }
-    if headers.iter().any(|header| header.kind == PT_INTERP) {
-        return Err(ElfError::Unsupported(Feature::Interpreter));
-    }
-    if kind == Some(ET_DYN) {
-        return Err(ElfError::Unsupported(Feature::PositionIndependent));
-    }
-    let mut image = Image { entry, headers: 0, header_count: count, segments: Vec::new(), end: 0, stack: StackMark::Absent, code: Span { start: u64::MAX, end: 0 }, data: Span::default() };
+    // (最初の PT_INTERP だけを見る)
+    let interpreter = headers.iter().find(|header| header.kind == PT_INTERP).map(|header| interpreter(exe, *header)).transpose()?;
+    let addressing = if kind == Some(ET_DYN) { Addressing::Relative } else { Addressing::Fixed };
+    let mut image = Image { addressing, align: 0, interpreter, entry, headers: 0, header_count: count, segments: Vec::new(), end: 0, stack: StackMark::Absent, code: Span { start: u64::MAX, end: 0 }, data: Span::default() };
     for header in headers {
         // (Linux の load_elf_binary と同じ数え方)
         if header.kind == PT_LOAD {
@@ -349,6 +431,9 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
                 image.code = Span { start: image.code.start.min(header.address), end: image.code.end.max(file_end) };
             }
             image.data = Span { start: image.data.start.max(header.address), end: image.data.end.max(file_end) };
+            if header.align.is_power_of_two() {
+                image.align = page_up(header.align.max(image.align));
+            }
         }
         if header.kind == PT_GNU_STACK {
             image.stack = if header.flags & PF_X == 0 { StackMark::Data } else { StackMark::Executable };

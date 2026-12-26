@@ -93,6 +93,8 @@ pub enum Errno {
     AddressInUse,
     /// EISCONN。
     AlreadyConnected,
+    /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
+    BadLibrary,
 }
 
 impl Errno {
@@ -130,6 +132,7 @@ impl Errno {
             Errno::ConnectionRefused => 111,
             Errno::ConnectionReset => 104,
             Errno::AlreadyConnected => 106,
+            Errno::BadLibrary => 80,
             Errno::WrongType => 91,
             Errno::MessageTooLong => 90,
             Errno::AddressInUse => 98,

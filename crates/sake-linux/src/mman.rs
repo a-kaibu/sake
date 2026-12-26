@@ -16,10 +16,10 @@ use sake_process::demand::{Demand, Growth};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible, page_down, page_up};
 
 use crate::abi::Abi;
-use crate::elf::{Image, Malformed, Segment, StackMark};
+use crate::elf::{Addressing, Image, Malformed, Program, Segment, StackMark};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
-use crate::stack::Stack;
+use crate::stack::{Stack, Start};
 
 #[cfg(kani)]
 mod proofs;
@@ -67,6 +67,45 @@ const MAP_NORESERVE: u32 = 0x4000;
 const MAP_HUGETLB: u32 = 0x4_0000;
 const MAP_FIXED_NOREPLACE: u32 = 0x10_0000;
 
+/// mmap の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileMap {
+    /// 望む番地。
+    pub at: u64,
+    /// 長さ。
+    pub len: u64,
+    /// 権限。
+    pub bits: u32,
+    /// 旗。
+    pub flags: u32,
+    /// 記述子。
+    pub descriptor: u32,
+    /// ファイルの中の位置 (バイト)。
+    pub offset: u64,
+}
+
+/// 頼まれた対応づけの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mapping {
+    /// ファイルの内容を写した、自分だけのページ。
+    PrivateFile,
+    /// 他 (無名のもの、分け合うもの)。
+    Other,
+}
+
+impl FileMap {
+    /// 対応づけの種類。
+    ///
+    /// # 契約
+    /// - 後: `MAP_PRIVATE` で無名の指定が無ければ [`Mapping::PrivateFile`] @test(file_mappings_match_linux)
+    ///
+    /// 篩型で絞らない: 旗はどのビットの組でも
+    #[must_use]
+    pub const fn mapping(self) -> Mapping {
+        if self.flags & MAP_TYPE == MAP_PRIVATE && self.flags & MAP_ANONYMOUS == 0 { Mapping::PrivateFile } else { Mapping::Other }
+    }
+}
+
 /// 対応づけを頼まれた記述子の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
@@ -74,8 +113,13 @@ pub enum Direction {
     Read,
     /// 書ける端 (標準出力と標準エラー)。
     Write,
-    /// 中身のあるファイルかディレクトリか、ゲストの作ったパイプ。
+    /// ディレクトリか、ゲストの作ったパイプなど、普通のファイルでも装置でもないもの。
     File,
+    /// 普通のファイル。
+    Regular {
+        /// 読めるように開いたか。
+        reads: bool,
+    },
     /// 装置 (`/dev` の下)。`zero` なら、無名の対応づけと同じものになる。
     Device {
         /// `/dev/zero` か。
@@ -185,6 +229,11 @@ pub struct Layout {
     read_executes: bool,
 }
 
+/// `at` を `align` の境へ下げる (`align` が 0 ならそのまま)。
+fn align_down(at: u64, align: u64) -> u64 {
+    at.checked_rem(align).map(|over| at.saturating_sub(over)).absent(Absent::Omitted, at)
+}
+
 /// 権限の旗 `bits` の権限。
 ///
 /// # 契約
@@ -247,9 +296,8 @@ impl Layout {
         Layout { largest: 0, most: 0, ..self.clone() }
     }
 
-    /// イメージ `image` のプロセスの、何も置いていない番地。`lowest` は置ける最も低い番地。
-    pub(crate) fn new(abi: Abi, image: &Image, lowest: u64) -> Layout {
-        let start = page_up(image.end);
+    /// 何も置いていない番地。`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
+    pub(crate) fn new(abi: Abi, lowest: u64) -> Layout {
         Layout {
             abi,
             areas: Areas::default(),
@@ -258,14 +306,14 @@ impl Layout {
             lowest,
             raised: lowest.max(abi.lowest()),
             strings: Strings::default(),
-            code: image.code,
-            data: image.data,
+            code: Span::default(),
+            data: Span::default(),
             stack: 0,
             largest: 0,
             most: 0,
-            break_start: start,
-            break_now: start,
-            read_executes: read_executes(abi, image.stack),
+            break_start: 0,
+            break_now: 0,
+            read_executes: false,
         }
     }
 
@@ -323,12 +371,67 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(found)
     }
 
-    /// 空のアドレス空間に、イメージの区画 `segments` を置く。
+    /// 空のアドレス空間にプログラムを置き、その始まりと、実行ファイルのスタックの印を返す。番地の決まっていない実行ファイルは、
+    /// 動的リンカと使うものは [`Abi::relocation_base`] に、使わないものと動的リンカは mmap と同じ所 (高い空き) に置く。
     ///
     /// # 契約
-    /// - 拒む: 区画が重なるか kome の失敗と資源の上限なら `End`
-    /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
-    pub(crate) fn place_image(&mut self, segments: &[Segment]) -> Result<(), End> {
+    /// - 拒む: 区画が重なるか番地の範囲に入らないなら `End::BadImage`、kome の失敗と資源の上限なら `End`
+    /// - 後: 区画の内容と続く 0 のページがある。brk は実行ファイルの終わりをページへ切り上げた所 (動的リンカの無い、番地の
+    ///   決まっていないものは [`Abi::relocation_base`]) から始まる @test(sort_orders_like_linux) @test(dynamic_programs_start_like_linux)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中まで置いて止まる
+    pub(crate) fn place_program(&mut self, program: Program) -> Result<(Start, StackMark), End> {
+        let Program { main, interpreter } = program;
+        let abi = self.layout.abi;
+        let relative = main.addressing == Addressing::Relative;
+        let at = match (relative, interpreter.is_some()) {
+            (false, _) => None,
+            (true, true) => Some(align_down(abi.relocation_base(), main.align)),
+            (true, false) => Some(self.room_for(&main, main.align)?),
+        };
+        let main = self.put(main, at)?;
+        self.layout.code = main.code;
+        self.layout.data = main.data;
+        self.layout.read_executes = read_executes(abi, main.stack);
+        let top = if relative && interpreter.is_none() { abi.relocation_base() } else { page_up(main.end) };
+        (self.layout.break_start, self.layout.break_now) = (top, top);
+        self.place_image(&main.segments)?;
+        let mut start = Start { first: main.entry, entry: main.entry, headers: main.headers, header_count: main.header_count, base: 0 };
+        if let Some(interpreter) = interpreter {
+            let at = match interpreter.addressing {
+                Addressing::Fixed => None,
+                Addressing::Relative => Some(self.room_for(&interpreter, 0)?),
+            };
+            // (AT_BASE は、番地 0 に当たる所)
+            let base = at.map(|at| at.saturating_sub(interpreter.extent().start)).absent(Absent::Omitted, 0);
+            let interpreter = self.put(interpreter, at)?;
+            let taken = interpreter.extent();
+            if self.layout.areas.overlaps(&(taken.start..taken.end)) {
+                return Err(End::BadImage(Malformed::Overlap));
+            }
+            self.place_image(&interpreter.segments)?;
+            start.first = interpreter.entry;
+            start.base = base;
+        }
+        Ok((start, main.stack))
+    }
+
+    /// `image` の全ての区画が入る高い空きの先頭。`align` がページより大きければ、その境へ下げる。
+    fn room_for(&self, image: &Image, align: u64) -> Result<u64, End> {
+        let extent = image.extent();
+        let spare = if align > u64::from(sake_mem::guest::PAGE) { align } else { 0 };
+        let found = self.free(extent.end.saturating_sub(extent.start).saturating_add(spare)).ok_or(End::BadImage(Malformed::Segment))?;
+        Ok(align_down(found, align))
+    }
+
+    /// `image` の最初の区画が `at` に来るようにずらす (`None` は番地の決まったもの)。
+    fn put(&self, image: Image, at: Option<u64>) -> Result<Image, End> {
+        let bias = at.map(|at| at.saturating_sub(image.extent().start)).absent(Absent::Omitted, 0);
+        image.moved(bias, self.layout.abi).ok_or(End::BadImage(Malformed::Segment))
+    }
+
+    /// 空のアドレス空間に、イメージの区画 `segments` を置く。
+    fn place_image(&mut self, segments: &[Segment]) -> Result<(), End> {
         for segment in segments {
             self.place_segment(segment)?;
         }
@@ -699,6 +802,58 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(start)
     }
 
+    /// 普通のファイルの `MAP_PRIVATE`。`part` は指した位置からのファイルの内容 (`len` を超えた分は使わない)。内容の最後の
+    /// ページの残りは 0 で、内容の無いページに触れると SIGBUS になる。内容は対応づけた時のもの (Linux は、書く前の
+    /// ページに後のファイルの変更が見えることがあるが、POSIX はどちらも許す)。
+    ///
+    /// # 契約
+    /// - 拒む: 長さと番地と権限は [`ProcessMemory::map`] と同じ。大きなページの指定は EINVAL
+    /// - 後: 置いた番地 @test(file_mappings_match_linux)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる @test(file_mappings_match_linux)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, FileMap, &[u8]) -> Result<u64, Failure>)]
+    pub fn map_file(&mut self, request: FileMap, part: &[u8]) -> Result<u64, Failure> {
+        let FileMap { at, len, bits, flags, .. } = request;
+        if flags & MAP_HUGETLB != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        // 場所と権限の決まりは、自分だけの無名の対応づけと同じ。
+        let start = self.map(at, len, bits, flags | MAP_ANONYMOUS, None)?;
+        if start > ERRORS {
+            return Ok(start);
+        }
+        let end = start.saturating_add(page_up(len));
+        let shown = page_up(len64(part.len())).min(end.saturating_sub(start));
+        let middle = start.saturating_add(shown);
+        let prot = self.asked(bits);
+        self.remove(start, end)?;
+        let number = self.layout.number();
+        if start < middle {
+            let length = usize::try_from(shown).map_err(|_| Errno::NoMemory)?;
+            let mut contents: Vec<u8> = part.iter().copied().take(length).collect();
+            contents.resize(length, 0);
+            self.space.place(&(start..middle), prot, &contents)?.map_err(Abort::Limit)?;
+            self.layout.areas.insert(Area { start, end: middle, prot, kind: Kind::Object(number) });
+        }
+        if middle < end {
+            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number) });
+        }
+        Ok(start)
+    }
+
+    /// `at` への `access` の失敗が、ファイルの終わりより後のページに触れたものか (SIGBUS)。
+    ///
+    /// # 契約
+    /// - 後: 内容の無いファイルのページで、権限がある番地なら真 @test(file_mappings_match_linux)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (引くだけ)
+    #[must_use]
+    pub fn past_file(&self, at: u64, access: Access) -> bool {
+        self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Absent(_)) && area.prot.allows(access))
+    }
+
     /// `start` から `end` までと、その上のスタックの下の隙間が空いているか。
     ///
     /// # 契約
@@ -807,7 +962,7 @@ impl<R: Region> ProcessMemory<'_, R> {
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
     match kind {
-        MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File) => Failure::Unsupported(Case::FileMapping),
+        MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File | Direction::Regular { .. }) => Failure::Unsupported(Case::FileMapping),
         MAP_SHARED | MAP_PRIVATE if bits & PROT_EXEC != 0 => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED_VALIDATE => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED | MAP_PRIVATE => match direction {
@@ -815,7 +970,7 @@ const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
             Direction::Read => Failure::Errno(Errno::NoDevice),
             // (装置は、呼ぶ前に分けてある)
-            Direction::File | Direction::Device { .. } => Failure::Unsupported(Case::FileMapping),
+            Direction::File | Direction::Regular { .. } | Direction::Device { .. } => Failure::Unsupported(Case::FileMapping),
         },
         _ => Failure::Errno(Errno::Invalid),
     }

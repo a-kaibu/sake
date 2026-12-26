@@ -33,11 +33,38 @@ pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-caught
 /// 標準入力の一行ずつのシステムコールを呼び、答えを書く (guest/linux/calls.c)。
 pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-calls.elf"));
 
+/// ファイルの mmap の場面を動かす (guest/linux/mapped.c)。
+pub const MAPPED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-mapped.elf"));
 /// X11 のプロトコルを直に話す GUI アプリ (guest/linux/xwindow.c)。
 pub const XWINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-xwindow.elf"));
 
+/// [`DYNAMIC`] の PT_INTERP に書いてある名前の場所取り。試験は、[`LOADER`] を置いた所の名前に書き換える。
+pub const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";
+/// `exe` の PT_INTERP の場所取り ([`LOADER_PLACE`]) を、`name` に書き換えたもの。場所取りが無いか、`name` が入らなければ `None`。
+#[must_use]
+pub fn interpreted(exe: &[u8], name: &str) -> Option<Vec<u8>> {
+    let place = LOADER_PLACE.as_bytes();
+    let at = exe.windows(place.len()).position(|part| part == place).filter(|_| name.len() < place.len())?;
+    let mut changed = exe.to_vec();
+    let filled = name.bytes().chain(std::iter::repeat(0)).take(place.len());
+    changed.iter_mut().skip(at).zip(filled).for_each(|(byte, value)| *byte = value);
+    Some(changed)
+}
+/// 番地の決まっていない動的リンカの役 (guest/linux/loader.c)。
+pub const LOADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-loader.elf"));
+/// 番地の決まっていない、動的リンカを使う実行ファイル (guest/linux/dynamic.c)。
+pub const DYNAMIC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-dynamic.elf"));
+/// [`DYNAMIC`] と同じもので、動的リンカを使わないもの (static PIE)。
+pub const STATIC_PIE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-static-pie.elf"));
+
 /// Arm64 のゲスト (同じ guest/linux/*.c)。Arm の Linux では、同じ実行ファイルをそのまま動かして比べられる。
 pub mod arm64 {
+    /// [`super::LOADER`] と同じもの。
+    pub const LOADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-loader.elf"));
+    /// [`super::DYNAMIC`] と同じもの。
+    pub const DYNAMIC: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-dynamic.elf"));
+    /// [`super::STATIC_PIE`] と同じもの。
+    pub const STATIC_PIE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-static-pie.elf"));
     /// [`super::PROCESS`] と同じもの。
     pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-process.elf"));
     /// [`super::ECHO`] と同じもの。

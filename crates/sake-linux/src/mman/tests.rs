@@ -2,7 +2,7 @@
 
 use super::{Failure, MACHINE_MEMORY, Layout, ProcessMemory, read_executes};
 use crate::abi::Abi;
-use crate::elf::{Image, StackMark};
+use crate::elf::StackMark;
 use crate::errno::Errno;
 use kome::{InstanceId, Kernel, Limits, ProcessId};
 use proptest::prelude::*;
@@ -21,10 +21,12 @@ struct Empty {
 impl Empty {
     fn new(abi: Abi) -> Empty {
         let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-        let image = Image { entry: 0, headers: 0, header_count: 0, segments: Vec::new(), end: 0x40_0000, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() };
         let mut spaces = Spaces::new(kernel, VecRegion::default()).unwrap();
         let process = spaces.create(abi.width()).unwrap();
-        Empty { spaces, process, layout: Layout::new(abi, &image, abi.lowest()) }
+        let mut layout = Layout::new(abi, abi.lowest());
+        // (0x40_0000 で終わるプログラムがあった所)
+        (layout.break_start, layout.break_now) = (0x40_0000, 0x40_0000);
+        Empty { spaces, process, layout }
     }
 
     fn memory(&mut self) -> ProcessMemory<'_, VecRegion> {
