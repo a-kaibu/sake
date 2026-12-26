@@ -13,7 +13,7 @@ use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::ctype::{C3_HIRAGANA, C3_KATAKANA, ctype1, ctype3};
+use sake_kernel32_core::ctype::{C3_HIRAGANA, C3_KATAKANA, ctype1, ctype3};
 use crate::User;
 use crate::bytemap::ansi_unit;
 

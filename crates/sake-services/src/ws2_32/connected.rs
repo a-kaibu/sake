@@ -69,6 +69,22 @@ pub(super) const fn told(failure: Failure) -> WinError {
         Failure::Refused => WinError::WSA_CONNECTION_REFUSED,
         Failure::Unreachable => WinError::WSA_NETWORK_UNREACHABLE,
         Failure::NoAddress => WinError::WSA_ADDRESS_NOT_AVAILABLE,
+        Failure::TimedOut => WinError::WSA_TIMED_OUT,
+    }
+}
+
+/// 外へ頼んだ接続の成り行きを一度確かめる。
+fn dialing(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<Step, End> {
+    let now = ctx.now().nanos();
+    let owner = owner(ctx, key);
+    let net = ctx.beside();
+    let machine = &net.dll().machine;
+    if machine.dialing(owner) {
+        return Ok(Step::Wait(Call::Dialing));
+    }
+    match machine.failure_by_now(owner, now) {
+        Some(failure) => failed(ctx, told(failure)),
+        None => succeeded(ctx, 0),
     }
 }
 
@@ -83,6 +99,7 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
                 Ok(Step::Wait(call))
             }
         }
+        Call::Dialing => dialing(ctx, key),
         Call::Accept { name, length } => accepting(ctx, key, (name, length)),
         Call::Send { data, len } => sending(ctx, key, (data, len)),
         Call::Receive { data, filling, keep } => receiving(ctx, key, data, (filling, keep)),
@@ -132,6 +149,13 @@ fn connect(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHand
             }
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(0))
+        }
+        Ok(Connected::Dialing) => {
+            waits::changed(ctx)?;
+            if nonblocking {
+                return ctx.fail(WinError::WSA_WOULD_BLOCK, SOCKET_ERROR);
+            }
+            waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Dialing })
         }
         Ok(Connected::FailedAt { at, failure }) if nonblocking => {
             ctx.beside().dll_mut().machine.fail_later(owner, at, failure);

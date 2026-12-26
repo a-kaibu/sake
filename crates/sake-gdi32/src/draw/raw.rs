@@ -5,7 +5,7 @@
 
 use core::ops::Range;
 
-use super::{Area, Pixels, band_of, draw_target, source_target, paint, read_target_band, write_band};
+use super::{Area, Pixels, band_of, draw_target, unclipped_target, source_target, paint, read_target_band, write_band};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::ctx::Ctx;
@@ -16,6 +16,7 @@ use crate::{Format, Gdi, Hgdi};
 use sake::win::args::Hwnd;
 use sake_raster::gdi::region::Region;
 use sake::win::state;
+use crate::Surface;
 
 /// 画素 `pixels` の、opengl32 の数える行 `rows` の、上から数えた行の続きと、逆の順か。
 ///
@@ -130,6 +131,51 @@ pub fn lend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<L
             Ok(Lent { pixels: Pixels::Window { pane, layout: windows.layout(pane) }, clip })
         }
     }
+}
+
+/// DC `dc` にプログラムが選んでいる切り抜きの、重ならない矩形。選んでいないか DC でなければ無い。
+///
+/// # 契約
+/// - 後: 装置の座標の長方形 @test(sake::guests gdipvis::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはどの値でも
+#[must_use]
+pub fn program_clip(gdi: &Gdi, dc: Hgdi) -> Option<&[Area]> {
+    gdi.dc_ref(dc)?.clip.as_ref().map(|held| held.points().areas())
+}
+
+/// [`lend`] と同じに借りるが、DC にプログラムが選んでいる切り抜きでは切らない。
+///
+/// # 契約
+/// - 拒む: [`lend`] の拒むもの
+/// - 後: DC は切り抜きを選んでいないときの [`lend`] の答え、ウィンドウは [`lend`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
+pub fn lend_unclipped(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
+    match sheet {
+        Sheet::Dc(dc) => unclipped_target(ctx, api, dc.0).map(|target| Lent { pixels: target.pixels, clip: target.clip }),
+        Sheet::Client(_) => lend(ctx, api, sheet),
+    }
+}
+
+/// 描く先 `sheet` がウィンドウのクライアント域なら、その大きさ。
+///
+/// # 契約
+/// - 拒む: ウィンドウでない描く先は `None`
+/// - 後: 見えていないウィンドウでも [`crate::windowed::Windows::client_extent`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも
+#[must_use]
+pub fn client_extent(gdi: &Gdi, sheet: Sheet) -> Option<Size<u32>> {
+    let window = match sheet {
+        Sheet::Client(window) => window,
+        Sheet::Dc(dc) => match gdi.dc_ref(dc)?.surface {
+            Surface::Window(window) => window,
+            Surface::Bitmap(_) | Surface::Screen | Surface::Frame(_) => return None,
+        },
+    };
+    gdi.windows.client_extent(window)
 }
 
 impl Lent {

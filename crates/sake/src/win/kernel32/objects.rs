@@ -27,7 +27,7 @@ use crate::guest::Va;
 
 /// 名前空間に入る、種類のあるカーネルオブジェクト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub(in crate::win) enum Shared {
+pub enum Shared {
     /// イベント (kome の合図)。
     #[save(1)]
     Event(#[save(1)] kome::ObjectId),

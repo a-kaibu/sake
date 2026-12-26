@@ -441,7 +441,7 @@ impl Deeds {
     ///   [`Deed::Unmeasured`] をしたことになる。フィルタグラフを作っていたら、いつ降りるかが決まっていないので、作っていないことにして
     ///   [`Deed::Unmeasured`] をしたことにする。他は変わらない @kani(companion_deeds) @test(sake::guests wmimods::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) const fn unload_servers(&mut self, known: bool) {
+    pub const fn unload_servers(&mut self, known: bool) {
         let servers = Deed::WmiLocator.bit() | Deed::WmiConnection.bit();
         if known {
             self.0 &= !servers;

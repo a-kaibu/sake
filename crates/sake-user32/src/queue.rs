@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use sake_user32_core::changes::{Changes, MessageRange, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE};
+use sake_user32_core::changes::{Changes, MessageRange, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT, QS_SENDMESSAGE, QS_TIMER};
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::message::TickCount;
 use super::{Hwnd, Message, Point, input, seq};
@@ -240,6 +240,15 @@ impl Queue {
     #[flux_rs::spec(fn(&mut Queue, u32, Instant))]
     pub const fn asked(&mut self, mask: u32, now: Instant) {
         self.changes.asked(mask, now);
+    }
+
+    /// 出せるようになったタイマを外した: タイマの新しい印は残る (Windows 実機 guest/msgwaitex.golden の timer.killed)。
+    ///
+    /// # 契約
+    /// - 後: QS_TIMER の印が立つ。列にあるものは変えない @test(sake::guests msgwaitex::the_default_host_matches_windows)
+    /// - 変える: self.changes
+    pub const fn timer_left(&mut self) {
+        self.changes.mark(QS_TIMER);
     }
 
     /// 他から送られた、まだ手続きへ渡していない処理 (古い順)。

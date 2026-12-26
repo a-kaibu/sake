@@ -62,3 +62,11 @@
   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。
 - フォルダーの組と、問い合わせた後に尋ねたことになる組: 全員のデータ・Windows・System32・利用者のフォルダーはそれぞれ自分だけ。Documents・Roaming・Local は一つの組で、利用者のフォルダーの組も尋ねたことになる。LocalLow はその二つと自分。作る指定も組を尋ねたことになる。
 - VerQueryValueA・W が、版の情報の子の名前と一度でも比べると、文書の組を尋ねたことになる (guest/krkrpaths.golden)。根 "\" だけの問い合わせと、子の無い版の情報への問い合わせ (guest/oncefolderq.golden) では変わらない。
+## 特別なフォルダーの道筋と ITEMIDLIST (guest/shpaths.golden・guest/shlocs.golden、CI の windows-2025)
+
+- 道筋を返す関数の成功後の最後のエラーは、フォルダーの組の初めの問い合わせが 0、以後は 0x3F0。fCreate か CSIDL_FLAG_CREATE は 0xB7。
+- ドライブの一覧 (CSIDL_DRIVES) の道筋は失敗し、最後のエラーは 0。知らない番号 0x3F・0x7F は失敗で、入れ物にも最後のエラーにも触れない。
+- ITEMIDLIST の問い合わせの最後のエラーは、番号ごとの初めてが 0、以後は 0x3F0。道筋の関数の組も覚えさせるので、直後の道筋の問い合わせは 0x3F0。
+- ITEMIDLIST の項目の数は、文書とドライブの一覧が 1、他はコンピューター、ドライブ、根からの部分ごとに 1 つ。
+- ITEMIDLIST から引いたシステムのフォルダーは `C:\Windows\System32`、道筋の関数は `C:\Windows\system32`。
+- IsUserAnAdmin は昇格していれば TRUE で、最後のエラーを変えない。

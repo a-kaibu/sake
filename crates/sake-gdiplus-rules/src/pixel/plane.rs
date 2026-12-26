@@ -129,3 +129,38 @@ pub fn packed_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u32)> {
     let size = stride.checked_mul(i32::try_from(size.height).ok()?)?;
     Some((stride.cast_unsigned(), size.cast_unsigned()))
 }
+
+/// 呼び元の画素の絵の作り方の引数の判定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Given {
+    /// 作る。
+    Fine,
+    /// InvalidParameter を返す。
+    Invalid,
+    /// 幅か高さが負。
+    Negative,
+}
+
+/// 呼び元の画素を使う絵の、幅・高さ `size` と行の幅 `stride` を確かめる。
+///
+/// # 契約
+/// - 後: 幅か高さが 0、または行の幅が 4 の倍数でなければ [`Given::Invalid`]、他で幅か高さが負なら [`Given::Negative`]、他は [`Given::Fine`]
+#[must_use]
+pub fn given(size: Size<i32>, stride: u32) -> Given {
+    if size.width == 0 || size.height == 0 || stride.checked_rem(4) != Some(0) {
+        Given::Invalid
+    } else if size.width < 0 || size.height < 0 {
+        Given::Negative
+    } else {
+        Given::Fine
+    }
+}
+
+/// `colors` 色のパレットを読むのに要る大きさ (バイト)。
+///
+/// # 契約
+/// - 後: 印と数の 8 バイトと、一つにつき 4 バイトの色。色が無くても一つ分を足す
+#[must_use]
+pub fn palette_bytes(colors: usize) -> usize {
+    colors.max(1).saturating_mul(4).saturating_add(8)
+}

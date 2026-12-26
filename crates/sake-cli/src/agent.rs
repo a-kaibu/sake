@@ -11,6 +11,8 @@
 //! - `type <文字>`: フォーカスのある入力欄のキャレットの所に文字を打って、その後の木。入力欄は `click` でフォーカスを移して、押した
 //!   所 (中央) にキャレットを置く (AppKit の欄は文字の後ろに打つ)。打てるのは ASCII の印字できる文字で、行の残りがそのまま
 //!   文字になる。
+//! - `set <名指し> <文字>`: 欄の中身を文字で置き換えて、その後の木 (アクセシビリティの値の設定。AppKit の欄)。
+//! - `read <名指し>`: 部品の値 (値の無い部品は名前) を一行で書く。
 //! - `wait <ミリ秒>`: 仮想の時刻を進めて、その後の木。
 //! - `quit`: やめる。
 //!
@@ -27,7 +29,7 @@ pub(crate) mod windows;
 use std::io::{BufRead, Write};
 
 use kome::{Duration, Instant};
-use sake_scene::{Id, MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
+use sake_scene::{Element, Id, MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
 
 /// `count` ミリ秒 (u64 のナノ秒の上限で止まる)。
 const fn millis(count: u64) -> Duration {
@@ -59,6 +61,9 @@ pub(crate) trait Screen: Sized {
     /// 文字を打つ入力を渡す。
     fn type_text(&mut self, units: &[u16]) -> Result<(), String>;
 
+    /// 部品 `id` の欄の中身を `units` で置き換える。
+    fn set(&mut self, id: Id, units: &[u16]) -> Result<(), String>;
+
     /// プログラムが入力を待つまで (`until` があれば、その時刻を過ぎてから) 進める。真偽は落ち着いたか。
     fn settle(self, until: Instant) -> Result<(Self, bool), Box<Self::Ended>>;
 
@@ -67,6 +72,9 @@ pub(crate) trait Screen: Sized {
 
     /// 終わり方の一行。
     fn ending(ended: &Self::Ended) -> String;
+
+    /// 終わった実行の、shell と同じ終了コード。
+    fn status(ended: &Self::Ended) -> u8;
 }
 
 /// 押す先。
@@ -80,30 +88,73 @@ pub(crate) enum Press {
 
 /// 一行の命令。
 #[derive(Debug, PartialEq, Eq)]
-enum Line {
+pub(crate) enum Line {
     Tree,
-    Click(Selector),
-    Type(Vec<u16>),
-    Menu(Vec<Text>),
-    Wait(Duration),
+    Read(Selector),
+    Act(Action),
     Quit,
 }
 
-fn parse(line: &str) -> Result<Line, String> {
+/// プログラムを進める命令。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Action {
+    Click(Selector),
+    Type(Vec<u16>),
+    Set(Selector, Vec<u16>),
+    Menu(Vec<Text>),
+    Wait(Duration),
+}
+
+pub(crate) fn parse(line: &str) -> Result<Line, String> {
     // 打つ文字は、前後の空白も打つ。
     if let Some(text) = line.trim_start().strip_prefix("type ") {
-        return typed(text);
+        return typed(text).map(|units| Line::Act(Action::Type(units)));
+    }
+    if let Some(rest) = line.trim_start().strip_prefix("set ") {
+        let (selector, text) = leading(rest.trim_start())?;
+        // 名指しと文字の間の空白は一つ。残りはそのまま入れる文字。
+        let text = text.strip_prefix(' ').ok_or_else(|| format!("set <名指し> <文字>: {line}"))?;
+        return Ok(Line::Act(Action::Set(selector, text.encode_utf16().collect())));
     }
     let line = line.trim();
     let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
     match (word, rest.trim()) {
         ("tree", "") => Ok(Line::Tree),
         ("quit", "") => Ok(Line::Quit),
-        ("menu", path) => names(path).map(Line::Menu),
-        ("click", target) => target.parse().map(Line::Click).map_err(|_| format!("名指しを読めない: {target} (#65540・button \"OK\"・\"OK\")")),
-        ("wait", time) => time.parse().map(|count| Line::Wait(millis(count))).map_err(|error| format!("ミリ秒の値 {time}: {error}")),
-        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・menu <名前>…・type <文字>・wait <ミリ秒>・quit)")),
+        ("menu", path) => names(path).map(|path| Line::Act(Action::Menu(path))),
+        ("click", target) => selector(target).map(|target| Line::Act(Action::Click(target))),
+        ("read", target) => selector(target).map(Line::Read),
+        ("wait", time) => time.parse().map(|count| Line::Act(Action::Wait(millis(count)))).map_err(|error| format!("ミリ秒の値 {time}: {error}")),
+        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・menu <名前>…・type <文字>・set <名指し> <文字>・read <名指し>・wait <ミリ秒>・quit)")),
     }
+}
+
+/// 名指し一つ。
+pub(crate) fn selector(text: &str) -> Result<Selector, String> {
+    text.parse().map_err(|_| format!("名指しを読めない: {text} (#65540・button \"OK\"・\"OK\")"))
+}
+
+/// 引用符で始まる `text` の、閉じる引用符の次の位置。
+fn quoted_end(text: &str) -> Option<usize> {
+    // 名前の中の引用符は \" で、閉じる引用符は直前が \ でない。
+    let mut escaped = false;
+    let closed = text.char_indices().skip(1).find(|&(_, letter)| {
+        let closes = letter == '"' && !escaped;
+        escaped = letter == '\\' && !escaped;
+        closes
+    });
+    closed.map(|(at, _)| at.saturating_add(1))
+}
+
+/// `text` の先頭の名指しと、その後の残り。
+fn leading(text: &str) -> Result<(Selector, &str), String> {
+    let end = if text.starts_with('#') {
+        Some(text.find(' ').unwrap_or(text.len()))
+    } else {
+        text.find('"').and_then(|quote| quoted_end(text.get(quote..)?).map(|end| quote.saturating_add(end)))
+    };
+    let (head, rest) = end.and_then(|end| text.split_at_checked(end)).ok_or_else(|| format!("名指しを読めない: {text}"))?;
+    selector(head).map(|found| (found, rest))
 }
 
 /// `menu` の命令の名前の列 (`"File" "Open"`)。
@@ -112,14 +163,7 @@ fn names(path: &str) -> Result<Vec<Text>, String> {
     let mut rest = path.trim();
     let mut found = Vec::new();
     while !rest.is_empty() {
-        // 名前の中の引用符は \" で、閉じる引用符は直前が \ でない。
-        let mut escaped = false;
-        let end = rest.char_indices().skip(1).find(|&(_, letter)| {
-            let closes = letter == '"' && !escaped;
-            escaped = letter == '\\' && !escaped;
-            closes
-        });
-        let (quoted, after) = rest.split_at(end.ok_or_else(unreadable)?.0.saturating_add(1));
+        let (quoted, after) = rest.split_at(quoted_end(rest).ok_or_else(unreadable)?);
         match quoted.parse() {
             Ok(Selector::Named { role: None, name }) => found.push(name),
             Ok(Selector::Named { role: Some(_), .. } | Selector::Id(_)) | Err(sake_scene::Unreadable) => return Err(unreadable()),
@@ -145,20 +189,30 @@ fn pick(screen: &mut impl Screen, name: &Text, opened: bool) -> Result<(), Strin
 }
 
 /// `type` の命令の文字。
-fn typed(text: &str) -> Result<Line, String> {
+fn typed(text: &str) -> Result<Vec<u16>, String> {
     if text.chars().all(|letter| letter == ' ' || letter.is_ascii_graphic()) {
-        Ok(Line::Type(text.encode_utf16().collect()))
+        Ok(text.encode_utf16().collect())
     } else {
         Err(format!("打てるのは ASCII の印字できる文字: {text:?}"))
     }
 }
 
-/// `selector` の部品を押す点。
-fn target(scene: &Scene, selector: &Selector) -> Result<Press, String> {
-    let element = scene.find(selector).map_err(|miss| match miss {
+/// `selector` の部品。
+fn found<'a>(scene: &'a Scene, selector: &Selector) -> Result<&'a Element, String> {
+    scene.find(selector).map_err(|miss| match miss {
         Miss::Nothing => format!("{selector} に合う部品が無い"),
         Miss::Several(ids) => format!("{selector} に合う部品が複数ある: {}", ids.iter().map(|id| format!("#{}", id.0)).collect::<Vec<_>>().join(" ")),
-    })?;
+    })
+}
+
+/// `selector` の部品の値 (値の無い部品は名前) の UTF-8 (対になっていないサロゲートは WTF-8)。
+pub(crate) fn value(scene: &Scene, selector: &Selector) -> Result<Vec<u8>, String> {
+    Ok(found(scene, selector)?.value().to_wtf8())
+}
+
+/// `selector` の部品を押す点。
+fn target(scene: &Scene, selector: &Selector) -> Result<Press, String> {
+    let element = found(scene, selector)?;
     match element.reach {
         Reach::At(point) => Ok(Press::At(point)),
         Reach::Press => Ok(Press::Element(element.id)),
@@ -166,6 +220,50 @@ fn target(scene: &Scene, selector: &Selector) -> Result<Press, String> {
         Reach::OffScreen => Err(format!("{selector} は画面の外にある")),
         Reach::Disabled => Err(format!("{selector} は使えない状態")),
         Reach::Inert => Err(format!("{selector} は押せる部品でない")),
+    }
+}
+
+/// 命令を一つ実行した後。
+pub(crate) enum Done<S: Screen> {
+    /// 進めた。真偽は落ち着いたか。
+    Moved(S, bool),
+    /// 命令を断った。画面はそのまま。
+    Refused(S, String),
+    /// プログラムが終わった。
+    Ended(Box<S::Ended>),
+}
+
+/// `action` の入力を渡して、プログラムが次の入力を待つまで進める。
+pub(crate) fn perform<S: Screen>(mut screen: S, action: &Action) -> Done<S> {
+    let until = match action {
+        Action::Click(selector) => target(&screen.scene(), selector).and_then(|at| screen.click(at)).map(|()| Instant::ZERO),
+        Action::Menu(path) => {
+            let mut chosen = Ok(Instant::ZERO);
+            for (index, name) in path.iter().enumerate() {
+                // 前の名前を選んだ後は、ゲストがメニューを開き終えるまで進める。
+                if index > 0 {
+                    screen = match screen.settle(Instant::ZERO) {
+                        Ok((next, _)) => next,
+                        Err(ended) => return Done::Ended(ended),
+                    };
+                }
+                if let Err(message) = pick(&mut screen, name, index > 0) {
+                    chosen = Err(message);
+                    break;
+                }
+            }
+            chosen
+        }
+        Action::Type(units) => screen.type_text(units).map(|()| Instant::ZERO),
+        Action::Set(selector, units) => found(&screen.scene(), selector).map(|element| element.id).and_then(|id| screen.set(id, units)).map(|()| Instant::ZERO),
+        Action::Wait(span) => Ok(after(screen.now(), *span)),
+    };
+    match until {
+        Err(message) => Done::Refused(screen, message),
+        Ok(until) => match screen.settle(until) {
+            Ok((next, settled)) => Done::Moved(next, settled),
+            Err(ended) => Done::Ended(ended),
+        },
     }
 }
 
@@ -181,47 +279,34 @@ pub(crate) fn serve<S: Screen>(started: Result<S, Box<S::Ended>>, commands: impl
     };
     show(&mut answers, &mut screen, settled)?;
     for line in commands.lines() {
-        let until = match parse(&line?) {
+        match parse(&line?) {
             Ok(Line::Quit) => break,
-            Ok(Line::Tree) => Ok(None),
-            Ok(Line::Click(selector)) => target(&screen.scene(), &selector).and_then(|at| screen.click(at)).map(|()| Some(Instant::ZERO)),
-            Ok(Line::Menu(path)) => {
-                let mut failed = None;
-                for (index, name) in path.iter().enumerate() {
-                    // 前の名前を選んだ後は、ゲストがメニューを開き終えるまで進める。
-                    if index > 0 {
-                        screen = match screen.settle(Instant::ZERO) {
-                            Ok((next, _)) => next,
-                            Err(ended) => return report::<S>(&mut answers, ended),
-                        };
+            Ok(Line::Tree) => show(&mut answers, &mut screen, true)?,
+            Ok(Line::Read(selector)) => {
+                match value(&screen.scene(), &selector) {
+                    Ok(found) => {
+                        answers.write_all(&found)?;
+                        writeln!(answers, "\n.")?;
                     }
-                    if let Err(message) = pick(&mut screen, name, index > 0) {
-                        failed = Some(message);
-                        break;
-                    }
+                    Err(message) => writeln!(answers, "error: {message}\n.")?,
                 }
-                match failed {
-                    None => Ok(Some(Instant::ZERO)),
-                    Some(message) => Err(message),
-                }
+                answers.flush()?;
             }
-            Ok(Line::Type(units)) => screen.type_text(&units).map(|()| Some(Instant::ZERO)),
-            Ok(Line::Wait(span)) => Ok(Some(after(screen.now(), span))),
-            Err(message) => Err(message),
-        };
-        match until {
+            Ok(Line::Act(action)) => match perform(screen, &action) {
+                Done::Moved(next, settled) => {
+                    screen = next;
+                    show(&mut answers, &mut screen, settled)?;
+                }
+                Done::Refused(kept, message) => {
+                    screen = kept;
+                    writeln!(answers, "error: {message}\n.")?;
+                    answers.flush()?;
+                }
+                Done::Ended(ended) => return report::<S>(&mut answers, ended),
+            },
             Err(message) => {
                 writeln!(answers, "error: {message}\n.")?;
                 answers.flush()?;
-            }
-            Ok(None) => show(&mut answers, &mut screen, true)?,
-            Ok(Some(until)) => {
-                let (next, settled) = match screen.settle(until) {
-                    Ok(settled) => settled,
-                    Err(ended) => return report::<S>(&mut answers, ended),
-                };
-                screen = next;
-                show(&mut answers, &mut screen, settled)?;
             }
         }
     }

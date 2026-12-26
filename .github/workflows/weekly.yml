@@ -20,9 +20,10 @@ env:
   CARGO_INCREMENTAL: "0"
   SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
+# 同時に使う枠を絞る: 独立のジョブは一本の列にし、組に分けるジョブは max-parallel で抑える (枠 20 は PR と共用)。
 jobs:
   gate:
-    # PR の CI が順番を待っている間は、予定の実行は何も走らせずに終える (こた 2026-12-27「毎朝の実行はciが詰まってたらスキップするようにして」)。
+    # PR の CI が順番を待っている間は、全件の実行は予定でも手の起動でも何も走らせずに終える (こた 2026-12-27「毎朝の実行はciが詰まってたらスキップするようにして」)。
     # 手で起動した実行は、いつも走る。最後に全件を走らせた日と通った日は、このジョブの要約に出る。
     name: gate
     runs-on: ubuntu-24.04
@@ -48,6 +49,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         target: [decode, pe, gate, ne]
     steps:
@@ -87,6 +89,7 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
@@ -110,8 +113,8 @@ jobs:
         run: CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo run -q --locked -p sake-ci -- mutants --in-place --no-shuffle --timeout 480 --shard "$(((10#$(date +%V) * 16 + ${{ matrix.shard }}) % 128))/128"
 
   arm64:
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
+    needs: [gate, fuzz]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
     name: arm64
     runs-on: ubuntu-24.04
     timeout-minutes: 120

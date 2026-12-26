@@ -1,5 +1,6 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
+use sake_gl::frame::read::Stretch;
 use sake_geom::Size;
 use sake_gl::texture::upload::Elements;
 use sake_geom::Span;
@@ -201,7 +202,7 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
     let Some((image, store)) = checked(ctx, |context| Ok((Image::new(Size { width: width.0, height: height.0 }, Elements { format: format.0, kind: kind.0 }, Direction::Read, context.format.kind)?, context.pack))) else { return done };
     let made = on_surface(ctx, "glReadPixels", Touch::Read, |Stage { context, frame, .. }| {
         let (wide, high) = frame.size();
-        let (columns, rows) = (Overlap::new(x.0, image.width, wide), Overlap::new(y.0, image.height, high));
+        let (columns, rows) = (Overlap::new(Stretch { origin: x.0, size: image.width }, wide), Overlap::new(Stretch { origin: y.0, size: image.height }, high));
         let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
         let window = columns.windows();
         (0..if columns.count == 0 { 0 } else { rows.count })

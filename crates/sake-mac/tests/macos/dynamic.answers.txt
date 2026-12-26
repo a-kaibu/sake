@@ -70,6 +70,30 @@ end
 case strlen
 run exit 34
 end
+case strcpy
+run exit 0 303b6162633b303b3b303b3031323334353637383961626364653b
+end
+case strncpy
+run exit 0 303b6162633b303b6162632e2e2e2e2e2e2e2e2e2e2e2e2e3b303b61622e2e2e2e2e2e2e2e2e2e2e2e2e2e3b303b2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e3b303b3b
+end
+case memset_pattern16
+run exit 0 2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e3b302e2e2e2e2e2e2e2e2e2e2e2e2e2e2e3b3031323334353637383961626364652e3b303132333435363738396162636465663b
+end
+case strrchr
+run exit 0 353b303b2d313b363b303b2d313b
+end
+case strstr
+run exit 0 313b303b303b2d313b2d313b2d313b313b
+end
+case strspn
+run exit 0 333b303b303b343b333b
+end
+case memchr
+run exit 0 323b2d313b2d313b363b2d313b
+end
+case memmem
+run exit 0 313b2d313b2d313b2d313b303b2d313b2d313b
+end
 case puts
 run exit 10 68690a6f75740a
 end

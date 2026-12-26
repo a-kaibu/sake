@@ -13,6 +13,15 @@ use crate::number::{index_word, narrow, word};
 use crate::pixel::{ScaleBias, Store};
 use crate::transfer::Change;
 
+/// 窓の `origin` から `size` 個続く画像の行か列。
+#[derive(Clone, Copy, Debug)]
+pub struct Stretch {
+    /// 初めの列か行。負なら窓の外から始まる。
+    pub origin: i32,
+    /// 画像の画素の数。
+    pub size: u32,
+}
+
 /// 画像の、窓にかかる一つの向きの続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Overlap {
@@ -59,7 +68,7 @@ impl Overlap {
     ///
     /// 篩型で絞らない: ゲストの渡すどの位置と大きさでも
     #[must_use]
-    pub fn new(origin: i32, size: u32, limit: u32) -> Overlap {
+    pub fn new(Stretch { origin, size }: Stretch, limit: u32) -> Overlap {
         let window = origin.max(0).cast_unsigned();
         let image = if origin < 0 { origin.unsigned_abs() } else { 0 };
         Overlap { window, image, count: size.saturating_sub(image).min(limit.saturating_sub(window)) }
@@ -203,6 +212,7 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::read::Stretch;
     use sake_geom::Size;
     use proptest::prelude::*;
 
@@ -237,9 +247,9 @@ mod tests {
 
     #[test]
     fn images_are_cut_at_the_window() {
-        assert_eq!(Overlap::new(-3, 10, 4), Overlap { window: 0, image: 3, count: 4 });
-        assert_eq!(Overlap::new(2, 10, 4), Overlap { window: 2, image: 0, count: 2 });
-        assert_eq!([Overlap::new(9, 10, 4).count, Overlap::new(-10, 10, 4).count], [0, 0]);
+        assert_eq!(Overlap::new(Stretch { origin: -3, size: 10 }, 4), Overlap { window: 0, image: 3, count: 4 });
+        assert_eq!(Overlap::new(Stretch { origin: 2, size: 10 }, 4), Overlap { window: 2, image: 0, count: 2 });
+        assert_eq!([Overlap::new(Stretch { origin: 9, size: 10 }, 4).count, Overlap::new(Stretch { origin: -10, size: 10 }, 4).count], [0, 0]);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use sake_save::Save;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::opening::{Access, Opening, SecurityRights, Share};
+use super::{Access, Opening, SecurityRights, Share};
 use crate::host::FoldedPath;
 
 /// 開いているディレクトリ。
@@ -70,7 +70,7 @@ impl OpenDirectory {
     /// 記述子に触れる権利。
     #[must_use]
     pub fn security(&self) -> SecurityRights {
-        self.security.absent(Absent::Omitted, SecurityRights::older(self.read, self.write))
+        self.security.absent(Absent::Omitted, SecurityRights::older(self.read || self.write))
     }
 
     /// 属性と時刻を変えられるか。
