@@ -3,6 +3,7 @@
 mod ink;
 pub(super) mod print;
 
+use sake_geom::Size;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -159,8 +160,7 @@ impl Fill<'_> {
             store.read(memory, at, &mut row)?;
             let lay = Lay { format: self.plane.format, count, colors: &colors, first: span.before(columns.start) };
             if depth == Deep::Coarse && self.compose == Compose::Copy {
-                let phase = Scattered { origin: self.scatter, column: columns.start, line: y }.phase();
-                scatter_copy(self.plane.format, &mut row, (&colors, &strip.counts), phase);
+                scatter_copy(self.plane.format, &mut row, (&colors, &strip), Scattered { origin: self.scatter, column: columns.start, line: y });
             } else if depth == Deep::Coarse {
                 let phase = Scattered { origin: self.scatter, column: columns.start, line: y }.phase();
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), phase));
@@ -285,6 +285,20 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics)
     let lent = needs::lent(ctx, api, sheet)?;
     let size = lent.size();
     Ok(Ok(canvas(Onto::Lent(sheet), (size.width, size.height), Some(lent.clip().to_vec()))))
+}
+
+/// ポインタ `graphics` の描く先の絵。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`canvas_of`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter、他は [`canvas_of`] の答え @test(sake::guests gdipmodeb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 借りる途中で止まる
+fn cleared(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32) -> Result<Result<Canvas, Status>, End> {
+    match objects::held_object::<Graphics>(ctx, api, graphics)? {
+        Ok(held) => canvas_of(ctx, api, &held),
+        Err(status) => Ok(Err(status)),
+    }
 }
 
 /// 描く先 `canvas` の画素と色表と置き場所を開く。
@@ -440,17 +454,14 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
 fn graphics_clear(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, color): (GpGraphics, Number)) -> Result<Reply, End> {
     const API: &str = "GdipGraphicsClear";
-    let held = match objects::held_object::<Graphics>(ctx, API, graphics.0)? {
-        Ok(held) => held,
-        Err(status) => return Ok(status.reply()),
-    };
-    let canvas = match canvas_of(ctx, API, &held)? {
+    let canvas = match cleared(ctx, API, graphics.0)? {
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
     let mut settings = canvas.held;
     settings.mode = 1;
-    let place = everywhere(canvas.size);
+    let (width, height) = canvas.size;
+    let place = everywhere(Size { width, height });
     paint(ctx, API, &Canvas { held: settings, ..canvas }, &Brush::Solid { color: color.0 }, place)
 }
 

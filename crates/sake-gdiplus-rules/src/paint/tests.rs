@@ -4,6 +4,7 @@ use super::area::Samples;
 use super::cover::{Cover, Strip};
 use super::mix::{Mixer, deep_over, low_word};
 use super::shape::Shape;
+use super::row::Scattered;
 use super::sixteen::{scatter_copy, scatter_row};
 use super::trace::trace;
 use crate::grid::first_pixel;
@@ -180,7 +181,9 @@ proptest! {
     #[test]
     fn a_copy_scatters_only_what_is_painted(under in any::<[u8; 8]>(), color in any::<u32>(), corner in any::<(u32, u32)>()) {
         let mut row = under;
-        prop_assert_eq!(scatter_copy(PixelFormat::Rgb565, &mut row, (&[color; 4], &[0, 1, 0, 1]), corner), Some(()));
+        let (column, line) = corner;
+        let strip = Strip { first: 0, counts: vec![0, 1, 0, 1] };
+        prop_assert_eq!(scatter_copy(PixelFormat::Rgb565, &mut row, (&[color; 4], &strip), Scattered { origin: [0, 0], column, line }), Some(()));
         let (cells, _) = row.as_chunks::<2>();
         let (before, _) = under.as_chunks::<2>();
         prop_assert_eq!(cells.first(), before.first());

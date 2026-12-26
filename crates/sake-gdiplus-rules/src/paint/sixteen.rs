@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::paint::cover::Strip;
+use crate::paint::row::Scattered;
 use sake_num::{Absent, OrAbsent as _};
 use sake_num::{host_len, len64};
 use crate::pixel::format::PixelFormat;
@@ -137,9 +139,10 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
 /// - 失敗: 変えうる row — 短い行の終わりまで書く
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(PixelFormat, &mut [u8], (&[u32], &[u32]), (u32, u32)) -> Option<()>)]
-pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, counts): (&[u32], &[u32]), (column, line): (u32, u32)) -> Option<()> {
-    for ((index, color), (column, count)) in (0u32..).zip(colors).zip((column & 3..).zip(counts)) {
+#[flux_rs::spec(fn(PixelFormat, &mut [u8], (&[u32], &Strip), Scattered) -> Option<()>)]
+pub fn scatter_copy(format: PixelFormat, row: &mut [u8], (colors, strip): (&[u32], &Strip), at: Scattered) -> Option<()> {
+    let (column, line) = at.phase();
+    for ((index, color), (column, count)) in (0u32..).zip(colors).zip((column & 3..).zip(&strip.counts)) {
         if *count > 0 {
             set_pixel(format, row, index, scattered(format, *color, (column, line)))?;
         }
