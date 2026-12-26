@@ -124,7 +124,7 @@ impl Pixel20 {
     ///
     /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
-    pub fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
+    pub(super) fn instruction(&mut self, opcode: u32, operands: &[u32]) -> Step {
         match (opcode, operands) {
             (DCL | DEF, _) if self.body => {
                 self.doubtful = true;
@@ -418,7 +418,7 @@ impl Pixel20 {
     /// - 後: 色を書いていないか、枠の数の限りを超えればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
-    pub fn finish(&self) -> Step {
+    pub(super) fn finish(&self) -> Step {
         let (arithmetic, samples) = (self.arithmetic, self.samples);
         let rule = |broken: bool, fault: Fault| if broken { vec![fault] } else { Vec::new() };
         Step::gather(vec![
