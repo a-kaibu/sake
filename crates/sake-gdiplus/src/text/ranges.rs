@@ -9,10 +9,11 @@ use sake::win::args::{DataLength, GpFont, GpFormat, GpGraphics};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::ranges::{Piece, Row, pieces, span};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::bounds::PerUnit;
+use sake_gdiplus_rules::grid::first_pixel;
 
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
-use sake_gdiplus_rules::grid::first_pixel;
 use crate::format::counted;
 use crate::objects;
 use crate::region::Region;
@@ -31,7 +32,8 @@ const API: &str = "GdipMeasureCharacterRanges";
 ///
 /// 篩型で絞らない: 長方形はどの値でも
 fn region(found: &[Piece], clip: Option<[i32; 4]>, dots: Real) -> Region {
-    let rect = |[left, top, right, bottom]: [Real; 4]| [left / dots, top / dots, (right - left) / dots, (bottom - top) / dots];
+    let unit = PerUnit(dots);
+    let rect = |ends: [Real; 4]| unit.rect_of(ends);
     if let (None, [piece]) = (clip, found)
         && piece.leads
     {
@@ -95,8 +97,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
         Err(status) => return Ok(status.reply()),
     };
     let clip = (format.flags & NO_CLIP == 0).then(|| {
-        let [left, top, width, height] = rect.map(|value| value * dots);
-        [left, top, left + width, top + height].map(first_pixel)
+        PerUnit(dots).pixel_ends(rect)
     });
     let handles = match objects::read_rows::<1>(ctx, API, (regions, ranges.len()))? {
         Ok(handles) => handles,
