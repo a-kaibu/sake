@@ -264,11 +264,11 @@ impl Painter<'_> {
             if looped && !self.has(Cap::Fog) {
                 self.segment([*from, *to], at == 0, lift);
             } else if looped || !thick {
-                self.stroke([*from, *to], lift);
+                self.stroke([*from, *to], lift, self.span());
             } else if self.is_threaded() {
                 self.thread([from, to].map(|corner| End::new(corner, [1.0; 4])), at == 0);
             } else {
-                self.stroke([back(from), back(to)], lift);
+                self.stroke([back(from), back(to)], lift, self.span());
             }
         }
     }
