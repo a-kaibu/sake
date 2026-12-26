@@ -210,7 +210,7 @@ fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @test(texels_are_mixed_in_order)
 ///
 /// 篩型で絞らない: 値はどの値でも
-fn floor(value: f32) -> i32 {
+const fn floor(value: f32) -> i32 {
     if value.is_nan() { 0 } else { trunc_i32(value.floor()) }
 }
 

@@ -123,8 +123,8 @@ impl Layout {
         set(room, at.size, made.size.filter(|_| has_size).map(f32::to_bits));
         set(room, at.diffuse, made.diffuse.filter(|_| has_diffuse).map(packed));
         let gleam = (made.specular.is_some() || made.fog.is_some()).then(|| {
-            let [red, green, blue, _] = made.specular.unwrap_or_default();
-            packed([red, green, blue, made.fog.unwrap_or(0.0)])
+            let [red, green, blue, _] = made.specular.absent_default(Absent::Omitted);
+            packed([red, green, blue, made.fog.absent(Absent::Omitted, 0.0)])
         });
         set(room, at.specular, gleam.filter(|_| has_specular));
         let mut start = at.sets;

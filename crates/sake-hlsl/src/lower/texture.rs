@@ -1,5 +1,7 @@
 //! テクスチャとバッファーを読む命令。
 
+use sake_num::{OrAbsent as _, Absent};
+
 use crate::Refusal;
 use sake_shader::preprocess::Place;
 use crate::kinds::Class;
@@ -249,7 +251,7 @@ impl Lower<'_> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
     fn addressed(cells: &[Cell]) -> Vec<Cell> {
-        let last = cells.last().copied().unwrap_or(Cell::word(0));
+        let last = cells.last().copied().absent(Absent::Empty, Cell::new(Base::Lost));
         cells.iter().copied().chain(core::iter::repeat(last)).take(4).collect()
     }
 
@@ -312,7 +314,7 @@ impl Lower<'_> {
     #[flux_rs::spec(fn(&mut Self, &Expr, &Expr, &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn element(&mut self, expr: &Expr, own: &Expr, at: &Expr) -> Result<Vec<Cell>, Stuck> {
         let (own, level) = match &own.node {
-            Node::Level(own, level) => (&**own, self.eval(level)?.first().copied().unwrap_or(Cell::word(0))),
+            Node::Level(own, level) => (&**own, Cell::at(&self.eval(level)?, 0)),
             Node::Literal(_) | Node::Loose(_) | Node::Text | Node::Null | Node::Variable(_) | Node::Member(..) | Node::Index(..) | Node::Mips(_) | Node::Pick(..) | Node::Unary(..) | Node::Step { .. } | Node::Binary(..) | Node::Assign(..) | Node::Modify(..) | Node::Choose(..) | Node::Comma(..) | Node::Convert(_) | Node::Build(_) | Node::Call(..) | Node::Send(..) | Node::Intrinsic(..) | Node::Method(..) => (own, Cell::word(0)),
         };
         let class = own.kind.as_object().map(|object| object.class).ok_or(Stuck::Wrong)?;
@@ -381,7 +383,7 @@ impl Lower<'_> {
             } else {
                 made.get(3).copied()
             };
-            self.assign(own, &[cell.unwrap_or(Cell::word(0))])?;
+            self.assign(own, &[cell.absent(Absent::PastEnd, Cell::new(Base::Lost))])?;
         }
         Ok(Vec::new())
     }

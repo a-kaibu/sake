@@ -12,6 +12,7 @@ use sake_files::store::Store;
 use sake_files::Files;
 use sake_guestmem::region::Region;
 use sake_macho::{Refusal, Registers};
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::{Ran, Spaces, Why};
 use sake_x64::exec::Exit;
@@ -133,13 +134,13 @@ fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, reg
     let whole = Taken { size: STACK_SIZE, start: STACK_TOP.saturating_sub(STACK_WHOLE) };
     let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut layout };
     memory.place(&image, whole, STACK_TOP)?;
-    let (top, taken) = image.stack.map_or((STACK_TOP, Some(whole)), |top| (top, None));
+    let (top, taken) = image.stack.map(|top| (top, None)).absent(Absent::Omitted, (STACK_TOP, Some(whole)));
     let stack = stack::initial(top, taken, contents).ok_or(End::ArgumentsTooLong)?;
     // 引数を置けないか、正準でない番地から始まるプログラムは、始まる前に終わらせられる。
     if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
-    let libc = linked.as_ref().map_or_else(Libc::default, |linked| Libc::new(linked.streams()));
+    let libc = linked.as_ref().map(|linked| Libc::new(linked.streams())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),

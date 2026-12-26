@@ -9,6 +9,7 @@ use sake_files::store::Store;
 use sake_files::{FileId, Files, Refusal};
 use sake_guestmem::region::Region;
 use sake_macho::{END as USER_END, Image, Rights};
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, lowest_gap};
 use sake_process::demand::Demand;
@@ -183,7 +184,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         for region in &image.regions {
             let end = region.start.saturating_add(region.size);
             let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0) };
-            let filled = range_end(region.start, len64(region.bytes.len())).unwrap_or(end).min(end);
+            let filled = range_end(region.start, len64(region.bytes.len())).absent(Absent::OutOfRange, end).min(end);
             if region.start < filled {
                 self.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
             }

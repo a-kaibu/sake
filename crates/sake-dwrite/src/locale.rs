@@ -4,6 +4,7 @@
 //! 名前を尋ねる ([`Names::find`])。NLS は形の合う名前を受け、受けた名前を `-` と `_` を区別せずに覚えるので、前に受けた名前なら、
 //! 形の合わない `_` の区切りでも受ける。Windows 実機の約二万の名前で確かめた (guest/dwlocale.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 
@@ -252,7 +253,7 @@ impl Names {
             if *unit != HYPHEN || at == 0 {
                 continue;
             }
-            if self.accepts(name.get(..at).unwrap_or_default(), &installed) {
+            if self.accepts(name.get(..at).absent_default(Absent::PastEnd), &installed) {
                 return Found::Shortened;
             }
         }

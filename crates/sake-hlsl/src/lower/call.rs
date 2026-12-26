@@ -1,5 +1,6 @@
 //! 書かれた関数の呼び出しと `return`。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Type};
 use crate::lower::attribute::Spot;
@@ -68,7 +69,7 @@ impl<'a> Lower<'a> {
         self.env.insert(call.answer, answer);
         self.flags.push((call.flag, call.depth));
         self.calls.push(call);
-        let body: &'a [crate::tree::Statement] = own.body.as_deref().map_or(&[], Vec::as_slice);
+        let body: &'a [crate::tree::Statement] = own.body.as_deref().map(Vec::as_slice).absent(Absent::Omitted, &[]);
         self.attributed(&own.attributes, Spot::Other)?;
         self.list(body)?;
         if !matches!(own.result.kind, Kind::Void) && self.path == Path::Alive {
@@ -80,7 +81,7 @@ impl<'a> Lower<'a> {
         self.env.remove(&call.flag);
         self.woken();
         self.build.exact = outer;
-        let answer = self.env.remove(&call.answer).unwrap_or_default();
+        let answer = self.env.remove(&call.answer).absent_default(Absent::NotFound);
         for (&parameter, passed) in own.parameters.iter().zip(all) {
             if self.variable(parameter)?.usage.touches(Word::Out) && self.variable(parameter)?.usage.has(Word::Out) {
                 let kind = self.variable(parameter)?.kind.clone();
@@ -160,8 +161,8 @@ impl<'a> Lower<'a> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<&Expr>) -> Result<(), Stuck>)]
     pub(super) fn give(&mut self, value: Option<&Expr>) -> Result<(), Stuck> {
-        let exact = self.precise.function(self.calls.last().map_or(self.entry, |call| call.function));
-        let cells = value.map_or(Ok(Vec::new()), |value| self.exactly(exact, &mut |own| own.eval(value)))?;
+        let exact = self.precise.function(self.calls.last().map(|call| call.function).absent(Absent::Empty, self.entry));
+        let cells = value.map(|value| self.exactly(exact, &mut |own| own.eval(value))).absent(Absent::Omitted, Ok(Vec::new()))?;
         let cells = self.passed(cells);
         let Some(&call) = self.calls.last() else {
             self.finish(&cells)?;
