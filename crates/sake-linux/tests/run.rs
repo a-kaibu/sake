@@ -228,3 +228,14 @@ fn image(code: &[u8]) -> Vec<u8> {
     exe.resize(sake_mem::guest::host_len(PAGE), 0);
     exe
 }
+
+#[test]
+fn a_datagram_queue_holds_eleven_by_default() {
+    let mut host = FakeHost::new(Behavior::default());
+    let contents = Contents { path: c"guest", arguments: &[c"guest", c"queues"], environment: &[], identity: IDENTITY };
+    let mut disk = home(IDENTITY, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
+    let outcome = run(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, Options::default());
+    assert_eq!(outcome.end, End::Exited(0));
+    let wanted = "bind 0\nconnect 0\nqueue 11\nfull -11\nconnected while full -11\npolled full 0\nafter the read 1\nwaited 1\nstatus 0\ndone 0\n";
+    assert_eq!(String::from_utf8_lossy(host.stdout()), wanted);
+}

@@ -1,5 +1,6 @@
 //! x87 の命令の作用。命令そのものは sake-cpu の参照実行器が行い、ここでは 64 ビットの番地と FIP・FDP の上の半分だけを受け持つ。
 
+use sake_cpu::Masked;
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_cpu::inst::x87::{Layout, X87};
@@ -8,7 +9,7 @@ use sake_isa::{Access, Addr64, Bus};
 use crate::inst::MemRef;
 use crate::state::{High, Reg, RegRef, Width, high32};
 
-use super::narrow::Window;
+use super::narrow::{Window, narrow_cpu};
 use super::{Ctx, Done, Exit, offset_of};
 
 /// FIP・FDP をまとめて読むか、0 にする命令か (環境の 32 ビットの形は下の半分だけを持つ)。
@@ -52,9 +53,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     pub(super) fn x87(&mut self, op: X87, mem: Option<MemRef>) -> Result<Done, Exit> {
         let (old, after) = (self.old, self.next.rip);
-        let mut cpu = sake_cpu::Cpu::new(low32(old.rip));
-        cpu.fpu = old.fpu;
-        cpu.regs.flags = old.flags.with(Flags::TF, 0);
+        let mut cpu = narrow_cpu(old);
         cpu.regs.set_reg(sake_cpu::Reg::Eax, low32(old.reg(Reg::Rax)));
         if let Some((access, field, last)) = image(op)
             && !(op.waits() && old.fpu.pending())
@@ -65,7 +64,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             window.probe(last, 1, access)?;
         }
         self.narrowed(&mut cpu, sake_cpu::inst::Op::X87(op), mem)?;
-        self.next.flags = cpu.regs.flags.with(Flags::TF, old.flags.bits());
+        self.next.flags = cpu.regs.flags.with(Masked { mask: Flags::TF, value: old.flags.bits() });
         self.next.set_part(Width::W16, RegRef::Low(Reg::Rax), u64::from(cpu.regs.reg(sake_cpu::Reg::Eax)));
         self.next.fpu = cpu.fpu;
         if replaces_pointers(op) {

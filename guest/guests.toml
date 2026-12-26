@@ -11281,6 +11281,11 @@ about = "見える最上位のウィンドウの重なりの順と活性とフ�
 golden = true
 
 [[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true

@@ -87,6 +87,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::MessageTooLong => 40,
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
@@ -333,7 +334,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, first);
         cpu.set_reg(Reg::Rdx, second);
-        cpu.flags = cpu.flags.with(Flags::CF, carry);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: carry });
         Ok(Outcome::Continue)
     }
 
