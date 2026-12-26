@@ -1,5 +1,6 @@
 //! PE32+ のイメージをプロセスに置き、最初のスレッドを x64 の形で始める。
 
+use crate::win::api::Dll;
 use sake_ordered::BTreeMap;
 
 use super::apis::Wide;
@@ -59,7 +60,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 入口が尽きれば `End`
-    /// - 後: 表 ([`Wide`]) の関数の入口。表に無ければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
+    /// - 後: 表 ([`Wide`]) の関数か、両方の幅の引数を受ける関数の入口。どちらでもなければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
     /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
@@ -67,6 +68,8 @@ impl Windows {
             GateTarget::Unwinder(primitive)
         } else if let Some(wide) = Wide::find(&module, &symbol) {
             GateTarget::Wide(Box::new(wide))
+        } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find(dll, &symbol)).filter(|api| api.portable) {
+            GateTarget::PortableImport(api)
         } else {
             GateTarget::Missing { module, symbol }
         };

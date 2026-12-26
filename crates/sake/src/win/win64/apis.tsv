@@ -25,7 +25,6 @@ advapi32	RegQueryValueExA	-	-
 advapi32	RegQueryValueExW	-	-
 advapi32	RegSetValueExW	-	-
 advapi32	SystemFunction036	-	-
-bcryptprimitives	ProcessPrng	-	-
 comctl32	ImageList_Create	-	-
 comctl32	ImageList_Destroy	-	-
 comctl32	ImageList_Draw	-	-
