@@ -274,6 +274,8 @@ mod saves {
         "662": "npasync";
         "697": "npport";
         "713": "npchild";
+        "976": "dxfont";
+        "990": "dxfont";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
