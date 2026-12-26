@@ -2,8 +2,8 @@
 //! 値と型は kikizake の opengl の defaults-*・set-values-* の goldens (Windows 実機) と guest/glstate.golden。
 
 use sake_num::{Absent, OrAbsent};
-use core::ops::RangeInclusive;
 
+use crate::array::{Array, CLIENT_DEPTH};
 use crate::list::{Draft, NESTING};
 use crate::command::LightVector;
 use crate::context::{ATTRIB_DEPTH, Context, MODELVIEW_DEPTH, OTHER_DEPTH};
@@ -27,9 +27,6 @@ pub struct Look {
     /// 赤・緑・青のビット数。
     pub bits: [u8; 3],
 }
-
-/// 頂点の配列の名前 (GL_VERTEX_ARRAY から GL_EDGE_FLAG_ARRAY)。glIsEnabled は知っているが glEnable は知らない。
-const CLIENT_ARRAYS: RangeInclusive<u32> = 0x8074..=0x8079;
 
 /// 数 `value` (積み場の深さと限り) の整数の値。
 ///
@@ -111,8 +108,10 @@ fn limit(name: u32) -> Option<Vec<Value>> {
         0xd33 => vec![Value::Int(1024)],
         // GL_MAX_PIXEL_MAP_TABLE
         0xd34 => vec![Value::Int(65536)],
-        // GL_MAX_ATTRIB_STACK_DEPTH・GL_MAX_CLIENT_ATTRIB_STACK_DEPTH
-        0xd35 | 0xd3b => vec![count(ATTRIB_DEPTH)],
+        // GL_MAX_ATTRIB_STACK_DEPTH
+        0xd35 => vec![count(ATTRIB_DEPTH)],
+        // GL_MAX_CLIENT_ATTRIB_STACK_DEPTH
+        0xd3b => vec![count(CLIENT_DEPTH)],
         0xd36 => vec![count(MODELVIEW_DEPTH)],
         // GL_MAX_NAME_STACK_DEPTH
         0xd37 => vec![Value::Int(128)],
@@ -124,18 +123,15 @@ fn limit(name: u32) -> Option<Vec<Value>> {
     })
 }
 
-/// 文脈を作ったときの値のまま変わらない値: 選択と折り返し、評価器の格子、
-/// テクスチャの名前、頂点の配列。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
+/// 文脈を作ったときの値のまま変わらない値: 選択と折り返し、評価器の格子。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
 ///
 /// # 契約
 /// - 拒む: この組の名前でなければ `None`
 /// - 後: 測った初めの値 @test(the_first_values_are_the_measured_ones) @test(sake::guests glstate::the_default_host_matches_windows)
 fn at_start(name: u32) -> Option<Vec<Value>> {
     Some(match name {
-        // GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
-        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、
-        // 頂点の配列の間
-        0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
+        // GL_NAME_STACK_DEPTH・GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE
+        0xd70 | 0xdf1 | 0xdf2 | 0xdf4 => vec![Value::Int(0)],
         // GL_RENDER_MODE は GL_RENDER。
         0xc40 => vec![Value::Int(0x1c00)],
         // GL_MAP1_GRID_SEGMENTS
@@ -144,9 +140,6 @@ fn at_start(name: u32) -> Option<Vec<Value>> {
         0xdd0 => each([0.0, 1.0], Value::Float),
         0xdd2 => each([0.0, 1.0, 0.0, 1.0], Value::Float),
         0xdd3 => vec![Value::Int(1); 2],
-        // 頂点の配列の大きさは 4、型は GL_FLOAT。
-        0x807a | 0x8081 | 0x8088 => vec![Value::Int(4)],
-        0x807b | 0x807e | 0x8082 | 0x8085 | 0x8089 => vec![Value::Int(0x1406)],
         // GL_MAX_ELEMENTS_VERTICES_WIN・GL_MAX_ELEMENTS_INDICES_WIN
         0x80e8 => vec![Value::Int(256)],
         0x80e9 => vec![Value::Int(2048)],
@@ -223,6 +216,39 @@ impl Context {
         })])
     }
 
+    /// 頂点の配列の値。
+    ///
+    /// # 契約
+    /// - 拒む: 頂点の配列の名前でなければ `None`
+    /// - 後: 配列の成分の数、型、間と、積んだ数 @test(changed_values_are_read_back) @test(sake::guests glarray::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
+    fn of_arrays(&self, name: u32) -> Option<Vec<Value>> {
+        let size = |array| Value::Int(self.arrays.get(array).size);
+        let kind = |array| word(self.arrays.get(array).kind.word());
+        let stride = |array| Value::Int(self.arrays.get(array).stride);
+        Some(vec![match name {
+            // GL_CLIENT_ATTRIB_STACK_DEPTH
+            0xbb1 => count(self.client.len()),
+            0x807a => size(Array::Vertex),
+            0x807b => kind(Array::Vertex),
+            0x807c => stride(Array::Vertex),
+            0x807e => kind(Array::Normal),
+            0x807f => stride(Array::Normal),
+            0x8081 => size(Array::Color),
+            0x8082 => kind(Array::Color),
+            0x8083 => stride(Array::Color),
+            0x8085 => kind(Array::Index),
+            0x8086 => stride(Array::Index),
+            0x8088 => size(Array::Coord),
+            0x8089 => kind(Array::Coord),
+            0x808a => stride(Array::Coord),
+            0x808c => stride(Array::Edge),
+            _ => return None,
+        }])
+    }
+
     /// glGet の値。
     ///
     /// # 契約
@@ -235,8 +261,8 @@ impl Context {
         if let Some(cap) = Cap::new(name) {
             return Ok(vec![Value::Bool(self.groups.enables.has(cap))]);
         }
-        if CLIENT_ARRAYS.contains(&name) {
-            return Ok(vec![Value::Bool(false)]);
+        if let Some(array) = Array::new(name) {
+            return Ok(vec![Value::Bool(self.arrays.get(array).enabled)]);
         }
         limit(name)
             .or_else(|| of_format(self.format, look.bits, name))
@@ -246,6 +272,7 @@ impl Context {
             .or_else(|| self.of_names(name))
             .or_else(|| self.of_vertices(name))
             .or_else(|| self.of_lists(name))
+            .or_else(|| self.of_arrays(name))
             .or_else(|| self.of_raster(name, look.height))
             .or_else(|| self.of_fragments(name))
             .or_else(|| self.of_transfer(name))
@@ -426,8 +453,8 @@ impl Context {
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     pub fn enabled(&self, cap: u32) -> Result<bool, GlError> {
         self.outside()?;
-        if CLIENT_ARRAYS.contains(&cap) {
-            return Ok(false);
+        if let Some(array) = Array::new(cap) {
+            return Ok(self.arrays.get(array).enabled);
         }
         Ok(self.groups.enables.has(Cap::new(cap).ok_or(GlError::InvalidEnum)?))
     }

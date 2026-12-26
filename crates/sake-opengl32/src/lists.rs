@@ -32,7 +32,7 @@ pub static APIS: [Api; 8] = [
     api!(Opengl32, "glNewList", gl_new_list),
 ];
 
-/// 一度に読む名前の数。
+/// 並びを一度に読む数。
 const BATCH: u32 = 4096;
 
 /// # 契約
@@ -119,14 +119,31 @@ fn gl_call_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), GlEnum(kind), f
     if !current(ctx) {
         return Ok(Reply::Return(0));
     }
-    let (process, mut names) = (ctx.process(), Vec::new());
+    match read_list(ctx, from, count, kind.size())? {
+        Ok(bytes) => submit(ctx, Order::Calls(Ok(kind.names(&bytes)))),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 番地 `from` の、`size` バイトずつの `count` 個の並び。大きな数でも、読める所までしか場所を取らない。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
+/// - 後: 並びのバイト @test(sake::guests gllist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの渡すどの番地と数でも
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, u32, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_list(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, count: u32, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let (process, mut list) = (ctx.process(), Vec::new());
     for start in (0..count).step_by(index(BATCH)) {
-        let (at, len) = (from.get().wrapping_add(start.wrapping_mul(kind.size())), count.saturating_sub(start).min(BATCH));
-        let bytes = read_vec(process, ctx.env(), Va::new(at), index(len.saturating_mul(kind.size()))).or_fault()?;
+        let (at, len) = (from.get().wrapping_add(start.wrapping_mul(size)), count.saturating_sub(start).min(BATCH));
+        let bytes = read_vec(process, ctx.env(), Va::new(at), index(len.saturating_mul(size))).or_fault()?;
         match ctx.or_raise(bytes) {
-            Ok(bytes) => names.extend(kind.names(&bytes)),
-            Err(reply) => return Ok(reply),
+            Ok(bytes) => list.extend(bytes),
+            Err(reply) => return Ok(Err(reply)),
         }
     }
-    submit(ctx, Order::Calls(Ok(names)))
+    Ok(Ok(list))
 }

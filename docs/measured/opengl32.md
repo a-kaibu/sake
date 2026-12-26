@@ -108,3 +108,9 @@
 - リストを呼んでいないときの glCallLists の引数の誤りは、前の誤りを替える。
 - glBegin と glEnd の間で呼んだリストの中の誤りは、GL_INVALID_OPERATION より、取っておいた引数の誤りが残る。
 - 作り方・名前・呼び出しの深さ (64)・取っておく時と値を読む時は、guest/gllist.c の各項目を参照。
+
+## 頂点の配列 (guest/glarray.golden)
+
+- glBegin と glEnd の間では、gl*Pointer・glEnableClientState・glDisableClientState・glInterleavedArrays・glPushClientAttrib・glPopClientAttrib・glGetPointerv は GL_INVALID_OPERATION で、何も変えない。
+- glDrawArrays と glDrawElements は、数が 0 なら何も行わず (今の色も変わらない)、glDrawElements の番号の型も確かめない。つなぎ方の語は確かめる。
+- glInterleavedArrays は GL_V2F より小さい語を GL_INVALID_ENUM で拒むが、GL_T4F_C4F_N4F_V4F より大きい語は拒まない。表の後のメモリを形として読み、覚える配列は語ごとに決まらないので、sake はそこで止める (`Opengl32Case::WeavePastTable`)。
