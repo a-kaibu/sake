@@ -538,7 +538,6 @@ static void privileges(void) {
     privilege("privilege.short", 23, 0, 23, name);
     privilege("privilege.zero", 23, 0, 0, name);
     privilege("privilege.null", 23, 0, 0, NULL);
-    privilege("privilege.null.room", 23, 0, 100, NULL);
     luid.low = 23;
     luid.high = 0;
     size = ROOM;
