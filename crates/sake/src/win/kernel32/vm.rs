@@ -11,6 +11,8 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use sake_geom::Span;
+use sake_kernel32_core::memory::marks::Changed;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::cases::Kernel32Case;
@@ -572,7 +574,7 @@ impl Windows {
                 Some(mapping) => (narrow(mapping.range().start())?, narrow(mapping.range().last())?.saturating_add(1)),
                 None => (USER_END, USER_END),
             };
-            highest = top_of_gap(at, gap_end.min(USER_END), len).or(highest);
+            highest = top_of_gap(&(at..gap_end.min(USER_END)), len).or(highest);
             at = next;
         }
         Ok(highest.map(Va::new))
@@ -849,9 +851,9 @@ impl Windows {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
             (Some(prot), until) => {
-                let (copy, split) = env.copies().unwritten_run(self.core.process, at, until);
+                let (copy, split) = env.copies().unwritten_run(self.core.process, &(at..until));
                 let shown = shown_protect(Shown { prot, copy })?;
-                let (execute, marked) = self.own.kernel32.page_marks.execute_run(at, split);
+                let (execute, marked) = self.own.kernel32.page_marks.execute_run(&(at..split));
                 let guard = shown & PAGE_GUARD;
                 Ok((Some(if execute { PageProtect::Execute.value() | guard } else { shown }), marked))
             }
@@ -964,15 +966,15 @@ impl Windows {
                 self.reserve_region(env, addr, size, page_protect, kind != AllocKind::Reserve, side)
             }
             (AllocKind::Commit, _) => {
-                let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+                let Some(pages) = Pages::covering(Span { start: addr, len: size }) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
                 let Some((base, len)) = self.region_of(API_ALLOC, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-                if !pages.within(base, len) {
+                if !pages.within(Span { start: base, len }) {
                     return Ok(Err(WinError::INVALID_ADDRESS));
                 }
                 if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                     return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
                 }
-                self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
+                self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
                 Ok(Ok(pages.first))
             }
         }
@@ -1023,9 +1025,9 @@ impl Windows {
         if size == 0 {
             return Ok(Err(WinError::INVALID_PARAMETER));
         }
-        let Some(pages) = Pages::covering(addr, size) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+        let Some(pages) = Pages::covering(Span { start: addr, len: size }) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
         let Some((base, len)) = self.protectable_region(API, pages.first)? else { return Ok(Err(WinError::INVALID_ADDRESS)) };
-        if !pages.within(base, len) {
+        if !pages.within(Span { start: base, len }) {
             return Ok(Err(WinError::INVALID_ADDRESS));
         }
         let runs = self.runs(env, pages)?;
@@ -1041,7 +1043,7 @@ impl Windows {
                 or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
-        self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
+        self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
         Ok(Ok(old))
     }
 
@@ -1059,7 +1061,7 @@ impl Windows {
                 None => return Ok(Err(WinError::NOT_ENOUGH_MEMORY)),
             }
         } else {
-            let (base, len) = match alloc::placed(addr, size, USER_LAST) {
+            let Span { start: base, len } = match alloc::placed(Span { start: addr, len: size }, USER_LAST) {
                 Ok(placed) => placed,
                 Err(Refused::Wraps) => return Ok(Err(WinError::INVALID_ADDRESS)),
                 Err(Refused::Outside) => return Err(End::Unsupported(Unsupported::Api { api: API_ALLOC, case: Kernel32Case::AddressOutsideUserRange.into() })),
@@ -1084,7 +1086,7 @@ impl Windows {
                 self.release(env, Va::new(base))?;
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
-            self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
+            self.own.kernel32.page_marks.changed(pages, Changed { execute: page_protect.page == PageProtect::Execute, faults: faults(page_protect.prot()) });
         }
         Ok(Ok(base))
     }
@@ -1131,8 +1133,8 @@ impl Windows {
                     }
                     Pages { first: base, end: base.wrapping_add(len) }
                 } else {
-                    match Pages::covering(addr, size) {
-                        Some(pages) if pages.within(base, len) => pages,
+                    match Pages::covering(Span { start: addr, len: size }) {
+                        Some(pages) if pages.within(Span { start: base, len }) => pages,
                         Some(_) | None => return Ok(Err(WinError::INVALID_ADDRESS)),
                     }
                 };

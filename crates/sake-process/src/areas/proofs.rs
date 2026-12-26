@@ -1,6 +1,6 @@
 //! 空きの探し方の性質。
 
-use super::{Area, Kind, highest_gap};
+use super::{Area, Kind, Wanted, highest_gap};
 use kome::Prot;
 
 /// 二つまでの任意の範囲の間で、見つけた先頭は、範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならず、任意の別の置ける先頭より低くない。
@@ -26,7 +26,7 @@ fn linux_highest_gap() {
             && areas.iter().all(|area| end <= area.start || area.end <= start)
             && nearest.is_none_or(|area| end <= area.guarded_start(gap))
     };
-    match highest_gap(areas, gap, low, high, len) {
+    match highest_gap(areas, &(low..high), Wanted { len, gap }) {
         Some(found) => assert!(fits(found) && (!fits(other) || other <= found)),
         None => assert!(!fits(other)),
     }

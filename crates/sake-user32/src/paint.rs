@@ -1,6 +1,7 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
 use sake::win::args::{Bool32, Flags, Hdc, Hrgn};
@@ -471,10 +472,10 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) 
         window.unerased = false;
     }
     let update = super::needs::surfaces(ctx).1.on_screen(handle, &update);
-    let rect = update.bounds().map_or(Rect::default(), |area| {
+    let rect = update.bounds().map(|area| {
         let side = |value: i64| i32::clamped(value);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
-    });
+    }).absent_default(Absent::Empty);
     let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
     let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
         let dc = super::needs::window_dc(ctx, handle, Some(update))?;

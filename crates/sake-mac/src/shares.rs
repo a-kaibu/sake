@@ -19,7 +19,7 @@ use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind};
 use sake_process::demand::Growth;
-use sake_process::space::{PAGE_BYTES, Shared, Space, granting};
+use sake_process::space::{PAGE_BYTES, Shared, Space, Allowed, granting};
 
 use crate::end::fault;
 use crate::mman::room;
@@ -213,7 +213,7 @@ fn hide<R: Region>(views: &[View], space: &mut Space<R>, areas: &Areas, file: Fi
         let Some(view) = views.iter().find(|view| view.file == file && area.kind == Kind::Shown(view.number)) else { continue };
         let Range { start, end } = part(area, view.origin, &range);
         if start < end {
-            space.unmap(view.origin.wrapping_add(start), view.origin.wrapping_add(end))?.map_err(Abort::Limit)?;
+            space.unmap(&(view.origin.wrapping_add(start)..view.origin.wrapping_add(end)))?.map_err(Abort::Limit)?;
         }
     }
     Ok(())
@@ -261,12 +261,12 @@ impl<S: Store> Growth for Touching<'_, S> {
         let (range, prot) = if access == Access::Write {
             (at..at.saturating_add(PAGE_BYTES), area.prot)
         } else {
-            (part(&area, view.origin, &(base..base.saturating_add(CHUNK).min(end))), granting(true, false, area.prot.allows(Access::Execute)))
+            (part(&area, view.origin, &(base..base.saturating_add(CHUNK).min(end))), granting(Allowed { read: true, write: false, execute: area.prot.allows(Access::Execute) }))
         };
         let shared = copy.chunk(space, self.files, base)?;
         let (first, last) = (view.origin.wrapping_add(range.start), view.origin.wrapping_add(range.end));
-        space.unmap(first, last)?.map_err(Abort::Limit)?;
-        space.place_shared(first, last, prot, shared, range.start.saturating_sub(base))?.map_err(Abort::Limit)?;
+        space.unmap(&(first..last))?.map_err(Abort::Limit)?;
+        space.place_shared(&(first..last), prot, shared, range.start.saturating_sub(base))?.map_err(Abort::Limit)?;
         if access == Access::Write {
             copy.dirty.insert(at);
         }

@@ -1,6 +1,6 @@
 //! セマフォの数の検査。
 
-use super::countable;
+use super::{Counts, countable};
 
 /// 始めの数と最大の数は、最大が正で始めがその中のときだけ作れる。
 #[kani::proof]
@@ -8,5 +8,5 @@ use super::countable;
 fn semaphore_counts() {
     let (initial, maximum): (u32, u32) = (kani::any(), kani::any());
     let taken = maximum >= 1 && maximum <= 0x7FFF_FFFF && initial <= maximum;
-    assert_eq!(countable(initial, maximum), taken);
+    assert_eq!(countable(Counts { first: initial, most: maximum }), taken);
 }

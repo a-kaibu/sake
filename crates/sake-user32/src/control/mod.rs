@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -263,13 +264,19 @@ impl Kind {
     /// 止めたものは stopping.up・over.stopped)。
     ///
     /// # 契約
-    /// - 後: 止めたものは飛ばされ、使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 後: 止めたものは飛ばされ、使えるボタンと縁の無い一行の Edit は受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
     pub(crate) const fn mouse(&self, style: u32) -> Mouse {
         if style & super::family::WS_DISABLED != 0 {
             return Mouse::Stopped;
+        }
+        // 欄を分ける腕と条件を match に並べると、篩型の検査器が落ちる (docs/flux.md)。
+        if let Self::Edit { multiline: false, in_combo: false, .. } = self
+            && style & 0xFFFF & !ES_AUTOHSCROLL == 0
+        {
+            return Mouse::Takes;
         }
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
@@ -559,7 +566,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         return Ok(Reply::Return(0));
     }
     let is_button = kind.presses();
-    let style = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
+    let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message.0, wparam.0, lparam.0);
     }
@@ -580,7 +587,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 return Err(unsupported(API, User32Case::EditSetText));
             }
             let shown = super::family::shown(ctx.dll(), handle);
-            if shown && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
+            let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
+            if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. }) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             // コンボボックスは中の Edit へそのまま送る (Windows 実機 guest/dlgfocus.golden)。
@@ -619,7 +627,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
-            if lparam.0 != 0 && !is_button && !matches!(kind, Kind::TextStatic | Kind::MessageText) {
+            // 外の一行の Edit も、どのメッセージでも同じ符号を答える (guest/editline.golden の dlgcode)。
+            let plain = ctx.dll().window(hwnd.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
+            if lparam.0 != 0 && !is_button && !plain && !matches!(kind, Kind::TextStatic | Kind::MessageText) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))
@@ -635,6 +645,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         super::seq::WM_IME_SETCONTEXT if matches!(kind, Kind::Edit { .. }) => focus::context(ctx, handle, wparam.0 != 0),
         focus::EM_SETSEL | edit::EM_GETSEL | edit::EM_GETLIMITTEXT | focus::EM_GETPASSWORDCHAR if matches!(kind, Kind::Edit { .. }) => edit::message(ctx, handle, message.0, wparam.0, lparam.0),
+        edit::EM_GETMARGINS if matches!(kind, Kind::Edit { .. }) => typed::get_margins(ctx, handle),
+        edit::EM_POSFROMCHAR if matches!(kind, Kind::Edit { .. }) => typed::position_of(ctx, handle, wparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
@@ -654,8 +666,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。文字の Static は
         // チェックの問いと指定にも 0 を返す (Windows 実機 guest/dlgitem.golden の is.label・check)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED | button::BM_GETCHECK | button::BM_SETCHECK if matches!(kind, Kind::TextStatic | Kind::MessageText) => Ok(Reply::Return(0)),
-        // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
-        super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。キーを離した
+        // ときと捕まえを失ったときも 0 (guest/editline.golden)。
+        super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR | super::input::WM_KEYUP | button::WM_CAPTURECHANGED if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
@@ -670,6 +683,9 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | super::accel::WM_COMMAND | super::input::WM_LBUTTONUP | focus::CB_KILLCOMBOFOCUS if matches!(kind, Kind::ComboBox { .. }) => {
             focus::combo(ctx, handle, message.0, wparam.0, lparam.0)
         }
+        super::input::api::WM_CHAR if matches!(kind, Kind::Edit { .. }) => typed::char_message(ctx, handle, wparam.0),
+        super::input::WM_KEYDOWN if matches!(kind, Kind::Edit { .. }) => typed::key_down(ctx, handle, wparam.0),
+        WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
@@ -682,6 +698,8 @@ pub(super) mod button;
 pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
+pub(super) mod typed;
+mod typing;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;

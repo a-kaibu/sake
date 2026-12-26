@@ -1,5 +1,7 @@
 //! `VirtualAlloc` の引数の解釈と、置く所の計算。
 
+use std::ops::Range;
+use sake_geom::Span;
 use super::pages::Pages;
 
 /// MEM_COMMIT
@@ -73,19 +75,19 @@ pub const fn alloc_kind(value: u32) -> Kind {
     }
 }
 
-/// 空き `[start, end)` の中で、`len` バイトが入る最も高い、確保の粒度に揃った先頭。入らなければ `None`。
+/// 空き `gap` の中で、`len` バイトが入る最も高い、確保の粒度に揃った先頭。入らなければ `None`。
 ///
 /// # 契約
-/// - 拒む: `先頭 + len <= end` を満たす `start` 以上の 64 KiB の倍数が無ければ `None`
+/// - 拒む: `先頭 + len` が空きの終わりを越えず、空きの始まり以上の 64 KiB の倍数が無ければ `None`
 /// - 後: それを満たす最も大きい先頭 @kani(top_of_gap_is_the_highest_fit)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
-pub const fn top_of_gap(start: u32, end: u32, len: u32) -> Option<u32> {
-    match end.checked_sub(len) {
+pub const fn top_of_gap(gap: &Range<u32>, len: u32) -> Option<u32> {
+    match gap.end.checked_sub(len) {
         Some(room) => {
             let base = room & !GRANULE.wrapping_sub(1);
-            if base < start { None } else { Some(base) }
+            if base < gap.start { None } else { Some(base) }
         }
         None => None,
     }
@@ -100,21 +102,21 @@ pub enum Refused {
     Outside,
 }
 
-/// 番地 `addr` を指した `size` バイトの予約の先頭と長さ。先頭は [`GRANULE`] へ下げ、終わりはページへ上げる。
+/// `asked` を指した予約の先頭と長さ。先頭は [`GRANULE`] へ下げ、終わりはページへ上げる。
 ///
 /// # 契約
-/// - 前: `size > 0` @caller
+/// - 前: 長さは 0 でない @caller
 /// - 拒む: 終わりがアドレス空間を越えるか、最後のバイトが `last` より上
-/// - 後: `addr` から `size` バイトを含む (先頭, 長さ) @test(placed_covers_what_was_asked)
+/// - 後: `asked` を含む範囲 @test(placed_covers_what_was_asked)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-pub fn placed(addr: u32, size: u32, last: u32) -> Result<(u32, u32), Refused> {
-    let base = addr & !GRANULE.wrapping_sub(1);
-    let pages = Pages::covering(addr, size).ok_or(Refused::Wraps)?;
+pub fn placed(asked: Span<u32>, last: u32) -> Result<Span<u32>, Refused> {
+    let start = asked.start & !GRANULE.wrapping_sub(1);
+    let pages = Pages::covering(asked).ok_or(Refused::Wraps)?;
     if pages.end.wrapping_sub(1) > last {
         return Err(Refused::Outside);
     }
-    Ok((base, pages.end.wrapping_sub(base)))
+    Ok(Span { start, len: pages.end.wrapping_sub(start) })
 }
 
 #[cfg(kani)]

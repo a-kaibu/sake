@@ -12,6 +12,7 @@
 //! 測っていない形 (1252 の表に無い文字を A 版へ書く、932 で変換できない列のある文字列を W 版へ書く、精度が二バイトの `%c` を切る、-1 でない負の精度と `0`・`%p` の組) は
 //! 扱わない使い方として止める。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -254,7 +255,7 @@ impl Page {
     /// 篩型で絞らない: 位置は書いた単位の数以下 (型の外の不変条件)
     fn finish(self, stopped: Option<Stop>) -> Written {
         let mut units = self.units;
-        let Stop { end, count } = stopped.unwrap_or(Stop { end: units.len(), count: units.len() });
+        let Stop { end, count } = stopped.absent(Absent::Unset, Stop { end: units.len(), count: units.len() });
         match units.get_mut(end) {
             Some(unit) => *unit = 0,
             None => units.push(0),

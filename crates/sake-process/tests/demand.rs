@@ -27,7 +27,7 @@ mod demand {
         fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
             let grows = area.kind == Kind::Stack && area.start.wrapping_sub(to) <= STRETCH;
             if grows {
-                areas.extend_down(area.start, to);
+                areas.extend_down(&(to..area.start));
             }
             grows
         }
@@ -38,7 +38,7 @@ mod demand {
             if area.kind == Kind::Shown(0) {
                 return Ok(false);
             }
-            space.populate(page, page, page.saturating_add(PAGE_BYTES), area.prot).map(|()| true)
+            space.populate(page, &(page..page.saturating_add(PAGE_BYTES)), area.prot).map(|()| true)
         }
     }
 

@@ -9,7 +9,7 @@
 
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
-use sake_kernel32_core::pipe::info::{self, DEFAULT_ROOM, message_left, room};
+use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self, message_left, room};
 pub(super) use sake_kernel32_core::pipe::rights::Rights;
 use crate::win::args::DataLength;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -42,7 +42,7 @@ pub mod named;
 pub mod names;
 pub mod waits;
 use self::later::{After, Lamp, Later};
-use sake_kernel32_core::pipe::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -529,7 +529,7 @@ impl Pipes {
         Ok(match asked {
             Asked::Info([flags, out, input, most]) => {
                 let [out_size, in_size] = pipe.sizes;
-                [(flags, info::kind(side, pipe.family.message, pipe.family.local)), (out, out_size), (input, in_size), (most, pipe.family.most)]
+                [(flags, info::kind(side, Made { message: pipe.family.message, local: pipe.family.local })), (out, out_size), (input, in_size), (most, pipe.family.most)]
             }
             Asked::State([way, instances]) => [(way, info::way(mode)), (instances, self.instances(pipe.family)?), (0, 0), (0, 0)],
         })
@@ -880,7 +880,7 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
     // 書く端は、作った時からつながっているクライアントの端になる。
-    let read = pipes.serve(Link::new(false, [host_len(size), 0], Mode::default(), true), family, None, [size; 2], (Rights::READ_END, None));
+    let read = pipes.serve(Link::new(Built { message: false, rooms: [host_len(size), 0], mode: Mode::default(), serial: true }), family, None, [size; 2], (Rights::READ_END, None));
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, Rights::WRITE_END, None)).ok_or(state("作ったパイプが無い"))?;
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = end_handle(ctx, end, inherit)?;

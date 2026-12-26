@@ -1,6 +1,6 @@
 //! FLS の試験: 行を並べただけの表に、乱数で作った呼び出しの列を同じ順に当てる。
 
-use super::{Cleanup, Exhausted, Fls, Index, LIMIT, Named};
+use super::{Cleanup, Exhausted, Fls, Index, LIMIT, Named, Turn};
 use proptest::prelude::*;
 
 /// 並べた呼び出し。
@@ -117,7 +117,7 @@ proptest! {
                 Op::ThreadEnds(thread) => prop_assert_eq!(fls.thread_ends(thread), plain.cleanups(Owner::Thread(thread))),
                 Op::FiberEnds(record) => prop_assert_eq!(fls.fiber_ends(record), plain.cleanups(Owner::Fiber(record))),
                 Op::Switch(thread, from, to) => {
-                    fls.switch(thread, from, to);
+                    fls.switch(thread, Turn { from, to });
                     if let Some(mut row) = plain.take(Owner::Thread(thread)) {
                         plain.take(Owner::Fiber(from));
                         row.0 = Owner::Fiber(from);

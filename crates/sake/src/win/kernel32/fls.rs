@@ -14,6 +14,7 @@
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
 
+use sake_kernel32_core::files::seek::Halves;
 use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::win::leaf::Loans;
@@ -185,7 +186,7 @@ pub(in crate::win) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Ra
 ///
 /// 篩型で絞らない: 番号と値はゲストの値で、u32 の全ての値をとる
 pub(in crate::win) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), WideLow(low), WideHigh(high)): (Raw, WideLow, WideHigh)) -> Result<Reply, End> {
-    put(ctx, "FlsSetValue", raw, sake_kernel32_core::files::seek::join(low, high))
+    put(ctx, "FlsSetValue", raw, sake_kernel32_core::files::seek::join(Halves { low, high }))
 }
 
 /// # 契約

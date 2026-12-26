@@ -1,6 +1,6 @@
 //! 数の範囲 ([`countable`]) と答えの値 ([`placed`]) の、全ての 32 ビットの値についての性質。
 
-use super::{countable, placed};
+use super::{Taken, countable, placed};
 
 /// 待てる数は 1 から 64 だけ。
 #[kani::proof]
@@ -17,7 +17,7 @@ fn wait_values_keep_the_place() {
     let (count, index): (u32, u32) = (kani::any(), kani::any());
     kani::assume(countable(count) && index < count);
     let abandoned: bool = kani::any();
-    let Some(value) = placed(if abandoned { 0x80 } else { 0 }, index) else { panic!("待てる数の位置が溢れた") };
+    let Some(value) = placed(if abandoned { Taken::Abandoned } else { Taken::Released }, index) else { panic!("待てる数の位置が溢れた") };
     assert_eq!(value >= 0x80, abandoned);
     assert_eq!(value % 128, index);
 }

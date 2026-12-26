@@ -309,7 +309,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。`on_load` は WICDecodeMetadataCacheOnLoad。
 ///
 /// # 契約
-/// - 拒む: 流れか出力先の NULL は E_INVALIDARG、ゲームの流れの OnLoad は `ForeignStream` で止まる。ほかは [`opened`] と同じ
+/// - 拒む: 流れか出力先の NULL は E_INVALIDARG。ほかは [`opened`] と同じ
 /// - 後: 出力先に、流れの参照を一つ持つ新しいデコーダー。ゲームの流れは方法を呼ぶ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で断る
@@ -320,10 +320,7 @@ pub(super) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
     given(out)?;
     given(Va::new(stream))?;
     if ctx.dll().objects.kind_ref(stream).is_none() && !needs::is_outer(ctx, stream) {
-        if on_load {
-            return Err(unsupported(api, WindowscodecsCase::ForeignStream).into());
-        }
-        return incoming::begin(ctx, stream, out);
+        return incoming::begin(ctx, stream, out, on_load);
     }
     let tap = flow::tap(ctx, api, stream)?;
     let decoding = opened(ctx, api, tap)?;

@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
 
@@ -315,7 +316,7 @@ fn children_inside(user: &User, hwnd: Hwnd, client: Rect) -> Result<Vec<Hwnd>, E
 
 /// ウィンドウ `hwnd` の、WS_VISIBLE の直の子 (Z 順の上から)。
 fn shown_children(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
-    let children = user.window(hwnd.0).map_or(&[][..], |window| &window.children);
+    let children = user.window(hwnd.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]);
     children.iter().copied().filter(|child| user.window(child.0).is_some_and(super::Window::visible)).collect()
 }
 
