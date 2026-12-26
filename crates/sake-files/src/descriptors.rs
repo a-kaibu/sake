@@ -14,6 +14,8 @@ use crate::{Answer, Case, Failure, Files, Identity, Refusal};
 pub enum Unnamed {
     /// ゲストの作ったパイプ。
     Pipe(u64),
+    /// ゲストの作ったソケット。
+    Socket(u64),
     /// 端末などの外の口。
     Outside {
         /// OS の層が付けた番号。
@@ -26,6 +28,8 @@ pub enum Unnamed {
 /// パイプと外の口の持ち主が、自分にしてよいこと (パイプの権限は 0600)。
 const OWNER_READ: u16 = 0o400;
 const OWNER_WRITE: u16 = 0o200;
+/// ソケットの権限 (誰でも何でも)。
+const EVERY_RIGHT: u16 = 0o777;
 
 impl<S: Store> Files<S> {
     /// 記述子の表が変わっていれば、全ての `fd` のディレクトリを作り直す。
@@ -72,6 +76,8 @@ impl<S: Store> Files<S> {
                     Access::ReadWrite => return Err(Failure::Unmeasured(Case::Processes)),
                 }
             }
+            // (ソケットは `/proc` からは開けない)
+            Unnamed::Socket(_) => return Err(Refusal::NothingThere.into()),
             Unnamed::Outside { number, access } => {
                 if (how.access.reads() && !access.reads()) || (how.access.writes() && !access.writes()) {
                     return Err(Failure::Unmeasured(Case::Outside));
@@ -94,6 +100,7 @@ impl<S: Store> Files<S> {
         let mode = match what {
             Unnamed::Pipe(id) => self.table.pipe_mode(id)?,
             Unnamed::Outside { .. } => OWNER_READ | OWNER_WRITE,
+            Unnamed::Socket(_) => EVERY_RIGHT,
         };
         if mode & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
     }

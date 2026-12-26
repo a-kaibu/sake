@@ -1,0 +1,41 @@
+use proptest::prelude::*;
+
+use super::*;
+
+#[test]
+fn the_type_carries_the_flags() {
+    assert_eq!(local(STREAM | NONBLOCK | CLOSE_ON_EXEC, 0), Ok(Made { kind: Kind::Stream, close_on_exec: true, nonblocking: true }));
+    assert_eq!(local(RAW, LOCAL).map(|made| made.kind), Ok(Kind::Datagram));
+    assert_eq!(local(PACKET, 0).map(|made| made.kind), Ok(Kind::Packet));
+    assert_eq!(local(4, 0), Err(Errno::KindNotSupported));
+    assert_eq!(local(STREAM, 2), Err(Errno::ProtocolNotSupported));
+    assert_eq!(family(LOCAL, STREAM | 0x10), Err(Errno::Invalid));
+    assert_eq!(family(LOCAL, 11), Err(Errno::Invalid));
+    assert_eq!(family(46, STREAM), Err(Errno::FamilyNotSupported));
+    assert_eq!(family(2, STREAM | NONBLOCK), Ok(Family::Other));
+    assert_eq!(family(LOCAL, STREAM), Ok(Family::Local));
+}
+
+#[test]
+fn only_a_datagram_socket_forgets_its_peer() {
+    assert_eq!(peer(Kind::Datagram, &[0, 0]), Ok(Peer::Nobody));
+    assert_eq!(peer(Kind::Stream, &[0, 0, b'a']), Err(Errno::Invalid));
+    assert_eq!(peer(Kind::Stream, &[1]), Err(Errno::Invalid));
+    assert_eq!(peer(Kind::Packet, &[1, 0, b'a']), Ok(Peer::Named(Name::Path(b"a"))));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_name_ends_at_the_first_nul(rest in prop::collection::vec(any::<u8>(), 0..120)) {
+        let address = [&[1, 0], rest.as_slice()].concat();
+        let found = name(&address);
+        match rest.first() {
+            _ if rest.len() > 108 => prop_assert_eq!(found, Err(Errno::Invalid)),
+            None => prop_assert_eq!(found, Err(Errno::Invalid)),
+            Some(0) => prop_assert_eq!(found, Ok(Name::Abstract(&rest[1..]))),
+            Some(_) => prop_assert_eq!(found, Ok(Name::Path(rest.split(|byte| *byte == 0).next().unwrap()))),
+        }
+    }
+}
