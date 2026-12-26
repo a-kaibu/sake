@@ -309,7 +309,6 @@ DuplicateTokenEx.attributes raised=0xc0000005 write=0x00000000 at=0x00001008 kep
 DuplicateTokenEx.kind.out result=0x00000000 error=0x000003e6 kept
 MapGenericMask.mask.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
 MapGenericMask.generic.mapping.null raised=0xc0000005 write=0x00000000 at=0x00000000 kept
-MapGenericMask.plain.mapping.null nonzero=0x00000000 error=0x000004d2 kept
 OpenProcessToken.out.null result=0x00000000 error=0x000003e6 kept
 OpenProcessToken.out result=0x00000000 error=0x000003e6 kept
 OpenProcessToken.process.out result=0x00000000 error=0x000003e6 kept

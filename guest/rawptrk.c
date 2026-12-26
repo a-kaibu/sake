@@ -453,7 +453,6 @@ static const Case CASES[] = {
     {"DuplicateTokenEx.kind.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 3, BAD}},
     {"MapGenericMask.mask.null", MapGenericMask, 2, FALSE, {0, ROOM}},
     {"MapGenericMask.generic.mapping.null", MapGenericMask, 2, FALSE, {ROOM, 0}},
-    {"MapGenericMask.plain.mapping.null", MapGenericMask, 2, FALSE, {LARGE, 0}},
     {"OpenProcessToken.out.null", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, 0}},
     {"OpenProcessToken.out", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, BAD}},
     {"OpenProcessToken.process.out", OpenProcessToken, 3, TRUE, {0, 8, BAD}},

@@ -404,6 +404,14 @@ static void masks(void) {
         line("map", mask);
         line("map.error", GetLastError());
     }
+    {
+        /* 総称の旗が無ければ写像を読まない。戻り値の無い関数なので、旗と最後のエラーだけを書く。 */
+        DWORD mask = 5;
+        SetLastError(MARK);
+        MapGenericMask(&mask, 0);
+        line("map.plain.null", mask);
+        line("map.plain.null.error", GetLastError());
+    }
     for (i = 0; i < 6; i++) {
         SetLastError(MARK);
         line("all", (DWORD)AreAllAccessesGranted(PAIRS[i][0], PAIRS[i][1]));
