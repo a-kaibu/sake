@@ -4270,6 +4270,7 @@ codepage = 1252
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "privilege"

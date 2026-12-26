@@ -4,6 +4,7 @@
  * どちらが先に出るかと、失敗の後に名前が残らないことを書く。
  */
 #include "out.h"
+#include "sehseen.h"
 
 typedef unsigned short WCHAR;
 
@@ -52,15 +53,70 @@ static void tried(const char *name, const char *target, DWORD flags) {
     put("\r\n");
 }
 
+/* 触れない番地。 */
+#define BAD ((const char *)0xFFFF0000u)
+
+/* 引数の読み方を見る一つの呼び出し。 */
+typedef struct {
+    const char *what;
+    const void *name;
+    const void *target;
+    BOOL wide;
+} Touch;
+
+static const WCHAR WIDE_NAME[] = {'s', 'l', '\\', 'w', 'i', 'd', 'e', 0};
+static const WCHAR WIDE_TARGET[] = {'f', 'i', 'l', 'e', 0};
+
+static const Touch TOUCHES[] = {
+    {"a.bad_name", BAD, "file", FALSE},          {"a.bad_target", "sl\\new", BAD, FALSE},
+    {"a.bad_name.null_target", BAD, NULL, FALSE}, {"a.null_name.bad_target", NULL, BAD, FALSE},
+    {"w.bad_name", BAD, WIDE_TARGET, TRUE},      {"w.bad_target", WIDE_NAME, BAD, TRUE},
+    {"w.bad_name.null_target", BAD, NULL, TRUE},  {"w.null_name.bad_target", NULL, BAD, TRUE},
+};
+
+static const Touch *now;
+static DWORD answered;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    (void)ctx;
+    seen = *record;
+    calls++;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void call(void) {
+    SetLastError(MARK);
+    answered = now->wide ? CreateSymbolicLinkW(now->name, now->target, 0) : CreateSymbolicLinkA(now->name, now->target, 0);
+}
+
+static void touched(void) {
+    DWORD i;
+    for (i = 0; i < COUNT(TOUCHES); i++) {
+        Registration frame;
+        DWORD error;
+        now = TOUCHES + i;
+        put(now->what);
+        if (attempt(&frame, on_fault, call) == 0) {
+            error = GetLastError();
+            put_value(" result", answered);
+            put_value(" error", error);
+        } else {
+            put_value(" fault", seen.code);
+        }
+        put("\r\n");
+    }
+}
+
 void entry(void) {
+    static char long_name[401];
     static const char *const PAIRS[][2] = {
         {"sl\\new", "file"},       {"sl\\new", "none"},      {"sl\\file", "file"},   {"sl\\dir", "file"},   {"sl\\none\\new", "file"},
         {"sl\\file\\new", "file"}, {"", "file"},             {"sl\\new", ""},        {"sl\\new\\", "file"}, {"sl\\n*w", "file"},
         {"sl\\new", "sl\\n*w"},    {"sl\\new", "Z:\\none"},  {"sl", "file"},
     };
     static const DWORD FLAGS[] = {0, 1, 8};
-    static const WCHAR WIDE_NAME[] = {'s', 'l', '\\', 'w', 'i', 'd', 'e', 0};
-    static const WCHAR WIDE_TARGET[] = {'f', 'i', 'l', 'e', 0};
     TOKEN_PRIVILEGES removal = {1, SYMBOLIC_LINK_PRIVILEGE, 0, REMOVED};
     HANDLE token;
     HANDLE file;
@@ -81,6 +137,22 @@ void entry(void) {
     }
     tried(NULL, "file", 0);
     tried("sl\\new", NULL, 0);
+    tried("sl\\new", "file", 4);
+    tried("sl\\new", "file", 0xFFFFFFFFu);
+    for (i = 0; i < sizeof long_name - 1; i++) {
+        long_name[i] = 'a';
+    }
+    SetLastError(MARK);
+    result = CreateSymbolicLinkA(long_name, "file", 0);
+    put_value("long.name result", result);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    SetLastError(MARK);
+    result = CreateSymbolicLinkA("sl\\new", long_name, 0);
+    put_value("long.target result", result);
+    put_value(" error", GetLastError());
+    put("\r\n");
+    touched();
     SetLastError(MARK);
     result = CreateSymbolicLinkW(WIDE_NAME, WIDE_TARGET, 0);
     put_value("wide result", result);

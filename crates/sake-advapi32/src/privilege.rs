@@ -123,7 +123,7 @@ fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all,
         let (low, high, attributes) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]));
         let present = high == 0 && held(low, elevated).ok_or_else(unreadable)?;
         // 持たない特権は、どの属性で変えても持たないまま。持つ特権は有効と無効だけを変えられる。
-        if attributes != 0 && attributes != 2 && !(attributes == REMOVED && !present) {
+        if attributes != 0 && attributes != 2 && (attributes != REMOVED || present) {
             return Err(unreadable());
         }
         all &= present;
