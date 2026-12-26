@@ -121,7 +121,7 @@ impl super::Memory<'_> {
     ///
     /// # 契約
     /// - 拒む: 戻す内容を書けなければ偽
-    /// - 後: 記録した区間の内容は、このアクセスの前と同じ。記録を空にした @test(sake::guests filemap::the_default_host_matches_windows)
+    /// - 後: 記録した区間の内容は、このアクセスの前と同じ。記録を空にした @test(sake::guests filemap::the_default_host_matches_windows) @test(a_copy_on_write_view_takes_every_write_once_and_keeps_the_original)
     /// - 変える: self.backings, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.journal, self.region — 戻す途中で止まる @test(sake::guests filemap::the_default_host_matches_windows)
     pub fn roll_back(&mut self) -> bool {
