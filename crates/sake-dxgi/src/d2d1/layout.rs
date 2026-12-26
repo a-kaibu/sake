@@ -223,6 +223,12 @@ fn drawn(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
     asked(ctx, job.layout, DRAW, vec![Arg::Value(0), Arg::Value(renderer), Arg::Value(x), Arg::Value(y)], Step::Painted { job, renderer })
 }
 
+/// 渡した寸法の区画の `at` 番目の語。
+fn metric(contents: &[Vec<u8>], at: usize) -> Option<u32> {
+    let bytes = contents.first()?.get(at.checked_mul(4)?..)?.first_chunk()?;
+    Some(u32::from_le_bytes(*bytes))
+}
+
 /// レイアウトの寸法 `metrics` (DWRITE_TEXT_METRICS) の幅と高さで切り抜きを積んでから描く。
 ///
 /// # 契約
@@ -234,10 +240,9 @@ fn drawn(ctx: &mut Ctx<'_, '_, D2d1>, job: Job) -> Result<Reply, End> {
 /// 篩型で絞らない: 中身はどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, &[Vec<u8>]) -> Result<Reply, End>)]
 fn clipped(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let words = contents.first().map(|bytes| bytes.as_chunks::<4>().0).and_then(|words| words.get(5..7));
-    let Some(&[width, height]) = words else { return Err(state("レイアウトの寸法を書く場所")) };
+    let (Some(width), Some(height)) = (metric(contents, 5), metric(contents, 6)) else { return Err(state("レイアウトの寸法を書く場所")) };
     let [x, y] = reals(job.origin);
-    let [width, height] = reals([width, height].map(u32::from_le_bytes));
+    let [width, height] = reals([width, height]);
     let held = change(ctx, LAYOUT, job.target)?;
     let canvas = held.canvas();
     let clip = Clip::new(&canvas, [x, y, x + width, y + height]).map_err(|case| unsupported(LAYOUT, D2d1Case::from(case)))?;
