@@ -74,6 +74,7 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     match way {
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
+        Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
         Way::Activate => activate_hidden(ctx, top, None, Done::Refocus(handle)),
     }
 }

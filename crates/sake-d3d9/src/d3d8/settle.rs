@@ -161,7 +161,7 @@ fn moded(size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<b
     if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
         return Ok(false);
     }
-    let shown = Screen::sized(size.0, size.1).is_some();
+    let shown = Screen::sized(sake::win::geom::Size { width: size.0, height: size.1 }).is_some();
     if !shown || !matches!(interval, 0 | 1 | IMMEDIATE) {
         return Err(D3d8Case::SurfaceShape);
     }

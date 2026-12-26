@@ -21,12 +21,14 @@ mod muldiv {
         i32::try_from(signed).ok().filter(|value| *value != i32::MIN).unwrap_or(-1)
     }
 
+    use sake::win::kernel32::muldiv::Ratio;
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: 4096, ..ProptestConfig::default() })]
 
         #[test]
         fn rounds_half_away_from_zero_without_int_min(a in (i32::MIN + 1)..=i32::MAX, b in (i32::MIN + 1)..=i32::MAX, c in (i32::MIN + 1)..=i32::MAX) {
-            prop_assert_eq!(sake::win::kernel32::muldiv::mul_div(a, b, c), rounded(a, b, c));
+            prop_assert_eq!(sake::win::kernel32::muldiv::mul_div(a, Ratio { num: b, den: c }), rounded(a, b, c));
         }
     }
 }

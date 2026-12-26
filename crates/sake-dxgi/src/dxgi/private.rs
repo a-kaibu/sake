@@ -30,6 +30,7 @@ use sake::win::state;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手放す物の並びを取り出した後で止まる
 pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply, End> {
+    crate::d3d11::bind::discard_state(ctx)?;
     let farewells = core::mem::take(&mut ctx.dll_mut().farewells);
     if farewells.is_empty() {
         return Ok(reply);

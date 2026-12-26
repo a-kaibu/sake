@@ -136,7 +136,7 @@ fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, 
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
+pub(crate) fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some((done, number)) = transfer(&LENT, load, addr, len, running_at) else { return -1 };
     if let Err(fault) = done {
         FAULT.with(|cell| cell.set(Some(fault)));
@@ -151,7 +151,7 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 /// - 後: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。約束に合わない呼び出しなら -1 @test(every_mac_program_on_node_ends_as_on_macos)
 ///
 /// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
-pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
+pub(crate) fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
     match transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)) {
         Some((_, number)) => number,
         None => -1,
@@ -165,7 +165,7 @@ pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
 /// - 後: 動いているブロックの CPU の演算 `code` の答え @test(a_wide_product_on_node_is_computed_by_the_host)
 ///
 /// 篩型で絞らない: 引数はどの値でも (知らない番号は拒む)
-pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
+pub(crate) fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     (WIDE_LENT.with(Cell::get)?.compute)(code, a, b, c)
 }
 
@@ -176,7 +176,7 @@ pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub fn load_word(addr: u32, len: u32) -> i64 {
+pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
     let kept = match len {
         1 => 0xFF,
         2 => 0xFFFF,
@@ -202,7 +202,7 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
+pub(crate) fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
     }
@@ -239,6 +239,18 @@ fn enter<A, P>(lending: &'static LocalKey<Lending<A, P>>, lent: Lent<A, P>, modu
     Ok((number, UNLINKED.with(Cell::get)))
 }
 
+std::thread_local! {
+    /// 今 JavaScript が使っている組の番号 (0 は 32 ビットの組)。
+    static ACTIVE: Cell<i32> = const { Cell::new(0) };
+}
+
+/// 次からの module の読み込み・呼び出し・つなぎに、組 `side` を使わせる。替わるときだけ JavaScript を呼ぶ。
+fn select(side: i32) {
+    if ACTIVE.replace(side) != side {
+        imports::use_side(side);
+    }
+}
+
 /// V8 で動かす実行器。module は JavaScript の側の番号 (返した番号は JavaScript が次の module に
 /// 使い直し、`WebAssembly.Instance` への参照を消す)。`A` はブロックの番地の幅。
 #[derive(Debug)]
@@ -258,16 +270,19 @@ pub struct JsEngine<A> {
     /// つなぎの表に関数を置いた後、まだ外していない。表は JavaScript の Sake が実行をまたいで持つので、
     /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
     linked: bool,
+    /// JavaScript の側の組の番号 (32 ビットの実行器は 0)。
+    side: i32,
 }
 
 impl<A> JsEngine<A> {
     /// 何も読み込んでいない実行器。
-    const fn empty() -> JsEngine<A> {
-        JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, linked: false }
+    const fn empty(side: i32) -> JsEngine<A> {
+        JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, linked: false, side }
     }
 
     /// 返されていない module を持ったまま、つなぎを全て外す。
     fn cut(&mut self) {
+        select(self.side);
         imports::unlink();
         self.linked = false;
     }
@@ -282,7 +297,8 @@ impl JsEngine<u32> {
     /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn new() -> JsEngine<u32> {
         imports::narrow();
-        JsEngine::empty()
+        ACTIVE.set(0);
+        JsEngine::empty(0)
     }
 }
 
@@ -299,10 +315,12 @@ impl JsEngine<Addr64> {
         const REFUSED: &str = "V8 が 64 ビットのブロックの受け口を読み込めなかった";
         let scratch = u32::try_from(SCRATCH.with(RefCell::as_ptr).addr()).map_err(|_| REFUSED)?;
         let chain = sake_wasm::chain::wide_module::<I>().ok_or(REFUSED)?;
-        if imports::wide(&sake_wasm::wide::adapter::module(scratch), &chain) < 0 {
+        let side = imports::wide(&sake_wasm::wide::adapter::module(scratch), &chain);
+        if side < 0 {
             return Err(REFUSED);
         }
-        Ok(JsEngine::empty())
+        ACTIVE.set(side);
+        Ok(JsEngine::empty(side))
     }
 }
 
@@ -310,9 +328,14 @@ impl<A> Drop for JsEngine<A> {
     /// つなぎの表を空にしてから、返されていない module も JavaScript に返す (実行器を捨てたら、次の実行は
     /// 同じ表から前の実行の翻訳へ移れない。レビュー ada52fb7 §1 P1)。
     fn drop(&mut self) {
+        select(self.side);
         imports::unlink();
         for module in core::mem::take(&mut self.modules).into_keys() {
             imports::release(module);
+        }
+        if self.side != 0 {
+            select(0);
+            imports::drop_side(self.side);
         }
     }
 }
@@ -357,6 +380,7 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<i32>, &str>)]
     fn instantiate(&mut self, batch: &Batch) -> Result<Vec<i32>, &'static str> {
+        select(self.side);
         let mut modules = vec![-1; batch.count()];
         if imports::instantiate(batch.bytes(), &mut modules) < 0 || modules.iter().any(|module| *module < 0) {
             return Err("V8 がブロックの module を読み込めなかった");
@@ -402,6 +426,7 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
     /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn(&mut Self, abi::Slot, A, &i32) -> Result<(), &str>)]
     fn link(&mut self, slot: abi::Slot, start: A, module: &i32) -> Result<(), &'static str> {
+        select(self.side);
         if imports::link(*module, slot.index(), start.halves()) < 0 {
             return Err("V8 がブロックをつなぎの表に置けなかった");
         }
@@ -419,6 +444,7 @@ impl Engine for JsEngine<u32> {
     /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut Cpu, &mut B, abi::Run, Running, &Chain) -> Result<Called, &str>)]
     fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, &'static str> {
+        select(self.side);
         let mut state = [0; abi::STATE_LEN];
         let (integer, rest) = state.split_at_mut(abi::INTEGER_LEN);
         let (simd, x87) = rest.split_at_mut(abi::SIMD_LEN);
@@ -453,6 +479,7 @@ impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<WideCalled, &str>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &i32, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<WideCalled, &'static str> {
+        select(self.side);
         let never = || {
             // 印 1 はどの頁の先頭とも等しくない。
             self.never = (0..TLB_SLOTS * (WIDE_ENTRY_BYTES / 8)).map(|_| 1).collect();

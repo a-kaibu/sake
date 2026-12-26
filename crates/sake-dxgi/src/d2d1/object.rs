@@ -402,7 +402,7 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
         return Ok(Some(known));
     }
     let addr = ctx.com_object(interface(class, face))?;
-    ctx.dll_mut().objects.add_face(this, face, addr)?;
+    ctx.dll_mut().objects.add_face(ComObject(this), face, addr)?;
     Ok(Some(addr))
 }
 

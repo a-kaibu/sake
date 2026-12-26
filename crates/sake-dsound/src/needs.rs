@@ -38,5 +38,5 @@ pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Dsound>, len: PageLen) -> Res
 pub(super) fn spawn_notifier(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
     let gate = sake::win::Windows::wave_service_gate();
-    win.start_service(env, gate, target)
+    win.start_service(env, sake::guest::Va::new(gate), target)
 }

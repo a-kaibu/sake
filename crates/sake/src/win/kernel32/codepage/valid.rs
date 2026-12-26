@@ -124,7 +124,7 @@ const BOTH_FLAGS: u32 = 3;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
+pub fn measured_locale_validity(LocaleNumber(locale): LocaleNumber, Flags(flags): Flags) -> Option<bool> {
     let valid = MEASURED_LOCALES.iter().find(|(measured, _)| *measured == locale).map(|(_, valid)| *valid)?;
     match flags {
         0..=2 => Some(valid),
@@ -142,7 +142,7 @@ pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags)) -> Result<Reply, End>)]
 fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (LocaleNumber, Flags)) -> Result<Reply, End> {
-    match measured_locale_validity(locale.0, flags.0) {
+    match measured_locale_validity(locale, flags) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidLocale", Kernel32Case::UnmeasuredLocaleValidity)),

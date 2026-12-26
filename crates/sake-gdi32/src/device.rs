@@ -27,7 +27,7 @@ use sake::win::state;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
-use sake::win::kernel32::muldiv::mul_div;
+use sake::win::kernel32::muldiv::{Ratio, mul_div};
 use sake::run::Screen;
 
 /// 画面と同じ形式の関数。
@@ -286,8 +286,8 @@ fn caps_on(screen: Screen, index: i32, value: i32) -> i32 {
     match index {
         8 | 118 => width,
         10 | 117 => height,
-        4 => mul_div(width, INCH_TENTHS, DPI_TENTHS),
-        6 => mul_div(height, INCH_TENTHS, DPI_TENTHS),
+        4 => mul_div(width, Ratio { num: INCH_TENTHS, den: DPI_TENTHS }),
+        6 => mul_div(height, Ratio { num: INCH_TENTHS, den: DPI_TENTHS }),
         _ => value,
     }
 }

@@ -11,7 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
-use crate::win::args::Scalar;
+use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
@@ -271,8 +271,8 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Result<u32, Reply>, End>)]
-    pub fn method_at(&mut self, object: u32, slot: u32) -> Result<Result<u32, Reply>, End> {
+    #[flux_rs::spec(fn(&mut Self, ComObject, u32) -> Result<Result<u32, Reply>, End>)]
+    pub fn method_at(&mut self, ComObject(object): ComObject, slot: u32) -> Result<Result<u32, Reply>, End> {
         match self.read_or_raise::<u32>(Va::new(object))? {
             Ok(table) => self.read_or_raise::<u32>(Va::new(table.wrapping_add(slot.wrapping_mul(4)))),
             Err(reply) => Ok(Err(reply)),

@@ -1,0 +1,608 @@
+//! 本物の X サーバー (X.Org の Xvfb) との比較。同じ要求の列を Xvfb と [`sake_x11::Server`] に送り、返事・誤り・出来事の
+//! 並びが同じことを確かめる。違ってよいのはサーバーが選ぶ番号 (根のウィンドウ、接続の番号の土台) と時刻だけ。
+//!
+//! Xvfb が要る (Debian・Ubuntu の xvfb)。
+
+#![cfg(target_os = "linux")]
+
+#[cfg(test)]
+mod compared {
+    use std::collections::BTreeSet;
+    use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+    use std::os::unix::net::UnixStream;
+    use std::process::{Child, Command, Stdio};
+    use std::time::Duration;
+
+    use sake_geom::{Point, Size};
+    use sake_x11::{Client, Server};
+
+    const SCREEN: Size<u16> = Size { width: 1024, height: 768 };
+
+    /// 要求の列を送る相手。
+    trait Target {
+        fn send(&mut self, bytes: &[u8]);
+        /// `length` バイトを受ける。
+        fn receive(&mut self, length: usize) -> Vec<u8>;
+        /// ポインタを `at` に動かして左のボタンを押して離す。
+        fn click(&mut self, at: Point<i16>);
+    }
+
+    struct Xvfb {
+        server: Child,
+        stream: UnixStream,
+        /// 入力を送る別の接続と、XTEST の要求の番号。
+        hand: UnixStream,
+        xtest: u8,
+    }
+
+    impl Drop for Xvfb {
+        fn drop(&mut self) {
+            self.server.kill().unwrap();
+            self.server.wait().unwrap();
+        }
+    }
+
+    fn read(stream: &mut UnixStream, length: usize) -> Vec<u8> {
+        let mut bytes = vec![0; length];
+        stream.read_exact(&mut bytes).expect("X サーバーの返事が足りない");
+        bytes
+    }
+
+    /// 返事・誤り・出来事の一つ。
+    fn packet(mut read: impl FnMut(usize) -> Vec<u8>, order: Order) -> Vec<u8> {
+        let mut packet = read(32);
+        if packet[0] == 1 {
+            let words = order.u32(&packet[4..8]);
+            packet.extend(read(usize::try_from(words).unwrap().saturating_mul(4)));
+        }
+        packet
+    }
+
+    impl Xvfb {
+        fn start(order: Order) -> (Xvfb, Vec<u8>) {
+            let mut server = Command::new("Xvfb")
+                .args(["-displayfd", "1", "-screen", "0", "1024x768x24", "-nolisten", "tcp", "-ac", "-noreset"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("Xvfb を始められない (xvfb を入れる)");
+            let mut display = String::new();
+            BufReader::new(server.stdout.take().unwrap()).read_line(&mut display).unwrap();
+            let path = format!("/tmp/.X11-unix/X{}", display.trim());
+            let open = |order: Order| {
+                let mut stream = UnixStream::connect(&path).unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+                stream.write_all(&greeting(order)).unwrap();
+                let mut setup = read(&mut stream, 8);
+                assert_eq!(setup[0], 1, "Xvfb が接続を断った");
+                let words = order.u16(&setup[6..8]);
+                setup.extend(read(&mut stream, usize::from(words).saturating_mul(4)));
+                (stream, setup)
+            };
+            let (stream, setup) = open(order);
+            let (mut hand, _) = open(Order::Little);
+            hand.write_all(&Request::new(Order::Little, 98, 0).u16(5).u16(0).padded(b"XTEST").finish()).unwrap();
+            let xtest = read(&mut hand, 32);
+            assert_eq!(xtest[8], 1, "Xvfb に XTEST が無い");
+            (Xvfb { server, stream, hand, xtest: xtest[9] }, setup)
+        }
+    }
+
+    impl Target for Xvfb {
+        fn send(&mut self, bytes: &[u8]) {
+            self.stream.write_all(bytes).unwrap();
+        }
+
+        fn receive(&mut self, length: usize) -> Vec<u8> {
+            read(&mut self.stream, length)
+        }
+
+        fn click(&mut self, at: Point<i16>) {
+            for (kind, detail) in [(6, 0), (4, 1), (5, 1)] {
+                let mut fake = vec![self.xtest, 2, 9, 0, kind, detail, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                fake.extend([0; 8]);
+                fake.extend(at.x.to_le_bytes());
+                fake.extend(at.y.to_le_bytes());
+                fake.extend([0; 8]);
+                self.hand.write_all(&fake).unwrap();
+            }
+            // 出来事が配り終わるまで、入力の接続で一往復する。
+            self.hand.write_all(&Request::new(Order::Little, 43, 0).finish()).unwrap();
+            assert_eq!(read(&mut self.hand, 32)[0], 1, "XTEST の入力が断られた");
+        }
+    }
+
+    struct Sake {
+        server: Server,
+        client: Client,
+        received: Vec<u8>,
+        time: u32,
+    }
+
+    impl Sake {
+        fn start(order: Order) -> (Sake, Vec<u8>) {
+            let mut server = Server::new(SCREEN);
+            let client = server.connect().unwrap();
+            server.receive(client, &greeting(order)).unwrap().unwrap();
+            let setup = server.take(client);
+            (Sake { server, client, received: Vec::new(), time: 1 }, setup)
+        }
+    }
+
+    impl Target for Sake {
+        fn send(&mut self, bytes: &[u8]) {
+            self.server.receive(self.client, bytes).unwrap().unwrap();
+            self.received.extend(self.server.take(self.client));
+        }
+
+        fn receive(&mut self, length: usize) -> Vec<u8> {
+            assert!(self.received.len() >= length, "sake の返事が足りない");
+            self.received.drain(..length).collect()
+        }
+
+        fn click(&mut self, at: Point<i16>) {
+            self.time = self.time.wrapping_add(1);
+            self.server.click(Point { x: i32::from(at.x), y: i32::from(at.y) }, self.time).unwrap();
+            self.received.extend(self.server.take(self.client));
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Order {
+        Little,
+        Big,
+    }
+
+    impl Order {
+        fn u16(self, bytes: &[u8]) -> u16 {
+            let bytes = [bytes[0], bytes[1]];
+            match self {
+                Order::Little => u16::from_le_bytes(bytes),
+                Order::Big => u16::from_be_bytes(bytes),
+            }
+        }
+
+        fn u32(self, bytes: &[u8]) -> u32 {
+            let bytes = [bytes[0], bytes[1], bytes[2], bytes[3]];
+            match self {
+                Order::Little => u32::from_le_bytes(bytes),
+                Order::Big => u32::from_be_bytes(bytes),
+            }
+        }
+    }
+
+    fn greeting(order: Order) -> Vec<u8> {
+        let mut bytes = match order {
+            Order::Little => vec![b'l', 0, 11, 0, 0, 0],
+            Order::Big => vec![b'B', 0, 0, 11, 0, 0],
+        };
+        bytes.resize(12, 0);
+        bytes
+    }
+
+    /// 組み立て中の要求。
+    struct Request {
+        order: Order,
+        bytes: Vec<u8>,
+    }
+
+    impl Request {
+        fn new(order: Order, opcode: u8, data: u8) -> Request {
+            Request { order, bytes: vec![opcode, data, 0, 0] }
+        }
+
+        fn u8(mut self, value: u8) -> Request {
+            self.bytes.push(value);
+            self
+        }
+
+        fn u16(mut self, value: u16) -> Request {
+            self.bytes.extend(match self.order {
+                Order::Little => value.to_le_bytes(),
+                Order::Big => value.to_be_bytes(),
+            });
+            self
+        }
+
+        fn i16(self, value: i16) -> Request {
+            self.u16(u16::from_ne_bytes(value.to_ne_bytes()))
+        }
+
+        fn u32(mut self, value: u32) -> Request {
+            self.bytes.extend(match self.order {
+                Order::Little => value.to_le_bytes(),
+                Order::Big => value.to_be_bytes(),
+            });
+            self
+        }
+
+        fn padded(mut self, value: &[u8]) -> Request {
+            self.bytes.extend_from_slice(value);
+            while !self.bytes.len().is_multiple_of(4) {
+                self.bytes.push(0);
+            }
+            self
+        }
+
+        fn finish(mut self) -> Vec<u8> {
+            while !self.bytes.len().is_multiple_of(4) {
+                self.bytes.push(0);
+            }
+            let units = u16::try_from(self.bytes.len() / 4).unwrap();
+            let units = match self.order {
+                Order::Little => units.to_le_bytes(),
+                Order::Big => units.to_be_bytes(),
+            };
+            self.bytes[2..4].copy_from_slice(&units);
+            self.bytes
+        }
+    }
+
+    /// 一つの相手との会話。
+    struct Talk<'a> {
+        target: &'a mut dyn Target,
+        order: Order,
+        base: u32,
+        mask: u32,
+        root: u32,
+        sent: u16,
+        heard: Vec<Vec<u8>>,
+        /// `InternAtom` の要求の番号。返事の名前の番号は、前から決まった 68 の後ではサーバーが選ぶ。
+        interned: BTreeSet<u16>,
+    }
+
+    impl<'a> Talk<'a> {
+        fn new(target: &'a mut dyn Target, order: Order, setup: &[u8]) -> Talk<'a> {
+            let base = order.u32(&setup[12..16]);
+            let mask = order.u32(&setup[16..20]);
+            let vendor = usize::from(order.u16(&setup[24..26]));
+            let formats = usize::from(setup[29]);
+            let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
+            let root = order.u32(&setup[screen..]);
+            Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new() }
+        }
+
+        fn id(&self, number: u32) -> u32 {
+            self.base.wrapping_add(number)
+        }
+
+        fn request(&self, opcode: u8, data: u8) -> Request {
+            Request::new(self.order, opcode, data)
+        }
+
+        fn send(&mut self, request: Request) {
+            self.sent = self.sent.wrapping_add(1);
+            if request.bytes[0] == 16 {
+                self.interned.insert(self.sent);
+            }
+            self.target.send(&request.finish());
+        }
+
+        /// 返事の来る要求 (GetInputFocus) を送り、その返事までを受ける。
+        fn sync(&mut self) {
+            let request = self.request(43, 0);
+            self.send(request);
+            loop {
+                let target = &mut *self.target;
+                let packet = packet(|length| target.receive(length), self.order);
+                let last = packet[0] == 1 && self.order.u16(&packet[2..4]) == self.sent;
+                self.heard.push(packet);
+                if last {
+                    return;
+                }
+            }
+        }
+
+        fn click(&mut self, x: i16, y: i16) {
+            self.target.click(Point { x, y });
+            self.sync();
+        }
+
+        /// サーバーの選ぶ番号を置き換え、使わない欄と時刻を 0 にした形。
+        fn normalized(&self) -> Vec<Vec<u8>> {
+            let rename = |packet: &mut Vec<u8>, at: usize| {
+                let Some(field) = packet.get_mut(at..).and_then(<[u8]>::first_chunk_mut::<4>) else { return };
+                let id = self.order.u32(&*field);
+                let renamed = if id == self.root {
+                    0xFFFF_0000
+                } else if id & !self.mask == self.base {
+                    0xEE00_0000 | (id & self.mask)
+                } else {
+                    return;
+                };
+                *field = renamed.to_be_bytes();
+            };
+            let mut atoms = Vec::new();
+            self.heard
+                .iter()
+                .map(|packet| {
+                    let mut packet = packet.clone();
+                    // (欄の位置, 使う長さ)
+                    let (ids, used): (&[usize], usize) = match packet[0] {
+                        0 => (&[4], 11),
+                        1 => (&[8, 12, 32, 36, 40], packet.len()),
+                        2..=5 => (&[8, 12, 16], 31),
+                        12 => (&[4], 18),
+                        16 => (&[4, 8], 23),
+                        17 => (&[4, 8], 12),
+                        18 | 19 => (&[4, 8], 13),
+                        28 => (&[4], 17),
+                        other => panic!("知らない出来事 {other}: {packet:?}"),
+                    };
+                    for &at in ids {
+                        rename(&mut packet, at);
+                    }
+                    // 値の欄に意味の無い誤り (Request・Match・Access・Name・Length) は、Xorg が前の値を残す。
+                    if packet[0] == 0 && [1, 8, 10, 15, 16].contains(&packet[1]) {
+                        packet[4..8].fill(0);
+                    }
+                    // 出来事の 2 バイト目を使わないもの。
+                    if [12, 16, 17, 18, 19, 28].contains(&packet[0]) {
+                        packet[1] = 0;
+                    }
+                    if packet[0] == 1 && self.interned.contains(&self.order.u16(&packet[2..4])) {
+                        let atom = self.order.u32(&packet[8..12]);
+                        if atom > 68 {
+                            if !atoms.contains(&atom) {
+                                atoms.push(atom);
+                            }
+                            let nth = atoms.iter().position(|known| *known == atom).unwrap();
+                            packet[8..12].copy_from_slice(&(0xAA00_0000 | u32::try_from(nth).unwrap()).to_be_bytes());
+                        }
+                    }
+                    packet[used..].fill(0);
+                    match packet[0] {
+                        2..=5 => packet[4..8].fill(0),
+                        28 => packet[12..16].fill(0),
+                        _ => {}
+                    }
+                    packet
+                })
+                .collect()
+        }
+    }
+
+    /// `script` を両方に送り、受けたものを比べる。
+    fn compare(order: Order, script: impl Fn(&mut Talk<'_>)) {
+        let (mut real, setup) = Xvfb::start(order);
+        let mut wanted = Talk::new(&mut real, order, &setup);
+        script(&mut wanted);
+        wanted.sync();
+        let wanted = wanted.normalized();
+        let (mut sake, setup) = Sake::start(order);
+        let mut seen = Talk::new(&mut sake, order, &setup);
+        script(&mut seen);
+        seen.sync();
+        let seen = seen.normalized();
+        for (index, (wanted, seen)) in wanted.iter().zip(&seen).enumerate() {
+            assert_eq!(seen, wanted, "{order:?} の {index} 番目");
+        }
+        assert_eq!(seen.len(), wanted.len(), "{order:?}");
+    }
+
+    const EXPOSURE: u32 = 1 << 15;
+    const STRUCTURE: u32 = 1 << 17;
+    const SUBSTRUCTURE: u32 = 1 << 19;
+    const PROPERTY: u32 = 1 << 22;
+    const PRESS: u32 = 1 << 2;
+    const RELEASE: u32 = 1 << 3;
+
+    /// (番号, 親の番号 (0 は根), x, y, 幅, 高さ, 縁, 選ぶ出来事)
+    type Made = (u32, u32, i16, i16, u16, u16, u16, u32);
+
+    fn create(talk: &mut Talk<'_>, (number, parent, x, y, width, height, border, events): Made) {
+        let parent = if parent == 0 { talk.root } else { talk.id(parent) };
+        let request = talk.request(1, 0).u32(talk.id(number)).u32(parent).i16(x).i16(y).u16(width).u16(height).u16(border).u16(0).u32(0).u32(0x800).u32(events);
+        talk.send(request);
+    }
+
+    fn on(talk: &mut Talk<'_>, opcode: u8, number: u32) {
+        let request = talk.request(opcode, 0).u32(talk.id(number));
+        talk.send(request);
+    }
+
+    fn atoms(talk: &mut Talk<'_>) {
+        for atom in [0, 1, 4, 31, 39, 67, 68, 0x1234_5678] {
+            let request = talk.request(17, 0).u32(atom);
+            talk.send(request);
+        }
+        for atom in 1..=68 {
+            let request = talk.request(17, 0).u32(atom);
+            talk.send(request);
+        }
+        for (only, name) in [(0, "WM_NAME"), (1, "SAKE_MISSING"), (0, "SAKE_NEW"), (1, "SAKE_NEW"), (2, "X")] {
+            let request = talk.request(16, only).u16(u16::try_from(name.len()).unwrap()).u16(0).padded(name.as_bytes());
+            talk.send(request);
+        }
+    }
+
+    fn errors(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+        create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+        create(talk, (2, 9, 0, 0, 10, 10, 0, 0));
+        create(talk, (2, 0, 0, 0, 0, 10, 0, 0));
+        create(talk, (2, 0, 0, 0, 10, 10, 0, 0xFF00_0000));
+        for opcode in [4, 8, 10, 14, 15] {
+            on(talk, opcode, 9);
+        }
+        let request = talk.request(8, 0).u32(1).u32(2);
+        talk.send(request);
+        let request = talk.request(120, 0);
+        talk.send(request);
+        let request = talk.request(55, 0).u32(talk.id(3)).u32(talk.id(1)).u32(1 << 30);
+        talk.send(request);
+        let request = talk.request(60, 0).u32(talk.id(3));
+        talk.send(request);
+        let request = talk.request(45, 0).u32(talk.id(4)).u16(9).u16(0).padded(b"no-such-f");
+        talk.send(request);
+        let request = talk.request(46, 0).u32(talk.id(4));
+        talk.send(request);
+        let request = talk.request(127, 0).u32(0).u32(0);
+        talk.send(request);
+    }
+
+    fn windows(talk: &mut Talk<'_>) {
+        let request = talk.request(2, 0).u32(talk.root).u32(0x800).u32(SUBSTRUCTURE);
+        talk.send(request);
+        create(talk, (1, 0, 10, 20, 200, 100, 2, EXPOSURE | STRUCTURE | SUBSTRUCTURE));
+        create(talk, (2, 1, 5, 5, 40, 30, 1, EXPOSURE | STRUCTURE));
+        create(talk, (3, 1, 30, 20, 50, 40, 0, EXPOSURE));
+        create(talk, (4, 0, 150, 60, 100, 100, 0, EXPOSURE));
+        on(talk, 8, 2);
+        on(talk, 8, 3);
+        on(talk, 8, 1);
+        on(talk, 8, 1);
+        on(talk, 8, 4);
+        talk.sync();
+        on(talk, 10, 3);
+        on(talk, 10, 4);
+        on(talk, 8, 3);
+        on(talk, 8, 4);
+        talk.sync();
+        for number in [1, 2, 3] {
+            on(talk, 14, number);
+            on(talk, 15, number);
+        }
+        // ClearArea の Expose は、見えている所だけ。
+        let request = talk.request(61, 1).u32(talk.id(1)).i16(0).i16(0).u16(0).u16(0);
+        talk.send(request);
+        on(talk, 4, 3);
+        on(talk, 4, 1);
+    }
+
+    fn change(talk: &mut Talk<'_>, mode: u8, (kind, bits): (u32, u8), data: &[u32]) {
+        let header = talk.request(18, mode).u32(talk.id(1)).u32(39).u32(kind).u8(bits).u8(0).u16(0).u32(u32::try_from(data.len()).unwrap());
+        let request = data.iter().fold(header, |request, value| match bits {
+            8 => request.u8(u8::try_from(*value).unwrap()),
+            16 => request.u16(u16::try_from(*value).unwrap()),
+            _ => request.u32(*value),
+        });
+        talk.send(request);
+    }
+
+    fn get(talk: &mut Talk<'_>, delete: u8, kind: u32, (offset, length): (u32, u32)) {
+        let request = talk.request(20, delete).u32(talk.id(1)).u32(39).u32(kind).u32(offset).u32(length);
+        talk.send(request);
+    }
+
+    fn properties(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 10, 10, 0, PROPERTY));
+        get(talk, 0, 0, (0, 10));
+        let letters: Vec<u32> = b"hello, world".iter().copied().map(u32::from).collect();
+        change(talk, 0, (31, 8), &letters);
+        change(talk, 2, (31, 8), &letters[..3]);
+        change(talk, 1, (31, 8), &letters[..2]);
+        change(talk, 2, (31, 16), &[1]);
+        change(talk, 3, (31, 8), &[1]);
+        change(talk, 0, (31, 9), &[1]);
+        get(talk, 0, 0, (0, 100));
+        get(talk, 0, 31, (1, 2));
+        get(talk, 1, 6, (0, 100));
+        get(talk, 0, 31, (100, 1));
+        get(talk, 1, 31, (0, 100));
+        get(talk, 0, 31, (0, 100));
+        for bits in [16, 32] {
+            change(talk, 0, (6, bits), &[1, 0x1234, 7]);
+            get(talk, 0, 6, (0, 100));
+        }
+        for _ in 0..2 {
+            let request = talk.request(19, 0).u32(talk.id(1)).u32(39);
+            talk.send(request);
+        }
+    }
+
+    fn clicks(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 100, 100, 200, 120, 3, PRESS));
+        create(talk, (2, 1, 10, 10, 60, 20, 1, PRESS | RELEASE));
+        create(talk, (3, 1, 100, 10, 60, 20, 0, 0));
+        for number in [2, 3, 1] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        talk.click(120, 122);
+        // 押下を選ばない子の上は、親が受ける。
+        talk.click(220, 120);
+        talk.click(105, 200);
+        talk.click(900, 700);
+    }
+
+    #[test]
+    fn atoms_match_xvfb() {
+        compare(Order::Little, atoms);
+        compare(Order::Big, atoms);
+    }
+
+    #[test]
+    fn errors_match_xvfb() {
+        compare(Order::Little, errors);
+    }
+
+    #[test]
+    fn windows_and_exposures_match_xvfb() {
+        compare(Order::Little, windows);
+        compare(Order::Big, windows);
+    }
+
+    #[test]
+    fn properties_match_xvfb() {
+        compare(Order::Little, properties);
+        compare(Order::Big, properties);
+    }
+
+    #[test]
+    fn button_events_match_xvfb() {
+        compare(Order::Little, clicks);
+    }
+
+    /// 決まった種の乱数の列 (xorshift)。
+    struct Dice(u32);
+
+    impl Dice {
+        fn below(&mut self, limit: u32) -> u32 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 17;
+            self.0 ^= self.0 << 5;
+            self.0.checked_rem(limit).unwrap()
+        }
+
+        fn near(&mut self, limit: u32) -> i16 {
+            i16::try_from(self.below(limit)).unwrap().wrapping_sub(10)
+        }
+    }
+
+    /// 重なり合うウィンドウを作り、順不同に見せたり隠したり捨てたりする。
+    fn shuffle(talk: &mut Talk<'_>, seed: u32) {
+        let mut dice = Dice(seed);
+        let mut alive: Vec<u32> = Vec::new();
+        let mut next = 1;
+        for _ in 0..60 {
+            let chosen = dice.below(10);
+            let picked = (!alive.is_empty()).then(|| alive[usize::try_from(dice.below(u32::try_from(alive.len()).unwrap())).unwrap()]);
+            match (chosen, picked) {
+                (0..=2, _) | (_, None) => {
+                    let parent = if dice.below(2) == 0 { 0 } else { picked.unwrap_or(0) };
+                    let border = u16::try_from(dice.below(3)).unwrap();
+                    let width = u16::try_from(dice.below(80).wrapping_add(1)).unwrap();
+                    let height = u16::try_from(dice.below(60).wrapping_add(1)).unwrap();
+                    create(talk, (next, parent, dice.near(100), dice.near(80), width, height, border, EXPOSURE | STRUCTURE));
+                    alive.push(next);
+                    next = next.wrapping_add(1);
+                }
+                (3..=6, Some(number)) => on(talk, 8, number),
+                (7 | 8, Some(number)) => on(talk, 10, number),
+                (_, Some(number)) => {
+                    // 子孫も捨てられるので、残ったものは問い合わせで分かる。
+                    on(talk, 4, number);
+                    alive.retain(|alive| *alive != number);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn shuffled_windows_match_xvfb() {
+        for seed in 1..=40_u32 {
+            compare(Order::Little, |talk| shuffle(talk, seed.wrapping_mul(2_654_435)));
+        }
+    }
+}

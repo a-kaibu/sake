@@ -386,6 +386,21 @@ process.stdout.write(`${seen.size}
         assert!(number(&baseline.metrics, "helper_calls") > 1000, "演算の口を通っていない");
     }
 
+    /// x64 のゲストは、Node では V8 で翻訳して動き、参照実行器と同じ出力・終了コード・命令の数で終わる。
+    #[test]
+    fn an_x64_guest_on_node_is_translated_and_ends_as_the_reference() {
+        let dir = guests("x64");
+        let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "x64cxx").unwrap();
+        std::fs::write(dir.join(guest.file), guest.exe).unwrap();
+        let translated = run(&dir, guest.file, false);
+        let reference = run(&dir, guest.file, true);
+        let exit = i32::try_from(guest.exit).unwrap();
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        assert_eq!(translated.stdout, reference.stdout);
+        assert_eq!(number(&translated.metrics, "steps"), number(&reference.metrics, "steps"));
+        assert!(number(&translated.metrics, "compiled") > 0, "翻訳したコードを実行していない");
+    }
+
     #[test]
     fn the_window_scenario_on_node_matches_windows() {
         let dir = guests("window");
