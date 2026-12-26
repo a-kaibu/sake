@@ -88,7 +88,10 @@ __declspec(noreturn) void entry(void) {
     shape("cb.40", GetCurrentProcess(), 40);
     shape("cb.43", GetCurrentProcess(), 43);
     shape("cb.44", GetCurrentProcess(), 44);
+    shape("cb.55", GetCurrentProcess(), 55);
+    shape("cb.56", GetCurrentProcess(), 56);
     shape("cb.60", GetCurrentProcess(), 60);
+    shape("cb.1000", GetCurrentProcess(), 1000);
     shape("null", NULL, 44);
     shape("thread", GetCurrentThread(), 44);
     shape("limited", OpenProcess(0x1000, FALSE, GetCurrentProcessId()), 44);
@@ -101,6 +104,11 @@ __declspec(noreturn) void entry(void) {
     line("now.pagefile", before.pagefile != 0 && before.peak_pagefile >= before.pagefile);
     line("now.private", before.private_usage == before.pagefile);
     line("now.faults", before.faults != 0);
+    fill(&other, 0);
+    GetProcessMemoryInfo(GetCurrentProcess(), &other, 56);
+    line("now.private.working", other.beyond[0] != 0 && other.beyond[0] <= other.working);
+    line("now.shared.commit.high", other.beyond[2]);
+    line("now.quota", other.peak_paged >= other.paged && other.peak_nonpaged >= other.nonpaged);
 
     block = VirtualAlloc(NULL, BLOCK, MEM_RESERVE, PAGE_READWRITE);
     sample(&reserved);
