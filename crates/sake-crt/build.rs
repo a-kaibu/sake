@@ -1,7 +1,7 @@
 //! guest/crt/ の C のランタイムを Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::guests::{plain, wide_library};
+use sake_guestbuild::guests::{wide_library, wide_line};
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Library, Machine};
 
 /// ビルドする DLL。guest/crt/<名前>.def が export を決める。
@@ -46,15 +46,15 @@ fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Strin
 }
 
 /// msvcrt.def のうち、x86 の例外の枠と飛び越し、x86 の呼び方の計算の名前。x64 の msvcrt.dll は持たない。
-const X86_ONLY: [&str; 11] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter", "_CxxThrowException", "__CxxFrameHandler", "??1type_info@@UAE@XZ", "?terminate@@YAXXZ", "_purecall"];
+const X86_ONLY: [&str; 6] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter"];
 
 /// .def の一行 `line` が、x64 の msvcrt.dll に置かない名前か。
 fn x86_only(line: &str) -> bool {
     let name = line.split(' ').next().and_then(|word| word.split('@').next()).unwrap_or_default();
-    X86_ONLY.contains(&name) || line.starts_with("??1") || line.starts_with("?terminate")
+    X86_ONLY.contains(&name)
 }
 
-/// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除いたもの。
+/// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除き、C++ の名前を x64 の名前にしたもの。
 /// [`wide_check`] が作ったオブジェクトを使う。
 fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
     let source = crt.join("msvcrt.def");
@@ -62,7 +62,7 @@ fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Stri
     let mut kept = String::new();
     for line in text.lines() {
         if !x86_only(line) {
-            kept.push_str(&plain(line));
+            kept.push_str(&wide_line(line));
             kept.push('\n');
         }
     }
