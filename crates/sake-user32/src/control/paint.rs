@@ -24,6 +24,9 @@ use super::super::defproc::{WM_ERASEBKGND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_C
 use super::super::dialog::own_class::color_of;
 use super::super::family::{self, Family};
 use super::super::needs;
+use super::super::drawtext::wrapped_rows;
+use sake::run::CodePage;
+use sake_num::{Absent, OrAbsent};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
@@ -306,6 +309,51 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
     }
 }
 
+/// `prefix` なら & を次の文字の下線の印にした、描く文字 ([`look::mnemonic`])。
+///
+/// # 契約
+/// - 後: `prefix` でなければ `text` のままで印なし @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+fn shown(text: &[u8], prefix: bool, code_page: CodePage) -> look::Mnemonic {
+    if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } }
+}
+
+/// 幅 `width` に一行で入らない固定文の、折り返した行 (上端と文字) の並び。一行で入れば `None`。
+///
+/// # 契約
+/// - 拒む: 制御文字か下線の印のある文字なら `ControlTextMarks`、932 の折り返し (測っていない) なら `ControlTextLargerThanControl`、
+///   [`wrapped_rows`] の拒むもの
+/// - 後: DT_WORDBREAK の折り返しの行 @test(sake::guests ctlwrap::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+fn wrapped_labels(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, width: i64) -> Result<Option<Vec<(i64, Label)>>, End> {
+    let code_page = ctx.core().code_page;
+    let found = shown(text, prefix, code_page);
+    if found.text.is_empty() || needs::text_size(ctx, dc, &found.text)?.width <= width {
+        return Ok(None);
+    }
+    if found.marked.is_some() || found.text.iter().any(u8::is_ascii_control) {
+        return Err(unsupported(API, User32Case::ControlTextMarks));
+    }
+    let too_large = || unsupported(API, User32Case::ControlTextLargerThanControl);
+    let wide = match code_page {
+        // 1252 は一バイトが一つの単位なので、行の単位の番号がそのままバイトの番号になる。
+        CodePage::Western => sake::win::kernel32::codepage::wide(&found.text, code_page).ok_or_else(too_large)?,
+        CodePage::Japanese => return Err(too_large()),
+    };
+    let width = i32::try_from(width).map_err(|_outside| too_large())?;
+    let mut rows = Vec::new();
+    for row in wrapped_rows(ctx, dc, &wide, width)? {
+        let bytes = found.text.get(row.head..).and_then(|rest| rest.get(..row.text.len())).ok_or(state("折り返した行が文字の外"))?;
+        // 折り返した所の空白は一つだけ寄せる幅に数えない: 前に残る空白は数える (Windows 実機 guest/ctlwrap.golden の右寄せと中央)。
+        let bytes = bytes.strip_suffix(b" ").absent(Absent::NotFound, bytes);
+        rows.push((row.top, label(ctx, dc, bytes, false, (i64::MAX, i64::MAX))?));
+    }
+    Ok(Some(rows))
+}
+
 /// 描く文字と寸法。
 ///
 /// # 契約
@@ -319,8 +367,7 @@ pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(API, User32Case::ControlTextMarks));
     }
-    let code_page = ctx.core().code_page;
-    let found = if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } };
+    let found = shown(text, prefix, ctx.core().code_page);
     // 空の文字は測らない: 選んだフォントが描けないフォントでも、Windows は空のコントロールを描く (Windows 実機 guest/paintkids.golden)。
     if found.text.is_empty() {
         return Ok(BLANK);
@@ -408,7 +455,16 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
                 SS_RIGHT => Align::Right,
                 _ => Align::Left,
             };
-            (Look::Text(align), label(ctx, dc, &words, style & SS_NOPREFIX == 0, room)?)
+            let prefix = style & SS_NOPREFIX == 0;
+            // 幅に入らない文字は折り返して書く (Windows 実機 guest/ctlwrap.golden)。
+            if let Some(rows) = wrapped_labels(ctx, dc, &words, prefix, room.0)? {
+                let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
+                let whole = sake_gdi32::surface::Area { left: 0, top: 0, right: room.0, bottom: room.1 };
+                needs::draw_look(ctx, dc, &look::paragraph(align, whole, &rows, paints))?;
+                super::super::needs::present(ctx, hwnd);
+                return Ok(());
+            }
+            (Look::Text(align), label(ctx, dc, &words, prefix, room)?)
         }
         Kind::MessageText => return super::super::msgbox::paint_text(ctx, hwnd, dc, &words, brush),
         Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(height).ok_or(refuse(User32Case::UnmeasuredControlFace))? }, BLANK),

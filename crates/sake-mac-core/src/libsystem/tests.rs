@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(15));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(36).saturating_add(15).saturating_add(14));
     let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -30,6 +30,10 @@ fn every_function_makes_its_call() {
             assert_eq!(word(&library.code, at.saturating_add(4)), Function::NextHandler.number());
             assert_eq!(word(&library.code, at.saturating_add(20)), Function::Flush.number());
             at.saturating_add(28)
+        } else if *name == b"_send" || *name == b"_recv" {
+            // (相手の番地の二つの引数は 0 にする)
+            assert_eq!(library.code.get(*at..at.saturating_add(6)), Some(&[0x45, 0x31, 0xC0, 0x45, 0x31, 0xC9][..]));
+            at.saturating_add(6)
         } else {
             *at
         };
@@ -52,6 +56,18 @@ fn every_function_makes_its_call() {
             b"_mkdir" => 136,
             b"_rmdir" => 137,
             b"_lseek" => 199,
+            b"_recvfrom" | b"_recv" => 29,
+            b"_accept" => 30,
+            b"_getpeername" => 31,
+            b"_getsockname" => 32,
+            b"_socket" => 97,
+            b"_connect" => 98,
+            b"_bind" => 104,
+            b"_setsockopt" => 105,
+            b"_listen" => 106,
+            b"_getsockopt" => 118,
+            b"_sendto" | b"_send" => 133,
+            b"_shutdown" => 134,
             other => panic!("知らない名前 {other:?}"),
         };
         assert_eq!(number, 0x200_0000 | expected);

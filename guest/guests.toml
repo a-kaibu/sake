@@ -4982,6 +4982,11 @@ about = "整数の重みの標本を切り捨てる条件を画素シェーダ�
 golden = true
 
 [[guest]]
+name = "d3d8psz"
+about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8 のゲスト (`guest/d3d8psz.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -7491,6 +7496,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexres"
+about = "d3dx9_35.dll の D3DXCreateTextureFromResource{,Ex}{A,W} が引く資源の種類と装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexres.c`、資源は `guest/d3dxtexres.rc` と `guest/d3dxtexres/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexwide"
 about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
 golden = true
@@ -8319,6 +8331,16 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "xaudio27"
+about = "XAudio2 2.7 (CoCreateInstance で作る) の作る・初期化する・装置を調べる・声の状態のゲスト (`guest/xaudio27.c`)。"
+golden = true
+
+[[guest]]
+name = "loadx27"
+about = "xaudio2_7.dll を読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadx27.c`)。"
+golden = true
 
 [[guest]]
 name = "xaudio2"
@@ -10625,6 +10647,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgicc"
+about = "ICC の色の情報の塊を一つ持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgiccm"
+about = "ICC の色の情報が二つ以上の塊に分かれた、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -10921,6 +10955,11 @@ golden = true
 [[guest]]
 name = "conshare"
 about = "親と子が一つのコンソールのコードページを使うゲスト (`guest/conshare.c`)。"
+golden = true
+
+[[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
 golden = true
 
 [[guest]]
@@ -11815,6 +11854,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ctlwrap"
+about = "幅に入らない文字の固定文の折り返しと切り取りの絵を問うゲスト (`guest/ctlwrap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgrects"
 about = "ダイアログの矩形と枠の固定文の様式・大きさ・WM_GETDLGCODE の答えを問うゲスト (`guest/dlgrects.c`)。"
 golden = true
@@ -11875,6 +11920,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpage"
+about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -11914,4 +11965,19 @@ golden = true
 [[guest]]
 name = "sendtimeout"
 about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+golden = true
+
+[[guest]]
+name = "sigquery"
+about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11integer"
+about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgtextw"
+about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true

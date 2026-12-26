@@ -27,7 +27,7 @@ pub(super) mod event;
 pub(super) mod exception;
 pub mod file;
 pub(super) mod find;
-pub(super) mod findres;
+pub mod findres;
 pub mod folders;
 pub mod look;
 pub mod secured;

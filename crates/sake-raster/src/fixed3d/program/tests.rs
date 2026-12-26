@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{CONSTANTS, Fetch, Inputs, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Place, Register, SAMPLERS, Scale, Step};
+use super::{CONSTANTS, Fetch, Inputs, Issue, Lookup, Modifier, Operand, Operation, Phase, PixelProgram, Place, Register, SAMPLERS, Scale, Step};
 use crate::fixed3d::color::Rgba;
 
 /// どの段も同じ座標で、テクスチャの色は 0。
@@ -28,7 +28,7 @@ impl Inputs for Flat {
 /// `operation` の答えを r0 の `mask` の成分に書く一つの命令のプログラムの画素の色。
 fn run(operation: Operation, mask: u8, constants: &[[f32; 4]; CONSTANTS]) -> [f32; 4] {
     let program = PixelProgram { steps: vec![Issue { first: Step { operation, to: Register::Temp(0), mask, saturate: false, scale: Scale::One }, second: None }], ..PixelProgram::default() };
-    program.run([[0.0; 4]; 2], constants, &Flat([0.0; 3])).unwrap_or([f32::NAN; 4])
+    program.run([[0.0; 4]; 2], constants, &Flat([0.0; 3])).map_or([f32::NAN; 4], |shade| shade.color)
 }
 
 const fn constant(index: usize) -> Operand {
@@ -49,7 +49,7 @@ fn constants_are_read_from_minus_one_to_one() {
 #[test]
 fn a_negative_coordinate_kills_the_pixel() {
     let program = PixelProgram { fetches: vec![Fetch::Kill { stage: 0 }], ..PixelProgram::default() };
-    let at = |u: f32| program.run([[0.0; 4]; 2], &[[0.0; 4]; CONSTANTS], &Flat([u, 0.0, 0.0]));
+    let at = |u: f32| program.run([[0.0; 4]; 2], &[[0.0; 4]; CONSTANTS], &Flat([u, 0.0, 0.0])).map(|shade| shade.color);
     assert_eq!(at(-0.5), None);
     assert_eq!(at(0.0), Some([0.0; 4]));
 }
@@ -121,5 +121,25 @@ fn only_temporaries_and_textures_have_a_slot() {
     let (mut temps, mut textures) = ([1, 2], [3]);
     for (register, expected) in [(Register::Temp(1), Some(2)), (Register::Texture(0), Some(3)), (Register::Texture(1), None), (Register::Color(0), None), (Register::Constant(0), None)] {
         assert_eq!(register.slot(&mut temps, &mut textures).copied(), expected);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_written_depth_is_the_ratio_and_one_over_zero(over in -1.0..1.0_f32, under in prop_oneof![Just(0.0_f32), -1.0..1.0_f32]) {
+        let held = |lane: usize| {
+            let step = Step { operation: Operation::Move(constant(lane)), to: Register::Temp(5), mask: 1 << lane, saturate: false, scale: Scale::One };
+            Issue { first: step, second: None }
+        };
+        let opaque = issue(Operation::Move(constant(2)), 0, 15);
+        let mut constants = [[0.0; 4]; CONSTANTS];
+        constants[0] = [over; 4];
+        constants[1] = [under; 4];
+        let later = Phase { fetches: vec![Fetch::DepthRatio(5)], steps: vec![opaque] };
+        let program = PixelProgram { steps: vec![held(0), held(1)], later, ..PixelProgram::default() };
+        prop_assert!(program.deepens());
+        let depth = program.run([[0.0; 4]; 2], &constants, &Flat([0.0; 3])).and_then(|shade| shade.depth);
+        let expected = if under == 0.0 { 1.0 } else { over / under };
+        prop_assert!(depth.is_some_and(|depth| depth.total_cmp(&expected).is_eq()));
     }
 }

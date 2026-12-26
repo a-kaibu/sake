@@ -1860,6 +1860,7 @@ dependencies = [
  "sake-mac-core",
  "sake-macho",
  "sake-mem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
  "sake-process",

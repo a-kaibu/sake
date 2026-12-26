@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod blt;
 pub mod buffers;
 pub mod caps;
+pub mod creation;
 pub mod devices;
 pub mod execute;
 pub mod figures;
