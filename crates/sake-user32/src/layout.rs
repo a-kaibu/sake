@@ -5,6 +5,7 @@
 //! テンキーの走査コードは NumLock を切ったときの移動のキー。仮想キーの表は前置きつきの走査コードへ引き、前置きの無い答えは
 //! 下位のバイト (Pause の E1 1D だけは 0)。
 
+use sake_num::{Absent, OrAbsent};
 use super::input::keys::{sides, us_char, Keys};
 use sake::host::{Scan, Vk};
 
@@ -77,10 +78,10 @@ fn look(table: &[(u16, u16)], code: u32) -> Option<u16> {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn map(code: u32, mapping: Mapping) -> Option<u32> {
     match mapping {
-        Mapping::VkToScan => Some(look(&KEY_SCANS, code).map_or(0, unprefixed)),
-        Mapping::VkToScanEx => Some(look(&KEY_SCANS, code).map_or(0, u32::from)),
-        Mapping::ScanToVkEx => Some(look(&SCAN_KEYS, code).map_or(0, u32::from)),
-        Mapping::ScanToVk => Some(look(&SCAN_KEYS, code).map_or(0, either_side)),
+        Mapping::VkToScan => Some(look(&KEY_SCANS, code).map(unprefixed).absent(Absent::NotFound, 0)),
+        Mapping::VkToScanEx => Some(look(&KEY_SCANS, code).map(u32::from).absent(Absent::NotFound, 0)),
+        Mapping::ScanToVkEx => Some(look(&SCAN_KEYS, code).map(u32::from).absent(Absent::NotFound, 0)),
+        Mapping::ScanToVk => Some(look(&SCAN_KEYS, code).map(either_side).absent(Absent::NotFound, 0)),
         Mapping::VkToChar => plain_char(code).map(u32::from),
     }
 }

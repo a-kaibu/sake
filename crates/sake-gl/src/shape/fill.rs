@@ -1,5 +1,6 @@
 //! 三角形の画素と、奥行きと色の平面 (kikizake の opengl の tri-*・zinterp-*・smooth-*・poly-offset-*、Windows 実機)。
 
+use core::num::TryFromIntError;
 use crate::format::Depth;
 use crate::frame::{Bounds, stored_depth};
 use crate::number::{index_word, narrow, real, whole, word};
@@ -343,8 +344,14 @@ pub const fn low(value: i64) -> u32 {
 /// 篩型で絞らない: どの範囲でも
 #[must_use]
 pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32> {
-    let start = u32::try_from(first).map_or_else(|_| if first < 0 { left } else { right }, |first| first.max(left));
-    let end = u32::try_from(end).map_or_else(|_| if end < 0 { left } else { right }, |end| end.min(right));
+    let start = match u32::try_from(first) {
+            Ok(first) => first.max(left),
+            Err(TryFromIntError { .. }) => if first < 0 { left } else { right },
+        };
+    let end = match u32::try_from(end) {
+            Ok(end) => end.min(right),
+            Err(TryFromIntError { .. }) => if end < 0 { left } else { right },
+        };
     start..end
 }
 

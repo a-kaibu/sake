@@ -21,6 +21,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{Flags, Number};
 use std::borrow::Cow;
@@ -125,7 +126,7 @@ const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
 fn sized(words: &'static [u32]) -> Answer {
-    Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
+    Answer { offset: 4, words: Cow::Borrowed(words.get(1..).absent(Absent::PastEnd, &[])), ok: true, error: None }
 }
 
 /// 出力先の最初の 4 バイト (cbSize)。
@@ -332,7 +333,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
             size @ (344 | 340) => {
                 let mut words = NONCLIENT_METRICS;
                 [words[1], words[85]] = super::frame::era(API, ctx.core())?.nonclient([words[1], words[85]]);
-                Ok(Answer { offset: 4, words: Cow::Owned(words.get(1..sake::guest::host_len(size / 4)).unwrap_or(&[]).to_vec()), ok: true, error: None })
+                Ok(Answer { offset: 4, words: Cow::Owned(words.get(1..sake::guest::host_len(size / 4)).absent(Absent::PastEnd, &[]).to_vec()), ok: true, error: None })
             }
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
             _ => Err(unsupported(API, User32Case::UnmeasuredMetricsSize)),
@@ -359,7 +360,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
                 };
                 return Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: Some(error) });
             }
-            let words = if action == WORK_AREA { work_words(ctx.dll().desktop.screen()).unwrap_or(simple.words) } else { simple.words };
+            let words = if action == WORK_AREA { work_words(ctx.dll().desktop.screen()).absent(Absent::Declined, simple.words) } else { simple.words };
             Ok(Answer { offset: 0, words: Cow::Borrowed(words), ok: simple.ok, error: simple.error })
         }
     }

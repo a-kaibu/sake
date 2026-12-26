@@ -4,6 +4,7 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Bool32, Coord, Extent, Hicon, Hinstance};
 use crate::cases::User32Case;
@@ -179,7 +180,7 @@ impl Cursors {
     ///
     /// 篩型で絞らない: 数はどの値でも (表を引くだけ)
     pub(super) fn count(&self, thread: ThreadId) -> i32 {
-        self.shown.get(&thread).copied().unwrap_or(FIRST_SHOWN)
+        self.shown.get(&thread).copied().absent(Absent::Unset, FIRST_SHOWN)
     }
 
     /// 作ったか資源から読んだカーソル `handle` の面。
@@ -404,7 +405,7 @@ impl Cursors {
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
     #[must_use]
     pub fn of(&self, thread: ThreadId) -> Option<Hcursor> {
-        self.current.get(&thread).copied().unwrap_or(Some(ARROW))
+        self.current.get(&thread).copied().absent(Absent::Unset, Some(ARROW))
     }
 
     /// どれかのスレッドの今のカーソルか。
@@ -527,7 +528,7 @@ fn show_cursor(ctx: &mut Ctx<'_, '_, User>, (show,): (Bool32,)) -> Result<Reply,
 /// 呼んだスレッドの今のカーソル (無ければ NULL)。
 fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
-    Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
+    Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map(|cursor| cursor.0).absent(Absent::Unset, 0)))
 }
 
 /// 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、[`select`] の答えを返す。
@@ -557,7 +558,7 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, api: &'static str, cursor: u32
         return Err(unsupported(api, User32Case::UncreatedOrDyingCursor));
     }
     let previous = ctx.dll_mut().cursors.select(at.thread, next);
-    Ok(previous.map_or(0, |cursor| cursor.0))
+    Ok(previous.map(|cursor| cursor.0).absent(Absent::Unset, 0))
 }
 
 /// 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation。

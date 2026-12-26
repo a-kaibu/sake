@@ -6,6 +6,7 @@
 //! - 行の高さは、書体の高さのままの 12。日本語の文字のある最初の行からは 16 で、文字は行の上端から 2 だけ下。最後の空の行だけは 12 のまま。
 //! - 日本語の文書を読んだ欄にまた読ませると、ASCII だけの文書の行も全て 16。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
 use crate::cases::User32Case;
@@ -227,7 +228,7 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
     let (mut rows, mut top) = (Vec::new(), 0i32);
     let (mut head, mut tall) = (0, page.kept);
     loop {
-        let rest = letters.get(head..).unwrap_or_default();
+        let rest = letters.get(head..).absent_default(Absent::PastEnd);
         let paragraph = rest.iter().take_while(|letter| **letter != END).count();
         let mut at = head;
         let stop = head.saturating_add(paragraph);
@@ -237,9 +238,9 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
         }
         loop {
             let span = at..stop;
-            let row = letters.get(span.clone()).unwrap_or_default();
-            let count = fitting(row, widths.get(span).unwrap_or_default(), page.limit)?;
-            if !tall && row.get(..count).unwrap_or_default().iter().any(|letter| japanese(*letter)) {
+            let row = letters.get(span.clone()).absent_default(Absent::PastEnd);
+            let count = fitting(row, widths.get(span).absent_default(Absent::PastEnd), page.limit)?;
+            if !tall && row.get(..count).absent_default(Absent::PastEnd).iter().any(|letter| japanese(*letter)) {
                 if at != head {
                     return Err(User32Case::UnmeasuredRichLine);
                 }
@@ -281,7 +282,7 @@ fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32C
         }
         let end = if *letter == TAB { tab_after(x) } else { x.checked_add(*width) }.ok_or(User32Case::RichTextOverLimit)?;
         if end > limit && *letter != SPACE && at != 0 {
-            return Ok(split?.unwrap_or(at));
+            return Ok(split?.absent(Absent::NotFound, at));
         }
         x = end;
         previous = Some(*letter);

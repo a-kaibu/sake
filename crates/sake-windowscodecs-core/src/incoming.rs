@@ -7,6 +7,7 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+pub mod pixels;
 pub mod sniffing;
 #[cfg(test)]
 mod tests;

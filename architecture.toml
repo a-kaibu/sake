@@ -40,7 +40,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cng-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -122,6 +122,17 @@ real_time = ["src/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
+
+[component.sake-cng-core]
+about = "CNG の公開鍵の並びと署名の確かめ。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "p256", "p384", "p521", "rsa", "sake-ordered", "sake-save", "sha1", "sha2"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -456,10 +467,9 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 80
 host_io = []
 io_paths = []
 real_time = []
@@ -551,7 +561,7 @@ process_globals = []
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-num", "sake-ordered"]
 unsafe = false
 unexplained = 20
 host_io = []
@@ -810,9 +820,8 @@ process_globals = []
 
 [component.sake-opengl32]
 about = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実装と描画の文脈)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 30
 host_io = []
 io_paths = []
 real_time = []
@@ -888,7 +897,8 @@ about = "画素と 3D の描画の純粋な計算。ゲストの状態もホス�
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-host_io = []
+# GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。
+host_io = ["src/shading/wgsl/tests/differential.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -1067,9 +1077,9 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
+dependencies = ["sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
 unsafe = false
-unexplained = 190
+unexplained = 72
 host_io = []
 io_paths = []
 real_time = []
