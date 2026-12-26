@@ -1384,6 +1384,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
 - 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。
 
+## モーダルのダイアログの置き場と、見える持ち主との順 (guest/dlgplace.golden・dlgfront.golden、CI の Windows)
+
+- DS_CENTER の無いダイアログの角は、持ち主のクライアント領域の左上 (持ち主が無いか DS_ABSALIGN なら画面の原点) からテンプレートの x・y を足した所。x は (x × 基本の幅 + 2) / 4、y は (y × 基本の高さ + 4) / 8 (どちらも切り捨て)。作業の領域に収め、下は 4 画素を残す。
+- 見える持ち主は、止める前にフォーカスを失う (WM_CANCELMODE → WM_KILLFOCUS → WM_IME_SETCONTEXT → WM_ENABLE 0)。
+- 活性になったダイアログは、覚えた子へフォーカスを移し、自分には WM_SETFOCUS を受けない。
+- 持ち主が見える場合は WM_DWMNCRENDERINGCHANGED (1) を見せる前に受け、輪に入って待つ前に持ち主へ WM_ENTERIDLE を送る。
+- EndDialog は、隠した後でダイアログを非活性にして持ち主を活性にする。持ち主の WM_NCACTIVATE の wParam は 1。隠した WM_WINDOWPOSCHANGED の旗は 0x1897。
+
 ## ホットキー (guest/smallwin.golden、決まりは sake-user32-core の hotkey)
 
 - 同じ (ウィンドウ、番号) に別のキーの組は重ねて登録できる。同じキーの組は別の番号でも ERROR_HOTKEY_ALREADY_REGISTERED (1409)。

@@ -157,3 +157,17 @@ proptest! {
         prop_assert_eq!(grays, full);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// 原点を丸ごと画素の分だけずらすと、同じ濃さの像が画素の分だけ移る。
+    #[test]
+    fn a_whole_pixel_offset_moves_the_image(at in [-8_i64..8, -8_i64..8], size in [1_i64..8, 1_i64..8]) {
+        let outline = vec![corners(at, size).map(|[x, y]| OutlinePoint { x: i16::try_from(x).unwrap(), y: i16::try_from(y).unwrap(), on: true }).to_vec()];
+        let image = coverage(&outline, 16, Dropout::Off, 16, Shift { right: 0, down: 0 }).unwrap();
+        let moved = coverage(&outline, 16, Dropout::Off, 16, Shift { right: 6, down: 5 }).unwrap();
+        let shifted: Vec<_> = image.lit().into_iter().map(|((column, row), levels)| ((column.strict_add(1), row.strict_add(1)), levels)).collect();
+        prop_assert_eq!(moved.lit(), shifted);
+    }
+}

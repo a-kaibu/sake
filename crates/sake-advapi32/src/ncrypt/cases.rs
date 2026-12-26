@@ -12,6 +12,7 @@ sake::cases! {
         UnmeasuredExport = "測っていない使い方の NCryptExportKey",
         UnmeasuredSign = "測っていない使い方の NCryptSignHash",
         UnmeasuredVerify = "測っていない使い方の NCryptVerifySignature",
+        UnmeasuredProperty = "測っていない使い方の NCryptGetProperty か NCryptSetProperty",
         HandlesExhausted = "ハンドルを渡し尽くした NCryptOpenStorageProvider",
         HeapExhausted = "尽きたプロセスのヒープ",
         UnknownBuffer = "NCryptEnumAlgorithms の渡した並びでない番地の NCryptFreeBuffer (Windows で測っていない)",

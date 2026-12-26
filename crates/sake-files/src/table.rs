@@ -5,8 +5,8 @@
 
 use sake_net_core::inet::attempts::{Attempt, Attempts};
 use sake_net_core::inet::datagrams::Datagrams;
-use sake_net_core::inet::streams::{Arrived, Parting, Streams};
-use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, Ports, Transport};
+use sake_net_core::inet::streams::{Arrived, Parting, Phase, Streams};
+use sake_net_core::inet::{ANY, Claim as PortClaim, Endpoint, InternetRow, InternetState, Lingering, Ports, Transport};
 use sake_net_core::local::{Arrival, Ends, Listeners, Mail, Pairs, Peering, Ready, Shut, SocketLink};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -283,6 +283,8 @@ pub(crate) struct Table {
     streams: Streams,
     /// `AF_INET` の伝文の受け口。
     datagrams: Datagrams,
+    /// `AF_INET` のソケットを作った利用者。
+    owners: BTreeMap<u64, u32>,
     /// 待たない接続の、まだ知らせていない成り行き。
     attempts: Attempts,
     /// つながった端の、自分と相手の番地。
@@ -312,7 +314,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -366,6 +368,7 @@ impl Table {
         self.linked.remove(&id);
         self.attempts.forget(id);
         self.datagrams.close(id);
+        self.owners.remove(&id);
     }
 
     /// ソケット `id` の番地 (つながっていなければ持つ port、それも無ければ 0.0.0.0:0)。
@@ -379,6 +382,17 @@ impl Table {
                 // (相手を決めた伝文のソケットは、番地を 127.0.0.1 に決める)
                 if held.address == ANY && self.datagrams.peer(id).is_some() { Endpoint { address: [127, 0, 0, 1], ..held } } else { held }
             }
+        }
+    }
+
+    /// 相手の終わりが `id` に届いた。先に終えていた側は、開いたままでも `TIME_WAIT` に移る。
+    pub(crate) fn finish_arrived(&mut self, id: u64) {
+        self.ports.linger_again(id);
+        if self.streams.waited_out(id)
+            && let Some(remote) = self.internet_remote(id)
+        {
+            let local = self.internet_local(id);
+            self.ports.linger(id, local, remote, true);
         }
     }
 
@@ -418,6 +432,59 @@ impl Table {
         socket.ok_or(Failure::Broken("ソケットが無い"))?.reuse = reuse;
         self.touch();
         Ok(())
+    }
+
+    /// 記述子 `fd` の `AF_INET` のソケットを作った利用者を覚える。
+    pub(crate) fn own_internet(&mut self, fd: i32, user: u32) -> Answer<()> {
+        if let Target::Inet(id) = self.description(fd)?.target {
+            self.owners.insert(id, user);
+        }
+        Ok(())
+    }
+
+    /// `AF_INET` の表に並ぶ行。待ち受け、接続の順で、閉じた後に残るものは最後。
+    pub(crate) fn internet_rows(&self, transport: Transport) -> Vec<InternetRow> {
+        let mut listening = Vec::new();
+        let mut rows = Vec::new();
+        for (&id, socket) in &self.internet {
+            let user = self.owners.get(&id).copied().absent(Absent::NotFound, 0);
+            // (受け付けを待つ側には、まだ inode が無い)
+            let inode = if self.listeners.waiting(id) { 0 } else { pipe_number(id) };
+            let local = self.internet_local(id);
+            let row = InternetRow { local, remote: Endpoint::default(), state: InternetState::Listening, received: 0, user, inode, dropped: 0, remaining: 0 };
+            match (transport, socket.kind) {
+                (Transport::Datagram, SocketKind::Datagram) if local.port != 0 => {
+                    let peer = self.datagrams.peer(id);
+                    let (held, dropped) = self.datagrams.usage(id);
+                    let state = if peer.is_some() { InternetState::Established } else { InternetState::Closed };
+                    rows.push(InternetRow { remote: peer.absent(Absent::Unset, Endpoint::default()), state, received: held, dropped, ..row });
+                }
+                (Transport::Stream, SocketKind::Stream) if self.listeners.listening(id) => listening.push(InternetRow { received: self.listeners.queued(id), ..row }),
+                (Transport::Stream, SocketKind::Stream) => {
+                    if let Some((phase, received)) = self.streams.listed(id)
+                        && let Some(remote) = self.internet_remote(id)
+                    {
+                        let state = match phase {
+                            Phase::Established => InternetState::Established,
+                            Phase::FinWait2 => InternetState::FinWait2,
+                            Phase::CloseWait => InternetState::CloseWait,
+                        };
+                        rows.push(InternetRow { remote, state, received, ..row });
+                    } else if let Some(Attempt::Waiting { to, .. }) = self.attempts.of(id) {
+                        rows.push(InternetRow { remote: to, state: InternetState::SynSent, ..row });
+                    }
+                }
+                (Transport::Datagram | Transport::Stream, SocketKind::Datagram | SocketKind::Stream | SocketKind::Packet) => {}
+            }
+        }
+        listening.append(&mut rows);
+        if transport == Transport::Stream {
+            for Lingering { local, remote, both, seconds } in self.ports.lingering() {
+                let state = if both { InternetState::TimeWait } else { InternetState::FinWait2 };
+                listening.push(InternetRow { local, remote, state, received: 0, user: 0, inode: 0, dropped: 0, remaining: seconds });
+            }
+        }
+        listening
     }
 
     pub(crate) const fn datagrams(&self) -> &Datagrams {
@@ -477,6 +544,9 @@ impl Table {
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });
         self.linked.insert(end, Linked { local: to, remote: local });
+        if let Some(&owner) = self.owners.get(&server) {
+            self.owners.insert(end, owner);
+        }
         self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse });
         self.streams.join(Ends { first: client, second: end });
         self.listeners.push(Arrival { server, end })?;
@@ -836,12 +906,13 @@ impl Table {
         let id = match target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Inet(id) => {
-                if let Some(Parting { lingers, told: (peer, arrived) }) = self.streams.close(id) {
-                    if lingers {
-                        self.ports.linger(id);
+                if let Some(Parting { lingers, finished, told: (peer, arrived) }) = self.streams.close(id) {
+                    if lingers && let Some(remote) = self.internet_remote(id) {
+                        let local = self.internet_local(id);
+                        self.ports.linger(id, local, remote, finished);
                     }
                     match arrived {
-                        Arrived::End => self.ports.linger_again(peer),
+                        Arrived::End => self.finish_arrived(peer),
                         Arrived::Reset => self.ports.forget_remnant(peer),
                     }
                 }

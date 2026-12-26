@@ -473,7 +473,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 24
+unproven = 0
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -714,7 +714,7 @@ unproven = 10
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-net-core", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1333,7 +1333,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 54
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
