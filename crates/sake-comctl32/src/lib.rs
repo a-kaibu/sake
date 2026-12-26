@@ -18,6 +18,7 @@ mod init;
 mod mouse;
 mod needs;
 mod sheet;
+mod propsheet;
 
 /// comctl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -51,6 +52,9 @@ pub enum Next {
     /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた ([`sheet::released`])。値はページ。
     #[save(3)]
     Released(#[save(1)] u32),
+    /// PropertySheetA の呼んだゲストか user32 の関数が戻った ([`propsheet::resumed`])。
+    #[save(4)]
+    Sheet(#[save(1)] propsheet::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -60,6 +64,7 @@ impl Continues for Comctl32 {
             Next::Sized(sizing) => flat::size_returned(ctx, sizing, result, contents),
             Next::Read(reading) => imagelist::read_returned(ctx, *reading, result, contents),
             Next::Released(page) => sheet::released(ctx, page),
+            Next::Sheet(stage) => propsheet::resumed(ctx, stage, result),
         }
     }
 }
@@ -75,6 +80,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &imagelist::making::APIS,
     &init::APIS,
     &mouse::APIS,
+    &propsheet::APIS,
     &sheet::APIS,
 ];
 

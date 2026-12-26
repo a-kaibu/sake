@@ -250,7 +250,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 29
-unproven = 35
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
@@ -286,7 +285,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 247
+calculations = 222
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -513,7 +512,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 221
+calculations = 222
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -908,7 +907,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 41
+calculations = 22
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1267,7 +1266,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 21
-unproven = 65
+unproven = 49
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1343,7 +1342,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 121
+calculations = 102
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"

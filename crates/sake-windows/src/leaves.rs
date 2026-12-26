@@ -150,6 +150,7 @@ leaves! {
         Dinput8 = dinput8: sake_input::dinput8;
         Dnsapi = dnsapi: sake_services::dnsapi;
         Dsound = dsound: sake_dsound;
+        Dwmapi = dwmapi: sake_display::dwmapi;
         Dwrite = dwrite: sake_dwrite;
         Dxgi = dxgi: sake_dxgi::dxgi;
         Hid = hid: sake_input::hid;

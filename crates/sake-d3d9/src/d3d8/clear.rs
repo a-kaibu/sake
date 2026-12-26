@@ -85,7 +85,7 @@ fn read_parts(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, count:
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut [u8], Shape, Rect<u32>, &[u8]) -> Option<()>)]
 fn paint(pixels: &mut [u8], shape: Shape, part: Rect<u32>, pixel: &[u8]) -> Option<()> {
-    let (pitch, _) = shape.rows().ok()?;
+    let (pitch, _) = shape.rows()?;
     let bytes = packing(shape.format)?.bytes;
     if part.is_empty() {
         return Some(());

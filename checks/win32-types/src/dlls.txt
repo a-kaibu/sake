@@ -15,6 +15,7 @@ ddraw
 dinput
 dinput8
 dsound
+dwmapi
 dwrite
 dxgi
 gdi32
