@@ -1,0 +1,157 @@
+tpio: start
+create returned=0x00000001 error=0x00001234
+create.again returned=0x00000000 error=0x00000057
+bind.after returned=0x00000000 error=0x00000057
+create.after_close returned=0x00000000 error=0x00000057
+bind.after_close returned=0x00000000 error=0x00000057
+create.synchronous returned=0x00000000 error=0x00000057
+bind.synchronous returned=0x00000000 error=0x00000057
+create.event returned=0x00000000 error=0x00000006
+bind.event returned=0x00000000 error=0x00000006
+create.invalid returned=0x00000000 error=0x00000006
+bind.invalid returned=0x00000000 error=0x00000006
+create.null:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+bind.null:
+  bind returned=0x00000000 error=0x00000057
+  escaped=0x00000000
+  error=0x00000057
+create.no_function:
+  raised=0xc000000d
+  flags=0x00000000
+  params=0x00000000
+  escaped=0x00000001
+  error=0x00000057
+bind.no_function:
+  bind returned=0x00000001 error=0x00001234
+  escaped=0x00000000
+  error=0x00001234
+io returned=0x00000001 error=0x00001234
+io.read returned=0x00000000 error=0x000003e5
+io.read waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000010
+  call.internal=0x00000000
+io.read.across returned=0x00000000 error=0x000003e5
+io.read.across waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x0000000a
+  call.internal=0x00000000
+io.read.end returned=0x00000000 error=0x000003e5
+io.read.end waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000026
+  call.bytes=0x00000000
+  call.internal=0xc0000011
+io.write returned=0x00000001 error=0x00001234
+io.write waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000008
+  call.internal=0x00000000
+io.write.empty returned=0x00000001 error=0x00001234
+io.write.empty waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000000
+  call.internal=0x00000000
+io.read.bad_buffer returned=0x00000000 error=0x000003e6
+io.read.bad_buffer waited=0x00000102
+  calls=0x00000005
+pipe returned=0x00000001 error=0x00001234
+pipe.read returned=0x00000000 error=0x000003e5
+pipe.pending waited=0x00000102
+pipe.cancel returned=0x00000001 error=0x00001234
+pipe.cancelled waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x000003e3
+  call.bytes=0x00000000
+  call.internal=0xc0000120
+pipe.read.again returned=0x00000000 error=0x000003e5
+pipe.write returned=0x00000001 error=0x00001234
+pipe.arrived waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000005
+  call.internal=0x00000000
+pipe.read.broken returned=0x00000000 error=0x000003e5
+pipe.broken waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x0000006d
+  call.bytes=0x00000000
+  call.internal=0xc000014b
+pipe.second returned=0x00000001 error=0x00001234
+wait.outstanding
+  read returned=0x00000000 error=0x000003e5
+  returned.before waited=0x00000102
+  cancel returned=0x00000001 error=0x00001234
+  returned.after waited=0x00000000
+  call waited=0x00000000
+  call.instance=0x00000001
+  call.context=0x00001111
+  call.io=0x00000001
+  call.overlapped=0x00000001
+  call.result=0x000003e3
+  call.bytes=0x00000000
+  call.internal=0xc0000120
+wait.cancelling
+  read returned=0x00000000 error=0x000003e5
+  returned.before waited=0x00000000
+  cancel returned=0x00000001 error=0x00001234
+  returned.after waited=0x00000000
+  call waited=0x00000102
+bind.flags returned=0x00000000 error=0x00000057
+bind returned=0x00000001 error=0x00001234
+bind.again returned=0x00000000 error=0x00000057
+create.after_bind returned=0x00000000 error=0x00000057
+bound.read returned=0x00000000 error=0x000003e5
+bound.read waited=0x00000000
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000010
+  call.internal=0x00000000
+bound.read.end returned=0x00000000 error=0x000003e5
+bound.read.end waited=0x00000000
+  call.overlapped=0x00000001
+  call.result=0xc0000011
+  call.bytes=0x00000000
+  call.internal=0xc0000011
+bound.write returned=0x00000001 error=0x00001234
+bound.write waited=0x00000000
+  call.overlapped=0x00000001
+  call.result=0x00000000
+  call.bytes=0x00000008
+  call.internal=0x00000000
+bound.read.bad_buffer returned=0x00000000 error=0x000003e6
+bound.quiet waited=0x00000102
+  calls=0x00000003

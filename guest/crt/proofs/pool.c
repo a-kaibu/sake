@@ -9,6 +9,11 @@
 /* 眠る間に関数を終える登録。 */
 static Entry *busy;
 
+static BOOL other_start(THREAD_START start) {
+    (void)start;
+    return FALSE;
+}
+
 static void others_finish(void) {
     busy->outstanding--;
     settle(busy);
