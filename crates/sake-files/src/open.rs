@@ -445,6 +445,7 @@ impl<S: Store> Files<S> {
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
             // (何も頼まなければ 0。繋がっていない TCP の読みは ENOTCONN)
             Target::Inet(_) if out.is_empty() => Ok(0),
+            Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => Ok(self.datagram_receive(fd, out, Reception::default())?.copied),
             Target::Inet(_) => self.internet_receive(fd, out, false),
             Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
                 SocketKind::Stream => Refusal::Invalid,
@@ -514,6 +515,7 @@ impl<S: Store> Files<S> {
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
             // (繋がっていない TCP への書き込みは、空でも EPIPE)
             // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)
+            Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => self.datagram_send(fd, None, data)?,
             Target::Inet(_) => {
                 if self.internet_send(fd, data)? < data.len() {
                     return Err(Failure::Unmeasured(Case::FullSocket));
@@ -933,6 +935,10 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().ready(id)?),
+            Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
+                let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
+                Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.refused(id), banded: true, shut: shut.read })
+            }
             Target::Inet(id) if self.table.listeners().listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().ready(id)?),
             Target::Inet(id) if matches!(self.table.attempts().of(id), Some(Attempt::Waiting { .. })) => Ok(Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false }),
@@ -1169,7 +1175,7 @@ impl<S: Store> Files<S> {
     pub fn socket_kind(&self, fd: i32) -> Answer<SocketKind> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
-            Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
+            Target::Inet(id) => self.table.internet_kind(id),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }

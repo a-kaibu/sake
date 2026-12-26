@@ -2691,6 +2691,161 @@ static void internet_reuse(void) {
     }
 }
 
+static void from_of(const char *name, sword fd, word room, int flags) {
+    static char buffer[64];
+    static struct internet_name from;
+    static int length;
+    for (word i = 0; i < sizeof from; i++) ((unsigned char *)&from)[i] = 0x23;
+    length = sizeof from;
+    sword got = six(CALL_RECVFROM, (word)fd, (word)buffer, room, (word)flags, (word)&from, (word)&length);
+    number(name, got);
+    if (got < 0) return;
+    if (got > 0 && got <= (sword)sizeof buffer) put(buffer, got < (sword)room ? (word)got : room), text("\n");
+    number("length", length);
+    if (length == 16) {
+        number("family", from.family);
+        for (int i = 0; i < 4; i++) number("address", from.address[i]);
+    }
+}
+
+static sword posted(sword fd, const char *data, word length, word address, unsigned short port) {
+    static struct internet_name to;
+    to = loopback(address, port);
+    return six(CALL_SENDTO, (word)fd, (word)data, length, 0, (word)&to, sizeof to);
+}
+
+// UDP の伝文と、相手を決めたソケット。
+static void internet_udp(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 17);
+    static char big[70000];
+    state("fresh", a);
+    internet_asked("fresh name", CALL_GETSOCKNAME, a, 16);
+    internet_asked("fresh peer", CALL_GETPEERNAME, a, 16);
+    from_of("nothing", a, 9, 0x40);
+    number("no destination", said(a, "x", 1));
+    number("listen", call3(CALL_LISTEN, (word)a, 1, 0));
+    number("accept", call4(CALL_ACCEPT, (word)a, 0, 0, 0));
+    setting("kind", a, 3);
+    setting("protocol", a, 38);
+    internet_bound("bound", b, 2, 0x7F000001, 47940, 16);
+    number("sendto", posted(a, "hello", 5, 0x7F000001, 47940));
+    internet_asked("sender", CALL_GETSOCKNAME, a, 16);
+    state("arrived", b);
+    from_of("cut", b, 2, 0);
+    state("taken", b);
+    number("one", posted(a, "one", 3, 0, 47940));
+    number("empty", posted(a, "", 0, 0x7F000001, 47940));
+    number("three", posted(a, "three", 5, 0x7F000001, 47940));
+    state("queued", b);
+    from_of("peek", b, 9, 2);
+    from_of("first", b, 9, 0);
+    state("next", b);
+    from_of("second", b, 9, 0);
+    from_of("whole", b, 2, 0x20);
+    from_of("drained", b, 9, 0x40);
+    number("port zero", posted(a, "x", 1, 0x7F000001, 0));
+    number("longest", posted(a, big, 65507, 0x7F000001, 47940));
+    number("too long", posted(a, big, 65508, 0x7F000001, 47940));
+    state("long", b);
+    number("received", call3(CALL_READ, (word)b, (word)big, sizeof big));
+    number("broadcast", posted(a, "x", 1, 0xFFFFFFFF, 47940));
+    number("unheard", posted(a, "x", 1, 0x7F000001, 47949));
+    setting("unheard error", a, 4);
+
+    int c = (int)call3(CALL_SOCKET, 2, 2, 0);
+    number("connect", dialled(c, 0x7F000001, 47949));
+    internet_asked("connected name", CALL_GETSOCKNAME, c, 16);
+    internet_asked("connected peer", CALL_GETPEERNAME, c, 16);
+    state("connected", c);
+    number("send", said(c, "x", 1));
+    state("refused", c);
+    number("send told", said(c, "x", 1));
+    number("send again", said(c, "x", 1));
+    setting("error", c, 4);
+    setting("error again", c, 4);
+    number("send", said(c, "x", 1));
+    from_of("recv refused", c, 9, 0x40);
+    from_of("recv after", c, 9, 0x40);
+
+    number("reconnect", dialled(c, 0x7F000001, 47940));
+    number("send", call3(SYS_write, (word)c, (word) "from c", 6));
+    from_of("got", b, 9, 0);
+    static struct internet_name name;
+    static int length;
+    length = sizeof name;
+    call3(CALL_GETSOCKNAME, (word)c, (word)&name, (word)&length);
+    number("intruder", posted(a, "intruder", 8, 0x7F000001, swapped(name.port)));
+    number("reply", posted(b, "reply", 5, 0x7F000001, swapped(name.port)));
+    from_of("filtered", c, 9, 0x40);
+    from_of("only", c, 9, 0x40);
+    number("elsewhere", posted(c, "z", 1, 0x7F000001, 47940));
+    from_of("got", b, 9, 0);
+    number("unspecified", call3(CALL_CONNECT, (word)c, (word)big + 69000, 16));
+    internet_asked("left name", CALL_GETSOCKNAME, c, 16);
+    internet_asked("left peer", CALL_GETPEERNAME, c, 16);
+
+    int d = (int)call3(CALL_SOCKET, 2, 2, 0);
+    number("shut unconnected", call3(CALL_SHUTDOWN, (word)d, 2, 0));
+    state("shut", d);
+    from_of("recv", d, 9, 0x40);
+    from_of("recv waiting", d, 9, 0);
+    number("send", posted(d, "x", 1, 0x7F000001, 47940));
+    int e = (int)call3(CALL_SOCKET, 2, 2, 0);
+    number("connect", dialled(e, 0x7F000001, 47940));
+    number("shut read", call3(CALL_SHUTDOWN, (word)e, 0, 0));
+    state("read shut", e);
+    from_of("recv", e, 9, 0x40);
+    number("send", said(e, "x", 1));
+    number("shut write", call3(CALL_SHUTDOWN, (word)e, 1, 0));
+    state("write shut", e);
+    number("send", said(e, "x", 1));
+    from_of("sent before", b, 9, 0x40);
+
+    // 後から持った方が受け、番地を決めた方が先。
+    int x = (int)call3(CALL_SOCKET, 2, 2, 0), y = (int)call3(CALL_SOCKET, 2, 2, 0), z = (int)call3(CALL_SOCKET, 2, 2, 0);
+    asking("reuse", x, 2, 1, 4);
+    asking("reuse", y, 2, 1, 4);
+    asking("reuse", z, 2, 1, 4);
+    internet_bound("x", x, 2, 0x7F000001, 47941, 16);
+    internet_bound("y", y, 2, 0x7F000001, 47941, 16);
+    internet_bound("z", z, 2, 0, 47941, 16);
+    number("to", posted(a, "who", 3, 0x7F000001, 47941));
+    state("x", x);
+    state("y", y);
+    state("z", z);
+    number("to other", posted(a, "who", 3, 0x7F000002, 47941));
+    state("z", z);
+
+    // 受け口が一杯なら捨てる。読んだ分は 4 分の 1 がたまるまで戻らない。
+    int full = (int)call3(CALL_SOCKET, 2, 2, 0);
+    internet_bound("full", full, 2, 0x7F000001, 47942, 16);
+    static const word sizes[] = {1, 197, 198, 645, 646, 1000, 1669, 1670, 3717, 3718, 7813, 7814, 16917, 16918, 65507};
+    for (word i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        for (int n = 0; n < 300; n++) posted(a, big, sizes[i], 0x7F000001, 47942);
+        int held = 0;
+        while (six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0) >= 0) held++;
+        number("held", held);
+    }
+    for (int n = 0; n < 100; n++) posted(a, big, 1000, 0x7F000001, 47942);
+    for (int n = 0; n < 30; n++) six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0);
+    for (int n = 0; n < 100; n++) posted(a, big, 1000, 0x7F000001, 47942);
+    int held = 0;
+    while (six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0) >= 0) held++;
+    number("refilled", held);
+
+    // 待つ読みは、届くまで待つ。
+    sword child = fork_process();
+    if (child == 0) {
+        pause_for(20);
+        leave(posted(a, "late", 4, 0x7F000001, 47940) == 4 ? 0 : 1);
+    }
+    from_of("waited", b, 9, 0);
+    int status = 0;
+    wait_for(child, &status, 0);
+    number("child", status);
+}
+
 // `sendmsg` と `recvmsg`。
 static void envelopes(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -3273,6 +3428,7 @@ int start(word *stack) {
     else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
+    else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
