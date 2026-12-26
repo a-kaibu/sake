@@ -2083,6 +2083,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
 >;
+`sake_d3d11_core::clear::Sheet` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
   2 {},
@@ -3998,7 +4004,31 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_d3d11_core::query::Query`, },
   6 { 1 `sake_dxgi::d3d11::shader::Shader`, },
   7 { 1 list `sake_d3d11_core::vertices::Place`, },
+  8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
+  9 { 1 list `sake_dxgi::d3d11::command::Command`, },
 >;
+`sake_dxgi::d3d11::command::Command` = <
+  1 { 1 u32, 2 list `sake_d3d11_core::clear::Sheet`, 3 bool, 4 packed u8, 5 packed u8, },
+  2 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 packed u8, },
+  3 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 u32, 5 u32, 6 { 1 array 3 packed u32, 2 array 3 packed u32, }, },
+  4 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
+  5 { 1 u32, 2 u32, 3 bool, 4 packed u32, },
+  6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, },
+  7 { 1 u32, },
+  8 { 1 u32, },
+>;
+`sake_dxgi::d3d11::command::Deferred` = {
+  1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
+  2 list `sake_dxgi::d3d11::command::Command`,
+  3 list `sake_dxgi::d3d11::command::Mapped`,
+};
+`sake_dxgi::d3d11::command::Mapped` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
+};
 `sake_dxgi::d3d11::device::Device` = {
   1 u32,
   2 u32,
@@ -4009,6 +4039,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? { 1? bool, },
   8? `sake_d3d11_core::gate::Gate<kome::id::Id<kome::id::kind::Thread>>`,
 };
+`sake_dxgi::d3d11::draw::Order` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 u32, },
+>;
 `sake_dxgi::d3d11::shader::Shader` = {
   1 `sake_d3d11_core::dxbc::Stage`,
   2 { 1? `sake_raster::shading::program::Recipe`, },
