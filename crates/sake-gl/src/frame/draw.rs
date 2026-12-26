@@ -238,7 +238,8 @@ impl<'a> Brush<'a> {
             }
         };
         let fogged = groups.enables.has(Cap::Fog);
-        let color = if self.pen.cloth().is_some() { color } else { self.raster.fogged(groups, color, self.indexed) };
+        // GDI Generic は、テクスチャの無い色の画像に霧を掛けない。
+        let color = if self.pen.cloth().is_none() && self.indexed { self.raster.fogged(groups, color, true) } else { color };
         let worn = Worn { coords: Coords::still(self.raster.coords), left: fogged.then(|| groups.fog.factor(self.raster.eye)) };
         for y in rows {
             for x in columns.clone() {
@@ -270,9 +271,11 @@ impl<'a> Brush<'a> {
     /// 篩型で絞らない: どの行でも (面の外は書かない)
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
+        // 番号の面の霧は [`Brush::put`] が掛ける。
+        let color = if self.pen.cloth().is_none() && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.color };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
-                self.put(Paint::Color(self.raster.color), stamp.across.cells(x), rows.clone());
+                self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());
             }
         }
     }
@@ -350,7 +353,11 @@ mod tests {
         groups.enables.switch(Cap::Fog, true);
         groups.current.raster.eye = 1000.0;
         Brush::new(&mut frame, &groups, None).put(Paint::Color([1.0; 4]), 1..2, 0..1);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff]);
+        assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
+        let mut brush = Brush::new(&mut frame, &groups, None);
+        brush.raster.color = [1.0; 4];
+        brush.bits(&Stamp::plain([1, 0], Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
+        assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
     }
 
     #[test]

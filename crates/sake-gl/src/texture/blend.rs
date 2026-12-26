@@ -82,6 +82,15 @@ impl Env {
         }
     }
 
+    /// 成分 `base` のテクスチャを合わせても、色が変わらない組か (表 3.17 で定まらない Decal)。
+    ///
+    /// # 契約
+    /// - 後: Decal の、赤緑青の形式でないものだけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
+    #[must_use]
+    pub const fn leaves(&self, base: Base) -> bool {
+        matches!(self.mode, Blend::Decal) && !matches!(base, Base::Rgb | Base::Rgba)
+    }
+
     /// 倍率を掛けた色 `color` と、成分 `base` のテクスチャの 0 から 1 の色 `texel` を合わせる。
     ///
     /// # 契約

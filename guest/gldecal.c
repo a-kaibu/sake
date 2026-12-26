@@ -18,7 +18,7 @@ static void seen(void) {
     put_hex(*(volatile DWORD *)&read);
 }
 
-/* 形 `shape` を画素 (1, 1) を通るように描く。0 は四角形、1 は線、2 はラスタの位置の画像。 */
+/* 形 `shape` を画素 (1, 1) を通るように描く。0 は四角形、1 は線、2 はラスタの位置の画像、3 はビットマップ、4 は面からの写し。 */
 static void draw(DWORD shape) {
     static const BYTE picture[4] = {120, 60, 240, 90};
     glColor4f(0.8f, 0.4f, 0.2f, 0.6f);
@@ -35,9 +35,19 @@ static void draw(DWORD shape) {
         glVertex2f(-1.0f, -0.25f);
         glVertex2f(1.0f, -0.25f);
         glEnd();
-    } else {
+    } else if (shape == 2) {
         glRasterPos2f(-0.5f, -0.5f);
         glDrawPixels(1, 1, 0x1908, 0x1401, picture);
+    } else if (shape == 3) {
+        static const BYTE bits[8] = {0xC0, 0, 0, 0, 0xC0, 0, 0, 0};
+        glRasterPos2f(-0.5f, -0.5f);
+        glBitmap(2, 2, 0.5f, 0.5f, 0.0f, 0.0f, bits);
+    } else {
+        glClearColor(0.5f, 0.2f, 0.8f, 0.4f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        glRasterPos2f(-0.5f, -0.5f);
+        glCopyPixels(1, 1, 1, 1, 0x1800);
     }
 }
 
@@ -51,7 +61,7 @@ static void table(const char *name, const BYTE *texel) {
         glTexImage2D(0xDE1, 0, (int)inner[format], 1, 1, 0, 0x1908, 0x1401, texel);
         for (mode = 0; mode < 4; mode++) {
             glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
-            for (shape = 0; shape < 3; shape++) {
+            for (shape = 0; shape < 5; shape++) {
                 glClear(GL_COLOR_BUFFER_BIT);
                 draw(shape);
                 put(name);
@@ -94,7 +104,7 @@ void entry(void) {
     glTranslatef(0.0f, 0.0f, -0.5f);
     table("fog", texel);
     glDisable(0xDE1);
-    for (shape = 0; shape < 3; shape++) {
+    for (shape = 0; shape < 5; shape++) {
         glClear(GL_COLOR_BUFFER_BIT);
         draw(shape);
         put("bare ");

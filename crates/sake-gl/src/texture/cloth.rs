@@ -145,7 +145,7 @@ impl<'a> Cloth<'a> {
     /// 倍率を掛けた色 `color` に、`worn` の所のテクスチャを合わせ、残る割合の霧を掛けた色。
     ///
     /// # 契約
-    /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない。色を変えない組の画像には霧を掛けない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
     pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn, figure: Figure) -> [f32; 4] {
         let looks = self.weave.first().looks();
@@ -158,7 +158,8 @@ impl<'a> Cloth<'a> {
             self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
         let color = self.env.over(looks.internal.base, color, texel, self.scales, figure);
-        let Some(left) = left else { return color };
+        // GDI Generic は、テクスチャが色を変えない画像には霧も掛けない。
+        let Some(left) = left.filter(|_| figure != Figure::Image || !self.env.leaves(looks.internal.base)) else { return color };
         let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
         [red, green, blue, alpha]
     }
