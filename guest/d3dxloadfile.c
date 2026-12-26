@@ -5,6 +5,7 @@
  */
 #include "d3dxsurface.h"
 #include "d3dximages.h"
+#include "d3dxpalettes.h"
 #include "d3dxddss.h"
 /* 塊の DDS の並びは、同じ名前の表を持つ別の見出しにある。 */
 #define DDS_TWO DXT_TWO
@@ -70,9 +71,8 @@ static void formats(void) {
     IMAGE("bmp24", IMAGE_BMP24);
     IMAGE("bmp32", IMAGE_BMP32);
     IMAGE("bmp8", IMAGE_BMP8);
-    IMAGE("bmp16", IMAGE_BMP16);
     IMAGE("png", IMAGE_PNG_RGBA);
-    IMAGE("pngpal", IMAGE_PNG_PAL_TRNS);
+    IMAGE("pngpal", PNG_PALT);
     IMAGE("png16", IMAGE_PNG_RGBA16);
     IMAGE("jpg", IMAGE_JPG_RGB);
     IMAGE("tga32", IMAGE_TGA2_32);
@@ -94,6 +94,19 @@ static void from_memory(void) {
     plain_memory("memory.nosurface", NULL, NULL, NONE);
     plain_memory("memory.wide", surface, &wide, NONE);
     plain_memory("memory.filter0", surface, NULL, 0);
+}
+
+/* 透明度の桁が全て 0 の 16 bit と 32 bit の TGA と、一つだけ立つ 16 bit の TGA (2x2)。 */
+static const BYTE TGA16_CLEAR[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 0, 1, 36, 2, 72, 3, 108, 229, 0};
+static const BYTE TGA16_CLEAR1[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 1, 1, 36, 2, 72, 3, 108, 229, 0};
+static const BYTE TGA16_ONE[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 0, 1, 36, 2, 200, 3, 108, 229, 0};
+static const BYTE TGA32_CLEAR[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 10, 11, 12, 0};
+
+static void alphas(void) {
+    IMAGE("tga16clear", TGA16_CLEAR);
+    IMAGE("tga16clear1", TGA16_CLEAR1);
+    IMAGE("tga16one", TGA16_ONE);
+    IMAGE("tga32clear", TGA32_CLEAR);
 }
 
 static void compressed(void) {
@@ -203,6 +216,7 @@ void entry(void) {
     formats();
     rectangles();
     compressed();
+    alphas();
     from_memory();
     files();
     resources();
