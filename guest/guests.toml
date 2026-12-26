@@ -12074,3 +12074,8 @@ behaviors = "none"
 name = "dlgtextw"
 about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true
+
+[[guest]]
+name = "sigcert"
+about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true
