@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{ONE, apply, gain, scale};
+use super::{ONE, apply, gain, primary_volume, scale};
 
 #[test]
 fn attenuation_matches_decibels() {
@@ -89,5 +89,24 @@ proptest! {
         apply(&mut mono, 16, 1, volume, pan);
         apply(&mut centred, 16, 1, volume, 0);
         prop_assert_eq!(mono, centred);
+    }
+}
+
+/// windows-2025 で SetVolume の直後の GetVolume が返した組。
+#[test]
+fn primary_volume_matches_windows() {
+    let measured = [
+        (0, 0), (-1, -10), (-24, -10), (-25, -20), (-99, -90), (-101, -90), (-600, -590), (-1000, -990),
+        (-6000, -5990), (-6435, -6450), (-7000, -7030), (-8000, -8070), (-9000, -9030), (-9044, -9030),
+        (-9045, -9630), (-9644, -9630), (-9645, -9640), (-10000, -9640),
+    ];
+    for (set, got) in measured {
+        assert_eq!(primary_volume(set), got, "SetVolume({set})");
+    }
+    let mut last = 0;
+    for set in (-10_000..=0).rev() {
+        let got = primary_volume(set);
+        assert!((-9640..=last).contains(&got) && got % 10 == 0, "SetVolume({set}) -> {got}");
+        last = got;
     }
 }

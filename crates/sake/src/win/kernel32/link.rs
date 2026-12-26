@@ -1,0 +1,108 @@
+//! ハードリンク (kernel32 の `CreateHardLinkA`・`CreateHardLinkW`)。
+//!
+//! 中身を指す名前を足すのは記憶域 ([`crate::host::Namespace::link`])。規則は Windows 実機で測った (guest/hardlink.golden):
+//! 足す名前は区切りで終わってもよく、元のファイルの名前が区切りで終われば ERROR_DIRECTORY。安全性の記述子は使わない。
+//! 成功は最後のエラーを変えない。
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::host::{HostPath, StorageError};
+use crate::win::Reply;
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::folders::{Chars, Named, read_path_ending, read_path_in};
+use crate::win::kernel32::look::kind_of;
+use crate::win::kernel32::path::Ending;
+use crate::win::kernel32::relocate::move_error;
+
+/// 関数の表。
+pub static APIS: [Api; 2] = [api!(Kernel32, "CreateHardLinkA", create_hard_link_a), api!(Kernel32, "CreateHardLinkW", create_hard_link_w)];
+
+/// `left` と `right` が同じファイルを指すか (同じ名前か、ハードリンクの二つの名前)。
+///
+/// # 契約
+/// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
+/// - 後: 大文字と小文字を除いて同じ道筋か、どちらも在るファイルで中身が同じなら真 @test(sake::guests hardlink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+pub(super) fn same_file(ctx: &mut Ctx<'_, '_, Kernel32>, left: &HostPath, right: &HostPath) -> Result<bool, End> {
+    if left.folded() == right.folded() {
+        return Ok(true);
+    }
+    let node = |ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath| match ctx.env().host.identify(path) {
+        Ok(found) => Ok(found.map(|identity| identity.node)),
+        Err(StorageError::NotFound | StorageError::PathNotFound) => Ok(None),
+        Err(error) => Err(End::Host(error)),
+    };
+    let Some(left) = node(ctx, left)? else { return Ok(false) };
+    Ok(node(ctx, right)? == Some(left))
+}
+
+/// 文字の形 `chars` の名前 `existing` のファイルに、名前 `name` を足す。
+///
+/// # 契約
+/// - 拒む: `read_path_in` の拒むもの、名前の無い道筋 (根)、ディレクトリの変化の通知があること、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
+/// - 後: 元の名前が区切りで終わるファイルは ERROR_DIRECTORY、消えるのを待つファイルは ERROR_ACCESS_DENIED、記憶域の失敗は `move_error` のエラー (名前を移す失敗と同じ) で FALSE。他は名前を足して TRUE @test(sake::guests hardlink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Reply, End>)]
+fn create_hard_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32, existing: u32) -> Result<Reply, End> {
+    let (existing, ending) = match read_path_ending(ctx, api, existing, chars)? {
+        (Named::Path(path), ending) => (path, ending),
+        (Named::Fail(error), _) => return ctx.fail(error, FALSE),
+        (Named::Raise(reply), _) => return Ok(reply),
+    };
+    let name = match read_path_in(ctx, api, name, chars)? {
+        Named::Path(path) => path,
+        Named::Fail(error) => return ctx.fail(error, FALSE),
+        Named::Raise(reply) => return Ok(reply),
+    };
+    if existing.parts().is_empty() || name.parts().is_empty() {
+        return Err(unsupported(api, Kernel32Case::PathWithoutName));
+    }
+    if ending == Ending::Separator
+        && let Err(error) = kind_of(ctx, &existing, ending)?
+    {
+        return ctx.fail(error, FALSE);
+    }
+    if ctx.core().files.vanishing(&existing) {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    notify::refuse_watched(ctx, api, Kernel32Case::LinkWatched)?;
+    match ctx.env().host.link(&existing, &name) {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(error) => match move_error(error) {
+            Some(guest) => ctx.fail(guest, FALSE),
+            None => Err(End::Host(error)),
+        },
+    }
+}
+
+/// # 契約
+/// - 拒む: `create_hard_link` の拒むもの
+/// - 後: `create_hard_link` の答え (名前は既定の ANSI コードページ) @test(sake::guests hardlink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `create_hard_link` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn create_hard_link_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _security): (Va, Va, Va)) -> Result<Reply, End> {
+    create_hard_link(ctx, "CreateHardLinkA", Chars::Ansi, name.get(), existing.get())
+}
+
+/// # 契約
+/// - 拒む: CreateHardLinkA と同じ
+/// - 後: CreateHardLinkA と同じ (名前は UTF-16) @test(sake::guests hardlink::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `create_hard_link` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn create_hard_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _security): (Va, Va, Va)) -> Result<Reply, End> {
+    create_hard_link(ctx, "CreateHardLinkW", Chars::Wide, name.get(), existing.get())
+}

@@ -146,5 +146,14 @@ pub fn mounts(blocks: u64, files: u64) -> Vec<u8> {
     format!("tmpfs / tmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\n").into_bytes()
 }
 
+/// `/proc/filesystems` の内容。
+///
+/// # 契約
+/// - 後: [`mounts`] に出る三つのファイルシステム。どれも装置が要らない @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+#[must_use]
+pub fn filesystems() -> Vec<u8> {
+    b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n".to_vec()
+}
+
 #[cfg(test)]
 mod tests;

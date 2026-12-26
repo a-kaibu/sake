@@ -169,3 +169,12 @@ proptest! {
         }
     }
 }
+
+/// 折り返せる所で切った行は、後ろの折り返さない空白を次の行に送る (guest/dwlines.golden の glued)。
+#[test]
+fn a_chance_leaves_a_no_break_space_to_the_next_line() {
+    let of = |role, wraps| Cluster { width: 8.0, length: 1, role, wraps, forced: false };
+    let glued = [of(Role::Plain, true), of(Role::Space, false), of(Role::Plain, true)];
+    let made = lines(&glued, 1.0, Wrapping::Word, 64.0, |_| false);
+    assert_eq!(made.iter().map(|line| line.clusters).collect::<Vec<_>>(), [1, 1, 1]);
+}

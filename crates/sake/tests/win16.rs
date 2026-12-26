@@ -396,3 +396,21 @@ fn a_fault_ends_the_task() {
         assert!(matches!(&end, End::Exited { code, exception: Some(exception) } if (*code, exception.code) == (status, status)), "{bytes:x?}: {end:?}");
     }
 }
+
+#[test]
+fn the_floating_point_library_starts_and_answers() {
+    let mut program = Program::task();
+    // MOV BX, 0: 始める。AX は 0、キャリーは下りる。
+    program.raw(&[0xBB, 0x00, 0x00, 0xF9]);
+    program.call("WIN87EM", "__FPMATH");
+    program.expect(Word::Ax, 0);
+    // MOV BX, 11: コプロセッサはある。
+    program.raw(&[0xBB, 0x0B, 0x00]);
+    program.call("WIN87EM", "__FPMATH");
+    program.expect(Word::Ax, 1);
+    // MOV BX, 2: 終える。
+    program.raw(&[0xBB, 0x02, 0x00]);
+    program.call("WIN87EM", "__FPMATH");
+    program.exit(0);
+    assert_eq!(run(program), End::Exited { code: 0, exception: None });
+}
