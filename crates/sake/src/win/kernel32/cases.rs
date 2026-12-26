@@ -27,6 +27,7 @@ cases! {
         CharNotIn932 = "932 に無い文字",
         CharOutsideBmp = "基本多言語面の外の文字",
         ChildProcessImage = "子のプロセスの実行ファイルの読めないイメージ",
+        ThreadAttributeList = "CreateRemoteThreadEx の属性の並び (測っていない)",
         ChildProcessSettings = "子のプロセスのハンドルの優先度・時間・番号 (測っていない)",
         ChildProcessWow64 = "IsWow64Process に渡した子のプロセスのハンドル",
         ChildThreadApc = "QueueUserAPC に渡した子のプロセスのスレッドのハンドル",
