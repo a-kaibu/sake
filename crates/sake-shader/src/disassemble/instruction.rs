@@ -1,5 +1,6 @@
 //! 引数を持つ命令の文。
 
+use super::declare::Head;
 use super::names;
 use super::numbers::decimal;
 use super::opcodes::{Opcode, Plain};
@@ -163,8 +164,8 @@ fn barrier(token: u32) -> String {
 /// - 失敗: 変えうる words — 途中まで読む。変えうる text — 途中まで書く
 ///
 /// 篩型で絞らない: 語はどの値でも
-#[flux_rs::spec(fn(&mut Code, &mut Text, Look, (u32, u32), Opcode, Plain) -> Result<(), Stop>)]
-pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, (number, token): (u32, u32), opcode: Opcode, plain: Plain) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Code, &mut Text, Look, Head, Opcode, Plain) -> Result<(), Stop>)]
+pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, Head { number, token }: Head, opcode: Opcode, plain: Plain) -> Result<(), Stop> {
     let extras = Extras::read(token, words)?;
     let mut name = opcode.name.to_owned();
     name.push_str(extras.suffix());

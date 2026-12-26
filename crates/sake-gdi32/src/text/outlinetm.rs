@@ -54,7 +54,7 @@ fn scaled(units: i32, ppem: u32, upm: u16) -> Option<i32> {
     if upm == 0 {
         return None;
     }
-    i32::try_from(nearest(i64::from(units).checked_mul(i64::from(ppem))?, i64::from(upm))).ok()
+    i32::try_from(nearest(i64::from(units).checked_mul(i64::from(ppem))?, sake_font::cleartype::Over(i64::from(upm)))).ok()
 }
 
 /// 既定のコードページの言語 (名前表の言語)。

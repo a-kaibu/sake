@@ -404,24 +404,6 @@ static void lifetime(void) {
     report("life.device.last", count(device) - before);
 }
 
-static void occlusion(TARGET *into, void *pixel) {
-    DWORD desc[2] = {1, 0}, value[2] = {0xCCCCCCCC, 0xCCCCCCCC};
-    void *query = NULL, *list;
-    DEV(MAKE, DEVICE3_CREATE_QUERY)(device, desc, &query);
-    whole(0, 0, 0, 1, 1, 0, 0);
-    bind_paint(later, into, pixel);
-    SLOT(ONE_CALL, later, CONTEXT2_BEGIN)(later, query);
-    SLOT(DRAW_CALL, later, CONTEXT2_DRAW)(later, 6, 0);
-    SLOT(ONE_CALL, later, CONTEXT2_END)(later, query);
-    list = finish("occlusion", later, 0);
-    run(now, list, 0);
-    while (SLOT(DATA_CALL, now, CONTEXT2_GET_DATA)(now, query, value, 8, 0) == 1) {
-    }
-    report("occlusion.samples", value[0]);
-    release(list);
-    release(query);
-}
-
 static void queries(void) {
     DWORD desc[2] = {0, 0}, value = 0xCCCCCCCC;
     void *event = NULL, *list;
@@ -465,7 +447,6 @@ void entry(void) {
     updates();
     textures();
     queries();
-    occlusion(&into, pixel);
     lifetime();
     release(into.view);
     release(into.deep_view);

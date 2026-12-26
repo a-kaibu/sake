@@ -101,6 +101,10 @@ impl Lines {
     }
 }
 
+/// 割る数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Over(pub i64);
+
 /// `n / d` を近い整数に丸める (半分は 0 から遠い方)。
 ///
 /// # 契約
@@ -109,7 +113,7 @@ impl Lines {
 ///
 /// 篩型で絞らない: 整数は割るだけ
 #[must_use]
-pub const fn nearest(n: i64, d: i64) -> i64 {
+pub const fn nearest(n: i64, Over(d): Over) -> i64 {
     let (Some(half), whole) = (d.unsigned_abs().checked_div(2), n.unsigned_abs()) else { return 0 };
     let Some(size) = whole.wrapping_add(half).checked_div(d.unsigned_abs()) else { return 0 };
     if (n < 0) == (d < 0) { size.cast_signed() } else { size.cast_signed().wrapping_neg() }
@@ -121,7 +125,16 @@ pub const fn nearest(n: i64, d: i64) -> i64 {
 /// - 前: `d` は 0 でない
 /// - 後: `n / d` に最も近い整数 (半分は 0 から遠い方) @kani(gdi_scan_nearest)
 const fn over(n: Units, d: Units) -> Units {
-    Wrapping(nearest(n.0, d.0))
+    Wrapping(nearest(n.0, Over(d.0)))
+}
+
+/// 頂点の前と後の辺の向き (右、上)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bend {
+    /// 入ってくる辺。
+    pub before: (i64, i64),
+    /// 出ていく辺。
+    pub after: (i64, i64),
 }
 
 /// 頂点が行の真ん中に乗るときの交わり: (灯り始めるか, 灯り終えるか)。
@@ -133,7 +146,7 @@ const fn over(n: Units, d: Units) -> Units {
 ///   どちらも無し。水平の辺は、入るときは左向きが上り・右向きが下り、出るときは右向きが上り・左向きが下り @kani(gdi_scan_corner)
 ///
 /// 篩型で絞らない: 符号は比べるだけ
-pub const fn corner(before: (i64, i64), after: (i64, i64)) -> (bool, bool) {
+pub const fn corner(Bend { before, after }: Bend) -> (bool, bool) {
     let up_in = before.1 > 0 || before.1 == 0 && before.0 < 0;
     let up_out = after.1 > 0 || after.1 == 0 && after.0 > 0;
     if up_in == up_out {
@@ -416,12 +429,12 @@ impl Scan {
             }
         };
         if at.1.0.rem_euclid(64) == 32 {
-            let (starts, ends) = corner(arrive, leave);
+            let (starts, ends) = corner(Bend { before: arrive, after: leave });
             add(&mut self.rows, at.1, at.0, starts, ends);
         }
         if at.0.0.rem_euclid(64) == 32 {
             let sideways = |(x, y): (i64, i64)| (y.wrapping_neg(), x);
-            let (ends, starts) = corner(sideways(arrive), sideways(leave));
+            let (ends, starts) = corner(Bend { before: sideways(arrive), after: sideways(leave) });
             add(&mut self.columns, at.0, at.1, starts, ends);
         }
     }

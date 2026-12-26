@@ -1,0 +1,6 @@
+dealloc 3
+built 4
+dealloc 1
+dealloc 2
+dealloc 4
+done

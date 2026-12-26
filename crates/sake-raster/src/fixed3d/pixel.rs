@@ -382,10 +382,11 @@ impl Output {
             stored.is_some_and(|stored| self.passes(stored, depths.grain.depth(input.depth().max(near).min(far))))
         };
         // アルファの試験が無ければ、隠れた画素の色は求めない。
-        let made = if let Some(test) = self.alpha {
-            let made = self.finished(chain.color(input), input);
+        let made = if self.alpha.is_some() || chain.kills() {
+            // 捨てる画素は、深度とステンシルを書かない。
+            let Some(made) = chain.color(input).map(|made| self.finished(made, input)) else { return };
             let [_, _, _, alpha] = made;
-            if !test.compare.holds(alpha, share(test.reference)) || !tested() {
+            if self.alpha.is_some_and(|test| !test.compare.holds(alpha, share(test.reference))) || !tested() {
                 return;
             }
             made
@@ -393,7 +394,8 @@ impl Output {
             if !tested() {
                 return;
             }
-            self.finished(chain.color(input), input)
+            let Some(made) = chain.color(input) else { return };
+            self.finished(made, input)
         };
         let all = self.lanes & 0xF == 0xF;
         if self.blend.is_none() && all {

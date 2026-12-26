@@ -30,6 +30,7 @@ sake::cases! {
         MipFlag = "縮小した段を作る旗の無い資源の GenerateMips",
         MipFormat = "縮小した段を作れない形の GenerateMips (実機の描画器が落ちる)",
         MipRange = "次の枚の最初の段まで作る見え方の GenerateMips (実機は 1 画素の段の外の記憶を読む)",
+        NotCommandList = "コマンドリストでないオブジェクト",
         NotContext = "文脈でないオブジェクト",
         NotHeld = "持っていない錠を出る ID3D10Multithread::Leave (実機の答えは確かめていない)",
         TooDeep = "2^32 回重ねる ID3D10Multithread::Enter",
