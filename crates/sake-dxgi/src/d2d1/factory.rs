@@ -97,7 +97,7 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, u32) -> Result<Reply, End>)]
 pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, failure: u32) -> Result<Reply, End> {
     given(api, &[out])?;
-    Ok(ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(failure)))
+    Ok(Reply::after(ctx.write_or_raise(out, &0_u32.to_le_bytes())?, Reply::Return(failure)))
 }
 
 /// E_OUTOFMEMORY。
@@ -169,7 +169,7 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (Value
     let main = create(ctx, API, Object::Factory)?;
     if let Some(addr) = answering(ctx, API, main, iid)? {
         ctx.set_last_error(error_after_creation(kind.0, level, false))?;
-        return Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)));
     }
     release(ctx, (ComObject(main),))?;
     ctx.dll_mut().refused = true;
@@ -199,7 +199,7 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, body: Body
     factory(ctx.dll(), api, this)?;
     given(api, &[out])?;
     let addr = create(ctx, api, Object::Made(this, body))?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// 番地 `from` の `N` 個の数を持つ図形を作る。
@@ -463,5 +463,5 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, va
         return Ok(Reply::Return(0));
     }
     given(api, &[out])?;
-    Ok(ctx.write_or_raise(out, &le_bytes(values))?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(values))?, Reply::Return(0)))
 }

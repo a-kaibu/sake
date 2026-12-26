@@ -339,7 +339,7 @@ pub(super) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, w
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — NULL を書く途中で止まる
 pub(super) fn give_nothing(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, out: Va) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(out, &[0; 4])?.err().unwrap_or(status.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &[0; 4])?, status.reply()))
 }
 
 /// ポインタ `handle` の物を書き換えるために借りる。
@@ -374,7 +374,7 @@ pub(super) fn tell_pair(ctx: &mut Ctx<'_, '_, Gdiplus>, [first, second]: [(Va, u
     if let Err(reply) = ctx.write_or_raise(first.0, &first.1.to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(second.0, &second.1.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(second.0, &second.1.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// ポインタ `handle` の物についての 32 ビットの答え `ask` を `out` へ書く。
@@ -393,7 +393,7 @@ pub(super) fn tell<T: Object, F: FnOnce(&T) -> Result<u32, End>>(ctx: &mut Ctx<'
     }
     let Some(object) = T::table(&ctx.dll().objects).get(&handle) else { return Err(unsupported(api, GdiplusCase::UnknownObject)) };
     let word = ask(object)?;
-    Ok(ctx.write_or_raise(out, &word.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &word.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// ポインタ `handle` の物を消す。

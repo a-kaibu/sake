@@ -123,5 +123,5 @@ fn create_bitmap_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, background)
     if let Err(reply) = ctx.or_raise(laid) {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(out, &handle.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &handle.to_le_bytes())?, Status::Ok.reply()))
 }

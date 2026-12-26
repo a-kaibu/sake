@@ -6,7 +6,7 @@
 //! 決め、積む側の [`Ring::push`] は溢れた分を捨てて数える (ホストが取り出さない間に古い音を
 //! 溜め込まない)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 固定の容量の環状の列。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,7 +102,7 @@ impl Ring {
         let taken = data.len().min(room);
         let capacity = self.capacity();
         for (offset, byte) in data.iter().take(taken).enumerate() {
-            let at = self.read.wrapping_add(self.len).wrapping_add(offset).checked_rem(capacity).unwrap_or(0);
+            let at = self.read.wrapping_add(self.len).wrapping_add(offset).checked_rem(capacity).absent(Absent::DividedByZero, 0);
             if let Some(slot) = self.bytes.get_mut(at) {
                 *slot = *byte;
             }
@@ -129,8 +129,8 @@ impl Ring {
                 missing = missing.saturating_add(1);
                 continue;
             }
-            *slot = self.bytes.get(self.read).copied().unwrap_or(self.silence);
-            self.read = self.read.wrapping_add(1).checked_rem(capacity).unwrap_or(0);
+            *slot = self.bytes.get(self.read).copied().absent(Absent::PastEnd, self.silence);
+            self.read = self.read.wrapping_add(1).checked_rem(capacity).absent(Absent::DividedByZero, 0);
             self.len = self.len.saturating_sub(1);
         }
         self.underrun = self.underrun.saturating_add(u64::clamped(missing));

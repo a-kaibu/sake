@@ -3,6 +3,7 @@
 //! 組の名前の一つを代表にし、中身ごとの状態 (長さ・属性・時刻・共有・錠) は代表の道筋の鍵 ([`Subject`]) で持つ。鍵はこの
 //! モジュールの [`Linked::subject`] だけが作るので、名前のままの道筋で中身の表を引く誤りは型で書けない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
@@ -36,7 +37,7 @@ pub(super) struct Linked(BTreeMap<FoldedPath, FoldedPath>);
 impl Linked {
     /// `name` の中身の鍵。
     pub(super) fn subject(&self, name: &FoldedPath) -> Subject {
-        Subject(self.0.get(name).unwrap_or(name).clone())
+        Subject(self.0.get(name).absent(Absent::PastEnd, name).clone())
     }
 
     /// `name` が他の名前と中身を共にするか。
@@ -73,12 +74,12 @@ impl Linked {
 
     /// `from` とその下の名前を `to` の下へ付け替える。
     pub(super) fn rebase(&mut self, from: &FoldedPath, to: &FoldedPath) {
-        let moved = |path: FoldedPath| path.rebased(from, to).unwrap_or(path);
+        let moved = |path: FoldedPath| path.rebased(from, to).absent(Absent::Declined, path);
         self.0 = std::mem::take(&mut self.0).into_iter().map(|(name, head)| (moved(name), moved(head))).collect();
     }
 
     /// 鍵の道筋を付け替える。
     pub(super) fn rebased(subject: Subject, from: &FoldedPath, to: &FoldedPath) -> Subject {
-        Subject(subject.0.rebased(from, to).unwrap_or(subject.0))
+        Subject(subject.0.rebased(from, to).absent(Absent::Declined, subject.0))
     }
 }

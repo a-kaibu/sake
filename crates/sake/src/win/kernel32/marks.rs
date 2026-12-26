@@ -4,6 +4,8 @@
 //! GetFileAttributesA・FindFirstFileA が答え、CreateFileA・DeleteFileA・RemoveDirectoryA・CopyFileA・MoveFileExA が
 //! 読み取り専用・隠し・システムの印で拒む。どの立つ所が残るかは CI の Windows で測った (guest/fileattr.golden の attr.*・bit.*)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::guest::Va;
 use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
@@ -50,7 +52,7 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, 
     match marks_of(kind, bits.0) {
         Some(marks) => {
             let folded = path.folded();
-            let before = ctx.core().files.marks(&folded).unwrap_or(fresh(kind));
+            let before = ctx.core().files.marks(&folded).absent(Absent::Unset, fresh(kind));
             let (_, core, env) = ctx.parts();
             core.files.mark(folded.clone(), marks);
             notify::changed(core, env, &folded, Kinds::ATTRIBUTES.when(before != marks))?;

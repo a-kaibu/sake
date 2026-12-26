@@ -14,6 +14,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
@@ -75,7 +77,7 @@ fn blank(name: &[u16]) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn undotted(name: &[u16]) -> bool {
-    !name.rsplit(|unit| separator(*unit)).next().unwrap_or_default().contains(&DOT)
+    !name.rsplit(|unit| separator(*unit)).next().absent_default(Absent::Empty).contains(&DOT)
 }
 
 /// 道筋 `name` から、最後の部分の終わりに続く点と空白を除いたもの (完全な名前にするときに Windows が捨てる)。
@@ -105,7 +107,7 @@ fn trimmed(name: &[u16]) -> &[u16] {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn dots_only(name: &[u16]) -> bool {
-    let last = name.rsplit(|unit| separator(*unit)).next().unwrap_or_default();
+    let last = name.rsplit(|unit| separator(*unit)).next().absent_default(Absent::Empty);
     last == [DOT] || last == [DOT, DOT]
 }
 
@@ -120,7 +122,7 @@ fn place_dir(place: &[u16]) -> Option<&[u16]> {
     if dots_only(place) {
         return Some(place);
     }
-    let kept = place.strip_suffix(&[DOT]).unwrap_or(place);
+    let kept = place.strip_suffix(&[DOT]).absent(Absent::NotFound, place);
     (!matches!(kept.last(), Some(&(DOT | SPACE)))).then_some(kept)
 }
 
@@ -209,7 +211,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
         if ending == Ending::Separator && !path.parts().is_empty() {
             text.push(BACKSLASH);
         }
-        let start = text.iter().rposition(|unit| *unit == BACKSLASH).map_or(0, |at| at.saturating_add(1));
+        let start = text.iter().rposition(|unit| *unit == BACKSLASH).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
         let part = if start < text.len() { start } else { 0 };
         return Ok(Some(Located { text, part }));
     }
@@ -330,7 +332,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         Err(reply) => return Ok(reply),
     };
     let extension = match read_units(ctx, api, chars, page, search.extension)? {
-        Ok(extension) => extension.unwrap_or_default(),
+        Ok(extension) => extension.absent_default(Absent::Omitted),
         Err(reply) => return Ok(reply),
     };
     let buffer = Va::new(search.buffer);
@@ -376,7 +378,7 @@ struct Written {
 /// - 後: 名前と終わりの 0 のバイト、その長さ、名前の部分の始まり @test(sake::guests searchpath::the_default_host_matches_windows)
 fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: &Located) -> Result<Written, End> {
     let counted = |count: usize| u32::try_from(count).map_err(|_| unsupported(api, Kernel32Case::TextTooLong));
-    let head = found.text.get(..found.part).unwrap_or_default();
+    let head = found.text.get(..found.part).absent_default(Absent::PastEnd);
     match chars {
         Chars::Wide => Ok(Written {
             bytes: terminated(&found.text),

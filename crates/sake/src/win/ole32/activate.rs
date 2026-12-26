@@ -12,6 +12,8 @@
 //! - 出力先を書く答えの最後のエラーは、成功でも ERROR_SXS_KEY_NOT_FOUND (クラスを探す途中の名残)。
 //!   quartz.dll のクラスは 0。CLSCTX_LOCAL_SERVER だけの文脈は ERROR_INVALID_PARAMETER。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -348,7 +350,8 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '
                         }
                     };
                     served(ctx, class.deed());
-                    (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))
+                    let (status, object) = made.map(|object| (S_OK, object)).absent(Absent::NotFound, (E_NOINTERFACE, 0));
+                    (status, object, Some(WinError::SXS_KEY_NOT_FOUND))
                 }
             }
         }

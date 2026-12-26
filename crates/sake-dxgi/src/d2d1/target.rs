@@ -171,7 +171,7 @@ pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, made: Thing, out: Va) -> Result<Reply, End> {
     let device = thing(ctx.dll(), api, maker)?.0;
     let addr = create(ctx, api, Object::Owned(device, made))?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// 番地 `from` の `N` 語。NULL なら `None`。
@@ -248,7 +248,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
     release(ctx, (ComObject(bitmap),))?;
     release(ctx, (ComObject(device),))?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// ID2D1RenderTarget::CreateCompatibleRenderTarget。
@@ -304,7 +304,7 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
     let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(made))))?;
     release(ctx, (ComObject(bitmap),))?;
-    Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// ID2D1BitmapRenderTarget::GetBitmap。
