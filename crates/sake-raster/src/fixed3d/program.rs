@@ -4,6 +4,9 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::color::Rgba;
 
+#[cfg(test)]
+mod tests;
+
 /// テクスチャの段の数 (ps_1_4)。
 pub const SAMPLERS: usize = 6;
 /// 一時のレジスターの数 (ps_1_4)。

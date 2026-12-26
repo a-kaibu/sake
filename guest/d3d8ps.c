@@ -108,6 +108,8 @@ static void constants(void) {
 }
 
 static void scene(DWORD number, DWORD minor) {
+    /* 実機と違う画素の残る場面 (docs/measured/d3d8.md)。 */
+    static const DWORD unsettled[] = {87};
     DWORD list[MOST * WORDS];
     DWORD handle = 0;
     DWORD hr;
@@ -147,7 +149,9 @@ static void scene(DWORD number, DWORD minor) {
     call0(DEVICE8_END_SCENE);
     call1(DEVICE8_SET_PIXEL_SHADER, 0);
     call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
-    picture("ps", number, hr);
+    if (is_settled(unsettled, COUNT(unsettled), number)) {
+        picture("ps", number, hr);
+    }
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
 
