@@ -25,6 +25,7 @@ fn entry(listed: &Listed) -> Entry<'_> {
         Kind::Link => dirent::Kind::Link,
         Kind::Device(_) => dirent::Kind::Device,
         Kind::Fifo => dirent::Kind::Fifo,
+        Kind::Socket => dirent::Kind::Socket,
     };
     Entry { number: listed.number.saturating_add(1), kind, place: listed.place, name: &listed.name }
 }
