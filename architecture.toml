@@ -251,7 +251,6 @@ process_globals = []
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
 dependencies = ["flux-rs", "kome", "sake", "sake-d3d9-core", "sake-num", "sake-raster", "sake-shader", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
-unexplained = 14
 host_io = []
 io_paths = []
 real_time = []
