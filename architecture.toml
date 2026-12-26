@@ -1253,7 +1253,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
+swappable = 0
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
@@ -1319,7 +1319,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 9
+swappable = 0
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"

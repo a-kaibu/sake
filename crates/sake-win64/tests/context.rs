@@ -5,7 +5,7 @@ mod tests {
     use proptest::prelude::*;
     use sake_cpu::Flags;
     use sake_cpu::sse::Mxcsr;
-    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, RECORD, USER_FLAGS, PARAMETERS, Record, capture, decode, encode, load_registers, machine_frame, store_registers};
+    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, Interrupted, RECORD, USER_FLAGS, PARAMETERS, Record, capture, decode, encode, load_registers, machine_frame, store_registers};
     use sake_x64::{Cpu, Reg, XmmReg};
 
     /// 汎用レジスタ・RIP・RFLAGS (ゲストが書けるビット)・XMM・MXCSR を持つ状態。
@@ -115,7 +115,7 @@ mod tests {
 
         #[test]
         fn the_machine_frame_lies_below(below in 0x1000_u64.., rip: u64, flags: u32, rsp: u64) {
-            let (top, frame) = machine_frame(below, rip, flags, rsp);
+            let (top, frame) = machine_frame(below, Interrupted { rip, flags, rsp });
             prop_assert_eq!(top & 15, 0);
             prop_assert!(top.checked_add(72).is_some_and(|end| end <= below));
             prop_assert!(below.wrapping_sub(top) < 72 + 16);
