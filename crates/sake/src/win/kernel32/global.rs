@@ -11,6 +11,7 @@
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
 use sake_save::Save;
+use sake_kernel32_core::memory::moveable::{Alloc, AllocRefused, Block, DDESHARE, Family, MOVEABLE, Moveable, Resize, ResizeRefused, ZEROINIT};
 use crate::win::args::{DataLength, Flags, Hglobal};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -45,130 +46,10 @@ pub static APIS: [Api; 16] = [
     api!(Kernel32, "LocalFree", local_free),
 ];
 
-/// GMEM_MOVEABLE・LMEM_MOVEABLE
-const MOVEABLE: u32 = 0x0002;
-/// GMEM_ZEROINIT・LMEM_ZEROINIT
-const ZEROINIT: u32 = 0x0040;
-/// GMEM_MODIFY・LMEM_MODIFY
-const MODIFY: u32 = 0x0080;
-/// GMEM_DDESHARE
-const DDESHARE: u32 = 0x2000;
-/// GlobalFlags・LocalFlags の捨てた印 (GMEM_DISCARDED・LMEM_DISCARDED)。
-const DISCARDED: u32 = 0x4000;
-/// 鍵の数の上限 (項目の 8 ビット)。
-const MAX_LOCKS: u8 = 0xFF;
 /// ERROR_DISCARDED
 const ERROR_DISCARDED: WinError = WinError::code::<157>();
 /// ERROR_NOT_LOCKED
 const ERROR_NOT_LOCKED: WinError = WinError::code::<158>();
-
-/// どちらの組の関数か。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Family {
-    /// `Global*`
-    Global,
-    /// `Local*`
-    Local,
-}
-
-impl Family {
-    /// 捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)。
-    ///
-    /// # 契約
-    /// - 後: 組の捨てられる印の値 @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    const fn discardable(self) -> u32 {
-        match self {
-            Family::Global => 0x0100,
-            Family::Local => 0x0F00,
-        }
-    }
-
-    /// 組の扱う旗の全て (確保と伸縮)。
-    ///
-    /// # 契約
-    /// - 後: 動かせる・0 で埋める・変えるだけ・捨てられる印と、Global なら DDE の共有の印 @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    const fn known(self) -> u32 {
-        let shared = match self {
-            Family::Global => DDESHARE,
-            Family::Local => 0,
-        };
-        MOVEABLE | ZEROINIT | MODIFY | self.discardable() | shared
-    }
-
-    /// 組の関数の名前。
-    const fn name(self, global: &'static str, local: &'static str) -> &'static str {
-        match self {
-            Family::Global => global,
-            Family::Local => local,
-        }
-    }
-}
-
-/// 動かせるブロックの覚え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Moveable {
-    /// 中身のヒープのブロック。捨てたなら `None`。
-    #[save(1)]
-    data: Option<u32>,
-    /// 頼まれた大きさ (捨てたなら 0)。
-    #[save(2)]
-    size: u32,
-    /// 鍵の数 (上限 [`MAX_LOCKS`])。
-    #[save(3)]
-    locks: u8,
-    /// 捨てられる印。
-    #[save(4)]
-    discardable: bool,
-    /// DDE の共有の印。
-    #[save(5)]
-    shared: bool,
-}
-
-impl Moveable {
-    /// 項目の旗の語 (Windows 実機と同じ並び)。
-    ///
-    /// # 契約
-    /// - 後: 使用中 1、動かせる 2、捨てられる 4、捨てた 8、DDE の共有 0x8000、ビット 16 から鍵の数 @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    fn entry(self) -> u32 {
-        let mut flags = 0x1 | 0x2 | u32::from(self.locks) << 16;
-        if self.discardable {
-            flags |= 0x4;
-        }
-        if self.data.is_none() {
-            flags |= 0x8;
-        }
-        if self.shared {
-            flags |= 0x8000;
-        }
-        flags
-    }
-
-    /// `GlobalFlags`・`LocalFlags` の答え。
-    ///
-    /// # 契約
-    /// - 後: 鍵の数、捨てられる印 (組の値)、捨てた 0x4000、Global なら DDE の共有 0x2000 @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    fn flags(self, family: Family) -> u32 {
-        let mut flags = u32::from(self.locks);
-        if self.discardable {
-            flags |= family.discardable();
-        }
-        if self.data.is_none() {
-            flags |= DISCARDED;
-        }
-        if self.shared && family == Family::Global {
-            flags |= DDESHARE;
-        }
-        flags
-    }
-}
 
 /// Global と Local のメモリの覚え: 動かせるブロック (手から) と、その中身の持ち主 (中身の先頭から手へ)。
 #[derive(Debug, Default, Save)]
@@ -180,15 +61,6 @@ pub(in crate::win) struct Globals {
 }
 
 /// 手が指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
-    /// 動かせるブロック。
-    Moveable(Moveable),
-    /// 固定のブロック (ヒープのブロック)。
-    Fixed,
-}
-
-/// 手が指すもの。
 ///
 /// # 契約
 /// - 拒む: 動かせるブロックの手でも、固定のブロックでもない (NULL、動かせるブロックの中身の指し先を含む) なら `End`
@@ -196,15 +68,15 @@ enum Target {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
+fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Block, End> {
     if let Some(found) = ctx.dll().globals.moveable.get(&handle) {
-        return Ok(Target::Moveable(*found));
+        return Ok(Block::Moveable(*found));
     }
     if ctx.dll().globals.owners.contains_key(&handle) {
         return Err(unsupported(api, Kernel32Case::MoveablePointerAsHandle));
     }
     if heap::size_of(ctx, handle).is_some() {
-        return Ok(Target::Fixed);
+        return Ok(Block::Fixed);
     }
     Err(unsupported(api, Kernel32Case::NotGlobalBlock))
 }
@@ -241,23 +113,22 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32, u32) -> Result<Reply, End>)]
 fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
     let api = family.name("GlobalAlloc", "LocalAlloc");
-    if flags & !(family.known() & !MODIFY) != 0 {
-        return Err(unsupported(api, Kernel32Case::OtherAllocFlags));
-    }
-    let zeroed = flags & ZEROINIT != 0;
-    if flags & MOVEABLE == 0 {
-        if flags & (family.discardable() | DDESHARE) != 0 {
-            return Err(unsupported(api, Kernel32Case::FixedBlockDiscardableOrDdeShare));
+    let plan = family.alloc(flags, bytes).map_err(|refused| {
+        let case = match refused {
+            AllocRefused::OtherFlags => Kernel32Case::OtherAllocFlags,
+            AllocRefused::FixedDiscardableOrShared => Kernel32Case::FixedBlockDiscardableOrDdeShare,
+        };
+        unsupported(api, case)
+    })?;
+    let (zeroed, discardable, shared) = match plan {
+        Alloc::Fixed { size, zeroed } => {
+            return match heap::alloc_bytes(ctx, size, zeroed)? {
+                Some(block) => Ok(Reply::Return(block)),
+                None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+            };
         }
-        let size = match family {
-            Family::Global => bytes.max(1),
-            Family::Local => bytes,
-        };
-        return match heap::alloc_bytes(ctx, size, zeroed)? {
-            Some(block) => Ok(Reply::Return(block)),
-            None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
-        };
-    }
+        Alloc::Moveable { zeroed, discardable, shared } => (zeroed, discardable, shared),
+    };
     let Some(entry) = heap::alloc_bytes(ctx, 8, false)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
@@ -271,7 +142,7 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
     if let Some(data) = data {
         ctx.dll_mut().globals.owners.insert(data, handle);
     }
-    let block = Moveable { data, size: bytes, locks: 0, discardable: flags & family.discardable() != 0, shared: flags & DDESHARE != 0 };
+    let block = Moveable { data, size: bytes, locks: 0, discardable, shared };
     store(ctx, handle, block)?;
     Ok(Reply::Return(handle))
 }
@@ -288,39 +159,31 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32, u32, u32) -> Result<Reply, End>)]
 fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
     let api = family.name("GlobalReAlloc", "LocalReAlloc");
-    if flags & !family.known() != 0 {
+    if !family.accepts_resize(flags) {
         return Err(unsupported(api, Kernel32Case::OtherReallocFlags));
     }
-    let zeroed = flags & ZEROINIT != 0;
-    let may_move = flags & MOVEABLE != 0;
-    match target(ctx, api, handle)? {
-        Target::Fixed if flags & MODIFY != 0 => {
-            if may_move {
-                return Err(unsupported(api, Kernel32Case::ModifyFixedToMoveable));
-            }
+    let block = target(ctx, api, handle)?;
+    let plan = family.resize(block, flags, bytes).map_err(|refused| {
+        let case = match refused {
+            ResizeRefused::ModifyFixedToMoveable => Kernel32Case::ModifyFixedToMoveable,
+            ResizeRefused::FixedToZero => Kernel32Case::ResizeFixedToZero,
+            ResizeRefused::ZeroWithoutMoveable => Kernel32Case::ResizeFixedToZeroWithoutMoveable,
+        };
+        unsupported(api, case)
+    })?;
+    match plan {
+        Resize::Keep => Ok(Reply::Return(handle)),
+        Resize::Fixed { zeroed, may_move } => match heap::resize_bytes(ctx, handle, bytes, zeroed, may_move)? {
+            Some(block) => Ok(Reply::Return(block)),
+            None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+        },
+        Resize::Mark(block) => {
+            store(ctx, handle, block)?;
             Ok(Reply::Return(handle))
         }
-        Target::Fixed => {
-            if bytes == 0 {
-                return Err(unsupported(api, Kernel32Case::ResizeFixedToZero));
-            }
-            match heap::resize_bytes(ctx, handle, bytes, zeroed, may_move)? {
-                Some(block) => Ok(Reply::Return(block)),
-                None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
-            }
-        }
-        Target::Moveable(block) if flags & MODIFY != 0 => {
-            store(ctx, handle, Moveable { discardable: flags & family.discardable() != 0, ..block })?;
-            Ok(Reply::Return(handle))
-        }
-        Target::Moveable(block) if bytes == 0 => {
-            if !may_move {
-                return Err(unsupported(api, Kernel32Case::ResizeFixedToZeroWithoutMoveable));
-            }
-            if block.locks != 0 {
-                // 最後のエラーは変えない (guest/globalmem.golden の moveable.discard_locked)。
-                return Ok(Reply::Return(0));
-            }
+        // 最後のエラーは変えない (guest/globalmem.golden の moveable.discard_locked)。
+        Resize::Locked => Ok(Reply::Return(0)),
+        Resize::Discard(block) => {
             if let Some(data) = block.data {
                 ctx.dll_mut().globals.owners.remove(&data);
                 heap::free_bytes(ctx, data);
@@ -328,10 +191,10 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
             store(ctx, handle, Moveable { data: None, size: 0, ..block })?;
             Ok(Reply::Return(handle))
         }
-        Target::Moveable(block) => {
+        Resize::Data { block, zeroed, may_move } => {
             let moved = match block.data {
                 None => heap::alloc_bytes(ctx, bytes, zeroed)?,
-                Some(data) => heap::resize_bytes(ctx, data, bytes, zeroed, may_move || block.locks == 0)?,
+                Some(data) => heap::resize_bytes(ctx, data, bytes, zeroed, may_move)?,
             };
             let Some(data) = moved else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
             if let Some(old) = block.data {
@@ -359,11 +222,10 @@ fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
         return Ok(Reply::Return(0));
     }
     match target(ctx, family.name("GlobalLock", "LocalLock"), handle)? {
-        Target::Fixed => Ok(Reply::Return(handle)),
-        Target::Moveable(Moveable { data: None, .. }) => ctx.fail(ERROR_DISCARDED, 0),
-        Target::Moveable(block @ Moveable { data: Some(data), .. }) => {
-            let locks = if block.locks == MAX_LOCKS { MAX_LOCKS } else { block.locks.saturating_add(1) };
-            store(ctx, handle, Moveable { locks, ..block })?;
+        Block::Fixed => Ok(Reply::Return(handle)),
+        Block::Moveable(block) => {
+            let Some((block, data)) = block.locked() else { return ctx.fail(ERROR_DISCARDED, 0) };
+            store(ctx, handle, block)?;
             Ok(Reply::Return(data))
         }
     }
@@ -381,15 +243,14 @@ fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn unlock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     match target(ctx, family.name("GlobalUnlock", "LocalUnlock"), handle)? {
-        Target::Fixed => match family {
+        Block::Fixed => match family {
             Family::Global => Ok(Reply::Return(TRUE)),
             Family::Local => ctx.fail(ERROR_NOT_LOCKED, FALSE),
         },
-        Target::Moveable(Moveable { locks: 0, .. }) => ctx.fail(ERROR_NOT_LOCKED, FALSE),
-        Target::Moveable(block) => {
-            let locks = block.locks.saturating_sub(1);
-            store(ctx, handle, Moveable { locks, ..block })?;
-            if locks == 0 { ctx.fail(WinError::SUCCESS, FALSE) } else { Ok(Reply::Return(TRUE)) }
+        Block::Moveable(block) => {
+            let Some(block) = block.unlocked() else { return ctx.fail(ERROR_NOT_LOCKED, FALSE) };
+            store(ctx, handle, block)?;
+            if block.locks == 0 { ctx.fail(WinError::SUCCESS, FALSE) } else { Ok(Reply::Return(TRUE)) }
         }
     }
 }
@@ -412,7 +273,7 @@ fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> R
         return Ok(Reply::Return(*handle));
     }
     match target(ctx, family.name("GlobalHandle", "LocalHandle"), pointer)? {
-        Target::Fixed | Target::Moveable(_) => Ok(Reply::Return(pointer)),
+        Block::Fixed | Block::Moveable(_) => Ok(Reply::Return(pointer)),
     }
 }
 
@@ -428,8 +289,8 @@ fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> R
 fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     let api = family.name("GlobalSize", "LocalSize");
     match target(ctx, api, handle)? {
-        Target::Fixed => Ok(Reply::Return(heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?)),
-        Target::Moveable(block) => Ok(Reply::Return(block.size)),
+        Block::Fixed => Ok(Reply::Return(heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?)),
+        Block::Moveable(block) => Ok(Reply::Return(block.size)),
     }
 }
 
@@ -444,8 +305,8 @@ fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Repl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     match target(ctx, family.name("GlobalFlags", "LocalFlags"), handle)? {
-        Target::Fixed => Ok(Reply::Return(0)),
-        Target::Moveable(block) => Ok(Reply::Return(block.flags(family))),
+        Block::Fixed => Ok(Reply::Return(0)),
+        Block::Moveable(block) => Ok(Reply::Return(block.flags(family))),
     }
 }
 
@@ -464,10 +325,10 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
         return Ok(Reply::Return(0));
     }
     match target(ctx, family.name("GlobalFree", "LocalFree"), handle)? {
-        Target::Fixed => {
+        Block::Fixed => {
             heap::free_bytes(ctx, handle);
         }
-        Target::Moveable(block) => {
+        Block::Moveable(block) => {
             ctx.dll_mut().globals.moveable.remove(&handle);
             if let Some(data) = block.data {
                 ctx.dll_mut().globals.owners.remove(&data);
@@ -501,8 +362,8 @@ pub fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub fn is_moveable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
     match target(ctx, api, handle)? {
-        Target::Fixed => Ok(false),
-        Target::Moveable(_) => Ok(true),
+        Block::Fixed => Ok(false),
+        Block::Moveable(_) => Ok(true),
     }
 }
 
@@ -545,8 +406,8 @@ pub(in crate::win) struct Contents {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
     match target(ctx, api, handle)? {
-        Target::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
-        Target::Fixed => {
+        Block::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
+        Block::Fixed => {
             let size = heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?;
             Ok(Contents { at: handle, size, resets_error: false })
         }
