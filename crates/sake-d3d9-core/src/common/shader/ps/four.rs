@@ -40,13 +40,11 @@ struct Stage {
     computing: bool,
     /// t# の第三の成分に読んだもの (false が z、true が w)。一つの t# はシェーダー全体でどちらかだけ。
     thirds: [Option<bool>; SAMPLERS],
-    /// texdepth があったか。
-    deep: bool,
 }
 
 impl Stage {
     const fn of(part: Part, earlier: [u8; SAMPLERS], thirds: [Option<bool>; SAMPLERS]) -> Self {
-        Stage { part, fetched: [false; SAMPLERS], earlier, computing: false, thirds, deep: false }
+        Stage { part, fetched: [false; SAMPLERS], earlier, computing: false, thirds }
     }
 }
 
@@ -150,7 +148,7 @@ impl Reader {
     }
 
     /// texdepth を受ける形は、後の段で、前の段の書いた r5 だけ。そのあと r5 は読めない。
-    fn depth_four(&mut self, stage: &mut Stage, operands: &[u32]) -> Result<(), Fault> {
+    fn depth_four(&mut self, stage: &Stage, operands: &[u32]) -> Result<(), Fault> {
         let &[to] = operands else { return Err(Fault::Invalid) };
         let number = temp(to)?;
         let written = stage.part == Part::Last && stage.earlier.get(number).is_some_and(|lanes| lanes & RGB == RGB);
@@ -158,7 +156,7 @@ impl Reader {
             return Err(Fault::Invalid);
         }
         self.temps.get_mut(number).ok_or(Fault::Invalid)?.lanes = 0;
-        stage.deep = true;
+        self.program.fetches.push(Fetch::DepthRatio(number));
         Ok(())
     }
 
@@ -216,10 +214,6 @@ impl Reader {
         }
         if self.temps.first().is_none_or(|first| first.lanes != ALL) {
             return Err(Fault::Invalid);
-        }
-        // 受ける形の texdepth でも、画素の奥行への書き方は測っていない。
-        if stage.deep {
-            return Err(Fault::Unmeasured);
         }
         if let Some(Phase { fetches, steps }) = before {
             self.program.later = Phase { fetches: std::mem::replace(&mut self.program.fetches, fetches), steps: std::mem::replace(&mut self.program.steps, steps) };

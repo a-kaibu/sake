@@ -122,7 +122,7 @@ fn a_row_read_follows_its_pads() {
 
 /// テクスチャの命令を並べた本体。
 fn fetches() -> impl Strategy<Value = Vec<u32>> {
-    let code = prop_oneof![Just(64_u32), Just(65), Just(66), 67..=77_u32, Just(82), Just(83), Just(85), Just(86)];
+    let code = prop_oneof![Just(84_u32), Just(64_u32), Just(65), Just(66), 67..=77_u32, Just(82), Just(83), Just(85), Just(86)];
     prop::collection::vec((code, 0..5_u32, 0..5_u32, prop_oneof![Just(0_u32), Just(4)]), 0..5).prop_map(|list| {
         list.into_iter()
             .flat_map(|(code, to, from, modifier)| match code {
@@ -147,8 +147,8 @@ proptest! {
         let mut last = None;
         for fetch in &program.fetches {
             let stage = match *fetch {
-                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Kill { stage } => stage,
-                Fetch::Load { .. } | Fetch::Copy { .. } | Fetch::KillTemp(_) => return Err(TestCaseError::fail("ps_1_4 の命令")),
+                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Kill { stage } | Fetch::DepthRows { stage, .. } => stage,
+                Fetch::Load { .. } | Fetch::Copy { .. } | Fetch::KillTemp(_) | Fetch::DepthRatio(_) => return Err(TestCaseError::fail("ps_1_4 の命令")),
                 Fetch::Dependent { to, stage, source, lookup } => {
                     prop_assert_eq!(to, Register::Texture(stage));
                     let Register::Texture(from) = source.register else { return Err(TestCaseError::fail("t# でない元")) };
@@ -217,6 +217,17 @@ fn r5_is_not_read_after_texdepth() {
     let depth = [0xFFFD, 87, 0x800F_0005];
     let color = [1, 0x800F_0000, 0x90E4_0000];
     let reads = [1, 0x8007_0001, 0x80E4_0005];
-    assert_eq!(read(4, &joined(&[&coordinate, &depth, &color])), Err(Fault::Unmeasured));
+    assert_eq!(read(4, &joined(&[&coordinate, &depth, &color])), Ok(()));
     assert_eq!(read(4, &joined(&[&coordinate, &depth, &reads, &color])), Err(Fault::Invalid));
+}
+
+#[test]
+fn a_depth_from_two_rows_follows_one_pad_in_version_1_3() {
+    let row = |code: u32, to: u32| dependent(code, to, 0, 0).to_vec();
+    let textured_rows = |last: &[u32]| [[66, 0xB00F_0000].to_vec(), row(71, 1), row(84, 2), last.to_vec()].concat();
+    assert_eq!(read(3, &textured_rows(&MOVE)), Ok(()));
+    assert_eq!(read(2, &textured_rows(&MOVE)), Err(Fault::Invalid));
+    // mov r0, t2: 奥行に使った t# は読めない。
+    assert_eq!(read(3, &textured_rows(&[1, 0x800F_0000, 0xB0E4_0002])), Err(Fault::Invalid));
+    assert_eq!(read(3, &[[66, 0xB00F_0000].to_vec(), row(84, 1), MOVE.to_vec()].concat()), Err(Fault::Invalid));
 }

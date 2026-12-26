@@ -319,7 +319,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 79
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -506,7 +506,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 93
+calculations = 63
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -540,7 +540,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 37
+swappable = 27
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -723,7 +723,7 @@ unproven = 20
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-net-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
@@ -1186,11 +1186,11 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 683
+calculations = 662
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-geom", "sake-input-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-gdi32-core", "sake-geom", "sake-input-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7

@@ -1534,6 +1534,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",
  "sake-num",

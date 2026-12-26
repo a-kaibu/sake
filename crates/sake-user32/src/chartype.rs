@@ -1,4 +1,4 @@
-//! 文字の種類 (IsCharAlphaA・IsCharAlphaW・IsCharAlphaNumericA・IsCharUpperA・IsCharLowerA)。
+//! 文字の種類 (IsCharAlphaA・IsCharAlphaW・IsCharAlphaNumericA・W、IsCharUpperA・W、IsCharLowerA・W)。
 //!
 //! Windows 実機 (guest/chartype.golden は 1252、guest/chartype.ja-golden は日本語版の 932) で測った規則:
 //! - 種類は CT_CTYPE1 の印 (C1_ALPHA・C1_DIGIT・C1_UPPER・C1_LOWER) と同じ。仮名 (CT_CTYPE3 の C3_KATAKANA・C3_HIRAGANA) だけは
@@ -18,10 +18,13 @@ use crate::User;
 use crate::bytemap::ansi_unit;
 
 /// 文字の種類の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 8] = [
     row!(User32, "IsCharAlphaA", is_char_alpha_a, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharAlphaW", is_char_alpha_w, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsCharAlphaNumericW", is_char_alpha_numeric_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsCharUpperW", is_char_upper_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsCharLowerW", is_char_lower_w, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharUpperA", is_char_upper_a, crate::frame::FirstUse::CALLED),
     row!(User32, "IsCharLowerA", is_char_lower_a, crate::frame::FirstUse::CALLED),
 ];
@@ -82,8 +85,18 @@ fn byte_kind(pages: CodePage, text: u32, wanted: u16) -> Reply {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
-    let [low, high, ..] = text.get().to_le_bytes();
-    Ok(answer(is_kind(u16::from_le_bytes([low, high]), C1_ALPHA)))
+    Ok(unit_kind(text.get(), C1_ALPHA))
+}
+
+/// W の引数の種類。
+///
+/// # 契約
+/// - 後: 下位の語の字で [`is_kind`] @test(sake::guests dlgtextw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn unit_kind(text: u32, wanted: u16) -> Reply {
+    let [low, high, ..] = text.to_le_bytes();
+    answer(is_kind(u16::from_le_bytes([low, high]), wanted))
 }
 
 /// # 契約
@@ -132,4 +145,40 @@ fn is_char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply,
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn is_char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     Ok(byte_kind(ctx.core().code_page, text.get(), C1_LOWER))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 下位の語が英字か数字なら TRUE @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_alpha_numeric_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(unit_kind(text.get(), C1_ALPHA | C1_DIGIT))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 下位の語が大文字なら TRUE @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_upper_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(unit_kind(text.get(), C1_UPPER))
+}
+
+/// # 契約
+/// - 拒む: なし
+/// - 後: 下位の語が小文字なら TRUE @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn is_char_lower_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
+    Ok(unit_kind(text.get(), C1_LOWER))
 }

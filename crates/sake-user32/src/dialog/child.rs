@@ -24,10 +24,12 @@ use super::owner::Opening;
 use sake_user32_core::template::Template;
 use super::{DialogStep, Mode, Modal, Shape, insert, template_font, units::to_pixels};
 
-/// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE はあってもよい)。
+/// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE・DS_3DLOOK・WS_TABSTOP はあってもよい)。
 const CHILD_STYLE: u32 = 0x4000_0440;
-/// DS_3DLOOK。
+/// DS_3DLOOK (作ったダイアログは持つので、テンプレートにあってもよい)。
 const DS_3DLOOK: u32 = 0x0004;
+/// WS_TABSTOP (comctl32 がページのテンプレートに足す。guest/sheetpage.golden)。
+const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_CONTROLPARENT。
 const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WM_CREATE (WM_PARENTNOTIFY の下の語)。
@@ -43,7 +45,7 @@ const WM_CREATE: u32 = 0x0001;
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, template: &Template, parent: Hwnd) -> Result<Hwnd, End> {
     let refused = || unsupported(api, User32Case::DialogChild);
-    if mode != Mode::Modeless || template.style & !super::WS_VISIBLE != CHILD_STYLE {
+    if mode != Mode::Modeless || template.style & !(super::WS_VISIBLE | DS_3DLOOK | WS_TABSTOP) != CHILD_STYLE {
         return Err(refused());
     }
     let window = ctx.dll().window(parent.0).ok_or_else(refused)?;

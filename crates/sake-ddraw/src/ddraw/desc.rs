@@ -10,6 +10,7 @@ use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
 use super::query::DescForm;
+use sake_ddraw_core::creation::{CapsWords, Holding, answers};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::state;
@@ -168,15 +169,19 @@ impl Layout for PixelFormat {
 }
 
 impl Caps2 {
+    /// 四つの語。
+    const fn words(self) -> CapsWords {
+        [self.caps, self.caps2, self.caps3, self.caps4]
+    }
+
     /// 付いている面の性質 `self` が、GetAttachedSurface の求める性質 `asked` に当たるか。
     ///
     /// # 契約
     /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
-    pub(super) const fn answers(self, asked: Caps2) -> bool {
-        let missing = asked.caps & !self.caps | asked.caps2 & !self.caps2 | asked.caps3 & !self.caps3 | asked.caps4 & !self.caps4;
-        missing == 0 && asked.caps | asked.caps2 | asked.caps3 | asked.caps4 != 0
+    pub(super) fn answers(self, asked: Caps2) -> bool {
+        answers(Holding { has: self.words(), asked: asked.words() })
     }
 }
 

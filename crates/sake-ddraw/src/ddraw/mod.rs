@@ -745,20 +745,7 @@ pub struct Ddraw {
     pub(crate) made: u64,
 }
 
-pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
-pub(crate) const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
-pub(crate) const DDSCAPS_COMPLEX: u32 = 0x8;
-pub(crate) const DDSCAPS_FLIP: u32 = 0x10;
-pub(crate) const DDSCAPS_FRONTBUFFER: u32 = 0x20;
-pub(crate) const DDSCAPS_OFFSCREENPLAIN: u32 = 0x40;
-pub(crate) const DDSCAPS_PRIMARYSURFACE: u32 = 0x200;
-pub(crate) const DDSCAPS_SYSTEMMEMORY: u32 = 0x800;
-pub(crate) const DDSCAPS_TEXTURE: u32 = 0x1000;
-pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
-pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
-pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
-pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
-pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
+pub(crate) use sake_ddraw_core::creation::{DDSCAPS_ZBUFFER, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_3DDEVICE, DDSCAPS_VIDEOMEMORY, DDSCAPS_LOCALVIDMEM};
 
 sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
