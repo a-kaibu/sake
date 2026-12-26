@@ -1,5 +1,5 @@
 /*
- * XAudio2 (2.9) の効果の列を、ソース声と混ぜる声に置いて、効果の呼ばれ方を書き出す。拍の数は時間で変わるので、
+ * XAudio2 (2.9) の効果の列を、ソース声、混ぜる声、主の声に置いて、効果の呼ばれ方を書き出す。拍の数は時間で変わるので、
  * Process は、直前と違う呼ばれ方だけを書く。
  */
 #include "xaudio.h"
@@ -327,8 +327,11 @@ static void scene(const char *name, DWORD where) {
     code("stop", (DWORD)CALL(source, 20, F2)(source, 0, 0));
     put("-- again\r\n");
     code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
-    put("-- swap\r\n");
-    code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&two, NULL, 1)));
+    /* 主の声は入力が無くても毎拍効果を通すので、同じ効果を続けて使う入れ替えは、前の列の呼び出しが混ざる回数が時間で変わる。 */
+    if (where != 2) {
+        put("-- swap\r\n");
+        code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&two, NULL, 1)));
+    }
     put("-- off\r\n");
     code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&one, NULL, 0)));
     states(voice, 0);

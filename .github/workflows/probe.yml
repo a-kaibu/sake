@@ -20,4 +20,4 @@ jobs:
           cd out; code=0; timeout 200 ./$1.exe > $2.txt || code=$?
           echo "@@BEGIN $2 exit=$code"; gzip -9 -c $2.txt | base64 -w 1000; echo "@@END $2 $(sha256sum < $2.txt)"
           X
-          for g in xaudiofx; do bash one.sh $g $g; bash one.sh $g $g.again; done
+          for i in 1 2 3 4; do bash one.sh xaudiofx xaudiofx.$i; done
