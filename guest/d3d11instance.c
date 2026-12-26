@@ -56,6 +56,7 @@ void entry(void) {
     void *both[2], *vs = NULL, *ps = NULL, *layouts[3], *index_buffer, *arguments, *listed_arguments, *code;
     DWORD size, i;
     HANDLE module;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_paint();
     module = LoadLibraryA("d3dcompiler_47.dll");
     compile = (COMPILE)GetProcAddress(module, "D3DCompile");
