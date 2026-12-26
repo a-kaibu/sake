@@ -69,8 +69,6 @@ GetSidLengthRequired@4
 GetSidSubAuthority@8
 GetSidSubAuthorityCount@4
 GetNamedSecurityInfoA@32
-GetSecurityInfo@32
-SetSecurityInfo@28
 GetNamedSecurityInfoW@32
 SetNamedSecurityInfoA@28
 GetTokenInformation@20
