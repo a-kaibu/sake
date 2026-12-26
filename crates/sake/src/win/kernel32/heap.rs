@@ -19,12 +19,13 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
+use sake_geom::Span;
 use sake_save::Save;
 use crate::win::args::{DataLength, Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
-use sake_kernel32_core::memory::heap::{Block, Heap};
+use sake_kernel32_core::memory::heap::{Align, Block, Heap};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -64,11 +65,10 @@ const COMPACT_FLAGS: u32 = 0x8004_001F;
 ///
 /// # 契約
 /// - 後: 語の長さの 2 倍 @kani(heap_block_rules) @test(sake::guests x64locks::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Word) -> u32{align: align == 8 || align == 16})]
-const fn align(word: Word) -> u32 {
+const fn align(word: Word) -> Align {
     match word {
-        Word::Narrow => 8,
-        Word::Wide => 16,
+        Word::Narrow => Align::Eight,
+        Word::Wide => Align::Sixteen,
     }
 }
 
@@ -190,7 +190,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
         made.regions.push(base.get());
     }
     let (heap, _) = ctx.dll_mut().heaps.get(which)?;
-    heap.add_region(base.get(), chunk.get());
+    heap.add_region(Span { start: base.get(), len: chunk.get() });
     Ok(heap.take(block))
 }
 
@@ -207,7 +207,7 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Block) -> Result<Option<u32>, End>)]
 fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Result<Option<u32>, End> {
     let reserved = ctx.dll().heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?.reserved;
-    let Some(len) = block.capacity().checked_add(align(needs::word(ctx))).and_then(|need| align_up(need, PAGE)) else { return Ok(None) };
+    let Some(len) = block.capacity().checked_add(align(needs::word(ctx)).bytes()).and_then(|need| align_up(need, sake_mem::guest::To(PAGE))) else { return Ok(None) };
     if reserved.end.saturating_sub(reserved.committed) < len {
         return Ok(None);
     }
@@ -216,7 +216,7 @@ fn commit_more(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Block) -> Re
     }
     let made = ctx.dll_mut().heaps.made.get_mut(&handle).ok_or(crate::win::state("作ったヒープでない"))?;
     made.reserved.committed = reserved.committed.saturating_add(len);
-    made.heap.release(reserved.committed, len);
+    made.heap.release(Span { start: reserved.committed, len });
     Ok(made.heap.take(block))
 }
 
@@ -431,7 +431,7 @@ impl<D: DllState> Ctx<'_, '_, D> {
         size_of(&self.base(), start)
     }
 
-    /// プロセスのヒープの使っているブロック `start` を、中身を保って `size` バイトへ伸縮する ([`resize_bytes`])。
+    /// プロセスのヒープの使っているブロック `start` を、中身を保って `len` バイトへ伸縮する ([`resize_bytes`])。
     ///
     /// # 契約
     /// - 前: `start` は使っているブロックの先頭 @caller
@@ -441,9 +441,9 @@ impl<D: DllState> Ctx<'_, '_, D> {
     /// - 失敗: 変えうる self — 新しいブロックを取った後で写す途中で止まる
     ///
     /// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<u32>, End>)]
-    pub fn heap_resize(&mut self, start: u32, size: u32) -> Result<Option<u32>, End> {
-        resize_bytes(&mut self.base(), start, size, false, true)
+    #[flux_rs::spec(fn(&mut Self, Span<u32>) -> Result<Option<u32>, End>)]
+    pub fn heap_resize(&mut self, Span { start, len }: Span<u32>) -> Result<Option<u32>, End> {
+        resize_bytes(&mut self.base(), start, len, false, true)
     }
 
     /// ゲストの渡した番地 `start` がプロセスのヒープのブロックなら返す ([`free_bytes`])。
@@ -625,11 +625,11 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
     }
     let growable = maximum.0 == 0;
     let over = || unsupported(API, Kernel32Case::SizeOver32Bits);
-    let commit = align_up(initial.0, PAGE).ok_or_else(over)?.max(HEADER);
+    let commit = align_up(initial.0, sake_mem::guest::To(PAGE)).ok_or_else(over)?.max(HEADER);
     let len = if growable {
-        align_up(initial.0, GRANULE).and_then(|granules| granules.checked_add(GROWABLE_RESERVE)).ok_or_else(over)?
+        align_up(initial.0, sake_mem::guest::To(GRANULE)).and_then(|granules| granules.checked_add(GROWABLE_RESERVE)).ok_or_else(over)?
     } else {
-        align_up(initial.0.max(maximum.0), PAGE).ok_or_else(over)?
+        align_up(initial.0.max(maximum.0), sake_mem::guest::To(PAGE)).ok_or_else(over)?
     };
     if !growable && len <= HEADER {
         return Err(unsupported(API, Kernel32Case::FixedHeapUnderOnePage));
@@ -637,7 +637,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
     let base = needs::reserve_committing(ctx, len, commit, crate::win::kernel32::vm::Origin::CreatedHeap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
     let mut heap = Heap::default();
     if commit > HEADER {
-        heap.release(base.get().saturating_add(HEADER), commit.saturating_sub(HEADER));
+        heap.release(Span { start: base.get().saturating_add(HEADER), len: commit.saturating_sub(HEADER) });
     }
     let reserved = Reserved { committed: base.get().saturating_add(commit), end: base.get().saturating_add(len) };
     ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options.0 & HEAP_GENERATE_EXCEPTIONS != 0, reserved });

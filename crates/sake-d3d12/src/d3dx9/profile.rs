@@ -15,7 +15,7 @@ use sake::win::state;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, load, texture};
+use super::{D3dx9, load, file, texture};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -44,6 +44,9 @@ pub enum Asked {
     /// 面に画素を読み込む頼み。
     #[save(4)]
     Load(#[save(1)] load::Job),
+    /// ファイルからテクスチャを作る頼み。
+    #[save(5)]
+    File(#[save(1)] file::Job),
 }
 
 /// D3DXCheckVersion。
@@ -101,7 +104,7 @@ fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<
     if device.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let target = match ctx.method_at(device.0, GET_DEVICE_CAPS)? {
+    let target = match ctx.method_at(device, GET_DEVICE_CAPS)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
@@ -133,6 +136,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
         Asked::Pixel => Kind::Pixel,
         Asked::Texture(_) => return Err(state("テクスチャの続きが名前の続きに来た")),
         Asked::Load(_) => return Err(state("画素の読み込みの続きが名前の続きに来た")),
+        Asked::File(_) => return Err(state("ファイルのテクスチャの続きが名前の続きに来た")),
     };
     match rules::profile(&words, kind) {
         Some(name) => Ok(Reply::Return(name_address(ctx, name)?.get())),

@@ -7,10 +7,21 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
-use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Stage, Step, Unary, Value, Write};
-use super::super::super::run::{LANES, Level, Machine, Register, Sampling};
+use crate::fixed3d::Block;
+use super::super::super::contents::Contents;
+use super::super::super::paint::Slab;
+use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
+use super::super::super::texture::{Reach, Sampler, Texels, Texture};
+use super::super::bindings::{Bindings, Viewed};
+use super::super::{OUTPUT, TEXTURE};
+use super::super::merging::{merging, testing};
+use super::super::super::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use crate::texel::encode::drawn_half;
+use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
 use super::{BINARY, UNARY, recipes};
+
+mod drawing;
 
 /// 乱数の並びの数。
 const RANDOM: usize = 150;
@@ -22,8 +33,17 @@ const REGISTERS: usize = 4;
 const ARRAY: usize = 3;
 /// 一つの繰り返しの回数。
 const ROUNDS: u32 = 3;
+/// 標本の並びの数。
+const SAMPLED: usize = 120;
+/// 標本を取らない並びの `sample`: 座標をそのまま返す。
+const ECHO: &str = "fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }";
 
-/// 標本は座標をそのまま返す (`node/gpu.mjs` の `sample` と同じ)。
+/// GPU の組 `quad` の並び `lane` (左上・右上・左下・右下の順) にあたる、CPU の並びの番号。
+const fn cpu_lane(quad: usize, lane: usize) -> usize {
+    quad.saturating_mul(2).saturating_add(lane % 2).saturating_add(if lane < 2 { 0 } else { ACROSS })
+}
+
+/// 標本は座標をそのまま返す ([`ECHO`] と同じ)。
 struct Echo;
 
 impl Sampling for Echo {
@@ -32,7 +52,7 @@ impl Sampling for Echo {
     }
 }
 
-fn register(place: Place, parts: [usize; 4]) -> Read {
+pub(super) fn register(place: Place, parts: [usize; 4]) -> Read {
     Read { value: Value::Register { place, moved: None, parts }, absolute: false, negative: false }
 }
 
@@ -40,7 +60,7 @@ fn literal(word: u32) -> Read {
     Read { value: Value::Literal([word; 4]), absolute: false, negative: false }
 }
 
-fn to(place: Place, mask: [bool; 4]) -> Write {
+pub(super) fn to(place: Place, mask: [bool; 4]) -> Write {
     Write { place: Some(place), moved: None, mask, saturate: false }
 }
 
@@ -156,7 +176,7 @@ fn land(steps: &mut [Step]) {
 }
 
 /// 値の境を多く含む語。
-fn words() -> impl Strategy<Value = u32> {
+pub(super) fn words() -> impl Strategy<Value = u32> {
     prop_oneof![
         (-64i16..64).prop_map(|eighths| (f32::from(eighths) / 8.0).to_bits()),
         proptest::sample::select(vec![0u32, 0x8000_0000, 0x3f80_0000, 0x7f80_0000, 0xff80_0000, 0x7fc0_0000, 1, 0x4f00_0000, 0xcf80_0000, 3, 31, 32, 0x00ff_ffff, 0x0100_0001, 0xffff_ffff]),
@@ -165,27 +185,191 @@ fn words() -> impl Strategy<Value = u32> {
     ]
 }
 
-/// 一つの並びの、JSON の一件。
-fn case(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32]) -> String {
+/// 一つの並びの、JSON の一件。`inputs` は GPU の並びの順。
+fn case<S: Sampling>(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32], from: &S, sample: &str, bound: Option<&Bindings>) -> String {
     let mut machine = Machine::new(code, constants);
+    let places: Vec<usize> = (0..LANES).map(|at| cpu_lane(at / 4, at % 4)).collect();
     for (at, register) in machine.inputs.iter_mut().enumerate() {
         for (part, lanes) in register.iter_mut().enumerate() {
-            for (lane, word) in lanes.iter_mut().enumerate() {
-                *word = inputs[lane.saturating_mul(REGISTERS).saturating_add(at).saturating_mul(4).saturating_add(part)];
+            for (gpu, cpu) in places.iter().enumerate() {
+                lanes[*cpu] = inputs[gpu.saturating_mul(REGISTERS).saturating_add(at).saturating_mul(4).saturating_add(part)];
             }
         }
     }
-    machine.run(&Echo);
+    machine.run(from);
     let mut want = Vec::new();
-    for lane in 0..LANES {
+    for cpu in places {
         for register in &machine.outputs {
-            want.extend(register.iter().map(|lanes| lanes[lane]));
+            want.extend(register.iter().map(|lanes| lanes[cpu]));
         }
-        want.extend([machine.depth[lane], machine.kept[lane]]);
+        want.extend([machine.depth[cpu], machine.kept[cpu]]);
     }
     let tables: Vec<Vec<u32>> = constants.iter().map(|table| table.concat()).collect();
     let steps = format!("{:?}", code.steps);
-    format!("{{\"code\":{:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}}}", translate(code))
+    let code = format!("{}\n{sample}", translate(code));
+    let textures = bound.map_or_else(String::new, |bound| format!(",\"texels\":{:?},\"tables\":{:?}", bound.texels, bound.tables));
+    format!("{{\"code\":{code:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}{textures}}}")
+}
+
+/// 混ぜと試しの並びの数。
+const MERGED: usize = 80;
+
+/// 描く命令の並びの数。
+const DRAWN: usize = 160;
+
+/// 並びの番号ごとに、四つのレジスタの語を持つ。
+type Words = [[[u32; 4]; 4]; LANES];
+
+/// `output.wgsl` を呼ぶ `shade` の並び。
+fn called(body: &str, inputs: &Words, want: &Words) -> String {
+    let code = format!(
+        "{}\n{OUTPUT}\nvar<private> inputs: array<Reg, 4>;\nvar<private> outputs: array<Reg, 4>;\nfn shade() {{ for (var l = 0u; l < 4u; l++) {{ {body} }} }}",
+        include_str!("../common.wgsl"),
+    );
+    let inputs: Vec<u32> = inputs.iter().flatten().flatten().copied().collect();
+    let want: Vec<u32> = want.iter().flat_map(|lane| lane.iter().flatten().copied().chain([0, 0])).collect();
+    format!("{{\"code\":{code:?},\"steps\":{body:?},\"inputs\":{inputs:?},\"constants\":[],\"want\":{want:?}}}")
+}
+
+fn weights() -> impl Strategy<Value = Weight> {
+    proptest::sample::select(vec![1u32, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15]).prop_map(|word| Weight::of(word).unwrap())
+}
+
+fn mixes() -> impl Strategy<Value = Mix> {
+    (weights(), weights(), 1u32..=5).prop_map(|(source, target, join)| Mix { source, target, join: Join::of(join).unwrap() })
+}
+
+/// 混ぜ方。半分は色とアルファが一つの式。
+pub(super) fn merges() -> impl Strategy<Value = Merge> {
+    let pairs = prop_oneof![
+        mixes().prop_map(|mix| Some([mix, mix])),
+        [mixes(), mixes()].prop_map(Some),
+        Just(None),
+    ];
+    (pairs, proptest::array::uniform4(shades()), proptest::array::uniform4(any::<bool>())).prop_map(|(mixes, factor, mask)| Merge { mixes, factor: factor.map(f32::from_bits), mask })
+}
+
+/// 色の語。0 から 1 の近くと、8 ビットの境目が多い。
+fn shades() -> impl Strategy<Value = u32> {
+    prop_oneof![
+        (-0.25f32..1.25).prop_map(f32::to_bits),
+        (0u16..=255, -1i32..=1).prop_map(|(step, more)| ((f32::from(step) + 0.5) / 255.0).to_bits().wrapping_add_signed(more)),
+        words(),
+    ]
+}
+
+/// 一画素を混ぜて、四つの語を半精度にする。
+fn merged(runner: &mut TestRunner) -> String {
+    let merge = merges().new_tree(runner).unwrap().current();
+    let (mut inputs, mut want) = (Words::default(), Words::default());
+    for (inputs, want) in inputs.iter_mut().zip(&mut want) {
+        let source: [u32; 4] = proptest::array::uniform4(shades()).new_tree(runner).unwrap().current();
+        let under: [u8; 4] = any::<[u8; 4]>().new_tree(runner).unwrap().current();
+        *inputs = [source, under.map(u32::from), merging(&merge), merge.factor.map(f32::to_bits)];
+        want[0] = merge.bytes(source.map(f32::from_bits), under).map(u32::from);
+        want[1] = source.map(drawn_half);
+    }
+    let body = "let merged = merged_bytes(vec4<u32>(inputs[2][0][l], inputs[2][1][l], inputs[2][2][l], inputs[2][3][l]), vec4<u32>(inputs[3][0][l], inputs[3][1][l], inputs[3][2][l], inputs[3][3][l]), vec4<u32>(inputs[0][0][l], inputs[0][1][l], inputs[0][2][l], inputs[0][3][l]), vec4<u32>(inputs[1][0][l], inputs[1][1][l], inputs[1][2][l], inputs[1][3][l])); for (var p = 0u; p < 4u; p++) { outputs[0][p][l] = merged[p]; outputs[1][p][l] = drawn_half_word(inputs[0][p][l]); }";
+    called(body, &inputs, &want)
+}
+
+fn compares() -> impl Strategy<Value = Compare> {
+    (1u32..=8).prop_map(|word| Compare::of(word).unwrap())
+}
+
+fn sides() -> impl Strategy<Value = Side> {
+    let keep = || (1u32..=8).prop_map(|word| Keep::of(word).unwrap());
+    (keep(), keep(), keep(), compares()).prop_map(|(fail, behind, pass, compare)| Side { fail, behind, pass, compare })
+}
+
+pub(super) fn tests() -> impl Strategy<Value = Test> {
+    let depth = proptest::option::of((compares(), any::<bool>()));
+    let stencil = proptest::option::of((any::<[u8; 2]>(), any::<u8>(), [sides(), sides()]).prop_map(|(masks, reference, sides)| Stencil { masks, reference, sides }));
+    (depth, stencil).prop_map(|(depth, stencil)| Test { depth, stencil, depths: Depths::Single })
+}
+
+/// 深さの語。等しい値がよく現れる。
+pub(super) fn depths() -> impl Strategy<Value = u32> {
+    prop_oneof![(0u8..=4).prop_map(|step| (f32::from(step) / 4.0).to_bits()), (-0.25f32..1.25).prop_map(f32::to_bits), words()]
+}
+
+/// 一画素を、単精度の面と 16 ビットの面で試す。
+fn tried(runner: &mut TestRunner) -> String {
+    let test = tests().new_tree(runner).unwrap().current();
+    let short = Test { stencil: None, depths: Depths::Short, ..test };
+    let (mut inputs, mut want) = (Words::default(), Words::default());
+    for (inputs, want) in inputs.iter_mut().zip(&mut want) {
+        let (depth, old, rest, front) = (depths(), depths(), any::<u32>(), any::<bool>()).new_tree(runner).unwrap().current();
+        let below = prop_oneof![proptest::sample::select(vec![0u16, 0x4000, 0x8000, 0xFFFF]), any::<u16>()].new_tree(runner).unwrap().current();
+        *inputs = [[depth, u32::from(front), old, rest], [u32::from(below), 0, 0, 0], testing(&test), testing(&short)];
+        let mut pixel = [0; 8];
+        pixel[..4].copy_from_slice(&old.to_le_bytes());
+        pixel[4..].copy_from_slice(&rest.to_le_bytes());
+        let drawn = test.draw(f32::from_bits(depth), front, &mut pixel);
+        let [a, b, c, d, e, f, g, h] = pixel;
+        want[0] = [u32::from(drawn), u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), 0];
+        let mut pixel = below.to_le_bytes();
+        let drawn = short.draw(f32::from_bits(depth), front, &mut pixel);
+        want[1] = [u32::from(drawn), u32::from(u16::from_le_bytes(pixel)), 0, 0];
+    }
+    let body = "let single = tested_single(vec4<u32>(inputs[2][0][l], inputs[2][1][l], inputs[2][2][l], inputs[2][3][l]), inputs[0][0][l], inputs[0][1][l] != 0u, vec2<u32>(inputs[0][2][l], inputs[0][3][l])); let short_test = tested_short(vec4<u32>(inputs[3][0][l], inputs[3][1][l], inputs[3][2][l], inputs[3][3][l]), inputs[0][0][l], vec2<u32>(inputs[1][0][l], 0u)); outputs[0][0][l] = u32(single.drawn); outputs[0][1][l] = single.pixel.x; outputs[0][2][l] = single.pixel.y; outputs[1][0][l] = u32(short_test.drawn); outputs[1][1][l] = short_test.pixel.x;";
+    called(body, &inputs, &want)
+}
+
+/// 一つのテクスチャを一つの取り方で標本する。
+#[derive(Debug)]
+pub(super) struct Sheets {
+    pub(super) texture: Texture,
+    pub(super) bytes: Vec<u8>,
+    pub(super) sampler: Sampler,
+}
+
+impl Sampling for Sheets {
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>) -> Register {
+        self.texture.sample(&self.bytes, &self.sampler, at, level)
+    }
+}
+
+pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
+    let texels = proptest::sample::select(vec![
+        Texels::Rgba, Texels::Bgra, Texels::Alpha, Texels::Word, Texels::Single, Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
+    ]);
+    let size = (1u16..7, 1u16..7, 1usize..4);
+    let blends = proptest::array::uniform3(any::<bool>());
+    let reaches = proptest::array::uniform2(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
+    let range = (-2.0f32..3.0, -1.0f32..6.0);
+    let border = proptest::array::uniform4(-0.5f32..1.5);
+    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 2048)).prop_map(
+        |(texels, (width, height, count), blends, reach, (bias, (least, most)), border, noise)| {
+            let (mut levels, mut offset) = (Vec::new(), 0usize);
+            for level in 0..count {
+                let (width, height) = ((width >> level).max(1), (height >> level).max(1));
+                let (row, rows) = match texels {
+                    Texels::Rgba | Texels::Bgra | Texels::Single => (usize::from(width).saturating_mul(4), usize::from(height)),
+                    Texels::Word => (usize::from(width).saturating_mul(2), usize::from(height)),
+                    Texels::Alpha => (usize::from(width), usize::from(height)),
+                    Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
+                };
+                levels.push(Slab { offset, row, width, height });
+                offset = offset.saturating_add(row.saturating_mul(rows));
+            }
+            let bytes = noise.iter().copied().take(offset).collect();
+            let texture = Texture { memory: Contents::of(Vec::new()), texels, levels };
+            Sheets { texture, bytes, sampler: Sampler { blends, reach, bias, range: [least, most], border } }
+        },
+    )
+}
+
+/// 座標と段の語。テクスチャの中と外の近くが多い。
+fn coordinates() -> impl Strategy<Value = u32> {
+    prop_oneof![(-40i16..72).prop_map(|step| (f32::from(step) / 32.0).to_bits()), (-2.0f32..3.0).prop_map(f32::to_bits)]
+}
+
+/// 標本一つの並び。
+fn sampling(given: bool) -> Vec<Step> {
+    let lod = if given { Lod::Given(register(Place::Input(1), [0; 4])) } else { Lod::Slopes };
+    let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod };
+    vec![Step::Sample(sample), Step::Return]
 }
 
 #[test]
@@ -203,13 +387,27 @@ fn cases_run_on_the_cpu() {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), systems: Vec::new(),
         position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false,
     };
-    let mut cases: Vec<String> = singles.map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs)).collect();
+    let mut cases: Vec<String> = singles.map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
     let mut runner = TestRunner::deterministic();
     for _ in 0..RANDOM {
         let steps = shaped(&recipes().new_tree(&mut runner).unwrap().current().steps);
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| word.new_tree(&mut runner).unwrap().current()).collect();
-        cases.push(case(&recipe(steps), &constants, &inputs));
+        cases.push(case(&recipe(steps), &constants, &inputs, &Echo, ECHO, None));
     }
-    assert_eq!(cases.len(), UNARY.len() + BINARY.len() + RANDOM);
+    for at in 0..SAMPLED {
+        let from = sheets().new_tree(&mut runner).unwrap().current();
+        let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| coordinates().new_tree(&mut runner).unwrap().current()).collect();
+        let bound = Bindings::new(&[Viewed { slot: 0, texture: &from.texture, bytes: &from.bytes }], &[(0, from.sampler)]);
+        cases.push(case(&recipe(sampling(at % 2 == 0)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
+    }
+    for _ in 0..MERGED {
+        cases.push(merged(&mut runner));
+        cases.push(tried(&mut runner));
+    }
+    for at in 0..DRAWN {
+        cases.push(drawing::drawn(&mut runner, at));
+    }
+    let mixed = MERGED.saturating_mul(2).saturating_add(DRAWN);
+    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED).saturating_add(mixed));
     println!("GPU-CASES [{}]", cases.join(","));
 }

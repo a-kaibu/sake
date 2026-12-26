@@ -6,6 +6,9 @@
 use sake_user32::desk::Desk;
 use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
+use kome::{ObjectId, ThreadId};
+use sake_d3d11_core::lives::Id;
+use sake_ordered::BTreeMap;
 
 mod adapter;
 pub mod cases;
@@ -34,6 +37,23 @@ pub struct Dxgi {
     /// 順に入れ替える出し方の鎖を作ったことがあるか。
     #[save(3, absent = false)]
     pub(crate) flipped: bool,
+    /// ID3D10Multithread::Enter で止めているスレッドの、装置と起こす合図。
+    #[save(4, absent = BTreeMap::new())]
+    pub(crate) entering: BTreeMap<ThreadId, Entering>,
+    /// この呼び出しで状態を書いた、状態を残さない文脈。呼び出しの終わりに状態を捨てる。
+    #[save(5, absent = None)]
+    pub(crate) discarded: Option<Id>,
+}
+
+/// 装置の錠を待つスレッド。
+#[derive(Clone, Copy, Debug, Save)]
+pub(crate) struct Entering {
+    /// 待っている錠の装置。
+    #[save(1)]
+    pub(crate) device: Id,
+    /// 錠を渡されると立つ合図。
+    #[save(2)]
+    pub(crate) wake: ObjectId,
 }
 
 pub(crate) use self::adapter::SOFTWARE as SOFTWARE_ADAPTER;
@@ -59,7 +79,7 @@ pub(crate) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
 /// DXGI_ERROR_MORE_DATA。
 const MORE_DATA: u32 = 0x887A_0003;
 
-sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES, hooks crate::d3d11::multithread::HOOKS);
 
 /// この DLL の関数の表。win/dxgi/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

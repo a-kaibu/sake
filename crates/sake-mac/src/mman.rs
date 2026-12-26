@@ -11,9 +11,9 @@ use sake_guestmem::region::Region;
 use sake_macho::{END as USER_END, Image, Rights};
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Areas, Kind, lowest_gap};
+use sake_process::areas::{Wanted, Area, Areas, Kind, lowest_gap};
 use sake_process::demand::Demand;
-use sake_process::space::{PAGE_BYTES, Space, granting, page_down};
+use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, page_down};
 
 use crate::end::{Case, End, Linkage, Signal, Unsupported};
 use self::request::SEARCH_LOWEST;
@@ -131,7 +131,7 @@ pub struct Layout {
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
 const fn protection(bits: u32) -> Prot {
-    granting(bits & PROT_READ != 0, bits & PROT_WRITE != 0, bits & PROT_EXECUTE != 0)
+    granting(Allowed { read: bits & PROT_READ != 0, write: bits & PROT_WRITE != 0, execute: bits & PROT_EXECUTE != 0 })
 }
 
 /// 実行ファイルの範囲の権限。
@@ -187,12 +187,12 @@ impl<R: Region> ProcessMemory<'_, R> {
             let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0) };
             let filled = range_end(region.start, len64(region.bytes.len())).absent(Absent::OutOfRange, end).min(end);
             if region.start < filled {
-                self.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
+                self.space.place(&(region.start..filled), area.prot, region.bytes)?.map_err(Abort::Limit)?;
             }
             self.layout.areas.insert(area);
         }
         if image.stack.is_none() {
-            if self.layout.areas.overlaps(stack.start, stack_top) {
+            if self.layout.areas.overlaps(&(stack.start..stack_top)) {
                 return Err(End::Unsupported(Unsupported::StackTaken));
             }
             let usable = stack_top.saturating_sub(stack.size);
@@ -219,10 +219,10 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
         let data = at.saturating_add(PAGE_BYTES);
         let end = data.saturating_add(PAGE_BYTES);
-        if self.layout.areas.overlaps(at, end) {
+        if self.layout.areas.overlaps(&(at..end)) {
             return Err(End::Unsupported(Unsupported::Linking(Linkage::Occupied)));
         }
-        self.space.place(at, data, Prot::READ_EXECUTE, code)?.map_err(Abort::Limit)?;
+        self.space.place(&(at..data), Prot::READ_EXECUTE, code)?.map_err(Abort::Limit)?;
         self.layout.areas.insert(Area { start: at, end: data, prot: Prot::READ_EXECUTE, kind: Kind::Object(0) });
         self.layout.areas.insert(Area { start: data, end, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
         Ok(())
@@ -302,9 +302,9 @@ impl<R: Region> ProcessMemory<'_, R> {
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn clear(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         let end = end.min(USER_END);
-        if self.layout.areas.overlaps(start, end) {
-            self.space.unmap(start, end)?.map_err(Abort::Limit)?;
-            self.layout.areas.remove(start, end);
+        if self.layout.areas.overlaps(&(start..end)) {
+            self.space.unmap(&(start..end))?.map_err(Abort::Limit)?;
+            self.layout.areas.remove(&(start..end));
             let areas = self.layout.areas.as_slice();
             self.layout.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
         }
@@ -360,12 +360,12 @@ impl<R: Region> ProcessMemory<'_, R> {
         if areas.iter().any(|area| area.kind == Kind::Object(0) && raises(area)) {
             return Err(Failure::Unmeasured(Case::MaximumProtection));
         }
-        self.space.protect(at, end, prot)?.map_err(Abort::Limit)?;
+        self.space.protect(&(at..end), prot)?.map_err(Abort::Limit)?;
         // (共有する写しは、書かれた印を付けられるように、次に触れたときに置き直す)
         for area in areas.iter().filter(|area| matches!(area.kind, Kind::Shown(_))) {
-            self.space.unmap(area.start.max(at), area.end.min(end))?.map_err(Abort::Limit)?;
+            self.space.unmap(&(area.start.max(at)..area.end.min(end)))?.map_err(Abort::Limit)?;
         }
-        self.layout.areas.protect(at, end, prot);
+        self.layout.areas.protect(&(at..end), prot);
         Ok(())
     }
 
@@ -447,7 +447,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 篩型で絞らない: 番地と長さはどの値でも (比べるだけ)
     fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
         let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.layout.lowest);
-        lowest_gap(self.layout.areas.as_slice(), 0, low, USER_END, bytes)
+        lowest_gap(self.layout.areas.as_slice(), &(low..USER_END), Wanted { len: bytes, gap: 0 })
     }
 
     /// 共有する対応づけに書かれたものを、ファイルへ戻す。ファイルの層を使う前に必ず呼ぶ。
@@ -465,8 +465,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: どの番地も使われておらず、対応づけに書かれたものはファイルにある @test(shared_mappings_follow_the_file)
     /// - 失敗: 変えうる self, files — 途中まで戻すことがある @test(memory_out_of_resources_stops)
     pub fn leave<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Abort> {
-        self.space.unmap(0, USER_END)?.map_err(Abort::Limit)?;
-        self.layout.areas.remove(0, USER_END);
+        self.space.unmap(&(0..USER_END))?.map_err(Abort::Limit)?;
+        self.layout.areas.remove(&(0..USER_END));
         self.layout.sources.clear();
         self.layout.shares.follow(&mut self.space, &self.layout.areas, files)
     }
@@ -489,8 +489,8 @@ impl<R: Region> ProcessMemory<'_, R> {
             room(&mut contents, usize::try_from(left).map_err(|_| Abort::Limit(kome::Resource::HostMemory))?)?;
             files.contents(source.file, from, &mut contents)?;
             let end = area.start.saturating_add(left);
-            self.space.place(area.start, end, area.prot, &contents)?.map_err(Abort::Limit)?;
-            self.layout.areas.remove(area.start, end);
+            self.space.place(&(area.start..end), area.prot, &contents)?.map_err(Abort::Limit)?;
+            self.layout.areas.remove(&(area.start..end));
             self.layout.areas.insert(Area { end, kind: Kind::Private, ..area });
         }
         Ok(())

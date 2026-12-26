@@ -20,6 +20,7 @@
 //! `WaitMessage` は、対象も期限も無く QS_ALLINPUT を待つのと同じ時に解け、いつも TRUE を返す。最後のエラーは変えない
 //! (Windows 実機 guest/waitmsg.golden。動画を再生する体験版 7766 が、PeekMessageA で列を空にしては呼ぶ)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{Bool32, DataLength, Flags, Millis};
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -326,7 +327,7 @@ fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     for timer in &user.timers {
         let fires = timer.fires();
         if timer.thread == thread && fires > now {
-            first = Some(first.map_or(fires, |best| best.min(fires)));
+            first = Some(first.map(|best| best.min(fires)).absent(Absent::Unset, fires));
         }
     }
     first

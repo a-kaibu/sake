@@ -95,4 +95,22 @@
 - 霧は、テクスチャの無い glDrawPixels と glCopyPixels の画素には掛からない。glBitmap の画素と形には掛かる
 - Alpha・Luminance・LuminanceAlpha・Intensity のテクスチャを GL_DECAL で合わせる (色が変わらない) ときも、画像と写しには霧が掛からない
 - 色の番号の面に、番号・ステンシル・奥行き以外の画像を描くと GL_INVALID_OPERATION
-- テクスチャを貼った点・線・多角形・矩形は、sake は `Opengl32Case::TexturedShapes` で止める
+- 色を変えないテクスチャを貼った点・線・多角形は、貼らないときと同じに描く (霧は角の色に掛ける)
+- 色を変えるテクスチャは、塗る (両面とも GL_FILL の、GL_POLYGON_SMOOTH でない) 多角形と矩形を描く (guest/gltexdraw.golden)。点・線・輪郭の多角形・滑らかな多角形は、sake は `Opengl32Case::TexturedShapes` で止める
+- アルファの無い色 (RGB・Luminance) のテクスチャで置き換える多角形は、混ぜるかアルファを検査すると Windows の画素が合わないので、同じ名前で止める
+- 平らに塗る多角形の霧は、色を選んだ後に角ごとに掛ける
+- 画像を描く横の位置には、GL_CURRENT_RASTER_POSITION で読める単精度の座標を使う
+
+## 表示リスト (guest/gllist.golden)
+
+- リストの中身は、呼んだときに引数を確かめる。大きさの決まらない画素の引数など、作るときに分かる誤りは、誤りだけを取っておく。
+- 取っておいた誤りは、覚えている誤りが無いか GL_INVALID_OPERATION のときだけ記録する。それ以外の誤り (前の GL_INVALID_ENUM など) は残る。
+- リストを呼んでいないときの glCallLists の引数の誤りは、前の誤りを替える。
+- glBegin と glEnd の間で呼んだリストの中の誤りは、GL_INVALID_OPERATION より、取っておいた引数の誤りが残る。
+- 作り方・名前・呼び出しの深さ (64)・取っておく時と値を読む時は、guest/gllist.c の各項目を参照。
+
+## 頂点の配列 (guest/glarray.golden)
+
+- glBegin と glEnd の間では、gl*Pointer・glEnableClientState・glDisableClientState・glInterleavedArrays・glPushClientAttrib・glPopClientAttrib・glGetPointerv は GL_INVALID_OPERATION で、何も変えない。
+- glDrawArrays と glDrawElements は、数が 0 なら何も行わず (今の色も変わらない)、glDrawElements の番号の型も確かめない。つなぎ方の語は確かめる。
+- glInterleavedArrays は GL_V2F より小さい語を GL_INVALID_ENUM で拒むが、GL_T4F_C4F_N4F_V4F より大きい語は拒まない。表の後のメモリを形として読み、覚える配列は語ごとに決まらないので、sake はそこで止める (`Opengl32Case::WeavePastTable`)。

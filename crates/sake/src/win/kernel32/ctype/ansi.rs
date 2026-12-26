@@ -151,7 +151,7 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
     let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(crate::win::state("確かめた種類と地域")) };
     let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), super::super::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| look(kind.table(), unit)).collect();
-    if overlaps(text.get(), bytes.len(), types.get(), values.len().saturating_mul(2)) {
+    if overlaps(sake_mem::guest::Extent { at: text.get(), len: bytes.len() }, sake_mem::guest::Extent { at: types.get(), len: values.len().saturating_mul(2) }) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     if !write_units(ctx, types.get(), &values)? {
@@ -215,7 +215,7 @@ pub(in crate::win::kernel32) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: 
     let room = (dest != 0).then(|| crate::guest::host_len(room));
     let Narrowed { bytes: written, short } = narrowed(&units, code_page, room).ok_or(unsupported(api, Kernel32Case::CharNotIn1252))?;
     if dest != 0 {
-        if dest != text && overlaps(text, bytes.len(), dest, written.len()) {
+        if dest != text && overlaps(sake_mem::guest::Extent { at: text, len: bytes.len() }, sake_mem::guest::Extent { at: dest, len: written.len() }) {
             return Err(unsupported(api, Kernel32Case::PartlyOverlappingBuffers));
         }
         if crate::win::abi::write_bytes(ctx.process(), ctx.env(), Va::new(dest), &written).or_fault()?.is_err() {

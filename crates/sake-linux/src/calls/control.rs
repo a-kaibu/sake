@@ -1,5 +1,6 @@
 //! ioctl(2) と fcntl(2)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status, Device};
@@ -47,6 +48,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // FIONREAD。
             0x541B if !outside => {
+                // (待ち受けるソケットには、読める内容の量が無い)
+                if self.disk.files.listening(fd) {
+                    return Err(Errno::Invalid.into());
+                }
                 let waiting = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) if stat.kind == Kind::File => {
                         let at = self.disk.files.position(fd).map_err(failure)?;
@@ -57,14 +62,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Shown::Pipe { waiting, .. } => i64::try_from(waiting).map_err(|_| state("パイプの長さ"))?,
                     Shown::Outside(_) => return Err(state("外の口").into()),
                     // (繋がっていなければ、待っている内容は無い)
-                    Shown::Socket { .. } => 0,
+                    Shown::Socket { .. } => i64::try_from(self.disk.files.queued(fd).absent(Absent::NotFound, 0)).map_err(|_| state("ソケットの内容の長さ"))?,
                 };
                 let [b0, b1, b2, b3, ..] = waiting.to_le_bytes();
                 if self.memory.copy_out(at, &[b0, b1, b2, b3])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // TIOCOUTQ: ソケットは、送り終えていない長さを答える。
             0x5411 if matches!(self.disk.files.stat_open(fd).map_err(failure)?, Shown::Socket { .. }) => {
-                if self.memory.copy_out(at, &[0; 4])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
+                let unsent = u32::try_from(self.disk.files.unsent(fd).map_err(failure)?).map_err(|_| state("送っていない長さ"))?;
+                if self.memory.copy_out(at, &unsent.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // FIONBIO。
             0x5421 if !outside => {
@@ -98,7 +104,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let opened = self.disk.files.opened(fd).map_err(failure)?;
         match command {
             // F_DUPFD、F_DUPFD_CLOEXEC。
-            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed(), command == 1030).map(shown).map_err(failure),
+            0 | 1030 => self.disk.files.duplicate(fd, value.cast_signed().., command == 1030).map(shown).map_err(failure),
             // F_GETFD、F_SETFD。
             1 => self.disk.files.closes_on_exec(fd).map(u64::from).map_err(failure),
             2 => {

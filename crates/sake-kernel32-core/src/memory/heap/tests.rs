@@ -1,6 +1,7 @@
 //! ヒープの覚えの試験: 8 バイトの単位の一つずつに持ち主を書いた地図に、乱数で作った呼び出しの列を同じ順に当てる。
 
-use super::{Block, Heap};
+use sake_geom::Span;
+use super::{Align, Block, Heap};
 use proptest::prelude::*;
 
 /// 地図の一マスのバイト数。
@@ -82,14 +83,14 @@ proptest! {
         let mut heap = Heap::default();
         let mut map = Map { cells: vec![[None; CELLS]; REGIONS.len()], blocks: Vec::new() };
         for start in REGIONS {
-            heap.add_region(start, 0x80);
+            heap.add_region(Span { start, len: 0x80 });
         }
         for op in ops {
             match op {
                 Op::Take(size) => {
                     let count = needed(size);
                     let place = map.lowest(count);
-                    let taken = heap.take(Block::new(size, UNIT).unwrap());
+                    let taken = heap.take(Block::new(size, Align::Eight).unwrap());
                     prop_assert_eq!(taken, place.map(|(region, cell)| address(region, cell)));
                     if let (Some((region, cell)), Some(start)) = (place, taken) {
                         map.fill(region, cell, count, Some(start));
@@ -107,7 +108,7 @@ proptest! {
                 }
                 Op::Resize(which, size) => {
                     let start = map.blocks.get(which).map_or(0x3000, |block| block.0);
-                    let block = Block::new(size, UNIT).unwrap();
+                    let block = Block::new(size, Align::Eight).unwrap();
                     let expected = map.place(start).map(|(region, first, have)| {
                         let want = needed(size);
                         let after = first.saturating_add(have);
@@ -136,9 +137,10 @@ proptest! {
 
     #[test]
     fn capacities_match_wide_arithmetic(size in prop_oneof![0u32..40, u32::MAX - 40..=u32::MAX, any::<u32>()], wide: bool) {
-        let unit = if wide { 16u64 } else { 8 };
+        let align = if wide { Align::Sixteen } else { Align::Eight };
+        let unit = u64::from(align.bytes());
         let expected = u64::from(size.max(1)).div_ceil(unit).saturating_mul(unit);
-        let block = Block::new(size, u32::try_from(unit).unwrap());
+        let block = Block::new(size, align);
         prop_assert_eq!(block.map(|block| u64::from(block.capacity())), u32::try_from(expected).is_ok().then_some(expected));
         prop_assert!(block.is_none_or(|block| block.size() == size));
     }

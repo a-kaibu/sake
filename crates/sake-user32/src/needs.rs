@@ -1,6 +1,7 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use kome::IoOutcome;
 
@@ -126,10 +127,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
             return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
         }
     }
-    let seen = match user.child_area(parent) {
-        Some(area) => area,
-        None => placed(outer.client()),
-    };
+    let seen = user.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -480,6 +478,17 @@ pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, sa
     ctx.under().edit_margin(font)
 }
 
+/// フォント `font` を選んだ、外の一行の Edit の左と右の余白 ([`sake_gdi32::Gdi::borderless_edit_margins`])。
+///
+/// # 契約
+/// - 拒む: [`sake_gdi32::Gdi::borderless_edit_margins`] の拒むもの
+/// - 後: [`sake_gdi32::Gdi::borderless_edit_margins`] と同じ @test(sake::guests editline::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn borderless_edit_margins(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), sake_gdi32::text::font::BaseUnitsError> {
+    ctx.under().borderless_edit_margins(font)
+}
+
 /// フォント `font` (0 なら DC を作ったときのフォント) の LOGFONTA ([`sake_gdi32::Gdi::logfont_of`])。
 ///
 /// # 契約
@@ -675,8 +684,8 @@ pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 位置はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (i32, i32)))]
-pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: (i32, i32)) {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Point<i32>))]
+pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>) {
     ctx.under_mut().move_origin(dc, at);
 }
 

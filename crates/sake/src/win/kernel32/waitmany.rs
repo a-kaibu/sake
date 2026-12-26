@@ -10,7 +10,7 @@
 //!   WAIT_ABANDONED + 位置 (abandoned.any)、「全て」は WAIT_ABANDONED (abandoned.all)。
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
-use sake_kernel32_core::wait::many;
+use sake_kernel32_core::wait::{many, mutex::Taken};
 use crate::win::args::{Bool32, Millis, Number};
 use kome::{Deadline, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -120,7 +120,7 @@ fn any(ctx: &mut Ctx<'_, '_, Kernel32>, found: &[Target], me: u32, (deadline, al
         }
     }
     mutex::hold_again(ctx.dll_mut(), API, key)?;
-    Ok(Reply::Return(at(WAIT_OBJECT_0, index)?))
+    Ok(Reply::Return(at(Taken::Released, index)?))
 }
 
 /// 「全て」の待ち。自分が持っている mutex はいつもシグナルなので、残りが揃ってから持った数を重ねる。
@@ -188,17 +188,17 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, wait: &ManyWait, me: u32, outcome: Wa
         WaitOutcome::Signaled { index } => {
             let place = usize::try_from(index).map_err(|_| state("待機の対象の位置"))?;
             let target = *wait.targets.get(place).ok_or(state("待機の対象の位置"))?;
-            let base = match target.mutex {
+            let taken = match target.mutex {
                 Some(key) => mutex::took(ctx.dll_mut(), key, me)?,
-                None => WAIT_OBJECT_0,
+                None => Taken::Released,
             };
-            at(base, target.index)
+            at(taken, target.index)
         }
         WaitOutcome::AllSignaled => {
             let mut value = WAIT_OBJECT_0;
             for target in &wait.targets {
                 if let Some(key) = target.mutex
-                    && mutex::took(ctx.dll_mut(), key, me)? == WAIT_ABANDONED
+                    && mutex::took(ctx.dll_mut(), key, me)? == Taken::Abandoned
                 {
                     value = WAIT_ABANDONED;
                 }
@@ -212,15 +212,15 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, wait: &ManyWait, me: u32, outcome: Wa
     }
 }
 
-/// 値 `base` に対象の位置 `index` を足した答え。
+/// 取った対象の位置 `index` の答え。
 ///
 /// # 契約
 /// - 拒む: 溢れる位置は `state` の失敗
-/// - 後: `base + index` @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: WAIT_OBJECT_0 か WAIT_ABANDONED に位置を足した値 @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れれば失敗)
-fn at(base: u32, index: u32) -> Result<u32, End> {
-    many::placed(base, index).ok_or(state("待機の対象の位置"))
+fn at(taken: Taken, index: u32) -> Result<u32, End> {
+    many::placed(taken, index).ok_or(state("待機の対象の位置"))
 }
 
 /// 待っていたスレッドの待機が解けた。

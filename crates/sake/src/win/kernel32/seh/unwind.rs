@@ -230,6 +230,7 @@ impl Windows {
             if reg == block.target || (reg == NO_HANDLER && block.target == NO_HANDLER) {
                 return match block.kind {
                     Kind::Final => self.final_arrived(env, block),
+                    Kind::Guard => self.guard_arrived(env, thread, block),
                     Kind::Unwind | Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.continue_from(env, thread, block.context),
                 };
             }
@@ -247,6 +248,12 @@ impl Windows {
             block.current = reg;
             if handler == Self::bottom_gate() {
                 // 底のハンドラ (__except の関数) は巻き戻しに探し続けると答える。
+                reg = self.unlink(env, thread, reg, limits)?;
+                continue;
+            }
+            if self.is_guard(handler) {
+                // 呼び返しを抜けて外まで巻き戻す: 呼び出しを捨てて、登録を外す。
+                self.abandon_guarded(thread, reg)?;
                 reg = self.unlink(env, thread, reg, limits)?;
                 continue;
             }

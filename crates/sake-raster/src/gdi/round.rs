@@ -4,6 +4,7 @@ use super::arc::{self, ArcBox, Reach, Turn};
 use super::bezier;
 use super::region::{Area, Held, Region};
 use super::scan;
+use crate::geom::Size;
 
 /// 閉じた折れ線 `line` (28.4) の塗る画素の領域。囲む矩形は点を囲む最も小さい矩形で、多角形の領域と違って下の空の行まで
 /// 延びない (guest/roundrgn.golden の幅 3 高さ 700 の楕円は、下端が図形の下端 699 でなく画素のある 619)。
@@ -30,7 +31,7 @@ pub fn elliptic(area: Area) -> Held {
 /// # 契約
 /// - 後: 角の丸い矩形の点。角のどちらかが 0 なら丸くなく、右と下が一画素内側の矩形 @test(sake::guests roundrgn::the_default_host_matches_windows)
 #[must_use]
-pub fn round_rect(area: Area, corner: (i32, i32)) -> Held {
+pub fn round_rect(area: Area, corner: Size<i32>) -> Held {
     let edges = [area.left, area.top, area.right, area.bottom].map(arc::wrap_i32);
     let corners = arc::round_corners(&filled(area), edges, corner);
     region(&corners.iter().flat_map(|corner| bezier::chain(corner)).collect::<Vec<_>>())

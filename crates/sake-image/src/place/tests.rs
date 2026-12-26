@@ -1,5 +1,6 @@
 //! 場所の計算の試験。
 
+use super::Columns;
 use super::{Rect, Size, Turn, copy_row, paste_row};
 use crate::{Depth, Format};
 
@@ -92,7 +93,7 @@ fn rows_copy_from_any_pixel() {
     let source = [0b1010_0101, 0b1100_0011, 0b0111_1000];
     let copied = |format: Format, x: u32, width: u32, fill: u8| {
         let mut target = [fill; 2];
-        copy_row(format, &source, x, width, &mut target).map(|()| target)
+        copy_row(format, &source, Columns { x, width }, &mut target).map(|()| target)
     };
     let one = Format::Index(Depth::One);
     assert_eq!(copied(one, 0, 11, 0), Some([0b1010_0101, 0b1100_0011]));
@@ -116,7 +117,7 @@ fn rows_paste_at_any_pixel() {
         for (x, width) in (0..pixels).flat_map(|x| (1..=pixels - x).map(move |width| (x, width))) {
             for (source, before) in [([0x5a_u8, 0xc3, 0x96, 0x0f], 0xffff_ffff_u32), ([0xff; 4], 0), ([0xa5, 0x3c, 0x69, 0xf0], 0x1234_5678)] {
                 let mut target = before.to_be_bytes();
-                assert_eq!(paste_row(format, &source, x, width, &mut target), Some(()));
+                assert_eq!(paste_row(format, &source, Columns { x, width }, &mut target), Some(()));
                 // 先頭から数えた、写した画素のビット。
                 let count = width * bits;
                 let mask = u32::MAX.checked_shl(32 - count).unwrap_or(0) >> (x * bits);
@@ -124,8 +125,8 @@ fn rows_paste_at_any_pixel() {
                 assert_eq!(u32::from_be_bytes(target), expected, "{format:?} {x} {width}");
             }
         }
-        assert_eq!(paste_row(format, &[0; 4], 1, pixels, &mut [0; 4]), None);
-        assert_eq!(paste_row(format, &[], 0, 1, &mut [0; 4]), None);
+        assert_eq!(paste_row(format, &[0; 4], Columns { x: 1, width: pixels }, &mut [0; 4]), None);
+        assert_eq!(paste_row(format, &[], Columns { x: 0, width: 1 }, &mut [0; 4]), None);
     }
 }
 
@@ -134,10 +135,10 @@ fn rows_paste_at_any_pixel() {
 fn short_rows_are_refused() {
     for x in [0, 3] {
         let mut target = [0xa5_u8; 2];
-        assert_eq!(copy_row(Format::BlackWhite, &[0xff], x, 9, &mut target), None, "源が足りない ({x})");
-        assert_eq!(copy_row(Format::BlackWhite, &[0xff; 3], x, 17, &mut target), None, "先が足りない ({x})");
-        assert_eq!(paste_row(Format::BlackWhite, &[0xff], x, 9, &mut target), None, "源が足りない ({x})");
-        assert_eq!(paste_row(Format::BlackWhite, &[0xff; 3], x, 17, &mut target), None, "先が足りない ({x})");
+        assert_eq!(copy_row(Format::BlackWhite, &[0xff], Columns { x, width: 9 }, &mut target), None, "源が足りない ({x})");
+        assert_eq!(copy_row(Format::BlackWhite, &[0xff; 3], Columns { x, width: 17 }, &mut target), None, "先が足りない ({x})");
+        assert_eq!(paste_row(Format::BlackWhite, &[0xff], Columns { x, width: 9 }, &mut target), None, "源が足りない ({x})");
+        assert_eq!(paste_row(Format::BlackWhite, &[0xff; 3], Columns { x, width: 17 }, &mut target), None, "先が足りない ({x})");
         assert_eq!(target, [0xa5; 2]);
     }
 }

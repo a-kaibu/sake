@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Number, SingleBits};
-use sake_raster::texel::encode::{color, depth, depth_range, raw};
+use sake_raster::texel::encode::{Cleared, color, depth, depth_range, raw};
 use super::store::Memory;
 use sake_raster::texel::integral;
 use sake_d3d11_core::clear::{DEPTH, STENCIL, Sheet, planes, shade, surfaces};
@@ -67,18 +67,20 @@ struct Canvas {
 ///
 /// # 契約
 /// - 拒む: 文脈と種類の合う見え方でない、読めない番地なら `End`
-/// - 後: 見え方の写しと、渡した四つの語 @test(sake::guests d3d11clears::the_default_host_matches_windows)
+/// - 後: 見え方の写しと、渡した四つの語。命令を捨てる文脈なら `None` @test(sake::guests d3d11clears::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (確かめて読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va)) -> Result<(Canvas, [u32; _]), End>)]
-fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (ComObject, ComObject, Va)) -> Result<(Canvas, [u32; 4]), End> {
-    ctx.dll().context(api, this.0)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va)) -> Result<Option<(Canvas, [u32; _])>, End>)]
+fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (ComObject, ComObject, Va)) -> Result<Option<(Canvas, [u32; 4])>, End> {
+    if ctx.dll().drops(api, this.0)? {
+        return Ok(None);
+    }
     let (_, found) = ctx.dll().view(api, view.0, role)?;
     let canvas = Canvas { resource: found.resource, format: found.format, words: found.words(), planes: seen(ctx.dll(), found)? };
     let values = super::create::words(ctx, api, values.get())?.ok_or(unsupported(api, D3d11Case::BadPointer))?;
-    Ok((canvas, values))
+    Ok(Some((canvas, values)))
 }
 
 /// 見え方 `canvas` の全ての画素を `pixel` にする。
@@ -110,7 +112,7 @@ fn paint(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, canvas: &Canvas, pixel:
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearRenderTargetView";
-    let (canvas, rgba) = canvas(ctx, API, Role::Target, args)?;
+    let Some((canvas, rgba)) = canvas(ctx, API, Role::Target, args)? else { return Ok(Reply::Return(0)) };
     paint(ctx, API, &canvas, color(canvas.format, rgba))
 }
 
@@ -126,7 +128,7 @@ pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComOb
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewUint";
-    let (canvas, values) = canvas(ctx, API, Role::Unordered, args)?;
+    let Some((canvas, values)) = canvas(ctx, API, Role::Unordered, args)? else { return Ok(Reply::Return(0)) };
     let [first, ..] = values;
     let pixel = if canvas.words { Some(first.to_le_bytes().to_vec()) } else { raw(canvas.format, values) };
     paint(ctx, API, &canvas, pixel)
@@ -144,7 +146,7 @@ pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewFloat";
-    let (canvas, rgba) = canvas(ctx, API, Role::Unordered, args)?;
+    let Some((canvas, rgba)) = canvas(ctx, API, Role::Unordered, args)? else { return Ok(Reply::Return(0)) };
     if canvas.words || integral(canvas.format) {
         return Ok(Reply::Return(0));
     }
@@ -163,6 +165,9 @@ pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, arg
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End>)]
 pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, flags, value, stencil): (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearDepthStencilView";
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     ctx.dll().context(API, this.0)?;
     let (_, found) = ctx.dll().view(API, view.0, Role::Depth)?;
     if found.read_only() {
@@ -172,7 +177,7 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
     if !depth_range(value.0) || flags.0 & (DEPTH | STENCIL) == 0 {
         return Ok(Reply::Return(0));
     }
-    let fresh = depth(format, flags.0, value.0, stencil.0).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
+    let fresh = depth(format, Cleared { flags: flags.0, depth: value.0, stencil: stencil.0 }).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     fill(ctx.dll_mut(), resource, &planes, true, fresh)?;
     Ok(Reply::Return(0))
 }
@@ -210,6 +215,9 @@ fn read_rects(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, rects: Va, count: 
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va, Number)) -> Result<Reply, End>)]
 pub(super) fn clear_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, values, rects, count): (ComObject, ComObject, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::ClearView";
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     ctx.dll().context(API, this.0)?;
     let found = ctx.dll().any_view(API, view.0)?;
     let (role, resource, format, words) = (found.role, found.resource, found.format, found.words());

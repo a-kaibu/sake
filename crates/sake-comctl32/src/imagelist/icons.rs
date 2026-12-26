@@ -13,6 +13,7 @@
 //! - 最後のエラーは、無いアイコンの ERROR_INVALID_CURSOR_HANDLE と、大きさの違うアイコンを足したときの ERROR_INVALID_HANDLE の他は
 //!   変えない (guest/imageicon.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::Reply;
@@ -90,7 +91,7 @@ fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
             Some(icon.mask.iter().skip(area).take(area).map(|color| bytes(color, 0)).collect())
         }
         Colors::Drawn(Pixels { colors, spare }) => {
-            let top = |at: usize| spare.as_ref().and_then(|spare| spare.get(at)).copied().unwrap_or(0);
+            let top = |at: usize| spare.as_ref().and_then(|spare| spare.get(at)).copied().absent(Absent::Unset, 0);
             Some(colors.iter().enumerate().map(|(at, color)| bytes(color, top(at))).collect())
         }
     }
@@ -117,8 +118,8 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
     let mut colors = colors_of(&planes).ok_or(unsupported(API, Comctl32Case::IconArtwork))?;
     let mut mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();
     if planes.size != (width, height) {
-        let from = (host_len(planes.size.0), host_len(planes.size.1));
-        let to = (host_len(width), host_len(height));
+        let from = sake_raster::geom::Size { width: host_len(planes.size.0), height: host_len(planes.size.1) };
+        let to = sake_raster::geom::Size { width: host_len(width), height: host_len(height) };
         let fit = |plane: &[Rgb]| {
             let clear: Vec<bool> = plane.iter().map(|color| color.red != 0).collect();
             masked(&clear, from, to).into_iter().map(|clear| if clear { WHITE } else { BLACK }).collect::<Vec<Rgb>>()

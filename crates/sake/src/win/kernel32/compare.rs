@@ -311,6 +311,9 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
         let order = (first.get() != 0).cmp(&(second.get() != 0));
         return ctx.fail(WinError::INVALID_PARAMETER, signed(order));
     }
+    if ctx.core().thread_locale(ctx.thread()).is_some_and(|locale| !sorts_as_default(locale.lcid)) {
+        return Err(unsupported(api, Kernel32Case::ThreadLocaleSort));
+    }
     let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: ctx.core().code_page };
     let ordered = match encoding {
         Encoding::Ansi => {
@@ -327,6 +330,16 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
     let order = ordered.ok_or(unsupported(api, Kernel32Case::UnmeasuredSortBytes))?;
     first_compare(ctx)?;
     Ok(Reply::Return(signed(order)))
+}
+
+/// 地域 `lcid` を設定したスレッドの lstrcmp が、既定の地域と同じ並べ方か (英語・日本語・不変の地域で、並べ方の指定が無い)。
+///
+/// # 契約
+/// - 後: 主言語が英語 9・日本語 0x11・不変 0x7F で、上の 16 ビットが 0 のとき true @test(sake::guests thrlocale::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+const fn sorts_as_default(lcid: u32) -> bool {
+    lcid >> 16 == 0 && matches!(lcid & 0x3FF, 0x09 | 0x11 | 0x7F)
 }
 
 /// `LCMapStringA(地域, 旗, 元, 元の長さ, 先, 先の大きさ)`: LCMAP_SORTKEY のキーと、大文字・小文字の写し ([`map_bytes`])。

@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
 use sake_gl::error::GlError;
 use sake_gl::number::index;
+use sake_gl::order::Order;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -15,6 +16,7 @@ use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::Do;
+use super::orders::{submit, taken};
 use super::images::write_part;
 use super::paint::checked;
 use super::query::ask_both;
@@ -139,7 +141,7 @@ fn gl_is_texture(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name),): (GlEnum,)) ->
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlInt, Va, Va)) -> Result<Reply, End>)]
 fn gl_prioritize_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names, priorities): (GlInt, Va, Va)) -> Result<Reply, End> {
-    let Some(count) = counted(ctx, count) else { return Ok(Reply::Return(0)) };
+    let Some(count) = taken(ctx, |_| u32::try_from(count).map_err(|_| GlError::InvalidValue))? else { return Ok(Reply::Return(0)) };
     for batch in batches(count) {
         let names = match words_at(ctx, names, batch)? {
             Ok(names) => names,
@@ -149,10 +151,7 @@ fn gl_prioritize_textures(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), names,
             Ok(words) => words.into_iter().map(f32::from_bits).collect(),
             Err(reply) => return Ok(reply),
         };
-        ask_both(ctx, |context, shared| {
-            context.textures.prioritize(shared, &names, &priorities);
-            Ok(())
-        });
+        submit(ctx, Order::Prioritize(names, priorities))?;
     }
     Ok(Reply::Return(0))
 }

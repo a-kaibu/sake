@@ -15,6 +15,15 @@ pub const READ_MESSAGE: u32 = 2;
 /// 大きさに 0 を渡した名前の無いパイプに置ける量。
 pub const DEFAULT_ROOM: u32 = 4096;
 
+/// パイプの作り。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Made {
+    /// メッセージのパイプか。
+    pub message: bool,
+    /// 同じ機械の相手だけを受けるか。
+    pub local: bool,
+}
+
 /// GetNamedPipeInfo の作りのビット。
 ///
 /// # 契約
@@ -22,7 +31,7 @@ pub const DEFAULT_ROOM: u32 = 4096;
 ///
 /// 篩型で絞らない: ビットの和は Flux の篩型に無い
 #[must_use]
-pub const fn kind(side: Side, message: bool, local: bool) -> u32 {
+pub const fn kind(side: Side, Made { message, local }: Made) -> u32 {
     let server = if matches!(side, Side::Server) { 1 } else { 0 };
     server | if message { 4 } else { 0 } | if local { 8 } else { 0 }
 }

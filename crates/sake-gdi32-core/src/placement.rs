@@ -9,6 +9,7 @@ use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_raster::division::floor_div;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::map::Mapping;
+use sake_raster::geom::Point;
 
 #[cfg(test)]
 mod tests;
@@ -75,11 +76,11 @@ impl Placement {
             Position::Landed { at: (x, y), logical: None, .. } => {
                 let (x, y) = (floor_div(x, 16), floor_div(y, 16));
                 // 原点を動かすだけの写像では、単精度に入らない大きい点もそのまま戻る (guest/anglearc.golden の below)。
-                if let Some((across, down)) = self.map.shift() {
+                if let Some(Point { x: across, y: down }) = self.map.shift() {
                     return [i32::clamped(x.saturating_sub(across)), i32::clamped(y.saturating_sub(down))];
                 }
-                let pixel = (i32::clamped(x), i32::clamped(y));
-                let (x, y) = self.map.to_logical(pixel).absent(Absent::NotFound, pixel);
+                let pixel = Point { x: i32::clamped(x), y: i32::clamped(y) };
+                let Point { x, y } = self.map.to_logical(pixel).absent(Absent::NotFound, pixel);
                 [x, y]
             }
         }

@@ -1,6 +1,7 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
 
+use sake_num::{Absent, OrAbsent};
 use super::{WS_EX_TOPMOST, offscreen};
 use sake::end::End;
 use sake::win::{Reply, state};
@@ -158,7 +159,7 @@ pub(crate) const fn ex_style_rewrite(old: u32, value: u32) -> Result<ExStyles, U
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.ex_style);
+    let old = ctx.dll().window(hwnd.0).map(|window| window.ex_style).absent(Absent::NotFound, 0);
     let ExStyles { told, stored } = ex_style_rewrite(old, value).map_err(|case| unsupported(api, case))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: stored }), send(WM_STYLECHANGED, told)], Done::Value(old))

@@ -21,11 +21,64 @@ async function page() {
     const device = await adapter.requestDevice();
     const words = 16 * 18;
     const failures = [];
+    const nan = (word) => (word & 0x7fffffff) >>> 0 > 0x7f800000;
+    const zero = (word) => (word & 0x7fffffff) === 0;
+    // 単精度の数の語は、数でない値どうしと 0 の符号の違いを同じとする。
+    const differs = (want, got, floats) => want.findIndex((word, i) => word !== got[i] && !(floats && ((nan(word) && nan(got[i])) || (zero(word) && zero(got[i])))));
+    const filled = (data, extra = 0) => {
+      const made = device.createBuffer({ size: Math.max(data.length, 1) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extra });
+      device.queue.writeBuffer(made, 0, new Uint32Array(data));
+      return made;
+    };
+    const textures = (pipeline, pass, one) => {
+      if (!one.texels) return;
+      const entries = [{ binding: 0, resource: { buffer: filled(one.texels) } }, { binding: 1, resource: { buffer: filled(one.tables) } }];
+      pass.setBindGroup(2, device.createBindGroup({ layout: pipeline.getBindGroupLayout(2), entries }));
+    };
+    // 描くモジュールは画素シェーダーの形ごとに同じなので、一度だけ組み立てる。
+    const built = new Map();
+    const compiled = (code) => {
+      if (!built.has(code)) built.set(code, device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } }));
+      return built.get(code);
+    };
+    // 描く命令の一つを実行して、色と深さの面を読み戻す。
+    const draw = async (one) => {
+      device.pushErrorScope("validation");
+      const pipeline = compiled(one.code);
+      const color = filled(one.color, GPUBufferUsage.COPY_SRC);
+      const deep = filled(one.deep, GPUBufferUsage.COPY_SRC);
+      const read = device.createBuffer({ size: Math.max(one.want.length, 1) * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      // 使わないバッファは、自動の配置に現れない。
+      const entry = one.code.split("fn main(")[1];
+      const entries = [{ binding: 0, resource: { buffer: filled(one.frame) } }, { binding: 1, resource: { buffer: color } }];
+      if (entry.includes("tried_lanes(")) entries.push({ binding: 2, resource: { buffer: deep } });
+      pass.setBindGroup(3, device.createBindGroup({ layout: pipeline.getBindGroupLayout(3), entries }));
+      textures(pipeline, pass, one);
+      pass.dispatchWorkgroups(one.groups);
+      pass.end();
+      encoder.copyBufferToBuffer(color, 0, read, 0, one.color.length * 4);
+      if (one.deep.length > 0) encoder.copyBufferToBuffer(deep, 0, read, one.color.length * 4, one.deep.length * 4);
+      device.queue.submit([encoder.finish()]);
+      const refused = await device.popErrorScope();
+      if (refused) return refused.message.slice(0, 600);
+      await read.mapAsync(GPUMapMode.READ);
+      const got = new Uint32Array(read.getMappedRange().slice(0));
+      for (const made of [color, deep, read]) made.destroy();
+      const at = differs(one.want, got, one.floats);
+      return at < 0 ? null : `語 ${at}: CPU ${one.want[at].toString(16)}、GPU ${got[at].toString(16)}`;
+    };
     for (const [index, one] of cases.entries()) {
+      if (one.frame) {
+        const why = await draw(one);
+        if (why) failures.push({ index, why, steps: one.steps.slice(0, 600) });
+        continue;
+      }
       const code = `${one.code}
-fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }
-@group(2) @binding(0) var<storage, read> feed: array<u32>;
-@group(2) @binding(1) var<storage, read_write> answer: array<u32>;
+@group(3) @binding(0) var<storage, read> feed: array<u32>;
+@group(3) @binding(1) var<storage, read_write> answer: array<u32>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let quad = id.x;
   depth = vec4<u32>(0u);
@@ -41,11 +94,6 @@ fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> R
       device.pushErrorScope("validation");
       const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } });
       const buffer = (size, usage) => device.createBuffer({ size, usage });
-      const filled = (data) => {
-        const made = buffer(data.length * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-        device.queue.writeBuffer(made, 0, new Uint32Array(data));
-        return made;
-      };
       const answer = buffer(words * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
       const read = buffer(words * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
       const encoder = device.createCommandEncoder();
@@ -58,7 +106,9 @@ fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> R
         pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries }));
       }
       const entries = [{ binding: 0, resource: { buffer: filled(one.inputs) } }, { binding: 1, resource: { buffer: answer } }];
-      pass.setBindGroup(2, device.createBindGroup({ layout: pipeline.getBindGroupLayout(2), entries }));
+      pass.setBindGroup(3, device.createBindGroup({ layout: pipeline.getBindGroupLayout(3), entries }));
+      // 標本する並びは、テクスチャと表のバッファも持つ。
+      textures(pipeline, pass, one);
       pass.dispatchWorkgroups(4);
       pass.end();
       encoder.copyBufferToBuffer(answer, 0, read, 0, words * 4);
@@ -70,9 +120,7 @@ fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> R
       }
       await read.mapAsync(GPUMapMode.READ);
       const got = new Uint32Array(read.getMappedRange());
-      const nan = (word) => (word & 0x7fffffff) >>> 0 > 0x7f800000;
-      const zero = (word) => (word & 0x7fffffff) === 0;
-      const at = one.want.findIndex((want, i) => want !== got[i] && !(nan(want) && nan(got[i])) && !(zero(want) && zero(got[i])));
+      const at = differs(one.want, got, true);
       if (at >= 0) failures.push({ index, why: `語 ${at}: CPU ${one.want[at].toString(16)}、GPU ${got[at].toString(16)}`, steps: one.steps.slice(0, 600) });
       read.destroy();
       answer.destroy();

@@ -1,5 +1,6 @@
 //! ImageList_Read が読む流れの見出しと、読む部分の順。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 /// 見出しの大きさ。
@@ -110,7 +111,7 @@ pub enum Opening {
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
 #[must_use]
 pub fn opening(bytes: &[u8]) -> Opening {
-    let half = |at: usize| read_le(bytes, at, 2).unwrap_or(0);
+    let half = |at: usize| read_le(bytes, at, 2).absent(Absent::PastEnd, 0);
     if half(0) != MAGIC || half(2) != VERSION {
         return Opening::Refused;
     }
@@ -124,7 +125,7 @@ pub fn opening(bytes: &[u8]) -> Opening {
     if capacity == 0 || size.contains(&0) {
         return Opening::Unmeasured;
     }
-    Opening::Head(Head { count: half(4), capacity, size, background: read_le(bytes, 14, 4).unwrap_or(0), kind })
+    Opening::Head(Head { count: half(4), capacity, size, background: read_le(bytes, 14, 4).absent(Absent::PastEnd, 0), kind })
 }
 
 /// 部分 `part` を読み終えた後の部分。

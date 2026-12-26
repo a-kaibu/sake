@@ -2,6 +2,7 @@
 //! プロセスの核の外 (仮想メモリ・スレッド・モジュール・境界の入口など、プロセス全体の操作) へ手を伸ばすのは、
 //! ここの関数を通すときだけ。
 
+use crate::win::args::{DataLength, Number, Protection};
 use kome::{ObjectId, Resource, ThreadId};
 
 use crate::end::End;
@@ -334,8 +335,8 @@ pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) 
 /// - 失敗: 変えうる ctx — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<(), WinError>, End>)]
-pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number) -> Result<Result<(), WinError>, End>)]
+pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_free(env, addr, size, kind)
 }
@@ -366,8 +367,8 @@ pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Resul
 /// - 失敗: 変えうる ctx — 予約した後や確定を戻す途中で止まる @test(sake::gate any_calls_keep_the_runtime_whole)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
-pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Number, Protection) -> Result<Result<u32, WinError>, End>)]
+pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, kind: Number, protect_value: Protection) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_alloc(env, addr, size, kind, protect_value)
 }
@@ -381,8 +382,8 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u3
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
-pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, DataLength, Protection) -> Result<Result<u32, (WinError, u32)>, End>)]
+pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: DataLength, protect_value: Protection) -> Result<Result<u32, (WinError, u32)>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
 }
@@ -446,6 +447,17 @@ pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
 pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
+}
+
+/// プロセスに読み込まれているモジュールの基底の一覧 ([`Windows::module_bases`])。
+pub(super) fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
+    let (win, env) = ctx.whole();
+    win.module_bases(env, api)
+}
+
+/// 基底 `base` のモジュールのパスと参照の数 ([`Windows::module_entry`])。
+pub(super) fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'a [u8], u32)> {
+    ctx.view().module_entry(base)
 }
 
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。

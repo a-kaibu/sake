@@ -1,11 +1,13 @@
 //! ウィンドウを活性・非活性にするときに送る段。
 
 use super::api::OTHER_APP_WINDOW;
-use super::{OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use super::{point_lparam, OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use sake::end::End;
 use sake::win::state;
 use crate::seq::{Check, Effect, Param, Send, Step, WindowPos};
-use crate::{Hwnd, User};
+use crate::api::{WM_MOVE, WM_SIZE};
+use crate::defproc::SIZE_RESTORED;
+use crate::{Hwnd, Point, Rect, User};
 
 /// 活性化の変化 (Z 順の WINDOWPOS)。
 const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
@@ -125,5 +127,19 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
         Step::Send(Send { hwnd, message: WM_ACTIVATE, wparam: Param::Inactive(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
         Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
         Step::Unfocus,
+    ]
+}
+
+/// 初めて見せるウィンドウへ、クライアント領域 `client` の大きさと位置を WM_SIZE と WM_MOVE で知らせる段。
+///
+/// # 契約
+/// - 後: WM_SIZE (SIZE_RESTORED、幅と高さ)・WM_MOVE (左上) の順 @test(sake::guests showhide::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はどの値でも (語へ詰めるだけ)
+pub(crate) fn size_and_move(hwnd: Hwnd, client: Rect) -> [Step; 2] {
+    let (width, height) = client.size();
+    [
+        Step::Send(Send::values(hwnd, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
+        Step::Send(Send::values(hwnd, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
     ]
 }

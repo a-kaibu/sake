@@ -34,6 +34,17 @@ pub enum Refused {
     Privilege,
 }
 
+/// CreateNamedPipe の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 開き方 (PIPE_ACCESS_* と FILE_FLAG_*)。
+    pub open: u32,
+    /// 作りと読み方 (PIPE_*)。
+    pub mode: u32,
+    /// 同じ名前の端の数の上限。
+    pub most: u32,
+}
+
 /// CreateNamedPipe の開き方・作り・数の引数を確かめる。
 ///
 /// # 契約
@@ -42,7 +53,7 @@ pub enum Refused {
 ///
 /// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
 #[must_use]
-pub const fn refused(open: u32, mode: u32, most: u32) -> Option<Refused> {
+pub const fn refused(Asked { open, mode, most }: Asked) -> Option<Refused> {
     let unknown = open & !(DUPLEX | FIRST | WRITE_DAC | SYSTEM_SECURITY | OVERLAPPED | WRITE_THROUGH) != 0 || mode & !(NOWAIT | READ_MESSAGE | MESSAGE | LOCAL) != 0;
     if unknown || open & DUPLEX == 0 || mode & (MESSAGE | READ_MESSAGE) == READ_MESSAGE || most == 0 || most > 255 {
         Some(Refused::Parameter)

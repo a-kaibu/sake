@@ -17,7 +17,7 @@ use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc};
 use crate::cases::Gdi32Case;
 use crate::api::dc_ref_of;
-use crate::draw::{Pixels, fill, paint, Target, draw_target, selects_default_bitmap};
+use crate::draw::{Pixels, fill, paint, Target, draw_target, selects_default_bitmap, texts};
 use crate::entry::solid_raw;
 use crate::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
@@ -37,6 +37,9 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};
 use sake::win::ctx::Ctx;
 use crate::Gdi;
+use crate::Object;
+use sake::run::CodePage;
+use sake::win::kernel32::codepage::wide;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 4] = [
@@ -341,6 +344,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::draw::PATCOPY)?;
     }
     target.clip = clip;
+    let cell = moved(back, ox, oy);
     let back = match opts.behind {
         Behind::Own => Some(back),
         Behind::Row(width) => Some(marks.row(i64::from(width), height)),
@@ -352,10 +356,42 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 
     ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
 
+    if !text.is_empty() {
+        remember(ctx, api, dc_handle, &target.pixels, text, target.clip.intersect(cell).areas())?;
+    }
+
     if align & 1 != 0 {
         advance(ctx.dll_mut(), api, dc_handle, (x, line), end)?;
     }
     Ok(())
+}
+
+/// 描いた文字 `text` を、文字の範囲のうち描けた所 `drawn` を囲む長方形で、描いた面に覚える。
+///
+/// # 契約
+/// - 拒む: DC が無いか、[`texts::remember`] の拒むものなら `End`
+/// - 後: 描けた所があれば [`texts::remember`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (覚えるだけ)
+fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
+    let Some(around) = texts::around(drawn) else {
+        return Ok(());
+    };
+    let state = dc_ref_of(ctx.dll(), api, dc)?;
+    let surface = state.surface();
+    let units = match text {
+        Text::Wide(units) => Some(units.clone()),
+        Text::Glyphs(_) => None,
+        Text::Ansi(bytes) => {
+            let charset = if let Some(Object::Font(font, _)) = ctx.dll().get(state.font.handle()) { Some(font.charset()) } else { None };
+            let page = if charset == Some(system::SHIFTJIS_CHARSET) { CodePage::Japanese } else { ctx.core().code_page };
+            // 変換できないバイトの列は、グリフの番号と同じく読めない文字にする。
+            wide(bytes, page)
+        }
+    };
+    texts::remember(ctx, api, surface, pixels, around, units)
 }
 
 /// TA_UPDATECP の DC の現在の位置を、描いた文字列の後へ移す (論理の座標)。

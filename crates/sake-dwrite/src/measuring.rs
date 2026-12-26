@@ -5,6 +5,7 @@
 //!   GetMetrics をもう一度呼ぶ。切り詰めの印の GetMetrics は一度、行を切り詰めるなら二度。測った値は性質を変えるまで使う。
 //! - 測った値を持つ間は、範囲ごとに一つオブジェクトの参照を持つ。印は行を切り詰めるときだけ持つ。新しい参照を持った後で前の参照を放す。
 
+use sake::win::args::ComObject;
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::Reply;
@@ -254,7 +255,7 @@ fn next(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring) -> Result<Reply
         Step::Breaks(object) => (object, GET_BREAK_CONDITIONS, &[4, 4]),
         Step::Release(object) => (object, RELEASE, &[]),
     };
-    let target = match ctx.method_at(object, slot)? {
+    let target = match ctx.method_at(ComObject(object), slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

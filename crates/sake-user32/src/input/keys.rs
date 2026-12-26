@@ -5,6 +5,7 @@
 //! 同期の状態 (GetKeyState) はスレッドが取り出したキーとボタンのメッセージまでの状態である
 //! (Windows 実機: 取り出した WM_KEYDOWN の中で GetKeyState は押した状態を返す)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::host::{Scan, Vk};
 
@@ -119,7 +120,7 @@ impl Keys {
 
     /// 仮想キーの状態のバイト (範囲の外は 0)。
     fn get(&self, vk: Vk) -> u8 {
-        self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
+        self.0.get(usize::from(vk.0)).copied().absent(Absent::OutOfRange, 0)
     }
 
     /// 書き換えられる仮想キーの状態のバイトを貸す。

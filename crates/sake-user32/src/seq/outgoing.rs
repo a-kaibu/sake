@@ -2,7 +2,7 @@
 
 use kome::ThreadId;
 
-use super::{API, Fixed, Lent, Param, Send, Sent, WindowPos};
+use super::{API, Check, Fixed, Lent, Param, Send, Sent, WindowPos};
 use sake::end::End;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
@@ -95,7 +95,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(crate::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
             Param::ControlDc { control, update } => {
-                let handle = crate::control::paint::control_dc(ctx, control, update)?;
+                let handle = if let Check::Control { part, .. } = send.check { crate::control::paint::asked_dc(ctx, control, update, part)? } else { crate::control::paint::control_dc(ctx, control, update)? };
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)
             }

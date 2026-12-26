@@ -136,7 +136,7 @@ impl Windows {
         let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from)).ok_or(state("コマンド行の長さ"))?;
         let title_wide_at = append_wide(&mut text, exe_units.iter().copied()).ok_or(state("コマンド行の長さ"))?;
         let command_wide_at = append_wide(&mut text, command.iter().copied()).ok_or(state("コマンド行の長さ"))?;
-        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
+        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, sake_mem::guest::To(PAGE))).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),

@@ -997,3 +997,31 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - `IsWow64Process2` は 32 ビットのプロセスに i386 (0x14C) と AMD64 (0x8664)、NULL のハンドルには 0 と AMD64 を書いて TRUE。
 - `SetCriticalSectionSpinCount` は欄の上の 8 ビットを残して下の 24 ビットを置き換え、前の下の 24 ビットを返す。
 - x86 の `InterlockedPushListSList` は `__fastcall` (stdcall で呼ぶと実機はアクセス違反で終わる)。`InterlockedPushListSListEx` は stdcall。どちらも深さに `count` を足し (項目の数と違ってもそのまま)、前の先頭を返す。
+
+## モジュールの一覧の写し (guest/toolmod.golden)
+
+- `Module32First` は実行ファイル。th32ModuleID は 1、放さない DLL (実行ファイル・kernel32 など) の数は 0xFFFF、実行中に読み込んだ DLL は読み込んだ数で、それが連れてきた DLL は 1。
+- ANSI の `Module32Next` は th32ProcessID を書かない (入れ物の値のまま)。`Module32FirstW`・`Module32NextW` と ANSI の `Module32First` は書く。
+- ANSI は名前とパスを終わりの 0 までしか書かず、W は欄の全てを 0 で埋める。
+- dwSize が小さいと ANSI の Module32 は ERROR_INVALID_PARAMETER、W と `Process32FirstW` は ERROR_BAD_LENGTH。
+- 別の種類の写しへの `Module32First`・`Process32FirstW` は ERROR_NO_MORE_FILES。モジュールの写しを無いプロセスの番号で作ると ERROR_INVALID_PARAMETER。
+- kernel32 のパスは `C:\Windows\System32\KERNEL32.DLL`、ntdll と名前で読み込んだ winmm は `C:\Windows\SYSTEM32\` の下。
+
+## TerminateThread (guest/termthread.golden)
+
+- 止まっている・走っている・待っているスレッドと自分自身を終わらせて TRUE。最後のエラーは変えない。終了コードは渡した値で、終わったスレッドには TRUE を返すだけで変わらない。
+- FLS の後始末の関数は呼ばない。持っていたミューテックスは放棄 (WAIT_ABANDONED) になり、クリティカルセクションは持たれたまま残る。
+- 待っていた自動リセットのイベントは、後で合図しても終わったスレッドに取られない。
+- 閉じたハンドル・NULL・イベントのハンドルは ERROR_INVALID_HANDLE。
+
+## パイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory (guest/procmisc.golden)
+
+- GetNamedPipeServerProcessId・GetNamedPipeClientProcessId は、片端を閉じた後も両方の番号を答える。無名のパイプも同じ。
+- クライアントの居ないサーバーの端のクライアントの番号は ERROR_NOT_FOUND。切られたクライアントの端は ERROR_PIPE_NOT_CONNECTED。閉じたハンドルと NULL は ERROR_INVALID_HANDLE。
+- Toolhelp32ReadProcessMemory は番号 0 と無い番号が ERROR_INVALID_PARAMETER。大きさ 0 は TRUE、読めない番地は ERROR_PARTIAL_COPY。
+
+## SetThreadLocale (guest/thrlocale.golden)
+
+- 呼んだスレッドだけの地域が変わり、新しいスレッドは既定の地域から始まる。
+- 0・0x400・0x800・0xC00・0x1000 は既定の地域に戻る。中立の地域 (9・0x11)・不変の地域 (0x7F)・並べ方の指定 (0x10407) はそのまま覚える。0xFFFF と 0x70409 は ERROR_INVALID_PARAMETER で地域は変わらない。
+- CP_THREAD_ACP は設定した地域の ANSI コードページになる (ja-JP は 932、de-DE は 1252)。GetACP は変わらない。

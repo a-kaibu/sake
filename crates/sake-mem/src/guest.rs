@@ -105,6 +105,10 @@ impl Va {
     }
 }
 
+/// そろえる単位 (2 の冪)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct To(pub u32);
+
 /// `value` を `align` (2 の冪) の倍数へ切り上げる。表現できなければ `None`。
 ///
 /// # 契約
@@ -114,7 +118,7 @@ impl Va {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub const fn align_up(value: u32, align: u32) -> Option<u32> {
+pub const fn align_up(value: u32, To(align): To) -> Option<u32> {
     let mask = align.wrapping_sub(1);
     match value.checked_add(mask) {
         Some(sum) => Some(sum & !mask),
@@ -130,7 +134,7 @@ pub const fn align_up(value: u32, align: u32) -> Option<u32> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub const fn align_down(value: u32, align: u32) -> u32 {
+pub const fn align_down(value: u32, To(align): To) -> u32 {
     value & !align.wrapping_sub(1)
 }
 
@@ -156,7 +160,7 @@ impl PageLen {
     ///
     /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
     pub const fn covering(bytes: u32) -> Option<PageLen> {
-        match align_up(bytes, PAGE) {
+        match align_up(bytes, To(PAGE)) {
             Some(0) => Some(PageLen(PAGE)),
             Some(len) => Some(PageLen(len)),
             None => None,
@@ -172,7 +176,7 @@ impl PageLen {
     ///
     /// 篩型で絞らない: 長さはどの値でも (切り上げるだけ)
     pub const fn granules(bytes: u32) -> Option<PageLen> {
-        match align_up(bytes, GRANULE) {
+        match align_up(bytes, To(GRANULE)) {
             Some(0) => Some(PageLen::GRANULE),
             Some(len) => Some(PageLen(len)),
             None => None,
@@ -193,14 +197,23 @@ impl PageLen {
 
 pub use sake_num::low_half;
 
-/// 二つの範囲 `[a, a + a_len)` と `[b, b + b_len)` (バイト) が重なるか。
+/// ゲストのメモリの範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Extent {
+    /// 始まりの番地。
+    pub at: u32,
+    /// 長さ (バイト)。
+    pub len: usize,
+}
+
+/// 二つの範囲が重なるか。
 ///
 /// # 契約
 /// - 後: 共に 0 でない長さで、重なる所があれば真 (32 ビットの終わりは越えないものとする) @kani(guest_ranges_overlap)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
-pub fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
+pub fn overlaps(Extent { at: a, len: a_len }: Extent, Extent { at: b, len: b_len }: Extent) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
     let (a_end, b_end) = (a.saturating_add(len64(a_len)), b.saturating_add(len64(b_len)));
     a_len != 0 && b_len != 0 && a < b_end && b < a_end

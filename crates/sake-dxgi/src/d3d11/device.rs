@@ -1,5 +1,7 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use kome::ThreadId;
+use sake_d3d11_core::gate::Gate;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
@@ -19,7 +21,7 @@ use crate::dxgi::object::{Kind, face, place, put};
 use sake_d3d11_core::faces::{Face, Shape};
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, S_FALSE, UNSUPPORTED};
 use crate::dxgi::swap::spec::{ALPHA_IGNORE, Legacy, legacy};
-use crate::dxgi::swap::{Flaw, chain_on, plan};
+use crate::dxgi::swap::{Flaw, Plan, chain_on, plan};
 use sake::win::args::Hwnd;
 use sake::win::ole32::com::S_OK;
 
@@ -69,6 +71,12 @@ pub(crate) struct Device {
     /// D3D10CreateDevice で作った装置の、ドライバの種類 (D3D10_DRIVER_TYPE)。D3D11 の装置は `None`。
     #[save(6, absent = None)]
     ten: Option<u32>,
+    /// ID3D10Multithread::SetMultithreadProtected で決めた守りの旗。決めていなければ `None`。
+    #[save(7, absent = None)]
+    protected: Option<bool>,
+    /// ID3D10Multithread::Enter の錠。
+    #[save(8, absent = Gate::default())]
+    pub(crate) gate: Gate<ThreadId>,
 }
 
 /// 作った装置の、出すのを待つ画面の数の上限。
@@ -103,6 +111,26 @@ impl Device {
     /// D3D10 の装置か。
     pub(crate) const fn is_ten(&self) -> bool {
         self.ten.is_some()
+    }
+
+    /// 守りの旗。初めは D3D10 の装置だけが立っている (guest/d3d10mt.golden)。
+    ///
+    /// # 契約
+    /// - 後: 決めていなければ装置が D3D10 のものか @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    pub(crate) fn protected(&self) -> bool {
+        self.protected.absent_with(Absent::Unset, || self.ten.is_some())
+    }
+
+    /// 守りの旗を決めて、前の旗を返す。
+    ///
+    /// # 契約
+    /// - 後: 旗は `on` で、返すのは前の旗 @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(crate) fn protect(&mut self, on: bool) -> bool {
+        let before = self.protected();
+        self.protected = Some(on);
+        before
     }
 
     /// QueryInterface の形。
@@ -195,6 +223,52 @@ fn refused_all(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, outs: Outs, code:
     Ok(Reply::Return(code))
 }
 
+/// 古い形の鎖の説明 (`desc`) の鎖を作る段取りを立てる。拒む説明なら、装置を作らずに返す答えを最後のエラーと共に決める。
+///
+/// # 契約
+/// - 拒む: 読めない番地か、測っていない説明なら `End`
+/// - 後: 受ける説明は段取り、拒む説明は答え @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+fn legacy_plan(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, desc: u32) -> Result<Result<Plan, u32>, End> {
+    let words: [u32; 15] = abi::read_value(ctx.process(), ctx.env(), Va::new(desc)).or_unsupported(api, D3d11Case::BadPointer)?;
+    let Legacy { window, desc, full } = legacy(words);
+    let planned = if window == 0 { Err(Flaw::Early(INVALID_CALL)) } else { plan(ctx, api, Hwnd(window), desc, full, ALPHA_IGNORE)? };
+    Ok(match planned {
+        Ok(plan) => Ok(plan),
+        Err(flaw) => {
+            ctx.set_last_error(WinError::SUCCESS)?;
+            Err(match flaw {
+                Flaw::Unmeasured(case) => return Err(unsupported(api, case)),
+                Flaw::Early(code) => code,
+                Flaw::Late(code) => {
+                    ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
+                    code
+                }
+            })
+        }
+    })
+}
+
+/// 段取りがあれば、装置 `made` に窓へ写す鎖を作る。
+///
+/// # 契約
+/// - 拒む: 大きすぎる鎖なら `End`
+/// - 後: 段取りがあれば鎖の番地、なければ `None` @test(sake::guests dxgilegacy::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作る途中で止まる
+///
+/// 篩型で絞らない: 段取りはどれでも (受け取って作るだけ)
+fn planned_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, made: Id, planned: Option<Plan>) -> Result<Option<u32>, End> {
+    let Some(plan) = planned else { return Ok(None) };
+    match chain_on(ctx, api, made, plan)? {
+        Ok(addr) => Ok(Some(addr)),
+        Err(_) => Err(unsupported(api, D3d11Case::HugeChain)),
+    }
+}
+
 /// 装置と直ちの文脈を作り、渡した出力先に書く。`chain` があれば窓へ写す鎖も作る。
 ///
 /// 実機 (guest/d3d11device.golden・dxgilegacy.golden): アダプタを渡すなら種類は UNKNOWN、渡さないなら UNKNOWN の他。
@@ -236,28 +310,14 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
         return Ok(Reply::Return(S_FALSE));
     }
     let planned = if wants_chain {
-        let words: [u32; 15] = abi::read_value(ctx.process(), ctx.env(), Va::new(desc)).or_unsupported(api, D3d11Case::BadPointer)?;
-        let Legacy { window, desc, full } = legacy(words);
-        let planned = if window == 0 { Err(Flaw::Early(INVALID_CALL)) } else { plan(ctx, api, Hwnd(window), desc, full, ALPHA_IGNORE)? };
-        match planned {
+        match legacy_plan(ctx, api, desc)? {
             Ok(plan) => Some(plan),
-            Err(flaw) => {
-                ctx.set_last_error(WinError::SUCCESS)?;
-                let code = match flaw {
-                    Flaw::Unmeasured(case) => return Err(unsupported(api, case)),
-                    Flaw::Early(code) => code,
-                    Flaw::Late(code) => {
-                        ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-                        code
-                    }
-                };
-                return refused_all(ctx, api, outs, code);
-            }
+            Err(code) => return refused_all(ctx, api, outs, code),
         }
     } else {
         None
     };
-    let (made, child) = born(ctx, api, asked.adapter, Device { level: chosen, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: None })?;
+    let (made, child) = born(ctx, api, asked.adapter, Device { level: chosen, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: None, protected: None, gate: Gate::default() })?;
     if outs.context != 0 {
         ctx.dll_mut().retain(child)?;
     }
@@ -266,13 +326,7 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
     }
     ctx.mark(sake::win::companions::Deed::Device);
     ctx.set_last_error(WinError::SUCCESS)?;
-    let chain = match planned {
-        Some(plan) => match chain_on(ctx, api, made, plan)? {
-            Ok(addr) => Some(addr),
-            Err(_) => return Err(unsupported(api, D3d11Case::HugeChain)),
-        },
-        None => None,
-    };
+    let chain = planned_chain(ctx, api, made, planned)?;
     if outs.device != 0 {
         let address = face(ctx, made, Face::Main)?;
         put(ctx, api, outs.device, &address.to_le_bytes())?;
@@ -462,7 +516,7 @@ pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (C
         // 何も描かないドライバの装置の文脈が描かないことは、まだ描く側に無い。文脈を渡さない。
         return Err(unsupported(API, D3d11Case::DriverType));
     }
-    let context = ctx.dll().kept(device)?;
+    let context = ctx.dll().immediate(device)?;
     ctx.dll_mut().retain(context)?;
     let addr = face(ctx, context, Face::Main)?;
     put(ctx, API, out.get(), &addr.to_le_bytes())?;
@@ -579,14 +633,19 @@ pub(crate) struct Ten {
     pub level: Option<u32>,
     /// 装置の出力先。
     pub device: u32,
+    /// 鎖の説明。装置だけを作る関数は 0。
+    pub desc: u32,
+    /// 鎖の出力先。装置だけを作る関数は 0。
+    pub chain: u32,
 }
 
-/// D3D10CreateDevice・D3D10CreateDevice1 の装置を作る。
+/// D3D10CreateDevice・D3D10CreateDevice1 の装置と、D3D10CreateDeviceAndSwapChain(1) の装置と鎖を作る。
 ///
 /// # 契約
 /// - 拒む: 測っていないドライバの種類の組、書けない出力先なら `End`
-/// - 後: ハードウェア・参照・何も描かない・WARP の種類 (アダプタを渡すならハードウェアだけ) の段の分かる装置は参照 1 で S_OK、最後のエラーは 0。
-///   それ以外は E_INVALIDARG で、出力先に NULL を書き、最後のエラーは ERROR_FILE_NOT_FOUND @test(sake::guests d3d10make::the_default_host_matches_windows)
+/// - 後: ハードウェア・参照・何も描かない・WARP の種類 (アダプタを渡すならハードウェアだけ) の段の分かる装置は参照 1 (鎖があれば 2) で S_OK、最後のエラーは 0。
+///   鎖の出力先は、説明があれば鎖、なければ NULL。装置の出力先が無いか段が分からなければ E_INVALIDARG で、渡した出力先に NULL を書き、
+///   最後のエラーは ERROR_FILE_NOT_FOUND。鎖の説明が拒まれれば [`legacy_plan`] の答えで、渡した出力先に NULL を書く @test(sake::guests d3d10make::the_default_host_matches_windows) @test(sake::guests d3d10chain::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
@@ -599,19 +658,29 @@ pub(crate) fn open_ten(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Te
         (0, 4 | 6..) | (1.., 5) => false,
         _ => return Err(unsupported(api, D3d11Case::DriverType)),
     };
+    let outs = Outs { device: asked.device, level: 0, context: 0, chain: asked.chain };
     let level = asked.level.filter(|_| fits && asked.device != 0);
     let Some(level) = level else {
-        if asked.device != 0 {
-            put(ctx, api, asked.device, &0_u32.to_le_bytes())?;
-        }
         ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-        return Ok(Reply::Return(E_INVALIDARG));
+        return refused_all(ctx, api, outs, E_INVALIDARG);
     };
-    let (made, _) = born(ctx, api, asked.adapter, Device { level, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: Some(asked.kind) })?;
+    let planned = if asked.chain != 0 && asked.desc != 0 {
+        match legacy_plan(ctx, api, asked.desc)? {
+            Ok(plan) => Some(plan),
+            Err(code) => return refused_all(ctx, api, outs, code),
+        }
+    } else {
+        None
+    };
+    let (made, _) = born(ctx, api, asked.adapter, Device { level, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: Some(asked.kind), protected: None, gate: Gate::default() })?;
     ctx.dll_mut().retain(made)?;
     ctx.set_last_error(WinError::SUCCESS)?;
+    let chain = planned_chain(ctx, api, made, planned)?;
     let addr = face(ctx, made, Face::Device10)?;
     put(ctx, api, asked.device, &addr.to_le_bytes())?;
+    if asked.chain != 0 {
+        put(ctx, api, asked.chain, &chain.absent(Absent::Omitted, 0).to_le_bytes())?;
+    }
     Ok(Reply::Return(S_OK))
 }
 
@@ -633,9 +702,15 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, adapter: u32, device: De
         }
         adapter => ctx.dll().adapter(api, adapter)?.0,
     };
+    let ten = device.is_ten();
     let made = place(ctx.dll_mut(), Kind::Device(Box::new(device)), vec![owner], Vec::new())?;
     let child = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
     ctx.dll_mut().keep(made, child)?;
+    if ten {
+        // ID3D11DeviceContext として渡す方は、D3D10 の方法の使う文脈と別。
+        let detached = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
+        ctx.dll_mut().keep(made, detached)?;
+    }
     Ok((made, child))
 }
 /// ID3D10Device1::GetFeatureLevel。

@@ -83,6 +83,14 @@ pub enum Errno {
     NotConnected,
     /// ECONNREFUSED。
     ConnectionRefused,
+    /// ECONNRESET。
+    ConnectionReset,
+    /// EPROTOTYPE。
+    WrongType,
+    /// EADDRINUSE。
+    AddressInUse,
+    /// EISCONN。
+    AlreadyConnected,
 }
 
 impl Errno {
@@ -118,6 +126,10 @@ impl Errno {
             Errno::FamilyNotSupported => 97,
             Errno::NotConnected => 107,
             Errno::ConnectionRefused => 111,
+            Errno::ConnectionReset => 104,
+            Errno::AlreadyConnected => 106,
+            Errno::WrongType => 91,
+            Errno::AddressInUse => 98,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

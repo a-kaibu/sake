@@ -177,7 +177,7 @@ fn rect_at(ctx: &mut Ctx<'_, '_, D3dx9>, at: Va) -> Result<Result<[u32; 4], Repl
 }
 
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
-    leaf::call_method(ctx, object, slot, rest, &Asked::Load(job))
+    leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::Load(job))
 }
 
 fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
@@ -273,15 +273,20 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
     let made = rules::load(image, format, size, filter, request.key).ok_or(state("読む画素が足りない"))?;
     let across = size.width;
     let line = host_len(across.saturating_mul(format.bytes()));
-    if line == 0 {
-        return Ok(Ok(0));
-    }
     // LockRect に矩形を渡したので、番地は矩形の左上を指す。
+    Ok(write_rows(ctx, &made, line, (locked.bits, locked.pitch))?.map(|()| 0))
+}
+
+/// `made` の行 (一行 `line` バイト) を、行の間が `pitch` の番地 `bits` から書く。
+pub(super) fn write_rows(ctx: &mut Ctx<'_, '_, D3dx9>, made: &[u8], line: usize, (bits, pitch): (u32, u32)) -> Result<Result<(), Reply>, End> {
+    if line == 0 {
+        return Ok(Ok(()));
+    }
     for (row, pixels) in (0u32..).zip(made.chunks_exact(line)) {
-        let at = locked.bits.wrapping_add(row.wrapping_mul(locked.pitch));
+        let at = bits.wrapping_add(row.wrapping_mul(pitch));
         if let Err(raised) = ctx.write_or_raise(Va::new(at), pixels)? {
             return Ok(Err(raised));
         }
     }
-    Ok(Ok(0))
+    Ok(Ok(()))
 }

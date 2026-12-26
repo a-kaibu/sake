@@ -2,7 +2,7 @@ use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
-use super::{LOCKED_LIMIT, Marks, Pages};
+use super::{Changed, LOCKED_LIMIT, Marks, Pages};
 use crate::memory::pages::PAGE;
 
 /// 始めの番地とページの数から。
@@ -91,7 +91,7 @@ proptest! {
         for call in calls {
             let got = match call {
                 Call::Changed { at, count, execute, faults } => {
-                    marks.changed(pages(at.saturating_mul(PAGE), count), execute, faults);
+                    marks.changed(pages(at.saturating_mul(PAGE), count), Changed { execute, faults });
                     None
                 }
                 Call::Forget { at, count } => {
@@ -104,7 +104,7 @@ proptest! {
             prop_assert_eq!(got, plain.apply(call));
             let head = plain.execute(from);
             let change = (from.saturating_add(1)..from.saturating_add(length)).find(|&page| plain.execute(page) != head).unwrap_or(from.saturating_add(length));
-            prop_assert_eq!(marks.execute_run(from.saturating_mul(PAGE), from.saturating_add(length).saturating_mul(PAGE)), (head, change.saturating_mul(PAGE)));
+            prop_assert_eq!(marks.execute_run(&(from.saturating_mul(PAGE)..from.saturating_add(length).saturating_mul(PAGE))), (head, change.saturating_mul(PAGE)));
         }
     }
 }
@@ -112,12 +112,12 @@ proptest! {
 #[test]
 fn marks_follow_the_protection() {
     let mut marks = Marks::default();
-    marks.changed(pages(0x2000, 2), true, false);
-    assert_eq!([marks.execute_run(0x1000, 0x9000), marks.execute_run(0x2000, 0x9000), marks.execute_run(0x3000, 0x4000), marks.execute_run(0x4000, 0x9000)], [(false, 0x2000), (true, 0x4000), (true, 0x4000), (false, 0x9000)]);
+    marks.changed(pages(0x2000, 2), Changed { execute: true, faults: false });
+    assert_eq!([marks.execute_run(&(0x1000..0x9000)), marks.execute_run(&(0x2000..0x9000)), marks.execute_run(&(0x3000..0x4000)), marks.execute_run(&(0x4000..0x9000))], [(false, 0x2000), (true, 0x4000), (true, 0x4000), (false, 0x9000)]);
     assert!(marks.lock(pages(0x2000, 3)));
-    marks.changed(pages(0x2000, 1), false, false);
-    assert_eq!(marks.execute_run(0x2000, 0x9000), (false, 0x3000));
-    marks.changed(pages(0x3000, 1), false, true);
+    marks.changed(pages(0x2000, 1), Changed { execute: false, faults: false });
+    assert_eq!(marks.execute_run(&(0x2000..0x9000)), (false, 0x3000));
+    marks.changed(pages(0x3000, 1), Changed { execute: false, faults: true });
     assert!(!marks.unlock(pages(0x2000, 3)));
     marks.forget(pages(0x4000, 1));
     assert_eq!([marks.unlock(pages(0x2000, 1)), marks.unlock(pages(0x3000, 1)), marks.unlock(pages(0x4000, 1))], [true, false, false]);

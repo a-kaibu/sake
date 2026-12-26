@@ -8,6 +8,8 @@ use sake_files::Ownership;
 use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
+use sake_linux_core::socket::Asked;
+use crate::calls::socket::Side;
 use sake_process::space::within_page;
 
 use crate::abi::Abi;
@@ -94,6 +96,10 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::NotConnected => Errno::NotConnected,
         Refusal::NotSocket => Errno::NotSocket,
         Refusal::ConnectionRefused => Errno::ConnectionRefused,
+        Refusal::ConnectionReset => Errno::ConnectionReset,
+        Refusal::AddressInUse => Errno::AddressInUse,
+        Refusal::AlreadyConnected => Errno::AlreadyConnected,
+        Refusal::WrongType => Errno::WrongType,
         Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
@@ -206,13 +212,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::MakeDirectoryAt => self.make_directory(first32, second, third32),
             FileCall::MakeNode => self.make_node(AT_CURRENT, first, second32, third32),
             FileCall::MakeNodeAt => self.make_node(first32, second, third32, fourth32),
-            FileCall::Duplicate => self.disk.files.duplicate(fd, 0, false).map(shown).map_err(failure),
-            FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, second32.cast_signed()).map(|()| second32.into()).map_err(failure),
+            FileCall::Duplicate => self.disk.files.duplicate(fd, 0.., false).map(shown).map_err(failure),
+            FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, sake_files::Onto(second32.cast_signed())).map(|()| second32.into()).map_err(failure),
             FileCall::DuplicateWith => {
                 if third32 & !CLOSE_ON_EXEC != 0 || first32 == second32 {
                     return Err(Errno::Invalid.into());
                 }
-                self.disk.files.duplicate_to(fd, second32.cast_signed()).map_err(failure)?;
+                self.disk.files.duplicate_to(fd, sake_files::Onto(second32.cast_signed())).map_err(failure)?;
                 self.disk.files.set_close_on_exec(second32.cast_signed(), third32 != 0).map_err(failure)?;
                 Ok(second32.into())
             }
@@ -220,7 +226,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::PipeWith => self.pipe(first, second32),
             FileCall::Socket => self.socket(first32, second32, third32),
             FileCall::Connect => self.connect(fd, second, third32),
+            FileCall::Bind => self.bind(fd, second, third32),
+            FileCall::SendTo => self.send_to(fd, (second, third), fourth32, (fifth, sixth)),
+            FileCall::ReceiveFrom => self.receive_from(fd, (second, third), fourth32, (fifth, sixth)),
+            FileCall::Shutdown => self.shutdown(fd, second32),
+            FileCall::Listen => self.listen(fd, second32),
+            FileCall::Accept => self.accept(fd, second, third, fourth32),
+            FileCall::AcceptPlain => self.accept(fd, second, third, 0),
+            FileCall::SocketName => self.socket_named(Side::Own, fd, second, third),
+            FileCall::PeerName => self.socket_named(Side::Peer, fd, second, third),
             FileCall::SocketCall => self.socket_call(first32, second),
+            FileCall::SocketPair => self.socket_pair(Asked { domain: first32, kind: second32, protocol: third32 }, fourth),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
             FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),
@@ -238,7 +254,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Abi::Arm64 => self.abi.signed(fourth),
                 };
                 let offset = self.abi.position([third, fourth]);
-                done(self.disk.files.allocate(fd, second32, offset, length))
+                done(self.disk.files.allocate(fd, second32, sake_files::Part { offset, length }))
             }
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
@@ -409,7 +425,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let limit = |fd: u32| fd.min(i32::MAX.cast_unsigned()).cast_signed();
-        for fd in self.disk.files.open_between(limit(first), limit(last)) {
+        for fd in self.disk.files.open_between(limit(first)..=limit(last)) {
             let files = &mut self.disk.files;
             if flags & 4 == 0 { files.close(fd) } else { files.set_close_on_exec(fd, true) }.map_err(failure)?;
         }
@@ -612,7 +628,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             0o010_000 => Special::Fifo,
             0o020_000 if device == 0 => return Err(Failure::Unsupported(Case::SpecialFile)),
             0o020_000 | 0o060_000 => Special::Device,
-            0o140_000 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o140_000 => Special::Socket,
             0o040_000 => return Err(Errno::NotPermitted.into()),
             _ => return Err(Errno::Invalid.into()),
         };

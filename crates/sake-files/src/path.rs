@@ -21,6 +21,8 @@ pub enum Special {
     Fifo,
     /// 装置。作るには特権が要る。
     Device,
+    /// ソケットの節。
+    Socket,
 }
 
 /// 名前をたどり始める所。
@@ -268,7 +270,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 在るか、置けなければ `Refusal`、装置は置ける所でも `Refusal::NotPermitted` (特権が要る)
-    /// - 後: 空のファイルか名前つきパイプ。権限は `mode` から umask を外したもの @test(processes_behave_like_linux)
+    /// - 後: 空のファイルか名前つきパイプかソケットの節。権限は `mode` から umask を外したもの @test(processes_behave_like_linux)
     /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
     ///
@@ -279,6 +281,7 @@ impl<S: Store> Files<S> {
         match special {
             Special::File => self.fill(found, mode).map(|_| ()),
             Special::Fifo => self.tree.create(&self.rules, self.own.identity, found, NewBody::Fifo, mode).map(|_| ()),
+            Special::Socket => self.tree.create(&self.rules, self.own.identity, found, NewBody::Socket, mode).map(|_| ()),
             Special::Device => {
                 self.tree.permit(found.parent, self.own.identity, WRITE)?;
                 Err(Refusal::NotPermitted.into())
@@ -332,7 +335,7 @@ impl<S: Store> Files<S> {
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
             Body::Magic(magic) => Ok(Cow::Owned(self.tree.pointed(*magic)?)),
-            Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::Invalid.into()),
+            Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => Err(Refusal::Invalid.into()),
         }
     }
 

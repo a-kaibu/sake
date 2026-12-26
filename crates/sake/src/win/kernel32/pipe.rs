@@ -9,7 +9,7 @@
 
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
-use sake_kernel32_core::pipe::info::{self, DEFAULT_ROOM, message_left, room};
+use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self, message_left, room};
 pub(super) use sake_kernel32_core::pipe::rights::Rights;
 use crate::win::args::DataLength;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -42,7 +42,7 @@ pub mod named;
 pub mod names;
 pub mod waits;
 use self::later::{After, Lamp, Later};
-use sake_kernel32_core::pipe::link::{Done, Link, Mode, Side, Stage, Ticket, Work};
+use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -211,6 +211,12 @@ struct Pipe {
     /// 今つながっているクライアントの端。サーバーが切れば外れる。
     #[save(6)]
     client: Option<EndKey>,
+    /// サーバーの端を作ったプロセスの番号 (外から渡す標準入力と、この欄の無い保存には無い)。
+    #[save(7, absent = None)]
+    maker: Option<u32>,
+    /// 最後につないだクライアントのプロセスの番号。クライアントが閉じても残り、サーバーが切ると消える。
+    #[save(8, absent = None)]
+    caller: Option<u32>,
 }
 
 /// 端の問い合わせの答えを書く所 (0 は書かない)。
@@ -296,7 +302,7 @@ impl Pipes {
     #[flux_rs::spec(fn(&mut Pipes, Link, Family, Option<FoldedPath>, [u32; 2], (Rights, Option<Lamp>)) -> EndKey)]
     fn serve(&mut self, link: Link, family: Family, name: Option<FoldedPath>, sizes: [u32; 2], (rights, lamp): (Rights, Option<Lamp>)) -> EndKey {
         let key = LinkKey(self.fresh());
-        self.links.insert(key, Pipe { link, name, family, sizes, served: true, client: None });
+        self.links.insert(key, Pipe { link, name, family, sizes, served: true, client: None, maker: None, caller: None });
         self.open(key, Side::Server, rights, lamp)
     }
 
@@ -309,6 +315,39 @@ impl Pipes {
         let end = EndKey(self.fresh());
         self.ends.insert(end, Open { link, side, rights, handles: 1, at: 0, lamp, bound: None, quiet: Quiet::default() });
         end
+    }
+
+    /// 端 `end` を開いたプロセスの番号 `process` を覚える。
+    ///
+    /// # 契約
+    /// - 後: サーバーの端なら作ったプロセス、クライアントの端ならつないだプロセス。端が無ければ何もしない @test(sake::guests procmisc::the_default_host_matches_windows)
+    /// - 変える: self.links
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
+    fn claimed(&mut self, end: EndKey, process: u32) {
+        let Some(open) = self.ends.get(&end) else { return };
+        let side = open.side;
+        let Some(pipe) = self.links.get_mut(&open.link) else { return };
+        match side {
+            Side::Server => pipe.maker = Some(process),
+            Side::Client => pipe.caller = Some(process),
+        }
+    }
+
+    /// 端 `end` のつながりの、`side` の側を開いたプロセスの番号。
+    ///
+    /// # 契約
+    /// - 後: つながりから外れた端は ERROR_PIPE_NOT_CONNECTED、相手を待つか切ったつながりのクライアントは ERROR_NOT_FOUND。覚えていない (外から渡す標準入力と古い保存) なら `None` @test(sake::guests procmisc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 端はどの値でも (表を引くだけ)
+    pub(super) fn opener(&self, end: EndKey, side: Side) -> Option<Result<u32, WinError>> {
+        let Some((_, _, pipe)) = self.joined(end) else { return Some(Err(PIPE_NOT_CONNECTED)) };
+        match (side, pipe.maker, pipe.caller, pipe.client) {
+            (Side::Server, Some(maker), ..) => Some(Ok(maker)),
+            (Side::Client, _, Some(caller), _) => Some(Ok(caller)),
+            (Side::Client, _, None, None) => Some(Err(WinError::code::<1168>())),
+            (Side::Server, None, ..) | (Side::Client, _, None, Some(_)) => None,
+        }
     }
 
     /// つながり `key` に権利 `rights` のクライアントの端をつなぐ。
@@ -350,7 +389,7 @@ impl Pipes {
     pub(in crate::win) fn open_input(&mut self) -> EndKey {
         let family = self.nameless();
         let key = LinkKey(self.fresh());
-        self.links.insert(key, Pipe { link: Link::opened(), name: None, family, sizes: [DEFAULT_ROOM; 2], served: true, client: None });
+        self.links.insert(key, Pipe { link: Link::opened(), name: None, family, sizes: [DEFAULT_ROOM; 2], served: true, client: None, maker: None, caller: None });
         self.input = Some(key);
         self.open(key, Side::Server, Rights::READ_END, None)
     }
@@ -529,7 +568,7 @@ impl Pipes {
         Ok(match asked {
             Asked::Info([flags, out, input, most]) => {
                 let [out_size, in_size] = pipe.sizes;
-                [(flags, info::kind(side, pipe.family.message, pipe.family.local)), (out, out_size), (input, in_size), (most, pipe.family.most)]
+                [(flags, info::kind(side, Made { message: pipe.family.message, local: pipe.family.local })), (out, out_size), (input, in_size), (most, pipe.family.most)]
             }
             Asked::State([way, instances]) => [(way, info::way(mode)), (instances, self.instances(pipe.family)?), (0, 0), (0, 0)],
         })
@@ -626,7 +665,10 @@ fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, (current, me): (
     let pipes = &mut dll.pipes;
     let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
     match pipe.link.stage() {
-        Stage::Listening | Stage::Disconnected => pipe.client = None,
+        Stage::Listening | Stage::Disconnected => {
+            pipe.client = None;
+            pipe.caller = None;
+        }
         Stage::Connected | Stage::Closing => {}
     }
     let name = if pipes.waiters.is_empty() { None } else { pipe.name.clone() };
@@ -880,8 +922,12 @@ fn create_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (read_at, write_at, attributes, 
     let pipes = &mut ctx.dll_mut().pipes;
     let family = pipes.nameless();
     // 書く端は、作った時からつながっているクライアントの端になる。
-    let read = pipes.serve(Link::new(false, [host_len(size), 0], Mode::default(), true), family, None, [size; 2], (Rights::READ_END, None));
+    let read = pipes.serve(Link::new(Built { message: false, rooms: [host_len(size), 0], mode: Mode::default(), serial: true }), family, None, [size; 2], (Rights::READ_END, None));
     let write = pipes.joined(read).map(|(key, ..)| key).and_then(|key| pipes.join(key, Rights::WRITE_END, None)).ok_or(state("作ったパイプが無い"))?;
+    let own = ctx.core().pid;
+    for end in [read, write] {
+        ctx.dll_mut().pipes.claimed(end, own);
+    }
     for (at, end) in [(read_at, read), (write_at, write)] {
         let handle = end_handle(ctx, end, inherit)?;
         if let Err(reply) = ctx.write_or_raise(at, &handle.0.to_le_bytes())? {

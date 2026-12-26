@@ -10,6 +10,7 @@ mod badptr;
 pub(super) mod calendar;
 pub mod child;
 mod cancelio;
+mod enumres;
 pub(super) mod class;
 pub mod clock;
 pub(super) mod close;
@@ -364,6 +365,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &file::APIS,
     &find::APIS,
     &findres::APIS,
+    &enumres::APIS,
     &folders::APIS,
     &folders::system::APIS,
     &hfile::APIS,
@@ -427,6 +429,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &sync::APIS,
     &thread::APIS,
     &toolhelp::APIS,
+    &toolhelp::modules::APIS,
     &threading::APIS,
     &times::APIS,
     &verify::APIS,

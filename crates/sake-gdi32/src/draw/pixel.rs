@@ -6,7 +6,7 @@ use sake::win::args::{Color, Coord, Hdc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use super::*;
-use crate::mapping::Shift;
+use crate::mapping::{Lay, bits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
@@ -285,8 +285,8 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
-pub(super) fn point(target: &Target, shift: Shift, x: u32, y: u32) -> Option<Area> {
-    let (x, y) = shift.point(x.cast_signed(), y.cast_signed());
+pub(super) fn point(target: &Target, lay: &Lay, x: u32, y: u32) -> Option<Area> {
+    let Point { x, y } = lay.point(x.cast_signed(), y.cast_signed());
     target.clip.contains(Point { x, y }).then_some(Area::at(Point { x, y }, Size { width: 1, height: 1 }))
 }
 
@@ -310,7 +310,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
     }
     let target = draw_target(ctx, api, dc.0)?;
     let wanted = target.color(ctx.dll(), api, ColorRef::new(value.0))?;
-    let Some(at) = point(&target, target.dc.shift(api)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
+    let Some(at) = point(&target, &target.dc.pixel_lay(api, bits(ctx))?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
     let raw = to_raw(wanted, depth, palette);
@@ -350,7 +350,7 @@ pub(crate) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coo
         return Ok(Reply::Return(found.colorref()));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let Some(at) = point(&target, target.dc.shift(API)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(Reply::Return(CLR_INVALID)) };
+    let Some(at) = point(&target, &target.dc.pixel_lay(API, bits(ctx))?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(Reply::Return(CLR_INVALID)) };
     if matches!(target.pixels, Pixels::Window { pane: Pane::Whole(_), .. }) {
         return Err(unsupported(API, Gdi32Case::WholeWindowRead));
     }

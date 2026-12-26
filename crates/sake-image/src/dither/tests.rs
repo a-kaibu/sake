@@ -1,5 +1,6 @@
 //! ディザとしきい値のある変換の試験。
 
+use super::Run;
 use super::pattern::Pattern;
 use super::{Converting, Dither, Errors, Order, clear_below};
 use crate::file::tests::bytes as hex;
@@ -22,11 +23,11 @@ fn copied(converting: &Converting, errors: &mut Errors, picture: &[u8], [x, y, w
     if let Some(first) = converting.lead(errors, y) {
         let mut unseen = vec![0; stride];
         for above in first..y {
-            converting.row(errors, (0, above), width, part(0, above), &mut unseen);
+            converting.row(errors, Run { x: 0, y: above, width }, part(0, above), &mut unseen);
         }
     }
     for (row, out) in (y..).zip(out.chunks_exact_mut(stride)) {
-        converting.row(errors, (x, row), width, part(x, row), out);
+        converting.row(errors, Run { x, y: row, width }, part(x, row), out);
     }
     out
 }
@@ -96,7 +97,7 @@ fn skipped_rows_are_walked_again() {
     let mut errors = Errors::default();
     assert!(spread.carries());
     assert_eq!((spread.lead(&errors, 0), spread.lead(&errors, 3)), (None, Some(0)));
-    spread.row(&mut errors, (0, 2), 1, &[1, 2, 3, 4], &mut [0]);
+    spread.row(&mut errors, Run { x: 0, y: 2, width: 1 }, &[1, 2, 3, 4], &mut [0]);
     assert_eq!((spread.lead(&errors, 3), spread.lead(&errors, 2)), (None, Some(0)));
     let plain = converting(Format::Bgra32, Format::Gray8, None, 8).unwrap();
     assert_eq!((plain.carries(), plain.lead(&errors, 9)), (false, None));
@@ -137,10 +138,10 @@ fn clear_pixels_take_the_entry_nearest_to_nothing() {
     assert_eq!(clear_below(50.0), Some(128));
     for dither in [Dither::None, Dither::Spread] {
         let mut out = [0; 3];
-        Converting::new(order(Format::Index(Depth::Eight), Some(&palette), dither)).unwrap().row(&mut Errors::default(), (0, 0), 3, &pixels, &mut out);
+        Converting::new(order(Format::Index(Depth::Eight), Some(&palette), dither)).unwrap().row(&mut Errors::default(), Run { x: 0, y: 0, width: 3 }, &pixels, &mut out);
         assert_eq!(out, [1, 0, 1], "{dither:?}");
         let mut out = [0];
-        Converting::new(order(Format::BlackWhite, None, dither)).unwrap().row(&mut Errors::default(), (0, 0), 3, &pixels, &mut out);
+        Converting::new(order(Format::BlackWhite, None, dither)).unwrap().row(&mut Errors::default(), Run { x: 0, y: 0, width: 3 }, &pixels, &mut out);
         assert_eq!(out, [0b0100_0000], "{dither:?}");
     }
 }
@@ -163,7 +164,7 @@ fn dithers_work_only_on_coarse_formats() {
     let pixel = [0x12, 0x34, 0x56, 0x78];
     let shown = |dither| {
         let mut out = [0; 2];
-        converting(Format::Bgra32, Format::Bgr555, None, dither).unwrap().row(&mut Errors::default(), (1, 0), 1, &pixel, &mut out);
+        converting(Format::Bgra32, Format::Bgr555, None, dither).unwrap().row(&mut Errors::default(), Run { x: 1, y: 0, width: 1 }, &pixel, &mut out);
         out
     };
     assert!(shown(1) != shown(0) && (2..=8).all(|dither| shown(dither) == shown(0)));
@@ -178,7 +179,7 @@ fn gray_palettes_keep_the_bytes() {
         let copy = converting(Format::Gray8, Format::Index(Depth::Eight), Some(&whole), dither).unwrap();
         assert!(copy.copies() && !copy.carries());
         let mut out = [0; 3];
-        copy.row(&mut Errors::default(), (0, 0), 3, &[7, 200, 99], &mut out);
+        copy.row(&mut Errors::default(), Run { x: 0, y: 0, width: 3 }, &[7, 200, 99], &mut out);
         assert_eq!(out, [7, 200, 99]);
         assert!(converting(Format::BlackWhite, Format::Index(Depth::One), Some(&two), dither).unwrap().copies());
     }

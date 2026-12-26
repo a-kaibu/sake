@@ -103,6 +103,36 @@ impl Resources {
         found
     }
 
+    /// 資源の有る種類 (ディレクトリの順)。
+    ///
+    /// # 契約
+    /// - 後: PE の決まりの順 (文字列の種類を単位の順、その後に番号の種類を番号の順) で重ならない種類 @test(sake::guests enumres::the_default_host_matches_windows)
+    #[must_use]
+    pub fn kinds(&self) -> Vec<&Key> {
+        let mut kinds: Vec<&Key> = Vec::new();
+        for (kind, _) in self.entries.keys() {
+            if kinds.last() != Some(&kind) {
+                kinds.push(kind);
+            }
+        }
+        in_directory_order(kinds)
+    }
+
+    /// 種類 `kind` の名前 (ディレクトリの順)。
+    ///
+    /// # 契約
+    /// - 後: [`Resources::kinds`] と同じ順の名前。種類が無ければ空 @test(sake::guests enumres::the_default_host_matches_windows)
+    #[must_use]
+    pub fn names(&self, kind: &Key) -> Vec<&Key> {
+        let mut names = Vec::new();
+        for (each, name) in self.entries.keys() {
+            if each == kind {
+                names.push(name);
+            }
+        }
+        in_directory_order(names)
+    }
+
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
     ///
     /// # 契約
@@ -112,6 +142,12 @@ impl Resources {
     pub fn all(&self) -> sake_ordered::Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
+}
+
+/// PE の資源のディレクトリの項目の順 (文字列の項目が先で、番号の項目が後。それぞれは小さい順)。
+fn in_directory_order(mut keys: Vec<&Key>) -> Vec<&Key> {
+    keys.sort_by_key(|key| (matches!(key, Key::Id(_)), *key));
+    keys
 }
 
 /// ディレクトリの一つの項目。
@@ -134,7 +170,7 @@ const HIGH: u32 = 0x8000_0000;
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
+pub(crate) fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let end = rva.checked_add(len).ok_or(bad)?;
     let dir = contents.get(host_len(rva)..host_len(end)).ok_or(bad)?;

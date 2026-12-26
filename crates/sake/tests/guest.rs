@@ -35,8 +35,8 @@ mod guest {
         fn alignment_picks_the_nearest_multiple(value in any::<u32>(), shift in 0u32..32) {
             let align = 1u32 << shift;
             let wide = u64::from(value).div_ceil(u64::from(align)).checked_mul(u64::from(align));
-            prop_assert_eq!(align_up(value, align), wide.and_then(|wide| u32::try_from(wide).ok()));
-            let down = align_down(value, align);
+            prop_assert_eq!(align_up(value, sake::guest::To(align)), wide.and_then(|wide| u32::try_from(wide).ok()));
+            let down = align_down(value, sake::guest::To(align));
             prop_assert_eq!(down & align.wrapping_sub(1), 0);
             prop_assert!(down <= value && value.wrapping_sub(down) < align);
         }
@@ -44,7 +44,7 @@ mod guest {
         #[test]
         fn page_lengths_are_whole_pages(bytes in any::<u32>()) {
             for (len, unit) in [(PageLen::covering(bytes), PAGE), (PageLen::granules(bytes), GRANULE)] {
-                prop_assert_eq!(len.map(PageLen::get), align_up(bytes.max(1), unit));
+                prop_assert_eq!(len.map(PageLen::get), align_up(bytes.max(1), sake::guest::To(unit)));
                 prop_assert!(len.is_none_or(|len| len.get() != 0 && len.get().is_multiple_of(PAGE)));
             }
         }

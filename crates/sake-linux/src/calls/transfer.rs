@@ -256,7 +256,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
         if self.disk.files.queued(fd).is_some() {
-            return self.read_pipe(fd, pieces);
+            return self.read_pipe(fd, pieces, false);
         }
         let mut done = 0u64;
         let mut room = vec![0; pieces.iter().map(|(_, len)| transfer(*len)).max().absent(Absent::Empty, 0).min(FILE_PIECE)];
@@ -348,23 +348,30 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// パイプから、ページごとに読む。ページの途中で写せない番地に当たれば、そのページは読まなかったことになる。
     ///
     /// # 契約
-    /// - 拒む: 始めのページを写せなければ EFAULT、待たない印のある空のパイプなら EAGAIN。待っても届かなければ扱わない使い方
+    /// - 拒む: 始めのページを写せなければ EFAULT、待たない印のある空のパイプか `nonblocking` なら EAGAIN。待っても届かなければ扱わない使い方
     /// - 後: 写し終えたページの長さの合計 @test(pipes_match_linux)
     /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
-    fn read_pipe(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
-        let mut page = [0u8; PIPE_PIECE];
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece], bool) -> Result<u64, Failure>)]
+    pub(super) fn read_pipe(&mut self, fd: i32, pieces: &[Piece], nonblocking: bool) -> Result<u64, Failure> {
+        // (ソケットは塊ごと、パイプはページごと)
+        let mut page = vec![0u8; self.disk.files.socket_piece(fd).absent(Absent::NotFound, PIPE_PIECE)];
         let mut done = 0u64;
         let mut rest: VecDeque<Piece> = pieces.iter().copied().filter(|(_, len)| *len > 0).collect();
         loop {
-            let wanted = rest.iter().fold(0usize, |sum, (_, len)| sum.saturating_add(transfer(*len))).min(PIPE_PIECE);
+            let wanted = rest.iter().fold(0usize, |sum, (_, len)| sum.saturating_add(transfer(*len))).min(page.len());
             let got = match self.disk.files.look(fd, page.get_mut(..wanted).ok_or_else(|| state("パイプのページの長さ"))?) {
                 // (始めのページの後では待たない)
-                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if done > 0 => return Ok(done),
+                // (読めた後の ECONNRESET は、次の読みに残る)
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock | Refusal::ConnectionReset)) if done > 0 => return Ok(done),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if nonblocking => return Err(Errno::Again.into()),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+                Err(sake_files::Failure::Refused(Refusal::ConnectionReset)) => {
+                    self.disk.files.read(fd, &mut page).map_err(failure)?;
+                    return Err(state("切られたソケットから読めた").into());
+                }
                 other => other.map_err(failure)?,
             };
             if got == 0 {
@@ -394,7 +401,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
-    fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
+    pub(super) fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
         Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None }) })
     }
@@ -529,6 +536,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Err(other) => return Err(failure(other)),
             }
         }
+        if sink == Sink::File
+            && let Some(piece) = self.disk.files.socket_piece(descriptor.cast_signed())
+        {
+            // (相手が閉じていることは、内容を読むより先に分かる。読めない番地に当たった塊は送らない)
+            self.send(descriptor.cast_signed(), &[])?;
+            if !whole {
+                data.truncate(data.len().checked_div(piece).absent(Absent::Empty, 0).saturating_mul(piece));
+                if data.is_empty() {
+                    return Err(Errno::BadAddress.into());
+                }
+            }
+            self.send(descriptor.cast_signed(), &data)?;
+            return Ok(len64(data.len()));
+        }
         if !whole {
             if let Sink::Host(_) = sink {
                 data.truncate(whole_pieces(data.len()));
@@ -570,6 +591,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) }
+    }
+
+    /// 組のソケットへ送る。相手が閉じていれば SIGPIPE を送る。
+    #[flux_rs::spec(fn(&mut Self, i32, &[u8]) -> Result<(), Failure>)]
+    fn send(&mut self, fd: i32, data: &[u8]) -> Result<(), Failure> {
+        match self.disk.files.write(fd, data) {
+            Err(sake_files::Failure::Refused(Refusal::NoReader)) => Err(self.unread()),
+            other => other.map_err(failure),
+        }
     }
 
     /// `data` を `sink` へ書く。
@@ -614,7 +644,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
-    fn unread(&mut self) -> Failure {
+    pub(super) fn unread(&mut self) -> Failure {
         let identity = self.thread.identity();
         match self.signals.send(Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
             Sent::Ends => Failure::Killed(Signal::PIPE),
@@ -774,7 +804,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Some(_) | None => count,
         };
-        let piped = sink == Sink::File && self.disk.files.queued(to.cast_signed()).is_some();
+        let piped = sink == Sink::File && self.disk.files.queued(to.cast_signed()).is_some() && self.disk.files.socket_kind(to.cast_signed()).is_err();
         if piped {
             // (パイプへは、読む側と空きを、写す長さより先に確かめる)
             let ready = self.disk.files.ready(to.cast_signed()).map_err(failure)?;
@@ -808,7 +838,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     }
                 }
                 // (`/dev/null` は写す元にできない)
-                Kind::Device(Device::Null) | Kind::Fifo => return Err(Errno::Invalid.into()),
+                Kind::Device(Device::Null) | Kind::Fifo | Kind::Socket => return Err(Errno::Invalid.into()),
                 Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
@@ -820,6 +850,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
             // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
+            Shown::Socket { .. } if self.disk.files.socket_piece(source).is_some() => return Err(Failure::Unsupported(Case::SocketOperation)),
             Shown::Socket { .. } => {
                 return match self.disk.files.read(source, &mut [0]) {
                     Ok(_) => Err(state("繋がっていないソケットから読めた").into()),

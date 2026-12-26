@@ -4,7 +4,7 @@
 //! (guest/syncex.golden)。確かめる順は、作るときは、セマフォの数、監査の権利、
 //! 名前の誤り、種類の違い、他の権利で、開くときは、名前の誤り、無い名前、種類の違い、監査の権利、他の権利である。
 
-use sake_kernel32_core::wait::semaphore::countable;
+use sake_kernel32_core::wait::semaphore::{Counts, countable};
 use kome::{ObjectId, Resource, SignalMode, SignalSpec};
 
 use crate::end::{End, or_limit};
@@ -73,7 +73,7 @@ impl Recipe {
     const fn makeable(self) -> Result<(), WinError> {
         match self {
             Recipe::Semaphore { first, most } => {
-                if countable(first, most) { Ok(()) } else { Err(WinError::INVALID_PARAMETER) }
+                if countable(Counts { first, most }) { Ok(()) } else { Err(WinError::INVALID_PARAMETER) }
             }
             Recipe::Event { .. } | Recipe::Mutex { .. } | Recipe::Timer { .. } => Ok(()),
         }

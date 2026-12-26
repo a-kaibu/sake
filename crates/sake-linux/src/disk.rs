@@ -193,7 +193,7 @@ mod tests {
         let shown = disk.files.stat_current().unwrap();
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
-        assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+        assert_eq!(disk.files.open_between(0..=i32::MAX), [0, 1, 2]);
     }
 
     #[test]
@@ -208,7 +208,8 @@ mod tests {
             assert_eq!(read.get(..count), Some(expected.as_bytes()));
         }
         // (syslog は動いていないので、その口は無い)
-        assert_eq!(disk.files.connect(sake_files::Path::here(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
+        let socket = disk.files.socket(sake_files::SocketKind::Datagram, sake_files::Status::NONE, false).unwrap();
+        assert_eq!(disk.files.connect(socket, sake_files::SocketName::File(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
     }
 
     #[test]

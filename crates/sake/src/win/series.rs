@@ -2,12 +2,16 @@
 //!
 //! 列は始める前に全て決める。呼び出しの答えで次に呼ぶものが変わる仕事は、DLL ごとの続きにする。
 
+use crate::win::args::ComObject;
 use sake_save::Save;
 use super::Reply;
 use super::callback::{Arg, Callback, Then};
 use super::ctx::{Ctx, DllState};
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::api::FALSE;
+use crate::win::error::WinError;
+use crate::win::kernel32::Kernel32;
 
 /// 呼び返しが 0 を返したとき。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -18,6 +22,14 @@ pub enum OnZero {
     /// 答えに関わらず残りを呼ぶ。
     #[save(2)]
     Continue,
+    /// 資源の列挙: 残りを呼ばずに、関数の結果を FALSE、最後のエラーを ERROR_RESOURCE_ENUM_USER_STOP にする。
+    /// 呼び尽くせば、`clears` なら最後のエラーを 0 にする (guest/enumres.golden)。
+    #[save(3)]
+    ResourceEnum {
+        /// 呼び尽くしたときに最後のエラーを 0 にするか。
+        #[save(1)]
+        clears: bool,
+    },
 }
 
 /// 同じ手続きへの呼び出しの列。
@@ -48,6 +60,14 @@ pub fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -
 }
 
 impl Calls {
+    /// 呼び返しの中の例外を、呼んだ関数が受け止めるか。
+    pub(super) const fn guarded(&self) -> bool {
+        match self.on_zero {
+            OnZero::ResourceEnum { clears: _ } => true,
+            OnZero::Stop | OnZero::Continue => false,
+        }
+    }
+
     /// 次の呼び出し。無ければ関数の結果。
     fn next(mut self: Box<Self>) -> Reply {
         match self.rest.pop() {
@@ -57,8 +77,18 @@ impl Calls {
     }
 
     /// 呼び返しが `result` で戻った後。
-    pub(in crate::win) fn returned(self: Box<Self>, result: u32) -> Reply {
-        if result == 0 && self.on_zero == OnZero::Stop { Reply::Return(self.value) } else { self.next() }
+    pub(in crate::win) fn returned(self: Box<Self>, ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> Result<Reply, End> {
+        match self.on_zero {
+            OnZero::Stop if result == 0 => Ok(Reply::Return(self.value)),
+            OnZero::ResourceEnum { clears: _ } if result == 0 => ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, FALSE),
+            OnZero::ResourceEnum { clears } => {
+                if clears && self.rest.is_empty() {
+                    ctx.set_last_error(WinError::SUCCESS)?;
+                }
+                Ok(self.next())
+            }
+            OnZero::Stop | OnZero::Continue => Ok(self.next()),
+        }
     }
 }
 
@@ -84,20 +114,20 @@ pub struct Method {
 impl Method {
     /// オブジェクト `object` の `slot` 番目の方法を引数 `args` で呼ぶ。
     #[must_use]
-    pub const fn new(object: u32, slot: u32, args: Vec<Arg>) -> Method {
+    pub const fn new(ComObject(object): ComObject, slot: u32, args: Vec<Arg>) -> Method {
         Method { object, slot, args }
     }
 
     /// `object` の IUnknown::AddRef。
     #[must_use]
     pub const fn add_ref(object: u32) -> Method {
-        Method::new(object, 1, Vec::new())
+        Method::new(ComObject(object), 1, Vec::new())
     }
 
     /// `object` の IUnknown::Release。
     #[must_use]
     pub const fn release(object: u32) -> Method {
-        Method::new(object, 2, Vec::new())
+        Method::new(ComObject(object), 2, Vec::new())
     }
 }
 
@@ -130,7 +160,7 @@ impl Methods {
     #[flux_rs::spec(fn(Box<Self>, &mut Ctx<D>) -> Result<Reply, End>)]
     pub(in crate::win) fn next<D: DllState>(mut self: Box<Self>, ctx: &mut Ctx<'_, '_, D>) -> Result<Reply, End> {
         let Some(Method { object, slot, args }) = self.rest.pop() else { return Ok(Reply::Return(self.value)) };
-        Ok(match ctx.method_at(object, slot)? {
+        Ok(match ctx.method_at(ComObject(object), slot)? {
             Ok(target) => {
                 let args = core::iter::once(Arg::Value(object)).chain(args).collect();
                 Reply::Call(Callback { target, args, then: Then::Methods(self) })

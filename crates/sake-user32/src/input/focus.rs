@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
@@ -73,6 +74,7 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     match way {
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
+        Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
         Way::Activate => activate_hidden(ctx, top, None, Done::Refocus(handle)),
     }
 }
@@ -132,7 +134,7 @@ pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Opt
 pub(crate) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let at = ctx.at();
     let focus = ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus.hwnd());
-    Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(focus.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)))
 }
 
 /// GetActiveWindow の答え: 活性のウィンドウ `active` を呼んだスレッドが作ったか (`own`)。

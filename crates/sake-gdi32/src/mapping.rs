@@ -6,7 +6,8 @@
 
 use super::draw::written_origin;
 use sake_raster::gdi::plane::Plane;
-use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Scaled, Side, combine};
+use sake_raster::geom::{Point, Size};
+use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Ratio, Scaled, Side, combine};
 
 use sake::end::End;
 use sake::guest::Va;
@@ -59,17 +60,17 @@ const XFORM_LEN: usize = 24;
 
 /// 写像が平行移動だけの DC の、論理の点から装置の点へのずれ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Shift(i64, i64);
+pub(crate) struct Shift(Point<i64>);
 
 impl Shift {
     /// 論理の点の装置の点。
-    pub(crate) fn point(self, x: i32, y: i32) -> (i64, i64) {
-        (i64::from(x).saturating_add(self.0), i64::from(y).saturating_add(self.1))
+    pub(crate) fn point(self, x: i32, y: i32) -> Point<i64> {
+        Point { x: i64::from(x).saturating_add(self.0.x), y: i64::from(y).saturating_add(self.0.y) }
     }
 
     /// 論理の点の列の装置の点。
     pub(crate) fn points<const N: usize>(self, points: [(i32, i32); N]) -> [(i64, i64); N] {
-        points.map(|(x, y)| self.point(x, y))
+        points.map(|(x, y)| self.point(x, y)).map(|Point { x, y }| (x, y))
     }
 
     /// 論理の矩形 (左・上・右・下) を装置の座標にしたもの。
@@ -80,7 +81,7 @@ impl Shift {
 
     /// 同じずれの、点と箱の写し方。
     pub(crate) const fn plane(self) -> Plane {
-        Plane::Shift(self.0, self.1)
+        Plane::Shift(self.0)
     }
 }
 
@@ -95,12 +96,12 @@ pub(crate) enum Lay {
 
 impl Lay {
     /// 論理の点の装置の点。
-    pub(crate) fn point(&self, x: i32, y: i32) -> (i64, i64) {
+    pub(crate) fn point(&self, x: i32, y: i32) -> Point<i64> {
         match self {
             Lay::Shift(shift) => shift.point(x, y),
             Lay::Mapped(map, bits) => {
-                let (x, y) = map.to_device((x, y), *bits);
-                (i64::from(x), i64::from(y))
+                let Point { x, y } = map.to_device(Point { x, y }, *bits);
+                Point { x: i64::from(x), y: i64::from(y) }
             }
         }
     }
@@ -113,8 +114,28 @@ impl DcState {
     /// - 拒む: 伸縮・裏返し・世界の変換のある DC なら `Unsupported`
     /// - 後: 装置の点 = 論理の点 - ウィンドウの原点 + ビューポートの原点 @test(sake::guests gdixform::the_default_host_matches_windows)
     pub(crate) fn shift(&self, api: &'static str) -> Result<Shift, End> {
-        let (x, y) = self.place.map().shift().ok_or(unsupported(api, Gdi32Case::MappedDrawing))?;
-        Ok(Shift(x, y))
+        self.place.map().shift().map(Shift).ok_or(unsupported(api, Gdi32Case::MappedDrawing))
+    }
+
+    /// 一点の画素 (SetPixel・GetPixel) の写し方。
+    ///
+    /// # 契約
+    /// - 拒む: 世界の変換のある DC と、回転か傾けのある写像は `Unsupported`
+    /// - 後: 平行移動だけならそのずれ、伸縮と裏返しは LPtoDP と同じ丸め @test(sake::guests mappoly::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ビット幅はどちらでも (丸め方を選ぶだけ)
+    #[flux_rs::spec(fn(&DcState, &str, Bits) -> Result<Lay, End>)]
+    pub(crate) fn pixel_lay(&self, api: &'static str, bits: Bits) -> Result<Lay, End> {
+        let map = self.place.map();
+        if let Some(by) = map.shift() {
+            return Ok(Lay::Shift(Shift(by)));
+        }
+        if !map.upright() || map.worldly() {
+            return Err(unsupported(api, Gdi32Case::MappedDrawing));
+        }
+        let mut settled = *map;
+        settled.settle();
+        Ok(Lay::Mapped(settled, bits))
     }
 }
 
@@ -184,8 +205,8 @@ fn matrix_bytes(matrix: Matrix) -> [u8; XFORM_LEN] {
 
 /// 前のモードを返す。範囲の外の番号は 0 (最後のエラーは変えない)。
 fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
-    let size = ctx.dll().windows.screen().size();
-    let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, size).number()))?;
+    let (width, height) = ctx.dll().windows.screen().size();
+    let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, Size { width, height }).number()))?;
     Ok(Reply::Return(before.unwrap_or(0)))
 }
 
@@ -224,14 +245,14 @@ fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply,
 
 /// 伸幅を置き、前の伸幅を SIZE に書く。
 fn set_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    let Some(set) = changed(ctx, api, dc, NullDc::Handle, |map| map.set_extent(side, (x.0, y.0)))? else {
+    let Some(set) = changed(ctx, api, dc, NullDc::Handle, |map| map.set_extent(side, Size { width: x.0, height: y.0 }))? else {
         return Ok(Reply::Return(FALSE));
     };
     let (answer, before) = match set {
         Ok(before) => (TRUE, before),
         Err(before) => (FALSE, before),
     };
-    told_pair(ctx, api, old, before)?;
+    told_pair(ctx, api, old, (before.width, before.height))?;
     Ok(Reply::Return(answer))
 }
 
@@ -251,7 +272,7 @@ fn get_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, si
     if size.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    told(ctx, api, size, &origin_bytes(extent))?;
+    told(ctx, api, size, &origin_bytes((extent.width, extent.height)))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -264,18 +285,18 @@ fn get_viewport_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va)) -> Result<Re
 }
 
 /// 伸幅を掛ける。失敗したビューポートは前の伸幅を書き、ウィンドウは何も書かない。
-fn scale_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, factors, old): (Hdc, [i32; 4], Va)) -> Result<Reply, End> {
-    let Some((scaled, unchanged)) = changed(ctx, api, dc, NullDc::Handle, |map| (map.scale_extent(side, factors), map.extent(side)))? else {
+fn scale_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, by, old): (Hdc, Size<Ratio>, Va)) -> Result<Reply, End> {
+    let Some((scaled, unchanged)) = changed(ctx, api, dc, NullDc::Handle, |map| (map.scale_extent(side, by), map.extent(side)))? else {
         return Ok(Reply::Return(FALSE));
     };
     match scaled {
         Scaled::Done(before) => {
-            told_pair(ctx, api, old, before)?;
+            told_pair(ctx, api, old, (before.width, before.height))?;
             Ok(Reply::Return(TRUE))
         }
         Scaled::Refused => {
             if side == Side::Viewport {
-                told_pair(ctx, api, old, unchanged)?;
+                told_pair(ctx, api, old, (unchanged.width, unchanged.height))?;
             }
             Ok(Reply::Return(FALSE))
         }
@@ -283,19 +304,19 @@ fn scale_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, 
 }
 
 fn scale_window_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x_num, x_den, y_num, y_den, old): (Hdc, Factor, Factor, Factor, Factor, Va)) -> Result<Reply, End> {
-    scale_extent(ctx, "ScaleWindowExtEx", Side::Window, (dc, [x_num.0, x_den.0, y_num.0, y_den.0], old))
+    scale_extent(ctx, "ScaleWindowExtEx", Side::Window, (dc, Size { width: Ratio { num: x_num.0, den: x_den.0 }, height: Ratio { num: y_num.0, den: y_den.0 } }, old))
 }
 
 fn scale_viewport_ext_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x_num, x_den, y_num, y_den, old): (Hdc, Factor, Factor, Factor, Factor, Va)) -> Result<Reply, End> {
-    scale_extent(ctx, "ScaleViewportExtEx", Side::Viewport, (dc, [x_num.0, x_den.0, y_num.0, y_den.0], old))
+    scale_extent(ctx, "ScaleViewportExtEx", Side::Viewport, (dc, Size { width: Ratio { num: x_num.0, den: x_den.0 }, height: Ratio { num: y_num.0, den: y_den.0 } }, old))
 }
 
 /// 原点を置くか動かし、前の原点を POINT に書いて TRUE。
-fn move_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, change: fn(&mut Mapping, Side, (i32, i32)) -> (i32, i32), side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    let Some(before) = changed(ctx, api, dc, NullDc::Handle, |map| change(map, side, (x.0, y.0)))? else {
+fn move_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, change: fn(&mut Mapping, Side, Point<i32>) -> Point<i32>, side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
+    let Some(before) = changed(ctx, api, dc, NullDc::Handle, |map| change(map, side, Point { x: x.0, y: y.0 }))? else {
         return Ok(Reply::Return(FALSE));
     };
-    told_pair(ctx, api, old, before)?;
+    told_pair(ctx, api, old, (before.x, before.y))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -320,7 +341,7 @@ fn offset_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Va
 fn get_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
     let origin = ctx.dll().dc_ref(Hgdi(dc.0)).map(|current| current.place().map().origin(side));
     let Some(origin) = written_origin(origin, point.get()) else { return Ok(Reply::Return(FALSE)) };
-    told(ctx, api, point, &origin_bytes(origin))?;
+    told(ctx, api, point, &origin_bytes((origin.x, origin.y)))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -390,15 +411,15 @@ fn combine_transform(ctx: &mut Ctx<'_, '_, Gdi>, (out, first, then): (Va, Va, Va
 }
 
 /// `points` の `count` 個の POINT を `map` で写して書き戻す。写せない点があれば何も書かず偽。
-fn convert(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (points, count): (Va, Number), map: impl Fn((i32, i32)) -> Option<(i32, i32)>) -> Result<bool, End> {
+fn convert(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (points, count): (Va, Number), map: impl Fn(Point<i32>) -> Option<Point<i32>>) -> Result<bool, End> {
     let len = usize::try_from(count.0.cast_signed()).map_err(|_| unsupported(api, Gdi32Case::NegativeLength))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), points, len.saturating_mul(8)).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
     let mut out = Vec::with_capacity(bytes.len());
     for [a, b, c, d, e, f, g, h] in bytes.as_chunks::<8>().0 {
-        let Some(mapped) = map((i32::from_le_bytes([*a, *b, *c, *d]), i32::from_le_bytes([*e, *f, *g, *h]))) else {
+        let Some(mapped) = map(Point { x: i32::from_le_bytes([*a, *b, *c, *d]), y: i32::from_le_bytes([*e, *f, *g, *h]) }) else {
             return Ok(false);
         };
-        out.extend(origin_bytes(mapped));
+        out.extend(origin_bytes((mapped.x, mapped.y)));
     }
     told(ctx, api, points, &out)?;
     Ok(true)

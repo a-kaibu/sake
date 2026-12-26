@@ -1,5 +1,6 @@
 //! 他のプロセスのメモリの関数 ([`crate::win::kernel32::othermem`]) が触れる前に見る、ページの見え方と、留めること。
 
+use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 use super::{HIGH_END, HIGH_FIRST, PAGE_GUARD, PageProtect, Pages, USER_LIMIT};
 use crate::end::End;
@@ -34,7 +35,7 @@ impl Windows {
         if addr > USER_LIMIT {
             return Ok(Look::Outside);
         }
-        let page = align_down(addr, PAGE);
+        let page = align_down(addr, sake_mem::guest::To(PAGE));
         let Some(mapping) = env.kernel.mapping_at(self.core.process, Va::new(page).kome())? else { return Ok(Look::Empty) };
         if matches!(mapping.source(), MapSource::Reserved) {
             return Ok(Look::Empty);
@@ -58,7 +59,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn readable(&self, env: &Env<'_>, addr: u32, size: u32) -> Result<bool, End> {
-        let Some(pages) = Pages::covering(addr, size) else { return Ok(false) };
+        let Some(pages) = Pages::covering(Span { start: addr, len: size }) else { return Ok(false) };
         let mut at = pages.first;
         while at < pages.end {
             let Look::Page { protect, end } = self.look(env, at)? else { return Ok(false) };
@@ -80,7 +81,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> bool)]
     pub(in crate::win) fn lock_pages(&mut self, addr: u32, size: u32) -> bool {
-        Pages::covering(addr, size).is_some_and(|pages| self.own.kernel32.page_marks.lock(pages))
+        Pages::covering(Span { start: addr, len: size }).is_some_and(|pages| self.own.kernel32.page_marks.lock(pages))
     }
 
     /// `addr` から `size` バイトのページを留めるのをやめる。
@@ -93,6 +94,6 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> bool)]
     pub(in crate::win) fn unlock_pages(&mut self, addr: u32, size: u32) -> bool {
-        Pages::covering(addr, size).is_some_and(|pages| self.own.kernel32.page_marks.unlock(pages))
+        Pages::covering(Span { start: addr, len: size }).is_some_and(|pages| self.own.kernel32.page_marks.unlock(pages))
     }
 }

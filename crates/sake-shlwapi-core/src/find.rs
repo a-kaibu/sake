@@ -16,6 +16,8 @@
 //! 結合する字と二つ以上の重みに広がる字 ([`Weight::Loose`]) は、同じ列なら同じで、違う列で答えがそれらの重みで変わりうるときは
 //! 決めない (`None`)。
 
+use sake_num::{Absent, OrAbsent};
+
 /// 字の働き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -248,7 +250,7 @@ pub fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub fn same_alone(a: Letter, b: Letter) -> bool {
-    same(Previous::Start, a, b).unwrap_or(a.class == b.class)
+    same(Previous::Start, a, b).absent(Absent::Declined, a.class == b.class)
 }
 
 /// 一字ずつ単独で比べた答え ([`begins_alone`])。

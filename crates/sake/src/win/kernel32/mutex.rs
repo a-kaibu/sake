@@ -289,13 +289,13 @@ pub(super) fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexK
 /// # 契約
 /// - 前: `key` の合図を取った @caller
 /// - 拒む: mutex の状態が無ければ `state` の失敗
-/// - 後: 持ち主は `me` で、捨てられていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: 持ち主は `me` で、値は捨てられていたか @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (持ち主にするだけ)
-pub(super) fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<u32, End> {
-    Ok(taken(kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?.take(me)))
+pub(super) fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<Taken, End> {
+    Ok(kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?.take(me))
 }
 
 /// スレッドが `key` の mutex を待ち始めた (解けたか終わったときに [`left_waiting`] で除く)。
@@ -329,7 +329,7 @@ pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadl
     let signal = signal_of(ctx.dll(), key)?;
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, alert.interruptible()))? {
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
-        Ok(WaitStart::Done(_)) => Ok(Reply::Return(took(ctx.dll_mut(), key, me)?)),
+        Ok(WaitStart::Done(_)) => Ok(Reply::Return(taken(took(ctx.dll_mut(), key, me)?))),
         Ok(WaitStart::Blocked) => {
             entered_waiting(ctx.dll_mut(), key)?;
             Ok(Reply::Block(Pending::Mutex { key }))

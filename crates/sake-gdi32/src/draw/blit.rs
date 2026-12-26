@@ -1,5 +1,6 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
-use sake_raster::geom::Point;
+use super::texts;
+use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
 use sake::win::division::floor_div;
@@ -26,7 +27,7 @@ pub(crate) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, rop)
         return Err(unsupported(API, Gdi32Case::RopWithSource));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let covered = patch(&target, crate::mapping::bits(ctx), [x.0, y.0, width.0, height.0]);
+    let covered = patch(&target, crate::mapping::bits(ctx), Point { x: x.0, y: y.0 }, Size { width: width.0, height: height.0 });
     fill_region(ctx, API, &target, &covered, selected_brush(ctx, &target.dc)?, code)?;
     Ok(Reply::Return(TRUE))
 }
@@ -51,8 +52,8 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let source = target_of_source(ctx, api, source_dc)?;
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
     // 負の幅・高さは転送元の矩形も同じだけ動かすので、画素のずれは二つの点の差のまま (guest/patworld.golden)。
-    let (left, top) = target.dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    let (sx, sy) = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
+    let Point { x: left, y: top } = target.dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
+    let Point { x: sx, y: sy } = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(left), sy.saturating_sub(top));
     let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
@@ -90,7 +91,10 @@ pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sour
     };
     // 中空のブラシでパターンを使う ROP は何も描かずに成功する (Windows 実機 guest/hollowfill.golden)。
     if let Some(pat) = &input.pat {
+        // 裏の画面に描いた文字は、写した先でも読める。
+        let moved = if code == SRCCOPY { texts::carried(ctx, API, &input.source, (&input.target, input.area), input.shift)? } else { Vec::new() };
         blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.mix, input.shift), (code, pat))?;
+        texts::carry(ctx, API, &input.target, moved)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -104,7 +108,7 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
         let brush = selected_brush(ctx, &input.target.dc)?;
         // 転送元を使わない転送は、PatBlt と同じ画素を塗る。
         let [_, x, y, width, height, ..] = args.map(u32::cast_signed);
-        let covered = patch(&input.target, crate::mapping::bits(ctx), [x, y, width, height]);
+        let covered = patch(&input.target, crate::mapping::bits(ctx), Point { x, y }, Size { width, height });
         fill_region(ctx, api, &input.target, &covered, brush, code)?;
         return Ok(None);
     }
@@ -331,7 +335,7 @@ impl Vertex {
     /// - 後: `shift` でずらした位置と同じ色 @test(sake::guests msimg::the_default_host_matches_windows)
     /// - 変える: なし
     fn placed(&self, shift: &Shift) -> Corner {
-        let (x, y) = shift.point(self.at[0], self.at[1]);
+        let Point { x, y } = shift.point(self.at[0], self.at[1]);
         let low = |value: i64| {
             let [a, b, c, d, ..] = value.to_le_bytes();
             i32::from_le_bytes([a, b, c, d])
@@ -442,7 +446,7 @@ fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Opt
 fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
     let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
-    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), i64::from(x), i64::from(y)).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
+    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), Point { x: i64::from(x), y: i64::from(y) }).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
 }
 
 /// 三角形の clip の中の画素を塗る。
@@ -538,7 +542,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
         [blue, green, red]
     });
     let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
-    let stretched = halftone::stretched(&source, dw, dh).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
+    let stretched = halftone::stretched(&source, Size { width: dw, height: dh }).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
     Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
 }
 
@@ -566,7 +570,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     if input.mix != Mix::Same && mode != COLORONCOLOR {
         return Err(unsupported(API, Gdi32Case::MonoColorBlt));
     }
-    let (sx, sy) = input.source.dc.shift(API)?.point(source_x.0, source_y.0);
+    let Point { x: sx, y: sy } = input.source.dc.shift(API)?.point(source_x.0, source_y.0);
     let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.0)).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.0)).ok_or(state("転送元の矩形"))? };
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
@@ -577,7 +581,14 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
+    // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
+    let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
+        texts::carried(ctx, API, &input.source, (&input.target, input.area), (srect.left.saturating_sub(input.area.left), srect.top.saturating_sub(input.area.top)))?
+    } else {
+        Vec::new()
+    };
     paint_scaled(ctx, &job)?;
+    texts::carry(ctx, API, &input.target, moved)?;
     Ok(Reply::Return(TRUE))
 }
 

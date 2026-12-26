@@ -15,8 +15,8 @@ fn fixed() -> impl Strategy<Value = i64> {
 }
 
 /// 窓の原点を動かした写像。
-fn moved(placement: &mut Placement, to: (i32, i32)) -> bool {
-    placement.remap(|map| map.set_origin(Side::Window, to)).1
+fn moved(placement: &mut Placement, (x, y): (i32, i32)) -> bool {
+    placement.remap(|map| map.set_origin(Side::Window, sake_raster::geom::Point { x, y })).1
 }
 
 proptest! {

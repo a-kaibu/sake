@@ -12,7 +12,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_kernel32_core::memory::moveable::{Alloc, AllocRefused, Block, DDESHARE, Family, MOVEABLE, Moveable, Resize, ResizeRefused, ZEROINIT};
+use sake_kernel32_core::memory::moveable::{Alloc, AllocRefused, Asked, Block, DDESHARE, Family, MOVEABLE, Moveable, Resize, ResizeRefused, ZEROINIT};
 use crate::win::args::{DataLength, Flags, Hglobal};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -114,7 +114,7 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32, u32) -> Result<Reply, End>)]
 fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
     let api = family.name("GlobalAlloc", "LocalAlloc");
-    let plan = family.alloc(flags, bytes).map_err(|refused| {
+    let plan = family.alloc(Asked { flags, bytes }).map_err(|refused| {
         let case = match refused {
             AllocRefused::OtherFlags => Kernel32Case::OtherAllocFlags,
             AllocRefused::FixedDiscardableOrShared => Kernel32Case::FixedBlockDiscardableOrDdeShare,
@@ -164,7 +164,7 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
         return Err(unsupported(api, Kernel32Case::OtherReallocFlags));
     }
     let block = target(ctx, api, handle)?;
-    let plan = family.resize(block, flags, bytes).map_err(|refused| {
+    let plan = family.resize(block, Asked { flags, bytes }).map_err(|refused| {
         let case = match refused {
             ResizeRefused::ModifyFixedToMoveable => Kernel32Case::ModifyFixedToMoveable,
             ResizeRefused::FixedToZero => Kernel32Case::ResizeFixedToZero,

@@ -1,5 +1,6 @@
 //! 画面の点の下で、マウスのメッセージを受けるウィンドウ。
 
+use sake_num::{Absent, OrAbsent};
 use super::super::control::Mouse;
 use super::super::family::WS_DISABLED;
 use super::super::{Hwnd, Role, User};
@@ -81,7 +82,7 @@ impl User {
     pub(crate) fn seen_through(&self, hwnd: Hwnd, pt: Point) -> Vec<Hwnd> {
         let mut found = Vec::new();
         for owner in [Some(hwnd), self.parent_of(hwnd)].into_iter().flatten() {
-            for child in self.window(owner.0).map_or(&[][..], |window| &window.children) {
+            for child in self.window(owner.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
                 let through = self.window(child.0).is_some_and(|window| window.visible() && window.window.contains(pt) && matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through));
                 if through {
                     found.push(*child);
