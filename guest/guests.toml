@@ -2149,6 +2149,7 @@ codepage = 1252
 [[guest]]
 name = "upres"
 about = "実行ファイルの資源を書き換える縦断シナリオのゲスト (`guest/upres.c`)。"
+safeseh = false
 golden = true
 codepage = 1252
 
