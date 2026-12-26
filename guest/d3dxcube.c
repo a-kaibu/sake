@@ -97,14 +97,18 @@ static void made(HRESULT hr, void *texture) {
 
 static void make_cube(DWORD size, DWORD mips, DWORD usage, DWORD format, DWORD pool) {
     void *texture = (void *)0xAAAAAAAAu;
+    HRESULT hr;
     put("create.cube\r\n");
-    made(D3DXCreateCubeTexture(device, size, mips, usage, format, pool, &texture), texture);
+    hr = D3DXCreateCubeTexture(device, size, mips, usage, format, pool, &texture);
+    made(hr, texture);
 }
 
 static void make_volume(DWORD width, DWORD height, DWORD depth, DWORD mips, DWORD usage, DWORD format, DWORD pool) {
     void *texture = (void *)0xAAAAAAAAu;
+    HRESULT hr;
     put("create.volume\r\n");
-    made(D3DXCreateVolumeTexture(device, width, height, depth, mips, usage, format, pool, &texture), texture);
+    hr = D3DXCreateVolumeTexture(device, width, height, depth, mips, usage, format, pool, &texture);
+    made(hr, texture);
 }
 
 enum { CUBEMAP = 0x800, VOLUMEMAP = 0x2000, MIPMAP = 0x4000, MIPVOLUMEMAP = 0x8000, MIPCUBEMAP = 0x10000, CUBEMAP_POW2 = 0x20000,
