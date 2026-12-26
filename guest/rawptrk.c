@@ -16,6 +16,7 @@ typedef DWORD(WINAPI *Three)(DWORD, DWORD, DWORD);
 typedef DWORD(WINAPI *Four)(DWORD, DWORD, DWORD, DWORD);
 typedef DWORD(WINAPI *Five)(DWORD, DWORD, DWORD, DWORD, DWORD);
 typedef DWORD(WINAPI *Six)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+typedef DWORD(WINAPI *Seven)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 
 IMPORT DWORD WINAPI GetDateFormatA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetTimeFormatA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
@@ -63,6 +64,15 @@ IMPORT DWORD WINAPI FindResourceExW(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI EnumResourceTypesA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI BeginUpdateResourceA(DWORD, DWORD);
+IMPORT DWORD WINAPI BeginUpdateResourceW(DWORD, DWORD);
+IMPORT DWORD WINAPI UpdateResourceA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI UpdateResourceW(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EndUpdateResourceA(DWORD, DWORD);
+IMPORT DWORD WINAPI LookupAccountSidA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI LookupAccountNameA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI LookupPrivilegeNameA(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetUserNameW(DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -72,7 +82,7 @@ typedef struct {
     const void *function;
     DWORD count;
     BOOL shown;
-    DWORD arguments[6];
+    DWORD arguments[7];
 } Case;
 
 #define PLACE 0xF0000000u
@@ -92,12 +102,23 @@ typedef struct {
 #define KERNEL (PLACE + 12)
 /* 呼ぶたびに見張り (PAGE_GUARD) を付け直すページ。 */
 #define GUARDED (PLACE + 13)
+#define SYSTEMSID (PLACE + 14)
+#define TEXTSYSTEMNAME (PLACE + 15)
+#define PRIVILEGELUID (PLACE + 16)
+/* 行のたびに 100 に戻す大きさ。 */
+#define LARGE (PLACE + 17)
+#define LARGE2 (PLACE + 18)
 
 static unsigned short moment[8] = {2026, 1, 1, 5, 13, 45, 59, 7};
 static DWORD room[64];
+static DWORD large;
+static DWORD large2;
+/* S-1-5-18。 */
+static unsigned char system_sid[12] = {1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0};
+static DWORD privilege_luid[2] = {23, 0};
 static DWORD size;
 static DWORD *PLACES[] = {
-    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL,
+    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL, (DWORD *)system_sid, (DWORD *)"SYSTEM", privilege_luid, &large, &large2,
 };
 
 static const Case CASES[] = {
@@ -327,10 +348,66 @@ static const Case CASES[] = {
     {"FindResourceExW.guarded.1", FindResourceExW, 4, TRUE, {0, GUARDED, WTEXT, 0}},
     {"FindResourceExW.kernel.2", FindResourceExW, 4, TRUE, {0, WTEXT, KERNEL, 0}},
     {"FindResourceExW.guarded.2", FindResourceExW, 4, TRUE, {0, WTEXT, GUARDED, 0}},
+    {"BeginUpdateResourceA.kernel", BeginUpdateResourceA, 2, TRUE, {KERNEL, 0}},
+    {"BeginUpdateResourceA.guarded", BeginUpdateResourceA, 2, TRUE, {GUARDED, 0}},
+    {"BeginUpdateResourceW.kernel", BeginUpdateResourceW, 2, TRUE, {KERNEL, 0}},
+    {"BeginUpdateResourceW.guarded", BeginUpdateResourceW, 2, TRUE, {GUARDED, 0}},
+    {"UpdateResourceA.handle", UpdateResourceA, 6, TRUE, {KERNEL, KERNEL, KERNEL, 0, KERNEL, 4}},
+    {"UpdateResourceA.handle.type_only", UpdateResourceA, 6, TRUE, {0x1234, KERNEL, 0, 0, 0, 0}},
+    {"UpdateResourceA.handle.name_only", UpdateResourceA, 6, TRUE, {0x1234, 0, KERNEL, 0, 0, 0}},
+    {"UpdateResourceA.handle.data", UpdateResourceA, 6, TRUE, {0x1234, TEXT, TEXT, 0, KERNEL, 4}},
+    {"UpdateResourceW.handle.names", UpdateResourceW, 6, TRUE, {0x1234, KERNEL, KERNEL, 0, 0, 0}},
+    {"UpdateResourceW.handle.type_only", UpdateResourceW, 6, TRUE, {0x1234, KERNEL, 0, 0, 0, 0}},
+    {"UpdateResourceA.handle.free", UpdateResourceA, 6, TRUE, {BAD, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.free", EndUpdateResourceA, 2, TRUE, {BAD, 1}},
+    {"UpdateResourceA.handle.one", UpdateResourceA, 6, TRUE, {0x1001u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.one", EndUpdateResourceA, 2, TRUE, {0x1001u, 1}},
+    {"UpdateResourceA.handle.two", UpdateResourceA, 6, TRUE, {0x1002u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.two", EndUpdateResourceA, 2, TRUE, {0x1002u, 1}},
+    {"UpdateResourceA.handle.four", UpdateResourceA, 6, TRUE, {0x1004u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.four", EndUpdateResourceA, 2, TRUE, {0x1004u, 1}},
+    {"UpdateResourceA.handle.eight", UpdateResourceA, 6, TRUE, {0x1008u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.eight", EndUpdateResourceA, 2, TRUE, {0x1008u, 1}},
+    {"UpdateResourceA.handle.guarded", UpdateResourceA, 6, TRUE, {GUARDED, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.guarded", EndUpdateResourceA, 2, TRUE, {GUARDED, 1}},
+    {"UpdateResourceA.handle.kernel", UpdateResourceA, 6, TRUE, {KERNEL, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.kernel", EndUpdateResourceA, 2, TRUE, {KERNEL, 1}},
+    {"UpdateResourceA.handle.no_type", UpdateResourceA, 6, TRUE, {BAD, 0, TEXT, 0, 0, 0}},
+    {"UpdateResourceA.handle.sizes", UpdateResourceA, 6, TRUE, {BAD, TEXT, TEXT, 0, 0, 4}},
+    {"UpdateResourceA.handle.order", UpdateResourceA, 6, TRUE, {BAD, KERNEL, KERNEL, 0, 0, 0}},
+    {"UpdateResourceW.handle.order", UpdateResourceW, 6, TRUE, {BAD, KERNEL, KERNEL, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.keep", EndUpdateResourceA, 2, TRUE, {BAD, 0}},
+    {"EndUpdateResourceA.handle.keep.four", EndUpdateResourceA, 2, TRUE, {0x1004u, 0}},
+    {"EndUpdateResourceA.handle.high", EndUpdateResourceA, 2, TRUE, {0x80000000u, 1}},
+    {"UpdateResourceA.handle.sizes.order", UpdateResourceA, 6, TRUE, {BAD, KERNEL, KERNEL, 0, 0, 4}},
+    {"UpdateResourceW.handle.sizes", UpdateResourceW, 6, TRUE, {BAD, TEXT, TEXT, 0, 0, 4}},
+    {"UpdateResourceA.handle.empty", UpdateResourceA, 6, TRUE, {BAD, TEXT, TEXT, 0, ROOM, 0}},
+    {"LookupAccountSidA.sid.null", LookupAccountSidA, 7, TRUE, {0, 0, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountSidA.sid.kernel", LookupAccountSidA, 7, TRUE, {0, KERNEL, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountSidA.name_size.null", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, 0, ROOM, LARGE, ROOM}},
+    {"LookupAccountSidA.domain_size.null", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, LARGE, ROOM, 0, ROOM}},
+    {"LookupAccountSidA.name.kernel", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, KERNEL, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountSidA.use.null", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, LARGE, ROOM, LARGE2, 0}},
+    {"LookupAccountSidA.system.kernel", LookupAccountSidA, 7, TRUE, {KERNEL, SYSTEMSID, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountNameA.name.null", LookupAccountNameA, 7, TRUE, {0, 0, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountNameA.name.kernel", LookupAccountNameA, 7, TRUE, {0, KERNEL, ROOM, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountNameA.sid_size.null", LookupAccountNameA, 7, TRUE, {0, TEXTSYSTEMNAME, ROOM, 0, ROOM, LARGE, ROOM}},
+    {"LookupAccountNameA.sid.null", LookupAccountNameA, 7, TRUE, {0, TEXTSYSTEMNAME, 0, LARGE, ROOM, LARGE2, ROOM}},
+    {"LookupAccountNameA.domain.null", LookupAccountNameA, 7, TRUE, {0, TEXTSYSTEMNAME, ROOM, LARGE, 0, LARGE2, ROOM}},
+    {"LookupAccountNameA.use.null", LookupAccountNameA, 7, TRUE, {0, TEXTSYSTEMNAME, ROOM, LARGE, ROOM, LARGE2, 0}},
+    {"LookupPrivilegeNameA.luid.null", LookupPrivilegeNameA, 4, TRUE, {0, 0, ROOM, LARGE}},
+    {"LookupPrivilegeNameA.size.null", LookupPrivilegeNameA, 4, TRUE, {0, PRIVILEGELUID, ROOM, 0}},
+    {"LookupPrivilegeNameA.name.null", LookupPrivilegeNameA, 4, TRUE, {0, PRIVILEGELUID, 0, LARGE}},
+    {"GetUserNameW.size.null", GetUserNameW, 2, TRUE, {ROOM, 0}},
+    {"GetUserNameW.name.null", GetUserNameW, 2, TRUE, {0, LARGE}},
+    {"GetUserNameW.name.kernel", GetUserNameW, 2, TRUE, {KERNEL, LARGE}},
+    {"LookupAccountSidA.domain.kernel", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, ROOM, LARGE, KERNEL, LARGE2, SIZE}},
+    {"LookupAccountSidA.name.kernel.use", LookupAccountSidA, 7, TRUE, {0, SYSTEMSID, KERNEL, LARGE, ROOM, LARGE2, SIZE}},
+    {"LookupAccountSidA.sid.invalid", LookupAccountSidA, 7, TRUE, {0, BAD, ROOM, LARGE, ROOM, LARGE2, ROOM}},
 };
 
 static const Case *now;
-static DWORD arguments[6];
+static DWORD arguments[7];
 static DWORD answered;
 
 static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
@@ -361,8 +438,11 @@ static void call(void) {
     case 5:
         answered = ((Five)now->function)(a[0], a[1], a[2], a[3], a[4]);
         break;
-    default:
+    case 6:
         answered = ((Six)now->function)(a[0], a[1], a[2], a[3], a[4], a[5]);
+        break;
+    default:
+        answered = ((Seven)now->function)(a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
         break;
     }
 }
@@ -387,6 +467,7 @@ void entry(void) {
         DWORD old;
         now = CASES + i;
         room[0] = UNSET;
+        large = large2 = 100;
         for (j = 0; j < now->count; j++) {
             DWORD value = now->arguments[j];
             arguments[j] = value - PLACE < sizeof PLACES / sizeof PLACES[0] ? (DWORD)PLACES[value - PLACE] : value;

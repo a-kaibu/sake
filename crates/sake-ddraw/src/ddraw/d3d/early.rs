@@ -12,7 +12,8 @@ use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::texels::Texels;
-use sake_ddraw_core::tracking::{Counts, STATS_BYTES};
+use sake_ddraw_core::matrices::Matrices;
+use sake_ddraw_core::tracking::{Counts, Executed, STATS_BYTES};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
@@ -25,8 +26,8 @@ use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, write_words, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::{Known, TextureVersion};
-use crate::ddraw::refs::{core_of, lend, new_object, retain, texture_face};
+use crate::ddraw::faces::{Direct3dVersion, Known, TextureVersion};
+use crate::ddraw::refs::{core_of, d3d_face, lend, new_object, retain, texture_face};
 use crate::ddraw::vtables::{IDIRECT3DDEVICE, IDIRECT3DDEVICE2, IDIRECT3DDEVICE3};
 use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;
@@ -85,7 +86,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true) });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true), matrices: Matrices::default(), executed: Executed::default() });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -173,7 +174,10 @@ pub(in crate::ddraw) fn query_interface_device(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_direct3d_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::GetDirect3D";
-    let d3d = any_device7(ctx.dll(), API, core_of(ctx.dll(), this.0))?.d3d;
+    let device = any_device7(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
+    let (maker, first) = (device.d3d, matches!(device.early.as_ref().map(|early| early.edition), Some(Edition::First { .. })));
+    // 最初の装置は面の持ち主の DirectDraw で作り、その IDirect3D を返す (guest/d3d1dev.golden)。
+    let d3d = if first { d3d_face(ctx, API, maker, Direct3dVersion::First)? } else { maker };
     lend(ctx, API, out.get(), d3d)?;
     Ok(Reply::Return(DD_OK))
 }

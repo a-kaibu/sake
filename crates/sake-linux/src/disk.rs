@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_files::{HostListener, HostSocket, SocketName};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
@@ -122,6 +123,91 @@ pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Ans
 }
 
 impl<S: Store> Disk<S> {
+    /// ホストの相手が待ち受ける名前を置くディレクトリを、根からの名前 `path` に作る。誰でも中に名前を作れる
+    /// (`/tmp/.X11-unix` と同じ権限)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::furnish`] と同じ
+    /// - 後: `path` は権限 01777 の空のディレクトリ @test(sake-linux disk::tests::a_directory_for_sockets_is_shared)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn host_directory(&mut self, path: &[u8]) -> Answer<()> {
+        self.files.furnish(path, SYSTEM, TEMPORARY_MODE)
+    }
+
+    /// `name` で流れの接続を待ち受ける ([`Files::host_listen`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_listen`] と同じ
+    /// - 後: ゲストの `connect` はこの名前の列に入る @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_listen(&mut self, name: SocketName<'_>) -> Answer<HostListener> {
+        self.files.host_listen(name)
+    }
+
+    /// 待っている接続を一つ受け付ける ([`Files::host_accept`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_accept`] と同じ
+    /// - 後: 受け付けた接続 @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_accept(&mut self, listener: &HostListener) -> Answer<Option<HostSocket>> {
+        self.files.host_accept(listener)
+    }
+
+    /// 届いている内容を読む ([`Files::host_receive`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_receive`] と同じ
+    /// - 後: 読んだ長さ @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
+        self.files.host_receive(socket, out)
+    }
+
+    /// 相手へ送る ([`Files::host_send`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_send`] と同じ
+    /// - 後: 相手の列の後ろに入る @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
+        self.files.host_send(socket, data)
+    }
+
+    /// 接続を閉じる ([`Files::host_close`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_close`] と同じ
+    /// - 後: ゲストは届いた内容の後に終わりを読む @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_close(&mut self, socket: HostSocket) -> Answer<()> {
+        self.files.host_close(socket)
+    }
+
+    /// 待ち受けをやめる ([`Files::host_unlisten`])。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_unlisten`] と同じ
+    /// - 後: 名前への `connect` は断られる @test(sake-linux::run a_host_peer_is_served_between_the_turns)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn host_unlisten(&mut self, listener: HostListener) -> Answer<()> {
+        self.files.host_unlisten(listener)
+    }
+
     /// 時刻 `wall` に作った、`identity` の持つ、権限 `mode` の空のディレクトリに居て、標準の入出力だけが開いている、`program` を動かす
     /// プロセスのファイル。読んだ時刻は `reading` の通りに残す。
     ///
@@ -216,6 +302,14 @@ mod tests {
     fn a_shared_temporary_directory_is_there() {
         let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"/tmp/x/guest", contents: b"x" }).unwrap();
         let shown = disk.files.stat(sake_files::Path::here(b"/tmp"), true).unwrap();
+        assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
+    }
+
+    #[test]
+    fn a_directory_for_sockets_is_shared() {
+        let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+        disk.host_directory(b"/tmp/.X11-unix").unwrap();
+        let shown = disk.files.stat(sake_files::Path::here(b"/tmp/.X11-unix"), true).unwrap();
         assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
     }
 

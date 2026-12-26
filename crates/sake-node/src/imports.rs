@@ -29,7 +29,10 @@ unsafe extern "C" {
     fn jit_release(module: i32);
     fn jit_link(module: i32, slot: u32, low: u32, high: u32) -> i32;
     fn jit_unlink();
+    fn jit_unlink_slot(slot: u32);
     fn jit_narrow();
+    fn jit_use(side: i32);
+    fn jit_drop(side: i32);
     fn jit_wide(adapter: *const u8, adapter_len: usize, chain: *const u8, chain_len: usize) -> i32;
 }
 
@@ -310,6 +313,40 @@ pub fn unlink() {
     unsafe { jit_unlink() }
 }
 
+/// 次からの instantiate・call・link・unlink に、組 `side` を使わせる。
+///
+/// # 契約
+/// - 前: `side` は narrow の 0 か wide が返して drop_side していない番号 @caller
+/// - 後: 次からの instantiate・call・link・unlink は組 `side` を使う @test(narrow_and_wide_runs_share_one_host)
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub fn use_side(side: i32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_use(side) }
+}
+
+/// 64 ビットの組 `side` を捨てる。
+///
+/// # 契約
+/// - 後: JavaScript は組 `side` を持たない @test(narrow_and_wide_runs_share_one_host)
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub fn drop_side(side: i32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_drop(side) }
+}
+
+/// つなぎの表の欄 `slot` を空にする。
+///
+/// # 契約
+/// - 後: 欄 `slot` を空にする @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub fn unlink_slot(slot: u32) {
+    // SAFETY: 指し先を渡さない。
+    unsafe { jit_unlink_slot(slot) }
+}
+
 /// 32 ビットのブロックの組 (状態の記憶・つなぎの表・受け口) を使わせる。
 ///
 /// # 契約
@@ -322,7 +359,7 @@ pub fn narrow() {
 /// 64 ビットのブロックの新しい組を作って使わせる。`adapter` は受け口の module、`chain` はつなぎの module。
 ///
 /// # 契約
-/// - 後: 次からの instantiate・call・link・unlink は `adapter` と `chain` の組を使い、0。V8 が読み込めなければ負で、組は前のまま @test(narrow_and_wide_runs_share_one_host)
+/// - 後: 次からの instantiate・call・link・unlink は `adapter` と `chain` の組を使い、その番号 (1 以上)。V8 が読み込めなければ負で、組は前のまま @test(narrow_and_wide_runs_share_one_host)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 pub fn wide(adapter: &[u8], chain: &[u8]) -> i32 {

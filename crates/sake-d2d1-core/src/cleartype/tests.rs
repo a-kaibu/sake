@@ -3,7 +3,9 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{Tuning, Weights};
+use sake_vector::letters::Cover;
+
+use super::{Rendering, Shading, Tuning, Weights, sampled_level};
 
 fn gray(value: f32, opacity: f32) -> Weights {
     Weights::of([Real::of(value); 3], Real::of(opacity), Tuning::MACHINE)
@@ -56,8 +58,41 @@ fn the_gamma_table_covers_every_tenth() {
 #[test]
 fn gray_uses_one_weight_for_the_three_colors() {
     let weights = Weights::gray([Real::of(0.8), Real::of(0.2), Real::of(0.1)], Real::ONE);
-    assert_eq!(weights.weigh_samples(0), [0; 3]);
-    assert_eq!(weights.weigh_samples(16), [255; 3]);
+    assert_eq!(weights.weigh([sampled_level(0); 3]), [0; 3]);
+    assert_eq!(weights.weigh([sampled_level(16); 3]), [255; 3]);
     // guest/d2dgray.golden の赤い字の 16 標本のうち 4 個が灯る画素の重み。
-    assert_eq!(weights.weigh_samples(4), [90; 3]);
+    assert_eq!((sampled_level(4), weights.weigh([sampled_level(4); 3])), (64, [90; 3]));
+}
+
+#[test]
+fn a_gradient_stamp_scales_the_colour_and_its_alpha() {
+    // 透けを掛けた色を 256 倍した値 (赤 255、緑 0、青 128、透け 255)。
+    let paint = [65280, 0, 128 * 256, 65280];
+    for shading in [Shading::ClearType, Shading::Gray] {
+        assert_eq!(shading.stamp([0; 3], paint), Cover { color: [0; 3], alpha: [0; 3] });
+        assert_eq!(shading.stamp([255; 3], paint), Cover { color: [255, 0, 128], alpha: [255; 3] });
+    }
+    // 透けの無い色は何も重ねない。
+    assert_eq!(Shading::ClearType.stamp([255; 3], [0; 4]), Cover { color: [0; 3], alpha: [0; 3] });
+}
+
+proptest! {
+    #[test]
+    fn only_a_full_cleartype_level_and_a_measured_mode_render(words in any::<[u32; 5]>(), short in proptest::collection::vec(any::<u32>(), 1..5)) {
+        prop_assert!(Rendering::read(&short).is_none());
+        let [_, _, level, geometry, mode] = words;
+        if let Some(found) = Rendering::read(&words) {
+            prop_assert_eq!(level, Real::ONE.bits());
+            prop_assert!(mode == 0 || mode == 5);
+            prop_assert_eq!(found.swapped, geometry == 2);
+            prop_assert_eq!(found.symmetric, mode == 5);
+        }
+    }
+
+    #[test]
+    fn the_measured_settings_render(geometry in 0_u32..3, symmetric in any::<bool>()) {
+        let mode = if symmetric { 5 } else { 0 };
+        let read = [Real::of(1.8).bits(), Real::of(0.5).bits(), Real::ONE.bits(), geometry, mode];
+        prop_assert!(Rendering::read(&read).is_some_and(|found| found.symmetric == symmetric && found.swapped == (geometry == 2)));
+    }
 }

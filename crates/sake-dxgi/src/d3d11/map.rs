@@ -2,9 +2,10 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use sake_d3d11_core::map::allowed;
+use sake_d3d11_core::map::{Access, allowed, openable};
 use sake_d3d11_core::resource::Usage;
 use super::resource::Resource;
+use super::command::{map_deferred, unmap_deferred};
 use super::store::Memory;
 use sake::end::End;
 use sake::win::Reply;
@@ -19,7 +20,7 @@ use sake::win::ole32::com::S_OK;
 ///
 /// # 契約
 /// - 拒む: 文脈と資源でない、DO_NOT_WAIT を付けた STAGING の写し、書けない出力先なら `End`
-/// - 後: 写せれば D3D11_MAPPED_SUBRESOURCE に 16 の倍数の番地・行の歩幅・面の歩幅を書いて S_OK。写せない写し方・旗・番は番地にだけ 0 を書いて E_INVALIDARG @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 後: 出力先が NULL なら、[`openable`] な DEFAULT のテクスチャの番を開いて S_OK、他は E_INVALIDARG。写せれば D3D11_MAPPED_SUBRESOURCE に 16 の倍数の番地・行の歩幅・面の歩幅を書いて S_OK。写せない写し方・旗・番は番地にだけ 0 を書いて E_INVALIDARG @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -27,8 +28,19 @@ use sake::win::ole32::com::S_OK;
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags, out): (ComObject, ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Map";
-    ctx.dll().context(API, this.0)?;
-    let (_, found) = ctx.dll().resource(API, resource.0)?;
+    let context = ctx.dll().context(API, this.0)?;
+    if ctx.dll().deferred(context)? {
+        return map_deferred(ctx, API, context, (resource, sub, kind, flags, out));
+    }
+    let (id, found) = ctx.dll().resource(API, resource.0)?;
+    if out.get() == 0 {
+        let access = Access::of(kind.0).filter(|access| openable(found.shape, found.usage, found.cpu, *access));
+        if found.part(sub.0).is_none() || flags.0 != 0 || access.is_none() {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
+        ctx.dll_mut().resource_mut(id)?.opened.insert(sub.0, kind.0);
+        return Ok(Reply::Return(S_OK));
+    }
     let mapped = located(API, found, (sub.0, kind.0, flags.0))?;
     let Some(words) = mapped else {
         put(ctx, API, out.get(), &0u32.to_le_bytes())?;
@@ -38,20 +50,24 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, kind, flags
     Ok(Reply::Return(S_OK))
 }
 
-/// ID3D11DeviceContext::Unmap — 写していない資源でも何も起こさない。
+/// ID3D11DeviceContext::Unmap — 直ちの文脈では、写していない資源でも何も起こさない。
 ///
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
-/// - 後: 何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 後: 番地を渡さずに開いた番を閉じ、他は何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11subres::the_default_host_matches_windows)
+/// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
-pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, _sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
+pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub): (ComObject, ComObject, Index)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Unmap";
-    ctx.dll().context(API, this.0)?;
-    ctx.dll().resource(API, resource.0)?;
+    let context = ctx.dll().context(API, this.0)?;
+    if ctx.dll().deferred(context)? {
+        return unmap_deferred(ctx, API, context, resource, sub);
+    }
+    let (id, _) = ctx.dll().resource(API, resource.0)?;
+    ctx.dll_mut().resource_mut(id)?.opened.remove(&sub.0);
     Ok(Reply::Return(0))
 }
 

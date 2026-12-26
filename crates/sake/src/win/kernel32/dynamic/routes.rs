@@ -18,11 +18,12 @@ pub(super) enum First {
 /// DLL `target` (".dll" を外した小文字) が初めて読み込まれたときの最後のエラー。
 ///
 /// # 契約
-/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
+/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme は 0、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
 pub(super) const fn first_load(target: &str) -> First {
     match target.as_bytes() {
         b"combase" => First::Set(WinError::FILE_NOT_FOUND),
         b"user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+        b"uxtheme" => First::Set(WinError::SUCCESS),
         _ => First::Keep,
     }
 }
@@ -45,12 +46,13 @@ const fn route(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
-pub(super) const ROUTES: [Route; 28] = [
+pub(super) const ROUTES: [Route; 30] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
     route("api-ms-win-core-com-l1-1-1", "combase"),
     route("api-ms-win-core-datetime-l1-1-1", "kernelbase"),
+    route("api-ms-win-core-fibers-l1-1-0", "kernelbase"),
     route("api-ms-win-core-fibers-l1-1-1", "kernelbase"),
     route("api-ms-win-core-fibers-l1-1-2", "kernelbase"),
     route("api-ms-win-core-file-l1-2-2", "kernelbase"),
@@ -74,6 +76,7 @@ pub(super) const ROUTES: [Route; 28] = [
     route("kernel32", "kernel32"),
     route("kernelbase", "kernelbase"),
     route("user32", "user32"),
+    route("uxtheme", "uxtheme"),
 ];
 
 /// `LoadLibraryExW` の旗 `flags` を測ったか (0 と LOAD_LIBRARY_SEARCH_SYSTEM32。どちらも測った名前の答えは同じ)。
@@ -93,4 +96,18 @@ pub(super) const fn measured_flags(flags: u32) -> bool {
 /// - 後: 同じ名前の道 (名前は表で一つずつ) @test(the_measured_routes_are_unique_and_keep_errors)
 pub(super) fn route_of(stem: &str) -> Option<&'static Route> {
     ROUTES.iter().find(|route| route.name == stem)
+}
+
+/// import 表の名前 `module` が API の集まりの名前なら、その行き先の DLL (".dll" を外す)。Windows の読み込みは、API の集まりの
+/// 名前をファイルより先に行き先へ読み替える (guest/apisetimport.golden)。
+///
+/// # 契約
+/// - 後: `api-ms-`・`ext-ms-` の名前で道のあるものはその行き先、他は None @test(only_measured_apiset_names_have_hosts) @test(sake::guests apisetimport::the_default_host_matches_windows)
+pub(in crate::win) fn apiset_host(module: &str) -> Option<&'static str> {
+    let file = crate::win::modules::file_name(module);
+    let stem = crate::win::kernel32::library::module_stem(&file);
+    if !stem.starts_with("api-ms-") && !stem.starts_with("ext-ms-") {
+        return None;
+    }
+    route_of(stem).map(|route| route.target)
 }

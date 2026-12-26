@@ -217,7 +217,7 @@ impl Server {
                     }
                     let request: Vec<u8> = connection.pending.drain(..length).collect();
                     connection.sequence = connection.sequence.wrapping_add(1);
-                    let body = request.split_at_checked(4).map_or(&[][..], |(_, body)| body);
+                    let body = request.get(4..).absent(Absent::PastEnd, &[]);
                     let done = if units == 0 { Err(Fail::Error(Code::Length, 0)) } else { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) };
                     match done {
                         Ok(()) => {}

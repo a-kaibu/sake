@@ -71,7 +71,13 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Missing("ID2D1Factory2::UnregisterEffect"),
         Slot::Missing("ID2D1Factory2::GetRegisteredEffects"),
         Slot::Missing("ID2D1Factory2::GetEffectProperties"),
-        Slot::Missing("ID2D1Factory2::CreateDevice1"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice1", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice2", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice3", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice4", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice5", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice6", create_device)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice7", create_device)),
     ],
 };
 

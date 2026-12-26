@@ -7,15 +7,20 @@ use sake_files::Files;
 use sake_guestmem::region::Region;
 use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
-use sake_macho::{Image, Registers};
+use sake_mac_core::objc::{self, Definition, Runtime, Slide};
+use sake_macho::{Image, Linking, Registers};
 use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 
-use crate::end::{End, Linkage, Name, Signal, Unsupported};
+use crate::calls::Messaging;
+use crate::end::{self, End, Linkage, Name, Signal, Unsupported};
 use crate::mman::ProcessMemory;
 use crate::stack::Contents;
 
 /// 自前の libSystem を置く番地 (macOS の共有のライブラリのある辺り)。
 pub(crate) const LIBRARY: u64 = 0x7FF8_0000_0000;
+/// 自前の libobjc を置く番地。
+pub(crate) const OBJC: u64 = 0x7FF9_0000_0000;
 /// 読むだけの権限 (`PROT_READ`)。
 const READ: u32 = 1;
 
@@ -23,12 +28,36 @@ const READ: u32 = 1;
 pub(crate) struct Linked {
     writes: Vec<Write>,
     library: Library,
+    objc: Option<Prepared>,
+}
+
+/// libobjc を読み込む実行ファイルの、ランタイム。
+struct Prepared {
+    library: objc::library::Library,
+    runtime: Runtime,
+    /// 決め直したインスタンス変数の位置。
+    slides: Vec<Slide>,
+    /// 実行ファイルのセレクタの名前と、番地を持つ欄。
+    selectors: Vec<(Vec<u8>, u64)>,
 }
 
 impl Linked {
     /// `stdout` と `stderr` の `FILE *` の値と、その記述子。
     pub(crate) const fn streams(&self) -> [(u64, u8); 2] {
         self.library.streams
+    }
+
+    /// 標準入力の `FILE *` の値。
+    pub(crate) const fn input(&self) -> u64 {
+        self.library.input
+    }
+
+    /// Objective-C のランタイムの状態。libobjc を読み込まなければ `None`。
+    pub(crate) fn messaging(&mut self) -> Option<Messaging> {
+        let prepared = self.objc.as_mut()?;
+        let selectors = core::mem::take(&mut prepared.selectors);
+        let runtime = core::mem::replace(&mut prepared.runtime, Runtime::empty());
+        Some(Messaging::new(runtime, selectors, &prepared.library))
     }
 }
 
@@ -50,7 +79,10 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     }
     let linking = sake_macho::linking(exe).map_err(|refused| outside(Linkage::Table(refused)))?;
     let library = libsystem::library(LIBRARY);
-    let symbol = |name: &[u8]| library.find(name).map(|at| LIBRARY.saturating_add(len64(at)));
+    let runtime = linking.libraries.iter().any(|library| library.name == bind::LIBOBJC).then(|| objc::library::library(OBJC));
+    let symbol = |from: &[u8], name: &[u8]| {
+        if from == bind::LIBOBJC { runtime.as_ref()?.find(name) } else { library.find(name).map(|at| LIBRARY.saturating_add(len64(at))) }
+    };
     let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {
         outside(match unbound {
             Unbound::Library(name) => Linkage::Library(Name::new(name)),
@@ -58,7 +90,32 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
             Unbound::Source(name) => Linkage::Source(Name::new(name)),
         })
     })?;
-    Ok(Linked { writes, library })
+    let objc = match runtime {
+        None => None,
+        Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime)?),
+    };
+    Ok(Linked { writes, library, objc })
+}
+
+const fn unhandled(messaging: end::Messaging) -> End {
+    End::Unsupported(Unsupported::Messaging(messaging))
+}
+
+/// 実行ファイルのクラスを、`NSObject` と一緒に登録する。
+fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library::Library) -> Result<Prepared, End> {
+    let table = sake_macho::objc(exe).map_err(|refused| unhandled(end::Messaging::Table(refused)))?;
+    if !table.loads.is_empty() {
+        return Err(unhandled(end::Messaging::Load));
+    }
+    // (libobjc を読み込む実行ファイルの取り込みは、上の書き換えで全て解けている)
+    let import = |number: usize| library.find(linking.imports.get(number)?.name);
+    let (classes, extensions) = objc::image::definitions(&table, slide, import).map_err(|number| outside(Linkage::Symbol(Name::new(linking.imports.get(number).map(|import| import.name).absent_default(Absent::PastEnd)))))?;
+    let owned = |methods: &[(&[u8], u64)]| methods.iter().map(|(name, at)| (name.to_vec(), *at)).collect();
+    let object = Definition { at: library.object, meta: library.meta, name: b"NSObject".to_vec(), instance_size: 8, methods: owned(&library.methods), class_methods: owned(&library.class_methods), ..Definition::default() };
+    let definitions: Vec<Definition> = core::iter::once(object).chain(classes).collect();
+    let (runtime, slides) = Runtime::new(&definitions, &extensions).map_err(|refused| unhandled(end::Messaging::Classes(refused)))?;
+    let selectors = table.selectors.iter().map(|selector| (selector.name.to_vec(), selector.at.wrapping_add(slide))).collect();
+    Ok(Prepared { library, runtime, slides, selectors })
 }
 
 impl Linked {
@@ -81,6 +138,17 @@ impl Linked {
             let bytes = write.value.to_le_bytes();
             if memory.copy_out(files, write.at, &bytes)? < bytes.len() {
                 return Err(outside(Linkage::Unwritable));
+            }
+        }
+        if let Some(prepared) = &self.objc {
+            memory.library(OBJC, &prepared.library.code)?;
+            if memory.copy_out(files, OBJC.saturating_add(len64(libsystem::PAGE)), &prepared.library.data)? < prepared.library.data.len() {
+                return Err(outside(Linkage::Unwritable));
+            }
+            for slide in &prepared.slides {
+                if memory.copy_out(files, slide.slot, &slide.offset.to_le_bytes())? < 4 {
+                    return Err(outside(Linkage::Unwritable));
+                }
             }
         }
         if let Some((start, end)) = image.sealed {

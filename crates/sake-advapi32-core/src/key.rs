@@ -35,16 +35,16 @@ const DEFAULT_BITS: u32 = 128;
 /// 通る鍵の長さ (ビット) の下端と上端。
 const BITS: core::ops::RangeInclusive<u32> = 40..=128;
 /// KP_SALT・KP_PERMISSIONS・KP_ALGID・KP_BLOCKLEN・KP_KEYLEN。
-const KP_SALT: u32 = 2;
-const KP_PERMISSIONS: u32 = 6;
-const KP_ALGID: u32 = 7;
-const KP_BLOCKLEN: u32 = 8;
-const KP_KEYLEN: u32 = 9;
+pub(crate) const KP_SALT: u32 = 2;
+pub(crate) const KP_PERMISSIONS: u32 = 6;
+pub(crate) const KP_ALGID: u32 = 7;
+pub(crate) const KP_BLOCKLEN: u32 = 8;
+pub(crate) const KP_KEYLEN: u32 = 9;
 /// 測った、どの鍵の項目でもない番号。
 const KP_UNKNOWN: u32 = 0x1000;
 /// 取り出せない鍵の許可。CRYPT_EXPORT (4) を足すと取り出せる鍵の許可。
-const PERMISSIONS: u32 = 0x3B;
-const PERMIT_EXPORT: u32 = 4;
+pub(crate) const PERMISSIONS: u32 = 0x3B;
+pub(crate) const PERMIT_EXPORT: u32 = 4;
 
 /// 断る理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +53,18 @@ pub enum Refused {
     Algorithm,
     /// NTE_BAD_FLAGS。
     Flags,
+    /// NTE_BAD_TYPE (公開鍵の並びの種類)。
+    Type,
+    /// NTE_BAD_VER。
+    Version,
+    /// NTE_BAD_DATA。
+    Data,
+    /// NTE_BAD_LEN。
+    Length,
+    /// NTE_BAD_KEY_STATE。
+    KeyState,
+    /// ERROR_INVALID_PARAMETER (法以上の値の署名)。
+    Range,
     /// Windows の答えを測っていない組。
     Unmeasured,
 }
@@ -150,6 +162,8 @@ pub enum Param {
     Value(Vec<u8>),
     /// NTE_BAD_TYPE。
     BadType,
+    /// NTE_NOT_FOUND (その鍵に無い項目)。
+    NotFound,
     /// 測っていない項目。
     Unmeasured,
 }

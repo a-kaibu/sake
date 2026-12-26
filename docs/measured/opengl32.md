@@ -114,3 +114,46 @@
 - glBegin と glEnd の間では、gl*Pointer・glEnableClientState・glDisableClientState・glInterleavedArrays・glPushClientAttrib・glPopClientAttrib・glGetPointerv は GL_INVALID_OPERATION で、何も変えない。
 - glDrawArrays と glDrawElements は、数が 0 なら何も行わず (今の色も変わらない)、glDrawElements の番号の型も確かめない。つなぎ方の語は確かめる。
 - glInterleavedArrays は GL_V2F より小さい語を GL_INVALID_ENUM で拒むが、GL_T4F_C4F_N4F_V4F より大きい語は拒まない。表の後のメモリを形として読み、覚える配列は語ごとに決まらないので、sake はそこで止める (`Opengl32Case::WeavePastTable`)。
+
+## glu32 の行列と投影と文字列 (guest/glumatrix.golden・guest/loadglu.golden)
+
+- gluPerspective の余接は x87 の FSIN・FCOS (66 ビットの π) で求める。手前と奥が同じ、比が 0、正弦が 0 なら何もしない。
+- gluLookAt は単精度で向きを作り、長さ 0 の向きはそのまま (NaN にしない)。行列を掛けた後、glTranslated と同じく目の位置の逆へ動かす。
+- gluPickMatrix は幅か高さが 0 以下なら窓も読まずに何もしない。移動 (glTranslatef) の後に倍率 (glScalef) を掛ける。
+- gluUnProject の逆行列は部分の軸を入れ替える掃き出し法。窓の幅が 0 でも失敗せず、数でない答え (0xfff8000000000000) を書いて 1 を返す。
+- 行列の関数は、glBegin と glEnd の間では中の呼び出しが GL_INVALID_OPERATION で何も掛けない。表示リストにも取り込める。
+- gluErrorUnicodeStringEXT は GL_TESS_ERROR7・8 (100157・100158) で、100151・100152 の狭い文字の文の番地を返す (gluErrorString は空の文)。
+- gluGetString は版が "1.2.2.0 Microsoft Corporation"、拡張が "GL_EXT_bgra"、他の名前は NULL。
+- glu32 を読み込むと opengl32 も読み込まれ、最後のエラーは opengl32 を読み込んだときと同じ。
+
+## glu32 の画像の拡大縮小とミップマップ
+
+guest/gluimage.c (Windows 実機) で測った規則。
+
+- 画素は一度 16 ビットの成分にして計算する。符号の無い 8 ビットは 257 倍、符号の付いた 8 ビットは 516 倍、符号の付いた 16 ビットは
+  2 倍、32 ビットは上の 16 ビット (符号の付いた型は 15 ビット右へ)、単精度は 65535 倍して整数にした下の 16 ビット。色の番号と
+  ステンシルの値は倍率を掛けない (小数の番号が 32 ビットの整数の範囲を超えれば 0)。戻すときは逆の倍率で切り捨てる。
+- gluScaleImage は、縦横とも丁度半分なら 2×2 の平均の四捨五入。他は、出力の画素の中心を合わせた、幅が「比」の区間が覆う面積で
+  重みを付けた平均の切り捨て (全て単精度)。広げる軸は幅を 1 にして、画像の端を反対の端へ回り込む。
+- 一画素が一ビットの画像は、行に (幅 × 成分の数) のビットを並べる。飛ばす画素と行の長さも成分の数の倍になる。
+- 大きさのどれかが 0 なら何もしないで 0。負の大きさは 100901、知らない形式と型は 100900。
+- gluBuild1D/2DMipmaps は、辺を一番近い 2 のべき乗 (間は上、1024 まで) にして、一画素まで半分にした段を、16 ビットの符号の無い型で
+  glTexImage に渡す。段の平均は、縦横とも縮むなら 4 画素の四捨五入、片方の軸だけなら 2 画素の切り捨て。
+- gluScaleImage と gluBuild*Mipmaps は、引数を断らなければ、覚えていた GL の誤りを取り出して捨てる (後の glGetError には自分の誤り
+  だけが残る)。引数を断るときは残る。
+- gluBuild*Mipmaps は GL_DEPTH_COMPONENT と GL_STENCIL_INDEX を 100900 で断る。glBegin と glEnd の間は 0x505 を返し、
+  GL_INVALID_OPERATION を記録する。
+
+
+## glu32 の立体 (球・円柱・円盤)
+
+Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで測った (guest/gluquadric.c、輸入の表を差し替える)。計算は sake-gl の `glu::quadric`。
+
+- 出すのは glNormal3f・glTexCoord2f・glVertex3f・glBegin・glEnd だけ。
+- 周の分割の数は 239 で打ち切る。球は軸の向きの分割の数も 239 で打ち切るが、円柱の stacks と円盤の loops は打ち切らない。
+- 角は単精度に丸めてから、倍精度の正弦と余弦を求める。球の頂点は半径を掛けてから丸める。
+- 円柱の半径の差は単精度、長さは倍精度の和の平方根を単精度にする。内向きでも法線の z の向きは変わらない。
+- 塗った球でテクスチャが無ければ、両端は扇。南の扇の前の法線は、経度の表の stacks 番目を使う。
+- 一周より大きい回る角は一周。負の回る角は初めの角をずらす。
+- 範囲の外の引数は GLU_INVALID_VALUE (100901)、知らない番号の設定は GLU_INVALID_ENUM (100900) を GLU_ERROR の関数に知らせる。NULL の GLUquadric は access violation。
+- 球と円柱の、法線が面ごと (GLU_FLAT) の塗り以外の描き方は、値を入れていないメモリが法線になる (同じ呼び出しでも前の呼び出しで変わる)。sake はこの描き方で止まる。

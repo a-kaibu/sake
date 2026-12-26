@@ -1,7 +1,7 @@
 //! RC4 の鍵の CryptDeriveKey・CryptEncrypt・CryptDecrypt・CryptGetKeyParam・CryptDestroyKey。計算は
 //! [`sake_advapi32_core::key`]。答えの表は guest/cryptrc4.golden (Windows 実機)。
 
-use super::{Advapi32, Bad, Held, deliver, destroy, hand_out};
+use super::{Advapi32, AnyKey, Held, deliver, destroy, hand_out, refused_maker};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -26,11 +26,8 @@ pub(super) fn crypt_derive_key(
     (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CryptDeriveKey";
-    if !ctx.dll().crypt.is_provider(provider) {
-        return Bad::of(provider.0).answer(ctx, API);
-    }
-    if out.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
+        return Ok(reply);
     }
     if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
         return bad.answer(ctx, API);
@@ -56,10 +53,16 @@ pub(super) fn crypt_derive_key(
 
 /// 断る理由 `refused` の最後のエラー。測っていない組は `unmeasured` で止める。
 #[flux_rs::spec(fn(&str, Refused, Advapi32Case) -> Result<WinError, End>)]
-fn refusal(api: &'static str, refused: Refused, unmeasured: Advapi32Case) -> Result<WinError, End> {
+pub(super) fn refusal(api: &'static str, refused: Refused, unmeasured: Advapi32Case) -> Result<WinError, End> {
     match refused {
         Refused::Algorithm => Ok(WinError::BAD_ALGID),
         Refused::Flags => Ok(WinError::BAD_FLAGS),
+        Refused::Type => Ok(WinError::BAD_TYPE),
+        Refused::Version => Ok(WinError::BAD_VER),
+        Refused::Data => Ok(WinError::BAD_DATA),
+        Refused::Length => Ok(WinError::BAD_LEN),
+        Refused::KeyState => Ok(WinError::BAD_KEY_STATE),
+        Refused::Range => Ok(WinError::INVALID_PARAMETER),
         Refused::Unmeasured => Err(unsupported(api, unmeasured)),
     }
 }
@@ -266,8 +269,10 @@ pub(super) fn crypt_get_key_param(
     (key, which, data, size, flags): (Hcrypt, InfoClass, Va, Va, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "CryptGetKeyParam";
-    let param = match ctx.dll_mut().crypt.key(key.0) {
-        Ok(key) => key.param(which.0),
+    let param = match ctx.dll().crypt.any_key(key.0) {
+        Ok(AnyKey::Rc4(key)) => key.param(which.0),
+        Ok(AnyKey::Public(key)) => key.param(which.0),
+        Ok(AnyKey::Private(key)) => key.param(which.0),
         Err(bad) => return bad.answer(ctx, API),
     };
     if size.get() == 0 {
@@ -281,9 +286,10 @@ pub(super) fn crypt_get_key_param(
             let Ok(need) = u32::try_from(value.len()) else {
                 return Err(unsupported(API, Advapi32Case::OtherKeyParam));
             };
-            deliver(ctx, data, size, need, |_| value)
+            deliver(ctx, data, size, need, |_| Ok(value))
         }
         Param::BadType => ctx.fail(WinError::BAD_TYPE, FALSE),
+        Param::NotFound => ctx.fail(WinError::NTE_NOT_FOUND, FALSE),
         Param::Unmeasured => Err(unsupported(API, Advapi32Case::OtherKeyParam)),
     }
 }
@@ -297,6 +303,6 @@ pub(super) fn crypt_get_key_param(
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt,)) -> Result<Reply, End>)]
 pub(super) fn crypt_destroy_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (Hcrypt,)) -> Result<Reply, End> {
-    let found = ctx.dll_mut().crypt.key(key.0).map(|_| ());
+    let found = ctx.dll().crypt.any_key(key.0).map(|_| ());
     destroy(ctx, "CryptDestroyKey", key, found)
 }

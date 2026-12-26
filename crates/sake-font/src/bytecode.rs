@@ -1,17 +1,22 @@
 //! TrueType のグリフの命令の実行: em の単位の輪郭を、横と縦の画素の大きさに合わせた 1/64 画素の輪郭にする。
 //!
-//! 命令は OpenType の仕様 (Microsoft Learn の TrueType の命令の一覧) に従う。持つのは msgothic.ttc の fpgm・prep・グリフの全ての命令が
-//! 使うものだけで、他の命令は断る ([`Op::of`])。この命令は軸に沿ってしか点を動かさないので、向きは [`Axis`] だけで足りる。
+//! 命令は OpenType の仕様 (Microsoft Learn の TrueType の命令の一覧) に従う。輪郭を描くのは Windows の画素と確かめた命令
+//! ([`Set::Drawn`]、msgothic.ttc の使うもの) だけの字で、送り幅は全ての命令 ([`Set::Whole`]) を実行して決める。
 //! 横と縦の大きさが違うとき (CreateFont の幅の指定)、CVT は大きい方の大きさで持ち、小さい方の軸では大きさの比を掛けて読む。
 //! その積の半端は 0 から遠い方へ丸める (guest/glyphwidths.golden の、横がちょうど縦の半分の大きさ)。
 //! 大きさを掛けた座標の半端は上へ丸める (guest/glyphbold.golden の、命令で動かない `<`・`>`・`。` の画素)。
 
 mod op;
+mod round;
+mod step;
+mod vector;
 
-use sake_num::{Absent, OrAbsent as _};
-use self::op::Op;
-use super::cleartype::{Dropout, Point, nearest};
-use super::ttf::OutlinePoint;
+pub use self::op::Set;
+use self::op::{Flow, Op};
+use self::round::Round;
+use self::vector::{UNIT, Vector, muldiv};
+use super::cleartype::{Dropout, Point};
+use super::ttf::{OutlinePoint, Part};
 use sake_raster::division::floor_div;
 use sake_ordered::BTreeMap;
 
@@ -41,9 +46,9 @@ impl Ppem {
     }
 }
 
-/// 射影と自由の向き。
+/// 軸の向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Axis {
+pub enum Axis {
     /// 横 (命令の始まりの向き)。
     X,
     /// 縦。
@@ -90,7 +95,7 @@ fn scaled(value: i64, by: i64, over: i64) -> Option<i64> {
 }
 
 /// 字の点。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Knot {
     /// em の単位の座標。
     units: Pair<i64>,
@@ -113,6 +118,79 @@ pub struct Program<'a> {
     pub prepare: &'a [u8],
     /// cvt の FWORD の並び。
     pub controls: &'a [u8],
+    /// 影の区域の点の数 (maxp の maxTwilightPoints)。
+    pub twilight: u16,
+    /// 記憶域の数 (maxp の maxStorage)。
+    pub storage: u16,
+    /// 実行する命令の集まり。
+    pub set: Set,
+}
+
+/// 区域。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Zone {
+    /// 影の区域 (0)。
+    Twilight,
+    /// 字の区域 (1)。
+    Glyph,
+}
+
+/// 描き方の状態 (OpenType の仕様の graphics state)。
+#[derive(Clone, Copy, Debug)]
+struct State {
+    /// 射影の向き。
+    projection: Vector,
+    /// 自由の向き。
+    freedom: Vector,
+    /// 元の輪郭を射影する向き。
+    dual: Vector,
+    /// 基準の点 rp0・rp1・rp2。
+    references: [usize; 3],
+    /// 区域 zp0・zp1・zp2。
+    zones: [Zone; 3],
+    /// SLOOP の回数。
+    repeats: i64,
+    /// 丸め方。
+    round: Round,
+    /// 最小の距離。
+    minimum: i64,
+    /// CVT に寄せる幅の上限。
+    cut_in: i64,
+    /// 一本の幅に寄せる幅の上限。
+    single_cut_in: i64,
+    /// 一本の幅。
+    single: i64,
+    /// CVT の符号を元の距離に合わせるか。
+    auto_flip: bool,
+    /// DELTA の大きさの基準。
+    delta_base: i64,
+    /// DELTA の幅の指数。
+    delta_shift: i64,
+}
+
+impl State {
+    /// 始まりの状態 (OpenType の仕様の既定の値)。
+    const START: State = State {
+        projection: Vector::X,
+        freedom: Vector::X,
+        dual: Vector::X,
+        references: [0; 3],
+        zones: [Zone::Glyph; 3],
+        repeats: 1,
+        round: Round::Grid,
+        minimum: 64,
+        cut_in: 68,
+        single_cut_in: 0,
+        single: 0,
+        auto_flip: true,
+        delta_base: 9,
+        delta_shift: 3,
+    };
+
+    /// 向き・基準の点・区域・回数を始まりの値に戻した状態 (prep の設定のうち、字の命令に渡らないもの)。
+    const fn restarted(self) -> State {
+        State { projection: Vector::X, freedom: Vector::X, dual: Vector::X, references: [0; 3], zones: [Zone::Glyph; 3], repeats: 1, ..self }
+    }
 }
 
 /// 一つの大きさの命令の実行の状態。
@@ -123,36 +201,71 @@ pub struct Machine<'a> {
     ratio: Pair<i64>,
     /// em の単位。
     upm: i64,
+    /// 実行する命令の集まり。
+    set: Set,
     /// 関数。
     functions: BTreeMap<i64, &'a [u8]>,
     /// CVT (大きい方の大きさの 1/64 画素)。
     controls: Vec<i64>,
+    /// 記憶域。
+    storage: Vec<i64>,
+    /// 影の区域の点。
+    twilight: Vec<Knot>,
     /// 積んだ値。
     stack: Vec<i64>,
-    /// 射影と自由の向き。
-    axis: Axis,
-    /// 基準の点。
-    references: [usize; 3],
+    /// 今の描き方の状態。
+    state: State,
+    /// prep の終わりの状態 (字の命令の始まり)。
+    prepared: State,
     /// 細い所を補う大きさの条件 (SCANCTRL)。
     scan_control: i64,
     /// 補い方 (SCANTYPE)。
     scan_type: i64,
-    /// グリフの命令を実行しないか (INSTCTRL の選択 1)。
-    silent: bool,
-    /// 点 (輪郭の点、続いて送り幅の始まりと終わりの点) と、輪郭ごとの終わりの次の点の番号。
+    /// INSTCTRL の旗 (1: 字の命令を実行しない、2: prep の状態を使わない)。
+    control: i64,
+    /// 点 (輪郭の点、続いて送り幅の始まりと終わりと、縦の二つの点) と、輪郭ごとの終わりの次の点の番号。
     knots: Vec<Knot>,
     ends: Vec<usize>,
     /// 残りの命令の数。
     left: u32,
+    /// 複合のグリフの全体の命令の実行中か (元の座標は大きさを掛けた後の値)。
+    composite: bool,
 }
+
+/// 字の区域の、輪郭の点の後の点の数 (OpenType の仕様の phantom points)。
+const PHANTOMS: usize = 4;
 
 /// 命令の列の読み手。
 struct Code<'a> {
+    /// 列の全体。
+    whole: &'a [u8],
     /// 残り。
     rest: &'a [u8],
+    /// 命令の集まり。
+    set: Set,
 }
 
 impl<'a> Code<'a> {
+    /// 列 `whole` の始まり。
+    const fn new(whole: &'a [u8], set: Set) -> Code<'a> {
+        Code { whole, rest: whole, set }
+    }
+
+    /// 直前に読んだ 1 バイトの命令の位置から `offset` バイト先へ移る (JMPR・JROT・JROF)。
+    ///
+    /// # 契約
+    /// - 拒む: 列の外へ移るなら `None`
+    /// - 後: 移った位置から読む @test(the_jumps_count_from_their_own_place)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 距離はどの値でも (断る)
+    fn jump(&mut self, offset: i64) -> Option<()> {
+        let at = self.whole.len().checked_sub(self.rest.len())?.checked_sub(1)?;
+        let to = usize::try_from(i64::try_from(at).ok()?.checked_add(offset)?).ok()?;
+        self.rest = self.whole.get(to..)?;
+        Some(())
+    }
+
     /// 次のバイト。
     #[flux_rs::spec(fn(&mut Self) -> Option<u8>)]
     const fn byte(&mut self) -> Option<u8> {
@@ -161,7 +274,7 @@ impl<'a> Code<'a> {
         Some(*first)
     }
 
-    /// [`Op::Push`] の値。
+    /// [`Flow::Push`] の値。
     ///
     /// # 契約
     /// - 拒む: 列が足りなければ `None`
@@ -193,7 +306,7 @@ impl<'a> Code<'a> {
     /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, Op) -> Option<()>)]
     fn pass(&mut self, op: Op) -> Option<()> {
-        if let Op::Push { count, wide } = op {
+        if let Op::Flow(Flow::Push { count, wide }) = op {
             self.pushed(count, wide)?;
         }
         Some(())
@@ -207,13 +320,12 @@ impl<'a> Code<'a> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Option<&[u8]>)]
-    fn body(&mut self) -> Option<&'a [u8]> {
+        fn body(&mut self) -> Option<&'a [u8]> {
         let whole = self.rest;
         loop {
             let before = self.rest.len();
-            let op = Op::of(self.byte()?)?;
-            if op == Op::End {
+            let op = self.set.of(self.byte()?)?;
+            if op == Op::Flow(Flow::End) {
                 return whole.get(..whole.len().checked_sub(before)?);
             }
             self.pass(op)?;
@@ -232,12 +344,12 @@ impl<'a> Code<'a> {
     fn skip(&mut self, to_else: bool) -> Option<()> {
         let mut depth = 0u32;
         loop {
-            let op = Op::of(self.byte()?)?;
-            if op == Op::If {
+            let op = self.set.of(self.byte()?)?;
+            if op == Op::Flow(Flow::If) {
                 depth = depth.checked_add(1)?;
-            } else if op == Op::Else && depth == 0 && to_else {
+            } else if op == Op::Flow(Flow::Else) && depth == 0 && to_else {
                 return Some(());
-            } else if op == Op::EndIf {
+            } else if op == Op::Flow(Flow::EndIf) {
                 let Some(outer) = depth.checked_sub(1) else { return Some(()) };
                 depth = outer;
             }
@@ -250,8 +362,8 @@ impl<'a> Machine<'a> {
     /// 表 `program` (em の単位 `upm`) を大きさ `size` で準備する: 関数を読み、CVT に大きさを掛け、prep を実行する。
     ///
     /// # 契約
-    /// - 拒む: 大きさか em の単位が 0 か、知らない命令か、値の足りない命令か、溢れがあれば `None`
-    /// - 後: prep の終わりの CVT と描き方の決まり。向きと基準の点は始まりの値 @test(the_programs_of_the_gothic_run_at_every_size)
+    /// - 拒む: 大きさか em の単位が 0 か、集まりに無い命令か、値の足りない命令か、溢れがあれば `None`
+    /// - 後: prep の終わりの CVT・記憶域・影の区域・描き方の状態。向きと基準の点と区域は始まりの値 @test(the_programs_of_the_gothic_run_at_every_size)
     ///
     /// 篩型で絞らない: 表はどの長さでも (読むだけ)
     #[must_use]
@@ -265,30 +377,35 @@ impl<'a> Machine<'a> {
             ppem,
             ratio,
             upm,
+            set: program.set,
             functions: BTreeMap::new(),
             controls,
+            storage: vec![0; usize::from(program.storage)],
+            twilight: vec![Knot::default(); usize::from(program.twilight).checked_add(PHANTOMS)?],
             stack: Vec::new(),
-            axis: Axis::X,
-            references: [0; 3],
+            state: State::START,
+            prepared: State::START,
             scan_control: 0,
             scan_type: 0,
-            silent: false,
+            control: 0,
             knots: Vec::new(),
             ends: Vec::new(),
             left: LONGEST,
+            composite: false,
         };
+        machine.start(State::START);
         machine.run(program.functions, 0)?;
-        machine.start();
+        machine.start(State::START);
         machine.run(program.prepare, 0)?;
+        machine.prepared = if machine.control & 2 == 0 { machine.state.restarted() } else { State::START };
         Some(machine)
     }
 
-    /// 一つの命令の列の始まりの状態にする。
-    #[flux_rs::spec(fn(&mut Self))]
-    fn start(&mut self) {
+    /// 一つの命令の列を状態 `state` から始める。
+    #[flux_rs::spec(fn(&mut Self, State))]
+    fn start(&mut self, state: State) {
         self.stack.clear();
-        self.axis = Axis::X;
-        self.references = [0; 3];
+        self.state = state;
         self.left = LONGEST;
     }
 
@@ -318,9 +435,10 @@ impl<'a> Machine<'a> {
     /// 輪郭 `contours` と送り幅の両端 `sides` (em の単位の横の座標) に大きさを掛け、グリフの命令 `code` を実行した輪郭。
     ///
     /// 送り幅の両端は、輪郭の点の次の二つの点 (OpenType の仕様の phantom points) として命令が動かせる。命令を実行する前に画素の境に丸める。
+    /// その次の縦の二つの点は、横書きの送り幅に使わないので 0 に置く。
     ///
     /// # 契約
-    /// - 拒む: 知らない命令か、値の足りない命令か、無い点・輪郭・CVT・関数の番号か、溢れがあれば `None`
+    /// - 拒む: 集まりに無い命令か、値の足りない命令か、無い点・輪郭・CVT・関数の番号か、溢れがあれば `None`
     /// - 後: 輪郭ごとの今の座標。グリフの命令を実行しない大きさでは大きさを掛けただけの座標 @test(the_hinted_outline_is_that_of_freetype)
     /// - 変える: self
     ///
@@ -344,11 +462,20 @@ impl<'a> Machine<'a> {
             let along = |wide: i64| Pair { wide, tall: 0 };
             self.knots.push(Knot { units: along(units), first: along(first), now: along(now), touched: Pair::default(), on: true });
         }
-        if !self.silent {
-            let controls = self.controls.clone();
-            self.start();
+        self.knots.extend([Knot::default(); 2]);
+        self.composite = false;
+        self.hinted(code)
+    }
+
+    /// 置いた点にグリフの命令 `code` を実行した輪郭。命令が CVT と記憶域と影の区域に書いた値は、次の字に残さない。
+    fn hinted(&mut self, code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
+        if self.control & 1 == 0 {
+            let (controls, storage, twilight) = (self.controls.clone(), self.storage.clone(), self.twilight.clone());
+            self.start(self.prepared);
             let ran = self.run(code, 0);
             self.controls = controls;
+            self.storage = storage;
+            self.twilight = twilight;
             ran?;
         }
         let mut fitted = Vec::with_capacity(self.ends.len());
@@ -360,6 +487,72 @@ impl<'a> Machine<'a> {
         Some(fitted)
     }
 
+    /// 最後に実行したグリフの、送り幅の両端の今の横の座標。
+    #[must_use]
+    pub const fn ends_of_advance(&self) -> Option<[i64; 2]> {
+        let [.., start, end, _, _] = self.knots.as_slice() else { return None };
+        Some([start.now.wide, end.now.wide])
+    }
+
+    /// 複合のグリフの部品 `part` の実行した輪郭 `contours` を、倍率を掛けて置いた輪郭。
+    ///
+    /// # 契約
+    /// - 拒む: 溢れれば `None`
+    /// - 後: 倍率の後に、大きさを掛けた位置 (部品が求めれば画素の境に丸める) を足した点 @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
+    #[must_use]
+    pub fn placed(&self, contours: Vec<Vec<Point>>, part: &Part) -> Option<Vec<Vec<Point>>> {
+        let (upm, size) = (self.upm, self.ppem);
+        let Part { offset: [wide, tall], scale: [across, up], round, .. } = *part;
+        let place = |offset: i16, ppem: i64| {
+            let length = scaled(i64::from(offset), ppem.checked_mul(PIXEL)?, upm)?;
+            if round { scaled(length, 1, PIXEL)?.checked_mul(PIXEL) } else { Some(length) }
+        };
+        let (dx, dy) = (place(wide, size.wide)?, place(tall, size.tall)?);
+        let by = |value: i64, scale: i16| muldiv(value, i64::from(scale), UNIT);
+        contours
+            .into_iter()
+            .map(|contour| contour.into_iter().map(|point| Some(Point { x: by(point.x, across)?.checked_add(dx)?, y: by(point.y, up)?.checked_add(dy)?, on: point.on })).collect())
+            .collect()
+    }
+
+    /// 置いた部品の輪郭 `contours` (1/64 画素) に、複合のグリフの命令 `code` を実行した輪郭。`sides` は複合のグリフの送り幅の両端
+    /// (em の単位)、`metrics` は USE_MY_METRICS の部品の両端 (1/64 画素)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Machine::fit`] の拒むものなら `None`
+    /// - 後: 元の輪郭を置いた部品の座標とした、命令の実行の後の輪郭 @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
+    #[must_use]
+    pub fn join(&mut self, contours: &[Vec<Point>], sides: [i64; 2], metrics: Option<[i64; 2]>, code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
+        self.knots.clear();
+        self.ends.clear();
+        for contour in contours {
+            for point in contour {
+                let at = Pair { wide: point.x, tall: point.y };
+                self.knots.push(Knot { units: at, first: at, now: at, touched: Pair::default(), on: point.on });
+            }
+            self.ends.push(self.knots.len());
+        }
+        let [start, end] = if let Some(ends) = metrics {
+            ends
+        } else {
+            let [start, end] = sides;
+            let rounded = |units: i64| scaled(scaled(units, self.ppem.wide.checked_mul(PIXEL)?, self.upm)?, 1, PIXEL)?.checked_mul(PIXEL);
+            [rounded(start)?, rounded(end)?]
+        };
+        for wide in [start, end] {
+            let at = Pair { wide, tall: 0 };
+            self.knots.push(Knot { units: at, first: at, now: at, touched: Pair::default(), on: true });
+        }
+        self.knots.extend([Knot::default(); 2]);
+        self.composite = true;
+        self.hinted(code)
+    }
+
     /// 最後に [`Machine::fit`] したグリフの送り幅の画素の数。
     ///
     /// # 契約
@@ -369,14 +562,14 @@ impl<'a> Machine<'a> {
     /// 篩型で絞らない: 引数が無い (点を引くだけ)
     #[must_use]
     pub fn advance(&self) -> Option<i32> {
-        let [.., start, end] = self.knots.as_slice() else { return None };
+        let [.., start, end, _, _] = self.knots.as_slice() else { return None };
         i32::try_from(scaled(end.now.wide.checked_sub(start.now.wide)?, 1, PIXEL)?).ok()
     }
 
     /// 命令の列を終わりまで実行する。
     ///
     /// # 契約
-    /// - 拒む: 知らない命令か、値の足りない命令か、無い番号か、溢れか、[`DEEPEST`]・[`LONGEST`] を超える実行なら `None`
+    /// - 拒む: 集まりに無い命令か、値の足りない命令か、無い番号か、溢れか、[`DEEPEST`]・[`LONGEST`] を超える実行なら `None`
     /// - 後: 列の全ての命令の働き @test(the_hinted_outline_is_that_of_freetype)
     /// - 変える: self
     ///
@@ -386,26 +579,11 @@ impl<'a> Machine<'a> {
         if depth > DEEPEST {
             return None;
         }
-        let mut code = Code { rest: code };
+        let mut code = Code::new(code, self.set);
         while let Some(byte) = code.byte() {
             self.left = self.left.checked_sub(1)?;
-            match Op::of(byte)? {
-                Op::Vectors(axis) => self.axis = axis,
-                Op::Reference(which) => *self.references.get_mut(which)? = self.index()?,
-                // 区域 0 (影の点) は使わない。
-                Op::Zones => (self.pop()? == 1).then_some(())?,
-                Op::Copy => {
-                    let top = *self.stack.last()?;
-                    self.stack.push(top);
-                }
-                Op::Drop => {
-                    self.pop()?;
-                }
-                Op::Swap => {
-                    let (b, a) = (self.pop()?, self.pop()?);
-                    self.stack.extend([b, a]);
-                }
-                Op::Repeat => {
+            match self.set.of(byte)? {
+                Op::Flow(Flow::Repeat) => {
                     let (function, times) = (self.pop()?, self.pop()?);
                     let body = *self.functions.get(&function)?;
                     for _ in 0..times {
@@ -413,180 +591,32 @@ impl<'a> Machine<'a> {
                         self.run(body, depth.checked_add(1)?)?;
                     }
                 }
-                Op::Call => {
+                Op::Flow(Flow::Call) => {
                     let function = self.pop()?;
                     let body = *self.functions.get(&function)?;
                     self.run(body, depth.checked_add(1)?)?;
                 }
-                Op::Define => {
+                Op::Flow(Flow::Define) => {
                     let function = self.pop()?;
                     self.functions.insert(function, code.body()?);
                 }
-                Op::Push { count, wide } => self.stack.extend(code.pushed(count, wide)?),
-                Op::Binary(binary) => {
-                    let (b, a) = (self.pop()?, self.pop()?);
-                    self.stack.push(binary.of(a, b)?);
-                }
-                Op::Unary(unary) => {
-                    let a = self.pop()?;
-                    self.stack.push(unary.of(a)?);
-                }
-                Op::If => {
+                Op::Flow(Flow::Push { count, wide }) => self.stack.extend(code.pushed(count, wide)?),
+                Op::Flow(Flow::If) => {
                     if self.pop()? == 0 {
                         code.skip(true)?;
                     }
                 }
-                Op::Else => code.skip(false)?,
-                Op::EndIf => {}
-                Op::PixelsPerEm => self.stack.push(self.ppem.along(self.axis)),
-                Op::ScanControl => self.scan_control = self.pop()?,
-                Op::ScanType => self.scan_type = self.pop()?,
-                Op::InstructionControl => {
-                    let (selector, value) = (self.pop()?, self.pop()?);
-                    (selector == 1).then_some(())?;
-                    self.silent = value != 0;
-                }
-                Op::ReadControl => {
-                    let index = self.index()?;
-                    let value = nearest(self.controls.get(index)?.checked_mul(self.ratio.along(self.axis))?, ONE);
-                    self.stack.push(value);
-                }
-                Op::WriteControl => {
-                    let (value, index) = (self.pop()?, self.index()?);
-                    *self.controls.get_mut(index)? = scaled(value, ONE, self.ratio.along(self.axis))?;
-                }
-                Op::Coordinate => {
-                    let point = self.index()?;
-                    let now = self.knots.get(point)?.now.along(self.axis);
-                    self.stack.push(now);
-                }
-                Op::SetCoordinate => {
-                    let (value, point) = (self.pop()?, self.index()?);
-                    self.place(point, value)?;
-                }
-                Op::ShiftPixels => {
-                    let (by, point) = (self.pop()?, self.index()?);
-                    let now = self.knots.get(point)?.now.along(self.axis);
-                    self.place(point, now.checked_add(by)?)?;
-                }
-                Op::ShiftContour => self.shift_contour()?,
-                Op::MoveDirect => self.move_direct()?,
-                Op::Interpolate => self.interpolate()?,
-                Op::Untouched(axis) => self.fill(axis)?,
-                Op::End => return None,
-            }
-        }
-        Some(())
-    }
-
-    /// 積んだ値を一つ下ろす。
-    #[flux_rs::spec(fn(&mut Self) -> Option<i64>)]
-    fn pop(&mut self) -> Option<i64> {
-        self.stack.pop()
-    }
-
-    /// 積んだ番号を一つ下ろす。
-    #[flux_rs::spec(fn(&mut Self) -> Option<usize>)]
-    fn index(&mut self) -> Option<usize> {
-        usize::try_from(self.pop()?).ok()
-    }
-
-    /// 点 `point` の今の向きの座標を `to` にし、触った印を付ける。
-    #[flux_rs::spec(fn(&mut Self, usize, i64) -> Option<()>)]
-    fn place(&mut self, point: usize, to: i64) -> Option<()> {
-        let axis = self.axis;
-        let knot = self.knots.get_mut(point)?;
-        *knot.now.along_mut(axis) = to;
-        *knot.touched.along_mut(axis) = true;
-        Some(())
-    }
-
-    /// em の単位の長さ `units` に今の向きの大きさを掛けた長さ。
-    fn length(&self, units: i64) -> Option<i64> {
-        scaled(units, self.ppem.along(self.axis).checked_mul(PIXEL)?, self.upm)
-    }
-
-    /// SHC[1]: 下ろした番号の輪郭の、基準の点 1 の他の点を、基準の点 1 が動いただけ動かす。
-    #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
-    fn shift_contour(&mut self) -> Option<()> {
-        let contour = self.index()?;
-        let [_, base, _] = self.references;
-        let knot = self.knots.get(base)?;
-        let moved = knot.now.along(self.axis).checked_sub(knot.first.along(self.axis))?;
-        let end = *self.ends.get(contour)?;
-        let from = match contour.checked_sub(1) {
-            Some(before) => *self.ends.get(before)?,
-            None => 0,
-        };
-        for point in (from..end).filter(|point| *point != base) {
-            let now = self.knots.get(point)?.now.along(self.axis);
-            self.place(point, now.checked_add(moved)?)?;
-        }
-        Some(())
-    }
-
-    /// MDRP[00000]: 下ろした点を、基準の点 0 の今の位置から、em の単位の距離に大きさを掛けた所へ動かす。
-    #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
-    fn move_direct(&mut self) -> Option<()> {
-        let point = self.index()?;
-        let [base, ..] = self.references;
-        let origin = self.knots.get(base)?;
-        let units = self.knots.get(point)?.units.along(self.axis).checked_sub(origin.units.along(self.axis))?;
-        let to = origin.now.along(self.axis).checked_add(self.length(units)?)?;
-        self.place(point, to)?;
-        self.references = [base, base, point];
-        Some(())
-    }
-
-    /// IP: 下ろした点を、基準の点 1 と 2 の元の間隔の比を保つ所へ動かす。
-    #[flux_rs::spec(fn(&mut Self) -> Option<()>)]
-    fn interpolate(&mut self) -> Option<()> {
-        let point = self.index()?;
-        let [_, one, two] = self.references;
-        let (one, two, knot) = (self.knots.get(one)?, self.knots.get(two)?, self.knots.get(point)?);
-        let at = |knot: &Knot| (knot.units.along(self.axis), knot.now.along(self.axis));
-        let ((units, now), (units_two, now_two), (units_point, _)) = (at(one), at(two), at(knot));
-        let distance = units_point.checked_sub(units)?;
-        let whole = units_two.checked_sub(units)?;
-        let apart = match whole {
-            0 => self.length(distance)?,
-            _ => nearest(distance.checked_mul(now_two.checked_sub(now)?)?, whole),
-        };
-        self.place(point, now.checked_add(apart)?)
-    }
-
-    /// IUP: 輪郭ごとに、触っていない点を、輪郭の上で前後の触った点の間に補間する。
-    ///
-    /// # 契約
-    /// - 拒む: 溢れれば `None`
-    /// - 後: 触った点の無い輪郭はそのまま。触っていない点は、元の座標が前後の触った点の間なら比を保つ所へ、外なら近い方と同じだけ動かした @test(the_untouched_points_keep_their_proportion)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 輪郭はどの形でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, Axis) -> Option<()>)]
-    fn fill(&mut self, axis: Axis) -> Option<()> {
-        let mut from = 0;
-        for end in self.ends.clone() {
-            let contour = self.knots.get_mut(from..end)?;
-            from = end;
-            let mut touched = Vec::new();
-            for (at, knot) in contour.iter().enumerate() {
-                if knot.touched.along(axis) {
-                    touched.push(at);
-                }
-            }
-            for (order, &before) in touched.iter().enumerate() {
-                let after = *touched.get(order.checked_add(1)?).or(touched.first())?;
-                let ends = (*contour.get(before)?, *contour.get(after)?);
-                let mut at = before;
-                loop {
-                    at = at.checked_add(1).filter(|next| *next < contour.len()).absent(Absent::PastEnd, 0);
-                    if at == after {
-                        break;
+                Op::Flow(Flow::Else) => code.skip(false)?,
+                Op::Flow(Flow::Jump) => code.jump(self.pop()?)?,
+                Op::Flow(Flow::JumpIf { wanted }) => {
+                    let (condition, offset) = (self.pop()?, self.pop()?);
+                    if (condition != 0) == wanted {
+                        code.jump(offset)?;
                     }
-                    let knot = contour.get_mut(at)?;
-                    *knot.now.along_mut(axis) = between(knot, &ends.0, &ends.1, axis)?;
                 }
+                Op::Flow(Flow::EndIf) => {}
+                Op::Flow(Flow::End) => return None,
+                other @ (Op::Direct(_) | Op::Setting(_) | Op::Stack(_) | Op::Device(_) | Op::Put(_) | Op::Carry(_) | Op::Adjust(_)) => self.step(other)?,
             }
         }
         Some(())

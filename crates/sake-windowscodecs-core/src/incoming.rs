@@ -15,6 +15,7 @@ pub mod bitmap;
 mod fake;
 pub mod jpeg;
 pub mod lines;
+pub mod markers;
 pub mod metadata;
 pub mod onload;
 pub mod pixels;

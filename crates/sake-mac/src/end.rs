@@ -79,6 +79,8 @@ pub enum Case {
     Buffering,
     /// 確かめていない確保の使い方 (4 GiB を超える長さ、塊の始まりでない番地の `realloc`)。
     Heap,
+    /// 確かめていない `qsort` の形 (大きすぎる要素や個数)。
+    Sort,
 }
 
 /// 記録に残す名前の、長い方を切った写し。
@@ -147,6 +149,21 @@ pub enum Unsupported {
     Linking(Linkage),
     /// スタックの場所に範囲を持つ実行ファイル。
     StackTaken,
+    /// Objective-C の使い方で、自前のランタイムが扱わないもの。
+    Messaging(Messaging),
+}
+
+/// 自前の Objective-C のランタイムが扱わないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Messaging {
+    /// クラスの表が読めない形。
+    Table(sake_macho::Unreadable),
+    /// クラスの表が登録できない。
+    Classes(sake_mac_core::objc::Unloadable),
+    /// 始める前に `+load` を呼ぶクラス。
+    Load,
+    /// クラスでもオブジェクトでもない受け手。
+    Receiver,
 }
 
 /// 実行の終わり方。

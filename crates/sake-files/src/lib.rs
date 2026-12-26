@@ -31,7 +31,7 @@ mod linux;
 mod listing;
 mod name;
 mod open;
-mod pair;
+mod hosted;
 mod owner;
 mod path;
 #[cfg(kani)]
@@ -57,17 +57,21 @@ pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;
-pub use crate::table::{Access, Opened, Ready, Status};
+pub use crate::table::{Access, Opened, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
-pub use crate::pair::Shut;
-pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
+pub use crate::bound::{Datagram, Reception};
+pub use crate::hosted::{HostListener, HostSocket};
+pub use sake_net_core::inet::Endpoint;
+pub use sake_net_core::local::{Ready, Shut, SocketLink};
+pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
+use sake_net_core::local::Trouble;
 use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
@@ -93,6 +97,8 @@ pub enum Refusal {
     Exists,
     /// 名前は使われている (`EADDRINUSE`)。
     AddressInUse,
+    /// この機械の番地でない (`EADDRNOTAVAIL`)。
+    AddressNotAvailable,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -133,6 +139,8 @@ pub enum Refusal {
     NoDevice,
     /// 相手と繋がっていないソケット (`ENOTCONN`)。
     NotConnected,
+    /// 伝文が長すぎる。
+    MessageTooLong,
     /// ソケットでない記述子 (`ENOTSOCK`)。
     NotSocket,
     /// 待っている相手が居ない (`ECONNREFUSED`)。
@@ -152,6 +160,8 @@ pub enum Case {
     LongName,
     /// 根のディレクトリそのものを作る・消す・動かす。
     Root,
+    /// `AF_INET` のソケットの、番地と port の他の操作。
+    InetOperation,
     /// 特権を持つ利用者。
     Superuser,
     /// 読む側が全て閉じたパイプへの書き込み。
@@ -187,6 +197,22 @@ pub enum Failure {
     Unnamed(Unnamed),
     /// 内部の表が食い違っている。
     Broken(&'static str),
+}
+
+impl std::convert::From<Trouble> for Failure {
+    fn from(trouble: Trouble) -> Failure {
+        match trouble {
+            Trouble::NoReader => Refusal::NoReader.into(),
+            Trouble::WouldBlock => Refusal::WouldBlock.into(),
+            Trouble::ConnectionReset => Refusal::ConnectionReset.into(),
+            Trouble::ConnectionRefused => Refusal::ConnectionRefused.into(),
+            Trouble::NotConnected => Refusal::NotConnected.into(),
+            Trouble::NotPermitted => Refusal::NotPermitted.into(),
+            Trouble::MessageTooLong => Refusal::MessageTooLong.into(),
+            Trouble::Unmeasured => Failure::Unmeasured(Case::FullSocket),
+            Trouble::Broken(what) => Failure::Broken(what),
+        }
+    }
 }
 
 impl std::convert::From<Refusal> for Failure {

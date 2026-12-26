@@ -214,6 +214,11 @@ impl Windows {
                     }
                 }
             }
+            Pending::Heap { heap } => {
+                // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
+                self.heap_waited(env, heap)?;
+                Ok(env.kernel.continue_thread(thread)?)
+            }
             Pending::Service => {
                 let reply = self.serve(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)
@@ -252,6 +257,11 @@ impl Windows {
                 self.core.transfers.remove(&io);
                 if reader == Whole::Library {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
+                    return self.reply(env, thread, frame, reply);
+                }
+                if reader == Whole::Update
+                    && let Some(reply) = super::kernel32::resupdate::resumed(&mut ctx::Ctx::new(self, env, at), io)?
+                {
                     return self.reply(env, thread, frame, reply);
                 }
                 if reader == Whole::Profile
@@ -297,6 +307,7 @@ impl Windows {
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
+                Whole::Update => super::kernel32::resupdate::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
@@ -462,6 +473,10 @@ impl Windows {
                 false
             }
             Whole::Library => true,
+            Whole::Update => {
+                self.own.kernel32.updates.forget(io);
+                true
+            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true

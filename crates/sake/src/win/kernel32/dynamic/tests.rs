@@ -1,6 +1,6 @@
 //! 動的な読み込みの試験。
 
-use super::routes::{First, ROUTES, first_load, route_of};
+use super::routes::{First, ROUTES, apiset_host, first_load, route_of};
 use crate::win::error::WinError;
 
 /// 測った名前は昇順で一つずつ、引けば同じ道。最後のエラーを変えるのは winrt (どちらの旗も
@@ -52,11 +52,17 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
 
 #[test]
 fn the_loaded_paths_keep_the_measured_spelling() {
-    assert_eq!(super::named_path("user32", "user32"), r"C:\Windows\System32\user32.DLL");
-    assert_eq!(super::named_path("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax");
-    assert_eq!(super::named_path("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL");
-    assert_eq!(super::named_path("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
-    assert_eq!(super::named_path("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
+    let cases = [
+        (("user32", "user32"), r"C:\Windows\System32\user32.DLL"),
+        (("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax"),
+        (("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL"),
+        (("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll"),
+        (("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll"),
+        (("uxtheme", "uxtheme"), r"C:\Windows\SYSTEM32\uxtheme.DLL"),
+    ];
+    for ((stem, text), path) in cases {
+        assert_eq!(super::named_path(stem, text), path, "{stem}");
+    }
     assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
 }
 
@@ -70,6 +76,7 @@ fn the_measured_routes_are_unique_and_keep_errors() {
         let first = match route.target {
             "combase" => First::Set(WinError::FILE_NOT_FOUND),
             "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+            "uxtheme" => First::Set(WinError::SUCCESS),
             _ => First::Keep,
         };
         assert_eq!(first_load(route.target), first, "{}", route.name);
@@ -105,4 +112,12 @@ fn the_default_directories_accept_only_search_flags() {
         assert_eq!(super::leaves_out_the_exe_dir(flags), accepted.then_some(flags & 0x1200 == 0), "{flags:#x}");
     }
     assert_eq!(super::leaves_out_the_exe_dir(u32::MAX), None);
+}
+
+#[test]
+fn only_measured_apiset_names_have_hosts() {
+    assert_eq!(apiset_host("API-MS-Win-Core-Synch-l1-2-0.dll"), Some("kernelbase"));
+    assert_eq!(apiset_host("api-ms-win-core-processthreads-l1-1-2"), Some("kernel32"));
+    assert_eq!(apiset_host("api-ms-win-core-unmeasured-l1-1-0.dll"), None);
+    assert_eq!(apiset_host("kernel32.dll"), None);
 }

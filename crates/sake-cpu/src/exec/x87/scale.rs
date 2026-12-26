@@ -1,5 +1,6 @@
 //! 指数と剰余の命令 (FSCALE・FXTRACT・FPREM・FPREM1) の作用。
 
+use crate::state::Masked;
 use crate::f80::{Exceptions, F80, Math, Rounding};
 use crate::fpu::{C0, C2, C3};
 
@@ -48,7 +49,7 @@ impl<B: Bus> Ctx<'_, B> {
     pub(super) fn remainder(&mut self, nearest: bool, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, 1));
         let (Some(a), Some(b)) = (a, b) else {
-            self.fpu().set_status_bits(C2, 0);
+            self.fpu().set_status_bits(Masked { mask: C2, value: 0 });
             self.fpu().set_st(0, F80::INDEFINITE);
             return Done::NOTHING;
         };
@@ -57,10 +58,10 @@ impl<B: Bus> Ctx<'_, B> {
         let value = raised.rounded(remainder.value);
         let fpu = self.fpu();
         fpu.set_st(0, value);
-        fpu.set_status_bits(C2, if remainder.partial { C2 } else { 0 });
+        fpu.set_status_bits(Masked { mask: C2, value: if remainder.partial { C2 } else { 0 } });
         if let Some(quotient) = remainder.quotient {
             let bit = |at: u8, flag: u16| if quotient >> at & 1 != 0 { flag } else { 0 };
-            fpu.set_status_bits(C0 | C3, bit(2, C0) | bit(1, C3));
+            fpu.set_status_bits(Masked { mask: C0 | C3, value: bit(2, C0) | bit(1, C3) });
             raised.c1 = Some(quotient & 1 != 0);
         } else {
             raised.c1 = Some(false);

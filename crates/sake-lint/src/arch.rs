@@ -52,6 +52,12 @@ pub(crate) struct Component {
     /// 同じ基本の型の引数を二つ以上取る `pub fn` の数の上限。
     #[serde(default)]
     pub(crate) swappable: usize,
+    /// `sake` に依存する crate の中の計算の上限 (規則 shell-calculations)。
+    #[serde(default)]
+    pub(crate) calculations: usize,
+    /// 純粋な crate の、性質の試験も証明も無い pub fn の上限 (規則 unproven-calculations)。
+    #[serde(default)]
+    pub(crate) unproven: usize,
 }
 
 /// 配る crate と、その製品のファイルの道筋と事実 (build.rs・試験・証明を除く)。
@@ -60,14 +66,18 @@ pub(crate) fn shipped_facts<'r>(repo: &'r Repo, report: &mut Report) -> Vec<(Com
     for component in shipped(repo, report) {
         let mut files = Vec::new();
         for (relative, path) in sources(repo, &component) {
-            let product = relative != "build.rs" && !relative.ends_with("/tests.rs") && !relative.contains("/tests/") && !relative.ends_with("/proofs.rs");
-            if product && let Some(facts) = repo.facts(path, report) {
+            if relative != "build.rs" && !is_test(path) && let Some(facts) = repo.facts(path, report) {
                 files.push((path, facts));
             }
         }
         out.push((component, files));
     }
     out
+}
+
+/// 試験か証明のファイルか (crate の `tests/` の下、モジュールの `tests.rs`・`tests/`、`proofs.rs`)。
+pub(crate) fn is_test(path: &str) -> bool {
+    path.ends_with("/tests.rs") || path.contains("/tests/") || path.ends_with("/proofs.rs")
 }
 
 /// 直し切っていない書き方の、crate ごとの上限。
@@ -300,7 +310,7 @@ const STD_BTREE: [&str; 8] = [
 ];
 
 /// `[dependencies]` と、環境ごとの `[target.*.dependencies]` の名前 (build・試験だけの依存と、feature が選ぶ依存は配る物に入らない)。
-fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
+pub(crate) fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
     let Some(manifest) = doc::load::<toml::Table>(repo, &format!("{}Cargo.toml", component.root()), report) else { return Vec::new() };
     let targets = manifest.value.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|targets| targets.values());
     let tables = manifest.value.get("dependencies").into_iter().chain(targets.filter_map(|target| target.get("dependencies")));
@@ -308,10 +318,25 @@ fn normal_dependencies(repo: &Repo, component: &Component, report: &mut Report) 
     entries.filter(|(_, spec)| spec.get("optional").and_then(toml::Value::as_bool) != Some(true)).map(|(name, _)| name.clone()).collect()
 }
 
-/// 配る wasm に入る component (sake-node と、そこから辿れる依存)。
+/// 全ての種類の依存 (試験と build の分も) の名前。
+fn any_dependencies(repo: &Repo, component: &Component, report: &mut Report) -> Vec<String> {
+    let Some(manifest) = doc::load::<toml::Table>(repo, &format!("{}Cargo.toml", component.root()), report) else { return Vec::new() };
+    let targets = manifest.value.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|targets| targets.values()).filter_map(toml::Value::as_table);
+    let holders = core::iter::once(&manifest.value).chain(targets);
+    holders.flat_map(|holder| ["dependencies", "dev-dependencies", "build-dependencies"].map(|kind| holder.get(kind))).flatten().filter_map(toml::Value::as_table).flat_map(|table| table.keys().cloned()).collect()
+}
+
+/// 配る wasm に入る component (sake-node と、そこから辿れる依存) と、どこからもまだ使われていない製品の部品。
+///
+/// 実行ファイルを持たず誰も頼らない crate は、いずれ製品につながる部品なので、つなぐ前から同じ決まりで見る。
 pub(crate) fn shipped(repo: &Repo, report: &mut Report) -> Vec<Component> {
     let components = components(repo, report);
-    let mut names = vec![SHIPPED_ROOT.to_owned()];
+    let used: Vec<String> = components.iter().flat_map(|component| any_dependencies(repo, component, report)).collect();
+    let waiting = components.iter().filter(|component| {
+        let has = |file: &str| repo.under(&format!("{}{file}", component.root()), ".rs").next().is_some();
+        has("src/lib.rs") && !has("src/main.rs") && !has("src/bin/") && !used.contains(&component.name)
+    });
+    let mut names: Vec<String> = core::iter::once(SHIPPED_ROOT.to_owned()).chain(waiting.map(|component| component.name.clone()).filter(|name| name != SHIPPED_ROOT)).collect();
     let mut out = Vec::new();
     while let Some(name) = names.get(out.len()).cloned() {
         let component = components.iter().find(|component| component.name == name);
@@ -402,7 +427,7 @@ mod tests {
     #[test]
     fn a_standard_btree_in_a_shipped_crate_is_found() {
         let keys = |name: &str| table("").replace("component.a", &format!("component.{name}"));
-        let architecture = [keys("sake-node"), keys("shipped"), keys("tool"), keys("chosen")].concat();
+        let architecture = [keys("sake-node"), keys("shipped"), keys("tool"), keys("chosen"), keys("waiting"), keys("program")].concat();
         let node = "[dependencies]\n[target.'cfg(unix)'.dependencies]\nshipped.workspace = true\nchosen = { workspace = true, optional = true }\n[dev-dependencies]\ntool.workspace = true\n";
         let used = "use std::collections::{BTreeMap, VecDeque};\nfn f() -> alloc::collections::btree_set::IntoIter<u8> { todo() }\n";
         let files = [
@@ -415,8 +440,15 @@ mod tests {
             ("crates/tool/src/lib.rs", used),
             ("crates/chosen/Cargo.toml", "[package]\n"),
             ("crates/chosen/src/lib.rs", used),
+            ("crates/waiting/Cargo.toml", "[package]\n"),
+            ("crates/waiting/src/lib.rs", used),
+            ("crates/program/Cargo.toml", "[package]\n"),
+            ("crates/program/src/lib.rs", used),
+            ("crates/program/src/main.rs", used),
         ];
-        assert_eq!(found("shipped-btree", &files), ["crates/shipped/src/lib.rs:1", "crates/shipped/src/lib.rs:2"]);
+        // 誰も使っていない部品 waiting は見る。実行ファイルの program と、試験だけが使う tool は見ない。
+        let places = ["crates/waiting/src/lib.rs:1", "crates/waiting/src/lib.rs:2", "crates/shipped/src/lib.rs:1", "crates/shipped/src/lib.rs:2"];
+        assert_eq!(found("shipped-btree", &files), places);
     }
 
     #[test]

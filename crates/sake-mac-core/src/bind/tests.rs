@@ -1,13 +1,14 @@
 use proptest::prelude::*;
 use sake_macho::{Fixup, Import, Library, Linking, Source, Value};
 
-use super::{LIBSYSTEM, Unbound, Write, writes};
+use super::{LIBOBJC, LIBSYSTEM, Unbound, Write, writes};
 
 /// 解ける名前と番地。
 const KNOWN: [(&[u8], u64); 3] = [(b"_a", 0x100), (b"_b", 0x200), (b"_c", u64::MAX)];
 
-fn symbol(name: &[u8]) -> Option<u64> {
-    KNOWN.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
+fn symbol(library: &[u8], name: &[u8]) -> Option<u64> {
+    let bias = u64::from(library == LIBOBJC);
+    KNOWN.iter().find(|(known, _)| *known == name).map(|(_, at)| at.wrapping_add(bias))
 }
 
 fn source() -> impl Strategy<Value = Source> {
@@ -20,7 +21,7 @@ fn import() -> impl Strategy<Value = Import<'static>> {
 }
 
 fn libraries() -> impl Strategy<Value = Vec<Library<'static>>> {
-    let name = prop_oneof![8 => Just(LIBSYSTEM), 1 => Just(&b"/usr/lib/libz.1.dylib"[..])];
+    let name = prop_oneof![8 => Just(LIBSYSTEM), 8 => Just(LIBOBJC), 1 => Just(&b"/usr/lib/libz.1.dylib"[..])];
     prop::collection::vec((name, any::<bool>()).prop_map(|(name, weak)| Library { name, weak }), 0..3)
 }
 
@@ -39,10 +40,12 @@ proptest! {
     /// 断る理由はライブラリが先、次に取り込みの順。書き込みは書き換えの順で、番地も値も 2^64 で回る。
     #[test]
     fn writes_match_a_slow_count(linking in linking(), slide in any::<u64>()) {
-        let other = linking.libraries.iter().map(|library| library.name).find(|name| *name != LIBSYSTEM);
+        let other = linking.libraries.iter().map(|library| library.name).find(|name| *name != LIBSYSTEM && *name != LIBOBJC);
         let unresolved = linking.imports.iter().find_map(|import| {
-            if matches!(import.source, Source::Library(_)) {
-                symbol(import.name).is_none().then_some(Unbound::Symbol(import.name))
+            if let Source::Library(number) = import.source
+                && let Some(library) = linking.libraries.get(number)
+            {
+                symbol(library.name, import.name).is_none().then_some(Unbound::Symbol(import.name))
             } else {
                 Some(Unbound::Source(import.name))
             }
@@ -52,7 +55,15 @@ proptest! {
             None => Ok(linking.fixups.iter().map(|fixup| {
                 let value = match fixup.value {
                     Value::Rebase(target) => target.wrapping_add(slide),
-                    Value::Bind { import, addend } => symbol(linking.imports.get(import).unwrap().name).unwrap().wrapping_add(addend),
+                    Value::Bind { import, addend } => {
+                        let import = linking.imports.get(import).unwrap();
+                        // (ライブラリでない所の名前があれば、ここへ来ない)
+                        let library = match import.source {
+                            Source::Library(number) => linking.libraries.get(number),
+                            Source::Itself | Source::Flat | Source::Executable | Source::Weak => None,
+                        };
+                        symbol(library.unwrap().name, import.name).unwrap().wrapping_add(addend)
+                    }
                 };
                 Write { at: fixup.at.wrapping_add(slide), value }
             }).collect::<Vec<_>>()),

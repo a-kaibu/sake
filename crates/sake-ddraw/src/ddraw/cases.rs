@@ -45,6 +45,8 @@ sake::cases! {
         OtherClearFlags = "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
         OtherCooperativeLevel = "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
         OtherDirectDrawKind = "種類の違う DirectDraw のオブジェクト",
+        OtherExecuteBuffer = "答えを測っていない実行バッファの使い方",
+        UnknownMatrix = "作っていないか消した IDirect3DDevice の行列",
         OtherDisplayDevice = "既定以外の表示装置",
         Uninitialized = "Initialize の前の、答えを測っていない方法",
         OtherFlags = "0 以外のフラグ",

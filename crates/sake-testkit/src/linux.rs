@@ -33,6 +33,9 @@ pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-caught
 /// 標準入力の一行ずつのシステムコールを呼び、答えを書く (guest/linux/calls.c)。
 pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-calls.elf"));
 
+/// X11 のプロトコルを直に話す GUI アプリ (guest/linux/xwindow.c)。
+pub const XWINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-xwindow.elf"));
+
 /// Arm64 のゲスト (同じ guest/linux/*.c)。Arm の Linux では、同じ実行ファイルをそのまま動かして比べられる。
 pub mod arm64 {
     /// [`super::PROCESS`] と同じもの。

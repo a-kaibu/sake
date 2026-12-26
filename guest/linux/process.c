@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -1420,9 +1420,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -2041,6 +2041,320 @@ static void messages(void) {
     number("done", 0);
 }
 
+static sword to_name(sword fd, const char *data, word length, int flags, const struct local_name *to) {
+    return six(CALL_SENDTO, (word)fd, (word)data, length, (word)flags, (word)to, 6);
+}
+
+// 送り手の名前の長さと中身も書く。
+static void receipt(const char *name, sword fd, word room, int flags) {
+    static char buffer[16];
+    static struct local_name from;
+    static int length;
+    length = sizeof from;
+    sword got = six(CALL_RECVFROM, (word)fd, (word)buffer, room, (word)flags, (word)&from, (word)&length);
+    number(name, got);
+    if (got > 0 && got <= (sword)room) put(buffer, (word)got), text("\n");
+    number("from length", length);
+    if (got >= 0 && length >= 4) put(from.path + 1, 1), text("\n");
+}
+
+// 伝文のソケット。
+static void datagrams(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_CHDIR, (word) "/tmp", 0, 0);
+    int ends[2] = {-1, -1};
+    number("pair", call4(CALL_SOCKETPAIR, 1, 2, 0, (word)ends));
+    number("abc", sent_to(ends[0], "abc", 3, 0, 0, 0));
+    number("empty", sent_to(ends[0], "", 0, 0, 0, 0));
+    number("de", call3(CALL_WRITE, (word)ends[0], (word) "de", 2));
+    received("peek one", ends[1], 1, 2);
+    received("peek its length", ends[1], 1, 0x22);
+    received("two", ends[1], 2, 0);
+    received("empty one", ends[1], 9, 0);
+    received("cut", ends[1], 1, 0x20);
+    received("nothing", ends[1], 9, 0x40);
+    number("out of band", sent_to(ends[0], "x", 1, 1, 0, 0));
+    static char piece[2][2] = {"12", "34"};
+    static struct { const void *base; word length; } pieces[2];
+    pieces[0].base = piece[0], pieces[0].length = 2, pieces[1].base = piece[1], pieces[1].length = 2;
+    number("gathered", call3(CALL_WRITEV, (word)ends[0], (word)pieces, 2));
+    static char read[9];
+    number("read one", call3(CALL_READ, (word)ends[1], (word)read, 9));
+    put(read, 4), text("\n");
+    number("nothing asked", call3(CALL_READ, (word)ends[1], (word)read, 0));
+    number("write shut", call3(CALL_SHUTDOWN, (word)ends[0], 1, 0));
+    flags_of(ends[0], ends[1]);
+    number("after shut", sent_to(ends[0], "x", 1, 0, 0, 0));
+    received("not an end", ends[1], 9, 0x40);
+    number("read shut", call3(CALL_SHUTDOWN, (word)ends[0], 0, 0));
+    flags_of(ends[0], ends[1]);
+    number("to the shut side", sent_to(ends[1], "x", 1, 0, 0, 0));
+    received("shut without waiting", ends[0], 9, 0x40);
+    received("shut waiting", ends[0], 9, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    number("peer closed", sent_to(ends[1], "x", 1, 0, 0, 0));
+    number("again", sent_to(ends[1], "x", 1, 0, 0, 0));
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    call4(CALL_SOCKETPAIR, 1, 2, 0, (word)ends);
+    sent_to(ends[0], "zz", 2, 0, 0, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    received("queued", ends[1], 9, 0x40);
+    received("after queued", ends[1], 9, 0x40);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+
+    static struct local_name server = {1, {0, 's'}}, client = {1, {0, 'c'}}, other = {1, {0, 'd'}}, nothing = {1, {0, 'n'}};
+    sword s = call3(CALL_SOCKET, 1, 2, 0), c = call3(CALL_SOCKET, 1, 2, 0), d = call3(CALL_SOCKET, 1, 2, 0);
+    number("polled alone", polled(s));
+    number("unconnected", sent_to(c, "x", 1, 0, 0, 0));
+    received("unconnected receive", c, 9, 0x40);
+    number("missing", to_name(c, "x", 1, 0, &nothing));
+    number("short address", six(CALL_SENDTO, (word)c, (word) "x", 1, 0, (word)&server, 1));
+    number("bind s", call3(CALL_BIND, (word)s, (word)&server, 4));
+    number("bind d", call3(CALL_BIND, (word)d, (word)&other, 4));
+    listed_socket(s);
+    number("anonymous", sent_to(c, "hello", 5, 0, &server, 4));
+    receipt("anonymous", s, 9, 0);
+    number("bind c", call3(CALL_BIND, (word)c, (word)&client, 4));
+    number("named", sent_to(c, "hi", 2, 0, &server, 4));
+    receipt("named", s, 9, 0);
+    number("connect", call3(CALL_CONNECT, (word)c, (word)&server, 4));
+    listed_socket(s);
+    listed_socket(c);
+    flags_of(c, s);
+    number("send connected", sent_to(c, "one", 3, 0, 0, 0));
+    number("addressed while connected", sent_to(c, "two", 3, 0, &other, 4));
+    receipt("one", s, 9, 0);
+    receipt("two", d, 9, 0);
+    number("to a connected other", sent_to(d, "x", 1, 0, &client, 4));
+    number("connect to a connected other", call3(CALL_CONNECT, (word)d, (word)&client, 4));
+    asked("peer", CALL_GETPEERNAME, c, 8);
+    static int ask = 110;
+    static struct local_name got;
+    number("no peer", call3(CALL_GETPEERNAME, (word)s, (word)&got, (word)&ask));
+    sword stream = call3(CALL_SOCKET, 1, 1, 0);
+    number("listen", call3(CALL_LISTEN, (word)s, 1, 0));
+    number("path", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_datagrams", 0) > -100);
+    bound("by path", stream, "sake_datagrams", 17);
+    number("datagram to stream", six(CALL_SENDTO, (word)d, (word) "x", 1, 0, (word) "\1\0sake_datagrams", 17));
+    number("unlink", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_datagrams", 0));
+    // 相手を替えると、届いていた伝文は捨てる。
+    call4(CALL_SOCKETPAIR, 1, 2, 0, (word)ends);
+    sent_to(ends[1], "q", 1, 0, 0, 0);
+    number("reconnect", call3(CALL_CONNECT, (word)ends[0], (word)&other, 4));
+    number("polled reset", polled(ends[1]));
+    number("reset", sent_to(ends[1], "x", 1, 0, 0, 0));
+    number("refused by the other", sent_to(ends[1], "x", 1, 0, 0, 0));
+    received("purged", ends[0], 9, 0x40);
+    static struct local_name none;
+    number("disconnect", call3(CALL_CONNECT, (word)c, (word)&none, 4));
+    number("send", sent_to(c, "x", 1, 0, 0, 0));
+    call3(CALL_CONNECT, (word)c, (word)&server, 4);
+    call3(CALL_CLOSE, (word)s, 0, 0);
+    number("send to closed", sent_to(c, "x", 1, 0, 0, 0));
+    number("send again", sent_to(c, "x", 1, 0, 0, 0));
+    number("closed by name", sent_to(d, "x", 1, 0, &server, 4));
+    number("done", 0);
+}
+
+// 互いを相手にしていない伝文の列の上限。上限は Linux の設定 (net.unix.max_dgram_qlen) で変わるので、本物とは比べず、
+// 既定の 10 で本物が答えたものと比べる。
+static void queues(void) {
+    static struct local_name server = {1, {0, 's'}};
+    sword s = call3(CALL_SOCKET, 1, 2, 0), c = call3(CALL_SOCKET, 1, 2, 0), d = call3(CALL_SOCKET, 1, 2, 0);
+    number("bind", call3(CALL_BIND, (word)s, (word)&server, 4));
+    number("connect", call3(CALL_CONNECT, (word)c, (word)&server, 4));
+    word sent = 0;
+    while (sent_to(d, "x", 1, 0x40, &server, 4) == 1) sent++;
+    number("queue", sent);
+    number("full", sent_to(d, "x", 1, 0x40, &server, 4));
+    number("connected while full", sent_to(c, "x", 1, 0x40, 0, 0));
+    number("polled full", polled(c));
+    // 子が読むまで、送るのを待つ。
+    sword child = fork_process();
+    if (child == 0) {
+        pause_for(50);
+        static char one[9];
+        // (待っていた親と順番を争わないように、子は何も書かない)
+        leave(call3(CALL_READ, (word)s, (word)one, 9) != 1);
+    }
+    number("after the read", sent_to(c, "y", 1, 0, 0, 0));
+    reap(child);
+    number("done", 0);
+}
+
+// ホストの相手につないで、送って、答えを待って、終わりを読む (sake だけの場面)。
+static void hosted(void) {
+    static struct local_name host = {1, {0, 'h', 'o', 's', 't'}};
+    static char buffer[16];
+    sword fd = call3(CALL_SOCKET, 1, 1, 0);
+    number("connect", call3(CALL_CONNECT, (word)fd, (word)&host, 7));
+    number("send", sent_to(fd, "ping", 4, 0, 0, 0));
+    sword got = call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer);
+    number("answer", got);
+    if (got > 0) put(buffer, (word)got), text("\n");
+    number("end", call3(CALL_READ, (word)fd, (word)buffer, sizeof buffer));
+}
+
+struct message_header {
+    void *name;
+    word name_length;
+    void *pieces;
+    word count;
+    void *control;
+    word control_length;
+    word flags;
+};
+
+// `recvmsg` の答えと、書かれた欄。
+static void message_in(const char *name, sword fd, struct message_header *header, int flags) {
+    static char first[3], second[64];
+    static struct { void *base; word length; } pieces[2];
+    pieces[0].base = first, pieces[0].length = 3, pieces[1].base = second, pieces[1].length = sizeof second;
+    header->pieces = pieces, header->count = 2, header->flags = 0x1234;
+    sword got = call3(CALL_RECVMSG, (word)fd, (word)header, (word)flags);
+    number(name, got);
+    if (got > 0) put(first, got < 3 ? (word)got : 3), put(second, got > 3 ? (word)got - 3 : 0), text("\n");
+    number("name length", (int)header->name_length);
+    number("control length", (sword)header->control_length);
+    number("flags", (int)header->flags);
+}
+
+// `sockaddr_in`。番地と port は通信の順。
+struct internet_name { unsigned short family, port; unsigned char address[4], rest[8]; };
+
+static unsigned short swapped(unsigned short value) { return (unsigned short)(value << 8 | value >> 8); }
+
+static void internet_bound(const char *name, sword fd, unsigned short family, word last, unsigned short port, int length) {
+    static struct internet_name at;
+    at = (struct internet_name){family, swapped(port), {(unsigned char)(last >> 24), (unsigned char)(last >> 16), (unsigned char)(last >> 8), (unsigned char)last}, {0}};
+    number(name, call3(CALL_BIND, (word)fd, (word)&at, (word)length));
+}
+
+// 名前を聞いて、長さと家族と番地と、port が 0 か、決めた番号か、選ぶ範囲かを書く。
+static void internet_asked(const char *name, int call, sword fd, int room) {
+    static struct internet_name at;
+    for (word i = 0; i < sizeof at; i++) ((unsigned char *)&at)[i] = 0x23;
+    int length = room;
+    sword got = call3(call, (word)fd, (word)&at, (word)&length);
+    number(name, got);
+    if (got < 0) return;
+    number("length", length);
+    number("family", at.family);
+    for (int i = 0; i < 4; i++) number("address", at.address[i]);
+    number("rest", at.rest[0]);
+    word port = swapped(at.port);
+    number("chosen", port >= 32768 && port <= 60999);
+    number("fixed", port == 47911 ? 1 : port == 0 ? 0 : 2);
+}
+
+// `AF_INET` の流れのソケットの、番地と port。
+static void internet(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static const word asked_sockets[][2] = {{1, 17}, {1, 300}, {1, (word)-1}, {4, 0}, {5, 0}, {3, 0}, {3, 6}, {10, 0}, {11, 0}};
+    for (word i = 0; i < sizeof asked_sockets / sizeof asked_sockets[0]; i++) number("refused", call3(CALL_SOCKET, 2, asked_sockets[i][0], asked_sockets[i][1]));
+    static int ends[2];
+    number("pair", call4(CALL_SOCKETPAIR, 2, 1, 0, (word)ends));
+    sword fd = call3(CALL_SOCKET, 2, 1, 0);
+    sword other = call3(CALL_SOCKET, 2, 1 | 04000 | 02000000, 6);
+    number("descriptor flags", call3(CALL_FCNTL, (word)other, 1, 0));
+    number("status flags", call3(CALL_FCNTL, (word)other, 3, 0));
+    listed_socket(fd);
+    number("polled", polled(fd));
+    static char byte[1];
+    number("read nothing", call3(CALL_READ, (word)fd, (word)byte, 0));
+    number("read", call3(CALL_READ, (word)fd, (word)byte, 1));
+    for (word size = 0; size < 2; size++) {
+        sword child = fork_process();
+        if (child == 0) leave(call3(SYS_write, (word)fd, (word)byte, size) < 0 ? 1 : 2);
+        int status = 0;
+        wait_for(child, &status, 0);
+        number("written", status);
+    }
+    internet_asked("unbound", CALL_GETSOCKNAME, fd, 16);
+    internet_asked("peer", CALL_GETPEERNAME, fd, 16);
+    internet_bound("short", fd, 2, 0x7F000001, 47911, 15);
+    internet_bound("too long", fd, 2, 0x7F000001, 47911, 129);
+    internet_bound("unix", fd, 1, 0x7F000001, 47911, 16);
+    internet_bound("unspecified", fd, 0, 0x7F000001, 47911, 16);
+    internet_bound("foreign", fd, 2, 0x0A636363, 0, 16);
+    internet_bound("privileged", fd, 2, 0x7F000001, 80, 16);
+    internet_bound("bound", fd, 2, 0x7F000001, 47911, 16);
+    internet_bound("again", fd, 2, 0x7F000001, 47911, 16);
+    internet_bound("privileged again", fd, 2, 0x7F000001, 80, 16);
+    internet_asked("named", CALL_GETSOCKNAME, fd, 16);
+    internet_asked("cut", CALL_GETSOCKNAME, fd, 8);
+    internet_bound("same", other, 2, 0x7F000001, 47911, 16);
+    internet_bound("any", other, 2, 0, 47911, 16);
+    internet_bound("other address", other, 2, 0x7F000002, 47911, 20);
+    sword third = call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("chosen", third, 0, 0, 0, 16);
+    internet_asked("named", CALL_GETSOCKNAME, third, 16);
+    sword copy = call3(CALL_DUP, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    sword fourth = call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("held", fourth, 2, 0x7F000001, 47911, 16);
+    call3(CALL_CLOSE, (word)copy, 0, 0);
+    internet_bound("released", fourth, 2, 0x7F000001, 47911, 16);
+}
+
+// `sendmsg` と `recvmsg`。
+static void envelopes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static char control[64], room[16];
+    static struct { const void *base; word length; } out[2] = {{"abc", 3}, {"defg", 4}};
+    for (word type = 1; type <= 2; type++) {
+        int ends[2] = {-1, -1};
+        call4(CALL_SOCKETPAIR, 1, type, 0, (word)ends);
+        static struct message_header sent, got;
+        sent = (struct message_header){0, 0, out, 2, 0, 0, 0};
+        number("send", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        got = (struct message_header){0, 32, 0, 0, control, sizeof control, 0};
+        message_in("no name", ends[1], &got, 0);
+        number("send", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        got = (struct message_header){room, sizeof room, 0, 0, 0, 0, 0};
+        message_in("peek", ends[1], &got, 2);
+        message_in("name", ends[1], &got, 0);
+        message_in("none", ends[1], &got, 0x40);
+        got.name_length = (word)-1;
+        number("negative", call3(CALL_RECVMSG, (word)ends[1], (word)&got, 0x40));
+        sent.name_length = (word)-1;
+        number("negative without a name", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 1025;
+        number("too many", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 0, sent.name_length = 0;
+        number("no pieces", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        sent.count = 2;
+        sent.pieces = (void *)16;
+        number("unreadable pieces", call3(CALL_SENDMSG, (word)ends[0], (word)&sent, 0));
+        number("unreadable header", call3(CALL_SENDMSG, (word)ends[0], 16, 0));
+        number("not a socket", call3(CALL_SENDMSG, 1, 16, 0));
+        call3(CALL_CLOSE, (word)ends[0], 0, 0);
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    }
+    // 名前の指す相手へ。
+    static struct local_name server = {1, {0, 's'}}, client = {1, {0, 'c'}}, from;
+    sword s = call3(CALL_SOCKET, 1, 2, 0), c = call3(CALL_SOCKET, 1, 2, 0);
+    call3(CALL_BIND, (word)s, (word)&server, 4);
+    call3(CALL_BIND, (word)c, (word)&client, 4);
+    static struct message_header sent, got;
+    sent = (struct message_header){&server, 4, out, 2, 0, 0, 0};
+    number("addressed", call3(CALL_SENDMSG, (word)c, (word)&sent, 0));
+    got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
+    message_in("from a name", s, &got, 0);
+    put(from.path + 1, 1), text("\n");
+#ifndef __aarch64__
+    static word arguments[3];
+    arguments[0] = (word)c, arguments[1] = (word)&sent, arguments[2] = 0;
+    number("sendmsg through socketcall", call3(CALL_SOCKETS, 16, (word)arguments, 0));
+    got.name_length = sizeof from;
+    static struct { void *base; word length; } one[1] = {{room, sizeof room}};
+    got.pieces = one, got.count = 1;
+    arguments[0] = (word)s, arguments[1] = (word)&got;
+    number("recvmsg through socketcall", call3(CALL_SOCKETS, 17, (word)arguments, 0));
+#endif
+    number("done", 0);
+}
+
 static void sockets(void) {
     // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2559,6 +2873,11 @@ int start(word *stack) {
     else if (same(scene, "naming")) naming();
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();
+    else if (same(scene, "datagrams")) datagrams();
+    else if (same(scene, "envelopes")) envelopes();
+    else if (same(scene, "internet")) internet();
+    else if (same(scene, "queues")) queues();
+    else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

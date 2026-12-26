@@ -1,0 +1,24 @@
+// guest/upres.c の書き換える資源。
+#pragma code_page(65001)
+
+LANGUAGE 9, 1
+alpha RCDATA
+BEGIN
+    "alpha"
+END
+
+10 RCDATA
+BEGIN
+    "ten"
+END
+
+ZED 1
+BEGIN
+    "zed"
+END
+
+LANGUAGE 17, 1
+10 RCDATA
+BEGIN
+    "ja"
+END

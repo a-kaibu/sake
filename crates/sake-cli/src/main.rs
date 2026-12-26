@@ -26,6 +26,7 @@
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
 //! - `sake agent <実行ファイル> [--root …] [--codepage …] [--screen …]`: 画面を文字の木で読み、部品を名指しで押す命令を
 //!   標準入力から受ける ([`agent`])。
+//!   実行ファイルが ELF なら、X11 を使う i386 の Linux の GUI アプリとして動かす (選択肢は無く、`--` の後がゲストの引数)。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
@@ -271,6 +272,24 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
     files.with(|program| use_it(program.listing(exe.font_list).with_arguments(arguments).with_stdin(stdin))).map_err(usage)?
 }
 
+/// X11 を使う Linux の実行ファイルを、画面を読んで動かす。
+fn agent_linux(exe: &Exe) -> Result<ExitCode, ExitCode> {
+    let contents = read(&exe.path)?;
+    let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
+    let started = agent::linux::start(host, &exe.path, &contents, &exe.arguments).map_err(|message| {
+        eprintln!("sake: {message}");
+        ExitCode::from(NOT_EXITED)
+    })?;
+    match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(None) => Ok(ExitCode::SUCCESS),
+        Ok(Some(ended)) => Ok(ended.code()),
+        Err(error) => {
+            eprintln!("sake: {error}");
+            Err(ExitCode::from(USAGE))
+        }
+    }
+}
+
 /// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
@@ -311,6 +330,13 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             }
             Ok(finish(&outcome))
         }),
+        Command::Agent { exe, root, code_page, screen } if agent::linux::is_elf(&exe.path) => {
+            if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
+                eprintln!("sake: Linux の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
+                return Err(ExitCode::from(USAGE));
+            }
+            agent_linux(&exe)
+        }
         Command::Agent { exe, root, code_page, screen } => with_program(&exe, |program| {
             let root = root.unwrap_or_else(|| exe.path.parent().map_or_default(PathBuf::from));
             let host = NativeHost::new(root).with_virtual_clock().with_output_on_stderr();
@@ -321,7 +347,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             if let Some(screen) = screen {
                 options.screen = screen;
             }
-            match agent::serve(host, program, options, std::io::stdin().lock(), std::io::stdout().lock()) {
+            match agent::serve(agent::windows::start(host, program, options), std::io::stdin().lock(), std::io::stdout().lock()) {
                 Ok(None) => Ok(ExitCode::SUCCESS),
                 Ok(Some(ended)) => Ok(finish(&ended.outcome)),
                 Err(error) => {

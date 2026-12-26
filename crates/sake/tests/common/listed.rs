@@ -23,7 +23,11 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
         let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
-        super::scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
+        let stderr = guest.stderr.unwrap_or_default();
+        match super::apart::listed(guest.name) {
+            Some(apart) => super::scenario::steps_matching_windows(program, super::apart::Apart { golden, code_page, apart }, stderr, guest.exit, behavior, &beside),
+            None => super::scenario::steps_matching_windows(program, (golden, code_page), stderr, guest.exit, behavior, &beside),
+        }
     })
 }
 
@@ -73,14 +77,14 @@ fn the_supplied_fonts_are_the_installed_families() {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "gdiplist").unwrap();
     let golden = include_str!("../../../../guest/gdiplist.ja-golden");
     let listed = |text: &str| text.lines().filter(|line| line.starts_with("family ")).map(str::to_owned).collect::<Vec<_>>();
-    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic", "Segoe UI"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
+    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft Sans Serif", "Segoe UI"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
     let shown = super::machine_fonts::with_machine_fonts(|fonts| {
         let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
         host.run(sake::run::Program::exe(guest.exe).with_fonts(fonts), sake::run::Options { code_page: sake::run::CodePage::Japanese, ..sake::run::Options::default() });
         Ok(listed(&String::from_utf8_lossy(host.stdout())))
     });
     let expected: Vec<String> = listed(golden).into_iter().filter(|line| families.iter().any(|family| line.starts_with(family))).collect();
-    assert_eq!(expected.len(), 6);
+    assert_eq!(expected.len(), 7);
     assert_eq!(shown, Ok(expected));
 }
 

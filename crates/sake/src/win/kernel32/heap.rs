@@ -35,12 +35,16 @@ use crate::guest::{PAGE, PageLen, Va, align_up, host_len};
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::kernel32::dynamic::lock::Lock;
 use crate::win::word::Word;
 
 pub(super) mod information;
+mod serial;
+use self::serial::serialized;
+pub(super) use self::serial::serialized_process;
 
 /// ヒープの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetProcessHeap", get_process_heap),
     api!(Kernel32, "HeapAlloc", heap_alloc),
     api!(Kernel32, "HeapReAlloc", heap_re_alloc),
@@ -50,6 +54,9 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "HeapDestroy", heap_destroy),
     api!(Kernel32, "HeapCompact", heap_compact),
     api!(Kernel32, "HeapValidate", heap_validate),
+    api!(Kernel32, "HeapLock", serial::heap_lock),
+    api!(Kernel32, "HeapUnlock", serial::heap_unlock),
+    api!(Kernel32, "HeapWalk", serial::heap_walk),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。
@@ -110,6 +117,9 @@ struct Made {
     /// 初めの区画の確定と予約。
     #[save(5)]
     reserved: Reserved,
+    /// HEAP_NO_SERIALIZE で作ったか (HeapLock は成功するが、他のスレッドの呼び出しは待たない)。
+    #[save(6, absent = false)]
+    unserialized: bool,
 }
 
 /// プロセスのヒープと、`HeapCreate` で作ったヒープ (ハンドル、初めの区画の先頭からヒープへ)。
@@ -119,6 +129,9 @@ pub(in crate::win) struct Heaps {
     process: Heap,
     #[save(2)]
     made: BTreeMap<u32, Made>,
+    /// ヒープのハンドルから、HeapLock の錠と、それを待つスレッド。
+    #[save(3, absent = BTreeMap::new())]
+    locks: BTreeMap<u32, Lock>,
 }
 
 impl Heaps {
@@ -522,6 +535,9 @@ const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, DataLength)) -> Result<Reply, End>)]
 fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, DataLength)) -> Result<Reply, End> {
     let which = check(ctx, "HeapAlloc", heap.0, flags.0)?;
+    if let Some(reply) = serialized(ctx, heap.0, flags.0)? {
+        return Ok(reply);
+    }
     if let Some(start) = alloc_in(ctx, which, size.0, flags.0 & HEAP_ZERO_MEMORY != 0)? {
         return Ok(Reply::Return(start));
     }
@@ -541,6 +557,9 @@ fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle,
 fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
     let which = check(ctx, API, heap.0, flags.0)?;
+    if let Some(reply) = serialized(ctx, heap.0, flags.0)? {
+        return Ok(reply);
+    }
     if size_in(ctx, which, block.get()).is_none() {
         return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
@@ -577,6 +596,9 @@ fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle,
 fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "HeapFree";
     let which = check(ctx, API, heap.0, flags.0)?;
+    if let Some(reply) = serialized(ctx, heap.0, flags.0)? {
+        return Ok(reply);
+    }
     if block.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
@@ -597,6 +619,9 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle,
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va)) -> Result<Reply, End>)]
 fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
     let which = check(ctx, "HeapValidate", heap.0, flags.0)?;
+    if let Some(reply) = serialized(ctx, heap.0, flags.0)? {
+        return Ok(reply);
+    }
     let sound = block.get() == 0 || size_in(ctx, which, block.get()).is_some();
     Ok(Reply::Return(if sound { TRUE } else { FALSE }))
 }
@@ -640,7 +665,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
         heap.release(Span { start: base.get().saturating_add(HEADER), len: commit.saturating_sub(HEADER) });
     }
     let reserved = Reserved { committed: base.get().saturating_add(commit), end: base.get().saturating_add(len) };
-    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options.0 & HEAP_GENERATE_EXCEPTIONS != 0, reserved });
+    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options.0 & HEAP_GENERATE_EXCEPTIONS != 0, reserved, unserialized: options.0 & HEAP_NO_SERIALIZE != 0 });
     Ok(Reply::Return(base.get()))
 }
 
@@ -653,6 +678,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Fl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle,)) -> Result<Reply, End>)]
 fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
+    serial::destroyed(ctx, heap.0)?;
     let made = ctx.dll_mut().heaps.made.remove(&heap.0).ok_or(unsupported("HeapDestroy", Kernel32Case::NotCreatedHeap))?;
     for region in made.regions {
         needs::release(ctx, Va::new(region))?;
@@ -676,8 +702,12 @@ fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Fla
     if flags.0 & !COMPACT_FLAGS != 0 {
         return Err(unsupported(API, Kernel32Case::OtherHeapFlags));
     }
+    let which = check(ctx, API, heap.0, 0)?;
+    if let Some(reply) = serialized(ctx, heap.0, flags.0)? {
+        return Ok(reply);
+    }
     let heaps = &ctx.dll().heaps;
-    let longest = match check(ctx, API, heap.0, 0)? {
+    let longest = match which {
         Which::Process => heaps.process.longest_free(0),
         Which::Made(handle) => {
             let made = heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?;

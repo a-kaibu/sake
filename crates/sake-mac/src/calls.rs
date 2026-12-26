@@ -7,6 +7,7 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::objc;
 use sake_mac_core::libsystem::PAGE;
 use sake_mac_core::stdio::CLASS;
 use sake_num::{Absent, OrAbsent as _};
@@ -14,7 +15,7 @@ use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
-use crate::dynamic::LIBRARY;
+use crate::dynamic::{LIBRARY, OBJC};
 use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
@@ -58,8 +59,10 @@ pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
 
+mod messaging;
 mod stdio;
 pub use stdio::Libc;
+pub(crate) use messaging::Messaging;
 
 /// 失敗の errno。
 ///
@@ -87,11 +90,13 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::MessageTooLong => 40,
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
         Refusal::AlreadyConnected => 56,
         Refusal::AddressInUse => 48,
+        Refusal::AddressNotAvailable => 49,
         Refusal::WrongType => 41,
         Refusal::ConnectionReset => 54,
         Refusal::WouldBlock => 35,
@@ -294,6 +299,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
             return self.library_call(cpu, asked);
         }
+        if asked & !NUMBER == objc::library::CLASS && cpu.rip.wrapping_sub(OBJC) <= sake_mem::guest::len64(PAGE) {
+            return self.objc_call(cpu, asked);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
@@ -333,7 +341,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         cpu.set_reg(Reg::Rax, first);
         cpu.set_reg(Reg::Rdx, second);
-        cpu.flags = cpu.flags.with(Flags::CF, carry);
+        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::CF, value: carry });
         Ok(Outcome::Continue)
     }
 
@@ -632,12 +640,26 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<(u64, u64), Stop>)]
     fn read_input(&mut self, at: u64, count: usize) -> Answer {
         let now = stamp(self.host.wall());
-        // (何も頼まなくても、読もうとした時刻は残る)
-        self.pipe.times(now);
-        self.pipe.read = now;
         if count == 0 {
+            // (何も頼まなくても、読もうとした時刻は残る)
+            self.pipe.times(now);
+            self.pipe.read = now;
             return Ok(DONE);
         }
+        let data = self.arrived(count)?;
+        // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Errno(BAD_ADDRESS));
+        }
+        self.drain(data.len())?;
+        Ok((sake_mem::guest::len64(data.len()), 0))
+    }
+
+    /// 標準入力に届いている分の先頭 `count` バイトまで (取り去らない)。何も届いていなければ待つ。終わっていれば空。
+    fn arrived(&mut self, count: usize) -> Result<Vec<u8>, Stop> {
+        let now = stamp(self.host.wall());
+        self.pipe.times(now);
+        self.pipe.read = now;
         if self.input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == Arrival::Nothing {
             return Err(Stop::Wait);
         }
@@ -645,15 +667,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if !arrived.is_empty() {
             self.pipe.seen(now);
         }
-        let data = arrived.get(..count).absent(Absent::PastEnd, arrived);
-        let (done, whole) = (data.len(), data.len() == arrived.len());
-        // (全てを写せなければ、何も読んでいない。写せた所までは書いてある)
-        if self.memory.copy_out(self.files, at, data)? < done {
-            return Err(Stop::Errno(BAD_ADDRESS));
-        }
+        Ok(arrived.get(..count).absent(Absent::PastEnd, arrived).to_vec())
+    }
+
+    /// 届いている分の先頭から `done` バイトを取り去る。
+    fn drain(&mut self, done: usize) -> Result<(), Stop> {
+        let whole = done == self.input.arrived().map_err(End::Host)?.len();
         self.pipe.drained = whole;
         self.input.consume(done);
-        Ok((sake_mem::guest::len64(done), 0))
+        Ok(())
     }
 
     /// 書く (`write`・`pwrite`)。

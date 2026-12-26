@@ -14,6 +14,7 @@ mod compared {
     use std::time::Duration;
 
     use sake_geom::{Point, Size};
+    use sake_x11::keyboard::Stroke;
     use sake_x11::{Client, Server};
 
     const SCREEN: Size<u16> = Size { width: 1024, height: 768 };
@@ -25,6 +26,8 @@ mod compared {
         fn receive(&mut self, length: usize) -> Vec<u8>;
         /// ポインタを `at` に動かして左のボタンを押して離す。
         fn click(&mut self, at: Point<i16>);
+        /// `stroke` のキーを打つ。
+        fn type_stroke(&mut self, stroke: Stroke);
     }
 
     struct Xvfb {
@@ -47,6 +50,10 @@ mod compared {
         stream.read_exact(&mut bytes).expect("X サーバーの返事が足りない");
         bytes
     }
+
+    /// キーの割り当てが変わった知らせ。Xvfb は XTEST のキーボードを初めて使う時に全ての接続へ送る。入力の装置の無い sake には
+    /// 起こらないので、比べない。
+    const MAPPING_NOTIFY: u8 = 34;
 
     /// 返事・誤り・出来事の一つ。
     fn packet(mut read: impl FnMut(usize) -> Vec<u8>, order: Order) -> Vec<u8> {
@@ -98,7 +105,24 @@ mod compared {
         }
 
         fn click(&mut self, at: Point<i16>) {
-            for (kind, detail) in [(6, 0), (4, 1), (5, 1)] {
+            self.fake(&[(6, 0), (4, 1), (5, 1)], at);
+        }
+
+        fn type_stroke(&mut self, stroke: Stroke) {
+            let code = stroke.code();
+            let at = Point { x: 0, y: 0 };
+            if stroke.shifted() {
+                self.fake(&[(2, 50), (2, code), (3, code), (3, 50)], at);
+            } else {
+                self.fake(&[(2, code), (3, code)], at);
+            }
+        }
+    }
+
+    impl Xvfb {
+        /// XTEST で入力を作る。組は出来事の番号と、ボタンかキーの番号。`at` はポインタの移動の行き先。
+        fn fake(&mut self, inputs: &[(u8, u8)], at: Point<i16>) {
+            for &(kind, detail) in inputs {
                 let mut fake = vec![self.xtest, 2, 9, 0, kind, detail, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
                 fake.extend([0; 8]);
                 fake.extend(at.x.to_le_bytes());
@@ -108,7 +132,11 @@ mod compared {
             }
             // 出来事が配り終わるまで、入力の接続で一往復する。
             self.hand.write_all(&Request::new(Order::Little, 43, 0).finish()).unwrap();
-            assert_eq!(read(&mut self.hand, 32)[0], 1, "XTEST の入力が断られた");
+            let mut answer = read(&mut self.hand, 32);
+            while answer[0] == MAPPING_NOTIFY {
+                answer = read(&mut self.hand, 32);
+            }
+            assert_eq!(answer[0], 1, "XTEST の入力が断られた");
         }
     }
 
@@ -143,6 +171,12 @@ mod compared {
         fn click(&mut self, at: Point<i16>) {
             self.time = self.time.wrapping_add(1);
             self.server.click(Point { x: i32::from(at.x), y: i32::from(at.y) }, self.time).unwrap();
+            self.received.extend(self.server.take(self.client));
+        }
+
+        fn type_stroke(&mut self, stroke: Stroke) {
+            self.time = self.time.wrapping_add(1);
+            self.server.type_stroke(stroke, self.time);
             self.received.extend(self.server.take(self.client));
         }
     }
@@ -249,6 +283,8 @@ mod compared {
         heard: Vec<Vec<u8>>,
         /// `InternAtom` の要求の番号。返事の名前の番号は、前から決まった 68 の後ではサーバーが選ぶ。
         interned: BTreeSet<u16>,
+        /// `QueryFont` の要求の番号。返事の性質の名前の番号はサーバーが選ぶ。
+        fonts: BTreeSet<u16>,
     }
 
     impl<'a> Talk<'a> {
@@ -259,7 +295,7 @@ mod compared {
             let formats = usize::from(setup[29]);
             let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
             let root = order.u32(&setup[screen..]);
-            Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new() }
+            Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
         }
 
         fn id(&self, number: u32) -> u32 {
@@ -272,8 +308,14 @@ mod compared {
 
         fn send(&mut self, request: Request) {
             self.sent = self.sent.wrapping_add(1);
-            if request.bytes[0] == 16 {
-                self.interned.insert(self.sent);
+            match request.bytes.first() {
+                Some(16) => {
+                    self.interned.insert(self.sent);
+                }
+                Some(47) => {
+                    self.fonts.insert(self.sent);
+                }
+                _ => {}
             }
             self.target.send(&request.finish());
         }
@@ -286,7 +328,9 @@ mod compared {
                 let target = &mut *self.target;
                 let packet = packet(|length| target.receive(length), self.order);
                 let last = packet[0] == 1 && self.order.u16(&packet[2..4]) == self.sent;
-                self.heard.push(packet);
+                if packet[0] != MAPPING_NOTIFY {
+                    self.heard.push(packet);
+                }
                 if last {
                     return;
                 }
@@ -295,6 +339,13 @@ mod compared {
 
         fn click(&mut self, x: i16, y: i16) {
             self.target.click(Point { x, y });
+            self.sync();
+        }
+
+        fn type_text(&mut self, text: &str) {
+            for letter in text.bytes() {
+                self.target.type_stroke(Stroke::typing(letter).unwrap());
+            }
             self.sync();
         }
 
@@ -321,7 +372,8 @@ mod compared {
                     let (ids, used): (&[usize], usize) = match packet[0] {
                         0 => (&[4], 11),
                         1 => (&[8, 12, 32, 36, 40], packet.len()),
-                        2..=5 => (&[8, 12, 16], 31),
+                        2..=6 => (&[8, 12, 16], 31),
+                    7 | 8 => (&[8, 12, 16], 32),
                         12 => (&[4], 18),
                         16 => (&[4, 8], 23),
                         17 => (&[4, 8], 12),
@@ -340,6 +392,16 @@ mod compared {
                     if [12, 16, 17, 18, 19, 28].contains(&packet[0]) {
                         packet[1] = 0;
                     }
+                    if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {
+                        // 性質の名前は番号でなく中身を [`font_names`] で比べる。名前の値の番号も同じ。
+                        let count = usize::from(self.order.u16(&packet[46..48]));
+                        for property in packet[60..].chunks_mut(8).take(count) {
+                            property[..4].fill(0);
+                            if self.order.u32(&property[4..]) > 68 {
+                                property[4..].fill(0);
+                            }
+                        }
+                    }
                     if packet[0] == 1 && self.interned.contains(&self.order.u16(&packet[2..4])) {
                         let atom = self.order.u32(&packet[8..12]);
                         if atom > 68 {
@@ -352,7 +414,7 @@ mod compared {
                     }
                     packet[used..].fill(0);
                     match packet[0] {
-                        2..=5 => packet[4..8].fill(0),
+                        2..=8 => packet[4..8].fill(0),
                         28 => packet[12..16].fill(0),
                         _ => {}
                     }
@@ -526,6 +588,37 @@ mod compared {
         talk.click(900, 700);
     }
 
+    /// 字形と GC の寸法を聞き、性質の名前と、名前の値を番号から引く。
+    fn fonts(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+        let request = talk.request(45, 0).u32(talk.id(2)).u16(5).u16(0).padded(b"fixed");
+        talk.send(request);
+        let request = talk.request(55, 0).u32(talk.id(3)).u32(talk.id(1)).u32(0);
+        talk.send(request);
+        for number in [2, 3, 1] {
+            on(talk, 47, number);
+        }
+        talk.sync();
+        let reply = talk.heard.iter().find(|packet| packet.len() > 60).cloned().unwrap();
+        let count = usize::from(talk.order.u16(&reply[46..48]));
+        for property in reply[60..].chunks(8).take(count) {
+            let (name, value) = (talk.order.u32(property), talk.order.u32(&property[4..]));
+            for atom in [name, value] {
+                // 1 から 68 は数の値でもありうる。名前を引くのは、決まった名前より後の番号と、性質の名前。
+                if atom == name || atom > 120 {
+                    let request = talk.request(17, 0).u32(atom);
+                    talk.send(request);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fonts_match_xvfb() {
+        compare(Order::Little, fonts);
+        compare(Order::Big, fonts);
+    }
+
     #[test]
     fn atoms_match_xvfb() {
         compare(Order::Little, atoms);
@@ -547,6 +640,100 @@ mod compared {
     fn properties_match_xvfb() {
         compare(Order::Little, properties);
         compare(Order::Big, properties);
+    }
+
+    const ENTER_LEAVE: u32 = (1 << 4) | (1 << 5);
+    const MOTION: u32 = 1 << 6;
+
+    /// 出入りと動きを選んだ、入れ子と兄弟のウィンドウの上を動く。
+    fn crossings(talk: &mut Talk<'_>) {
+        let all = ENTER_LEAVE | MOTION;
+        create(talk, (1, 0, 100, 100, 300, 200, 2, all));
+        create(talk, (2, 1, 20, 20, 120, 100, 1, all));
+        create(talk, (3, 2, 10, 10, 50, 40, 0, all | PRESS | RELEASE));
+        create(talk, (4, 1, 160, 20, 100, 100, 0, all | PRESS));
+        create(talk, (5, 4, 10, 10, 30, 30, 0, 0));
+        for number in [2, 3, 4, 5, 1] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        for (x, y) in [(140, 140), (125, 190), (290, 130), (280, 140), (110, 250), (900, 700), (140, 140)] {
+            talk.click(x, y);
+        }
+        // ポインタの下のウィンドウが消えたり現れたりしても、出入りを知らせる。
+        on(talk, 10, 3);
+        talk.sync();
+        on(talk, 8, 3);
+        talk.sync();
+        on(talk, 4, 2);
+        talk.sync();
+        on(talk, 4, 1);
+    }
+
+    /// キーの割り当てを聞き、入れ子のウィンドウの上で打つ。
+    fn keys(talk: &mut Talk<'_>) {
+        for (first, count) in [(8, 248), (38, 3), (255, 1), (9, 0), (7, 1), (200, 100)] {
+            let request = talk.request(101, 0).u8(first).u8(count).u16(0);
+            talk.send(request);
+        }
+        let request = talk.request(119, 0);
+        talk.send(request);
+        const KEYS: u32 = 3;
+        create(talk, (1, 0, 400, 300, 300, 200, 2, KEYS));
+        create(talk, (2, 1, 50, 50, 150, 100, 1, 0));
+        create(talk, (3, 2, 10, 10, 50, 40, 0, KEYS & 1));
+        for number in [2, 3, 1] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        let every: String = (b' '..=b'~').map(char::from).collect();
+        talk.click(520, 420);
+        talk.type_text(&every);
+        // 押下だけを選んだウィンドウの上では、離したことは親が受ける。
+        talk.click(470, 370);
+        talk.type_text("aB");
+        talk.click(900, 700);
+        talk.type_text("z");
+    }
+
+    #[test]
+    fn keyboard_matches_xvfb() {
+        compare(Order::Little, keys);
+        compare(Order::Big, keys);
+    }
+
+    /// 重なり合うウィンドウを、ポインタのある所 (画面の中央) の近くで出し入れする。
+    #[test]
+    fn crossing_events_match_xvfb() {
+        compare(Order::Little, crossings);
+        compare(Order::Big, crossings);
+    }
+
+    #[test]
+    fn shuffled_windows_under_the_pointer_match_xvfb() {
+        for seed in 1..=40_u32 {
+            compare(Order::Little, |talk| {
+                let request = talk.request(2, 0).u32(talk.root).u32(0x800).u32(ENTER_LEAVE);
+                talk.send(request);
+                stacked(talk, seed.wrapping_mul(1_640_531));
+            });
+        }
+    }
+
+    /// 画面の中央を覆いうるウィンドウを作り、順不同に見せたり隠したり捨てたりする。
+    fn stacked(talk: &mut Talk<'_>, seed: u32) {
+        let mut dice = Dice(seed);
+        for number in 1..=8 {
+            let parent = if dice.below(2) == 0 { 0 } else { dice.below(number) };
+            let (x, y) = if parent == 0 { (i16::try_from(dice.below(30)).unwrap().wrapping_add(480), i16::try_from(dice.below(30)).unwrap().wrapping_add(350)) } else { (dice.near(30), dice.near(30)) };
+            let size = |dice: &mut Dice| u16::try_from(dice.below(60).wrapping_add(10)).unwrap();
+            let (width, height) = (size(&mut dice), size(&mut dice));
+            create(talk, (number, parent, x, y, width, height, 1, ENTER_LEAVE | EXPOSURE));
+        }
+        for _ in 0..40 {
+            let number = dice.below(8).wrapping_add(1);
+            on(talk, if dice.below(3) == 0 { 10 } else { 8 }, number);
+        }
     }
 
     #[test]

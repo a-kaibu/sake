@@ -8,10 +8,11 @@
 // 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。sake_node.wasm はブロックを、つなぎの module の呼び口
 // (chain.rs の call) で JavaScript を通らずに呼ぶ: 呼び口が状態の記憶 (abi.rs の STATE_LEN バイト) をブロックの記憶へ
 // 写してから表 blocks の run を呼び、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
-// 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て空にする。
+// 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て、jit_unlink_slot が一つだけ空にする。
 //
 // 状態の記憶・つなぎの表・受け口は番地の幅ごとに一組 (makeSide) あり、実行器が作られるときに自分の組を選ぶ
-// (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。
+// (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。一つの実行が
+// 32 ビットと 64 ビットの実行器を持つとき、実行器は使う前に jit_use で自分の組に替える。
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -152,8 +153,8 @@ export class Sake {
     // 呼ぶ。sake_node.wasm を作るより後にしか作れないつなぎの module の呼び口を、useSide がそこに置く。
     this.callers = new WebAssembly.Table({ element: "anyfunc", initial: 1, maximum: 1 });
     this.trampoline = new WebAssembly.Instance(new WebAssembly.Module(TRAMPOLINE), { env: { callers: this.callers } });
-    // 関数を置いた欄 (jit_unlink が空にする)。
-    this.linked = [];
+    // 番号の組 (0 は 32 ビットの組)。捨てた 64 ビットの組の番号は undefined。
+    this.sides = [];
     this.resetRunMetrics();
   }
 
@@ -230,6 +231,7 @@ export class Sake {
       return folded;
     };
     this.narrow = this.makeNarrowSide();
+    this.sides = [this.narrow];
     this.useSide(this.narrow);
     const ready = process.hrtime.bigint();
     this.loadNanos = ready - started;
@@ -277,7 +279,7 @@ export class Sake {
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
     const imports = { env: { state, guest, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
-    return { imports, links, call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
+    return { imports, links, linked: new Set(), call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
   }
 
   // 次からのブロックの読み込み・呼び出し・つなぎに `side` を使う。
@@ -433,24 +435,38 @@ export class Sake {
         links.set(slot, block);
         tags[slot * tagWords] = low;
         if (tagWords === 2) tags[slot * 2 + 1] = high;
-        this.linked.push(slot);
+        this.side.linked.add(slot);
         this.linkWrites++;
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
         return 0;
       },
       jit_unlink: () => {
         const started = this.profile ? process.hrtime.bigint() : 0n;
-        for (const slot of this.linked) this.side.links.set(slot, null);
-        this.linkWrites += this.linked.length;
-        this.linked = [];
+        const { links, linked } = this.side;
+        for (const slot of linked) links.set(slot, null);
+        this.linkWrites += linked.size;
+        linked.clear();
+        if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
+      },
+      jit_unlink_slot: (slot) => {
+        const started = this.profile ? process.hrtime.bigint() : 0n;
+        const { links, linked } = this.side;
+        links.set(slot, null);
+        linked.delete(slot);
+        this.linkWrites++;
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
       },
       jit_narrow: () => this.useSide(this.narrow),
+      jit_use: (id) => this.useSide(this.sides[id]),
+      jit_drop: (id) => {
+        this.sides[id] = undefined;
+      },
       jit_wide: (adapterPtr, adapterLen, chainPtr, chainLen) => {
         try {
           const [adapter, chain] = [[adapterPtr, adapterLen], [chainPtr, chainLen]].map(([ptr, len]) => new WebAssembly.Module(this.bytes(ptr, len)));
-          this.useSide(this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, {}, 2));
-          return 0;
+          const side = this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, {}, 2);
+          this.useSide(side);
+          return this.sides.push(side) - 1;
         } catch {
           return -1;
         }

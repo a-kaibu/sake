@@ -9,6 +9,7 @@
 mod proofs;
 
 use sake_save::Save;
+use kome::{ObjectId, ThreadId};
 use sake::win::args::{ComObject, Millis, Number};
 use sake_ordered::BTreeMap;
 
@@ -26,7 +27,9 @@ use sake::win::kernel32::file::{Started, Unstarted, whole_bytes};
 use sake::win::ole32::com::S_OK;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
-use super::playback::{Completion, FilterState, Left, Playback};
+use super::playback::{FilterState, Left, Playback};
+use super::events::{self, Lamp, Out};
+use super::notices::{EC_COMPLETE, EC_PAUSED};
 use super::score::{self, Unread};
 use super::{Quartz, needs};
 
@@ -52,8 +55,6 @@ const VFW_E_MONO_AUDIO_HW: u32 = 0x8004_0253;
 const UNKNOWN_FILE: u32 = 0x8004_0265;
 /// MIDI の見出しで始まる壊れたファイルの答え (Windows 11 で測った値)。
 const BROKEN_FILE: u32 = 0x8004_0266;
-/// EC_COMPLETE。
-const EC_COMPLETE: u32 = 1;
 /// 終わりの待ちが列を覗く間隔 (10 ミリ秒)。これより長い待ちだけが覗く。
 const PEEK: Duration = Duration::from_nanos(10_000_000);
 /// IBasicAudio の音量の下限 (百分の一デシベル)。上限は 0。
@@ -69,10 +70,25 @@ const STREAM_AT: u32 = 4;
 pub struct Graph {
     /// 読み込んだ音楽の流れと再生。
     #[save(1)]
-    song: Option<(SoundStream, Playback)>,
+    pub(super) song: Option<(SoundStream, Playback)>,
     /// 最後に頼まれた音量。
     #[save(2)]
     volume: i32,
+    /// GetEventHandle のイベント。
+    #[save(3, absent = None)]
+    pub(super) lamp: Option<Lamp>,
+    /// SetNotifyFlags の旗 (AM_MEDIAEVENT_NONOTIFY は 1)。
+    #[save(4, absent = 0)]
+    pub(super) flags: u32,
+    /// EC_CLOCK_CHANGED を出したか。
+    #[save(5, absent = false)]
+    pub(super) clocked: bool,
+    /// SetNotifyWindow の宛先。
+    #[save(6, absent = None)]
+    pub(super) window: Option<events::Window>,
+    /// 終わりの時刻にメッセージを投函するスレッドと、それを起こす印。
+    #[save(7, absent = None)]
+    pub(super) service: Option<(ThreadId, ObjectId)>,
 }
 
 impl Graph {
@@ -158,7 +174,7 @@ impl Quartz {
 
 /// `this` のフィルタグラフの音楽の状態を借りる。
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<&mut Graph, End>)]
-fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<&'c mut Graph, End> {
+pub(super) fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<&'c mut Graph, End> {
     ctx.dll_mut().graphs.kind_mut(this).ok_or(unsupported(api, QuartzCase::NotGraph))
 }
 
@@ -167,11 +183,18 @@ fn graph<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> 
 /// # 契約
 /// - 後: 鳴っている途中ならホストの流れを閉じ、中身を捨てる @test(sake::quartz quartz::a_song_goes_to_the_host)
 /// - 変える: ctx
-pub(super) fn forget(ctx: &mut Ctx<'_, '_, Quartz>, graph: Graph) {
-    let Some((stream, playback)) = graph.song else { return };
+/// - 失敗: 変えうる ctx — イベントを放す途中で止まる
+pub(super) fn forget(ctx: &mut Ctx<'_, '_, Quartz>, graph: Graph) -> Result<(), End> {
+    if let Some((_, wake)) = graph.service {
+        ctx.raise_signal(wake)?;
+    }
+    events::put_out(ctx, graph.lamp)?;
+    let Some((stream, playback)) = graph.song else { return Ok(()) };
     let left = playback.left(ctx.now());
     silence(ctx, stream, left);
     ctx.dll_mut().songs.files.remove(&stream);
+    ctx.dll_mut().notices.remove(&stream);
+    Ok(())
 }
 
 /// 鳴っている途中だった流れを閉じる。
@@ -274,6 +297,13 @@ fn started(ctx: &mut Ctx<'_, '_, Quartz>, before: FilterState) -> Result<Reply, 
     }
 }
 
+/// 終わりの出来事を列に足してから、読み込んだ音楽の流れと再生の状態。
+fn loaded<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(SoundStream, &'c mut Playback), End> {
+    events::sync(ctx, api, this)?;
+    let (stream, playback) = graph(ctx, api, this)?.song.as_mut().ok_or(unsupported(api, QuartzCase::EmptyGraph))?;
+    Ok((*stream, playback))
+}
+
 /// IMediaControl::Run。
 ///
 /// # 契約
@@ -287,8 +317,7 @@ fn started(ctx: &mut Ctx<'_, '_, Quartz>, before: FilterState) -> Result<Reply, 
 pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Run";
     let at = ctx.now();
-    let (stream, playback) = graph(ctx, API, this.0)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
-    let stream = *stream;
+    let (stream, playback) = loaded(ctx, API, this.0)?;
     let (before, from) = playback.run(at);
     let sounding = playback.left(at).sounding;
     if let Some(from) = from
@@ -297,6 +326,10 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resul
         let file = ctx.dll().songs.files.get(&stream).ok_or(state("音楽の中身が無い"))?.clone();
         ctx.env().outputs.push(Output::Sound(Sound::Music { stream, at, from, file }));
     }
+    if before == FilterState::Stopped {
+        events::left_stop(ctx, API, this.0)?;
+    }
+    events::reschedule(ctx, API, this.0)?;
     started(ctx, before)
 }
 
@@ -313,9 +346,15 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Resul
 pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IMediaControl::Pause";
     let now = ctx.now();
-    let (stream, playback) = graph(ctx, API, this.0)?.song.as_mut().ok_or(unsupported(API, QuartzCase::EmptyGraph))?;
-    let (stream, before) = (*stream, playback.pause(now));
+    let (stream, playback) = loaded(ctx, API, this.0)?;
+    let before = playback.pause(now);
     silence(ctx, stream, before);
+    match before.state {
+        FilterState::Stopped => events::left_stop(ctx, API, this.0)?,
+        FilterState::Running => events::emit(ctx, API, this.0, EC_PAUSED)?,
+        FilterState::Paused => {}
+    }
+    events::reschedule(ctx, API, this.0)?;
     started(ctx, before.state)
 }
 
@@ -331,9 +370,11 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     let now = ctx.now();
+    events::sync(ctx, "IMediaControl::Stop", this.0)?;
     let Some((stream, playback)) = graph(ctx, "IMediaControl::Stop", this.0)?.song.as_mut() else { return Ok(Reply::Return(S_OK)) };
     let (stream, before) = (*stream, playback.stop(now));
     silence(ctx, stream, before);
+    events::reschedule(ctx, "IMediaControl::Stop", this.0)?;
     match before.state {
         FilterState::Stopped => Ok(Reply::Return(S_OK)),
         FilterState::Paused | FilterState::Running => cleared(ctx, S_OK),
@@ -391,24 +432,35 @@ fn answer(ctx: &mut Ctx<'_, '_, Quartz>, out: Va, word: u32, value: u32) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn wait_for_completion(ctx: &mut Ctx<'_, '_, Quartz>, (this, millis, code): (ComObject, Millis, Va)) -> Result<Reply, End> {
+    const API: &str = "IMediaEvent::WaitForCompletion";
     let now = ctx.now();
-    let completion = graph(ctx, "IMediaEvent::WaitForCompletion", this.0)?.song.as_mut().map_or(Completion::Wrong, |(_, playback)| playback.completion(now));
-    let due = match completion {
-        Completion::Wrong => return told(ctx, code, 0, VFW_E_WRONG_STATE),
-        Completion::Reached => return told(ctx, code, EC_COMPLETE, S_OK),
-        Completion::Due(due) => due,
+    events::sync(ctx, API, this.0)?;
+    if graph(ctx, API, this.0)?.flags != 0 {
+        return Err(unsupported(API, QuartzCase::WaitWithoutNotices));
+    }
+    let Some(playback) = graph(ctx, API, this.0)?.song.map(|(_, playback)| playback).filter(|playback| playback.state() == FilterState::Running) else {
+        return told(ctx, code, 0, VFW_E_WRONG_STATE);
     };
+    if !events::completes(ctx, API, this.0)? && playback.due().is_none() {
+        return told(ctx, code, 0, VFW_E_WRONG_STATE);
+    }
+    // 0 ミリ秒の待ちは一つだけ取り出し、待てる呼び出しは終わりの知らせまで全て捨てる。
+    let found = if millis.0 == 0 { events::poll_completion(ctx, API, this.0)? } else { events::drain_to_completion(ctx, API, this.0)? };
+    if found {
+        return told(ctx, code, EC_COMPLETE, S_OK);
+    }
     if let Err(reply) = ctx.write_or_raise(code, &0_u32.to_le_bytes())? {
         return Ok(reply);
     }
     if millis.0 == 0 {
         return Ok(Reply::Return(E_ABORT));
     }
+    let Some(due) = playback.due() else { return told(ctx, code, 0, VFW_E_WRONG_STATE) };
     let deadline = match needs::deadline(ctx, millis.0) {
         Deadline::Never => Deadline::At(due),
         Deadline::At(limit) => Deadline::At(limit.min(due)),
     };
-    let waiting = Waiting { graph: this.0, code, peeks: now.checked_add(PEEK) };
+    let waiting = Waiting { graph: this.0, code, peeks: now.checked_add(PEEK), taking: None };
     let thread = ctx.thread();
     match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {
@@ -442,13 +494,16 @@ fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u32) -> Resu
 pub(super) struct Waiting {
     /// 待っているフィルタグラフのポインタ。
     #[save(1)]
-    graph: u32,
+    pub(super) graph: u32,
     /// 出来事の番号を書く先。
     #[save(2)]
-    code: Va,
+    pub(super) code: Va,
     /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
     #[save(3)]
-    peeks: Option<Instant>,
+    pub(super) peeks: Option<Instant>,
+    /// GetEvent の待ちなら、引数の書き先と期限。
+    #[save(4, absent = None)]
+    pub(super) taking: Option<Out>,
 }
 
 /// 止めていたスレッドの、終わりの待ちが解けた。
@@ -461,7 +516,10 @@ pub(super) struct Waiting {
 pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let waiting = ctx.dll_mut().waiting.remove(&thread).ok_or(state("音楽の終わりを待っていないスレッド"))?;
-    answered(ctx, waiting)
+    match waiting.taking {
+        Some(out) => events::woken(ctx, waiting, out),
+        None => answered(ctx, waiting),
+    }
 }
 
 /// 終わりの待ちの答え。
@@ -474,19 +532,24 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Waiting) -> Result<Reply, End>)]
-fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, code, peeks }: Waiting) -> Result<Reply, End> {
+fn answered(ctx: &mut Ctx<'_, '_, Quartz>, Waiting { graph: this, code, peeks, taking: _ }: Waiting) -> Result<Reply, End> {
     const API: &str = "IMediaEvent::WaitForCompletion";
     let now = ctx.now();
     let changed = unsupported(API, QuartzCase::ChangedWhileWaiting);
-    let Some((_, playback)) = ctx.dll_mut().graphs.kind_mut(this).and_then(|graph| graph.song.as_mut()) else { return Err(changed) };
-    let completion = playback.completion(now);
+    events::sync(ctx, API, this)?;
+    let Some((_, playback)) = ctx.dll_mut().graphs.kind(this).and_then(|graph| graph.song) else { return Err(changed) };
     if peeks.is_some_and(|from| from < now) {
         needs::peeked(ctx, API)?;
     }
-    match completion {
-        Completion::Wrong => Err(changed),
-        Completion::Reached => told(ctx, code, EC_COMPLETE, S_OK),
-        Completion::Due(_) => Ok(Reply::Return(E_ABORT)),
+    if playback.state() != FilterState::Running {
+        return Err(changed);
+    }
+    if events::drain_to_completion(ctx, API, this)? {
+        told(ctx, code, EC_COMPLETE, S_OK)
+    } else if playback.due().is_some() {
+        Ok(Reply::Return(E_ABORT))
+    } else {
+        Err(changed)
     }
 }
 

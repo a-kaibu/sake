@@ -43,7 +43,7 @@ pub fn settle<D: DllState>(ctx: &mut Ctx<'_, '_, D>, raised: Raised) -> Result<(
     let mut mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
     mxcsr.raise_flags(sse);
     cpu.sse.set_mxcsr_bits(mxcsr.bits());
-    cpu.fpu.set_status_bits(x87, x87);
+    cpu.fpu.set_status_bits(sake_cpu::Masked { mask: x87, value: x87 });
     for _ in 0..raised.popped() {
         cpu.fpu.pop();
     }

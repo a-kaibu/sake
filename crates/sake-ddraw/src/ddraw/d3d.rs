@@ -13,6 +13,8 @@ pub(crate) mod transform_vertices;
 mod draw;
 mod enumerate;
 mod image;
+pub(super) mod execute;
+pub(super) mod matrix;
 pub(super) mod hal;
 #[cfg(kani)]
 mod proofs;

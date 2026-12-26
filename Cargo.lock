@@ -1017,6 +1017,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-cng-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1099,6 +1100,7 @@ dependencies = [
  "sake",
  "sake-bench",
  "sake-files",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
  "sake-host-native",
@@ -1109,6 +1111,7 @@ dependencies = [
  "sake-scene",
  "sake-testkit",
  "sake-windows",
+ "sake-x11",
  "sha2",
 ]
 
@@ -1221,6 +1224,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]
@@ -1348,6 +1352,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]
@@ -1449,6 +1454,7 @@ dependencies = [
  "sake-d3d11-core",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1466,6 +1472,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]
@@ -1535,6 +1542,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1550,6 +1558,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",
@@ -1799,6 +1808,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-files",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
@@ -2087,6 +2097,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake",
  "sake-mpeg1",
  "sake-ordered",
@@ -2325,6 +2336,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -2369,6 +2381,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-cpu",
+ "sake-geom",
  "sake-mem",
  "sake-num",
  "sake-raster",
