@@ -51,7 +51,7 @@ const X86_ONLY: [&str; 11] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except
 /// .def の一行 `line` が、x64 の msvcrt.dll に置かない名前か。
 fn x86_only(line: &str) -> bool {
     let name = line.split(' ').next().and_then(|word| word.split('@').next()).unwrap_or_default();
-    X86_ONLY.iter().any(|only| *only == name) || line.starts_with("??1") || line.starts_with("?terminate")
+    X86_ONLY.contains(&name) || line.starts_with("??1") || line.starts_with("?terminate")
 }
 
 /// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除いたもの。
@@ -59,7 +59,13 @@ fn x86_only(line: &str) -> bool {
 fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
     let source = crt.join("msvcrt.def");
     let text = std::fs::read_to_string(&source).map_err(|error| format!("{}: {error}", source.display()))?;
-    let kept: String = text.lines().filter(|line| !x86_only(line)).map(|line| plain(line) + "\n").collect();
+    let mut kept = String::new();
+    for line in text.lines() {
+        if !x86_only(line) {
+            kept.push_str(&plain(line));
+            kept.push('\n');
+        }
+    }
     let def = wide.join("msvcrt-wide.def");
     std::fs::write(&def, kept).map_err(|error| format!("{}: {error}", def.display()))?;
     let guest = crt.parent().ok_or("guest が無い")?;
