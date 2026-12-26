@@ -14,6 +14,7 @@ pub mod sample;
 pub mod scale;
 pub mod view;
 
+use sake::win::args::ComObject;
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
 
@@ -209,7 +210,7 @@ pub enum Step {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 fn method(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Vec<Arg>) -> Result<(u32, Vec<Arg>), Halt> {
-    let target = ctx.method_at(source, slot)?.map_err(Halt::Answer)?;
+    let target = ctx.method_at(ComObject(source), slot)?.map_err(Halt::Answer)?;
     Ok((target, core::iter::once(Arg::Value(source)).chain(args).collect()))
 }
 
@@ -761,7 +762,7 @@ fn put(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, at: u32, (x, width)
     let at = at.wrapping_add(skip);
     let end = super::source::row_len(format, inner.saturating_add(width))?;
     let mut target = super::objects::read_many(ctx, Va::new(at), end)?;
-    sake_image::paste_row(format, line, inner, width, &mut target).ok_or(state("向きを変えた行"))?;
+    sake_image::paste_row(format, line, sake_image::Columns { x: inner, width }, &mut target).ok_or(state("向きを変えた行"))?;
     write(ctx, Va::new(at), &target)
 }
 

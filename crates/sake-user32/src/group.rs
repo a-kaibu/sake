@@ -253,6 +253,11 @@ pub(super) fn set_active_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -
     if ctx.dll().desktop.activation.active() == Some(target) {
         return Ok(Reply::Return(hwnd));
     }
+    if let Some(active) = ctx.dll().desktop.activation.active()
+        && crate::input::front::applies(ctx.dll(), target)
+    {
+        return crate::input::front::start(ctx, API, target, crate::input::front::Call::Activate, Done::Value(active.0));
+    }
     let (active, chain) = successor(ctx, target).map_err(|case| unsupported(API, case))?;
     if in_order(ctx.dll(), &chain) != Some(true) {
         return Err(unsupported(API, User32Case::ActivateOtherWindow));

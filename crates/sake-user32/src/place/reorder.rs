@@ -21,7 +21,7 @@ use crate::{Hwnd, User};
 /// SWP_NOSIZE | SWP_NOMOVE。
 pub(crate) const RAISE: u32 = 0x0003;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
-const ORDER: u32 = 0x0013;
+pub(crate) const ORDER: u32 = 0x0013;
 /// 順の変わったウィンドウの WM_WINDOWPOSCHANGED の旗 (ORDER に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE)。
 const MOVED: u32 = 0x181B;
 /// HWND_TOP と HWND_BOTTOM。

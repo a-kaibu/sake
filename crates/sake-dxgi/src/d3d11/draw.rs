@@ -262,6 +262,9 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32, Order) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, order: Order) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this)?;
+    if ctx.dll().detached(context)? {
+        return Ok(Reply::Return(0));
+    }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
     let stages = [Stage::Hull, Stage::Domain, Stage::Geometry].iter().any(|stage| pipeline.at(Slot::Shader(*stage)).is_some());

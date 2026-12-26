@@ -382,7 +382,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         }
         return Ok(Reply::Return(report.finished(0)));
     }
-    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(offset, u64::from(len)), if reading { Usage::Read } else { Usage::Write }));
+    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(sake_geom::Span { start: offset, len: u64::from(len) }), if reading { Usage::Read } else { Usage::Write }));
     // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、錠を見る。書き込みは錠を見てから中身を読む
     // (guest/filelock.golden の nobuffer)。
     let buffer = Va::new(buffer);
@@ -576,7 +576,7 @@ pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writer
     };
     let opening = Opening { access: files::Access::READ, share: Share { read: true, write: writers == Writers::Allowed, delete: false }, vanishes: false };
     let folded = path.folded();
-    if obstacle_at(ctx, &folded, opening).is_some() || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
+    if obstacle_at(ctx, &folded, opening).is_some() || ctx.core().files.locked(&folded, Span::within(sake_geom::Span { start: 0, len: opened.len }), Usage::Read) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }

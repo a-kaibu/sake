@@ -314,7 +314,7 @@ impl<A: Width> Optional<A> {
         if self.section_align < PAGE {
             return Err(PeError::Unsupported(Feature::LowAlignment));
         }
-        let size = align_up(self.size, PAGE).ok_or(PeError::Malformed(Defect::ImageSize))?;
+        let size = align_up(self.size, sake_mem::guest::To(PAGE)).ok_or(PeError::Malformed(Defect::ImageSize))?;
         if size == 0 || size > MAX_IMAGE || self.headers > size || self.headers == 0 {
             return Err(PeError::Malformed(Defect::ImageSize));
         }
@@ -387,7 +387,7 @@ const fn section_prot(characteristics: u32) -> Prot {
 #[flux_rs::spec(fn(&mut [Option<Prot>], u32, u32, Prot) -> Option<()>)]
 fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()> {
     let first = host_len(rva / PAGE);
-    let end = host_len(align_up(rva.checked_add(len)?, PAGE)? / PAGE);
+    let end = host_len(align_up(rva.checked_add(len)?, sake_mem::guest::To(PAGE))? / PAGE);
     for page in pages.get_mut(first..end)? {
         *page = Some(prot);
     }
@@ -477,7 +477,7 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
     // セクションはヘッダの後ろに、アドレスの順に、重ならずに並ぶ。
     let table = optional_at.checked_add(optional_len).ok_or(PeError::Truncated(Part::SectionTable))?;
     let layout = PeError::Malformed(Defect::SectionLayout);
-    let mut floor = align_up(opt.headers, opt.section_align).ok_or(layout)?;
+    let mut floor = align_up(opt.headers, sake_mem::guest::To(opt.section_align)).ok_or(layout)?;
     for index in 0..section_count {
         let short = PeError::Truncated(Part::SectionTable);
         let at = index.checked_mul(40).and_then(|offset| table.checked_add(offset)).ok_or(short)?;
@@ -489,7 +489,7 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
         if span == 0 || !rva.is_multiple_of(opt.section_align) || rva < floor || end > size {
             return Err(layout);
         }
-        floor = align_up(end, opt.section_align).ok_or(layout)?;
+        floor = align_up(end, sake_mem::guest::To(opt.section_align)).ok_or(layout)?;
         mark(&mut pages, rva, span, prot).ok_or(layout)?;
         let copied = host_len(raw_size.min(span));
         if copied != 0 {

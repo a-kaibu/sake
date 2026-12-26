@@ -323,7 +323,7 @@ impl Scenes {
     fn perform(&mut self, now: Instant, act: Act) {
         let Some(release) = now.checked_add(HOLD) else { return };
         match act {
-            Act::Click { x, y } => self.pending.click((self.origin.0.saturating_add(x), self.origin.1.saturating_add(y)), now, release),
+            Act::Click { x, y } => self.pending.click(sake_geom::Point { x: self.origin.0.saturating_add(x), y: self.origin.1.saturating_add(y) }, now, release),
             Act::Restore => self.pending.add(now, InputEvent::Restore),
             Act::Key { vk, scan } => {
                 self.pending.add(now, InputEvent::Key { vk, scan, down: true });

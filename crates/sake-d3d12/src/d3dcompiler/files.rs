@@ -276,11 +276,11 @@ impl Saving {
         let Self { blob, file, writing } = self;
         let (file, target, args, writing) = match writing {
             Writing::Open if result == INVALID_HANDLE => return Ok(Reply::Return(failure(ctx.last_error()?))),
-            Writing::Open => match ctx.method_at(blob, GET_BUFFER_SIZE)? {
+            Writing::Open => match ctx.method_at(ComObject(blob), GET_BUFFER_SIZE)? {
                 Ok(target) => (result, Target::At(target), vec![Arg::Value(blob)], Writing::Size),
                 Err(reply) => return Ok(reply),
             },
-            Writing::Size => match ctx.method_at(blob, GET_BUFFER_POINTER)? {
+            Writing::Size => match ctx.method_at(ComObject(blob), GET_BUFFER_POINTER)? {
                 Ok(target) => (file, Target::At(target), vec![Arg::Value(blob)], Writing::Pointer { size: result }),
                 Err(reply) => return Ok(reply),
             },

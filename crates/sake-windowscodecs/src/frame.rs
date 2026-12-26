@@ -248,7 +248,7 @@ pub(super) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Ha
     for &y in seen {
         let start = bytes.len();
         bytes.resize(start.saturating_add(row), 0);
-        bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, held.row(y), rect.x, rect.size.width, target)).ok_or(state("絵の行"))?;
+        bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, held.row(y), sake_image::Columns { x: rect.x, width: rect.size.width }, target)).ok_or(state("絵の行"))?;
     }
     Ok(Rows { bytes, whole: u64::from(rect.x).wrapping_mul(u64::from(format.bits())) % 8 == 0 })
 }

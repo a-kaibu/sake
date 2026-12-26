@@ -75,6 +75,17 @@ pub fn clear_below(threshold: f64) -> Option<u8> {
     Some(byte)
 }
 
+/// 絵の一つの行の中の、続いた画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// 始めの列。
+    pub x: u32,
+    /// 行。
+    pub y: u32,
+    /// 画素の数。
+    pub width: u32,
+}
+
 /// 次の行へ渡す誤差。変換器ごとに持ち、続きの行の写しへ引き継ぐ。
 #[derive(Clone, Debug, Default, Save)]
 pub struct Errors {
@@ -344,11 +355,11 @@ impl Placed {
     /// - 変える: errors、target
     ///
     /// 篩型で絞らない: 位置はどの値でも (模様は繰り返す)
-    #[flux_rs::spec(fn(&Self, &mut Errors, (u32, u32), u32, &[u8], &mut [u8]))]
-    fn row(&self, errors: &mut Errors, at: (u32, u32), width: u32, source: &[u8], target: &mut [u8]) {
+    #[flux_rs::spec(fn(&Self, &mut Errors, Run, &[u8], &mut [u8]))]
+    fn row(&self, errors: &mut Errors, run: Run, source: &[u8], target: &mut [u8]) {
+        let Run { x, y, width } = run;
         let mut pixels = vec![BLACK; index(width)];
         self.read.row(source, &mut pixels);
-        let (x, y) = at;
         let (depth, mut values) = match &self.style {
             Style::Packed(write) => {
                 for (pixel, step) in pixels.iter_mut().zip(0_u32..) {
@@ -464,18 +475,18 @@ impl Converting {
         matches!(&self.route, Route::Placed(placed) if matches!(placed.style, Style::Spread(..)))
     }
 
-    /// 絵の `at` (列と行) から始まる、詰めた一行の `width` 個の画素を変える。
+    /// 詰めた一行の、絵の `run` の画素を変える。
     ///
     /// # 契約
     /// - 後: 先の形式で詰めた画素。足りない所は書かない @test(errors_spread_as_measured) @test(patterns_follow_the_place) @test(clear_pixels_take_the_entry_nearest_to_nothing)
     /// - 変える: errors、target
     ///
     /// 篩型で絞らない: 位置と幅はどの値でも
-    #[flux_rs::spec(fn(&Self, &mut Errors, (u32, u32), u32, &[u8], &mut [u8]))]
-    pub fn row(&self, errors: &mut Errors, at: (u32, u32), width: u32, source: &[u8], target: &mut [u8]) {
+    #[flux_rs::spec(fn(&Self, &mut Errors, Run, &[u8], &mut [u8]))]
+    pub fn row(&self, errors: &mut Errors, run: Run, source: &[u8], target: &mut [u8]) {
         match &self.route {
-            Route::Plain(conversion) => conversion.row(width, source, target),
-            Route::Placed(placed) => placed.row(errors, at, width, source, target),
+            Route::Plain(conversion) => conversion.row(run.width, source, target),
+            Route::Placed(placed) => placed.row(errors, run, source, target),
         }
     }
 }

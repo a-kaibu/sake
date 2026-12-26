@@ -10,6 +10,7 @@
 pub mod activation;
 pub(crate) mod api;
 mod apply;
+pub(crate) mod front;
 pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
