@@ -15,6 +15,9 @@ use super::tile::triangles;
 use crate::Refusal;
 use crate::real::Real;
 
+#[cfg(test)]
+mod tests;
+
 /// 切り抜きの縁を整数に直す前に収める、画素の座標の大きさ。一番大きい描画先の一辺より大きい。
 const FAR: Real = Real::of(16_777_216.0);
 

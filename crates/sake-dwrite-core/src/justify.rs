@@ -6,6 +6,7 @@
 //! - 縮めるときは、全ての縁を限りに比例して縮め、限りで止まる。
 //! - 次の段へ送る余りは、まとまりごとの和を順に引いた残りで、[`f32::EPSILON`] 以下なら無いのと同じ。
 
+use crate::shaping::Spread;
 use sake_num::{Absent, OrAbsent as _};
 
 /// 広がり方の組。
@@ -131,6 +132,19 @@ pub struct Edges {
     pub before: f32,
     /// 後ろ。
     pub after: f32,
+}
+
+impl Edges {
+    /// まとまりの幅とグリフのずれ `spread` に、この縁を足したもの。
+    ///
+    /// # 契約
+    /// - 後: 幅は両方の縁だけ、ずれは前の縁だけ増える @test(edges_widen_the_cluster_and_shift_its_glyphs) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
+    pub fn onto(self, spread: Spread) -> Spread {
+        Spread { width: spread.width + (self.before + self.after), shift: spread.shift + self.before }
+    }
 }
 
 /// 分ける途中の一つのまとまり: 使える縁と、足した幅。
