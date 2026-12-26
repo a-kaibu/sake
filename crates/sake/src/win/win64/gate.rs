@@ -211,6 +211,7 @@ impl Windows {
     fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
             Some(GateTarget::Wide(wide)) => self.call_wide(env, thread, cpu, wide),
+            Some(GateTarget::Unwinder(primitive)) => self.call_primitive(env, thread, cpu, primitive),
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
             Some(GateTarget::ThreadReturn) => {
                 self.leave_wide(thread);

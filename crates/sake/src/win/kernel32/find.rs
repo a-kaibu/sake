@@ -52,6 +52,7 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 
 #[cfg(kani)]
 mod proofs;
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{Flags, Number};
@@ -271,7 +272,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, na
             continue;
         }
         let path = marked_path(&wanted.dir, &entry);
-        let marks = ctx.core().files.marks(&path);
+        let marks = marks_of_name(ctx, &path);
         let stamp = ctx.parts().1.files.stamp(&path, now);
         // 組の名前の一覧の情報は、その名前で最後に触れたときのもの (guest/linkshare.golden の list closed)。
         let listed = ctx.core().files.listed(&path);
