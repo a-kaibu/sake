@@ -1,5 +1,7 @@
 //! 要素を動かす命令と即値の命令の実行。失敗しない。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::vector::{build, joined};
 use crate::bits::sign_extend;
 use crate::inst::{Arrange, Lane, Permute, Shape};
@@ -28,7 +30,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Arrange) {
             let (d, m) = (cpu.vector(rd), cpu.vector(rm));
             let value = build(shape, |index| {
                 let wanted = get(m, shape.lane, index);
-                table(cpu, registers, rn, wanted).unwrap_or_else(|| if keep { get(d, shape.lane, index) } else { 0 })
+                table(cpu, registers, rn, wanted).absent_with(Absent::OutOfRange, || if keep { get(d, shape.lane, index) } else { 0 })
             });
             (rd, value)
         }

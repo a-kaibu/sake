@@ -1,5 +1,6 @@
 //! 名前の表。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::kinds::Type;
@@ -51,7 +52,7 @@ impl Scopes {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], Option<Symbol>) -> Option<Symbol>)]
     pub(super) fn swap(&mut self, name: &[u8], symbol: Option<Symbol>) -> Option<Symbol> {
-        let scope = self.inner.last_mut().unwrap_or(&mut self.global);
+        let scope = self.inner.last_mut().absent(Absent::Empty, &mut self.global);
         match symbol {
             Some(symbol) => scope.insert(name.to_vec(), symbol),
             None => scope.remove(name),
@@ -114,7 +115,7 @@ impl Scopes {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Symbol>)]
     pub(super) fn own(&self, name: &[u8]) -> Option<&Symbol> {
-        self.inner.last().unwrap_or(&self.global).get(name)
+        self.inner.last().absent(Absent::Empty, &self.global).get(name)
     }
 
     /// 一番内側の範囲に置く。
@@ -126,7 +127,7 @@ impl Scopes {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Symbol) -> ())]
     pub(super) fn put(&mut self, name: Vec<u8>, symbol: Symbol) {
-        self.inner.last_mut().unwrap_or(&mut self.global).insert(name, symbol);
+        self.inner.last_mut().absent(Absent::Empty, &mut self.global).insert(name, symbol);
     }
 }
 

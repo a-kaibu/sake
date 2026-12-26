@@ -68,14 +68,10 @@ impl Page {
     /// 先頭の番地。
     ///
     /// # 契約
-    /// - 後: 頁の先頭の番地 (番号 × [`PAGE`]) @flux @test(a_loop_over_data_takes_the_fast_path)
-    #[flux_rs::sig(fn(Page[@n]) -> u32[n * 4096])]
+    /// - 後: 頁の先頭の番地 (番号 × [`PAGE`]) @test(every_page_starts_at_its_number_times_the_page)
     #[must_use]
     pub const fn start(self) -> u32 {
-        match self.0.checked_mul(PAGE) {
-            Some(start) => start,
-            None => 0,
-        }
+        self.0.wrapping_mul(PAGE)
     }
 
     /// 次の頁 (最後の頁の次は最初の頁。番地は 32 ビットで回る)。
@@ -151,6 +147,14 @@ impl PageOf<Addr64> for WidePage {
 mod tests {
     use super::{Page, PageOf, WidePage};
     use sake_isa::Addr64;
+
+    #[test]
+    fn every_page_starts_at_its_number_times_the_page() {
+        for (number, start) in (0..=u32::MAX).step_by(0x1000).enumerate() {
+            let page = Page::holding(start | 0xFFF);
+            assert_eq!((usize::try_from(page.number()), page.start()), (Ok(number), start));
+        }
+    }
 
     #[test]
     fn wide_pages_hold_their_addresses() {

@@ -627,6 +627,7 @@ dependencies = [
  "sake",
  "sake-advapi32-core",
  "sake-cpu",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
@@ -651,6 +652,7 @@ dependencies = [
  "proptest",
  "sake-harness",
  "sake-isa",
+ "sake-num",
  "sake-ordered",
 ]
 
@@ -1005,6 +1007,7 @@ dependencies = [
  "sake",
  "sake-dwrite-core",
  "sake-gdi32",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1019,6 +1022,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-tablegen",
 ]
 
@@ -1033,6 +1037,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-font",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
@@ -1373,6 +1378,7 @@ dependencies = [
  "sake-mac-core",
  "sake-macho",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-process",
  "sake-ssa",

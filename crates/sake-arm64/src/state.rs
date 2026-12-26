@@ -1,5 +1,7 @@
 //! CPU の状態: 汎用レジスタ、SP、PC、条件フラグ、スレッドの基底、排他の印。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::bits::{low32, wide};
 use crate::fp::{Control, Status};
 
@@ -357,7 +359,7 @@ impl Cpu {
     #[must_use]
     pub fn get(&self, reg: Gpr) -> u64 {
         match reg {
-            Gpr::X(index) => self.x.get(index.get()).copied().unwrap_or(0),
+            Gpr::X(index) => self.x.get(index.get()).copied().absent(Absent::PastEnd, 0),
             Gpr::Sp => self.sp,
             Gpr::Zero => 0,
         }
@@ -402,7 +404,7 @@ impl Cpu {
     /// 篩型で絞らない: レジスタにはどの値も入りうる
     #[must_use]
     pub fn vector(&self, reg: Vreg) -> u128 {
-        self.v.get(reg.get()).copied().unwrap_or(0)
+        self.v.get(reg.get()).copied().absent(Absent::PastEnd, 0)
     }
 
     /// SIMD のレジスタ `reg` へ書く。

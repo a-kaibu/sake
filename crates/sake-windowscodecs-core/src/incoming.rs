@@ -25,9 +25,23 @@ const HEADER_DATA: usize = 13;
 /// 索引の色の色の種類。
 const INDEXED: u8 = 3;
 
+/// デコーダーを作る前に流れへ尋ねる、二つのインターフェイスの一つ目 {C3933843-C24B-45A2-8298-B462F59DAAF2}。
+const FIRST_ASKED: [u8; 16] = [0x43, 0x38, 0x93, 0xc3, 0x4b, 0xc2, 0xa2, 0x45, 0x82, 0x98, 0xb4, 0x62, 0xf5, 0x9d, 0xaa, 0xf2];
+/// 二つ目 {3A55501A-BDCC-4E63-96BC-4DDB6F44CCDD}。
+const SECOND_ASKED: [u8; 16] = [0x1a, 0x50, 0x55, 0x3a, 0xcc, 0xbd, 0x63, 0x4e, 0x96, 0xbc, 0x4d, 0xdb, 0x6f, 0x44, 0xcc, 0xdd];
+
 /// 流れへの次の呼び出し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ask {
+    /// QueryInterface(iid)。
+    Query {
+        /// 尋ねるインターフェイス。
+        iid: [u8; 16],
+    },
+    /// AddRef。デコーダーの持つ参照。
+    AddRef,
+    /// Release。作れなかったので参照を返す。
+    Release,
     /// Seek(0, STREAM_SEEK_CUR)。位置を受け取る。
     Here,
     /// Seek(at, STREAM_SEEK_SET)。位置の受け取り先は NULL。
@@ -60,28 +74,66 @@ pub struct Answer {
     pub bytes: Vec<u8>,
 }
 
-/// 読んだひとまとまり。
+/// 読んだ塊。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Piece {
-    /// 流れの中の位置。
+pub struct Chunk {
+    /// 流れの中の、塊の位置。
     #[save(1)]
     pub at: u64,
-    /// 読めたバイト。
+    /// 長さと名前。
     #[save(2)]
-    pub bytes: Vec<u8>,
+    pub header: [u8; 8],
+    /// 見出しの後の、読めたバイト (中身と CRC)。読まなければ空。
+    #[save(3)]
+    pub body: Vec<u8>,
 }
 
 /// 流れから読み終えた見出し。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opened {
-    /// 呼ばれたときの流れの位置。断るときに戻す。
+    /// 呼ばれたときの流れの位置。
     pub base: u64,
     /// Stat の答えた流れの大きさ。
     pub size: u64,
-    /// IDAT より前の塊の見出しと中身。PLTE の中身は索引の色のときだけ入る。
-    pub pieces: Vec<Piece>,
+    /// 最初の IDAT より前の塊。PLTE の中身は索引の色のときだけ入る。
+    pub chunks: Vec<Chunk>,
+    /// 最初の IDAT の塊の見出し。
+    pub pixels: [u8; 8],
     /// 最初の IDAT の塊の位置。
-    pub pixels: u64,
+    pub at: u64,
+}
+
+impl Opened {
+    /// 読んだ塊を並べた、画素の塊の見出しで終わる PNG。絵の見え方を決める塊が途中までしか読めていなければ、答えは測っていないので
+    /// `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 中身が長さに満たない PLTE (索引の色)・tRNS・pHYs は `None` @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
+    /// - 後: シグネチャ、各塊の長さと名前と中身と CRC (足りない分は 0)、画素の塊の長さと名前 @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
+    ///
+    /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
+    #[must_use]
+    pub fn file(&self) -> Option<Vec<u8>> {
+        let mut file = SIGNATURE.to_vec();
+        for chunk in &self.chunks {
+            let [a, b, c, d, e, f, g, h] = chunk.header;
+            let kind = [e, f, g, h];
+            let data = usize::try_from(u32::from_be_bytes([a, b, c, d])).ok()?;
+            // 索引でない色の PLTE は読まないので、並べない。
+            if kind == *b"PLTE" && chunk.body.is_empty() {
+                continue;
+            }
+            if matches!(&kind, b"PLTE" | b"tRNS" | b"pHYs") && chunk.body.len() < data {
+                return None;
+            }
+            let whole = data.checked_add(4)?;
+            file.extend_from_slice(&chunk.header);
+            file.extend(chunk.body.iter().take(whole));
+            file.resize(file.len().checked_add(whole.saturating_sub(chunk.body.len()))?, 0);
+        }
+        file.extend_from_slice(&self.pixels);
+        Some(file)
+    }
 }
 
 /// 次にすること。
@@ -93,6 +145,8 @@ pub enum Next {
     Opened(Opened),
     /// この HRESULT で断る。流れの位置はもう扱わない。
     Refused(u32),
+    /// 流れが知らないインターフェイスに答えた。Windows は表の先の方法を呼んで落ちる。
+    Accepted,
 }
 
 /// 直前の呼び出し。
@@ -139,10 +193,17 @@ enum Stage {
     Data,
     /// PLTE の位置へ移った。
     #[save(14)]
-    AtPalette,
+    AtPalette {
+        /// PLTE の塊の位置。
+        #[save(1)]
+        at: u64,
+        /// 中身の長さ。
+        #[save(2)]
+        len: u32,
+    },
     /// PLTE を読んだ。
     #[save(15)]
-    Palette,
+    Palette(#[save(1)] u64),
     /// 断る前に始まりへ戻した。
     #[save(16)]
     Leaving(#[save(1)] u32),
@@ -152,6 +213,21 @@ enum Stage {
     /// シグネチャをもう一度読んだ。
     #[save(18)]
     Recheck,
+    /// 一つ目のインターフェイスを尋ねた。
+    #[save(19)]
+    First,
+    /// 参照を増やした。
+    #[save(20)]
+    Held,
+    /// 二つ目のインターフェイスを尋ねた。
+    #[save(21)]
+    Second,
+    /// 一つ目をもう一度尋ねた。
+    #[save(22)]
+    Again,
+    /// 断る前に参照を返した。
+    #[save(23)]
+    Releasing(#[save(1)] u32),
 }
 
 /// デコーダーを作る途中。
@@ -178,12 +254,12 @@ pub struct Opening {
     /// 今の塊の位置。
     #[save(7)]
     at: u64,
-    /// 読んだもの。
+    /// 読んだ塊。
     #[save(8)]
-    pieces: Vec<Piece>,
-    /// IHDR の色の種類。
+    chunks: Vec<Chunk>,
+    /// IHDR の色の種類。中身が読めなければ無い。
     #[save(9)]
-    color: u8,
+    color: Option<u8>,
     /// PLTE の塊の位置と中身の長さ。
     #[save(10)]
     palette: Option<(u64, u32)>,
@@ -193,13 +269,13 @@ impl Opening {
     /// 読み始め。`sniff` は名乗りを読む大きさ。
     ///
     /// # 契約
-    /// - 後: 最初の呼び出しは位置を聞く @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
+    /// - 後: 最初の呼び出しはインターフェイスを尋ねる @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (そのまま読む大きさになる)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
-        let opening = Self { stage: Stage::Base, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, pieces: Vec::new(), color: 0, palette: None };
-        (opening, Ask::Here)
+        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None };
+        (opening, Ask::Query { iid: FIRST_ASKED })
     }
 
     /// 直前の呼び出しの答え `answer` を受けて、次にすることを返す。
@@ -212,18 +288,23 @@ impl Opening {
     pub fn step(&mut self, answer: &Answer) -> Next {
         let failed = answer.result & 0x8000_0000 != 0;
         match self.stage {
-            Stage::Base | Stage::Sniff | Stage::Probed | Stage::Rewound | Stage::Placed if failed => Next::Refused(answer.result),
+            Stage::First | Stage::Second | Stage::Again if !failed => Next::Accepted,
+            Stage::First => self.ask(Stage::Held, Ask::AddRef),
+            Stage::Held => self.ask(Stage::Second, Ask::Query { iid: SECOND_ASKED }),
+            Stage::Second => self.ask(Stage::Again, Ask::Query { iid: FIRST_ASKED }),
+            Stage::Again => self.ask(Stage::Base, Ask::Here),
+            Stage::Base | Stage::Sniff | Stage::Probed | Stage::Rewound | Stage::Placed if failed => self.refuse(answer.result),
             Stage::Base => {
                 self.base = answer.value;
                 self.ask(Stage::Sniff, Ask::Read { len: self.sniff })
             }
             Stage::Sniff => self.ask(Stage::Probe(0), Ask::Back { at: self.base }),
             Stage::Probe(number) => self.probed(number, failed, answer.result),
-            Stage::Probed if self.unmatched => Next::Refused(NO_COMPONENT),
+            Stage::Probed if self.unmatched => self.refuse(NO_COMPONENT),
             Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
             Stage::Rewound => self.ask(Stage::Placed, Ask::Here),
             Stage::Placed => self.ask(Stage::Measured, Ask::Stat),
-            Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette | Stage::Palette if failed => self.leave(answer.result),
+            Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette { .. } | Stage::Palette(_) if failed => self.leave(answer.result),
             Stage::Measured => {
                 self.size = answer.value;
                 // 始まりの位置がどこでも、PNG は流れの先頭から読む。
@@ -244,17 +325,15 @@ impl Opening {
             Stage::AtData if failed => self.walk(self.after()),
             Stage::AtData => self.ask(Stage::Data, Ask::Read { len: self.length().saturating_add(4) }),
             Stage::Data => self.filled(if failed { &[] } else { &answer.bytes }),
-            Stage::AtPalette => {
-                let len = self.palette.map_or(0, |(_, len)| len);
-                self.ask(Stage::Palette, Ask::Read { len: len.saturating_add(12) })
-            }
-            Stage::Palette => {
-                if let Some((at, _)) = self.palette {
-                    self.pieces.push(Piece { at, bytes: answer.bytes.clone() });
+            Stage::AtPalette { at, len } => self.ask(Stage::Palette(at), Ask::Read { len: len.saturating_add(12) }),
+            Stage::Palette(at) => {
+                if let Some(chunk) = self.chunks.iter_mut().find(|chunk| chunk.at == at) {
+                    chunk.body = answer.bytes.iter().skip(8).copied().collect();
                 }
                 self.opened()
             }
-            Stage::Leaving(result) => Next::Refused(result),
+            Stage::Leaving(result) => self.refuse(result),
+            Stage::Releasing(result) => Next::Refused(result),
         }
     }
 
@@ -281,6 +360,17 @@ impl Opening {
         self.ask(Stage::Leaving(result), Ask::Back { at: self.base })
     }
 
+    /// 参照を返してから `result` で断る。
+    ///
+    /// # 契約
+    /// - 後: Release の呼び出し @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: HRESULT はどの値でも
+    const fn refuse(&mut self, result: u32) -> Next {
+        self.ask(Stage::Releasing(result), Ask::Release)
+    }
+
     /// 読み手を調べる `number` 番目の戻しの後。
     ///
     /// # 契約
@@ -291,7 +381,7 @@ impl Opening {
     const fn probed(&mut self, number: u32, failed: bool, result: u32) -> Next {
         let next = number.saturating_add(1);
         if failed && next >= PROBES {
-            return Next::Refused(result);
+            return self.refuse(result);
         }
         self.unmatched |= failed && number == PNG_PROBE;
         if next < PROBES { self.ask(Stage::Probe(next), Ask::Back { at: self.base }) } else { self.ask(Stage::Probed, Ask::Here) }
@@ -325,13 +415,12 @@ impl Opening {
         }
         let kind = self.kind();
         if kind == *b"IDAT" {
-            self.pieces.push(Piece { at: self.at, bytes: self.header.to_vec() });
             return self.pixels();
         }
         if kind == *b"IEND" || self.after() > self.size {
             return self.leave(UNKNOWN_FORMAT);
         }
-        self.pieces.push(Piece { at: self.at, bytes: self.header.to_vec() });
+        self.chunks.push(Chunk { at: self.at, header: self.header, body: Vec::new() });
         if kind == *b"PLTE" {
             self.palette = Some((self.at, self.length()));
             return self.walk(self.after());
@@ -351,35 +440,39 @@ impl Opening {
             if !bytes.is_empty() && bytes.len() < HEADER_DATA {
                 return self.leave(UNKNOWN_FORMAT);
             }
-            self.color = bytes.get(9).copied().unwrap_or(0);
+            self.color = bytes.get(9).copied();
         }
-        self.pieces.push(Piece { at: self.at.saturating_add(8), bytes: bytes.to_vec() });
+        if let Some(chunk) = self.chunks.last_mut() {
+            chunk.body = bytes.to_vec();
+        }
         self.walk(self.after())
     }
 
     /// 最初の IDAT に着いた後。索引の色は、ここで PLTE の塊を丸ごと読む。
     ///
     /// # 契約
+    /// - 拒む: IHDR の中身を読めていないのに PLTE があれば `UNKNOWN_FORMAT` @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
     /// - 後: PLTE への移動か、結果 @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn pixels(&mut self) -> Next {
-        match self.palette {
-            Some((at, _)) if self.color == INDEXED => self.ask(Stage::AtPalette, Ask::Go { at }),
-            Some(_) | None => self.opened(),
+        match (self.palette, self.color) {
+            (Some(_), None) => self.leave(UNKNOWN_FORMAT),
+            (Some((at, len)), Some(INDEXED)) => self.ask(Stage::AtPalette { at, len }, Ask::Go { at }),
+            (Some(_) | None, _) => self.opened(),
         }
     }
 
     /// 読んだもの。
     ///
     /// # 契約
-    /// - 後: 読んだまとまりと IDAT の位置 @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
+    /// - 後: 読んだ塊と IDAT の見出し @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 状態はどれでも
     fn opened(&mut self) -> Next {
-        Next::Opened(Opened { base: self.base, size: self.size, pieces: core::mem::take(&mut self.pieces), pixels: self.at })
+        Next::Opened(Opened { base: self.base, size: self.size, chunks: core::mem::take(&mut self.chunks), pixels: self.header, at: self.at })
     }
 
     /// 今の見出しの塊の中身の長さ。

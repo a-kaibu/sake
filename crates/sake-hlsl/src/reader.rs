@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use sake_shader::preprocess::{Expander, Kind, Join, Place, State, Stop, Text, Token};
 
@@ -172,7 +173,7 @@ impl SourceReader {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     pub(super) fn close(&mut self, count: usize) {
-        self.left = Some(self.left.map_or(count, |left| left.min(count)));
+        self.left = Some(self.left.map(|left| left.min(count)).absent(Absent::Omitted, count));
     }
 
     /// 残りのソースを、前処理だけ終わりまで通す。

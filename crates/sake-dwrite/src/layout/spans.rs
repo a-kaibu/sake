@@ -4,6 +4,7 @@
 //! 初めと長さの和が 32 ビットに収まらない範囲は受けない。同じ値の隣り合う範囲は一つにまとまり、値は新しく据えた方が残る
 //! (0 と -0 は同じ値だが、残る語が違う)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 /// 受けた範囲。
@@ -98,8 +99,8 @@ impl<T: Clone + PartialEq> Spans<T> {
     /// 篩型で絞らない: 位置はどの値でも (引くだけ)
     pub(crate) fn at(&self, position: u32) -> Span<'_, T> {
         let after = self.changes.partition_point(|(first, _)| *first <= position);
-        let (before, rest) = self.changes.split_at_checked(after).unwrap_or((&self.changes, &[]));
-        let end = rest.first().map_or(u32::MAX, |(first, _)| *first);
+        let (before, rest) = self.changes.split_at_checked(after).absent(Absent::PastEnd, (&self.changes, &[]));
+        let end = rest.first().map(|(first, _)| *first).absent(Absent::Empty, u32::MAX);
         match before.last() {
             Some((first, value)) => Span { value, first: *first, end },
             None => Span { value: &self.start, first: 0, end },
@@ -147,7 +148,7 @@ impl<T: Clone + PartialEq> Spans<T> {
             }
         }
         let mut kept = kept.into_iter().map(|(first, value, _)| (first, value));
-        self.start = kept.next().map_or_else(|| self.start.clone(), |(_, value)| value);
+        self.start = kept.next().map(|(_, value)| value).absent_with(Absent::Empty, || self.start.clone());
         self.changes = kept.collect();
         true
     }

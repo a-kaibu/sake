@@ -24,7 +24,7 @@ const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "msvcrt", base: "/base:0x77000000", sources: &["msvcrt"], imports: &["kernel32"], entry: DllEntry::DllMain, machine: Machine::X86 },
     Runtime { name: "kernelbase", base: "/base:0x76F00000", sources: &["kernelbase", "overlapped", "lane", "pool", "threadpool", "pipecall"], imports: &["kernel32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "quartz", base: "/base:0x6F000000", sources: &["quartz"], imports: &["kernel32", "user32", "ole32", "dsound", "sakequartz"], entry: DllEntry::Absent, machine: Machine::X86 },
-    Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
+    Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase", "seh64"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
     Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
 ];
 
@@ -66,6 +66,8 @@ fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Stri
             kept.push('\n');
         }
     }
+    // __try の言語のハンドラは kernelbase のもの (x64 の msvcrt.dll は kernel32 へ送る)。
+    kept.push_str("__C_specific_handler=kernel32.__C_specific_handler\n");
     let def = wide.join("msvcrt-wide.def");
     std::fs::write(&def, kept).map_err(|error| format!("{}: {error}", def.display()))?;
     let guest = crt.parent().ok_or("guest が無い")?;

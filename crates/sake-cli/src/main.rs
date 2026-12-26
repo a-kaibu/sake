@@ -29,6 +29,7 @@
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
+//! - `sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]`: 一つのカーネルでパイプにつなぐ ([`pipe`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
 //! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
@@ -44,6 +45,7 @@ mod agent;
 mod input;
 mod linux;
 mod mac;
+mod pipe;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -74,6 +76,7 @@ const HELP: &str = "使い方:
    [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
   sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>]
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
+  sake pipe <Linux の実行ファイル> [引数…] -- <Mac の実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
@@ -368,6 +371,11 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE);
         }
     };
+    if let Some((command, rest)) = args.split_first() && command == "pipe" {
+        return match pipe::main(rest) {
+            Ok(code) | Err(code) => code,
+        };
+    }
     if let Some((command, rest)) = args.split_first() && command == "mac" {
         return match mac::main(rest) {
             Ok(code) | Err(code) => code,

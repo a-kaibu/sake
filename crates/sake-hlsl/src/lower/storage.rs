@@ -1,7 +1,7 @@
 //! 変数の置き場と、その読み書き。
 
 use crate::numbers::{short, small};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use crate::Refusal;
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Shape, Type};
@@ -78,7 +78,7 @@ impl Lower<'_> {
             return Ok(Spot { root: Root::Array(array), map, index: None });
         }
         self.awake(number)?;
-        let width = self.env.get(&number).map_or(0, Vec::len);
+        let width = self.env.get(&number).map(Vec::len).absent(Absent::NotFound, 0);
         Ok(Spot { root: Root::Variable(number), map: straight(width), index: None })
     }
 
@@ -107,8 +107,8 @@ impl Lower<'_> {
         if own.usage.has(Word::Group) {
             return Err(Stuck::Refused(Refusal::GroupShared));
         }
-        let rest = if fixed { Cell::word(0) } else { self.unset(Some(number), &kind).first().copied().unwrap_or(Cell::word(0)) };
-        let cells = self.started(&kind, initial.as_deref())?.unwrap_or_else(|| vec![rest; width]);
+        let rest = if fixed { Cell::word(0) } else { Cell::at(&self.unset(Some(number), &kind), 0) };
+        let cells = self.started(&kind, initial.as_deref())?.absent_with(Absent::Omitted, || vec![rest; width]);
         self.env.insert(number, cells);
         Ok(())
     }
@@ -177,7 +177,7 @@ impl Lower<'_> {
                 }
                 let Some(spot) = self.spot(own)? else { return Ok(None) };
                 let outer = core::mem::replace(&mut self.current, expr.place);
-                let index = self.read(at)?.first().copied().unwrap_or(Cell::word(0));
+                let index = Cell::at(&self.read(at)?, 0);
                 self.current = outer;
                 let width = layout::count(&expr.kind);
                 match index.as_word() {
@@ -279,7 +279,7 @@ impl Lower<'_> {
                     .iter()
                     .map(|&(at, _)| {
                         let at = host_len(at);
-                        cells.and_then(|cells| cells.get(at)).copied().unwrap_or(Cell::new(Base::Unset(0)))
+                        cells.and_then(|cells| cells.get(at)).copied().absent(Absent::NotFound, Cell::new(Base::Lost))
                     })
                     .collect()
             }
@@ -327,7 +327,7 @@ impl Lower<'_> {
             .map(|(slot, lane)| {
                 let own = made.iter().find(|own| own.0 == *slot);
                 own.and_then(|own| Some(Cell::new(Base::Lane(own.1, u8::try_from(own.2.iter().position(|at| at == lane)?).ok()?))))
-                    .unwrap_or(Cell::word(0))
+                    .absent(Absent::NotFound, Cell::new(Base::Lost))
             })
             .collect()
     }
@@ -394,10 +394,10 @@ impl Lower<'_> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], usize, Cell, bool) -> Vec<Cell>)]
     pub(super) fn selected(&mut self, cells: &[Cell], width: usize, index: Cell, real: bool) -> Vec<Cell> {
-        let count = cells.len().checked_div(width).unwrap_or(0);
+        let count = cells.len().checked_div(width).absent(Absent::DividedByZero, 0);
         if real && count <= 4 {
             let rows = [[0x3f80_0000, 0, 0, 0], [0, 0x3f80_0000, 0, 0], [0, 0, 0x3f80_0000, 0], [0, 0, 0, 0x3f80_0000]];
-            let first = self.build.tabled(rows.get(..count).unwrap_or(&rows));
+            let first = self.build.tabled(rows.get(..count).absent(Absent::PastEnd, &rows));
             let at = self.build.index(index);
             let op = match count {
                 2 => Op::DP2,
@@ -413,10 +413,10 @@ impl Lower<'_> {
                 })
                 .collect();
         }
-        let mut answer = cells.get(..width).unwrap_or(&[]).to_vec();
+        let mut answer = Cell::part(cells, 0, width);
         for at in 1..count {
             let from = at.saturating_mul(width);
-            let own = cells.get(from..from.saturating_add(width)).unwrap_or(&[]).to_vec();
+            let own = Cell::part(cells, from, width);
             let same = self.build.each(Op::IEQ, &[&[index], &[Cell::word(short(at))]]);
             answer = self.build.each(Op::MOVC, &[&same, &own, &answer]);
         }
@@ -456,9 +456,9 @@ fn straight(width: usize) -> Vec<Address> {
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, usize) -> (usize, usize))]
 pub(super) fn member(kind: &Type, at: usize) -> (usize, usize) {
-    let members = kind.as_struct().map_or(&[][..], |own| own.members());
+    let members = kind.as_struct().map(|own| own.members()).absent(Absent::Omitted, &[][..]);
     let from = members.iter().take(at).map(|member| layout::count(&member.kind)).sum();
-    (from, members.get(at).map_or(0, |member| layout::count(&member.kind)))
+    (from, members.get(at).map(|member| layout::count(&member.kind)).absent(Absent::PastEnd, 0))
 }
 
 /// 型 `kind` の、選び出す番号 `at` の成分。

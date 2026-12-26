@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use sake::win::api::api;
-use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, enum_devices, get_device_state, query_interface, release, set_cooperative_level, set_data_format, unacquire};
+use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, enum_devices, get_capabilities, get_device_state, poll, query_interface, release, set_cooperative_level, set_data_format, unacquire};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -62,7 +62,7 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", query_interface)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
-        Slot::Missing("IDirectInputDeviceA::GetCapabilities"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
         Slot::Missing("IDirectInputDeviceA::EnumObjects"),
         Slot::Missing("IDirectInputDeviceA::GetProperty"),
         Slot::Missing("IDirectInputDeviceA::SetProperty"),
@@ -84,7 +84,7 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Missing("IDirectInputDeviceA::SendForceFeedbackCommand"),
         Slot::Missing("IDirectInputDeviceA::EnumCreatedEffectObjects"),
         Slot::Missing("IDirectInputDeviceA::Escape"),
-        Slot::Missing("IDirectInputDeviceA::Poll"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::Poll", poll)),
         Slot::Missing("IDirectInputDeviceA::SendDeviceData"),
         Slot::Missing("IDirectInputDeviceA::EnumEffectsInFile"),
         Slot::Missing("IDirectInputDeviceA::WriteEffectToFile"),
@@ -99,7 +99,7 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::QueryInterface", query_interface)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
-        Slot::Missing("IDirectInputDeviceW::GetCapabilities"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
         Slot::Missing("IDirectInputDeviceW::EnumObjects"),
         Slot::Missing("IDirectInputDeviceW::GetProperty"),
         Slot::Missing("IDirectInputDeviceW::SetProperty"),
@@ -121,7 +121,7 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Missing("IDirectInputDeviceW::SendForceFeedbackCommand"),
         Slot::Missing("IDirectInputDeviceW::EnumCreatedEffectObjects"),
         Slot::Missing("IDirectInputDeviceW::Escape"),
-        Slot::Missing("IDirectInputDeviceW::Poll"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::Poll", poll)),
         Slot::Missing("IDirectInputDeviceW::SendDeviceData"),
         Slot::Missing("IDirectInputDeviceW::EnumEffectsInFile"),
         Slot::Missing("IDirectInputDeviceW::WriteEffectToFile"),

@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::{Kind as Lexeme, Place, Token};
 use crate::declare::Head;
 use crate::kinds::{Kind, Struct, Type};
@@ -63,7 +64,7 @@ impl Struct {
         if !own.is_empty() {
             return own;
         }
-        self.bases.iter().map(|base| base.methods(name)).find(|all| !all.is_empty()).unwrap_or_default()
+        self.bases.iter().map(|base| base.methods(name)).find(|all| !all.is_empty()).absent_default(Absent::NotFound)
     }
 
     /// 名前 `name` の、`interface` のものでない関数の番号。
@@ -319,7 +320,7 @@ impl Compiler {
         let (owner, name) = class;
         let full = owner.titled(&name);
         let skipped = self.read.text(&token).len().saturating_sub(name.len());
-        let first = token.place.first.saturating_add(sake_num::len32(skipped).unwrap_or(0));
+        let first = token.place.first.saturating_add(sake_num::len32(skipped).absent(Absent::OutOfRange, 0));
         let from = Place { first, ..token.place };
         let known = owner.body.named(&name);
         if known.is_empty() {
@@ -330,7 +331,7 @@ impl Compiler {
         let fixed = head.usage.has(Word::Static);
         let this = self.frame(&owner, fixed);
         self.scopes.open();
-        let parameters = self.guarded(|own| own.parameters(&full))?.unwrap_or_default();
+        let parameters = self.guarded(|own| own.parameters(&full))?.absent_default(Absent::Omitted);
         let place = span(from, self.read.last);
         let semantic = self.trailer()?;
         let bodied = self.read.at(b"{")?;
@@ -355,7 +356,7 @@ impl Compiler {
         }
         self.settle()?;
         if let Some(kept) = self.program.functions.get_mut(number) {
-            *kept = Function { parameters, closing: span(ending(from), semantic.as_ref().map_or(place, |own| own.place)), semantic: semantic.or(own.semantic), attributes, bodied, place: from, ..own };
+            *kept = Function { parameters, closing: span(ending(from), semantic.as_ref().map(|own| own.place).absent(Absent::Omitted, place)), semantic: semantic.or(own.semantic), attributes, bodied, place: from, ..own };
         }
         self.filled(number, this)
     }
@@ -437,7 +438,7 @@ impl Compiler {
             return owner.methods(&last);
         }
         let own = self.within.and_then(|number| self.program.functions.get(number)?.owner.clone());
-        own.map_or_else(Vec::new, |owner| owner.methods(name))
+        own.map(|owner| owner.methods(name)).absent_with(Absent::Omitted, Vec::new)
     }
 
     /// 名前だけの、構造体の関数の呼び出し。
@@ -472,7 +473,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place) -> ())]
     pub(super) fn instance(&mut self, place: Place) {
-        let own = self.within.and_then(|number| self.program.functions.get(number)).map_or_else(Vec::new, |own| own.name.clone());
+        let own = self.within.and_then(|number| self.program.functions.get(number)).map(|own| own.name.clone()).absent_with(Absent::PastEnd, Vec::new);
         self.wrong(place, "X3097", &[b"static method ", &own, b" cannot refer to instance members"]);
     }
 
@@ -485,7 +486,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, &[u8], Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn send(&mut self, object: Expr, name: &[u8], arguments: Vec<Maybe>, place: Place) -> Maybe {
-        let all = object.kind.as_struct().map_or_else(Vec::new, |own| own.methods(name));
+        let all = object.kind.as_struct().map(|own| own.methods(name)).absent_with(Absent::Omitted, Vec::new);
         if all.is_empty() {
             self.wrong(place, "X3088", &[object.kind.to_string().as_bytes(), b" does not have method '", name, b"'"]);
             return None;
@@ -528,7 +529,7 @@ impl Compiler {
         let name = all.first().and_then(|number| self.program.functions.get(*number)).map(|own| own.name.clone())?;
         let count = arguments.len();
         let given: Option<Vec<Expr>> = arguments.into_iter().collect();
-        let picked = given.as_ref().map_or(Ok(None), |given| self.nearest(all, given));
+        let picked = given.as_ref().map(|given| self.nearest(all, given)).absent(Absent::Omitted, Ok(None));
         match (picked, given) {
             (Ok(Some(number)), Some(given)) => return Some((number, given)),
             (Ok(_), _) => self.wrong(place, "X3013", &[b"'", &name, format!("': no matching {count} parameter {word}").as_bytes()]),
