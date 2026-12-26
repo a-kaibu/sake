@@ -11240,3 +11240,8 @@ name = "thrlocale"
 about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "reparent"
+about = "SetParent でウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
+golden = true
