@@ -131,10 +131,10 @@ impl Copy {
         }
         let Frame { width, height, .. } = *frame;
         let (columns, rows) = (Overlap::new(self.x, self.width, width), Overlap::new(self.y, self.height, height));
-        let [x, y, _] = raster.window(height);
+        let [_, y, _] = raster.window(height);
         let [shown, ..] = raster.shown(height);
-        let left = if zoom == [1.0, 1.0] { x } else { f64::from(shown) };
-        let stamp = Stamp::new([left, y], zoom, false, crate::frame::pen::writable(frame, groups));
+        // GDI Generic は、横の位置には読める単精度の座標を使う。
+        let stamp = Stamp::new([f64::from(shown), y], zoom, false, crate::frame::pen::writable(frame, groups));
         let [_, zoom_y] = zoom;
         for batch in self.batches(y, f64::from(zoom_y), rows) {
             let taken: Vec<_> = batch.iter().map(|row| (*row, self.taken(frame, groups, maps, *row, columns))).collect();

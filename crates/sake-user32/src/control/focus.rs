@@ -16,7 +16,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::accel::WM_COMMAND;
 use crate::input::WM_LBUTTONUP;
-use crate::seq::{self, Done, Send, Step, WM_KILLFOCUS, WM_SETFOCUS};
+use crate::seq::{self, Done, Effect, Send, Step, WM_KILLFOCUS, WM_SETFOCUS};
 use crate::{Family, Hwnd};
 use sake::win::{Reply, state};
 
@@ -60,7 +60,7 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 /// 一行の Edit か RICHEDIT `edit` の、フォーカスのメッセージ。
 ///
 /// # 契約
-/// - 拒む: 得たのが見えるものなら `VisibleControlRepaint`、親が無ければ内部の不変条件の違反、他のメッセージなら `UnmeasuredControlMessage`
+/// - 拒む: 得たのが見えるもので [`super::paint::plain_edit`] でなければ `VisibleControlRepaint`、親が無ければ内部の不変条件の違反、他のメッセージなら `UnmeasuredControlMessage`
 /// - 後: モジュールの説明の知らせを送って 0 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせを送る途中で止まる
@@ -68,7 +68,11 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 /// 篩型で絞らない: 番号はどの値でも (他は断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
-    if message == WM_SETFOCUS && crate::family::shown(ctx.dll(), edit) {
+    let shown = crate::family::shown(ctx.dll(), edit);
+    let (window, control) = super::paint::control(ctx.dll(), edit)?;
+    let plain = super::paint::plain_edit(&control.kind, window.style, window.ex_style);
+    let chosen = plain && matches!(control.kind, Kind::Edit { selection, .. } if selection.ends().0 != selection.ends().1);
+    if message == WM_SETFOCUS && shown && !plain {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message {
@@ -86,8 +90,15 @@ pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Res
         }
         _ => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     };
+    // 見える Edit は、キャレットを置いた後に描き直してから知らせる (Windows 実機 guest/editline.golden)。
+    let mut steps = if message == WM_SETFOCUS && shown { super::paint::line_steps(ctx.dll(), edit)? } else { Vec::new() };
+    // 選択のある Edit は、フォーカスを失うと後で描き直す (選択は見せない。guest/editline.golden)。
+    if message == WM_KILLFOCUS && shown && chosen {
+        steps.push(Step::Effect(Effect::Invalidate(edit)));
+    }
+    steps.push(step);
     let thread = ctx.at().thread;
-    seq::run(ctx, thread, vec![step], Done::Value(0))
+    seq::run(ctx, thread, steps, Done::Value(0))
 }
 
 /// Edit `edit` の WM_IME_SETCONTEXT: 入力文脈を得るとき、日本語の IME のある Windows (guest/dlgfocus.ja-golden) では自分に伏せ字の

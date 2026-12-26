@@ -94,7 +94,12 @@ fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, 
     if found.is_ok_and(super::Item::unnamed) {
         return Err(unsupported(api, User32Case::SystemItemName));
     }
-    let copied = text.copy(found.map_or(&[], super::Item::name), capacity);
+    let name = match found {
+        Ok(item) => item.name(),
+        // 無い項目には空の名前を写し、失敗は下で返す。
+        Err(_missing) => &[],
+    };
+    let copied = text.copy(name, capacity);
     let error = found.err();
     for (from, bytes) in written(text, capacity, copied.written, &copied.bytes) {
         if let Err(reply) = ctx.write_or_raise(out.wrapping_add(from), bytes)? {

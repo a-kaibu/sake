@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{join, moved, split};
+use super::{Halves, join, moved, split};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -11,7 +11,7 @@ proptest! {
     #[test]
     fn halves_join_back(value in any::<u64>()) {
         let (low, high) = split(value);
-        prop_assert_eq!(join(low, high), value);
+        prop_assert_eq!(join(Halves { low, high }), value);
     }
 
     /// 動いた先は、和が 0 以上で符号つきの 64 ビットに収まるときだけある。

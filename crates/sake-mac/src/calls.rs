@@ -90,6 +90,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
+        Refusal::ConnectionReset => 54,
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,

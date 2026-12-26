@@ -85,9 +85,14 @@ fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, msg): (Hwnd, Va)) -> 
     match route(message.message) {
         Route::Unmeasured => return Err(unsupported(API, User32Case::DialogInputMessage)),
         Route::Key => return navigate::pressed(ctx, hwnd, message, msg.get()),
-        Route::Char => return navigate::typed(ctx, message, msg.get()),
+        Route::Char => return navigate::typed(ctx, hwnd, message, msg.get()),
         Route::Click if message.hwnd != hwnd.0 => return navigate::clicked(ctx, hwnd, message),
         Route::Click | Route::Dispatch => {}
+    }
+    // キャレットの点滅は DispatchMessageA と同じく手続きへ送らない。
+    if crate::control::caret::blinks(message.message, message.wparam, message.lparam) {
+        crate::control::caret::blink(ctx, target)?;
+        return Ok(Reply::Return(TRUE));
     }
     send(ctx, target, message.message, Arg::Value(message.wparam), Arg::Value(message.lparam), Then::Value(TRUE))
 }

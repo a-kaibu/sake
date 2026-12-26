@@ -1,6 +1,6 @@
 //! CreateNamedPipe の引数の性質。
 
-use super::{Refused, refused, tells_existing};
+use super::{Asked, Refused, refused, tells_existing};
 
 /// 通る引数は、向きがあり、知っているビットだけで、メッセージの読み方がメッセージのパイプにあり、数が 1 から 255 のもの。
 #[kani::proof]
@@ -16,7 +16,7 @@ fn named_pipe_arguments() {
     } else {
         None
     };
-    assert!(refused(open, mode, most) == expected);
+    assert!(refused(Asked { open, mode, most }) == expected);
     let how: u32 = kani::any();
     assert!(tells_existing(how) == match how { 1..=3 => Some(false), 4 => Some(true), _ => None });
 }

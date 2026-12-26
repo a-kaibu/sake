@@ -2,6 +2,7 @@
 //!
 //! 機械の様子の欄は、CPU が一つで、節が一つで、大きいページを使わず、命令の投機の弱さを持たない機械のもの。
 
+use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
 /// 能力の番号の最後 (Linux 6.8 の `CAP_LAST_CAP`) までの全部。
@@ -11,18 +12,18 @@ const PAGE: u64 = 4096;
 /// 一つのページ表が受け持つ範囲の大きさ: 一番下の段、その上、その上。最も上の段は数えない。
 const TABLE_REACHES: [u64; 3] = [1 << 21, 1 << 30, 1 << 39];
 
-/// 番地の順に並ぶ、置いた所 `ranges` (先頭と、含まない終わり) を引くページ表の数。
+/// 番地の順に並ぶ、置いた所 `ranges` を引くページ表の数。
 ///
 /// # 契約
 /// - 前: 範囲は空でなく、番地の順で、重ならない @caller
 /// - 後: 段ごとに、置いた所に掛かる受け持ちの範囲の数の和 @test(sake-linux-core status::tests::tables_cover_what_is_placed)
 #[must_use]
-pub fn tables(ranges: &[(u64, u64)]) -> u64 {
+pub fn tables(ranges: &[Range<u64>]) -> u64 {
     let mut found = 0_u64;
     for reach in TABLE_REACHES {
         // (次に数える表の番号)
         let mut next = 0_u64;
-        for (start, end) in ranges {
+        for Range { start, end } in ranges {
             let first = start.checked_div(reach).absent(Absent::DividedByZero, 0).max(next);
             let after = end.saturating_sub(1).checked_div(reach).absent(Absent::DividedByZero, 0).saturating_add(1);
             found = found.saturating_add(after.saturating_sub(first));

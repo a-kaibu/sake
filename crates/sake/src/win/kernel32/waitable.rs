@@ -8,7 +8,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_kernel32_core::wait::timer::{Reasoned, TimerFlags, cycle_period, due_nanos};
+use sake_kernel32_core::wait::timer::{Head, Reasoned, TimerFlags, cycle_period, due_nanos};
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, TimerId};
@@ -439,7 +439,7 @@ fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply
         Ok(words) => words,
         Err(reply) => return Ok(Some(reply)),
     };
-    let refused = match Reasoned::of(version, flags) {
+    let refused = match Reasoned::of(Head { version, flags }) {
         None => Some(WinError::INVALID_PARAMETER),
         Some(Reasoned::Unspecified) => None,
         Some(Reasoned::Simple) if first == 0 => Some(WinError::INVALID_PARAMETER),

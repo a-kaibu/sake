@@ -160,12 +160,20 @@ impl Stroke {
     /// 篩型で絞らない: どの列でも
     #[must_use]
     pub fn depth(&self, [first, second]: [f32; 2], from: i64, at: i64, bits: Depth) -> u64 {
-        let [start, end] = self.ends;
-        let each = (second - first) * (1.0 / pixels(end.past(start)));
-        let begun = first + pixels(Sub::center(from).past(start)) * each;
-        let steps = low(at.saturating_sub(from).saturating_mul(self.step));
-        stored_depth(fixed(begun, bits).wrapping_add(fixed(each * narrow(real(self.step)), bits).wrapping_mul(steps)), bits)
+        slid([first, second], self.ends, from, at.saturating_sub(from).saturating_mul(self.step), bits)
     }
+}
+
+/// 長い向きの端が `ends` で、奥行きが `first` から `second` へ変わる線の、描き始めの列か行 `from` から `steps` だけ進んだ所の、面の値。
+///
+/// # 契約
+/// - 後: 描き始めは中心での奥行き、続く画素は前の画素に固定小数点の違いを整数で足したもの @test(colors_and_depths_follow_the_line)
+#[must_use]
+pub fn slid([first, second]: [f32; 2], [start, end]: [Sub; 2], from: i64, steps: i64, bits: Depth) -> u64 {
+    let length = end.past(start);
+    let each = (second - first) * (1.0 / pixels(length));
+    let begun = first + pixels(Sub::center(from).past(start)) * each;
+    stored_depth(fixed(begun, bits).wrapping_add(fixed(each * narrow(real(length.signum())), bits).wrapping_mul(low(steps))), bits)
 }
 
 /// 破線の `count` 番目の画素を描くか。

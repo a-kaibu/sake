@@ -64,6 +64,8 @@ IMPORT BOOL WINAPI VirtualProtect(LPVOID, DWORD, DWORD, DWORD *);
 IMPORT DWORD WINAPI GetFileAttributesExA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetFileAttributesExW(DWORD, DWORD, DWORD);
 IMPORT HANDLE WINAPI FindFirstChangeNotificationW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI MakeSureDirectoryPathExists(DWORD);
+IMPORT DWORD WINAPI SearchTreeForFile(DWORD, DWORD, DWORD);
 
 /* 一つの呼び出し。引数の USERS から SIZE までは下の表の番地に読み替える。 */
 typedef struct {
@@ -85,6 +87,8 @@ typedef struct {
 #define KERNEL (PLACE + 7)
 /* 呼ぶたびに見張り (PAGE_GUARD) を付け直すページ。 */
 #define GUARDED (PLACE + 8)
+/* 無いディレクトリの名前。 */
+#define NOWHERE (PLACE + 9)
 
 static DWORD users[4] = {0x0201u, 0x05000000u, 32, 545};
 static DWORD authority[2];
@@ -93,7 +97,7 @@ static DWORD descriptor[5];
 static DWORD room[32];
 static DWORD list[6] = {0x00180000u, 1, 0x0201u, 0x05000000u, 32, 545};
 static DWORD size;
-static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL};
+static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL, (DWORD *)"tfnowhere"};
 
 static const Case CASES[] = {
     {"InitializeSid.sid", InitializeSid, 3, {BAD, AUTHORITY, 1}},
@@ -144,6 +148,10 @@ static const Case CASES[] = {
     {"GetFileAttributesExA.name", GetFileAttributesExA, 3, {BAD, 0, ROOM}},
     {"GetFileAttributesExW.name", GetFileAttributesExW, 3, {BAD, 0, ROOM}},
     {"FindFirstChangeNotificationW.name", FindFirstChangeNotificationW, 3, {BAD, 0, 1}},
+    {"MakeSureDirectoryPathExists.path", MakeSureDirectoryPathExists, 1, {BAD}},
+    {"SearchTreeForFile.root", SearchTreeForFile, 3, {BAD, NOWHERE, ROOM}},
+    {"SearchTreeForFile.name", SearchTreeForFile, 3, {NOWHERE, BAD, ROOM}},
+    {"SearchTreeForFile.found", SearchTreeForFile, 3, {NOWHERE, NOWHERE, BAD}},
     {"GetAclInformation.out.small", GetAclInformation, 4, {ACL, BAD, 0, 2}},
     {"GetAclInformation.acl.bad_kind", GetAclInformation, 4, {BAD, ROOM, 12, 3}},
     {"InitializeSecurityDescriptor.descriptor", InitializeSecurityDescriptor, 2, {BAD, 1}},
