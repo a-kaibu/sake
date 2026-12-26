@@ -1,5 +1,6 @@
 //! IDirect3D・2・3 の EnumDevices と FindDevice が挙げる装置 (guest/d3d6lists.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::caps::{WORDS, hardware, record_of, software};
 use crate::devices::{DEVICES, Edition, Named, Rasterizer};
 
@@ -82,7 +83,7 @@ fn description(format: &[u8; 32]) -> Vec<u8> {
 /// 装置の GUID の 16 バイト。
 #[must_use]
 pub fn guid_of(rasterizer: Rasterizer) -> &'static [u8] {
-    DEVICES.iter().find(|(_, named)| *named == Named::Drawing(rasterizer)).map_or(&[], |(guid, _)| guid)
+    DEVICES.iter().find(|(_, named)| *named == Named::Drawing(rasterizer)).map(|(guid, _)| guid.as_slice()).absent(Absent::NotFound, &[])
 }
 
 /// 装置の説明と名前 (NUL 終わり)。

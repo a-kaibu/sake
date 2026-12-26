@@ -103,6 +103,24 @@ pub(super) enum Marks {
     Blended(BTreeMap<(i64, i64), Levels>),
 }
 
+impl Marks {
+    /// 進みの和が `width` の一行の、字の絵を見ない後ろの矩形。
+    ///
+    /// # 契約
+    /// - 後: ClearType の字なら左右に 1 画素ずつ広げ、他の字なら進みの和のまま。縦は `height` @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 幅と高さはどの値でも (足すだけで、溢れれば端の値)
+    #[flux_rs::spec(fn(&Self, i64, i64) -> Area)]
+    pub(super) const fn row(&self, width: i64, height: i64) -> Area {
+        let beside = match self {
+            Marks::Solid(_) => 0i64,
+            Marks::Blended(_) => 1,
+        };
+        Area { left: 0i64.saturating_sub(beside), top: 0, right: width.saturating_add(beside), bottom: height }
+    }
+}
+
 /// 並べた文字列。
 pub(super) struct Laid {
     /// 最後の文字の後のペンの位置 (起点から右へ、下へ)。

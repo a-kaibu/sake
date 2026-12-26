@@ -919,6 +919,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_kernel32_core::pipe::link::Done`, },
   7? `sake::win::kernel32::pipe::waits::Waiters`,
   8? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::ports::PortKey`, 3 `sake::win::kernel32::ports::Packet`, },
+  9? { 1? u32, },
 };
 `sake::win::kernel32::pipe::later::After` = {
   1 `sake::win::kernel32::pipe::later::Lamp`,
@@ -8189,6 +8190,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_vector::letters::Letters` = {
   1 array 3 packed u8,
   2 list `sake_vector::letters::Dot`,
+  3? { 1? array 3 list u32, },
 };
 `sake_vector::marks::Flags` = {
   1 bool,
