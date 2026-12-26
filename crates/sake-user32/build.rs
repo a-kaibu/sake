@@ -1,5 +1,7 @@
 //! 測った出力 (guest/) から、user32 が `include!` する表を `OUT_DIR` に作る。書き方と、変わったときに作り直す印は sake-tablegen が持つ。
 
+#[path = "build/caption.rs"]
+mod caption;
 #[path = "build/charpages.rs"]
 mod charpages;
 #[path = "build/checkboxes.rs"]
@@ -53,6 +55,7 @@ fn main() -> Done {
     emit(out, &guest.join("keynames.golden"), "keys_table.rs", keys::generate)?;
     emit(out, &guest.join("charpages.golden"), "charpages_table.rs", charpages::generate)?;
     emit(out, &guest.join("wizfont.ja-golden"), "checkboxes_table.rs", checkboxes::check_boxes)?;
+    emit(out, &guest.join("oembmp.golden"), "caption_table.rs", caption::caption_buttons)?;
     menu_tables(guest, out, &read(&guest.join("cp932.golden"))?)?;
     indexed_tables(guest, out)?;
     spi_tables(guest, out)
