@@ -131,6 +131,11 @@ proptest! {
             for (index, name) in NAMES.iter().enumerate() {
                 let name = name.as_bytes();
                 prop_assert_eq!(runtime.lookup(at(number), name), instance(&plan, number, index));
+                prop_assert_eq!(runtime.declared(at(number), name).map(|(imp, _)| imp), instance(&plan, number, index));
+                if let Some((_, above)) = runtime.declared(at(number), name) {
+                    let holder = lineage(&plan, number).into_iter().find(|number| held(&plan, *number, 0, index).is_some()).unwrap();
+                    prop_assert_eq!(above, parent(&plan, holder).map(at));
+                }
                 prop_assert_eq!(runtime.lookup(meta(number), name), class(&plan, number, index));
                 let above = parent(&plan, number);
                 prop_assert_eq!(runtime.lookup_super(at(number), name), above.and_then(|above| instance(&plan, above, index)));
@@ -140,6 +145,8 @@ proptest! {
                 };
                 prop_assert_eq!(runtime.lookup_super(meta(number), name), expected);
             }
+            prop_assert!(runtime.is_class(at(number)));
+            prop_assert!(!runtime.is_class(meta(number)));
             prop_assert_eq!(runtime.class_of(at(number)), Some(at(number)));
             prop_assert_eq!(runtime.class_of(meta(number)), Some(at(number)));
             prop_assert_eq!(runtime.meta(at(number)), Some(meta(number)));

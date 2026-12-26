@@ -156,11 +156,7 @@ impl Pairs {
     ///
     /// 篩型で絞らない: 番号と内容はどれでも
     pub(crate) fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
-        let end = self.end(from)?;
-        let peer = end.peer;
-        if end.hung || end.shut.write || self.0.get(&peer).is_some_and(|other| other.shut.read) {
-            return Err(Refusal::NoReader.into());
-        }
+        let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
         let added = data.chunks(CHUNK).fold(0usize, |sum, chunk| sum.saturating_add(charge(chunk.len())));
         if other.charged().saturating_add(added) > BUDGET {
@@ -170,6 +166,34 @@ impl Pairs {
             other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0 });
         }
         Ok(())
+    }
+
+    /// `from` から相手へ、持てる量に数えずに送る (ホストの相手)。
+    ///
+    /// # 契約
+    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Refusal::NoReader`
+    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-files hosted::tests::a_host_answers_a_guest)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と内容はどれでも
+    pub(crate) fn deliver(&mut self, from: u64, data: &[u8]) -> Answer<()> {
+        let peer = self.open_peer(from)?;
+        let other = self.end_mut(peer)?;
+        for chunk in data.chunks(CHUNK) {
+            other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0 });
+        }
+        Ok(())
+    }
+
+    /// `from` から送れる相手。
+    fn open_peer(&self, from: u64) -> Answer<u64> {
+        let end = self.end(from)?;
+        let peer = end.peer;
+        if end.hung || end.shut.write || self.0.get(&peer).is_some_and(|other| other.shut.read) {
+            return Err(Refusal::NoReader.into());
+        }
+        Ok(peer)
     }
 
     /// 先頭の塊の残りを写す。読んだことにはしない。
