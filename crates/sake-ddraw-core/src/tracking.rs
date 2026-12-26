@@ -293,6 +293,21 @@ impl Counts {
     }
 }
 
+/// 作った頂点の画面の座標 `made` (f32 のビット) が、全てビューポートの範囲 `area` (左・上・幅・高さ) の中か。
+///
+/// # 契約
+/// - 後: 外の点 (NaN も) が一つも無ければ真 @test(sake_ddraw_core::tracking::tests::a_viewport_holds_only_its_points)
+///
+/// 篩型で絞らない: 範囲とビットはどの値でも (比べるだけ)
+#[must_use]
+pub fn holds(area: [u32; 4], made: &[[u32; 2]]) -> bool {
+    let [x, y, width, height] = area;
+    let (left, top, right, bottom) = (small_f32(x), small_f32(y), small_f32(x.saturating_add(width)), small_f32(y.saturating_add(height)));
+    made.iter().all(|at| {
+        let [px, py] = at.map(f32::from_bits);
+        px >= left && py >= top && px <= right && py <= bottom
+    })
+}
 #[cfg(test)]
 mod tests;
 

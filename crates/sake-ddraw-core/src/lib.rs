@@ -21,6 +21,7 @@ pub mod listing;
 pub mod matrices;
 #[cfg(kani)]
 mod proofs;
+pub mod quads;
 pub mod sampling;
 pub mod spheres;
 pub mod states;
