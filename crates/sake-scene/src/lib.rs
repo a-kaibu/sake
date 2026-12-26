@@ -91,6 +91,15 @@ pub enum Kind {
     Line,
     /// 動画を映す所。
     Video,
+    /// 開いたポップアップメニュー。画面には絵を描いていない (中の項目は押せる)。
+    UndrawnMenu,
+    /// 開いたポップアップメニューの項目。
+    MenuItem {
+        /// 印があるか。
+        checked: bool,
+        /// 下の一覧を開くか。
+        submenu: bool,
+    },
     /// 中身を読み取れない部品。値は部品の種類の名前。
     Opaque(&'static str),
 }
@@ -114,6 +123,8 @@ impl Kind {
             Kind::Image => "image",
             Kind::Line => "line",
             Kind::Video => "video",
+            Kind::UndrawnMenu => "undrawn-menu",
+            Kind::MenuItem { .. } => "menuitem",
             Kind::Opaque(name) => name,
         }
     }

@@ -17,6 +17,8 @@ use crate::mman::Failure;
 use crate::thread::NAME;
 
 /// 一度に作る乱数の長さ。
+/// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
+const LAST_CAPABILITY: u64 = 40;
 const RANDOM_PIECE: usize = 4096;
 /// getrandom の旗 (GRND_RANDOM・GRND_INSECURE) と、知っている旗の全て。
 const RANDOM: u32 = 2;
@@ -187,8 +189,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// prctl(2)。
     ///
     /// # 契約
-    /// - 拒む: 触れられない番地なら EFAULT、名前の読み書きでない命令は扱わない使い方
-    /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く @test(runtime_calls_match_linux)
+    /// - 拒む: 触れられない番地なら EFAULT、無い権限の番号なら EINVAL、他の命令は扱わない使い方
+    /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く。命令 23 は、ある権限なら 1 @test(runtime_calls_match_linux)
     /// - 変える: self.memory, self.thread
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
     ///
@@ -211,6 +213,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // PR_GET_NAME。
             16 => if self.memory.copy_out(at, &self.thread.name())? < NAME { Err(Errno::BadAddress.into()) } else { Ok(0) },
+            // PR_CAPBSET_READ。普通のプロセスの境界の集まりには全ての権限があり、無い番号は EINVAL (libcap が始めに調べる)。
+            23 => if at <= LAST_CAPABILITY { Ok(1) } else { Err(Errno::Invalid.into()) },
             _ => Err(Failure::Unsupported(Case::ProcessControl)),
         }
     }

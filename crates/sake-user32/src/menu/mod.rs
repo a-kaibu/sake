@@ -29,6 +29,7 @@ pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
 pub(crate) mod whole;
+pub(crate) mod tracking;
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;

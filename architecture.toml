@@ -122,11 +122,11 @@ executable = true
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom"]
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom", "socket2"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/tests.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
-real_time = ["src/input.rs"]
+real_time = ["src/input.rs", "src/net.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
@@ -412,7 +412,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 51
+calculations = 42
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -488,7 +488,7 @@ calculations = 877
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -508,7 +508,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 145
+calculations = 116
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -768,7 +768,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 185
+calculations = 97
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -1340,8 +1340,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 7
-unproven = 4
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"

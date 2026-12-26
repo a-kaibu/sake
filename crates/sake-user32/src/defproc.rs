@@ -30,6 +30,14 @@ use sake::win::callback::{Arg, Then};
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
+/// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
+const WM_MENUSELECT: u32 = 0x011F;
+/// WM_MENUSELECT と同じ。
+const WM_MENUCHAR: u32 = 0x0120;
+/// WM_MENUSELECT と同じ。
+const WM_ENTERMENULOOP: u32 = 0x0211;
+/// WM_MENUSELECT と同じ。
+const WM_EXITMENULOOP: u32 = 0x0212;
 /// WM_CTLCOLORMSGBOX。
 const WM_CTLCOLORMSGBOX: u32 = 0x0132;
 /// WM_CTLCOLOREDIT。
@@ -386,6 +394,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
+        | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP
         | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | super::dialog::modal::WM_ENTERIDLE => Ok(Reply::Return(0)),
         // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
         WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),

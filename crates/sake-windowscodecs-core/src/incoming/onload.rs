@@ -46,6 +46,15 @@ pub enum Walked {
     Unmeasured,
 }
 
+/// たどる流れの範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Within {
+    /// PNG の始まる位置。
+    pub base: u64,
+    /// 流れの大きさ。
+    pub size: u64,
+}
+
 /// 塊をたどる途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
@@ -70,7 +79,7 @@ pub struct Walk {
 }
 
 impl Walk {
-    /// 位置 `base` から始まる、大きさ `size` の流れの PNG の塊をたどり始める。見出しで読んだ画素より前の iCCP `color` があれば、
+    /// `stream` の PNG の塊をたどり始める。見出しで読んだ画素より前の iCCP `color` があれば、
     /// 先にその中身を読み直す。
     ///
     /// # 契約
@@ -78,7 +87,8 @@ impl Walk {
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも
     #[must_use]
-    pub fn new(base: u64, size: u64, color: Option<&Chunk>) -> (Self, Ask) {
+    pub fn new(stream: Within, color: Option<&Chunk>) -> (Self, Ask) {
+        let Within { base, size } = stream;
         let at = base.saturating_add(8);
         let mut walk = Self { stage: Stage::AtHeader, at, size, len: 0, blocks: Vec::new(), pending: None };
         let Some(color) = color else { return (walk, Ask::Go { at }) };

@@ -19,7 +19,7 @@ use sake::win::args::ComObject;
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
 
-use sake_windowscodecs_core::turned::{self, Piece, Plan, Way};
+use sake_windowscodecs_core::turned::{self, Piece, Plan, Slab, Space, Way};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::{format_of, guid_of};
@@ -582,7 +582,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
                 let turner = turner.ok_or(state("向きの変換"))?;
                 let extent = rect::extent(words)?;
                 given(Va::new(out))?;
-                turned::holds(turner.format, extent, stride, bytes)?;
+                turned::holds(turner.format, extent, Space { stride, size: bytes })?;
                 if turner.turn.keeps() {
                     copied_from(ctx, source, words.map(i32::cast_unsigned), (stride, bytes, out))?
                 } else {
@@ -658,7 +658,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying) -> Result<Reply,
     let Piece { rect, .. } = piece;
     let (stride, size, to) = if plan.way == Way::InPlace {
         let row = u32::try_from(plan.format.row_bytes(rect.size.width)).map_err(|_| Refusal::ValueOverflow)?;
-        (stride, row, Grid { at: out, stride }.row(plan.lands(done, 1)))
+        (stride, row, Grid { at: out, stride }.row(plan.lands(Slab { done, rows: 1 })))
     } else {
         (piece.stride, piece.size, block)
     };
@@ -721,7 +721,7 @@ fn turned_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, piece: Pie
         if !turn.across() {
             return Ok(());
         }
-        let at = Grid { at: out, stride }.row(plan.lands(done, 1));
+        let at = Grid { at: out, stride }.row(plan.lands(Slab { done, rows: 1 }));
         let line = super::objects::read_many(ctx, Va::new(at), row)?;
         let mirrored = turn.pixels(format, Size { width, height: 1 }, &line);
         // 行はバイトごとに書く (1 画素が 1 バイトより小さい形式の端数のビットは 0 になる)。
@@ -738,7 +738,7 @@ fn turned_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, piece: Pie
     if wide == 0 {
         return Ok(());
     }
-    let x = plan.lands(done, height);
+    let x = plan.lands(Slab { done, rows: height });
     for (line, y) in turned.chunks(super::source::row_len(format, wide)?.max(1)).zip(0_u32..) {
         put(ctx, format, Grid { at: out, stride }.row(y), (x, wide), line)?;
     }

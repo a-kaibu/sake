@@ -860,6 +860,11 @@ about = "破線の太いペンと利用者の模様を確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "gdimeta"
+about = "メタファイルの作り方と中身を確かめるゲスト (`guest/gdimeta.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true
@@ -7453,6 +7458,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexdxt"
+about = "d3dx9_35.dll が DXT の DDS から作るテクスチャの塊と画素のゲスト (`guest/d3dxtexdxt.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtextga"
 about = "d3dx9_35.dll が TGA から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtextga.c`)。"
 golden = true
@@ -11534,6 +11546,13 @@ golden = true
 name = "editline"
 about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
 golden = true
+
+[[guest]]
+name = "menupopup"
+about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
+golden = true
+codepage = 1252
+undrawn_menus = true
 
 [[guest]]
 name = "tabpaint"

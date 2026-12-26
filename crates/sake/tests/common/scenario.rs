@@ -4,7 +4,7 @@
 
 use sake::end::{Detail, End};
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{CodePage, FontList, Options, Program};
+use sake::run::{CodePage, PopupMenus, FontList, Options, Program};
 use sake_testkit::JapaneseGolden;
 
 #[path = "reloading.rs"]
@@ -16,6 +16,11 @@ pub trait Measured {
     /// 出力のバイトとコードページ。
     fn measured(&self) -> (&[u8], CodePage);
 
+    /// ポップアップメニューを開くか。
+    fn popup_menus(&self) -> PopupMenus {
+        PopupMenus::Unsupported
+    }
+
     /// 出力 `got` が実機の出力 `want` と同じと見るか。
     fn agrees(&self, got: &str, want: &str) -> bool {
         got == want
@@ -25,6 +30,17 @@ pub trait Measured {
 impl Measured for &[u8] {
     fn measured(&self) -> (&[u8], CodePage) {
         (self, CodePage::Western)
+    }
+}
+
+/// 出力のバイトとコードページと、ポップアップメニューを開くか。
+impl Measured for (&[u8], CodePage, PopupMenus) {
+    fn measured(&self) -> (&[u8], CodePage) {
+        (self.0, self.1)
+    }
+
+    fn popup_menus(&self) -> PopupMenus {
+        self.2
     }
 }
 
@@ -64,7 +80,7 @@ pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl 
     for (path, contents) in files {
         host.add_file(path, contents);
     }
-    let (outcome, host) = reloading::run(host, program.into().listing(FontList::Measured), Options { code_page, ..Options::default() })?;
+    let (outcome, host) = reloading::run(host, program.into().listing(FontList::Measured), Options { code_page, popup_menus: measured.popup_menus(), ..Options::default() })?;
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
         code == exit && exception.is_none_or(|exception| exception.code == exit && (matches!(exception.detail, Detail::Access(_)) == (exit == 0xC000_0005)))

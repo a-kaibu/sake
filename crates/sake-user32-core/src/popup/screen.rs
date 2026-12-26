@@ -1,0 +1,96 @@
+//! ポップアップの画面の上の場所と、TrackPopupMenu の引数と、項目の名前の下線の文字。
+
+use sake_geom::{Point, Rect, Size};
+
+use super::{Across, Anchor, Down, Layout};
+
+/// TPM_RIGHTBUTTON (左のボタンの追跡は変わらない)。
+const TPM_RIGHTBUTTON: u32 = 0x0002;
+/// TPM_RIGHTALIGN。
+const TPM_RIGHTALIGN: u32 = 0x0008;
+/// TPM_BOTTOMALIGN。
+const TPM_BOTTOMALIGN: u32 = 0x0020;
+/// TPM_NONOTIFY。
+const TPM_NONOTIFY: u32 = 0x0080;
+/// TPM_RETURNCMD。
+const TPM_RETURNCMD: u32 = 0x0100;
+/// 扱う旗の全て (TPM_LEFTALIGN・TPM_TOPALIGN・TPM_LEFTBUTTON は 0)。
+const FLAGS: u32 = TPM_RIGHTBUTTON | TPM_RIGHTALIGN | TPM_BOTTOMALIGN | TPM_NONOTIFY | TPM_RETURNCMD;
+
+/// WM_MENUSELECT に載せる項目の状態: MFS_GRAYED・MFS_DISABLED・MFS_CHECKED。
+const SELECTED: u32 = 0x0001 | 0x0002 | 0x0008;
+
+/// 項目の状態 (MFS_*) のうち、追跡が読むもの (灰色・無効・印)。
+#[must_use]
+pub const fn select_state(state: u32) -> u32 {
+    state & SELECTED
+}
+
+/// TrackPopupMenu の旗と点の意味。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Request {
+    /// 置くときの指定。
+    pub anchor: Anchor,
+    /// 持ち主へ WM_ENTERMENULOOP などを送る (TPM_NONOTIFY が無い)。
+    pub notify: bool,
+    /// 選んだ番号を戻り値にする (TPM_RETURNCMD)。
+    pub returning: bool,
+}
+
+/// TrackPopupMenu の旗 `flags` と点 `at` の意味。扱わない旗があれば `None`。
+#[must_use]
+pub const fn request(flags: u32, at: Point<i32>) -> Option<Request> {
+    if flags & !FLAGS != 0 {
+        return None;
+    }
+    let across = if flags & TPM_RIGHTALIGN != 0 { Across::Right } else { Across::Left };
+    let down = if flags & TPM_BOTTOMALIGN != 0 { Down::Bottom } else { Down::Top };
+    Some(Request { anchor: Anchor { at, across, down }, notify: flags & TPM_NONOTIFY == 0, returning: flags & TPM_RETURNCMD != 0 })
+}
+
+/// 左上 `origin` で大きさ `size` のウィンドウの長方形 (座標に収まらない端は端で止める)。
+#[must_use]
+pub const fn window(origin: Point<i32>, size: Size<i32>) -> Rect<i32> {
+    Rect { left: origin.x, top: origin.y, right: origin.x.saturating_add(size.width), bottom: origin.y.saturating_add(size.height) }
+}
+
+/// ウィンドウの左上 `origin` からの長方形 `row` の、画面の座標。
+#[must_use]
+pub const fn on_screen(origin: Point<i32>, row: Rect<i32>) -> Rect<i32> {
+    Rect { left: origin.x.saturating_add(row.left), top: origin.y.saturating_add(row.top), right: origin.x.saturating_add(row.right), bottom: origin.y.saturating_add(row.bottom) }
+}
+
+/// 項目 `row` を押す点 (長方形の中央、画面の座標)。
+#[must_use]
+pub const fn press_point(origin: Point<i32>, row: Rect<i32>) -> Point<i32> {
+    let item = on_screen(origin, row);
+    Point { x: item.left.midpoint(item.right), y: item.top.midpoint(item.bottom) }
+}
+
+impl Layout {
+    /// 見せたウィンドウの長方形 `window` と項目の長方形 `rows` からの並び。
+    #[must_use]
+    pub const fn of(window: Rect<i32>, rows: Vec<Rect<i32>>) -> Self {
+        let size = Size { width: window.right.saturating_sub(window.left), height: window.bottom.saturating_sub(window.top) };
+        Self { size, rows }
+    }
+}
+
+/// 名前 `text` (UTF-16) の下線の印の次の文字 (ASCII は大文字)。`&&` は `&` の字で、印ではない。
+#[must_use]
+pub fn mnemonic(text: &[u16]) -> Option<u16> {
+    let mut marked = false;
+    for &unit in text {
+        if marked && unit != u16::from(b'&') {
+            return Some(match u8::try_from(unit) {
+                Ok(byte) => u16::from(byte.to_ascii_uppercase()),
+                Err(std::num::TryFromIntError { .. }) => unit,
+            });
+        }
+        marked = !marked && unit == u16::from(b'&');
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;

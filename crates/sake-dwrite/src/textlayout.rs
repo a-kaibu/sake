@@ -7,7 +7,7 @@ use super::cases::DwriteCase;
 use super::factory::{begun, string};
 use super::grips::regripped;
 use super::held::{kind_at, referenced};
-use super::layout::spans::Extent;
+use super::layout::spans::{Extent, Requested};
 use super::layout::state::{Compatible, Layout, Style};
 use super::locale::{lower, tagged};
 use super::object::Kind;
@@ -141,7 +141,7 @@ pub(super) fn create_gdi_compatible_text_layout(ctx: &mut Ctx<'_, '_, Dwrite>, (
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, [u32; 2], bool, _) -> Result<Reply, End>)]
 pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, [first, length]: [u32; 2], accepted: bool, change: impl Fn(&mut Style)) -> Result<Reply, End> {
     layout_at(ctx, api, this)?;
-    match Extent::new(first, length).filter(|_| accepted) {
+    match Extent::new(Requested { first, length }).filter(|_| accepted) {
         Some(extent) => regripped(ctx, api, this, extent, change),
         None => Ok(taken(false)),
     }
@@ -159,7 +159,7 @@ pub(super) fn styled(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (&[Va], Va), _) -> Result<Reply, End>)]
 fn style_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (outs, range): (&[Va], Va), value: impl Fn(&Style) -> Vec<u32>) -> Result<Reply, End> {
     let span = layout_at(ctx, api, this)?.styles.at(position);
-    let (words, extent) = (value(span.value), [span.first, span.end.wrapping_sub(span.first)]);
+    let (words, extent) = (value(span.value), span.words());
     for (out, word) in outs.iter().zip(words) {
         if let Err(reply) = ctx.write_or_raise(*out, &word.to_le_bytes())? {
             return Ok(reply);

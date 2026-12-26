@@ -9,9 +9,9 @@ use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
 use sake_linux::machine::I386;
 use sake_linux::machine::Machine as _;
-use sake_linux::run::{Options, Outcome, Processes, Progress, run, spaces};
+use sake_linux::run::{Options, Outcome, Processes, Progress, run, run_between, spaces};
 use sake_linux::stack::{Contents, Identity};
-use sake_files::SocketName;
+use sake_files::{Endpoint, SocketName, Unreached};
 use sake_testkit::linux;
 
 /// 試験で実行するプロセス。
@@ -276,4 +276,50 @@ fn a_host_peer_is_served_between_the_turns() {
     assert_eq!(end, End::Exited(0));
     assert_eq!(received, b"ping");
     assert_eq!(String::from_utf8_lossy(host.stdout()), "connect 0\nsend 4\nanswer 4\npong\nend 0\n");
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(16))]
+
+    // 呼ぶ側の返事がどれだけ遅くても、ゲストが見るものは同じ。
+    #[test]
+    fn a_connection_leaves_the_machine_through_the_caller(late in 0u32..20) {
+        let mut host = FakeHost::new(Behavior::default());
+        let contents = Contents { path: c"guest", arguments: &[c"guest", c"outbound"], environment: &[], identity: IDENTITY };
+        let mut disk = home(IDENTITY, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
+        disk.wire().open();
+        let here = Endpoint { address: [198, 51, 100, 2], port: 40000 };
+        let mut remote = None;
+        let mut received = Vec::new();
+        let mut turns = 0u32;
+        let options = Options { yields: true, ..Options::default() };
+        let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, _, disk, _| {
+            turns = turns.saturating_add(1);
+            if turns <= late {
+                return Ok(());
+            }
+            for dial in disk.wire().dials() {
+                if dial.to.port == 7 {
+                    remote = disk.wire().dialled(dial.dialer, here)?;
+                } else {
+                    disk.wire().unreached(dial.dialer, Unreached::Refused);
+                }
+            }
+            let mut piece = [0; 16];
+            match remote.as_ref().map(|socket| disk.wire().remote_receive(socket, &mut piece)) {
+                Some(Ok(0)) => {
+                    let socket = remote.take().unwrap();
+                    disk.wire().remote_send(&socket, b"pong")?;
+                    disk.wire().remote_close(socket);
+                }
+                Some(Ok(count)) => received.extend_from_slice(&piece[..count]),
+                Some(Err(_)) | None => {}
+            }
+            Ok(())
+        });
+        proptest::prop_assert_eq!(outcome.end, End::Exited(0));
+        proptest::prop_assert_eq!(received, b"ping");
+        let out = String::from_utf8_lossy(host.stdout()).into_owned();
+        proptest::prop_assert!(out.starts_with("connect 0\n") && out.ends_with("send 4\nshut 0\npong\nend 0\nrefused -111\n"), "{}", out);
+    }
 }

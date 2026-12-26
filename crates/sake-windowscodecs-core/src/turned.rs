@@ -12,7 +12,7 @@ mod tests;
 use sake_image::{Format, Rect, Size, Turn};
 use sake_save::Save;
 
-use crate::buffer::{aligned, long_enough, span};
+use crate::buffer::{Lines, aligned};
 use crate::refusal::Refusal;
 
 /// 8 行ずつ読むときの行の数。
@@ -52,6 +52,15 @@ pub struct Plan {
     pub way: Way,
 }
 
+/// 源の矩形の中の、読んだ行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slab {
+    /// それより上の読んだ行の数。
+    pub done: u32,
+    /// 読んだ行の数。
+    pub rows: u32,
+}
+
 /// 源への一回の読み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Piece {
@@ -73,10 +82,19 @@ pub struct Piece {
 pub fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
     let row = format.row_bytes(extent.width);
     let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
-    if bits > u64::from(u32::MAX) || span(row, stride, extent.height) > u64::from(u32::MAX) {
+    if bits > u64::from(u32::MAX) || (Lines { row, stride, height: extent.height }).span() > u64::from(u32::MAX) {
         return Err(Refusal::ValueOverflow);
     }
     Ok(row)
+}
+
+/// 呼んだ側の置き場の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Space {
+    /// 行の間隔 (バイト)。
+    pub stride: u32,
+    /// バイト数。
+    pub size: u32,
 }
 
 /// 呼んだ側の置き場に、幅 `extent` の行が `stride` おきに入ること (向きの変換が源を読む前の確かめ)。
@@ -86,9 +104,9 @@ pub fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal
 /// - 後: 全ての行が置き場に入る @test(a_caller_buffer_is_checked_before_reading)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
-pub fn holds(format: Format, extent: Size, stride: u32, size: u32) -> Result<(), Refusal> {
-    let row = bounded(format, extent, stride)?;
-    long_enough(row, stride, extent.height, size)
+pub fn holds(format: Format, extent: Size, space: Space) -> Result<(), Refusal> {
+    let row = bounded(format, extent, space.stride)?;
+    Lines { row, stride: space.stride, height: extent.height }.long_enough(space.size)
 }
 
 /// 裏返すなら、長さ `length` の中の範囲を端から端へ移した始まり (32 ビットで巻き戻る)。
@@ -186,17 +204,17 @@ impl Plan {
         }
     }
 
-    /// 上から `done` 行目からの `rows` 行の読みを回したものを置く、呼んだ側の矩形の中の位置 (入れ替える向きは列、他は行)。
+    /// 上から `read.done` 行目からの `read.rows` 行の読みを回したものを置く、呼んだ側の矩形の中の位置 (入れ替える向きは列、他は行)。
     ///
     /// # 契約
     /// - 後: 源を下から見る向きは反対の端から @test(turned_pieces_land_from_the_far_side)
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    pub const fn lands(self, done: u32, rows: u32) -> u32 {
+    pub const fn lands(self, read: Slab) -> u32 {
         match self.way {
             Way::Whole => 0,
-            Way::InPlace | Way::Single | Way::Banded => flipped(self.turn.down(), self.from.size.height, done, rows),
+            Way::InPlace | Way::Single | Way::Banded => flipped(self.turn.down(), self.from.size.height, read.done, read.rows),
         }
     }
 }

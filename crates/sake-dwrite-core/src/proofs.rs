@@ -7,8 +7,10 @@ use super::matching::{BOLD, Judged, OBLIQUE, Shape, apart, dot, preferred};
 use super::measure::{Asked, Sizing, design_metrics, nearest, recommended, rounded};
 use super::real;
 use super::scripts::{Script, parted};
+use super::shelf::{Place, Shelf, Word};
 use super::snap::Grid;
 use super::sorting::{inserted, split};
+use super::spans::{Extent as Covered, Requested};
 use super::wrap::{Cluster, Role, Wrapping, cluster_flags, wrapping_of};
 use sake_font::design::Extent;
 
@@ -348,4 +350,44 @@ fn dwrite_draw_axis() {
         }
         None => assert!(!level && !upright),
     }
+}
+
+/// 範囲は、和が 32 ビットに収まるときだけ受ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_layout_extents() {
+    let (first, length): (u32, u32) = (kani::any(), kani::any());
+    let sum = u64::from(first) + u64::from(length);
+    assert_eq!(Covered::new(Requested { first, length }).is_some(), sum <= u64::from(u32::MAX));
+}
+
+/// 二つの範囲の重なる所は、任意の位置について、両方に入るときだけその位置を含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_layout_spans() {
+    let (first, length, position): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (begin, end): (u32, u32) = (kani::any(), kani::any());
+    let Some(extent) = Covered::new(Requested { first, length }) else { return };
+    let both = first <= position && position < first + length && begin <= position && position < end;
+    match extent.shared(begin..end) {
+        Some((from, to)) => assert_eq!(both, from <= position && position < to),
+        None => assert!(!both),
+    }
+}
+
+/// 区画に置いた単位の並びは 4 バイトの境から始まり、次の語の並びと重ならず、位置は番地になってもその差を保つ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dwrite_draw_shelf() {
+    let units: [u16; 3] = kani::any();
+    let count: usize = kani::any();
+    kani::assume(count <= units.len());
+    let mut shelf = Shelf::default();
+    let base: u32 = kani::any();
+    let first = shelf.put(&[Word::Value(kani::any())]);
+    let words = shelf.put_units(&units[..count]);
+    let next = shelf.size();
+    let at = |place: Option<Place>| place.map(|place| place.based(base).wrapping_sub(base));
+    assert_eq!((at(first), at(words)), (Some(0), Some(4)));
+    assert!(next.is_some_and(|next| next % 4 == 0 && next as usize >= 4 + 2 * count && next as usize <= 4 + 2 * count + 2));
 }
