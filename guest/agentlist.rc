@@ -1,0 +1,13 @@
+// guest/agentlist.c の資源: 下に選べる一覧のある欄と、閉じるボタンのダイアログ。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+LISTDLG DIALOG 20, 20, 200, 120
+STYLE 0x80ca08c0
+CAPTION "Settings"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 102, "ComboBox", 0x50210002, 7, 60, 120, 60
+    CONTROL "Close", 1, "Button", 0x50010001, 133, 100, 60, 14
+END

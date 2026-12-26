@@ -41,6 +41,17 @@ impl MipFilter {
             MipFilter { skip: 0, filter: asked }
         }
     }
+
+    /// テクスチャの `level` 段目に読むファイルの段。
+    ///
+    /// # 契約
+    /// - 後: 飛ばす段を足した番号で、32 ビットを超えるなら最大の値 @test(a_level_is_shifted_by_the_skipped_ones)
+    ///
+    /// 篩型で絞らない: どの段でも (足して止める)
+    #[must_use]
+    pub const fn level(self, level: u32) -> u32 {
+        self.skip.saturating_add(level)
+    }
 }
 
 /// `info` の画像の上から `level` 段を除いた残りの情報。残る段が無ければ `None`。

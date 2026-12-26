@@ -14,6 +14,7 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest as _};
 use sake::win::api::{Api, api, unsupported};
 use crate::d3dcompiler::cases::D3dcompilerCase;
+use sake_d3d12_core::compiler::Group;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Counted, IID_IUNKNOWN, S_OK, guid};
 use sake::win::state;
@@ -590,8 +591,7 @@ pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x
             return Ok(reply);
         }
     }
-    let [x, y, z] = group;
-    Ok(Reply::Return(x.wrapping_mul(y).wrapping_mul(z)))
+    Ok(Reply::Return(Group { sides: group }.threads()))
 }
 
 /// ID3D11ShaderReflection::GetRequiresFlags。

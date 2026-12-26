@@ -10,13 +10,18 @@ use kome::MapSource;
 
 /// 触れずに見た、番地のページ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Look {
+pub enum Look {
     /// 利用者の範囲の外で、`VirtualQuery` も答えない番地。
     Outside,
     /// 確定していないページ。
     Empty,
     /// 確定したページ: `PAGE_*` と、同じ見え方の続く終わり。
-    Page { protect: u32, end: u32 },
+    Page {
+        /// `PAGE_*`。
+        protect: u32,
+        /// 同じ見え方の続く終わり。
+        end: u32,
+    },
 }
 
 impl Windows {
