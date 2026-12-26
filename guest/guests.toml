@@ -1989,6 +1989,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dirhandle"
+about = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリのハンドルのゲスト (`guest/dirhandle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true

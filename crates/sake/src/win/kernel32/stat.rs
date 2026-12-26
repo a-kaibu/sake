@@ -17,7 +17,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, file_bits};
+use crate::win::kernel32::folders::{Chars, directory_bits, file_bits};
+use crate::svc::files::FileKey;
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::notify::refuse_watched;
 use crate::win::kernel32::seek::{Target, target};
@@ -176,6 +177,9 @@ pub(super) struct Opened {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
+    if let Some(Object::Directory(key)) = ctx.core().handles.get(Handle(handle)) {
+        return opened_directory(ctx, key);
+    }
     let key = match target(ctx, api, handle)? {
         Target::File(key) => key,
         Target::Pipe(end) => {
@@ -200,6 +204,21 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let host_path = path.clone().into_path();
     let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map(|identity| identity.links).absent(Absent::Declined, LINKS);
     Ok(Ok(Opened { fields: handle_information(attributes, stamp, len, links), times: [stamp.created, stamp.accessed, stamp.written] }))
+}
+
+/// 開いたディレクトリ `key` の情報。長さは 0、名前の数は 1。
+///
+/// # 契約
+/// - 拒む: 無い鍵は内部の不変条件の違反
+/// - 後: 属性はディレクトリとしての印、時刻と番号は道筋のもの @test(sake::guests dirhandle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+fn opened_directory(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<Result<Opened, WinError>, End> {
+    let path = ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.path().clone();
+    let marks = marks_of_name(ctx, &path);
+    let now = file_time(ctx);
+    let stamp = ctx.parts().1.files.stamp(&path, now);
+    Ok(Ok(Opened { fields: handle_information(directory_bits(marks), stamp, 0, LINKS), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 
 /// # 契約
@@ -288,6 +307,16 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
         }
     }
     let [created, accessed, written] = asked;
+    let wishes = Wishes { created, accessed, written };
+    if let Some(Object::Directory(key)) = ctx.core().handles.get(handle) {
+        if !ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.stampable() {
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+        }
+        refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;
+        let now = file_time(ctx);
+        ctx.parts().1.files.set_directory_times(key, wishes, now);
+        return Ok(Reply::Return(TRUE));
+    }
     let key = match target(ctx, API, handle.0)? {
         Target::File(key) => key,
         Target::Pipe(_) | Target::Null => return Err(unsupported(API, Kernel32Case::SetTimeOtherHandle)),
@@ -298,7 +327,7 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
     }
     refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;
     let now = file_time(ctx);
-    ctx.parts().1.files.set_times(key, Wishes { created, accessed, written }, now);
+    ctx.parts().1.files.set_times(key, wishes, now);
     Ok(Reply::Return(TRUE))
 }
 
