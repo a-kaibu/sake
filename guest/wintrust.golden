@@ -1,1 +1,58 @@
-measure
+plain
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+signed
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000000
+signed_state
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000001
+ close=0x00000000
+ close_error=0x00000055
+ close_state=0x00000000
+plain_state
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000001
+ close=0x00000000
+ close_error=0x00000055
+ close_state=0x00000000
+chained
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000000
+body
+ result=0x80096010
+ error=0x80096010
+ state=0x00000000
+signature
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+text
+ result=0x800b0003
+ error=0x800b0003
+ state=0x00000000
+empty
+ result=0x800b0003
+ error=0x800b0003
+ state=0x00000000
+missing
+ result=0x80092003
+ error=0x80092003
+ state=0x00000000
+attribute
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+certificate
+ result=0x80096004
+ error=0x80096004
+ state=0x00000000
+appended
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
