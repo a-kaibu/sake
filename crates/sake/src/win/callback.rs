@@ -8,7 +8,7 @@
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
 use sake_save::Save;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
 use crate::win::api::At;
@@ -191,6 +191,29 @@ pub struct Callback {
     pub then: Then,
 }
 
+impl Then {
+    /// 呼び返しの中の例外を、呼んだ関数が受け止めるか ([`crate::win::kernel32::seh`])。
+    const fn guards(&self) -> bool {
+        match self {
+            Then::Calls(calls) => calls.guarded(),
+            Then::Result
+            | Then::Value(_)
+            | Then::Unhandled
+            | Then::Methods(_)
+            | Then::Leaf(_)
+            | Then::LeafSingle(_)
+            | Then::Service
+            | Then::ErrorInfo(_)
+            | Then::ClassObject(_)
+            | Then::Apcs(_)
+            | Then::CopyProgress(_)
+            | Then::Notify { .. }
+            | Then::Library
+            | Then::Fls { .. } => false,
+        }
+    }
+}
+
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Saved {
@@ -264,7 +287,8 @@ impl Windows {
             env.kernel.continue_thread(thread)?;
             return Ok(());
         }
-        let mut top = Va::new(esp);
+        let guard = callback.then.guards().then(|| crate::win::kernel32::seh::guard_at(esp));
+        let mut top = Va::new(guard.absent(Absent::Omitted, esp));
         let mut blocks = Vec::new();
         let mut values = Vec::new();
         for arg in &callback.args {
@@ -305,6 +329,11 @@ impl Windows {
                 placed.push((entry.wrapping_add(far.wrapping_neg()), vec![0; len]));
             }
         }
+        if let Some(reg) = guard {
+            let handler = self.gate_address(GateTarget::GuardHandler).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
+            let next = self.exception_list(env, thread)?;
+            placed.push((Va::new(reg), crate::guest::le_bytes(&[next, handler])));
+        }
         let written = abi::batch(self.core.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
         if let Err(fault) = written {
             return self.raise(env, thread, access_violation(cpu.eip, fault));
@@ -313,8 +342,24 @@ impl Windows {
         entry_state.callbacks.push(Saved { then: callback.then, frame, esp, blocks });
         entry_state.cpu.set_reg(Reg::Esp, entry.get());
         entry_state.cpu.eip = callback.target;
+        if let Some(reg) = guard {
+            self.set_exception_list(env, thread, reg)?;
+        }
         env.kernel.continue_thread(thread)?;
         Ok(())
+    }
+
+    /// 例外を受け止める登録 `reg` を積んだ呼び出しと、その内側の呼び出しを捨てる。戻り値はその関数の戻り方。
+    /// その呼び出しが無ければ (ゲストが登録を作った) 何も捨てない。
+    pub(super) fn abandon_guarded(&mut self, thread: ThreadId, reg: u32) -> Result<Option<Frame>, End> {
+        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let found = entry.callbacks.iter().rposition(|saved| saved.then.guards() && crate::win::kernel32::seh::guard_at(saved.esp) == reg);
+        let Some(index) = found else { return Ok(None) };
+        let frame = entry.callbacks.get(index).map(|saved| (saved.frame, saved.esp));
+        entry.callbacks.truncate(index);
+        let Some((frame, esp)) = frame else { return Ok(None) };
+        entry.cpu.set_reg(Reg::Esp, esp);
+        Ok(Some(frame))
     }
 
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
@@ -327,6 +372,10 @@ impl Windows {
         };
         let eax = entry.cpu.reg(Reg::Eax);
         entry.cpu.set_reg(Reg::Esp, saved.esp);
+        if saved.then.guards() {
+            self.guard_leave(env, thread, crate::win::kernel32::seh::guard_at(saved.esp))?;
+        }
+        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let popped = matches!(saved.then, Then::LeafSingle(_)).then(|| sake_cpu::exec::store_single(&mut entry.cpu));
         let result = match popped {
             None => eax,
@@ -361,7 +410,7 @@ impl Windows {
             Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
             Then::CopyProgress(job) => kernel32::copyex::returned(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
-            Then::Calls(calls) => Ok(calls.returned(result)),
+            Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),

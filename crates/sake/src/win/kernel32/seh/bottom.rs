@@ -68,10 +68,10 @@ impl Windows {
     pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
         match (verdict(value), block.kind) {
             (Verdict::Continue, Kind::Called) => self.resume(env, thread, Frame { ret: block.target, esp: block.origin }, 0),
-            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText | Kind::Fatal) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText | Kind::Fatal | Kind::Guard) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
                 self.raise_nested(env, thread, at, &block, &record, STATUS_NONCONTINUABLE_EXCEPTION)
             }
-            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText | Kind::Fatal) => self.continue_through(env, thread, at, block),
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText | Kind::Fatal | Kind::Guard) => self.continue_through(env, thread, at, block),
             (Verdict::Final, _) => self.final_unwind(env, thread, at, block),
         }
     }

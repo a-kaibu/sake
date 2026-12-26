@@ -349,12 +349,16 @@ impl WinError {
     pub const NO_TOKEN: WinError = WinError(1008);
     /// ERROR_NOT_CONNECTED (手元のドライブの道筋は網の名前を持たない)
     pub const NOT_CONNECTED: WinError = WinError(2250);
+    /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。
+    pub const INTEGER_DIVIDE: WinError = WinError(0xC000_0094);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
     /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// ERROR_RESOURCE_LANG_NOT_FOUND (その言語の資源が無い)。
+    pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
     /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)

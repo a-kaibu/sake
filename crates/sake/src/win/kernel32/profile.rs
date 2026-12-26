@@ -26,7 +26,7 @@ impl Windows {
             Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
             Some(GateTarget::Wide(_) | GateTarget::WideReturn | GateTarget::Unwinder(_)) => return Frame::Gate(Gate::Wide),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
-            Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
+            Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler | GateTarget::GuardHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
             Some(GateTarget::Method(interface, slot)) => interface.method(*slot),
         };
@@ -54,6 +54,7 @@ impl Windows {
             | GateTarget::NestedException
             | GateTarget::NestedUnwind
             | GateTarget::BottomHandler
+            | GateTarget::GuardHandler
             | GateTarget::Segmented
             | GateTarget::Procedure(_)
             | GateTarget::Wide(_)
