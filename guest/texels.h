@@ -75,7 +75,7 @@ static void open_image(DWORD root, DWORD form) {
     }
 }
 
-static void close_image(void) {
+__attribute__((unused)) static void close_image(void) {
     word("end", release(image));
     if (palette != NULL) {
         word("end", release(palette));
@@ -85,7 +85,7 @@ static void close_image(void) {
 }
 
 /* 転送元のカラーキーを、模様の `index` 番目の画素の値にする。 */
-static void key_image(DWORD form, DWORD index) {
+__attribute__((unused)) static void key_image(DWORD form, DWORD index) {
     DWORD key[2];
     key[0] = key[1] = packed(index, form);
     word("key", (DWORD)((CALL3)SLOT(image, 29))(image, (void *)8, key));

@@ -2,6 +2,7 @@
 
 use sake::win::args::{ComObject, DataLength, Flags};
 use super::draw::{read, stream};
+use super::vertex_shading::shaded_vertices;
 use super::state::Key;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -27,7 +28,7 @@ const STRAY: u32 = 8;
 /// - 後: 小さい桁からの 4 バイトずつの語 @test(sake::guests d3d8process::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-fn words(bytes: &[u8]) -> Vec<u32> {
+pub(super) fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect()
 }
 
@@ -47,7 +48,7 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     let device = ctx.dll().device(API, this.0)?;
     let shader = device.state.word(Key::VertexShader, 0);
     if shader & 1 != 0 {
-        return Err(unsupported(API, D3d8Case::DrawShader));
+        return shaded_vertices(ctx, (this, from.get(), to.get(), count.0, into, flags.0));
     }
     let buffer = ctx.dll().buffer(API, into.0)?;
     let (base, length) = (buffer.base.get(), buffer.length);
@@ -79,7 +80,20 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     let starts = (0..host_len(count.0)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
     let vertices = starts.map(|start| bytes.get(start..).map(|rest| words(rest.get(..one).unwrap_or(rest)))).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
     made.write(&vertices, wanted, flags.0 & BARE != 0, &mut out).ok_or_else(outside)?;
+    store(ctx, place, out)
+}
+
+/// 変換した頂点の語 `out` を `place` へ書いて D3D_OK。
+///
+/// # 契約
+/// - 拒む: 書けなければ `End`
+/// - 後: 小さい桁から 4 バイトずつ書いた @test(sake::guests d3d8process::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも
+pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, place: u32, out: Vec<u32>) -> Result<Reply, End> {
     let bytes: Vec<u8> = out.into_iter().flat_map(u32::to_le_bytes).collect();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported("IDirect3DDevice8::ProcessVertices", D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(D3D_OK))
 }
