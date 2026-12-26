@@ -144,3 +144,16 @@ guest/gluimage.c (Windows 実機) で測った規則。
 - gluBuild*Mipmaps は GL_DEPTH_COMPONENT と GL_STENCIL_INDEX を 100900 で断る。glBegin と glEnd の間は 0x505 を返し、
   GL_INVALID_OPERATION を記録する。
 
+
+## glu32 の立体 (球・円柱・円盤)
+
+Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで測った (guest/gluquadric.c、輸入の表を差し替える)。計算は sake-gl の `glu::quadric`。
+
+- 出すのは glNormal3f・glTexCoord2f・glVertex3f・glBegin・glEnd だけ。
+- 周の分割の数は 239 で打ち切る。球は軸の向きの分割の数も 239 で打ち切るが、円柱の stacks と円盤の loops は打ち切らない。
+- 角は単精度に丸めてから、倍精度の正弦と余弦を求める。球の頂点は半径を掛けてから丸める。
+- 円柱の半径の差は単精度、長さは倍精度の和の平方根を単精度にする。内向きでも法線の z の向きは変わらない。
+- 塗った球でテクスチャが無ければ、両端は扇。南の扇の前の法線は、経度の表の stacks 番目を使う。
+- 一周より大きい回る角は一周。負の回る角は初めの角をずらす。
+- 範囲の外の引数は GLU_INVALID_VALUE (100901)、知らない番号の設定は GLU_INVALID_ENUM (100900) を GLU_ERROR の関数に知らせる。NULL の GLUquadric は access violation。
+- 球と円柱の、法線が面ごと (GLU_FLAT) の塗り以外の描き方は、値を入れていないメモリが法線になる (同じ呼び出しでも前の呼び出しで変わる)。sake はこの描き方で止まる。

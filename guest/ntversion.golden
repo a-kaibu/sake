@@ -1,0 +1,7 @@
+ntversion: start
+error=0x000004d2
+major=0x0000000a
+minor=0x00000000
+build=0xf00065f4
+major.only=0x0000000a
+ntversion: end

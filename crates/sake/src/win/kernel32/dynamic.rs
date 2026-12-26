@@ -884,7 +884,7 @@ mod together;
 pub(super) use self::counts::{count_found, release};
 use self::counts::release_table;
 mod leave;
-mod lock;
+pub(in crate::win) mod lock;
 mod ordinal;
 mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
