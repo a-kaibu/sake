@@ -446,7 +446,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 41
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
