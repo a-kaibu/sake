@@ -14,7 +14,7 @@ use sake_ddraw_core::texels::Texels;
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
-use sake::win::args::{Number, ValueType};
+use sake::win::args::{Index, Number, ValueType};
 use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_of};
 
 use super::device::{initial_viewport, made, unusable_target};
@@ -23,8 +23,8 @@ use crate::ddraw::Ddraw;
 use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
-use crate::ddraw::faces::Known;
-use crate::ddraw::refs::{core_of, lend, new_object, retain};
+use crate::ddraw::faces::{Known, TextureVersion};
+use crate::ddraw::refs::{core_of, lend, new_object, retain, texture_face};
 use crate::ddraw::vtables::{IDIRECT3DDEVICE, IDIRECT3DDEVICE2, IDIRECT3DDEVICE3};
 use crate::ddraw::{DDSCAPS_3DDEVICE, Early, Kind, Owner, Rasterizer};
 use sake_raster::surface::plane::Format;
@@ -223,6 +223,22 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     let old = std::mem::replace(slot.ok_or(unsupported(API, DdrawCase::OtherEarlyState))?, value.0);
     if old != value.0 {
         any_early_mut(ctx.dll_mut(), API, core)?.texels.follow(index, value.0);
+    }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice3::GetTexture。段に据えた面の IDirect3DTexture2 を参照を一つ増やして書く。据えていない段は NULL (実機: d3d6more.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_texture_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (ComObject, Index, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::GetTexture";
+    let device = any_device7(ctx.dll(), API, this.0)?;
+    let held = device.textures.iter().find(|(at, _)| *at == stage.0).map(|(_, held)| *held);
+    match held {
+        Some(held) => {
+            let face = texture_face(ctx, API, held, TextureVersion::Second)?;
+            lend(ctx, API, out.get(), face)?;
+        }
+        None => write_out(ctx, API, out.get(), &0u32.to_le_bytes())?,
     }
     Ok(Reply::Return(DD_OK))
 }

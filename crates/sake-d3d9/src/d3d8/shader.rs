@@ -8,7 +8,7 @@ use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
 use super::block::lowest_free;
 use super::device::Device;
 use super::image::{get_words, put_words};
-use super::shading::{CODE_END, DECLARATION_END, Fault, VERTEX_CONSTANTS, check_pixel_code, check_vertex_code, code_tail, declaration_tail, parse_declaration};
+use super::shading::{CODE_END, DECLARATION_END, Fault, VERTEX_CONSTANTS, check_pixel_code, parse_vertex_code, code_tail, declaration_tail, parse_declaration};
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -34,10 +34,10 @@ const LONGEST: usize = 0x1_0000;
 pub(super) struct VertexShader {
     /// 宣言の語。
     #[save(1)]
-    declaration: Vec<u32>,
+    pub(super) declaration: Vec<u32>,
     /// コードの語。固定の計算なら空。
     #[save(2)]
-    function: Vec<u32>,
+    pub(super) function: Vec<u32>,
     /// 据えるときに置く定数。
     #[save(3)]
     constants: Vec<(u32, [u32; 4])>,
@@ -123,7 +123,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declarati
     let Some(declared) = accepted(API, parse_declaration(&declaration))? else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    if !function.is_empty() && accepted(API, check_vertex_code(&function, declared.inputs))?.is_none() {
+    if !function.is_empty() && accepted(API, parse_vertex_code(&function, declared.inputs))?.is_none() {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.vertex_shaders;
