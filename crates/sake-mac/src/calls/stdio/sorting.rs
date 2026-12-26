@@ -24,6 +24,8 @@ pub(super) struct Sorting {
     base: u64,
     width: u64,
     compare: u64,
+    /// ヒープ整列が要素を脇へ置く塊 (まだ要らなければ 0)。
+    kept: u64,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -36,7 +38,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Sort));
         }
         let count = usize::try_from(count).map_err(|_| Stop::Unmeasured(Case::Sort))?;
-        self.libc.sorts.push(Sorting { sort: Sort::new(count), base, width, compare });
+        self.libc.sorts.push(Sorting { sort: Sort::new(count), base, width, compare, kept: 0 });
         self.sorting(Ordering::Equal)
     }
 
@@ -49,18 +51,49 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn sorting(&mut self, answer: Ordering) -> Result<Done, Stop> {
         loop {
             let sorting = self.libc.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?;
-            let (base, width, compare) = (sorting.base, sorting.width, sorting.compare);
+            let (base, width, compare, kept) = (sorting.base, sorting.width, sorting.compare, sorting.kept);
             let at = |index: usize| base.wrapping_add(len64(index).wrapping_mul(width));
             match sorting.sort.step(answer) {
                 Request::Compare(left, right) => return Ok(Done::Compare { at: compare, left: at(left), right: at(right) }),
                 Request::Swap(left, right) => self.swap(at(left), at(right), width)?,
+                Request::CompareKept(at_index) => return Ok(Done::Compare { at: compare, left: kept, right: at(at_index) }),
+                Request::Keep(from) => {
+                    let from = at(from);
+                    let kept = self.kept()?;
+                    self.copy(from, kept, width)?;
+                }
+                Request::Move { from, to } => self.copy(at(from), at(to), width)?,
+                Request::Put(to) => self.copy(kept, at(to), width)?,
                 Request::Done => {
+                    if kept != 0 {
+                        self.libc.heap.release(kept);
+                    }
                     self.libc.sorts.pop();
                     return Ok(Done::Value(0));
                 }
-                Request::TooDeep => return Err(Stop::Unmeasured(Case::Sort)),
             }
         }
+    }
+
+    /// 脇の塊を (なければ確保して) 返す。
+    fn kept(&mut self) -> Result<u64, Stop> {
+        let sorting = self.libc.sorts.last().ok_or(Stop::Unmeasured(Case::Sort))?;
+        if sorting.kept != 0 {
+            return Ok(sorting.kept);
+        }
+        let at = self.allocate(sorting.width)?;
+        self.libc.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?.kept = at;
+        Ok(at)
+    }
+
+    /// `from` の `width` バイトを `to` へ写す。
+    fn copy(&mut self, from: u64, to: u64, width: u64) -> Result<(), Stop> {
+        let size = usize::try_from(width).map_err(|_| Stop::Unmeasured(Case::Sort))?;
+        let bytes = self.take(from, size)?;
+        if bytes.len() < size || self.memory.copy_out(self.files, to, &bytes)? < size {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(())
     }
 
     /// `left` と `right` の `width` バイトを入れ替える。

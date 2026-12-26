@@ -42,8 +42,50 @@ fn median(keys: &[usize], a: usize, b: usize, c: usize, compare: &mut Compare<'_
     }
 }
 
-fn recursive(keys: &mut [usize], mut first: usize, mut count: usize, compare: &mut Compare<'_>) {
+fn heap(part: &mut [usize], compare: &mut Compare<'_>) {
+    let count = part.len();
+    for root in (1..=count.wrapping_div(2)).rev() {
+        let mut parent = root;
+        while parent.saturating_mul(2) <= count {
+            let mut child = parent.saturating_mul(2);
+            if child < count && compare(part[child.saturating_sub(1)], part[child]) == Ordering::Less {
+                child = child.saturating_add(1);
+            }
+            let (above, below) = (parent.saturating_sub(1), child.saturating_sub(1));
+            if compare(part[below], part[above]) != Ordering::Greater {
+                break;
+            }
+            part.swap(above, below);
+            parent = child;
+        }
+    }
+    for size in (1..count).rev() {
+        let kept = part[size];
+        part[size] = part[0];
+        let mut hole = 1_usize;
+        while hole.saturating_mul(2) <= size {
+            let mut child = hole.saturating_mul(2);
+            if child < size && compare(part[child.saturating_sub(1)], part[child]) == Ordering::Less {
+                child = child.saturating_add(1);
+            }
+            part[hole.saturating_sub(1)] = part[child.saturating_sub(1)];
+            hole = child;
+        }
+        while hole > 1 && compare(kept, part[hole.wrapping_div(2).saturating_sub(1)]) != Ordering::Less {
+            part[hole.saturating_sub(1)] = part[hole.wrapping_div(2).saturating_sub(1)];
+            hole = hole.wrapping_div(2);
+        }
+        part[hole.saturating_sub(1)] = kept;
+    }
+}
+
+fn recursive(keys: &mut [usize], mut first: usize, mut count: usize, mut depth: u32, compare: &mut Compare<'_>) {
     loop {
+        let Some(deeper) = depth.checked_sub(1) else {
+            heap(&mut keys[first..first.saturating_add(count)], compare);
+            return;
+        };
+        depth = deeper;
         if count <= 7 {
             insertion(keys, first, count, usize::MAX, compare);
             return;
@@ -111,15 +153,57 @@ fn recursive(keys: &mut [usize], mut first: usize, mut count: usize, compare: &m
         }
         let left = next.saturating_sub(equal_low);
         let right = equal_high.saturating_sub(last);
-        if left > 1 {
-            recursive(keys, first, left, compare);
+        let (below, above) = ((first, left), (end.saturating_sub(right), right));
+        let (sooner, rest) = if left <= right { (below, above) } else { (above, below) };
+        if sooner.1 > 1 {
+            recursive(keys, sooner.0, sooner.1, depth, compare);
         }
-        if right <= 1 {
+        if rest.1 <= 1 {
             return;
         }
-        first = end.saturating_sub(right);
-        count = right;
+        (first, count) = rest;
     }
+}
+
+/// 状態の機械を、再帰で書いた整列と照らす。`depth` を指せば、そこから始める。
+fn matches_the_recursive_sort(keys: &[usize], depth: Option<u32>) -> Result<(), TestCaseError> {
+    // (要素は鍵と初めの位置。同じ鍵の要素を見分ける)
+    let elements: Vec<usize> = keys.iter().enumerate().map(|(at, key)| key.saturating_mul(1000).saturating_add(at)).collect();
+    let order = |a: usize, b: usize| a.wrapping_div(1000).cmp(&b.wrapping_div(1000));
+    let (mut expected, mut seen) = (elements.clone(), Vec::new());
+    let count = expected.len();
+    let mut sort = Sort::new(count);
+    if let Some(depth) = depth {
+        sort.span.depth = depth;
+    }
+    let limit = sort.span.depth;
+    recursive(&mut expected, 0, count, limit, &mut |a, b| {
+        seen.push((a, b));
+        order(a, b)
+    });
+    let (mut actual, mut asked, mut kept) = (elements, Vec::new(), 0);
+    let mut answer = Ordering::Equal;
+    loop {
+        match sort.step(answer) {
+            Request::Compare(a, b) => {
+                asked.push((actual[a], actual[b]));
+                answer = order(actual[a], actual[b]);
+            }
+            Request::CompareKept(at) => {
+                asked.push((kept, actual[at]));
+                answer = order(kept, actual[at]);
+            }
+            Request::Swap(a, b) => actual.swap(a, b),
+            Request::Keep(at) => kept = actual[at],
+            Request::Move { from, to } => actual[to] = actual[from],
+            Request::Put(to) => actual[to] = kept,
+            Request::Done => break,
+        }
+    }
+    prop_assert_eq!(&actual, &expected);
+    prop_assert_eq!(asked, seen);
+    prop_assert!(actual.windows(2).all(|pair| order(pair[0], pair[1]) != Ordering::Greater));
+    Ok(())
 }
 
 proptest! {
@@ -128,31 +212,15 @@ proptest! {
     /// 状態の機械は、再帰で書いた整列と同じ組を同じ順に比べ、同じ並びにする。
     #[test]
     fn the_requests_are_those_of_the_recursive_sort(keys in (1..50_usize).prop_flat_map(|range| proptest::collection::vec(0..range, 0..300))) {
-        // (要素は鍵と初めの位置。同じ鍵の要素を見分ける)
-        let elements: Vec<usize> = keys.iter().enumerate().map(|(at, key)| key.saturating_mul(1000).saturating_add(at)).collect();
-        let order = |a: usize, b: usize| a.wrapping_div(1000).cmp(&b.wrapping_div(1000));
-        let (mut expected, mut seen) = (elements.clone(), Vec::new());
-        let count = expected.len();
-        recursive(&mut expected, 0, count, &mut |a, b| {
-            seen.push((a, b));
-            order(a, b)
-        });
-        let (mut actual, mut asked) = (elements, Vec::new());
-        let mut sort = Sort::new(actual.len());
-        let mut answer = Ordering::Equal;
-        loop {
-            match sort.step(answer) {
-                Request::Compare(a, b) => {
-                    asked.push((actual[a], actual[b]));
-                    answer = order(actual[a], actual[b]);
-                }
-                Request::Swap(a, b) => actual.swap(a, b),
-                Request::Done => break,
-                Request::TooDeep => panic!("深すぎる"),
-            }
-        }
-        prop_assert_eq!(&actual, &expected);
-        prop_assert_eq!(asked, seen);
-        prop_assert!(actual.windows(2).all(|pair| order(pair[0], pair[1]) != Ordering::Greater));
+        matches_the_recursive_sort(&keys, None)?;
+    }
+
+    /// 深さがすぐ尽きる (ヒープ整列になる) ときも同じ。
+    #[test]
+    fn the_heap_sort_is_that_of_the_recursive_sort(
+        keys in (1..50_usize).prop_flat_map(|range| proptest::collection::vec(0..range, 0..100)),
+        depth in 0..3_u32,
+    ) {
+        matches_the_recursive_sort(&keys, Some(depth))?;
     }
 }
