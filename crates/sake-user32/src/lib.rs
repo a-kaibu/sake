@@ -103,6 +103,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 mod msgstate;
+pub(crate) mod msgbox;
 pub(crate) mod msgwait;
 pub mod waited;
 pub(crate) mod filter;
@@ -513,6 +514,9 @@ pub struct User {
     /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
     #[save(44, absent = false)]
     pub(crate) scroll_shown: bool,
+    /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
+    #[save(45, absent = Default::default())]
+    pub message_boxes: BTreeMap<Hwnd, u32>,
 }
 
 impl Default for User {
@@ -672,8 +676,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -686,6 +690,7 @@ impl User {
         for hwnd in owned {
             self.creating.remove(&hwnd);
             self.dialogs.remove(&hwnd);
+            self.message_boxes.remove(&hwnd);
             if let Some(window) = self.forget(surfaces, hwnd) {
                 props.extend(window.props);
             }
@@ -786,6 +791,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &menu::info::APIS,
     &menu::marks::APIS,
     &menu::whole::APIS,
+    &msgbox::APIS,
     &msgstate::APIS,
     &menu::names::APIS,
     &menu::resource::APIS,

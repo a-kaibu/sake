@@ -1296,3 +1296,10 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 親の違うウィンドウを覚えた束は、何も送らずに TRUE で、最後のエラーは ERROR_HWNDS_HAVE_DIFF_PARENT (1441)。
 - 無い束は ERROR_INVALID_DWP_HANDLE (1405)。無いウィンドウの DeferWindowPos は NULL (1400) で、束は残る。
 - 負の数の BeginDeferWindowPos は ERROR_INVALID_PARAMETER (87)。
+
+## MessageBoxA (guest/msgbox.golden、CI の Windows Server 2025)
+
+- 箱と子の様式・寸法・並び、キー操作、持ち主が受けるメッセージは golden の通り。持ち主には IMN_CLOSESTATUSWINDOW が届かず、閉じた後の WM_NCACTIVATE の wParam は 0。
+- 子の書体は Segoe UI の高さ -11。tmHeight 13・tmAscent 11 は VDMX の値 (usWin の値からは 15・12)。
+- 本文の行を分けた空白の幅は、その行の幅に数える。
+- 字の画素は実機と一致しない: Segoe UI の字の命令を sake は実行できないので、命令を使わない輪郭で描く (送り幅は hdmx の値で実機と同じ)。
