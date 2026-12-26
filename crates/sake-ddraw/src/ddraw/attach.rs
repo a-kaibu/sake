@@ -146,19 +146,18 @@ impl Shape {
 ///
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: 連鎖の次の面か、キューブマップのほかの面とミップマップの次の段 (作ったときの並び)、その後に、AddAttachedSurface で付けた面 (新しい順) @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
+/// - 後: AddAttachedSurface で付けた面 (新しい順)、その後に、連鎖の次の面か、キューブマップのほかの面とミップマップの次の段 (作ったときの並び) @test(sake::guests ddrandom::the_default_host_matches_windows) @test(sake::guests ddattach::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn attachments(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Vec<u32>, End> {
     let current = surface(ddraw, api, this)?;
-    let mut attached = match &current.chain {
+    let chain = match &current.chain {
         Chain::None => Vec::new(),
         Chain::Front { next, backs: _ } | Chain::Back { next } => vec![*next],
         Chain::Whole { parts } | Chain::Part { parts } => parts.clone(),
     };
-    for link in current.links.all() {
-        attached.push(core_of(ddraw, link.to));
-    }
+    let mut attached: Vec<u32> = current.links.all().iter().map(|link| core_of(ddraw, link.to)).collect();
+    attached.extend(chain);
     Ok(attached)
 }
 

@@ -16,6 +16,14 @@
 
 sake のファイルの読み書きは済むまで呼んだスレッドを待たせるので、CancelIo を呼んだスレッドが出して待っている要求は無い。
 
+## CreateHardLinkA・W (guest/hardlink.golden、CI の Windows、2026-12-25)
+
+- 成功は最後のエラーを変えない。名前が在れば (ディレクトリでも、同じ名前でも) ERROR_ALREADY_EXISTS、元が無ければ ERROR_FILE_NOT_FOUND、元がディレクトリなら ERROR_ACCESS_DENIED、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、`*` は ERROR_INVALID_NAME。
+- 足す名前は区切りで終わってもよい。元のファイルの名前が区切りで終われば ERROR_DIRECTORY。
+- 同じファイルの違う名前へ MoveFileExA すると、旗が 0 でも成功して元の名前だけが消える。大文字と小文字だけ違う名前へは二つの名前が残る。
+- 同じファイルの違う名前へ CopyFileA すると、同じ名前と同じで `bFailIfExists` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。
+- 名前の一つへ別のファイルを移すと、その名前だけが新しい中身になる。写すと、他の名前の中身も変わる。
+
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
@@ -956,3 +964,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - OF_VERIFY は OFSTRUCT の時刻がファイルと違えば、nErrCode と最後のエラーを 0 にして -1。
 - 空の名前は ERROR_INVALID_DATA、OF_REOPEN の空の道筋は ERROR_PATH_NOT_FOUND、OF_PARSE は ERROR_INVALID_NAME のまま 0 を返す。
 - 成功の nErrCode は最後のエラー (OF_CREATE で在ったファイルを空にすれば 183)。
+
+## ReleaseSemaphore の数の誤り (guest/kernelrandom.golden、CI の Windows、2026-12-25)
+
+- 正でない数は、ハンドルを調べる前に ERROR_INVALID_PARAMETER (閉じたハンドルや NULL でも 87。ERROR_INVALID_HANDLE にならない)。

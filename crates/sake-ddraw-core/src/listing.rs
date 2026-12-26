@@ -51,6 +51,34 @@ impl Root {
     }
 }
 
+/// Direct3D 5 の装置が挙げるテクスチャの形式の数。
+const EARLY_FORMATS: usize = 6;
+
+/// Direct3D 5 と 6 の装置の EnumTextureFormats が呼び返しへ渡すもの。`formats` は画素の形式 (DDPIXELFORMAT) で、挙げる順。
+///
+/// 6 の装置は画素の形式のまま、5 の装置は先頭の 6 つを、テクスチャの面の記述 (DDSURFACEDESC) に入れて渡す。
+#[must_use]
+pub fn texture_formats(edition: Edition, formats: &[[u8; 32]]) -> Vec<Vec<u8>> {
+    match edition {
+        Edition::Third => formats.iter().map(|format| format.to_vec()).collect(),
+        Edition::First { .. } | Edition::Second => formats.iter().take(EARLY_FORMATS).map(description).collect(),
+    }
+}
+
+/// 画素の形式 `format` のテクスチャの DDSURFACEDESC (108 バイト): 旗は CAPS と PIXELFORMAT、性質は TEXTURE。
+fn description(format: &[u8; 32]) -> Vec<u8> {
+    let mut words = [0_u32; 27];
+    let [size, flags, .., pixels_and_caps] = &mut words;
+    *size = 108;
+    *flags = 0x1001;
+    *pixels_and_caps = 0x1000;
+    let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if let Some(place) = bytes.get_mut(72..104) {
+        place.copy_from_slice(format);
+    }
+    bytes
+}
+
 /// 装置の GUID の 16 バイト。
 #[must_use]
 pub fn guid_of(rasterizer: Rasterizer) -> &'static [u8] {

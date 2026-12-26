@@ -79,8 +79,8 @@ process_globals = []
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "sake-save", "zlib-rs"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -102,7 +102,7 @@ process_globals = []
 about = "検査を選んで走らせる開発の道具: 変更に関わる試験・証明・篩型・実機の照合と CI のジョブの選び方、性能のゲート、kikizake の記録との照合、配る wasm、機械のフォント、試験の通る関数の表、ビルドの途中結果の引き継ぎ"
 dependencies = ["sake-guestbuild", "sake-save", "serde", "serde_json", "sha2", "toml"]
 unsafe = false
-host_io = ["src/bench.rs", "src/build.rs", "src/fonts.rs", "src/git.rs", "src/kikizake.rs", "src/main.rs", "src/run.rs", "src/scope.rs", "src/ship.rs", "src/trace.rs"]
+host_io = ["src/bench.rs", "src/build.rs", "src/fonts.rs", "src/git.rs", "src/kikizake.rs", "src/main.rs", "src/mutants.rs", "src/run.rs", "src/scope.rs", "src/ship.rs", "src/trace.rs"]
 io_paths = []
 real_time = ["src/build.rs"]
 thread_locals = []
@@ -294,7 +294,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -314,8 +314,8 @@ process_globals = []
 
 [component.sake-dsound-core]
 about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
-optional = ["libm", "proptest"]
+dependencies = ["flux-rs", "libm", "sake-num", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -502,7 +502,7 @@ process_globals = []
 
 [component.sake-host-native]
 about = "OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む"
-dependencies = ["flux-rs", "jiff", "kome", "sake", "sake-meter", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "jiff", "kome", "sake", "sake-meter", "sake-num", "sake-ordered", "winapi-util"]
 unsafe = false
 host_io = ["src/disk.rs", "src/lib.rs"]
 io_paths = []
@@ -1034,6 +1034,17 @@ process_globals = []
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-ordered"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-usp10-core]
+about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

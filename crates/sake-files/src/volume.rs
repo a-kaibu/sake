@@ -73,7 +73,7 @@ impl<S: Store> Files<S> {
         let Target::Node(id) = self.table.description(fd)?.target else { return Ok(false) };
         let node = self.tree.node(id)?;
         Ok(match node.body {
-            Body::File | Body::Directory(_) => node.origin != Origin::Processes,
+            Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings),
             Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(_) => false,
         })
     }
@@ -82,7 +82,7 @@ impl<S: Store> Files<S> {
         let mounted = match self.tree.node(id)?.origin {
             Origin::User => Mounted::Root,
             Origin::Devices => Mounted::Devices,
-            Origin::Processes => Mounted::Processes,
+            Origin::Processes | Origin::Settings => Mounted::Processes,
         };
         let (blocks, free) = match mounted {
             Mounted::Processes | Mounted::Pipes => (0, 0),

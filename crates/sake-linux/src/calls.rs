@@ -38,7 +38,7 @@ mod usage;
 mod sleep;
 mod stat;
 mod volume;
-mod time;
+pub(crate) mod time;
 mod touch;
 mod transfer;
 
@@ -49,6 +49,8 @@ use sake_linux_core::time::SECOND;
 
 /// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
 pub const RELEASE: &CStr = c"6.8.0";
+/// 名乗るカーネルのビルド (uname の version)。
+pub const BUILD: &CStr = c"#1 SMP";
 /// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
 const LAST_CALL: u32 = 461;
 /// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。
@@ -746,7 +748,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Sync => Ok(0),
             Call::Execute => return self.execute(files::AT_CURRENT, first, second, third, 0),
             Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
-            Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
+            Call::File(call) => self.file(call, [first, second, third, fourth, fifth, sixth]),
         }.map(Outcome::Answer)
     }
 
@@ -790,7 +792,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in [c"Linux", c"sake", RELEASE, c"#1 SMP", self.abi.platform(), c"(none)"] {
+        for name in [c"Linux", c"sake", RELEASE, BUILD, self.abi.platform(), c"(none)"] {
             let end = names.len().saturating_add(UTS_FIELD);
             names.extend_from_slice(name.to_bytes());
             names.resize(end, 0);
