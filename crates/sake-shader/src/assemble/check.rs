@@ -1,5 +1,7 @@
 //! ピクセルシェーダー 1.1 の検査: 宣言の順、書いた印、命令の数。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::assemble::Refusal;
 
 use super::fault::Fault;
@@ -28,7 +30,7 @@ pub struct Written {
 ///
 /// 篩型で絞らない: 番号はどの値でも (範囲の外は 0)
 pub fn bit(number: u8) -> u8 {
-    1_u8.checked_shl(u32::from(number)).unwrap_or(0)
+    1_u8.unbounded_shl(u32::from(number))
 }
 
 impl Written {
@@ -111,7 +113,7 @@ impl Written {
             Bank::Color | Bank::Constant => Channels::ALL,
             Bank::Texture if self.textures & bit(register.number) != 0 => Channels::ALL,
             Bank::Texture => Channels::NONE,
-            Bank::Temporary => self.temporaries.get(usize::from(register.number)).copied().unwrap_or(Channels::NONE),
+            Bank::Temporary => self.temporaries.get(usize::from(register.number)).copied().absent(Absent::PastEnd, Channels::NONE),
         }
     }
 

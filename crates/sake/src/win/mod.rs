@@ -194,6 +194,22 @@ pub enum Reply {
     Fiber(u32),
 }
 
+impl Reply {
+    /// ゲストへ書いた (読んだ) 結果 `done` の後の答え。触れられなければその例外、触れられれば `reply`。
+    ///
+    /// # 契約
+    /// - 後: `done` が例外なら例外、そうでなければ `reply` @test(sake::guests trialmisc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どちらの答えもそのまま選ぶ
+    #[must_use]
+    pub fn after<T>(done: Result<T, Reply>, reply: Reply) -> Reply {
+        match done {
+            Ok(_) => reply,
+            Err(raised) => raised,
+        }
+    }
+}
+
 /// 一つの Windows プロセス。
 #[derive(Debug, Save)]
 pub struct Windows {

@@ -5,6 +5,7 @@
 //! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
@@ -77,7 +78,7 @@ impl Interface {
             Slot::Api(api) => api.name,
             Slot::Missing(name) => name,
         });
-        (self.name, full.map(|name| name.split_once("::").map_or(name, |(_, method)| method)).collect())
+        (self.name, full.map(|name| name.split_once("::").map(|(_, method)| method).absent(Absent::NotFound, name)).collect())
     }
 
     /// 欄 `slot` の実装。欄が表の外か、実装していない欄なら `None`。

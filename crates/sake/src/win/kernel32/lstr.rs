@@ -187,7 +187,10 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (TextOut<Ansi>
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Ansi>,)) -> Result<Reply, End>)]
 fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Ansi>,)) -> Result<Reply, End> {
     let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Ansi, text.va().get()))?;
-    Ok(Reply::Return(counted.unwrap_or(0)))
+    Ok(Reply::Return(match counted {
+        Ok(count) => count,
+        Err(MemFault { .. }) => 0,
+    }))
 }
 
 /// # 契約
@@ -200,7 +203,10 @@ fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Ansi>,)) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (TextIn<Wide>,)) -> Result<Reply, End>)]
 fn lstrlen_w(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (TextIn<Wide>,)) -> Result<Reply, End> {
     let counted = abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, Encoding::Wide, text.va().get()))?;
-    Ok(Reply::Return(counted.unwrap_or(0)))
+    Ok(Reply::Return(match counted {
+        Ok(count) => count,
+        Err(MemFault { .. }) => 0,
+    }))
 }
 
 /// 書き先の終わりの 0 を探し、読み元を終わりの 0 まで読み切ってから、後ろのバイトから順に書く。

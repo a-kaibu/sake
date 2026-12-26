@@ -1,6 +1,7 @@
 //! 実行ファイルの manifest (番号 1 の RT_MANIFEST) が求めるコモンコントロールの版。版 6 を求めると、読み込まれる comctl32 と
 //! user32 のシステムのクラスが替わる (guest/flatsb.golden・guest/stdctl.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -71,7 +72,7 @@ pub fn common_controls(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<CommonControls
     }
     let base = ctx.core().image_base;
     let resources = ctx.core().resources_of(base).map_err(|_| state("実行ファイルの資源"))?;
-    let languages = resources.map_or(&[][..], |resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST)));
+    let languages = resources.map(|resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST))).absent(Absent::Omitted, &[][..]);
     let (first, single) = (languages.first().copied(), languages.len() <= 1);
     let found = match first {
         None => CommonControls { version6: false, measured: true },

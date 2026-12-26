@@ -1,5 +1,7 @@
 //! 437 (英語の Windows の OEM のコードページ) の表。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 0x80 から 0xFF のバイトの、UTF-16 の一文字 (guest/oemnames.golden の wide)。
 const OEM437_HIGH: [u16; 128] = [
     0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
@@ -19,7 +21,7 @@ const OEM437_HIGH: [u16; 128] = [
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 pub(crate) fn oem437_unit(byte: u8) -> u16 {
-    byte.checked_sub(0x80).and_then(|at| OEM437_HIGH.get(usize::from(at))).map_or(u16::from(byte), |unit| *unit)
+    byte.checked_sub(0x80).and_then(|at| OEM437_HIGH.get(usize::from(at))).copied().absent(Absent::PastEnd, u16::from(byte))
 }
 
 /// 437 にある UTF-16 の一文字の、バイト。

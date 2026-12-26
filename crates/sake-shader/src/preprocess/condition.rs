@@ -1,5 +1,7 @@
 //! `#if` と `#elif` の式。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::expand::{Expander, Read};
 use super::scan;
 use super::state::{State, Stop};
@@ -293,7 +295,7 @@ impl Parser {
             if pair.strength() < strength {
                 return;
             }
-            let value = pair.apply(left, right).unwrap_or_else(|| {
+            let value = pair.apply(left, right).absent_with(Absent::DividedByZero, || {
                 if !core::mem::replace(&mut self.divided, true) {
                     state.report(last, "error X1503", &[b"division by zero in preprocessor expression"]);
                 }
@@ -485,7 +487,7 @@ impl Parser {
 #[flux_rs::spec(fn(&mut State, Place))]
 fn trailing(state: &mut State, hash: Place) {
     let queued = state.queue.pop_front();
-    let next = queued.unwrap_or_else(|| state.plain());
+    let next = queued.absent_with(Absent::Empty, || state.plain());
     if !next.ends() {
         let place = if state.calling.is_empty() { hash } else { next.place };
         state.report(place, "error X1501", &[b"unexpected tokens following preprocessor directive"]);

@@ -103,7 +103,7 @@ impl Windows {
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            GateTarget::Wide(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -196,7 +196,7 @@ impl Windows {
             self.own.kernel32.ports.runs(thread);
         }
         let at = api::At { thread, eip: frame.ret };
-        let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
+        let entered = api::At { thread, eip: self.cpu(thread).ok_or(state("待機を終えるスレッドが無い"))?.eip };
         match pending {
             Pending::Wait | Pending::Sleep | Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
                 let reply = super::kernel32::wait::resumed(&mut ctx::Ctx::new(self, env, at), thread, pending, outcome)?;

@@ -24,6 +24,15 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 同じファイルの違う名前へ CopyFileA すると、同じ名前と同じで `bFailIfExists` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。
 - 名前の一つへ別のファイルを移すと、その名前だけが新しい中身になる。写すと、他の名前の中身も変わる。
 
+## CreateSymbolicLinkA・W (guest/symlink.golden、CI の Windows、2026-12-26)
+
+特権 (SeCreateSymbolicLinkPrivilege) をトークンから外したプロセスで測った。開発者モードの旗 2 は測っていない (測る機械の開発者モードの状態で答えが変わる)。
+
+- どちらかの名前が NULL なら ERROR_INVALID_PARAMETER。
+- 他は ERROR_PRIVILEGE_NOT_HELD。名前が在る・途中が無い・空の名前・`*`・無いドライブ・MAX_PATH を超える名前・知らない旗でも同じで、何も作らない。
+- CreateSymbolicLinkA は読めない名前で access violation。CreateSymbolicLinkW は読めない名前でも ERROR_PRIVILEGE_NOT_HELD。
+- 片方が NULL なら、もう片方は読まない。
+
 ## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
 
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
@@ -968,3 +977,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## ReleaseSemaphore の数の誤り (guest/kernelrandom.golden、CI の Windows、2026-12-25)
 
 - 正でない数は、ハンドルを調べる前に ERROR_INVALID_PARAMETER (閉じたハンドルや NULL でも 87。ERROR_INVALID_HANDLE にならない)。
+
+## 置き場で受ける読み書き (guest/tpio.golden、CI の Windows、2026-12-26)
+
+- `CreateThreadpoolIo` と `BindIoCompletionCallback` はファイルを一度だけ結ぶ。閉じた後も結んだままで、二度目と位置を渡さないファイルは 87、ファイルでないハンドルは 6。NULL のハンドルは `CreateThreadpoolIo` では例外 0xC000000D (最後のエラー 87)、`BindIoCompletionCallback` では 87 で FALSE。NULL の関数は `CreateThreadpoolIo` だけが例外にし、`BindIoCompletionCallback` は結ぶ。
+- `CreateThreadpoolIo` の関数の結果は Win32 のエラー (ファイルの終わりは 38、取り消しは 995、切れたパイプは 109)。`BindIoCompletionCallback` の関数は同じ所に NTSTATUS (0xC0000011) を受ける。
+- すぐに成功した読み書きでも関数は呼ばれる。すぐに失敗した読み書き (触れない受け取り先) では呼ばれない。
+- `WaitForThreadpoolIoCallbacks` は、取り消さなければ済んでいない読み書きが済んで関数が戻るまで待つ。取り消すと待たずに戻り、その読み書きが後で済んでも関数は呼ばれない。

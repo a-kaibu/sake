@@ -8,6 +8,8 @@
 //! - Commit と Revert は何もしないで S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION。
 //! - Stat は種類 (STGTY_STREAM) と大きさの他は全て 0 で、旗は見ない (名前は NULL)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::win::args::{Bool32, ComObject, DataLength, Flags, Hglobal, Offset, SeekOrigin};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
@@ -325,7 +327,7 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Ole32>, (this, to, low, high, got, put): (ComOb
     const API: &str = "IStream::CopyTo";
     let count = if high.0 == 0 { low.0 } else { u32::MAX };
     let copied = flow::copy(ctx, API, this.0, to.get(), count)?;
-    let len = len32(copied.unwrap_or(0)).ok_or(unsupported(API, Ole32Case::StreamOver4GiB))?;
+    let len = len32(copied.absent(Absent::Omitted, 0)).ok_or(unsupported(API, Ole32Case::StreamOver4GiB))?;
     let done = u64::from(len).to_le_bytes();
     tell(ctx, API, got.get(), &done)?;
     tell(ctx, API, put.get(), &done)?;

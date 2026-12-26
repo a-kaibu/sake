@@ -66,7 +66,7 @@ fn part(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (this, index): (u32, u32),
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32, Va), Part) -> Result<Reply, End>)]
 fn length(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, index, out): (u32, u32, Va), which: Part) -> Result<Reply, End> {
     let Some(units) = part(ctx, api, (this, index), which)? else {
-        return Ok(ctx.write_or_raise(out, &u32::MAX.to_le_bytes())?.err().unwrap_or(Reply::Return(E_FAIL)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &u32::MAX.to_le_bytes())?, Reply::Return(E_FAIL)));
     };
     given(ctx, out, &[measured(units.len())?])
 }
@@ -87,7 +87,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, index, out, s
         return Ok(Reply::Return(SHORT_BUFFER));
     }
     let Some(units) = units else {
-        return Ok(ctx.write_or_raise(out, &[0; 2])?.err().unwrap_or(Reply::Return(E_FAIL)));
+        return Ok(Reply::after(ctx.write_or_raise(out, &[0; 2])?, Reply::Return(E_FAIL)));
     };
     name_written(ctx, units, (out, size))
 }
@@ -130,7 +130,7 @@ pub(super) fn find_locale_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
         Err(reply) => return Ok(reply),
     };
     let position = strings(ctx, API, this.0)?.iter().position(|(locale, _)| alike(locale, &name));
-    Ok(found(ctx, (index, exists), position)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(found(ctx, (index, exists), position)?, Reply::Return(S_OK)))
 }
 
 /// IDWriteLocalizedStrings::GetLocaleNameLength。

@@ -15,6 +15,7 @@ pub mod virtual_time;
 pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input as Part, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 use sake_ordered::BTreeMap;
@@ -146,6 +147,8 @@ pub struct Opened {
     pub existed: bool,
     /// 開いた後 (切り詰めた後) の長さ。
     pub len: u64,
+    /// 同じ中身を指す名前が他にもあるか (ハードリンク)。
+    pub linked: bool,
 }
 
 /// 記憶域の根からの道筋。名前の大文字と小文字を区別しない照合は、記憶域の実装が行う。
@@ -262,7 +265,7 @@ pub fn fold_code_point(code: CodePoint) -> CodePoint {
     let mut units = Vec::with_capacity(2);
     code.push_units(&mut units);
     match units.as_slice() {
-        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().first().copied().unwrap_or(code),
+        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().first().copied().absent(Absent::Empty, code),
         _ => code,
     }
 }
@@ -356,7 +359,7 @@ impl Payload {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     pub fn bytes(&self) -> &[u8] {
-        self.whole.get(self.start..).unwrap_or(&[])
+        self.whole.get(self.start..).absent(Absent::PastEnd, &[])
     }
 
     /// 先頭の `done` バイトの後 (バッファを共有する)。

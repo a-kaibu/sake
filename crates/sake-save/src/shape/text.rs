@@ -11,6 +11,7 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use alloc::format;
 use alloc::string::String;
@@ -121,7 +122,7 @@ impl<'a> Tokens<'a> {
     /// 英数字と `.` と `_` の語。
     fn word(&mut self) -> &'a str {
         self.rest = self.rest.trim_start();
-        let end = self.rest.find(|letter: char| !letter.is_ascii_alphanumeric() && !matches!(letter, '.' | '_')).unwrap_or(self.rest.len());
+        let end = self.rest.find(|letter: char| !letter.is_ascii_alphanumeric() && !matches!(letter, '.' | '_')).absent(Absent::NotFound, self.rest.len());
         let (word, rest) = self.rest.split_at(end);
         self.rest = rest;
         word

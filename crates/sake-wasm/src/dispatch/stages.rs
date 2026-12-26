@@ -186,7 +186,10 @@ pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mu
     let stopped = loop {
         // 区切りを調べた解読をそのまま実行する (同じ命令を二度読んで解読しない)。
         let decoded = decode_at(bus, cpu.eip);
-        let reach = decoded.inst().map_or(Reach::Inside, |inst| extent.take(inst.op));
+        let reach = match decoded.inst() {
+            Ok(inst) => extent.take(inst.op),
+            Err(_undecodable) => Reach::Inside,
+        };
         if done > 0 && matches!(reach, Reach::Before(_)) {
             break None;
         }

@@ -11,6 +11,7 @@
 
 use sake_cpu::context::{FX_BYTES, SAVE_BYTES, fx_saved, restore, saved};
 use sake_cpu::{Cpu, Flags, Reg};
+use sake_num::{Absent, OrAbsent as _};
 
 /// CONTEXT のバイト数。
 pub(super) const CONTEXT_BYTES: u32 = 0x2CC;
@@ -79,7 +80,7 @@ fn put(bytes: &mut [u8], at: usize, value: u32) {
 
 /// `bytes` の `at` バイト目の語 (範囲の外は 0)。
 fn word(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map_or(0, u32::from_le_bytes)
+    bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// スレッドの状態 `cpu` を、EIP を `eip` にした CONTEXT。

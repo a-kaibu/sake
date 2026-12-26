@@ -6,6 +6,7 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH を知らせる。DLL_THREAD_ATTACH はファイルを置いた順
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 use std::borrow::Cow;
@@ -415,7 +416,7 @@ impl Windows {
 
     /// 最後につけた、置いた順の番号。
     fn last_placed(&self) -> u32 {
-        self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0)
+        self.core.modules.iter().map(|loaded| loaded.placed).max().absent(Absent::Empty, 0)
     }
 
     /// 番号 `placed` の DLL の import するゲストの DLL に、import の順に番号をつける。
@@ -430,7 +431,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     fn number_needs(&mut self, placed: u32) -> Result<(), End> {
         let Some(at) = self.core.modules.iter().position(|loaded| loaded.placed == placed) else { return Ok(()) };
-        let count = self.core.modules.get(at).map_or(0, |loaded| loaded.needs.len());
+        let count = self.core.modules.get(at).map(|loaded| loaded.needs.len()).absent(Absent::PastEnd, 0);
         for import in 0..count {
             let name = self.core.modules.get(at).and_then(|loaded| loaded.needs.get(import));
             let needed = name.and_then(|name| self.core.modules.iter().position(|loaded| loaded.name == *name));

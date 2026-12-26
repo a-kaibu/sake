@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::Fault;
 use super::super::jpeg::{ORDER, SIGNATURE};
 use super::{Block, Entry, Item, Kind, Name, Value, block, text, unknown};
@@ -15,7 +17,7 @@ use super::{Block, Entry, Item, Kind, Name, Value, block, text, unknown};
 pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
     let mut found = Vec::new();
     let mut tables = [None, None];
-    let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
+    let mut rest = data.get(SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
     // 名乗りの三つ目のバイトは初めの印の頭。
     let mut marked = true;
     while let Some((&byte, after)) = rest.split_first() {
@@ -32,7 +34,7 @@ pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
             continue;
         }
         let Some((&length, _)) = rest.split_first_chunk::<2>() else { break };
-        let body = rest.get(2..usize::from(u16::from_be_bytes(length))).unwrap_or(&[]);
+        let body = rest.get(2..usize::from(u16::from_be_bytes(length))).absent(Absent::PastEnd, &[]);
         match marker {
             0xd9 | 0xda => break,
             0xfe => found.push(block(Kind::Com, vec![("TextEntry", Value::Text(text(body)))])),
@@ -40,7 +42,7 @@ pub(super) fn blocks(data: &[u8]) -> Vec<Entry> {
             0xdb => quants(body, &mut tables),
             _ => {}
         }
-        rest = rest.get(body.len().saturating_add(2)..).unwrap_or(&[]);
+        rest = rest.get(body.len().saturating_add(2)..).absent(Absent::PastEnd, &[]);
     }
     let [luminance, chrominance] = tables;
     for (kind, table) in [(Kind::Chrominance, chrominance), (Kind::Luminance, luminance)] {

@@ -21,6 +21,7 @@
 mod ops;
 mod wrap;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::body::Body;
 pub(crate) use self::wrap::{FLOAT_LOCALS, wrap, wrap_with};
 use crate::head::Head;
@@ -567,7 +568,7 @@ impl TargetProfile {
 /// 篩型で絞らない: 番地はどの値でも (module のバイト列を作るだけ)
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
-    let start = insts.first().map_or(end, |(eip, _)| *eip);
+    let start = insts.first().map(|(eip, _)| *eip).absent(Absent::Empty, end);
     let body = &mut emit.code;
     enter(body, start);
     // 記憶からレジスタとフラグを読む。

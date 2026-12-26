@@ -35,6 +35,13 @@ typedef void(WINAPI *SIMPLE_CALLBACK)(Instance *instance, LPVOID context);
 typedef void(WINAPI *WORK_CALLBACK)(Instance *instance, LPVOID context, Object *object);
 typedef void(WINAPI *WAIT_CALLBACK)(Instance *instance, LPVOID context, Object *object, DWORD result);
 typedef void(WINAPI *CANCEL_CALLBACK)(LPVOID context, LPVOID cleanup);
+typedef void(WINAPI *IO_CALLBACK)(Instance *instance, LPVOID context, LPVOID overlapped, DWORD result, DWORD bytes, Object *io);
+typedef void(WINAPI *COMPLETION)(DWORD error, DWORD bytes, LPVOID overlapped);
+
+/* OVERLAPPED の初めの欄 (済んだ読み書きの NTSTATUS)。 */
+typedef struct {
+    DWORD internal;
+} IOSTATUS;
 
 /* TP_CALLBACK_ENVIRON。priority から後は、版 2 から持つ (guest/tpwork.golden の work.v0.priority3・work.v1・work.v2.priority3)。 */
 typedef struct {
@@ -60,13 +67,19 @@ IMPORT BOOL WINAPI GetModuleHandleExW(DWORD flags, LPVOID address, HANDLE *libra
 IMPORT DWORD WINAPI WaitRefusal(HANDLE object);
 void WINAPI LeaveCriticalSection(CRITICAL_SECTION *section);
 
-/* 済んだ待ちの、関数へ渡す一回分の答え。 */
+IMPORT HANDLE WINAPI CreateIoCompletionPort(HANDLE file, HANDLE port, DWORD key, DWORD threads);
+IMPORT BOOL WINAPI GetQueuedCompletionStatus(HANDLE port, DWORD *bytes, DWORD *key, IOSTATUS **overlapped, DWORD milliseconds);
+
+/* 済んだ待ちや読み書きの、関数へ渡す一回分の答え。`bytes` と `overlapped` は読み書きだけが使う。 */
 typedef struct Answer {
     struct Answer *next;
     DWORD result;
+    DWORD bytes;
+    IOSTATUS *overlapped;
 } Answer;
 
-typedef enum { SIMPLE, WORK, TIMER, WAIT } Kind;
+/* IO は CreateThreadpoolIo の物、BOUND は BindIoCompletionCallback の関数ごとの物 (閉じない)。 */
+typedef enum { SIMPLE, WORK, TIMER, WAIT, IO, BOUND } Kind;
 
 struct Object {
     Kind kind;
@@ -74,6 +87,8 @@ struct Object {
         SIMPLE_CALLBACK simple;
         WORK_CALLBACK work;
         WAIT_CALLBACK wait;
+        IO_CALLBACK io;
+        COMPLETION bound;
     } function;
     LPVOID context;
     Lane *lane;
@@ -100,6 +115,11 @@ struct Object {
     Watch watch;
     Answer *answers;
     Answer *spare;
+    /* 読み書き: 始めると知らされてまだ済んでいない数と、そのうち待つ側が取り消して、済んでも関数を呼ばない数。 */
+    DWORD expected;
+    DWORD discard;
+    /* BindIoCompletionCallback の次の物。 */
+    Object *next_bound;
 };
 
 struct Group {
@@ -139,7 +159,7 @@ static BOOL given(const void *value) {
 /* ---- 物 ---- */
 
 static BOOL is_quiet(const Object *object) {
-    return !object->pending && !object->running;
+    return !object->pending && !object->running && !object->expected;
 }
 
 /* 関数が戻った後にすること (Windows の文書の順)。 */
@@ -178,13 +198,26 @@ static void drop_answer(Object *wait, Answer *answer) {
     }
 }
 
-/* 先に済んだ待ちの答えを取り出す。 */
-static DWORD take_answer(Object *wait) {
-    Answer *answer = wait->answers;
-    DWORD result = answer->result;
-    wait->answers = answer->next;
-    drop_answer(wait, answer);
-    return result;
+/* 先に済んだ答えを取り出して `taken` へ写す。 */
+static void take_answer(Object *object, Answer *taken) {
+    Answer *answer = object->answers;
+    taken->result = answer->result;
+    taken->bytes = answer->bytes;
+    taken->overlapped = answer->overlapped;
+    object->answers = answer->next;
+    drop_answer(object, answer);
+}
+
+/* 答えを列の終わりに足して、一回分を頼む。 */
+static void submit(Object *object);
+static void answer_with(Object *object, Answer *answer) {
+    Answer **last = &object->answers;
+    while (*last) {
+        last = &(*last)->next;
+    }
+    answer->next = 0;
+    *last = answer;
+    submit(object);
 }
 
 /* 静かな物を放す。錠を持って呼び、持って戻る。終わりの関数は、放すスレッドが錠の外で呼ぶ。 */
@@ -218,7 +251,7 @@ static void settle_object(Object *object) {
         return;
     }
     WakeAllConditionVariable(&object->quiet);
-    if (object->closed && !object->held) {
+    if (object->closed && !object->held && !object->discard) {
         release(object, FALSE, 0);
     }
 }
@@ -241,7 +274,13 @@ static void submit(Object *object) {
 static void run_object(Job *job) {
     Object *object = (Object *)job->owner;
     Instance instance = {.object = object, .lane = object->lane, .lengthy = object->lengthy};
-    DWORD result = object->kind == WAIT ? take_answer(object) : 0;
+    Answer taken;
+    taken.result = 0;
+    taken.bytes = 0;
+    taken.overlapped = 0;
+    if (object->kind == WAIT || object->kind == IO || object->kind == BOUND) {
+        take_answer(object, &taken);
+    }
     object->running++;
     if (--object->pending) {
         line_up(object);
@@ -256,7 +295,13 @@ static void run_object(Job *job) {
         object->function.work(&instance, object->context, object);
         break;
     case WAIT:
-        object->function.wait(&instance, object->context, object, result);
+        object->function.wait(&instance, object->context, object, taken.result);
+        break;
+    case IO:
+        object->function.io(&instance, object->context, taken.overlapped, taken.result, taken.bytes, object);
+        break;
+    case BOUND:
+        object->function.bound(taken.result, taken.bytes, taken.overlapped);
         break;
     }
     returned(&instance);
@@ -267,15 +312,18 @@ static void run_object(Job *job) {
     }
 }
 
-/* 始まっていない分を取り消す。 */
+/* 始まっていない分を取り消す。済んでいない読み書きは、済んでも関数を呼ばない (guest/tpio.golden の wait.cancelling)。 */
 static void cancel_pending(Object *object) {
     if (object->pending) {
         object->pending = 0;
         withdraw(object->lane, &object->job);
     }
     while (object->answers) {
-        take_answer(object);
+        Answer dropped;
+        take_answer(object, &dropped);
     }
+    object->discard += object->expected;
+    object->expected = 0;
 }
 
 /* 期限も対象も待たないようにする。 */
@@ -533,18 +581,12 @@ void WINAPI CloseThreadpoolTimer(Object *timer) {
 static void answer_object(void *owner, BOOL timed_out, MILLIS at) {
     Object *wait = (Object *)owner;
     Answer *answer = wait->spare;
-    Answer **last = &wait->answers;
     (void)at;
     wait->watch.leaving = TRUE;
     wait->set = FALSE;
-    while (*last) {
-        last = &(*last)->next;
-    }
-    answer->next = 0;
     answer->result = timed_out ? WAIT_TIMEOUT : WAIT_OBJECT_0;
-    *last = answer;
     wait->spare = 0;
-    submit(wait);
+    answer_with(wait, answer);
 }
 
 Object *WINAPI CreateThreadpoolWait(WAIT_CALLBACK function, LPVOID context, const ENVIRON *environ) {
@@ -705,6 +747,9 @@ void WINAPI CloseThreadpoolCleanupGroupMembers(Group *group, BOOL cancel, LPVOID
     }
     lock_pool();
     while ((object = unheld(group)) != 0) {
+        if (object->expected || object->discard) {
+            CrtUnsupported("CloseThreadpoolCleanupGroupMembers", "済んでいない読み書きのある物");
+        }
         object->held = TRUE;
         stop(object);
         if (cancel) {
@@ -799,4 +844,180 @@ void WINAPI LeaveCriticalSectionWhenCallbackReturns(Instance *instance, CRITICAL
 
 void WINAPI FreeLibraryWhenCallbackReturns(Instance *instance, HANDLE library) {
     promise(instance, instance ? &instance->library : 0, library);
+}
+
+/* ---- 読み書き ---- */
+
+/* 全ての読み書きの知らせを受けるポートと、それを読むスレッド。初めて結ぶときに作る。 */
+static HANDLE io_port;
+static Object *bound_objects;
+
+/* 知らせを一つ物へ渡す。錠を持って呼ぶ。 */
+static void deliver(Object *object, IOSTATUS *overlapped, DWORD error, DWORD bytes) {
+    Answer *answer;
+    if (object->kind == IO) {
+        if (object->discard) {
+            object->discard--;
+            settle_object(object);
+            return;
+        }
+        if (!object->expected) {
+            CrtUnsupported("StartThreadpoolIo", "知らせていない読み書きの完了");
+        }
+        object->expected--;
+    } else if (!object->function.bound) {
+        CrtUnsupported("BindIoCompletionCallback", "NULL の関数に届いた完了");
+    }
+    answer = (Answer *)take_memory(sizeof(Answer));
+    if (!answer) {
+        CrtUnsupported("CreateThreadpoolIo", "完了を覚える記憶が取れない");
+    }
+    /* CreateThreadpoolIo の関数は Win32 のエラーを、BindIoCompletionCallback の関数は NTSTATUS を受ける (guest/tpio.golden)。 */
+    answer->result = object->kind == IO ? error : overlapped->internal;
+    answer->bytes = bytes;
+    answer->overlapped = overlapped;
+    answer_with(object, answer);
+}
+
+static DWORD WINAPI dispatch(LPVOID unused) {
+    (void)unused;
+    for (;;) {
+        DWORD bytes = 0;
+        DWORD key = 0;
+        IOSTATUS *overlapped = 0;
+        DWORD error = GetQueuedCompletionStatus(io_port, &bytes, &key, &overlapped, INFINITE) ? 0 : GetLastError();
+        if (!overlapped) {
+            CrtUnsupported("CreateThreadpoolIo", "知らせの無い失敗");
+        }
+        lock_pool();
+        deliver((Object *)key, overlapped, error, bytes);
+        unlock_pool();
+    }
+}
+
+/* ファイル `file` の知らせを `object` へ結ぶ。錠を持って呼ぶ。結べなければ最後のエラーが理由を持つ。 */
+static BOOL associate(HANDLE file, Object *object) {
+    if (file == INVALID_HANDLE_VALUE) {
+        /* この値は CreateIoCompletionPort では新しいポートを意味する。 */
+        SetLastError(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    if (!io_port) {
+        HANDLE thread;
+        io_port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, 0, 0, 0);
+        thread = io_port ? CreateThread(0, 0, dispatch, 0, 0, 0) : 0;
+        if (!thread) {
+            CrtUnsupported("CreateThreadpoolIo", "完了を受けるポートかスレッドが作れない");
+        }
+        CloseHandle(thread);
+    }
+    return CreateIoCompletionPort(file, io_port, (DWORD)object, 0) != 0;
+}
+
+Object *WINAPI CreateThreadpoolIo(HANDLE file, IO_CALLBACK function, LPVOID context, const ENVIRON *environ) {
+    DWORD before = GetLastError();
+    Object *io;
+    if (!given(file)) {
+        return 0;
+    }
+    io = new_object(IO, (const void *)function, context, environ);
+    if (!io) {
+        return 0;
+    }
+    if (!associate(file, io)) {
+        DWORD refused = GetLastError();
+        io->finalize = 0;
+        release(io, FALSE, 0);
+        unlock_pool();
+        SetLastError(refused);
+        return 0;
+    }
+    unlock_pool();
+    SetLastError(before);
+    return io;
+}
+
+void WINAPI StartThreadpoolIo(Object *io) {
+    DWORD before = GetLastError();
+    if (!given(io)) {
+        return;
+    }
+    lock_pool();
+    if (io->discard) {
+        CrtUnsupported("StartThreadpoolIo", "取り消した読み書きが済む前の次の読み書き");
+    }
+    io->expected++;
+    unlock_pool();
+    SetLastError(before);
+}
+
+void WINAPI CancelThreadpoolIo(Object *io) {
+    DWORD before = GetLastError();
+    if (!given(io)) {
+        return;
+    }
+    lock_pool();
+    if (!io->expected) {
+        CrtUnsupported("CancelThreadpoolIo", "知らせていない読み書きの取り消し");
+    }
+    io->expected--;
+    settle_object(io);
+    unlock_pool();
+    SetLastError(before);
+}
+
+void WINAPI WaitForThreadpoolIoCallbacks(Object *io, BOOL cancel) {
+    if (given(io)) {
+        wait_quiet(io, cancel);
+    }
+}
+
+void WINAPI CloseThreadpoolIo(Object *io) {
+    if (!given(io)) {
+        return;
+    }
+    if (io->expected) {
+        CrtUnsupported("CloseThreadpoolIo", "済んでいない読み書きのある物");
+    }
+    close_object(io);
+}
+
+/* 関数ごとの物。同じ関数で結んだファイルは一つの物を使うので、ファイルを閉じても覚えは増えない。錠を持って呼ぶ。 */
+static Object *bound_for(COMPLETION function) {
+    Object *object = bound_objects;
+    while (object && object->function.bound != function) {
+        object = object->next_bound;
+    }
+    if (!object) {
+        object = (Object *)take_memory(sizeof(Object));
+        if (!object || !staffed(&common_lane)) {
+            CrtUnsupported("BindIoCompletionCallback", "関数を呼ぶ記憶かスレッドが取れない");
+        }
+        common_lane.users++;
+        object->kind = BOUND;
+        object->function.bound = function;
+        object->lane = &common_lane;
+        object->job.run = run_object;
+        object->job.owner = object;
+        object->job.priority = ORDINARY;
+        object->next_bound = bound_objects;
+        bound_objects = object;
+    }
+    return object;
+}
+
+BOOL WINAPI BindIoCompletionCallback(HANDLE file, COMPLETION function, DWORD flags) {
+    DWORD before = GetLastError();
+    BOOL bound;
+    if (flags || !file) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    lock_pool();
+    bound = associate(file, bound_for(function));
+    unlock_pool();
+    if (bound) {
+        SetLastError(before);
+    }
+    return bound;
 }

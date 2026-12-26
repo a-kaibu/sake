@@ -3,6 +3,8 @@
 //! 画面の座標の頂点は、深度の面を使って描き、CLIPPING (状態 136) が立っているときだけ 0 から 1 で切る (実機: guest/d3d7range.golden)。
 //! 投影する前の頂点は、いつも 0 から w で切る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::vertex::Vertex;
 use super::clip::Screen;
 
@@ -195,7 +197,7 @@ pub fn cut_triangle<T: Corner>(corners: &[T; 3]) -> Option<Vec<Side<T>>> {
     for bound in [Bound::Near, Bound::Far] {
         let out = |side: &Side<T>| side.vertex.inside(bound) < 0.0;
         let own = corners.each_ref().map(Side::given);
-        let before = sides.as_deref().unwrap_or(&own);
+        let before = sides.as_deref().absent(Absent::Omitted, &own);
         if before.iter().any(out) {
             sides = Some(kept(before, bound));
         }

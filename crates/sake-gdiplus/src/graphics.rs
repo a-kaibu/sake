@@ -7,7 +7,8 @@ use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::GdiplusCase;
 use sake::win::args::{Coord, EnumNumber, GpGraphics, GpImage, GpMatrix, Hdc, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -24,7 +25,7 @@ use crate::status::{Answer, Status};
 use sake::win::args::Hwnd;
 
 /// 描く先の関数。
-pub static APIS: [Api; 32] = [
+pub static APIS: [Api; 34] = [
     api!(Gdiplus, "GdipGetWorldTransform", get_world_transform),
     api!(Gdiplus, "GdipMultiplyWorldTransform", multiply_world_transform),
     api!(Gdiplus, "GdipResetWorldTransform", reset_world_transform),
@@ -32,7 +33,9 @@ pub static APIS: [Api; 32] = [
     api!(Gdiplus, "GdipScaleWorldTransform", scale_world_transform),
     api!(Gdiplus, "GdipSetWorldTransform", set_world_transform),
     api!(Gdiplus, "GdipTranslateWorldTransform", translate_world_transform),
+    api!(Gdiplus, "GdipBeginContainer", begin_rect_container),
     api!(Gdiplus, "GdipBeginContainer2", begin_container),
+    api!(Gdiplus, "GdipBeginContainerI", begin_rect_container_i),
     api!(Gdiplus, "GdipEndContainer", end_container),
     api!(Gdiplus, "GdipRestoreGraphics", restore_graphics),
     api!(Gdiplus, "GdipSaveGraphics", save_graphics),
@@ -212,9 +215,14 @@ impl Graphics {
     ///
     /// 篩型で絞らない: 番号はどの値でも
     pub(super) fn open(&mut self, id: u32) {
+        let base = self.world.contained(&self.base, self.page.dots());
+        self.open_under(id, base);
+    }
+
+    /// 番号 `id` の入れ物を、外の変換 (移動は画素) を `base` にして開ける。
+    fn open_under(&mut self, id: u32, base: Matrix) {
         let held = self.settings();
         let (outer, origin) = (held.seen(), held.origin);
-        let base = held.world.contained(&held.base, held.page.dots());
         self.states.push(id, Kind::Contained, held);
         let fresh = Graphics::on(self.target).settings();
         self.take(Settings { origin, outer, ..fresh });
@@ -488,7 +496,7 @@ fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpI
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics.0)? {
-        Ok(held) => Ok(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?.err().unwrap_or(Status::Ok.reply())),
+        Ok(held) => Ok(Reply::after(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?, Status::Ok.reply())),
         Err(status) => Ok(status.reply()),
     }
 }
@@ -754,6 +762,65 @@ fn save_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, V
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn begin_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     stack(ctx, "GdipBeginContainer2", (graphics.0, out), Graphics::open)
+}
+
+/// 長方形 `src` (単位 `unit`) を `dst` へ移す入れ物を開ける。引数の長方形は四つの 32 ビットの値で、`real` で数にする。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`stack`] の拒むものと、潰れた `dst` は `End`
+/// - 後: 単位が画素、ポイント、インチ、ドキュメント、ミリメートルの外か、どれかが NULL なら InvalidParameter。他は [`Matrix::mapping`] の入れ物を開ける [`stack`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 引数はゲストの値でどの値でも
+fn open_mapped(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, dst, src, unit, out): (u32, Va, Va, u32, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, dst, src]) {
+        return Ok(status.reply());
+    }
+    let Some(unit) = Unit::of(unit).filter(|&unit| unit != Unit::Display) else { return Ok(Status::InvalidParameter.reply()) };
+    let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
+        Ok(held) => held.settings(),
+        Err(status) => return Ok(status.reply()),
+    };
+    let dst = match ctx.read_or_raise::<[u32; 4]>(dst)? {
+        Ok(words) => words.map(real),
+        Err(reply) => return Ok(reply),
+    };
+    let src = match ctx.read_or_raise::<[u32; 4]>(src)? {
+        Ok(words) => words.map(real),
+        Err(reply) => return Ok(reply),
+    };
+    let mapping = Matrix::mapping(dst, src, Page { unit, scale: Real::ONE }.dots()).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?;
+    let base = mapping.mapped(&held.world, &held.base, held.page.dots());
+    stack(ctx, api, (graphics, out), |held, id| held.open_under(id, base))
+}
+
+/// `GdipBeginContainer(描く先, 移す先の長方形, 移す元の長方形, 単位, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`open_mapped`] の拒むもの
+/// - 後: [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn begin_rect_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
+    open_mapped(ctx, "GdipBeginContainer", (graphics.0, dst, src, unit.0, out), Real::from_bits)
+}
+
+/// `GdipBeginContainerI(描く先, 移す先の長方形, 移す元の長方形, 単位, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`open_mapped`] の拒むもの
+/// - 後: 整数の長方形の [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn begin_rect_container_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
+    open_mapped(ctx, "GdipBeginContainerI", (graphics.0, dst, src, unit.0, out), |word| Real::from_int(word.cast_signed()))
 }
 
 /// `GdipRestoreGraphics(描く先, 番号)`。
