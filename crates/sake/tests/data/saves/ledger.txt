@@ -6563,6 +6563,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_quartz::music::Waiting`, },
   4 `sake_quartz::movie::Movies`,
   5? list { 1 u32, 2 `sake_quartz::notices::Notices`, },
+  6? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
 };
 `sake_quartz::events::Lamp` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
@@ -6573,6 +6574,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 { 1? u64, },
+};
+`sake_quartz::events::Window` = {
+  1 u32,
+  2 u32,
+  3 u32,
 };
 `sake_quartz::graph::Face` = <
   1 {},
@@ -6591,6 +6597,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? { 1? `sake_quartz::events::Lamp`, },
   4? u32,
   5? bool,
+  6? { 1? `sake_quartz::events::Window`, },
+  7? { 1? { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
 };
 `sake_quartz::music::Songs` = {
   1 list { 1 u32, 2 packed u8, },
