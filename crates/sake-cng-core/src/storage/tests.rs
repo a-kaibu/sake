@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeSet;
 
-use super::{ALGORITHMS, BAD_FLAGS, Enumeration, INVALID_HANDLE, NOT_FOUND, NOT_SUPPORTED, SUCCESS, StorageProviders, flags_accepted, listed, listing, listing_size, open_status, supported_status};
+use super::{ALGORITHMS, BAD_FLAGS, Enumeration, INVALID_HANDLE, NOT_FOUND, NOT_SUPPORTED, PROVIDERS, SUCCESS, StorageProviders, flags_accepted, listed, listing, open_status, provider_listing, supported_status};
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -33,6 +33,20 @@ fn calls() -> impl Strategy<Value = Vec<Call>> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+    /// 提供者の並びは、置いた番地から数えた名前の番地と NULL のコメントと、その名前。
+    #[test]
+    fn a_provider_listing_reads_back_from_its_base(base in 0u32..0xFFFF_0000) {
+        let bytes = provider_listing(base).unwrap();
+        for (number, name) in PROVIDERS.iter().enumerate() {
+            let head = number.saturating_mul(8);
+            let word = |at: usize| u32::from_le_bytes(bytes[at..at.saturating_add(4)].try_into().unwrap());
+            prop_assert_eq!(word(head.saturating_add(4)), 0);
+            let start = usize::try_from(word(head).checked_sub(base).unwrap()).unwrap();
+            let expected: Vec<u8> = name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+            prop_assert_eq!(&bytes[start..start.saturating_add(expected.len())], &expected[..]);
+        }
+    }
+
 
     #[test]
     fn only_the_silent_flag_is_accepted(flags in flags()) {
@@ -82,7 +96,6 @@ proptest! {
             prop_assert!(u64::from(base).saturating_add(2000) > u64::from(u32::MAX));
             return Ok(());
         };
-        prop_assert_eq!(listing_size(&rows), u32::try_from(bytes.len()).ok());
         let word = |at: usize| {
             let four: [u8; 4] = bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().expect("並びの中の語");
             u32::from_le_bytes(four)

@@ -11013,6 +11013,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptprop"
+about = "ncrypt のプロパティと提供者の列挙のゲスト (`guest/ncryptprop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadncrypt"
 about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true

@@ -107,3 +107,15 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// 仕上げていない RSA の鍵は長さを差し替えられ、楕円曲線の鍵の長さは曲線のビット数。
+    #[test]
+    fn accepted_lengths_replace_the_bits_of_a_pending_key(steps in 8u32..256) {
+        let bits = steps.saturating_mul(64);
+        let rsa = Unfinished::begin(Algorithm::Rsa, Request { bits: 1024, flags: 0 }).unwrap().unwrap();
+        prop_assert_eq!(rsa.with_bits(bits).length(), bits);
+        let curve = Unfinished::begin(Algorithm::Ecdsa { curve: Curve::P384 }, Request { bits: 0, flags: 0 }).unwrap().unwrap();
+        prop_assert_eq!(curve.length(), 384);
+    }
+}
