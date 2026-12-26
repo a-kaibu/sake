@@ -89,7 +89,7 @@ impl DepthFormat {
     /// # 契約
     /// - 後: D24S8 だけ真 @test(sake::guests d3d9pure::the_default_host_matches_windows)
     #[must_use]
-    pub const fn has_stencil(self) -> bool {
+    pub(super) const fn has_stencil(self) -> bool {
         match self {
             DepthFormat::D24S8 => true,
             DepthFormat::D16 | DepthFormat::D24X8 | DepthFormat::D16Lockable | DepthFormat::D32fLockable => false,

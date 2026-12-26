@@ -1,8 +1,7 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
-use sake_ddraw_core::buffers::{Row, Writing, processed, written};
+use sake_ddraw_core::buffers::{Row, Run, Window, Writing, processed, words_of, written};
 use sake_raster::fixed3d::fvf_stride;
-use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ValueType};
 use crate::ddraw::cases::DdrawCase;
@@ -80,7 +79,7 @@ fn read_form(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, desc: Va) -> Resul
 
 fn make_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, maker: u32, (version, form): (VertexBufferVersion, Form), out: Va) -> Result<Reply, End> {
     let Form { caps, fvf, numverts } = form;
-    let size = fvf_stride(fvf).checked_mul(numverts).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
+    let size = Run { count: numverts, stride: fvf_stride(fvf) }.bytes().ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
     let reserved = PageLen::covering(size).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
     // Direct3D 6 の頂点バッファは DirectDraw の参照を持たない (実機: d3d6vb.golden の root)。
@@ -109,7 +108,7 @@ pub(in crate::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data
         return Ok(Reply::Return(D3DERR_VERTEXBUFFEROPTIMIZED));
     }
     let memory = vb.memory;
-    let total = fvf_stride(vb.fvf).saturating_mul(vb.numverts);
+    let total = Run { count: vb.numverts, stride: fvf_stride(vb.fvf) }.bytes().ok_or(state("頂点バッファの大きさ"))?;
     write_out(ctx, API, data.get(), &memory.to_le_bytes())?;
     // 大きさの出力は省ける (実機: d3d6vb.golden の NULL)。
     if size.get() != 0 {
@@ -165,12 +164,12 @@ pub(in crate::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op
     if dst_stride == 0 || src_stride == 0 {
         return Err(unsupported(API, DdrawCase::VertexBufferWithoutPosition));
     }
-    let available = src_numverts.saturating_sub(src_idx.0).min(count.0);
+    let available = Window { total: src_numverts, from: src_idx.0, wanted: count.0 }.available();
     if available == 0 {
         return Ok(Reply::Return(DD_OK));
     }
     let src_first = Row { base: src_memory, stride: src_stride }.at(src_idx.0).ok_or(state("頂点の番地"))?;
-    let bytes_len = available.checked_mul(src_stride).ok_or(state("頂点の大きさ"))?;
+    let bytes_len = Run { count: available, stride: src_stride }.bytes().ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, API, src_first, bytes_len)?;
     process_vertices_core(ctx, API, &ProcessVerticesArgs { dst: dst_fields, op: op.0, dst_idx: dst_idx.0, device: device.0, flags: flags.0, bytes: &bytes, src_fvf })
 }
@@ -215,15 +214,11 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
         made.push(vertex);
     }
     let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let src_stride_words = usize::clamped(src_stride / 4);
-    let dst_stride_words = usize::clamped(dst_stride / 4);
+    let src_stride_words = words_of(src_stride);
+    let dst_stride_words = words_of(dst_stride);
     let writing = Writing { source: src_fvf, target: dst_fvf, lit: op & D3DVOP_LIGHT != 0, copy: flags & 1 == 0 };
     let target = Row { base: dst_memory, stride: dst_stride };
-    for (index, (vertex, source)) in made.iter().zip(src_words.chunks_exact(src_stride_words)).enumerate() {
-        let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
-        if at >= dst_numverts {
-            break;
-        }
+    for (at, (vertex, source)) in (dst_idx..dst_numverts).zip(made.iter().zip(src_words.chunks_exact(src_stride_words))) {
         let address = target.at(at).ok_or(state("頂点の番地"))?;
         let mut words = vec![0u32; dst_stride_words];
         if flags & 1 != 0 {
@@ -310,7 +305,7 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
     if !placed {
         return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count, flags, indices });
     }
-    let bytes = read_in(ctx, api, first, used.checked_mul(32).ok_or(state("頂点の大きさ"))?)?;
+    let bytes = read_in(ctx, api, first, Run { count: used, stride: 32 }.bytes().ok_or(state("頂点の大きさ"))?)?;
     let (verts, loose) = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
     render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), Some(vb), loose))
 }

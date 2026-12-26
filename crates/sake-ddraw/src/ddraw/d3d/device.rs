@@ -1,5 +1,8 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use sake_ddraw_core::quads::placed_at;
+use sake_ddraw_core::view::fits;
+use sake_raster::geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::fixed3d::mat_mul;
 use sake_num::Clamped;
@@ -18,7 +21,7 @@ use sake::end::End;
 use sake_ddraw_core::devices::Edition;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake_raster::surface::plane::{Plane, Rect};
+use sake_raster::surface::plane::Plane;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 
@@ -290,8 +293,8 @@ pub(in crate::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, viewpo
     let values: [u32; 6] = read_words(ctx, API, viewport.get())?;
     let target = device7(ctx.dll(), API, this.0)?.surface;
     let plane = surface(ctx.dll(), API, target)?.plane;
-    let fits = u64::from(values[0]).wrapping_add(u64::from(values[2])) <= u64::from(plane.width())
-        && u64::from(values[1]).wrapping_add(u64::from(values[3])) <= u64::from(plane.height());
+    let [x, y, width, height, ..] = values;
+    let fits = fits([x, y, width, height], plane.width(), plane.height());
     if !fits {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
@@ -460,11 +463,9 @@ pub(in crate::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, sr
         let words: [u32; 2] = read_words(ctx, API, point.get())?;
         (i32::from_le_bytes(words[0].to_le_bytes()), i32::from_le_bytes(words[1].to_le_bytes()))
     };
-    let end = |start: i32, size: Option<u32>| start.checked_add(i32::try_from(size?).ok()?);
-    let (Some(right), Some(bottom)) = (end(x, from.width()), end(y, from.height())) else {
+    let Some(to) = placed_at(Point { x, y }, &from) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
-    let to = Rect { left: x, top: y, right, bottom };
     if !dst_plane.contains(to) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }

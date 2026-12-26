@@ -95,7 +95,7 @@ pub fn from_dos(DosTime { date, time }: DosTime) -> Option<u64> {
 ///
 /// 篩型で絞らない: 欄は暦の値で、正しさは呼び出し元が確かめる
 #[must_use]
-pub fn ticks_at(Date { year, month, day }: Date, Clock { hour, minute, second }: Clock) -> u64 {
+fn ticks_at(Date { year, month, day }: Date, Clock { hour, minute, second }: Clock) -> u64 {
     let days = days_before(Month { year, month }).saturating_add(day.saturating_sub(1));
     let seconds = days.saturating_mul(DAY_SECONDS).saturating_add(hour.saturating_mul(3600)).saturating_add(minute.saturating_mul(60)).saturating_add(second);
     seconds.saturating_mul(SECOND)

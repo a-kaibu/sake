@@ -57,7 +57,7 @@ fn join<F: Fn(bool, bool, usize) -> bool>(ways: &mut [Way], sign: Way, joins: F)
 /// 篩型で絞らない: 文字の種類はどの値でも (並びを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Kind]) -> Vec<bool>)]
-pub fn numeric(kinds: &[Kind]) -> Vec<bool> {
+pub(crate) fn numeric(kinds: &[Kind]) -> Vec<bool> {
     let mut ways: Vec<Way> = kinds.iter().map(|kind| kind.way).collect();
     join(&mut ways, Way::Separator, |before, after, count| before && after && count == 1);
     join(&mut ways, Way::Sign, |before, after, _| before && after);
@@ -73,7 +73,7 @@ pub fn numeric(kinds: &[Kind]) -> Vec<bool> {
 /// 篩型で絞らない: 文字の種類はどの値でも (並びを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Kind]) -> Vec<bool>)]
-pub fn after_letters(kinds: &[Kind]) -> Vec<bool> {
+pub(crate) fn after_letters(kinds: &[Kind]) -> Vec<bool> {
     let mut seen = false;
     let mut found = Vec::with_capacity(kinds.len());
     for kind in kinds {

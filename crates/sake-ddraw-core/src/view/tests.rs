@@ -1,4 +1,5 @@
 use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, lamp, light_accepted, material_fill, material_words, walked};
+use super::{IID_IUNKNOWN, LIGHT, Part, VIEWPORTS, edges};
 use proptest::prelude::*;
 
 fn bits(values: [f32; 6]) -> [u32; 6] {
@@ -171,4 +172,65 @@ fn a_part_answers_only_its_own_interfaces() {
     assert!(super::Part::Light.answers(&super::LIGHT));
     assert!(!super::Part::Viewport.answers(&super::LIGHT));
     assert!(!super::Part::Light.answers(&[0; 16]));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 倍率で置いた視野は、同じ倍率を答える (単精度の割り算二回の丸めの中で)。真ん中が原点なので、端は幅の半分。
+    #[test]
+    fn a_scaled_window_reads_back_its_scale(area in [0u32..4096, 0u32..4096, 1u32..4096, 1u32..4096], scale in [0.01f32..1000.0, 0.01f32..1000.0]) {
+        let window = Window::scaled(area, scale.map(f32::to_bits));
+        prop_assert!(window.is_some());
+        let Some(window) = window else { return Ok(()) };
+        let words = window.as_scaled();
+        prop_assert_eq!(&words[..4], &area);
+        prop_assert_eq!(&words[8..], &[0, 1.0f32.to_bits()]);
+        let read = [words[4], words[5]].map(f32::from_bits);
+        for (read, asked) in read.iter().zip(&scale) {
+            prop_assert!((read - asked).abs() <= asked * 1e-6);
+        }
+        let [_, _, wide, high, ..] = window.clip.map(f32::from_bits);
+        prop_assert_eq!([words[6], words[7]].map(f32::from_bits), [wide / 2.0, high / 2.0]);
+    }
+
+    /// 光の記述は、二つの大きさのどちらかで、種類が 1 からその大きさの最後の種類まで。
+    #[test]
+    fn lights_are_judged_by_size_and_kind(length in 0usize..24, kind in prop_oneof![0u32..8, any::<u32>()], fill: u32) {
+        let mut words = vec![fill; length];
+        if let Some(slot) = words.get_mut(1) {
+            *slot = kind;
+        }
+        let last = if length == LIGHT_WORDS { 5 } else if length == LIGHT2_WORDS { 4 } else { 0 };
+        prop_assert_eq!(light_accepted(&words), kind != 0 && kind <= last);
+    }
+
+    /// 材質の色と鏡面は、大きさの語の次から 17 語をそのまま写す。
+    #[test]
+    fn a_material_is_copied_after_its_size(words in prop::collection::vec(any::<u32>(), 20)) {
+        let Some(words) = words.first_chunk::<20>() else { return Ok(()) };
+        let copied = material_words(words);
+        prop_assert_eq!(copied.as_slice(), &words[1..18]);
+    }
+
+    /// 視野と光は、IUnknown と自分の番号だけに答え、互いの番号には答えない。
+    #[test]
+    fn parts_answer_only_their_own(iid: [u8; 16], at in 0usize..16, change in 1u8..=255) {
+        prop_assert!([Part::Viewport, Part::Light].iter().all(|part| part.answers(&IID_IUNKNOWN)));
+        prop_assert!(!Part::Viewport.answers(&LIGHT) && Part::Light.answers(&LIGHT));
+        prop_assert!(VIEWPORTS.iter().all(|known| Part::Viewport.answers(known) && !Part::Light.answers(known)));
+        let mut near = LIGHT;
+        near[at] ^= change;
+        for iid in [iid, near] {
+            prop_assert!(![Part::Viewport, Part::Light].iter().any(|part| part.answers(&iid)) || iid == IID_IUNKNOWN || iid == LIGHT || VIEWPORTS.contains(&iid));
+        }
+    }
+
+    #[test]
+    fn the_edges_of_a_view(area in any::<[u32; 4]>()) {
+        let [x, y, width, height] = area;
+        let (left, top, right, bottom) = edges(area);
+        prop_assert_eq!((left.cast_unsigned(), top.cast_unsigned()), (x, y));
+        prop_assert_eq!((right.cast_unsigned(), bottom.cast_unsigned()), (x.saturating_add(width), y.saturating_add(height)));
+    }
 }

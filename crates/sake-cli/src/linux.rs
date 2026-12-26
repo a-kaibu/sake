@@ -19,7 +19,7 @@ use sake_linux::stack::{Contents, Identity};
 
 use crate::input::StandardInput;
 use crate::mount::Mount;
-use crate::net::{Guest, Network, operating_system, source_address};
+use crate::net::{Alias, Guest, Network, operating_system, resolver, source_address};
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -117,8 +117,21 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let mut input = StandardInput::new(io::stdin());
     // 外への接続は、このプロセスのソケットで運ぶ。
     disk.wire().open(source_address());
+    // (設定が読めないホストでは、ゲストも名前解決の設定を持たない)
+    let (resolution, alias) = match std::fs::read_to_string("/etc/resolv.conf") {
+        Ok(host) => resolver(&host),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => (String::new(), Alias::default()),
+        Err(error) => {
+            eprintln!("sake: /etc/resolv.conf を読めない: {error}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    };
+    if let Err(failure) = disk.resolve_with(resolution.as_bytes()) {
+        eprintln!("sake: /etc/resolv.conf を置けない: {failure:?}");
+        return ExitCode::from(crate::NOT_EXITED);
+    }
     options.yields = true;
-    let mut network = Network::new(operating_system);
+    let mut network = Network::new(operating_system, alias);
     finish(&match machine(&exe) {
         Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
         Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),

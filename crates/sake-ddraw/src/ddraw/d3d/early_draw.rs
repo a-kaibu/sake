@@ -2,6 +2,7 @@
 //!
 //! 描く前に、選んだビューポート・材料・光を Direct3D 7 の装置の状態に写し、描くのは Direct3D 7 の装置と同じ道にする。
 
+use sake_ddraw_core::buffers::{Run, gathered};
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -150,7 +151,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, form: u3
 pub(super) fn counted(ddraw: &mut Ddraw, core: u32, vertices: u32, drawn: Reply) -> Result<Reply, End> {
     if matches!(drawn, Reply::Return(DD_OK)) {
         let counts = &mut any_early_mut(ddraw, "IDirect3DDevice3::DrawPrimitive", core)?.counts;
-        counts.vertices = counts.vertices.wrapping_add(vertices);
+        counts.submit(vertices);
     }
     Ok(drawn)
 }
@@ -218,7 +219,7 @@ pub(in crate::ddraw) fn begin_indexed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind,
     const API: &str = "IDirect3DDevice3::BeginIndexed";
     let core = core_of(ctx.dll(), this.0);
     let fvf = fvf_of(ctx.dll(), API, core, form.0)?;
-    let size = count.0.checked_mul(fvf_stride(fvf)).ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
+    let size = Run { count: count.0, stride: fvf_stride(fvf) }.bytes().ok_or(unsupported(API, DdrawCase::OtherEarlyState))?;
     let bytes = read_in(ctx, API, vertices.get(), size)?;
     start(ctx.dll_mut(), API, core, flags.0, Batch { kind: kind.0, fvf, count: count.0, bytes, picks: Some(Vec::new()), flags: flags.0 })
 }
@@ -291,16 +292,10 @@ pub(in crate::ddraw) fn end(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObj
             return Err(unsupported(API, DdrawCase::OtherEarlyState));
         }
         let stride = usize::clamped(fvf_stride(fvf));
-        let mut flat = Vec::new();
         let named: Vec<u8> = picks.iter().flat_map(|pick| pick.to_le_bytes()).collect();
         let whole: Vec<&[u8]> = bytes.chunks_exact(stride.max(1)).collect();
         unused = unpicked(&whole, &named).concat();
-        for pick in picks {
-            let at = usize::from(pick).saturating_mul(stride);
-            let one = bytes.get(at..at.saturating_add(stride)).ok_or(unsupported(API, DdrawCase::IndexBeyondVertices))?;
-            flat.extend_from_slice(one);
-        }
-        bytes = flat;
+        bytes = gathered((&bytes, &picks), stride).ok_or(unsupported(API, DdrawCase::IndexBeyondVertices))?;
     }
     if count == 0 {
         return Ok(Reply::Return(E_INVALIDARG));

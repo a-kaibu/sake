@@ -206,6 +206,7 @@ impl Draw {
             Pixels::Singles => 2,
             Pixels::Single => 3,
             Pixels::Halves => 4,
+            Pixels::Uints => 5,
         };
         let [near, far] = self.view.depths;
         let mut frame = vec![0, number(surface.row / 4), kind, deep_kind, deep_row];

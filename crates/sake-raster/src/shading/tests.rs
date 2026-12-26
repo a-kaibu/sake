@@ -94,7 +94,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         counter: false,
         clips: true,
         color: (surface(width, height), Pixels::Rgba),
-        merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4] },
+        merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None },
         deep: None,
         numbering: crate::shading::paint::Numbering::default(),
     }

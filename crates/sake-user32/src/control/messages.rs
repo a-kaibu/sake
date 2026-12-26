@@ -8,10 +8,11 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use sake_user32_core::progress::Limits;
 use super::super::Encoding;
 use sake::win::{Reply, state};
 use super::super::{Hwnd, Role};
-use super::{Control, IMAGE_BITMAP, Kind, PBM_SETPOS, SS_CENTERIMAGE, STM_GETIMAGE, TEXT_LIMIT, clamp};
+use super::{Control, IMAGE_BITMAP, Kind, PBM_SETPOS, SS_CENTERIMAGE, STM_GETIMAGE, TEXT_LIMIT};
 
 /// コントロールの文字 (WM_SETTEXT の lParam、作るときの題名) をゲストの `addr` から読む。NULL は空の文字。
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
@@ -57,7 +58,7 @@ pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
     let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
         return Err(state("進み具合の棒が無い"));
     };
-    let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
+    let (old, new) = (*old, Limits { low: *low, high: *high }.clamp(wparam.cast_signed()));
     // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
     let steps = if message == PBM_SETPOS { super::paint::repaint_steps(ctx.dll(), hwnd)? } else { Vec::new() };
     if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(hwnd).map(|window| &mut window.role) {

@@ -383,6 +383,16 @@ WICDecodeMetadataCacheOnLoad (`sake_windowscodecs_core::incoming::onload`):
 流れの終わりで切れた画素の塊は、中身の長さを流れに入る分までにして読み、届いた分で行が揃えば写せる。揃わないときは測っていないので
 止まる。
 
+## ゲストの作った流れの絵を源にする (PNG と BMP)
+
+guest/wicstconv.golden。変換器・ビットマップ (写しを作るものと作らないもの)・大きさの変換・切り抜き・向きの変換は、
+流れの絵を源にすると、絵の CopyPixels を通して流れを読む。読む順は、絵を同じ矩形で写すときと同じ。
+
+- 形式の変換器は、PNG の絵には要る行を一度に、BMP の絵には 1 行ずつ頼む。BMP の途中の失敗はその失敗を返し、呼んだ側の
+  置き場は前の行だけが変わる。PNG の三つ目の読みの失敗は S_OK で、絵が揃った行の後は 0 の画素を変えたものになる。
+  初めの読みの失敗は、何も書かずにその失敗を返す。
+- JPEG の絵を源にすると止まる (`ForeignStream`)。
+
 ## ゲストの作った流れの BMP
 
 Windows 実機 (CI の windows-2025) で測った (ゲスト `wicstreambmp`)。呼び順の計画は `sake_windowscodecs_core::incoming` の

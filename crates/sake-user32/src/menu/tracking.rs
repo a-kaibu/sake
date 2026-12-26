@@ -54,6 +54,9 @@ const MSGF_MENU: u32 = 2;
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
 const WM_CHAR: u32 = 0x0102;
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_SYSKEYUP: u32 = 0x0105;
+const WM_SYSCHAR: u32 = 0x0106;
 const WM_MOUSEMOVE: u32 = 0x0200;
 const WM_LBUTTONDOWN: u32 = 0x0201;
 const WM_LBUTTONUP: u32 = 0x0202;
@@ -215,6 +218,15 @@ impl User {
         self.tracking.values().flat_map(Tracking::popups).find(|popup| popup.menu == MenuId(menu))
     }
 
+    /// ポップアップのウィンドウ `hwnd` で選んでいる項目の位置 (区切りも数える)。
+    pub(crate) fn popup_selected(&self, hwnd: Hwnd) -> Option<u32> {
+        for tracking in self.tracking.values() {
+            let Some(popup) = tracking.popups.iter().find(|popup| popup.hwnd == hwnd) else { continue };
+            return tracking.track.levels().find(|(menu, _)| *menu == popup.menu).and_then(|(_, selected)| selected);
+        }
+        None
+    }
+
     /// ウィンドウ `hwnd` が開いたポップアップなら、その中身。
     pub(crate) fn popup_menu(&self, hwnd: Hwnd) -> Option<&Popup> {
         self.tracking.values().flat_map(Tracking::popups).find(|popup| popup.hwnd == hwnd)
@@ -273,14 +285,23 @@ fn bar_items(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<(Slot, crate::Re
     Ok(items)
 }
 
-/// メニューの行の項目を画面の点 `at` で押して追跡を始める (WM_SYSCOMMAND の SC_MOUSEMENU。guest/menubar.golden)。
+/// メニューの行の追跡の始め方。
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum BarStart {
+    /// 画面の点の項目をマウスで押した (SC_MOUSEMENU)。
+    Click(Point<i32>),
+    /// Alt を離した (SC_KEYMENU)。
+    Alt,
+}
+
+/// メニューの行の追跡を始める (WM_SYSCOMMAND の SC_MOUSEMENU と SC_KEYMENU。guest/menubar.golden)。
 ///
 /// # 契約
-/// - 拒む: 絵を描けない実行、前面でないか捕まえられたマウスのある持ち主、二重の追跡、項目でない点
+/// - 拒む: 絵を描けない実行、前面でないか捕まえられたマウスのある持ち主、二重の追跡、行の無いウィンドウ、項目でない点
 /// - 後: 持ち主がマウスを捕まえ、WM_ENTERMENULOOP からの列を始める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中で止まる
-pub(crate) fn bar_click(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, at: Point<i32>) -> Result<Reply, End> {
+pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
     if user.popup_menus == PopupMenus::Unsupported {
@@ -290,13 +311,19 @@ pub(crate) fn bar_click(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, at: Point<i32>)
     if window.thread != thread || user.tracking.contains_key(&thread) || user.desktop.capture.is_some() || user.desktop.activation.foreground() != Some(hwnd) {
         return Err(unsupported(BAR_API, User32Case::PopupMenuOwner));
     }
-    let bar = MenuId(window.menu.as_ref().ok_or(state("メニューの行が無い"))?.handle);
+    let bar = MenuId(window.menu.as_ref().ok_or(unsupported(BAR_API, User32Case::KeyMenuWithoutBar))?.handle);
     let captioned = window.style & WS_SYSMENU != 0;
     let system = if captioned { Some(MenuId(super::system::system_bar(ctx, BAR_API, hwnd)?)) } else { None };
-    let slot = bar_items(ctx, hwnd)?.into_iter().find(|(_, rect)| rect.contains(at)).map(|(slot, _)| slot).ok_or(unsupported(BAR_API, User32Case::MenuBarOutsideItem))?;
+    let (start, at) = match from {
+        BarStart::Click(at) => {
+            let slot = bar_items(ctx, hwnd)?.into_iter().find(|(_, rect)| rect.contains(at)).map(|(slot, _)| slot).ok_or(unsupported(BAR_API, User32Case::MenuBarOutsideItem))?;
+            (Start::Click(slot), (at.x, at.y))
+        }
+        BarStart::Alt => (Start::Alt, (0, 0)),
+    };
     let user = ctx.dll_mut();
-    let (track, effects) = Track::begin(Root::Bar { bar, system }, Start::Click(slot), &Source(&user.menus));
-    let tracking = Tracking { owner: hwnd, track, returning: false, at: (at.x, at.y), flags: 0, popups: Vec::new(), queue: effects.into(), finished: Finishing::Open, idled: false, bar: true };
+    let (track, effects) = Track::begin(Root::Bar { bar, system }, start, &Source(&user.menus));
+    let tracking = Tracking { owner: hwnd, track, returning: false, at, flags: 0, popups: Vec::new(), queue: effects.into(), finished: Finishing::Open, idled: false, bar: true };
     user.tracking.insert(thread, tracking);
     user.desktop.capture = Some(hwnd);
     advance(ctx, thread)
@@ -433,6 +460,9 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
         role: Role::Screen,
     };
     let hwnd = insert(ctx, 0, shape)?;
+    // 見えるウィンドウにする。絵は描かないので、更新の領域は作らない。
+    let (user, surfaces, _) = crate::needs::surfaces(ctx);
+    crate::input::show::reveal_unpainted(user, surfaces, hwnd)?;
     let rows = layout.rows;
     tracking_mut(ctx.dll_mut(), thread)?.popups.push(Popup { hwnd, menu, rows });
     Ok(())
@@ -490,6 +520,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, message: Me
         WM_MOUSEMOVE => Some(Event::Move(pointed(ctx, thread, message)?)),
         WM_LBUTTONDOWN => Some(Event::Press(pointed(ctx, thread, message)?)),
         WM_LBUTTONUP => Some(Event::Release(pointed(ctx, thread, message)?)),
+        WM_SYSKEYDOWN | WM_SYSKEYUP | WM_SYSCHAR => return Err(unsupported(API, User32Case::PopupMenuAltKey)),
         other if OTHER_BUTTONS.contains(&other) => return Err(unsupported(API, User32Case::PopupMenuOtherButton)),
         _ => {
             return match crate::msg::dispatch(ctx, message, Dispatcher::Menu)? {

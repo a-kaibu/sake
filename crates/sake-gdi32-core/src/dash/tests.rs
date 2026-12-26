@@ -24,6 +24,21 @@ proptest! {
         prop_assert_eq!(dash_lit(&pattern, at), expected);
     }
 
+    /// 模様は点灯と消灯の組が揃った空でない帯か、実線の空。利用者の模様は、渡した長さを 3 倍して並べたもので、奇数個なら二回並べる。
+    #[test]
+    fn patterns_pair_every_lit_run_with_a_dark_one(style in prop_oneof![4 => 0u32..10, 1 => any::<u32>()], given in proptest::collection::vec(1u32..1000, 1..=16)) {
+        let user = UserRuns::new(&given).unwrap();
+        let pattern = dash_pattern(style, &user);
+        prop_assert_eq!(pattern.len() % 2, 0);
+        prop_assert_eq!(pattern.is_empty(), !matches!(style, 1..=4 | 7 | 8));
+        prop_assert!(pattern.iter().all(|run| *run > 0));
+        prop_assert!(dash_lit(&pattern, 0));
+        if style == 7 {
+            let turns = if given.len() % 2 == 1 { 2 } else { 1 };
+            prop_assert_eq!(pattern, given.iter().map(|run| u64::from(run.saturating_mul(3))).collect::<Vec<_>>().repeat(turns));
+        }
+    }
+
     /// 同じペンで続けて引く線は、始め直してからの画素の総数が位相になる。
     #[test]
     fn a_line_drawn_onward_continues_after_the_pixels_drawn(first in 0u32..1000, more in proptest::collection::vec(0u32..1000, 1..8)) {

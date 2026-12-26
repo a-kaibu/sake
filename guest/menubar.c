@@ -199,6 +199,10 @@ static void act(HWND menu_window) {
 
 /* 窓を出し終えて、届くメッセージを記録し始めた。 */
 static BOOL shown;
+/* Alt のキーのメッセージの lParam も書く。 */
+static BOOL alt_keys;
+/* 手続きが WM_SYSKEYDOWN を DefWindowProc に渡さない。 */
+static BOOL swallow;
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
@@ -251,7 +255,13 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_value("msg", msg);
         put_value(" wparam", msg == 0x0215u || msg == 0x0007u || msg == 0x0008u || msg == 0x0006u ? (wparam != 0 ? 1u : 0u) : wparam);
         put_value(" capture", GetForegroundWindow() == window ? 1u : 0u);
+        if (alt_keys && (msg == 0x0104u || msg == 0x0105u)) {
+            put_value(" lparam", (DWORD)lparam);
+        }
         put("\r\n");
+        if (swallow && msg == 0x0104u) {
+            return 0;
+        }
         break;
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -262,6 +272,10 @@ static void pump(void) {
     int quiet = 0;
     while (quiet < 5) {
         if (PeekMessageA(&msg, NULL, 0, 0, 1u)) {
+            if (msg.message == 0x0104u || msg.message == 0x0105u) {
+                put_value("translate", (DWORD)TranslateMessage(&msg));
+                put("\r\n");
+            }
             DispatchMessageA(&msg);
             quiet = 0;
         } else {
@@ -282,6 +296,20 @@ static void scenario(const char *name, UINT position, const char *actions) {
     SetTimer(window, 1, 5000, NULL);
     click_item(window, bar, position);
     put("\r\n");
+    pump();
+    KillTimer(window, 1);
+}
+
+/* Alt を押して離し、台本 `actions` で追跡の中の入力を送る。 */
+static void alt(const char *name, const char *actions) {
+    Sleep(700);
+    put("== ");
+    put(name);
+    put("\r\n");
+    script = actions;
+    step = 0;
+    SetTimer(window, 1, 5000, NULL);
+    key(VK_MENU);
     pump();
     KillTimer(window, 1);
 }
@@ -363,6 +391,17 @@ void entry(void) {
     scenario("sub.left", 2, "ddrlxx");
     scenario("sub.escape", 2, "ddrxxx");
     scenario("bar.command", 3, "xx");
+    alt_keys = TRUE;
+    alt("alt.keys", "de");
+    alt("alt.enter", "exx");
+    alt("alt.up", "uxx");
+    alt("alt.escape", "x");
+    alt("alt.right", "rrrx");
+    alt("alt.letter", "fxx");
+    alt("alt.badletter", "q");
+    swallow = TRUE;
+    alt("alt.swallowed", "");
+    swallow = FALSE;
     leave_keyboard_last();
     put("menubar: end\r\n");
     ExitProcess(42);

@@ -275,6 +275,18 @@ pub struct Counts {
     pub vertices: u32,
 }
 
+impl Counts {
+    /// 渡した頂点を `vertices` 個足す。
+    ///
+    /// # 契約
+    /// - 後: 頂点の数だけが、32 ビットで回って増える @test(sake_ddraw_core::tracking::tests::submitted_vertices_are_counted)
+    ///
+    /// 篩型で絞らない: どの値でも (回るだけ)
+    pub const fn submit(&mut self, vertices: u32) {
+        self.vertices = self.vertices.wrapping_add(vertices);
+    }
+}
+
 /// D3DSTATS の大きさ。
 pub const STATS_BYTES: u32 = 24;
 
@@ -293,6 +305,21 @@ impl Counts {
     }
 }
 
+/// 作った頂点の画面の座標 `made` (f32 のビット) が、全てビューポートの範囲 `area` (左・上・幅・高さ) の中か。
+///
+/// # 契約
+/// - 後: 外の点 (NaN も) が一つも無ければ真 @test(sake_ddraw_core::tracking::tests::a_viewport_holds_only_its_points)
+///
+/// 篩型で絞らない: 範囲とビットはどの値でも (比べるだけ)
+#[must_use]
+pub fn holds(area: [u32; 4], made: &[[u32; 2]]) -> bool {
+    let [x, y, width, height] = area;
+    let (left, top, right, bottom) = (small_f32(x), small_f32(y), small_f32(x.saturating_add(width)), small_f32(y.saturating_add(height)));
+    made.iter().all(|at| {
+        let [px, py] = at.map(f32::from_bits);
+        px >= left && py >= top && px <= right && py <= bottom
+    })
+}
 #[cfg(test)]
 mod tests;
 
