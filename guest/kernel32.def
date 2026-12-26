@@ -29,6 +29,7 @@ CloseThreadpoolWork@4
 CompareFileTime@8
 CompareStringA@24
 CompareStringOrdinal@20
+CompareStringW@24
 ConnectNamedPipe@8
 ConvertDefaultLocale@4
 ConvertFiberToThread@0
@@ -248,6 +249,8 @@ GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
 GetStringTypeA@20
+GetStringTypeExA@20
+GetStringTypeExW@20
 GetStringTypeW@16
 GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0
@@ -574,6 +577,7 @@ lstrcmpiW@8
 lstrcpyA@8
 lstrcpyW@8
 lstrcpynA@12
+lstrcpynW@12
 lstrlenA@4
 lstrlenW@4
 WritePrivateProfileStringA@16
