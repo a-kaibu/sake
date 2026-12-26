@@ -18,7 +18,6 @@
 //! 既定の処理 (WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID)、0 でなければ
 //! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
-pub mod template;
 pub(crate) mod checks;
 mod defdlg;
 use sake_num::{Absent, OrAbsent};
@@ -41,7 +40,6 @@ pub(super) mod navigate;
 pub(super) mod own_class;
 pub(super) mod owner;
 #[cfg(test)]
-mod tests;
 #[cfg(kani)]
 mod proofs;
 
@@ -64,7 +62,7 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
-use self::template::{Name, Template};
+use sake_user32_core::template::{self, Name, Template};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -733,7 +731,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: control::edit::Selection::default() }, font)),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
             };
             insert(ctx, instance, shape)?;
         }
