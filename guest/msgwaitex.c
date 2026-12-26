@@ -143,6 +143,7 @@ void entry(void) {
     wait("paint.available", 0, NULL, 0, 0x20u, MWMO_INPUTAVAILABLE);
     ValidateRect(win, NULL);
     wait("paint.valid", 0, NULL, 0, 0x20u, MWMO_INPUTAVAILABLE);
+    ShowWindow(win, 0);
     drain();
 
     SetTimer(win, 9, 10, NULL);
@@ -151,8 +152,12 @@ void entry(void) {
     wait("timer.peeked", 0, NULL, 0, 0x10u, 0);
     wait("timer.available", 0, NULL, 0, 0x10u, MWMO_INPUTAVAILABLE);
     KillTimer(win, 9);
-    wait("timer.killed", 0, NULL, 0, 0x10u, MWMO_INPUTAVAILABLE);
+    wait("timer.killed", 0, NULL, 0, 0x10u, 0);
+    wait("timer.killed.available", 0, NULL, 0, 0x10u, MWMO_INPUTAVAILABLE);
+    line("timer.killed.status", GetQueueStatus(0x10u));
+    wait("timer.asked.available", 0, NULL, 0, 0x10u, MWMO_INPUTAVAILABLE);
     drain();
+    wait("timer.drained.available", 0, NULL, 0, 0x10u, MWMO_INPUTAVAILABLE);
 
     event = CreateEventA(NULL, TRUE, TRUE, NULL);
     PostMessageA(win, WM_APP, 3, 0);
