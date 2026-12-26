@@ -8,7 +8,8 @@
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::file::{Purpose, opened};
-use super::flow::{self, Flow, Origin, Tap};
+use super::flow::{self, Flow, Tap};
+use sake_windowscodecs_core::seek::Origin;
 use super::needs;
 use super::objects::{Halt, add_ref, given, query_interface, release, settled, write};
 use super::hresult::code;

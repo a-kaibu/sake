@@ -16,4 +16,5 @@ pub mod lock;
 mod proofs;
 pub mod rect;
 pub mod refusal;
+pub mod seek;
 pub mod turned;
