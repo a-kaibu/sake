@@ -9,6 +9,7 @@ description = "葉の DLL の ole32 (COM の初期化・クラス・流れ・WMI
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-kernel32.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-geom.workspace = true

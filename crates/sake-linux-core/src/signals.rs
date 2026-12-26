@@ -207,13 +207,12 @@ pub enum Queue {
 struct Waiting {
     signal: Signal,
     cause: Cause,
-    queue: Queue,
 }
 
 impl Waiting {
-    /// 配る順の鍵。
-    const fn order(&self) -> (Queue, bool, Signal) {
-        (self.queue, SYNCHRONOUS & self.signal.bit() == 0, self.signal)
+    /// 一つの列の中で配る順の鍵。
+    const fn order(&self) -> (bool, Signal) {
+        (SYNCHRONOUS & self.signal.bit() == 0, self.signal)
     }
 }
 
@@ -256,28 +255,30 @@ pub struct Replaced {
     pub ignored: Option<Signal>,
 }
 
-/// プロセスのシグナルの動作。同じプロセスのスレッドは、一つを分け合う。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Handlers {
+/// プロセスのシグナルの動作と、プロセスへ送られて残っているシグナル。同じプロセスのスレッドは、一つを分け合う。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProcessSignals {
     /// 番号 1 からの動作。
     actions: [Action; COUNT],
+    /// プロセスへ送られて (kill と SIGCHLD)、まだ配っていないシグナル (送った順)。実時間でないシグナルは一つずつ。
+    pending: Vec<Waiting>,
 }
 
-impl Default for Handlers {
-    /// 全て既定の動作。
-    fn default() -> Handlers {
-        Handlers { actions: [Action::default(); COUNT] }
+impl Default for ProcessSignals {
+    /// 全て既定の動作で、残っているシグナルは無い。
+    fn default() -> ProcessSignals {
+        ProcessSignals { actions: [Action::default(); COUNT], pending: Vec::new() }
     }
 }
 
-/// スレッドのシグナルの設定と、送られたシグナル。
+/// スレッドのシグナルの設定と、スレッドを指して送られたシグナル。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signals {
     /// 止めているシグナル。番号 1 が最下位のビット。
     blocked: u64,
     /// 別のスタック。
     stack: AltStack,
-    /// 送られて、まだ配っていないシグナル (送った順)。実時間でないシグナルは列ごとに一つずつ。
+    /// スレッドを指して送られて (tkill・tgkill と SIGPIPE)、まだ配っていないシグナル (送った順)。実時間でないシグナルは一つずつ。
     pending: Vec<Waiting>,
     /// 呼び出しの間だけ止めるシグナルを替えたときの、前の並び。
     saved: Option<u64>,
@@ -290,7 +291,7 @@ impl Default for Signals {
     }
 }
 
-impl Handlers {
+impl ProcessSignals {
     /// シグナル `number` の動作を返し、`new` があれば替える。
     ///
     /// # 契約
@@ -338,6 +339,28 @@ impl Handlers {
             let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
             *action = Action { handler, ..Action::default() };
         }
+    }
+
+    /// 写したプロセスのもの。
+    ///
+    /// # 契約
+    /// - 後: 動作は同じで、残っているシグナルは無い @test(processes_behave_like_linux)
+    #[must_use]
+    pub const fn forked(&self) -> ProcessSignals {
+        ProcessSignals { actions: self.actions, pending: Vec::new() }
+    }
+
+    /// プロセスの列に残るシグナルの並び。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 を最下位のビットとする並び @test(sake-linux-core signals::tests::the_queues_are_told_apart)
+    #[must_use]
+    pub fn queued(&self) -> u64 {
+        let mut set = 0;
+        for waiting in &self.pending {
+            set |= waiting.signal.bit();
+        }
+        set
     }
 
     /// シグナル `signal` の動作。
@@ -388,7 +411,7 @@ impl Handlers {
 
 impl Signals {
 
-    /// 実行するファイルが入れ替わる。動作は [`Handlers::execute`] が替える。
+    /// 実行するファイルが入れ替わる。動作は [`ProcessSignals::execute`] が替える。
     ///
     /// # 契約
     /// - 後: 別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
@@ -400,10 +423,11 @@ impl Signals {
     /// 無視することになったシグナル `signal` が残っていれば捨てる。
     ///
     /// # 契約
-    /// - 後: `signal` は残っていない @test(signal_calls_match_linux)
-    /// - 変える: self
-    pub fn discard(&mut self, signal: Signal) {
+    /// - 後: `signal` は両方の列に残っていない @test(signal_calls_match_linux)
+    /// - 変える: self, process
+    pub fn discard(&mut self, process: &mut ProcessSignals, signal: Signal) {
         self.pending.retain(|waiting| waiting.signal != signal);
+        process.pending.retain(|waiting| waiting.signal != signal);
     }
 
     /// 止めているシグナル。
@@ -494,62 +518,89 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
-    /// - 変える: self
-    pub fn send(&mut self, handlers: &Handlers, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && handlers.defaults(signal) && signal.default_action() == DefaultAction::Ends {
+    /// - 変える: self, process
+    pub fn send(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
+        if !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
-        self.post(handlers, signal, cause, queue)
+        self.post(process, signal, cause, queue)
     }
 
-    /// シグナル `signal` を、配るまで残す。
+    /// シグナル `signal` を、配るまで `queue` の列に残す。
     ///
     /// # 契約
-    /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを捨てる。実時間シグナルが [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
-    /// - 変える: self
-    pub fn post(&mut self, handlers: &Handlers, signal: Signal, cause: Cause, queue: Queue) -> Sent {
+    /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを両方の列から捨てる。実時間シグナルが両方の列で [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
+    /// - 変える: self, process
+    pub fn post(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
         if signal == Signal::CONTINUE {
             self.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
+            process.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
         } else if STOPPING & signal.bit() != 0 {
-            self.pending.retain(|waiting| waiting.signal != Signal::CONTINUE);
+            self.discard(process, Signal::CONTINUE);
         }
-        if !self.blocks(signal) && handlers.ignores(signal) {
+        if !self.blocks(signal) && process.ignores(signal) {
             return Sent::Passed;
         }
         let same = |waiting: &Waiting| waiting.signal == signal;
-        if signal < Signal::REALTIME && self.pending.iter().any(|waiting| same(waiting) && waiting.queue == queue) {
+        let full = signal >= Signal::REALTIME && self.queued(process) >= PENDING_LIMIT;
+        let present = self.pending.iter().any(same) || process.pending.iter().any(same);
+        let repeats = match queue {
+            Queue::Thread => self.pending.iter().any(same),
+            Queue::Process => process.pending.iter().any(same),
+        };
+        if signal < Signal::REALTIME && repeats {
             return Sent::Passed;
         }
-        let full = signal >= Signal::REALTIME && self.pending.len() >= PENDING_LIMIT;
-        if !(full && self.pending.iter().any(same)) {
-            self.pending.push(Waiting { signal, cause, queue });
+        if !(full && present) {
+            let waiting = Waiting { signal, cause };
+            match queue {
+                Queue::Thread => self.pending.push(waiting),
+                Queue::Process => process.pending.push(waiting),
+            }
         }
         if full { Sent::Full } else { Sent::Passed }
     }
 
-    /// 次に配るシグナルの、残っている中の位置。スレッドの列が先で、命令の失敗が先、他は番号の小さい順、同じ番号は送った順。
-    fn next(&self) -> Option<usize> {
+    /// 一つの列で次に配るシグナルの位置。命令の失敗が先、他は番号の小さい順、同じ番号は送った順。`takes` が偽のものは数えない。
+    fn first(list: &[Waiting], takes: impl Fn(Signal) -> bool) -> Option<(usize, &Waiting)> {
         let mut first: Option<(usize, &Waiting)> = None;
-        for (index, waiting) in self.pending.iter().enumerate() {
-            if !self.blocks(waiting.signal) && first.is_none_or(|(_, other)| waiting.order() < other.order()) {
+        for (index, waiting) in list.iter().enumerate() {
+            if takes(waiting.signal) && first.is_none_or(|(_, other)| waiting.order() < other.order()) {
                 first = Some((index, waiting));
             }
         }
-        first.map(|(index, _)| index)
+        first
+    }
+
+    /// 次に配るシグナルの列と位置と中身。止めていないもののうち、スレッドの列が先。
+    fn next(&self, process: &ProcessSignals) -> Option<(Queue, usize, Signal)> {
+        let takes = |signal| !self.blocks(signal);
+        match Self::first(&self.pending, takes) {
+            Some((index, waiting)) => Some((Queue::Thread, index, waiting.signal)),
+            None => Self::first(&process.pending, takes).map(|(index, waiting)| (Queue::Process, index, waiting.signal)),
+        }
+    }
+
+    /// 列 `queue` の `index` 番目を取り出す。
+    fn take(&mut self, process: &mut ProcessSignals, queue: Queue, index: usize) -> Waiting {
+        match queue {
+            Queue::Thread => self.pending.remove(index),
+            Queue::Process => process.pending.remove(index),
+        }
     }
 
     /// 残っていて止めていないシグナルを、配る順に一つ取り出す。捨てる動作のものは捨てる。
     ///
     /// # 契約
     /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
-    /// - 変える: self
-    pub fn due(&mut self, handlers: &Handlers) -> Option<Due> {
-        while let Some(index) = self.next() {
-            let Waiting { signal, cause, .. } = self.pending.remove(index);
-            if handlers.ignores(signal) {
+    /// - 変える: self, process
+    pub fn due(&mut self, process: &mut ProcessSignals) -> Option<Due> {
+        while let Some((queue, index, _)) = self.next(process) {
+            let Waiting { signal, cause } = self.take(process, queue, index);
+            if process.ignores(signal) {
                 continue;
             }
-            return Some(match (handlers.disposition(signal).handler, signal.default_action()) {
+            return Some(match (process.disposition(signal).handler, signal.default_action()) {
                 (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
                 (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
                 _ => Due::Catch(signal, cause),
@@ -562,14 +613,13 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 次に配るのが止めるシグナルのときだけ、それを取り除いて返す @test(processes_behave_like_linux)
-    /// - 変える: self
-    pub fn take_stop(&mut self, handlers: &Handlers) -> Option<Signal> {
-        let index = self.next()?;
-        let signal = self.pending.get(index)?.signal;
-        if !handlers.defaults(signal) || signal.default_action() != DefaultAction::Stops {
+    /// - 変える: self, process
+    pub fn take_stop(&mut self, process: &mut ProcessSignals) -> Option<Signal> {
+        let (queue, index, signal) = self.next(process)?;
+        if !process.defaults(signal) || signal.default_action() != DefaultAction::Stops {
             return None;
         }
-        self.pending.remove(index);
+        self.take(process, queue, index);
         Some(signal)
     }
 
@@ -578,20 +628,16 @@ impl Signals {
     /// # 契約
     /// - 後: 残っていて止めていない、捨てないシグナルのうち、次に配るものの `SA_RESTART` @test(handlers_run_like_linux)
     #[must_use]
-    pub fn interrupting(&self, handlers: &Handlers) -> Option<bool> {
-        let mut first: Option<&Waiting> = None;
-        for waiting in &self.pending {
-            if !self.blocks(waiting.signal) && !handlers.ignores(waiting.signal) && first.is_none_or(|other| waiting.order() < other.order()) {
-                first = Some(waiting);
-            }
-        }
-        first.map(|waiting| handlers.disposition(waiting.signal).flags & RESTARTS != 0)
+    pub fn interrupting(&self, process: &ProcessSignals) -> Option<bool> {
+        let takes = |signal| !self.blocks(signal) && !process.ignores(signal);
+        let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, takes));
+        first.map(|(_, waiting)| process.disposition(waiting.signal).flags & RESTARTS != 0)
     }
 
     /// 配っていないシグナルがあるか (止めているものも)。
     #[must_use]
-    pub const fn any_pending(&self) -> bool {
-        !self.pending.is_empty()
+    pub const fn any_pending(&self, process: &ProcessSignals) -> bool {
+        !self.pending.is_empty() || !process.pending.is_empty()
     }
 
     /// 残っていて、止めているシグナル (rt_sigpending)。
@@ -599,14 +645,12 @@ impl Signals {
     /// # 契約
     /// - 後: 番号 1 を最下位のビットとする並び @test(handlers_run_like_linux)
     #[must_use]
-    pub fn pending(&self) -> u64 {
-        let mut set = 0;
+    pub fn pending(&self, process: &ProcessSignals) -> u64 {
+        let mut set = process.queued();
         for waiting in &self.pending {
-            if self.blocks(waiting.signal) {
-                set |= waiting.signal.bit();
-            }
+            set |= waiting.signal.bit();
         }
-        set
+        set & self.blocked
     }
 
     /// 残っているシグナルの数。
@@ -614,23 +658,8 @@ impl Signals {
     /// # 契約
     /// - 後: 両方の列の数 @test(sake-linux-core signals::tests::the_queues_are_told_apart)
     #[must_use]
-    pub const fn queued(&self) -> usize {
-        self.pending.len()
-    }
-
-    /// プロセスの列に残るシグナルの並び。
-    ///
-    /// # 契約
-    /// - 後: 番号 1 を最下位のビットとする並び @test(sake-linux-core signals::tests::the_queues_are_told_apart)
-    #[must_use]
-    pub fn queued_to_process(&self) -> u64 {
-        let mut set = 0;
-        for waiting in &self.pending {
-            if waiting.queue == Queue::Process {
-                set |= waiting.signal.bit();
-            }
-        }
-        set
+    pub const fn queued(&self, process: &ProcessSignals) -> usize {
+        self.pending.len().saturating_add(process.pending.len())
     }
 
     /// `/proc/<番号>/stat` の並び: スレッドの列に残るもの、止めているもの、無視するもの、関数へ配るもの。
@@ -638,15 +667,13 @@ impl Signals {
     /// # 契約
     /// - 後: 番号 1 を最下位のビットとする四つの並び @test(processes_behave_like_linux) @test(sake-linux-core signals::tests::the_masks_follow_the_actions)
     #[must_use]
-    pub fn masks(&self, handlers: &Handlers) -> [u64; 4] {
+    pub fn masks(&self, process: &ProcessSignals) -> [u64; 4] {
         let (mut pending, mut ignored, mut caught) = (0, 0, 0);
         for waiting in &self.pending {
-            if waiting.queue == Queue::Thread {
-                pending |= waiting.signal.bit();
-            }
+            pending |= waiting.signal.bit();
         }
         let mut bit = 1u64;
-        for action in &handlers.actions {
+        for action in &process.actions {
             if action.handler == IGNORE {
                 ignored |= bit;
             } else if action.handler != DEFAULT {
@@ -683,7 +710,7 @@ impl Signals {
     /// 写したプロセスの設定。
     ///
     /// # 契約
-    /// - 後: 動作と止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
+    /// - 後: 止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> Signals {
         Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
@@ -694,8 +721,8 @@ impl Signals {
     /// # 契約
     /// - 後: 既定の動作なら終わらせる。止めているか無視していても、命令の失敗は先へ進めないので終わらせる。他はゲストの関数が処理する @test(signal_calls_match_linux)
     #[must_use]
-    pub fn fate(&self, handlers: &Handlers, signal: Signal) -> Fate {
-        let handler = handlers.disposition(signal).handler;
+    pub fn fate(&self, process: &ProcessSignals, signal: Signal) -> Fate {
+        let handler = process.disposition(signal).handler;
         if handler == DEFAULT || handler == IGNORE || self.blocks(signal) { Fate::Ends } else { Fate::Handled }
     }
 
@@ -703,15 +730,15 @@ impl Signals {
     ///
     /// # 契約
     /// - 後: 関数と、配る前の状態。`SA_RESETHAND` なら動作は既定に戻る @test(handlers_run_like_linux)
-    /// - 変える: self
-    pub fn catch(&mut self, handlers: &mut Handlers, signal: Signal) -> Option<Caught> {
-        if self.fate(handlers, signal) == Fate::Ends {
+    /// - 変える: self, process
+    pub fn catch(&mut self, process: &mut ProcessSignals, signal: Signal) -> Option<Caught> {
+        if self.fate(process, signal) == Fate::Ends {
             return None;
         }
         let number = signal.number();
         let bit = signal.bit();
         let (blocked, stack) = (self.saved.take().absent(Absent::Unset, self.blocked), self.stack);
-        let action = handlers.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
+        let action = process.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
         let caught = Caught {
             number,
             handler: action.handler,

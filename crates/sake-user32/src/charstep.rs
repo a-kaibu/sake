@@ -28,7 +28,7 @@ use sake::win::args::{CodePageNumber, Flags};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::ctype::{C3_ALPHA, C3_HIGHSURROGATE, C3_NONSPACING, ctype3};
+use sake_kernel32_core::ctype::{C3_ALPHA, C3_HIGHSURROGATE, C3_NONSPACING, ctype3};
 use crate::User;
 
 include!(concat!(env!("OUT_DIR"), "/charpages_table.rs"));
