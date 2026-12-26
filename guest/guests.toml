@@ -10438,6 +10438,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicshrunk"
+about = "向きを変えた写しを持つ源の上の大きさの変換の、大きさと形式ごとの呼び出し (`guest/wicshrunk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkb"
+about = "同じ大きさの変換の初期化の失敗 (`guest/wicshrunkb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkc"
+about = "同じ大きさの変換の初期化と写しの失敗 (`guest/wicshrunkc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkd"
+about = "向きを変えた写しを持たない源の上の大きさの変換の、源の参照を足し引きする順 (`guest/wicshrunkd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstack"
 about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
 golden = true

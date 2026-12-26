@@ -1,4 +1,4 @@
-/* 向きを変えた写し (IWICBitmapSourceTransform) を持つ源と、呼び出しの記録。wicturned.c と wicturnedb.c が使う。 */
+/* 向きを変えた写し (IWICBitmapSourceTransform) を持つ源と、呼び出しの記録。wicturned.c と wicturnedb.c と wicshrunk.h が使う。 */
 #include "wicsource.h"
 
 /* IWICBitmapSourceTransform を持つ源。 */
@@ -58,6 +58,7 @@ static HRESULT WINAPI tr_copy(void *this, const WICRECT *rect, UINT w, UINT h, G
     return (HRESULT)copy_answer;
 }
 
+static DWORD csize_fail, csize_over_w, csize_over_h;
 static HRESULT WINAPI tr_size(void *this, UINT *w, UINT *h) {
     (void)this;
     say("t.closestsize:");
@@ -71,7 +72,11 @@ static HRESULT WINAPI tr_size(void *this, UINT *w, UINT *h) {
         *w = wide;
         *h = high;
     }
-    return 0;
+    if (csize_over_w != 0) {
+        *w = csize_over_w;
+        *h = csize_over_h;
+    }
+    return (HRESULT)csize_fail;
 }
 
 static HRESULT WINAPI tr_format(void *this, GUID *format) {
@@ -126,7 +131,7 @@ __attribute__((unused)) static void tried(void *made, const char *name, const WI
     ended();
 }
 
-static void *opened(DWORD turn) {
+__attribute__((unused)) static void *opened(DWORD turn) {
     void *made = NULL;
     CALL1(wic, NEW_FLIP, &made);
     told("in", CALL2(made, 8, &source, turn));
@@ -135,7 +140,7 @@ static void *opened(DWORD turn) {
     return made;
 }
 
-static void closed(void *made) {
+__attribute__((unused)) static void closed(void *made) {
     RELEASE(made);
     put(" freed");
     said("refs", refs);
