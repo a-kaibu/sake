@@ -9,7 +9,7 @@
 use crate::win::args::ComObject;
 use core::any::Any;
 
-use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
+use kome::{IoId, IoOutcome, ObjectId, ProcessId, ThreadId, WaitOutcome};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
@@ -42,6 +42,15 @@ pub trait Leaves {
     fn build(&self) -> &'static str;
 }
 
+/// 止まっているスレッドを起こす待機の物。
+#[derive(Clone, Copy, Debug)]
+pub struct Bell {
+    /// 物を持つプロセス。
+    pub process: ProcessId,
+    /// 鳴らす物。
+    pub object: ObjectId,
+}
+
 /// 葉の DLL の状態を貸すもの。
 pub trait Lender {
     /// プロセス `process` の葉の DLL `dll` の状態。葉の DLL でなければ `None`。
@@ -50,11 +59,11 @@ pub trait Lender {
     /// プロセス `process` の二つの葉の DLL の状態を同時に。どちらかが葉の DLL でないか、同じ DLL なら `None`。
     fn lend_two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)>;
 
-    /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
-    fn forget(&mut self, process: ProcessId);
+    /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。そのソケットが閉じて鳴らす鈴を返す。
+    fn forget(&mut self, process: ProcessId) -> Vec<Bell>;
 
-    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。
-    fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey);
+    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。鳴らす鈴を返す。
+    fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<Bell>;
 }
 
 /// 借りたものも、同じものを貸す。実行を作る crate は、葉の DLL の型を知らずに `&mut dyn Leaves` で実行を作れる。
@@ -102,14 +111,15 @@ impl<'a> Loans<'a> {
     }
 
     /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
-    pub(in crate::win) fn forget(&mut self, process: ProcessId) {
-        self.leaves.forget(process);
+    pub(in crate::win) fn forget(&mut self, process: ProcessId) -> Vec<Bell> {
+        let bells = self.leaves.forget(process);
         self.gui.forget(process);
+        bells
     }
 
     /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。
-    pub(in crate::win) fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) {
-        self.leaves.socket_dropped(process, socket);
+    pub(in crate::win) fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<Bell> {
+        self.leaves.socket_dropped(process, socket)
     }
 }
 

@@ -410,11 +410,14 @@ impl Ports {
     /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn listener(&self, transport: Transport, to: Endpoint) -> Option<u64> {
-        self.held.iter().find_map(|(id, held)| {
-            let Claim { wanted, .. } = held.claim;
-            let reached = wanted.port == to.port && (wanted.address == to.address || wanted.address == ANY);
-            (held.listening && held.claim.transport == transport && reached).then_some(*id)
-        })
+        let waiting_at = |address| {
+            self.held.iter().find_map(|(id, held)| {
+                let reached = held.claim.wanted == Endpoint { address, port: to.port };
+                (held.listening && held.claim.transport == transport && reached).then_some(*id)
+            })
+        };
+        // その番地の待ち受けが、0.0.0.0 の待ち受けより先 (guest/winstream.golden の two listeners)。
+        waiting_at(to.address).or_else(|| waiting_at(ANY))
     }
 
     /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。使い回しの頼みは待ち受けから引き継ぐ。
