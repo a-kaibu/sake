@@ -1,1 +1,37 @@
 procmem: start
+cb.0 result=0x00000000 error=0x0000007a cb=0xcccccccc words=0x00000000
+cb.39 result=0x00000000 error=0x0000007a cb=0xcccccccc words=0x00000000
+cb.40 result=0x00000001 error=0x000004d2 cb=0x00000028 words=0x0000000a
+cb.43 result=0x00000001 error=0x000004d2 cb=0x00000028 words=0x0000000a
+cb.44 result=0x00000001 error=0x000004d2 cb=0x0000002c words=0x0000000b
+cb.55 result=0x00000001 error=0x000004d2 cb=0x0000002c words=0x0000000b
+cb.56 result=0x00000001 error=0x000004d2 cb=0x00000038 words=0x0000000e
+cb.60 result=0x00000001 error=0x000004d2 cb=0x00000038 words=0x0000000e
+cb.1000 result=0x00000001 error=0x000004d2 cb=0x00000038 words=0x0000000e
+null result=0x00000000 error=0x00000006 cb=0xcccccccc words=0x00000000
+null.small result=0x00000000 error=0x00000006 cb=0xcccccccc words=0x00000000
+thread result=0x00000000 error=0x00000006 cb=0xcccccccc words=0x00000000
+limited result=0x00000001 error=0x000004d2 cb=0x0000002c words=0x0000000b
+query result=0x00000001 error=0x000004d2 cb=0x0000002c words=0x0000000b
+vmread result=0x00000000 error=0x00000005 cb=0xcccccccc words=0x00000000
+terminate result=0x00000000 error=0x00000005 cb=0xcccccccc words=0x00000000
+now.working=0x00000001
+now.pagefile=0x00000001
+now.private=0x00000001
+now.faults=0x00000001
+now.private.working=0x00000001
+now.shared.commit.high=0x00000000
+now.quota=0x00000001
+reserve.pagefile=0x00000001
+commit.pagefile=0x00000001
+touch.working=0x00000001
+touch.faults=0x00000001
+free.working=0x00000001
+free.pagefile=0x00000001
+free.peak.working=0x00000001
+free.peak.pagefile=0x00000001
+free.faults=0x00000001
+k32=0x00000001
+k32.error=0x000004d2
+k32.working=0x00000001
+procmem: end

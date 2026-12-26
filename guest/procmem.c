@@ -93,6 +93,7 @@ __declspec(noreturn) void entry(void) {
     shape("cb.60", GetCurrentProcess(), 60);
     shape("cb.1000", GetCurrentProcess(), 1000);
     shape("null", NULL, 44);
+    shape("null.small", NULL, 8);
     shape("thread", GetCurrentThread(), 44);
     shape("limited", OpenProcess(0x1000, FALSE, GetCurrentProcessId()), 44);
     shape("query", OpenProcess(0x0400, FALSE, GetCurrentProcessId()), 44);
@@ -114,14 +115,15 @@ __declspec(noreturn) void entry(void) {
     sample(&reserved);
     line("reserve.pagefile", reserved.pagefile < before.pagefile + BLOCK / 2);
     VirtualAlloc(block, BLOCK, MEM_COMMIT, PAGE_READWRITE);
+    /* 確定しただけのページを作業セットに入れるかは実装で違うので、触った後は確定する前と比べる。 */
     sample(&committed);
     line("commit.pagefile", committed.pagefile >= reserved.pagefile + BLOCK);
     for (i = 0; i < BLOCK; i += 4096) {
         block[i] = 1;
     }
     sample(&touched);
-    line("touch.working", touched.working >= committed.working + BLOCK / 2);
-    line("touch.faults", touched.faults > committed.faults);
+    line("touch.working", touched.working >= reserved.working + BLOCK / 2);
+    line("touch.faults", touched.faults > reserved.faults);
     VirtualFree(block, 0, MEM_RELEASE);
     sample(&freed);
     line("free.working", freed.working + BLOCK / 2 <= touched.working);

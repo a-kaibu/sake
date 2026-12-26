@@ -511,6 +511,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   49? bool,
   50? { 1? `sake::win::kernel32::process::Started`, },
   51? `sake::win::kernel32::resupdate::Updates`,
+  52? `sake::win::kernel32::memcounters::Usage`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -813,6 +814,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 bool,
   9 { 1? list packed u8, },
+};
+`sake::win::kernel32::memcounters::Usage` = {
+  1 u64,
+  2 u64,
 };
 `sake::win::kernel32::mutex::Mutexes` = {
   1 list { 1 u32, 2 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>`, },
