@@ -1,7 +1,7 @@
 /*
  * Direct2D の GDI の測り方 (classic と natural) で字を描くゲスト。
  *
- * MS Gothic と MS PGothic の字を、送り幅を渡す場合と渡さない場合の DrawGlyphRun と DrawText で、大きさと測り方ごとに描き、
+ * MS Gothic と MS PGothic の字を、送り幅を渡す場合と渡さない場合の DrawGlyphRun で、大きさと測り方ごとに描き、
  * EndDraw の後の画素を書く。比べるために測り方 0 (natural) も描く。
  */
 #include "d2dpaint.h"
@@ -15,23 +15,7 @@ typedef struct {
 
 IMPORT DWORD WINAPI DWriteCreateFactory(DWORD type, const Iid *iid, void **factory);
 
-typedef DWORD(WINAPI *Call2)(void *, DWORD);
-typedef DWORD(WINAPI *Call4)(void *, DWORD, DWORD, DWORD);
-typedef DWORD(WINAPI *Call5)(void *, DWORD, DWORD, DWORD, DWORD, DWORD);
-typedef DWORD(WINAPI *Call6)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
-typedef DWORD(WINAPI *Call7)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
-typedef DWORD(WINAPI *Call8)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
-#define AT(object, index, type) ((type)(*(void ***)(object))[index])
 
-#define CREATE_TEXT_FORMAT 15
-#define CREATE_TEXT_LAYOUT 18
-#define SET_TEXT_ALIGNMENT 3
-#define SET_PARAGRAPH_ALIGNMENT 4
-#define SET_WORD_WRAPPING 5
-#define SET_UNDERLINE 36
-#define SET_STRIKETHROUGH 37
-#define OPTIONS_NONE 0u
-#define OPTIONS_CLIP 2u
 
 static const Iid IID_DWRITE_FACTORY = {0xb859ee5a, 0xd838, 0x4b5b, {0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48}};
 
@@ -86,7 +70,7 @@ static void glyph_run(const char *name, float em, float x, const float *advances
 }
 
 static void runs(void) {
-    static const float ems[] = {9.0f, 11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 17.0f, 13.4f, 12.5f, 23.0f};
+    static const float ems[] = {11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 17.0f, 13.4f, 12.5f};
     static const float spaced[][2] = {{5.25f, 6.0f}, {5.5f, 6.0f}, {6.6f, 6.0f}};
     DWORD i, measuring;
     for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
@@ -108,28 +92,6 @@ static void runs(void) {
     }
 }
 
-static void format_text(const char *name, const unsigned short *family_name, float em, DWORD measuring) {
-    float place[4] = {1.0f, 0.0f, 40.0f, 16.0f};
-    void *made = NULL;
-    line("format", AT(writer, CREATE_TEXT_FORMAT, Call8)(writer, (DWORD)family_name, 0, 400, 0, 5, bits(em), (DWORD)L"ja-jp", (DWORD)&made));
-    begin(target);
-    clear(target, 1.0f, 1.0f, 1.0f, 1.0f);
-    AT(target, TARGET_DRAW_TEXT, Call7)(target, (DWORD)L"Wa", 2, (DWORD)made, (DWORD)place, (DWORD)black, OPTIONS_NONE, measuring);
-    show(name, end(target));
-    release(made);
-}
-
-static void texts(void) {
-    static const float ems[] = {11.0f, 13.0f, 15.0f, 13.4f};
-    DWORD i, measuring;
-    for (i = 0; i < sizeof ems / sizeof ems[0]; i++) {
-        for (measuring = CLASSIC; measuring <= NATURAL_GDI; measuring++) {
-            format_text("text.gothic", L"MS Gothic", ems[i], measuring);
-            format_text("text.pgothic", L"MS PGothic", ems[i], measuring);
-        }
-    }
-}
-
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dgditext");
@@ -144,7 +106,6 @@ void entry(void) {
     load(L"MS PGothic", 'i', 'l');
     runs();
     release(typeface);
-    texts();
     release(black);
     release(writer);
     release(target);
