@@ -85,3 +85,5 @@ CreateThreadpool
 CreateThreadpoolCleanupGroup
 InterlockedPushListSList=@InterlockedPushListSList@16
 InterlockedPushListSListEx
+FatalAppExitA
+FatalAppExitW

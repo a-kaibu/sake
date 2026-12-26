@@ -4,13 +4,17 @@
 //! シートのひな形のタブの大きさ。クライアントはページより横に 20、縦に 69 大きい。下のボタンは右に寄せ、出さないボタンは右の外に置く。
 
 /// 幅と高さ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Extent {
     /// 幅。
+    #[save(1)]
     pub width: i32,
     /// 高さ。
+    #[save(2)]
     pub height: i32,
 }
+
+use sake_save::Save;
 
 /// 左上と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,6 +116,72 @@ pub struct Edges {
 pub const fn area_of(edges: Edges) -> Area {
     let size = Extent { width: edges.right.saturating_sub(edges.left), height: edges.bottom.saturating_sub(edges.top) };
     Area { x: edges.left, y: edges.top, size }
+}
+
+/// 枠を持つウィンドウの、クライアントを `client` にする大きさ。`window` と `inner` は今のウィンドウとクライアントの長方形。
+///
+/// # 契約
+/// - 後: 今のウィンドウとクライアントの差を `client` に足した大きさ (端で止める) (@test(sake_comctl32_core::sheet::layout::tests::the_frame_is_kept))
+#[must_use]
+pub const fn framed(window: Edges, inner: Edges, client: Extent) -> Extent {
+    let (window, inner) = (area_of(window).size, area_of(inner).size);
+    Extent {
+        width: client.width.saturating_add(window.width.saturating_sub(inner.width)),
+        height: client.height.saturating_add(window.height.saturating_sub(inner.height)),
+    }
+}
+
+/// 置き直すウィンドウ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// シート。
+    Sheet,
+    /// シートの、番号を持つコントロール。
+    Item(u32),
+    /// 始めのページ。
+    Page,
+}
+
+/// 置き直し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    /// 描き直さずに置く (MoveWindow)。シートは大きさだけを使う。
+    Put(Area),
+    /// 隠す (ShowWindow の SW_HIDE)。
+    Hide,
+    /// 並びの一番手前に出して活性にして置く (旗 0 の SetWindowPos)。
+    Raise(Area),
+}
+
+/// ウィンドウ一つの置き直し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Move {
+    /// 置き直すウィンドウ。
+    pub target: Target,
+    /// 置き直し方。
+    pub act: Act,
+}
+
+/// 下のボタンの番号: OK・Cancel・適用・ヘルプ ([`Sheet::buttons`] の順)。
+const BUTTON_IDS: [u32; 4] = [1, 2, 12321, 9];
+
+/// ページに合わせてシートを置き直す順。`layout` は置き場、`window` はシートの新しいウィンドウの大きさ。
+///
+/// # 契約
+/// - 後: シート、下のボタン四つ (出ないものは置いた後に隠す)、タブ、ページの順
+///   (@test(sake_comctl32_core::sheet::layout::tests::the_page_is_placed_last) @test(sake::guests sheetpage::the_default_host_matches_windows))
+#[must_use]
+pub fn moves(layout: &Sheet, window: Extent) -> Vec<Move> {
+    let mut out = vec![Move { target: Target::Sheet, act: Act::Put(Area { x: 0, y: 0, size: window }) }];
+    for (button, id) in layout.buttons.iter().zip(BUTTON_IDS) {
+        out.push(Move { target: Target::Item(id), act: Act::Put(button.area) });
+        if !button.visible {
+            out.push(Move { target: Target::Item(id), act: Act::Hide });
+        }
+    }
+    out.push(Move { target: Target::Item(super::template::TAB_ID), act: Act::Put(layout.tab) });
+    out.push(Move { target: Target::Page, act: Act::Raise(layout.page) });
+    out
 }
 
 #[cfg(test)]

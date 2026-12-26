@@ -1,5 +1,6 @@
 //! 色の表 (GL_EXT_paletted_texture)。番号のテクスチャの番号を色にする (guest/glcoltab.c と guest/glpalidx.c、Windows 実機)。
 
+use crate::texture::level::At;
 use crate::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -156,7 +157,7 @@ impl Palette {
     /// # 契約
     /// - 後: 表の中の所だけが変わる @test(sake-gl texture::palette::tests::parts_of_tables_are_replaced)
     pub fn put(&mut self, start: u32, colors: &[[f32; 4]], given: Offered) {
-        self.colors.put(start, 0, colors, given);
+        self.colors.put(At { column: start, row: 0 }, colors, given);
     }
 }
 
@@ -212,13 +213,31 @@ pub enum Rewrite {
     },
 }
 
+/// 置く表の中の形式の語と幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shaped {
+    /// 中の形式の語。
+    pub internal: u32,
+    /// 色の数。
+    pub width: i32,
+}
+
+/// 表の中の続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// 始めの番号。
+    pub start: i32,
+    /// 色の数。
+    pub count: i32,
+}
+
 impl Context {
     /// 表を置く引数 (glColorTableEXT)。
     ///
     /// # 契約
     /// - 拒む: glBegin と glEnd の間、中の形式、数、先、形式と型の順に誤り
     /// - 後: 置く先と大きさと画像 @test(sake-gl texture::palette::tests::errors_of_tables_come_in_order) @test(sake::guests glcoltab::the_default_host_matches_windows)
-    pub fn given_table(&self, word: u32, internal: u32, width: i32, elements: Elements) -> Result<Whole, GlError> {
+    pub fn given_table(&self, word: u32, Shaped { internal, width }: Shaped, elements: Elements) -> Result<Whole, GlError> {
         self.outside()?;
         let shape = Shape::sized(internal, width)?;
         let place = Place::new(word)?;
@@ -248,7 +267,7 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない先と形式と型は [`GlError::InvalidEnum`]、表の後に出れば [`GlError::InvalidValue`]
     /// - 後: 何もしないか、表の外に書くか、表の中の始まり @test(sake-gl texture::palette::tests::parts_of_tables_are_checked) @test(sake::guests glcoltab::the_default_host_matches_windows)
-    pub fn table_part(&self, shared: &Shared, word: u32, start: i32, count: i32, elements: Elements) -> Result<Rewrite, GlError> {
+    pub fn table_part(&self, shared: &Shared, word: u32, Run { start, count }: Run, elements: Elements) -> Result<Rewrite, GlError> {
         self.outside()?;
         let target = Target::new(word).ok_or(GlError::InvalidEnum)?;
         let image = colored(elements)?;
