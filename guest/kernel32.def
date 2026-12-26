@@ -130,6 +130,7 @@ FlsSetValue@8
 FlushConsoleInputBuffer@4
 FlushFileBuffers@4
 FlushInstructionCache@12
+FlushProcessWriteBuffers@0
 FlushViewOfFile@8
 FormatMessageA@28
 FormatMessageW@28
@@ -158,6 +159,8 @@ GetCurrentDirectoryA@8
 GetCurrentDirectoryW@8
 GetCurrentProcess@0
 GetCurrentProcessId@0
+GetCurrentProcessorNumber@0
+GetCurrentProcessorNumberEx@4
 GetCurrentThread@0
 GetCurrentThreadId@0
 GetCurrentThreadStackLimits@8
@@ -212,6 +215,9 @@ GetNamedPipeHandleStateA@28
 GetNamedPipeHandleStateW@28
 GetNamedPipeInfo@20
 GetNativeSystemInfo@4
+GetNumaHighestNodeNumber@4
+GetNumaNodeProcessorMask@8
+GetNumaNodeProcessorMaskEx@8
 GetNumberOfConsoleInputEvents@8
 GetOEMCP@0
 GetOverlappedResult@16
@@ -323,6 +329,8 @@ InterlockedFlushSList@4
 InterlockedIncrement@4
 InterlockedPopEntrySList@4
 InterlockedPushEntrySList@8
+InterlockedPushListSList@16
+InterlockedPushListSListEx@16
 IsBadCodePtr@4
 IsBadReadPtr@8
 IsBadStringPtrA@8
@@ -337,6 +345,7 @@ IsThreadpoolTimerSet@4
 IsValidCodePage@4
 IsValidLocale@8
 IsWow64Process@8
+IsWow64Process2@12
 LCIDToLocaleName@16
 LCMapStringA@24
 LCMapStringEx@36
@@ -425,6 +434,7 @@ SetConsoleCursorPosition@8
 SetConsoleMode@8
 SetConsoleOutputCP@4
 SetConsoleTextAttribute@8
+SetCriticalSectionSpinCount@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
 SetDefaultDllDirectories@4
