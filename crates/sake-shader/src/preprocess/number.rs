@@ -14,7 +14,7 @@ use super::scan::{Integer, Radix};
 /// - 後: 10 進は符号のある数、他は符号の無い数。32 ビットに収まれば `l` か `ul`、収まらなければ 10 進は何も付けず、他は `u64` を付ける @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-pub fn integer(value: &Integer) -> String {
+pub(super) fn integer(value: &Integer) -> String {
     match (u32::try_from(value.value), value.unsigned) {
         (Ok(short), false) => format!("{}l", short.cast_signed()),
         (Ok(short), true) => format!("{short}ul"),
@@ -29,7 +29,7 @@ pub fn integer(value: &Integer) -> String {
 /// - 後: [`integer`] の文の数と同じ値 @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-pub fn real(value: &Integer) -> f64 {
+pub(super) fn real(value: &Integer) -> f64 {
     match (u32::try_from(value.value), value.unsigned) {
         (Ok(short), false) => f64::from(short.cast_signed()),
         (Ok(short), true) => f64::from(short),
@@ -76,7 +76,7 @@ pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
 /// - 後: [`general`] の形と、小文字の型 @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の字句でなければ 0
-pub fn float(bytes: &[u8]) -> String {
+pub(super) fn float(bytes: &[u8]) -> String {
     let (value, suffix) = parse(bytes);
     format!("{}{}", general(value), suffix.map(|suffix| suffix.to_string()).absent_with(Absent::Omitted, String::new))
 }
@@ -87,7 +87,7 @@ pub fn float(bytes: &[u8]) -> String {
 /// - 後: 有効 6 桁で、終わりの 0 を除き、指数は 3 桁。無限大と非数は `1.#INF`・`1.#QNAN`・`-1.#IND` @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも
-pub fn general(value: f64) -> String {
+pub(super) fn general(value: f64) -> String {
     let sign = if value.is_sign_negative() { "-" } else { "" };
     if value.is_nan() {
         return if value.is_sign_negative() { "-1.#IND".to_owned() } else { "1.#QNAN".to_owned() };
