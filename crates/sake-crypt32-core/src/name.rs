@@ -27,9 +27,9 @@ pub const ISSUER_FLAG: u32 = 1;
 /// 書く文字の一切れ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
-    /// 見出し (入り切らなければ丸ごと飛ばす)。
-    Key(String),
-    /// 他の文字 (入り切らなければ切り詰める)。
+    /// OID の番号で書く見出し (入り切らなければ丸ごと飛ばす)。
+    Numbered(String),
+    /// 名前の見出しと他の文字 (入り切らなければ切り詰める)。
     Text(String),
 }
 
@@ -44,7 +44,7 @@ impl Written {
 
     fn pieces(&self) -> impl Iterator<Item = (&str, bool)> {
         self.0.iter().map(|piece| match piece {
-            Piece::Key(text) => (text.as_str(), true),
+            Piece::Numbered(text) => (text.as_str(), true),
             Piece::Text(text) => (text.as_str(), false),
         })
     }
@@ -62,16 +62,16 @@ impl Written {
         u32::clamped(count.saturating_add(1))
     }
 
-    /// 長さ `room` (単位) の入れ物に書く UTF-16 の単位と NUL。入り切らない見出しは飛ばし、他の文字は切り詰める
+    /// 長さ `room` (単位) の入れ物に書く UTF-16 の単位と NUL。入り切らない番号の見出しは飛ばし、他の文字は切り詰める
     /// (Windows 実機、guest/sigcert.golden の oid_name)。長さ 0 の入れ物には何も書かない。
     #[must_use]
     pub fn fitted(&self, room: u32) -> Vec<u16> {
         let room = usize::clamped(room);
         let Some(body) = room.checked_sub(1) else { return Vec::new() };
         let mut units = Vec::new();
-        for (text, key) in self.pieces() {
+        for (text, whole) in self.pieces() {
             let left = body.saturating_sub(units.len());
-            if key && text.encode_utf16().count() > left {
+            if whole && text.encode_utf16().count() > left {
                 continue;
             }
             units.extend(text.encode_utf16().take(left));
@@ -132,6 +132,7 @@ fn key(oid: &str) -> Option<&'static str> {
         "2.5.4.17" => Some("PostalCode"),
         "2.5.4.43" => Some("I"),
         "2.5.4.13" => Some("Description"),
+        "2.5.4.46" => Some("dnQualifier"),
         _ => None,
     }
 }
@@ -167,15 +168,15 @@ pub fn text(name: &[u8], kind: u32) -> Option<Written> {
         }
         let heading = match kind & !(SEMICOLON | CRLF | REVERSE) {
             SIMPLE => None,
-            OIDS => Some(entry.oid.clone()),
+            OIDS => Some(Piece::Numbered(entry.oid.clone())),
             X500 => Some(match key(&entry.oid) {
-                Some(known) => known.to_owned(),
-                None => format!("OID.{}", entry.oid),
+                Some(known) => Piece::Text(known.to_owned()),
+                None => Piece::Numbered(format!("OID.{}", entry.oid)),
             }),
             _ => return None,
         };
         if let Some(heading) = heading {
-            pieces.push(Piece::Key(heading));
+            pieces.push(heading);
             pieces.push(Piece::Text("=".to_owned()));
         }
         pieces.push(Piece::Text(value));

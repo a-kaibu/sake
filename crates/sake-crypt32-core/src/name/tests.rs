@@ -21,7 +21,7 @@ fn the_subject_reads_as_windows_writes_it() {
 proptest! {
     #[test]
     fn fitted_text_ends_with_nul_and_fits(key in ".{0,8}", value in ".{0,20}", room in 0_u32..40) {
-        let written = Written(vec![Piece::Key(key), Piece::Text(value)]);
+        let written = Written(vec![Piece::Numbered(key), Piece::Text(value)]);
         let units = written.fitted(room);
         prop_assert!(units.len() <= usize::try_from(room).unwrap());
         prop_assert_eq!(units.last().copied(), (room > 0).then_some(0));

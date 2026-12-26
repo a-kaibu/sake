@@ -205,5 +205,12 @@ void entry(void) {
     name_text(&quoted, "quoted_simple", 1u);
     BLOB keys = {sizeof KEYS, KEYS};
     name_text(&keys, "keys_x500", 3u);
+    /* 途中で入り切らなくなる見出し: 名前の見出し (STREET) と番号の見出し (OID.2.5.4.15)。 */
+    DWORD cut_name = CertNameToStrW(1u, &keys, 3u, wide, 9u);
+    line("cut_name", cut_name);
+    put_wide(" text", cut_name);
+    DWORD cut_number = CertNameToStrW(1u, &keys, 3u, wide, 71u);
+    line("cut_number", cut_number);
+    put_wide(" text", cut_number);
     ExitProcess(42);
 }
