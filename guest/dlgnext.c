@@ -164,6 +164,8 @@ void entry(void) {
             ask("hidden", hidden, GetDlgItem(hidden, 50), previous);
         }
     }
+    ask("no dialog", NULL, NULL, 0);
+    ask("no control", dialog, (HWND)0x1234, 0);
     put("dlgnext: end\r\n");
     ExitProcess(0);
 }
