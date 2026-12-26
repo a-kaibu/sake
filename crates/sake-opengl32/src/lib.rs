@@ -22,6 +22,7 @@ mod images;
 mod maps;
 mod orders;
 pub(crate) mod paint;
+mod quadric;
 mod query;
 mod shapes;
 mod teximages;

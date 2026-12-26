@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod account;
 pub mod bcrypt;
 pub mod key;
 pub mod private_key;

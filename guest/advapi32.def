@@ -32,6 +32,13 @@ CryptGetUserKey@12
 CryptSignHashA@24
 CryptSignHashW@24
 CryptGenRandom@12
+GetUserNameW@8
+LookupAccountNameA@28
+LookupAccountNameW@28
+LookupAccountSidA@28
+LookupAccountSidW@28
+LookupPrivilegeNameA@16
+LookupPrivilegeNameW@16
 SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16
