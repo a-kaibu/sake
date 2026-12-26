@@ -32,6 +32,13 @@ impl Section {
         Section { name: *b".rsrc\0\0\0", virtual_size: 0, address: 0, raw_size: 0, raw_at: 0, links: [0; 12], characteristics: 0x4000_0040 }
     }
 
+    /// ファイル `file` の中のこの節の中身 (ファイルの終わりで切れる)。
+    pub(super) fn contents<'a>(&self, file: &'a [u8]) -> &'a [u8] {
+        let start = host_len(self.raw_at).min(file.len());
+        let stop = start.saturating_add(host_len(self.raw_size)).min(file.len());
+        file.get(start..stop).absent(Absent::PastEnd, &[])
+    }
+
     /// イメージの中で占めるバイト数。
     pub(super) const fn span(&self) -> u32 {
         if self.virtual_size == 0 { self.raw_size } else { self.virtual_size }
@@ -97,11 +104,7 @@ impl Headers {
         }
         let first = count_at.checked_add(4).ok_or(small)?;
         let directories_at = optional.checked_add(first).ok_or(small)?;
-        let mut directories = Vec::new();
-        for index in 0..directory_count {
-            let at = index.checked_mul(8).and_then(|offset| offset.checked_add(first)).ok_or(small)?;
-            directories.push((field(at)?, field(at.checked_add(4).ok_or(small)?)?));
-        }
+        let directories = crate::directory_entries(directory_count, first, field)?;
         let (section_align, file_align) = (field(32)?, field(36)?);
         if !section_align.is_power_of_two() || !file_align.is_power_of_two() {
             return Err(PeError::Malformed(Defect::Alignment));
@@ -219,11 +222,7 @@ impl Headers {
         }
         let mut image = vec![0u8; host_len(size)];
         for section in &self.sections {
-            let start = host_len(section.raw_at).min(file.len());
-            let stop = start.saturating_add(host_len(section.raw_size)).min(file.len());
-            let source = file.get(start..stop).ok_or(bad)?;
-            let to = host_len(section.address);
-            image.get_mut(to..to.saturating_add(source.len())).ok_or(bad)?.copy_from_slice(source);
+            put(&mut image, host_len(section.address), section.contents(file)).ok_or(bad)?;
         }
         Ok(image)
     }

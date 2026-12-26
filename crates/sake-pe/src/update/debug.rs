@@ -33,7 +33,7 @@ impl Debug {
             let Some(pointer) = word(POINTER) else { break };
             entries.push((at, pointer));
             if pointer >= boundary && host_len(pointer) < file.len() {
-                tail = Some(tail.map_or(pointer, |first| first.min(pointer)));
+                tail = tail.into_iter().chain([pointer]).min();
             }
         }
         Debug { entries, tail }

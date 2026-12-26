@@ -1019,3 +1019,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - GetNamedPipeServerProcessId・GetNamedPipeClientProcessId は、片端を閉じた後も両方の番号を答える。無名のパイプも同じ。
 - クライアントの居ないサーバーの端のクライアントの番号は ERROR_NOT_FOUND。切られたクライアントの端は ERROR_PIPE_NOT_CONNECTED。閉じたハンドルと NULL は ERROR_INVALID_HANDLE。
 - Toolhelp32ReadProcessMemory は番号 0 と無い番号が ERROR_INVALID_PARAMETER。大きさ 0 は TRUE、読めない番地は ERROR_PARTIAL_COPY。
+
+## 資源の書き換え (BeginUpdateResource・UpdateResource・EndUpdateResource、guest/upres.golden)
+
+- Begin は、無いファイルは 2、ディレクトリと読み取り専用・隠し・システムの属性のファイルは 19、共有できないハンドルがあれば 32、PE でなければ 193。
+- UpdateResource の名前は ASCII の英小文字だけを大文字にする。`#12` はそのままの文字列。無い資源を消すと FALSE 87 で、以後の UpdateResource と End は 1359 (End は閉じない)。
+- End は一時ファイルと置き換えるのと同じで、他のハードリンクは前の中身のまま、属性は ARCHIVE、時刻は新しい (トンネリングしない)。ファイルが開かれていれば 110、動いている実行ファイルと途中で読み取り専用にしたファイルは 5、PE でなくなっていれば 30。
+- 書き直した資源の節は、版 4.0 のディレクトリを根から段ごとに、葉、名前の文字列 (種類ごとに種類、その名前)、内容の順。内容は 4 バイトに揃え、詰め物と節の残りは `PADDINGXXPADDING`。葉のコードページは 1252。
+- 資源の節は名前が `.rsrc` の節で、無ければ名前が `.reloc` の節の前 (無ければ末尾) に足す。`.reloc` の節が動けば再配置のディレクトリを移す。データディレクトリのほかの番地は変えない。節の表が収まらなければ見出しを広げる。末尾の後ろの中身は、デバッグの項目が資源の節より後ろを指すところから残す。

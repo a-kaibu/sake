@@ -182,11 +182,7 @@ fn compose(file: &[u8], old: &Headers, new: &Headers, index: usize, resource: &[
         if is_resource || before.raw_size == 0 {
             continue;
         }
-        let start = host_len(before.raw_at).min(file.len());
-        let stop = start.saturating_add(host_len(before.raw_size)).min(file.len());
-        let source = file.get(start..stop).ok_or(big)?;
-        let to = host_len(after.raw_at);
-        out.get_mut(to..to.saturating_add(source.len())).ok_or(big)?.copy_from_slice(source);
+        headers::put(&mut out, host_len(after.raw_at), before.contents(file)).ok_or(big)?;
     }
     new.write(&mut out).ok_or(big)?;
     debug.finish(file, &mut out, moves).ok_or(big)?;
