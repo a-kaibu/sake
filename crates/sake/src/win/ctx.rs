@@ -226,7 +226,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 子のプロセス `process` の終了コード (動いていれば `None`)。
-    pub(crate) fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
+    pub fn process_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.process_exit_code(process)
     }
 

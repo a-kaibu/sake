@@ -5,7 +5,7 @@ use sake::run::CodePage;
 use crate::text::system::tests::msgothic;
 use crate::text::system::{Asked, Choice, SystemFace, find};
 use sake::win::kernel32::codepage::wide;
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 
 #[test]
 fn a_name_missing_on_the_japanese_machine_stands_on_gothic() {

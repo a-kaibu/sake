@@ -189,7 +189,7 @@ impl Windows {
         let (preferred, tls) = (image.preferred_base.wide(), image.tls);
         self.core.image_resources = crate::win::resources::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_size = image.size();
-        self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page);
+        self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page.oem());
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         self.core.modules.reserve_exact(needed.len().saturating_add(1));

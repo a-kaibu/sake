@@ -28,7 +28,7 @@ pub(super) const fn is_monitor(_: &Ctx<'_, '_, Dwrite>, handle: u32) -> bool {
 ///
 /// 篩型で絞らない: 名前はどの並びでも (表と比べるだけ)
 pub(super) fn is_installed_locale(key: &[u16]) -> bool {
-    sake::win::kernel32::localename::is_listed(key)
+    sake_kernel32_core::locale::names::is_listed(key)
 }
 
 /// 道筋 `path` の、機械のフォントのファイル (gdi32 のシステムのフォント)。

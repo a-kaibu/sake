@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::folders::Chars;
 use sake::win::kernel32::look::Kind;
-use sake::win::kernel32::shellfile;
+use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Flags, Function, Pairing, Situation};
 
 use crate::shell32::cases::Shell32Case;

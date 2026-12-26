@@ -36,7 +36,7 @@ use kome::ThreadId;
 
 use crate::api::dc_ref_of;
 use sake::win::kernel32::codepage::wide;
-use sake::win::kernel32::ctype::upper;
+use sake_kernel32_core::ctype::upper;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::{Api, api, unsupported};

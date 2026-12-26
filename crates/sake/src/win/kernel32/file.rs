@@ -446,7 +446,7 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
 ///
 /// 篩型で絞らない: 位置はどの値でも (移すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Vec<u8>) -> Result<Transfer, End>)]
-pub(super) fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
+pub fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
     let data = crate::host::Payload::new(data);
     written(ctx, key, offset, &data)?;
     Ok(Transfer::Write { file: token, offset, data })
@@ -509,7 +509,7 @@ fn null_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, reading: bool, (buffer, len): 
 ///
 /// 篩型で絞らない: 要求はどの値でも (kome へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
-pub(in crate::win) fn issue<D: DllState>(ctx: &mut Ctx<'_, '_, D>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
+pub fn issue<D: DllState>(ctx: &mut Ctx<'_, '_, D>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
     let (process, thread) = (ctx.process(), ctx.thread());
     let io_done = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.io_done;
     let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return Ok(None) };
