@@ -8357,11 +8357,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15? list { 1 u32, 2 `sake_windowscodecs::incoming::Making`, },
   16? u32,
   17? `sake_windowscodecs_core::incoming::sniffing::Sniffing`,
+  18? list { 1 u32, 2 `sake_windowscodecs::incoming::copy::Copying`, },
 };
 `sake_windowscodecs::Written` = {
   1? u32,
   2? { 1? `sake_windowscodecs::foreign::Step`, },
   3? { 1? u32, },
+  4? { 1? u32, },
 };
 `sake_windowscodecs::bitmap::Bitmap` = {
   1 `sake_image::place::Size`,
@@ -8439,6 +8441,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 list { 1 { 1? u32, }, 2 `sake_windowscodecs::reader::Asked`, },
   12 bool,
   13 `sake_windowscodecs::frame::Scanned`,
+  14? { 1? `sake_windowscodecs::incoming::copy::Idat`, },
 };
 `sake_windowscodecs::decoder::Rooms` = {
   1 u32,
@@ -8753,6 +8756,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 { 1 u32, 2 u32, },
 >;
+`sake_windowscodecs::incoming::copy::Copying` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 u32,
+  8 u32,
+  9 `sake_windowscodecs::incoming::Waiting`,
+};
+`sake_windowscodecs::incoming::copy::Idat` = {
+  1 u64,
+  2 u32,
+  3 { 1? `sake_windowscodecs_core::incoming::pixels::Fetching`, },
+  4 u32,
+};
 `sake_windowscodecs::loads::Once` = {
   1 bool,
   2 bool,
@@ -8898,6 +8918,25 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 {},
   22 {},
   23 { 1 u32, },
+>;
+`sake_windowscodecs_core::incoming::pixels::Fetching` = {
+  1 `sake_windowscodecs_core::incoming::pixels::Stage`,
+  2 u32,
+  3 u64,
+  4 u64,
+  5 u32,
+  6 u32,
+  7 packed u8,
+  8 packed u64,
+};
+`sake_windowscodecs_core::incoming::pixels::Stage` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 { 1 u32, },
+  7 {},
 >;
 `sake_windowscodecs_core::incoming::sniffing::Sniffing` = <
   1 {},
