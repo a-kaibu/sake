@@ -9,6 +9,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_linux_core::socket::Asked;
+use crate::calls::socket::Side;
 use sake_process::space::within_page;
 
 use crate::abi::Abi;
@@ -96,6 +97,8 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::NotSocket => Errno::NotSocket,
         Refusal::ConnectionRefused => Errno::ConnectionRefused,
         Refusal::ConnectionReset => Errno::ConnectionReset,
+        Refusal::AddressInUse => Errno::AddressInUse,
+        Refusal::WrongType => Errno::WrongType,
         Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
@@ -222,6 +225,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::PipeWith => self.pipe(first, second32),
             FileCall::Socket => self.socket(first32, second32, third32),
             FileCall::Connect => self.connect(fd, second, third32),
+            FileCall::Bind => self.bind(fd, second, third32),
+            FileCall::SocketName => self.socket_named(Side::Own, fd, second, third),
+            FileCall::PeerName => self.socket_named(Side::Peer, fd, second, third),
             FileCall::SocketCall => self.socket_call(first32, second),
             FileCall::SocketPair => self.socket_pair(Asked { domain: first32, kind: second32, protocol: third32 }, fourth),
             FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),

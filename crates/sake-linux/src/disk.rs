@@ -208,7 +208,8 @@ mod tests {
             assert_eq!(read.get(..count), Some(expected.as_bytes()));
         }
         // (syslog は動いていないので、その口は無い)
-        assert_eq!(disk.files.connect(sake_files::Path::here(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
+        let socket = disk.files.socket(sake_files::SocketKind::Datagram, sake_files::Status::NONE, false).unwrap();
+        assert_eq!(disk.files.connect(socket, sake_files::SocketName::File(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
     }
 
     #[test]

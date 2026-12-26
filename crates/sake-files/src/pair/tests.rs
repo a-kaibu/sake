@@ -37,7 +37,8 @@ fn a_closed_peer_is_reported_once() {
     assert_eq!(pairs.send(1, b"unread"), Ok(()));
     assert_eq!(pairs.send(2, b"kept"), Ok(()));
     assert_eq!(pairs.unsent(1), Err(Failure::Unmeasured(Case::FullSocket)));
-    pairs.leave(2);
+    pairs.leave(2, Some(b"gone".to_vec()));
+    assert_eq!(pairs.peer_name(1, |_| None), Some(b"gone".to_vec()));
     assert_eq!(pairs.send(1, b"late"), Err(Refusal::NoReader.into()));
     let mut out = [0; 16];
     assert_eq!(pairs.take(1, &mut out), Ok(4));
