@@ -223,7 +223,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
@@ -1060,7 +1059,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 45
+calculations = 33
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
