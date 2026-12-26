@@ -331,8 +331,6 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-num]
 opt-level = 2
-[profile.test.package.sake-ordered]
-opt-level = 2
 [profile.test.package.sake-geom]
 opt-level = 2
 [profile.test.package.sake-cpu]
