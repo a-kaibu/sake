@@ -321,7 +321,8 @@ static void conditional(void) {
             }
         }
     }
-    caps[TEXTURE_CAPS] = ALL | 0x100;
+    for (c = 0; c < 2; c++) {
+    caps[TEXTURE_CAPS] = c == 0 ? ALL | 0x100 : ALL & ~(MIPMAP | MIPCUBEMAP | MIPVOLUMEMAP);
     for (m = 0; m < 2; m++) {
         DWORD w = 33, h = 32, d = 32, mips = m, format = 21, list[2];
         logging = 0;
@@ -344,6 +345,7 @@ static void conditional(void) {
         list[1] = mips;
         logging = 1;
         values("autogen.volume", list, 2);
+    }
     }
     caps[TEXTURE_CAPS] = ALL;
     caps[MAX_WIDTH] = 1024;
