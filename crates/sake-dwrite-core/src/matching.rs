@@ -177,6 +177,19 @@ pub struct Chosen {
     pub drawn: Drawn,
 }
 
+/// 今の一番 `winner` と `made` のうち、残る方。
+///
+/// # 契約
+/// - 後: 一番が無いか、`made` が [`better`] なら `made`、他は一番 @test(a_known_set_always_decides)
+///
+/// 篩型で絞らない: 矢はどの値でも (比べるだけ)
+fn challenge(winner: Option<Chosen>, made: Chosen, arrow: [i32; 3]) -> Chosen {
+    match winner {
+        Some(best) if !better(made.drawn, best.drawn, arrow) => best,
+        Some(_) | None => made,
+    }
+}
+
 /// 候補 `candidates` (もとの並びの順) から、頼まれた形 `wanted` に最も合う一つ。
 ///
 /// もとの並びの順に、それまでの一番より合うものへ替えていく。家族が斜めに模倣した行を持てば (`slanted`)、斜めに模倣する書体は、
@@ -202,10 +215,7 @@ pub fn survivor(candidates: &[Candidate], wanted: Shape, slanted: bool) -> Resul
     // 勝ち残りのあり得る値。
     let mut winners: Vec<Option<Chosen>> = vec![None];
     for (made, held) in order {
-        let challenged: Vec<_> = winners.iter().map(|winner| match winner {
-            Some(best) if !better(made.drawn, best.drawn, arrow) => *winner,
-            Some(_) | None => Some(made),
-        }).collect();
+        let challenged: Vec<_> = winners.iter().map(|winner| Some(challenge(*winner, made, arrow))).collect();
         winners = match held {
             Some(true) => challenged,
             Some(false) => winners,
