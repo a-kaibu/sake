@@ -55,12 +55,12 @@ struct Sliced {
     parts: &'static [(u64, u64, u64)],
     /// WIM の中のフォントの置き場。
     folder: &'static str,
-    name: &'static str,
+    names: &'static [&'static str],
 }
 
-/// 欧米のメッセージの書体 (Segoe UI)。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
-/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 25 MB)。
-const SEGOE: Sliced = Sliced {
+/// 欧米のメッセージの書体 (Segoe UI) とダイアログの書体 (Microsoft Sans Serif、en-US の "MS Shell Dlg")。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
+/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 26 MB)。
+const WESTERN: Sliced = Sliced {
     url: "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1742.240906-0331.ge_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
     len: 5_189_163_060,
     parts: &[
@@ -72,9 +72,10 @@ const SEGOE: Sliced = Sliced {
         (5_753_453_478, 5_178_403_750, 6_968_242),
         (5_760_421_720, 5_185_371_992, 3_778_850),
         (5_764_200_570, 5_189_150_842, 12_218),
+        (4_043_832_712, 3_468_782_984, 483_022),
     ],
     folder: "4/Windows/Fonts/",
-    name: "segoeui.ttf",
+    names: &["segoeui.ttf", "micross.ttf"],
 };
 
 /// `url` の `at` からの `len` バイト。
@@ -90,8 +91,12 @@ fn range(url: &str, at: u64, len: u64, to: &Path) -> Result<Vec<u8>, String> {
 
 /// `sliced` のフォントが `folder` に無ければ、WIM を要る所だけ埋めた疎なファイルにして取り出す。
 fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
-    let sum = MACHINE_FONTS.iter().find(|(name, _)| *name == sliced.name).map(|(_, sum)| sum).ok_or_else(|| format!("{} の SHA-256 が決まっていない", sliced.name))?;
-    if is(&folder.join(sliced.name), sum)? {
+    let fonts = sliced
+        .names
+        .iter()
+        .map(|&name| MACHINE_FONTS.iter().find(|(known, _)| *known == name).map(|(_, sum)| (name, sum)).ok_or_else(|| format!("{name} の SHA-256 が決まっていない")))
+        .collect::<Result<Vec<_>, _>>()?;
+    if fonts.iter().map(|(name, sum)| is(&folder.join(name), sum)).collect::<Result<Vec<_>, _>>()?.into_iter().all(|kept| kept) {
         return Ok(());
     }
     let work = folder.join(format!("part-{}", std::process::id()));
@@ -105,12 +110,14 @@ fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
         file.write_all(&part).map_err(at(&wim))?;
     }
     drop(file);
-    extract(&wim, &[format!("{}{}", sliced.folder, sliced.name)], &work)?;
-    let made = work.join(sliced.name);
-    if !is(&made, sum)? {
-        return Err(format!("取り出した {} の SHA-256 が違う", sliced.name));
+    extract(&wim, &fonts.iter().map(|(name, _)| format!("{}{name}", sliced.folder)).collect::<Vec<_>>(), &work)?;
+    for (name, sum) in fonts {
+        let made = work.join(name);
+        if !is(&made, sum)? {
+            return Err(format!("取り出した {name} の SHA-256 が違う"));
+        }
+        fs::rename(&made, folder.join(name)).map_err(at(&made))?;
     }
-    fs::rename(&made, folder.join(sliced.name)).map_err(at(&made))?;
     remove(&work)
 }
 
@@ -162,7 +169,7 @@ pub fn placed(outlines: bool) -> Result<bool, String> {
     place(&OUTLINES, folder)?;
     if !outlines {
         place(&DOTS, folder)?;
-        slice(&SEGOE, folder)?;
+        slice(&WESTERN, folder)?;
     }
     Ok(true)
 }
