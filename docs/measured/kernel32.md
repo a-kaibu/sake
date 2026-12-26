@@ -975,3 +975,9 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - `CreateThreadpoolIo` の関数の結果は Win32 のエラー (ファイルの終わりは 38、取り消しは 995、切れたパイプは 109)。`BindIoCompletionCallback` の関数は同じ所に NTSTATUS (0xC0000011) を受ける。
 - すぐに成功した読み書きでも関数は呼ばれる。すぐに失敗した読み書き (触れない受け取り先) では呼ばれない。
 - `WaitForThreadpoolIoCallbacks` は、取り消さなければ済んでいない読み書きが済んで関数が戻るまで待つ。取り消すと待たずに戻り、その読み書きが後で済んでも関数は呼ばれない。
+
+### 済んでいないものがある間の操作 (guest/tpioedge.golden、CI の Windows、2026-12-26)
+
+- `WaitForThreadpoolIoCallbacks(io, TRUE)` は、その時までに知らせた数を捨てるだけで、特定の読み込みを指さない。続けて `StartThreadpoolIo` で次を始めると、二つの読み込みのうち先に済んだ方が関数を呼び、後の方は呼ばない。
+- 済む前の `CloseThreadpoolIo` の後も、読み込みが済めば関数は呼ばれる。取り消して待ってから閉じれば呼ばれない。
+- 済んでいない読み込みのある組の `CloseThreadpoolCleanupGroupMembers` は、`fCancelPendingCallbacks` が FALSE なら済んで関数が戻るまで戻らず、TRUE ならすぐに戻って関数は呼ばれない。
