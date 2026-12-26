@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{ONE, apply, gain, primary_volume, scale};
+use super::{ONE, amplitude, apply, gain, primary_volume, scale};
 
 #[test]
 fn attenuation_matches_decibels() {
@@ -108,5 +108,21 @@ fn primary_volume_matches_windows() {
         let got = primary_volume(set);
         assert!((-9640..=last).contains(&got) && got % 10 == 0, "SetVolume({set}) -> {got}");
         last = got;
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 覚える音量は、振幅が渡した音量と一段も違わず、同じ振幅になる一番小さい音の段で、小さい音量ほど小さい。
+    #[test]
+    fn a_primary_volume_is_the_quietest_step_of_its_amplitude(one in -9040..0i32, other in db()) {
+        let kept = primary_volume(one);
+        prop_assert!(kept < 0 && kept % 10 == 0);
+        let (asked, given) = (amplitude(one.saturating_neg()), amplitude(kept.saturating_neg()));
+        prop_assert!((asked - given).abs() <= asked * 0.018 + 1.0, "{} {}", asked, given);
+        prop_assert!(amplitude(kept.saturating_neg().saturating_add(10)) < given);
+        let quieter = primary_volume(one.min(other));
+        prop_assert!(quieter <= primary_volume(one.max(other)) && quieter <= kept);
     }
 }

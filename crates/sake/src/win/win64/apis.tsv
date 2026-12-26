@@ -25,7 +25,13 @@ advapi32	RegQueryValueExA	-	-
 advapi32	RegQueryValueExW	-	-
 advapi32	RegSetValueExW	-	-
 advapi32	SystemFunction036	-	-
-bcryptprimitives	ProcessPrng	-	-
+bcrypt	BCryptCloseAlgorithmProvider	-	-
+bcrypt	BCryptCreateHash	zero	-
+bcrypt	BCryptDestroyHash	-	-
+bcrypt	BCryptFinishHash	-	-
+bcrypt	BCryptGetProperty	-	-
+bcrypt	BCryptHashData	-	-
+bcrypt	BCryptOpenAlgorithmProvider	zero	-
 comctl32	ImageList_Create	-	-
 comctl32	ImageList_Destroy	-	-
 comctl32	ImageList_Draw	-	-
@@ -34,6 +40,7 @@ comctl32	ImageList_Remove	-	-
 comctl32	ImageList_ReplaceIcon	-	-
 comctl32	ImageList_SetIconSize	-	-
 comctl32	InitCommonControlsEx	-	-
+dwmapi	DwmGetColorizationColor	-	-
 gdi32	BitBlt	-	-
 gdi32	CombineRgn	-	-
 gdi32	CreateBitmap	-	-
@@ -98,6 +105,7 @@ kernel32	CancelIo	-	-
 kernel32	CloseHandle	-	-
 kernel32	CompareFileTime	-	-
 kernel32	CompareStringOrdinal	-	-
+kernel32	CompareStringW	-	-
 kernel32	CopyFileW	-	-
 kernel32	CreateDirectoryA	-	-
 kernel32	CreateDirectoryW	-	-
@@ -120,6 +128,7 @@ kernel32	DuplicateHandle	nonzero	-
 kernel32	EncodePointer	-	-
 kernel32	ExitProcess	-	-
 kernel32	ExitThread	-	-
+kernel32	ExpandEnvironmentStringsW	-	-
 kernel32	FileTimeToDosDateTime	-	-
 kernel32	FileTimeToLocalFileTime	-	-
 kernel32	FileTimeToSystemTime	-	-
@@ -193,6 +202,8 @@ kernel32	GetProcessTimes	-	-
 kernel32	GetStartupInfoA	always	-
 kernel32	GetStartupInfoW	always	-
 kernel32	GetStdHandle	-	-
+kernel32	GetStringTypeExA	-	-
+kernel32	GetStringTypeExW	-	-
 kernel32	GetStringTypeW	-	-
 kernel32	GetSystemInfo	-	0
 kernel32	GetSystemTime	-	-
@@ -306,10 +317,12 @@ kernel32	lstrcmpiA	-	-
 kernel32	lstrcmpiW	-	-
 kernel32	lstrcpyW	-	-
 kernel32	lstrcpynA	-	-
+kernel32	lstrcpynW	-	-
 kernel32	lstrlenA	-	-
 kernel32	lstrlenW	-	-
 ntdll	NtReadFile	-	2,4
 ntdll	NtWriteFile	-	2,4
+ntdll	RtlGetNtVersionNumbers	-	-
 ntdll	RtlNtStatusToDosError	-	-
 ole32	CLSIDFromProgID	-	-
 ole32	CoCreateGuid	-	-
@@ -418,6 +431,7 @@ user32	GetDlgItem	-	-
 user32	GetDlgItemInt	-	-
 user32	GetDlgItemTextA	-	-
 user32	GetDoubleClickTime	-	-
+user32	GetDpiForSystem	-	-
 user32	GetFocus	-	-
 user32	GetKeyState	-	-
 user32	GetKeyboardLayout	-	-
@@ -485,6 +499,7 @@ user32	PostQuitMessage	-	-
 user32	RedrawWindow	-	-
 user32	RegisterClassA	-	-
 user32	RegisterClassExW	-	-
+user32	RegisterClassW	-	-
 user32	RegisterClipboardFormatW	-	-
 user32	RegisterWindowMessageW	-	-
 user32	ReleaseCapture	-	-
@@ -528,5 +543,9 @@ user32	ValidateRect	-	-
 userenv	GetUserProfileDirectoryW	-	-
 uxtheme	CloseThemeData	-	-
 uxtheme	DrawThemeBackground	-	-
+uxtheme	FlushMenuThemes	-	-
 uxtheme	OpenThemeData	-	-
+uxtheme	RefreshImmersiveColorPolicyState	-	-
+uxtheme	SetPreferredAppMode	-	-
+uxtheme	ShouldAppsUseDarkMode	-	-
 version	GetFileVersionInfoSizeW	-	-

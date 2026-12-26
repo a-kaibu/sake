@@ -57,7 +57,7 @@ pub const fn wide128(value: u64) -> u128 {
 ///
 /// 篩型で絞らない: ビットの並びの広げ方で、どの値もありうる
 #[must_use]
-pub const fn signed128(value: u64) -> u128 {
+pub(crate) const fn signed128(value: u64) -> u128 {
     wide128(value).wrapping_shl(64).cast_signed().wrapping_shr(64).cast_unsigned()
 }
 
@@ -137,6 +137,27 @@ pub const fn signed_field(word: u32, low: u32, count: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// 欄はビットごとに元の語の同じ場所から来て、符号の拡張は欄の最上位のビットを上へ並べる。
+        #[test]
+        fn fields_match_their_bits(word: u32, low in 0u32..32, count in 0u32..=32) {
+            let taken = field(word, low, count);
+            for at in 0..32 {
+                let from = low.saturating_add(at);
+                prop_assert_eq!(flag(taken, at), at < count && from < 32 && word & 1u32.unbounded_shl(from) != 0);
+            }
+        }
+
+        #[test]
+        fn sign_extension_matches_its_bits(value: u64, bits in 1u32..=64) {
+            let top = bits.saturating_sub(1);
+            for at in 0..64 {
+                prop_assert_eq!(sign_extend(value, bits) >> at & 1, value >> at.min(top) & 1);
+            }
+        }
+    }
 
     #[test]
     fn widths_keep_the_low_bits() {

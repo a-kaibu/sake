@@ -1,5 +1,7 @@
 //! 構造体の変換の試験。
 
+use proptest::prelude::*;
+
 use super::{
     CREATE, DELETE_ITEM, DRAW_ITEM, Field, MEASURE_ITEM, MINMAX, Misfit, PAINT, POINT, POSITION, Process, RECT, RECTS, merge, narrow, thin_len, wide_len, widen,
 };
@@ -121,4 +123,41 @@ fn untouched_fields_keep_wide_values() {
         assert_eq!(merge(&program, POSITION, wide, before, after), Err(Misfit::Length));
     }
     assert_eq!(merge(&program, &[Field::Far], &longs(&[0]), &longs(&[0]), &longs(&[0x3F_0000])), Err(Misfit::Pointer));
+}
+
+fn field() -> impl Strategy<Value = Field> {
+    let plain = prop::sample::select(vec![Field::Int, Field::Word, Field::Long, Field::Handle, Field::Far, Field::Instance]);
+    prop_oneof![6 => plain, 1 => (0..20_u8).prop_map(Field::Bytes)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 書き換えられた欄だけが新しい値になり、残りは 16 ビットに入らなかった元の値を保つ。
+    #[test]
+    fn merging_keeps_untouched_fields(fields in prop::collection::vec((field(), any::<bool>(), prop::array::uniform20(any::<u8>()), prop::array::uniform20(any::<u8>())), 0..8), extra in 0..3_u8) {
+        let program = Program::default();
+        let shape: Vec<Field> = fields.iter().map(|(field, _, _, _)| *field).collect();
+        let (mut wide, mut before, mut after, mut expected) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for (field, touched, kept, mut fresh) in fields {
+            // 表に在るセレクターだけを指す。
+            fresh[2..4].copy_from_slice(&[0x37, 0]);
+            let (thin_size, wide_size) = (thin_len(&[field]), wide_len(&[field]));
+            wide.extend(&kept[..wide_size]);
+            before.extend(&kept[..thin_size]);
+            let new = if touched { fresh } else { kept };
+            after.extend(&new[..thin_size]);
+            let changed = kept[..thin_size] != new[..thin_size];
+            expected.extend(if changed { widen(&program, &[field], &new[..thin_size]).unwrap_or_default() } else { kept[..wide_size].to_vec() });
+        }
+        prop_assert_eq!((thin_len(&shape), wide_len(&shape)), (before.len(), wide.len()));
+        prop_assert_eq!(merge(&program, &shape, &wide, &before, &after), Ok(expected));
+        // 一つでも余れば、形が違う。
+        match extra {
+            0 => wide.push(0),
+            1 => before.push(0),
+            _ => after.push(0),
+        }
+        prop_assert_eq!(merge(&program, &shape, &wide, &before, &after), Err(Misfit::Length));
+    }
 }

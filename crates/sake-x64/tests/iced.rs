@@ -13,10 +13,12 @@
 
 extern crate alloc;
 
-use iced_x86::{Decoder, DecoderError, DecoderOptions};
+use iced_x86::{Decoder, DecoderError, DecoderOptions, InstructionInfoFactory, OpAccess};
 use proptest::prelude::*;
 use sake_harness::decoder::{assert_agrees, two_byte_opcodes, two_byte_starts};
+use sake_isa::{Access, Addr64, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
+use sake_x64::inst::Op;
 
 /// sake-x64 が扱わない、整数と x87 の基本の命令。
 const OUTSIDE: [&str; 37] = [
@@ -106,6 +108,31 @@ proptest! {
         for len in 0..=bytes.len() {
             let found = mismatch(&bytes[..len], rip);
             prop_assert!(found.is_none(), "{}", found.unwrap_or_default());
+        }
+    }
+
+    /// メモリを触る命令は iced-x86 と同じ。読んで書き戻す命令は読み出しの失敗を書き込みとして報せ、そのうち
+    /// ずらす命令でないものだけが LOCK を受け付ける。
+    #[test]
+    fn memory_updates_agree_with_iced(prefix in prop::option::of(prop_oneof![Just(0x66u8), 0x40u8..0x50]), escaped in any::<bool>(), body in proptest::array::uniform12(any::<u8>()), rip in 0u64..0x7FFF_0000_0000) {
+        let head: Vec<u8> = prefix.into_iter().chain(escaped.then_some(0x0F)).chain(body).collect();
+        let Ok(inst) = decode(&head, rip) else { return Ok(()) };
+        let theirs = Decoder::with_ip(64, &head, rip, DecoderOptions::NONE).decode();
+        let mut factory = InstructionInfoFactory::new();
+        let touched = factory.info(&theirs).used_memory();
+        let updates = touched.iter().any(|memory| matches!(memory.access(), OpAccess::ReadWrite | OpAccess::ReadCondWrite));
+        prop_assert_eq!(inst.op.writes_back_memory(), updates, "{:02x?} {:?} {:?}", head, theirs.code(), inst.op);
+        if let Op::Sse(sse) = inst.op {
+            prop_assert_eq!(sse.memory().is_some(), !touched.is_empty(), "{:02x?} {:?}", head, theirs.code());
+        }
+        let fault = MemFault { addr: Addr64::new(rip), access: Access::Read, cause: Cause::Protection };
+        prop_assert_eq!(inst.op.reported(fault).access, if updates { Access::Write } else { Access::Read });
+        // LOCK の次に置いた同じ命令 (番地は同じになるよう 1 つ手前から)。
+        let locked: Vec<u8> = core::iter::once(0xF0).chain(head.iter().copied()).collect();
+        if let Some(before) = rip.checked_sub(1) {
+            prop_assert_eq!(inst.op.lockable(), !rejected(&locked, before), "{:02x?} {:?}", head, theirs.code());
+            let wanted = if inst.op.lockable() { Ok(inst.op) } else { Err(DecodeError::Invalid) };
+            prop_assert_eq!(decode(&locked, before).map(|inst| inst.op), wanted, "{:02x?} {:?}", head, theirs.code());
         }
     }
 }

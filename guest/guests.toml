@@ -516,6 +516,35 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
+name = "gdipmodeb"
+about = "GDI+ の合成モードと GdipGraphicsClear を、色の並び・筆・線・文字・状態の保存・DC の描く先で比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodet"
+about = "GDI+ の SourceCopy の下の文字の画素を、文字列・位置・文字の滑らかさを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodeu"
+about = "GDI+ の SourceCopy の下の文字の画素を、書体・大きさ・太字と斜体・位置・切り抜きを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodew"
+about = "GDI+ の SourceCopy の下の白黒の字の、覆いの読み違えを字の幅を変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -2965,6 +2994,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "verinfow"
 about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
 golden = true
@@ -3965,7 +4012,13 @@ codepage = 1252
 
 [[guest]]
 name = "namedsec"
-about = "名前とハンドルで引くセキュリティ (Get/SetNamedSecurityInfo・Get/SetSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+about = "名前で引くセキュリティ (Get/SetNamedSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "handlesec"
+about = "ハンドルで引くセキュリティ (Get/SetSecurityInfo) のゲスト (`guest/handlesec.c`)。"
 golden = true
 codepage = 1252
 
@@ -5008,6 +5061,31 @@ golden = true
 [[guest]]
 name = "d3d8psz"
 about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8 のゲスト (`guest/d3d8psz.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8edges"
+about = "Direct3D 8 の切り取り・段の境・異方性の画素を測るゲスト (`guest/d3d8edges.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mipstep"
+about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mipstep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8magfilter"
+about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miphalf"
+about = "Direct3D 8 の段間の補間が整数の中点になる色を前後の色と比べるゲスト (`guest/d3d8miphalf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miporder"
+about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
 golden = true
 
 [[guest]]
@@ -6487,6 +6565,11 @@ about = "待つ connect・accept・recv と、待ち受けの列の長さのゲ�
 golden = true
 
 [[guest]]
+name = "winselect"
+about = "select が読める・書ける・例外と答える場面と、残す順のゲスト (`guest/winselect.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
@@ -7464,6 +7547,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxloadfile"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromFile{InMemory,A,W} と D3DXLoadSurfaceFromResource{A,W} が画像を読んで面に呼ぶ方法と書く画素のゲスト (`guest/d3dxloadfile.c`、資源は `guest/d3dxloadfile.rc`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dximage"
 about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
@@ -7788,6 +7878,12 @@ exit = 42
 [[guest]]
 name = "d2dlevel"
 about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmode"
+about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true
 exit = 42
 
@@ -9012,7 +9108,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9182,6 +9278,20 @@ machine = "x64"
 [[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64bcrypt"
+about = "x64 のアプリが使う bcrypt のハッシュと HMAC のゲスト (`guest/x64bcrypt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64expand"
+about = "x64 のアプリが呼ぶ ExpandEnvironmentStringsW のゲスト (`guest/x64expand.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10681,6 +10791,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstconv"
+about = "ゲームの作った流れの PNG と BMP の絵を、変換器・ビットマップ・拡大縮小・切り抜き・回転の源にするときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -11674,6 +11790,10 @@ name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "agentmenu"
+about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -12011,6 +12131,16 @@ about = "署名の付いたファイルを開く CryptQueryObject と閉じる�
 golden = true
 
 [[guest]]
+name = "sigmsg"
+about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`guest/sigmsg.c`)。"
+golden = true
+
+[[guest]]
+name = "sigcert"
+about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
@@ -12024,6 +12154,11 @@ behaviors = "none"
 [[guest]]
 name = "dlgtextw"
 about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11logic"
+about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true
 
 [[guest]]

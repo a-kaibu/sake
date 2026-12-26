@@ -112,7 +112,7 @@ pub fn scaling(floats: Floats, x: Single, y: Single, z: Single) -> Matrix {
 /// - 後: 前の二つの和と後の二つの和の和 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub fn paired([a, b, c, d]: Four) -> Single {
+pub(crate) fn paired([a, b, c, d]: Four) -> Single {
     (a + b) + (c + d)
 }
 

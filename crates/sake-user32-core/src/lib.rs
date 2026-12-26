@@ -7,17 +7,22 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod bar;
 pub mod batch;
 pub mod cascade;
 pub mod changes;
 pub mod clipboard;
+#[cfg(test)]
+mod corners;
 pub mod edge;
 pub mod msgbox;
 pub mod notify;
 pub mod order;
 pub mod placing;
 pub mod popup;
+pub mod progress;
 pub mod fronting;
+pub mod rects;
 pub mod restack;
 pub mod showing;
 pub mod scroll;

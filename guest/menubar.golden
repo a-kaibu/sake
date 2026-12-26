@@ -311,4 +311,138 @@ msg=0x00000215 wparam=0x00000000 capture=0x00000001
 msg=0x0000011f wparam=0xffff0000 menu=null
 msg=0x00000212 wparam=0x00000000 capture=0x00000001
 msg=0x00000111 wparam=0x000000cd capture=0x00000001
+== alt.keys
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=down
+msg=0x00000117 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=return
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x00000065 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== alt.enter
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=return
+msg=0x00000117 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== alt.up
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=up
+msg=0x00000117 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== alt.escape
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== alt.right
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=right
+msg=0x0000011f wparam=0x00900001 menu=bar
+idle bar do=right
+msg=0x0000011f wparam=0x00900002 menu=bar
+idle bar do=right
+msg=0x0000011f wparam=0x008000cd menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== alt.letter
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=letter h
+msg=0x0000011f wparam=0x00900001 menu=bar
+msg=0x00000117 menu=help lparam=0x00000001
+msg=0x0000011f wparam=0x00800067 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=escape
+msg=0x00000125 menu=help lparam=0x00000000
+msg=0x0000011f wparam=0x00900001 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== alt.badletter
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
+msg=0x00000112 wparam=0x0000f100 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=letter q
+msg=0x00000120 wparam=0x00000071 capture=0x00000001
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x00000051 capture=0x00000001
+== alt.swallowed
+translate=0x00000001
+msg=0x00000104 wparam=0x00000012 capture=0x00000001 lparam=0x20000001
+translate=0x00000001
+msg=0x00000105 wparam=0x00000012 capture=0x00000001 lparam=0xc0000001
 menubar: end

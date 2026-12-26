@@ -1100,6 +1100,7 @@ dependencies = [
  "flux-rs",
  "getrandom",
  "kome",
+ "proptest",
  "sake",
  "sake-bench",
  "sake-dst",
@@ -1128,6 +1129,7 @@ name = "sake-cng-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "md-5",
  "num-bigint-dig",
  "num-integer",
  "num-traits",
@@ -1222,8 +1224,11 @@ name = "sake-crypt32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "md-5",
  "proptest",
  "sake-num",
+ "sha1",
+ "sha2",
 ]
 
 [[package]]

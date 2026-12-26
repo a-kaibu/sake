@@ -29,7 +29,7 @@ pub(crate) mod buttons;
 pub(crate) mod capture;
 pub mod raw;
 pub(crate) mod foreground;
-mod show;
+pub(crate) mod show;
 mod steps;
 mod target;
 pub mod track;
@@ -80,6 +80,10 @@ pub const WM_MOUSEWHEEL: u32 = 0x020A;
 pub const WM_KEYDOWN: u32 = 0x0100;
 /// WM_KEYUP。
 pub const WM_KEYUP: u32 = 0x0101;
+/// WM_SYSKEYDOWN。
+const WM_SYSKEYDOWN: u32 = 0x0104;
+/// WM_SYSKEYUP。
+const WM_SYSKEYUP: u32 = 0x0105;
 /// WM_ACTIVATE。
 pub const WM_ACTIVATE: u32 = 0x0006;
 /// WM_ACTIVATE の wParam の WA_INACTIVE (活性でなくなる)。
@@ -266,6 +270,10 @@ pub struct Desktop {
     /// 登録したホットキー。
     #[save(25, absent = sake_user32_core::hotkey::HotKeys::default())]
     pub hot_keys: sake_user32_core::hotkey::HotKeys<crate::hotkey::Target>,
+    /// Alt を押した WM_SYSKEYDOWN を DefWindowProc に渡したウィンドウ。離した WM_SYSKEYUP を同じ所が受けると SC_KEYMENU を送る
+    /// (Windows 実機 guest/menubar.golden)。
+    #[save(26, absent = None)]
+    pub(crate) alt_tap: Option<Hwnd>,
 }
 
 /// 画面 `screen` の中央の点。
@@ -336,6 +344,7 @@ impl Desktop {
             ime_host: None,
             feeds: feeds::Feeds::default(),
             hot_keys: sake_user32_core::hotkey::HotKeys::default(),
+            alt_tap: None,
         }
     }
 }
@@ -626,6 +635,9 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 report(user, env, feeds::Report::Button(number, down))?;
             }
             user.desktop.keys.press_async(button_vk(button), None, down);
+            if down && user.desktop.keys.down(VK_MENU) {
+                return Err(unsupported(INPUT, User32Case::AltOrF10Key));
+            }
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
                 return Ok(());
             }
@@ -789,15 +801,26 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
         return Ok(());
     }
     let swallowed = !down && user.desktop.hot_keys.release(vk);
-    if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
+    // Alt だけを押して離すキー (他の修飾キーが無い) は WM_SYSKEYDOWN・WM_SYSKEYUP で届ける。他のキーとの組と F10 は測っていない。
+    let held = held_modifiers(&user.desktop.keys);
+    let lone_alt = generic == VK_MENU && !held.shift && !held.control && !held.win;
+    if !lone_alt && (held.alt || generic == VK_F10 || generic == VK_MENU) {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
+    }
+    if lone_alt && down {
+        user.desktop.alt_tap = None;
     }
     if !legacy {
         return Ok(());
     }
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
-    let message = if down { WM_KEYDOWN } else { WM_KEYUP };
-    let lparam = release_lparam(keys::key_lparam(scan, Press { alt: false, was_down: was_down && down, down }), swallowed);
+    let message = match (lone_alt, down) {
+        (false, true) => WM_KEYDOWN,
+        (false, false) => WM_KEYUP,
+        (true, true) => WM_SYSKEYDOWN,
+        (true, false) => WM_SYSKEYUP,
+    };
+    let lparam = release_lparam(keys::key_lparam(scan, Press { alt: lone_alt && down, was_down: was_down && down, down }), swallowed);
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet }, extra)
 }
 

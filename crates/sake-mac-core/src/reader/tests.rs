@@ -47,6 +47,23 @@ impl File {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Read(usize),
+    Seek(usize),
+    /// `ungetc`。
+    Back(u8),
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        3 => (0..2 * BLOCK).prop_map(Step::Read),
+        1 => (0..4_usize).prop_map(Step::Read),
+        2 => (0..4 * BLOCK).prop_map(Step::Seek),
+        2 => any::<u8>().prop_map(Step::Back),
+    ]
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
@@ -68,30 +85,39 @@ proptest! {
         prop_assert_eq!(reader.take(8), b"abc");
     }
 
-    /// 読みと `fseek` のどんな並びでも、位置からのファイルの中身が順に返る。
+    /// 読みと `ungetc` と `fseek` のどんな並びでも、戻したバイト (後のものから) と、位置からのファイルの中身が順に返る。
     #[test]
     fn a_reader_returns_the_file_in_order(
         length in 0..3 * BLOCK,
-        steps in proptest::collection::vec(prop_oneof![(0..2 * BLOCK).prop_map(Ok), (0..4 * BLOCK).prop_map(Err)], 0..12),
+        steps in proptest::collection::vec(step(), 0..16),
     ) {
         let bytes: Vec<u8> = (0..length).map(|at| at.to_le_bytes()[0]).collect();
         let mut file = File { bytes: bytes.clone(), offset: 0 };
         let mut reader = Reader::default();
         let mut position = 0_usize;
+        let mut pushed: Vec<u8> = Vec::new();
         for step in steps {
             match step {
-                Ok(wanted) => {
+                Step::Read(wanted) => {
                     let got = file.read(&mut reader, wanted);
                     let rest = bytes.get(position..).unwrap_or_default();
-                    prop_assert_eq!(&got[..], rest.get(..wanted).unwrap_or(rest));
-                    position = position.saturating_add(got.len());
+                    let expected: Vec<u8> = pushed.iter().rev().chain(rest).take(wanted).copied().collect();
+                    prop_assert_eq!(&got, &expected);
+                    position = position.saturating_add(got.len().saturating_sub(pushed.len()));
+                    pushed.truncate(pushed.len().saturating_sub(got.len()));
                 }
-                Err(target) => {
+                Step::Seek(target) => {
                     file.seek(&mut reader, target);
                     position = target;
+                    pushed.clear();
+                }
+                Step::Back(byte) => {
+                    reader.put_back(byte);
+                    pushed.push(byte);
                 }
             }
-            prop_assert_eq!(file.offset.saturating_sub(reader.ahead().len()), position);
+            // 記述子は、入れ物に残る分だけ先にいる。
+            prop_assert_eq!(file.offset.saturating_add(pushed.len()), position.saturating_add(reader.waiting()));
         }
     }
 }

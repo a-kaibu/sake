@@ -60,4 +60,11 @@ proptest! {
             prop_assert_eq!(written, full.saturating_mul(BUFFER));
         }
     }
+
+    /// 番号は関数の表の順で、表の外の番号は何も指さない。
+    #[test]
+    fn a_number_names_one_function(offset in prop_oneof![0..64_u32, any::<u32>()]) {
+        let listed = usize::try_from(offset).ok().and_then(|at| Function::ALL.get(at)).copied();
+        prop_assert_eq!(Function::from_number(CLASS.wrapping_add(offset)), listed);
+    }
 }

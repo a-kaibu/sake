@@ -1,5 +1,7 @@
 //! セレクターの表の試験。
 
+use proptest::prelude::*;
+
 use super::{Block, Descriptor, Full, NotHead, Selector, Selectors, Usage};
 use core::num::NonZeroU32;
 
@@ -80,4 +82,77 @@ fn replacing_keeps_the_first_selector() {
     }
     assert_eq!(table.release(0x27), Ok(()));
     assert_eq!((table.find(0x3F), table.find(0x47)), (None, data(0x30_0000, 0x1_7FFF)));
+}
+
+/// 塊の頭の位置と、使う数と、塊。
+type Placed = (usize, usize, Block);
+
+fn count(block: Block) -> usize {
+    usize::try_from(block.length.get().div_ceil(0x1_0000)).unwrap()
+}
+
+/// 塊 `placed` のほかに、`from` からの `len` 個が空いているか。
+fn open(placed: &[Placed], from: usize, len: usize) -> bool {
+    from.saturating_add(len) <= 0x2000 && placed.iter().all(|(first, count, _)| from.saturating_add(len) <= *first || first.saturating_add(*count) <= from)
+}
+
+fn chunk() -> impl Strategy<Value = Block> {
+    let length = prop_oneof![4 => 1..0x5_0000_u32, 2 => (1..5_u32).prop_map(|tiles| tiles << 16), 2 => 0x0100_0000..0x1000_0000_u32, 1 => 1..=u32::MAX];
+    (any::<u32>(), length, any::<bool>()).prop_filter_map("番地の空間に収まらない", |(base, length, code)| Block::new(base, NonZeroU32::new(length)?, if code { Usage::Code } else { Usage::Data }))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    /// 塊は最も低い空きに置かれ、生きている塊の中だけが、続きの 64 KiB を順に指す。
+    #[test]
+    fn selectors_match_a_list_of_blocks(steps in prop::collection::vec((0..5_u8, 0..16_usize, chunk(), 0..3_usize, 0..4_u16), 0..30)) {
+        let mut table = Selectors::default();
+        let mut placed: Vec<Placed> = Vec::new();
+        for (kind, at, block, inside, ring) in steps {
+            let value = |index: usize| (u16::try_from(index).unwrap() << 3) | 4 | ring;
+            let wanted = count(block);
+            let chosen = at.checked_rem(placed.len());
+            match (kind, chosen) {
+                (2, Some(chosen)) => {
+                    let (first, held, _) = placed[chosen];
+                    let index = first.saturating_add(inside);
+                    let expected = if placed.iter().any(|(first, _, _)| *first == index) { Ok(()) } else { Err(NotHead) };
+                    prop_assert_eq!(table.release(value(index)), expected);
+                    placed.retain(|(first, _, _)| *first != index);
+                    prop_assert!(inside == 0 || inside >= held || expected == Err(NotHead));
+                }
+                (3, Some(chosen)) => {
+                    let (first, _, old) = placed.remove(chosen);
+                    let fits = open(&placed, first, wanted);
+                    prop_assert_eq!(table.replace(value(first), block), Ok(if fits { Ok(()) } else { Err(Full) }));
+                    let kept = if fits { block } else { old };
+                    placed.push((first, count(kept), kept));
+                }
+                (4, _) => {
+                    // GDT を指す値は、同じ位置でも配ったものではない。
+                    let gdt = value(at) & !4;
+                    prop_assert_eq!((table.find(gdt), table.release(gdt), table.replace(gdt, block)), (None, Err(NotHead), Err(NotHead)));
+                }
+                _ => {
+                    let mut starts: Vec<usize> = placed.iter().map(|(first, count, _)| first.saturating_add(*count)).chain([4]).collect();
+                    starts.sort_unstable();
+                    let first = starts.into_iter().find(|start| open(&placed, *start, wanted));
+                    prop_assert_eq!(table.place(block).map(Selector::get), first.map(|first| value(first) | 3).ok_or(Full));
+                    placed.extend(first.map(|first| (first, wanted, block)));
+                }
+            }
+            for (first, count, block) in &placed {
+                for tile in [0, 1, count.saturating_sub(1)].into_iter().filter(|tile| tile < count) {
+                    let offset = u32::try_from(tile).unwrap() << 16;
+                    let expected = Descriptor { base: block.base.saturating_add(offset), last: block.length.get().saturating_sub(offset).saturating_sub(1), usage: block.usage };
+                    prop_assert_eq!(table.find(value(first.saturating_add(tile))), Some(expected));
+                }
+                let past = first.saturating_add(*count);
+                if past < 0x2000 && open(&placed, past, 1) {
+                    prop_assert_eq!(table.find(value(past)), None);
+                }
+            }
+        }
+    }
 }

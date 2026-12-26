@@ -199,6 +199,13 @@ impl WinError {
     pub const BAD_SIGNATURE: WinError = WinError(0x8009_0006);
     /// CRYPT_E_NO_MATCH (guest/sigquery.golden)
     pub const CRYPT_NO_MATCH: WinError = WinError(0x8009_2009);
+    /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
+    /// CRYPT_E_NOT_FOUND (guest/sigcert.golden)
+    pub const CRYPT_NOT_FOUND: WinError = WinError(0x8009_2004);
+    /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
+    pub const CRYPT_INVALID_INDEX: WinError = WinError(0x8009_1008);
+    /// CRYPT_E_INVALID_MSG_TYPE (guest/sigmsg.golden)
+    pub const CRYPT_INVALID_MSG_TYPE: WinError = WinError(0x8009_1004);
     /// NTE_BAD_VER (知らない版の鍵の並び、guest/cryptrsa.golden)
     pub const BAD_VER: WinError = WinError(0x8009_0007);
     /// NTE_BAD_KEY_STATE (公開鍵の秘密の並びの書き出し、guest/cryptrsa.golden)

@@ -70,6 +70,12 @@ pub(super) enum GateTarget {
     /// 呼び返しを呼ぶ関数が例外を受け止める登録のハンドラ ([`super::kernel32::seh`])。
     #[save(18)]
     GuardHandler,
+    /// x64 のコードが呼ぶ、両方の幅の引数を受ける関数 ([`super::portable`])。
+    #[save(19)]
+    PortableImport(#[save(1)] &'static Api),
+    /// [`GateTarget::PortableImport`] が、引数を置いた 32 ビットのスタックから呼ぶ入口。
+    #[save(20)]
+    PortableFrame(#[save(1)] &'static Api),
 }
 
 /// 境界の入口の表の `index` 番目のアドレス。

@@ -75,6 +75,7 @@ proptest! {
         let common = region.intersect_region(&other);
         let mut removed = region.clone();
         removed.remove(cut);
+        prop_assert_eq!(&region.without(cut), &removed);
         let shifted = region.offset(Point { x: dx, y: dy });
         let shifted_cut = cut.shift(Point { x: dx, y: dy });
         for y in -40i64..60 {
@@ -101,6 +102,22 @@ proptest! {
         let bounds = region.bounds();
         prop_assert_eq!(bounds.map(|b| (b.left, b.top, b.right, b.bottom)), any.then(|| (low_x, low_y, high_x.wrapping_add(1), high_y.wrapping_add(1))));
         prop_assert_eq!(Region::rect(cut).is_empty(), cut.is_empty());
+    }
+
+    /// 矩形の照会は、辺も含めた矩形 (幅や高さが 0 の線と点も) が、どれかの矩形の内側 (辺を除く) に入れば真。座標を 2 倍して、画素の間の点も調べる。
+    #[test]
+    fn a_queried_rectangle_reaches_inside_a_part(parts in prop::collection::vec(area(), 0..4), (left, top) in (-9i64..14, -9i64..14), (width, height) in (0i64..4, 0i64..4)) {
+        let mut region = Region::default();
+        for part in &parts {
+            region.add(*part);
+        }
+        let rect = Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let within = |from: i64, to: i64, low: i64, high: i64| (from << 1..=to << 1).any(|at| low << 1 < at && at < high << 1);
+        let wanted = region.areas().iter().any(|part| within(rect.left, rect.right, part.left, part.right) && within(rect.top, rect.bottom, part.top, part.bottom));
+        prop_assert_eq!(region.overlaps_rect(rect), wanted);
+        if !rect.is_empty() {
+            prop_assert_eq!(region.overlaps_rect(rect), !region.intersect(rect).is_empty());
+        }
     }
 
     /// 矩形の重なりは、両方に含まれる点の集合と同じ。

@@ -1,5 +1,6 @@
 //! 見え方の確かめ方の性質。受けた見え方は資源の中の番だけを見て、書いた説明から同じ見え方に戻る。
 
+use crate::resource::Subresource;
 use super::{Dimension, Range, Role, View, check, split, ten_desc};
 use crate::ten::Profile;
 use crate::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
@@ -65,7 +66,10 @@ proptest! {
                     let bytes = if resource.misc & 0x40 != 0 { 16 } else { crate::unit::unit(view.format).expect("単位のある形").bytes };
                     prop_assert!(end.saturating_mul(bytes) <= resource.desc[0]);
                 }
-                Shape::Volume => prop_assert!(end <= resource.at(mip, 0).expect("見える段").level.size[2]),
+                Shape::Volume => {
+                    let seen = resource.at(Subresource { level: mip, slice: 0 }).expect("見える段").level.size[2];
+                    prop_assert!(end <= seen);
+                }
                 Shape::Line | Shape::Plane => prop_assert!(end <= resource.array),
             }
             // 型の無い形のまま見るのは、生のバッファだけ。

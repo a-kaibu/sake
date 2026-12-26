@@ -65,6 +65,7 @@ pub mod muldiv;
 pub mod names;
 pub mod inifile;
 pub(super) mod mutex;
+pub mod language;
 pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
@@ -417,6 +418,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &muldiv::APIS,
     &inifile::APIS,
     &mutex::APIS,
+    &language::APIS,
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
