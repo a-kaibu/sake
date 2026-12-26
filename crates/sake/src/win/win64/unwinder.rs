@@ -1,5 +1,5 @@
-//! x64 のスタックの巻き戻しの口: RtlCaptureContext・RtlRestoreContext・RtlLookupFunctionEntry・RtlVirtualUnwind・
-//! RtlPcToFileHeader。
+//! x64 の例外と巻き戻しの口: RtlCaptureContext・RtlRestoreContext・RtlLookupFunctionEntry・RtlVirtualUnwind・
+//! RtlPcToFileHeader・RaiseException と、ゲストの配送 (guest/crt/seh64.c) が呼ぶ口。
 //!
 //! どれも x64 だけの関数で、x64 の CPU の状態とイメージの関数の表 (.pdata) を直に扱うので、32 ビットの関数へは写さない。
 //! 表は置いたイメージの頭から毎回引く (覚える状態を持たない)。巻き戻しの計算は [`sake_win64::unwind`]、CONTEXT の像は
@@ -8,12 +8,14 @@
 use kome::{ProcessId, ThreadId};
 use sake_isa::Addr64;
 use sake_save::Save;
-use sake_win64::context::{CONTEXT, capture, decode, load_registers, store_registers};
+use sake_mem::guest::host_len;
+use sake_win64::context::{CONTEXT, PARAMETERS, Record, capture, decode, load_registers, store_registers};
 use sake_win64::unwind::{self, Failure, Function, Handler};
 use sake_x64::{Cpu, Reg};
 
+use super::exception::named;
 use super::gate::near;
-use crate::end::{End, Unsupported};
+use crate::end::{End, Exception, Unsupported};
 use crate::guest::Va;
 use crate::pe::{Functions, exception_table};
 use crate::win::env::abi::{self, GuestError};
@@ -28,6 +30,10 @@ const EHANDLER: u64 = 1;
 const UHANDLER: u64 = 2;
 /// RtlRestoreContext が例外の記録を見て別の動きをする番号 (STATUS_UNWIND_CONSOLIDATE と STATUS_LONGJUMP)。
 const RESTORING_CODES: [u32; 2] = [0x8000_0029, 0x8000_0026];
+/// ソフトウェアの例外の番号で、Windows が落とすビット。
+const RESERVED_CODE_BIT: u32 = 0x1000_0000;
+/// EXCEPTION_NONCONTINUABLE。
+const EXCEPTION_NONCONTINUABLE: u32 = 1;
 /// 5 番目からの引数がある所の、戻り先の番地からの距離。
 const STACK_ARGS: u64 = 40;
 
@@ -44,29 +50,52 @@ pub(in crate::win) enum Primitive {
     Unwind,
     #[save(5)]
     FileHeader,
+    /// RaiseException。
+    #[save(6)]
+    Raise,
+    /// 未処理の例外の関数 (guest/crt/seh64.c の口)。
+    #[save(7)]
+    TopFilter,
+    /// 未処理の例外でプロセスを終える (guest/crt/seh64.c の口)。
+    #[save(8)]
+    Unhandled,
 }
 
-/// 口の関数の名前。
-const NAMES: [(&str, Primitive); 5] = [
-    ("RtlCaptureContext", Primitive::Capture),
-    ("RtlLookupFunctionEntry", Primitive::Lookup),
-    ("RtlPcToFileHeader", Primitive::FileHeader),
-    ("RtlRestoreContext", Primitive::Restore),
-    ("RtlVirtualUnwind", Primitive::Unwind),
+/// 口の関数の、DLL と名前。
+const NAMES: [(&str, &str, Primitive); 8] = [
+    ("kernel32", "RaiseException", Primitive::Raise),
+    ("kernel32", "RtlCaptureContext", Primitive::Capture),
+    ("kernel32", "RtlLookupFunctionEntry", Primitive::Lookup),
+    ("kernel32", "RtlPcToFileHeader", Primitive::FileHeader),
+    ("kernel32", "RtlRestoreContext", Primitive::Restore),
+    ("kernel32", "RtlVirtualUnwind", Primitive::Unwind),
+    ("sake", "SakeTopFilter", Primitive::TopFilter),
+    ("sake", "SakeUnhandled", Primitive::Unhandled),
 ];
 
 impl Primitive {
-    /// DLL `module` (拡張子があってもよい) の `name` が巻き戻しの口なら、その関数。
+    /// DLL `module` (拡張子があってもよい) の `name` が口の関数なら、その口。ntdll の名前は kernel32 と同じ。
     ///
     /// # 契約
-    /// - 後: kernel32 か ntdll の、表にある名前だけ @test(sake::guests x64unwind::the_default_host_matches_windows)
+    /// - 後: 表にある DLL と名前の組だけ @test(sake::guests x64unwind::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Primitive> {
         let module = module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
-        (module == "kernel32" || module == "ntdll").then(|| NAMES.iter().find(|(known, _)| *known == name).map(|&(_, primitive)| primitive)).flatten()
+        let module = if module == "ntdll" { "kernel32" } else { module };
+        NAMES.iter().find(|(owner, known, _)| *owner == module && *known == name).map(|&(_, _, primitive)| primitive)
     }
+}
+
+/// 口の仕事の後。
+enum Next {
+    /// この状態で続ける。
+    Continue(Box<Cpu>),
+    /// 例外を配る: 呼んだ所へ戻った状態と、記録。
+    Raise(Box<(Cpu, Record)>),
+    /// 例外を覚えてプロセスを終える。
+    End(Exception),
 }
 
 /// 置いた x64 のイメージ一つと、その関数の表。
@@ -148,18 +177,25 @@ impl Windows {
     pub(super) fn call_primitive(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, primitive: Primitive) -> Result<(), End> {
         let rip = near(cpu.rip, cpu.rip)?;
         let done = self.run_primitive(env, cpu, primitive);
-        let next = match done {
-            Ok(next) => next,
-            Err(GuestError::Fault(fault)) => return self.raise(env, thread, access_violation(rip, fault)),
-            Err(GuestError::End(end)) => return Err(end),
-        };
-        self.task_wide(thread)?.cpu = next;
-        env.kernel.continue_thread(thread)?;
-        Ok(())
+        match done {
+            Ok(Next::Continue(next)) => {
+                self.task_wide(thread)?.cpu = *next;
+                env.kernel.continue_thread(thread)?;
+                Ok(())
+            }
+            Ok(Next::Raise(raised)) => {
+                let (next, record) = *raised;
+                self.task_wide(thread)?.cpu = next;
+                self.present_wide(env, thread, record.bytes(), named(&record))
+            }
+            Ok(Next::End(exception)) => self.end_wide(env, exception),
+            Err(GuestError::Fault(fault)) => self.raise(env, thread, access_violation(rip, fault)),
+            Err(GuestError::End(end)) => Err(end),
+        }
     }
 
     /// 口の仕事をして、続ける状態を返す。
-    fn run_primitive(&self, env: &mut Env<'_>, cpu: &Cpu, primitive: Primitive) -> Result<Cpu, GuestError> {
+    fn run_primitive(&self, env: &mut Env<'_>, cpu: &Cpu, primitive: Primitive) -> Result<Next, GuestError> {
         let process = self.core.process;
         let mut memory = Memory { process, env, rip: cpu.rip };
         let [first, second, third, fourth] = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
@@ -180,7 +216,7 @@ impl Windows {
                 let context = memory.context(first)?;
                 let mut restored = *cpu;
                 decode(&mut restored, &context);
-                return Ok(restored);
+                return Ok(Next::Continue(Box::new(restored)));
             }
             Primitive::Lookup => {
                 let image = self.wide_image(&mut memory, first)?;
@@ -231,8 +267,26 @@ impl Windows {
                 }
                 next.set_reg(Reg::Rax, routine);
             }
+            Primitive::Raise => {
+                let mut information = [0u64; PARAMETERS];
+                let mut count = 0;
+                if fourth != 0 {
+                    count = crate::win::calls::return_words_64(third).0.min(15);
+                    for (offset, slot) in (0u64..).step_by(8).zip(information.iter_mut()).take(host_len(count)) {
+                        *slot = memory.word(fourth.wrapping_add(offset))?;
+                    }
+                }
+                let (code, flags) = (crate::win::calls::return_words_64(first).0 & !RESERVED_CODE_BIT, crate::win::calls::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE);
+                let record = Record { code, flags, address: cpu.rip, count, information };
+                return Ok(Next::Raise(Box::new((next, record))));
+            }
+            Primitive::TopFilter => next.set_reg(Reg::Rax, u64::from(self.own.kernel32.top_filter)),
+            Primitive::Unhandled => {
+                let record = Record::read(&memory.read::<152>(first)?);
+                return Ok(Next::End(named(&record)));
+            }
         }
-        Ok(next)
+        Ok(Next::Continue(Box::new(next)))
     }
 
     /// `addr` を含む置いた x64 のイメージ。

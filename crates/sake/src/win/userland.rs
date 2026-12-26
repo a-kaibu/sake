@@ -112,7 +112,8 @@ pub const IN_GUEST: [(Dll, &str); 74] = [
 ];
 
 /// x64 のプログラムだけがゲストの中で呼ぶ関数。構造体の形が 32 ビットの版と違い、引数の幅を変えるだけでは呼べない。
-pub(super) const IN_GUEST_WIDE: [(Dll, &str); 1] = [(Dll::Kernel32, "InitializeSListHead")];
+pub(super) const IN_GUEST_WIDE: [(Dll, &str); 4] =
+    [(Dll::Kernel32, "InitializeSListHead"), (Dll::Kernel32, "RtlUnwind"), (Dll::Kernel32, "RtlUnwindEx"), (Dll::Kernel32, "__C_specific_handler")];
 
 /// モジュール `module` の `symbol` が、x64 のプログラムが置く kernelbase.dll の関数か。
 pub(super) fn in_guest_wide(module: &str, symbol: &Symbol) -> bool {

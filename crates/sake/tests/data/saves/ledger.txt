@@ -1518,6 +1518,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
+  7 {},
+  8 {},
 >;
 `sake::win::word::Word` = <
   1 {},

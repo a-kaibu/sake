@@ -127,7 +127,7 @@ impl Windows {
     /// 動いているプロセスが x64 のプログラムか。
     ///
     /// # 契約
-    /// - 後: PE32+ を置いたプロセスなら真 @test(sake::win64 an_exception_in_x64_code_is_named)
+    /// - 後: PE32+ を置いたプロセスなら真 @test(sake::win64 an_exception_in_x64_code_ends_the_process)
     #[must_use]
     pub const fn is_wide(&self) -> bool {
         self.win64.tasks.is_some()

@@ -83,7 +83,7 @@ impl Windows {
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
-        if self.wide_watched(thread) {
+        if self.inside_wide(thread) {
             return self.dispatch_wide(env, thread, exception);
         }
         // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。

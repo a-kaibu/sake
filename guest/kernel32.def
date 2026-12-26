@@ -536,3 +536,5 @@ RtlLookupFunctionEntry@12
 RtlPcToFileHeader@8
 RtlRestoreContext@8
 RtlVirtualUnwind@32
+RtlUnwindEx@24
+__C_specific_handler

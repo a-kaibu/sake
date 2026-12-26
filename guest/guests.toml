@@ -8390,6 +8390,13 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64seh"
+about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
+golden = true
+exit = 3758101044
+machine = "x64"
+
+[[guest]]
 name = "x64unwind"
 about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
 golden = true
