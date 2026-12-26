@@ -1166,7 +1166,7 @@ golden = true
 
 [[guest]]
 name = "windc"
-about = "ウィンドウ全体の DC の範囲と原点を測るゲスト (`guest/windc.c`)。"
+about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測るゲスト (`guest/windc.c`)。"
 golden = true
 
 [[guest]]

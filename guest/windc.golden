@@ -54,4 +54,7 @@ intersect=0x00000003
 release.first=0x00000001
 release.second=0x00000001
 release.again=0x00000000
+drawn.in=0x00000000
+drawn.left=0x00ffffff
+drawn.right=0x00ffffff
 windc: exit

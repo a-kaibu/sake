@@ -175,7 +175,7 @@ impl Gdi {
     /// - 後: 画面とウィンドウと、画面と同じ装置のビットマップと、読み込んだ絵のビットマップと、16 ビット以上の DIB なら真 @test(sake::guests textkeep::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows)
     fn is_deep(&self, state: &DcState) -> bool {
         match state.surface {
-            Surface::Window(_) | Surface::Screen => true,
+            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => true,
             Surface::Bitmap(bitmap) => match self.bitmap(bitmap) {
                 Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
                 Some(Bitmap::Device(device)) => matches!(device.format, Format::Screen),

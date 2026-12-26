@@ -76,8 +76,10 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
 pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> {
     let thread = ctx.thread();
     let (dc, target, number) = ctx.dll().aimed(thread)?;
-    if let Aim::Live { size, .. } = needs::aim(ctx, dc) {
-        ctx.dll_mut().fit(target, number, size);
+    // ウィンドウの全体の DC は文脈に付けられない (wglMakeCurrent が止める) ので、大きさを合わせる先にならない。
+    match needs::target(ctx, dc) {
+        Ok(Aim::Live { size, .. }) => ctx.dll_mut().fit(target, number, size),
+        Ok(Aim::Ended | Aim::NotDc) | Err(needs::WholeWindow) => {}
     }
     let cells = needs::cells(ctx, dc, number.format());
     ctx.dll_mut().stage(thread)?.frame.dress(cells);
@@ -138,7 +140,7 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
 pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
-    let aim = needs::aim(ctx, dc);
+    let aim = needs::aim(ctx, api, dc)?;
     let seen = ctx.dll().seen(aim);
     let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
     if let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size, .. }) = (seen.turned(planes), seen, aim) {

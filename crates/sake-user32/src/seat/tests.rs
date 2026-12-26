@@ -1,5 +1,6 @@
 //! 子を連れて動くウィンドウと、ウィンドウに付いてくる gdi32 の面と、Z 順の前後。
 
+use sake_gdi32::windowed::Pane;
 use proptest::prelude::{Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 use super::Seat;
@@ -91,9 +92,9 @@ proptest! {
             }
             for hwnd in (0..4).map(named) {
                 let window = user.windows.get(&hwnd);
-                prop_assert_eq!(surfaces.origin(hwnd), window.map(|window| (window.client().left, window.client().top)));
+                prop_assert_eq!(surfaces.origin(Pane::Client(hwnd)), window.map(|window| (window.client().left, window.client().top)));
                 let size = window.filter(|_| super::super::family::shown(&user, hwnd)).map(|window| window.client().size()).filter(|(width, height)| *width > 0 && *height > 0);
-                let layout = surfaces.layout(hwnd);
+                let layout = surfaces.layout(Pane::Client(hwnd));
                 prop_assert_eq!((layout.width(), layout.height()), size.unwrap_or((0, 0)));
             }
         }

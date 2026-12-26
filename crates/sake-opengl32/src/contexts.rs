@@ -304,7 +304,7 @@ fn wgl_copy_context(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to, mask): (Hglrc, H
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn wgl_create_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
-    let aim = needs::aim(ctx, dc);
+    let aim = needs::aim(ctx, "wglCreateContext", dc)?;
     ctx.dll_mut().create(aim)?.reply(ctx)
 }
 
@@ -352,7 +352,7 @@ fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Hglrc)) -> Result<Reply, End>)]
 fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (Hgdi, Hglrc)) -> Result<Reply, End> {
-    let (aim, thread) = (needs::aim(ctx, dc), ctx.thread());
+    let (aim, thread) = (needs::aim(ctx, "wglMakeCurrent", dc)?, ctx.thread());
     ctx.dll_mut().make_current(thread, dc, aim, context)?.reply(ctx)
 }
 
