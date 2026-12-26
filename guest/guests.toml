@@ -11378,3 +11378,8 @@ golden = true
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true
+
+[[guest]]
+name = "metricafter"
+about = "GetSysColor と RegisterWindowMessageW の後のプロセスで最初の GetSystemMetrics の最後のエラー (`guest/metricafter.c`、Notepad++)。"
+golden = true
