@@ -1,6 +1,8 @@
 //! DirectInput の装置の規則・引数の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use super::create::{Enumeration, enumeration, version_failure};
+use super::create::version_failure;
+use sake_input_core::dinput::objects::{Filter, filter};
+use sake_input_core::dinput::guids::Instance;
 use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
 use super::ids::{DeviceGuid, device_of, wanted_face};
 use sake_input_core::dinput::layout::{Axis, Layout, Place};
@@ -148,14 +150,15 @@ fn dinput_version() {
     assert_eq!(version_failure(edition, version), expected);
 }
 
-/// 種類と旗の全ての値: 装置が無いと答えるのは、測ったつながったゲームコントローラーだけ。
+/// EnumObjects の旗の全ての値: 使えない旗があるときだけ DIERR_INVALIDPARAM、種類の欄は 0x5F の中。
 #[kani::proof]
-#[kani::unwind(1)]
-fn dinput_enumeration() {
-    let [kind, flags]: [u32; 2] = kani::any();
-    let answer = enumeration(kind, flags);
-    assert_eq!(answer == Enumeration::Nothing, (kind, flags) == (4, 1));
-    assert_eq!(answer == Enumeration::Invalid, kind == 4 && flags | 0x0007_0101 != 0x0007_0101);
+fn dinput_object_filter() {
+    let flags: u32 = kani::any();
+    let answer = filter(flags);
+    assert_eq!(answer == Filter::Invalid, flags & 0x8000_0020 != 0);
+    if let Filter::Kinds(kinds) = answer {
+        assert_eq!(kinds, flags & 0x5F);
+    }
 }
 
 /// `value` が三つの IID のどれかか。
@@ -213,10 +216,18 @@ fn dinput_device_guids() {
     let value = u128::from_be_bytes(wanted);
     let known = |first: u128| (first << 96) | 0xA0D5_CF11_BFC7_4445_5354_0000;
     let expected = if value == known(0x612B_1D6F) {
-        DeviceGuid::Keyboard
+        DeviceGuid::Keyboard(Instance::System)
+    } else if value == known(0x822B_1D6F) {
+        DeviceGuid::Keyboard(Instance::Emulated)
+    } else if value == known(0x832B_1D6F) {
+        DeviceGuid::Keyboard(Instance::Emulated2)
     } else if value == known(0x602B_1D6F) {
-        DeviceGuid::Mouse
-    } else if [0x702B_1D6F, 0x802B_1D6F, 0x812B_1D6F, 0x822B_1D6F, 0x832B_1D6F].into_iter().any(|first| value == known(first)) {
+        DeviceGuid::Mouse(Instance::System)
+    } else if value == known(0x802B_1D6F) {
+        DeviceGuid::Mouse(Instance::Emulated)
+    } else if value == known(0x812B_1D6F) {
+        DeviceGuid::Mouse(Instance::Emulated2)
+    } else if value == known(0x702B_1D6F) {
         DeviceGuid::OtherSystem
     } else {
         DeviceGuid::Unknown

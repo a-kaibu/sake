@@ -24,12 +24,12 @@ use crate::brush::Brush;
 use crate::graphics::Graphics;
 use sake_gdiplus_rules::pixel::convert::premultiplied;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
-use crate::image::sheet::{self, Plane};
+use crate::image::sheet::Plane;
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::Point;
 use sake_gdiplus_rules::paint::area::ROUGH;
 use sake_gdiplus_rules::stroke::stroke;
-use crate::paint::{Canvas, Clip, canvas_of, cover_with};
+use crate::paint::{Canvas, Clip, canvas_of, cover_with, open};
 use crate::pen::{PIXEL, Pen};
 use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
 use crate::status::{Answer, Status};
@@ -247,7 +247,7 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
         Ok(canvas) => Canvas { clip: letters.clip, ..canvas },
         Err(status) => return Ok(status.reply()),
     };
-    let (plane, palette) = match sheet::open_sheet(ctx, api, canvas.image)? {
+    let (plane, palette) = match open(ctx, api, canvas.onto)? {
         Ok(open) => open,
         Err(reply) => return Ok(reply),
     };

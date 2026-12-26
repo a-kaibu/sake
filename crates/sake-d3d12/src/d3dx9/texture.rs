@@ -12,10 +12,11 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
 use sake::win::state;
+use sake_geom::Size;
 use sake_d3dx9_core::texture::{self as rules, Extent, FORMATS, Fit, Kind, Limits, Supported};
 use sake_save::Save;
 
-use super::{D3dx9, profile::Asked};
+use super::{D3dx9, file, profile::Asked};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 6] = [
@@ -34,7 +35,7 @@ const NOTAVAILABLE: u32 = 0x8876_086A;
 /// D3DPOOL_MANAGED。Direct3D 9Ex の装置では使えない。
 const MANAGED: u32 = 1;
 /// IID_IDirect3DDevice9Ex。
-const DEVICE9EX: [u8; 16] = [0xCE, 0x10, 0x8B, 0xB1, 0x49, 0x26, 0x5A, 0x40, 0x87, 0x0F, 0x95, 0xF7, 0x77, 0xD4, 0x31, 0x3A];
+pub(super) const DEVICE9EX: [u8; 16] = [0xCE, 0x10, 0x8B, 0xB1, 0x49, 0x26, 0x5A, 0x40, 0x87, 0x0F, 0x95, 0xF7, 0x77, 0xD4, 0x31, 0x3A];
 
 /// IUnknown の表の QueryInterface の欄。
 const QUERY_INTERFACE: u32 = 0;
@@ -88,6 +89,13 @@ pub enum Goal {
         /// テクスチャのポインタの出力先。
         #[save(1)]
         texture: Va,
+    },
+    /// ファイルからのテクスチャ。できたら画素を書く。
+    #[save(3)]
+    File {
+        /// 呼び出し元の頼み。
+        #[save(1)]
+        ask: file::Ask,
     },
 }
 
@@ -209,6 +217,31 @@ pub enum Step {
     /// キューブと立体を MANAGED で作る前の QueryInterface(IDirect3DDevice9Ex)。
     #[save(11)]
     ExtendedFirst,
+    /// ファイルからのテクスチャの CreateTexture。
+    #[save(12)]
+    CreatedForFile {
+        /// 幅。
+        #[save(1)]
+        width: u32,
+        /// 高さ。
+        #[save(2)]
+        height: u32,
+        /// 段。
+        #[save(3)]
+        mips: u32,
+        /// 形式。
+        #[save(4)]
+        format: u32,
+    },
+}
+
+/// ファイルからのテクスチャの段の数と形式。
+#[derive(Clone, Copy, Debug)]
+pub struct Levels {
+    /// 段 (0 は全部)。
+    pub mips: u32,
+    /// 形式。
+    pub format: u32,
 }
 
 /// 作るテクスチャの形。
@@ -373,6 +406,28 @@ fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, size, mips, usage,
 fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, depth, mips, usage, format, pool, texture): (ComObject, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     let request = Request { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: depth.0.cast_unsigned() };
     make(ctx, (device, Shape::Volume), request, texture)
+}
+
+/// ファイルからのテクスチャを作る。[`make`] と同じ流れで、できた後は [`file::created`] が画素を書く。
+///
+/// # 契約
+/// - 拒む: [`make`] と同じ
+/// - 後: テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は直した値で CreateTexture を呼ぶ @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
+pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, size: Size<u32>, levels: Levels) -> Result<Reply, End> {
+    let request = Request { width: size.width, height: size.height, mips: levels.mips, usage: ask.usage(), format: levels.format, pool: ask.pool(), depth: 1 };
+    if rules::refused(request.usage, request.pool) {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    // ファイルからは、MANAGED の問い合わせを二度とも装置に聞き始める前にする (キューブと立体と同じ)。
+    let job = Job { goal: Goal::File { ask }, device: ask.device(), request, step: Step::Extended, shape: Shape::Flat };
+    if request.pool == MANAGED {
+        return query_extended(ctx, Job { step: Step::ExtendedFirst, ..job });
+    }
+    begin(ctx, job)
 }
 
 /// テクスチャを作る。
@@ -552,6 +607,15 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         }
         Step::ExtendedAgain { width, height, mips, format } => create(ctx, job, Extent { width, height, depth: 1, mips }, format),
         Step::Created => Ok(Reply::Return(result)),
+        Step::CreatedForFile { width, height, mips, format } => {
+            let Goal::File { ask } = job.goal else {
+                return Err(state("ファイルでない頼みの CreateTexture"));
+            };
+            if !succeeded {
+                return Ok(Reply::Return(result));
+            }
+            file::created(ctx, ask, file::Made { target: word(contents, 0)?, staging: 0, width, height, mips, format })
+        }
     }
 }
 
@@ -580,7 +644,7 @@ fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> 
         Goal::Create { .. } if job.request.pool == MANAGED && job.shape == Shape::Flat => {
             query_extended(ctx, Job { step: Step::ExtendedAgain { width: size.width, height: size.height, mips: size.mips, format }, ..job })
         }
-        Goal::Create { .. } => create(ctx, job, size, format),
+        Goal::Create { .. } | Goal::File { .. } => create(ctx, job, size, format),
     }
 }
 
@@ -595,8 +659,10 @@ fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> 
 /// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, Extent, u32) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> Result<Reply, End> {
-    let Goal::Create { texture } = job.goal else {
-        return Err(state("作らない頼みの CreateTexture"));
+    let (out, step) = match job.goal {
+        Goal::Create { texture } => (Arg::Value(texture.get()), Step::Created),
+        Goal::File { .. } => (Arg::Block(vec![0; 4]), Step::CreatedForFile { width: size.width, height: size.height, mips: size.mips, format }),
+        Goal::Check { .. } => return Err(state("作らない頼みの CreateTexture")),
     };
     let request = job.request;
     let (slot, sizes) = match job.shape {
@@ -604,7 +670,7 @@ fn create(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> 
         Shape::Cube => (CREATE_CUBE_TEXTURE, vec![size.width]),
         Shape::Volume => (CREATE_VOLUME_TEXTURE, vec![size.width, size.height, size.depth]),
     };
-    let rest = [size.mips, request.usage, format, request.pool, texture.get(), 0];
-    let args = sizes.into_iter().chain(rest).map(Arg::Value).collect();
-    invoke(ctx, job.device, slot, args, Job { step: Step::Created, ..job })
+    let rest = [size.mips, request.usage, format, request.pool].map(Arg::Value);
+    let args = sizes.into_iter().map(Arg::Value).chain(rest).chain([out, Arg::Value(0)]).collect();
+    invoke(ctx, job.device, slot, args, Job { step, ..job })
 }

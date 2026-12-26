@@ -4,7 +4,8 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use sake::win::api::api;
-use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, enum_devices, get_capabilities, get_device_state, poll, query_interface, release, set_cooperative_level, set_data_format, unacquire};
+use crate::dinput8::enumerate::{enum_devices, enum_objects, get_device_info, get_object_info};
+use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, get_capabilities, get_device_state, poll, query_interface, release, set_cooperative_level, set_data_format, unacquire};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -34,7 +35,7 @@ pub static IDIRECTINPUTW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInput::AddRef", add_ref)),
         Slot::Api(api!(Dinput, "IDirectInput::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInput::CreateDevice", create_device)),
-        Slot::Missing("IDirectInputW::EnumDevices"),
+        Slot::Api(api!(Dinput, "IDirectInput::EnumDevices", enum_devices)),
         Slot::Missing("IDirectInputW::GetDeviceStatus"),
         Slot::Missing("IDirectInputW::RunControlPanel"),
         Slot::Missing("IDirectInputW::Initialize"),
@@ -63,7 +64,7 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
-        Slot::Missing("IDirectInputDeviceA::EnumObjects"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
         Slot::Missing("IDirectInputDeviceA::GetProperty"),
         Slot::Missing("IDirectInputDeviceA::SetProperty"),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", acquire)),
@@ -73,8 +74,8 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", set_data_format)),
         Slot::Missing("IDirectInputDeviceA::SetEventNotification"),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Missing("IDirectInputDeviceA::GetObjectInfo"),
-        Slot::Missing("IDirectInputDeviceA::GetDeviceInfo"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),
         Slot::Missing("IDirectInputDeviceA::RunControlPanel"),
         Slot::Missing("IDirectInputDeviceA::Initialize"),
         Slot::Missing("IDirectInputDeviceA::CreateEffect"),
@@ -100,7 +101,7 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::AddRef", add_ref)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
-        Slot::Missing("IDirectInputDeviceW::EnumObjects"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
         Slot::Missing("IDirectInputDeviceW::GetProperty"),
         Slot::Missing("IDirectInputDeviceW::SetProperty"),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", acquire)),
@@ -110,8 +111,8 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", set_data_format)),
         Slot::Missing("IDirectInputDeviceW::SetEventNotification"),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Missing("IDirectInputDeviceW::GetObjectInfo"),
-        Slot::Missing("IDirectInputDeviceW::GetDeviceInfo"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),
         Slot::Missing("IDirectInputDeviceW::RunControlPanel"),
         Slot::Missing("IDirectInputDeviceW::Initialize"),
         Slot::Missing("IDirectInputDeviceW::CreateEffect"),
