@@ -11,13 +11,12 @@ pub const fn fvf_stride(fvf: u32) -> u32 {
         _ => 0,
     };
     let normal: u32 = if fvf & 0x10 != 0 { 12 } else { 0 };
-    let diffuse: u32 = if fvf & 0x40 != 0 { 4 } else { 0 };
-    let specular: u32 = if fvf & 0x80 != 0 { 4 } else { 0 };
+    // RESERVED1 (0x20。Direct3D 9 では PSIZE)・DIFFUSE・SPECULAR は、それぞれ 1 語。
+    let words = (fvf & 0xe0).count_ones().saturating_mul(4);
     let textures = fvf >> 8 & 0x0f;
     position
         .saturating_add(normal)
-        .saturating_add(diffuse)
-        .saturating_add(specular)
+        .saturating_add(words)
         .saturating_add(textures.saturating_mul(8))
 }
 

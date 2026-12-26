@@ -80,7 +80,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -202,7 +202,7 @@ pub(in crate::ddraw) fn get_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 
-/// IDirect3DDevice2・3::SetRenderState。0 と 256 からと、テクスチャでない TEXTUREHANDLE は止まる。Direct3D 6 は 0 の TEXTUREHANDLE だけ受ける。
+/// IDirect3DDevice2・3::SetRenderState。0 は E_INVALIDARG。256 からと、テクスチャでない TEXTUREHANDLE は止まる。Direct3D 6 は 0 の TEXTUREHANDLE だけ受ける。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Number)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, value): (ComObject, ValueType, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::SetRenderState";
@@ -210,7 +210,10 @@ pub(in crate::ddraw) fn set_render_state_early(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     let core = core_of(ctx.dll(), this.0);
     let index = usize::clamped(index.0);
     let bound = value.0 == 0 || (any_early(ctx.dll(), API, core)?.edition != Edition::Third && surface(ctx.dll(), API, value.0).is_ok());
-    if index == 0 || (index == TEXTUREHANDLE && !bound) {
+    if index == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if index == TEXTUREHANDLE && !bound {
         return Err(unsupported(API, DdrawCase::OtherEarlyState));
     }
     let slot = match index.checked_sub(LATER) {
@@ -232,7 +235,7 @@ pub(in crate::ddraw) fn get_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ind
     Ok(Reply::Return(DD_OK))
 }
 
-/// IDirect3DDevice2・3::SetLightState。Direct3D 5 の COLORVERTEX は何もせず DD_OK。材料 (1) は材料を作れるようになるまで 0 だけ受ける。
+/// IDirect3DDevice2・3::SetLightState。Direct3D 5 の COLORVERTEX は何もせず DD_OK。材料 (1) は 0 か材料の番号。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Number)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, value): (ComObject, ValueType, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice3::SetLightState";
@@ -240,7 +243,8 @@ pub(in crate::ddraw) fn set_light_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ind
     let core = core_of(ctx.dll(), this.0);
     let edition = any_early(ctx.dll(), API, core)?.edition;
     let index = usize::clamped(index.0);
-    if !(1..=8).contains(&index) || (index == MATERIAL && value.0 != 0) {
+    let known = value.0 == 0 || matches!(ctx.dll().objects.get(&value.0), Some(crate::ddraw::Object { kind: Kind::Material(_), .. }));
+    if !(1..=8).contains(&index) || (index == MATERIAL && !known) {
         return Err(unsupported(API, DdrawCase::OtherEarlyState));
     }
     if has_light_state(edition, index)

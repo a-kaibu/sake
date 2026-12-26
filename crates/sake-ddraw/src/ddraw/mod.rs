@@ -24,7 +24,6 @@ mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod refs;
 pub(crate) mod search;
 mod tables;
@@ -212,6 +211,12 @@ pub(crate) struct Early {
     /// 選んだビューポート。参照を一つ持つ。
     #[save(6, absent = None)]
     pub(crate) current: Option<u32>,
+    /// 描く前に写した光 (装置の `lights` と同じ並び) の記述が D3DLIGHT2 か。
+    #[save(7, absent = Vec::new())]
+    pub(crate) seconds: Vec<bool>,
+    /// Begin から End の間に渡された頂点。
+    #[save(8, absent = None)]
+    pub(crate) batch: Option<d3d::early_draw::Batch>,
 }
 
 /// IDirect3DDevice7 の状態。
