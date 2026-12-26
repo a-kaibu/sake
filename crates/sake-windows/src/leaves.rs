@@ -196,6 +196,7 @@ leaves! {
         D3d101 = sake_dxgi::d3d10_1;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
+        Xaudio2_7 = sake_media::xaudio2_7;
         Xaudio2_8 = sake_media::xaudio2_8;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;

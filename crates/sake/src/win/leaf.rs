@@ -639,9 +639,9 @@ pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, sl
 /// ```
 #[macro_export]
 macro_rules! leaf {
-    ($dll:ident $(, interfaces $interfaces:expr)?) => {
+    ($dll:ident $(, interfaces $interfaces:expr)? $(, classes $classes:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: $crate::win::leaf::leaf!(@classes $($classes)?), hooks: $crate::win::leaf::Hooks::NONE, continues: None };
 
         /// 書いた続きの形。
         #[must_use]

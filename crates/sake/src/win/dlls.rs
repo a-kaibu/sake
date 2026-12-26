@@ -237,6 +237,8 @@ dlls! {
         Wtsapi32 = "wtsapi32";
         /// X3DAudio 1.7。
         X3daudio1_7 = "x3daudio1_7";
+        /// XAudio2 2.7 (DirectX SDK)。
+        Xaudio2_7 = "xaudio2_7";
         /// XAudio2 2.8。
         Xaudio2_8 = "xaudio2_8";
         /// XAudio2 2.9。

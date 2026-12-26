@@ -2,6 +2,16 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## XAudio2 2.7 (guest/xaudio27.golden・loadx27.golden)
+
+- xaudio2_7.dll は CoCreateInstance (CLSID_XAudio2 = {5A508685-A254-4FBA-9B82-9A24B00306AF}) で使い、Initialize の後に声を作る。CI の Windows には
+  COM の登録が無いので、golden は DLL の DllGetClassObject から作って測った。
+- 声と状態の処理は 2.9 と同じ。違うのは IXAudio2 の表 (先頭に GetDeviceCount・GetDeviceDetails・Initialize)、CreateMasteringVoice の
+  出力先が装置の番号、GetVoiceDetails が今の旗の無い 12 バイト、GetState に旗の引数が無いこと。
+- 装置は一つで、番号 1 以上は XAUDIO2_E_INVALID_CALL。装置の形式は 2 チャンネル 48000 Hz の 32 ビット整数。
+- 実機は、Initialize を二度呼ぶ、主の声の無いエンジンでソース声を作る、で落ちる。主の声の 0 でない旗、二つ目の主の声、nBlockAlign の
+  合わないソース声は S_OK で、その後の動きは測っていない (sake は止める)。
+
 ## フィルタ (guest/xaudiofmix.golden・xaudiosub.golden)
 
 - 状態はチャンネルごとの低域 l と帯域 b。`h = x - l - q b`、`b = f h + b`、`l = f b + l` の順 (f は Frequency、q は OneOverQ)。低域は l、帯域は b、
@@ -34,4 +44,4 @@
 
 - 周波数の変換を受ける声の、音を変えるフィルタ: sake は音が出る時点で止める (`Fault::FilteredSound`)。上の境目の規則が分かるまで、
   差の残る形では入れない。
-- エフェクト (XAPO・XAPOFX)、XAudio2 2.7。
+- エフェクト (XAPO・XAPOFX)。
