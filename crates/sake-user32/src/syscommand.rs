@@ -18,6 +18,8 @@ use sake::win::ctx::Ctx;
 pub(super) const WM_SYSCOMMAND: u32 = 0x0112;
 /// SC_CLOSE。
 const SC_CLOSE: u32 = 0xF060;
+/// SC_MOUSEMENU の下位の 4 ビットに HTMENU を足した番号 (guest/menubar.golden)。
+pub(crate) const SC_MOUSEMENU_BAR: u32 = 0xF095;
 /// SC_RESTORE。
 pub(crate) const SC_RESTORE: u32 = 0xF120;
 /// SC_SIZE (最も小さいシステムの番号) と SC_CONTEXTHELP (最も大きい番号)。番号は 0x10 おき。
@@ -58,8 +60,8 @@ pub(super) const fn command(wparam: u32) -> Command {
 /// - 失敗: 変えうる ctx — WM_CLOSE を送る途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べて送るだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(super) fn system_command(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
+pub(super) fn system_command(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let user = ctx.dll();
     if user.desktop.capture.is_some() || user.window(hwnd.0).is_none_or(|window| window.style & WS_DISABLED != 0) {
@@ -68,6 +70,8 @@ pub(super) fn system_command(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u3
     match command(wparam) {
         Command::Close => seq::run(ctx, at.thread, vec![Step::Send(Send::values(hwnd, WM_CLOSE, 0, 0))], Done::Value(0)),
         Command::System if wparam & !0xF == SC_RESTORE && ctx.dll().iconics.minimized(hwnd) => crate::iconic::restore(ctx, "DefWindowProcA", hwnd, 0),
+        // メニューの行のクリック (lParam は画面の点)。
+        Command::System if wparam == SC_MOUSEMENU_BAR => crate::menu::tracking::bar_click(ctx, hwnd, crate::defproc::point(lparam)),
         Command::System => Err(unsupported("DefWindowProcA", User32Case::SystemCommand)),
         Command::Own => Ok(Reply::Return(0)),
     }

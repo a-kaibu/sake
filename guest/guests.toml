@@ -8519,6 +8519,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
@@ -11699,6 +11705,14 @@ golden = true
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 undrawn_menus = true
 
