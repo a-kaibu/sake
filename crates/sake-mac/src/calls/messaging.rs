@@ -272,6 +272,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
+                if let Some(app) = &mut messaging.app {
+                    app.forget(first)?;
+                }
                 if messaging.objects.free(first) && !self.libc.heap.release(first) {
                     return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));
                 }

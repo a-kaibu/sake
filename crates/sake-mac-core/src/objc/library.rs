@@ -5,7 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::appkit::library::Application;
+use crate::appkit::library::Method;
 use crate::foundation::library::Text;
 use crate::libsystem::PAGE;
 
@@ -88,8 +88,8 @@ pub enum Call {
     ClaimReturned,
     /// `NSString` のメソッド。レジスタはメソッドの呼び出しのまま (RDI が受け手、RDX が引数)、答えは RAX。
     Text(Text),
-    /// `NSApplication` のメソッド。
-    App(Application),
+    /// AppKit のメソッド。
+    App(Method),
 }
 
 /// libobjc の `NSObject` のクラスの番地。
@@ -97,7 +97,7 @@ pub enum Call {
 pub struct Root(pub u64);
 
 /// 番号の順。
-const CALLS: [Call; 33] = [
+const CALLS: [Call; 28] = [
     Call::Send,
     Call::SendSuper,
     Call::SendNamed(Named::Alloc),
@@ -126,12 +126,12 @@ const CALLS: [Call; 33] = [
     Call::Text(Text::StringByAppendingString),
     Call::Text(Text::IsEqualToString),
     Call::Text(Text::StringWithUtf8String),
-    Call::App(Application::Shared),
-    Call::App(Application::SetActivationPolicy),
-    Call::App(Application::SetDelegate),
-    Call::App(Application::Run),
-    Call::App(Application::Terminate),
 ];
+
+/// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。
+fn every() -> impl Iterator<Item = Call> {
+    CALLS.into_iter().chain(Method::ALL.into_iter().map(Call::App))
+}
 
 impl Call {
     /// システムコールの番号。
@@ -140,7 +140,7 @@ impl Call {
     /// - 後: [`Call::from_number`] で戻る番号 @test(sake-mac-core objc::library::tests::numbers_read_back)
     #[must_use]
     pub fn number(self) -> u32 {
-        let found = (0_u32..).zip(CALLS).find(|(_, call)| *call == self);
+        let found = (0_u32..).zip(every()).find(|(_, call)| *call == self);
         CLASS | found.map(|(index, _)| index).absent(Absent::NotFound, 0)
     }
 
@@ -152,7 +152,7 @@ impl Call {
     /// 篩型で絞らない: どの番号でも (無ければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Self> {
-        (number & 0xFF00_0000 == CLASS).then(|| usize::try_from(number & 0x00FF_FFFF).ok().and_then(|index| CALLS.get(index).copied()))?
+        (number & 0xFF00_0000 == CLASS).then(|| usize::try_from(number & 0x00FF_FFFF).ok().and_then(|index| every().nth(index)))?
     }
 }
 
@@ -220,7 +220,7 @@ pub(crate) struct Code {
 
 impl Code {
     /// 次の関数を 16 バイトの境に始め、番地を返す。
-    fn begin(&mut self) -> u64 {
+    pub(crate) fn begin(&mut self) -> u64 {
         self.bytes.resize(self.bytes.len().next_multiple_of(16), 0xCC);
         self.base.wrapping_add(sake_num::len64(self.bytes.len()))
     }
@@ -230,7 +230,7 @@ impl Code {
     }
 
     /// mov eax, 番号 ; syscall
-    fn host(&mut self, call: Call) {
+    pub(crate) fn host(&mut self, call: Call) {
         self.put(&[0xB8]);
         self.put(&call.number().to_le_bytes());
         self.put(&[0x0F, 0x05]);
