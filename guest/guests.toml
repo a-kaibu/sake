@@ -1022,6 +1022,11 @@ about = "C のランタイムの広い字の書式つき書き出しのゲスト
 golden = true
 
 [[guest]]
+name = "crtshell"
+about = "C のランタイムの system・_popen・_pclose のゲスト (`guest/crtshell.c`)。"
+golden = true
+
+[[guest]]
 name = "crtwide"
 about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
 golden = true
