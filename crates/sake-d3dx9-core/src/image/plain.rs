@@ -12,23 +12,21 @@ struct Words<'a> {
 impl<'a> Words<'a> {
     /// 次の語と、その直後の区切りの一字を除いた残り。
     fn next(&mut self) -> Option<&'a [u8]> {
-        loop {
-            match self.rest {
-                [b'#', tail @ ..] => {
-                    let line = tail.iter().position(|byte| *byte == b'\n')?;
-                    self.rest = tail.get(line..)?;
-                }
-                [space, tail @ ..] if space.is_ascii_whitespace() => self.rest = tail,
-                _ => break,
+        while let Some((&first, tail)) = self.rest.split_first() {
+            if first == b'#' {
+                let line = tail.iter().position(|byte| *byte == b'\n')?;
+                self.rest = tail.get(line..)?;
+            } else if first.is_ascii_whitespace() {
+                self.rest = tail;
+            } else {
+                break;
             }
         }
         let end = self.rest.iter().position(u8::is_ascii_whitespace).absent(Absent::NotFound, self.rest.len());
         let (word, tail) = self.rest.split_at_checked(end)?;
         // 区切りの CR LF は一つと数える。
-        self.rest = match tail {
-            [b'\r', b'\n', after @ ..] | [_, after @ ..] => after,
-            [] => tail,
-        };
+        let skip = if tail.starts_with(b"\r\n") { 2 } else { tail.len().min(1) };
+        self.rest = tail.get(skip..)?;
         (!word.is_empty()).then_some(word)
     }
 
@@ -81,10 +79,21 @@ fn line(data: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((data.get(..end)?, data.get(end.checked_add(1)?..)?))
 }
 
+/// 空白で区切った初めの語と残り。
+fn spaced(mut text: &[u8]) -> Option<(&[u8], &[u8])> {
+    while let Some((&b' ', tail)) = text.split_first() {
+        text = tail;
+    }
+    let end = text.iter().position(|byte| *byte == b' ').absent(Absent::NotFound, text.len());
+    let (word, tail) = text.split_at_checked(end)?;
+    (!word.is_empty()).then_some((word, tail))
+}
+
 /// 空白で区切った二つの数。
 fn pair(text: &[u8]) -> Option<(u32, u32)> {
-    let mut words = text.split(|byte| *byte == b' ').filter(|word| !word.is_empty());
-    Some((number(words.next()?)?, number(words.next()?)?))
+    let (first, rest) = spaced(text)?;
+    let (second, _) = spaced(rest)?;
+    Some((number(first)?, number(second)?))
 }
 
 /// PFM。見出しの区切りは `\n` だけ。色も灰色も A32B32G32R32F。
@@ -113,8 +122,11 @@ pub(super) fn pfm(data: &[u8]) -> Option<Info> {
 
 /// `-Y 高さ +X 幅` か `+X 幅 -Y 高さ` の形の行。
 fn resolution(text: &[u8]) -> Option<(u32, u32)> {
-    let mut words = text.split(|byte| *byte == b' ').filter(|word| !word.is_empty());
-    let (first, one, second, two) = (words.next()?, number(words.next()?)?, words.next()?, number(words.next()?)?);
+    let (first, rest) = spaced(text)?;
+    let (one, rest) = spaced(rest)?;
+    let (second, rest) = spaced(rest)?;
+    let (two, _) = spaced(rest)?;
+    let (one, two) = (number(one)?, number(two)?);
     match (first, second) {
         ([b'+' | b'-', b'Y'], [b'+' | b'-', b'X']) => Some((two, one)),
         ([b'+' | b'-', b'X'], [b'+' | b'-', b'Y']) => Some((one, two)),
