@@ -865,6 +865,11 @@ about = "メタファイルの作り方と中身を確かめるゲスト (`guest
 golden = true
 
 [[guest]]
+name = "gdimetafile"
+about = "ファイルへ書くメタファイルを確かめるゲスト (`guest/gdimetafile.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true
@@ -3931,6 +3936,12 @@ codepage = 1252
 [[guest]]
 name = "imperson"
 about = "なりすましのトークン (ImpersonateSelf・OpenThreadToken・RevertToSelf・DuplicateToken・DuplicateTokenEx) のゲスト (`guest/imperson.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "namedsec"
+about = "名前とハンドルで引くセキュリティ (Get/SetNamedSecurityInfo・Get/SetSecurityInfo) のゲスト (`guest/namedsec.c`)。"
 golden = true
 codepage = 1252
 

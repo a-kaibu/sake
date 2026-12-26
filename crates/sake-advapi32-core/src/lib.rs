@@ -13,6 +13,7 @@ pub mod acl;
 pub mod bcrypt;
 pub mod descriptor;
 pub mod entries;
+pub mod inherit;
 pub mod key;
 pub mod private_key;
 pub mod privilege;

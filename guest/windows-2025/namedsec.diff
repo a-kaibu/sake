@@ -1,0 +1,28 @@
+--- guest/namedsec.golden
++++ windows-2025/namedsec
+@@ -209,8 +209,8 @@
+-owner.admins got=0x0000051b error=0x0000051b
+-f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000070 aces=0x00000004
+-  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff user
+-  ace type=0x00000000 flags=0x00000000 mask=0x00120089 stranger
+-  ace type=0x00000000 flags=0x00000000 mask=0x00120116 stranger
+-  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff everyone
+-owner.stranger got=0x0000051b error=0x0000051b
+-owner.everyone got=0x0000051b error=0x0000051b
++owner.admins got=0x00000000 error=0x000004d2
++f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000024 dacl.at=0x00000040 owner=admins group=none revision=0x00000002 size=0x00000070 aces=0x00000004
++  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff user
++  ace type=0x00000000 flags=0x00000000 mask=0x00120089 stranger
++  ace type=0x00000000 flags=0x00000000 mask=0x00120116 stranger
++  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff everyone
++owner.stranger got=0x00000000 error=0x000004d2
++owner.everyone got=0x00000000 error=0x000004d2
+@@ -219 +219 @@
+-f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000040 owner=user group=stranger revision=0x00000002 size=0x00000070 aces=0x00000004
++f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000020 dacl.at=0x00000030 owner=everyone group=stranger revision=0x00000002 size=0x00000070 aces=0x00000004
+@@ -234 +234 @@
+-get.info.sacl got=0x00000522 error=0x000004d2 owner=0x00000002 group=0x00000002 dacl=0x00000002 sacl=0x00000000 sd=0x00000000
++get.info.sacl got=0x00000000 error=0x00000057 owner=0x00000002 group=0x00000002 dacl=0x00000002 sacl=0x00000000 sd=0x00000001 control=0x00008000 owner.at=0x00000000 group.at=0x00000000 sacl.at=0x00000000 dacl.at=0x00000000
+@@ -248 +248 @@
+-both got=0x00000000 control=0x00009404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000040 owner=user group=stranger revision=0x00000002 size=0x00000008 aces=0x00000000
++both got=0x00000000 control=0x00009404 owner.at=0x00000014 group.at=0x00000020 dacl.at=0x00000030 owner=everyone group=stranger revision=0x00000002 size=0x00000008 aces=0x00000000
