@@ -10633,3 +10633,8 @@ codepage = 1252
 name = "d3d6count"
 about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d6vb"
+about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
+golden = true
