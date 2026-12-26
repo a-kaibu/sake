@@ -109,6 +109,14 @@ static BOOL same(const char *left, const char *right) {
     return left[i] == 0 && right[i] == 0;
 }
 
+static BOOL equal(const char *left, const char *right) {
+    DWORD i = 0;
+    while (left[i] != 0 && left[i] == right[i]) {
+        i++;
+    }
+    return left[i] == 0 && right[i] == 0;
+}
+
 static BOOL same_wide(const WCHAR16 *left, const char *right) {
     DWORD i = 0;
     while (left[i] != 0 && lower(left[i]) == lower((unsigned char)right[i])) {
@@ -184,6 +192,8 @@ static void show(const char *label, unsigned char *module) {
     GetModuleFileNameA(module, path, sizeof path);
     line("  path", same(item.path, path));
     line("  name", same(item.name, file_of(path)));
+    line("  name.exact", equal(item.name, file_of(path)));
+    line("  path.exact", equal(item.path, path));
     line("  name.after", after_end(item.name, sizeof item.name));
     line("  path.after", after_end(item.path, sizeof item.path));
 }
@@ -255,6 +265,13 @@ static void modules(void) {
     line("total.over_two", total > 2);
     line("kernel.found", find(snapshot, kernel, &again));
     show("kernel.entry", kernel);
+    put("kernel.name=");
+    put(item.name);
+    put("\r\n");
+    line("ntdll.found", find(snapshot, (unsigned char *)GetModuleHandleA("ntdll.dll"), &again));
+    put("ntdll.name=");
+    put(item.name);
+    put("\r\n");
 
     clear();
     for (more = Module32First(snapshot, &item); more; more = Module32Next(snapshot, &item)) {
@@ -283,6 +300,17 @@ static void modules(void) {
     line("own.id.self.found", find(snapshot, self, &again));
     line("own.id.winmm.found", find(snapshot, (unsigned char *)loaded, &again));
     show("winmm.entry", (unsigned char *)loaded);
+    put("winmm.name=");
+    put(item.name);
+    put("\r\n");
+    CloseHandle(snapshot);
+
+    /* 二度読み込んだ DLL の数。 */
+    LoadLibraryA("winmm.dll");
+    snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+    line("twice.found", find(snapshot, (unsigned char *)loaded, &again));
+    line("twice.global_usage", item.global_usage);
+    line("twice.process_usage", item.process_usage);
     CloseHandle(snapshot);
 
     /* Next から始める。 */
