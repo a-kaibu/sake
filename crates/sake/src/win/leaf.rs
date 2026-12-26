@@ -404,11 +404,21 @@ impl Shelf {
         self.0.iter().flat_map(|leaf| leaf.classes).find(|class| class.ids.contains(id))
     }
 
+    /// `dll` の関数の表。土台の表と、葉の表。実行に入れていない葉の DLL なら両方とも空。
+    fn tables(self, dll: Dll) -> [&'static [&'static [Api]]; 2] {
+        [dll.within().absent(Absent::Declined, &[]), self.get(dll).map(|leaf| leaf.tables).absent(Absent::NotFound, &[])]
+    }
+
     /// `dll` の関数の全て。土台の表と、葉の表の両方。実行に入れていない葉の DLL なら空。
-    pub fn apis(self, dll: Dll) -> impl Iterator<Item = &'static Api> {
-        let leaf = self.get(dll).map(|leaf| leaf.tables).absent(Absent::NotFound, &[]);
-        let base = dll.within().absent(Absent::Declined, &[]);
-        base.iter().chain(leaf).copied().flatten()
+    #[must_use]
+    pub fn apis(self, dll: Dll) -> Vec<&'static Api> {
+        let mut all = Vec::new();
+        for tables in self.tables(dll) {
+            for table in tables {
+                all.extend(table.iter());
+            }
+        }
+        all
     }
 
     /// `dll` のインターフェイスの全て。実行に入れていない葉の DLL なら空。
@@ -434,7 +444,14 @@ impl Shelf {
     /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
     pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
-        self.apis(dll).find(|spec| spec.name == name)
+        for tables in self.tables(dll) {
+            for table in tables {
+                if let Some(found) = table.iter().find(|spec| spec.name == name) {
+                    return Some(found);
+                }
+            }
+        }
+        None
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。

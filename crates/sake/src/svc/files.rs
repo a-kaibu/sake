@@ -47,7 +47,7 @@ pub struct FileKey(u32);
 #[cfg(kani)]
 impl FileKey {
     /// 証明で使う番号 `number` のファイルの識別。
-    pub(crate) const fn proof(number: u32) -> FileKey {
+    pub const fn proof(number: u32) -> FileKey {
         FileKey(number)
     }
 }

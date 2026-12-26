@@ -10,7 +10,7 @@ use sake_windows::SHELF;
 
 /// `dll` の、export する関数と export しない入口の全て。
 fn every_api(dll: Dll) -> impl Iterator<Item = &'static Api> {
-    SHELF.apis(dll).chain(SHELF.entries(dll))
+    SHELF.apis(dll).into_iter().chain(SHELF.entries(dll))
 }
 
 /// export しない入口は、ゲストが名前で引いても見つからない。
@@ -118,7 +118,7 @@ fn every_wide_row_is_implemented() {
 #[test]
 fn no_userland_function_is_in_the_tables() {
     for (dll, name) in IN_GUEST {
-        assert!(SHELF.apis(dll).next().is_some(), "{dll:?} の表が無い");
+        assert!(!SHELF.apis(dll).is_empty(), "{dll:?} の表が無い");
         assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
     }
 }
