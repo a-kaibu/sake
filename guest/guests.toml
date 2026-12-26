@@ -7037,6 +7037,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptrc4"
+about = "暗号のサービスの RC4 の鍵 (CryptDeriveKey・CryptEncrypt など) を確かめるゲスト (`guest/cryptrc4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
@@ -7240,6 +7246,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpath"
 about = "d3dx9_35.dll の D3DXCreateTextureFromFile{,Ex}{A,W} がファイルを開いてから装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexpath.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpng"
+about = "d3dx9_35.dll が PNG の色の種類ごとに選ぶテクスチャの形式と書く画素のゲスト (`guest/d3dxtexpng.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
