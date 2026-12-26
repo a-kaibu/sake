@@ -1170,6 +1170,11 @@ about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測�
 golden = true
 
 [[guest]]
+name = "winpal"
+about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を測るゲスト (`guest/winpal.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
