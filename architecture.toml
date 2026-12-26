@@ -287,7 +287,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 268
+calculations = 212
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
