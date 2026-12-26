@@ -8253,10 +8253,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 list { 1 array 16 packed u8, 2 u32, },
   13 `sake_windowscodecs::Listed`,
   14 bool,
+  15? list { 1 u32, 2 `sake_windowscodecs::incoming::Making`, },
+  16? u32,
+  17? `sake_windowscodecs_core::incoming::sniffing::Sniffing`,
 };
 `sake_windowscodecs::Written` = {
   1? u32,
   2? { 1? `sake_windowscodecs::foreign::Step`, },
+  3? { 1? u32, },
 };
 `sake_windowscodecs::bitmap::Bitmap` = {
   1 `sake_image::place::Size`,
@@ -8345,6 +8349,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_windowscodecs::file::Purpose` = <
   1 { 1 u32, },
   2 { 1 u32, },
+  3 { 1 u32, },
 >;
 `sake_windowscodecs::flow::Flow` = <
   1 {},
@@ -8360,6 +8365,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_windowscodecs::flow::Tap` = <
   1 { 1 u32, },
   2 { 1 u32, },
+  3 { 1 u32, },
 >;
 `sake_windowscodecs::foreign::Copying` = {
   1 u32,
@@ -8634,6 +8640,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_windowscodecs::incoming::Making` = {
+  1 `sake_windowscodecs_core::incoming::Opening`,
+  2 u32,
+  3 u32,
+  4 `sake_windowscodecs::incoming::Waiting`,
+};
+`sake_windowscodecs::incoming::Waiting` = <
+  1 {},
+  2 {},
+  3 {},
+  4 { 1 u32, 2 u32, },
+>;
 `sake_windowscodecs::loads::Once` = {
   1 bool,
   2 bool,
@@ -8733,6 +8751,54 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_windowscodecs::transform::Turner`, },
 >;
 `sake_windowscodecs_core::holds::Kind` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_windowscodecs_core::incoming::Chunk` = {
+  1 u64,
+  2 array 8 packed u8,
+  3 packed u8,
+};
+`sake_windowscodecs_core::incoming::Opening` = {
+  1 `sake_windowscodecs_core::incoming::Stage`,
+  2 u32,
+  3 u64,
+  4 bool,
+  5 u64,
+  6 array 8 packed u8,
+  7 u64,
+  8 list `sake_windowscodecs_core::incoming::Chunk`,
+  9 { 1? u8, },
+  10 { 1? { 1 u64, 2 u32, }, },
+  11 { 1? { 1 array 8 packed u8, 2 u64, }, },
+};
+`sake_windowscodecs_core::incoming::Stage` = <
+  1 {},
+  2 {},
+  3 { 1 u32, },
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+  9 {},
+  10 {},
+  11 {},
+  12 {},
+  13 {},
+  14 { 1 u64, 2 u32, },
+  15 { 1 u64, },
+  16 { 1 u32, },
+  17 {},
+  18 {},
+  19 {},
+  20 {},
+  21 {},
+  22 {},
+  23 { 1 u32, },
+>;
+`sake_windowscodecs_core::incoming::sniffing::Sniffing` = <
   1 {},
   2 {},
   3 {},
