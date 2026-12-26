@@ -6,7 +6,7 @@
 use sake_save::Save;
 use core::ops::Range;
 
-use sake::win::geom::Rect;
+use sake::win::geom::{Point, Rect, Size};
 use sake_gdi32_core::halftone::Channels;
 use sake::win::pixels::{self, Masks, Widen};
 
@@ -353,7 +353,7 @@ impl Layout {
     /// - 後: 左上が原点で、幅と高さの矩形 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub fn bounds(self) -> Area {
-        Area::at(0, 0, i64::from(self.width), i64::from(self.height))
+        Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(self.width), height: i64::from(self.height) })
     }
 
     /// 画面の行 `top..bottom` (上から数える) を含むメモリの帯: (先頭からの位置, バイト数)。
@@ -418,7 +418,7 @@ pub struct Band {
 impl Band {
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
     fn at(self, x: u32, y: u32) -> Option<usize> {
-        if !self.rect.contains(x, y) {
+        if !self.rect.contains(Point { x, y }) {
             return None;
         }
         let row = if self.layout.top_down { y.checked_sub(self.rect.top)? } else { self.rect.bottom.checked_sub(1)?.checked_sub(y)? };
@@ -437,7 +437,7 @@ impl Band {
 
     /// 帯の先頭からの画素のビットの位置 (バイトの境に揃わない形式用。画素はバイトをまたがない)。
     fn bit_at(self, x: u32, y: u32) -> Option<u32> {
-        if !self.rect.contains(x, y) {
+        if !self.rect.contains(Point { x, y }) {
             return None;
         }
         let column = x.checked_sub(self.rect.left)?;

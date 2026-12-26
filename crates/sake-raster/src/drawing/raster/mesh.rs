@@ -10,7 +10,7 @@ use std::num::NonZeroU16;
 
 use super::pieces::{Axis, Side};
 use super::Corner;
-use crate::geom::{Rect, edge};
+use crate::geom::{Point, Rect, edge};
 
 /// 描く三角形。[`Mesh`] だけが作る。
 #[derive(Clone, Copy, Debug)]
@@ -114,7 +114,7 @@ impl Mesh {
             }
         }
         let [a, b, c] = &corners;
-        let area = edge([a.x, a.y], [b.x, b.y], [c.x, c.y]);
+        let area = edge(Point { x: a.x, y: a.y }, Point { x: b.x, y: b.y }, Point { x: c.x, y: c.y });
         (area > 0 || (area < 0 && back)).then_some(Triangle { corners, axes: self.axes })
     }
 }

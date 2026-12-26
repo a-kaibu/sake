@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
+use sake_raster::geom::Point;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
 use sake::win::division::floor_div;
@@ -66,7 +67,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 /// 篩型で絞らない: 位置はどの値でも (あふれは端の値で止める)
 #[must_use]
 pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
-    area.intersect(bounds.shift(dx.saturating_neg(), dy.saturating_neg()))
+    area.intersect(bounds.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }))
 }
 
 /// # 契約
@@ -115,7 +116,7 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
 pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
-        let from = part.shift(dx, dy);
+        let from = part.shift(Point { x: dx, y: dy });
         if from.intersect(source.layout().bounds()) != from {
             return Err(unsupported(api, Gdi32Case::BltOutsideSourceBitmap));
         }

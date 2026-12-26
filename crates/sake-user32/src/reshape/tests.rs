@@ -1,5 +1,6 @@
 //! 描き直しの領域と、大きさの変わった更新の領域の試験。
 
+use sake_geom::{Point, Size};
 use proptest::prelude::{Strategy, prop_assert_eq, proptest};
 
 use super::{moved, resized};
@@ -29,7 +30,7 @@ fn client(window: Rect) -> Rect {
 fn pending(window: Rect) -> impl Strategy<Value = Region> {
     (0..20i64, 0..20i64, 0..20i64, 0..20i64).prop_map(move |(left, top, right, bottom)| {
         let (width, height) = client(window).size();
-        Region::rect(Area { left, top, right, bottom }.intersect(Area::at(0, 0, i64::from(width), i64::from(height))))
+        Region::rect(Area { left, top, right, bottom }.intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })))
     })
 }
 
@@ -46,9 +47,9 @@ proptest! {
         for y in 0..SPAN {
             for x in 0..SPAN {
                 let (cx, cy) = inner(new, x, y);
-                let drawn = client(new).contains(x, y) && client(old).contains(carried(x, client(new).left, client(old).left), carried(y, client(new).top, client(old).top)) && !update.contains(cx, cy);
-                prop_assert_eq!(exposed.update.contains(cx, cy), client(new).contains(x, y) && !drawn);
-                prop_assert_eq!(exposed.frame.contains(i64::from(x), i64::from(y)), (old.contains(x, y) || new.contains(x, y) || update.contains(cx, cy)) && !drawn);
+                let drawn = client(new).contains(Point { x, y }) && client(old).contains(Point { x: carried(x, client(new).left, client(old).left), y: carried(y, client(new).top, client(old).top) }) && !update.contains(Point { x: cx, y: cy });
+                prop_assert_eq!(exposed.update.contains(Point { x: cx, y: cy }), client(new).contains(Point { x, y }) && !drawn);
+                prop_assert_eq!(exposed.frame.contains(Point { x: i64::from(x), y: i64::from(y) }), (old.contains(Point { x, y }) || new.contains(Point { x, y }) || update.contains(Point { x: cx, y: cy })) && !drawn);
             }
         }
     }
@@ -63,7 +64,7 @@ proptest! {
         for y in 0..SPAN {
             for x in 0..SPAN {
                 let (cx, cy) = inner(new, x, y);
-                prop_assert_eq!(frame.contains(i64::from(x), i64::from(y)), old.contains(x, y) && !new.contains(x, y) || update.contains(cx, cy));
+                prop_assert_eq!(frame.contains(Point { x: i64::from(x), y: i64::from(y) }), old.contains(Point { x, y }) && !new.contains(Point { x, y }) || update.contains(Point { x: cx, y: cy }));
             }
         }
     }

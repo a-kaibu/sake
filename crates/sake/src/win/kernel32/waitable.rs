@@ -414,6 +414,7 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
         Some(Object::Event(signal) | Object::Semaphore(signal)) => signal.rights.changes().and(Err(WinError::INVALID_HANDLE)),
         Some(Object::Mutex(mutex)) => mutex.rights.changes().and(Err(WinError::INVALID_HANDLE)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Directory(_)) => return Err(unsupported(api, Kernel32Case::DirectoryHandle)),
         Some(Object::Thread(ThreadRef { access, .. }) | Object::Process(access) | Object::Token(access)) => Err(other_kind(access & MODIFY_STATE != 0)),
         Some(Object::File(key)) => Err(other_kind(ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable())),
         Some(Object::Pipe(end)) => Err(other_kind(ctx.dll().pipes.rights(end)?.has(pipe::Rights::WRITE))),

@@ -37,6 +37,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 27
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -58,6 +59,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-arm64]
 about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
@@ -68,6 +70,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 27
 
 [component.sake-bench]
 about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を変更前の作業木で測った数と照らす"
@@ -156,6 +159,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 15
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -191,6 +195,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 29
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -223,6 +228,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 13
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -235,6 +241,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 31
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
@@ -257,6 +264,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
@@ -279,6 +287,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 21
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
@@ -291,6 +300,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 9
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
@@ -314,6 +324,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 9
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
@@ -348,6 +359,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 7
 
 [component.sake-dst]
 about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
@@ -379,6 +391,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
@@ -400,6 +413,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -422,6 +436,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 12
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -433,6 +448,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 31
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -444,6 +460,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
@@ -464,6 +481,17 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 19
+
+[component.sake-geom]
+about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
+dependencies = ["sake-num", "sake-save"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
@@ -475,6 +503,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 46
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -547,6 +576,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-imagehlp-core]
 about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
@@ -569,6 +599,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -580,6 +611,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
@@ -611,6 +643,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 25
 
 [component.sake-lint]
 about = "設計上の規則の検査"
@@ -632,6 +665,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 7
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
@@ -643,6 +677,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 21
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
@@ -653,6 +688,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
@@ -663,6 +699,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
@@ -673,6 +710,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
@@ -696,6 +734,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
@@ -707,6 +746,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
@@ -717,6 +757,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
@@ -727,6 +768,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
@@ -738,6 +780,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
@@ -750,6 +793,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-net-core]
 about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
@@ -761,6 +805,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -771,6 +816,7 @@ io_paths = ["crate::imports"]
 real_time = []
 thread_locals = ["src/engine.rs", "src/exports.rs"]
 process_globals = []
+swappable = 21
 
 [component.sake-num]
 about = "整数の幅の変換。値を変えない変換と、範囲の端で止める変換"
@@ -781,6 +827,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -793,6 +840,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
@@ -816,6 +864,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-opengl32]
 about = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実装と描画の文脈)"
@@ -847,6 +896,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 3
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
@@ -857,6 +907,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 18
 
 [component.sake-prof]
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
@@ -893,7 +944,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 # GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。
@@ -902,6 +953,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 53
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -966,6 +1018,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 12
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
@@ -987,6 +1040,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
@@ -1020,6 +1074,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-tablegen]
 about = "build script が、測った出力 (guest/ の golden) から表の Rust を作るときの道具"
@@ -1076,7 +1131,7 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
+dependencies = ["sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
 unsafe = false
 unexplained = 72
 host_io = []
@@ -1084,6 +1139,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 40
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1096,6 +1152,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 10
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1108,6 +1165,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 10
 
 [component.sake-uxtheme-core]
 about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1130,6 +1188,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 10
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
@@ -1141,6 +1200,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 23
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1162,6 +1222,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 7
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
@@ -1182,6 +1243,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 6
 
 [component.sake-win64]
 about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
@@ -1192,6 +1254,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 5
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
@@ -1223,6 +1286,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 7
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
@@ -1233,6 +1297,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
@@ -1244,6 +1309,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 4
 
 [component.sake-x64]
 about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"
@@ -1254,6 +1320,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+swappable = 9
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
