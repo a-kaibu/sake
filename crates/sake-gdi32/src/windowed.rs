@@ -168,10 +168,7 @@ impl WindowSurfaces {
     /// - 変える: self.windows
     pub fn frame(&mut self, hwnd: Hwnd, window: Rect<i32>) -> bool {
         let Some(surface) = self.windows.get_mut(&hwnd).filter(|surface| surface.parent.is_none()) else { return false };
-        match &mut surface.frame {
-            Some(layer) => layer.place(window),
-            None => surface.frame = Some(FrameLayer::new(window)),
-        }
+        surface.frame.get_or_insert_with(|| FrameLayer::new(window)).place(window);
         true
     }
 
