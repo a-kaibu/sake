@@ -1,5 +1,7 @@
 //! ずらす命令とビットごとの命令の組を、ビットの範囲を読み書きする命令にまとめる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::lower::algebra::{fixed, wide};
 use crate::lower::build::Builder;
 use crate::lower::code::{Cell, Op};
@@ -150,7 +152,7 @@ impl Builder {
         if let Some((_, mask)) = self.bound(Op::AND, cells) {
             return mask;
         }
-        self.bound(Op::ISHL, cells).map_or(u32::MAX, |(_, at)| u32::MAX.wrapping_shl(at))
+        self.bound(Op::ISHL, cells).map(|(_, at)| u32::MAX.wrapping_shl(at)).absent(Absent::NotFound, u32::MAX)
     }
 
     /// 符号の無い整数 `cell` の、決まっている一番大きい値。
@@ -198,7 +200,7 @@ impl Builder {
                 (low(mask)?, 0, own)
             };
             let field = u32::MAX.checked_shr(32_u32.checked_sub(width)?)?.wrapping_shl(at);
-            let under = self.bound(Op::AND, under).filter(|own| own.1 == !field).map_or_else(|| under.to_vec(), |own| own.0);
+            let under = self.bound(Op::AND, under).filter(|own| own.1 == !field).map(|own| own.0).absent_with(Absent::NotFound, || under.to_vec());
             Some(self.write_field(width, at, &own, &under))
         })
     }

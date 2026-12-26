@@ -1,5 +1,7 @@
 //! 組み込み関数。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Refusal;
 use crate::tree::{Binary, Expr};
 use crate::lower::code::{Cell, Op, Step};
@@ -67,9 +69,9 @@ impl Lower<'_> {
         for one in all {
             given.push(self.read(one)?);
         }
-        let sort = all.first().map_or(Sort::Real, |own| sort_of(&own.kind));
+        let sort = all.first().map(|own| sort_of(&own.kind)).absent(Absent::Empty, Sort::Real);
         let empty: &[Cell] = &[];
-        let at = |index: usize| given.get(index).map_or(empty, Vec::as_slice);
+        let at = |index: usize| given.get(index).map(Vec::as_slice).absent(Absent::PastEnd, empty);
         let (a, b, c) = (at(0), at(1), at(2));
         self.doubted(name, sort, a, b, expr.place);
         if matches!(name, "ddx" | "ddy" | "fwidth" | "ddx_coarse" | "ddy_coarse" | "ddx_fine" | "ddy_fine") {
@@ -83,7 +85,7 @@ impl Lower<'_> {
         }
         let kind = all.first().map(|own| &own.kind);
         match (name, kind) {
-            ("mul", Some(kind)) => return Ok(self.product([kind, all.get(1).map_or(kind, |own| &own.kind)], a, b)),
+            ("mul", Some(kind)) => return Ok(self.product([kind, all.get(1).map(|own| &own.kind).absent(Absent::PastEnd, kind)], a, b)),
             ("transpose", Some(kind)) => return Ok(Self::transposed(kind, a)),
             ("determinant", Some(kind)) => return self.determinant(kind, a),
             _ => {}
@@ -170,11 +172,11 @@ impl Lower<'_> {
         while own.len() > 1 {
             let half = own.len().saturating_sub(own.len() / 2);
             let Some((low, high)) = own.split_at_checked(half) else { break };
-            let mut made = self.build.each(op, &[low.get(..high.len()).unwrap_or(low), high]);
-            made.extend(low.get(high.len()..).unwrap_or(&[]));
+            let mut made = self.build.each(op, &[low.get(..high.len()).absent(Absent::PastEnd, low), high]);
+            made.extend(low.get(high.len()..).absent(Absent::PastEnd, &[]));
             own = made;
         }
-        own.first().copied().unwrap_or(ZERO)
+        Cell::at(&own, 0)
     }
 
     /// 命令1つか2つの組み込み関数。
@@ -445,7 +447,7 @@ impl Lower<'_> {
                 let own = self.build.each(Op::MUL, &[&order, &[Cell::word(0x437f_0080)]]);
                 self.build.each(Op::FTOI, &[&own])
             }
-            "fmod" if a.iter().chain(b).all(|cell| cell.as_real().is_some()) => crate::lower::constant::rest(a, b),
+            "fmod" if let Some(made) = crate::lower::constant::rest(a, b) => made,
             "fmod" => {
                 let own = self.build.each(Op::DIV, &[a, b]);
                 let up = self.build.each(Op::GE, &[&own, &minus(&own)]);
@@ -482,9 +484,9 @@ impl Lower<'_> {
                 self.build.each(Op::MUL, &[&rest, &square])
             }
             "dst" => {
-                let pick = |all: &[Cell], at: usize| all.get(at).or_else(|| all.first()).copied().unwrap_or(ZERO);
+                let pick = |all: &[Cell], at: usize| Cell::spread(all, at);
                 let own = self.build.each(Op::MUL, &[&[pick(a, 1)], &[pick(b, 1)]]);
-                vec![ONE, own.first().copied().unwrap_or(ZERO), pick(a, 2), pick(b, 3)]
+                vec![ONE, Cell::at(&own, 0), pick(a, 2), pick(b, 3)]
             }
             "lit" => self.lit(a, b, c),
             _ => return None,

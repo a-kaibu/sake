@@ -1,5 +1,7 @@
 //! 並びと行列の積・内積・行列式。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::kinds::{Shape, Type};
 use crate::lower::code::{Cell, Op};
 use crate::lower::convert::{Sort, sort_of};
@@ -16,7 +18,7 @@ type Grid = Vec<Vec<Cell>>;
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Vec<Cell>]) -> Grid)]
 fn flipped(grid: &[Vec<Cell>]) -> Grid {
-    let width = grid.first().map_or(0, Vec::len);
+    let width = grid.first().map(Vec::len).absent(Absent::Empty, 0);
     (0..width).map(|at| grid.iter().filter_map(|row| row.get(at)).copied().collect()).collect()
 }
 
@@ -70,15 +72,15 @@ impl Lower<'_> {
         let made = if sort == Sort::Real {
             self.build.inner(left, right)
         } else {
-            let (low, high) = (left.get(..2).unwrap_or(left), left.get(2..).unwrap_or(&[]));
-            let first = self.build.each(Op::IMUL, &[low, right.get(..2).unwrap_or(right)]);
+            let (low, high) = (left.get(..2).absent(Absent::PastEnd, left), left.get(2..).absent(Absent::PastEnd, &[]));
+            let first = self.build.each(Op::IMUL, &[low, right.get(..2).absent(Absent::PastEnd, right)]);
             let mut sum = vec![self.folded(Op::IADD, &first)];
             for (&own, &other) in high.iter().zip(right.iter().skip(2)) {
                 sum = self.build.each(Op::IMAD, &[&[own], &[other], &sum]);
             }
             sum
         };
-        made.first().copied().unwrap_or(Cell::word(0))
+        Cell::at(&made, 0)
     }
 
     /// 並び `line` で、行 `rows` を重ねた和。`behind` なら並びを右に置く。
@@ -101,7 +103,7 @@ impl Lower<'_> {
                 Some(sum) => self.build.each(plus, &[&[own], row, &sum]),
             });
         }
-        sum.unwrap_or_default()
+        sum.absent_default(Absent::Omitted)
     }
 
     /// 横の並びと行列の積。`behind` なら並びを右に置く。
@@ -144,7 +146,7 @@ impl Lower<'_> {
     pub(super) fn product(&mut self, kinds: [&Type; 2], left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let [own, other] = kinds;
         let sort = sort_of(own);
-        let shape = |kind: &Type| kind.as_number().map_or(Shape::One, |number| number.shape);
+        let shape = |kind: &Type| kind.as_number().map(|number| number.shape).absent(Absent::Omitted, Shape::One);
         let real = sort == Sort::Real;
         match (shape(own), shape(other)) {
             (Shape::One, _) | (_, Shape::One) => self.build.each(if real { Op::MUL } else { Op::IMUL }, &[left, right]),

@@ -1,5 +1,6 @@
 //! 関数の呼び出し、値を作る式、要素の選び出し、添え字。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::small;
 use sake_shader::preprocess::Place;
 use crate::kinds::{Class, Kind, Label, Scalar, Shape, Type};
@@ -174,7 +175,7 @@ impl Compiler {
         };
         let count = arguments.len();
         let given: Option<Vec<Expr>> = arguments.into_iter().collect();
-        let picked = given.as_ref().map_or(Ok(None), |given| self.nearest(&functions, given));
+        let picked = given.as_ref().map(|given| self.nearest(&functions, given)).absent(Absent::Omitted, Ok(None));
         match (picked, given) {
             (Ok(Some(number)), Some(given)) => return self.invoke(number, name, given, place),
             (Ok(None), Some(given)) if let Some(entry) = table::intrinsic(name) => {
@@ -298,7 +299,7 @@ impl Compiler {
             self.wrong(place, "X3037", &[b"constructors only defined for numeric base types"]);
             return None;
         };
-        let given = given.unwrap_or_default();
+        let given = given.absent_default(Absent::Omitted);
         let mut count = 0_u32;
         for own in &given {
             let Some(size) = Self::numbers(&own.kind) else {
@@ -411,7 +412,7 @@ impl Compiler {
                     let kind = own.kind.clone();
                     return Some(Expr { node: Node::Level(Box::new(own), Box::new(level)), kind, place });
                 }
-                let element = object.element.clone().unwrap_or_else(|| Type::number(Scalar::Float, Shape::Vector(4)));
+                let element = object.element.clone().absent_with(Absent::Omitted, || Type::number(Scalar::Float, Shape::Vector(4)));
                 let kind = Type { constant: !object.class.writable(), uniform: false, ..element };
                 (kind, count)
             }

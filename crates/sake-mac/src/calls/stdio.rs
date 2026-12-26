@@ -11,6 +11,7 @@ use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
 use sake_mac_core::heap::Heap;
 use sake_mac_core::stdio::{BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
 
@@ -69,12 +70,26 @@ struct Variadic<'c, 'a, 's, R, S, H, I> {
     registers: &'static [Reg],
     vectors: usize,
     stack: u64,
+    /// 引数を読む途中の失敗 (書式の側には、読めなかったことだけを伝える)。
+    failed: Option<Stop>,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Variadic<'_, '_, '_, R, S, H, I> {
+    /// 読めた値。失敗は覚える。
+    fn kept<T>(&mut self, read: Result<T, Stop>) -> Option<T> {
+        match read {
+            Ok(value) => Some(value),
+            Err(stop) => {
+                self.failed = Some(stop);
+                None
+            }
+        }
+    }
+
     fn stacked(&mut self) -> Option<u64> {
         let mut word = [0; 8];
-        let read = self.service.memory.copy_in(self.service.files, self.stack, &mut word).ok()?;
+        let read = self.service.memory.copy_in(self.service.files, self.stack, &mut word);
+        let read = self.kept(read.map_err(Stop::from))?;
         self.stack = self.stack.wrapping_add(8);
         (read == word.len()).then(|| u64::from_le_bytes(word))
     }
@@ -104,7 +119,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Arguments for Variadic<'
     }
 
     fn string(&mut self, at: u64, most: usize) -> Option<Vec<u8>> {
-        self.service.string(at, most).ok()
+        let read = self.service.string(at, most);
+        self.kept(read)
     }
 }
 
@@ -245,12 +261,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack };
-        format::format(&text, &mut arguments).map_err(|refused| {
-            Stop::Unmeasured(match refused {
-                Unformatted::Argument => Case::Address,
-                Unformatted::Directive | Unformatted::Long => Case::Format,
-            })
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, failed: None };
+        let rendered = format::format(&text, &mut arguments);
+        rendered.map_err(|refused| match (arguments.failed, refused) {
+            (Some(stop), _) => stop,
+            (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
+            (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
         })
     }
 
@@ -306,8 +322,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let zeros = [0; 0x1000];
         let mut done = 0;
         while done < size {
-            let piece = usize::try_from(size.saturating_sub(done)).map_or(zeros.len(), |left| left.min(zeros.len()));
-            let data = zeros.get(..piece).unwrap_or(&zeros);
+            let piece = usize::clamped(size.saturating_sub(done)).min(zeros.len());
+            let data = zeros.get(..piece).absent(Absent::PastEnd, &zeros);
             if self.memory.copy_out(self.files, at.wrapping_add(done), data)? < data.len() {
                 return Err(Stop::Unmeasured(Case::Address));
             }

@@ -1,5 +1,6 @@
 //! 演算の型: 揃え方と、警告と、誤り。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Label, Number, Scalar, Shape, Type};
 use crate::reader::span;
@@ -43,7 +44,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Expr) -> Expr)]
     pub(super) fn truth(expr: Expr) -> Expr {
-        let shape = expr.kind.as_number().map_or(Shape::One, |own| own.shape);
+        let shape = expr.kind.as_number().map(|own| own.shape).absent(Absent::Omitted, Shape::One);
         Self::shaped(expr, Scalar::Bool, shape)
     }
 
@@ -435,7 +436,7 @@ impl Compiler {
     pub(super) fn implicit(&mut self, inner: Expr, wanted: &Type, place: Place, owner: Option<&[u8]>) -> Maybe {
         match shapes::convert(&inner.kind, wanted) {
             Fit::Fits { cut } => {
-                let head = owner.map_or_else(Vec::new, |name| [b"'", name, b"': "].concat());
+                let head = owner.map(|name| [b"'", name, b"': "].concat()).absent_with(Absent::Omitted, Vec::new);
                 let (own, target) = (inner.kind.as_number(), wanted.as_number());
                 if let (Some(own), Some(target)) = (own, target)
                     && shapes::loses(own.scalar, target.scalar)
@@ -468,7 +469,7 @@ impl Compiler {
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Type, &Type, bool, Place, Option<&[u8]>) -> ())]
     pub(super) fn unfit(&mut self, from: &Type, to: &Type, cast: bool, place: Place, owner: Option<&[u8]>) {
-        let head = owner.map_or_else(Vec::new, |name| [b"'", name, b"': "].concat());
+        let head = owner.map(|name| [b"'", name, b"': "].concat()).absent_with(Absent::Omitted, Vec::new);
         let hopeful = cast || matches!(from.kind, Kind::Void) || shapes::convert(from, to) == Fit::Explicit;
         let way = if hopeful { "cannot convert" } else { "cannot implicitly convert" };
         self.wrong(place, "X3017", &[&head, format!("{way} from '{from}' to '{to}'").as_bytes()]);

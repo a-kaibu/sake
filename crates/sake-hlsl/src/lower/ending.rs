@@ -1,5 +1,6 @@
 //! 文と命令の並びの終わり方と、まとめられる枝か。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_shader::preprocess::Place;
 use crate::tree::{Action, Statement};
 use crate::lower::code::{Op, Step};
@@ -75,7 +76,7 @@ pub(super) fn end(own: &Statement) -> End {
         Action::Break => End::Break,
         Action::Return(_) => End::Return,
         Action::Block(all) => ends(all),
-        Action::If(_, then, other) => match (end(then), other.as_ref().map_or(End::Open, |other| end(other))) {
+        Action::If(_, then, other) => match (end(then), other.as_ref().map(|other| end(other)).absent(Absent::Omitted, End::Open)) {
             (End::Open | End::Loose, _) | (_, End::Open | End::Loose) => End::Open,
             (own, other) if own == other => own,
             (_, _) => End::Mixed,
@@ -114,5 +115,5 @@ pub(super) fn skips(own: &Statement) -> Option<Place> {
 #[flux_rs::spec(fn(&[Statement]) -> End)]
 pub(super) fn ends(all: &[Statement]) -> End {
     let mut own = all.iter().map(end);
-    own.find(|own| *own != End::Open).unwrap_or(End::Open)
+    own.find(|own| *own != End::Open).absent(Absent::NotFound, End::Open)
 }

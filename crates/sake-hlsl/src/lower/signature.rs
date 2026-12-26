@@ -1,7 +1,7 @@
 //! 入口の関数の入力と出力の署名。
 
 use crate::numbers::{short, small};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_shader::preprocess::Place;
 use crate::kinds::{Kind, Scalar, Semantic, Shape, Type};
 use crate::usage::{Usage, Word};
@@ -195,7 +195,7 @@ impl Rows {
                 if self.block.is_some() && let Some(own) = self.all.get_mut(start) {
                     own.fresh = true;
                 }
-                Ok(next.map_or(0, |(_, index)| index))
+                Ok(next.map(|(_, index)| index).absent(Absent::Omitted, 0))
             }
             Kind::Array(element, count) => {
                 let mut next = semantic;
@@ -213,7 +213,7 @@ impl Rows {
                     }
                 }
                 self.groups = self.groups.max(group).saturating_add(1);
-                Ok(next.map_or(0, |(_, index)| index))
+                Ok(next.map(|(_, index)| index).absent(Absent::Omitted, 0))
             }
             Kind::Number(number) => {
                 let (name, index) = semantic.ok_or(())?;
@@ -255,7 +255,7 @@ impl Rows {
                 }
                 Ok(next)
             }
-            Kind::Void | Kind::Null | Kind::Text | Kind::Object(_) => Ok(semantic.map_or(0, |(_, index)| index)),
+            Kind::Void | Kind::Null | Kind::Text | Kind::Object(_) => Ok(semantic.map(|(_, index)| index).absent(Absent::Omitted, 0)),
         }
     }
 
@@ -277,18 +277,18 @@ impl Rows {
         }
         for group in groups {
             let mut members: Vec<&mut Element> = self.all.iter_mut().filter(|own| own.group == group && own.role.special().is_none()).collect();
-            let widest = members.iter().map(|own| own.cells.len()).max().unwrap_or(4);
+            let widest = members.iter().map(|own| own.cells.len()).max().absent(Absent::Empty, 4);
             let room = match members.as_slice() {
                 [own, ..] if tight && !own.fresh && (members.len() == 1 || own.block.is_some()) => vacancy(&taken, own, members.len(), widest),
                 _ => None,
             };
-            let (start, first) = room.unwrap_or((taken.len(), 0));
+            let (start, first) = room.absent(Absent::Omitted, (taken.len(), 0));
             for (at, own) in members.iter_mut().enumerate() {
                 let register = start.saturating_add(at);
                 own.first = small(first);
                 own.register = Some(short(register));
                 let lanes = first.saturating_add(own.cells.len());
-                let before = taken.get(register).map_or((0, 0), |one| (one.lanes, one.holes));
+                let before = taken.get(register).map(|one| (one.lanes, one.holes)).absent(Absent::PastEnd, (0, 0));
                 let skipped = (before.0..first).fold(before.1, |holes, lane| holes | 1_u8.wrapping_shl(short(lane)));
                 let next = Taken { lanes: lanes.max(before.0), holes: skipped & !own.mask(), mode: own.mode, role: own.role };
                 match taken.get_mut(register) {
@@ -331,7 +331,7 @@ impl Rows {
         }
         self.all = made;
         for (at, _) in &mut self.twins {
-            *at = places.get(*at).copied().unwrap_or(*at);
+            *at = places.get(*at).copied().absent(Absent::PastEnd, *at);
         }
     }
 }
@@ -406,7 +406,7 @@ const fn joins(last: Role, next: Role) -> bool {
 #[flux_rs::spec(fn(&[Element], bool) -> Vec<u8>)]
 pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
     let mut sorted: Vec<&Element> = rows.iter().filter(|own| output || own.role.special().is_none()).collect();
-    sorted.sort_by_key(|own| (own.register.unwrap_or(u32::MAX), own.first));
+    sorted.sort_by_key(|own| (own.register.absent(Absent::Omitted, u32::MAX), own.first));
     let count = short(sorted.len());
     let mut names: Vec<u8> = Vec::new();
     let mut known: Vec<(Vec<u8>, u32)> = Vec::new();
@@ -424,7 +424,7 @@ pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
         };
         let mask = own.mask();
         let used = if output { !own.used & 15 } else { own.used };
-        words.extend([at, own.index, own.role.number(), own.component(), own.register.unwrap_or(u32::MAX), u32::from(mask) | (u32::from(used) << 8)]);
+        words.extend([at, own.index, own.role.number(), own.component(), own.register.absent(Absent::Omitted, u32::MAX), u32::from(mask) | (u32::from(used) << 8)]);
     }
     let mut made: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     made.extend(names);

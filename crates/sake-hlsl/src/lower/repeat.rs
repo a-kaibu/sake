@@ -1,5 +1,6 @@
 //! 繰り返し。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::small;
 use crate::lower::scan::{exits, forks, heavy, holds, pure, reads, returns};
 use sake_ordered::BTreeSet;
@@ -172,7 +173,7 @@ impl<'a> Lower<'a> {
                 self.forced(own, None, head)
             }
             Err(Stuck::Wrong) if self.notes.last().is_some_and(|note| note.text == UNWRITTEN) => {
-                let place = self.notes.last().and_then(|note| note.place).unwrap_or(head);
+                let place = self.notes.last().and_then(|note| note.place).absent(Absent::Empty, head);
                 *self = saved;
                 self.warn(place, "X3550", format!("{UNWRITTEN}, forcing loop to unroll"));
                 self.within(own, head)
@@ -190,7 +191,7 @@ impl<'a> Lower<'a> {
     #[flux_rs::spec(fn(&Self, &Self, Rounds, Place, u32) -> bool)]
     fn better(&self, saved: &Self, own: Rounds<'a>, head: Place, count: u32) -> bool {
         let start = saved.build.steps.len();
-        let hard = heavy(self.build.steps.get(start..).unwrap_or(&[]));
+        let hard = heavy(self.build.steps.get(start..).absent(Absent::PastEnd, &[]));
         if hard && count > FREE {
             return false;
         }
@@ -198,7 +199,7 @@ impl<'a> Lower<'a> {
         if tried.round(own, head, false).is_err() {
             return true;
         }
-        let steps = tried.build.steps.get(start..).unwrap_or(&[]);
+        let steps = tried.build.steps.get(start..).absent(Absent::PastEnd, &[]);
         if reads(steps, |cell| matches!(cell.base, Base::Table(_, _, Some(_)))) {
             return true;
         }
@@ -217,7 +218,7 @@ impl<'a> Lower<'a> {
         let mut tried = self.clone();
         let made = tried.round(own, head, kept);
         if let Some(place) = tried.notes.last().filter(|note| made.is_err() && note.text == UNWRITTEN).and_then(|note| note.place) { self.warn(place, "X3550", format!("{UNWRITTEN}, forcing loop to unroll")) } else {
-            let place = own.test.or(own.until).map_or(own.body.place, |test| test.place);
+            let place = own.test.or(own.until).map(|test| test.place).absent(Absent::Omitted, own.body.place);
             self.wrong(place, "X3696", "infinite loop detected - loop never exits".to_owned());
         }
         Stuck::Wrong
@@ -258,7 +259,7 @@ impl<'a> Lower<'a> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Rounds, Option<u32>, Place) -> Result<(), Stuck>)]
     fn forced(&mut self, own: Rounds<'a>, limit: Option<u32>, head: Place) -> Result<(), Stuck> {
-        let plan = Plan { limit: limit.unwrap_or(FORCED), cut: limit.is_some() };
+        let plan = Plan { limit: limit.absent(Absent::Omitted, FORCED), cut: limit.is_some() };
         if self.open(own, plan)?.is_some() {
             return Ok(());
         }
@@ -476,7 +477,7 @@ impl<'a> Lower<'a> {
         }
         let start = self.build.steps.len();
         self.statement_in(own.body)?;
-        let calm = self.path == Path::Alive && pure(self.build.steps.get(start..).unwrap_or(&[]));
+        let calm = self.path == Path::Alive && pure(self.build.steps.get(start..).absent(Absent::PastEnd, &[]));
         if self.path == Path::Alive {
             self.guarded(&mut |_| Ok(()))?;
         }
@@ -493,7 +494,7 @@ impl<'a> Lower<'a> {
         self.build.steps.push(Step::Loop(steps));
         if ends.is_empty() && !idle {
             if !returns(own.body) {
-                let place = own.test.or(own.until).map_or(own.body.place, |test| test.place);
+                let place = own.test.or(own.until).map(|test| test.place).absent(Absent::Omitted, own.body.place);
                 return Err(self.wrong(place, "X3696", "infinite loop detected - loop never exits".to_owned()));
             }
             self.path = Path::Alive;
@@ -528,7 +529,7 @@ impl<'a> Lower<'a> {
                     waiting.extend(self.copied.get(&(value, lane)).into_iter().flatten());
                 }
                 Base::Special(_) => return true,
-                Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) => {}
+                Base::Word(_) | Base::Lane(..) | Base::Input(..) | Base::Constant(..) | Base::Table(..) | Base::Thing(..) | Base::Unset(_) | Base::Lost => {}
             }
         }
         false
@@ -584,7 +585,7 @@ impl<'a> Lower<'a> {
         for &((number, at), (value, lane)) in heads {
             let head = Cell::new(Base::Lane(value, lane));
             for (env, hole) in agains {
-                let cell = env.get(&number).and_then(|cells| cells.get(at)).copied().unwrap_or(head);
+                let cell = env.get(&number).and_then(|cells| cells.get(at)).copied().absent(Absent::NotFound, Cell::new(Base::Lost));
                 if cell == head {
                     continue;
                 }
@@ -619,7 +620,7 @@ impl<'a> Lower<'a> {
                 let (own, other) = (lower.eval(left)?, lower.eval(right)?);
                 Ok(lower.binary(operator, sort_of(&left.kind), &own, &other))
             })?;
-            (made.first().copied().unwrap_or(Cell::word(0)), true)
+            (Cell::at(&made, 0), true)
         } else {
             let (cell, nonzero) = self.condition(test)?;
             (cell, !nonzero)

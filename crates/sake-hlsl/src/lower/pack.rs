@@ -1,5 +1,6 @@
 //! 同じ計算をする別々の命令を、1つの命令の成分にまとめる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::lower::clean::needs;
@@ -137,7 +138,7 @@ impl Packer {
                 continue;
             }
             let last = slots.len();
-            let ready = needs(&own).iter().filter_map(|lane| made.get(lane)).map(|at| at.saturating_add(1)).max().unwrap_or(0);
+            let ready = needs(&own).iter().filter_map(|lane| made.get(lane)).map(|at| at.saturating_add(1)).max().absent(Absent::Empty, 0);
             let key = (own.op, own.saturate, own.precise);
             let mut place = last;
             let open = free(&own);
@@ -223,7 +224,7 @@ impl Packer {
 #[flux_rs::spec(fn(Inst, Inst) -> Inst)]
 fn merged(mut first: Inst, later: Inst) -> Inst {
     let other = later.only().cloned();
-    let shift = first.sources.first().map_or(0, Vec::len);
+    let shift = first.sources.first().map(Vec::len).absent(Absent::Empty, 0);
     for (own, other) in first.sources.iter_mut().zip(later.sources) {
         own.extend(other);
     }

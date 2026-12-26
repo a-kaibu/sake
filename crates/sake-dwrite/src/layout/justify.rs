@@ -7,6 +7,7 @@
 //! - 次の段へ送る余りは、まとまりごとの和を順に引いた残りで、[`f32::EPSILON`] 以下なら無いのと同じ。
 
 use sake::run::CodePage;
+use sake_num::{Absent, OrAbsent as _};
 
 /// 広がり方の組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +138,7 @@ impl Open {
     /// # 契約
     /// - 後: 使える縁の、大きさを掛けた [`Stretch::limit`] @test(leftovers_are_split_by_the_measured_rules)
     fn limits(&self, stage: Stage) -> Edges {
-        let limit = self.seat.stretch.limit(stage).unwrap_or(0.0) * self.seat.size;
+        let limit = self.seat.stretch.limit(stage).absent(Absent::Omitted, 0.0) * self.seat.size;
         Edges { before: if self.before { limit } else { 0.0 }, after: if self.after { limit } else { 0.0 } }
     }
 

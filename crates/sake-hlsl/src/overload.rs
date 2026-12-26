@@ -2,6 +2,8 @@
 
 use core::fmt::{self, Display, Formatter};
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::kinds::{Class, Scalar, Shape, Type};
 use crate::shapes::{self, Fit};
 
@@ -333,7 +335,7 @@ pub(super) fn matches(slots: &[Slot], element: Option<&Type>, given: &[(&Type, b
     }
     let scalar = match scalar {
         Some(Scalar::Half) if plain => Scalar::Float,
-        Some(own) => allowed.and_then(|all| all.admit(own)).unwrap_or(own),
+        Some(own) => allowed.and_then(|all| all.admit(own)).absent(Absent::Declined, own),
         None => Scalar::Float,
     };
     Some(Match { scalar, shape })
@@ -388,7 +390,7 @@ impl Display for Slot {
             out.write_str(scalar.name())?;
             match (form.suffix(), form) {
                 (None, Form::Exact(count)) => write!(out, "{count}")?,
-                (suffix, _) => out.write_str(suffix.unwrap_or_default())?,
+                (suffix, _) => out.write_str(suffix.absent_default(Absent::Omitted))?,
             }
         }
         if let Self::Out(_, _, name) = self { write!(out, " {name}") } else { Ok(()) }

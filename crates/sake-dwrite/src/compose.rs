@@ -5,6 +5,7 @@
 //! - 切り詰める性質があれば、箱より広い行は箱に入るまとまりまでに切れる (印の無いとき)。
 //! - 両端揃えは、折り返して続く行を箱の幅まで広げ、箱より広い行を縮める。まとまりの幅も変わる。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::api::E_INVALIDARG;
 use super::Dwrite;
 use super::api::works;
@@ -117,7 +118,7 @@ const fn trim_of(trimming: Trimming) -> Trim {
 #[flux_rs::spec(fn(&str, CodePage, &mut [Piece], f32) -> Result<(), End>)]
 fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32) -> Result<(), End> {
     let end = inked(pieces.iter().map(|piece| &piece.cluster));
-    let first = pieces.iter().take(end).rposition(|piece| piece.cluster.role == Role::Tab).map_or(0, |tab| tab.saturating_add(1));
+    let first = pieces.iter().take(end).rposition(|piece| piece.cluster.role == Role::Tab).map(|tab| tab.saturating_add(1)).absent(Absent::NotFound, 0);
     let Some(row) = pieces.get_mut(first..end) else { return Ok(()) };
     let mut seats = Vec::with_capacity(row.len());
     for piece in row.iter() {
@@ -181,7 +182,7 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
     };
     let mut composed = placed(api, frame, pieces, empty)?;
     let [_, side] = frame.sides;
-    let paragraph = ends.get(host_len(choices.get(Choice::Paragraph))).copied().unwrap_or_default();
+    let paragraph = ends.get(host_len(choices.get(Choice::Paragraph))).copied().absent_default(Absent::PastEnd);
     composed.top = top_of(composed.height(), side, paragraph);
     if backward {
         let clusters: Vec<(u32, Role)> = composed.pieces.iter().map(|piece| (piece.point, piece.cluster.role)).collect();
@@ -300,13 +301,13 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
     let mut bottom = 0.0;
     let lines = lines(&clusters, side, frame.wrapping, frame.tab, |range| {
         let (above, first) = (bottom, range.start);
-        bottom += spaced(tallest(pieces.get(range).unwrap_or_default(), empty), frame.spacing).height;
+        bottom += spaced(tallest(pieces.get(range).absent_default(Absent::PastEnd), empty), frame.spacing).height;
         frame.strict && (above < tall || first == 0) && bottom >= tall
     });
     let (mut first, mut rises) = (0_usize, Vec::with_capacity(lines.len()));
     for line in &lines {
         let next = first.saturating_add(line.clusters);
-        rises.push(tallest(pieces.get(first..next).unwrap_or_default(), empty));
+        rises.push(tallest(pieces.get(first..next).absent_default(Absent::PastEnd), empty));
         first = next;
     }
     let rows = rows(&rises, frame.spacing, (frame.trimming.granularity != 0).then_some(tall));
@@ -314,7 +315,7 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
     let mut placed: Vec<Placed> = Vec::with_capacity(lines.len());
     for (index, (line, row)) in lines.iter().zip(&rows).enumerate() {
         let next = first.saturating_add(line.clusters);
-        let own = pieces.get_mut(first..next).unwrap_or_default();
+        let own = pieces.get_mut(first..next).absent_default(Absent::PastEnd);
         first = next;
         let hidden = frame.trimming.delimiter == 0 && rows.get(index.saturating_add(1)).is_some_and(|below| !below.shown);
         let wide = frame.trimming.granularity != 0 && line.width > side;
@@ -341,11 +342,11 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
         }
         let (mut kept, mut sign) = (Kept { head: own.len(), tail: own.len() }, None);
         if trimmed {
-            let room = side - frame.sign.map_or(0.0, |sign| sign.width);
+            let room = side - frame.sign.map(|sign| sign.width).absent(Absent::Omitted, 0.0);
             let width;
             (kept, width) = if wide || hidden { cut(&units(own), room, trim_of(frame.trimming)) } else { (kept, line.width) };
             sign = frame.sign.zip(own.first()).map(|(sign, like)| sign.piece(like));
-            across.width = width + frame.sign.map_or(0.0, |sign| sign.width);
+            across.width = width + frame.sign.map(|sign| sign.width).absent(Absent::Omitted, 0.0);
             across.whole = across.width;
         }
         if sign.is_some() && frame.backward {
@@ -567,7 +568,7 @@ pub(super) fn measured_answer(ctx: &mut Ctx<'_, '_, Dwrite>, asked: Asked) -> Re
             answered_with(ctx, API, (this, Some(Va::new(total))), |ctx, composed| {
                 let mut items: Vec<Vec<u32>> = Vec::with_capacity(composed.pieces.len());
                 for (index, piece) in composed.pieces.iter().enumerate() {
-                    let turned = composed.turned.get(index).copied().unwrap_or_default();
+                    let turned = composed.turned.get(index).copied().absent_default(Absent::PastEnd);
                     items.push(vec![piece.cluster.width.to_bits(), cluster_flags(piece.cluster, turned)]);
                 }
                 listed(ctx, &items, (Va::new(out), room, Va::new(total)))
