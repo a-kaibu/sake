@@ -1,0 +1,100 @@
+shownctl: start
+class=0x00000001
+peeked_all=0x00000001
+button.call
+  proc=parent msg=0x00000210 wparam=0x00010001 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+button result=0x00000001
+button parent=parent:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=parent:=0x000004d2 id=0x00000001 style=0x50000000 ex_style=0x00000000 visible=0x00000001 window=0x0000006e,0x00000046,0x000000aa,0x0000005a client=0x00000000,0x00000000,0x0000003c,0x00000014
+focus=parent
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+proc=parent msg=0x00000135 dc=0x00000001 control=0x00000001
+ret=parent msg=0x00000135 result=0x00000001
+peeked_all=0x00000001
+label.call
+  proc=parent msg=0x00000210 wparam=0x00020001 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+label result=0x00000001
+label parent=parent:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=parent:=0x000004d2 id=0x00000002 style=0x50000000 ex_style=0x00000000 visible=0x00000001 window=0x000000b4,0x00000046,0x000000f0,0x0000005a client=0x00000000,0x00000000,0x0000003c,0x00000014
+focus=parent
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+proc=parent msg=0x00000138 dc=0x00000001 control=0x00000002
+ret=parent msg=0x00000138 result=0x00000001
+peeked_all=0x00000001
+hidden.call
+  proc=parent msg=0x00000210 wparam=0x00030001 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+hidden result=0x00000001
+hidden parent=parent:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=parent:=0x000004d2 id=0x00000003 style=0x40000000 ex_style=0x00000000 visible=0x00000000 window=0x0000006e,0x00000064,0x000000aa,0x00000078 client=0x00000000,0x00000000,0x0000003c,0x00000014
+focus=parent
+peeked_all=0x00000001
+hidden.show.call
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+hidden.show result=0x00000000
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+proc=parent msg=0x00000135 dc=0x00000001 control=0x00000003
+ret=parent msg=0x00000135 result=0x00000001
+peeked_all=0x00000001
+button.hide.call
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+button.hide result=0x00000018
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+button.show.call
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+button.show result=0x00000000
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+proc=parent msg=0x00000135 dc=0x00000001 control=0x00000001
+ret=parent msg=0x00000135 result=0x00000001
+peeked_all=0x00000001
+label.hide.call
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+label.hide result=0x00000018
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+button.destroy.call
+  proc=parent msg=0x00000210 wparam=0x00010002 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+button.destroy result=0x00000001
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+label.destroy.call
+  proc=parent msg=0x00000210 wparam=0x00020002 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+label.destroy result=0x00000001
+peeked_all=0x00000001
+hidden.destroy.call
+  proc=parent msg=0x00000210 wparam=0x00030002 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+  proc=parent msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+hidden.destroy result=0x00000001
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+shownctl: end
