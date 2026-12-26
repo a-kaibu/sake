@@ -11890,6 +11890,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "menugray"
+about = "メニューの行の項目の MF_GRAYED と MF_DISABLED の一方だけの状態のゲスト (`guest/menugray.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menubar"
 about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
 golden = true
