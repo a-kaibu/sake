@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use proptest::prelude::*;
+
 use super::contents::Contents;
 use super::mesh::{Cull, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
@@ -328,4 +330,23 @@ fn packed_texels_are_read_from_their_blocks() {
 fn a_moved_index_wraps_at_32_bits() {
     // 足し分 0xFFFF_FFFF は一つ前を指す。64 ビットのホストでも、配る Wasm と同じになる。
     assert_eq!(super::run::moved_to(2, u32::MAX), 1);
+}
+
+proptest! {
+    /// 入力を宣言したシェーダーだけが頂点を読む。
+    #[test]
+    fn declared_inputs_are_fed(inputs in 0..4u32) {
+        let mut ops: Vec<Vec<u32>> = (0..inputs).map(|at| op(95, &[&to(1, at, ALL)])).collect();
+        ops.push(op(62, &[]));
+        prop_assert_eq!(parse(Stage::Vertex, &words(1, &ops)).map(|code| code.fed()), Some(inputs != 0));
+    }
+
+    /// 塗り方を片付けても、中身のバイトと大きさは同じまま、たまった塗りが無くなる。
+    #[test]
+    fn settling_keeps_the_bytes(old in prop::collection::vec(any::<u8>(), 28), fills in prop::collection::vec((any::<u8>(), any::<bool>()), 0..5)) {
+        let mut contents = fills.iter().fold(Contents::of(old), |under, (value, covers)| over(under, *covers, fill(*value)));
+        let bytes = contents.bytes();
+        contents.settle();
+        prop_assert_eq!((contents.bytes(), contents.size(), contents.depth()), (bytes, 28, 0));
+    }
 }

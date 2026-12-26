@@ -447,7 +447,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 44
+unproven = 42
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -685,7 +685,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
+unproven = 2
 
 [component.sake-lint]
 about = "設計上の規則の検査"
@@ -733,7 +733,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 6
+unproven = 5
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
@@ -1000,7 +1000,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 26
+unproven = 3
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -1189,7 +1189,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 751
+calculations = 749
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1341,7 +1341,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 5
+unproven = 4
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
@@ -1352,7 +1352,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 119
+calculations = 111
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
