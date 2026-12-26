@@ -347,6 +347,14 @@ static void modules(void) {
     put("\r\n");
     CloseHandle(snapshot);
 
+    snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+    line("ucrtbase.found", find(snapshot, (unsigned char *)GetModuleHandleA("ucrtbase.dll"), &again));
+    put("ucrtbase.path=");
+    put(item.path);
+    put("\r\n");
+    line("ucrtbase.usage", item.process_usage);
+    CloseHandle(snapshot);
+
     /* 二度読み込んだ DLL の数。 */
     LoadLibraryA("winmm.dll");
     snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);

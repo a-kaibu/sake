@@ -1026,10 +1026,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::toolhelp::Snapshot` = {
   1 list `sake::win::kernel32::toolhelp::Running`,
   2 usize,
+  3? list `sake::win::kernel32::toolhelp::modules::Loaded`,
+  4? usize,
 };
 `sake::win::kernel32::toolhelp::Snapshots` = {
   1 list { 1 u32, 2 `sake::win::kernel32::toolhelp::Snapshot`, },
   2 u32,
+};
+`sake::win::kernel32::toolhelp::modules::Loaded` = {
+  1 u32,
+  2 u32,
+  3 packed u8,
+  4 u32,
 };
 `sake::win::kernel32::vm::Allocation` = {
   1 u32,
