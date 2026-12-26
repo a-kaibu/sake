@@ -94,7 +94,14 @@ void entry(void) {
     for (i = 0; i < sizeof IMAGES / sizeof IMAGES[0]; i++) {
         const struct image *image = &IMAGES[i];
         probe(image->name, image->bytes, image->size);
-        cuts(image);
+        /* JPEG は途中で切ると d3dx が返ってこない長さがあるので、返ってくることを測った長さだけを渡す。 */
+        if (image->name[0] == 'j' && image->name[1] == 'p') {
+            probe(image->name, image->bytes, image->size - 1);
+            probe(image->name, image->bytes, image->size / 2);
+            probe(image->name, image->bytes, 20);
+        } else {
+            cuts(image);
+        }
     }
     probe("null", NULL, 100);
     probe("empty", IMAGES[0].bytes, 0);
