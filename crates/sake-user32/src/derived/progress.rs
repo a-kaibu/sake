@@ -23,7 +23,7 @@ use sake_gdi32::surface::Area;
 use sake::win::state;
 use crate::User;
 use sake_gdi32::progress::{self, LIGHT_SPAN, Part};
-use sake::win::kernel32::muldiv::{Ratio, mul_div};
+use sake_num::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT, clamp};
 use super::super::caption::GWL_EXSTYLE;

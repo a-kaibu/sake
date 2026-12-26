@@ -113,7 +113,7 @@ impl Name {
 
 /// 名前の引数の番地と、その文字の種類。A 版の番地を W 版の文字として読むことはできない。
 #[derive(Clone, Copy, Debug)]
-pub(super) enum NameIn {
+pub enum NameIn {
     /// 既定の ANSI コードページの文字列。
     Ansi(TextIn<Ansi>),
     /// UTF-16 の文字列。

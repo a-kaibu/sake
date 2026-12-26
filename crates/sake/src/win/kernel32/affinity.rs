@@ -34,7 +34,7 @@ pub static APIS: [Api; 5] = [
 ];
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。
-pub(in crate::win) const PROCESSORS: u32 = 0xF;
+pub const PROCESSORS: u32 = 0xF;
 
 /// 望みの CPU の番号として受け入れる最大 (MAXIMUM_PROCESSORS。変えずに問うだけの番号)。
 const MAXIMUM_PROCESSORS: u32 = 64;

@@ -20,7 +20,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use kome::Instant;
 
-pub(in crate::win) use sake_variant::calendar::{DAY_SECONDS, civil, month_length};
+pub use sake_variant::calendar::{DAY_SECONDS, civil, month_length};
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
@@ -38,15 +38,15 @@ pub static APIS: [Api; 11] = [
 ];
 
 /// FILETIME の 1 秒。
-pub(in crate::win) const SECOND: u64 = 10_000_000;
+pub const SECOND: u64 = 10_000_000;
 /// FILETIME の 1 分。
 const MINUTE: i64 = 600_000_000;
 /// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
-pub(super) const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
+pub const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 /// `TIME_ZONE_INFORMATION` の大きさ。
-pub(super) const ZONE_INFO_LEN: usize = 172;
+pub const ZONE_INFO_LEN: usize = 172;
 /// 地方時の規則が無い (夏時間を使わない)。
-pub(super) const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+pub const TIME_ZONE_ID_UNKNOWN: u32 = 0;
 /// ゲストの 8 バイトを読む。
 ///
 /// # 契約
@@ -71,7 +71,7 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
+pub fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
     Ok(Reply::after(ctx.write_or_raise(out, &file_time(now))?, Reply::Return(0)))
 }
@@ -242,7 +242,7 @@ fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Repl
 ///
 /// 篩型で絞らない: 整数を受け取らず、欄はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> [u8; 16])]
-pub(super) fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
+pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
     let wall = ctx.env().host.wall();
     calendar(to_local(wall.utc, wall.bias))
 }
@@ -314,7 +314,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 /// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::guests clock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-pub(super) fn calendar(ticks: u64) -> [u8; 16] {
+pub fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
     let (year, month, day) = civil(days);

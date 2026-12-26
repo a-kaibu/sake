@@ -2,7 +2,7 @@
 
 use super::defdlg::direct_result;
 use super::{centered, shell_face, to_pixels};
-use sake::win::kernel32::muldiv::{Ratio, mul_div};
+use sake_num::{Ratio, mul_div};
 use sake::run::CodePage;
 use crate::cases::User32Case;
 

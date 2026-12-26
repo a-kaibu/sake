@@ -38,8 +38,10 @@ pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateFileW", create_file_w),
 ];
 
-pub(super) const GENERIC_READ: u32 = 0x8000_0000;
-pub(super) const GENERIC_WRITE: u32 = 0x4000_0000;
+/// 読む権利をまとめて求める。
+pub const GENERIC_READ: u32 = 0x8000_0000;
+/// 書く権利をまとめて求める。
+pub const GENERIC_WRITE: u32 = 0x4000_0000;
 const GENERIC_ALL: u32 = 0x1000_0000;
 const FILE_READ_DATA: u32 = 0x1;
 const FILE_WRITE_DATA: u32 = 0x2;
@@ -48,8 +50,10 @@ const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
 const DELETE: u32 = 0x1_0000;
 /// 開き方の答えを変えない権利: 拡張属性の読み書き、属性を読む (CreateFile はいつも足す)、記述子を読む、待つ (同じく足す)。
 const SILENT_RIGHTS: u32 = 0x8 | 0x10 | 0x80 | 0x2_0000 | 0x10_0000;
-pub(super) const FILE_SHARE_READ: u32 = 0x1;
-pub(super) const FILE_SHARE_WRITE: u32 = 0x2;
+/// 他が読むのを許す。
+pub const FILE_SHARE_READ: u32 = 0x1;
+/// 他が書くのを許す。
+pub const FILE_SHARE_WRITE: u32 = 0x2;
 const FILE_SHARE_DELETE: u32 = 0x4;
 /// 作るときに渡せると測った属性 (guest/fileattr.golden の create.*。READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE は
 /// 作ったファイルに残り、ARCHIVE・NORMAL・NOT_CONTENT_INDEXED・DIRECTORY・COMPRESSED・DEVICE は残らない)。
@@ -70,8 +74,10 @@ const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 /// FILE_FLAG_DELETE_ON_CLOSE: 最後のハンドルを閉じるとファイルが消える (guest/closedel.golden)。
 const DELETE_ON_CLOSE: u32 = 0x0400_0000;
 const CREATE_NEW: u32 = 1;
-pub(super) const CREATE_ALWAYS: u32 = 2;
-pub(super) const OPEN_EXISTING: u32 = 3;
+/// 有れば空にし、無ければ作る。
+pub const CREATE_ALWAYS: u32 = 2;
+/// 有るものだけを開く。
+pub const OPEN_EXISTING: u32 = 3;
 /// 無いデバイスを開いて測った権利 (読み書き・読むだけ・0)。
 const DEVICE_ACCESS: [u32; 3] = [GENERIC_READ | GENERIC_WRITE, GENERIC_READ, 0];
 /// 無いデバイスを開いて測った共有 (読み書き・読み込みだけ)。
@@ -273,7 +279,7 @@ pub(super) fn register(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileToken, path: F
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
-pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
+pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
     let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
     if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));

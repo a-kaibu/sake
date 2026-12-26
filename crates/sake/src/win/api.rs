@@ -180,7 +180,7 @@ pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
-pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
+pub fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
         return Err(unsupported(api, CoreCase::PseudoHandle));
     }

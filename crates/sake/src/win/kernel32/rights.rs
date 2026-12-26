@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 /// 待ち合わせのオブジェクトの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(in crate::win) enum Kind {
+pub enum Kind {
     /// イベント。
     Event,
     /// セマフォ。
@@ -143,7 +143,7 @@ impl Rights {
     /// # 契約
     /// - 拒む: 変える権利が無ければ ERROR_ACCESS_DENIED
     /// - 後: あれば `()` @kani(sync_rights_opened) @test(sake::guests syncex::the_default_host_matches_windows)
-    pub(super) const fn changes(self) -> Result<(), WinError> {
+    pub const fn changes(self) -> Result<(), WinError> {
         if self.0 & MODIFY_STATE == 0 { Err(WinError::ACCESS_DENIED) } else { Ok(()) }
     }
 }

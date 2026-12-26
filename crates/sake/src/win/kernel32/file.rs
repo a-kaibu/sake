@@ -109,7 +109,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Res
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Report) -> Result<Reply, End>)]
-pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, report: Report) -> Result<Reply, End> {
+pub fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, report: Report) -> Result<Reply, End> {
     let object = match object_of(ctx, handle, report)? {
         Ok(object) => object,
         Err(reply) => return Ok(reply),
@@ -358,7 +358,7 @@ pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], Access, Report) -> Result<Reply, End>)]
-pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buffer, len]: [u32; 3], buffer_access: Access, report: Report) -> Result<Reply, End> {
+pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buffer, len]: [u32; 3], buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
     let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
         return refuse(ctx, api, report, WinError::INVALID_HANDLE);

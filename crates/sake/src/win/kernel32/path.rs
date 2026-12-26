@@ -13,7 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
-pub(super) use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
+pub use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
 use sake_num::{Absent, OrAbsent as _};
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
@@ -38,14 +38,18 @@ const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
 }
 
-pub(super) const COLON: u16 = 0x3A;
-pub(super) const DOT: u16 = 0x2E;
-pub(super) const SPACE: u16 = 0x20;
+/// コロンの文字。
+pub const COLON: u16 = 0x3A;
+/// 点の文字。
+pub const DOT: u16 = 0x2E;
+/// 空白の文字。
+pub const SPACE: u16 = 0x20;
 const LESS: u16 = 0x3C;
 const GREATER: u16 = 0x3E;
 const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
-pub(super) const QUESTION: u16 = 0x3F;
+/// 疑問符の文字。
+pub const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
 
 /// ASCII の文字の単位の並び。
@@ -64,7 +68,7 @@ fn ascii_units(text: &[u8]) -> Vec<u16> {
 /// - 後: 長さが同じで、各々の単位が ASCII の大文字と小文字を区別せずに `text` のバイトと同じなら真 @test(names_fold_dots_like_the_model)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-pub(super) fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
+pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
 
@@ -397,7 +401,7 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 /// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
+pub fn terminated(units: &[u16]) -> Vec<u8> {
     units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect()
 }
 
@@ -407,7 +411,7 @@ pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
-pub(super) fn current_units(current: &HostPath) -> Vec<u16> {
+pub fn current_units(current: &HostPath) -> Vec<u16> {
     let mut text = ascii_units(b"C:\\");
     for (at, part) in current.parts().iter().enumerate() {
         if at > 0 {

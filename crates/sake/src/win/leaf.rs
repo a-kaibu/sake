@@ -404,10 +404,11 @@ impl Shelf {
         self.0.iter().flat_map(|leaf| leaf.classes).find(|class| class.ids.contains(id))
     }
 
-    /// `dll` の関数の表。実行に入れていない葉の DLL なら空。
-    #[must_use]
-    pub fn tables(self, dll: Dll) -> &'static [&'static [Api]] {
-        self.get(dll).map(|leaf| leaf.tables).or_else(|| dll.within()).absent(Absent::Declined, &[])
+    /// `dll` の関数の全て。土台の表と、葉の表の両方。実行に入れていない葉の DLL なら空。
+    pub fn apis(self, dll: Dll) -> impl Iterator<Item = &'static Api> {
+        let leaf = self.get(dll).map(|leaf| leaf.tables).absent(Absent::NotFound, &[]);
+        let base = dll.within().absent(Absent::Declined, &[]);
+        base.iter().chain(leaf).copied().flatten()
     }
 
     /// `dll` のインターフェイスの全て。実行に入れていない葉の DLL なら空。
@@ -433,7 +434,7 @@ impl Shelf {
     /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
     pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
-        called(self.tables(dll), name).ok()
+        self.apis(dll).find(|spec| spec.name == name)
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。
