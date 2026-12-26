@@ -171,6 +171,8 @@ pub enum Iid {
     Predicate,
     /// ID3D11InputLayout。
     InputLayout,
+    /// ID3D11CommandList。
+    CommandList,
     /// ID3D11VertexShader。
     VertexShader,
     /// ID3D11PixelShader。
@@ -353,6 +355,8 @@ pub enum Shape {
     Shader(Stage),
     /// 頂点の並び。
     Layout,
+    /// コマンドリスト。
+    CommandList,
 }
 
 impl Shape {
@@ -388,7 +392,8 @@ impl Shape {
             | (Shape::Shader(Stage::Hull), Iid::HullShader)
             | (Shape::Shader(Stage::Domain), Iid::DomainShader)
             | (Shape::Shader(Stage::Compute), Iid::ComputeShader)
-            | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
+            | (Shape::Layout, Iid::InputLayout)
+            | (Shape::CommandList, Iid::CommandList | Iid::DeviceChild) => Some(Face::Main),
             (Shape::Device { .. }, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context { .. }, Iid::Annotation) => Some(Face::Annotation),
             (Shape::Device { ten: true, .. }, Iid::Device10 | Iid::Device10_1) => Some(Face::Device10),
@@ -426,7 +431,7 @@ impl Shape {
                 | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
                 _ => None,
             },
-            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, _) => None,
+            (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout | Shape::CommandList, _) => None,
         }
     }
 

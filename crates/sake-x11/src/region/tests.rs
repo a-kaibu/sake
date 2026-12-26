@@ -1,6 +1,5 @@
-use std::collections::BTreeSet;
-
 use proptest::prelude::*;
+use sake_ordered::BTreeSet;
 use sake_geom::Rect;
 
 use super::Region;
