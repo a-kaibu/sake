@@ -4564,6 +4564,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ddcom"
+about = "CoCreateInstance で作る DirectDraw・クリッパーと Initialize、DirectDrawEnumerateW・ExW のゲスト (`guest/ddcom.c`)。"
+golden = true
+
+[[guest]]
 name = "ddenuma"
 about = "DirectDrawEnumerateA の呼び戻しの引数と答えのゲスト (`guest/ddenuma.c`、体験版 b502)。"
 golden = true
