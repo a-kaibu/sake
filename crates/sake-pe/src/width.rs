@@ -134,7 +134,7 @@ impl Width for u64 {
 
     /// 篩型で絞らない: 切れ端と番地はどの値でも (届かなければ Err で返す)
     fn exceptions(contents: &[u8], _: u64, marks: &Marks) -> Result<(Handlers, Functions), PeError> {
-        Ok((Handlers::Any, unwind::functions(contents, marks.exceptions)?))
+        Ok((Handlers::Any, unwind::functions(contents.len(), marks.exceptions)?))
     }
 }
 

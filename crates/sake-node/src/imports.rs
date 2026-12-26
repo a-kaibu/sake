@@ -3,12 +3,15 @@
 //! 指し先を渡す関数は、渡した範囲だけを JavaScript が読み書きする約束である。包みは範囲を
 //! Rust の slice から作るので、範囲の外を指すことは無い。
 
+use sake::host::FileIdentity;
 use sake_num::Clamped;
 
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
     fn host_open(path: *const u8, len: usize, how: u32, out: *mut u8) -> i32;
     fn host_change(path: *const u8, len: usize, change: u32) -> i32;
+    fn host_hard_link(existing: *const u8, existing_len: usize, name: *const u8, name_len: usize) -> i32;
+    fn host_identify(path: *const u8, len: usize, out: *mut u8) -> i32;
     fn host_relocate(from: *const u8, from_len: usize, to: *const u8, to_len: usize, how: u32) -> i64;
     fn host_list(path: *const u8, len: usize, out: *mut u8, cap: usize) -> i64;
     fn host_close(token: u64);
@@ -35,19 +38,19 @@ unsafe extern "C" {
 ///
 /// # 契約
 /// - 拒む: JavaScript が開けなければ `Err` (失敗の番号 StorageError::code)
-/// - 後: 名前を 0 で区切った道筋 `path` を開き方 `how` で開いた (番号、在ったか、開いた後の長さ) @test(exiting_during_a_read_on_node_gives_the_same_run)
+/// - 後: 名前を 0 で区切った道筋 `path` を開き方 `how` で開いた (番号、在ったか、開いた後の長さ、他の名前もあるか) @test(exiting_during_a_read_on_node_gives_the_same_run)
 /// - 失敗: 何も変えない @test(exiting_during_a_read_on_node_gives_the_same_run)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64), i32> {
-    let mut out = [0u8; 17];
-    // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 17 バイトを書くだけである。
+pub fn open(path: &[u8], how: u32) -> Result<(u64, bool, u64, bool), i32> {
+    let mut out = [0u8; 18];
+    // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 18 バイトを書くだけである。
     let status = unsafe { host_open(path.as_ptr(), path.len(), how, out.as_mut_ptr()) };
     if status != 0 {
         return Err(status);
     }
-    let [t0, t1, t2, t3, t4, t5, t6, t7, existed, l0, l1, l2, l3, l4, l5, l6, l7] = out;
-    Ok((u64::from_le_bytes([t0, t1, t2, t3, t4, t5, t6, t7]), existed != 0, u64::from_le_bytes([l0, l1, l2, l3, l4, l5, l6, l7])))
+    let [t0, t1, t2, t3, t4, t5, t6, t7, existed, l0, l1, l2, l3, l4, l5, l6, l7, linked] = out;
+    Ok((u64::from_le_bytes([t0, t1, t2, t3, t4, t5, t6, t7]), existed != 0, u64::from_le_bytes([l0, l1, l2, l3, l4, l5, l6, l7]), linked != 0))
 }
 
 /// ディレクトリを作るか、ディレクトリかファイルを消す。`path` は名前を 0 で区切った道筋、`change` は
@@ -77,6 +80,39 @@ pub fn relocate(from: &[u8], to: &[u8], how: u32) -> Result<u64, i64> {
     // SAFETY: JavaScript は `from` の `from.len()` バイトと `to` の `to.len()` バイトを読むだけである。
     let status = unsafe { host_relocate(from.as_ptr(), from.len(), to.as_ptr(), to.len(), how) };
     u64::try_from(status).map_err(|_| status.saturating_neg())
+}
+
+/// 名前を 0 で区切った道筋 `existing` の中身を指す名前 `name` を足す。
+///
+/// # 契約
+/// - 拒む: JavaScript が足せなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: `name` が `existing` と同じ中身を指す @test(the_hardlink_scenario_on_node_matches_windows)
+/// - 失敗: 何も変えない @test(the_hardlink_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+pub fn hard_link(existing: &[u8], name: &[u8]) -> Result<(), i32> {
+    // SAFETY: JavaScript は `existing` の `existing.len()` バイトと `name` の `name.len()` バイトを読むだけである。
+    let status = unsafe { host_hard_link(existing.as_ptr(), existing.len(), name.as_ptr(), name.len()) };
+    if status == 0 { Ok(()) } else { Err(status) }
+}
+
+/// 名前を 0 で区切った道筋 `path` のファイルの見分け。
+///
+/// # 契約
+/// - 拒む: JavaScript が見分けられなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: ファイルは番号と名前の数、ディレクトリは `None` @test(the_hardlink_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+pub fn identify(path: &[u8]) -> Result<Option<FileIdentity>, i32> {
+    let mut out = [0u8; 12];
+    // SAFETY: JavaScript は `path` の `path.len()` バイトを読み、`out` の 12 バイトを書くだけである。
+    let status = unsafe { host_identify(path.as_ptr(), path.len(), out.as_mut_ptr()) };
+    if status != 0 {
+        return Err(status);
+    }
+    let [a, b, c, d, e, f, g, h, i, j, k, l] = out;
+    let (node, links) = (u64::from_le_bytes([a, b, c, d, e, f, g, h]), u32::from_le_bytes([i, j, k, l]));
+    Ok((links != 0).then_some(FileIdentity { node, links }))
 }
 
 /// ディレクトリの中を並べた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8、長さ u64)。`path` は名前を 0 で区切った道筋

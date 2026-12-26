@@ -4,12 +4,13 @@
 //! 消えるときに返す (guest/d2dfact.golden の *.refs と *.release)。描画先の作った物は、作った描画先でなく、描画先の装置を持つ。
 
 use sake_save::Save;
+use super::layout;
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
 use super::device::Device;
 use super::figure::Outline;
-use super::ids::{Class, Face, Wanted, wanted};
+use sake_d2d1_core::interfaces::{Class, Face, Wanted, wanted};
 use super::needs;
 use super::path::Path;
 use super::stroke::Stroke;
@@ -23,7 +24,7 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::ole32::shared::Dropped;
 use sake_vector::real::Real;
@@ -89,6 +90,9 @@ pub(super) enum Object {
     /// 装置 (ポインタ) に属する物。
     #[save(5)]
     Owned(#[save(1)] u32, #[save(2)] Thing),
+    /// レイアウトを描く間だけ生きる描き手。描画先とブラシのポインタと、画素に揃えないか。
+    #[save(6)]
+    Renderer(#[save(1)] layout::Painter),
 }
 
 /// 描画先と、描画先の作った物の種類と状態。
@@ -218,6 +222,7 @@ impl Object {
             Object::Sink(_) => Class::Sink,
             Object::Device(_) => Class::Device,
             Object::Owned(_, thing) => thing.class(),
+            Object::Renderer(_) => Class::Renderer,
         }
     }
 
@@ -229,7 +234,7 @@ impl Object {
         match self {
             Object::Device(device) => device.source.map(|source| (source, 1)),
             Object::Owned(_, Thing::Shared(shared)) => Some((shared.surface, SURFACE_REFS)),
-            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) => None,
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_) => None,
         }
     }
 
@@ -241,7 +246,7 @@ impl Object {
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory => Vec::new(),
+            Object::Factory | Object::Renderer(_) => Vec::new(),
             Object::Sink(held) | Object::Device(Device { factory: held, .. }) => vec![*held],
             Object::Owned(device, thing) => {
                 let mut held = vec![*device; thing.device_refs()];
@@ -281,6 +286,7 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Solid) => &vtables::ID2D1SOLIDCOLORBRUSH,
         (Face::Main, Class::Linear) => &vtables::ID2D1LINEARGRADIENTBRUSH,
         (Face::Main, Class::Stops) => &vtables::ID2D1GRADIENTSTOPCOLLECTION,
+        (Face::Main, Class::Renderer) => &vtables::IDWRITETEXTRENDERER,
     }
 }
 
@@ -298,7 +304,7 @@ pub(super) fn given(api: &'static str, pointers: &[Va]) -> Result<(), End> {
 pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Body), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Made(factory, body)) => Ok((*factory, body)),
-        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 
@@ -306,7 +312,7 @@ pub(super) fn made<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u
 pub(super) fn thing<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<(u32, &'c Thing), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Owned(device, thing)) => Ok((*device, thing)),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 
@@ -324,7 +330,7 @@ pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End
     };
     match owner {
         Some(Object::Made(factory, _) | Object::Device(Device { factory, .. })) => Ok(*factory),
-        Some(Object::Factory | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 
@@ -374,7 +380,7 @@ pub(super) fn hand_over(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let class = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?.class();
-    let face = match wanted(class, iid).map_err(|case| unsupported(api, case))? {
+    let face = match wanted(class, iid).map_err(|what| unsupported(api, D2d1Case::from(what)))? {
         Wanted::Refused => return Ok(None),
         Wanted::Face(face) => face,
     };
@@ -384,6 +390,21 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
     let addr = ctx.com_object(interface(class, face))?;
     ctx.dll_mut().objects.add_face(this, face, addr)?;
     Ok(Some(addr))
+}
+
+/// 照会の引数の IID。出力先が NULL でないことも確かめる。
+///
+/// # 契約
+/// - 拒む: NULL の IID か出力先なら `NullPointer`
+/// - 後: IID。触れられなければ access violation の答え @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Result<[u8; 16], Reply>, End>)]
+pub(super) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+    given(api, &[iid, out])?;
+    ctx.read_or_raise::<[u8; 16]>(iid)
 }
 
 /// IUnknown::QueryInterface。
@@ -398,8 +419,7 @@ pub(super) fn answering(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
-    given(API, &[iid, out])?;
-    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+    let iid = match wanted_iid(ctx, API, iid, out)? {
         Ok(iid) => iid,
         Err(raised) => return Ok(raised),
     };

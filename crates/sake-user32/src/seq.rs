@@ -592,9 +592,12 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     return send_across(ctx, thread, receiver, send);
                 }
                 if send.message == input::WM_ACTIVATE && matches!(send.wparam, Param::Value(input::WA_INACTIVE) | Param::Inactive(_))
-                    && let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd)
                 {
-                    window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
+                    let moves = ctx.dll().desktop.pointer.moves();
+                    if let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd) {
+                        window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
+                        window.left = moves;
+                    }
                 }
                 let sender = send.check.sender();
                 if let Some(sender) = sender {
@@ -714,6 +717,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
+        Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),

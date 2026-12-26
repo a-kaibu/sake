@@ -43,6 +43,7 @@ pub use self::raw::{put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::Narrowing;
+use crate::windowed::Pane;
 use crate::mapping::Lay;
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
@@ -75,7 +76,6 @@ use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::api::{FALSE, TRUE, unsupported};
-use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 
 /// CLR_INVALID。
@@ -94,7 +94,7 @@ const SYSTEM_COLORS: u32 = 0x1F;
 /// 既定の 1x1 のビットマップ (並びは 1x1 の 32 ビット)。
 pub(super) enum Pixels {
     Guest(Dib),
-    Window { hwnd: Hwnd, layout: Layout },
+    Window { pane: Pane, layout: Layout },
     Device { bitmap: Hgdi, layout: Layout, format: Format },
     Nowhere { layout: Layout },
 }
@@ -134,7 +134,7 @@ impl Target {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) fn color(&self, gdi: &Gdi, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
-        color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|case| unsupported(api, case))
+        color.color(gdi.palette(self.dc.palette).unwrap_or(&[]), self.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
     }
 }
 
@@ -162,10 +162,11 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
             },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
-        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: ctx.dll().windows.layout(hwnd) },
+        Surface::Window(hwnd) => Pixels::Window { pane: Pane::Client(hwnd), layout: ctx.dll().windows.layout(Pane::Client(hwnd)) },
+        Surface::Frame(hwnd) => Pixels::Window { pane: Pane::Whole(hwnd), layout: ctx.dll().windows.layout(Pane::Whole(hwnd)) },
     };
     let bounds = match &pixels {
-        Pixels::Window { hwnd, .. } => ctx.dll().windows.area(*hwnd),
+        Pixels::Window { pane, .. } => ctx.dll().windows.area(*pane),
         // 既定のビットマップへ描く関数は成功し、画素は変わらない (guest/defdraw.golden)。
         Pixels::Nowhere { .. } => Area { left: 0, top: 0, right: 0, bottom: 0 },
         Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
@@ -177,7 +178,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 /// 転送元の DC と、その DC から読む画素。
 ///
 /// # 契約
-/// - 拒む: [`draw_target`] の拒む DC、既定の 1x1 のビットマップを選んだ DC なら `End`
+/// - 拒む: [`draw_target`] の拒む DC、既定の 1x1 のビットマップを選んだ DC、ウィンドウの全体の DC なら `End`
 /// - 後: [`draw_target`] の答え
 /// - 失敗: 何も変えない
 ///
@@ -187,6 +188,7 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
     let source = draw_target(ctx, api, handle)?;
     match source.pixels {
         Pixels::Nowhere { .. } => Err(unsupported(api, Gdi32Case::DefaultMonoBitmapSource)),
+        Pixels::Window { pane: Pane::Whole(_), .. } => Err(unsupported(api, Gdi32Case::WholeWindowRead)),
         Pixels::Guest(_) | Pixels::Window { .. } | Pixels::Device { .. } => Ok(source),
     }
 }
@@ -252,7 +254,8 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
-        Surface::Window(hwnd) => ctx.dll().windows.area(hwnd),
+        Surface::Window(hwnd) => ctx.dll().windows.area(Pane::Client(hwnd)),
+        Surface::Frame(hwnd) => ctx.dll().windows.area(Pane::Whole(hwnd)),
     };
     Ok(bounds)
 }
@@ -471,8 +474,8 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
             abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
-        Pixels::Window { hwnd, .. } => {
-            ctx.dll_mut().windows.pixels_in(*hwnd, band_range(band)?).ok_or(state("DC のウィンドウが無い"))
+        Pixels::Window { pane, .. } => {
+            ctx.dll_mut().windows.pixels_in(*pane, band_range(band)?).ok_or(state("DC のウィンドウが無い"))
         }
         Pixels::Device { bitmap, .. } => {
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
@@ -501,9 +504,9 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
             if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
-        Pixels::Window { hwnd, .. } => {
+        Pixels::Window { pane, .. } => {
             let range = band_range(band)?;
-            ctx.dll_mut().windows.draw(*hwnd, |surface| {
+            ctx.dll_mut().windows.draw(*pane, |surface| {
                 surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
                 Ok(())
             }).ok_or(state("DC のウィンドウが無い"))?

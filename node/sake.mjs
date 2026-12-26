@@ -303,6 +303,8 @@ export class Sake {
       host_open: (ptr, len, how, out) => this.open(this.names(ptr, len), how, out),
       host_change: (ptr, len, change) => this.change(this.names(ptr, len), change),
       host_relocate: (fromPtr, fromLen, toPtr, toLen, how) => this.relocate(this.names(fromPtr, fromLen), this.names(toPtr, toLen), how),
+      host_hard_link: (ptr, len, namePtr, nameLen) => this.hardLink(this.names(ptr, len), this.names(namePtr, nameLen)),
+      host_identify: (ptr, len, out) => this.identify(this.names(ptr, len), out),
       host_list: (ptr, len, out, cap) => this.list(len === 0 ? [] : this.names(ptr, len), out, cap),
       host_close: (token) => {
         const fd = this.files.get(token);
@@ -484,10 +486,12 @@ export class Sake {
       const fd = fs.openSync(target, flags);
       const token = this.nextToken++;
       this.files.set(token, fd);
-      const view = new DataView(this.memory.buffer, out, 17);
+      const view = new DataView(this.memory.buffer, out, 18);
       view.setBigUint64(0, token, true);
       view.setUint8(8, existed ? 1 : 0);
-      view.setBigUint64(9, BigInt(fs.fstatSync(fd).size), true);
+      const stat = fs.fstatSync(fd);
+      view.setBigUint64(9, BigInt(stat.size), true);
+      view.setUint8(17, stat.nlink > 1 ? 1 : 0);
       return 0;
     } catch (error) {
       return storageError(error);
@@ -545,6 +549,46 @@ export class Sake {
     return { dir, last, found: find(dir, last, this.fold) };
   }
 
+  // Namespace::link の契約と同じ順で確かめる。
+  hardLink(existingParts, nameParts) {
+    try {
+      if (existingParts[existingParts.length - 1]?.length === 0 || nameParts[nameParts.length - 1]?.length === 0) return ACCESS_DENIED;
+      const existing = this.place(existingParts);
+      if (typeof existing === "number") return existing;
+      if (existing.found === null) return NOT_FOUND;
+      if (fs.statSync(existing.found).isDirectory()) return IS_DIRECTORY;
+      const name = this.place(nameParts);
+      if (typeof name === "number") return name;
+      if (name.found !== null) return ALREADY_EXISTS;
+      fs.linkSync(existing.found, join(name.dir, name.last));
+      return 0;
+    } catch (error) {
+      return storageError(error);
+    }
+  }
+
+  // `out` に番号 (8 バイト) と名前の数 (4 バイト) を書く。ディレクトリは名前の数 0。0 か失敗の番号を返す。
+  identify(parts, out) {
+    try {
+      const at = this.place(parts);
+      if (typeof at === "number") return at;
+      if (at.found === null) return NOT_FOUND;
+      const stat = fs.statSync(at.found, { bigint: true });
+      const view = new DataView(this.memory.buffer, out, 12);
+      view.setBigUint64(0, BigInt.asUintN(64, stat.ino), true);
+      view.setUint32(8, stat.isDirectory() ? 0 : Number(stat.nlink), true);
+      return 0;
+    } catch (error) {
+      return storageError(error);
+    }
+  }
+
+  // 二つの名前が同じ中身を指すか。
+  sameFile(left, right) {
+    const [a, b] = [left, right].map((path) => fs.statSync(path, { bigint: true }));
+    return a.dev === b.dev && a.ino === b.ino;
+  }
+
   // 移し方の番号: 1 写す (無ければ移す)、2 先に在るファイルを置き換える、4 中身を 0 にして写す (host.rs の relocation_bits)。確かめる順と
   // 失敗は Namespace::relocate の契約と同じ。`to` のファイルの長さ (ディレクトリは 0) か、負の失敗の番号を返す。
   relocate(fromParts, toParts, how) {
@@ -576,6 +620,15 @@ export class Sake {
         return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
       }
       const targetDirectory = to.found !== null && fs.statSync(to.found).isDirectory();
+      // 同じ中身の違う名前 (ハードリンク): 移すと元の名前だけが消え、写すのは同じ名前へ写すのと同じ (guest/hardlink.golden)。
+      // rename は何もせず、copyFile は中身を切り詰めるので、ここで扱う。
+      if (to.found !== null && !directory && !targetDirectory && this.sameFile(from.found, to.found)) {
+        if (!copy) {
+          fs.unlinkSync(from.found);
+          return length(to.found);
+        }
+        return replace ? length(from.found) : -BigInt(ALREADY_EXISTS);
+      }
       if (directory && foldedTo.length > foldedFrom.length && foldedFrom.every((part, at) => part === foldedTo[at])) return -BigInt(ACCESS_DENIED);
       if (targetDirectory) return -BigInt(replace || copy ? IS_DIRECTORY : ALREADY_EXISTS);
       if (to.found !== null && !replace) return -BigInt(ALREADY_EXISTS);

@@ -33,17 +33,23 @@ int _fltused = 0;
 #include "msvcrt/convert.c"
 #include "msvcrt/sscanf.c"
 #include "msvcrt/output.c"
+/* 例外の枠と飛び越し (jump.c・except.c・cxx.c) は x86 の FS の鎖の形。 */
+#ifdef _M_IX86
 #include "msvcrt/jump.c"
+#endif
 #include "msvcrt/locale.c"
 #include "msvcrt/signal.c"
+#ifdef _M_IX86
 #include "msvcrt/except.c"
 #include "msvcrt/cxx.c"
+#endif
 #include "msvcrt/control.c"
 #include "msvcrt/time.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"
 #include "msvcrt/tmpnam.c"
+#include "msvcrt/process.c"
 #include "msvcrt/mbctype.c"
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"

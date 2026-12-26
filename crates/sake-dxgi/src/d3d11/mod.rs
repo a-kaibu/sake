@@ -16,8 +16,6 @@ mod features;
 mod formats;
 mod input;
 mod map;
-#[cfg(kani)]
-mod proofs;
 mod query;
 mod raster;
 mod resolve;
@@ -27,16 +25,17 @@ mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
+mod ten;
 pub(crate) mod view;
 pub mod vtables;
 
-use sake_d3d11_core::resource::Shape as Dimensions;
+use sake_d3d11_core::resource::{MISC_STRUCTURED, Shape as Dimensions};
 use sake_d3d11_core::states::Class;
 use sake_d3d11_core::view::Role;
 use sake_save::Save;
 use std::rc::Rc;
 
-use self::bind::Pipeline;
+use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::query::Query;
 use self::resource::Resource;
@@ -45,7 +44,8 @@ use sake_d3d11_core::vertices::Place;
 use self::states::State;
 use self::view::View;
 
-use crate::dxgi::object::{Id, Shape};
+use sake_d3d11_core::faces::Shape;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。
@@ -53,7 +53,7 @@ use sake::win::ole32::com::Interface;
 pub(crate) enum Kind {
     /// ID3D11DeviceContext2 (直ちの文脈)。
     #[save(1)]
-    Context(#[save(1)] Box<Pipeline>),
+    Context(#[save(1)] Box<Pipeline<Id>>),
     /// ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D。
     #[save(2)]
     Resource(#[save(1)] Box<Resource>),
@@ -79,20 +79,20 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11make::the_default_host_matches_windows)
-    pub(crate) const fn shape(&self) -> Shape {
+    pub(crate) const fn shape(&self, multithread: bool) -> Shape {
         match self {
-            Kind::Context(_) => Shape::Context,
+            Kind::Context(_) => Shape::Context { multithread },
             Kind::Resource(resource) => match resource.shape {
-                Dimensions::Buffer => Shape::Buffer,
+                Dimensions::Buffer => Shape::Buffer { structured: resource.misc & MISC_STRUCTURED != 0 },
                 Dimensions::Line if resource.subs() == 1 => Shape::Line,
                 Dimensions::Line => Shape::Lines,
                 Dimensions::Plane if resource.subs() == 1 => Shape::Plane,
                 Dimensions::Plane => Shape::Planes,
                 Dimensions::Volume => Shape::Volume,
             },
-            Kind::View(view) => Shape::View(view.role),
+            Kind::View(view) => Shape::View(view.role, false),
             Kind::State(state) => Shape::State(state.class),
-            Kind::Query(query) => Shape::Query { predicate: query.predicate() },
+            Kind::Query(query) => Shape::Query { predicate: query.predicate(), legacy: query.kind <= 7 },
             Kind::Shader(shader) => Shape::Shader(shader.stage),
             Kind::Layout(_) => Shape::Layout,
         }
@@ -108,22 +108,23 @@ impl Kind {
             Kind::Resource(resource) => match resource.shape {
                 Dimensions::Buffer => &vtables::ID3D11BUFFER,
                 Dimensions::Line => &vtables::ID3D11TEXTURE1D,
-                Dimensions::Plane => &vtables::ID3D11TEXTURE2D,
-                Dimensions::Volume => &vtables::ID3D11TEXTURE3D,
+                Dimensions::Plane => &vtables::ID3D11TEXTURE2D1,
+                Dimensions::Volume => &vtables::ID3D11TEXTURE3D1,
             },
             Kind::View(view) => match view.role {
-                Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW,
-                Role::Target => &vtables::ID3D11RENDERTARGETVIEW,
+                Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW1,
+                Role::Target => &vtables::ID3D11RENDERTARGETVIEW1,
                 Role::Depth => &vtables::ID3D11DEPTHSTENCILVIEW,
                 Role::Unordered => &vtables::ID3D11UNORDEREDACCESSVIEW,
             },
             Kind::State(state) => match state.class {
                 Class::Blend => &vtables::ID3D11BLENDSTATE1,
                 Class::Depth => &vtables::ID3D11DEPTHSTENCILSTATE,
-                Class::Raster => &vtables::ID3D11RASTERIZERSTATE1,
+                Class::Raster => &vtables::ID3D11RASTERIZERSTATE2,
                 Class::Sampler => &vtables::ID3D11SAMPLERSTATE,
             },
-            Kind::Query(_) => &vtables::ID3D11QUERY,
+            Kind::Query(query) if query.predicate() => &vtables::ID3D11QUERY,
+            Kind::Query(_) => &vtables::ID3D11QUERY1,
             // どの段のシェーダも、表は ID3D11DeviceChild の並び。
             Kind::Shader(Shader { stage: Stage::Vertex, .. }) => &vtables::ID3D11VERTEXSHADER,
             Kind::Shader(_) => &vtables::ID3D11PIXELSHADER,

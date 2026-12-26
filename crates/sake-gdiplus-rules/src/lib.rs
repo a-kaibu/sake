@@ -7,17 +7,26 @@ extern crate flux_core;
 
 pub mod blend;
 pub mod cap;
+pub mod clip;
 pub mod loaded;
 pub mod codecs;
 pub mod decoration;
+pub mod font;
 pub mod format;
+pub mod grid;
 pub mod line;
 pub mod matrix;
+pub mod page;
+pub mod paint;
 pub mod pixel;
+pub mod ramp;
 pub mod path;
 pub mod path_gradient;
 pub mod ranges;
+pub mod states;
 pub mod status;
+pub mod stroke;
+pub mod text;
 
 use sake_raster::geom;
 use sake_vector::real::Real;

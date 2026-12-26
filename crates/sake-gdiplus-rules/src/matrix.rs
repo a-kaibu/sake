@@ -201,6 +201,60 @@ impl Matrix {
         }
     }
 
+    /// 入れ物の外の変換 `base` (移動は画素) の中で、長さ 1 が `dots` 画素の単位のワールド変換 `self` が効く行列
+    /// (移動はその単位)。外が恒等ならそのまま。
+    ///
+    /// # 契約
+    /// - 後: `self` の後に、移動を `dots` で割った `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn under(&self, base: &Matrix, dots: Real) -> Matrix {
+        if base.is_identity() {
+            return *self;
+        }
+        self.then(&Matrix { dx: base.dx / dots, dy: base.dy / dots, ..*base })
+    }
+
+    /// 外の変換 `base` の中でワールド変換が `self` の時に開く入れ物の、外の変換 (移動は画素)。入れ物の中の単位は
+    /// 画素なので、外の長さの単位は移動にだけ掛かる (guest/gdiprandom.golden)。
+    ///
+    /// # 契約
+    /// - 後: 移動を `dots` 倍した `self` の後に `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn contained(&self, base: &Matrix, dots: Real) -> Matrix {
+        Matrix { dx: self.dx * dots, dy: self.dy * dots, ..*self }.then(base)
+    }
+
+    /// 長方形 `src` (一単位が `src_dots` 画素) を長方形 `dst` へ移す行列。`src` の幅か高さが 0 なら恒等、
+    /// `dst` の幅か高さが 0 なら潰れるので `None`。長方形は (x, y, 幅, 高さ)。
+    ///
+    /// # 契約
+    /// - 後: `src` の画素の角が `dst` の角に移る @proptest(sake_gdiplus_rules::matrix::tests::a_mapping_sends_corners_to_corners)
+    ///
+    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
+    #[must_use]
+    pub fn mapping(dst: [Real; 4], [x, y, width, height]: [Real; 4], src_dots: Real) -> Option<Matrix> {
+        if width.equals(Real::ZERO) || height.equals(Real::ZERO) {
+            return Some(Matrix::IDENTITY);
+        }
+        let [dx, dy, across, down] = dst;
+        if across.equals(Real::ZERO) || down.equals(Real::ZERO) {
+            return None;
+        }
+        let (sx, sy) = (across / (width * src_dots), down / (height * src_dots));
+        Some(Matrix { m11: sx, m12: Real::ZERO, m21: Real::ZERO, m22: sy, dx: dx - sx * (x * src_dots), dy: dy - sy * (y * src_dots) })
+    }
+
+    /// 長方形版の入れ物の、外の変換 (移動は画素)。`self` は長方形の対応 ([`Matrix::mapping`])、`world` と `dots` は
+    /// 開いた時のワールド変換と長さの単位で、対応の後に順に掛かる。
+    ///
+    /// # 契約
+    /// - 後: `self`、`world`、`dots` 倍、`base` の順に効く行列 @test(sake::guests gdiprectc::the_default_host_matches_windows)
+    #[must_use]
+    pub fn mapped(&self, world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+        let placed = self.then(world);
+        Matrix { m11: placed.m11 * dots, m12: placed.m12 * dots, m21: placed.m21 * dots, m22: placed.m22 * dots, dx: placed.dx * dots, dy: placed.dy * dots }.then(base)
+    }
+
     /// `by` を掛けた行列 (GdipMultiplyMatrix)。
     ///
     /// # 契約
@@ -313,6 +367,36 @@ impl Matrix {
             dy: cross(self.m12, self.dx, self.m11, self.dy) * ratio,
         };
         inverse.elements().iter().all(|element| element.is_finite()).then_some(inverse)
+    }
+
+    /// 移動だけの変換の移動 (dx, dy)。
+    ///
+    /// # 契約
+    /// - 拒む: 拡大や回転や傾きのある変換は `None` @test(sake_gdiplus_rules::matrix::tests::only_a_translation_is_a_shift)
+    #[must_use]
+    pub fn shift(&self) -> Option<Point> {
+        let [m11, m12, m21, m22, dx, dy] = self.elements();
+        let straight = m11.equals(Real::ONE) && m22.equals(Real::ONE) && m12.equals(Real::ZERO) && m21.equals(Real::ZERO);
+        straight.then_some(Point { x: dx, y: dy })
+    }
+
+    /// 長方形 (x, y, 幅, 高さ) を移した長方形。
+    ///
+    /// # 契約
+    /// - 拒む: 回転か傾きのある変換は `None`
+    /// - 後: 向きを返す拡大では左上と幅か高さの符号を入れ替える。元の幅と高さが正なら結果も負にならない @test(sake_gdiplus_rules::matrix::tests::a_mirrored_rectangle_keeps_its_size_positive)
+    ///
+    /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
+    #[must_use]
+    pub fn placed([x, y, width, height]: [Real; 4], by: &Matrix) -> Option<[Real; 4]> {
+        let side = |at: Real, size: Real, scale: Real, moved: Real| {
+            let (at, size) = (at * scale + moved, size * scale);
+            if scale.below(Real::ZERO) { (at + size, -size) } else { (at, size) }
+        };
+        let straight = by.m12.equals(Real::ZERO) && by.m21.equals(Real::ZERO);
+        let (left, across) = side(x, width, by.m11, by.dx);
+        let (top, down) = side(y, height, by.m22, by.dy);
+        straight.then_some([left, top, across, down])
     }
 
     /// 長方形 (x, y, 幅, 高さ) の左上・右上・左下を `places` の三点へ移す行列 (GdipCreateMatrix3)。

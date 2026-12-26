@@ -5,13 +5,14 @@ use std::collections::VecDeque;
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control, Stream};
 use sake_cpu::alu::low32;
+use sake_files::{Process, Told};
 use sake_files::store::Store;
 use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
 use crate::calls::files::{LARGE, failure};
-use crate::calls::{Address, Piece, Service, TRANSFER_LIMIT, transfer};
+use crate::calls::{Address, ToldRead, Piece, Service, TRANSFER_LIMIT, transfer};
 use crate::calls::time::Shape;
 use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
@@ -19,6 +20,16 @@ use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
 use crate::mman::{Direction, Failure, Waits};
 use crate::signals::{Cause, Queue, Sent};
+
+/// sendfile の写す元の内容。
+enum Source {
+    /// 置き場所のファイル。
+    Kept,
+    /// 内容を作る装置。
+    Device(Device),
+    /// OS の層が作った `/proc` のファイルの内容。
+    Told(Vec<u8>),
+}
 
 /// readv・writev の並びの数の上限 (UIO_MAXIOV)。
 const VECTOR_LIMIT: u32 = 1024;
@@ -38,6 +49,8 @@ enum Sink {
     Host(Stream),
     /// ファイルか、ゲストの作ったパイプ。
     File,
+    /// プロセスの名前 (`/proc/<番号>/comm`)。
+    Name(Process),
 }
 
 /// 集めたゲストの内容。
@@ -92,6 +105,22 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
             }
         })
+    }
+
+    /// `read` の記述子が、内容をプロセスの様子から作るものなら、その読み込み。
+    ///
+    /// # 契約
+    /// - 後: `/proc/<番号>/cmdline` か `stat` を読める向きで開いた記述子なら読み込み、他は `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    pub(super) fn told_read(&self, descriptor: u32, at: u64, count: u64) -> Option<ToldRead> {
+        match self.disk.port(descriptor) {
+            Ok(None) => {}
+            Ok(Some(_)) | Err(_) => return None,
+        }
+        let fd = descriptor.cast_signed();
+        let (told, from) = self.disk.files.told_read(fd)?;
+        Some(ToldRead { fd, told, from, at, count })
     }
 
     /// readv・writev の `count` 個の並びを `at` から読む。
@@ -181,7 +210,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (まだ届いていなければ、他のプロセスを進めてから続ける)
         if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
-            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true }));
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None }));
         }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).unwrap_or(arrived);
@@ -225,7 +254,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.tick();
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
-        if let Shown::Pipe { .. } = self.disk.files.stat_open(fd).map_err(failure)? {
+        if self.disk.files.queued(fd).is_some() {
             return self.read_pipe(fd, pieces);
         }
         let mut done = 0u64;
@@ -366,7 +395,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None }) })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -412,9 +441,50 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if !access.writes() {
                     return Err(Errno::BadDescriptor.into());
                 }
-                Ok(self.disk.files.device(descriptor.cast_signed()).map_err(failure)?.map_or(Sink::File, Sink::Device))
+                let fd = descriptor.cast_signed();
+                match self.disk.files.told(fd) {
+                    Some(Told::Name(process)) => Ok(Sink::Name(process)),
+                    // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
+                        Ok(self.disk.files.device(fd).map_err(failure)?.map_or(Sink::File, Sink::Device))
+                    }
+                }
             }
         }
+    }
+
+    /// プロセス `process` の `comm` へ `pieces` を書く。塊ごとに一度の書き込みで、名前は最後の塊になる (Linux の `comm_write`)。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち主がもう居なければ ESRCH、呼んだプロセスでなければ EINVAL、一つ目の塊を読めなければ EFAULT
+    /// - 後: 名前は塊の先頭の 15 バイトまで。書いた長さは塊の長さの合計で、位置は変わらない @test(processes_behave_like_linux)
+    /// - 変える: self.thread, self.memory, self.disk
+    /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
+    fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
+        if process.0 != self.thread.identity().process {
+            let path = format!("/proc/{}/comm", process.0).into_bytes();
+            let gone = self.disk.files.stat(sake_files::Path::here(&path), false).is_err();
+            return Err(if gone { Errno::NoProcess } else { Errno::Invalid }.into());
+        }
+        let mut total = 0_u64;
+        for &(at, len) in pieces {
+            let mut text = [0_u8; 15];
+            let wanted = transfer(len).min(text.len());
+            let room = text.get_mut(..wanted).unwrap_or(&mut []);
+            if self.memory.copy_in(at, room)? < wanted {
+                if total > 0 {
+                    break;
+                }
+                return Err(Errno::BadAddress.into());
+            }
+            self.thread.rename(text.get(..wanted).unwrap_or_default());
+            total = total.saturating_add(len64(transfer(len)));
+        }
+        // (Linux の `comm` への書き込みは、位置を進めない)
+        Ok(total)
     }
 
     /// `pieces` を記述子 `descriptor` へ書く。
@@ -432,6 +502,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.reach(pieces)?;
         if let Sink::Device(device) = sink {
             return self.write_device(device, pieces);
+        }
+        if let Sink::Name(process) = sink {
+            return self.write_name(process, pieces);
         }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         let Gathered { mut data, whole } = self.gather(pieces)?;
@@ -503,6 +576,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn pour(&mut self, descriptor: u32, sink: Sink, data: &[u8]) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         let written = match sink {
+            // (`comm` へは、システムコールの write と writev だけが書ける)
+            Sink::Name(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
@@ -634,6 +709,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[piece])?;
+        // (Linux の `comm` は位置を指して書けない。開いた向きより先に断る)
+        if offset >= 0 && matches!(self.disk.files.told(fd), Some(Told::Name(_))) {
+            return Err(Errno::NotSeekable.into());
+        }
         if let Some(device) = self.placed_device(fd, offset, Access::writes)? {
             return self.write_device(device, &[piece]);
         }
@@ -688,7 +767,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Some(_) | None => count,
         };
-        let piped = sink == Sink::File && matches!(self.disk.files.stat_open(to.cast_signed()).map_err(failure)?, Shown::Pipe { .. });
+        let piped = sink == Sink::File && self.disk.files.queued(to.cast_signed()).is_some();
         if piped {
             // (パイプへは、読む側と空きを、写す長さより先に確かめる)
             let ready = self.disk.files.ready(to.cast_signed()).map_err(failure)?;
@@ -703,20 +782,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         // (`/dev/full` は写す先にできない)
-        if sink == Sink::Device(Device::Full) {
+        if matches!(sink, Sink::Device(Device::Full) | Sink::Name(_)) {
             return Err(Errno::Invalid.into());
         }
         let appends = !piped && self.disk.files.opened(to.cast_signed()).map_err(failure)?.status.has(Status::APPEND);
         if appends {
             return Err(Errno::Invalid.into());
         }
-        let mut generated = None;
+        let mut source_of = Source::Kept;
         match self.disk.files.stat_open(source).map_err(failure)? {
             Shown::Node(stat) => match stat.kind {
-                Kind::File => {}
+                Kind::File => {
+                    // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
+                    match self.disk.files.told_read(source) {
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).unwrap_or_default().to_vec()),
+                        None => {}
+                    }
+                }
                 // (`/dev/null` は写す元にできない)
-                Kind::Device(Device::Null) => return Err(Errno::Invalid.into()),
-                Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => generated = Some(device),
+                Kind::Device(Device::Null) | Kind::Fifo => return Err(Errno::Invalid.into()),
+                Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
                     if !piped {
@@ -735,16 +821,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut room = vec![0; rest.min(FILE_PIECE)];
         while rest > 0 {
             let piece = room.get_mut(..rest.min(FILE_PIECE)).unwrap_or(&mut []);
-            let got = match generated {
-                Some(Device::Null | Device::Zero | Device::Full) => {
+            let got = match &source_of {
+                Source::Device(Device::Null | Device::Zero | Device::Full) => {
                     piece.fill(0);
                     piece.len()
                 }
-                Some(Device::Random | Device::Urandom) => {
+                Source::Device(Device::Random | Device::Urandom) => {
                     self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
                     piece.len()
                 }
-                None => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
+                Source::Told(text) => {
+                    let mut rest = usize::try_from(at).ok().and_then(|at| text.get(at..)).unwrap_or_default();
+                    std::io::Read::read(&mut rest, piece).map_err(|_| state("写しを読む"))?
+                }
+                Source::Kept => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
             };
             if got == 0 {
                 break;

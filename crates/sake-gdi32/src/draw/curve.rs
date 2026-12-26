@@ -9,7 +9,7 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::dash::Phase;
+use sake_gdi32_core::dash::Phase;
 
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
 /// 並びは `a` から `b` への向き。
@@ -137,7 +137,7 @@ pub(crate) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (H
         Sink::Canvas(canvas) => draw_bezier(ctx, API, canvas, &curve, Phase::Onward)?,
     }
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
-    let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);
+    let used = (count.0 / 3).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
     set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;
     Ok(Reply::Return(TRUE))

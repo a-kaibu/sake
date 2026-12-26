@@ -8,7 +8,7 @@
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
@@ -19,7 +19,8 @@ use super::frame::{Progress, Scanned};
 use super::loads;
 use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, retain, set_palette_at, settled, write};
 use super::reader::{self, Asked};
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::{Listed, Windowscodecs};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -408,7 +409,7 @@ fn get_container_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComO
 fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapDecoder::CopyPalette";
     let file = Rc::clone(&decoding(ctx, API, this.0)?.file);
-    let Some(palette) = file.palette.clone() else { return Ok(Reply::Return(Refusal::PaletteUnavailable.code())) };
+    let Some(palette) = file.palette.clone() else { return Ok(Reply::Return(code(Refusal::PaletteUnavailable))) };
     settled(given(out).and_then(|()| set_palette_at(ctx, API, out.get(), palette)))
 }
 
@@ -424,7 +425,7 @@ fn copy_whole_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObj
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetPreview", this.0)?;
-    Ok(Reply::Return(Refusal::UnsupportedOperation.code()))
+    Ok(Reply::Return(code(Refusal::UnsupportedOperation)))
 }
 
 /// IWICBitmapDecoder::GetColorContexts。
@@ -439,7 +440,7 @@ fn get_preview(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va))
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetColorContexts", this.0)?;
-    Ok(Reply::Return(Refusal::UnsupportedOperation.code()))
+    Ok(Reply::Return(code(Refusal::UnsupportedOperation)))
 }
 
 /// IWICBitmapDecoder::GetThumbnail。
@@ -454,7 +455,7 @@ fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObjec
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this.0)?;
-    Ok(Reply::Return(Refusal::NoThumbnail.code()))
+    Ok(Reply::Return(code(Refusal::NoThumbnail)))
 }
 
 /// IWICBitmapDecoder::GetFrameCount。

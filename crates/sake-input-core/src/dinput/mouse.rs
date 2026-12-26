@@ -1,0 +1,78 @@
+//! マウスのデータの形式 (dinput.lib の `c_dfDIMouse`) と状態 (DIMOUSESTATE)。
+
+use super::guids::AXES;
+use super::keyboard::{FORMAT_SIZE, OBJECT_SIZE};
+
+/// 状態の大きさ (三つの軸の 4 バイトずつと、四つのボタンの 1 バイトずつ)。
+pub const STATE_LEN: u32 = 16;
+/// オブジェクトの数 (三つの軸と四つのボタン)。
+const OBJECTS: u32 = 7;
+/// DIDF_RELAXIS (軸は動きの量)。
+const DIDF_RELAXIS: u32 = 2;
+/// DIDFT_AXIS | DIDFT_ANYINSTANCE。
+const ANY_AXIS: u32 = 0x00FF_FF03;
+/// DIDFT_BUTTON | DIDFT_ANYINSTANCE。
+const ANY_BUTTON: u32 = 0x00FF_FF0C;
+/// DIDFT_OPTIONAL。
+const OPTIONAL: u32 = 0x8000_0000;
+
+/// DIDATAFORMAT の六つの語 (dwSize・dwObjSize・dwFlags・dwDataSize・dwNumObjs・rgodf) が `c_dfDIMouse` の頭か。
+///
+/// # 契約
+/// - 後: `c_dfDIMouse` と同じ大きさ・旗・数なら真 @kani(dinput_mouse_format)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[must_use]
+pub const fn is_mouse(words: [u32; 6]) -> bool {
+    let [size, object_size, flags, data_size, count, _objects] = words;
+    size == FORMAT_SIZE && object_size == OBJECT_SIZE && flags == DIDF_RELAXIS && data_size == STATE_LEN && count == OBJECTS
+}
+
+/// `index` 番目の DIOBJECTDATAFORMAT の、種類の GUID (`None` は NULL) と後ろの三つの語 (dwOfs・dwType・dwFlags) が `c_dfDIMouse` のものか。
+///
+/// # 契約
+/// - 後: 0 から 2 は 4 バイトずつの X・Y・Z の軸で、Z だけは無くてもよい。3 から 6 は 12 バイト目からの種類を問わないボタンで、後の二つは無くてもよい。どれとも違えば偽 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_format)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[must_use]
+pub fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
+    let [x, y, z] = AXES;
+    let expected = match index {
+        0 => (Some(x), [0, ANY_AXIS, 0]),
+        1 => (Some(y), [4, ANY_AXIS, 0]),
+        2 => (Some(z), [8, OPTIONAL | ANY_AXIS, 0]),
+        3 => (None, [12, ANY_BUTTON, 0]),
+        4 => (None, [13, ANY_BUTTON, 0]),
+        5 => (None, [14, OPTIONAL | ANY_BUTTON, 0]),
+        6 => (None, [15, OPTIONAL | ANY_BUTTON, 0]),
+        _ => return false,
+    };
+    (guid, words) == expected
+}
+
+/// 動きとボタンの DIMOUSESTATE。
+///
+/// # 契約
+/// - 後: 右・下・前の回転の動きの 4 バイトずつ、左・右・中のボタン、四つ目のボタンの 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_state)
+///
+/// 篩型で絞らない: 動きとボタンはどの値でも (並べるだけ)
+#[must_use]
+pub const fn state([x, y, wheel]: [i32; 3], buttons: [u8; 3]) -> [u8; 16] {
+    let [x0, x1, x2, x3] = x.to_le_bytes();
+    let [y0, y1, y2, y3] = y.to_le_bytes();
+    let [z0, z1, z2, z3] = wheel.to_le_bytes();
+    let [left, right, middle] = buttons;
+    [x0, x1, x2, x3, y0, y1, y2, y3, z0, z1, z2, z3, left, right, middle, 0]
+}
+
+/// 8 バイトの状態の後ろの半分に置いた、軸の量 `moved`。
+///
+/// # 契約
+/// - 後: 前の 4 バイトは 0、後ろの 4 バイトは `moved` @test(sake::guests dinputwheel::the_default_host_matches_windows) @test(states_hold_the_moves_in_order)
+///
+/// 篩型で絞らない: 量はどの値でも (並べるだけ)
+#[must_use]
+pub const fn late(moved: i32) -> [u8; 8] {
+    let [b0, b1, b2, b3] = moved.to_le_bytes();
+    [0, 0, 0, 0, b0, b1, b2, b3]
+}

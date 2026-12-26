@@ -1,18 +1,13 @@
 //! GDI+ の文章の大きさの関数。
 //!
-//! 測り方は二つある。どの字も [`kinds::Traits::simple`] で、行に収まる文章は、字の幅を足すだけ ([`Ruler::sum`])。他は em を 2048 とする整数で
-//! 行に割り付ける ([`layout::arrange`])。答えの数は [`measure`] が決める。測った出力は guest/gdipsize.golden・guest/gdipmeas.golden (数) と
+//! 測り方は二つある。どの字も [`sake_gdiplus_rules::text::kinds::Traits::simple`] で、行に収まる文章は、字の幅を足すだけ ([`Ruler::sum`])。他は em を 2048 とする整数で
+//! 行に割り付ける ([`sake_gdiplus_rules::text::layout::arrange`])。答えの数は [`sake_gdiplus_rules::text::measure`] が決める。測った出力は guest/gdipsize.golden・guest/gdipmeas.golden (数) と
 //! guest/gdiplay.golden (割り付け) と guest/gdipbrk.golden (字の種類)。
 
-mod kinds;
 pub(super) mod draw;
-mod layout;
-mod measure;
 pub(crate) mod ranges;
 #[cfg(kani)]
 mod proofs;
-mod scripts;
-mod spread;
 
 use sake_save::Save;
 use sake::end::End;
@@ -35,9 +30,10 @@ use crate::status::{Answer, Status};
 use sake_gdiplus_rules::decoration::Mark;
 use sake_vector::real::Real;
 
-use self::kinds::{Kind, traits_of};
-use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
-use self::measure::{Advance, Place, Room, Rows, Ruler, Size};
+use sake_gdiplus_rules::text::{GLUE, SPACE};
+use sake_gdiplus_rules::text::kinds::{Kind, traits_of};
+use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
+use sake_gdiplus_rules::text::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipMeasureString", measure_string)];
@@ -62,10 +58,6 @@ const PLAIN_DIGITS: [u16; 3] = [0, 0x409, 0x411];
 const TO_THE_END: i32 = -1;
 /// アクセス キーの印 (`&`)。
 const MARK: u16 = 0x26;
-/// 空白。
-const SPACE: u16 = 0x20;
-/// 改行しない空白。
-const GLUE: u16 = 0xa0;
 /// 道の区切り (`\`)。
 const SEPARATOR: u16 = 0x5c;
 /// 改行の幅を決める字 (`¶`)。
@@ -185,6 +177,8 @@ struct Text<'a> {
     ruler: Ruler,
     /// 普通の太さの書体から太字を作るか。
     bold: bool,
+    /// 斜体を合成するか。
+    slanted: bool,
     /// 引く線。
     marks: [Option<Mark>; 2],
     /// 並べ方。
@@ -343,7 +337,7 @@ impl Text<'_> {
     ///
     /// # 契約
     /// - 拒む: 測っていない字・書体に無い字・測っていない削り方・大き過ぎる長さなら、その場合
-    /// - 後: [`layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    /// - 後: [`sake_gdiplus_rules::text::layout::arrange`] の割り付けの [`Ruler::boxed`] の答えと、入った行 @test(sake::guests gdiplay::the_default_host_matches_windows) @test(sake::guests gdipmeas::the_default_host_matches_windows)
     fn arranged(&self) -> Result<(Size, Laid), GdiplusCase> {
         let [_, _, width, height] = self.place.rect;
         let limit = match self.ruler.room(width) {
@@ -379,7 +373,7 @@ impl Text<'_> {
             dots: self.dots()?,
             tabs: self.tabs()?,
         };
-        let (fit, lines) = layout::arrange(&letters, &asked).map_err(|untold| match untold {
+        let (fit, lines) = sake_gdiplus_rules::text::layout::arrange(&letters, &asked).map_err(|untold| match untold {
             Untold::Marked => GdiplusCase::MarkedLine,
             Untold::Trailing => GdiplusCase::TrailingTrim,
             Untold::Narrow => GdiplusCase::NarrowTrim,
@@ -470,7 +464,7 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
     let ruler = Ruler { size: font.sized(dots), cells, typographic: format.typographic };
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
-    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), marks: font.marks(face), format, place };
+    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), slanted: font.slants(face), marks: font.marks(face), format, place };
     let summed = if !order.laid && ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
     let (size, setting) = if let Some((size, widths)) = summed {
         (size, Setting::Summed(widths))
@@ -512,7 +506,11 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
         Ok(units) => units,
         Err(reply) => return Ok(Err(reply)),
     };
-    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false })))
+    if graphics.placing().shift().is_none() {
+        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+    }
+    let order = Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false };
+    Ok(Ok((graphics, order)))
 }
 
 /// `GdipMeasureString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 大きさの出力先, 字の数の出力先, 行の数の出力先)`。

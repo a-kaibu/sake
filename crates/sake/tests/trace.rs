@@ -10,7 +10,7 @@ use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::{Browser, Page, PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream, StorageError};
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
-use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HARDLINK, HARDLINK_EXIT, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
 use sake_wasmi::{Block, Wasmi};
@@ -398,6 +398,23 @@ fn a_relocation_is_recorded_and_replayed() {
     assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, MOVECOPY, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
+/// リンクを足すやり取りとファイルの見分けを記録し、テキストを通して再生する。足す名前を書き換えた記録は、その位置で食い違う。
+#[test]
+fn a_link_is_recorded_and_replayed() {
+    let (outcome, trace) = record(HARDLINK, Behavior::default(), Options::default());
+    assert_eq!(outcome.end, End::Exited { code: HARDLINK_EXIT, exception: None });
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Link { result: Ok(()), .. })));
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Link { result: Err(StorageError::AlreadyExists), .. })));
+    assert!(trace.events.iter().any(|event| matches!(event, Event::Identify { result: Ok(Some(found)), .. } if found.links > 1)));
+    assert_eq!(round_trip(HARDLINK, &trace, Options::default()), Ok(outcome));
+    let mut changed = trace;
+    let at = changed.events.iter().position(|event| matches!(event, Event::Link { .. })).unwrap();
+    if let Some(Event::Link { name, .. }) = changed.events.get_mut(at) {
+        *name = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
+    }
+    assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, HARDLINK, Options::default()), Err(ReplayError::Diverged(_))));
+}
+
 /// ディレクトリの中を並べるやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。並べた答えの名前を
 /// 書き換えた記録は、ゲストの出力が変わる。
 #[test]
@@ -490,7 +507,7 @@ fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>)
 fn the_build_identity_names_the_sources_it_was_built_from() {
     use sha2::{Digest, Sha256};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    let listed: std::collections::BTreeSet<&str> = sake_windows::trace::BUILD_FILES.lines().collect();
+    let listed: sake_ordered::BTreeSet<&str> = sake_windows::trace::BUILD_FILES.lines().collect();
     let mut wanted = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned()];
     sources(&root, &root.join("guest/crt"), &mut wanted).unwrap();
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {

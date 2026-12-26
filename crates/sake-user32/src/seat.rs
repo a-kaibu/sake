@@ -3,7 +3,7 @@
 //! どちらも gdi32 の面の表 ([`WindowSurfaces`]) と一緒でなければ替えられない。席の欄と表の出し入れはこのファイルの外から見えず、替える関数は
 //! どれも面の表を受け取るので、ウィンドウだけを動かして、描く所が前のままになることは起こらない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
@@ -61,7 +61,7 @@ impl core::ops::Deref for WindowTable {
 
 impl<'a> IntoIterator for &'a WindowTable {
     type Item = (&'a Hwnd, &'a Window);
-    type IntoIter = std::collections::btree_map::Iter<'a, Hwnd, Window>;
+    type IntoIter = sake_ordered::Iter<'a, Hwnd, Window>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
@@ -75,6 +75,7 @@ impl WindowTable {
     }
 
     /// 全てのウィンドウを変えるために借りる。
+    #[flux_rs::trusted(reason = "Flux が impl Iterator を返す対応表の借りで落ちる")]
     pub(super) fn values_mut(&mut self) -> impl Iterator<Item = &mut Window> {
         self.0.values_mut()
     }
@@ -137,7 +138,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
-    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、gdi32 の面も同じ所へ移る ([`WindowSurfaces::place`]) @test(placing_a_window_carries_its_children)
+    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、gdi32 の面も同じ所へ移る ([`WindowSurfaces::place`])、枠の層があれば長方形も移る ([`WindowSurfaces::place_frame`]) @test(placing_a_window_carries_its_children) @test(sake::guests windc::the_default_host_matches_windows)
     /// - 変える: self.windows, surfaces
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Rect, Rect) -> Option<()>)]
     pub(super) fn place(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
@@ -153,6 +154,7 @@ impl User {
                 entry.window = window;
                 entry.seat.client = client;
                 surfaces.place(target, client);
+                surfaces.place_frame(target, window);
             }
         }
         self.see_family(surfaces, hwnd);

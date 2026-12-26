@@ -18,7 +18,7 @@ pub mod vtables;
 
 use sake_save::Save;
 use sake::win::args::ComObject;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use self::stream::Stream;
 use super::Winmm;
@@ -491,7 +491,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), E
         ctx.free_com_object(second)?;
     }
     if let Some(base) = lent {
-        super::needs::release_sound(ctx, base)?;
+        ctx.free_pages(base)?;
     }
     ctx.free_com_object(main)
 }

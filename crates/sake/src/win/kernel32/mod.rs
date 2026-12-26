@@ -49,6 +49,8 @@ mod machine;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
+mod link;
+pub mod shellfile;
 pub(in crate::win) mod copyex;
 mod marks;
 mod volume;
@@ -111,7 +113,7 @@ pub mod codepage;
 pub(super) mod seh;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
 
@@ -123,7 +125,7 @@ pub struct Kernel32 {
     pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
     /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
     #[save(2)]
-    pub(in crate::win) page_marks: vm::pagemarks::Marks,
+    pub(in crate::win) page_marks: sake_kernel32_core::memory::marks::Marks,
     #[save(3)]
     pub(in crate::win) std_handles: [Handle; 3],
     /// 実行ファイルの manifest の求めるコモンコントロール (初めて問われるまで `None`)。
@@ -191,7 +193,7 @@ pub struct Kernel32 {
     pub(in crate::win) loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
     #[save(25)]
-    pub(in crate::win) slots: slots::Slots,
+    pub(in crate::win) slots: sake_kernel32_core::thread::tls::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
     #[save(26)]
     pub(in crate::win) fls: fls::Fls,
@@ -261,6 +263,9 @@ pub struct Kernel32 {
     /// スレッドに積まれた手続き (APC)。
     #[save(47, absent = apc::Apcs::default())]
     pub(in crate::win) apcs: apc::Apcs,
+    /// SetDefaultDllDirectories が、名前だけの読み込みで実行ファイルと同じ所を探さないと決めたか。
+    #[save(49, absent = false)]
+    pub(in crate::win) exe_dir_unsearched: bool,
 }
 
 impl Default for Kernel32 {
@@ -268,7 +273,7 @@ impl Default for Kernel32 {
     fn default() -> Self {
         Self {
             allocations: BTreeMap::new(),
-            page_marks: vm::pagemarks::Marks::default(),
+            page_marks: sake_kernel32_core::memory::marks::Marks::default(),
             common_controls: None,
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
@@ -286,13 +291,14 @@ impl Default for Kernel32 {
             waitables: waitable::Waitables::default(),
             many_waits: BTreeMap::new(),
             apcs: apc::Apcs::default(),
+            exe_dir_unsearched: false,
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
             loader: dynamic::Loader::default(),
-            slots: slots::Slots::default(),
+            slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),
             missing_languages: message::MissingLanguages::default(),
@@ -402,6 +408,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &processor::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
+    &link::APIS,
     &copyex::APIS,
     &marks::APIS,
     &volume::APIS,

@@ -18,6 +18,7 @@ mod bmp;
 mod jpeg;
 
 use sake_save::Save;
+use sake_oleaut32_core::render::placement;
 use sake::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use crate::cases::Oleaut32Case;
 use sake::win::abi::{self, Guest};
@@ -288,32 +289,8 @@ fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, o
     Ok(Reply::Return(S_OK))
 }
 
-/// Render の測った形の、絵を写す左上の論理の座標。
-///
 /// # 契約
-/// - 拒む: 転送先の大きさが絵の画素の大きさでない、転送元が絵の全体でない、上下を返す (二度返すか一度も返さない形を除く)、
-///   左右を返す形なら `None` (Windows で測っていない)
-/// - 後: 転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) なら (x, y - h)、転送先をそのままで転送元の上下を返す
-///   (x, y, w, h, 0, H, W, -H) なら (x, y) @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i32; 8]) -> Option<(i32, i32)> {
-    let (width, height) = (i32::try_from(picture.pixels.0).ok()?, i32::try_from(picture.pixels.1).ok()?);
-    let (hm_width, hm_height) = picture.himetric;
-    if cx != width || src_x != 0 || src_cx != hm_width {
-        return None;
-    }
-    if cy == height.checked_neg()? && src_y == 0 && src_cy == hm_height {
-        return Some((x, y.checked_sub(height)?));
-    }
-    if cy == height && src_y == hm_height && src_cy == hm_height.checked_neg()? {
-        return Some((x, y));
-    }
-    None
-}
-
-/// # 契約
-/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`sake_gdi32::draw_bitmap`] の拒むものは `End`
+/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、[`placement`] の拒む形、[`sake_gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
@@ -327,7 +304,7 @@ fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y
         return Err(unsupported(API, Oleaut32Case::MetafileBounds));
     }
     let args = [x.0, y.0, cx.0, cy.0, src_x.0, src_y.0, src_cx.0, src_cy.0];
-    let origin = placement(&picture, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
+    let origin = placement(picture.pixels, picture.himetric, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
     crate::needs::draw_bitmap(ctx, API, dc.0, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

@@ -4,14 +4,19 @@ use super::clear::Sheet;
 use super::copy::region;
 use super::describe::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
+use super::faces::{Face, Iid, Shape};
 use super::features::answer;
 use super::formats::{NoLevels, Samples, quality};
 use super::layout::round;
+use super::lives::{Lowered, lower};
 use super::map::{allowed, mapping};
 use super::mips::step;
+use super::modes::{Listing, Unmeasured, listing};
+use super::pipeline::fits;
+use super::private::{Fetch, fetch};
 use super::query::size;
 use super::raster::{scissor, viewport};
-use super::resource::{Usage, level_floor, purpose};
+use super::resource::{Shape as Dimensions, Usage, level_floor, purpose};
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -185,16 +190,17 @@ fn d3d11_boxes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d11_map_kinds() {
-    let (usage, cpu, kind): (Usage, u32, u32) = kani::any();
+    let (shape, usage, cpu, kind): (Dimensions, Usage, u32, u32) = kani::any();
     let (reads, writes) = (cpu & 0x2_0000 != 0, cpu & 0x1_0000 != 0);
     let expected = match kind {
         1 => usage == Usage::Staging && reads,
         2 => usage == Usage::Staging && writes,
         3 => usage == Usage::Staging && reads && writes,
-        4 | 5 => usage == Usage::Dynamic,
+        4 => usage == Usage::Dynamic,
+        5 => usage == Usage::Dynamic && matches!(shape, Dimensions::Buffer),
         _ => false,
     };
-    assert_eq!(allowed(usage, cpu, kind), expected);
+    assert_eq!(allowed(shape, usage, cpu, kind), expected);
 }
 
 /// 面の旗は、下の三つの桁と、他の桁があるかだけで写し方が決まる。
@@ -322,4 +328,67 @@ fn d3d11_scissors() {
     let words = [left, top, right, bottom].map(i32::cast_unsigned);
     let (width, height) = (i64::from(right) - i64::from(left), i64::from(bottom) - i64::from(top));
     assert_eq!(scissor(words), width >= 0 && height >= 0);
+}
+
+/// 受けた範囲は 16 個の組に揃い、シェーダの読める数を超えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_constant_ranges() {
+    let [first, count]: [u32; 2] = kani::any();
+    let aligned = first & 0xF == 0 && count & 0xF == 0;
+    assert_eq!(fits([first, count]), aligned && u64::from(count) * 16 <= 0x1_0000);
+}
+
+/// どの形も IUnknown に答え、主な面は照会できる。DXGI の形の IUnknown は主な面で、他は別の面。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_every_object_is_an_unknown() {
+    let shape: Shape = kani::any();
+    let dxgi = matches!(shape, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
+    assert_eq!(shape.answer(Iid::Unknown), Some(if dxgi { Face::Main } else { Face::Unknown }));
+    // 装置の子は、どれも主な面で ID3D11DeviceChild に答える。
+    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && !matches!(shape, Shape::Device { .. }));
+    // 別の IUnknown の面に答えるのは IUnknown だけ。
+    let iid: Iid = kani::any();
+    assert!(shape.answer(iid) != Some(Face::Unknown) || iid == Iid::Unknown);
+}
+
+/// 残る数は一つ減り、内の参照があるうちは消えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_released_references() {
+    let (refs, holds): (u32, u32) = kani::any();
+    match lower(refs, holds) {
+        Lowered::Left(left) => assert!(left != 0 && refs - left == 1),
+        Lowered::Hidden => assert!(refs <= 1 && holds != 0),
+        Lowered::Gone => assert!(refs <= 1 && holds == 0),
+    }
+}
+
+/// 写すのは、置き場があって足りるときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_private_data_fits() {
+    let (stored, room): (Option<usize>, Option<usize>) = kani::any();
+    match (fetch(stored, room), stored, room) {
+        (Fetch::Copy, Some(stored), Some(room)) => assert!(stored <= room),
+        (Fetch::Short, Some(stored), Some(room)) => assert!(stored > room),
+        (Fetch::Size, Some(_), None) | (Fetch::Missing, None, _) => {}
+        _ => unreachable!(),
+    }
+}
+
+/// 測った形と旗だけに答え、立体の旗は形に依らず断る。任意の形と旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_mode_listing() {
+    let (format, flags): (u32, u32) = kani::any();
+    let full = matches!(format, 10 | 24 | 28 | 29 | 87 | 91);
+    match listing(format, flags) {
+        Ok(Listing::Invalid) => assert!(flags == 4),
+        Ok(Listing::Full) => assert!(flags != 4 && flags <= 8 && full),
+        Ok(Listing::Empty) => assert!(flags != 4 && flags <= 8 && !full),
+        Err(Unmeasured::Flags) => assert!(flags > 4 && flags != 8),
+        Err(Unmeasured::Format) => assert!((flags < 4 || flags == 8) && !full),
+    }
 }

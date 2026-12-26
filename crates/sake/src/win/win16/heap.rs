@@ -1,10 +1,11 @@
 //! 大域ヒープ: 一つの塊が一つ (64 KiB を超えれば続き) のセグメント。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use core::num::NonZeroU32;
 
+use sake_win16::global;
 use sake_win16::selector::{Block, Usage};
 
 use crate::end::End;
@@ -41,8 +42,7 @@ impl Global {
     ///
     /// 篩型で絞らない: 値はプログラムが渡したまま (塊でなければ None で返す)
     pub(super) fn get(&self, value: u32) -> Option<Piece> {
-        let selector = u16::try_from(value & 0xFFFF).ok()? | 1;
-        self.0.get(&selector).copied()
+        self.0.get(&global::head(value)).copied()
     }
 
     /// ハンドルかセレクター `value` の塊。
@@ -56,20 +56,9 @@ impl Global {
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<(u16, &mut Piece)>)]
     pub(super) fn find(&mut self, value: u32) -> Option<(u16, &mut Piece)> {
-        let selector = u16::try_from(value & 0xFFFF).ok()? | 1;
+        let selector = global::head(value);
         self.0.get_mut(&selector).map(|piece| (selector, piece))
     }
-}
-
-/// 塊の大きさ (16 バイトの倍数へ切り上げる)。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 16 の倍数へ切り上げた大きさ (0 は 16) @test(sake::win16 the_global_heap_hands_out_selectors)
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-fn rounded(size: u32) -> Option<NonZeroU32> {
-    NonZeroU32::new(size.max(1).checked_next_multiple_of(16)?)
 }
 
 impl Windows {
@@ -93,7 +82,7 @@ impl Windows {
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, bool) -> Result<u32, End>)]
     pub(super) fn global_take(&mut self, env: &mut Env<'_>, size: u32, movable: bool) -> Result<u32, End> {
-        let Some(size) = rounded(size) else { return Ok(0) };
+        let Some(size) = global::block_size(size) else { return Ok(0) };
         let Some((base, block)) = self.block16(env, size)? else { return Ok(0) };
         let system = self.win16.running_mut()?;
         let Ok(selector) = system.selectors.place(block) else {
@@ -101,7 +90,7 @@ impl Windows {
             return Ok(0);
         };
         system.global.0.insert(selector.get(), Piece { base, size: size.get(), movable, locks: 0 });
-        Ok(u32::from(if movable { selector.get() & !1 } else { selector.get() }))
+        Ok(u32::from(global::handle(selector.get(), movable)))
     }
 
     /// 塊を返す。答えは成り立ったか。
@@ -134,7 +123,7 @@ impl Windows {
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<u32, End>)]
     pub(super) fn global_resize(&mut self, env: &mut Env<'_>, handle: u32, size: u32) -> Result<u32, End> {
-        let Some(size) = rounded(size) else { return Ok(0) };
+        let Some(size) = global::block_size(size) else { return Ok(0) };
         let system = self.win16.running_mut()?;
         let Some((selector, piece)) = system.global.find(handle) else { return Ok(0) };
         let old = *piece;

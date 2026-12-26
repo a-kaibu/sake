@@ -12,12 +12,15 @@ use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
-use super::converter::converted;
+use super::converter::{Converter, converted};
 use super::foreign;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
-use super::rules::{self, Refusal, Words};
+use super::hresult::code;
+use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::State;
 use super::transform::Turning;
 use sake::end::End;
@@ -44,7 +47,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
             let resolution = match bitmap.pixels {
-                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) => bitmap.resolution,
+                Pixels::Held(_) | Pixels::Section { .. } | Pixels::View(_) | Pixels::Guest(_) => bitmap.resolution,
                 Pixels::Pending(source) => facts(ctx, api, source)?.resolution,
             };
             Ok(Facts { size: bitmap.size, format: bitmap.format, resolution })
@@ -69,9 +72,44 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
         }
         Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
-        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
+}
+
+/// WIC の物が、ゲストの作った源を読むか。読む物の上に重ねた物は、ゲストの作った源の上と同じに、仮想関数の表を通して呼ぶ。
+///
+/// # 契約
+/// - 後: ゲストの作った源の上の切り抜き・向きの変換・大きさの変換・変換器・ビットマップなら真 @test(sake::guests wicstack::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
+pub(super) fn reads_guest(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
+    let objects = &ctx.dll().objects;
+    let mut at = this;
+    loop {
+        match objects.kind_ref(at) {
+            Some(Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_)) => return true,
+            Some(Object::Bitmap(bitmap)) => return bitmap.guest().is_some(),
+            Some(Object::Converter(Converter::Ready(ready))) => {
+                if objects.kind_ref(ready.source).is_none() {
+                    return true;
+                }
+                at = ready.source;
+            }
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_)) | None => return false,
+        }
+    }
+}
+
+/// 源が WIC のビットマップか。重ねた物は、そのビットマップの画素を行ごとでなく、要る矩形を一度の CopyPixels で読む
+/// (ロックする。wicstackb.golden、wicstackm.golden)。
+///
+/// # 契約
+/// - 後: ビットマップなら、写していないものも真 (読みの途中で写しても答えは変わらない) @test(sake::guests wicstackb::the_default_host_matches_windows) @test(sake::guests wicstackm::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ偽)
+pub(super) fn locks(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> bool {
+    matches!(ctx.dll().objects.kind_ref(this), Some(Object::Bitmap(_) | Object::GuestBitmap(_)))
 }
 
 /// ゲストが源として渡したポインタの、大きさ・形式・解像度。
@@ -82,7 +120,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
-    if ctx.dll().objects.kind_ref(this).is_none() {
+    if ctx.dll().objects.kind_ref(this).is_none() || super::foreign::view::source_of(ctx, this).is_some() {
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
     }
     facts(ctx, api, this)
@@ -138,7 +176,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Object::Turner(turner) => turner.ready()?.source,
         Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
-        Object::GuestClipper(_) | Object::GuestTurner(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
@@ -180,6 +218,9 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
         Object::Bitmap(bitmap) => {
             if let Pixels::View(source) = bitmap.pixels {
                 return rows(ctx, api, source, rect);
+            }
+            if bitmap.guest().is_some() {
+                return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
             }
             bitmap::rows(ctx, api, this, rect)
         }
@@ -237,7 +278,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
         Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
-        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -261,8 +302,8 @@ impl Buffer {
     /// 篩型で絞らない: 大きさはどの値でも (拒む)
     pub(super) fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
         let row = format.row_bytes(extent.width);
-        rules::wide_enough(row, self.stride)?;
-        rules::long_enough(row, self.stride, extent.height, self.size)
+        wide_enough(row, self.stride)?;
+        long_enough(row, self.stride, extent.height, self.size)
     }
 }
 
@@ -277,32 +318,32 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => match bitmap.pixels {
             Pixels::View(source) => placed(ctx, api, source, words),
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) => Ok(rules::inside(words, bitmap.size)?),
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::Guest(_) => Ok(inside(words, bitmap.size)?),
         },
         Object::Converter(converter) => {
             let ready = converter.ready()?;
             if ready.conversion.from() != ready.conversion.to() {
-                rules::extent(words)?;
+                extent(words)?;
             }
             placed(ctx, api, ready.source, words)
         }
         Object::Clipper(clipper) => {
             let clipper = clipper.as_ref().ok_or(Refusal::NotInitialized)?;
-            Ok(rules::clipped(words, clipper.rect.size)?)
+            Ok(clipped(words, clipper.rect.size)?)
         }
         Object::Turner(turner) => {
             let turner = turner.ready()?;
-            rules::extent(words)?;
+            extent(words)?;
             let under = facts(ctx, api, turner.source)?.size;
-            placed(ctx, api, turner.source, rules::turned(words, turner.turn, under))?;
-            Ok(rules::inside(words, turner.turn.size(under))?)
+            placed(ctx, api, turner.source, turned(words, turner.turn, under))?;
+            Ok(inside(words, turner.turn.size(under))?)
         }
         Object::Scaler(scaling) => {
             let scaling = scaling.ready()?;
-            Ok(rules::clipped(words, scaling.scaler.size())?)
+            Ok(clipped(words, scaling.scaler.size())?)
         }
-        Object::Decoder(_) => Ok(rules::clipped(words, frame::shot(ctx, api, this)?.size)?),
-        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::Decoder(_) => Ok(clipped(words, frame::shot(ctx, api, this)?.size)?),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -340,25 +381,25 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             if ready.conversion.from() == ready.conversion.to() {
                 return asked(ctx, api, ready.source, words, buffer);
             }
-            buffer.holds(format, rules::extent(words)?)?;
+            buffer.holds(format, extent(words)?)?;
             placed(ctx, api, ready.source, words).map(Some)
         }
         // 幅と高さの符号、大きさ、源の矩形、行の幅 (縦横を入れ替えるなら見ない) の順。
         Object::Turner(turner) => {
             let turn = turner.ready()?.turn;
-            let extent = rules::extent(words)?;
+            let extent = extent(words)?;
             let row = format.row_bytes(extent.width);
-            rules::long_enough(row, stride, extent.height, size)?;
+            long_enough(row, stride, extent.height, size)?;
             if extent.height == 0 && !turn.swaps() && !turn.keeps() {
                 return Ok(None);
             }
             let rect = placed(ctx, api, this, words)?;
             if !turn.swaps() {
-                rules::wide_enough(row, stride)?;
+                wide_enough(row, stride)?;
             }
             Ok(Some(rect))
         }
-        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -546,7 +587,7 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
     }
     // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
     if matches!(object(ctx, API, this.0)?, Object::Clipper(None) | Object::Turner(Turning::New | Turning::Refused(_))) {
-        return Ok(Reply::Return(Refusal::NotInitialized.code()));
+        return Ok(Reply::Return(code(Refusal::NotInitialized)));
     }
     settled(given(out).and_then(|()| palette(ctx, API, this.0)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
 }

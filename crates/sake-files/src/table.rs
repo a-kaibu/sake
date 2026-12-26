@@ -3,7 +3,7 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
@@ -145,6 +145,15 @@ pub(crate) enum Target {
     PipeWrite(u64),
     /// 端末などの外の口。番号は OS の層が付ける。
     Outside(u32),
+    /// 開いた名前つきパイプ。向きは開き方が持つ。
+    Fifo {
+        /// 名前の指すもの。
+        node: NodeId,
+        /// 内容を持つパイプ。
+        pipe: u64,
+        /// 開いたときに相手が居なければ、それまでに相手が開いた回数。居れば `u64::MAX`。
+        quiet: u64,
+    },
 }
 
 /// 開いたもの。
@@ -173,9 +182,13 @@ pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Table {
     descriptions: BTreeMap<u64, Description>,
+    /// 開いたものの持つ、内容の写し。
+    kept: BTreeMap<u64, Vec<u8>>,
     /// 今のプロセスの記述子。
     descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
+    /// 開いている名前つきパイプの、内容を持つパイプ。
+    fifos: BTreeMap<NodeId, u64>,
     next: u64,
     limit: i32,
 }
@@ -186,7 +199,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), next: 0, limit }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -234,6 +247,19 @@ impl Table {
         self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))
     }
 
+    /// 記述子 `fd` の指す開いたものに、内容の写し `text` を持たせる。
+    pub(crate) fn keep(&mut self, fd: i32, text: Vec<u8>) -> Answer<()> {
+        let id = self.descriptors.0.get(&fd).ok_or(BAD)?.description;
+        self.kept.insert(id, text);
+        Ok(())
+    }
+
+    /// 記述子 `fd` の指す開いたものの持つ、内容の写し。
+    pub(crate) fn kept(&self, fd: i32) -> Option<&[u8]> {
+        let id = self.descriptors.0.get(&fd)?.description;
+        self.kept.get(&id).map(Vec::as_slice)
+    }
+
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Target>, Failure>)]
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<Target>> {
@@ -245,21 +271,102 @@ impl Table {
         }
         let target = description.target;
         self.descriptions.remove(&id);
+        self.kept.remove(&id);
         self.leave(target);
         Ok(Some(target))
     }
 
-    /// パイプの片側が無くなったことを記す。両側が無くなればパイプを放す。
+    /// 開いたものが一つ無くなったパイプの、両側の開き方を数え直す。両側が無くなればパイプを放す。
     fn leave(&mut self, target: Target) {
-        let (Target::PipeRead(id) | Target::PipeWrite(id)) = target else { return };
+        let id = match target {
+            Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
+            Target::Node(_) | Target::Outside(_) => return,
+        };
+        let (read, write) = self.sides(id);
         if let Some(pipe) = self.pipes.get_mut(&id) {
-            match target {
-                Target::PipeRead(_) => pipe.read = false,
-                Target::PipeWrite(_) => pipe.write = false,
-                Target::Node(_) | Target::Outside(_) => {}
-            }
+            (pipe.read, pipe.write) = (read, write);
         }
         self.pipes.retain(|_, pipe| pipe.read || pipe.write);
+        let pipes = &self.pipes;
+        self.fifos.retain(|_, pipe| pipes.contains_key(pipe));
+    }
+
+    /// パイプ `id` を読む向きと書く向きに、開いたものがあるか。
+    fn sides(&self, id: u64) -> (bool, bool) {
+        let mut sides = (false, false);
+        for description in self.descriptions.values() {
+            match description.target {
+                Target::PipeRead(pipe) if pipe == id => sides.0 = true,
+                Target::PipeWrite(pipe) if pipe == id => sides.1 = true,
+                Target::Fifo { pipe, .. } if pipe == id => {
+                    sides.0 |= description.opened.access.reads();
+                    sides.1 |= description.opened.access.writes();
+                }
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) => {}
+            }
+        }
+        sides
+    }
+
+    /// 名前つきパイプ `node` を読む向きに開いたものがあるか。
+    pub(crate) fn is_read(&self, node: NodeId) -> bool {
+        self.fifos.get(&node).and_then(|id| self.pipes.get(id)).is_some_and(|pipe| pipe.read)
+    }
+
+    /// 名前つきパイプ `node` を `access` の向きに開くものの指す先を作る。続けて [`Table::open`] で開く。
+    #[flux_rs::spec(fn(&mut Self, NodeId, Access, Time) -> Result<Target, Failure>)]
+    pub(crate) fn join(&mut self, node: NodeId, access: Access, now: Time) -> Answer<Target> {
+        let id = if let Some(id) = self.fifos.get(&node) { *id } else {
+            let id = self.fresh()?;
+            let mut pipe = Pipe::new(now);
+            (pipe.read, pipe.write) = (false, false);
+            self.pipes.insert(id, pipe);
+            self.fifos.insert(node, id);
+            id
+        };
+        let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
+        let quiet = match (access.reads(), access.writes()) {
+            (true, false) if !pipe.write => pipe.writers,
+            (false, true) if !pipe.read => pipe.readers,
+            _ => u64::MAX,
+        };
+        if access.reads() {
+            (pipe.read, pipe.readers) = (true, pipe.readers.saturating_add(1));
+        }
+        if access.writes() {
+            (pipe.write, pipe.writers) = (true, pipe.writers.saturating_add(1));
+        }
+        Ok(Target::Fifo { node, pipe: id, quiet })
+    }
+
+    /// 名前つきパイプの相手が、居るか、開いた後に一度でも来たか。他のものは常に真。
+    pub(crate) fn partnered(&self, fd: i32) -> Answer<bool> {
+        let description = self.description(fd)?;
+        let Target::Fifo { pipe, quiet, .. } = description.target else { return Ok(true) };
+        let pipe = self.pipes.get(&pipe).ok_or(Failure::Broken("パイプが無い"))?;
+        Ok(match (description.opened.access.reads(), description.opened.access.writes()) {
+            (true, false) => pipe.write || pipe.writers != quiet,
+            (false, true) => pipe.read || pipe.readers != quiet,
+            _ => true,
+        })
+    }
+
+    /// パイプか名前つきパイプを指す記述子なら、入っているバイト数。
+    pub(crate) fn queued(&self, fd: i32) -> Option<usize> {
+        match self.description(fd).ok()?.target {
+            Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => self.pipes.get(&id).map(Pipe::waiting),
+            Target::Node(_) | Target::Outside(_) => None,
+        }
+    }
+
+    /// 名前つきパイプを読む向きの様子。書く側が一度も来ていないうちは、終わりを知らせない。
+    pub(crate) fn fifo_ready(&self, id: u64, quiet: u64, access: Access, rules: &Rules) -> Answer<Ready> {
+        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
+        let read = access.reads() && pipe.waiting() > 0;
+        let ended = access.reads() && !pipe.write && pipe.writers != quiet;
+        let write = access.writes() && pipe.free(rules.pipe)? > 0;
+        let unread = access.writes() && !pipe.read;
+        Ok(Ready { read, write, ended, unread })
     }
 
     /// 空いている番号 `to` で、`fd` の開いたものを分け合う。
@@ -468,13 +575,12 @@ impl Table {
             if holders == 0 || holders != description.holders || description.offset < 0 {
                 return Err(Failure::Broken("開いたものの、記述子の数か位置"));
             }
-            if let Target::Node(node) = description.target {
+            if let Target::Node(node) | Target::Fifo { node, .. } = description.target {
                 nodes.push(node);
             }
         }
         for (id, pipe) in &self.pipes {
-            let open = |target| self.descriptions.values().any(|description| description.target == target);
-            if (pipe.read, pipe.write) != (open(Target::PipeRead(*id)), open(Target::PipeWrite(*id))) || !(pipe.read || pipe.write) || !pipe.is_whole() {
+            if (pipe.read, pipe.write) != self.sides(*id) || !(pipe.read || pipe.write) || !pipe.is_whole() {
                 return Err(Failure::Broken("パイプの両側の開き方か、ページの分かれ方"));
             }
         }

@@ -14,10 +14,14 @@ use sake_image::{Format, Palette, Rect, Size};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
+use super::foreign::{lazy, view};
 use super::loads;
 use super::needs;
-use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, retain, settled, write};
-use super::rules::{self, Access, Locks, Refusal};
+use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, replied, retain, settled, write};
+use sake_windowscodecs_core::buffer::{aligned, span};
+use sake_windowscodecs_core::lock::{Access, Locks};
+use sake_windowscodecs_core::rect::inside;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::Va;
@@ -64,7 +68,7 @@ pub static IWICBITMAPLOCK: Interface = Interface {
 
 /// ヒープのブロックに並べた画素。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Held {
+pub struct Held {
     /// ブロックの先頭。
     #[save(1)]
     pub at: u32,
@@ -95,6 +99,9 @@ pub(super) enum Pixels {
         #[save(2)]
         view: u32,
     },
+    /// ゲストの作った源を毎回読む (源の参照を一つ持つ)。
+    #[save(9)]
+    Guest(#[save(1)] u32),
 }
 
 /// ビットマップ。
@@ -129,8 +136,22 @@ impl Bitmap {
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self.pixels {
-            Pixels::Held(_) | Pixels::Section { .. } => Vec::new(),
+            // ゲストの作った源への参照は、Release がゲストを呼んで返す。
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Guest(_) => Vec::new(),
             Pixels::Pending(source) | Pixels::View(source) => vec![source],
+        }
+    }
+
+    /// ゲストの作った源を毎回読むなら、その源。
+    ///
+    /// # 契約
+    /// - 後: 他の在りかは `None` @test(sake::guests wicview::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (写すだけ)
+    pub(super) const fn guest(&self) -> Option<u32> {
+        match self.pixels {
+            Pixels::Guest(source) => Some(source),
+            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) => None,
         }
     }
 
@@ -284,7 +305,7 @@ fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) ->
     load(ctx, api, this)?;
     match bitmap_at(ctx, api, this)?.pixels {
         Pixels::Held(held) | Pixels::Section { held, .. } => Ok(held),
-        Pixels::Pending(_) | Pixels::View(_) => Err(state("ビットマップの画素").into()),
+        Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => Err(state("ビットマップの画素").into()),
     }
 }
 
@@ -359,7 +380,7 @@ pub(super) fn carried(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, u
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Size) -> Result<Held, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size: Size) -> Result<Held, Halt> {
-    let stride = rules::aligned(format.row_bytes(size.width))?;
+    let stride = aligned(format.row_bytes(size.width))?;
     held(ctx, stride, u64::from(stride).wrapping_mul(u64::from(size.height)))
 }
 
@@ -375,7 +396,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size:
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u64) -> Result<Held, Halt>)]
 pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64) -> Result<Held, Halt> {
     let bytes = u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?;
-    let at = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let at = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     Ok(Held { at, stride })
 }
 
@@ -393,7 +414,7 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> 
     match bitmap.pixels {
         Pixels::Held(held) => returned(ctx, held.at),
         Pixels::Section { view, .. } => needs::unmap(ctx, view),
-        Pixels::Pending(_) | Pixels::View(_) => Ok(()),
+        Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => Ok(()),
     }
 }
 
@@ -408,7 +429,7 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> 
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
 fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: u32) -> Result<(), End> {
-    if needs::free_block(ctx, at) { Ok(()) } else { Err(state("ビットマップのブロック")) }
+    ctx.heap_return(at, "ビットマップのブロック")
 }
 
 /// 消した据え付けを外す: 書き戻し、別のブロックを返す。
@@ -471,7 +492,14 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Flags, Va)) -> Result<Reply, End>)]
-fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
+pub(crate) fn lock(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, flags, out): (ComObject, Va, Flags, Va)) -> Result<Reply, End> {
+    if view::source_of(ctx, this.0).is_some() {
+        return replied(view::lock(ctx, this.0, rect, flags.0, out));
+    }
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        let then = lazy::Use::Lock { rect: rect.get(), flags: flags.0, out: out.get() };
+        return replied(given(out).and_then(|()| lazy::fill(ctx, source, this.0, then)));
+    }
     settled(locked(ctx, this.0, rect, flags.0, out))
 }
 
@@ -493,7 +521,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
         let bitmap = bitmap_at(ctx, API, this)?;
         (bitmap.size, bitmap.format)
     };
-    let rect = rules::inside(source::words_at(ctx, rect, size)?, size)?;
+    let rect = inside(source::words_at(ctx, rect, size)?, size)?;
     let locks = bitmap_at(ctx, API, this)?.locks.locked(access)?;
     load(ctx, API, this)?;
     if access.write && matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::Section { .. }) {
@@ -507,10 +535,10 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     let lock = match bitmap_at(ctx, API, this)?.pixels {
         Pixels::Held(held) | Pixels::Section { held, .. } if first % 8 == 0 => {
             let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
-            let bytes = u32::try_from(rules::span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
+            let bytes = u32::try_from(span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
             Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
         }
-        Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) => {
+        Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => {
             let read = source::rows(ctx, API, this, rect)?;
             let block = placed(ctx, format, rect.size)?;
             let row = source::row_len(format, rect.size.width)?;
@@ -527,6 +555,24 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     write(ctx, out, &addr.to_le_bytes())
 }
 
+/// ビットマップ `this` を `access` で据え付けて、写しのブロック `block` の据え付けの物を作る。
+///
+/// # 契約
+/// - 拒む: 重ねられない据え付けは `AlreadyLocked`
+/// - 後: 据え付けの物のポインタ。外すとブロックを返し、書いた画素は捨てる @test(sake::guests wicview::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作る途中で止まる
+///
+/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
+pub(super) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, access: Access, size: Size, block: Held) -> Result<u32, Halt> {
+    let bitmap = bitmap_at(ctx, api, this)?;
+    let (format, locks) = (bitmap.format, bitmap.locks.locked(access)?);
+    bitmap_mut(ctx, api, this)?.locks = locks;
+    retain(ctx, api, this)?;
+    let bytes = block.stride.wrapping_mul(size.height);
+    Ok(made(ctx, Object::Lock(Lock { bitmap: this, size, format, stride: block.stride, at: block.at, bytes, place: Place::Copy }))?)
+}
+
 /// IWICBitmap::SetPalette。
 ///
 /// # 契約
@@ -537,8 +583,11 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject)) -> Result<Reply, End>)]
-fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
+pub(crate) fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetPalette";
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        return replied(lazy::fill(ctx, source, this.0, lazy::Use::SetPalette(palette.0)));
+    }
     settled(palette_at(ctx, API, palette.0).and_then(|palette| {
         load(ctx, API, this.0)?;
         bitmap_mut(ctx, API, this.0)?.palette = Some(palette);
@@ -556,8 +605,11 @@ fn set_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, palette): (ComObject
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
-fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
+pub(crate) fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "IWICBitmap::SetResolution";
+    if let Some(source) = lazy::source_of(ctx, this.0) {
+        return replied(lazy::fill(ctx, source, this.0, lazy::Use::Resolution([x0.0, x1.0, y0.0, y1.0])));
+    }
     settled(load(ctx, API, this.0).and_then(|()| {
         bitmap_mut(ctx, API, this.0)?.resolution = [x0.0, x1.0, y0.0, y1.0];
         Ok(())

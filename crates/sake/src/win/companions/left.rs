@@ -4,7 +4,7 @@
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
 //! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
-//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
+//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
 //! 読み込まれていれば変わらない ([`Windows::load_late`])。
@@ -127,7 +127,10 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D2d1
+        Dll::Bcrypt
+        | Dll::D2d1
+        | Dll::D3d10
+        | Dll::D3d101
         | Dll::D3d11
         | Dll::D3d12
         | Dll::D3d8
@@ -155,7 +158,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
         Dll::Ole32 => Left::Without(Witness::Oleaut32, WinError::MOD_NOT_FOUND, Some(WinError::SUCCESS)),
         Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),
-        Dll::Crypt32
+        Dll::Cabinet
+        | Dll::Crypt32
         | Dll::D3dcompiler
         | Dll::Imagehlp
         | Dll::Shcore
@@ -168,8 +172,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Msdmo
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
-        // sake の表は互換層だけの関数。ntdll は常に読み込まれていて降りない。bcryptprimitives は測っていない。
-        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Ntdll => Left::Unmeasured,
+        // sake の表は互換層だけの関数。ntdll は常に読み込まれていて降りない。bcryptprimitives と userenv は測っていない。
+        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Userenv | Dll::Ntdll => Left::Unmeasured,
     }
 }
 

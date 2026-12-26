@@ -7,7 +7,8 @@
 
 use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Millis, Number};
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -173,7 +174,7 @@ impl Ports {
     ///
     /// # 契約
     /// - 後: 付いたスレッドが無ければ真 @test(the_newest_waiter_takes_the_packet)
-    pub(in crate::win) fn idle(&self) -> bool {
+    pub(in crate::win) const fn idle(&self) -> bool {
         self.workers.is_empty()
     }
 
@@ -695,7 +696,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, want: Want, packet: P
                     return Ok(reply);
                 }
             }
-            packet.status.error()
+            overlapped::last_error(packet.status)
         }
         Want::Many { entries, room, removed } => {
             let mut taken = vec![packet];

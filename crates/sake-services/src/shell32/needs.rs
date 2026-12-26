@@ -21,26 +21,7 @@ use super::Shell32;
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<u32, End>)]
 pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    malloc::the_malloc(&mut Ctx::new(win, env, at))
-}
-
-/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST と CommandLineToArgvW の答え。IMalloc::Free で返せる
-/// ブロック、guest/shfolder.golden の did)。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None` (ヒープは前のまま)
-/// - 後: 頼まれた大きさのブロックの先頭 @test(sake::guests shfolder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+    malloc::the_malloc(&mut ctx.base())
 }
 
 /// 実行ファイルのパス (kernel32 の GetModuleFileNameW と同じ、UTF-16、終わりの 0 を含めない)。
@@ -125,9 +106,7 @@ pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
 /// 篩型で絞らない: 切れ端はどの長さでも (kernel32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8], Option<&[u8]>, sake::guest::Va, bool) -> Result<Option<sake::win::Reply>, End>)]
 pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Option<&[u8]>, info: sake::guest::Va, elevated: bool) -> Result<Option<sake::win::Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
+    sake::win::kernel32::child::shell_launch(&mut ctx.base(), file, command, info, elevated)
 }
 
 /// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
@@ -141,9 +120,7 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
 /// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Result<sake::win::kernel32::look::Kind, sake::win::error::WinError>, End>)]
 pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Result<sake::win::kernel32::look::Kind, sake::win::error::WinError>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::kernel32::look::path_kind(&mut Ctx::new(win, env, at), api, name)
+    sake::win::kernel32::look::path_kind(&mut ctx.base(), api, name)
 }
 
 /// user32 に、シェルのフォルダーの共有でない新しいアイコンを作らせる (ExtractIconA)。
@@ -172,4 +149,46 @@ pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
     sake::win::kernel32::folders::present(ctx.env(), parts)
+}
+
+/// kernel32 に、ゲストの名前 `name` の単位を読ませる (SHCreateDirectory の類)。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::read_units`] の拒むもの
+/// - 後: 名前の単位 (読めなければ `Err` の答え) @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, sake::win::kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End>)]
+pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32, chars: sake::win::kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End> {
+    sake::win::kernel32::folders::tree::read_units(&mut ctx.base(), api, name, chars)
+}
+
+/// kernel32 に、ディレクトリを作る関数のセキュリティ属性を確かめさせる。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::check_security`] の拒むもの
+/// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
+pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
+    sake::win::kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
+}
+
+/// kernel32 に、単位の名前 `units` のディレクトリを一つ作らせる。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::create_directory_units`] の拒むもの
+/// - 後: 作れたかのエラー @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 変化の通知の途中で止まる
+///
+/// 篩型で絞らない: 単位はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
+pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
+    sake::win::kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
 }

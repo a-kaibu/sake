@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
 use sake_num::Clamped;
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
@@ -17,6 +17,10 @@ pub struct Crossings {
     pub change: u64,
     /// `Namespace::relocate`
     pub relocate: u64,
+    /// `Namespace::link`
+    pub link: u64,
+    /// `Namespace::identify`
+    pub identify: u64,
     /// `Namespace::list`
     pub list: u64,
     /// `Namespace::close`
@@ -77,12 +81,14 @@ impl Crossings {
     /// # 契約
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub const fn rows(self) -> [(&'static str, u64); 29] {
-        let Crossings { open, change, relocate, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, page, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes, page_bytes } = self;
+    pub const fn rows(self) -> [(&'static str, u64); 31] {
+        let Crossings { open, change, relocate, link, identify, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, page, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes, page_bytes } = self;
         [
             ("host.open", open),
             ("host.change", change),
             ("host.relocate", relocate),
+            ("host.link", link),
+            ("host.identify", identify),
             ("host.list", list),
             ("host.close", close),
             ("host.submit", submit),
@@ -164,6 +170,16 @@ impl<H: Namespace> Namespace for Tally<H> {
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         bump(&mut self.crossings.relocate);
         self.inner.relocate(from, to, how)
+    }
+
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        bump(&mut self.crossings.link);
+        self.inner.link(existing, name)
+    }
+
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        bump(&mut self.crossings.identify);
+        self.inner.identify(path)
     }
 
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {

@@ -24,7 +24,7 @@ fn decodable(rng: &mut Rng) -> Vec<u8> {
 fn example(kind: Unlifted) -> &'static [u8] {
     match kind {
         // ROL EAX, 1
-        Unlifted::Rotate => &[0xD1, 0xC0],
+        Unlifted::Rotate => &[0xD1, 0xD0],
         // SHLD EAX, ECX, 1
         Unlifted::DoubleShift => &[0x0F, 0xA4, 0xC8, 0x01],
         // BT EAX, ECX
@@ -92,7 +92,7 @@ fn every_unlifted_kind_ends_the_block_before_it() {
 #[test]
 fn support_matches_what_the_lifter_does() {
     let mut rng = Rng::new(0x55AA);
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     let (mut body, mut branch) = (0usize, 0usize);
     for _ in 0..40_000 {
         let mut bytes = instruction_bytes(&mut rng, &[0x66, 0xF2, 0xF3, 0x2E, 0x3E], 3);

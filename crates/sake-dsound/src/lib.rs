@@ -10,18 +10,13 @@ extern crate flux_core;
 pub mod cases;
 pub mod api;
 pub mod buffer;
-mod frame;
-mod gain;
 mod device;
 mod endpoint;
-mod lock;
 mod needs;
 pub mod notify;
 mod playback;
 #[cfg(kani)]
 mod proofs;
-#[cfg(test)]
-mod cursor_tests;
 mod stage;
 pub mod vtables;
 mod version;
@@ -29,11 +24,12 @@ mod wave;
 
 use sake_save::Save;
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 
 use self::stage::Stage;
+use sake_dsound_core::{cursor, frame, lock};
 use sake::win::companions::Deed;
 use sake::win::leaf::{Aggregation, Class, Hooks, Maker, enter};
 use sake::win::ole32::com::guid;
@@ -68,7 +64,7 @@ pub(crate) enum Kind {
     },
     /// IDirectSoundBuffer。
     #[save(3)]
-    Buffer(#[save(1)] Buffer),
+    Buffer(#[save(1)] Box<Buffer>),
     /// IDirectSoundBuffer の IUnknown — 本体とは別のポインタ (dsound.golden の buf-unk-same=0)。
     #[save(4)]
     BufferUnknown {
@@ -120,6 +116,10 @@ pub(crate) struct Device {
     /// 協調レベルを据えた窓。
     #[save(4)]
     pub(crate) coop_hwnd: u32,
+    /// 手放された一次バッファの状態。装置の一次バッファは一つで、鳴らしている状態や形式は、もう一度作っても残る
+    /// (guest/dsoundrandom.golden の create)。
+    #[save(5, absent = None)]
+    pub(crate) primary_kept: Option<Box<Buffer>>,
 }
 
 /// 再生の状態 — 時計に錨を下ろした位置。
@@ -213,24 +213,45 @@ pub(crate) struct Buffer {
     /// 通知のスレッドと起こす印。
     #[save(21)]
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
+    /// このバッファを通して取った、外していない錠。
+    #[save(22, absent = Vec::new())]
+    pub(crate) held: Vec<lock::Held>,
 }
 
-/// 再生位置と通知の走査で同じ終端の規則を使う。
-///
-/// # 契約
-/// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn cursor(size: u32, total: u64, looping: bool) -> u32 {
-    let end = u64::from(size);
-    let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
-    u32::clamped(position)
+impl Kind {
+    /// `memory` を使うバッファならそのオブジェクトの錠の範囲、他は空。
+    fn held_on(&self, memory: Option<(u32, u32)>) -> &[lock::Held] {
+        match self {
+            Self::Buffer(buffer) if buffer.memory == memory => &buffer.held,
+            Self::Device(_) | Self::DeviceUnknown { .. } | Self::Buffer(_) | Self::BufferUnknown { .. } | Self::Notify { .. } | Self::NotifyUnknown { .. } => &[],
+        }
+    }
 }
 
 impl Buffer {
     /// 再生中の設定にループの指定があるか。
     fn is_looping(&self) -> bool {
         self.playing.as_ref().is_some_and(|play| play.looping)
+    }
+
+    /// このオブジェクトの錠に `range` を足す ([`lock::hold`])。
+    fn hold(&mut self, others: &[lock::Held], range: lock::Held) -> bool {
+        lock::hold(&mut self.held, others, range)
+    }
+
+    /// このオブジェクトの錠を外す ([`lock::release`])。
+    fn release(&mut self, first: Option<u32>, second: Option<u32>) -> lock::Release {
+        lock::release(&mut self.held, first, second)
+    }
+
+    /// 書き込み位置 (バイト): 鳴っている間は再生位置の 10 ミリ秒先、止まっていれば再生位置。
+    pub(crate) fn write_position(&self, now: Instant) -> u32 {
+        let pos = self.seen_position(now);
+        if !self.is_playing(now) {
+            return pos;
+        }
+        let spare = u32::clamped(self.bytes_per_second() / 100);
+        pos.saturating_add(spare).checked_rem(self.bytes.get().max(1)).unwrap_or(0)
     }
 
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
@@ -256,7 +277,7 @@ impl Buffer {
         match self.playing {
             Some(play) => {
                 let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
-                cursor(self.bytes.get(), pos, play.looping)
+                cursor::position(self.bytes.get(), pos, play.looping)
             }
             None => self.pos,
         }
@@ -300,6 +321,10 @@ pub struct Dsound {
     /// 通知のスレッドからバッファのオブジェクトへ。
     #[save(2)]
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
+    /// 書き込み位置からの錠がこのプロセスで一度でも成功したか。成功するまで、失敗する書き込み位置からの錠は最後のエラーを
+    /// ERROR_SXS_KEY_NOT_FOUND にする (guest/dsoundrandom.golden の early と late、dslock.golden の from_cursor)。
+    #[save(3, absent = false)]
+    pub(crate) cursor_locked: bool,
 }
 
 sake::win::leaf::leaf!(Dsound, Dsound, interfaces &vtables::INTERFACES, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });

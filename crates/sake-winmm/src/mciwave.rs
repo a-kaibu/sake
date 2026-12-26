@@ -8,7 +8,7 @@ pub(super) mod clip;
 mod deck;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Deadline, Instant, Interruptible, IoId, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
@@ -25,14 +25,15 @@ use sake::win::leaf::Finished;
 use sake::win::args::Hwnd;
 use sake::win::{Answered, Env, Pending, Reply, Whole, state};
 
-use self::clip::{Clip, Unit};
+use self::clip::Clip;
+use sake_winmm_core::unit::Unit;
 use self::deck::{Deck, Media, Travel};
 use super::Winmm;
 use super::mci;
 use super::mcistring::{self, Talk};
-use super::mcicode::Code;
+use sake_winmm_core::code::Code;
 use super::mcimovie::{self, MM_MCINOTIFY, Notice};
-use super::mciwords::{Goal, Order, Reach, Track};
+use sake_winmm_core::words::{Goal, Order, Reach, Track};
 use super::needs;
 
 /// MCI_MODE_STOP。

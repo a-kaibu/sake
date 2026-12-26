@@ -16,7 +16,8 @@ use sake::win::{Reply, state};
 
 use super::api::E_FAIL;
 use super::compiling::Translation;
-use super::files::{Name, Reading, Step, failure};
+use sake_d3d12_core::compiler::failure;
+use super::files::{Name, Reading, Step};
 use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
 use super::task::{Target, Task, call};
@@ -450,6 +451,8 @@ impl From<sake_hlsl::Refusal> for super::cases::D3dcompilerCase {
             sake_hlsl::Refusal::TextureBuffer => Self::TextureBuffer,
             sake_hlsl::Refusal::GroupShared => Self::GroupShared,
             sake_hlsl::Refusal::ManyRegisters => Self::ManyRegisters,
+            sake_hlsl::Refusal::LargeNumber => Self::LargeNumber,
+            sake_hlsl::Refusal::LostValue => Self::LostValue,
             sake_hlsl::Refusal::SmallOrLargeNumber => Self::SmallOrLargeNumber,
             sake_hlsl::Refusal::RootSignature => Self::RootSignature,
             sake_hlsl::Refusal::ClipPlanes => Self::ClipPlanes,

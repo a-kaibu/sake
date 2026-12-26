@@ -10,6 +10,7 @@
 //!   無い鍵は節の終わりに `鍵=値` を足し、無い節はファイルの終わりに `[節]` と足す。
 //! - 値が NULL なら鍵の行だけを消し、鍵が NULL なら節の行から節の終わりまでを消す。無いものは消さない。
 
+use crate::win::kernel32::look::obstacle_at;
 use sake_save::Save;
 
 use crate::end::End;
@@ -235,7 +236,7 @@ pub(super) fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
     let folded = path.folded();
     let opening = Opening { access: Access { read: false, write: true, delete: false, attributes: true }, share: Share { read: true, write: false, delete: false }, vanishes: false };
-    if ctx.core().files.obstacle(&folded, opening).is_some() {
+    if obstacle_at(ctx, &folded, opening).is_some() {
         return Err(unsupported(API, Kernel32Case::ProfileFileShared));
     }
     if held(ctx, &folded).is_some() {
@@ -252,10 +253,10 @@ fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Resul
     let (_, core, env) = ctx.parts();
     if !opened.existed {
         notify::created(core, env, &folded, Kinds::FILE_NAME, Kinds::NONE)?;
-        core.files.stamps().born(folded.clone(), Entry::File, now);
+        core.files.born(folded.clone(), Entry::File, now);
     } else if let Some(length) = length {
         notify::changed(core, env, &folded, notify::emptied(length))?;
-        core.files.stamps().wrote(&folded, now, Pinned::default());
+        core.files.wrote(&folded, now, Pinned::default());
     }
     let token = opened.file;
     let key: FileKey = core.files.insert(token, folded, opening, opened.len);

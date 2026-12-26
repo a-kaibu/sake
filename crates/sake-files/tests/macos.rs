@@ -6,11 +6,11 @@
 
 #[cfg(test)]
 mod macos {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
-    use sake_files::store::{InMemory, Side, Store, StoreError};
+    use sake_files::store::{InMemory, Side, Space, Store, StoreError};
     use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stamp, Stat, Status, Time, Times, Touch, Watched, Whence};
 
     const SUITES: [&str; 5] = [
@@ -64,6 +64,8 @@ mod macos {
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
             Refusal::Running => 26,
+            Refusal::NoDevice => 19,
+            Refusal::FileTooLarge => 27,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
             Refusal::NoReader => 32,
@@ -158,6 +160,7 @@ mod macos {
             Kind::Directory => 0o040_000,
             Kind::Link => 0o120_000,
             Kind::Device(_) => 0o020_000,
+            Kind::Fifo => 0o010_000,
         };
         format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
     }
@@ -173,6 +176,7 @@ mod macos {
                 Kind::File => 8,
                 Kind::Link => 10,
                 Kind::Device(_) => 2,
+                Kind::Fifo => 1,
             };
             let name = String::from_utf8(entry.name.into()).unwrap();
             let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {
@@ -406,6 +410,90 @@ mod macos {
         assert_eq!(store.held(1), Ok(0));
     }
 
+    /// 内容への操作。
+    #[derive(Clone, Copy, Debug)]
+    enum Change {
+        Write(u64, u64),
+        Resize(u64),
+        Reserve(u64, u64, bool),
+        Punch(u64, u64),
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        /// 塊ごとの状態 (無い・取っておいた・置いてある) を並べた模型と比べる。
+        #[test]
+        fn reserved_and_punched_contents_match_a_model(changes in proptest::collection::vec(change(), 0..24)) {
+            let mut store = InMemory::new(1 << 20);
+            store.create(1).unwrap();
+            let (mut bytes, mut pages, mut size) = (vec![0_u8; 0x8000], [None::<bool>; 8], 0_usize);
+            let page = |at: u64| usize::try_from(at / 4096).unwrap();
+            for change in changes {
+                match change {
+                    Change::Write(at, length) => {
+                        store.write(1, at, &vec![7; usize::try_from(length).unwrap()]).unwrap();
+                        let (at, end) = (usize::try_from(at).unwrap(), usize::try_from(at.saturating_add(length)).unwrap());
+                        if end > at {
+                            bytes[at..end].fill(7);
+                            pages[at / 4096..end.div_ceil(4096)].fill(Some(true));
+                            size = size.max(end);
+                        }
+                    }
+                    Change::Resize(to) => {
+                        store.resize(1, to).unwrap();
+                        let to = usize::try_from(to).unwrap();
+                        if to <= size {
+                            bytes[to..].fill(0);
+                            pages[to.div_ceil(4096)..].fill(None);
+                        }
+                        size = to;
+                    }
+                    Change::Reserve(at, end, grow) => {
+                        store.reserve(1, at, end, grow).unwrap();
+                        if end > at {
+                            for held in &mut pages[page(at)..=page(end.saturating_sub(1))] {
+                                *held = Some(held.is_some());
+                            }
+                            if grow {
+                                size = size.max(usize::try_from(end).unwrap());
+                            }
+                        }
+                    }
+                    Change::Punch(at, end) => {
+                        store.punch(1, at, end).unwrap();
+                        if end > at {
+                            bytes[usize::try_from(at).unwrap()..usize::try_from(end).unwrap()].fill(0);
+                            for held in pages.iter_mut().take(page(end)).skip(page(at.saturating_add(4095))) {
+                                *held = None;
+                            }
+                        }
+                    }
+                }
+                let mut out = vec![9; 0x8000];
+                prop_assert_eq!(store.read(1, 0, &mut out), Ok(size));
+                prop_assert_eq!(&out[..size], &bytes[..size]);
+                prop_assert_eq!(store.size(1), Ok(u64::try_from(size).unwrap()));
+                let held = u64::try_from(pages.iter().flatten().count()).unwrap().saturating_mul(4096);
+                prop_assert_eq!(store.held(1), Ok(held));
+                let first = |data: bool| (0..size.div_ceil(4096)).find(|index| (pages[*index] == Some(true)) == data).map(|index| u64::try_from(index).unwrap().saturating_mul(4096));
+                prop_assert_eq!(store.next(1, 0, Side::Data), Ok(first(true)));
+                prop_assert_eq!(store.next(1, 0, Side::Gap), Ok(first(false)));
+            }
+        }
+    }
+
+    fn change() -> impl Strategy<Value = Change> {
+        let at = || prop_oneof![0..0x7000_u64, (0..7_u64).prop_map(|page| page.saturating_mul(4096))];
+        let range = move || (at(), at()).prop_map(|(a, b)| (a.min(b), a.max(b)));
+        prop_oneof![
+            (at(), 0..0x1000_u64).prop_map(|(at, length)| Change::Write(at, length)),
+            at().prop_map(Change::Resize),
+            (range(), any::<bool>()).prop_map(|((at, end), grow)| Change::Reserve(at, end, grow)),
+            range().prop_map(|(at, end)| Change::Punch(at, end)),
+        ]
+    }
+
     /// 内容は、書くだけの記述子からも、閉じた後も、名前だけで見える。無くなれば空。
     #[test]
     fn a_file_shows_its_contents_without_a_descriptor() {
@@ -588,11 +676,20 @@ mod macos {
         fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
             self.turn()?.resize(file, size)
         }
+        fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
+            self.turn()?.reserve(file, at, end, grow)
+        }
+        fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
+            self.turn()?.punch(file, at, end)
+        }
         fn held(&self, file: u64) -> Result<u64, StoreError> {
             self.inner.held(file)
         }
         fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
             self.inner.next(file, at, side)
+        }
+        fn space(&self) -> Space {
+            self.inner.space()
         }
         fn remove(&mut self, file: u64) -> Result<(), StoreError> {
             self.turn()?.remove(file)

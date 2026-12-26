@@ -1,7 +1,7 @@
 //! guest/crt/ の C のランタイムを Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::guests::wide_library;
+use sake_guestbuild::guests::{plain, wide_library};
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Library, Machine};
 
 /// ビルドする DLL。guest/crt/<名前>.def が export を決める。
@@ -27,6 +27,58 @@ const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
     Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
 ];
+
+/// 番地の幅を 32 ビットと決めて書いた所を誤りにする翻訳の指定 (ポインタと整数の型の食い違いは clang の初めからの警告)。
+const WIDE_CHECKS: [&str; 1] = ["-Wshorten-64-to-32"];
+/// [`WIDE_CHECKS`] が見つけるべき書き方。
+const NARROWED: &str = "unsigned int narrowed(__SIZE_TYPE__ size) { return size; }\n";
+
+/// msvcrt の部品を 64 ビットの形でも翻訳して、番地の幅を 32 ビットと決めた書き方を断る。x86 の例外の枠は含まない。断れることは、
+/// 毎回 [`NARROWED`] で確かめる。
+fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
+    compile(Machine::X64, crt, wide, "msvcrt", Language::C, &WIDE_CHECKS)?;
+    let wrong = wide.join("narrowed.c");
+    std::fs::write(&wrong, NARROWED).map_err(|error| format!("{}: {error}", wrong.display()))?;
+    match compile(Machine::X64, wide, wide, "narrowed", Language::C, &WIDE_CHECKS) {
+        Err(_) => Ok(()),
+        Ok(_) => Err("64 ビットの翻訳が、幅を狭める書き方を見逃す".to_owned()),
+    }
+}
+
+/// msvcrt.def のうち、x86 の例外の枠と飛び越し、x86 の呼び方の計算の名前。x64 の msvcrt.dll は持たない。
+const X86_ONLY: [&str; 11] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter", "_CxxThrowException", "__CxxFrameHandler", "??1type_info@@UAE@XZ", "?terminate@@YAXXZ", "_purecall"];
+
+/// .def の一行 `line` が、x64 の msvcrt.dll に置かない名前か。
+fn x86_only(line: &str) -> bool {
+    let name = line.split(' ').next().and_then(|word| word.split('@').next()).unwrap_or_default();
+    X86_ONLY.contains(&name) || line.starts_with("??1") || line.starts_with("?terminate")
+}
+
+/// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除いたもの。
+/// [`wide_check`] が作ったオブジェクトを使う。
+fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
+    let source = crt.join("msvcrt.def");
+    let text = std::fs::read_to_string(&source).map_err(|error| format!("{}: {error}", source.display()))?;
+    let mut kept = String::new();
+    for line in text.lines() {
+        if !x86_only(line) {
+            kept.push_str(&plain(line));
+            kept.push('\n');
+        }
+    }
+    let def = wide.join("msvcrt-wide.def");
+    std::fs::write(&def, kept).map_err(|error| format!("{}: {error}", def.display()))?;
+    let guest = crt.parent().ok_or("guest が無い")?;
+    let mut libs = Vec::new();
+    for import in ["kernel32", "sake"] {
+        let lib = wide.join(format!("{import}.lib"));
+        wide_library(&guest.join(format!("{import}.def")), &lib)?;
+        libs.push(lib);
+    }
+    let objects = [wide.join("msvcrt.obj")];
+    let library = Library { machine: Machine::X64, def: &def, dll: &wide.join("msvcrt.dll"), implib: &wide.join("msvcrt-own.lib"), entry: DllEntry::DllMain };
+    link_dll(library, &objects, &libs, &["/base:0x76D00000"])
+}
 
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
@@ -56,6 +108,8 @@ fn build() -> Result<(), String> {
         let implib = dir.join(format!("{library}-own.lib"));
         link_dll(Library { machine, def: &crt.join(format!("{name}.def")), dll: &dll, implib: &implib, entry }, &objects, &libs, &[base])?;
     }
+    wide_check(&crt, &wide)?;
+    wide_msvcrt(&crt, &wide)?;
     Ok(())
 }
 

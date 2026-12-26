@@ -1,7 +1,7 @@
 //! 命令を順に積む。
 
 use crate::numbers::{short, small};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::lower::code::{Base, Cell, Fetch, Inst, Op, Out, Step, Target};
 use crate::lower::constant::{Eased, ease};
@@ -560,7 +560,7 @@ impl Builder {
         {
             return found;
         }
-        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).unwrap_or((0, 0))
+        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).unwrap_or(crate::lower::allocate::NOWHERE)
     }
 
     /// 書かれた表に `rows` を置き、最初のレジスタを返す。

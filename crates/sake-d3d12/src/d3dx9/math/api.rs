@@ -1,6 +1,7 @@
 //! d3dx9 の計算の関数の表。ゲストの引数を読み、[`super`] の純粋な規則で計算して、答えを書く。
 
 mod matrices;
+pub(in crate::d3dx9) mod stack;
 mod vectors;
 
 use self::matrices::{
@@ -30,10 +31,12 @@ use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
 use crate::d3dx9::{D3dx9, needs};
 
-pub use sake::win::float::{Floats, Raised, Single, thread};
-use super::matrix::{self, Matrix};
-use super::vector::{self, Route};
-use super::target::{Target, laid_apart};
+pub use sake_float::{Floats, Raised, Single};
+pub use sake::win::float::thread;
+use sake_d3dx9_core::matrix::{self, Matrix};
+use sake_d3dx9_core::vector::{self, Route};
+use super::target::Target;
+use sake_d3dx9_core::layout::laid_apart;
 
 /// 実装している計算の関数。
 pub static APIS: [Api; 59] = [

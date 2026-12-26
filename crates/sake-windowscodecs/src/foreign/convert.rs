@@ -21,16 +21,20 @@ use sake_save::Save;
 use std::rc::Rc;
 
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
-use super::plan;
-use super::{Call, alone, asked, failed, passed, queried, rect_bytes, size_in, sized, told_size};
+use sake_windowscodecs_core::turned;
+use super::create::dropped;
+use super::sample;
+use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized, told_size};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::converter::{self, Asked, Converter, Ready, Shown};
 use crate::factory::format_at;
-use crate::format::{format_of, guid_of};
-use crate::needs;
+use crate::format::guid_of;
 use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
-use crate::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::rect::extent;
+use sake_windowscodecs_core::refusal::Refusal;
 use crate::source::{self, Buffer};
 use sake::win::api::unsupported;
 
@@ -52,6 +56,29 @@ pub struct Init {
     /// 他の引数。
     #[save(4)]
     asked: Asked,
+    /// 源の色から選ぶパレットを入れる物 (源の色を読まなければ 0)。
+    #[save(5, absent = 0)]
+    chosen: u32,
+}
+
+/// 源の色を読み終えた後で、変換器の初期化を続けるもの。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Resume {
+    /// 引数。
+    #[save(1)]
+    init: Init,
+    /// 大きさ。
+    #[save(2)]
+    size: Size,
+    /// 始めの形式。
+    #[save(3)]
+    first: Format,
+    /// 頼まれた形式。
+    #[save(4)]
+    to: Format,
+    /// 透明な黒を足すか ([`converter::clears`])。
+    #[save(5)]
+    clear: bool,
 }
 
 /// 変換を決めた後で、もう一度聞くもの。
@@ -95,6 +122,9 @@ pub struct Run {
     /// 残りの行の数。
     #[save(9)]
     left: u32,
+    /// 源が WIC のビットマップか。そのビットマップは、前の行と頼んだ行をそれぞれ一度の CopyPixels で読む。
+    #[save(10, absent = false)]
+    at_once: bool,
 }
 
 /// 源を呼んだ後の続き。
@@ -155,6 +185,39 @@ pub enum Step {
     /// 源の 1 行を読んだ。
     #[save(8)]
     Row(#[save(1)] Run),
+    /// 透明な色を含むパレットを選ぶ前に、形式を聞いた。
+    #[save(9)]
+    Clear(
+        #[save(1)] Init,
+        /// 始めの形式。
+        #[save(2)]
+        Format,
+        /// 頼まれた形式。
+        #[save(3)]
+        Format,
+    ),
+    /// CMYK の源の形式を聞いた。
+    #[save(10)]
+    Inked(
+        #[save(1)] Init,
+        /// 頼まれた形式。
+        #[save(2)]
+        Format,
+    ),
+    /// CMYK の源の大きさを聞いた。
+    #[save(11)]
+    Measured(
+        #[save(1)] Init,
+        /// 聞き直した形式。
+        #[save(2)]
+        Format,
+        /// 頼まれた形式。
+        #[save(3)]
+        Format,
+    ),
+    /// CMYK の源に IWICBitmapSourceTransform を尋ねた。
+    #[save(12)]
+    Turned(#[save(1)] Resume),
 }
 
 /// 初期化を始める。
@@ -169,7 +232,7 @@ pub enum Step {
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32, format: Va, asked: Asked) -> Result<Reply, Halt> {
     open(ctx, this)?;
     clear_below(asked.threshold).ok_or(Refusal::InvalidArgument)?;
-    queried(ctx, source, IID_TRANSFORM, super::Step::Convert(Step::Transform(Init { this, source, format, asked })))
+    queried(ctx, source, IID_TRANSFORM, super::Step::Convert(Step::Transform(Init { this, source, format, asked, chosen: 0 })))
 }
 
 /// 変換器 `this` がまだ初期化できること。
@@ -181,9 +244,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 fn open(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(), Halt> {
     let Object::Converter(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
-    if matches!(state, Converter::Broken(_) | Converter::Ready(_) | Converter::BrokenOutside(_)) {
-        return Err(Refusal::WrongState.into());
-    }
+    state.open()?;
     Ok(())
 }
 
@@ -211,6 +272,7 @@ fn kept(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, next: Converter, (sourc
 ///
 /// 篩型で絞らない: どの値でも
 fn refused(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
+    dropped(ctx, init.chosen)?;
     kept(ctx, init.this, Converter::RefusedOutside(init.source), (init.source, 1), code)
 }
 
@@ -223,6 +285,7 @@ fn refused(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Resul
 ///
 /// 篩型で絞らない: どの値でも
 fn broken(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
+    dropped(ctx, init.chosen)?;
     kept(ctx, init.this, Converter::BrokenOutside(init.source), (init.source, 2), code)
 }
 
@@ -243,6 +306,94 @@ fn broke(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, halt: Halt) -> Result
     }
 }
 
+/// 頼まれた変換が、源の色からパレットを選ぶか (パレットを渡さず、種類が中央値分割の、索引の形式への変換)。
+///
+/// # 契約
+/// - 後: 選ぶなら真 @test(sake::guests wicguestcut::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも
+const fn sampling(init: Init, to: Format) -> bool {
+    matches!(to, Format::Index(_)) && init.asked.kind == 1 && init.asked.palette == 0
+}
+
+/// 源の色を読み始める。読み方は IWICPalette::InitializeFromBitmap と同じで、CMYK の源は聞き終えた所から読む。
+///
+/// # 契約
+/// - 拒む: パレットの物を作れないか、源の表を読めなければ止まる
+/// - 後: 色を読む始めの呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作る途中で止まる
+///
+/// 篩型で絞らない: どの値でも
+fn sample_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result<Reply, Halt> {
+    let Format::Index(depth) = resume.to else { return Err(state("パレットを選ぶ変換の形式").into()) };
+    let chosen = made(ctx, Object::Palette(Palette::default()))?;
+    let resume = Resume { init: Init { chosen, ..resume.init }, ..resume };
+    let start = sample::Start { this: chosen, source: resume.init.source, count: 1_u32.wrapping_shl(u32::from(depth.bits())), transparent: resume.clear, converting: Some(resume) };
+    if resume.first == Format::Cmyk32 { sample::inked_from(ctx, start, resume.size) } else { sample::start(ctx, start) }
+}
+
+/// 源の色を読み終えた (`code` はその答え) 後の、初期化の続き。
+///
+/// # 契約
+/// - 拒む: 読みの失敗はその答えで、変換器は使えなくなる
+/// - 後: 次の呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
+///
+/// 篩型で絞らない: 答えはどの値でも
+pub(super) fn colors_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume, code: u32) -> Result<Reply, Halt> {
+    let Resume { init, first, to, .. } = resume;
+    if first != Format::Cmyk32 {
+        return if failed(code) { broken(ctx, init, code) } else { converting_from(ctx, init, first, to) };
+    }
+    if failed(code) { broken_inked(ctx, init, code) } else { inked_ready(ctx, resume) }
+}
+
+/// 変換の元のインターフェイスを尋ねる。
+///
+/// # 契約
+/// - 拒む: 源の表を読めなければ access violation
+/// - 後: QueryInterface の呼び出し @test(sake::guests wicguestconv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: どの値でも
+fn converting_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, first: Format, to: Format) -> Result<Reply, Halt> {
+    queried(ctx, init.source, IID_CONVERTING, super::Step::Convert(Step::Bitmap(init, first, to)))
+}
+
+/// CMYK の源の準備を終えた後で、ディザと種類を確かめて変換器を作る。
+///
+/// # 契約
+/// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument` で、変換器は使えなくなる
+/// - 後: 源の参照を三つ持つ変換器と S_OK @test(sake::guests wicguestcut::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`finished`] の通り
+///
+/// 篩型で絞らない: どの値でも
+fn inked_ready(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result<Reply, Halt> {
+    let Resume { init, size, first, to, clear: _ } = resume;
+    match converter::dithered(ctx, first, to, init.asked) {
+        Ok(_) => finished(ctx, init, size, (first, to), None),
+        Err(Halt::Answer(Reply::Return(code))) => broken_inked(ctx, init, code),
+        Err(halt) => Err(halt),
+    }
+}
+
+/// CMYK の源の準備の後で断る。
+///
+/// # 契約
+/// - 後: 源の参照を三つ持ち、`code` を返す @test(sake::guests wicguestcut::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: [`kept`] の通り
+///
+/// 篩型で絞らない: どの値でも
+fn broken_inked(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
+    dropped(ctx, init.chosen)?;
+    kept(ctx, init.this, Converter::BrokenInked(init.source), (init.source, 3), code)
+}
+
 /// GetPixelFormat を聞く。
 ///
 /// # 契約
@@ -254,18 +405,6 @@ fn broke(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, halt: Halt) -> Result
 /// 篩型で絞らない: 番地はどの値でも
 fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
     asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Convert(step))
-}
-
-/// [`formatted`] の答え。
-///
-/// # 契約
-/// - 拒む: 渡した場所が無ければ `End`、知らない形式なら `UnmeasuredFormat` で止まる
-/// - 後: 源の書いた形式 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイト列はどれでも (拒む)
-fn format_in(contents: &[Vec<u8>]) -> Result<Format, Halt> {
-    let guid = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
-    Ok(format_of(*guid).ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFormat))?)
 }
 
 /// 源を呼んで戻った続き。
@@ -288,7 +427,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return refused(ctx, init, result);
             }
-            let first = format_in(contents)?;
+            let first = format_in(API, contents)?;
             sized(ctx, init.source, super::Step::Convert(Step::Size(init, first)))
         }
         Step::Size(init, first) => {
@@ -303,7 +442,46 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if first == to {
                 return finished(ctx, init, size, (first, to), None);
             }
-            queried(ctx, init.source, IID_CONVERTING, super::Step::Convert(Step::Bitmap(init, first, to)))
+            // CMYK の源は、bgra32 にする準備をする。
+            if first == Format::Cmyk32 {
+                return formatted(ctx, init.source, Step::Inked(init, to));
+            }
+            if !sampling(init, to) {
+                return converting_from(ctx, init, first, to);
+            }
+            if init.asked.threshold > 0.0 {
+                return formatted(ctx, init.source, Step::Clear(init, first, to));
+            }
+            sample_colors(ctx, Resume { init, size, first, to, clear: false })
+        }
+        Step::Clear(init, first, to) => {
+            if failed(result) {
+                return broken(ctx, init, result);
+            }
+            // 大きさは色を読む側が聞き直し、変換器の大きさは後の GetSize で決まる。
+            let clear = converter::clears(format_in(API, contents)?);
+            sample_colors(ctx, Resume { init, size: Size { width: 0, height: 0 }, first, to, clear })
+        }
+        Step::Inked(init, to) => {
+            if failed(result) {
+                return broken(ctx, init, result);
+            }
+            let from = format_in(API, contents)?;
+            sized(ctx, init.source, super::Step::Convert(Step::Measured(init, from, to)))
+        }
+        Step::Measured(init, from, to) => {
+            if failed(result) {
+                return broken(ctx, init, result);
+            }
+            let size = size_in(contents)?;
+            queried(ctx, init.source, IID_TRANSFORM, super::Step::Convert(Step::Turned(Resume { init, size, first: from, to, clear: init.asked.threshold > 0.0 })))
+        }
+        Step::Turned(resume) => {
+            alone(API, result)?;
+            if sampling(resume.init, resume.to) {
+                return sample_colors(ctx, resume);
+            }
+            inked_ready(ctx, resume)
         }
         Step::Bitmap(init, first, to) => {
             alone(API, result)?;
@@ -316,7 +494,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return broken(ctx, plan.init, result);
             }
-            let from = format_in(contents)?;
+            let from = format_in(API, contents)?;
             sized(ctx, plan.init.source, super::Step::Convert(Step::Sized(plan, from)))
         }
         Step::Sized(plan, from) => {
@@ -358,12 +536,15 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
 /// 篩型で絞らない: どの値でも (拒む)
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from, to): (Format, Format), read: Option<&Palette>) -> Result<Reply, Halt> {
     let clear = clear_below(init.asked.threshold).ok_or(Refusal::InvalidArgument)?;
+    let picked = if init.chosen == 0 { None } else { Some(palette_at(ctx, API, init.chosen)?) };
+    dropped(ctx, init.chosen)?;
+    let init = Init { chosen: 0, ..init };
     let order = Order { from, source: None, to, target: None, dither: Dither::None, clear: 0 };
     let built = if from == to {
         Converting::new(order).map_err(|refused| Halt::from(converter::refusal(refused))).map(|conversion| (Rc::new(conversion), Shown::Source(init.source)))
     } else {
         match converter::chosen_dither(from, to, init.asked) {
-            Ok(dither) => converter::converting(ctx, API, init.source, converter::order_of(order, dither, clear), init.asked, read),
+            Ok(dither) => converter::converting(ctx, API, init.source, converter::order_of(order, dither, clear), init.asked, (read, picked)),
             Err(refused) => Err(refused.into()),
         }
     };
@@ -436,22 +617,30 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
 fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buffer, out): (Va, Buffer, u32)) -> Result<Reply, Halt> {
     given(Va::new(out))?;
     let words = source::words_at(ctx, rect, size)?;
-    let extent = rules::extent(words)?;
+    let extent = extent(words)?;
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, this)? else { return Err(state("画素の形式の変換器").into()) };
     let (from, to) = (ready.conversion.from(), ready.conversion.to());
-    let written = plan::bounded(to, extent, buffer.stride)?;
-    rules::wide_enough(written, buffer.stride)?;
-    rules::long_enough(written, buffer.stride, extent.height, buffer.size)?;
+    let written = turned::bounded(to, extent, buffer.stride)?;
+    wide_enough(written, buffer.stride)?;
+    long_enough(written, buffer.stride, extent.height, buffer.size)?;
     if extent.height == 0 {
         return Ok(Reply::Return(S_OK));
     }
     let [x, y, _, _] = words.map(i32::cast_unsigned);
     let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).unwrap_or(y) } else { y };
-    let row = aligned(from, size.width)?;
-    let room = row.max(aligned(from, extent.width)?);
-    let block = needs::block(ctx, room)?.ok_or(Refusal::OutOfMemory)?;
+    let source = ready.source;
+    let at_once = source::locks(ctx, source);
     let left = y.wrapping_add(extent.height).wrapping_sub(lead);
-    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left })
+    let (row, room) = if at_once {
+        let row = aligned(from, extent.width)?;
+        let rows = extent.height.max(y.wrapping_sub(lead));
+        (row, row.checked_mul(rows).ok_or(Refusal::ValueOverflow)?)
+    } else {
+        let row = aligned(from, size.width)?;
+        (row, row.max(aligned(from, extent.width)?))
+    };
+    let block = ctx.heap_alloc_zeroed(room)?.ok_or(Refusal::OutOfMemory)?;
+    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left, at_once })
 }
 
 /// 4 バイトに揃えた 1 行のバイト数。
@@ -463,6 +652,23 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
 /// 篩型で絞らない: 幅はどの値でも (拒む)
 fn aligned(format: Format, width: u32) -> Result<u32, Refusal> {
     u32::try_from(format.row_bytes(width).next_multiple_of(4)).map_err(|_| Refusal::ValueOverflow)
+}
+
+/// 次の一回の読みの行の数: 源が WIC のビットマップなら、前の行か頼んだ行の残りの全て。他は 1 行。
+///
+/// # 契約
+/// - 前: `run.left` は 0 でない @caller
+/// - 後: 残りを超えない @test(sake::guests wicstackb::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも
+const fn rows_at_once(run: Run) -> u32 {
+    if !run.at_once {
+        1
+    } else if before(run) {
+        run.at.1.wrapping_sub(run.down)
+    } else {
+        run.left
+    }
 }
 
 /// 次の行の読み。読み終えていれば置き場を返して S_OK。
@@ -481,8 +687,9 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
     }
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let source = ready.source;
-    let rect = rect_bytes([left_of(run), run.down, run.width, 1]);
-    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(run.row), Arg::Value(run.block)];
+    let rows = rows_at_once(run);
+    let rect = rect_bytes([left_of(run), run.down, run.width, rows]);
+    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(run.row.wrapping_mul(rows)), Arg::Value(run.block)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Convert(Step::Row(run)))
 }
 
@@ -496,7 +703,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
-    if needs::free_block(ctx, block) { Ok(()) } else { Err(state("変換器の置き場").into()) }
+    Ok(ctx.heap_return(block, "変換器の置き場")?)
 }
 
 /// 今の行を読む左の端: 頼んだ行より前の行は 0。
@@ -533,6 +740,24 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
         freed(ctx, run.block)?;
         return Ok(Reply::Return(result));
     }
+    let rows = rows_at_once(run);
+    for index in 0..rows {
+        let block = run.block.wrapping_add(run.row.wrapping_mul(index));
+        converted_row(ctx, Run { block, down: run.down.wrapping_add(index), ..run })?;
+    }
+    next(ctx, Run { down: run.down.wrapping_add(rows), left: run.left.wrapping_sub(rows), ..run })
+}
+
+/// 置き場の行 `run.block` を、絵の行 `run.down` として変えて写す。
+///
+/// # 契約
+/// - 拒む: 置き場を読めないか呼んだ側の置き場へ書けなければ access violation
+/// - 後: 頼んだ矩形の行は呼んだ側の置き場に書く。前の行は誤差だけを進める @test(sake::guests wicguestconv::the_default_host_matches_windows) @test(sake::guests wicstackb::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+///
+/// 篩型で絞らない: 行の番号はどの値でも
+fn converted_row(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<(), Halt> {
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let (conversion, mut errors) = (Rc::clone(&ready.conversion), if ready.conversion.carries() { ready.errors.clone() } else { Errors::default() });
     let (from, to) = (conversion.from(), conversion.to());
@@ -550,5 +775,5 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
         let at = run.out.wrapping_add(run.stride.wrapping_mul(run.down.wrapping_sub(run.at.1)));
         source::pasted(ctx, Va::new(at), &target, (to, run.width), false)?;
     }
-    next(ctx, Run { down: run.down.wrapping_add(1), left: run.left.wrapping_sub(1), ..run })
+    Ok(())
 }

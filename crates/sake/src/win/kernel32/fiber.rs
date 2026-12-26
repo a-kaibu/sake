@@ -7,7 +7,7 @@
 use sake_save::Save;
 use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, Flags};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 use sake_cpu::{Cpu, Reg, exec::MemFault};
@@ -437,7 +437,7 @@ fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (re
         Act::Refuse => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
         Act::Go => {}
     }
-    let pending = ctx.dll_mut().fls.fiber_ends(record.get());
+    let pending = fls::listed(ctx.dll_mut().fls.fiber_ends(record.get()));
     match fls::cleanups(pending, FlsDone::Fiber(record.get())) {
         Some(reply) => Ok(reply),
         None => release(ctx, record.get()),

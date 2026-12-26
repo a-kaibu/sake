@@ -18,11 +18,9 @@ use crate::win::args::DataLength;
 use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::Ole32;
-use crate::win::ole32::clsid::{BRACED_LEN, CLOSE, Clsid, DASH, OPEN, braced, write};
+use crate::win::ole32::clsid::write;
 use crate::win::ole32::com::{S_OK, com_out};
-
-#[cfg(kani)]
-mod proofs;
+use sake_ole32_core::guid::{BRACED_LEN, Clsid, OPEN, TEXT_BYTES, TEXT_COUNT, TEXT_UNITS, braced, equality, holds_text, text_bytes};
 
 /// GUID と文字列の関数。
 pub static APIS: [Api; 5] = [
@@ -37,119 +35,6 @@ pub static APIS: [Api; 5] = [
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// CO_E_IIDSTRING。
 const CO_E_IIDSTRING: u32 = 0x8004_01F4;
-/// 終わりの 0 を含む文字列の長さ (単位の数)。
-const TEXT_UNITS: usize = BRACED_LEN + 1;
-/// 波括弧の無い文字列の長さ (終わりの 0 を含まない)。
-pub const PLAIN_LEN: usize = BRACED_LEN - 2;
-/// 終わりの 0 を含む文字列の長さ (StringFromGUID2 の答え)。
-const TEXT_COUNT: u32 = 39;
-/// 終わりの 0 を含む文字列のバイトの数。
-const TEXT_BYTES: u32 = 78;
-const _: () = assert!(TEXT_UNITS == 39, "TEXT_COUNT と TEXT_BYTES は TEXT_UNITS から決まる");
-
-/// 文字の並びの順の、GUID のバイトの位置 (`None` は `-`)。
-const ORDER: [Option<usize>; 20] = [
-    Some(3), Some(2), Some(1), Some(0), None, Some(5), Some(4), None, Some(7), Some(6), None, Some(8), Some(9), None, Some(10), Some(11), Some(12), Some(13), Some(14), Some(15),
-];
-
-/// 十六進の一桁 `nibble` (下位の 4 ビット) の大文字。
-///
-/// # 契約
-/// - 後: 0 から 9 は `0`-`9`、10 から 15 は `A`-`F` @kani(ole_guid_text_reads_back)
-///
-/// 篩型で絞らない: 上位のビットは見ない
-fn hex_unit(nibble: u8) -> u16 {
-    let low = u16::from(nibble & 0x0F);
-    low.saturating_add(if low < 10 { 0x30 } else { 0x37 })
-}
-
-/// GUID `id` の波括弧の文字列と終わりの 0。
-///
-/// # 契約
-/// - 後: `{8-4-4-4-12}` の大文字の十六進と終わりの 0。[`braced`] が元の `id` に読み戻す @test(sake::guests guidtext::the_default_host_matches_windows) @kani(ole_guid_text_reads_back)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-fn text_of(id: &Clsid) -> [u16; TEXT_UNITS] {
-    let mut text = [0u16; TEXT_UNITS];
-    let mut units = text.iter_mut();
-    let mut push = |unit: u16| {
-        if let Some(slot) = units.next() {
-            *slot = unit;
-        }
-    };
-    push(OPEN);
-    for place in ORDER {
-        match place.and_then(|at| id.get(at)) {
-            Some(byte) => {
-                push(hex_unit(byte >> 4));
-                push(hex_unit(*byte));
-            }
-            None => push(DASH),
-        }
-    }
-    push(CLOSE);
-    text
-}
-
-/// GUID `id` の波括弧の文字列と終わりの 0 の、ゲストのメモリの並び。
-///
-/// # 契約
-/// - 後: [`text_of`] の単位の下位のバイトから並べた 78 バイト @test(sake::guests guidtext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (写すだけ)
-fn text_bytes(id: &Clsid) -> Vec<u8> {
-    text_of(id).iter().flat_map(|unit| unit.to_le_bytes()).collect()
-}
-
-/// GUID `id` の波括弧の無い小文字の文字列と終わりの 0 (rpcrt4 の UuidToString)。
-///
-/// # 契約
-/// - 後: [`text_of`] の波括弧の中の 36 字の小文字と 0。[`plain_id`] が元の `id` に読み戻す @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-#[must_use]
-pub fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
-    let braced = text_of(id);
-    let mut text = [0u8; PLAIN_LEN + 1];
-    for at in 0..PLAIN_LEN {
-        if let (Some(slot), Some(unit)) = (text.get_mut(at), braced.get(at.saturating_add(1))) {
-            let [low, _] = unit.to_le_bytes();
-            *slot = low.to_ascii_lowercase();
-        }
-    }
-    text
-}
-
-/// 波括弧の無い文字列 `text` (終わりの 0 を含まない) の GUID (rpcrt4 の UuidFromString)。
-///
-/// # 契約
-/// - 拒む: `8-4-4-4-12` の 36 字の十六進でなければ `None`
-/// - 後: 大文字と小文字を区別せずに読んだ GUID @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さを確かめる)
-#[must_use]
-pub fn plain_id(text: &[u16]) -> Option<Clsid> {
-    if text.len() != PLAIN_LEN {
-        return None;
-    }
-    let mut units = [CLOSE; BRACED_LEN];
-    *units.first_mut()? = OPEN;
-    for (slot, unit) in units.iter_mut().skip(1).zip(text) {
-        *slot = *unit;
-    }
-    let read = braced(&units);
-    read.whole.then_some(read.id)
-}
-
-/// 入れ物の大きさ `capacity` (単位の数) に文字列が収まるか。
-///
-/// # 契約
-/// - 後: 39 以上なら真 (負は偽) @kani(ole_guid_text_capacity)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-const fn holds_text(capacity: i32) -> bool {
-    capacity >= TEXT_COUNT.cast_signed()
-}
 
 /// ゲストの `at` の GUID を読む。
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Clsid, End>)]
@@ -161,7 +46,7 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, at: u32) -> Result
 ///
 /// # 契約
 /// - 拒む: 読めない GUID、書けない入れ物は `Unsupported`
-/// - 後: 大きさが 39 以上なら [`text_of`] を書いて 39、小さければ (負も) 何も書かず 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 後: 大きさが 39 以上なら [`sake_ole32_core::guid::text_of`] を書いて 39、小さければ (負も) 何も書かず 0。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -208,7 +93,7 @@ fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<
 ///
 /// # 契約
 /// - 拒む: 読めない GUID、取れないブロック、書けない出力先は `Unsupported`
-/// - 後: CoTaskMemFree で返せる 78 バイトのブロックに [`text_of`] を書いて S_OK。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
+/// - 後: CoTaskMemFree で返せる 78 バイトのブロックに [`sake_ole32_core::guid::text_of`] を書いて S_OK。最後のエラーは変えない @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
 ///
@@ -216,7 +101,7 @@ fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
 fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: u32) -> Result<Reply, End> {
     let id = read_guid(ctx, api, id)?;
-    let block = super::needs::heap_alloc(ctx, TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
     write(ctx, api, block, &text_bytes(&id), S_OK)?;
     com_out(ctx.process(), ctx.env(), api, out, &block.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
@@ -268,13 +153,3 @@ fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (Va, Va)) -> Resul
     Ok(Reply::Return(equality(&left, &right)))
 }
 
-/// 二つの GUID が同じかの BOOL。
-///
-/// # 契約
-/// - 後: 16 バイトの全てが同じなら 1、一つでも違えば 0 @kani(ole_guid_equality)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-#[must_use]
-pub fn equality(left: &Clsid, right: &Clsid) -> u32 {
-    u32::from(left == right)
-}

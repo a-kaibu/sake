@@ -7,7 +7,7 @@ mod storage;
 
 #[cfg(test)]
 mod fake_host {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use kome::{Duration, Instant, InstanceId};
     use proptest::prelude::*;

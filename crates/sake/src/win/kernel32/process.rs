@@ -11,6 +11,7 @@
 //! (guest/modules.golden)。
 
 use sake_save::Save;
+use sake_kernel32_core::process::{Startup, Width, append_wide, module_path, startup_record};
 use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, ExitNumber, Hinstance};
 use crate::win::cases::Kernel32Case;
@@ -42,10 +43,6 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "ExitProcess", exit_process),
 ];
 
-/// `STARTUPINFOA` の大きさ。
-const STARTUP_INFO_LEN: u32 = 68;
-/// 親が標準のハンドルを渡した印。
-const STARTF_USESTDHANDLES: u32 = 0x100;
 /// 起動の情報のデスクトップの名前。
 const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
@@ -135,9 +132,9 @@ impl Windows {
         if text.len() % 2 != 0 {
             text.push(0);
         }
-        let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from))?;
-        let title_wide_at = append_wide(&mut text, exe_units.iter().copied())?;
-        let command_wide_at = append_wide(&mut text, command.iter().copied())?;
+        let desktop_wide_at = append_wide(&mut text, DESKTOP.iter().copied().map(u16::from)).ok_or(state("コマンド行の長さ"))?;
+        let title_wide_at = append_wide(&mut text, exe_units.iter().copied()).ok_or(state("コマンド行の長さ"))?;
+        let command_wide_at = append_wide(&mut text, command.iter().copied()).ok_or(state("コマンド行の長さ"))?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -213,15 +210,6 @@ fn get_command_line_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
     Ok(Reply::Return(ctx.dll().process_text.command_line_wide))
 }
 
-/// モジュールのパスの文字の幅。
-#[derive(Clone, Copy, Debug)]
-enum Width {
-    /// ANSI のバイト (GetModuleFileNameA)。
-    Ansi,
-    /// UTF-16 の単位 (GetModuleFileNameW)。
-    Wide,
-}
-
 /// GetModuleFileNameA・W の共通の手順。Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを
 /// 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。W 版は同じ数を
 /// 単位で数え、パスを ANSI コードページから UTF-16 にしたもの (実行ファイルは置いた名前そのもの)。
@@ -243,47 +231,23 @@ fn module_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: W
         (PathSource::Unmeasured, _, _) => return Err(unsupported(api, Kernel32Case::ImportedTablePathUnmeasured)),
         (PathSource::Missing | PathSource::Image | PathSource::Table, _, _) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
     };
-    let mut units: Vec<u16> = match width {
+    let units: Vec<u16> = match width {
         Width::Ansi => text.iter().map(|byte| u16::from(*byte)).collect(),
         Width::Wide if module == 0 || module == ctx.core().image_base => ctx.dll().process_text.exe_path.encode_utf16().collect(),
         Width::Wide => wide(&text, ctx.core().code_page).ok_or(state("ANSI のパスを UTF-16 にできない"))?,
     };
-    let length = u32::try_from(units.len()).map_err(|_| state("パスの長さ"))?;
-    let fits = length < size;
-    let keep = usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?;
-    let bytes = written_path(&mut units, width, fits, keep);
+    let written = module_path(units, width, size).ok_or(state("パスの長さ"))?;
     if size != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)?
+        && let Err(reply) = ctx.write_or_raise(Va::new(buffer), &written.bytes)?
     {
         return Ok(reply);
     }
-    if fits {
+    if let Some(length) = written.length {
         // 成功は最後のエラーを 0 にする (guest/process.golden の module.error・modulew.error)。
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(length));
     }
     ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
-}
-
-/// バッファへ書くパスのバイト: 収まらなければ `keep` 文字に切り詰め、終わりの 0 を足して、ANSI は一文字 1 バイト、
-/// UTF-16 は 2 バイト (小さい方から) にする。
-///
-/// # 契約
-/// - 後: 収まれば全ての文字と 0、収まらなければ先頭の `keep` 文字と 0 を、文字の幅のバイトで並べたもの @test(sake::guests process::the_default_host_matches_windows) @kani(module_path_written)
-/// - 変える: units
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: パスはどの長さでも (切り詰めて並べるだけ)
-#[flux_rs::sig(fn(&mut Vec<u16>, Width, bool, usize) -> Vec<u8>)]
-fn written_path(units: &mut Vec<u16>, width: Width, fits: bool, keep: usize) -> Vec<u8> {
-    if !fits {
-        units.truncate(keep);
-    }
-    units.push(0);
-    match width {
-        Width::Ansi => units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect(),
-        Width::Wide => crate::guest::le_bytes(units),
-    }
 }
 
 /// # 契約
@@ -312,23 +276,6 @@ fn get_module_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 
 /// UTF-16 の列を終わりの 0 と共にバイトの列の後ろへ足し、足した位置を返す。
 ///
-/// # 契約
-/// - 拒む: 位置が 32 ビットに収まらなければ `End`
-/// - 後: 足す前の長さ (足した列の位置) @test(sake::guests modules::the_default_host_matches_windows) @kani(wide_append_layout)
-/// - 変える: text
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: UTF-16 の単位は文字の値で、u16 の全ての値をとる
-#[flux_rs::sig(fn(&mut Vec<u8>, U) -> Result<u32, End>)]
-fn append_wide<U: Iterator<Item = u16>>(text: &mut Vec<u8>, units: U) -> Result<u32, End> {
-    let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-    for unit in units {
-        text.extend_from_slice(&unit.to_le_bytes());
-    }
-    text.extend_from_slice(&[0, 0]);
-    Ok(at)
-}
-
 /// 起動の情報を書く。
 ///
 /// # 契約
@@ -359,42 +306,8 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
-    let bytes = startup_record((desktop.get(), title.get()), [input.0, output.0, error.0]);
+    let bytes = startup_record(Startup { desktop: desktop.get(), title: title.get(), input: input.0, output: output.0, error: error.0 });
     write_record(ctx, info, &bytes)
-}
-
-/// STARTUPINFO の 68 バイト。
-///
-/// # 契約
-/// - 後: cb は 68、lpDesktop と lpTitle は `names`、dwFlags は STARTF_USESTDHANDLES、末尾の 3 語は `handles`、他は 0 @kani(startup_record_layout)
-///
-/// 篩型で絞らない: 名前の番地とハンドルはゲストに見せる値で、u32 の全ての値をとる
-fn startup_record((desktop, title): (u32, u32), [input, output, error]: [u32; 3]) -> [u8; 68] {
-    let words: [u32; 17] = [
-        STARTUP_INFO_LEN,
-        0,
-        desktop,
-        title,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        STARTF_USESTDHANDLES,
-        // wShowWindow と cbReserved2 (どちらも 0)、lpReserved2。
-        0,
-        0,
-        input,
-        output,
-        error,
-    ];
-    let mut bytes = [0; 68];
-    for (chunk, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-        chunk.copy_from_slice(&word.to_le_bytes());
-    }
-    bytes
 }
 
 /// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
@@ -433,6 +346,3 @@ const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
     needs::exit_process(ctx, requests, code.0)
 }
-
-#[cfg(kani)]
-mod proofs;

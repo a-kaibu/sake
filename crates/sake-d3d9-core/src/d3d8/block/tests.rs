@@ -4,7 +4,7 @@ use super::{Block, lowest_free};
 use crate::d3d8::state::tests::{PLAIN, change, steps};
 use crate::d3d8::state::{Key, State, Values};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 塊 `block` を装置の状態 `state` に当てる。
 fn apply(state: &mut State, block: &Block) {

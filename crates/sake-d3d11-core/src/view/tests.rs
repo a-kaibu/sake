@@ -1,11 +1,12 @@
 //! 見え方の確かめ方の性質。受けた見え方は資源の中の番だけを見て、書いた説明から同じ見え方に戻る。
 
-use super::{Dimension, Role, View, check};
+use super::{Dimension, Range, Role, View, check, split};
+use crate::ten::Profile;
 use crate::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
-use crate::resource::{Resource, Shape};
+use crate::resource::{BIND_SHADER, Resource, Shape};
 use crate::unit::{family, typeless};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 const ROLES: [Role; 4] = [Role::Shader, Role::Target, Role::Depth, Role::Unordered];
 
@@ -36,7 +37,7 @@ fn desc() -> impl Strategy<Value = [u32; 6]> {
 
 /// 書いた説明を、渡すときの 6 語にする。
 fn asked<R: PartialEq>(view: &View<R>) -> [u32; 6] {
-    let mut words = view.described();
+    let mut words = view.described().unwrap();
     words.resize(6, 0);
     words.try_into().expect("6 語より短い説明")
 }
@@ -150,7 +151,7 @@ fn one_wrong_word_breaks_a_view() {
     };
     let flat = plane([16, 8, 3, 12, 27, 1, 0, 0, 0xA8, 0, 0]).expect("受ける説明");
     // 2D の枚の並び: 形・次元・最初の段・段の数・最初の枚・枚の数。
-    breaks(Role::Shader, &flat, [28, 5, 1, 2, 3, 9], &[(0, 27), (0, 0), (0, 41), (0, 87), (1, 0), (1, 6), (1, 8), (1, 9), (1, 10), (1, 12), (2, 3), (3, 0), (3, 3), (4, 12), (5, 0), (5, 10)]);
+    breaks(Role::Shader, &flat, [28, 5, 1, 2, 3, 9], &[(0, 27), (0, 0), (0, 41), (0, 87), (1, 0), (1, 8), (1, 9), (1, 10), (1, 12), (2, 3), (3, 0), (3, 3), (4, 12), (5, 0), (5, 10)]);
     breaks(Role::Target, &flat, [28, 5, 2, 3, 9, 0], &[(0, 41), (2, 3), (3, 12), (4, 0), (4, 10)]);
     breaks(Role::Unordered, &flat, [41, 5, 2, 3, 9, 0], &[(0, 40), (0, 54), (1, 9)]);
     let cubes = plane([16, 16, 1, 13, 28, 1, 0, 0, 8, 0, 4]).err();
@@ -163,7 +164,7 @@ fn one_wrong_word_breaks_a_view() {
     breaks(Role::Target, &deep, [28, 8, 2, 1, 1, 0], &[(3, 2), (4, 2), (4, 0), (2, 3), (2, 4)]);
     let depth = plane([16, 8, 2, 3, 39, 1, 0, 0, 0x48, 0, 0]).expect("受ける説明");
     // 深さの見え方は次元の後に旗がある。
-    breaks(Role::Depth, &depth, [40, 4, 3, 1, 1, 2], &[(0, 41), (1, 5), (2, 4), (3, 2), (4, 3), (5, 3)]);
+    breaks(Role::Depth, &depth, [40, 4, 3, 1, 1, 2], &[(0, 41), (2, 4), (3, 2), (4, 3), (5, 3)]);
     // 構造のバッファと生のバッファ。
     let list = buffer([160, 0, 0x88, 0, 0x40, 16]).expect("受ける説明");
     breaks(Role::Shader, &list, [0, 1, 2, 8, 0, 0], &[(0, 28), (1, 4), (2, 3), (2, u32::MAX), (3, 9), (3, 0)]);
@@ -187,4 +188,69 @@ fn words_and_read_only_views() {
     let depth = plane([16, 8, 1, 1, 40, 1, 0, 0, 0x40, 0, 0]).expect("受ける説明");
     assert_eq!([0, 1, 2].map(|flags| of(Role::Depth, &depth, [40, 3, flags, 0, 0, 0]).read_only()), [false, true, true]);
     assert!(!of(Role::Unordered, &list, [0, 1, 0, 4, 2, 0]).read_only());
+}
+
+#[test]
+fn the_later_description_adds_the_plane() {
+    let resource = plane([8, 8, 1, 3, 0x1C, 1, 0, 0, BIND_SHADER, 0, 0]).unwrap();
+    for (desc, dimension) in [([0x1C, 4, 0, 1, 0, 0], Dimension::Plane), ([0x1C, 5, 0, 1, 1, 2], Dimension::Planes)] {
+        let view = check(Role::Shader, 0, &resource, Some(desc)).unwrap();
+        assert_eq!(view.dimension, dimension);
+        let older = view.described().unwrap();
+        assert_eq!(view.described_later().unwrap(), older.iter().copied().chain([0]).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn a_single_sample_texture_has_sample_views_but_not_the_reverse() {
+    let single = plane([8, 8, 1, 1, 0x1C, 1, 0, 0, BIND_SHADER, 0, 0]).unwrap();
+    assert_eq!(check(Role::Shader, 0, &single, Some([0x1C, 6, 0, 0, 0, 0])).map(|view| view.dimension), Ok(Dimension::Sampled));
+    let four = plane([8, 8, 1, 1, 0x1C, 4, 0, 0, BIND_SHADER, 0, 0]).unwrap();
+    assert_eq!(check(Role::Shader, 0, &four, Some([0x1C, 4, 0, 1, 0, 0])), Err(Refused::Bad));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn the_plane_is_the_word_after_the_older_ones(number in 0_u32..12, words in any::<[u32; 5]>()) {
+        let [a, b, c, d, e] = words;
+        for role in [Role::Shader, Role::Target] {
+            let (older, found) = split(role, [0x1C, number, a, b, c, d, e]);
+            let at = match (role, number) {
+                (Role::Shader, 4) => Some(c),
+                (Role::Shader, 5) => Some(e),
+                (Role::Target, 4) => Some(b),
+                (Role::Target, 5) => Some(d),
+                _ => None,
+            };
+            prop_assert_eq!(found, at.unwrap_or(0));
+            prop_assert_eq!(older, if role == Role::Target { [0x1C, number, a, b, c, 0] } else { [0x1C, number, a, b, c, d] });
+        }
+    }
+}
+
+/// D3D10 の深さの説明には旗の語が無く、D3D11 の確かめに 0 を挟んで渡す。
+#[test]
+fn direct3d_10_descriptions_become_direct3d_11_ones() {
+    assert_eq!(super::ten_desc(Role::Depth, [45, 3, 1, 2, 3, 0], Profile::Ten), Ok([45, 3, 0, 1, 2, 3]));
+    assert_eq!(super::ten_desc(Role::Shader, [28, 4, 1, 2, 3, 4], Profile::Ten), Ok([28, 4, 1, 2, 3, 4]));
+    assert_eq!(super::ten_desc(Role::Shader, [28, 11, 0, 4, 0, 0], Profile::TenOne), Err(Refused::Bad));
+    assert!(super::ten_desc(Role::Shader, [28, 10, 0, 1, 0, 2], Profile::TenOne).is_ok());
+    assert!(super::ten_desc(Role::Shader, [28, 10, 0, 1, 0, 2], Profile::Ten).is_err());
+}
+
+/// D3D10 の面に答えるのは、D3D10 にある種類と次元の見え方だけ (guest/d3d10view.golden)。
+#[test]
+fn only_direct3d_10_views_answer_direct3d_10() {
+    let depth = |flags| View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (0, 1), slices: (0, 1) }, flags };
+    assert!(depth(0).legacy(false) && !depth(3).legacy(false) && !depth(0).legacy(true));
+    assert!(!View { role: Role::Unordered, flags: 0, ..depth(0) }.legacy(false));
+    assert!(!View { role: Role::Shader, dimension: Dimension::Extended, ..depth(0) }.legacy(false));
+}
+
+#[test]
+fn the_direct3d_10_depth_description_has_no_flags() {
+    let view = View { role: Role::Depth, resource: 0_u32, format: 45, dimension: Dimension::Plane, range: Range { mips: (1, 1), slices: (0, 1) }, flags: 0 };
+    assert_eq!(view.described_ten(), Some(vec![45, 3, 1]));
 }

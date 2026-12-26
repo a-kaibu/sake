@@ -4,15 +4,17 @@
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::host::{Change, FileToken, FoldedPath, HostPath, Namespace};
 use crate::svc::attributes::Marks;
-use crate::svc::stamps::{Entry, Pinned, Stamps, Wishes};
+use crate::svc::stamps::{Entry, Pinned, Stamp, Stamps, Wishes};
 
 pub mod hold;
+mod linked;
 pub mod opening;
 pub mod span;
+use self::linked::{Left, Linked, Subject};
 pub use self::hold::{Hold, Usage};
 pub use self::opening::{Access, Obstacle, Opening, Share};
 pub use self::span::Span;
@@ -256,10 +258,10 @@ pub struct Files {
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
     #[save(3)]
-    lengths: BTreeMap<FoldedPath, u64>,
+    lengths: BTreeMap<Subject, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
     #[save(4)]
-    marks: BTreeMap<FoldedPath, Marks>,
+    marks: BTreeMap<Subject, Marks>,
     /// 名前の時刻と番号 (同じく実行の間だけ覚える)。
     #[save(5)]
     stamps: Stamps,
@@ -269,6 +271,33 @@ pub struct Files {
     /// 消えると決まり、残りのハンドルが閉じるのを待つファイル。どれも閉じていないハンドルがある。
     #[save(7, absent = BTreeSet::new())]
     vanishing: BTreeSet<FoldedPath>,
+    /// 同じ中身を指す名前の組。
+    #[save(8, absent = Linked::default())]
+    linked: Linked,
+    /// 組の名前ごとの、ディレクトリの一覧に出る情報。NTFS はこれを、その名前で触れたときにだけ更新する (guest/linkshare.golden の
+    /// list closed・list opened)。
+    #[save(9, absent = BTreeMap::new())]
+    listed: BTreeMap<FoldedPath, Listed>,
+}
+
+/// 組の名前の、ディレクトリの一覧に出る情報。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Listed {
+    /// 覚えていた属性。
+    #[save(1)]
+    pub marks: Option<Marks>,
+    /// 長さ。
+    #[save(2)]
+    pub len: u64,
+    /// 時刻と番号。
+    #[save(3)]
+    pub stamp: Option<Stamp>,
+}
+
+/// 他の名前もあるファイル `path` の中身の番号。
+fn shared_node<N: Namespace + ?Sized>(path: &FoldedPath, storage: &mut N) -> Option<u64> {
+    let found = storage.identify(&path.clone().into_path()).ok().flatten()?;
+    (found.links > 1).then_some(found.node)
 }
 
 /// 開いているファイルの、保存を開いたホストで開き直すのに要るもの。
@@ -294,14 +323,150 @@ impl Files {
         self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.opening.reads_host(), write: file.opening.access.write })
     }
 
-    /// 名前の時刻と番号の表。
+    /// 実行の時刻 `now` のファイルの時刻 ([`Stamps::clock`])。
+    pub fn clock<F: FnOnce() -> u64>(&mut self, now: kome::Instant, wall: F) -> u64 {
+        self.stamps.clock(now, wall)
+    }
+
+    /// 名前 `path` の中身の時刻と番号 ([`Stamps::of`])。
     ///
     /// # 契約
-    /// - 後: この表の時刻と番号 @test(open_files_follow_the_model)
+    /// - 後: 同じ中身を指すどの名前でも同じ時刻と番号 @test(sake::guests linkshare::the_default_host_matches_windows)
     /// - 変える: self.stamps
+    pub fn stamp(&mut self, path: &FoldedPath, now: u64) -> Stamp {
+        self.stamps.of(self.linked.subject(path).path(), now)
+    }
+
+    /// 名前 `path` に `entry` を時刻 `now` に作った ([`Stamps::born`])。
+    ///
+    /// # 契約
+    /// - 前: `path` はどの組にも入っていない @caller
+    /// - 後: [`Stamps::born`] の通り @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self.stamps
+    pub fn born(&mut self, path: FoldedPath, entry: Entry, now: u64) -> Stamp {
+        self.stamps.born(path, entry, now)
+    }
+
+    /// 名前 `path` の中身を時刻 `now` に書いた ([`Stamps::wrote`])。
+    ///
+    /// # 契約
+    /// - 後: 同じ中身を指すどの名前の時刻も動く @test(sake::guests linkshare::the_default_host_matches_windows)
+    /// - 変える: self.stamps
+    pub fn wrote(&mut self, path: &FoldedPath, now: u64, pinned: Pinned) {
+        self.stamps.wrote(self.linked.subject(path).path(), now, pinned);
+    }
+
+    /// `from` の中身を時刻 `now` に `to` へ写した ([`Stamps::wrote_copy`])。
+    ///
+    /// # 契約
+    /// - 後: [`Stamps::wrote_copy`] を中身の鍵で行う @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 変える: self.stamps
+    pub fn wrote_copy(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
+        let (from, to) = (self.linked.subject(from), self.linked.subject(to));
+        self.stamps.wrote_copy(from.path(), to.path(), over, now);
+    }
+
+    /// 名前 `existing` の中身を指す名前 `name` を足した (CreateHardLinkA)。`len` は中身の長さ。
+    ///
+    /// # 契約
+    /// - 後: 二つの名前は属性・時刻・長さ・共有・錠を共にし、一覧の情報はどちらも今のものになる。`name` のあるディレクトリの書いた時刻が `now` になる @test(sake::guests linkshare::the_default_host_matches_windows) @test(sake::guests hardlink::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn link(&mut self, existing: &FoldedPath, name: FoldedPath, len: u64, now: u64) {
+        self.stamp(existing, now);
+        self.stamps.entered(&name, now);
+        self.linked.join(existing, name.clone());
+        self.refresh(existing, len);
+        self.refresh(&name, len);
+    }
+
+    /// 名前 `path` がリンクのあるファイルの知らない名前なら、同じ中身の組に入れる (前の実行で作られたリンク)。組が一つも
+    /// 無ければ記憶域に尋ねない。
+    ///
+    /// # 契約
+    /// - 後: `path` の中身が組のもののどれかと同じなら、その組に入る。他は変えない @test(a_link_made_before_the_run_is_found)
+    /// - 変える: self.linked, storage
+    fn discover<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) {
+        if self.linked.is_empty() || self.linked.contains(path) {
+            return;
+        }
+        let Some(wanted) = shared_node(path, storage) else { return };
+        for head in self.linked.heads() {
+            if shared_node(&head, storage) == Some(wanted) {
+                self.linked.join(&head, path.clone());
+                return;
+            }
+        }
+    }
+
+    /// 名前 `path` のファイルに他の名前もある。まだどの組にも無ければ組に入れる (知っている組に同じ中身が無ければ一つだけの組)。
+    ///
+    /// # 契約
+    /// - 後: `path` は組に入り、一覧の情報は今のものになる。後で他の名前が開くか聞かれれば同じ組になる @test(a_link_made_before_the_run_is_found)
+    /// - 変える: self.linked, self.listed, storage
+    pub fn linked_file<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, len: u64, storage: &mut N) {
+        self.discover(path, storage);
+        if !self.linked.contains(path) {
+            self.linked.join(path, path.clone());
+        }
+        self.refresh(path, len);
+    }
+
+    /// 組の名前 `path` の、ディレクトリの一覧に出る情報。開いているか組に無い名前は `None` (今の情報を出す)。
+    ///
+    /// # 契約
+    /// - 後: 組の名前で、ゲストが開いていなければ、最後にその名前で触れたときの情報 @test(sake::guests linkshare::the_default_host_matches_windows)
     #[must_use]
-    pub const fn stamps(&mut self) -> &mut Stamps {
-        &mut self.stamps
+    pub fn listed(&self, path: &FoldedPath) -> Option<Listed> {
+        if self.held_at(path) {
+            return None;
+        }
+        self.listed.get(path).copied()
+    }
+
+    /// 組の名前 `path` の一覧の情報を今のものにする。
+    fn refresh(&mut self, path: &FoldedPath, len: u64) {
+        if !self.linked.contains(path) {
+            return;
+        }
+        let subject = self.linked.subject(path);
+        let listed = Listed { marks: self.marks.get(&subject).copied(), len, stamp: self.stamps.known(subject.path()) };
+        self.listed.insert(path.clone(), listed);
+    }
+
+    /// 属性を変えた組の名前 `path` の一覧の情報を今のものにする (長さは開いていなければ一覧のもの)。
+    fn relisted(&mut self, path: &FoldedPath, subject: &Subject) {
+        let Some(listed) = self.listed.get(path) else { return };
+        let mut len = listed.len;
+        if let Some(open) = self.lengths.get(subject) {
+            len = *open;
+        }
+        self.refresh(path, len);
+    }
+
+    /// 名前 `path` が無くなった。他の名前の残る中身の状態は、代表が替われば新しい鍵へ移して残し、残らなければ忘れる。
+    fn detach(&mut self, path: &FoldedPath) {
+        self.listed.remove(path);
+        let own = self.linked.subject(path);
+        match self.linked.leave(path) {
+            Some(Left::Kept) => {}
+            Some(Left::Moved { from, to }) => {
+                if let Some(marks) = self.marks.remove(&from) {
+                    self.marks.insert(to.clone(), marks);
+                }
+                if let Some(len) = self.lengths.remove(&from) {
+                    self.lengths.insert(to.clone(), len);
+                }
+                self.stamps.copied(from.path(), to.path());
+            }
+            Some(Left::Orphaned(gone)) => {
+                self.marks.remove(&gone);
+                self.lengths.remove(&gone);
+            }
+            None => {
+                self.marks.remove(&own);
+                self.lengths.remove(&own);
+            }
+        }
     }
 
     /// ゲストが閉じていないファイルの道筋。
@@ -320,23 +485,29 @@ impl Files {
     /// - 後: `path` の印を `marks` にする。作った直後の印 (覚えていない名前と同じ答え) なら覚えずに忘れる (表を伸ばさない) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.marks
     pub fn mark(&mut self, path: FoldedPath, marks: Marks) {
+        let subject = self.linked.subject(&path);
         if marks.is_fresh() {
-            self.marks.remove(&path);
+            self.marks.remove(&subject);
         } else {
-            self.marks.insert(path, marks);
+            self.marks.insert(subject.clone(), marks);
         }
+        self.relisted(&path, &subject);
     }
 
     /// 道筋 `path` の `entry` を時刻 `now` に消した。属性と時刻と番号を忘れる。
     ///
     /// # 契約
     /// - 後: `path` の印は覚えておらず、時刻と番号は [`Stamps::forget`] の通り @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
-    /// - 変える: self.marks, self.stamps
+    /// - 変える: self.marks, self.stamps, self.linked, self.listed, self.lengths
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, Entry, u64))]
     pub fn removed(&mut self, path: &FoldedPath, entry: Entry, now: u64) {
-        self.marks.remove(path);
+        if self.linked.contains(path) {
+            self.detach(path);
+        } else {
+            self.marks.remove(&self.linked.subject(path));
+        }
         self.stamps.forget(path, entry, now);
     }
 
@@ -346,8 +517,9 @@ impl Files {
     /// - 拒む: 忘れたか覚えていなければ `None`
     /// - 後: [`Files::mark`] で最後に覚えた印 @test(sake::guests fileattr::the_default_host_matches_windows)
     #[must_use]
-    pub fn marks(&self, path: &FoldedPath) -> Option<Marks> {
-        self.marks.get(path).copied()
+    pub fn marks<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, storage: &mut N) -> Option<Marks> {
+        self.discover(path, storage);
+        self.marks.get(&self.linked.subject(path)).copied()
     }
 
     /// `path` を `opening` で開けない訳。
@@ -356,11 +528,29 @@ impl Files {
     /// - 拒む: 開けるなら `None`
     /// - 後: 消えるのを待つファイルなら [`Obstacle::Vanishing`]、ゲストが閉じていない同じ道筋のどれかと [`Opening::clashes`] なら [`Obstacle::Sharing`] @test(open_files_follow_the_model) @test(sake::guests closedel::the_default_host_matches_windows)
     #[must_use]
-    pub fn obstacle(&self, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+    pub fn obstacle<N: Namespace + ?Sized>(&mut self, path: &FoldedPath, opening: Opening, storage: &mut N) -> Option<Obstacle> {
+        self.discover(path, storage);
+        let subject = self.linked.subject(path);
+        self.clashing(path, opening, |file| self.linked.subject(&file.path) == subject)
+    }
+
+    /// 名前 `path` を `opening` で消すか移せない訳。同じ中身の他の名前を開いていても、名前は消せて移せる
+    /// (guest/linkshare.golden の delete・share move other)。
+    ///
+    /// # 契約
+    /// - 拒む: できるなら `None`
+    /// - 後: 消えるのを待つ名前なら [`Obstacle::Vanishing`]、ゲストが閉じていない同じ名前のどれかと [`Opening::clashes`] なら [`Obstacle::Sharing`] @test(open_files_follow_the_model) @test(sake::guests linkshare::the_default_host_matches_windows)
+    #[must_use]
+    pub fn name_obstacle(&self, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+        self.clashing(path, opening, |file| file.path == *path)
+    }
+
+    /// `path` が消えるのを待つか、`same` に当たる開いたファイルが `opening` とぶつかる訳。
+    fn clashing(&self, path: &FoldedPath, opening: Opening, same: impl Fn(&OpenFile) -> bool) -> Option<Obstacle> {
         if self.vanishing.contains(path) {
             return Some(Obstacle::Vanishing);
         }
-        self.open.values().any(|file| file.held() && file.path == *path && file.opening.clashes(opening)).then_some(Obstacle::Sharing)
+        self.open.values().any(|file| file.held() && same(file) && file.opening.clashes(opening)).then_some(Obstacle::Sharing)
     }
 
     /// 道筋 `path` のファイルが、消えると決まって残りのハンドルを待っているか。
@@ -404,22 +594,23 @@ impl Files {
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
     /// - 後: `from` で始まる道筋の開いたもの・長さ・属性・時刻と番号は、同じ残りを `to` に付けた道筋のものになる。`to` の前のものは消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.marks, self.stamps, self.vanishing
+    /// - 変える: self.open, self.lengths, self.marks, self.stamps, self.vanishing, self.linked, self.listed
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
     pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
-        self.lengths.remove(to);
-        self.marks.remove(to);
+        self.detach(to);
         self.stamps.renamed(from, to, over, now);
         for file in self.open.values_mut() {
             if let Some(path) = file.path.rebased(from, to) {
                 file.path = path;
             }
         }
-        self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(path, len)| (path.rebased(from, to).unwrap_or(path), len)).collect();
+        self.linked.rebase(from, to);
+        self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(subject, len)| (Linked::rebased(subject, from, to), len)).collect();
         self.vanishing = std::mem::take(&mut self.vanishing).into_iter().map(|path| path.rebased(from, to).unwrap_or(path)).collect();
-        self.marks = std::mem::take(&mut self.marks).into_iter().map(|(path, marks)| (path.rebased(from, to).unwrap_or(path), marks)).collect();
+        self.marks = std::mem::take(&mut self.marks).into_iter().map(|(subject, marks)| (Linked::rebased(subject, from, to), marks)).collect();
+        self.listed = std::mem::take(&mut self.listed).into_iter().map(|(path, listed)| (path.rebased(from, to).unwrap_or(path), listed)).collect();
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
@@ -431,7 +622,7 @@ impl Files {
     /// 篩型で絞らない: 長さはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
     pub fn replaced(&mut self, path: &FoldedPath, len: u64) {
-        if let Some(known) = self.lengths.get_mut(path) {
+        if let Some(known) = self.lengths.get_mut(&self.linked.subject(path)) {
             *known = len;
         }
     }
@@ -447,7 +638,8 @@ impl Files {
     pub fn insert(&mut self, token: FileToken, path: FoldedPath, opening: Opening, len: u64) -> FileKey {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
-        self.lengths.insert(path.clone(), len);
+        self.lengths.insert(self.linked.subject(&path), len);
+        self.refresh(&path, len);
         self.open.insert(key, OpenFile { token, path, opening, position: 0, handles: 1, in_flight: 0, unsent: Unsent::Nothing, pinned: Pinned::default() });
         key
     }
@@ -457,7 +649,8 @@ impl Files {
     /// # 契約
     /// - 後: ゲストが閉じていない同じ道筋の、`span` とぶつかる錠のどれかで `refuses` が真か @test(open_files_follow_the_model)
     fn any_lock(&self, path: &FoldedPath, key: Option<FileKey>, span: Span, refuses: impl Fn(bool, Hold) -> bool) -> bool {
-        self.locks.iter().any(|lock| lock.span.collides(span) && refuses(Some(lock.owner) == key, lock.hold) && self.get(lock.owner).is_some_and(|file| file.path == *path))
+        let subject = self.linked.subject(path);
+        self.locks.iter().any(|lock| lock.span.collides(span) && refuses(Some(lock.owner) == key, lock.hold) && self.get(lock.owner).is_some_and(|file| self.linked.subject(&file.path) == subject))
     }
 
     /// `key` のハンドルで範囲 `span` を `usage` のように使うのを、同じファイルの錠が拒むか。
@@ -520,7 +713,7 @@ impl Files {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     pub fn length(&self, key: FileKey) -> Option<u64> {
-        self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
+        self.get(key).and_then(|file| self.known_length(&file.path))
     }
 
     /// 表にある (ゲストが閉じて要求の終端を待つものも含む) 道筋 `path` の今の長さ。
@@ -532,7 +725,7 @@ impl Files {
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     #[must_use]
     pub fn known_length(&self, path: &FoldedPath) -> Option<u64> {
-        self.lengths.get(path).copied()
+        self.lengths.get(&self.linked.subject(path)).copied()
     }
 
     /// 次に読み書きする位置を変える。
@@ -597,15 +790,16 @@ impl Files {
     pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, start: u64, done: u64, wrote: Option<u64>, moves: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
+        let subject = self.linked.subject(&file.path);
         let end = start.saturating_add(done);
         if moves && done > 0 {
             file.position = end;
         }
         // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
         if let Some(now) = wrote.filter(|_| done > 0) {
-            let grew = self.lengths.get_mut(&file.path).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
+            let grew = self.lengths.get_mut(&subject).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
             file.unsent = file.unsent.after(grew);
-            self.stamps.wrote(&file.path, now, file.pinned);
+            self.stamps.wrote(subject.path(), now, file.pinned);
         }
         self.sweep(key, storage);
     }
@@ -623,14 +817,15 @@ impl Files {
     pub fn resize(&mut self, key: FileKey, len: u64, now: u64) -> Option<Written> {
         let file = self.open.get_mut(&key)?;
         let mut sized = std::mem::replace(&mut file.unsent, Unsent::Nothing) == Unsent::Grown;
-        if let Some(known) = self.lengths.get_mut(&file.path) {
+        let subject = self.linked.subject(&file.path);
+        if let Some(known) = self.lengths.get_mut(&subject) {
             sized |= *known != len;
             *known = len;
         }
         // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
         let path = file.path.clone();
         let pinned = file.pinned;
-        self.stamps.wrote(&path, now, pinned);
+        self.stamps.wrote(subject.path(), now, pinned);
         let archived = self.archive(&path);
         Some(Written { path, sized, archived })
     }
@@ -646,7 +841,7 @@ impl Files {
     pub fn set_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.pinned = file.pinned.after(wishes);
-        self.stamps.set(&file.path, wishes, now);
+        self.stamps.set(self.linked.subject(&file.path).path(), wishes, now);
     }
 
     /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
@@ -655,7 +850,7 @@ impl Files {
     /// - 後: `path` の印がファイルの印なら ARCHIVE を足す。ディレクトリの印と覚えていない名前は変えない。足して印が変わったかを返す @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.marks
     fn archive(&mut self, path: &FoldedPath) -> bool {
-        let Some(Marks::File(marks)) = self.marks.get_mut(path) else { return false };
+        let Some(Marks::File(marks)) = self.marks.get_mut(&self.linked.subject(path)) else { return false };
         let before = std::mem::replace(marks, marks.archived());
         before != *marks
     }
@@ -718,6 +913,9 @@ impl Files {
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);
+        }
+        if let Some(len) = self.known_length(&path) {
+            self.refresh(&path, len);
         }
         self.sweep(key, storage);
         if held && vanishes {
@@ -786,7 +984,7 @@ impl Files {
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
-        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing } = self;
+        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _ } = self;
         locks.clear();
         lengths.clear();
         vanishing.clear();
@@ -811,7 +1009,7 @@ impl Files {
     /// # 契約
     /// - 後: 表が空か @test(open_files_follow_the_model)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.open.is_empty()
     }
 
@@ -821,8 +1019,9 @@ impl Files {
             && let Some(file) = self.open.remove(&key)
         {
             storage.close(file.token);
-            if !self.open.values().any(|other| other.path == file.path) {
-                self.lengths.remove(&file.path);
+            let subject = self.linked.subject(&file.path);
+            if !self.open.values().any(|other| self.linked.subject(&other.path) == subject) {
+                self.lengths.remove(&subject);
             }
         }
     }

@@ -6,6 +6,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::time::{self, SECOND};
 
 use crate::calls::Service;
 use crate::calls::files::failure;
@@ -36,8 +37,6 @@ const NOT_OPEN: u16 = 0x20;
 const NOW: Span = Span::from_nanos(0);
 /// 1 ミリ秒のナノ秒。
 const MILLISECOND: u64 = 1_000_000;
-/// 1 秒のナノ秒。
-const SECOND: u64 = 1_000_000_000;
 /// timespec のバイト数 (秒とナノ秒が 64 ビットずつ)。
 const TIMESPEC: usize = 16;
 
@@ -101,17 +100,14 @@ impl Seen {
     }
 }
 
-/// timespec の並び `bytes` の秒とナノ秒。
+/// timespec の並び `bytes` の秒と、符号なしで読んだナノ秒。
 ///
 /// # 契約
-/// - 拒む: 長さが違うか、負か、ナノ秒が 1 秒以上なら `None` @test(sake-linux::arm64 arm64::programs_end_like_linux)
-/// - 後: 秒とナノ秒
-fn duration(bytes: &[u8]) -> Option<(u64, u64)> {
+/// - 拒む: 長さが 16 でなければ `None`
+/// - 後: 秒とナノ秒 @test(sake-linux::arm64 arm64::programs_end_like_linux)
+fn timespec(bytes: &[u8]) -> Option<(i64, u64)> {
     let (seconds, nanos) = bytes.split_first_chunk::<8>()?;
-    let seconds = i64::from_le_bytes(*seconds);
-    let nanos = i64::from_le_bytes(*nanos.as_array()?);
-    let (seconds, nanos) = (u64::try_from(seconds).ok()?, u64::try_from(nanos).ok()?);
-    if nanos < SECOND { Some((seconds, nanos)) } else { None }
+    Some((i64::from_le_bytes(*seconds), u64::from_le_bytes(*nanos.as_array()?)))
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -144,7 +140,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn poll_for(&mut self, at: u64, count: u32, timeout: u64, mask: u64, len: u64) -> Result<u64, Failure> {
         let limit = match self.given(timeout, TIMESPEC)? {
             None => None,
-            Some(bytes) => Some(duration(&bytes).ok_or(Errno::Invalid)?),
+            Some(bytes) => Some(time::wait(timespec(&bytes).ok_or(Errno::Invalid)?)?),
         };
         if mask != 0 && len != SET {
             return Err(Errno::Invalid.into());
@@ -268,7 +264,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Wait::Until(until) => (Some(Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos()))), Some(until)),
             Wait::Forever => (None, None),
         };
-        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false };
+        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false, opened: None };
         // 他のプロセスがあれば、ホストでは待たない。
         let patient = self.others && limit != Some(NOW);
         let arrival = if watches {

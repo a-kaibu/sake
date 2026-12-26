@@ -8,18 +8,25 @@
 extern crate flux_core;
 
 use sake_num::Clamped;
+use std::sync::Arc;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
 use sake::win::leaf::Leaves;
 use sake::text::Wtf8;
 
+mod contents;
 mod namespace;
+use contents::Contents;
+mod script;
+
+pub use self::script::{Call, Fault, Script};
+use self::script::Acting;
 
 /// 取消の要求への応じ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,12 +91,26 @@ impl Behavior {
     pub const WALL: WallClock = WallClock::FIXED;
 }
 
-#[derive(Debug)]
+/// 要求の道筋と、ファイルの識別を除いた要求。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Asked {
+    /// 開いた道筋は共有する (要求ごとに写さない。続きを出すたびの確保を増やさないため)。
+    path: Option<Arc<HostPath>>,
+    transfer: Transfer,
+}
+
+#[derive(Clone, Debug)]
 struct Waiting {
+    /// 受けた順の番号。
+    order: u64,
+    /// 要求の道筋 (開いていないファイルなら無い) と、ファイルの識別を除いた要求。開き直した実行が出し直した要求を見分ける。
+    asked: Asked,
     ready: Instant,
     finished: Finished,
     /// まだ通知する回数。
     deliveries: u8,
+    /// 一度は通知した。
+    delivered: bool,
 }
 
 /// 実行が終わった後に、ホストから見える全て ([`FakeHost::seen`])。二つの実行 (参照実行器と翻訳した
@@ -125,20 +146,26 @@ pub struct Seen {
 }
 
 /// 制御できるホスト。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FakeHost {
     behavior: Behavior,
     now: Instant,
     /// 大文字と小文字の違いを除いた道筋から内容へ。
-    files: BTreeMap<HostPath, Vec<u8>>,
+    files: Contents,
     /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
     directories: BTreeSet<HostPath>,
     /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
     spelled: BTreeMap<HostPath, Wtf8>,
-    open: BTreeMap<FileToken, HostPath>,
+    open: BTreeMap<FileToken, Arc<HostPath>>,
     next_token: u64,
     /// 受けた順。
     waiting: Vec<Waiting>,
+    /// [`FakeHost::detach`] の時に終端を待っていた要求。同じ要求が出し直されたら、そのまま続ける。
+    detached: Vec<Waiting>,
+    /// 失敗の台本。
+    acting: Acting,
+    /// 保存を開いている間は、台本の回数を数えない。
+    attaching: bool,
     out: Vec<u8>,
     err: Vec<u8>,
     submitted: u64,
@@ -173,12 +200,15 @@ impl FakeHost {
         FakeHost {
             behavior,
             now: Instant::ZERO,
-            files: BTreeMap::new(),
+            files: Contents::default(),
             directories: BTreeSet::new(),
             spelled: BTreeMap::new(),
             open: BTreeMap::new(),
             next_token: 1,
             waiting: Vec::new(),
+            detached: Vec::new(),
+            acting: Acting::default(),
+            attaching: false,
             out: Vec::new(),
             err: Vec::new(),
             submitted: 0,
@@ -198,13 +228,13 @@ impl FakeHost {
     /// - 後: 時刻・ファイル・ディレクトリ・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn seen(&self) -> Seen {
-        let FakeHost { behavior: _, now, files, directories, spelled: _, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _ } = self;
+        let FakeHost { behavior: _, now, files, directories, spelled: _, open, next_token: _, waiting, detached, acting: _, attaching: _, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _ } = self;
         Seen {
             now: *now,
-            files: files.clone(),
+            files: files.iter().map(|(path, contents)| (path.clone(), contents.to_vec())).collect(),
             directories: directories.clone(),
-            open: open.values().cloned().collect(),
-            waiting: waiting.len(),
+            open: open.values().map(|path| HostPath::clone(path)).collect(),
+            waiting: waiting.len().saturating_add(detached.len()),
             stdout: out.clone(),
             stderr: err.clone(),
             submitted: *submitted,
@@ -226,7 +256,7 @@ impl FakeHost {
     #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
-        self.files.insert(spelled_path(path).folded().into_path(), contents.to_vec());
+        self.files.put(spelled_path(path).folded().into_path(), contents.to_vec());
     }
 
     /// 記憶域の中身が同じで、他は新しい、`behavior` の振る舞いのホスト (別の機械へ記憶域だけを移した形)。
@@ -236,6 +266,44 @@ impl FakeHost {
     #[must_use]
     pub fn moved(&self, behavior: Behavior) -> FakeHost {
         FakeHost { files: self.files.clone(), directories: self.directories.clone(), spelled: self.spelled.clone(), ..FakeHost::new(behavior) }
+    }
+
+    /// これから受ける呼び出しを、台本 `script` に従わせる (回数は 0 から数え直す)。
+    pub fn set_script(&mut self, script: Script) {
+        self.acting = Acting::new(script);
+    }
+
+    /// 実行だけが消えて、外の世界はそのまま残った形にする: 開いたファイルは閉じ、終端を待つ要求は脇に置く。保存を開く実行が同じ要求を
+    /// 出し直したら、初めに受けたときの結果と時刻で終端する (書き込みを二度行わず、失敗の台本の回数も増やさない)。[`FakeHost::attach`] を
+    /// 呼ぶまで、台本の回数は数えない。
+    pub fn detach(&mut self) {
+        self.open.clear();
+        self.detached = std::mem::take(&mut self.waiting);
+        self.detached.retain(|waiting| !waiting.delivered);
+        self.attaching = true;
+    }
+
+    /// 保存を開き終えた。
+    pub const fn attach(&mut self) {
+        self.attaching = false;
+    }
+
+    /// 台本がこの呼び出しを失敗させるなら `Err`。
+    fn scripted(&mut self, call: Call) -> Result<(), StorageError> {
+        if self.attaching {
+            return Ok(());
+        }
+        self.acting.fault(call).map_or(Ok(()), Err)
+    }
+
+    /// 脇に置いた要求に同じものがあれば、番号を `ticket` に替えて、受けた順の元の所へ戻す。
+    fn reattach(&mut self, ticket: Ticket, asked: &Asked) -> bool {
+        let Some(at) = self.detached.iter().position(|waiting| waiting.asked == *asked) else { return false };
+        let mut waiting = self.detached.remove(at);
+        waiting.finished.ticket = ticket;
+        let at = self.waiting.partition_point(|other| other.order < waiting.order);
+        self.waiting.insert(at, waiting);
+        true
     }
 
     /// 道筋 `path` の各々の段の綴りを、まだ覚えていなければ覚える。
@@ -327,6 +395,11 @@ impl FakeHost {
         self.cancels
     }
 
+    /// `path` のファイルの長さ (ファイルでなければ 0)。
+    fn length(&self, path: &HostPath) -> u64 {
+        self.files.get(path).map_or(0, |contents| len64(contents.len()))
+    }
+
     /// `path` がディレクトリか (根、作ったディレクトリ、またはどれかのファイルかディレクトリの途中にある)。
     ///
     /// # 契約
@@ -335,7 +408,7 @@ impl FakeHost {
     fn is_directory(&self, path: &HostPath) -> bool {
         let parts = path.parts();
         let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
-        parts.is_empty() || self.directories.contains(path) || self.files.keys().any(inside) || self.directories.iter().any(inside)
+        parts.is_empty() || self.directories.contains(path) || self.files.paths().any(inside) || self.directories.iter().any(inside)
     }
 
     /// `path` かその途中がファイルか。
@@ -344,7 +417,7 @@ impl FakeHost {
     /// - 前: `path` は大文字と小文字の違いを除いた形
     /// - 後: どれかのファイルの道筋が `path` の前の部分か `path` と同じなら真 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn passes_file(&self, path: &HostPath) -> bool {
-        self.files.keys().any(|file| path.parts().starts_with(file.parts()))
+        self.files.paths().any(|file| path.parts().starts_with(file.parts()))
     }
 
     /// `path` の下に何かあるか。
@@ -355,19 +428,20 @@ impl FakeHost {
     fn has_children(&self, path: &HostPath) -> bool {
         let parts = path.parts();
         let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
-        self.files.keys().any(inside) || self.directories.iter().any(inside)
+        self.files.paths().any(inside) || self.directories.iter().any(inside)
     }
 
     /// 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> (IoOutcome, Vec<u8>))]
     fn transfer(&mut self, transfer: &Transfer) -> (IoOutcome, Vec<u8>) {
-        if let Some(error) = self.behavior.fail {
+        let scripted = self.scripted(Call::Transfer).err();
+        if let Some(error) = scripted.or(self.behavior.fail) {
             return (IoOutcome::Failed { error: error.code(), transferred: 0 }, Vec::new());
         }
         let failed = (IoOutcome::Failed { error: StorageError::Failed.code(), transferred: 0 }, Vec::new());
         match transfer {
             Transfer::Read { file, offset, len } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path)) else { return failed };
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path.as_ref())) else { return failed };
                 let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
                 let start = usize::clamped(*offset).min(contents.len());
                 let end = start.saturating_add(host_len(len)).min(contents.len());
@@ -375,7 +449,7 @@ impl FakeHost {
                 (IoOutcome::Done { transferred: len64(data.len()) }, data)
             }
             Transfer::Write { file, offset, data } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path.as_ref())) else {
                     return failed;
                 };
                 // 短い転送: 一度に `chunk` バイトまでしか書かない。
@@ -394,7 +468,7 @@ impl FakeHost {
                 (IoOutcome::Done { transferred: len64(data.len()) }, Vec::new())
             }
             Transfer::Resize { file, len } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path.as_ref())) else {
                     return failed;
                 };
                 let Ok(len) = usize::try_from(*len) else { return failed };
@@ -405,16 +479,36 @@ impl FakeHost {
     }
 }
 
+impl FakeHost {
+    /// 要求の道筋と、ファイルの識別を除いた要求。
+    fn asked(&self, transfer: &Transfer) -> Asked {
+        let none = FileToken(0);
+        // 借りた欄を書き換えず、要求を組み直す (Flux は列挙の欄への書き込みで内部の誤りを起こす)。
+        let (file, transfer) = match transfer {
+            Transfer::Read { file, offset, len } => (file, Transfer::Read { file: none, offset: *offset, len: *len }),
+            Transfer::Write { file, offset, data } => (file, Transfer::Write { file: none, offset: *offset, data: data.clone() }),
+            Transfer::Resize { file, len } => (file, Transfer::Resize { file: none, len: *len }),
+        };
+        Asked { path: self.open.get(file).cloned(), transfer }
+    }
+}
+
 impl Transfers for FakeHost {
     /// # 契約
     /// - 後: 受けた数を一つ増やし、今の振る舞いで転送した結果を、`now` に遅れを足した時刻に (重複を指定すれば二度) 通知する転送として積む @test(short_transfers_are_continued_until_the_request_is_whole)
     /// - 変える: self.files, self.submitted, self.waiting
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
+        let asked = self.asked(&transfer);
+        if self.reattach(ticket, &asked) {
+            return;
+        }
+        let order = self.submitted;
         self.submitted = self.submitted.saturating_add(1);
+        let delay = self.acting.delay();
         let (outcome, data) = self.transfer(&transfer);
-        let ready = now.checked_add(self.behavior.latency).unwrap_or(now);
+        let ready = now.checked_add(self.behavior.latency).and_then(|ready| ready.checked_add(delay)).unwrap_or(now);
         let deliveries = if self.behavior.duplicate { 2 } else { 1 };
-        self.waiting.push(Waiting { ready, finished: Finished { ticket, outcome, data }, deliveries });
+        self.waiting.push(Waiting { order, asked, ready, finished: Finished { ticket, outcome, data }, deliveries, delivered: false });
     }
 
     /// # 契約
@@ -442,6 +536,7 @@ impl Transfers for FakeHost {
         let at = self.waiting.iter().position(|waiting| waiting.ready <= now)?;
         let waiting = self.waiting.get_mut(at)?;
         waiting.deliveries = waiting.deliveries.saturating_sub(1);
+        waiting.delivered = true;
         if waiting.deliveries == 0 { Some(self.waiting.remove(at).finished) } else { Some(waiting.finished.clone()) }
     }
 
@@ -669,13 +764,14 @@ impl Browser for FakeHost {
 impl Console for FakeHost {
     /// # 契約
     /// - 拒む: なし
-    /// - 後: 標準出力か標準エラー出力の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.err, self.out
+    /// - 後: 台本が失敗させなければ、標準出力か標準エラー出力の終わりに足す @test(the_fake_host_follows_the_model)
+    /// - 変える: self.err, self.out, self.acting
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        self.scripted(Call::Console)?;
         match stream {
             Stream::Out => self.out.extend_from_slice(bytes),
             Stream::Err => self.err.extend_from_slice(bytes),

@@ -6,16 +6,11 @@
 use sake_save::Save;
 
 mod api;
-pub(crate) mod build;
 pub(crate) mod calculate;
 pub mod cases;
 mod cones;
 mod curves;
-mod layout;
 mod matrix;
-#[cfg(kani)]
-mod proofs;
-mod scene;
 mod work;
 
 

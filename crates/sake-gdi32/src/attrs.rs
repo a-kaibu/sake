@@ -75,9 +75,9 @@ enum Point {
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
-        Value::Background => &mut attributes.background.0,
+        Value::Background => attributes.background.word_mut(),
         Value::Mode => &mut attributes.mode,
-        Value::Text => &mut attributes.text.0,
+        Value::Text => attributes.text.word_mut(),
         Value::Stretch => &mut attributes.stretch,
         Value::Polyfill => &mut attributes.polyfill,
         Value::Rop2 => &mut attributes.rop2,
@@ -137,19 +137,19 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
         return ctx.fail(WinError::INVALID_HANDLE, fail);
     }
     let current = dc_ref_of(ctx.dll(), api, dc)?;
-    Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
+    Ok(Reply::Return(value_of_readonly(&current.attributes, which)))
 }
 
 /// 属性の `which` の値 (読むだけ)。
-const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
+const fn value_of_readonly(attributes: &Attributes, which: Value) -> u32 {
     match which {
-        Value::Background => &attributes.background.0,
-        Value::Mode => &attributes.mode,
-        Value::Text => &attributes.text.0,
-        Value::Stretch => &attributes.stretch,
-        Value::Polyfill => &attributes.polyfill,
-        Value::Rop2 => &attributes.rop2,
-        Value::Align => &attributes.align,
+        Value::Background => attributes.background.word(),
+        Value::Mode => attributes.mode,
+        Value::Text => attributes.text.word(),
+        Value::Stretch => attributes.stretch,
+        Value::Polyfill => attributes.polyfill,
+        Value::Rop2 => attributes.rop2,
+        Value::Align => attributes.align,
     }
 }
 
@@ -506,7 +506,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: DC なら状態を積んで深さを返す。NULL と DeleteDC で消した DC は 0。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
@@ -515,6 +515,9 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Re
 fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "SaveDC";
     if dc.0 == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
         return Ok(Reply::Return(0));
     }
     let depth = ctx.dll_mut().save_dc(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
@@ -529,7 +532,7 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL と DeleteDC で消した DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gdirandom::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 ///
@@ -540,7 +543,11 @@ fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
+        return Ok(Reply::Return(FALSE));
+    }
     let level = i32::from_le_bytes(level.0.to_le_bytes());
     let restored = ctx.dll_mut().restore_dc(Hgdi(dc.0), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
+    super::api::release_orphans(ctx)?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }

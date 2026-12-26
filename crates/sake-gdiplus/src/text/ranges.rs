@@ -3,7 +3,7 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpFont, GpFormat, GpGraphics};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::ranges::{Piece, Row, pieces, span};
@@ -11,7 +11,7 @@ use sake_vector::real::Real;
 
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
-use crate::graphics::page::first_pixel;
+use sake_gdiplus_rules::grid::first_pixel;
 use crate::format::counted;
 use crate::objects;
 use crate::region::Region;
@@ -65,10 +65,13 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
     if format.0 == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    let (_, mut order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
+    let (graphics_held, mut order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
+    if !graphics_held.placing().is_identity() {
+        return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+    }
     order.laid = true;
     let (dots, rect, font) = (order.dots, order.rect, order.font);
     let format = order.format.clone();

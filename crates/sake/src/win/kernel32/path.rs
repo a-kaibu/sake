@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+pub(super) use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
 use crate::text::{CodePoint, Wide, Wtf8};
@@ -36,9 +37,6 @@ const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
 }
 
-/// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
-pub(super) const BACKSLASH: u16 = 0x5C;
-const SLASH: u16 = 0x2F;
 pub(super) const COLON: u16 = 0x3A;
 pub(super) const DOT: u16 = 0x2E;
 pub(super) const SPACE: u16 = 0x20;
@@ -48,16 +46,6 @@ const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
 pub(super) const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
-
-/// 区切り (`\` か `/`) の単位か。
-///
-/// # 契約
-/// - 後: 0x5C か 0x2F なら真 @test(names_fold_dots_like_the_model)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-pub(super) const fn separator(unit: u16) -> bool {
-    unit == BACKSLASH || unit == SLASH
-}
 
 /// ASCII の文字の単位の並び。
 ///
@@ -248,6 +236,39 @@ const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
     rest.saturating_add(before) <= MAX_PATH_CHARS
 }
 
+/// `\\?\X:\` で始まる名前 (正規化を省かせる名前) が、正規化しても変わらない形なら、接頭辞を除いた `X:\…`。
+///
+/// # 契約
+/// - 拒む: 他の名前は `None`: UNC とデバイス、`/`、空か `.`・`..` の部分、点か空白で終わる部分、DOS のデバイスの名前を含むもの (どれも正規化を省くと違う名前になる)。末尾の区切り一つは除かない
+/// - 後: 返す切れ端は、そのまま解釈しても同じ部分の並びになる @test(sake::path path::a_verbatim_name_is_the_plain_name) @test(sake::guests verbatim::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn plain_verbatim(text: &[u16]) -> Option<&[u16]> {
+    let rest = text.strip_prefix(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])?;
+    let (&[drive, colon, root], tail) = rest.split_first_chunk()?;
+    let lettered = u8::try_from(drive).is_ok_and(|drive| drive.is_ascii_alphabetic());
+    if !lettered || colon != COLON || root != BACKSLASH || tail.contains(&SLASH) {
+        return None;
+    }
+    let tail = tail.strip_suffix(&[BACKSLASH]).unwrap_or(tail);
+    (tail.is_empty() || kept_by_folding(tail)).then_some(rest)
+}
+
+/// 区切り (`\`) で分けた全ての部分が、正規化で変わらないか。
+///
+/// # 契約
+/// - 後: 空の部分、点か空白で終わる部分 (`.`・`..` を含む)、DOS のデバイスの名前が無ければ真 @test(sake::path path::a_verbatim_name_is_the_plain_name)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn kept_by_folding(tail: &[u16]) -> bool {
+    for part in tail.split(|unit| *unit == BACKSLASH) {
+        if part.is_empty() || matches!(part.last(), Some(&(DOT | SPACE))) || is_device(part) {
+            return false;
+        }
+    }
+    true
+}
+
 /// 空でない名前 (UTF-16 の単位の並び) `text` を、現在のディレクトリ `current` から解釈する。区切りと意味を持つ
 /// 文字は ASCII なので、単位の並びのまま分ける (サロゲートの対を分けない)。
 ///
@@ -258,6 +279,7 @@ const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError> {
+    let text = plain_verbatim(text).unwrap_or(text);
     if text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator) {
         return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
     }
@@ -433,7 +455,7 @@ pub fn search(name: &[u8], page: NamePage, current: &HostPath) -> Result<Search,
 /// FindFirstFileW の名前 (UTF-16 の単位の並び) `text` を、探すディレクトリと型紙に分ける。
 ///
 /// # 契約
-/// - 拒む: 空の名前は PATH_NOT_FOUND、現在のディレクトリとつないで MAX_PATH を超える名前は PATH_NOT_FOUND、区切りで終わる名前と 255 単位を超える型紙は INVALID_PARAMETER (ゲストへ返す、guest/attrlong.golden と guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。247 単位を超える部分の後の区切り、型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
+/// - 拒む: 空の名前は PATH_NOT_FOUND、現在のディレクトリとつないで MAX_PATH を超える名前は PATH_NOT_FOUND、区切りで終わる名前と 255 単位を超える型紙は INVALID_PARAMETER (ゲストへ返す、guest/attrlong.golden と guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。247 単位を超える部分の後の区切り、型紙の `*`・`?` 以外の使えない文字、コロン、`.`・`..` の他の点か空白で終わる型紙、区切りの無い `C:` の名前は扱わない。`.`・`..` で終わる名前は [`search_dots`]
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 ///
@@ -445,6 +467,10 @@ pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathErro
     let rest = if text.get(1) == Some(&COLON) { text.get(2..).unwrap_or_default() } else { text };
     if !within_max_path(rest, current) {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    // 最後の部分が `.` か `..` の名前は、完全な名前にしてから、その親のディレクトリで最後の名前を探す。
+    if let Some(search) = search_dots(text, current) {
+        return search;
     }
     // 最後の区切りの後ろが型紙、前がディレクトリ (区切りが無ければ全てが型紙)。
     let mut split = text.rsplitn(2, |unit| separator(*unit));
@@ -471,6 +497,25 @@ pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathErro
         return Err(PathError::Unsupported(Kernel32Case::PatternEndsWithDotOrSpace));
     }
     Ok(Search { dir, pattern: Wtf8::from_units(pattern) })
+}
+
+/// 最後の部分が `.` か `..` の名前 `text` の分け方。他の名前と、ドライブの指定だけが付く名前は `None`。
+///
+/// # 契約
+/// - 拒む: ディレクトリの部分は `resolve` と同じ。根を指す名前は FILE_NOT_FOUND (guest/findfilew.golden の dots.root)
+/// - 後: 指すディレクトリの親と、その名前 (guest/findfilew.golden の dots.here・dots.up) @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(search_names_split_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn search_dots(text: &[u16], current: &HostPath) -> Option<Result<Search, PathError>> {
+    let last = text.rsplit(|unit| separator(*unit)).next()?;
+    if !matches!(last, [DOT] | [DOT, DOT]) {
+        return None;
+    }
+    Some(resolve_units(text, current).and_then(|full| match full.parts().split_last() {
+        Some((name, parents)) => Ok(Search { dir: HostPath::new(parents.to_vec()), pattern: name.clone() }),
+        None => Err(PathError::Guest(WinError::FILE_NOT_FOUND)),
+    }))
 }
 
 /// 型紙の一文字 (Windows の FindFirstFile が NT の型紙へ変えたもの)。

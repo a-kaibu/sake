@@ -14,7 +14,7 @@ use sake_save::Save;
 use sake::win::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
 use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;

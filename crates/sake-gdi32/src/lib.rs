@@ -8,13 +8,12 @@
 extern crate flux_core;
 
 pub mod cases;
-pub mod colorref;
+pub use sake_gdi32_core::colorref;
 pub mod api;
 mod brushorigin;
 pub mod buffer;
 mod charset;
 mod colorspace;
-mod dash;
 mod dc;
 pub mod artwork;
 mod dcattr;
@@ -26,7 +25,6 @@ pub mod drawnbuffer;
 pub mod attrs;
 pub mod device;
 mod entry;
-mod halftone;
 pub mod control;
 pub mod draw;
 pub use self::draw::{ClassBrush, erase_background};
@@ -37,7 +35,6 @@ pub mod palette;
 pub mod path;
 pub mod pen;
 mod pixelformat;
-mod placement;
 pub mod regions;
 pub(crate) mod mapping;
 mod spare;
@@ -59,7 +56,7 @@ pub use self::draw::draw_bitmap;
 
 use sake_save::Save;
 use crate::colorref::ColorRef;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 
@@ -68,7 +65,7 @@ use sake::win::args::{FromArg, Hwnd};
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
-use sake::run::{FontList, MachineFont, Options};
+use sake::run::{CodePage, FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
@@ -77,14 +74,18 @@ use self::text::font::Font;
 use self::family::{Family, Handles};
 pub use self::pen::Life;
 use self::text::smooth::ChosenFont;
-use self::dash::ChosenPen;
+use sake_gdi32_core::dash;
+use sake_gdi32_core::placement::Placement;
+
+/// DC に選んだペンと破線の位相。
+pub type ChosenPen = dash::ChosenPen<Hgdi>;
 use self::path::MiterLimit;
-use self::placement::Placement;
 use sake_raster::gdi::path::Bracket;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -251,6 +252,9 @@ pub enum Surface {
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
     #[save(2)]
     Window(#[save(1)] Hwnd),
+    /// 枠を含むウィンドウの全体 (GetWindowDC の DC)。
+    #[save(4)]
+    Frame(#[save(1)] Hwnd),
     /// 画面 (GetDC(NULL) の DC)。
     #[save(3)]
     Screen,
@@ -366,7 +370,7 @@ const TRANSPARENT: u32 = 1;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef::new(0x00FF_FFFF), mode: OPAQUE, text: ColorRef::new(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef::new(0x00FF_FFFF), pen_color: ColorRef::new(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -415,7 +419,7 @@ impl DcState {
     pub const fn bitmap(&self) -> Option<Hgdi> {
         match self.surface {
             Surface::Bitmap(bitmap) => Some(bitmap),
-            Surface::Window(_) | Surface::Screen => None,
+            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => None,
         }
     }
 
@@ -468,12 +472,13 @@ pub enum Object {
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
     #[save(4)]
     Palette(#[save(1)] Vec<u32>, #[save(2, absent = PaletteOrigin::Listed)] PaletteOrigin),
-    /// ペンと、DC に選んだまま消したか。
+    /// ペン。
     #[save(5)]
-    Pen(#[save(1)] Pen, #[save(2)] Life),
+    #[save(retired(2))]
+    Pen(#[save(1)] Pen),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     #[save(6)]
-    Font(#[save(1)] Font, #[save(2)] Life),
+    Font(#[save(1)] Box<Font>, #[save(2)] Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
     #[save(7)]
     ColorSpace(#[save(1)] colorspace::ColorSpace, #[save(2)] Life),
@@ -495,6 +500,9 @@ pub struct Gdi {
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     #[save(4)]
     dead_dcs: BTreeSet<Hgdi>,
+    /// DC に選んだまま消したペン・ブラシ・ビットマップ。選んでいる DC が無くなると消える ([`Gdi::bury`]・[`Gdi::orphans`])。
+    #[save(20, absent = BTreeSet::new())]
+    doomed: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
     #[save(5)]
     displays: BTreeMap<Hgdi, display::Display>,
@@ -507,6 +515,9 @@ pub struct Gdi {
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`sake::win::leaf::Reads`])。
     #[save(8)]
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    /// 旗の無いファイルのフォントを登録したことがあるか (初めての登録だけ最後のエラーが違う)。
+    #[save(19, absent = false)]
+    pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     #[save(9)]
     pub system: Vec<text::sysface::FontFile>,
@@ -554,7 +565,24 @@ impl Gdi {
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
-        Ok(Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() })
+        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
+        gdi.use_stock_fonts(options.code_page);
+        Ok(gdi)
+    }
+
+    /// 標準のフォントを、コードページ `page` の Windows のものにする。
+    ///
+    /// # 契約
+    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
+    fn use_stock_fonts(&mut self, page: CodePage) {
+        match page {
+            CodePage::Western => {}
+            CodePage::Japanese => {
+                for (index, object) in japanese_stock_fonts() {
+                    self.objects.insert(stock(index), object);
+                }
+            }
+        }
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。
@@ -602,7 +630,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 
@@ -649,7 +677,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.managed, self.dead_dcs
+    /// - 変える: self
     pub fn retire_dc(&mut self, handle: Hgdi) {
         if let Some(Object::Dc(dc)) = self.objects.remove(&handle) {
             for bitmap in dc.states().filter_map(DcState::bitmap) {
@@ -658,6 +686,7 @@ impl Gdi {
         }
         self.managed.remove(&handle);
         self.dead_dcs.insert(handle);
+        self.bury();
     }
 
     /// DC が作られたときに選ばれているペン。
@@ -675,16 +704,16 @@ impl Gdi {
     /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
-        matches!(self.get(handle), Some(Object::Pen(..))) && self.selected(handle, |state| state.pen.handle())
+        self.selected(handle, |state| state.pen.handle())
     }
 
-    /// ペンかフォントを、消したものにする (ハンドルは残る)。
+    /// フォントか色空間を、消したものにする (ハンドルは残る)。
     ///
     /// # 契約
-    /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
+    /// - 後: フォントか色空間なら、消したもの (Life::Deleted) にする。他は何もしない @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
-        if let Some(Object::Pen(_, life) | Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
+        if let Some(Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
             *life = Life::Deleted;
         }
     }
@@ -761,6 +790,18 @@ impl Gdi {
         self.insert(Object::Dc(dc))
     }
 
+    /// ウィンドウの全体へ描く DC を作る。前に [`windowed::WindowSurfaces::frame`] で枠の層を持たせる。
+    ///
+    /// # 契約
+    /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
+    /// - 後: ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 変える: self.handles, self.objects
+    /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
+    pub fn whole_dc(&mut self, hwnd: Hwnd) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Frame(hwnd), None);
+        self.insert(Object::Dc(dc))
+    }
+
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
     ///
     /// # 契約
@@ -828,7 +869,7 @@ impl Gdi {
     #[must_use]
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
         match self.dc_ref(handle)?.surface {
-            Surface::Window(hwnd) => Some(hwnd),
+            Surface::Window(hwnd) | Surface::Frame(hwnd) => Some(hwnd),
             Surface::Bitmap(_) | Surface::Screen => None,
         }
     }
@@ -897,12 +938,16 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects, self.dimensions, self.tiles
+    /// - 変える: self
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
         let object = self.objects.remove(&handle)?;
         self.dimensions.remove(&handle);
         self.tiles.remove(&handle);
+        self.doomed.remove(&handle);
+        if matches!(object, Object::Dc(_)) {
+            self.bury();
+        }
         Some(object)
     }
 

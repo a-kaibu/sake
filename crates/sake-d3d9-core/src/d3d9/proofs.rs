@@ -3,6 +3,7 @@
 
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::draw::Primitive;
+use super::reset::{clears_last_error, failed_words, refuses, used_interval_one};
 use super::state::{Key, Layout};
 use crate::common::indices::width;
 use crate::common::is_transform;
@@ -182,4 +183,24 @@ fn d3d9_vertex_counts() {
         Some(vertices) => assert_eq!(u64::from(vertices), wanted),
         None => assert!(wanted > u64::from(u32::MAX)),
     }
+}
+
+/// 失敗した Reset の書き戻しは空の形式の語だけを埋め、全画面の設定は拒まず、最後のエラーは失われた装置か、間隔 1 を初めて使うときだけ 0 にする。
+#[kani::proof]
+#[kani::unwind(16)]
+fn d3d9_reset_rules() {
+    let words: [u32; 14] = kani::any();
+    let display: u32 = kani::any();
+    let written = failed_words(words, display);
+    let at: usize = kani::any();
+    kani::assume(at < 14);
+    if at == 2 {
+        assert_eq!(written[at], if words[at] == 0 { display } else { words[at] });
+    } else {
+        assert_eq!(written[at], words[at]);
+    }
+    assert!(words[8] == 1 || !refuses(&words));
+    let (was_lost, used, interval): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
+    assert_eq!(clears_last_error(was_lost, used, interval), was_lost || (interval == 1 && !used));
+    assert!(!clears_last_error(false, used_interval_one(used, interval), interval));
 }

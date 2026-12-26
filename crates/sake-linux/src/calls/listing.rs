@@ -2,9 +2,10 @@
 
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
-use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Kind, Listed};
+use sake_linux_core::dirent::{self, Entry, Record};
+pub(super) use sake_linux_core::dirent::Layout;
 use sake_guestmem::region::Region;
 
 use crate::calls::files::failure;
@@ -13,121 +14,19 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
-/// 名前一つの並びの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Layout {
-    /// linux_dirent64: 番号・次の位置が 64 ビットで、種類は名前の前。
-    Wide,
-    /// i386 の linux_dirent: 番号・次の位置が 32 ビットで、種類は並びの最後のバイト。
-    Narrow,
-}
-
-/// 並びの欄一つ: 場所と内容。
-type Field = (usize, Vec<u8>);
-
-/// 名前一つの並び。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Record {
-    /// 並び全体の長さ。
-    len: usize,
-    /// カーネルが書く順の欄。書けない欄に当たれば、その後の欄は書かない。
-    fields: Vec<Field>,
-}
-
-impl Record {
-    /// `listed` の並び。`next` は次の名前の位置、`first` は一度の呼び出しの初めの名前か。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が狭い形の欄に収まらなければ EOVERFLOW
-    /// - 後: 番号・長さ・種類・名前・次の位置の欄。初めの名前なら、次の位置の欄に、まずその名前の位置を書く。長さは、広い形は 8、狭い形は 4 の倍数 @test(listing_into_little_room_matches_linux)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
-    fn new(listed: &Listed, next: i64, first: bool, layout: Layout) -> Result<Record, Errno> {
-        let number = number(listed);
-        let kind = vec![kind(listed.kind)];
-        let place = |place: i64| match layout {
-            Layout::Wide => (8, place.to_le_bytes().to_vec()),
-            Layout::Narrow => (4, low32(place.cast_unsigned()).to_le_bytes().to_vec()),
-        };
-        // (前の名前の「次の位置」を書く所で、前が無ければ自分の欄に当たる)
-        let mut fields: Vec<Field> = first.then(|| place(listed.place)).into_iter().collect();
-        let (len, at) = match layout {
-            Layout::Wide => {
-                let len = listed.name.len().saturating_add(20).next_multiple_of(8);
-                fields.extend([(0, number.to_le_bytes().to_vec()), (16, half(len)), (18, kind)]);
-                (len, 19)
-            }
-            Layout::Narrow => {
-                let len = listed.name.len().saturating_add(12).next_multiple_of(4);
-                fields.extend([(0, narrow(number)?), (8, half(len)), (len.saturating_sub(1), kind)]);
-                (len, 10)
-            }
-        };
-        fields.extend(name(at, &listed.name));
-        fields.push(place(next));
-        Ok(Record { len, fields })
-    }
-
-    /// readdir(2) の並び: 番号、その名前の位置、名前の長さ、名前。
-    ///
-    /// # 契約
-    /// - 拒む: 番号が欄に収まらなければ EOVERFLOW
-    /// - 後: 四つの欄 @test(listing_matches_linux)
-    fn single(listed: &Listed) -> Result<Record, Errno> {
-        let number = narrow(number(listed))?;
-        let mut fields = vec![(0, number), (4, low32(listed.place.cast_unsigned()).to_le_bytes().to_vec()), (8, half(listed.name.len()))];
-        fields.extend(name(10, &listed.name));
-        Ok(Record { len: listed.name.len().saturating_add(11), fields })
-    }
-
-    /// 元の内容 `old` の、書ける先頭の `room` バイトに欄を書いた内容と、全ての欄を書けたか。
-    fn onto(&self, old: &[u8], room: usize) -> (Vec<u8>, bool) {
-        let mut bytes: Vec<u8> = old.iter().copied().take(room).collect();
-        for (at, field) in &self.fields {
-            let Some(place) = at.checked_add(field.len()).and_then(|end| bytes.get_mut(*at..end)) else { return (bytes, false) };
-            place.copy_from_slice(field);
-        }
-        (bytes, true)
-    }
-}
-
-/// `at` からの名前の欄。終わりの 0 を先に書く。
-fn name(at: usize, name: &[u8]) -> [Field; 2] {
-    [(at.saturating_add(name.len()), vec![0]), (at, name.to_vec())]
-}
-
-/// 長さの、16 ビットの欄。
-fn half(len: usize) -> Vec<u8> {
-    len.to_le_bytes().iter().copied().take(2).collect()
-}
-
-/// 番号の、32 ビットの欄。
-fn narrow(number: u64) -> Result<Vec<u8>, Errno> {
-    u32::try_from(number).map(|number| number.to_le_bytes().to_vec()).map_err(|_| Errno::Overflow)
-}
-
-/// 種類の欄の値 (DT_DIR・DT_REG・DT_LNK)。
+/// ファイルの層の名前を、並びにする形にする。番号は置き場所の番号に 1 を足したもの (0 は使わない)。
 ///
 /// # 契約
-/// - 後: 種類ごとに違う値 @test(listing_matches_linux)
-#[flux_rs::spec(fn(Kind) -> u8{v: v <= 10})]
-const fn kind(kind: Kind) -> u8 {
-    match kind {
-        Kind::Directory => 4,
-        Kind::File => 8,
-        Kind::Link => 10,
-        Kind::Device(_) => 2,
-    }
-}
-
-/// ファイルの番号。置き場所の番号に 1 を足したもの (0 は使わない)。
-///
-/// # 契約
-/// - 後: `stat` の示す番号と同じ @test(listing_matches_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも
-const fn number(listed: &Listed) -> u64 {
-    listed.number.saturating_add(1)
+/// - 後: 番号と種類は `stat` の示すものと同じ @test(listing_matches_linux)
+fn entry(listed: &Listed) -> Entry<'_> {
+    let kind = match listed.kind {
+        Kind::Directory => dirent::Kind::Directory,
+        Kind::File => dirent::Kind::File,
+        Kind::Link => dirent::Kind::Link,
+        Kind::Device(_) => dirent::Kind::Device,
+        Kind::Fifo => dirent::Kind::Fifo,
+    };
+    Entry { number: listed.number.saturating_add(1), kind, place: listed.place, name: &listed.name }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -147,8 +46,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         while let Some(listed) = self.disk.files.listed(fd).map_err(failure)? {
             // (次の位置は、並びを書けたときだけ残る)
             let next = self.disk.files.after(fd).map_err(failure)?;
-            let written = Record::new(&listed, next, done == 0, layout).map_err(Failure::from).and_then(|record| {
-                let len = len64(record.len);
+            let written = Record::new(&entry(&listed), next, done == 0, layout).map_err(Failure::from).and_then(|record| {
+                let len = len64(record.len());
                 if len > count.saturating_sub(done) {
                     return Err(Errno::Invalid.into());
                 }
@@ -185,7 +84,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let listed = self.disk.files.listed(fd).map_err(failure)?;
         self.disk.files.notice(fd).map_err(failure)?;
         let Some(listed) = listed else { return Ok(0) };
-        self.lay(at, &Record::single(&listed)?)?;
+        self.lay(at, &Record::single(&entry(&listed))?)?;
         self.disk.files.pass(fd).map_err(failure)?;
         Ok(1)
     }
@@ -201,7 +100,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address, &Record) -> Result<(), Failure>)]
     fn lay(&mut self, at: Address, record: &Record) -> Result<(), Failure> {
-        let mut old = vec![0; record.len];
+        let mut old = vec![0; record.len()];
         let mut room = self.memory.copy_in(at, &mut old)?;
         loop {
             let (bytes, whole) = record.onto(&old, room);

@@ -1,12 +1,12 @@
 //! 音源と聴き手の円錐: 向きから外れた音を弱める。
 
 use sake::win::ctx::DllState;
-use sake::win::float::Single;
+use sake_float::Single;
 
-use super::build::Opening;
+use sake_media_core::x3daudio::build::Opening;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REVERB};
-use super::layout::{EPSILON, TURN};
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, minus};
+use sake_media_core::x3daudio::layout::{EPSILON, TURN};
+use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, minus};
 use super::work::{Step, Work};
 
 /// 円錐の、音量・減衰・残響の係数。
@@ -111,7 +111,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
             if flags & flag != 0 {
                 let at = settings.at.wrapping_add(field);
                 let left = self.value(at)? - factors.muffle;
-                let left = if self.above(zero, left) { zero.after(sake::win::float::Raised::of(&[left])) } else { left };
+                let left = if self.above(zero, left) { zero.after(sake_float::Raised::of(&[left])) } else { left };
                 self.write(at, left)?;
             }
         }

@@ -6,7 +6,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, class_name, require_encoding};
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -16,7 +16,7 @@ use super::input::api::{get_async_key_state, get_key_state, show_window, transla
 use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
-use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
+use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
@@ -29,10 +29,11 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 50] = [
+pub static APIS: [Api; 52] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", unregister_class_a),
+    row!(User32, "UnregisterClassW", unregister_class_w),
     row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExA", create_window_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExW", create_window_ex_w, crate::frame::FirstUse::CALLED),
@@ -71,6 +72,7 @@ pub static APIS: [Api; 50] = [
     row!(User32, "WindowFromDC", window_from_dc),
     row!(User32, "GetDC", get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "ReleaseDC", release_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetWindowDC", get_window_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", begin_paint),
     row!(User32, "EndPaint", end_paint),
     row!(User32, "InvalidateRect", invalidate_rect),
@@ -159,22 +161,53 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
     Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
 }
 
-/// 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE。
+/// # 契約
+/// - 拒む: [`unregister_class`] の拒むもの
+/// - 後: [`unregister_class`] の A 版 @test(sake::guests wclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
-fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (Va, Hinstance)) -> Result<Reply, End> {
-    let found = match name(ctx, "UnregisterClassA", class_name.get())? {
-        Ok(Ok(text)) => ctx.dll().find_class(&class_key(text), instance.0),
-        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom),
+fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
+    unregister_class(ctx, "UnregisterClassA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`unregister_class`] の拒むもの
+/// - 後: [`unregister_class`] の W 版 @test(sake::guests wclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hinstance)) -> Result<Reply, End>)]
+fn unregister_class_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hinstance)) -> Result<Reply, End> {
+    unregister_class(ctx, "UnregisterClassW", Encoding::Wide, args)
+}
+
+/// 名前 (`encoding` の文字列) かアトムのクラスを消す。クラスを登録した文字種は問わない。
+///
+/// # 契約
+/// - 拒む: 名前を読めないか、CS_CLASSDC の DC を分け合うクラスなら `End`
+/// - 後: 名前が無ければ ERROR_CLASS_DOES_NOT_EXIST、アトムが無ければ ERROR_INVALID_HANDLE、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE @test(sake::guests wclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Hinstance)) -> Result<Reply, End>)]
+fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (asked, instance): (Va, Hinstance)) -> Result<Reply, End> {
+    let (found, missing) = match class_name(ctx, api, encoding, asked.get())? {
+        Ok(Ok(text)) => (ctx.dll().find_class(&class_key(text), instance.0), WinError::CLASS_DOES_NOT_EXIST),
+        Ok(Err(atom)) => (ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom), WinError::INVALID_HANDLE),
         Err(reply) => return Ok(reply),
     };
-    let Some(atom) = found else { return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, FALSE) };
+    let Some(atom) = found else { return ctx.fail(missing, FALSE) };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
-    require_encoding("UnregisterClassA", Encoding::Ansi, class.encoding)?;
     if class.windows.alive() {
         return ctx.fail(WinError::CLASS_HAS_WINDOWS, FALSE);
     }
     if ctx.dll().dcs.shares(atom) {
-        return Err(unsupported("UnregisterClassA", User32Case::ClassDcUnregister));
+        return Err(unsupported(api, User32Case::ClassDcUnregister));
     }
     ctx.dll_mut().local.drop_class(atom);
     Ok(Reply::Return(TRUE))

@@ -9,8 +9,7 @@
 //!
 //! 番地に置いたものはいつでも外してよい。使われている範囲の表が残り、次に触れたときに置き直す。
 
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use kome::{Access, Resource};
@@ -89,19 +88,17 @@ impl Copy {
     /// `base` からの区切りの写しを、無ければファイルから作る。
     #[flux_rs::spec(fn<R, S>(&mut Self, &mut Space<R>, &mut Files<S>, u64) -> Result<&Shared, Abort>)]
     fn chunk<R: Region, S: Store>(&mut self, space: &mut Space<R>, files: &mut Files<S>, base: u64) -> Result<&Shared, Abort> {
-        match self.chunks.entry(base) {
-            Entry::Occupied(entry) => Ok(entry.into_mut()),
-            Entry::Vacant(entry) => {
-                let shared = space.share(CHUNK)?.map_err(Abort::Limit)?;
-                match read_over(space, files, self.watched.file(), &shared, base, base..base.saturating_add(CHUNK)) {
-                    Ok(()) => Ok(entry.insert(shared)),
-                    Err(abort) => {
-                        space.release(shared)?;
-                        Err(abort)
-                    }
+        let watched = self.watched.file();
+        self.chunks.entry(base).or_try_insert_with(|| {
+            let shared = space.share(CHUNK)?.map_err(Abort::Limit)?;
+            match read_over(space, files, watched, &shared, base, base..base.saturating_add(CHUNK)) {
+                Ok(()) => Ok(shared),
+                Err(abort) => {
+                    space.release(shared)?;
+                    Err(abort)
                 }
             }
-        }
+        }).map(|shared| &*shared)
     }
 
     /// 印のあるページをファイルへ戻す。
@@ -214,7 +211,7 @@ impl Shares {
 fn hide<R: Region>(views: &[View], space: &mut Space<R>, areas: &Areas, file: FileId, range: Range<u64>) -> Result<(), Abort> {
     for area in areas.as_slice() {
         let Some(view) = views.iter().find(|view| view.file == file && area.kind == Kind::Shown(view.number)) else { continue };
-        let Range { start, end } = part(area, view, &range);
+        let Range { start, end } = part(area, view.origin, &range);
         if start < end {
             space.unmap(view.origin.wrapping_add(start), view.origin.wrapping_add(end))?.map_err(Abort::Limit)?;
         }
@@ -223,8 +220,8 @@ fn hide<R: Region>(views: &[View], space: &mut Space<R>, areas: &Areas, file: Fi
 }
 
 /// ファイルの `range` のうち、範囲 `area` に見えている所。
-fn part(area: &Area, view: &View, range: &Range<u64>) -> Range<u64> {
-    let first = area.start.wrapping_sub(view.origin);
+fn part(area: &Area, origin: u64, range: &Range<u64>) -> Range<u64> {
+    let first = area.start.wrapping_sub(origin);
     first.max(range.start)..first.saturating_add(area.end.saturating_sub(area.start)).min(range.end)
 }
 
@@ -264,7 +261,7 @@ impl<S: Store> Growth for Touching<'_, S> {
         let (range, prot) = if access == Access::Write {
             (at..at.saturating_add(PAGE_BYTES), area.prot)
         } else {
-            (part(&area, &view, &(base..base.saturating_add(CHUNK).min(end))), granting(true, false, area.prot.allows(Access::Execute)))
+            (part(&area, view.origin, &(base..base.saturating_add(CHUNK).min(end))), granting(true, false, area.prot.allows(Access::Execute)))
         };
         let shared = copy.chunk(space, self.files, base)?;
         let (first, last) = (view.origin.wrapping_add(range.start), view.origin.wrapping_add(range.end));
@@ -278,20 +275,4 @@ impl<S: Store> Growth for Touching<'_, S> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeSet;
-
-    use proptest::prelude::*;
-
-    use super::unused;
-
-    proptest! {
-        /// 選ぶ番号は使われておらず、それより小さい番号は全て使われている。
-        #[test]
-        fn numbers_are_the_first_free(taken in prop::collection::btree_set(0..16_u32, 0..16)) {
-            let number = unused(taken.iter().copied()).unwrap();
-            let below: BTreeSet<u32> = (0..number).collect();
-            prop_assert!(!taken.contains(&number) && below.is_subset(&taken));
-        }
-    }
-}
+mod tests;

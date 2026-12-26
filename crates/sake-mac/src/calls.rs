@@ -1,19 +1,24 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_core::host::{Clock, Console, Stream, WallClock};
+use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Times, Touch, Whence};
+use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
+use sake_mac_core::libsystem::PAGE;
+use sake_mac_core::stdio::CLASS;
 use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
+use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Unsupported, state};
+use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
 use crate::stat;
+use crate::transfer::{self, Sink, Unwritable};
 
 /// BSD のシステムコールの種類。
 const BSD: u32 = 2 << 24;
@@ -21,6 +26,9 @@ const BSD: u32 = 2 << 24;
 const NUMBER: u32 = 0xFF_FFFF;
 /// 引数で番号を渡すシステムコール (syscall)。
 const INDIRECT: u32 = 0;
+/// kill(2) と SIGABRT の番号。
+const KILL: u32 = 37;
+const ABORT: i32 = 6;
 /// mmap の番号。引数が六つあるのはこれだけ。
 const MAP: u32 = 197;
 /// 一度に読み書きできる長さの上限。超えれば EINVAL。
@@ -49,19 +57,8 @@ pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
 
-/// 開き方の旗と、記述子に残る状態。
-const STATUS: [(u32, Status); 5] = [(4, Status::NONBLOCK), (8, Status::APPEND), (0x40, Status::ASYNC), (0x80, Status::SYNC), (0x40_0000, Status::DATA_SYNC)];
-const NOFOLLOW: u32 = 0x100;
-const CREATE: u32 = 0x200;
-const TRUNCATE: u32 = 0x400;
-const EXCLUSIVE: u32 = 0x800;
-const DIRECTORY: u32 = 0x10_0000;
-const SYMLINK: u32 = 0x20_0000;
-const CLOSE_ON_EXEC: u32 = 0x100_0000;
-/// 意味を確かめた旗の全て。
-const OPEN: [u32; 13] = [3, 4, 8, 0x40, 0x80, 0x40_0000, NOFOLLOW, CREATE, TRUNCATE, EXCLUSIVE, DIRECTORY, SYMLINK, CLOSE_ON_EXEC];
-/// 書いたことのある記述子に、カーネルが付ける旗 (FWASWRITTEN)。
-const WRITTEN: u32 = 0x1_0000;
+mod stdio;
+pub use stdio::Libc;
 
 /// 失敗の errno。
 ///
@@ -75,6 +72,8 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoEntry => 2,
         Refusal::Io => 5,
         Refusal::Running => 26,
+        Refusal::NoDevice => 19,
+        Refusal::FileTooLarge => 27,
         Refusal::NothingThere => 6,
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
@@ -103,6 +102,8 @@ pub enum Outcome {
     Continue,
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
+    /// プロセスが自分へ SIGABRT を送った。
+    Abort,
 }
 
 /// 答えにならない終わり。
@@ -143,6 +144,16 @@ impl From<Refusal> for Stop {
     }
 }
 
+impl From<Unwritable> for Stop {
+    fn from(unwritable: Unwritable) -> Stop {
+        match unwritable {
+            Unwritable::BadDescriptor => Refusal::BadDescriptor.into(),
+            Unwritable::BadAddress => Stop::Errno(BAD_ADDRESS),
+            Unwritable::Unmeasured => Stop::Unmeasured(Case::Address),
+        }
+    }
+}
+
 impl From<Abort> for Stop {
     fn from(abort: Abort) -> Stop {
         Stop::End(End::from(abort))
@@ -178,49 +189,6 @@ const fn mode(value: u64) -> u16 {
     u16::from_le_bytes([a, b])
 }
 
-/// 旗の中の、記述子に残る状態。
-///
-/// # 契約
-/// - 後: `flags` に立っている状態の全て @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗はどの値でも (知らないビットは読まない)
-fn status(flags: u32) -> Status {
-    Status::from_bits(flags, &STATUS)
-}
-
-/// `open` の旗と権限から、開き方。
-///
-/// # 契約
-/// - 拒む: 向きが 3 なら EINVAL、意味を確かめていない旗があれば止める
-/// - 後: 開き方 @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗と権限はどの値でも (知らなければ拒む)
-fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
-    let access = match flags & 3 {
-        0 => Access::Read,
-        1 => Access::Write,
-        2 => Access::ReadWrite,
-        _ => return Err(Refusal::Invalid.into()),
-    };
-    if OPEN.iter().fold(flags, |rest, known| rest & !known) != 0 {
-        return Err(Stop::Unmeasured(Case::Flags));
-    }
-    let has = |bit: u32| flags & bit != 0;
-    let create = match (has(CREATE), has(EXCLUSIVE)) {
-        (false, _) => Create::No,
-        (true, false) => Create::Missing(mode),
-        (true, true) => Create::New(mode),
-    };
-    let link = if has(NOFOLLOW) {
-        LastLink::Refuse
-    } else if has(SYMLINK) {
-        LastLink::Open
-    } else {
-        LastLink::Follow
-    };
-    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), largest: None, close_on_exec: has(CLOSE_ON_EXEC), kept: 0 })
-}
-
 /// 符号のある答え。
 ///
 /// # 契約
@@ -231,7 +199,7 @@ const fn signed(value: i64) -> (u64, u64) {
     (value.cast_unsigned(), 0)
 }
 
-/// 標準入力のパイプの時刻。書く側は別のプロセスなので、書いた時刻は、届いたのを初めて見た時とする。
+/// 標準入力と標準出力のパイプの時刻。標準入力の書く側は別のプロセスなので、書いた時刻は、届いたのを初めて見た時とする。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandardPipe {
     /// 最後に読もうとした時刻。
@@ -240,6 +208,10 @@ pub struct StandardPipe {
     written: Time,
     /// 届いたものを全て読んだ。
     drained: bool,
+    /// 標準出力と標準エラー出力のパイプを作った時刻。
+    made: Time,
+    /// 最後にそこへ書いた時刻。
+    sent: Time,
 }
 
 impl StandardPipe {
@@ -261,6 +233,20 @@ impl StandardPipe {
         }
         Times { accessed: self.read, modified: self.written, changed: self.written, born: Time::default() }
     }
+
+    /// `now` に、書く側へ書いた。
+    fn send(&mut self, now: Time) {
+        self.sent_times(now);
+        self.sent = now;
+    }
+
+    /// 書く側の時刻 (ファイルの層のパイプと同じく、読んだ時刻は作った時刻)。まだ作った時刻が無ければ `now`。
+    fn sent_times(&mut self, now: Time) -> Times {
+        if self.made == Time::default() {
+            (self.made, self.sent) = (now, now);
+        }
+        Times { accessed: self.made, modified: self.sent, changed: self.sent, born: Time::default() }
+    }
 }
 
 /// システムコールが使うもの。
@@ -275,6 +261,8 @@ pub struct Service<'a, R, S, H, I> {
     pub input: &'a mut I,
     /// 標準入力のパイプの時刻。
     pub pipe: &'a mut StandardPipe,
+    /// 動的リンクのコマンドの libSystem の状態。
+    pub libc: &'a mut Libc,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -288,6 +276,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
         let asked = low32(cpu.reg(Reg::Rax));
+        // (libSystem のホストを呼ぶ関数。頁の外の同じ番号は、知らないシステムコール)
+        if asked & !NUMBER == CLASS && cpu.rip.wrapping_sub(LIBRARY) <= sake_mem::guest::len64(PAGE) {
+            return self.library_call(cpu, asked);
+        }
         let mut number = asked & NUMBER;
         if asked.saturating_sub(number) != BSD {
             return Err(End::Unsupported(Unsupported::Call(asked)));
@@ -303,6 +295,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if number == 1 {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
+        }
+        if number == KILL {
+            let [pid, signal, ..] = arguments;
+            // (確かめたのは、自分へ SIGABRT を送る形だけ)
+            if int(pid) == self.files.process().0.cast_signed() && int(signal) == ABORT {
+                return Ok(Outcome::Abort);
+            }
+            return Err(End::Unsupported(Unsupported::Use(number, Case::Signal)));
         }
         self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;
@@ -329,7 +329,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
             5 => {
-                let how = opening(low32(b), mode(c))?;
+                let how = flags::opening(low32(b), mode(c)).map_err(|refused| match refused {
+                    flags::Refused::Direction => Stop::from(Refusal::Invalid),
+                    flags::Refused::Unmeasured => Stop::Unmeasured(Case::Flags),
+                })?;
                 let path = self.text(a)?;
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
@@ -373,8 +376,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // fsync(2): 内容は書いたときに置き場所へ渡してある
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
-                Shown::Pipe { .. } | Shown::Outside(INPUT) => Err(Refusal::Invalid.into()),
-                Shown::Outside(_) => Err(Stop::Unmeasured(Case::Files(sake_files::Case::Outside))),
+                // (外の口はどれもパイプ)
+                Shown::Pipe { .. } | Shown::Outside(_) => Err(Refusal::Invalid.into()),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
@@ -383,7 +386,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             153 => self.read(int(a), b, c, Some(d.cast_signed())),
             154 => self.write(int(a), b, c, Some(d.cast_signed())),
             MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
-            199 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
+            199 if self.outside(int(a))?.is_some() => Err(Refusal::NotSeekable.into()),
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
@@ -448,6 +451,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Kind::File => 8,
                 Kind::Link => 10,
         Kind::Device(_) => 2,
+        Kind::Fifo => 1,
             };
             let start = data.len();
             data.extend_from_slice(&entry.number.to_le_bytes());
@@ -478,8 +482,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// fstat64(2)。
     #[flux_rs::spec(fn(&mut Self, i32, u64) -> Result<(u64, u64), Stop>)]
     fn stat_open(&mut self, fd: i32, at: u64) -> Answer {
-        if self.outside(fd)? == Some(INPUT) {
-            return self.stat_input(at);
+        match self.outside(fd)? {
+            Some(INPUT) => return self.stat_input(at),
+            Some(_) => return self.stat_output(at),
+            None => {}
         }
         // (時刻を先に見る: 残していない読んだ時刻が、ここで残る)
         let times = self.files.times_open(fd)?;
@@ -507,6 +513,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (入れ物より多くが届いているときの大きさは、確かめていない)
         let data = data.ok_or(Stop::Unmeasured(Case::Files(sake_files::Case::Outside)))?;
         self.put(at, Some(data))
+    }
+
+    /// 標準出力と標準エラー出力の `fstat64`: パイプの書く側。書いたものはすぐに受け取られるので、大きさは 0。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(u64, u64), Stop>)]
+    fn stat_output(&mut self, at: u64) -> Answer {
+        let times = self.pipe.sent_times(stamp(self.host.wall()));
+        let identity = self.files.identity();
+        self.put(at, stat::output(times, (identity.user, identity.group)))
     }
 
     /// `struct stat` を `at` へ書く。
@@ -634,17 +648,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (書けない記述子は、番地より先に断る)
         let data = if writes { self.take(at, size)? } else { Vec::new() };
         let cut = writes && data.len() < size;
-        if outside.is_some() && !writes {
-            return Err(Refusal::BadDescriptor.into());
-        }
-        if cut && offset.is_none() {
-            return Err(if outside.is_some() { Stop::Errno(BAD_ADDRESS) } else { Stop::Unmeasured(Case::Address) });
-        }
-        match (outside, offset) {
-            (Some(ERROR), _) => self.host.write(Stream::Err, &data).map_err(End::Host)?,
-            (Some(_), _) => self.host.write(Stream::Out, &data).map_err(End::Host)?,
-            (None, None) => self.files.write(fd, &data)?,
-            (None, Some(offset)) => self.files.write_at(fd, &data, offset)?,
+        match transfer::sink(outside, offset, writes, cut)? {
+            Sink::Host(stream) => {
+                self.pipe.send(stamp(self.host.wall()));
+                self.host.write(stream, &data).map_err(End::Host)?;
+            }
+            Sink::Here => self.files.write(fd, &data)?,
+            Sink::At(offset) => self.files.write_at(fd, &data, offset)?,
         }
         if cut {
             return Err(Stop::Errno(BAD_ADDRESS));
@@ -655,14 +665,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 位置を動かす (`lseek`)。
     #[flux_rs::spec(fn(&mut Self, i32, i64, i32) -> Result<(u64, u64), Stop>)]
     fn seek(&mut self, fd: i32, offset: i64, whence: i32) -> Answer {
-        let whence = match whence {
-            0 => Whence::Start,
-            1 => Whence::Current,
-            2 => Whence::End,
-            3 => Whence::Hole,
-            4 => Whence::Data,
+        let Some(whence) = transfer::whence(whence) else {
             // (位置 0 だけ進めるのは、位置を変えない)
-            _ => return self.files.seek(fd, 0, Whence::Current).map_or_else(|failure| Err(failure.into()), |_| Err(Refusal::Invalid.into())),
+            return self.files.seek(fd, 0, Whence::Current).map_or_else(|failure| Err(failure.into()), |_| Err(Refusal::Invalid.into()));
         };
         Ok(signed(self.files.seek(fd, offset, whence)?))
     }
@@ -674,25 +679,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             0 | 67 => Ok(signed(self.files.duplicate(fd, int(value), command == 67)?.into())),
             1 => Ok((self.files.closes_on_exec(fd)?.into(), 0)),
             2 => Ok(self.files.set_close_on_exec(fd, value & 1 != 0).map(|()| DONE)?),
-            3 => {
-                let opened = self.files.opened(fd)?;
-                let mut flags = match opened.access {
-                    Access::Read => 0,
-                    Access::Write => 1,
-                    Access::ReadWrite => 2,
-                };
-                for (bit, one) in STATUS {
-                    if opened.status.has(one) {
-                        flags |= bit;
-                    }
-                }
-                if opened.written {
-                    flags |= WRITTEN;
-                }
-                Ok((flags.into(), 0))
-            }
-            // (カーネルは、変えられる旗を取り出す前に 1 を足す)
-            4 => Ok(self.files.set_status(fd, status(low32(value).wrapping_add(1))).map(|()| DONE)?),
+            3 => Ok((flags::shown(self.files.opened(fd)?).into(), 0)),
+            4 => Ok(self.files.set_status(fd, flags::set(value)).map(|()| DONE)?),
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),

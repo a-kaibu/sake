@@ -1,6 +1,6 @@
 //! 問い合わせの進み方と答え。
 
-use super::{Data, Progress, Query, size};
+use super::{Data, Progress, Query, creatable, creatable10, known_counter10, predicable10, size, size10};
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, any, prop_assert_eq, proptest};
 
@@ -29,7 +29,7 @@ proptest! {
             } else {
                 Data::Unready
             };
-            prop_assert_eq!(query.data(flags, len, frequency), expected);
+            prop_assert_eq!(query.data(flags, len, frequency, false), expected);
         }
     }
 }
@@ -43,4 +43,33 @@ fn each_kind_has_its_size() {
     let kinds = |pick: fn(&Query) -> bool| (0..16).filter(|kind| pick(&Query::new(*kind, 0))).collect::<Vec<u32>>();
     assert_eq!(kinds(Query::predicate), [5, 7, 9, 11, 13, 15]);
     assert_eq!(kinds(|query| !query.counts()), [0, 2, 3]);
+}
+
+proptest! {
+    /// 作れる説明は、ある種類と 4 までの文脈の種類で、旗は隠れの条件の手がかりだけ。
+    #[test]
+    fn only_the_occlusion_predicate_takes_a_hint(kind in 0u32..20, misc in 0u32..4, context in 0u32..8) {
+        prop_assert_eq!(creatable(kind, misc, context), size(kind).is_some() && context < 5 && (misc == 0 || (misc, kind) == (1, 5)));
+    }
+}
+
+/// D3D10 の問い合わせは 8 種で、流れの数の答えだけが 64 バイト。条件は隠れとあふれ、手がかりは隠れだけ (guest/d3d10objects.golden)。
+#[test]
+fn direct3d_10_has_its_own_queries() {
+    let sizes = [4, 8, 8, 16, 64, 4, 16, 4];
+    assert_eq!((0..8).map(size10).collect::<Vec<_>>(), sizes.map(Some));
+    assert_eq!([size10(8), size10(15)], [None, None]);
+    let made = |misc| (0..16).filter(|kind| creatable10(*kind, misc)).collect::<Vec<u32>>();
+    assert_eq!([made(0), made(1), made(2)], [(0..8).collect(), vec![5], vec![]]);
+    let predicates = |misc| (0..16).filter(|kind| predicable10(*kind, misc)).collect::<Vec<u32>>();
+    assert_eq!([predicates(0), predicates(1)], [vec![5, 7], vec![5]]);
+    assert_eq!([17, 18, u32::MAX].map(known_counter10), [true, false, false]);
+}
+
+/// 条件の手がかりの旗のある問い合わせは、End の後でも答えを持たない。
+#[test]
+fn a_hinted_predicate_has_no_data() {
+    let mut query = Query::new(5, 1);
+    query.advance(Progress::Ended(0));
+    assert_eq!([query.data(0, 4, 1, false), query.data(0, 0, 1, true)], [Data::Bad, Data::Bad]);
 }

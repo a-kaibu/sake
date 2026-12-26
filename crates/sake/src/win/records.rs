@@ -6,10 +6,10 @@
 //! ([`Records::finish`] と [`Records::close`] のどちらが最後でも同じ)。
 
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::win::kernel32::affinity::{Mask, Placement};
-use crate::win::kernel32::priority::Priority;
+use sake_kernel32_core::thread::priority::Priority;
 use crate::win::kernel32::settings::Habits;
 use crate::win::{Core, state};
 use crate::end::End;
@@ -461,7 +461,7 @@ impl Core {
 mod tests {
     use super::{Habits, Lifespan, NotRecorded, Priority, Records};
     use proptest::prelude::*;
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     /// 記録への操作。
     #[derive(Clone, Copy, Debug)]

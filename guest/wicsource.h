@@ -115,7 +115,10 @@ static HRESULT WINAPI my_palette(void *this, void *palette) {
         return (HRESULT)0x80070057;
     }
     if (fail_at == COLORED) {
-        return (HRESULT)answer;
+        if (skipped == 0) {
+            return (HRESULT)answer;
+        }
+        skipped--;
     }
     return CALL2(palette, PALETTE_CUSTOM, colors, 4);
 }
@@ -186,7 +189,7 @@ static void hashed(void) {
     put_hex(hash);
 }
 
-static void copied(void *made, const WICRECT *rect, UINT stride, UINT size) {
+static inline void copied(void *made, const WICRECT *rect, UINT stride, UINT size) {
     fill(pixels, 0xcc, sizeof pixels);
     put(" ");
     told("copy", CALL4(made, COPY_PIXELS, rect, stride, size, pixels));
@@ -200,7 +203,7 @@ static void refed(void) {
     ended();
 }
 
-static void freed(void *made) {
+static inline void freed(void *made) {
     put(" release ");
     number(RELEASE(made));
     refed();

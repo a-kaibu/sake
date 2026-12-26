@@ -4,6 +4,7 @@
 
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
+use sake_win64::call::entry_frame;
 use sake_x64::{Cpu, Reg};
 
 use super::gate::{Level, copy_word, near};
@@ -13,23 +14,6 @@ use crate::guest::Va;
 use crate::win::callback::Arg;
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
-
-/// レジスタで渡す引数の数。五つ目からはスタックに置く。
-const IN_REGISTERS: usize = 4;
-
-/// 手続きに入ったときのスタック: 戻り先、レジスタの引数の置き場 (32 バイト)、五つ目からの引数。戻り先を積む前の RSP は 16 の倍数。
-///
-/// # 契約
-/// - 後: 入ったときの RSP と、そこから上へ書く語。RSP は 16 の倍数より 8 小さい @test(the_frame_is_aligned)
-///
-/// 篩型で絞らない: 番地はどの値でも (書けなければ書くときに断る)
-fn entry_frame(rsp: u64, back: u64, args: &[u64]) -> (u64, Vec<u64>) {
-    let mut words = vec![back];
-    words.extend([0; IN_REGISTERS]);
-    words.extend(args.iter().skip(IN_REGISTERS));
-    let bytes = words.iter().skip(1).fold(0u64, |bytes, _| bytes.wrapping_add(8));
-    ((rsp.wrapping_sub(bytes) & !15).wrapping_sub(8), words)
-}
 
 impl Windows {
     /// `target` が x64 の手続きか: x64 のプログラムの中で、32 ビットの DLL の中でも、32 ビットの関数の入口でもない番地。
@@ -44,7 +28,7 @@ impl Windows {
         }
         match self.target_at(target) {
             Some(gate) => matches!(gate, GateTarget::Wide(_)),
-            None => !self.core.modules.iter().any(|module| target.wrapping_sub(module.base) < module.size),
+            None => !self.core.modules.iter().any(|module| !module.wide && target.wrapping_sub(module.base) < module.size),
         }
     }
 
@@ -109,16 +93,5 @@ impl Windows {
         let narrow_teb = narrow.teb;
         copy_word(self.core.process, env, teb.wrapping_add(TEB64_LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
         Ok(true)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::entry_frame;
-
-    #[test]
-    fn the_frame_is_aligned() {
-        assert_eq!(entry_frame(0x1000, 7, &[1]), (0xFD8, vec![7, 0, 0, 0, 0]));
-        assert_eq!(entry_frame(0xFF8, 7, &[1, 2, 3, 4, 5]), (0xFC8, vec![7, 0, 0, 0, 0, 5]));
     }
 }

@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Index};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -24,7 +24,7 @@ use super::program::Level;
 use super::reflection::{Reflection, Unread, address};
 use super::resources::{Binding, Name, Resources};
 use super::signature::Parameter;
-use super::{D3dcompiler, needs, vtables};
+use super::{D3dcompiler, vtables};
 
 /// 反映の関数。
 pub static APIS: [Api; 1] = [
@@ -150,7 +150,7 @@ fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, 
     if out.get() == 0 {
         return Ok(Reply::Return(E_FAIL));
     }
-    let block = needs::heap_alloc(ctx, size.0)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+    let block = ctx.heap_alloc(size.0)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
     if let Err(reply) = ctx.write_or_raise(Va::new(block), &container.bytes)? {
         return Ok(reply);
     }
@@ -226,7 +226,7 @@ pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
     if let Some(block) = last {
         let gone = ctx.dll_mut().reflections.held.remove(&this.0).ok_or(state("離した反映の中身"))?;
         gone.owned.destroy(ctx)?;
-        needs::heap_free(ctx, block)?;
+        ctx.heap_return(block, "ID3DBlob の中身のブロック")?;
         ctx.free_com_object(this.0)?;
     }
     Ok(Reply::Return(left))

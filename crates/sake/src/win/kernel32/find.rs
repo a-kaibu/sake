@@ -52,13 +52,15 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 
 #[cfg(kani)]
 mod proofs;
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::handles::Handle;
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -270,10 +272,14 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, na
             continue;
         }
         let path = marked_path(&wanted.dir, &entry);
-        let marks = ctx.core().files.marks(&path);
-        let stamp = ctx.parts().1.files.stamps().of(&path, now);
+        let marks = marks_of_name(ctx, &path);
+        let stamp = ctx.parts().1.files.stamp(&path, now);
+        // 組の名前の一覧の情報は、その名前で最後に触れたときのもの (guest/linkshare.golden の list closed)。
+        let listed = ctx.core().files.listed(&path);
+        let marks = listed.map_or(marks, |listed| listed.marks);
+        let stamp = listed.and_then(|listed| listed.stamp).unwrap_or(stamp);
         let (attributes, len) = match kind {
-            ListedKind::File { len } => (file_bits(marks), len),
+            ListedKind::File { len } => (file_bits(marks), listed.map_or(len, |listed| listed.len)),
             ListedKind::Directory => (directory_bits(marks), 0),
         };
         found.push(Found { name: entry, attributes, len, stamp });

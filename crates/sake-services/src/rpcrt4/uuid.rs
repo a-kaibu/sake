@@ -11,7 +11,6 @@
 //!   (100 ナノ秒) 増える。sake の仮想の機械は網の番地を持たないので、Windows の網の装置の無い機械と同じに、乱数の番地 (RFC 4122 の
 //!   組の印を立てる) を使い、答えは RPC_S_UUID_LOCAL_ONLY。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -22,6 +21,7 @@ use sake::win::ctx::Ctx;
 use sake::win::encoding::Encoding;
 use sake::win::error::WinError;
 use crate::rpcrt4::{Rpcrt4, needs};
+use sake_ole32_core::sequential::sequential;
 
 #[cfg(kani)]
 mod proofs;
@@ -56,54 +56,6 @@ const NIL: Uuid = [0; 16];
 /// 文字列と終わりの 0 の、A のバイト数 (W は倍)。
 const TEXT_SIZE: u32 = 37;
 const _: () = assert!(needs::PLAIN_LEN + 1 == 37);
-
-/// 1582-10-15 (版 1 の時刻の起点) から 1601-01-01 (FILETIME の起点) までの、100 ナノ秒の数。
-const GREGORIAN: u64 = 6653 * 24 * 60 * 60 * 10_000_000;
-/// 一度に取り置く時刻の数。
-const TICKS: u64 = 1000;
-
-/// UuidCreateSequential のために取り置いた時刻。Windows と同じに、時計を見るごとにまとめて取り、一つずつ渡す。
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
-pub(super) struct Ticks {
-    /// 次に渡す時刻。
-    #[save(1)]
-    next: u64,
-    /// 取り置いた時刻の終わり (これは渡さない)。
-    #[save(2)]
-    end: u64,
-}
-
-impl Ticks {
-    /// 今が `now` (FILETIME) のときに渡す版 1 の時刻。
-    ///
-    /// # 契約
-    /// - 後: 前に渡したどの時刻よりも後の時刻。取り置きが残っていれば前の次、無ければ `now` から取り直す @kani(rpc_ticks_only_grow)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (64 ビットで回る)
-    #[flux_rs::spec(fn(&mut Self, u64) -> u64)]
-    fn take(&mut self, now: u64) -> u64 {
-        if self.next == self.end {
-            self.next = now.wrapping_add(GREGORIAN).max(self.end);
-            self.end = self.next.wrapping_add(TICKS);
-        }
-        let tick = self.next;
-        self.next = tick.wrapping_add(1);
-        tick
-    }
-}
-
-/// 時刻 `ticks` の版 1 の UUID。`node` は時計の列と番地の元の UUID。
-///
-/// # 契約
-/// - 後: 時刻の 60 ビットと版 1、`node` の後ろの 8 バイト (変種はそのまま) に番地の組の印を立てたもの @kani(rpc_sequential_uuid) @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻とバイトはどの値でも (写すだけ)
-const fn sequential(ticks: u64, node: Uuid) -> Uuid {
-    let [t0, t1, t2, t3, t4, t5, t6, t7] = ticks.to_le_bytes();
-    let [.., s0, s1, n0, n1, n2, n3, n4, n5] = node;
-    [t0, t1, t2, t3, t4, t5, t6, (t7 & 0x0F) | 0x10, s0, s1, n0 | 1, n1, n2, n3, n4, n5]
-}
 
 /// rpcrt4 が自分を初期化していなければ初期化する。
 ///
@@ -172,7 +124,7 @@ fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32
     let text = needs::plain_text(&id);
     let wide = encoding == Encoding::Wide;
     let bytes: Vec<u8> = if wide { text.iter().flat_map(|unit| [*unit, 0]).collect() } else { text.to_vec() };
-    let block = needs::heap_alloc(ctx, TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(TEXT_SIZE << u32::from(wide))?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
     if let Err(raised) = ctx.write_or_raise(Va::new(block), &bytes)? {
         return Ok(raised);
     }
@@ -285,7 +237,7 @@ fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (Va,)) -> Result<Repl
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };
-    if text != 0 && !needs::heap_free(ctx, text) {
+    if text != 0 && !ctx.heap_free(text) {
         return Err(unsupported("RpcStringFree", Rpcrt4Case::TextNotAllocated));
     }
     answer(ctx, slot.get(), &[0; 4], RPC_S_OK)

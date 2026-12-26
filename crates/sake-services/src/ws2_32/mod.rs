@@ -8,7 +8,7 @@ pub mod socket;
 pub mod startup;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 
@@ -20,7 +20,7 @@ pub struct Ws2_32 {
     pub(crate) started: u32,
     /// ソケットの表。
     #[save(2)]
-    sockets: socket::Sockets,
+    sockets: socket::Table,
     /// スレッドごとの inet_ntoa の入れ物 (プロセスのヒープのブロック)。スレッドの終わりに返す。
     #[save(3)]
     texts: BTreeMap<ThreadId, u32>,

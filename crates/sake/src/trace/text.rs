@@ -57,7 +57,7 @@ use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{FileIdentity, Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
@@ -185,7 +185,7 @@ pub fn line(event: &Event) -> String {
         Event::Begin { instance } => format!("begin {instance}"),
         Event::Halted => "halted".to_owned(),
         Event::Open { path: p, how: h, result: Ok(opened) } => {
-            format!("open {} {} ok {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len)
+            format!("open {} {} ok {} {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len, u8::from(opened.linked))
         }
         Event::Open { path: p, how: h, result: Err(e) } => format!("open {} {} err {}", path(p), how(*h), error(*e)),
         Event::Change { path: p, change: c, result } => match result {
@@ -193,6 +193,15 @@ pub fn line(event: &Event) -> String {
             Err(e) => format!("change {} {} err {}", path(p), change(*c), error(*e)),
         },
         Event::Relocate { from, to, how, result } => relocation::line(&path(from), &path(to), *how, result),
+        Event::Link { existing, name, result } => match result {
+            Ok(()) => format!("link {} {} ok", path(existing), path(name)),
+            Err(e) => format!("link {} {} err {}", path(existing), path(name), error(*e)),
+        },
+        Event::Identify { path: p, result } => match result {
+            Ok(Some(found)) => format!("identify {} ok {} {}", path(p), found.node, found.links),
+            Ok(None) => format!("identify {} ok dir", path(p)),
+            Err(e) => format!("identify {} err {}", path(p), error(*e)),
+        },
         Event::List { path: p, result } => listing::line(&path(p), result),
         Event::Close { file } => format!("close {}", file.0),
         Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
@@ -468,7 +477,13 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                         "1" => true,
                         _ => return Err(words.bad("在ったかは 0 か 1")),
                     };
-                    Ok(Opened { file, existed, len: words.u64()? })
+                    let len = words.u64()?;
+                    let linked = match words.word()? {
+                        "0" => false,
+                        "1" => true,
+                        _ => return Err(words.bad("リンクの印は 0 か 1")),
+                    };
+                    Ok(Opened { file, existed, len, linked })
                 }
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),
@@ -492,6 +507,31 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             Event::Change { path, change, result }
         }
         "relocate" => relocation::read(&mut words)?,
+        "link" => {
+            let existing = words.path()?;
+            let name = words.path()?;
+            let result = match words.word()? {
+                "ok" => Ok(()),
+                "err" => Err(words.error()?),
+                _ => return Err(words.bad("ok か err")),
+            };
+            Event::Link { existing, name, result }
+        }
+        "identify" => {
+            let path = words.path()?;
+            let result = match words.word()? {
+                "ok" => match words.word()? {
+                    "dir" => Ok(None),
+                    node => Ok(Some(FileIdentity {
+                        node: node.parse().map_err(|_| words.bad("番号か dir"))?,
+                        links: u32::try_from(words.u64()?).map_err(|_| words.bad("32 ビットの数"))?,
+                    })),
+                },
+                "err" => Err(words.error()?),
+                _ => return Err(words.bad("ok か err")),
+            };
+            Event::Identify { path, result }
+        }
         "list" => listing::read(&mut words)?,
         "begin" => Event::Begin { instance: words.u64()? },
         "halted" => Event::Halted,

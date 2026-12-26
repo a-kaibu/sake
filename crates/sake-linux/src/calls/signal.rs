@@ -10,7 +10,7 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::end::Case;
 use crate::mman::{Failure, Waits};
-use crate::signals::{Action, AltStack, Change};
+use crate::signals::{Action, AltStack, Change, Record};
 
 /// カーネルのシグナルの並びの長さ (sigset_t)。
 pub(super) const SET: u64 = 8;
@@ -136,7 +136,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// sigsuspend(2) と pause(2): 止めるシグナルを `set` にして、シグナルを待つ。
     pub(super) const fn suspend_until_signal(&mut self, set: u64) -> Failure {
         self.signals.suspend(set);
-        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false })
+        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None })
     }
 
     /// rt_sigpending(2)。

@@ -7,7 +7,7 @@
 mod proofs;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -97,12 +97,21 @@ pub(super) struct Objects {
     /// これまでに渡した物の数。
     #[save(16)]
     made: u32,
+    /// これまでに配った、保存と入れ物の番号の数。
+    #[save(17, absent = 0)]
+    states: u32,
 }
 
 impl Objects {
+    /// 次の保存か入れ物の番号。2^32 回で一回りする。
+    pub(super) const fn state_id(&mut self) -> u32 {
+        self.states = self.states.wrapping_add(1);
+        self.states
+    }
+
     /// 渡した物を全て消す (GDI+ が終わると、残ったポインタは使えない)。
     pub(super) fn clear(&mut self) {
-        *self = Objects { made: self.made, ..Objects::default() };
+        *self = Objects { made: self.made, states: self.states, ..Objects::default() };
     }
 
     /// ポインタ `handle` の族。

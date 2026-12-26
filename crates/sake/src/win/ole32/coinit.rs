@@ -20,7 +20,7 @@ use sake_save::Save;
 use crate::win::args::{Flags, Reserved};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 
@@ -389,11 +389,12 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             ctx.parts().1.deeds.unload_servers(alone);
             if last {
                 requests.apartments_ended(ctx)?;
+                ctx.dll_mut().security.end();
             }
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
-            super::errinfo::let_go(ctx)
+            super::classobj::apartment_ends(ctx, last)
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);
@@ -488,7 +489,7 @@ mod tests {
 
     #[test]
     fn guids_are_version_4_and_differ() {
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = sake_ordered::BTreeSet::new();
         for serial in 0..1000 {
             let bytes = guid(serial);
             assert_eq!(bytes[7] >> 4, 4);

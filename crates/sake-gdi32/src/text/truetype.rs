@@ -21,7 +21,7 @@ use crate::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
 fn rnd(n: i64, d: i64) -> i64 {
-    floor_div(n.checked_mul(2).unwrap_or(i64::MAX).checked_add(d).unwrap_or(i64::MAX), d.checked_mul(2).unwrap_or(1))
+    floor_div(n.saturating_mul(2).saturating_add(d), d.saturating_mul(2))
 }
 
 
@@ -48,19 +48,19 @@ pub struct Sized {
 impl Sized {
     /// フォントの単位の値をピクセルに (半分上に丸める)。
     fn px(&self, v: i64) -> i64 {
-        rnd(v.checked_mul(self.num).unwrap_or(i64::MAX), self.den)
+        rnd(v.saturating_mul(self.num), self.den)
     }
 
     /// フォントの単位の値を丸めた ppem の 1/64 ピクセルに。
     fn q(&self, v: i64) -> i64 {
-        rnd(v.checked_mul(self.ppem).unwrap_or(i64::MAX).checked_mul(64).unwrap_or(i64::MAX), self.upm)
+        rnd(v.saturating_mul(self.ppem).saturating_mul(64), self.upm)
     }
 
     /// グリフの点を 1/64 ピクセルに (斜体ならずらす)。
     fn point(&self, x: i64, y: i64) -> (i64, i64) {
         let (qx, qy) = (self.q(x), self.q(y));
         if self.italic {
-            (qx.checked_add(shear(qy)).unwrap_or(i64::MAX), qy)
+            (qx.saturating_add(shear(qy)), qy)
         } else {
             (qx, qy)
         }
@@ -69,7 +69,7 @@ impl Sized {
 
 /// 斜体の合成のずらし: 1/64 ピクセルの y (上向き) に 0x5700 / 2^16 を掛けて、半分を遠くに丸める。
 fn shear(y: i64) -> i64 {
-    let p = y.checked_mul(0x5700).unwrap_or(i64::MAX);
+    let p = y.saturating_mul(0x5700);
     p.saturating_add(0x8000).saturating_sub(i64::from(p < 0)) >> 16
 }
 
@@ -238,13 +238,13 @@ fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
 /// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
+fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
     if z.italic {
         return slanted(z, rs, k);
     }
     let q = |v: i64| z.q(v).wrapping_mul(k);
     let rs: Vec<(i64, i64, i64, i64)> = rs.iter().map(|&(a, b, c, d)| (q(a), q(b), q(c), q(d))).collect();
-    let mut lit = std::collections::BTreeSet::new();
+    let mut lit = sake_ordered::BTreeSet::new();
     let (Some(mx), Some(my)) = (rs.iter().map(|x| x.0).min(), rs.iter().map(|x| x.1).min()) else {
         return Some(lit);
     };
@@ -301,8 +301,8 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
-    let mut lit = std::collections::BTreeSet::new();
+fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<sake_ordered::BTreeSet<(i64, i64)>> {
+    let mut lit = sake_ordered::BTreeSet::new();
     let mut paras = Vec::new();
     for &(x0, y0, x1, y1) in rs {
         let ((a0, b0), (a1, b1)) = (z.point(x0, y0), z.point(x0, y1));
@@ -409,15 +409,15 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
-    let mut v = std::collections::BTreeMap::new();
+fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<sake_ordered::BTreeMap<(i64, i64), i64>> {
+    let mut v = sake_ordered::BTreeMap::new();
     for (i, j) in samples(z, rs, 1)? {
         v.insert((i, j), 1i64);
     }
     if !z.bold {
         return Some(v);
     }
-    let mut b = std::collections::BTreeMap::new();
+    let mut b = sake_ordered::BTreeMap::new();
     for (&(i, j), &n) in &v {
         for p in [(i, j), (i.wrapping_add(1), j)] {
             let e = b.entry(p).or_insert(0i64);

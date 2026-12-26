@@ -9,6 +9,7 @@ description = "ゲストのメモリの内容と、命令ごとのアクセス�
 
 # 依存は architecture.toml の表 (篩型の注釈の flux-rs、kome、参照実行器の sake-cpu と sake-x64、番地の型の sake-isa、領域の約束の sake-guestmem) だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-cpu.workspace = true
@@ -20,6 +21,7 @@ sake-x64.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-wasmi.workspace = true
 
 [lints]
 workspace = true

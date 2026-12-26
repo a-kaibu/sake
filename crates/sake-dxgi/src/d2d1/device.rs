@@ -14,7 +14,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{ComObject, HighHalf, LowHalf, Millis};
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 
 /// 最後のスレッドの使い方 (D2D1_THREADING_MODE_MULTI_THREADED)。
@@ -159,7 +159,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (Com
 pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
     match dll.objects.kind_mut(this) {
         Some(Object::Device(device)) => Ok(device),
-        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

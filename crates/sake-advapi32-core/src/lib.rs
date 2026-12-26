@@ -1,0 +1,12 @@
+//! advapi32 の計算。
+//!
+//! この crate は `sake` を引かない。ゲストのメモリもレジストリの状態も名指せないので、試験はゲストを動かさずに済む。ゲストの引数を
+//! 読み、答えを書き戻すのは `sake-advapi32` である。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod bcrypt;
+pub mod privilege;
+pub mod regget;

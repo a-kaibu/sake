@@ -1,5 +1,8 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use crate::d2d1::layout::{draw_text, draw_text_layout};
+use crate::d2d1::text::draw_glyph_run;
+use crate::d2d1::wic::create_from_wic;
 use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
@@ -24,7 +27,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Release", release)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", create_bitmap)),
-        Slot::Missing("ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1HwndRenderTarget::CreateBitmapBrush"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
@@ -46,9 +49,9 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1HwndRenderTarget::FillMesh"),
         Slot::Missing("ID2D1HwndRenderTarget::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawBitmap", draw_bitmap)),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawText"),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawTextLayout"),
-        Slot::Missing("ID2D1HwndRenderTarget::DrawGlyphRun"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawText", draw_text)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawTextLayout", draw_text_layout)),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::DrawGlyphRun", draw_glyph_run)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetTransform", state_set_transform)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetTransform", state_get_transform)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::SetAntialiasMode", set_antialias_mode)),
@@ -92,7 +95,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::Release", release)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", create_bitmap)),
-        Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
@@ -114,9 +117,9 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Missing("ID2D1BitmapRenderTarget::FillMesh"),
         Slot::Missing("ID2D1BitmapRenderTarget::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawBitmap", draw_bitmap)),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawText"),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawTextLayout"),
-        Slot::Missing("ID2D1BitmapRenderTarget::DrawGlyphRun"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawText", draw_text)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawTextLayout", draw_text_layout)),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::DrawGlyphRun", draw_glyph_run)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetTransform", state_set_transform)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetTransform", state_get_transform)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::SetAntialiasMode", set_antialias_mode)),
@@ -237,7 +240,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Release", release)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", create_bitmap)),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapFromWicBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_from_wic)),
         Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
         Slot::Missing("ID2D1DeviceContext::CreateBitmapBrush"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSolidColorBrush", create_solid_color_brush)),
@@ -259,9 +262,9 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::FillMesh"),
         Slot::Missing("ID2D1DeviceContext::FillOpacityMask"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_bitmap)),
-        Slot::Missing("ID2D1DeviceContext::DrawText"),
-        Slot::Missing("ID2D1DeviceContext::DrawTextLayout"),
-        Slot::Missing("ID2D1DeviceContext::DrawGlyphRun"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawText", draw_text)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawTextLayout", draw_text_layout)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_glyph_run)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTransform", state_set_transform)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTransform", state_get_transform)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetAntialiasMode", set_antialias_mode)),

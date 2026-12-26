@@ -7,8 +7,19 @@ use crate::shown::Stat;
 use crate::store::Store;
 use crate::table::Target;
 use crate::name::{Name, whole};
-use crate::tree::{Body, End, Found, Last, NewBody, NodeId, RIGHTS, SEARCH, SET_GROUP, STICKY, WRITE, named};
+use crate::tree::{Body, End, Found, Last, NewBody, NodeId, RIGHTS, SEARCH, SET_GROUP, SET_USER, STICKY, WRITE, named};
 use crate::{Answer, Case, Failure, Files, Manner, Names, Refusal};
+
+/// `mknod` で作るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Special {
+    /// 空の普通のファイル。
+    File,
+    /// 名前つきパイプ。
+    Fifo,
+    /// 装置。作るには特権が要る。
+    Device,
+}
 
 /// 名前をたどり始める所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,9 +78,9 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
             },
-            From::Current | From::Open(_) => self.own.current,
+            From::Current | From::Open(_) => self.tree.current()?,
         };
         self.tree.find(&self.rules, self.own.identity, start, path.name, end)
     }
@@ -111,7 +122,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 種類・権限・リンク数・持ち主・大きさ @test(files_match_linux)
     pub fn stat_current(&self) -> Answer<Stat> {
-        self.show(self.own.current)
+        self.show(self.tree.current()?)
     }
 
     /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
@@ -134,15 +145,13 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
-    /// - 変える: self.own.current, self.store, self.tree
-    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.tree.places, self.store, self.tree
+    /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
         self.tree.directory(id)?;
         self.tree.permit(id, self.own.identity, SEARCH)?;
-        self.tree.hold(id);
-        let before = std::mem::replace(&mut self.own.current, id);
-        let freed = self.tree.release(before)?;
+        let freed = self.tree.stand(self.tree.process(), Some(id))?;
         self.discard(freed)
     }
 
@@ -173,7 +182,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, u16) -> Result<(), Failure>)]
     pub fn set_mode_open(&mut self, fd: i32, mode: u16) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => self.change_mode(id, mode),
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.change_mode(id, mode),
             Target::PipeRead(id) | Target::PipeWrite(id) => match self.rules.manner {
                 Manner::Linux if self.own.identity.user != 0 => self.table.set_pipe_mode(id, mode & 0o7777, self.tree.now()),
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
@@ -222,6 +231,28 @@ impl<S: Store> Files<S> {
         self.tree.create(&self.rules, self.own.identity, found, NewBody::Directory, mode & used & !self.own.mask).map(|_| ())
     }
 
+    /// 名前をたどって、`special` を作る (mknod)。
+    ///
+    /// # 契約
+    /// - 拒む: 在るか、置けなければ `Refusal`、装置は置ける所でも `Refusal::NotPermitted` (特権が要る)
+    /// - 後: 空のファイルか名前つきパイプ。権限は `mode` から umask を外したもの @test(processes_behave_like_linux)
+    /// - 変える: self.store, self.tree
+    /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 権限はどの値でも (OS の使うビットだけを使う)
+    pub fn make_node(&mut self, path: Path<'_>, special: Special, mode: u16) -> Answer<()> {
+        let found = self.vacant_name(path)?;
+        let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
+        match special {
+            Special::File => self.fill(found, mode).map(|_| ()),
+            Special::Fifo => self.tree.create(&self.rules, self.own.identity, found, NewBody::Fifo, mode).map(|_| ()),
+            Special::Device => {
+                self.tree.permit(found.parent, self.own.identity, WRITE)?;
+                Err(Refusal::NotPermitted.into())
+            }
+        }
+    }
+
     /// 名前の最後に `/` の無い、何も無い所。
     fn vacant_name(&mut self, path: Path<'_>) -> Answer<Found> {
         let found = self.vacant(path)?;
@@ -268,7 +299,7 @@ impl<S: Store> Files<S> {
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
             Body::Magic(magic) => Ok(Cow::Owned(self.tree.pointed(*magic)?)),
-            Body::File | Body::Directory(_) | Body::Device(_) => Err(Refusal::Invalid.into()),
+            Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => Err(Refusal::Invalid.into()),
         }
     }
 
@@ -463,7 +494,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 数を受け取らない
     pub fn current(&self) -> Answer<Vec<u8>> {
         match self.rules.names {
-            Names::Exact => self.tree.path(self.own.current),
+            Names::Exact => self.tree.path(self.tree.current()?),
             Names::FoldCase => Err(Failure::Unmeasured(Case::NameBytes)),
         }
     }
@@ -473,8 +504,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは記述子の指すもの @test(a_directory_is_entered_through_its_descriptor)
-    /// - 変える: self.own.current, self.store, self.tree
-    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.tree.places, self.store, self.tree
+    /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]

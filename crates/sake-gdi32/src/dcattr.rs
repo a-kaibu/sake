@@ -13,9 +13,10 @@ mod proofs;
 
 use sake::win::state;
 use sake::win::args::{Color, Extent, Hbitmap, Hdc, Number};
+use crate::windowed::Pane;
 use super::colorspace::Transform;
 use super::pen::Pen;
-use super::{Attributes, Brush, DcState, Gdi, Hgdi, Hwnd, Object, Surface, stock};
+use super::{Attributes, Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -100,7 +101,7 @@ impl Gdi {
     /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
     fn pen(&self, handle: Hgdi) -> Option<Pen> {
         match self.objects.get(&handle) {
-            Some(Object::Pen(pen, _)) => Some(*pen),
+            Some(Object::Pen(pen)) => Some(*pen),
             _ => None,
         }
     }
@@ -184,8 +185,8 @@ impl Attributes {
     #[flux_rs::spec(fn(&mut Self, Kept, u32) -> u32)]
     pub(super) const fn keep(&mut self, which: Kept, value: u32) -> u32 {
         let slot = match which {
-            Kept::Brush => &mut self.brush_color.0,
-            Kept::Pen => &mut self.pen_color.0,
+            Kept::Brush => self.brush_color.word_mut(),
+            Kept::Pen => self.pen_color.word_mut(),
             Kept::Layout => &mut self.layout,
             Kept::Space => &mut self.color_space.0,
         };
@@ -200,8 +201,8 @@ impl Attributes {
     /// 篩型で絞らない: 属性はどれでも (読むだけ)
     pub(super) const fn kept(&self, which: Kept) -> u32 {
         match which {
-            Kept::Brush => self.brush_color.0,
-            Kept::Pen => self.pen_color.0,
+            Kept::Brush => self.brush_color.word(),
+            Kept::Pen => self.pen_color.word(),
             Kept::Layout => self.layout,
             Kept::Space => self.color_space.0,
         }
@@ -416,11 +417,12 @@ fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result
 ///
 /// # 契約
 /// - 拒む: 画面とビットマップなら `None`
-/// - 後: ウィンドウの DC ならそのウィンドウ (画面とビットマップの原点は (0, 0) で、聞くウィンドウは無い) @kani(gdi_surface_origin) @test(sake::guests dcattr::the_default_host_matches_windows)
-const fn asked_window(surface: Surface) -> Option<Hwnd> {
+/// - 後: ウィンドウの DC ならそのウィンドウの部分 (画面とビットマップの原点は (0, 0) で、聞くウィンドウは無い) @kani(gdi_surface_origin) @test(sake::guests dcattr::the_default_host_matches_windows)
+const fn asked_window(surface: Surface) -> Option<Pane> {
     match surface {
         Surface::Bitmap(_) | Surface::Screen => None,
-        Surface::Window(hwnd) => Some(hwnd),
+        Surface::Window(hwnd) => Some(Pane::Client(hwnd)),
+        Surface::Frame(hwnd) => Some(Pane::Whole(hwnd)),
     }
 }
 
@@ -442,7 +444,7 @@ fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Rep
     }
     let origin = match asked_window(surface) {
         None => (0, 0),
-        Some(hwnd) => ctx.dll().windows.origin(hwnd).ok_or(state("DC のウィンドウが無い"))?,
+        Some(pane) => ctx.dll().windows.origin(pane).ok_or(state("DC のウィンドウが無い"))?,
     };
     write_pair(ctx, API, out.get(), [origin.0, origin.1])?;
     Ok(Reply::Return(TRUE))

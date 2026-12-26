@@ -1,18 +1,19 @@
 //! gdi32 の関数が止める、扱わない使い方。
 
+use sake_gdi32_core::colorref::OutsideTable;
+
 sake::cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
+        WholeWindowRead = "GetWindowDC の DC から画素を読む (枠の画素は実機と同じに描いていない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
-        BitmapSelectedInDc = "DC に選んであるビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
         BlendSurface = "白黒・色表・5-6-5 の面のアルファと透過の転送",
-        BrushSelectedInDc = "DC に選んであるブラシ",
         BrushSizeBelow8 = "ブラシに 8 より小さい大きさ",
         ClassBrushNotBrush = "ブラシでないクラスのブラシ",
         ColorProfile = "道筋か sRGB のプロファイルの名前を付けた種類 0 の色空間",
-        ColorSpaceOtherSize = "既定の色空間に 0 と 124 以外の大きさ",
+        ColorSpaceOtherSize = "色空間に 0・124・構造体の大きさ以外の大きさ",
         ColorsBeyondBitCount = "色数がビット数の色表を超える",
         CompatibleWithMemoryDc = "メモリ DC と互換の DC",
         ControlCharacter = "制御文字",
@@ -21,12 +22,11 @@ sake::cases! {
         DcHandle = "DC のハンドル",
         DcWithoutBitmap = "ビットマップの無い DC",
         DeletedFont = "消したフォント",
-        DeletedSelectedPen = "選んだまま消したペン",
         GradientColorOffTable = "番号の色の面へのグラデーションで、色表の逆引きの表に書かれない色",
         PortOrDevmode = "ポート・DEVMODE の指定",
         DibBadSize = "幅が正でないか高さが 0 か大きすぎる DIB",
         DibEmptyColorTable = "色表が空の DIB",
-        DibOtherObjectSize = "DIB に BITMAP 以外の大きさ (DIBSECTION など)",
+        DibOtherObjectSize = "4・8 ビットの DIB に DIBSECTION 以上の大きさ",
         DefaultMonoBitmapSource = "既定の 1 ビットのビットマップの画素の読み書きか転送",
         DibPalColors = "DIB_PAL_COLORS",
         DibWithoutColorTable = "色表の無い DIB",
@@ -38,9 +38,8 @@ sake::cases! {
         FileMapping = "ファイルの写像の指定",
         FocusRectEmpty = "面積の無い矩形の DrawFocusRect",
         FocusTextColor = "黒でない文字の色の DC の DrawFocusRect",
+        FontExtendedNameNotInAnsi = "全体・形・文字集合の名前が ANSI にできないか欄に収まらないフォントの GetObjectA",
         FontFileReadFailed = "読み込みが失敗したか途中で変わったフォントのファイル (測っていない)",
-        FontNullOutOtherSize = "フォントの出力先が NULL で 0 と 60 でない大きさ",
-        FontSizeOneTo26OrAbove124 = "フォントに 1 から 26 か 124 より大きい大きさ",
         FontSizeUndetermined = "大きさの決まらないフォント",
         FormMismatch = "幅かビット数か圧縮が違う形",
         GlyphNotScanConvertible = "走査変換できないグリフ",
@@ -86,7 +85,6 @@ sake::cases! {
         NotPalette = "パレットでないハンドル",
         NotRegion = "領域でないハンドル",
         NullCountOut = "NULL の数の出力先",
-        NullDestination = "出力先が NULL",
         PrinterName = "表示の装置でないドライバーと装置の名前の組",
         NullOut = "NULL の出力先",
         NullOutNonzeroSize = "出力先が NULL で 0 でない大きさ",
@@ -119,7 +117,6 @@ sake::cases! {
         PackedSize = "詰めた DIB の幅が正でないか高さが 0 か 16M 画素を超える",
         PaletteIndexBeyondStock = "標準のパレットの外の PALETTEINDEX",
         PaletteIndexHighWord = "上位の語が 0 でない PALETTEINDEX",
-        PaletteNullOutOtherSize = "パレットの出力先が NULL で 0 と 2 でない大きさ",
         PaletteSelectedInDc = "DC に選んであるパレット",
         PaletteSizeAbove124 = "パレットに 124 より大きい大きさ",
         PictureBitmapSelectedInDc = "DC に選んである絵のビットマップ",
@@ -127,10 +124,8 @@ sake::cases! {
         PixelOutsideColorTable = "色表の外の番号の画素",
         PlanesNotOne = "planes が 1 でない",
         PolygonUnderTwoVertices = "頂点が 2 つより少ない多角形",
-        PublicFileFont = "FR_PRIVATE でないあるファイルのフォントの登録 (測っていない)",
         RangeBeyondColorTable = "色表を超える範囲",
         ReadPixelsNotDibSection = "既定のビットマップの画素の読み取り",
-        RegionGetObject = "領域の GetObjectA",
         RopWithHollowBrush = "中空のブラシで塗る ROP",
         RopWithSource = "転送元を使う ROP",
         RopWithSourceNullDc = "転送元を使う ROP で転送元の DC が NULL",
@@ -214,5 +209,11 @@ sake::cases! {
         WindowDcReleasable = "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
         ZeroHeightForm = "高さが 0 の形",
         ZeroSize = "0 の大きさ",
+    }
+}
+
+impl From<OutsideTable> for Gdi32Case {
+    fn from(OutsideTable: OutsideTable) -> Gdi32Case {
+        Gdi32Case::PixelOutsideColorTable
     }
 }

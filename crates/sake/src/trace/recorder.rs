@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, PageKey, Polled, SoundKey, TicketKey};
-use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -69,6 +69,28 @@ impl<H: Namespace> Namespace for Recorder<H> {
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let result = self.host.relocate(from, to, how);
         self.events.push(Event::Relocate { from: from.clone(), to: to.clone(), how, result });
+        result
+    }
+
+    /// # 契約
+    /// - 拒む: 包んだホストの失敗をそのまま返す
+    /// - 後: 包んだホストで名前を足し、その答え (失敗も) を二つの道筋と共に記録して返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
+        let result = self.host.link(existing, name);
+        self.events.push(Event::Link { existing: existing.clone(), name: name.clone(), result });
+        result
+    }
+
+    /// # 契約
+    /// - 拒む: 包んだホストの失敗をそのまま返す
+    /// - 後: 包んだホストで見分け、その答え (失敗も) を道筋と共に記録して返す @test(a_link_is_recorded_and_replayed)
+    /// - 変える: self.events, self.host
+    /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
+        let result = self.host.identify(path);
+        self.events.push(Event::Identify { path: path.clone(), result });
         result
     }
 

@@ -15,7 +15,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
-use crate::win::kernel32::overlapped::{Status, event_of, offset_of, pending, start_of, words};
+use crate::win::kernel32::overlapped::{Status, last_error, event_of, offset_of, pending, start_of, words};
 
 /// 読んだ OVERLAPPED。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,7 +118,7 @@ pub(super) fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Option<Notice>, 
     {
         return Ok(reply);
     }
-    match status.error() {
+    match last_error(status) {
         Some(error) => ctx.fail(error, FALSE),
         None => Ok(Reply::Return(TRUE)),
     }

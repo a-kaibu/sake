@@ -64,9 +64,13 @@ DestroyIcon@4
 DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
+DialogBoxIndirectParamA@20
+CreateDialogParamA@20
+CreateDialogIndirectParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
+DrawEdge@16
 DrawFocusRect@8
 DrawIconEx@36
 DrawMenuBar@4
@@ -74,6 +78,7 @@ DrawTextA@20
 DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
+EnableScrollBar@12
 EnableWindow@8
 EndDeferWindowPos@4
 EndDialog@8
@@ -171,6 +176,7 @@ GetRawInputDeviceList@12
 GetRegisteredRawInputDevices@12
 GetScrollInfo@12
 GetScrollPos@8
+GetScrollRange@16
 GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
@@ -184,12 +190,14 @@ GetUserObjectInformationA@20
 GetUserObjectInformationW@20
 GetWindow@8
 GetWindowInfo@8
+GetWindowDC@4
 GetWindowLongA@8
 GetWindowLongW@8
 GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
+GetWindowTextLengthW@4
 GetWindowTextW@12
 GetWindowThreadProcessId@8
 GetWindowWord@8
@@ -252,6 +260,7 @@ ModifyMenuW@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
+MessageBoxA@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
 OemToCharA@8
@@ -289,6 +298,8 @@ RemovePropA@8
 RemovePropW@8
 ReplyMessage@4
 ScreenToClient@8
+ScrollWindow@20
+ScrollWindowEx@32
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
@@ -321,6 +332,8 @@ SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetScrollInfo@16
+SetScrollPos@16
+SetScrollRange@20
 SetTimer@16
 SetWindowLongA@12
 SetWindowLongW@12
@@ -330,6 +343,7 @@ SetWindowTextW@8
 SetWindowWord@12
 ShowCaret@4
 ShowCursor@4
+ShowScrollBar@12
 ShowWindow@8
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4
@@ -346,6 +360,7 @@ TranslateAcceleratorW@12
 TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
+UnregisterClassW@8
 UnregisterDeviceNotification@4
 UnregisterTouchWindow@4
 UpdateWindow@4
@@ -362,3 +377,6 @@ WindowFromPoint@8
 wsprintfA
 wsprintfW
 wvsprintfA@12
+CreateDialogParamW@20
+DialogBoxParamW@20
+DefDlgProcW@16

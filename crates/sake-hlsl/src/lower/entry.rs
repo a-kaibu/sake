@@ -2,7 +2,7 @@
 
 use crate::numbers::{short, small};
 use crate::Refusal;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use sake_shader::preprocess::Place;
@@ -17,7 +17,7 @@ use crate::lower::convert::{Sort, sort};
 use crate::lower::flow::{Env, Path};
 use crate::lower::precise::Precise;
 use crate::lower::semantic::{self, Role};
-use crate::lower::signature::{Element, Rows, Stage, Target, split};
+use crate::lower::signature::{Element, Rows, Stage, Target};
 use crate::lower::storage::{GLOBALS, PARAMETERS, WRITTEN};
 use crate::lower::{Lower, Note, Wrote, Stuck, clean, join, layout, output};
 
@@ -114,7 +114,7 @@ fn signatures(program: &Program, entry: usize, target: Target) -> Result<[Rows; 
     let Some(own) = program.functions.get(entry) else { return Err(Vec::new()) };
     let (mut inputs, mut outputs) = (Rows::default(), Rows::default());
     let name = String::from_utf8_lossy(&own.name).into_owned();
-    let given = |semantic: &Option<Semantic>| semantic.as_ref().map(|own| split(&own.name).1);
+    let given = |semantic: &Option<Semantic>| semantic.as_ref().map(|own| own.number);
     if !matches!(own.result.kind, Kind::Void)
         && outputs.add(&own.result, own.semantic.as_ref().zip(given(&own.semantic)), Usage::default(), (None, 0, own.closing)).is_err()
     {
@@ -180,7 +180,7 @@ impl Lower<'_> {
                     if let Some(slot) = cells.get_mut(at) {
                         *slot = Cell::new(match row.role {
                             Role::Special(kind) => Base::Special(kind),
-                            Role::Plain | Role::Named(_) | Role::Color => Base::Input(row.register.unwrap_or(0), lane),
+                            Role::Plain | Role::Named(_) | Role::Color => Base::Input(row.register.ok_or(Stuck::Refused(Refusal::LostValue))?, lane),
                         });
                     }
                 }
@@ -253,7 +253,10 @@ impl Lower<'_> {
                 self.notes.push(Note { wrong: false, ..Note::wrong(own.place, "X3578", text) });
             }
             let cells = if crate::lower::convert::sort(own.scalar) == Sort::Bool { self.logic(&cells) } else { cells };
-            let target = own.role.special().map_or_else(|| To::Output(own.register.unwrap_or(0)), To::Special);
+            let target = match own.role.special() {
+                Some(kind) => To::Special(kind),
+                None => To::Output(own.register.ok_or(Stuck::Refused(Refusal::LostValue))?),
+            };
             let mut groups: Vec<Vec<(u8, Cell)>> = Vec::new();
             for (lane, cell) in cells.into_iter().enumerate().filter(|(_, cell)| !cell.vacant()) {
                 let lane = own.first.saturating_add(small(lane));

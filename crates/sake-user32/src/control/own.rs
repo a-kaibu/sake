@@ -52,7 +52,7 @@ pub(crate) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
     (class.proc_addr == window.proc_addr).then_some(OwnControl(hwnd))
 }
 
-/// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口のままなら、その証。
+/// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口 (W 版で作ったものは DefDlgProcW の入口) のままなら、その証。
 ///
 /// # 契約
 /// - 拒む: [`crate::needs::api_gate`] の拒むもの
@@ -63,7 +63,8 @@ pub(crate) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnDialog>, End>)]
 pub(crate) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnDialog>, End> {
-    let gate = crate::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?;
+    let wide = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(modal) if modal.wide));
+    let gate = crate::needs::api_gate(ctx, Dll::User32, if wide { "DefDlgProcW" } else { "DefDlgProcA" })?;
     let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(_)) && window.proc_addr == gate);
     Ok(own.then_some(OwnDialog(hwnd)))
 }

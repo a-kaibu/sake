@@ -47,6 +47,10 @@ pub struct Stack {
     pub pointer: u64,
     /// 文字列の最も低い番地 (最初に対応づける大きさはここから決まる)。
     pub strings: u64,
+    /// 引数の文字列の並びのバイト数 (終わりの 0 を含む)。`strings` から始まる。
+    pub arguments: u64,
+    /// 引数のすぐ上に続く、環境の文字列の並びのバイト数。
+    pub environment: u64,
     /// 内容。
     pub bytes: Vec<u8>,
 }
@@ -256,7 +260,8 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
     down.push(&table)?;
     let mut bytes = down.reversed;
     bytes.reverse();
-    Some(Stack { pointer, strings, bytes })
+    let length = |texts: &[&CStr]| texts.iter().fold(0_u64, |sum, text| sum.saturating_add(len64(text.to_bytes_with_nul().len())));
+    Some(Stack { pointer, strings, arguments: length(arguments), environment: length(environment), bytes })
 }
 
 #[cfg(test)]
@@ -266,7 +271,7 @@ mod tests {
     use proptest::prelude::*;
 
     fn image() -> Image {
-        Image { entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, segments: Vec::new(), end: 0, stack: StackMark::Data }
+        Image { entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, segments: Vec::new(), end: 0, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() }
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
@@ -302,17 +307,18 @@ mod tests {
                 }
                 prop_assert_eq!(next(), 0);
             }
-            let mut auxiliary = std::collections::BTreeMap::new();
+            let mut auxiliary = sake_ordered::BTreeMap::new();
             loop {
                 let (kind, value) = (next(), next());
                 if kind == 0 { break; }
                 prop_assert!(auxiliary.insert(kind, value).is_none());
             }
-            prop_assert_eq!(text(&stack, auxiliary[&31]), c"/bin/x");
-            prop_assert_eq!(text(&stack, auxiliary[&15]), abi.platform());
-            prop_assert_eq!((auxiliary[&3], auxiliary[&5], auxiliary[&9], auxiliary[&11], auxiliary[&13], auxiliary[&16]), (0x0804_8034, 3, 0x0804_9000, 1, 2, 0x1234));
-            prop_assert_eq!(word(abi, &stack, auxiliary[&25]) & 0xFFFF_FFFF, 0x0707_0707);
-            prop_assert_eq!((auxiliary[&4], auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
+            let value = |kind: u64| auxiliary.get(&kind).copied().unwrap_or_default();
+            prop_assert_eq!(text(&stack, value(31)), c"/bin/x");
+            prop_assert_eq!(text(&stack, value(15)), abi.platform());
+            prop_assert_eq!((value(3), value(5), value(9), value(11), value(13), value(16)), (0x0804_8034, 3, 0x0804_9000, 1, 2, 0x1234));
+            prop_assert_eq!(word(abi, &stack, value(25)) & 0xFFFF_FFFF, 0x0707_0707);
+            prop_assert_eq!((value(4), auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
         }
     }
 

@@ -3,7 +3,7 @@
 
 use sake::win::api::{Dll, ORDINALS};
 use sake_testkit as kit;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// export の名前の golden (一行に一つ)。
 const GOLDENS: &[(&str, &[u8])] = &[

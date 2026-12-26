@@ -1,0 +1,995 @@
+info=0x00000000 error=0x000005a7
+  min=0x0000004f max=0x0000004f page=0x0000004f pos=0x0000004f track=0x0000004f style=0x00000000
+range=0x00000001 error=0x000005a7
+  min=0x00000000 max=0x00000000
+pos=0x00000000 error=0x000005a7
+ S1zv-
+-- show without data
+show bar=0x00000001 on=0x00000001
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00200000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000051 style=0x00200000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100a7
+  message=0x0000007f wparam=0x00000002
+  message=0x0000007f wparam=0x00000000
+  message=0x0000007f wparam=0x00000001
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00200000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00200000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+show bar=0x00000001 on=0x00000001
+result=0x00000001 error=0x000004d2
+show bar=0x00000001 on=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000a7,0x00000051 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00000000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+show bar=0x00000001 on=0x00000000
+result=0x00000001 error=0x000004d2
+show bar=0x00000003 on=0x00000001
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00300000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000040 style=0x00300000
+  message=0x00000005 wparam=0x00000000 lparam=0x004000a7
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00300000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+show bar=0x00000003 on=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000a7,0x00000040 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x000004d2
+show bar=0x00000000 on=0x00000001
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00100000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000040 style=0x00100000
+  message=0x00000005 wparam=0x00000000 lparam=0x004000b8
+result=0x00000001 error=0x000004d2
+show bar=0x00000000 on=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000040 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x000004d2
+-- show with a range
+set range min=0x00000000 max=0x00000032
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00200000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000051 style=0x00200000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100a7
+  message=0x0000007f wparam=0x00000002
+  message=0x0000007f wparam=0x00000000
+  message=0x0000007f wparam=0x00000001
+result=0x00000001 error=0x00000000
+show bar=0x00000001 on=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000a7,0x00000051 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000032 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00000000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000032
+pos=0x00000000 error=0x000004d2
+show bar=0x00000001 on=0x00000001
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00200000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000051 style=0x00200000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100a7
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000032 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00200000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000032
+pos=0x00000000 error=0x000004d2
+set range min=0x00000000 max=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000a7,0x00000051 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x000004d2
+show bar=0x00000001 on=0x00000001
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00200000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000051 style=0x00200000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100a7
+result=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000000 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00200000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000000
+pos=0x00000000 error=0x000004d2
+set range min=0x00000000 max=0x00000000
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000a7,0x00000051 style=0x00000000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000b8,0x00000051 style=0x00000000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100b8
+result=0x00000001 error=0x00000000
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000000 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00000000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000000
+pos=0x00000000 error=0x000004d2
+-- hide without data
+show bar=0x00000001 on=0x00000000
+result=0x00000001 error=0x000004d2
+info=0x00000000 error=0x000005a7
+  min=0x0000004f max=0x0000004f page=0x0000004f pos=0x0000004f track=0x0000004f style=0x00000000
+range=0x00000001 error=0x000005a7
+  min=0x00000000 max=0x00000000
+pos=0x00000000 error=0x000005a7
+-- enable
+enable bar=0x00000001 arrows=0x00000003
+result=0x00000001 error=0x00000000
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00000000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+enable bar=0x00000001 arrows=0x00000003
+result=0x00000000 error=0x000004d2
+enable bar=0x00000001 arrows=0x00000000
+result=0x00000001 error=0x000004d2
+enable bar=0x00000001 arrows=0x00000000
+result=0x00000000 error=0x000004d2
+info=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064 page=0x00000000 pos=0x00000000 track=0x00000000 style=0x00000000
+range=0x00000001 error=0x000004d2
+  min=0x00000000 max=0x00000064
+pos=0x00000000 error=0x000004d2
+set range min=0x00000000 max=0x00000032
+  message=0x00000046 wparam=0x00000000 after=0x00000000 x=0x00000000 y=0x00000000 cx=0x00000000 cy=0x00000000 flags=0x00000037
+  message=0x00000083 wparam=0x00000001 client=0x000000b8,0x00000051 style=0x00200000
+  message=0x00000047 wparam=0x00000000 after=0x00000000 x=0x00000064 y=0x00000064 cx=0x000000c8 cy=0x00000078 flags=0x0000103f client=0x000000a7,0x00000051 style=0x00200000
+  message=0x00000005 wparam=0x00000000 lparam=0x005100a7
+  message=0x0000007f wparam=0x00000002
+  message=0x0000007f wparam=0x00000000
+  message=0x0000007f wparam=0x00000001
+result=0x00000001 error=0x000004d2
+enable bar=0x00000001 arrows=0x00000001
+result=0x00000001 error=0x000004d2
+enable bar=0x00000003 arrows=0x00000003
+result=0x00000001 error=0x000004d2
+enable bar=0x00000003 arrows=0x00000000
+result=0x00000001 error=0x000004d2
+-- bad arguments
+show bar=0x00000005 on=0x00000001
+result=0x00000000 error=0x00000057
+show bar=0x00000001 on=0x00000001
+result=0x00000000 error=0x00000578
+enable bar=0x00000005 arrows=0x00000003
+result=0x00000000 error=0x00000057
+enable bar=0x00000001 arrows=0x00000003
+result=0x00000000 error=0x00000578
+-- every three calls
+ S1kv- S1kv- S1kv-
+ S1kv- S1kv- H1k--
+ S1kv- S1kv- R1zv-
+ S1kv- S1kv- Z1z--
+ S1kv- S1kv- E1zv-
+ S1kv- S1kv- A0kv-
+ S1kv- S1kv- P0zv-
+ S1kv- S1kv- I+zv-
+ S1kv- H1k-- S1kv-
+ S1kv- H1k-- H1k--
+ S1kv- H1k-- R1zv-
+ S1kv- H1k-- Z1z--
+ S1kv- H1k-- E1z--
+ S1kv- H1k-- A0k--
+ S1kv- H1k-- -----
+ S1kv- H1k-- I+zv-
+ S1kv- R1zv- S1kv-
+ S1kv- R1zv- H1k--
+ S1kv- R1zv- R1kv-
+ S1kv- R1zv- Z1k--
+ S1kv- R1zv- E1kv-
+ S1kv- R1zv- A0kv-
+ S1kv- R1zv- P0kv-
+ S1kv- R1zv- I+kv-
+ S1kv- Z1z-- S1kv-
+ S1kv- Z1z-- H1k--
+ S1kv- Z1z-- R1zv-
+ S1kv- Z1z-- Z1z--
+ S1kv- Z1z-- E1z--
+ S1kv- Z1z-- A0k--
+ S1kv- Z1z-- -----
+ S1kv- Z1z-- I+zv-
+ S1kv- E1zv- S1kv-
+ S1kv- E1zv- H1k--
+ S1kv- E1zv- R1kv-
+ S1kv- E1zv- Z1k--
+ S1kv- E1zv- E0kv-
+ S1kv- E1zv- A1kv-
+ S1kv- E1zv- P0kv-
+ S1kv- E1zv- I+kv-
+ S1kv- A0kv- S1kv-
+ S1kv- A0kv- H1k--
+ S1kv- A0kv- R1zv-
+ S1kv- A0kv- Z1z--
+ S1kv- A0kv- E1zv-
+ S1kv- A0kv- A0kv-
+ S1kv- A0kv- P0zv-
+ S1kv- A0kv- I+zv-
+ S1kv- P0zv- S1kv-
+ S1kv- P0zv- H1k--
+ S1kv- P0zv- R1kv-
+ S1kv- P0zv- Z1k--
+ S1kv- P0zv- E1kv-
+ S1kv- P0zv- A0kv-
+ S1kv- P0zv- P+kv-
+ S1kv- P0zv- I+kv-
+ S1kv- I+zv- S1kv-
+ S1kv- I+zv- H1k--
+ S1kv- I+zv- R1kv-
+ S1kv- I+zv- Z1k--
+ S1kv- I+zv- E1kv-
+ S1kv- I+zv- A0kv-
+ S1kv- I+zv- P+kv-
+ S1kv- I+zv- I+kv-
+ H1k-- S1kv- S1kv-
+ H1k-- S1kv- H1k--
+ H1k-- S1kv- R1zv-
+ H1k-- S1kv- Z1z--
+ H1k-- S1kv- E1zv-
+ H1k-- S1kv- A0kv-
+ H1k-- S1kv- P0zv-
+ H1k-- S1kv- I+zv-
+ H1k-- H1k-- S1kv-
+ H1k-- H1k-- H1k--
+ H1k-- H1k-- R1zv-
+ H1k-- H1k-- Z1z--
+ H1k-- H1k-- E1z--
+ H1k-- H1k-- A0k--
+ H1k-- H1k-- -----
+ H1k-- H1k-- I+zv-
+ H1k-- R1zv- S1kv-
+ H1k-- R1zv- H1k--
+ H1k-- R1zv- R1kv-
+ H1k-- R1zv- Z1k--
+ H1k-- R1zv- E1kv-
+ H1k-- R1zv- A0kv-
+ H1k-- R1zv- P0kv-
+ H1k-- R1zv- I+kv-
+ H1k-- Z1z-- S1kv-
+ H1k-- Z1z-- H1k--
+ H1k-- Z1z-- R1zv-
+ H1k-- Z1z-- Z1z--
+ H1k-- Z1z-- E1z--
+ H1k-- Z1z-- A0k--
+ H1k-- Z1z-- -----
+ H1k-- Z1z-- I+zv-
+ H1k-- E1z-- S1kv-
+ H1k-- E1z-- H1k--
+ H1k-- E1z-- R1kv-
+ H1k-- E1z-- Z1k--
+ H1k-- E1z-- E0k--
+ H1k-- E1z-- A1k--
+ H1k-- E1z-- -----
+ H1k-- E1z-- I+kv-
+ H1k-- A0k-- S1kv-
+ H1k-- A0k-- H1k--
+ H1k-- A0k-- R1zv-
+ H1k-- A0k-- Z1z--
+ H1k-- A0k-- E1z--
+ H1k-- A0k-- A0k--
+ H1k-- A0k-- -----
+ H1k-- A0k-- I+zv-
+ H1k-- ----- S1kv-
+ H1k-- ----- H1k--
+ H1k-- ----- R1zv-
+ H1k-- ----- Z1z--
+ H1k-- ----- E1z--
+ H1k-- ----- A0k--
+ H1k-- ----- -----
+ H1k-- ----- I+zv-
+ H1k-- I+zv- S1kv-
+ H1k-- I+zv- H1k--
+ H1k-- I+zv- R1kv-
+ H1k-- I+zv- Z1k--
+ H1k-- I+zv- E1kv-
+ H1k-- I+zv- A0kv-
+ H1k-- I+zv- P+kv-
+ H1k-- I+zv- I+kv-
+ R1zv- S1kv- S1kv-
+ R1zv- S1kv- H1k--
+ R1zv- S1kv- R1kv-
+ R1zv- S1kv- Z1k--
+ R1zv- S1kv- E1kv-
+ R1zv- S1kv- A0kv-
+ R1zv- S1kv- P0kv-
+ R1zv- S1kv- I+kv-
+ R1zv- H1k-- S1kv-
+ R1zv- H1k-- H1k--
+ R1zv- H1k-- R1k--
+ R1zv- H1k-- Z1k--
+ R1zv- H1k-- E1k--
+ R1zv- H1k-- A0k--
+ R1zv- H1k-- -----
+ R1zv- H1k-- I+kv-
+ R1zv- R1kv- S1kv-
+ R1zv- R1kv- H1k--
+ R1zv- R1kv- R1kv-
+ R1zv- R1kv- Z1k--
+ R1zv- R1kv- E1kv-
+ R1zv- R1kv- A0kv-
+ R1zv- R1kv- P0kv-
+ R1zv- R1kv- I+kv-
+ R1zv- Z1k-- S1kv-
+ R1zv- Z1k-- H1k--
+ R1zv- Z1k-- R1zv-
+ R1zv- Z1k-- Z1z--
+ R1zv- Z1k-- E1z--
+ R1zv- Z1k-- A0k--
+ R1zv- Z1k-- P0k--
+ R1zv- Z1k-- I+zv-
+ R1zv- E1kv- S1kv-
+ R1zv- E1kv- H1k--
+ R1zv- E1kv- R1kv-
+ R1zv- E1kv- Z1k--
+ R1zv- E1kv- E0kv-
+ R1zv- E1kv- A1kv-
+ R1zv- E1kv- P0kv-
+ R1zv- E1kv- I+kv-
+ R1zv- A0kv- S1kv-
+ R1zv- A0kv- H1k--
+ R1zv- A0kv- R1kv-
+ R1zv- A0kv- Z1k--
+ R1zv- A0kv- E1kv-
+ R1zv- A0kv- A0kv-
+ R1zv- A0kv- P0kv-
+ R1zv- A0kv- I+kv-
+ R1zv- P0kv- S1kv-
+ R1zv- P0kv- H1k--
+ R1zv- P0kv- R1kv-
+ R1zv- P0kv- Z1k--
+ R1zv- P0kv- E1kv-
+ R1zv- P0kv- A0kv-
+ R1zv- P0kv- P+kv-
+ R1zv- P0kv- I+kv-
+ R1zv- I+kv- S1kv-
+ R1zv- I+kv- H1k--
+ R1zv- I+kv- R1kv-
+ R1zv- I+kv- Z1k--
+ R1zv- I+kv- E1kv-
+ R1zv- I+kv- A0kv-
+ R1zv- I+kv- P+kv-
+ R1zv- I+kv- I+kv-
+ Z1z-- S1kv- S1kv-
+ Z1z-- S1kv- H1k--
+ Z1z-- S1kv- R1zv-
+ Z1z-- S1kv- Z1z--
+ Z1z-- S1kv- E1zv-
+ Z1z-- S1kv- A0kv-
+ Z1z-- S1kv- P0zv-
+ Z1z-- S1kv- I+zv-
+ Z1z-- H1k-- S1kv-
+ Z1z-- H1k-- H1k--
+ Z1z-- H1k-- R1zv-
+ Z1z-- H1k-- Z1z--
+ Z1z-- H1k-- E1z--
+ Z1z-- H1k-- A0k--
+ Z1z-- H1k-- -----
+ Z1z-- H1k-- I+zv-
+ Z1z-- R1zv- S1kv-
+ Z1z-- R1zv- H1k--
+ Z1z-- R1zv- R1kv-
+ Z1z-- R1zv- Z1k--
+ Z1z-- R1zv- E1kv-
+ Z1z-- R1zv- A0kv-
+ Z1z-- R1zv- P0kv-
+ Z1z-- R1zv- I+kv-
+ Z1z-- Z1z-- S1kv-
+ Z1z-- Z1z-- H1k--
+ Z1z-- Z1z-- R1zv-
+ Z1z-- Z1z-- Z1z--
+ Z1z-- Z1z-- E1z--
+ Z1z-- Z1z-- A0k--
+ Z1z-- Z1z-- P0k--
+ Z1z-- Z1z-- I+zv-
+ Z1z-- E1z-- S1kv-
+ Z1z-- E1z-- H1k--
+ Z1z-- E1z-- R1kv-
+ Z1z-- E1z-- Z1k--
+ Z1z-- E1z-- E0k--
+ Z1z-- E1z-- A1k--
+ Z1z-- E1z-- -----
+ Z1z-- E1z-- I+kv-
+ Z1z-- A0k-- S1kv-
+ Z1z-- A0k-- H1k--
+ Z1z-- A0k-- R1zv-
+ Z1z-- A0k-- Z1z--
+ Z1z-- A0k-- E1z--
+ Z1z-- A0k-- A0k--
+ Z1z-- A0k-- -----
+ Z1z-- A0k-- I+zv-
+ Z1z-- P0k-- S1kv-
+ Z1z-- P0k-- H1k--
+ Z1z-- P0k-- R1zv-
+ Z1z-- P0k-- Z1z--
+ Z1z-- P0k-- E1z--
+ Z1z-- P0k-- A0k--
+ Z1z-- P0k-- P0k--
+ Z1z-- P0k-- I+zv-
+ Z1z-- I+zv- S1kv-
+ Z1z-- I+zv- H1k--
+ Z1z-- I+zv- R1kv-
+ Z1z-- I+zv- Z1k--
+ Z1z-- I+zv- E1kv-
+ Z1z-- I+zv- A0kv-
+ Z1z-- I+zv- P+kv-
+ Z1z-- I+zv- I+kv-
+ E1z-- S1kv- S1kv-
+ E1z-- S1kv- H1k--
+ E1z-- S1kv- R1kv-
+ E1z-- S1kv- Z1k--
+ E1z-- S1kv- E0kv-
+ E1z-- S1kv- A1kv-
+ E1z-- S1kv- P0kv-
+ E1z-- S1kv- I+kv-
+ E1z-- H1k-- S1kv-
+ E1z-- H1k-- H1k--
+ E1z-- H1k-- R1kv-
+ E1z-- H1k-- Z1k--
+ E1z-- H1k-- E0k--
+ E1z-- H1k-- A1k--
+ E1z-- H1k-- -----
+ E1z-- H1k-- I+kv-
+ E1z-- R1kv- S1kv-
+ E1z-- R1kv- H1k--
+ E1z-- R1kv- R1kv-
+ E1z-- R1kv- Z1k--
+ E1z-- R1kv- E0kv-
+ E1z-- R1kv- A1kv-
+ E1z-- R1kv- P0kv-
+ E1z-- R1kv- I+kv-
+ E1z-- Z1k-- S1kv-
+ E1z-- Z1k-- H1k--
+ E1z-- Z1k-- R1zv-
+ E1z-- Z1k-- Z1z--
+ E1z-- Z1k-- E0k--
+ E1z-- Z1k-- A1k--
+ E1z-- Z1k-- -----
+ E1z-- Z1k-- I+zv-
+ E1z-- E0k-- S1kv-
+ E1z-- E0k-- H1k--
+ E1z-- E0k-- R1kv-
+ E1z-- E0k-- Z1k--
+ E1z-- E0k-- E0k--
+ E1z-- E0k-- A1k--
+ E1z-- E0k-- -----
+ E1z-- E0k-- I+kv-
+ E1z-- A1k-- S1kv-
+ E1z-- A1k-- H1k--
+ E1z-- A1k-- R1kv-
+ E1z-- A1k-- Z1k--
+ E1z-- A1k-- E1k--
+ E1z-- A1k-- A0k--
+ E1z-- A1k-- -----
+ E1z-- A1k-- I+kv-
+ E1z-- ----- S1kv-
+ E1z-- ----- H1k--
+ E1z-- ----- R1kv-
+ E1z-- ----- Z1k--
+ E1z-- ----- E0k--
+ E1z-- ----- A1k--
+ E1z-- ----- -----
+ E1z-- ----- I+kv-
+ E1z-- I+kv- S1kv-
+ E1z-- I+kv- H1k--
+ E1z-- I+kv- R1kv-
+ E1z-- I+kv- Z1k--
+ E1z-- I+kv- E0kv-
+ E1z-- I+kv- A1kv-
+ E1z-- I+kv- P+kv-
+ E1z-- I+kv- I+kv-
+ A0k-- S1kv- S1kv-
+ A0k-- S1kv- H1k--
+ A0k-- S1kv- R1zv-
+ A0k-- S1kv- Z1z--
+ A0k-- S1kv- E1zv-
+ A0k-- S1kv- A0kv-
+ A0k-- S1kv- P0zv-
+ A0k-- S1kv- I+zv-
+ A0k-- H1k-- S1kv-
+ A0k-- H1k-- H1k--
+ A0k-- H1k-- R1zv-
+ A0k-- H1k-- Z1z--
+ A0k-- H1k-- E1z--
+ A0k-- H1k-- A0k--
+ A0k-- H1k-- -----
+ A0k-- H1k-- I+zv-
+ A0k-- R1zv- S1kv-
+ A0k-- R1zv- H1k--
+ A0k-- R1zv- R1kv-
+ A0k-- R1zv- Z1k--
+ A0k-- R1zv- E1kv-
+ A0k-- R1zv- A0kv-
+ A0k-- R1zv- P0kv-
+ A0k-- R1zv- I+kv-
+ A0k-- Z1z-- S1kv-
+ A0k-- Z1z-- H1k--
+ A0k-- Z1z-- R1zv-
+ A0k-- Z1z-- Z1z--
+ A0k-- Z1z-- E1z--
+ A0k-- Z1z-- A0k--
+ A0k-- Z1z-- -----
+ A0k-- Z1z-- I+zv-
+ A0k-- E1z-- S1kv-
+ A0k-- E1z-- H1k--
+ A0k-- E1z-- R1kv-
+ A0k-- E1z-- Z1k--
+ A0k-- E1z-- E0k--
+ A0k-- E1z-- A1k--
+ A0k-- E1z-- -----
+ A0k-- E1z-- I+kv-
+ A0k-- A0k-- S1kv-
+ A0k-- A0k-- H1k--
+ A0k-- A0k-- R1zv-
+ A0k-- A0k-- Z1z--
+ A0k-- A0k-- E1z--
+ A0k-- A0k-- A0k--
+ A0k-- A0k-- -----
+ A0k-- A0k-- I+zv-
+ A0k-- ----- S1kv-
+ A0k-- ----- H1k--
+ A0k-- ----- R1zv-
+ A0k-- ----- Z1z--
+ A0k-- ----- E1z--
+ A0k-- ----- A0k--
+ A0k-- ----- -----
+ A0k-- ----- I+zv-
+ A0k-- I+zv- S1kv-
+ A0k-- I+zv- H1k--
+ A0k-- I+zv- R1kv-
+ A0k-- I+zv- Z1k--
+ A0k-- I+zv- E1kv-
+ A0k-- I+zv- A0kv-
+ A0k-- I+zv- P+kv-
+ A0k-- I+zv- I+kv-
+ P0n-- S1kv- S1kv-
+ P0n-- S1kv- H1k--
+ P0n-- S1kv- R1zv-
+ P0n-- S1kv- Z1z--
+ P0n-- S1kv- E1zv-
+ P0n-- S1kv- A0kv-
+ P0n-- S1kv- P0zv-
+ P0n-- S1kv- I+zv-
+ P0n-- H1k-- S1kv-
+ P0n-- H1k-- H1k--
+ P0n-- H1k-- R1zv-
+ P0n-- H1k-- Z1z--
+ P0n-- H1k-- E1z--
+ P0n-- H1k-- A0k--
+ P0n-- H1k-- -----
+ P0n-- H1k-- I+zv-
+ P0n-- R1zv- S1kv-
+ P0n-- R1zv- H1k--
+ P0n-- R1zv- R1kv-
+ P0n-- R1zv- Z1k--
+ P0n-- R1zv- E1kv-
+ P0n-- R1zv- A0kv-
+ P0n-- R1zv- P0kv-
+ P0n-- R1zv- I+kv-
+ P0n-- Z1z-- S1kv-
+ P0n-- Z1z-- H1k--
+ P0n-- Z1z-- R1zv-
+ P0n-- Z1z-- Z1z--
+ P0n-- Z1z-- E1z--
+ P0n-- Z1z-- A0k--
+ P0n-- Z1z-- P0k--
+ P0n-- Z1z-- I+zv-
+ P0n-- E1z-- S1kv-
+ P0n-- E1z-- H1k--
+ P0n-- E1z-- R1kv-
+ P0n-- E1z-- Z1k--
+ P0n-- E1z-- E0k--
+ P0n-- E1z-- A1k--
+ P0n-- E1z-- -----
+ P0n-- E1z-- I+kv-
+ P0n-- A0k-- S1kv-
+ P0n-- A0k-- H1k--
+ P0n-- A0k-- R1zv-
+ P0n-- A0k-- Z1z--
+ P0n-- A0k-- E1z--
+ P0n-- A0k-- A0k--
+ P0n-- A0k-- -----
+ P0n-- A0k-- I+zv-
+ P0n-- P0n-- S1kv-
+ P0n-- P0n-- H1k--
+ P0n-- P0n-- R1zv-
+ P0n-- P0n-- Z1z--
+ P0n-- P0n-- E1z--
+ P0n-- P0n-- A0k--
+ P0n-- P0n-- P0n--
+ P0n-- P0n-- I+zv-
+ P0n-- I+zv- S1kv-
+ P0n-- I+zv- H1k--
+ P0n-- I+zv- R1kv-
+ P0n-- I+zv- Z1k--
+ P0n-- I+zv- E1kv-
+ P0n-- I+zv- A0kv-
+ P0n-- I+zv- P+kv-
+ P0n-- I+zv- I+kv-
+ I+zv- S1kv- S1kv-
+ I+zv- S1kv- H1k--
+ I+zv- S1kv- R1kv-
+ I+zv- S1kv- Z1k--
+ I+zv- S1kv- E1kv-
+ I+zv- S1kv- A0kv-
+ I+zv- S1kv- P+kv-
+ I+zv- S1kv- I+kv-
+ I+zv- H1k-- S1kv-
+ I+zv- H1k-- H1k--
+ I+zv- H1k-- R1kv-
+ I+zv- H1k-- Z1k--
+ I+zv- H1k-- E1k--
+ I+zv- H1k-- A0k--
+ I+zv- H1k-- -----
+ I+zv- H1k-- I+k--
+ I+zv- R1kv- S1kv-
+ I+zv- R1kv- H1k--
+ I+zv- R1kv- R1kv-
+ I+zv- R1kv- Z1k--
+ I+zv- R1kv- E1kv-
+ I+zv- R1kv- A0kv-
+ I+zv- R1kv- P+kv-
+ I+zv- R1kv- I+kv-
+ I+zv- Z1k-- S1kv-
+ I+zv- Z1k-- H1k--
+ I+zv- Z1k-- R1zv-
+ I+zv- Z1k-- Z1z--
+ I+zv- Z1k-- E1z--
+ I+zv- Z1k-- A0k--
+ I+zv- Z1k-- P0k--
+ I+zv- Z1k-- I+zv-
+ I+zv- E1kv- S1kv-
+ I+zv- E1kv- H1k--
+ I+zv- E1kv- R1kv-
+ I+zv- E1kv- Z1k--
+ I+zv- E1kv- E0kv-
+ I+zv- E1kv- A1kv-
+ I+zv- E1kv- P+kv-
+ I+zv- E1kv- I+kv-
+ I+zv- A0kv- S1kv-
+ I+zv- A0kv- H1k--
+ I+zv- A0kv- R1kv-
+ I+zv- A0kv- Z1k--
+ I+zv- A0kv- E1kv-
+ I+zv- A0kv- A0kv-
+ I+zv- A0kv- P+kv-
+ I+zv- A0kv- I+kv-
+ I+zv- P+kv- S1kv-
+ I+zv- P+kv- H1k--
+ I+zv- P+kv- R1kv-
+ I+zv- P+kv- Z1k--
+ I+zv- P+kv- E1kv-
+ I+zv- P+kv- A0kv-
+ I+zv- P+kv- P+kv-
+ I+zv- P+kv- I+kv-
+ I+zv- I+kv- S1kv-
+ I+zv- I+kv- H1k--
+ I+zv- I+kv- R1kv-
+ I+zv- I+kv- Z1k--
+ I+zv- I+kv- E1kv-
+ I+zv- I+kv- A0kv-
+ I+zv- I+kv- P+kv-
+ I+zv- I+kv- I+kv-
+-- longer random calls
+ T1zv- E1kv- E0kv- R1kv- T1kv- A1kv- T1kv- E1kv- T1kv-
+ A0k-- C1z-h I+kvh B1kvh Z1k-h ----- T1kvh T1kvh I+kvh
+ H1k-- H1k-- E1z-- A1k-- R1kv- E1kv- E0kv- R1kv- Z1k--
+ C1z-h A0k-h ----- B1kvh Z1k-h R1kvh Z1k-h H1k-h Z1k-h
+ A0k-- Z1z-- E1z-- Z1k-- B1kvh T1zvh B1kvh I+kvh E0kvh
+ H1k-- T1zv- E1kv- T1kv- I+kv- Z1k-- ----- A1k-- T1zv-
+ T1zv- R1kv- R1kv- B1kvh I+kvh T1kvh Z1k-h T1kvh I+kvh
+ C1z-h Z1k-h B1kvh S1kvh R1kvh B1kvh I+kvh A0kvh B1kvh
+ S1kv- B1kvh P0zvh E1kvh C1kvh S1kvh R1kvh C1kvh C1kvh
+ R1zv- H1k-- H1k-- R1k-- H1k-- T1kv- H1k-- ----- E1k--
+ P0n-- R1zv- A0kv- C1kvh I+kvh R1kvh E1kvh Z1k-h S1kvh
+ C1z-h C1k-h T1kvh H1k-h R1kvh I+kvh P+kvh C1kvh A0kvh
+ E1z-- R1kv- Z1k-- ----- E0k-- A1k-- B1kvh T1zvh B1kvh
+ P0n-- E1z-- A1k-- T1kv- E1kv- T1kv- E0kv- A1kv- R1kv-
+ P0n-- B1kvh P0zvh C1kvh H1k-h I+kvh H1k-h ----- C1k-h
+ S1kv- S1kv- I+zv- T1kv- H1k-- B1kvh S1kvh A0kvh A0kvh
+ H1k-- S1kv- R1zv- C1kvh S1kvh C1kvh C1kvh T1kvh C1kvh
+ H1k-- R1zv- S1kv- B1kvh H1k-h E1k-h T1kvh C1kvh E0kvh
+ P0n-- A0k-- H1k-- A0k-- R1zv- H1k-- H1k-- A0k-- H1k--
+ I+zv- A0kv- A0kv- E1kv- I+kv- H1k-- R1kv- E0kv- C1kvh
+ A0k-- I+zv- Z1k-- B1kvh P0zvh P0kvh B1kvh Z1k-h A0k-h
+ S1kv- A0kv- B1kvh P0zvh I+kvh Z1k-h S1kvh S1kvh C1kvh
+ B1kvh T1zvh P0kvh C1kvh C1kvh S1kvh B1kvh S1kvh E1kvh
+ C1z-h A0k-h A0k-h T1kvh I+kvh Z1k-h I+kvh Z1k-h I+kvh
+ P0n-- R1zv- T1kv- S1kv- C1kvh E1kvh S1kvh B1kvh T1kvh
+ H1k-- Z1z-- H1k-- B1kvh T1zvh C1kvh I+kvh B1kvh I+kvh
+ Z1z-- A0k-- S1kv- I+zv- R1kv- R1kv- R1kv- T1kv- Z1k--
+ H1k-- A0k-- I+zv- P+kv- Z1k-- R1zv- E1kv- B1kvh T1kvh
+ E1z-- R1kv- E0kv- B1kvh S1kvh S1kvh R1kvh A1kvh S1kvh
+ P0n-- P0n-- H1k-- A0k-- C1z-h R1kvh A0kvh E1kvh A1kvh
+ H1k-- H1k-- S1kv- H1k-- H1k-- H1k-- Z1z-- R1zv- Z1k--
+ A0k-- B1kvh P0zvh I+kvh B1kvh R1kvh R1kvh B1kvh Z1k-h
+ C1z-h H1k-h T1kvh B1kvh A0kvh P0kvh T1kvh P+kvh A0kvh
+ C1z-h B1kvh S1kvh C1kvh C1kvh H1k-h E1k-h I+kvh A1kvh
+ I+zv- T1kv- H1k-- R1kv- C1kvh H1k-h ----- B1kvh A0kvh
+ Z1z-- B1kvh I+zvh H1k-h H1k-h B1kvh I+kvh I+kvh Z1k-h
+ H1k-- ----- B1kvh T1zvh P0kvh C1kvh H1k-h B1kvh B1kvh
+ H1k-- T1zv- P0kv- E1kv- Z1k-- B1kvh R1zvh A1kvh A0kvh
+ I+zv- P+kv- B1kvh B1kvh E1kvh E0kvh Z1k-h A1k-h S1kvh
+ R1zv- T1kv- C1kvh P0kvh P+kvh A0kvh S1kvh P+kvh Z1k-h
+ I+zv- Z1k-- Z1z-- T1zv- T1kv- P0kv- A0kv- R1kv- R1kv-
+ S1kv- R1zv- P0kv- P+kv- R1kv- A0kv- A0kv- E1kv- C1kvh
+ A0k-- S1kv- P0zv- E1kv- A1kv- I+kv- A0kv- T1kv- Z1k--
+ C1z-h S1kvh E1kvh C1kvh C1kvh S1kvh C1kvh I+kvh S1kvh
+ Z1z-- E1z-- R1kv- A1kv- A0kv- C1kvh C1kvh C1kvh A0kvh
+ P0n-- R1zv- I+kv- A0kv- H1k-- C1k-h C1k-h A0k-h T1kvh
+ B1kvh R1zvh T1kvh H1k-h H1k-h E1k-h T1k-h H1k-h R1kvh
+ T1zv- I+kv- E1kv- R1kv- S1kv- S1kv- H1k-- I+kv- I+kv-
+ Z1z-- C1z-h P0k-h S1kvh S1kvh S1kvh S1kvh S1kvh H1k-h
+ B1kvh Z1z-h H1k-h E1k-h R1kvh I+kvh P+kvh H1k-h T1kvh
+ C1z-h H1k-h I+kvh B1kvh E1kvh R1kvh S1kvh S1kvh E0kvh
+ E1z-- ----- B1kvh P0kvh C1kvh P+kvh S1kvh R1kvh S1kvh
+ P0n-- S1kv- A0kv- S1kv- A0kv- B1kvh R1zvh P0kvh E1kvh
+ T1zv- Z1k-- A0k-- E1z-- I+kv- I+kv- E0kv- P+kv- T1kv-
+ Z1z-- P0k-- P0k-- P0k-- Z1z-- H1k-- Z1z-- I+zv- S1kv-
+ E1z-- ----- S1kv- A1kv- S1kv- T1kv- E1kv- Z1k-- C1z-h
+ C1z-h P0k-h I+kvh S1kvh S1kvh E1kvh I+kvh S1kvh S1kvh
+ T1zv- E1kv- B1kvh C1kvh I+kvh B1kvh C1kvh S1kvh T1kvh
+ A0k-- A0k-- B1kvh Z1z-h R1kvh R1kvh H1k-h Z1k-h -----
+ A0k-- E1z-- H1k-- C1k-h I+kvh S1kvh H1k-h Z1k-h T1kvh
+ P0n-- R1zv- B1kvh Z1k-h ----- T1kvh C1kvh Z1k-h I+kvh
+ B1kvh I+zvh R1kvh I+kvh P+kvh B1kvh E1kvh A1kvh T1kvh
+ T1zv- H1k-- S1kv- R1kv- R1kv- S1kv- P0kv- S1kv- H1k--
+ Z1z-- R1zv- Z1k-- R1zv- Z1k-- H1k-- ----- H1k-- H1k--
+ I+zv- I+kv- Z1k-- P0k-- E1z-- T1kv- T1kv- A1kv- A0kv-
+ S1kv- Z1z-- S1kv- A0kv- H1k-- C1z-h T1kvh E1kvh H1k-h
+ B1kvh S1kvh S1kvh E1zvh I+kvh I+kvh R1kvh P+kvh H1k-h
+ Z1z-- A0k-- B1kvh A0kvh S1kvh E1zvh E0kvh E0kvh E0kvh
+ E1z-- B1kvh H1k-h I+kvh T1kvh E0kvh B1kvh H1k-h H1k-h
+ C1z-h R1kvh S1kvh C1kvh C1kvh B1kvh B1kvh R1kvh I+kvh
+ C1z-h A0k-h T1kvh C1kvh B1kvh E1kvh A1kvh B1kvh E1kvh
+ S1kv- R1zv- R1kv- A0kv- Z1k-- T1zv- T1kv- P0kv- Z1k--
+ T1zv- S1kv- H1k-- E1k-- B1kvh H1k-h S1kvh E0kvh H1k-h
+ Z1z-- C1z-h I+kvh Z1k-h H1k-h I+kvh C1kvh I+kvh H1k-h
+ P0n-- C1z-h I+kvh E1kvh B1kvh R1kvh T1kvh T1kvh Z1k-h
+ I+zv- P+kv- Z1k-- Z1z-- H1k-- S1kv- T1zv- Z1k-- I+zv-
+ E1z-- B1kvh T1kvh P0kvh H1k-h Z1k-h I+kvh T1kvh E0kvh
+ T1zv- C1kvh C1kvh H1k-h I+kvh C1kvh A0kvh B1kvh R1kvh
+ S1kv- A0kv- B1kvh A0kvh E1zvh I+kvh E0kvh T1kvh H1k-h
+ B1kvh C1zvh S1kvh H1k-h E1k-h E0k-h I+kvh Z1k-h I+kvh
+ Z1z-- C1z-h I+kvh R1kvh Z1k-h B1kvh Z1k-h A0k-h A0k-h
+ E1z-- E0k-- Z1k-- ----- A1k-- ----- B1kvh B1kvh S1kvh
+ A0k-- S1kv- P0zv- B1kvh R1kvh B1kvh P+kvh C1kvh H1k-h
+ R1zv- I+kv- P+kv- T1kv- E1kv- R1kv- I+kv- E0kv- T1kv-
+ P0n-- B1kvh P0zvh B1kvh A0kvh R1kvh A0kvh A0kvh H1k-h
+ P0n-- A0k-- S1kv- H1k-- R1zv- R1kv- A0kv- E1kv- B1kvh
+ A0k-- A0k-- ----- Z1z-- T1zv- Z1k-- R1zv- E1kv- C1kvh
+ I+zv- I+kv- B1kvh B1kvh P+kvh B1kvh B1kvh P+kvh P+kvh
+ B1kvh Z1z-h I+kvh H1k-h I+k-h C1k-h R1kvh B1kvh A0kvh
+ H1k-- R1zv- A0kv- R1kv- T1kv- Z1k-- H1k-- T1zv- A0kv-
+ I+zv- E1kv- S1kv- C1kvh P+kvh B1kvh S1kvh Z1k-h I+kvh
+ Z1z-- B1kvh C1zvh R1kvh I+kvh R1kvh S1kvh B1kvh R1kvh
+ S1kv- S1kv- S1kv- P0zv- C1kvh H1k-h E1k-h I+kvh Z1k-h
+ I+zv- A0kv- I+kv- H1k-- B1kvh E1kvh H1k-h R1kvh B1kvh
+ R1zv- C1kvh R1kvh Z1k-h Z1k-h P0k-h S1kvh E1kvh I+kvh
+ S1kv- P0zv- T1kv- Z1k-- S1kv- I+zv- E1kv- T1kv- B1kvh
+ B1kvh A0kvh H1k-h R1zvh I+kvh I+kvh P+kvh I+kvh R1kvh
+ I+zv- P+kv- S1kv- Z1k-- E1z-- E0k-- T1kv- I+kv- Z1k--
+ H1k-- H1k-- ----- E1z-- A1k-- R1kv- H1k-- S1kv- S1kv-
+ T1zv- R1kv- A0kv- E1kv- Z1k-- C1z-h A1k-h T1kvh P0kvh
+ E1z-- A1k-- ----- B1kvh A0kvh B1kvh S1kvh C1kvh Z1k-h
+ B1kvh S1kvh H1k-h S1kvh C1zvh R1kvh Z1k-h A0k-h R1kvh
+ T1zv- H1k-- ----- ----- R1kv- T1kv- T1kv- I+kv- P+kv-
+ S1kv- C1zvh S1kvh P0kvh B1kvh B1kvh R1kvh I+kvh C1kvh
+ R1zv- R1kv- A0kv- S1kv- R1kv- A0kv- P0kv- C1kvh I+kvh
+ B1kvh S1kvh I+zvh P+kvh C1kvh A0kvh Z1k-h B1kvh Z1k-h
+ R1zv- Z1k-- E1z-- ----- B1kvh H1k-h H1k-h I+kvh T1kvh
+ Z1z-- B1kvh R1zvh R1kvh Z1k-h ----- E1k-h E0k-h T1kvh
+ R1zv- C1kvh Z1k-h C1k-h T1kvh R1kvh H1k-h ----- A0k-h
+ A0k-- B1kvh T1zvh B1kvh Z1k-h Z1k-h C1k-h ----- E1k-h
+ T1zv- C1kvh C1kvh P0kvh R1kvh T1kvh H1k-h I+kvh A0kvh
+ R1zv- S1kv- H1k-- B1kvh H1k-h H1k-h A0k-h I+kvh P+kvh
+ C1z-h A0k-h E1k-h H1k-h E0k-h A1k-h I+kvh C1kvh H1k-h
+ T1zv- I+kv- H1k-- E1k-- B1kvh B1kvh E0kvh C1kvh C1kvh
+ P0n-- E1z-- C1k-h Z1k-h B1kvh A1kvh Z1k-h R1kvh Z1k-h
+ B1kvh B1kvh E1zvh P0kvh E0kvh P+kvh P+kvh S1kvh H1k-h
+ I+zv- B1kvh Z1k-h B1kvh E1kvh C1kvh T1kvh A1kvh I+kvh
+ R1zv- B1kvh E1kvh I+kvh S1kvh R1kvh C1kvh R1kvh C1kvh
+ T1zv- P0kv- I+kv- H1k-- C1k-h Z1k-h B1kvh E1kvh I+kvh
+ I+zv- E1kv- R1kv- P+kv- H1k-- S1kv- R1kv- I+kv- A1kv-
+ T1zv- P0kv- P+kv- C1kvh C1kvh I+kvh C1kvh S1kvh I+kvh
+ B1kvh B1kvh C1zvh R1kvh S1kvh R1kvh S1kvh E1kvh B1kvh
+ A0k-- B1kvh S1kvh C1zvh E1kvh I+kvh S1kvh A1kvh A0kvh
+ C1z-h Z1k-h Z1k-h C1k-h I+kvh Z1k-h R1kvh B1kvh B1kvh
+ T1zv- C1kvh E1kvh I+kvh H1k-h ----- E0k-h R1kvh E0kvh
+ R1zv- R1kv- H1k-- S1kv- P0kv- T1kv- Z1k-- B1kvh H1k-h
+ H1k-- B1kvh T1zvh A0kvh P0kvh Z1k-h B1kvh R1kvh Z1k-h
+ R1zv- A0kv- T1kv- B1kvh S1kvh B1kvh P0kvh P+kvh E1kvh
+ I+zv- T1kv- R1kv- Z1k-- C1z-h B1kvh I+kvh S1kvh T1kvh
+ B1kvh C1zvh E1kvh S1kvh E0kvh Z1k-h Z1k-h Z1k-h -----
+ B1kvh C1zvh S1kvh A0kvh Z1k-h C1k-h Z1k-h H1k-h H1k-h
+ C1z-h T1kvh Z1k-h Z1k-h R1kvh A0kvh H1k-h S1kvh P0kvh
+ P0n-- S1kv- Z1z-- S1kv- P0zv- R1kv- P0kv- I+kv- C1kvh
+ A0k-- A0k-- I+zv- T1kv- R1kv- P+kv- I+kv- C1kvh I+kvh
+ T1zv- A0kv- C1kvh A0kvh H1k-h C1k-h I+kvh C1kvh H1k-h
+ H1k-- C1z-h C1k-h H1k-h I+kvh Z1k-h B1kvh T1kvh S1kvh
+ C1z-h H1k-h H1k-h H1k-h H1k-h Z1k-h S1kvh R1kvh E1kvh
+ H1k-- B1kvh C1zvh H1k-h C1k-h R1kvh S1kvh A0kvh R1kvh
+ R1zv- R1kv- I+kv- S1kv- R1kv- R1kv- C1kvh Z1k-h T1kvh
+ E1z-- S1kv- H1k-- ----- Z1k-- C1z-h C1k-h E0k-h B1kvh
+ T1zv- R1kv- I+kv- P+kv- T1kv- H1k-- ----- R1kv- A0kv-
+ C1z-h I+kvh P+kvh B1kvh P+kvh H1k-h H1k-h ----- Z1k-h
+ S1kv- B1kvh R1zvh T1kvh C1kvh Z1k-h I+kvh E1kvh S1kvh
+ P0n-- E1z-- S1kv- R1kv- Z1k-- B1kvh C1zvh C1kvh P0kvh
+ B1kvh C1zvh H1k-h B1kvh S1kvh I+kvh S1kvh B1kvh S1kvh
+ P0n-- Z1z-- P0k-- T1zv- P0kv- T1kv- H1k-- H1k-- I+kv-
+ B1kvh H1k-h I+zvh B1kvh S1kvh A0kvh I+kvh A0kvh C1kvh
+ S1kv- T1zv- Z1k-- A0k-- C1z-h I+kvh C1kvh I+kvh R1kvh
+ E1z-- B1kvh S1kvh I+kvh B1kvh P+kvh Z1k-h B1kvh T1kvh
+ R1zv- S1kv- R1kv- R1kv- P0kv- C1kvh E1kvh E0kvh A1kvh
+ S1kv- S1kv- Z1z-- B1kvh P0zvh C1kvh Z1k-h S1kvh B1kvh
+ B1kvh C1zvh Z1k-h ----- A0k-h R1kvh I+kvh P+kvh P+kvh
+ A0k-- I+zv- S1kv- A0kv- T1kv- S1kv- T1kv- H1k-- E1k--
+ I+zv- H1k-- E1k-- T1kv- B1kvh B1kvh E0kvh E0kvh H1k-h
+ E1z-- Z1k-- ----- E0k-- B1kvh E0kvh S1kvh Z1z-h C1k-h
+ T1zv- P0kv- A0kv- C1kvh R1kvh S1kvh S1kvh T1kvh T1kvh
+ P0n-- B1kvh R1zvh I+kvh T1kvh B1kvh C1kvh Z1k-h I+kvh
+ B1kvh H1k-h ----- H1k-h ----- I+zvh Z1k-h S1kvh E1kvh
+ C1z-h R1kvh Z1k-h I+kvh R1kvh C1kvh Z1k-h T1kvh E1kvh
+ H1k-- S1kv- A0kv- E1zv- S1kv- T1kv- T1kv- B1kvh T1kvh
+ P0n-- S1kv- T1zv- P0kv- S1kv- A0kv- I+kv- P+kv- T1kv-
+ P0n-- R1zv- P0kv- S1kv- A0kv- E1kv- H1k-- T1kv- R1kv-
+ I+zv- S1kv- Z1k-- I+zv- T1kv- E1kv- I+kv- H1k-- I+k--
+ R1zv- R1kv- S1kv- H1k-- S1kv- I+kv- B1kvh T1kvh H1k-h
+ C1z-h A0k-h S1kvh C1kvh R1kvh Z1k-h ----- S1kvh I+kvh
+ R1zv- E1kv- S1kv- S1kv- I+kv- I+kv- B1kvh E0kvh P+kvh
+ A0k-- ----- T1zv- B1kvh E1kvh A1kvh B1kvh B1kvh S1kvh
+ R1zv- S1kv- T1kv- E1kv- Z1k-- T1zv- P0kv- Z1k-- I+zv-
+ E1z-- B1kvh B1kvh A1kvh T1kvh E1kvh R1kvh C1kvh C1kvh
+ S1kv- T1zv- H1k-- A0k-- I+kv- S1kv- A0kv- B1kvh C1kvh
+ R1zv- T1kv- B1kvh B1kvh R1kvh T1kvh P0kvh C1kvh S1kvh
+ A0k-- ----- T1zv- C1kvh R1kvh B1kvh P0kvh P+kvh T1kvh
+ C1z-h A0k-h R1kvh H1k-h C1k-h ----- R1k-h H1k-h Z1k-h
+ A0k-- S1kv- I+zv- A0kv- I+kv- B1kvh C1kvh C1kvh I+kvh
+ A0k-- S1kv- R1zv- T1kv- E1kv- H1k-- S1kv- E0kv- E0kv-
+ A0k-- ----- T1zv- T1kv- C1kvh S1kvh C1kvh T1kvh R1kvh
+ C1z-h C1k-h I+kvh H1k-h C1k-h Z1k-h C1k-h B1kvh B1kvh
+ P0n-- P0n-- I+zv- B1kvh H1k-h R1kvh I+kvh E1kvh T1kvh
+ P0n-- R1zv- A0kv- I+kv- C1kvh R1kvh E1kvh Z1k-h S1kvh
+ S1kv- C1zvh P0kvh A0kvh S1kvh C1kvh R1kvh Z1k-h C1k-h
+ C1z-h C1k-h B1kvh B1kvh S1kvh P0kvh T1kvh I+kvh C1kvh
+ Z1z-- R1zv- P0kv- I+kv- Z1k-- E1z-- H1k-- B1kvh E0kvh
+ C1z-h E1k-h A1k-h A0k-h T1kvh S1kvh B1kvh S1kvh A0kvh
+ P0n-- T1zv- R1kv- C1kvh R1kvh R1kvh Z1k-h C1k-h T1kvh
+ C1z-h C1k-h I+kvh A0kvh E1kvh C1kvh H1k-h C1k-h C1k-h
+ Z1z-- R1zv- C1kvh P0kvh C1kvh H1k-h C1k-h C1k-h B1kvh
+ Z1z-- R1zv- P0kv- H1k-- E1k-- C1k-h C1k-h B1kvh R1kvh
+ B1kvh Z1z-h Z1k-h A0k-h S1kvh B1kvh A0kvh H1k-h T1kvh
+ S1kv- C1zvh T1kvh H1k-h R1kvh A0kvh I+kvh P+kvh R1kvh
+ E1z-- ----- E0k-- Z1k-- ----- H1k-- S1kv- I+zv- Z1k--
+ A0k-- H1k-- ----- H1k-- R1zv- P0kv- S1kv- S1kv- B1kvh
+ E1z-- E0k-- A1k-- H1k-- T1kv- T1kv- Z1k-- C1z-h I+kvh
+ H1k-- R1zv- E1kv- I+kv- B1kvh P+kvh S1kvh Z1k-h E0k-h
+ C1z-h T1kvh E1kvh Z1k-h I+kvh I+kvh H1k-h C1k-h C1k-h
+ R1zv- S1kv- A0kv- S1kv- T1kv- E1kv- P0kv- B1kvh P+kvh
+ P0n-- H1k-- T1zv- S1kv- T1kv- S1kv- H1k-- S1kv- R1kv-
+ Z1z-- I+zv- B1kvh H1k-h I+k-h A0k-h I+k-h H1k-h H1k-h
+ I+zv- R1kv- P+kv- B1kvh T1kvh E1kvh R1kvh C1kvh E0kvh
+ Z1z-- R1zv- H1k-- T1kv- T1kv- T1kv- E1kv- C1kvh A1kvh
+ C1z-h E1k-h A1k-h H1k-h B1kvh P0kvh C1kvh H1k-h H1k-h
+ I+zv- A0kv- E1kv- A1kv- I+kv- B1kvh B1kvh I+kvh I+kvh
+ Z1z-- I+zv- S1kv- H1k-- Z1k-- R1zv- A0kv- S1kv- H1k--
+ A0k-- Z1z-- Z1z-- R1zv- T1kv- Z1k-- C1z-h H1k-h -----
+ S1kv- S1kv- C1zvh S1kvh C1kvh H1k-h I+kvh I+kvh C1kvh
+ B1kvh H1k-h C1z-h E1k-h R1kvh P0kvh P+kvh E0kvh B1kvh
+ H1k-- Z1z-- E1z-- B1kvh Z1k-h S1kvh B1kvh R1kvh H1k-h
+ T1zv- B1kvh I+kvh C1kvh R1kvh E1kvh H1k-h S1kvh R1kvh
+ E1z-- Z1k-- S1kv- T1zv- I+kv- S1kv- R1kv- P+kv- B1kvh
+ Z1z-- S1kv- H1k-- B1kvh A0kvh C1zvh I+kvh S1kvh A0kvh
+ P0n-- Z1z-- C1z-h E1k-h Z1k-h A1k-h I+kvh H1k-h I+k-h
+ Z1z-- R1zv- I+kv- P+kv- A0kv- C1kvh E1kvh E0kvh T1kvh
+ T1zv- T1kv- Z1k-- H1k-- H1k-- H1k-- B1kvh C1zvh R1kvh
+ Z1z-- T1zv- C1kvh E1kvh Z1k-h T1kvh I+kvh B1kvh I+kvh
+ T1zv- C1kvh T1kvh I+kvh T1kvh H1k-h S1kvh C1kvh T1kvh
+ P0n-- R1zv- E1kv- H1k-- H1k-- H1k-- ----- ----- A1k--
+ B1kvh E1zvh T1kvh I+kvh I+kvh R1kvh C1kvh Z1k-h -----
+ B1kvh Z1z-h A0k-h B1kvh T1kvh Z1k-h C1k-h I+kvh P+kvh
+ I+zv- R1kv- I+kv- R1kv- H1k-- S1kv- R1kv- S1kv- E1kv-
+ P0n-- T1zv- B1kvh R1kvh S1kvh S1kvh T1kvh T1kvh P0kvh
+ B1kvh H1k-h T1zvh T1kvh R1kvh C1kvh Z1k-h A0k-h C1k-h
+ B1kvh Z1z-h I+kvh E1kvh A1kvh E1kvh A1kvh I+kvh R1kvh
+ T1zv- B1kvh S1kvh I+kvh A0kvh B1kvh E1kvh C1kvh H1k-h
+ S1kv- R1zv- E1kv- S1kv- H1k-- B1kvh E0kvh C1kvh Z1k-h
+ E1z-- S1kv- C1kvh R1kvh R1kvh B1kvh R1kvh C1kvh Z1k-h
+ Z1z-- T1zv- H1k-- ----- T1k-- S1kv- I+kv- S1kv- T1kv-
+ I+zv- I+kv- R1kv- R1kv- A0kv- T1kv- B1kvh R1kvh E1kvh
+ A0k-- R1zv- B1kvh S1kvh H1k-h A0k-h H1k-h H1k-h S1kvh
+ B1kvh R1zvh I+kvh C1kvh H1k-h A0k-h C1k-h A0k-h B1kvh
+ R1zv- T1kv- A0kv- H1k-- R1kv- S1kv- S1kv- E1kv- S1kv-
+ I+zv- P+kv- I+kv- A0kv- E1kv- E0kv- B1kvh S1kvh H1k-h
+ S1kv- E1zv- S1kv- E0kv- H1k-- R1kv- H1k-- I+kv- T1kv-
+ R1zv- Z1k-- H1k-- S1kv- T1zv- S1kv- Z1k-- T1zv- I+kv-
+ C1z-h R1kvh E1kvh I+kvh E0kvh Z1k-h H1k-h B1kvh I+kvh
+ H1k-- B1kvh T1zvh Z1k-h S1kvh E1kvh R1kvh B1kvh E0kvh
+ C1z-h E1k-h S1kvh B1kvh B1kvh B1kvh C1kvh C1kvh P0kvh
+ A0k-- H1k-- ----- C1z-h Z1k-h E1k-h A1k-h S1kvh A0kvh
+ C1z-h T1kvh R1kvh T1kvh H1k-h H1k-h S1kvh C1kvh S1kvh
+ Z1z-- Z1z-- I+zv- T1kv- A0kv- T1kv- S1kv- Z1k-- I+zv-
+ T1zv- R1kv- C1kvh C1kvh H1k-h E1k-h I+kvh T1kvh A1kvh
+ S1kv- E1zv- B1kvh I+kvh R1kvh H1k-h R1k-h B1kvh T1kvh
+ R1zv- R1kv- B1kvh A0kvh B1kvh P0kvh I+kvh B1kvh Z1k-h
+ P0n-- H1k-- I+zv- R1kv- E1kv- Z1k-- C1z-h H1k-h B1kvh
+ P0n-- H1k-- T1zv- T1kv- B1kvh A0kvh I+kvh S1kvh R1kvh
+ S1kv- E1zv- R1kv- R1kv- I+kv- C1kvh S1kvh E0kvh P+kvh
+ S1kv- R1zv- Z1k-- Z1z-- R1zv- C1kvh E1kvh I+kvh I+kvh
+ E1z-- E0k-- E0k-- I+kv- P+kv- Z1k-- H1k-- R1zv- E0kv-
+ A0k-- I+zv- E1kv- Z1k-- I+zv- E0kv- T1kv- R1kv- C1kvh
+ I+zv- S1kv- P+kv- I+kv- E1kv- T1kv- Z1k-- H1k-- -----
+ B1kvh A0kvh C1zvh B1kvh E1kvh S1kvh Z1k-h H1k-h H1k-h
+ S1kv- H1k-- C1z-h C1k-h I+kvh I+kvh E1kvh R1kvh T1kvh
+ C1z-h C1k-h H1k-h R1kvh Z1k-h I+kvh S1kvh E1kvh B1kvh
+ E1z-- A1k-- C1k-h R1kvh Z1k-h A0k-h ----- A0k-h B1kvh
+ C1z-h C1k-h Z1k-h P0k-h S1kvh I+kvh E1kvh Z1k-h H1k-h
+ A0k-- E1z-- R1kv- B1kvh S1kvh H1k-h R1k-h S1kvh B1kvh
+ H1k-- A0k-- E1z-- S1kv- H1k-- B1kvh R1kvh B1kvh R1kvh
+ B1kvh A0kvh P0zvh E1kvh E0kvh I+kvh C1kvh T1kvh T1kvh
+ P0n-- T1zv- R1kv- H1k-- Z1k-- A0k-- S1kv- P0zv- E1kv-
+ R1zv- E1kv- T1kv- R1kv- P0kv- B1kvh B1kvh R1kvh B1kvh
+ P0n-- Z1z-- S1kv- E1zv- E0kv- P0kv- E0kv- Z1k-- R1zv-
+ R1zv- E1kv- T1kv- S1kv- Z1k-- B1kvh I+zvh I+kvh C1kvh
+ Z1z-- S1kv- S1kv- R1zv- R1kv- A0kv- P0kv- E1kv- I+kv-
+ R1zv- S1kv- Z1k-- R1zv- A0kv- I+kv- C1kvh H1k-h I+k-h
+ H1k-- B1kvh C1zvh R1kvh I+kvh I+kvh Z1k-h B1kvh E1kvh
+ C1z-h E1k-h E0k-h H1k-h C1k-h C1k-h E0k-h Z1k-h R1kvh
+ B1kvh Z1z-h C1k-h S1kvh A0kvh B1kvh A0kvh I+kvh E1kvh
+ A0k-- Z1z-- C1z-h ----- A0k-h I+kvh Z1k-h T1kvh I+kvh
+ A0k-- Z1z-- T1zv- C1kvh P0kvh T1kvh H1k-h I+kvh T1kvh
+ S1kv- I+zv- T1kv- E1kv- B1kvh Z1k-h T1kvh P0kvh H1k-h
+ E1z-- R1kv- H1k-- S1kv- S1kv- E0kv- S1kv- E0kv- R1kv-
+ B1kvh P0zvh B1kvh B1kvh A0kvh S1kvh Z1k-h Z1k-h C1k-h
+ I+zv- B1kvh H1k-h R1kvh S1kvh B1kvh Z1k-h S1kvh B1kvh
+ P0n-- P0n-- E1z-- ----- H1k-- B1kvh I+kvh S1kvh S1kvh
+ A0k-- A0k-- S1kv- P0zv- H1k-- C1k-h E1k-h ----- R1kvh
+ B1kvh R1zvh H1k-h E1k-h B1kvh Z1k-h T1kvh B1kvh T1kvh
+ R1zv- R1kv- A0kv- B1kvh C1kvh H1k-h Z1k-h C1k-h A0k-h
+ P0n-- E1z-- ----- A1k-- T1kv- P0kv- A0kv- I+kv- H1k--
+ C1z-h E1k-h A1k-h S1kvh B1kvh Z1k-h ----- I+kvh P+kvh
+ B1kvh H1k-h R1zvh B1kvh C1kvh E1kvh B1kvh E0kvh S1kvh
+ T1zv- A0kv- R1kv- Z1k-- Z1z-- B1kvh H1k-h ----- C1z-h
+ E1z-- A1k-- ----- E1k-- B1kvh T1kvh I+kvh P+kvh E0kvh
+ B1kvh E1zvh H1k-h S1kvh B1kvh P0kvh Z1k-h S1kvh E0kvh
+ T1zv- Z1k-- S1kv- B1kvh P0zvh P0kvh R1kvh H1k-h C1k-h
+ R1zv- R1kv- T1kv- S1kv- E1kv- S1kv- E0kv- I+kv- A1kv-
+ I+zv- R1kv- P+kv- C1kvh S1kvh B1kvh P+kvh A0kvh R1kvh
+ A0k-- B1kvh B1kvh P0zvh H1k-h I+kvh Z1k-h E1k-h H1k-h
+ Z1z-- B1kvh H1k-h T1zvh I+kvh T1kvh A0kvh Z1k-h S1kvh
+ A0k-- T1zv- C1kvh B1kvh A0kvh B1kvh H1k-h C1k-h -----
+ T1zv- R1kv- H1k-- A0k-- S1kv- E1kv- H1k-- H1k-- E0k--
+ R1zv- R1kv- P0kv- H1k-- A0k-- A0k-- S1kv- Z1k-- Z1z--
+ Z1z-- C1z-h R1kvh B1kvh T1kvh Z1k-h A0k-h E1k-h B1kvh
+ T1zv- H1k-- B1kvh T1kvh I+kvh I+kvh Z1k-h B1kvh R1kvh
+ R1zv- H1k-- T1kv- T1kv- B1kvh S1kvh T1kvh C1kvh P0kvh
+ R1zv- T1kv- R1kv- C1kvh B1kvh H1k-h A0k-h S1kvh B1kvh
+ T1zv- I+kv- T1kv- E1kv- A1kv- C1kvh R1kvh A0kvh H1k-h
+ R1zv- B1kvh S1kvh C1kvh R1kvh I+kvh S1kvh H1k-h A0k-h
+ C1z-h B1kvh S1kvh I+kvh T1kvh C1kvh R1kvh S1kvh P+kvh
+ Z1z-- A0k-- ----- S1kv- P0zv- S1kv- I+kv- A0kv- B1kvh
+ H1k-- E1z-- S1kv- S1kv- I+kv- P+kv- T1kv- Z1k-- -----
+ Z1z-- A0k-- Z1z-- I+zv- H1k-- R1kv- S1kv- P+kv- E1kv-
+ T1zv- P0kv- I+kv- S1kv- R1kv- A0kv- A0kv- T1kv- P+kv-

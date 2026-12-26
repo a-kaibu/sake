@@ -5,10 +5,13 @@
 use sake_image::{Census, Conversion, Format, Palette, Predefined};
 
 use super::Windowscodecs;
+use super::foreign;
+use super::transform::guest_source;
 use super::converter::{refusal, source_palette};
 use super::loads::{self, inked};
 use super::objects::{Halt, add_ref, given, palette_at, query_interface, read, release, set_palette_at, settled, write};
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -153,12 +156,22 @@ fn customized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, colors: Va, count
 pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, bitmap: u32, count: usize, transparent: bool) -> Result<Palette, Halt> {
     let facts = source::facts(ctx, api, bitmap)?;
     let colors = source_palette(ctx, api, bitmap, facts.format)?;
-    let conversion = Conversion::new(facts.format, colors.as_ref(), Format::Bgra32, None).map_err(refusal)?;
-    let width = facts.size.width;
     let rows = source::rows(ctx, api, bitmap, facts.size.full())?;
+    picked(facts.format, colors.as_ref(), facts.size.width, &rows.bytes, count, transparent)
+}
+
+/// 形式 `format` で幅 `width` の行を詰めた画素 `rows` の色から、`count` 色までのパレットを選ぶ。
+///
+/// # 契約
+/// - 拒む: 変えられない色は [`refusal`] の答え
+/// - 後: 全ての行を一度読んで選んだパレット @test(sake::guests wicoptimal::the_default_host_matches_windows) @test(sake::guests wicguestpal::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画素はどの値でも
+pub(super) fn picked(format: Format, colors: Option<&Palette>, width: u32, rows: &[u8], count: usize, transparent: bool) -> Result<Palette, Halt> {
+    let conversion = Conversion::new(format, colors, Format::Bgra32, None).map_err(refusal)?;
     let mut line = vec![0; source::row_len(Format::Bgra32, width)?];
     let mut census = Census::default();
-    for row in rows.bytes.chunks(source::row_len(facts.format, width)?.max(1)) {
+    for row in rows.chunks(source::row_len(format, width)?.max(1)) {
         conversion.row(width, row, &mut line);
         census.count_row(&line);
     }
@@ -178,7 +191,14 @@ pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, b
 fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End> {
     const API: &str = "IWICPalette::InitializeFromBitmap";
     if bitmap.get() == 0 || !(2..=256).contains(&count.0) {
-        return Ok(Reply::Return(Refusal::InvalidArgument.code()));
+        return Ok(Reply::Return(code(Refusal::InvalidArgument)));
+    }
+    if guest_source(ctx, bitmap.get()) {
+        let start = foreign::sample::Start { this: this.0, source: bitmap.get(), count: count.0, transparent: transparent.0 != 0, converting: None };
+        return match palette_at(ctx, API, this.0).and_then(|_| foreign::sample::start(ctx, start)) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
     }
     let count = host_len(count.0);
     settled(palette_at(ctx, API, this.0).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {

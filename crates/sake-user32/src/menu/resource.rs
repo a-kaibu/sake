@@ -407,13 +407,13 @@ fn indirect(ctx: &mut Ctx<'_, '_, User>, api: &'static str, template: u32) -> Re
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 読めない番地か限りまでのバイト @test(sake::guests menuload::the_default_host_matches_windows)
+/// - 後: 読めない番地か限りまでのバイト @test(sake::guests menuload::the_default_host_matches_windows) @test(sake::guests dlgindirect::the_default_host_matches_windows) @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Vec<u8>, End>)]
-fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, End> {
+pub(crate) fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, End> {
     let process = ctx.core().process;
     let mut bytes = Vec::new();
     let mut next = at;

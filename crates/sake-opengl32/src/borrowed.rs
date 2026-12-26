@@ -9,10 +9,12 @@ use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
-use super::formats::{self, Aim, Answer};
+use sake_gl::surface::{MAIN_PLANE, Refused};
+
+use super::answers::{Aim, Answer, Respond};
+use super::formats;
 use super::paint::flip;
-use super::seen::MAIN_PLANE;
-use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
+use super::{Opengl32, needs};
 
 /// gdi32 が呼ぶ入口。
 pub static ENTRIES: [Api; 5] = [
@@ -60,7 +62,7 @@ fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Va)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
-    while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, args))
+    while_loaded(ctx, |ctx| formats::describe_pixel_format(ctx, "DescribePixelFormat", args))
 }
 
 /// # 契約
@@ -73,13 +75,13 @@ fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index, Da
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi,)) -> Result<Reply, End>)]
 fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
-        let chosen = match needs::aim(ctx, dc) {
+        let chosen = match needs::aim(ctx, "GetPixelFormat", dc)? {
             Aim::Live { target, .. } => ctx.dll().chosen(target),
             Aim::Ended | Aim::NotDc => None,
         };
         match chosen {
             Some(number) => Answer::quiet(number.get()),
-            None if ctx.dll().asked => Answer::fail(INVALID_PIXEL_FORMAT),
+            None if ctx.dll().asked => Answer::fail(Refused::InvalidPixelFormat),
             None => Answer::quiet(0),
         }
         .reply(ctx)
@@ -96,7 +98,7 @@ fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<R
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, Va)) -> Result<Reply, End>)]
 fn set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (Hgdi, Index, Va)) -> Result<Reply, End> {
     while_loaded(ctx, |ctx| {
-        let aim = needs::aim(ctx, dc);
+        let aim = needs::aim(ctx, "SetPixelFormat", dc)?;
         let state = ctx.dll_mut();
         state.asked = true;
         state.set("SetPixelFormat", aim, index.0)?.reply(ctx)

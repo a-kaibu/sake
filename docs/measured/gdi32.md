@@ -390,6 +390,21 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   生きているときと同じ大きさ (24・2・12) を返す
 - 消した領域と DC は、出力先によらず ERROR_INVALID_HANDLE で 0
 
+## 選択とオブジェクトの寿命 (guest/gdirandom.golden、CI の Windows、2026-12-25)
+
+乱数の呼び出しの列 24 本 (960 手) と、選び直しの場面で確かめた。
+
+- DC が選んでいるペン・ブラシ・フォント・ビットマップを DeleteObject で消すと TRUE で、GetCurrentObject も GetObjectA も前のまま答える。
+  選んでいる DC が無くなると消える。SaveDC で積んだ状態も選んでいるうちに入り、RestoreDC で戻せばまた選ばれる。
+- 選んだまま消したものをもう一度消すと TRUE、消えた後なら FALSE。どれも最後のエラーを変えない。
+- 選んだまま消したペン・ブラシ・ビットマップは、選び直せる。フォントは、今選んでいる DC でも NULL を返して選べない。
+- 選んだまま消したビットマップを外す SelectObject は、そのハンドルでなく、DC を作ったときのビットマップを返す。ペン・ブラシ・フォントは消したハンドルを返す。
+- 消えたものを選ぶと、最後のエラーを変えずに NULL。DC が消えていても同じで、生きたものを消えた DC に選んだときだけ ERROR_INVALID_PARAMETER になる。
+- DeleteDC で消した DC への GetCurrentObject・SaveDC・RestoreDC・DeleteDC は、最後のエラーを変えずに 0。
+- 消えたハンドルの GetObjectType は、ハンドルの表の同じ場所を次のオブジェクトが使うまで前の種類を返すので、記録に入れていない。
+- 消えたブラシを選んだ直後に GetCurrentObject(OBJ_BRUSH) だけを呼ぶと、消えたハンドルが返る。その前に GetObjectType(DC) と OBJ_BITMAP・OBJ_PEN の
+  GetCurrentObject を呼ぶと、前のブラシが返る。どの呼び出しで戻るかは分けて測っていない。sake はいつも前のブラシを答える。
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE は下の節
@@ -406,6 +421,17 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 ## 点線の枠 DrawFocusRect (guest/wizlist.ja-golden、2026-12-22、808、体験版 c02c)
 
 - 論理の矩形の枠の、x + y が奇数の画素に、背景の色との排他的論理和をとる。文字の色が黒の DC で測った。答えは TRUE で、最後のエラーは変えない。
+
+## 標準のフォントの論理フォント (guest/stock.golden は CI の windows-2025、stock.ja-golden は日本語版の 808)
+
+値は LOGFONTA の高さ・幅・太さ・文字集合・ピッチと族・名前。ペン・ブラシ・パレット・ビットマップは二つの版で同じ。
+
+| 番号 | 英語版 (1252) | 日本語版 (932) |
+| --- | --- | --- |
+| OEM_FIXED_FONT | 12・8・400・255・0x31・Terminal | 18・8・400・128・0x01・Terminal |
+| SYSTEM_FONT・DEVICE_DEFAULT_FONT | 16・7・700・0・0x22・System | 18・8・400・128・0x02・System |
+| SYSTEM_FIXED_FONT | 15・8・400・0・0x31・Fixedsys | 18・8・400・128・0x01・FixedSys |
+| DEFAULT_GUI_FONT | -11・0・400・0・0x00・MS Shell Dlg | -12・0・400・128・0x00・MS UI Gothic |
 
 ## 点の文字の標準のフォント (guest/stockfont.golden は CI の windows-2025、stockfont.ja-golden と gditext.ja-golden は日本語版の 808、2026-12-23、16 ビットの SkiFree)
 
@@ -573,3 +599,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 一方が伸びて他方が縮むときは、弱い伸縮 (半分より強い縮小も急な縮小も無く、先の面積が元より小さくない) なら一画素を選ぶ (縮む軸は覆う範囲の右端の手前の中央)。それ以外は縮む軸を畳み、両軸を (6v−左−右)÷4 で鋭くし (縮んだ軸が先)、伸ばす軸は、ちょうど 2 倍なら線形補間、他は覆う面積で先の解像度にしてから、中央からの距離 u の核 (x=1−u を半画素の内側は 1/√2 乗、外側は √2 乗) で均して 8192 の分け前にする。
 - SRCCOPY でない ROP では HALFTONE の平均をせず、中央の一画素を選ぶ。COLORONCOLOR の「1 画素だけ伸縮するときは末尾を繰り返すか落とす」特例も無い。
 - 元が 2304 画素を超える拡大は、Windows が元の内容で別の手順を選ぶ (64×48 の乱数は補間し、49×48 は一画素を選んだ)。その規則はまだ測れていないので、sake は呼び出しを扱わないとして止める。
+
+## GetObjectA・W と旗の無いフォントの登録 (objectw.golden・fontpub.golden・fontpubmix.golden、CI の Windows、2026-12-25)
+
+- 論理フォントの実体は ENUMLOGFONTEXDVW の 356 バイト。GetObjectW はそれを大きさの分まで (356 まで) 書き、書いた大きさを返す。出力先が NULL なら大きさによらず 92。CreateFontIndirectW と CreateFontIndirectExW は名前の欄を NUL の後ろまで覚える。DESIGNVECTOR は印を覚え、軸の数は 0。
+- GetObjectA の大きさ 60 と 92 は名前を NUL まで書いて 60。188 は 4 つの名前を NUL まで (全体の名前の欄の最後のバイトも 0)、260 は DESIGNVECTOR の 8 バイトも書く。他は 260 まで LOGFONTA とその後ろを書く。出力先が NULL なら 60。
+- 名前の NUL の後ろなどは、Windows では回ごとに違うスタックの残りになる範囲がある。sake は 0 にする。
+- 消したフォントは、出力先が NULL なら LOGFONT の大きさ、他は 0。領域と DC は ERROR_INVALID_HANDLE。GDI のオブジェクトでない値は最後のエラーを変えずに 0。
+- 色空間は、足りる大きさなら A も LOGCOLORSPACEA を書くが 0 を返す。ペンに大きさ 0 の出力先を渡すと ERROR_NOACCESS。
+- 旗の無い登録は、NULL の名前は 0 で最後のエラーを変えず、空の名前は ERROR_INVALID_PARAMETER。プロセスで初めて成功した旗の無い登録だけ、最後のエラーが ERROR_INSUFFICIENT_BUFFER (他は ERROR_FILE_NOT_FOUND)。外すのは旗の同じ登録だけ。

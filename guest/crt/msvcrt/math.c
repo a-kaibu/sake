@@ -200,6 +200,16 @@ __asm__(
     "\taddl $12, %esp\n"
     "\tret\n");
 
+static int is_nan_bits(const unsigned int bits[2]) {
+    return ((bits[1] >> 20) & 0x7FFu) == 0x7FFu && ((bits[1] & 0xFFFFFu) != 0 || bits[0] != 0);
+}
+
+static int is_infinite_bits(const unsigned int bits[2]) {
+    return (bits[1] & 0x7FFFFFFFu) == 0x7FF00000u && bits[0] == 0;
+}
+
+/* x86 の呼び方の計算 (x87 のスタックで受け渡す _CIpow とその pow の規則)。 */
+#ifdef _M_IX86
 /* x の y 乗 (C の規則)。x87 の FYL2X と F2XM1・FSCALE で 80 ビットの中で求め、double へ丸める。 */
 static int is_odd_integer(double y) {
     unsigned int bits[2];
@@ -226,14 +236,6 @@ static int is_odd_integer(double y) {
 
 static int is_integer(double y) {
     return round_with(y, 0x0C00u) == y;
-}
-
-static int is_nan_bits(const unsigned int bits[2]) {
-    return ((bits[1] >> 20) & 0x7FFu) == 0x7FFu && ((bits[1] & 0xFFFFFu) != 0 || bits[0] != 0);
-}
-
-static int is_infinite_bits(const unsigned int bits[2]) {
-    return (bits[1] & 0x7FFFFFFFu) == 0x7FF00000u && bits[0] == 0;
 }
 
 /* Windows 実機の msvcrt の pow の規則 (floatlib.golden):
@@ -342,3 +344,279 @@ __asm__(
     "\tcall _pow_for_ci\n"
     "\taddl $16, %esp\n"
     "\tret\n");
+#endif
+
+/* ---- 逆三角関数と常用対数 (acos・asin・atan・log10) ----------------------------------------- */
+
+/* 定義域の外の引数: NaN の不定値と EDOM。 */
+static double domain_error(void) {
+    set_errno(EDOM);
+    return bits_double(0xFFF80000u, 0);
+}
+
+/* 絶対値が 1 を越える有限の値と無限大は定義域の外、NaN は静かにして EDOM。定義域の中なら 0 を返す。 */
+static int outside_unit(double x, double *answer) {
+    unsigned int bits[2];
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        *answer = nan_argument(bits);
+        return 1;
+    }
+    if (x > 1.0 || x < -1.0) {
+        *answer = domain_error();
+        return 1;
+    }
+    return 0;
+}
+
+/* atan2(x, sqrt((1 + x)(1 - x)))。途中は x87 の中で求め、double へ一度だけ丸める。 */
+double asin(double x) {
+    volatile double result;
+    double outside;
+    if (outside_unit(x, &outside)) {
+        return outside;
+    }
+    __asm__ volatile("fldl %1\n\t"
+                     "fld1\n\t"
+                     "faddl %1\n\t"
+                     "fld1\n\t"
+                     "fsubl %1\n\t"
+                     "fmulp\n\t"
+                     "fsqrt\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+/* atan2(sqrt((1 + x)(1 - x)), x)。 */
+double acos(double x) {
+    volatile double result;
+    double outside;
+    if (outside_unit(x, &outside)) {
+        return outside;
+    }
+    __asm__ volatile("fld1\n\t"
+                     "faddl %1\n\t"
+                     "fld1\n\t"
+                     "fsubl %1\n\t"
+                     "fmulp\n\t"
+                     "fsqrt\n\t"
+                     "fldl %1\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+double atan(double x) {
+    unsigned int bits[2];
+    volatile double result;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    __asm__ volatile("fldl %1\n\t"
+                     "fld1\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+double log10(double x) {
+    unsigned int bits[2];
+    volatile double result;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    if (x == 0.0) {
+        set_errno(ERANGE);
+        return bits_double(0xFFF00000u, 0);
+    }
+    if (x < 0.0) {
+        return domain_error();
+    }
+    __asm__ volatile("fldlg2\n\t"
+                     "fldl %1\n\t"
+                     "fyl2x\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+/* ---- 双曲線関数 (cosh・sinh・tanh) --------------------------------------------------------- */
+
+/* ST(0) の t を取り除き、2^t - 1 を積む。n = rint(t)、u = 2^(t - n) - 1 として u * 2^n + (2^n - 1) (|t| <= 0.5 では
+ * u そのもので、1 を足して引く桁落ちが無い)。 */
+#define EXPM1_OF_ST0                                                                                                     \
+    "fld %%st(0)\n\tfrndint\n\tfsubr %%st(0), %%st(1)\n\tfxch %%st(1)\n\tf2xm1\n\t"                                      \
+    "fxch %%st(1)\n\tfld1\n\tfscale\n\tfstp %%st(1)\n\t"                                                                 \
+    "fmul %%st(0), %%st(1)\n\tfld1\n\tfchs\n\tfaddp\n\tfaddp\n\t"
+
+/* これより大きい |x| は e^-x が e^x の 80 ビットの末尾より小さい。 */
+#define HYPERBOLIC_LARGE 40.0
+
+/* これより大きい |x| は e^|x| / 2 が double の範囲を越える。指数がさらに大きいと 2^t の計算が 0 と無限大の積になる。 */
+#define HYPERBOLIC_OVERFLOW 1000.0
+
+/* 2^(|x| log2 e - 1) = e^|x| / 2 (途中の 80 ビットの値)。あふれは double へ丸める時に無限大になる。 */
+static double half_exponential(double magnitude) {
+    volatile double result;
+    double one = 1.0;
+    if (magnitude > HYPERBOLIC_OVERFLOW) {
+        return bits_double(0x7FF00000u, 0);
+    }
+    __asm__ volatile("fldl2e\n\t"
+                     "fmull %1\n\t"
+                     "fsubl %2\n\t" EXPM1_OF_ST0
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(magnitude), "m"(one));
+    return result;
+}
+
+/* 制御語の精度を 64 ビットにして、途中の値を 80 ビットで持つ。前の制御語を返す。 */
+static unsigned short extended_precision(void) {
+    unsigned short saved, changed;
+    __asm__ volatile("fnstcw %0" : "=m"(saved));
+    changed = (unsigned short)(saved | 0x0300u);
+    __asm__ volatile("fldcw %0" : : "m"(changed));
+    return saved;
+}
+
+static void restore_precision(unsigned short saved) {
+    __asm__ volatile("fldcw %0" : : "m"(saved));
+}
+
+/* 双曲線関数の NaN の引数は、静かにして、下の 32 ビットの下位 21 ビットをその語の 11 ビット右の値にして返し (上位
+ * 11 ビットは残す)、errno を EDOM にする (Windows 実機の crthyp.golden)。 */
+static double hyperbolic_nan(const unsigned int bits[2]) {
+    set_errno(EDOM);
+    return bits_double(bits[1] | 0x00080000u, (bits[0] & 0xFFE00000u) | (bits[0] >> 11));
+}
+
+/* 符号を付けて返し、有限の引数が無限大になれば ERANGE。 */
+static double with_sign(double magnitude, int negative) {
+    unsigned int bits[2];
+    double_bits(magnitude, bits);
+    if (((bits[1] >> 20) & 0x7FFu) == 0x7FFu) {
+        set_errno(ERANGE);
+    }
+    return negative ? -magnitude : magnitude;
+}
+
+double sinh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, half = 0.5;
+    int negative;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return hyperbolic_nan(bits);
+    }
+    if (is_infinite_bits(bits) || x == 0.0) {
+        return x;
+    }
+    negative = (bits[1] >> 31) != 0;
+    magnitude = negative ? -x : x;
+    saved = extended_precision();
+    if (magnitude > HYPERBOLIC_LARGE) {
+        result = half_exponential(magnitude);
+    } else {
+        /* e = e^|x| - 1 とすると sinh |x| = (e + e / (e + 1)) / 2。 */
+        __asm__ volatile("fldl2e\n\t"
+                         "fmull %1\n\t" EXPM1_OF_ST0
+                         "fld %%st(0)\n\t"
+                         "fld %%st(0)\n\t"
+                         "fld1\n\t"
+                         "faddp\n\t"
+                         "fdivrp %%st, %%st(1)\n\t"
+                         "faddp\n\t"
+                         "fmull %2\n\t"
+                         "fstpl %0"
+                         : "=m"(result)
+                         : "m"(magnitude), "m"(half));
+    }
+    restore_precision(saved);
+    return with_sign(result, negative);
+}
+
+double cosh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, half = 0.5;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return hyperbolic_nan(bits);
+    }
+    if (is_infinite_bits(bits)) {
+        return bits_double(0x7FF00000u, 0);
+    }
+    magnitude = (bits[1] >> 31) != 0 ? -x : x;
+    saved = extended_precision();
+    if (magnitude > HYPERBOLIC_LARGE) {
+        result = half_exponential(magnitude);
+    } else {
+        /* u = e^|x| とすると cosh x = (u + 1 / u) / 2。 */
+        __asm__ volatile("fldl2e\n\t"
+                         "fmull %1\n\t" EXPM1_OF_ST0
+                         "fld1\n\t"
+                         "faddp\n\t"
+                         "fld %%st(0)\n\t"
+                         "fld1\n\t"
+                         "fdivp %%st, %%st(1)\n\t"
+                         "faddp\n\t"
+                         "fmull %2\n\t"
+                         "fstpl %0"
+                         : "=m"(result)
+                         : "m"(magnitude), "m"(half));
+    }
+    restore_precision(saved);
+    return with_sign(result, 0);
+}
+
+double tanh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, twice;
+    int negative;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return hyperbolic_nan(bits);
+    }
+    if (x == 0.0) {
+        return x;
+    }
+    negative = (bits[1] >> 31) != 0;
+    magnitude = negative ? -x : x;
+    if (magnitude > HYPERBOLIC_LARGE) {
+        return negative ? -1.0 : 1.0;
+    }
+    twice = magnitude + magnitude;
+    saved = extended_precision();
+    /* e = e^(2|x|) - 1 とすると tanh |x| = e / (e + 2)。 */
+    __asm__ volatile("fldl2e\n\t"
+                     "fmull %1\n\t" EXPM1_OF_ST0
+                     "fld %%st(0)\n\t"
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fdivrp %%st, %%st(1)\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(twice));
+    restore_precision(saved);
+    return negative ? -result : result;
+}

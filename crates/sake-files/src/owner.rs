@@ -1,0 +1,104 @@
+//! 持ち主とグループを変える (`chown`)。
+
+use crate::store::Store;
+use crate::table::Target;
+use crate::tree::{Body, NodeId};
+use crate::{Answer, Case, Failure, Files, Identity, Manner, Path, Refusal};
+
+/// set-user-ID の印。
+const SET_USER: u16 = 0o4000;
+/// set-group-ID の印。
+const SET_GROUP: u16 = 0o2000;
+/// グループの実行の許可。
+const GROUP_RUNS: u16 = 0o010;
+
+/// 持ち主とグループへの頼み。`None` は変えない (`-1`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ownership {
+    /// 持ち主。
+    pub user: Option<u32>,
+    /// グループ。
+    pub group: Option<u32>,
+}
+
+/// 特権の無い利用者 `caller` が、持ち主 `owner`・権限 `mode` のものへ `wanted` を頼んだ結果の、持ち主と権限。`directory` はディレクトリか。
+///
+/// # 契約
+/// - 拒む: 持ち主を頼めば、持ち主が自分のものに今の持ち主を頼む他は `Refusal::NotPermitted`。グループを頼めば、持ち主が自分のグループか今のグループを頼む他も同じ
+/// - 後: ディレクトリでなければ set-user-ID の印と、グループが実行できる set-group-ID の印 (持ち主のグループに属さなければ set-group-ID の印) を外す @test(sake-files owner::tests::only_the_owner_changes_ownership) @test(sake-linux processes_behave_like_linux)
+///
+/// # Errors
+///
+/// 許されなければ [`Refusal::NotPermitted`]。
+pub fn owned(owner: Identity, caller: Identity, mode: u16, directory: bool, wanted: Ownership) -> Result<(Identity, u16), Refusal> {
+    let own = owner.user == caller.user;
+    if let Some(user) = wanted.user
+        && !(own && user == owner.user)
+    {
+        return Err(Refusal::NotPermitted);
+    }
+    if let Some(group) = wanted.group
+        && !(own && (group == caller.group || group == owner.group))
+    {
+        return Err(Refusal::NotPermitted);
+    }
+    let after = Identity { user: wanted.user.unwrap_or(owner.user), group: wanted.group.unwrap_or(owner.group) };
+    let mut kept = mode;
+    if !directory {
+        kept &= !SET_USER;
+        if mode & GROUP_RUNS != 0 || owner.group != caller.group {
+            kept &= !SET_GROUP;
+        }
+    }
+    Ok((after, kept))
+}
+
+impl<S: Store> Files<S> {
+    /// 名前のものの持ち主とグループを変える。`follow` なら最後のリンクをたどる。
+    ///
+    /// # 契約
+    /// - 拒む: 無いか、[`owned`] が断れば `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
+    /// - 後: 持ち主とグループと権限は [`owned`] の通りで、状態を変えた時刻が新しい @test(sake-linux processes_behave_like_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
+    ///
+    /// 篩型で絞らない: 名前と持ち主はどの値でも (合わなければ断る)
+    pub fn set_owner(&mut self, path: Path<'_>, follow: bool, wanted: Ownership) -> Answer<()> {
+        let id = self.existing(path, follow)?;
+        self.change_owner(id, wanted)
+    }
+
+    /// 開いたものの持ち主とグループを変える。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていないか、名前のものと同じ理由なら `Refusal`、外の口なら `Failure::Unmeasured`
+    /// - 後: [`Files::set_owner`] と同じ。パイプは自分の持ち主とグループのままなので、許される頼みは何も変えない @test(sake-linux processes_behave_like_linux)
+    /// - 変える: self.tree
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と持ち主はどの値でも (合わなければ断る)
+    pub fn set_owner_open(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
+        match self.table.description(fd)?.target {
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),
+            Target::PipeRead(_) | Target::PipeWrite(_) => {
+                let own = self.own.identity;
+                Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
+            }
+            Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+        }
+    }
+
+    fn change_owner(&mut self, id: NodeId, wanted: Ownership) -> Answer<()> {
+        self.tree.plain(id)?;
+        if self.own.identity.user == 0 || self.rules.manner == Manner::Xnu {
+            return Err(Failure::Unmeasured(Case::Superuser));
+        }
+        let node = self.tree.node(id)?;
+        let directory = matches!(node.body, Body::Directory(_));
+        let (owner, mode) = owned(node.owner, self.own.identity, node.mode, directory, wanted)?;
+        self.tree.set_owner(id, owner, mode)
+    }
+}
+
+#[cfg(test)]
+mod tests;

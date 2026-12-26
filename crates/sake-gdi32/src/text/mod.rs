@@ -27,7 +27,9 @@ pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
 pub(crate) mod glyphform;
+pub mod shaping;
 pub mod letter;
+pub mod logfont;
 
 use sake::run::CodePage;
 use crate::cases::Gdi32Case;

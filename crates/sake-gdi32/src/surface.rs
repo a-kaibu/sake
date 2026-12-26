@@ -7,6 +7,7 @@ use sake_save::Save;
 use core::ops::Range;
 
 use sake::win::geom::Rect;
+use sake_gdi32_core::halftone::Channels;
 use sake::win::pixels::{self, Masks, Widen};
 
 /// 画素の形式。
@@ -98,6 +99,19 @@ impl Depth {
     #[must_use]
     pub const fn packed(self) -> bool {
         matches!(self, Depth::Indexed1 | Depth::Indexed4)
+    }
+
+    /// 模様を網かけで塗るときの、画素の色が持つ桁。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットの形式はその色の桁、他は 8 ビットの全て @test(sake::guests dibdither::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn channels(self) -> Channels {
+        match self {
+            Depth::Rgb555 => Channels::Rgb555,
+            Depth::Rgb565 => Channels::Rgb565,
+            Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb24 | Depth::Rgb32 => Channels::Full,
+        }
     }
 
     /// 生の画素の値のうち、メモリに書くビット。

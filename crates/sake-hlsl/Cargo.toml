@@ -8,6 +8,7 @@ repository.workspace = true
 description = "HLSL を DXBC へ翻訳する。ソースの字句だけを見る"
 
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 libm.workspace = true
 sake-num.workspace = true
@@ -17,6 +18,7 @@ stacker.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-mem.workspace = true
 
 [lints]
 workspace = true

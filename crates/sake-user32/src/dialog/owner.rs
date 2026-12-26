@@ -33,6 +33,12 @@ pub struct Opening {
     /// WM_INITDIALOG の引数。
     #[save(5)]
     pub(super) param: u32,
+    /// 開き方。
+    #[save(6, absent = super::Mode::Modal)]
+    pub(super) mode: super::Mode,
+    /// W 版の関数で開いた。
+    #[save(7, absent = false)]
+    pub(super) wide: bool,
 }
 
 /// 持ち主があれば止めてから、ダイアログを作る。
@@ -63,7 +69,7 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
 /// - 後: 持ち主があれば WS_DISABLED を外して WM_ENABLE (1) を送る段、無ければ空 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-pub(super) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
+pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
     match owner {
         Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, family::WM_ENABLE, TRUE, 0))],
         None => Vec::new(),
@@ -84,15 +90,27 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
     }
     let thread = ctx.at().thread;
     let refused = || unsupported("DialogBoxParamA", User32Case::DialogOwner);
-    let mut top = Hwnd(owner);
-    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
-        top = parent;
-    }
+    let top = top_of(ctx, Hwnd(owner));
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
     if window.thread != thread || window.visible() || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
     }
     Ok(Some(top))
+}
+
+/// ウィンドウ `hwnd` の一番上の親 (子でなければそのもの)。モーダルの箱の持ち主になる。
+///
+/// # 契約
+/// - 後: 子でなくなるまで親をたどったウィンドウ @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(crate) fn top_of(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Hwnd {
+    let mut top = hwnd;
+    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
+        top = parent;
+    }
+    top
 }
 
 /// 持ち主を止め終えたダイアログを作る。

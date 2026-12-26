@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::windowed::Pane;
 use sake::win::args::{Color, Coord, Hdc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
@@ -307,7 +308,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
         return Ok(written.colorref());
     }
     let target = draw_target(ctx, api, dc.0)?;
-    let wanted = target.color(ctx.dll(), api, ColorRef(value.0))?;
+    let wanted = target.color(ctx.dll(), api, ColorRef::new(value.0))?;
     let Some(at) = point(&target, target.dc.shift(api)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
@@ -349,6 +350,9 @@ pub(crate) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coo
     }
     let target = draw_target(ctx, API, dc.0)?;
     let Some(at) = point(&target, target.dc.shift(API)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(Reply::Return(CLR_INVALID)) };
+    if matches!(target.pixels, Pixels::Window { pane: Pane::Whole(_), .. }) {
+        return Err(unsupported(API, Gdi32Case::WholeWindowRead));
+    }
     let band = band_of(&target.pixels, at)?;
     let bytes = read_target_band(ctx, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));

@@ -1,0 +1,61 @@
+shfileop: start
+operate copy function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\one:f sf\copied:f
+operate copy over function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate copy into function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\a\one:f sf\a\two:f
+operate copy into new function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\made\deep\one:f sf\made\deep:d
+operate copy many names function=0x00000002 flags=0x00000001 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\m1:f sf\m2:f
+operate copy wild function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\wild\one:f sf\wild\two:f sf\wild\copied:f
+operate copy files only function=0x00000002 flags=0x00000080 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\only:d
+operate copy tree function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\tree\one:f sf\tree\b\c:d
+operate copy missing function=0x00000002 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate copy same function=0x00000002 flags=0x00000000 result=0x00000071 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate copy rename function=0x00000002 flags=0x00000008 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\two - Copy:f sf\one - Copy:-
+operate move function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\copied:- sf\moved:f
+operate move tree function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\tree:- sf\tree2\b\c:d
+operate rename function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\named:f
+operate rename many function=0x00000004 flags=0x00000001 result=0x00000072 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\r1:-
+operate rename missing function=0x00000004 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate delete function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\named:-
+operate delete missing function=0x00000003 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate delete missing wild function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate delete tree function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\tree2:-
+operate delete wild files function=0x00000003 flags=0x00000080 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf\wild\one:- sf\wild:d
+operate bad function function=0x00000000 flags=0x00000000 result=0x00000057 error=0x000004d2 aborted=0x00000000 mappings=0x00000000
+operate bad function function=0x00000005 flags=0x00000000 result=0x00000057 error=0x000004d2 aborted=0x00000000 mappings=0x00000000
+operate null from function=0x00000003 flags=0x00000000 result=0x00000057 error=0x000004d2 aborted=0xcdcdcdcd mappings=0xcdcdcdcd
+operate empty from function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate wide=0x00000000 error=0x00000000 aborted=0x00000000 sf\wide:-
+operate relative copy function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\rel:f
+operate copy deep function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\d1:d ed\d1\d2:f
+operate copy trailing function=0x00000002 flags=0x00000000 result=0x0000010b error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\t:- ed\t\one:-
+operate copy dir into function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\into\dir\in:f
+operate copy dir again function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate copy dir onto file function=0x00000002 flags=0x00000000 result=0x00000006 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:-
+operate copy trailing into function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\into\one:f
+operate copy into itself function=0x00000002 flags=0x00000000 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\dir\sub:-
+operate copy one wild function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\single:d ed\single\two:f
+operate copy wild none function=0x00000002 flags=0x00000000 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\zz:d
+operate copy after wild none function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\zz\one:f
+operate copy wild none into function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate copy wild none again function=0x00000002 flags=0x00000000 result=0x00000076 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\yy:d
+operate copy some missing function=0x00000002 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\into\one:f ed\into\two:-
+operate copy uneven function=0x00000002 flags=0x00000001 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\uneven:d ed\uneven\one:f
+operate copy same rename function=0x00000002 flags=0x00000008 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x - Copy.txt:f
+operate copy same rename again function=0x00000002 flags=0x00000008 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x - Copy (2).txt:f
+operate copy rename fresh function=0x00000002 flags=0x00000008 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\y.txt:f
+operate copy over read only function=0x00000002 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate delete read only function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\y.txt:-
+operate delete undo function=0x00000003 flags=0x00000040 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x - Copy.txt:-
+operate delete some missing function=0x00000003 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x - Copy (2).txt:f ed\rel:f
+operate move dir into function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\single:- ed\into\single:d ed\into\single\two:f
+operate move over function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\rel:- ed\one:f
+operate move wild function=0x00000001 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\moved\one:f ed\moved\dir\in:f ed\into:d
+operate rename elsewhere function=0x00000004 flags=0x00000000 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:f ed\into\two:-
+operate rename onto function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\x.txt:-
+operate rename elsewhere there function=0x00000004 flags=0x00000000 result=0x00000073 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\two:f ed\into\two2:-
+operate move onto dir file function=0x00000001 flags=0x00000000 result=0x00000002 error=0x00000000 aborted=0x00000000 mappings=0x00000000
+operate rename dir function=0x00000004 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\renamed\in:f
+operate move dir onto file there function=0x00000001 flags=0x00000000 result=0x0000007e error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed\renamed:d ed\x2:f
+operate edges clean function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 ed:-
+operate clean function=0x00000003 flags=0x00000000 result=0x00000000 error=0x00000000 aborted=0x00000000 mappings=0x00000000 sf:-
+shfileop: end

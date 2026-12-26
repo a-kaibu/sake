@@ -10,6 +10,7 @@ use sake_image::{Format, Rect, Size};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Bitmap, Pixels};
 use super::cases::WindowscodecsCase;
+use super::foreign::create;
 use super::converter::Converter;
 use super::decoder;
 use super::file::{self, Purpose};
@@ -18,9 +19,12 @@ use super::format::format_of;
 use super::info::{create_component_info, info_of};
 use super::loads;
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
-use super::rules::{self, Locks, Refusal};
+use sake_windowscodecs_core::buffer::{cached, long_enough, span, wide_enough};
+use sake_windowscodecs_core::lock::Locks;
+use sake_windowscodecs_core::rect::cut;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::State;
-use super::transform::Turning;
+use super::transform::{Turning, guest_source};
 use super::source;
 use sake::end::End;
 use sake::win::error::WinError;
@@ -280,7 +284,7 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 ///
 /// # 契約
 /// - 拒む: 工場でない物なら `End`。形式を読めないか出力先に書けなければ access violation
-/// - 後: 拒みは出力先の NULL、[`rules::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
+/// - 後: 拒みは出力先の NULL、[`sake_windowscodecs_core::buffer::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
@@ -289,7 +293,7 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
     settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
-        let now = rules::cached(option.0)?;
+        let now = cached(option.0)?;
         let size = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
         let held = bitmap::placed(ctx, format, size)?;
@@ -330,9 +334,9 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
         let picture = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
         let row = format.row_bytes(width.0);
-        rules::wide_enough(row, stride.0)?;
-        rules::long_enough(row, stride.0, height.0, size.0)?;
-        let bytes = rules::span(row, stride.0, height.0);
+        wide_enough(row, stride.0)?;
+        long_enough(row, stride.0, height.0, size.0)?;
+        let bytes = span(row, stride.0, height.0);
         let pixels = read_many(ctx, data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
         let held = bitmap::held(ctx, stride.0, bytes)?;
         write(ctx, Va::new(held.at), &pixels)?;
@@ -351,6 +355,16 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
+    // ゲストの作った源は、源に聞きながら作る。ゲストの作った源を読むビットマップは、0 の作り方ではそのまま返す。
+    let itself = option.0 == 0 && matches!(ctx.dll().objects.kind_ref(under.0), Some(Object::Bitmap(_)));
+    if !itself && guest_source(ctx, under.0) {
+        const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
+        let checked = factory(ctx, API, this.0).and(given(out));
+        return match checked.and_then(|()| create::start(ctx, under.0, out, create::Part::Whole(option.0))) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
     settled(from_source(ctx, this.0, under.0, option.0, out))
 }
 
@@ -372,14 +386,15 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
     if option > 2 {
         return Err(Refusal::InvalidArgument.into());
     }
+    // ビットマップは 0 の作り方ならそのまま返す。
+    if option == 0 && matches!(ctx.dll().objects.kind_ref(under), Some(Object::Bitmap(_))) {
+        retain(ctx, API, under)?;
+        return write(ctx, out, &under.to_le_bytes());
+    }
     let facts = source::outside(ctx, API, under)?;
     if option == 2 {
         let copy = bitmap::copied(ctx, API, under, facts.size.full())?;
         return hand_out(ctx, Object::Bitmap(copy), out);
-    }
-    if option == 0 && matches!(object(ctx, API, under)?, Object::Bitmap(_)) {
-        retain(ctx, API, under)?;
-        return write(ctx, out, &under.to_le_bytes());
     }
     let (palette, pixels) = if option == 0 { (bitmap::carried(ctx, API, under)?, Pixels::View(under)) } else { (None, Pixels::Pending(under)) };
     retain(ctx, API, under)?;
@@ -390,7 +405,7 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 ///
 /// # 契約
 /// - 拒む: 工場でない物と、WIC の物でない源なら `End`。出力先に書けなければ access violation
-/// - 後: 源か出力先の NULL は E_INVALIDARG、範囲の拒みは [`rules::cut`]。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)
+/// - 後: 源か出力先の NULL は E_INVALIDARG、範囲の拒みは [`sake_windowscodecs_core::rect::cut`]。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
@@ -398,10 +413,17 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSourceRect";
+    if guest_source(ctx, under.0) {
+        let part = create::Part::Cut { x: x.0, y: y.0, width: width.0, height: height.0 };
+        return match factory(ctx, API, this.0).and(given(out)).and_then(|()| create::start(ctx, under.0, out, part)) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
     settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
         let whole = source::outside(ctx, API, under.0)?.size;
-        let (x, width) = rules::cut(x.0, width.0, whole.width)?;
-        let (y, height) = rules::cut(y.0, height.0, whole.height)?;
+        let (x, width) = cut(x.0, width.0, whole.width)?;
+        let (y, height) = cut(y.0, height.0, whole.height)?;
         let copy = bitmap::copied(ctx, API, under.0, Rect { x, y, size: Size { width, height } })?;
         hand_out(ctx, Object::Bitmap(copy), out)
     }))

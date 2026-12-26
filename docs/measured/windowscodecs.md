@@ -29,6 +29,32 @@
 - デコーダーのパレットは、画面の色の表に初めの絵の透明の色を合わせたもの
 - 画素の符号の展開は weezl (版を固定)。壊れた符号の絵の画素と答えは Windows と違いうる。表に無い符号があれば、画素を写すと 0x88982F60
 
+## ゲストの作った源からのビットマップ (wicguestbmp.golden)
+
+- 今すぐ写す作り方 (CreateBitmapFromSource の 2) は GetPixelFormat、QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、
+  GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、ビットマップのブロックへの CopyPixels 一回の順。矩形は GetSize を二度聞く。
+  源の参照は増えない
+- 形式は二度目の GetPixelFormat、大きさと矩形の切り方は一度目の GetSize の答え。3 以上の作り方は、形式と QueryInterface を聞いてから E_INVALIDARG
+- QueryInterface が成功の答えで何も渡さなければ E_INVALIDARG。ほかの呼び出しの失敗はそのまま返し、成功の答え (S_FALSE) は成功と扱う。色の
+  無いパレットでもビットマップはできる
+- 32 ビットに収まらない大きさは二度目の形式の後で 0x80070216、0 の大きさは解像度の後で E_INVALIDARG
+- CreateBitmapFromSourceRect の矩形は符号付き: 負の始まりは 0 に切り詰め (長さもその分縮む)、源の外だけの矩形は E_INVALIDARG。WIC の源でも同じ
+
+## ゲストの作った源の色からのパレット (wicguestpal.golden)
+
+- 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
+  CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
+  収まらなければ E_INVALIDARG
+- 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
+  (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
+- 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か
+  32bppBGRA で、他は 0x88982F80。CMYK でない道の三度目の形式が CMYK なら 0x88982F80
+- 二度目の形式だけが 24bppBGR なら、GetSize は一度で、GetPixelFormat を二度聞いて全体を一回で写す
+- CopyPalette の後で色が無ければ、一行ずつの道は GetResolution を聞かずに 0x88982F45
+- 失敗はそのまま返し (一行ずつの写しはその行で止まる)、成功の答え (S_FALSE) は成功と扱う。QueryInterface の失敗は無視する。成功で何も渡さない
+  {7543696A-…} は E_INVALIDARG (IWICBitmapSourceTransform で同じ答えを返すと Windows は落ちる)
+- CMYK でない形式を答えた後で CMYK と答える源の、ビットマップを作る道の色の式は測れておらず、sake はそこで止まる
+
 ## JPEG (wicjpeg・wicskip・wicshrink.golden)
 
 - 読み手は libjpeg-turbo と同じ答えを出す (正常なファイル、算術符号、縮めた読み方)。sake の走査の解読は zune-jpeg (版を固定)
@@ -219,3 +245,89 @@
 - 部品の種類ごとの列挙は 1〜32 で成功し、64 と 128 は E_INVALIDARG
 - WICMapGuidToShortName は、プロセスで初めて名前のある GUID を渡したときに最後のエラーを 0 にする。名前の無い GUID では変えない
 - 短い名前からは大文字と小文字を区別せず、名前空間は一文字ずつ比べる
+
+## ゲストの作った源の上の大きさの変換 (wicguestscale・wicguestscalemodes・wicguestscaledepth.golden)
+
+- 初期化は QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、QueryInterface({7543696A-…}) の後で、0 の大きさを E_INVALIDARG、二度目の
+  初期化を WRONGSTATE で断る。次の GetPixelFormat の後で大きすぎる大きさを 0x80070216、その次の後で知らない補間を E_INVALIDARG で断る
+- 8 ビットの青緑赤の形式と灰色は、この後 GetSize と QueryInterface(IWICPlanarBitmapSourceTransform)。他の形式は GetSize、GetPixelFormat、
+  GetSize、(索引なら CopyPalette)、QueryInterface。源の参照は一つ増える。初めの GetSize が断ると、索引でなければ形式だけは答える
+- CopyPixels は源を一行ずつ読む。行の幅と大きさは、8 ビットの青緑赤と灰色では読む左端から源の右端まで、他は源の一行を 4 の倍数にしたもの
+- 源が途中で断ると、作り終えた出力の行だけが書かれる。初めの行で断られた後の写しは初めから読み直す。二行目より後で断られた後の写しが何を
+  使い回すかは補間ごとに違い、sake は測っていないので次の CopyPixels で止まる (`BrokenScaler`)
+- GetResolution は出力先の NULL も含めて源にそのまま渡す。CopyPalette は PALETTEUNAVAILABLE
+
+## 初めて使うときに写すビットマップ (wiclazy.golden)
+
+ゲストの作った源を CreateBitmapFromSource の 1 の作り方で渡したときの動き。
+
+- 作るときは GetPixelFormat だけを聞き、源の参照を一つ持つ。GetPixelFormat の失敗はそのまま返る。
+- 写すまでの GetSize・GetPixelFormat・GetResolution は、呼んだ側の出力先の NULL まで含めて源の方法そのもの。
+- CopyPixels・Lock・CopyPalette・SetPalette・SetResolution は、初めに QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、CopyPixels の順で全てを写し、源を離してから方法を行う。矩形や行の幅の拒みは写した後。
+- CopyPixels の置き場と Lock の出力先の NULL は、写さずに E_INVALIDARG。読み書きの旗の無い Lock と、パレットの NULL は、写してから E_INVALIDARG。
+- 写しの途中で源が断れば、その HRESULT を返して写していないまま残り、次に使うときにもう一度写す。
+
+## 毎回源を読むビットマップ (wicview.golden)
+
+ゲストの作った源を CreateBitmapFromSource の 0 の作り方で渡したときの動き。
+
+- 作るときは今写す作り方と同じ順で聞き (CopyPixels は呼ばない)、源の参照を一つ持つ。大きさ・形式・解像度・パレットはこのときの写しで、SetPalette と SetResolution で変えられる。
+- CopyPixels は呼んだ側の引数のまま (NULL も含めて) 源の方法そのもので、据え付けの間も断らない。
+- Lock は出力先の NULL、読み書きの旗、矩形、重ねられない据え付けを源を呼ばずに断る。他は矩形のポインタのまま、4 バイトに揃えた行の幅の別のブロックに写す。源が断ればその HRESULT を返して据え付けない。書いた画素は捨てる。
+
+## ゲストの作った源を読む物の上に重ねる (wicstack・wicstackb・wicstackm.golden)
+
+内側は、ゲストの作った源の上の切り抜き・向きの変換・大きさの変換・変換器・毎回源を読むビットマップ・写していないビットマップ。
+
+- 外側の切り抜き・向き・大きさ・変換器・写しは、内側の物をゲストの作った源と同じに読む。内側の物へ尋ねるインターフェイスはゲストの源に届かない。
+- 内側がビットマップなら、縦横を入れ替える向きは源の矩形を一度に読む。形式を変える変換器は、誤差を進める前の行と頼んだ矩形をそれぞれ一度に読む。パレット作成は全体を一度に読む。縦横を入れ替えない向き・切り抜き・大きさの変換・同じ形式の変換器は、ゲストの源の上と同じ読み方。
+- ビットマップを CreateBitmapFromSource の 0 の作り方で渡せば、同じ物が返る。写していないビットマップは、その前に GetPixelFormat を源に聞く。
+
+## ゲストの作った源の色からパレットを選んで変える (wicguestcut・wicguestcutcmyk・wicguestcutfail・wicguestcutclear.golden)
+
+形式の変換器を、ゲストの作った源から中央値分割のパレットの索引の形式へ初期化するときの動き。
+
+- 始めの形式と大きさを聞いた後、IWICPalette::InitializeFromBitmap と同じ順で源を全て読み、その後で変換の元を聞く (U F S、索引の源は P)。しきい値が 0 でなければ、色を読む前に形式をもう一度聞く。
+- 色を読む途中の失敗はその HRESULT で、変換器は使えなくなり、源の参照を二つ持つ。範囲の外のディザは、色を読んで U を聞いた後で断る。
+- CMYK の源は、パレットの種類によらず、始めの T F S の後で F S T を聞き、U F S は聞かない。中央値分割なら続けて R を聞いて一行ずつ読む。T より後の失敗は源の参照を三つ持つ。
+- 中央値分割のパレットがしきい値で透明な黒を足すのは、源の形式がアルファを持つ (bgra・pbgra・rgba・prgba・rgba64・alpha8) か、索引か、CMYK のときだけ。源が WIC のビットマップでも同じ。
+
+## 向きを変えた写しを持つ源の向きの変換 (wicturned・wicturnedb.golden)
+
+- 源が IWICBitmapSourceTransform を答えると、向きの変換は源とそのインターフェイスに参照を足し、向きの指定の語をそのまま
+  渡して DoesSupportTransform を尋ねる。成功して TRUE なら大きさを聞いて終える (形式は聞かない)。失敗か FALSE か大きさの失敗
+  なら、画素を読む道に移り、そちらの結果 (成功なら源の参照をもう一つ足す) の後で、足した参照を写しのインターフェイス・源・
+  写しのインターフェイスの順に返す。
+- CopyPixels は置き場が NULL なら何も呼ばず E_INVALIDARG。他は矩形を確かめず、毎回源の形式を聞いてから、呼んだ側の矩形・
+  行の幅・大きさ・置き場と、向きを変えた後の大きさ・形式・向きの指定の語を写しのインターフェイスの CopyPixels に渡し、
+  答えをそのまま返す。
+- 物を消すと、源、写しのインターフェイスの順に参照を返す。
+
+## 向きを変えた写しを持つ源の大きさの変換 (wicshrunk・wicshrunkb・wicshrunkc・wicshrunkd.golden)
+
+- 写しのインターフェイスを持たない源では、QueryInterface({7543696A-…}) の後で源の参照を足し、その後の断りでは返してから答える。
+- 源が IWICBitmapSourceTransform を答えると、源とそのインターフェイスに参照を足し、頼まれた大きさを GetClosestSize に渡して
+  形式を聞く。どちらかが失敗すれば二つの参照を返して、持たない源と同じ道に移る。
+- 形式を聞いた後で 0 の大きさと二度目の初期化を断る。GetClosestSize の答えが頼まれた大きさなら QueryInterface(IWICPlanar…) の後で
+  そのまま写す物になり、補間と大きさの上限は確かめない。違えば答えの大きさを源の大きさとして、持たない源と同じ順に確かめる
+  (源の GetSize は呼ばない)。
+- そのまま写す物は、向きを変えた写しを持つ源の向きの変換と同じで、CopyPalette も源に渡す。出力先とパレットの NULL は源を呼ばずに
+  E_INVALIDARG。
+- 大きさを変える物は、行ごとに源の形式を聞いて、写しのインターフェイスの CopyPixels で、答えの大きさ・形式・向き 0 を渡して読む。
+
+## ゲストの作った流れの PNG (WICDecodeMetadataCacheOnDemand)
+
+Windows 実機 (CI の windows-2025) で、呼ばれた順と大きさを記録する IStream を渡して測った。呼び順の計画は `sake_windowscodecs_core::incoming`。
+
+- 最初に今の位置を聞き、名乗りを 24 バイト読む (塊のメタデータの読み手を一度読み込んだ後のプロセスでは 33 バイト)。今の位置への
+  戻し (位置の受け取り先は NULL) を 15 回繰り返す。6 回目が失敗すると残りを続けた後 WINCODEC_ERR_COMPONENTNOTFOUND、15 回目の
+  失敗はその値が返る。ほかの回の失敗は無視する。
+- 位置を聞き、戻し、位置を聞き、Stat を呼ぶ。
+- 流れがどの位置から始まっていても、シグネチャと塊は流れの先頭から読む。2 枚の PNG を並べて 2 枚目の位置で作ると、1 枚目の
+  絵になる。シグネチャが 8 バイト読めて違えばもう一度読んで断る。
+- 塊ごとに、位置へ移って見出しを 8 バイト読み、移って中身と CRC を読む。PLTE の中身は飛ばし、最初の IDAT の見出しで止まる。
+  索引の色なら、そこで PLTE の塊を丸ごと読む。
+- 見出しと CRC が流れに収まらない位置、流れより長い塊、IEND は、読まずに (または見出しだけで) WINCODEC_ERR_UNKNOWNIMAGEFORMAT。
+- 見出しの短い読みは、前の中身の先頭だけを書き換える。塊の見出しと IHDR の移動と読みの失敗は WINCODEC_ERR_UNKNOWNIMAGEFORMAT。
+  IHDR の中身は 1 バイトも読めなければ進み、13 バイトに満たなければ断る。補助の塊の中身は、移れなくても読めなくても進む。
+- ほかの読みと移動の失敗はその値が返る。断るときは、呼ばれた位置へ戻す (名乗りと位置の問い合わせの失敗では戻さない)。

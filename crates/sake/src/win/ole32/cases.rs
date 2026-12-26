@@ -4,6 +4,11 @@ cases! {
     /// ole32 の、扱わない使い方。
     Ole32Case {
         AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
+        ClassAgile = "REGCLS_AGILE の口を持つクラスのオブジェクト",
+        ClassArguments = "測っていない引数のクラスのオブジェクトの関数",
+        ClassMarshals = "IMarshal を持つか IUnknown を断るクラスのオブジェクトの取り消し",
+        ClassOtherThread = "登録と別のスレッドのクラスのオブジェクトの呼び出し",
+        ClassProxy = "ほかのプロセスへの登録の取り出し (COM の代理)",
         HeapExhausted = "GUID の文字列を置けないヒープ",
         InitCountExhausted = "尽きた初期化の回数",
         LongClassText = "256 単位より長いクラスの文字列",
@@ -25,6 +30,8 @@ cases! {
         UnknownClass = "sake が作り手を持たないクラス",
         OtherBlanket = "WMI の接続でない代理か、測っていない引数の CoSetProxyBlanket",
         UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",
+        SecurityDescriptor = "CoInitializeSecurity のセキュリティ記述子",
+        SecurityServices = "CoInitializeSecurity の認証の口の列",
         UnmeasuredProgId = "測っていない ProgID (Windows の登録に有るか分からない)",
         UnmeasuredTaskbarInterface = "タスクバーの一覧が答えるか測っていない IID",
         UnmeasuredTaskbarState = "測っていないタスクバーの進み具合の状態",

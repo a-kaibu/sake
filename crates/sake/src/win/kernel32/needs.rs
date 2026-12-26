@@ -283,7 +283,7 @@ pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
 }
 
 /// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
-pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: sake_ordered::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
     let (win, env) = ctx.whole();
     win.place_plugs(env, root, found, altered)
 }

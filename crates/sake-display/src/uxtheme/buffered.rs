@@ -2,12 +2,9 @@
 //!
 //! 全て Windows 実機 (808、guest/bufpaint.golden) で測った。規則は docs/measured/uxtheme.md。
 
-#[cfg(kani)]
-mod proofs;
-pub(super) mod rules;
-
+pub(super) 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 
@@ -25,7 +22,8 @@ use sake::win::geom::Rect;
 use sake::win::state;
 use crate::uxtheme::{Uxtheme, needs};
 
-use self::rules::{Change, Form};
+use sake_uxtheme_core::buffered::{self as rules, Change, Form};
+use sake_gdi32::surface::Depth;
 
 /// 描画のバッファの関数。
 pub static APIS: [Api; 10] = [
@@ -194,7 +192,7 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
         return Err(unsupported(API, UxthemeCase::UnknownPaintTarget));
     }
     let size = rules::dib_size(form, area).ok_or(unsupported(API, UxthemeCase::PaintAreaTooLarge))?;
-    let buffer = needs::open_buffer(ctx, API, (area.left, area.top), size, form.depth())?;
+    let buffer = needs::open_buffer(ctx, API, (area.left, area.top), size, if form.mono() { Depth::Indexed1 } else { Depth::Rgb32 })?;
     let shown = buffer.dc();
     let buffered = &mut ctx.dll_mut().buffered;
     let handle = rules::handle(buffered.begun).ok_or(End::Limit(Resource::Objects))?;

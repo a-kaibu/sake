@@ -5,6 +5,7 @@ use crate::abi::Abi;
 use crate::elf::{Image, StackMark};
 use crate::errno::Errno;
 use kome::{InstanceId, Kernel, Limits, ProcessId};
+use proptest::prelude::*;
 use sake_process::space::{PAGE_BYTES, Spaces};
 use sake_guestmem::region::VecRegion;
 
@@ -20,7 +21,7 @@ struct Empty {
 impl Empty {
     fn new(abi: Abi) -> Empty {
         let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-        let image = Image { entry: 0, headers: 0, header_count: 0, segments: Vec::new(), end: 0x40_0000, stack: StackMark::Data };
+        let image = Image { entry: 0, headers: 0, header_count: 0, segments: Vec::new(), end: 0x40_0000, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() };
         let mut spaces = Spaces::new(kernel, VecRegion::default()).unwrap();
         let process = spaces.create(abi.width()).unwrap();
         Empty { spaces, process, layout: Layout::new(abi, &image, abi.lowest()) }
@@ -110,4 +111,104 @@ fn arm64_places_memory_where_linux_does() {
     assert_eq!(memory.map(0, (1 << 48) - 0x8000, 0, FIXED, None), Err(Failure::Errno(Errno::NotPermitted)));
     assert_eq!(memory.unmap(0x5A00_FFFF_F7FF_4000, 0x4000), Ok(0));
     assert_eq!(memory.map(0, 0x4000, 3, own, None), Ok(0xFFFF_F7FF_4000));
+}
+
+/// 模型と比べる窓のページ数。
+const WINDOW: usize = 24;
+/// 窓の先頭。
+const BASE: u64 = 0x5000_0000;
+
+/// ゲストの一つの操作。`at` は窓の中のページ、`pages` はページ数。
+#[derive(Clone, Copy, Debug)]
+enum Operation {
+    Map { at: usize, pages: usize, rights: u32, shared: bool, replaces: bool },
+    Unmap { at: usize, pages: usize },
+    Protect { at: usize, pages: usize, rights: u64 },
+    Write { at: usize, byte: u8 },
+}
+
+fn operations() -> impl Strategy<Value = Vec<Operation>> {
+    let span = || (0..WINDOW, 1_usize..6).prop_map(|(at, pages)| (at, pages.min(WINDOW.saturating_sub(at))));
+    let one = prop_oneof![
+        (span(), 0_u32..8, any::<bool>(), any::<bool>()).prop_map(|((at, pages), rights, shared, replaces)| Operation::Map { at, pages, rights, shared, replaces }),
+        span().prop_map(|(at, pages)| Operation::Unmap { at, pages }),
+        (span(), 0_u64..8).prop_map(|((at, pages), rights)| Operation::Protect { at, pages, rights }),
+        (0..WINDOW, any::<u8>()).prop_map(|(at, byte)| Operation::Write { at, byte }),
+    ];
+    prop::collection::vec(one, 1..24)
+}
+
+/// 窓の一ページの模型。
+#[derive(Clone, Copy, Debug)]
+struct Page {
+    rights: u64,
+    /// 先頭のバイト。
+    first: u8,
+}
+
+fn length(pages: usize) -> u64 {
+    u64::try_from(pages).unwrap().saturating_mul(PAGE)
+}
+
+fn address(page: usize) -> u64 {
+    BASE.saturating_add(length(page))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// どんな順で置く・外す・権限を変える・書くをしても、答えと、各ページの読み書きできるかと内容は、ページの並びの模型と同じ。
+    #[test]
+    fn mappings_behave_like_a_table_of_pages(operations in operations()) {
+        let mut empty = Empty::new(Abi::I386);
+        let mut memory = empty.memory();
+        let mut model: [Option<Page>; WINDOW] = [None; WINDOW];
+        for operation in operations {
+            match operation {
+                Operation::Map { at, pages, rights, shared, replaces } => {
+                    // (MAP_PRIVATE か MAP_SHARED、無名、MAP_FIXED か MAP_FIXED_NOREPLACE)
+                    let flags = 0x20 | if shared { 0x1 } else { 0x2 } | if replaces { 0x10 } else { 0x10_0000 };
+                    let answer = memory.map(address(at), length(pages), rights, flags, None);
+                    if !replaces && model[at..at.saturating_add(pages)].iter().any(Option::is_some) {
+                        prop_assert_eq!(answer, Err(Failure::Errno(Errno::Exists)));
+                    } else {
+                        prop_assert_eq!(answer, Ok(address(at)));
+                        model[at..at.saturating_add(pages)].fill(Some(Page { rights: rights.into(), first: 0 }));
+                    }
+                }
+                Operation::Unmap { at, pages } => {
+                    prop_assert_eq!(memory.unmap(address(at), length(pages)), Ok(0));
+                    model[at..at.saturating_add(pages)].fill(None);
+                }
+                Operation::Protect { at, pages, rights } => {
+                    let answer = memory.protect(address(at), length(pages), rights);
+                    // (対応の無いページの手前までは変わる)
+                    let covered = model[at..at.saturating_add(pages)].iter().take_while(|page| page.is_some()).count();
+                    for page in model[at..at.saturating_add(covered)].iter_mut().flatten() {
+                        page.rights = rights;
+                    }
+                    prop_assert_eq!(answer, if covered == pages { Ok(0) } else { Err(Failure::Errno(Errno::NoMemory)) });
+                }
+                Operation::Write { at, byte } => {
+                    let written = memory.copy_out(address(at), &[byte]).unwrap();
+                    let writable = model[at].is_some_and(|page| page.rights & 2 != 0);
+                    prop_assert_eq!(written, usize::from(writable));
+                    if let Some(page) = &mut model[at] && writable {
+                        page.first = byte;
+                    }
+                }
+            }
+            for (index, page) in model.iter().enumerate() {
+                let mut read = [0xAA];
+                let count = memory.copy_in(address(index), &mut read).unwrap();
+                // (x86 は、書けるか実行できれば読める)
+                // (読めないページは、長さ 0 で出力も変わらない)
+                let expected = page.filter(|page| page.rights & 7 != 0).map_or((0, 0xAA), |page| (1, page.first));
+                prop_assert_eq!((count, read[0]), expected);
+            }
+            for pair in memory.layout.areas.as_slice().windows(2) {
+                prop_assert!(pair[0].end <= pair[1].start);
+            }
+        }
+    }
 }

@@ -69,9 +69,9 @@ const fn asks(kind: &Kind, style: u32) -> Result<(u32, &'static [Part]), User32C
     let disabled = style & family::WS_DISABLED != 0;
     let field = if disabled { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
     match kind {
-        Kind::GroupBox | Kind::TextStatic if disabled => Err(User32Case::DisabledControlPaint),
+        Kind::GroupBox | Kind::TextStatic | Kind::MessageText if disabled => Err(User32Case::DisabledControlPaint),
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
-        Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
+        Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
         Kind::Edit { in_combo, multiline, .. } => if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
@@ -155,7 +155,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
             super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } => {}
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
@@ -209,7 +209,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
     let (window, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox => 0,
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
     };
     let system = if update { Region::clone(&window.update) } else { whole };
     if update && let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
@@ -295,7 +295,8 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let refuse = |case| unsupported(API, case);
     let (message, _) = asks(&kind, style).map_err(refuse)?;
-    let back = color_of(message).ok_or(state("コントロールの色の問い"))?;
+    // MessageBox の本文は、箱が白 (COLOR_WINDOW) を答える。
+    let back = if matches!(kind, Kind::MessageText) { Color::Window } else { color_of(message).ok_or(state("コントロールの色の問い"))? };
     if brush != needs::system_brush(ctx, back.index()) {
         return Err(refuse(User32Case::ControlColorBrush));
     }
@@ -313,7 +314,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(units) == Ok(to))),
         },
         Kind::ImageStatic { image } => *image != 0,
-        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::EtchedStatic { .. } => true,
+        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } => true,
         Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
     };
     if !measured {
@@ -338,6 +339,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             };
             (Look::Text(align), label(ctx, dc, &words, style & SS_NOPREFIX == 0, room)?)
         }
+        Kind::MessageText => return super::super::msgbox::paint_text(ctx, hwnd, dc, &words, brush),
         Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(height).ok_or(refuse(User32Case::UnmeasuredControlFace))? }, BLANK),
         Kind::EtchedStatic { .. } => (Look::Etched, BLANK),
         Kind::ImageStatic { image } => (Look::Image(Hgdi(image)), BLANK),

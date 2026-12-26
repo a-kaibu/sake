@@ -160,6 +160,10 @@ static const UNIT *READ_SPEC(const UNIT *format, Spec *spec, va_list *args) {
             if (next != 'd' && next != 'i' && next != 'o' && next != 'u' && next != 'x' && next != 'X') {
                 break;
             }
+            /* ポインタの大きさの整数。 */
+            if (sizeof(void *) == 8) {
+                flags |= FL_I64;
+            }
         } else if (*format != 'L' && *format != 'F' && *format != 'N') {
             break;
         }
@@ -224,7 +228,7 @@ static int PUT_END(SINK *sink) {
 
 /* INT_MAX を越える大きさは INT_MAX と同じ。入れ物が NULL なら数えるだけ。 */
 static SINK MEMORY(UNIT *text, size_t room) {
-    SINK sink = {NULL, text, room > INT_MAX ? INT_MAX : room, 0, 0};
+    SINK sink = {NULL, text, (unsigned int)(room > INT_MAX ? INT_MAX : room), 0, 0};
     return sink;
 }
 

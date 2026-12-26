@@ -67,7 +67,8 @@ fn protections_follow_the_flags() {
 fn a_segment_shows_whole_file_pages() {
     for (abi, header) in ABIS.into_iter().zip([52, 64]) {
         let exe = image(abi, &[[1, 0, CODE, 0x300, 0x300, 5], [0x6474_E551, 0, 0, 0, 0, 6]], 0x1800);
-        let Image { entry, headers, header_count, segments, end, stack } = parse(&exe, abi).unwrap();
+        let Image { entry, headers, header_count, segments, end, stack, code, data } = parse(&exe, abi).unwrap();
+        assert_eq!((code, data), (sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }, sake_linux_core::stat::Span { start: CODE, end: CODE + 0x300 }));
         assert_eq!((entry, headers, header_count, end, stack), (CODE + 0x100, CODE + header, 2, CODE + 0x300, StackMark::Data));
         // ファイルの部分より後ろも、同じページに入るファイルの中身が見える。
         let [Segment { start, contents, zeroes, prot }] = &segments[..] else { panic!("{segments:?}") };

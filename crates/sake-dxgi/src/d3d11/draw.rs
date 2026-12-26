@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::bind::{Pipeline, Slot};
+use sake_d3d11_core::pipeline::{Pipeline, Slot};
 use sake_d3d11_core::dxbc::Stage;
 use super::states::State;
 use sake_d3d11_core::states::Class;
@@ -18,7 +18,8 @@ use sake::win::args::{ComObject, DataLength, Index, Offset};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Id, Kind};
+use crate::dxgi::object::Kind;
+use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::output::Depths;
@@ -62,8 +63,8 @@ fn held(dxgi: &Dxgi, api: &'static str, id: Id) -> Result<Contents, End> {
 /// - 後: 結び付いた見え方の資源・面・形の番号。結び付いていなければ `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形の番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Slot) -> Result<Option<(Id, Slab, u32)>, End>)]
-fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, slot: Slot) -> Result<Option<(Id, Slab, u32)>, End> {
+#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline<Id>, Slot) -> Result<Option<(Id, Slab, u32)>, End>)]
+fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, slot: Slot) -> Result<Option<(Id, Slab, u32)>, End> {
     let Some(id) = pipeline.at(slot) else { return Ok(None) };
     let View { resource: id, format, dimension, range, .. } = *dxgi.view_of(id).ok_or(state("描く先の見え方が無い"))?;
     let resource = dxgi.resource_of(id)?;
@@ -79,8 +80,8 @@ fn target(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, slot: Slot) -> Re
 /// # 契約
 /// - 拒む: シェーダが無いか、命令が読めなければ `End`
 /// - 後: 読んだ命令 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline, Stage) -> Result<Rc<Recipe>, End>)]
-fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, stage: Stage) -> Result<Rc<Recipe>, End> {
+#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline<Id>, Stage) -> Result<Rc<Recipe>, End>)]
+fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, stage: Stage) -> Result<Rc<Recipe>, End> {
     let id = pipeline.at(Slot::Shader(stage)).ok_or(unsupported(api, D3d11Case::DrawStages))?;
     let Kind::Child(Child::Shader(shader)) = &dxgi.object(id)?.kind else { return Err(state("段に結び付いたシェーダ")) };
     shader.code.as_ref().map(Rc::clone).ok_or(unsupported(api, D3d11Case::ShaderCode))
@@ -91,8 +92,8 @@ fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline, stage: Stage) -> Re
 /// # 契約
 /// - 拒む: 結び付いていなければ `None`
 /// - 後: 状態の説明の語 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Dxgi, &Pipeline, Slot, Class) -> Option<&[u32]>)]
-fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline, slot: Slot, class: Class) -> Option<&'a [u32]> {
+#[flux_rs::spec(fn(&Dxgi, &Pipeline<Id>, Slot, Class) -> Option<&[u32]>)]
+fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline<Id>, slot: Slot, class: Class) -> Option<&'a [u32]> {
     dxgi.state_of(pipeline.at(slot)?, class).map(|State { desc, .. }| desc.as_slice())
 }
 

@@ -11,7 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::win::Reply;
@@ -128,12 +128,14 @@ impl User {
             timers: Vec::new(),
             creating: BTreeMap::new(),
             dialogs: BTreeMap::new(),
+            message_boxes: BTreeMap::new(),
             openings: BTreeMap::new(),
             desktop: super::input::Desktop::new(screen),
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
             batches: super::defer::Batches::default(),
+            scroll_shown: false,
             iconics: super::iconic::Iconics::default(),
             exposed: BTreeMap::new(),
             inherited: BTreeMap::new(),
@@ -146,7 +148,7 @@ impl User {
             raws: BTreeMap::new(),
             pages: super::page::Pages::default(),
             ime: super::ime::Switches::default(),
-            ime_contexts: std::collections::BTreeMap::new(),
+            ime_contexts: sake_ordered::BTreeMap::new(),
             ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
             carets: super::caret::Carets::default(),

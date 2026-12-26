@@ -8,6 +8,7 @@ repository.workspace = true
 description = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
 
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-mem.workspace = true

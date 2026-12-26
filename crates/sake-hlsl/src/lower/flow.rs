@@ -2,7 +2,7 @@
 
 use crate::numbers::{short, small};
 use crate::lower::ending::{plain, sloped};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::tree::{Action, Expr, Node, Statement, Unary};
 use crate::lower::attribute::{Marks, Spot};

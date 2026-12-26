@@ -4,6 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::kernel32::look::{marks_of_name, obstacle_at};
 use crate::guest::Va;
 use crate::win::args::{AccessMask, Flags, Number};
 use crate::win::cases::Kernel32Case;
@@ -63,6 +64,8 @@ const OVERLAPPED: u32 = 0x4000_0000;
 /// FILE_FLAG_BACKUP_SEMANTICS: ディレクトリを開くための旗。ディレクトリでないファイルの開き方と読み書きの答えは変えない
 /// (guest/backupsem.golden)。
 const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+/// 再解析点そのものを開く旗。sake のファイルに再解析点は無いので、開く先は変わらない (guest/reparse.golden)。
+const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 /// FILE_FLAG_DELETE_ON_CLOSE: 最後のハンドルを閉じるとファイルが消える (guest/closedel.golden)。
 const DELETE_ON_CLOSE: u32 = 0x0400_0000;
 const CREATE_NEW: u32 = 1;
@@ -135,12 +138,12 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, 
 /// CreateFile の属性と旗 `flags` が、測った属性と読み方の手掛かりだけか。
 ///
 /// # 契約
-/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_BACKUP_SEMANTICS・FILE_FLAG_DELETE_ON_CLOSE の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @kani(create_file_hint_flags)
+/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_BACKUP_SEMANTICS・FILE_FLAG_DELETE_ON_CLOSE・FILE_FLAG_OPEN_REPARSE_POINT の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @test(sake::guests reparse::the_default_host_matches_windows) @kani(create_file_hint_flags)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn plain_attributes(flags: u32) -> bool {
-    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE) == 0
+    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE | OPEN_REPARSE_POINT) == 0
 }
 
 /// 求めた権利 `access` のアクセス。`vanishes` (FILE_FLAG_DELETE_ON_CLOSE) なら消す権利を足す。
@@ -293,7 +296,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         Named::Raise(reply) => return Ok(reply),
     };
     let folded = path.folded();
-    let before = ctx.core().files.marks(&folded);
+    let before = marks_of_name(ctx, &folded);
     if refused(before, access.write, how.0, flags.0) {
         return ctx.fail(WinError::ACCESS_DENIED, INVALID_HANDLE_VALUE);
     }
@@ -302,7 +305,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     }
     let share = Share { read: share.0 & FILE_SHARE_READ != 0, write: share.0 & FILE_SHARE_WRITE != 0, delete: share.0 & FILE_SHARE_DELETE != 0 };
     let opening = Opening { access, share, vanishes };
-    if let Some(obstacle) = ctx.core().files.obstacle(&folded, opening) {
+    if let Some(obstacle) = obstacle_at(ctx, &folded, opening) {
         return ctx.fail(obstacle_error(obstacle), INVALID_HANDLE_VALUE);
     }
     // TRUNCATE_EXISTING は、もう空のファイルの時刻を動かさない (guest/filetimes.golden の truncate_existing)。
@@ -346,12 +349,17 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     if stamped && (!opened.existed || truncate) {
         // 作ったか切り詰めたファイルの時刻は今 (CREATE_ALWAYS は前の作った時刻を残す、guest/filetimes.golden)。
         let now = file_time(ctx);
-        let stamps = ctx.parts().1.files.stamps();
+        let files = &mut ctx.parts().1.files;
         if opened.existed {
-            stamps.wrote(&folded, now, Pinned::default());
+            files.wrote(&folded, now, Pinned::default());
         } else {
-            stamps.born(folded.clone(), Entry::File, now);
+            files.born(folded.clone(), Entry::File, now);
         }
+    }
+    if opened.linked {
+        // 前の実行で作られたリンクも、他の名前で開くか聞くときに見分けられるようにする。
+        let (_, core, env) = ctx.parts();
+        core.files.linked_file(&folded, opened.len, &mut *env.host);
     }
     let (handle, key) = register(ctx, opened.file, folded, opening, opened.len)?;
     if flags.0 & OVERLAPPED != 0 {

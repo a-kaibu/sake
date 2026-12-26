@@ -9,7 +9,9 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::foreign;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
-use super::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::rect;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::Va;
@@ -134,14 +136,14 @@ impl Turner {
     }
 }
 
-/// 源のポインタが、ゲストの作った物 (NULL でなく、WIC の物でもない) か。
+/// 源を、仮想関数の表を通して呼ぶか: ゲストの作った物か、その上に作った WIC の物 ([`source::reads_guest`])。
 ///
 /// # 契約
-/// - 後: WIC の物の表に無ければ真 @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: NULL でなく、WIC の物の表に無いか、ゲストの作った源を読む物なら真 @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも
-fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
-    under != 0 && ctx.dll().objects.kind_ref(under).is_none()
+pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
+    under != 0 && (ctx.dll().objects.kind_ref(under).is_none() || source::reads_guest(ctx, under))
 }
 
 /// IWICBitmapClipper::Initialize。
@@ -163,7 +165,7 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
                 Err(halt) => settled(Err(halt)),
             },
             Object::Clipper(Some(_)) | Object::GuestClipper(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }
     settled(clipped(ctx, this.0, under.0, rect))
@@ -188,7 +190,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
     given(Va::new(under))?;
     given(rect)?;
     let size = source::outside(ctx, API, under)?.size;
-    let rect = rules::clipped(source::words_at(ctx, rect, size)?, size)?;
+    let rect = rect::clipped(source::words_at(ctx, rect, size)?, size)?;
     retain(ctx, API, under)?;
     *object_mut(ctx, API, this)? = Object::Clipper(Some(Clipper { source: under, rect }));
     Ok(())
@@ -212,8 +214,8 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
                 Ok(reply) => Ok(reply),
                 Err(halt) => settled(Err(halt)),
             },
-            Object::Turner(Turning::Ready(_)) | Object::GuestTurner(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
+            Object::Turner(Turning::Ready(_)) | Object::GuestTurner(_) | Object::GuestDirect(_) => settled(Err(Refusal::WrongState.into())),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }
     settled(turned(ctx, this.0, under.0, options.0))

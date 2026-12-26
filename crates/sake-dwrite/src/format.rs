@@ -1,5 +1,6 @@
 //! テキストの形式 (IDWriteTextFormat から IDWriteTextFormat3) の値と、受ける範囲。
 
+use sake_dwrite_core::place::Pitch;
 use sake_save::Save;
 use super::real;
 use sake::win::Reply;
@@ -159,6 +160,16 @@ impl Spacing {
     /// 篩型で絞らない: 値はどの値でも (並べるだけ)
     pub(super) const fn words(self) -> [u32; 5] {
         [self.method, self.height, self.baseline, self.leading, self.gap]
+    }
+
+    /// 行の寸法を決める値 (フォントの間隔の指定は除く)。
+    ///
+    /// # 契約
+    /// - 後: 語を単精度の小数として読んだ値 @test(sake::guests dwspacing::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (読み替えるだけ)
+    pub(super) const fn pitch(self) -> Pitch {
+        Pitch { method: self.method, height: f32::from_bits(self.height), baseline: f32::from_bits(self.baseline), leading: f32::from_bits(self.leading) }
     }
 
     /// 受ける値の組か。

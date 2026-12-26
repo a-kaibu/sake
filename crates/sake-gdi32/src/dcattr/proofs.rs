@@ -1,5 +1,6 @@
 //! DC の残りの属性の証明。
 
+use crate::windowed::Pane;
 use super::{IcmError, IcmStep, Kept, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
 use crate::colorref::ColorRef;
 use crate::colorspace::Transform;
@@ -66,7 +67,7 @@ fn gdi_batch_step() {
 fn gdi_undrawable() {
     let (layout, icm, space): (u32, u32, u32) = kani::any();
     let attributes = Attributes { layout, icm, color_space: Hgdi(space), ..Attributes::INITIAL };
-    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), place: crate::placement::Placement::INITIAL, clip: None, system: None, palette: Hgdi(0), pen: crate::dash::ChosenPen::new(Hgdi(0)), path: sake_raster::gdi::path::Bracket::None, attributes, font: ChosenFont::new(Hgdi(0)), narrowing: crate::Narrowing::Fixed };
+    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), place: sake_gdi32_core::placement::Placement::INITIAL, clip: None, system: None, palette: Hgdi(0), pen: crate::ChosenPen::new(Hgdi(0)), path: sake_raster::gdi::path::Bracket::None, attributes, font: ChosenFont::new(Hgdi(0)), narrowing: crate::Narrowing::Fixed };
     let expected = if layout != 0 && layout != 8 {
         Some(Gdi32Case::MirroredLayout)
     } else if icm == 2 && space != stock(20).0 {
@@ -88,7 +89,7 @@ fn gdi_kept_attributes() {
         _ => Kept::Space,
     };
     let (brush, pen, layout, space, value): (u32, u32, u32, u32, u32) = kani::any();
-    let before = Attributes { brush_color: ColorRef(brush), pen_color: ColorRef(pen), layout, color_space: Hgdi(space), ..Attributes::INITIAL };
+    let before = Attributes { brush_color: ColorRef::new(brush), pen_color: ColorRef::new(pen), layout, color_space: Hgdi(space), ..Attributes::INITIAL };
     let (put, read): (u8, u8) = kani::any();
     kani::assume(put < 4 && read < 4);
     let mut after = before;
@@ -112,5 +113,6 @@ fn gdi_surface_origin() {
     let handle: u32 = kani::any();
     assert_eq!(asked_window(Surface::Screen), None);
     assert_eq!(asked_window(Surface::Bitmap(Hgdi(handle))), None);
-    assert_eq!(asked_window(Surface::Window(Hwnd(handle))), Some(Hwnd(handle)));
+    assert_eq!(asked_window(Surface::Window(Hwnd(handle))), Some(Pane::Client(Hwnd(handle))));
+    assert_eq!(asked_window(Surface::Frame(Hwnd(handle))), Some(Pane::Whole(Hwnd(handle))));
 }

@@ -2,18 +2,21 @@
 //!
 //! 作れなかったときの他は、どの関数も最後のエラーを変えない (guest/gdipgfx.golden)。
 
-pub(super) mod page;
 
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, api};
-use sake::win::args::{Coord, EnumNumber, GpGraphics, GpImage, Hdc, Number};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::GdiplusCase;
+use sake::win::args::{Coord, EnumNumber, GpGraphics, GpImage, GpMatrix, Hdc, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
-use crate::graphics::page::{Page, Unit};
+use sake_gdiplus_rules::matrix::{Matrix, Order};
+use sake_gdiplus_rules::clip::Area;
+use sake_gdiplus_rules::page::{Page, Unit};
+use sake_gdiplus_rules::states::{Kind, Stack};
 use crate::image;
 use crate::needs;
 use crate::objects;
@@ -22,7 +25,20 @@ use crate::status::{Answer, Status};
 use sake::win::args::Hwnd;
 
 /// 描く先の関数。
-pub static APIS: [Api; 21] = [
+pub static APIS: [Api; 34] = [
+    api!(Gdiplus, "GdipGetWorldTransform", get_world_transform),
+    api!(Gdiplus, "GdipMultiplyWorldTransform", multiply_world_transform),
+    api!(Gdiplus, "GdipResetWorldTransform", reset_world_transform),
+    api!(Gdiplus, "GdipRotateWorldTransform", rotate_world_transform),
+    api!(Gdiplus, "GdipScaleWorldTransform", scale_world_transform),
+    api!(Gdiplus, "GdipSetWorldTransform", set_world_transform),
+    api!(Gdiplus, "GdipTranslateWorldTransform", translate_world_transform),
+    api!(Gdiplus, "GdipBeginContainer", begin_rect_container),
+    api!(Gdiplus, "GdipBeginContainer2", begin_container),
+    api!(Gdiplus, "GdipBeginContainerI", begin_rect_container_i),
+    api!(Gdiplus, "GdipEndContainer", end_container),
+    api!(Gdiplus, "GdipRestoreGraphics", restore_graphics),
+    api!(Gdiplus, "GdipSaveGraphics", save_graphics),
     api!(Gdiplus, "GdipCreateFromHDC", create_from_dc),
     api!(Gdiplus, "GdipCreateFromHWND", create_from_window),
     api!(Gdiplus, "GdipDeleteGraphics", delete_graphics),
@@ -61,7 +77,7 @@ pub(super) enum Target {
 }
 
 /// 描く先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Graphics {
     /// 画素の行き先。
     #[save(1)]
@@ -87,6 +103,71 @@ pub(crate) struct Graphics {
     /// 網かけと誤差の散らしの原点。
     #[save(8)]
     pub(super) origin: [u32; 2],
+    /// 保存した設定と、開いている入れ物。
+    #[save(9, absent = Stack::default())]
+    states: Stack<Settings>,
+    /// ワールド変換。
+    #[save(10, absent = Matrix::IDENTITY)]
+    pub(super) world: Matrix,
+    /// 切り抜きの領域 (装置の画素)。
+    #[save(11, absent = Area::everything())]
+    pub(super) clip: Area,
+    /// 開いている入れ物の外の切り抜き。`clip` と重ねて描く。
+    #[save(12, absent = Area::everything())]
+    pub(super) outer: Area,
+    /// 開いている入れ物の外の変換 (移動は画素)。
+    #[save(13, absent = Matrix::IDENTITY)]
+    base: Matrix,
+}
+
+/// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub(super) struct Settings {
+    /// 長さの単位と倍率。
+    #[save(1)]
+    pub(super) page: Page,
+    /// 色の混ぜ方の質 (`CompositingQuality`)。
+    #[save(2)]
+    pub(super) quality: u32,
+    /// 補間の仕方 (`InterpolationMode`)。
+    #[save(3)]
+    pub(super) interpolation: u32,
+    /// 縁の滑らかさ (`SmoothingMode`)。
+    #[save(4)]
+    pub(super) smoothing: u32,
+    /// 文字の滑らかさ (`TextRenderingHint`)。
+    #[save(5)]
+    pub(super) hint: u32,
+    /// 文字の濃さの強め方 (`TextContrast`)。
+    #[save(6)]
+    pub(super) contrast: u32,
+    /// 網かけと誤差の散らしの原点。
+    #[save(7)]
+    pub(super) origin: [u32; 2],
+    /// ワールド変換。
+    #[save(8, absent = Matrix::IDENTITY)]
+    pub(super) world: Matrix,
+    /// 切り抜きの領域。
+    #[save(9, absent = Area::everything())]
+    pub(super) clip: Area,
+    /// 開いている入れ物の外の切り抜き。
+    #[save(10, absent = Area::everything())]
+    pub(super) outer: Area,
+    /// 開いている入れ物の外の変換 (移動は画素)。
+    #[save(11, absent = Matrix::IDENTITY)]
+    base: Matrix,
+}
+
+impl Settings {
+    /// 描くのに使う変換 (移動は長さの単位)。
+    pub(super) fn placing(&self) -> Matrix {
+        self.world.under(&self.base, self.page.dots())
+    }
+
+    /// 描いてよい画素。
+    pub(super) fn seen(&self) -> Area {
+        self.outer.met(&self.clip)
+    }
 }
 
 impl Graphics {
@@ -96,8 +177,63 @@ impl Graphics {
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    pub(super) const fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0] }
+    pub(super) fn on(target: Target) -> Graphics {
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY }
+    }
+
+    /// 今の設定。
+    pub(super) fn settings(&self) -> Settings {
+        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, base, .. } = *self;
+        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base }
+    }
+
+    /// 設定を `held` にする。
+    fn take(&mut self, held: Settings) {
+        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer, base } = held;
+        (self.world, self.clip, self.outer, self.base) = (world, clip, outer, base);
+        (self.page, self.quality, self.interpolation, self.smoothing) = (page, quality, interpolation, smoothing);
+        (self.hint, self.contrast, self.origin) = (hint, contrast, origin);
+    }
+
+    /// 描くのに使う変換 (移動は長さの単位)。
+    pub(super) fn placing(&self) -> Matrix {
+        self.world.under(&self.base, self.page.dots())
+    }
+
+    /// 今の設定を番号 `id` で保存する。
+    pub(super) fn save(&mut self, id: u32) {
+        let held = self.settings();
+        self.states.push(id, Kind::Saved, held);
+    }
+
+    /// 番号 `id` の入れ物を開ける。中は描き方を始めの設定にする。描く先と原点は外のまま。中の切り抜きは限り無しで、外の切り抜きと重ねて描く。
+    /// 外の変換は中の描画に掛かり続ける。
+    ///
+    /// # 契約
+    /// - 後: 単位と倍率と描き方は [`Graphics::on`] のもので、原点は変わらない @test(sake::guests gdipstate::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub(super) fn open(&mut self, id: u32) {
+        let base = self.world.contained(&self.base, self.page.dots());
+        self.open_under(id, base);
+    }
+
+    /// 番号 `id` の入れ物を、外の変換 (移動は画素) を `base` にして開ける。
+    fn open_under(&mut self, id: u32, base: Matrix) {
+        let held = self.settings();
+        let (outer, origin) = (held.seen(), held.origin);
+        self.states.push(id, Kind::Contained, held);
+        let fresh = Graphics::on(self.target).settings();
+        self.take(Settings { origin, outer, ..fresh });
+        self.base = base;
+    }
+
+    /// 番号 `id` の `kind` の積みを戻す。無ければ何も起きない。
+    pub(super) fn close(&mut self, id: u32, kind: Kind) {
+        if let Some(held) = self.states.pop(id, kind) {
+            self.take(held);
+        }
     }
 
     /// 補間の仕方を替える。
@@ -572,4 +708,292 @@ fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraph
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetTextRenderingHint", graphics.0, |held| held.set_hint(value.0))
+}
+
+/// 描く先 `graphics` の状態を新しい番号で `put` して、番号を `out` へ書く。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] の拒むもの、kome の失敗なら `End`
+/// - 後: 描く先か出力先が NULL なら InvalidParameter で何も変えない。他は番号を書いて Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+fn stack<F: FnOnce(&mut Graphics, u32)>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out): (u32, Va), put: F) -> Result<Reply, End> {
+    if out.get() == 0 {
+        return Ok(Status::InvalidParameter.reply());
+    }
+    if let Err(status) = objects::held_object::<Graphics>(ctx, api, graphics)? {
+        return Ok(status.reply());
+    }
+    let id = ctx.dll_mut().objects.state_id();
+    if let Err(reply) = ctx.write_or_raise(out, &id.to_le_bytes())? {
+        return Ok(reply);
+    }
+    adjust(ctx, api, graphics, |held| {
+        put(held, id);
+        Ok(())
+    })
+}
+
+/// `GdipSaveGraphics(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`stack`] の拒むもの
+/// - 後: [`Graphics::save`] した [`stack`] の答え @test(sake::guests gdipstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn save_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    stack(ctx, "GdipSaveGraphics", (graphics.0, out), Graphics::save)
+}
+
+/// `GdipBeginContainer2(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`stack`] の拒むもの
+/// - 後: [`Graphics::open`] した [`stack`] の答え @test(sake::guests gdipstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
+fn begin_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
+    stack(ctx, "GdipBeginContainer2", (graphics.0, out), Graphics::open)
+}
+
+/// 長方形 `src` (単位 `unit`) を `dst` へ移す入れ物を開ける。引数の長方形は四つの 32 ビットの値で、`real` で数にする。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`stack`] の拒むものと、潰れた `dst` は `End`
+/// - 後: 単位が画素、ポイント、インチ、ドキュメント、ミリメートルの外か、どれかが NULL なら InvalidParameter。他は [`Matrix::mapping`] の入れ物を開ける [`stack`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 引数はゲストの値でどの値でも
+fn open_mapped(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, dst, src, unit, out): (u32, Va, Va, u32, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, dst, src]) {
+        return Ok(status.reply());
+    }
+    let Some(unit) = Unit::of(unit).filter(|&unit| unit != Unit::Display) else { return Ok(Status::InvalidParameter.reply()) };
+    let held = match objects::held_object::<Graphics>(ctx, api, graphics)? {
+        Ok(held) => held.settings(),
+        Err(status) => return Ok(status.reply()),
+    };
+    let dst = match ctx.read_or_raise::<[u32; 4]>(dst)? {
+        Ok(words) => words.map(real),
+        Err(reply) => return Ok(reply),
+    };
+    let src = match ctx.read_or_raise::<[u32; 4]>(src)? {
+        Ok(words) => words.map(real),
+        Err(reply) => return Ok(reply),
+    };
+    let mapping = Matrix::mapping(dst, src, Page { unit, scale: Real::ONE }.dots()).ok_or_else(|| unsupported(api, GdiplusCase::TransformedDrawing))?;
+    let base = mapping.mapped(&held.world, &held.base, held.page.dots());
+    stack(ctx, api, (graphics, out), |held, id| held.open_under(id, base))
+}
+
+/// `GdipBeginContainer(描く先, 移す先の長方形, 移す元の長方形, 単位, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`open_mapped`] の拒むもの
+/// - 後: [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn begin_rect_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
+    open_mapped(ctx, "GdipBeginContainer", (graphics.0, dst, src, unit.0, out), Real::from_bits)
+}
+
+/// `GdipBeginContainerI(描く先, 移す先の長方形, 移す元の長方形, 単位, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`open_mapped`] の拒むもの
+/// - 後: 整数の長方形の [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
+fn begin_rect_container_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
+    open_mapped(ctx, "GdipBeginContainerI", (graphics.0, dst, src, unit.0, out), |word| Real::from_int(word.cast_signed()))
+}
+
+/// `GdipRestoreGraphics(描く先, 番号)`。
+///
+/// # 契約
+/// - 拒む: [`adjust`] の拒むもの
+/// - 後: 保存の番号なら戻し、他は何もせず、描く先が NULL でなければ Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
+fn restore_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics, Number)) -> Result<Reply, End> {
+    adjust(ctx, "GdipRestoreGraphics", graphics.0, |held| {
+        held.close(id.0, Kind::Saved);
+        Ok(())
+    })
+}
+
+/// `GdipEndContainer(描く先, 番号)`。
+///
+/// # 契約
+/// - 拒む: [`adjust`] の拒むもの
+/// - 後: 入れ物の番号なら閉じて外の設定に戻し、他は何もせず、描く先が NULL でなければ Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
+fn end_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics, Number)) -> Result<Reply, End> {
+    adjust(ctx, "GdipEndContainer", graphics.0, |held| {
+        held.close(id.0, Kind::Contained);
+        Ok(())
+    })
+}
+
+/// ワールド変換を `change` の行列にする。
+///
+/// # 契約
+/// - 拒む: [`adjust`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter、`change` が `None` でも InvalidParameter で変えない。他は Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+fn turn<F: FnOnce(&Matrix) -> Option<Matrix>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, change: F) -> Result<Reply, End> {
+    adjust(ctx, api, graphics, |held| {
+        held.world = change(&held.world).ok_or(Status::InvalidParameter)?;
+        Ok(())
+    })
+}
+
+/// 逆にできる行列だけを通す。
+fn regular(matrix: Matrix) -> Option<Matrix> {
+    matrix.inverted().map(|_| matrix)
+}
+
+/// `GdipGetWorldTransform(描く先, 行列)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`objects::held_mut`] の拒むもの
+/// - 後: どちらかが NULL なら InvalidParameter、他は行列をワールド変換にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix)) -> Result<Reply, End>)]
+fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGraphics, GpMatrix)) -> Result<Reply, End> {
+    const API: &str = "GdipGetWorldTransform";
+    let world = match objects::held_object::<Graphics>(ctx, API, graphics.0)? {
+        Ok(held) => held.world,
+        Err(status) => return Ok(status.reply()),
+    };
+    match objects::held_mut::<Matrix>(ctx, API, matrix.0)? {
+        Ok(matrix) => {
+            *matrix = world;
+            Ok(Status::Ok.reply())
+        }
+        Err(status) => Ok(status.reply()),
+    }
+}
+
+/// `GdipSetWorldTransform(描く先, 行列)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`turn`] の拒むもの
+/// - 後: どちらかが NULL か、行列が逆にできなければ InvalidParameter で変えない。他は行列にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix)) -> Result<Reply, End>)]
+fn set_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGraphics, GpMatrix)) -> Result<Reply, End> {
+    const API: &str = "GdipSetWorldTransform";
+    match objects::held_object::<Matrix>(ctx, API, matrix.0)? {
+        Ok(matrix) => turn(ctx, API, graphics.0, |_| regular(matrix)),
+        Err(status) => Ok(status.reply()),
+    }
+}
+
+/// `GdipMultiplyWorldTransform(描く先, 行列, 順)`。
+///
+/// # 契約
+/// - 拒む: [`objects::held_object`] と [`turn`] の拒むもの
+/// - 後: 描く先が NULL か順が 0 でも 1 でもないか、積が逆にできなければ InvalidParameter で変えない。行列が NULL なら何もせず Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
+fn multiply_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix, order): (GpGraphics, GpMatrix, EnumNumber)) -> Result<Reply, End> {
+    const API: &str = "GdipMultiplyWorldTransform";
+    if matrix.0 == 0 {
+        return adjust(ctx, API, graphics.0, |_| Ok(()));
+    }
+    match objects::held_object::<Matrix>(ctx, API, matrix.0)? {
+        Ok(by) => turn(ctx, API, graphics.0, |world| Order::of(order.0).and_then(|order| regular(world.multiplied(&by, order)))),
+        Err(status) => Ok(status.reply()),
+    }
+}
+
+/// `GdipResetWorldTransform(描く先)`。
+///
+/// # 契約
+/// - 拒む: [`turn`] の拒むもの
+/// - 後: 恒等にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
+fn reset_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
+    turn(ctx, "GdipResetWorldTransform", graphics.0, |_| Some(Matrix::IDENTITY))
+}
+
+/// `GdipRotateWorldTransform(描く先, 度, 順)`。
+///
+/// # 契約
+/// - 拒む: [`turn`] の拒むもの
+/// - 後: 順が 0 でも 1 でもなければ InvalidParameter、他は回して Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, EnumNumber)) -> Result<Reply, End>)]
+fn rotate_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, degrees, order): (GpGraphics, Real, EnumNumber)) -> Result<Reply, End> {
+    turn(ctx, "GdipRotateWorldTransform", graphics.0, |world| Order::of(order.0).map(|order| world.rotated(degrees, order)))
+}
+
+/// `GdipScaleWorldTransform(描く先, x の倍率, y の倍率, 順)`。
+///
+/// # 契約
+/// - 拒む: [`turn`] の拒むもの
+/// - 後: 順が 0 でも 1 でもないか、結果が逆にできなければ InvalidParameter で変えない。他は拡大して Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn scale_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn(ctx, "GdipScaleWorldTransform", graphics.0, |world| Order::of(order.0).and_then(|order| regular(world.scaled(x, y, order))))
+}
+
+/// `GdipTranslateWorldTransform(描く先, x, y, 順)`。
+///
+/// # 契約
+/// - 拒む: [`turn`] の拒むもの
+/// - 後: 順が 0 でも 1 でもなければ InvalidParameter、他は移して Ok。移動の量は確かめない @test(sake::guests gdipworld::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End>)]
+fn translate_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End> {
+    turn(ctx, "GdipTranslateWorldTransform", graphics.0, |world| Order::of(order.0).map(|order| world.translated(x, y, order)))
 }

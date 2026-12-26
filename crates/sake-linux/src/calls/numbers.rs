@@ -1,5 +1,6 @@
 //! システムコールの番号の表。番号は CPU ごとに違う。
 
+use crate::calls::time::Shape;
 use crate::abi::Abi;
 use crate::calls::Call;
 
@@ -8,6 +9,32 @@ use crate::calls::Call;
 pub enum FileCall {
     /// open。
     Open,
+    /// statfs (i386 は 32 ビットの欄)。
+    Volume,
+    /// statfs64。
+    VolumeSized,
+    /// fstatfs。
+    VolumeOpen,
+    /// fstatfs64。
+    VolumeOpenSized,
+    /// fsync・fdatasync。
+    Flush,
+    /// syncfs。
+    FlushVolume,
+    /// chown32。
+    Owner,
+    /// lchown32。
+    OwnerLink,
+    /// fchown32。
+    OwnerOpen,
+    /// chown (識別は 16 ビット)。
+    OwnerShort,
+    /// lchown (識別は 16 ビット)。
+    OwnerLinkShort,
+    /// fchown (識別は 16 ビット)。
+    OwnerOpenShort,
+    /// fchownat。
+    OwnerAt,
     /// openat。
     OpenAt,
     /// creat。
@@ -56,6 +83,10 @@ pub enum FileCall {
     MakeDirectoryAt,
     /// rmdir。
     RemoveDirectory,
+    /// mknod。
+    MakeNode,
+    /// mknodat。
+    MakeNodeAt,
     /// dup。
     Duplicate,
     /// dup2。
@@ -86,6 +117,8 @@ pub enum FileCall {
     ResizeOpen,
     /// ftruncate64。
     ResizeOpenWide,
+    /// fallocate。
+    Allocate,
     /// stat。
     Stat,
     /// lstat。
@@ -142,6 +175,7 @@ impl FileCall {
             9 => FileCall::Link,
             10 => FileCall::Unlink,
             12 => FileCall::Enter,
+            14 => FileCall::MakeNode,
             15 => FileCall::Mode,
             19 => FileCall::Seek,
             30 => FileCall::Touch,
@@ -159,7 +193,21 @@ impl FileCall {
             89 => FileCall::ListOne,
             92 => FileCall::Resize,
             93 => FileCall::ResizeOpen,
+            324 => FileCall::Allocate,
             94 => FileCall::ModeOpen,
+            118 | 148 => FileCall::Flush,
+            344 => FileCall::FlushVolume,
+            212 => FileCall::Owner,
+            198 => FileCall::OwnerLink,
+            207 => FileCall::OwnerOpen,
+            182 => FileCall::OwnerShort,
+            16 => FileCall::OwnerLinkShort,
+            95 => FileCall::OwnerOpenShort,
+            298 => FileCall::OwnerAt,
+            99 => FileCall::Volume,
+            100 => FileCall::VolumeOpen,
+            268 => FileCall::VolumeSized,
+            269 => FileCall::VolumeOpenSized,
             106 => FileCall::Stat,
             107 => FileCall::StatLink,
             108 => FileCall::StatOpen,
@@ -178,6 +226,7 @@ impl FileCall {
             271 => FileCall::TouchMicros,
             295 => FileCall::OpenAt,
             296 => FileCall::MakeDirectoryAt,
+            297 => FileCall::MakeNodeAt,
             299 => FileCall::TouchMicrosAt,
             300 => FileCall::StatAt,
             301 => FileCall::UnlinkAt,
@@ -212,13 +261,21 @@ impl FileCall {
             23 => FileCall::Duplicate,
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
+            33 => FileCall::MakeNodeAt,
             34 => FileCall::MakeDirectoryAt,
             35 => FileCall::UnlinkAt,
             36 => FileCall::MakeLinkAt,
             37 => FileCall::LinkAt,
             38 => FileCall::RenameAt,
+            82 | 83 => FileCall::Flush,
+            267 => FileCall::FlushVolume,
+            54 => FileCall::OwnerAt,
+            55 => FileCall::OwnerOpen,
+            43 => FileCall::Volume,
+            44 => FileCall::VolumeOpen,
             45 => FileCall::Resize,
             46 => FileCall::ResizeOpen,
+            47 => FileCall::Allocate,
             48 => FileCall::AccessAt,
             49 => FileCall::Enter,
             50 => FileCall::EnterOpen,
@@ -250,9 +307,9 @@ impl FileCall {
     /// - 後: 名前をたどるか、内容か状態を読み書きするなら真 @test(times_match_linux)
     pub(super) const fn keeps_time(self) -> bool {
         match self {
-            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current => false,
-            FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
-            | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
+            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
+            FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
+            | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
@@ -289,7 +346,9 @@ const fn i386(number: u32) -> Option<Call> {
         190 => Call::VirtualFork,
         7 => Call::WaitPid,
         114 => Call::Wait,
+        284 => Call::WaitId,
         120 => Call::Clone,
+        435 => Call::CloneWith,
         3 => Call::Read,
         4 => Call::Write,
         11 => Call::Execute,
@@ -298,6 +357,9 @@ const fn i386(number: u32) -> Option<Call> {
         23 => Call::SetUser16,
         24 | 49 => Call::User16,
         36 => Call::Sync,
+        103 => Call::Log,
+        240 => Call::Futex(Shape::Long),
+        422 => Call::Futex(Shape::Wide),
         45 => Call::Break,
         46 => Call::SetGroup16,
         47 | 50 => Call::Group16,
@@ -326,6 +388,11 @@ const fn i386(number: u32) -> Option<Call> {
         147 => Call::SessionOf,
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
+        116 => Call::System,
+        96 => Call::Priority,
+        97 => Call::SetPriority,
+        241 => Call::SetAffinity,
+        242 => Call::Affinity,
         43 => Call::Times,
         77 => Call::Usage,
         72 => Call::OldSignalSuspend,
@@ -373,9 +440,13 @@ const fn arm64(number: u32) -> Option<Call> {
         71 => Call::SendFile64,
         73 => Call::PollFor,
         81 => Call::Sync,
+        98 => Call::Futex(Shape::Long),
+        116 => Call::Log,
         93 | 94 => Call::Exit,
         220 => Call::Clone,
+        435 => Call::CloneWith,
         260 => Call::Wait,
+        95 => Call::WaitId,
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
         101 => Call::Sleep,
@@ -391,6 +462,11 @@ const fn arm64(number: u32) -> Option<Call> {
         131 => Call::ThreadGroupKill,
         133 => Call::SignalSuspend,
         153 => Call::Times,
+        179 => Call::System,
+        122 => Call::SetAffinity,
+        123 => Call::Affinity,
+        140 => Call::SetPriority,
+        141 => Call::Priority,
         165 => Call::Usage,
         136 => Call::SignalPending,
         134 => Call::SignalAction,

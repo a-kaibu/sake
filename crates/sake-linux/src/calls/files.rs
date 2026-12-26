@@ -3,12 +3,14 @@
 use sake_mem::guest::{host_len, len64, low_half};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
+use sake_files::Ownership;
 use sake_files::store::Store;
-use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Status, Whence};
+use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::space::within_page;
 
-use crate::calls::stat::{Layout, NO_FOLLOW};
+use crate::abi::Abi;
+use crate::calls::stat::{self, Layout, NO_FOLLOW};
 use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
 use crate::calls::time::Shape;
@@ -17,7 +19,7 @@ use crate::calls::{Address, Service, listing, touch};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 
 /// 名前の長さの上限 (終わりの 0 を含む。PATH_MAX)。
 const PATH_MAX: usize = 4096;
@@ -87,6 +89,8 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::NoSpace => Errno::NoSpace,
         Refusal::Io => Errno::Io,
         Refusal::Running => Errno::Running,
+        Refusal::NoDevice => Errno::NoDevice,
+        Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
 
@@ -114,6 +118,19 @@ fn done(answer: sake_files::Answer<()>) -> Result<u64, Failure> {
     answer.map(|()| 0).map_err(failure)
 }
 
+/// 持ち主とグループの引数。`-1` は変えない。
+const fn ownership(user: u32, group: u32) -> Ownership {
+    let user = if user == u32::MAX { None } else { Some(user) };
+    let group = if group == u32::MAX { None } else { Some(group) };
+    Ownership { user, group }
+}
+
+/// 16 ビットの識別の引数を、32 ビットに広げる。`-1` は `-1` のまま。
+const fn widened(id: u32) -> u32 {
+    let id = id & 0xFFFF;
+    if id == 0xFFFF { u32::MAX } else { id }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// ファイルに残す時刻を、今にする。
     ///
@@ -133,11 +150,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 答えを書けないときと、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 5]) -> Result<u64, Failure>)]
-    pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 5]) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 6]) -> Result<u64, Failure>)]
+    pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 6]) -> Result<u64, Failure> {
         // 番地と長さは 64 ビットのまま、記述子・旗・権限と、半分ずつ渡される位置は下の 32 ビットだけを見る。
-        let [first, second, third, fourth, fifth] = arguments;
-        let [first32, second32, third32, fourth32, fifth32] = arguments.map(low32);
+        let [first, second, third, fourth, fifth, sixth] = arguments;
+        let [first32, second32, third32, fourth32, fifth32, _] = arguments.map(low32);
         let fd = first32.cast_signed();
         if call.keeps_time() {
             self.tick();
@@ -161,6 +178,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
             FileCall::ModeAt => self.set_mode(first32, second, third32),
             FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low_half(second32))),
+            FileCall::Owner => self.set_owner(AT_CURRENT, first, ownership(second32, third32), 0),
+            FileCall::OwnerLink => self.set_owner(AT_CURRENT, first, ownership(second32, third32), NO_FOLLOW),
+            FileCall::OwnerShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), 0),
+            FileCall::OwnerLinkShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), NO_FOLLOW),
+            FileCall::OwnerOpen => done(self.disk.files.set_owner_open(fd, ownership(second32, third32))),
+            FileCall::OwnerOpenShort => done(self.disk.files.set_owner_open(fd, ownership(widened(second32), widened(third32)))),
+            FileCall::OwnerAt => self.set_owner(first32, second, ownership(third32, fourth32), fifth32),
             FileCall::Seek => self.seek(fd, self.abi.signed(second), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
                 let to = self.seek(fd, self.abi.position([third, second]), fifth32)?;
@@ -174,6 +198,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::RenameWith => self.rename(first32, second, third32, fourth, fifth32),
             FileCall::MakeDirectory => self.make_directory(AT_CURRENT, first, second32),
             FileCall::MakeDirectoryAt => self.make_directory(first32, second, third32),
+            FileCall::MakeNode => self.make_node(AT_CURRENT, first, second32, third32),
+            FileCall::MakeNodeAt => self.make_node(first32, second, third32, fourth32),
             FileCall::Duplicate => self.disk.files.duplicate(fd, 0, false).map(shown).map_err(failure),
             FileCall::DuplicateTo => self.disk.files.duplicate_to(fd, second32.cast_signed()).map(|()| second32.into()).map_err(failure),
             FileCall::DuplicateWith => {
@@ -196,13 +222,28 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::ResizeWide => self.resize(first, self.abi.position([second, third])),
             FileCall::ResizeOpen => self.resize_open(fd, self.abi.signed(second)),
             FileCall::ResizeOpenWide => self.resize_open(fd, self.abi.position([second, third])),
+            FileCall::Allocate => {
+                // (32 ビットのプロセスは、位置と長さを半分ずつ二つの引数で渡す)
+                let length = match self.abi {
+                    Abi::I386 => self.abi.position([fifth, sixth]),
+                    Abi::Arm64 => self.abi.signed(fourth),
+                };
+                let offset = self.abi.position([third, fourth]);
+                done(self.disk.files.allocate(fd, second32, offset, length))
+            }
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
             FileCall::StatOpen => self.stat_open(fd, second, Layout::Narrow),
-            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, Layout::whole(self.abi)),
-            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::whole(self.abi)),
-            FileCall::StatOpenWide => self.stat_open(fd, second, Layout::whole(self.abi)),
-            FileCall::StatAt => self.stat(first32, second, third, fourth32, Layout::whole(self.abi)),
+            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, stat::whole(self.abi)),
+            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, stat::whole(self.abi)),
+            FileCall::StatOpenWide => self.stat_open(fd, second, stat::whole(self.abi)),
+            FileCall::Volume => self.volume(first, second),
+            FileCall::VolumeSized => self.volume_sized(first, second, third),
+            FileCall::Flush => self.flush(fd),
+            FileCall::FlushVolume => self.flush_volume(fd),
+            FileCall::VolumeOpen => self.volume_open(fd, second),
+            FileCall::VolumeOpenSized => self.volume_open_sized(fd, second, third),
+            FileCall::StatAt => self.stat(first32, second, third, fourth32, stat::whole(self.abi)),
             FileCall::StatExtended => self.stat_extended(first32, second, third32, fourth32, fifth),
             FileCall::ReadAt => self.read_at(fd, (second, third), self.abi.position([fourth, fifth])),
             FileCall::WriteAt => self.write_at(fd, (second, third), self.abi.position([fourth, fifth])),
@@ -290,6 +331,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
     fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
+        // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
+        if let Some(fd) = self.resumed.and_then(|waits| waits.opened) {
+            return self.partner(fd);
+        }
         let flags = self.abi.open_flags(flags) | self.abi.opens_large();
         let access = match flags & 3 {
             0 => Access::Read,
@@ -322,7 +367,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         };
         let name = self.name_at(name)?;
         let path = Path { from: start(from), name: &name };
-        self.disk.files.open(path, how).map(shown).map_err(failure)
+        let fd = self.disk.files.open(path, how).map_err(failure)?;
+        if how.status.has(Status::NONBLOCK) { Ok(shown(fd)) } else { self.partner(fd) }
+    }
+
+    /// 開いた `fd` を返す。名前つきパイプの相手が一度も居なければ、待つ。
+    ///
+    /// # 契約
+    /// - 拒む: 相手を待つ間は `Failure::Waits`
+    /// - 後: `fd` @test(processes_behave_like_linux)
+    fn partner(&self, fd: i32) -> Result<u64, Failure> {
+        if self.disk.files.partnered(fd).map_err(failure)? {
+            Ok(shown(fd))
+        } else {
+            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd) }))
+        }
     }
 
     /// close_range(2)。
@@ -407,6 +466,31 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn set_mode(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.set_mode(Path { from: start(from), name: &name }, low_half(permissions)))
+    }
+
+    /// chown(2)・lchown(2)・fchownat(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない旗なら EINVAL、名前に触れられなければ EFAULT、無いか、許されなければその理由
+    /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻だけ
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, Address, Ownership, u32) -> Result<u64, Failure>)]
+    fn set_owner(&mut self, from: u32, name: Address, wanted: Ownership, flags: u32) -> Result<u64, Failure> {
+        if flags & !(NO_FOLLOW | AT_EMPTY_PATH) != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let name = self.name_or_empty(name, flags)?;
+        if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
+            return if from == AT_CURRENT {
+                done(self.disk.files.set_owner(Path::here(b"."), true, wanted))
+            } else {
+                done(self.disk.files.set_owner_open(from.cast_signed(), wanted))
+            };
+        }
+        done(self.disk.files.set_owner(Path { from: start(from), name: &name }, flags & NO_FOLLOW == 0, wanted))
     }
 
     /// lseek(2)。
@@ -500,6 +584,31 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
         let name = self.name_at(name)?;
         done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low_half(permissions)))
+    }
+
+    /// mknodat(2)。
+    ///
+    /// # 契約
+    /// - 拒む: ディレクトリは EPERM、知らない種類は EINVAL、装置は EPERM (特権が要る)、名前が許さなければその理由。ソケットの節と番号 0 の文字装置は扱わない使い方
+    /// - 後: 空のファイルか名前つきパイプ @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
+    fn make_node(&mut self, from: u32, name: Address, mode: u32, device: u32) -> Result<u64, Failure> {
+        const KIND: u32 = 0o170_000;
+        let special = match mode & KIND {
+            0 | 0o100_000 => Special::File,
+            0o010_000 => Special::Fifo,
+            0o020_000 if device == 0 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o020_000 | 0o060_000 => Special::Device,
+            0o140_000 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o040_000 => return Err(Errno::NotPermitted.into()),
+            _ => return Err(Errno::Invalid.into()),
+        };
+        let name = self.name_at(name)?;
+        done(self.disk.files.make_node(Path { from: start(from), name: &name }, special, low_half(mode)))
     }
 
     /// pipe2(2)。

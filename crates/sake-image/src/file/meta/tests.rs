@@ -1,6 +1,6 @@
 //! 塊の並びと値の読み方の試験。Windows の記録は guest/wickinds.golden。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::fmt::Write;
 
 use super::{Block, Entry, Found, Kind, Meta, Miss, Name, Place, Value};

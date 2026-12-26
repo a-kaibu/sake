@@ -9,10 +9,11 @@ fn ddraw_device_holds() {
         0 => Rasterizer::Rgb,
         1 => Rasterizer::Mmx,
         2 => Rasterizer::Hal,
+        3 => Rasterizer::Ramp,
         _ => Rasterizer::Tnl,
     };
     let holds = rasterizer.holds();
-    assert_eq!(holds, if matches!(rasterizer, Rasterizer::Rgb | Rasterizer::Mmx) { 6 } else { 7 });
+    assert_eq!(holds, if matches!(rasterizer, Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Ramp) { 6 } else { 7 });
 }
 
 /// レンダーステートの既定: 描く仕組みに依らず同じステートが有効で、値が違うのはハードウェアの装置の 2 と 40 だけ。
@@ -20,7 +21,7 @@ fn ddraw_device_holds() {
 #[kani::unwind(1)]
 fn ddraw_state_defaults() {
     use super::super::Rasterizer;
-    use super::super::tables::state_default;
+    use sake_ddraw_core::states::state_default;
     let index: usize = kani::any();
     let hardware = if kani::any() { Rasterizer::Hal } else { Rasterizer::Tnl };
     let (soft, hard) = (state_default(Rasterizer::Rgb, index), state_default(hardware, index));
@@ -96,11 +97,11 @@ fn ddraw_stage_writes() {
 #[kani::unwind(1)]
 fn ddraw_stage_defaults() {
     let (stage, state): (u32, u32) = kani::any();
-    let value = super::super::texstate_default(stage, state);
+    let value = sake_ddraw_core::texels::texstate_default(stage, state);
     if stage != 0 && (state == 1 || state == 4) {
         assert_eq!(value, 1);
     } else {
-        assert_eq!(value, super::super::texstate_default(0, state));
+        assert_eq!(value, sake_ddraw_core::texels::texstate_default(0, state));
     }
     if state == 0 || state > 21 {
         assert_eq!(value, if state == 0 { 0xffff_ffff } else { 0 });

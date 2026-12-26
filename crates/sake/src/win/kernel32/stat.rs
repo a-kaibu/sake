@@ -4,12 +4,14 @@
 //! ([`crate::win::kernel32::folders`])、長さは開いたハンドルの全てで共有する長さ。成功は最後のエラーを変えず、失敗は何も書かない
 //! (guest/attrex.golden・guest/fileinfo.golden)。
 
+use crate::win::kernel32::look::marks_of_name;
 use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::{Stamp, Wish, Wishes};
+use crate::win::handles::Object;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
-use crate::win::args::Number;
+use crate::win::args::{DataLength, Number};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
@@ -17,13 +19,15 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::notify::refuse_watched;
-use crate::win::kernel32::seek::{Target, split, target};
+use crate::win::kernel32::seek::{Target, target};
+use sake_kernel32_core::files::seek::split;
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
     api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
+    api!(Kernel32, "GetFileInformationByHandleEx", get_file_information_by_handle_ex),
     api!(Kernel32, "GetFileTime", get_file_time),
     api!(Kernel32, "SetFileTime", set_file_time),
 ];
@@ -47,7 +51,7 @@ impl Core {
     /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
     pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
-        self.files.stamps().clock(env.kernel.now(), || env.host.wall().utc)
+        self.files.clock(env.kernel.now(), || env.host.wall().utc)
     }
 }
 
@@ -90,13 +94,13 @@ fn attribute_data(attributes: u32, stamp: Stamp, len: u64) -> [u32; 9] {
 /// BY_HANDLE_FILE_INFORMATION の欄。
 ///
 /// # 契約
-/// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 1、ファイルの番号の上と下の半分 @kani(stat_fields)
+/// - 後: 属性、三つの時刻、ボリュームの番号、長さの上と下の半分、名前の数 `links`、ファイルの番号の上と下の半分 @kani(stat_fields)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
+fn handle_information(attributes: u32, stamp: Stamp, len: u64, links: u32) -> [u32; 13] {
     let [attributes, a, b, c, d, e, f, high, low] = attribute_data(attributes, stamp, len);
     let (number_low, number_high) = split(stamp.number);
-    [attributes, a, b, c, d, e, f, VOLUME_SERIAL, high, low, LINKS, number_high, number_low]
+    [attributes, a, b, c, d, e, f, VOLUME_SERIAL, high, low, links, number_high, number_low]
 }
 
 /// パイプの端の BY_HANDLE_FILE_INFORMATION の欄。`len` は長さに見える数、`number` はファイルの番号。
@@ -145,7 +149,7 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         Kind::Directory => 0,
     };
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&seen.path.folded(), now);
+    let stamp = ctx.parts().1.files.stamp(&seen.path.folded(), now);
     if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&attribute_data(seen.attributes, stamp, len)))? {
         return Ok(reply);
     }
@@ -188,10 +192,13 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let files = &ctx.core().files;
     let path = files.path(key).ok_or(state("ハンドルの指すファイルが無い"))?.clone();
     let len = files.length(key).ok_or(state("ファイルの長さが無い"))?;
-    let attributes = file_bits(files.marks(&path));
+    let attributes = file_bits(marks_of_name(ctx, &path));
     let now = file_time(ctx);
-    let stamp = ctx.parts().1.files.stamps().of(&path, now);
-    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len), times: [stamp.created, stamp.accessed, stamp.written] }))
+    let stamp = ctx.parts().1.files.stamp(&path, now);
+    // ディレクトリの名前の数は 1 (guest/fileinfo.golden)。
+    let host_path = path.clone().into_path();
+    let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map_or(LINKS, |identity| identity.links);
+    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len, links), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 
 /// # 契約
@@ -203,9 +210,14 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
-    let fields = match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
-        Ok(opened) => opened.fields,
-        Err(error) => return ctx.fail(error, FALSE),
+    // 標準の出力とエラーは、受け取る側のあるパイプ (GetFileType と同じ)。
+    let fields = if matches!(ctx.core().handles.get(handle), Some(Object::ConsoleOutput(_))) {
+        pipe_information(0, 0)
+    } else {
+        match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
+            Ok(opened) => opened.fields,
+            Err(error) => return ctx.fail(error, FALSE),
+        }
     };
     if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&fields))? {
         return Ok(reply);
@@ -291,3 +303,37 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
 
 #[cfg(kani)]
 mod proofs;
+
+/// FILE_INFO_BY_HANDLE_CLASS の FileNameInfo。
+const FILE_NAME_INFO: u32 = 2;
+/// FILE_NAME_INFO の大きさ (長さの欄と、名前の初めの 1 単位、揃え)。
+const FILE_NAME_INFO_SIZE: u32 = 8;
+
+/// `GetFileInformationByHandleEx` の FileNameInfo (パイプの名前)。C のランタイムや Rust の標準ライブラリは、標準の流れが端末の
+/// パイプ (msys・cygwin) かを名前で調べる。
+///
+/// # 契約
+/// - 拒む: 他の情報の種類、ファイルと NUL、FILE_NAME_INFO より小さい入れ物は扱わない
+/// - 後: パイプの端と標準出力と標準エラーは、名前の長さ 0 を書いて TRUE (名前の無いパイプ、guest/pipename.golden)。他のハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests pipename::the_default_host_matches_windows) @test(sake::guests x64pipename::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_file_information_by_handle_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, class, out, size): (Handle, Number, Va, DataLength)) -> Result<Reply, End> {
+    const API: &str = "GetFileInformationByHandleEx";
+    if class.0 != FILE_NAME_INFO || size.0 < FILE_NAME_INFO_SIZE {
+        return Err(unsupported(API, Kernel32Case::FileInformationClass));
+    }
+    if !matches!(ctx.core().handles.get(handle), Some(Object::ConsoleOutput(_))) {
+        match target(ctx, API, handle.0)? {
+            Target::Pipe(_) => {}
+            Target::File(_) | Target::Null => return Err(unsupported(API, Kernel32Case::FileInformationClass)),
+            Target::Fail(error) => return ctx.fail(error, FALSE),
+        }
+    }
+    if let Err(reply) = ctx.write_or_raise(out, &0u32.to_le_bytes())? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(TRUE))
+}

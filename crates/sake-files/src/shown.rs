@@ -14,6 +14,8 @@ pub enum Kind {
     Link,
     /// 文字の装置。読み書きの意味は OS の層が持つ。
     Device(Device),
+    /// 名前つきパイプ。
+    Fifo,
 }
 
 /// どの OS にもある、記憶を持たない装置。
@@ -50,6 +52,8 @@ pub struct Stat {
     pub held: u64,
     /// 時刻。
     pub times: Times,
+    /// カーネルが作って見せているもの (`/proc` の下) か。
+    pub kernel: bool,
 }
 
 /// 開いたものの示し方。

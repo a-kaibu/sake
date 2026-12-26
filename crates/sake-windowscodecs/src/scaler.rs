@@ -13,11 +13,15 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Interpolation, ScaleRefused, Scaler, Shrink, Size};
 
 use super::cases::WindowscodecsCase;
+use super::foreign;
+use super::transform::guest_source;
 use super::converter::source_palette;
 use super::loads::inked;
 use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
-use super::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::buffer::scaled;
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use super::Windowscodecs;
 use sake::end::End;
@@ -139,7 +143,15 @@ impl Scaling {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height, mode): (ComObject, ComObject, Span, Span, EnumNumber)) -> Result<Reply, End> {
-    settled(initialized(ctx, this.0, under.0, Size { width: width.0, height: height.0 }, mode.0))
+    let target = Size { width: width.0, height: height.0 };
+    // ゲストの作った源は、源に聞きながら初期化する。
+    if guest_source(ctx, under.0) {
+        return match foreign::scale::start(ctx, this.0, under.0, target, mode.0) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
+    settled(initialized(ctx, this.0, under.0, target, mode.0))
 }
 
 /// [`initialize`] の中身。
@@ -154,8 +166,11 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, width, height,
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Size, u32) -> Result<(), Halt>)]
 fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, target: Size, mode: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapScaler::Initialize";
-    let Object::Scaler(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
-    let ready = state.ready().is_ok();
+    let ready = match object(ctx, API, this)? {
+        Object::Scaler(state) => state.ready().is_ok(),
+        Object::GuestScaler(_) | Object::GuestDirectScaler(_) => true,
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestBitmap(_) => return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()),
+    };
     given(Va::new(under))?;
     let facts = source::looked_up(ctx, API, under)?;
     if target.width == 0 || target.height == 0 {
@@ -164,7 +179,7 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     if ready {
         return Err(Refusal::WrongState.into());
     }
-    rules::scaled(facts.format.bits(), target)?;
+    scaled(facts.format.bits(), target)?;
     let palette = source_palette(ctx, API, under, facts.format)?;
     let mode = interpolation(mode);
     let shrink = if frame::is_jpeg(ctx, under) && mode != Ok(Interpolation::HighQualityCubic) { Shrink::closest(facts.size, target) } else { Shrink::Whole };
@@ -193,7 +208,7 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
 /// - 後: 単精度の答えは `FloatScaler`、大きすぎる辺は `HugeScaler` で止まる `Halt`、パレットの拒みは答え @kani(wic_scaler_refusals_stop)
 ///
 /// 篩型で絞らない: 列挙の値だけ
-fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
+pub(crate) fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
     let case = match refused {
         ScaleRefused::Conversion(refused) => return super::converter::refusal(refused).into(),
         ScaleRefused::FloatAnswer => WindowscodecsCase::FloatScaler,
@@ -209,7 +224,7 @@ fn scaler_case(api: &'static str, refused: ScaleRefused) -> Halt {
 /// - 後: 0 から 4 は宣言の順、0x7ffffffd からは面積の平均 @kani(wic_interpolation_modes) @test(sake::guests wicscaler::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-const fn interpolation(mode: u32) -> Result<Interpolation, Refusal> {
+pub(crate) const fn interpolation(mode: u32) -> Result<Interpolation, Refusal> {
     match mode {
         0 => Ok(Interpolation::Nearest),
         1 => Ok(Interpolation::Linear),

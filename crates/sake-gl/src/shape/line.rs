@@ -2,7 +2,7 @@
 
 use crate::enable::Cap;
 use crate::frame::indexed;
-use crate::frame::pen::{Distance, Fragment, Rounding};
+use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
 use crate::light::Scales;
 use crate::names::{DestFactor, HintMode, HintTarget, SourceFactor};
 use crate::number::{narrow, octet, unsigned};
@@ -39,16 +39,17 @@ impl Painter<'_> {
     /// 平らに塗る線の描き方。
     ///
     /// # 契約
-    /// - 後: 画素ごとの演算が無ければ [`Course::Gdi`]。GL_LINE_SMOOTH と、奥行きかはさみの検査だけの細い線は初めの色、他は終わりの色 @test(sake-gl shape::tests::lines_take_their_course)
+    /// - 後: 画素ごとの演算が無ければ [`Course::Gdi`]。アルファの無い面の、GL_LINE_SMOOTH か、奥行きかはさみの検査だけの細い線は初めの色、他は終わりの色 @test(sake::guests glline::the_default_host_matches_windows)
     fn course(&self) -> Course {
-        if self.has(Cap::LineSmooth) {
-            return Course::First;
-        }
+        let smooth = self.has(Cap::LineSmooth);
+        let tested = self.has(Cap::DepthTest) || self.has(Cap::ScissorTest);
         let worked = [Cap::LineStipple, Cap::Blend, Cap::Fog, Cap::StencilTest, Cap::AlphaTest, Cap::ColorLogicOp, Cap::IndexLogicOp].iter().any(|cap| self.has(*cap)) || self.groups.color.mask.contains(&0);
-        match (self.has(Cap::DepthTest) || self.has(Cap::ScissorTest), worked) {
-            (false, false) => Course::Gdi,
-            (true, false) if self.thick() == 1 => Course::First,
-            _ => Course::Second,
+        if !(smooth || tested || worked) {
+            Course::Gdi
+        } else if self.thick() == 1 && self.format.alpha_bits() == 0 && (smooth || !worked) {
+            Course::First
+        } else {
+            Course::Second
         }
     }
 
@@ -85,6 +86,8 @@ impl Painter<'_> {
         let colors = [self.fogged(&first), self.fogged(&second)];
         let [one, other] = colors;
         let course = (flat || self.has(Cap::LineSmooth)).then(|| self.course());
+        // 初めの色の道は、8 ビットの成分を四捨五入する。
+        let rounding = if course == Some(Course::First) && self.span() == Rounding::Nearest { Rounding::Half } else { self.span() };
         let [from, to] = match course {
             Some(Course::Gdi) => {
                 self.gdi_line([first, second]);
@@ -94,7 +97,7 @@ impl Painter<'_> {
             Some(Course::Second) => [other; 2],
             None => colors,
         };
-        self.stroke([Corner { color: from, ..first }, Corner { color: to, ..second }], lift);
+        self.stroke([Corner { color: from, ..first }, Corner { color: to, ..second }], lift, rounding);
     }
 
     /// 破線の次の画素を描くか。数を一つ進める。
@@ -118,8 +121,8 @@ impl Painter<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの線でも
-    #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32))]
-    pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32) {
+    #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
+    pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
         let ([from, to], thick) = (ends, self.thick());
         let mixed = from.color != to.color;
         let ([left, top, near, w], [_, _, far, v]) = (from.clip, to.clip);
@@ -151,11 +154,11 @@ impl Painter<'_> {
             let run = stroke.run(at);
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
             let (true, Ok(at)) = (self.is_dashed_on(), u32::try_from(run.at)) else { continue };
-            let (color, rounding) = if mixed { (stroke.color([from.color, to.color], begun, run.at), Rounding::Floor) } else { (to.color, self.span()) };
+            let (color, rounding) = if mixed { (stroke.color([from.color, to.color], begun, run.at), Rounding::Floor) } else { (to.color, plain) };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, begun, run.at, self.format.depth)) } else { Distance::Window(depth) };
             for pixel in held(run.first, run.end, across.0, across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
-                self.pen.put(&Fragment { x, y, color, distance, rounding });
+                self.pen.put(&Fragment { x, y, color, distance, rounding, figure: Figure::Line });
             }
         }
     }
@@ -191,7 +194,7 @@ impl Painter<'_> {
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
             for down in held(top, bottom, 0, high) {
                 for x in held(left, right, 0, wide) {
-                    self.pen.put(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span() });
+                    self.pen.put_keeping_alpha(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span(), figure: Figure::Line });
                 }
             }
         }
@@ -247,7 +250,7 @@ impl Painter<'_> {
                 let [red, green, blue] = fleck.color.map(|part| if fine { narrow(f64::from(part) / 65536.0) } else { f32::from(upper(part)) });
                 let weight = octet(u32::from(fleck.weight).saturating_mul(u32::from(fleck.alpha)) >> 8);
                 let rounding = if small && !blending { Rounding::Scaled } else { Rounding::Weighted(weight) };
-                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding });
+                self.pen.put(&Fragment { x: fleck.x, y, color: [red, green, blue, 0.0], distance, rounding, figure: Figure::Line });
             });
             return;
         }
@@ -262,7 +265,7 @@ impl Painter<'_> {
             let Some(y) = row(speck.down) else { return };
             let [index, _, _, cover] = speck.color;
             let (color, rounding) = if numbered { ([covered_index(index, cover), 0.0, 0.0, 0.0], Rounding::Image) } else { (speck.color, Rounding::Scaled) };
-            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding });
+            self.pen.put(&Fragment { x: speck.x, y, color, distance, rounding, figure: Figure::Line });
         });
         debug_assert!(wide > 0, "描ける範囲が空なら描き始めない");
     }

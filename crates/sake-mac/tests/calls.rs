@@ -8,16 +8,19 @@ mod common;
 
 #[cfg(test)]
 mod calls {
-    use std::collections::{BTreeMap, VecDeque};
+    use sake_ordered::BTreeMap;
+    use std::collections::VecDeque;
+
+    use proptest::prelude::*;
 
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
-    use sake_core::host::StorageError;
+    use sake_core::host::{StorageError, WallClock};
     use sake_cpu::Flags;
     use sake_files::Files;
     use sake_files::store::InMemory;
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_mac::calls::{Service, StandardPipe};
+    use sake_mac::calls::{Service, StandardPipe, Libc};
     use sake_mac::input::{Arrival, Input, Span};
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
@@ -145,11 +148,12 @@ mod calls {
         host: FakeHost,
         input: Parts,
         pipe: StandardPipe,
+        libc: Libc,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -171,7 +175,7 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
@@ -415,7 +419,7 @@ mod calls {
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -446,7 +450,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -486,7 +490,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");
@@ -619,7 +623,6 @@ mod calls {
         assert_eq!(stat[4..8], [0xB0, 0x11, 0, 0]);
         assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
         assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
-        assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
     }
 
     /// 標準入力は、頼んだ長さまで、届いた順に渡す。終わりなら 0。
@@ -642,12 +645,10 @@ mod calls {
         assert_eq!(guest.call(3, &[1, OUT, 4]), Ok(Err(9)));
     }
 
-    /// kikizake の組 stdin: 分かれて届く標準入力への呼び出しは、macOS と同じ答え。
-    #[test]
-    fn standard_input_is_read_as_on_macos() {
-        let (mut guest, mut compared, mut wrong) = (Guest::new(), 0, Vec::new());
-        guest.input = Parts::new(&[]);
-        for line in include_str!("macos/stdin.txt").lines() {
+    /// 組の行を順に行い、比べた数と、違った行を返す。
+    fn standard_suite(guest: &mut Guest, suite: &'static str) -> (usize, Vec<String>) {
+        let (mut compared, mut wrong) = (0_usize, Vec::new());
+        for line in suite.lines() {
             if let Some(part) = line.strip_prefix("feed ") {
                 guest.input.feed(part.as_bytes());
                 continue;
@@ -657,12 +658,88 @@ mod calls {
             }
             let (operation, expected) = line.split_once(" = ").unwrap();
             let words: Vec<&str> = operation.split_ascii_whitespace().collect();
-            compared += 1;
+            compared = compared.saturating_add(1);
             let answer = guest.standard_line(&words);
             if answer != expected {
                 wrong.push(format!("{operation}: {answer} (macOS は {expected})"));
             }
         }
-        assert_eq!((compared, wrong), (26, Vec::new()));
+        (compared, wrong)
+    }
+
+    /// kikizake の組 stdin: 分かれて届く標準入力への呼び出しは、macOS と同じ答え。
+    #[test]
+    fn standard_input_is_read_as_on_macos() {
+        let mut guest = Guest::new();
+        guest.input = Parts::new(&[]);
+        assert_eq!(standard_suite(&mut guest, include_str!("macos/stdin.txt")), (26, Vec::new()));
+    }
+
+    /// kikizake の組 output: 標準出力と標準エラー出力への呼び出しは、macOS と同じ答え。
+    #[test]
+    fn standard_output_answers_as_on_macos() {
+        assert_eq!(standard_suite(&mut Guest::new(), include_str!("macos/output.txt")), (15, Vec::new()));
+    }
+
+    /// 書く側の時刻は、作った時刻のままの読んだ時刻と、書くたびに進む変えた時刻。
+    #[test]
+    fn standard_output_keeps_the_times_of_its_writes() {
+        const SECOND: u64 = 10_000_000;
+        let mut guest = Guest::new();
+        // (`seconds` 秒に始めるホストに替えて、時刻を聞くか書くかする)
+        let at = |seconds: u64| {
+            let utc = WallClock::EPOCH_1970.saturating_add(seconds.saturating_mul(SECOND));
+            FakeHost::new(Behavior { wall: WallClock { utc, ..Behavior::default().wall }, ..Behavior::default() })
+        };
+        let times = |guest: &mut Guest| {
+            assert_eq!(guest.call(339, &[1, OUT]), Ok(Ok((0, 0))));
+            let stat = guest.get(OUT, 144);
+            [long(&stat, 32), long(&stat, 48), long(&stat, 64)]
+        };
+        guest.host = at(1);
+        assert_eq!(times(&mut guest), [1, 1, 1]);
+        guest.host = at(6);
+        assert_eq!(guest.call(4, &[2, DATA, 1]), Ok(Ok((1, 0))));
+        guest.host = at(9);
+        assert_eq!(times(&mut guest), [1, 6, 6]);
+    }
+
+    /// 性質の試験で読ませる中身。
+    const TEXT: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        /// どこで分かれて届いても、どの長さで読んでも、途中で触れられない番地へ読んでも、読めた並びは送った中身で、終わりの後は 0。
+        #[test]
+        fn standard_input_survives_any_arrival(cuts in prop::collection::vec(0..TEXT.len(), 0..8), reads in prop::collection::vec((0_u64..20, prop::bool::weighted(0.2)), 0..40)) {
+            let mut ends = cuts;
+            ends.extend([0, TEXT.len()]);
+            ends.sort_unstable();
+            ends.dedup();
+            let parts: Vec<&[u8]> = ends.windows(2).filter_map(|pair| TEXT.get(pair[0]..pair[1])).collect();
+            let mut guest = Guest::new();
+            guest.input = Parts::new(&parts);
+            let (mut got, mut next) = (Vec::new(), parts.iter().copied());
+            let mut waiting: &[u8] = &[];
+            for (size, bad) in reads.into_iter().chain(std::iter::repeat_n((7, false), TEXT.len().saturating_add(2))) {
+                if size > 0 && waiting.is_empty() {
+                    waiting = next.next().unwrap_or_default();
+                }
+                let taken = waiting.len().min(usize::try_from(size).unwrap());
+                let answer = guest.call(3, &[0, if bad { 0x10 } else { OUT }, size]).unwrap();
+                if bad && taken > 0 {
+                    prop_assert_eq!(answer, Err(14));
+                    continue;
+                }
+                let (count, _) = answer.unwrap();
+                prop_assert_eq!(usize::try_from(count).unwrap(), taken);
+                let bytes = if taken == 0 { Vec::new() } else { guest.get(OUT, taken) };
+                got.extend(bytes);
+                waiting = waiting.get(taken..).unwrap_or_default();
+            }
+            prop_assert_eq!(got.as_slice(), TEXT);
+            prop_assert_eq!(guest.call(3, &[0, OUT, 1]), Ok(Ok((0, 0))));
+        }
     }
 }

@@ -9,12 +9,16 @@ description = "GDI+ の位置と寸法の計算。ゲストの状態もメモリ
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-image.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true
+
+[build-dependencies]
+sake-tablegen.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

@@ -30,7 +30,7 @@ use sake::win::{Pending, Reply, state};
 pub static LEAF: Leaf = Leaf {
     dll: Dll::User32,
     tables: super::TABLES,
-    entries: &[],
+    entries: &super::display::fullscreen::ENTRIES,
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::curfile::settled(&mut enter(loans, process, at)?, finished.file, finished.outcome, finished.data),
         resumed: None,
@@ -141,6 +141,9 @@ pub enum UserThen {
         /// 引数。
         #[save(4)]
         lparam: u32,
+        /// DefDlgProcW から呼んだ (既定の処理は W 版)。
+        #[save(5, absent = false)]
+        wide: bool,
     },
     /// DestroyWindow の続き。
     #[save(11)]
@@ -182,7 +185,7 @@ impl Continues for User {
             UserThen::Sequence => super::seq::returned(ctx, thread, result, contents),
             UserThen::Retrieve(retrieve) => super::retrieve::returned(ctx, thread, retrieve, result),
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
-            UserThen::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(ctx, hwnd, message, wparam, lparam, result),
+            UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map_or(&[], Vec::as_slice)),

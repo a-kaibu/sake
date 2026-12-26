@@ -17,6 +17,8 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::series::{Method, methods};
 use sake::win::{leaf, state};
+use sake::win::api::unsupported;
+use super::cases::DwriteCase;
 use sake_save::Save;
 
 use super::api::E_INVALIDARG;
@@ -173,7 +175,7 @@ fn ended(ctx: &mut Ctx<'_, '_, Dwrite>, drawing: Drawing, answer: u32) -> Result
     for face in drawing.faces {
         dropped(ctx, API, face)?;
     }
-    ctx.free_surface_memory(drawing.shelf)?;
+    ctx.free_pages(drawing.shelf)?;
     match drawing.renderer {
         Renderer::Given(_) => Ok(Reply::Return(answer)),
         Renderer::Newer(object, _) => methods(ctx, vec![Method::release(object)], answer),
@@ -232,6 +234,9 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Dwrite>, (this, context, renderer, x, y
     layout_at(ctx, API, this.0)?;
     if renderer.0 == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if layout_at(ctx, "IDWriteTextLayout::Draw", this.0)?.compatible.is_some() {
+        return Err(unsupported("IDWriteTextLayout::Draw", DwriteCase::GdiDrawing));
     }
     answer(ctx, Asked::Draw { this: this.0, context: context.get(), renderer: renderer.0, origin: [x.0, y.0] })
 }

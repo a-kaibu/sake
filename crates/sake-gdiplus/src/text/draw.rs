@@ -4,8 +4,7 @@
 //! 丸めて置く。他は、同じ種類の字の並び ([`scripts`](super::scripts)) ごとに始まりを画素に丸め、命令の決めた送り幅を、測った幅に合わせて
 //! 詰めるか広げて ([`spread`](super::spread)) 足していく。等幅の書体だけは、字ごとに測った位置を画素に丸める。
 
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -18,15 +17,16 @@ use sake_raster::division::floor_div;
 use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
-use crate::graphics::page::first_pixel;
+use sake_gdiplus_rules::grid::first_pixel;
 use crate::objects::{self, Point};
 use crate::paint::print::{Figure, Print, Rule, print};
 use crate::status::{Answer, Status};
-use crate::text::layout::Role;
-use crate::text::measure::{GRID, Size, whole};
-use crate::text::scripts::{Kind, script_of};
-use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
-use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, SPACE, Setting, Sign, TRAILING, Text, order_of, set_text};
+use sake_gdiplus_rules::text::SPACE;
+use sake_gdiplus_rules::text::layout::Role;
+use sake_gdiplus_rules::text::measure::{GRID, Size, whole};
+use sake_gdiplus_rules::text::scripts::{Kind, script_of};
+use sake_gdiplus_rules::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
+use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, settled_at, snapped, thickness};
 use sake_gdiplus_rules::ranges::Row;
@@ -431,14 +431,23 @@ impl Text<'_> {
         let em = self.ruler.size * dots;
         let sized = |em: Real| {
             let ppem = u32::try_from(whole(em)).ok().filter(|ppem| (SMALLEST..=LARGEST).contains(ppem)).ok_or(GdiplusCase::UnmeasuredLetterSize)?;
-            Ok(Sized { file: self.font.0, face: self.font.1, ppem })
+            Ok(Sized { file: self.font.0, face: self.font.1, ppem, bold: self.bold, slanted: self.slanted })
         };
         // 形の大きさは、倍率を大きさの逆数で求めて大きさに掛け直すので、ちょうど .5 の幾つかで一つ小さい。
         let unscaled = self.ruler.size;
         let (paced, sized) = (sized(em)?, sized(unscaled * (em * (Real::ONE / unscaled)))?);
         // gasp は、描く先の倍率を掛ける前の大きさで決まる。表を引くだけなので、描ける大きさに限らない。
-        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)? };
+        let declared = Sized { file: self.font.0, face: self.font.1, ppem: u32::try_from(whole(self.ruler.size)).map_err(|_| GdiplusCase::UnmeasuredLetterSize)?, bold: false, slanted: false };
         let style = Style::of(self.hint, &paced, &declared, self.is_fixed());
+        // 作る太字と斜体は、Windows の実測と画素が合う描き方だけを描く (docs/measured/gdiplus.md)。
+        let matched = match style {
+            Style::Solid | Style::Bare => true,
+            Style::Fine => !self.bold && matches!(self.hint, Hint::Fitted),
+            Style::Gray | Style::Split | Style::Color => false,
+        };
+        if (self.bold || self.slanted) && !matched {
+            return Err(GdiplusCase::DecoratedText);
+        }
         let lines = match setting {
             Setting::Summed(widths) => {
                 Lines::Single(self.single(size.corner, &widths, dots)?)
@@ -658,25 +667,23 @@ impl Molds<'_> {
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, (u16, i64)) -> Result<&Stamp, GdiplusCase>)]
     fn stamp(&mut self, (glyph, right): (u16, i64)) -> Result<&Stamp, GdiplusCase> {
-        match self.held.entry((glyph, right)) {
-            Entry::Occupied(held) => Ok(held.into_mut()),
-            Entry::Vacant(place) => {
-                let (style, down) = (self.style, self.down);
-                let made = |sized: &Sized<'_>| {
-                    let stamp = match style {
-                        Style::Gray => sized.gray(glyph, (right, down)),
-                        Style::Split | Style::Color => sized.colored(glyph, right),
-                        Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
-                    };
-                    stamp.ok_or(GdiplusCase::UndrawableLetter)
+        let stamp = self.held.entry((glyph, right)).or_try_insert_with(|| {
+            let (style, down) = (self.style, self.down);
+            let made = |sized: &Sized<'_>| {
+                let stamp = match style {
+                    Style::Gray => sized.gray(glyph, (right, down)),
+                    Style::Split | Style::Color => sized.colored(glyph, right),
+                    Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
                 };
-                let mut stamp = made(&self.sized)?;
-                if self.paced.ppem != self.sized.ppem {
-                    stamp.step = made(&self.paced)?.step;
-                }
-                Ok(place.insert(stamp))
+                stamp.ok_or(GdiplusCase::UndrawableLetter)
+            };
+            let mut stamp = made(&self.sized)?;
+            if self.paced.ppem != self.sized.ppem {
+                stamp.step = made(&self.paced)?.step;
             }
-        }
+            Ok(stamp)
+        })?;
+        Ok(stamp)
     }
 }
 
@@ -705,7 +712,7 @@ fn pixel(value: Real) -> i64 {
 /// `GdipDrawString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 筆)`。
 ///
 /// # 契約
-/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、傾けるか太らせる字なら `DecoratedText`、
+/// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
 ///   アクセス キーの下線を引く並べ方なら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
@@ -720,16 +727,21 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         return Ok(status.reply());
     }
     let Ok(brush) = objects::held_object::<Brush>(ctx, API, brush.0)? else { return Ok(Status::InvalidParameter.reply()) };
-    let (graphics, order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
+    let (graphics, mut order) = match order_of(ctx, API, (graphics.0, text, length.0.cast_signed(), font.0, rect, format.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let Order { font, dots, rect, .. } = order;
+    // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
+    if let Some(shift) = graphics.placing().shift() {
+        if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * order.dots; Real::from_int(pixels.floored()).equals(pixels) }) {
+            return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+        }
+        let [x, y, width, height] = order.rect;
+        order.rect = [x + shift.x, y + shift.y, width, height];
+    }
+    let Order { dots, rect, .. } = order;
     let (hotkey, flags) = (order.format.hotkey, order.format.flags);
     let drawn = set_text(ctx, API, &order, |text, size, setting| {
-        if font.is_decorated(text.font.1) {
-            return Err(GdiplusCase::DecoratedText);
-        }
         if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) {
             return Err(GdiplusCase::UnderlinedHotkey);
         }
@@ -742,7 +754,7 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
     };
     let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
     let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
-    print(ctx, API, graphics, &Print { figure, color, clip })
+    print(ctx, API, &graphics, &Print { figure, color, clip })
 }
 
 /// 画素の長方形 `rect` の外を描かない、画素の [列, 行] の範囲。

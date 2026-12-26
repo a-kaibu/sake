@@ -7,11 +7,13 @@ AddAtomW@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
+BindIoCompletionCallback@12
 CallNamedPipeA@28
 CallNamedPipeW@28
 CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
+CancelThreadpoolIo@4
 CancelWaitableTimer@4
 ChangeTimerQueueTimer@16
 CheckNameLegalDOS8Dot3A@20
@@ -20,6 +22,7 @@ CloseHandle@4
 CloseThreadpool@4
 CloseThreadpoolCleanupGroup@4
 CloseThreadpoolCleanupGroupMembers@12
+CloseThreadpoolIo@4
 CloseThreadpoolTimer@4
 CloseThreadpoolWait@4
 CloseThreadpoolWork@4
@@ -32,6 +35,8 @@ ConvertFiberToThread@0
 ConvertThreadToFiber@4
 ConvertThreadToFiberEx@8
 CopyFileA@12
+CreateHardLinkA@12
+CreateHardLinkW@12
 CopyFileExA@24
 CopyFileExW@24
 CopyFileW@12
@@ -64,6 +69,7 @@ CreateSemaphoreW@16
 CreateThread@24
 CreateThreadpool@4
 CreateThreadpoolCleanupGroup@0
+CreateThreadpoolIo@16
 CreateThreadpoolTimer@12
 CreateThreadpoolWait@12
 CreateThreadpoolWork@12
@@ -138,6 +144,7 @@ GetCPInfo@8
 GetCommandLineA@0
 GetCommandLineW@0
 GetComputerNameA@8
+GetComputerNameExW@12
 GetComputerNameW@8
 GetConsoleCP@0
 GetConsoleMode@8
@@ -171,6 +178,7 @@ GetFileAttributesA@4
 GetFileAttributesExW@12
 GetFileAttributesW@4
 GetFileInformationByHandle@8
+GetFileInformationByHandleEx@16
 GetFileSize@8
 GetFileSizeEx@8
 GetFileTime@16
@@ -411,6 +419,7 @@ SetConsoleOutputCP@4
 SetConsoleTextAttribute@8
 SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
+SetDefaultDllDirectories@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
 SetEnvironmentVariableW@8
@@ -456,6 +465,7 @@ Sleep@4
 SleepConditionVariableCS@12
 SleepConditionVariableSRW@16
 SleepEx@8
+StartThreadpoolIo@4
 SubmitThreadpoolWork@4
 SuspendThread@4
 SwitchToFiber@4
@@ -495,6 +505,7 @@ WaitForMultipleObjects@16
 WaitForMultipleObjectsEx@20
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
+WaitForThreadpoolIoCallbacks@8
 WaitForThreadpoolTimerCallbacks@8
 WaitForThreadpoolWaitCallbacks@8
 WaitForThreadpoolWorkCallbacks@8
@@ -526,3 +537,8 @@ lstrcpynA@12
 lstrlenA@4
 lstrlenW@4
 WritePrivateProfileStringA@16
+RtlCaptureContext@4
+RtlLookupFunctionEntry@12
+RtlPcToFileHeader@8
+RtlRestoreContext@8
+RtlVirtualUnwind@32

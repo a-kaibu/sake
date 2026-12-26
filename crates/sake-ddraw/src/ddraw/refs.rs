@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
+use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
 use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
@@ -48,8 +49,12 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: _ }) => *owner,
-        Some(Kind::Texture { core }) => *core,
-        Some(Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Device(_) | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::Device7(_) | Kind::VertexBuffer7(_)) | None => this,
+        Some(Kind::Texture { core } | Kind::DeviceFace { core }) => *core,
+        Some(Kind::Device7(device)) => match device.early.as_ref().map(|early| early.edition) {
+            Some(Edition::First { counts }) => counts,
+            Some(Edition::Second | Edition::Third) | None => this,
+        },
+        Some(Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Device(_) | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::VertexBuffer7(_) | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_)) | None => this,
     }
 }
 
@@ -64,7 +69,7 @@ pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Resul
     match super::api::kind(ddraw, api, this)? {
         Kind::Device(device) => Ok(device.faces.made()),
         Kind::DrawFace { core: _, version } => Ok(*version),
-        Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
     }
 }
 
@@ -79,7 +84,7 @@ pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Re
     match super::api::kind(ddraw, api, this)? {
         Kind::Surface(surface) => Ok(surface.faces.made()),
         Kind::SurfaceFace { core: _, version } => Ok(*version),
-        Kind::Device(_) | Kind::DrawFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        Kind::Device(_) | Kind::DrawFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
     }
 }
 
@@ -183,10 +188,16 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
         (Kind::Gamma { .. }, false) => "IDirectDrawGammaControl::Release",
         (Kind::Direct3d { .. }, true) => "IDirect3D7::AddRef",
         (Kind::Direct3d { .. }, false) => "IDirect3D7::Release",
-        (Kind::Device7(_), true) => "IDirect3DDevice7::AddRef",
-        (Kind::Device7(_), false) => "IDirect3DDevice7::Release",
+        (Kind::Device7(_) | Kind::DeviceFace { .. }, true) => "IDirect3DDevice7::AddRef",
+        (Kind::Device7(_) | Kind::DeviceFace { .. }, false) => "IDirect3DDevice7::Release",
         (Kind::VertexBuffer7(_), true) => "IDirect3DVertexBuffer7::AddRef",
         (Kind::VertexBuffer7(_), false) => "IDirect3DVertexBuffer7::Release",
+        (Kind::Viewport(_), true) => "IDirect3DViewport3::AddRef",
+        (Kind::Viewport(_), false) => "IDirect3DViewport3::Release",
+        (Kind::Material(_), true) => "IDirect3DMaterial3::AddRef",
+        (Kind::Material(_), false) => "IDirect3DMaterial3::Release",
+        (Kind::Light(_), true) => "IDirect3DLight::AddRef",
+        (Kind::Light(_), false) => "IDirect3DLight::Release",
     }
 }
 
@@ -328,7 +339,7 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
         Kind::Device(device) => (device.faces.others(), None),
         Kind::Surface(surface) if surface.chain.is_part() => return false,
         Kind::Surface(surface) => (surface.faces.others(), surface.gamma),
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => return object.refs == 0,
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) => return object.refs == 0,
     };
     object.refs == 0 && faces.into_iter().chain([gamma]).flatten().all(none)
 }
@@ -389,7 +400,10 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
     if let Some(known) = super::api::device(ctx.dll(), api, this)?.d3d.find(version) {
         return Ok(known);
     }
-    let made = new_object(ctx, version.interface(), Kind::Direct3d { owner: this, version })?;
+    // 実機: どの版の IDirect3D も一つの物で、初めに作らせた DirectDraw のインターフェイスがまとめて数える (guest/d3d6make.golden)。
+    let [first, ..] = super::api::device(ctx.dll(), api, this)?.d3d.all();
+    let owner = first.map_or(this, |known| counted(ctx.dll(), known));
+    let made = new_object(ctx, version.interface(), Kind::Direct3d { owner, version })?;
     set_refs(ctx.dll_mut(), made, 0);
     super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;
     ctx.set_last_error(sake::win::WinError::SUCCESS)?;
@@ -402,7 +416,10 @@ fn maker_of(kind: &Kind) -> Option<u32> {
         Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) | Kind::VertexBuffer7(super::VertexBuffer7 { owner, .. }) => Some(owner.face),
         Kind::Surface(surface) => Some(surface.owner.face),
         Kind::Device7(device7) => Some(device7.owner.face),
-        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Device(_) | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } => None,
+        Kind::Viewport(viewport) => Some(viewport.owner.face),
+        Kind::Material(material) => Some(material.owner.face),
+        Kind::Light(light) => Some(light.owner.face),
+        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Device(_) | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } => None,
     }
 }
 
@@ -475,6 +492,14 @@ fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) 
     for child in children(ctx.dll(), core) {
         detach_all(ctx, child)?;
     }
+    // Direct3D 5・6 の装置は描画先の参照を持つので、面より先に消す。
+    for child in children(ctx.dll(), core) {
+        if let Some(Object { kind: Kind::Device7(device), .. }) = ctx.dll().objects.get(&child)
+            && matches!(device.early.as_ref().map(|early| early.edition), Some(Edition::Second | Edition::Third))
+        {
+            destroy(ctx, api, child)?;
+        }
+    }
     for child in children(ctx.dll(), core) {
         // 先に消えた連鎖の先頭や根の面と一緒に消えた面は、もう無い。ほかの面と共に消える面は、その面が消す。
         match ctx.dll().objects.get(&child).map(|object| &object.kind) {
@@ -516,20 +541,48 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
         }
         Kind::Surface(surface) => destroy_surface(ctx, api, core, *surface)?,
         Kind::Palette(Palette { owner, .. }) | Kind::Clipper(Clipper { owner: Some(owner), .. }) => disown(ctx, owner)?,
-        Kind::Clipper(Clipper { owner: None, .. }) => {}
-        Kind::Device7(device7) => {
-            for held in device7.vertex_buffer.into_iter().chain([device7.surface]).chain(device7.textures.iter().map(|(_, texture)| *texture)) {
-                drop_ref(ctx, held)?;
+        Kind::Clipper(Clipper { owner: None, .. }) | Kind::Material(_) | Kind::Light(_) => {}
+        Kind::Device7(device7) => destroy_device(ctx, *device7)?,
+        Kind::Viewport(viewport) => {
+            for light in viewport.lights {
+                if let Some(Object { kind: Kind::Light(lamp), .. }) = ctx.dll_mut().objects.get_mut(&light) {
+                    lamp.viewport = None;
+                }
+                drop_ref(ctx, light)?;
             }
-            disown(ctx, device7.owner)?;
         }
         Kind::VertexBuffer7(vertices) => {
-            super::needs::release_pixels(ctx, Va::new(vertices.memory))?;
+            ctx.free_pages(Va::new(vertices.memory))?;
             disown(ctx, vertices.owner)?;
         }
-        Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } => return Err(state("本体でないものを消した")),
+        Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Direct3d { .. } | Kind::DeviceFace { .. } => return Err(state("本体でないものを消した")),
     }
     Ok(())
+}
+
+/// 表から外した装置の後始末。描画先 (Direct3D 2 の装置は参照を持たない)・テクスチャ・頂点バッファと、作った DirectDraw の参照を手放し、
+/// 渡したほかのインターフェイスを消す。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, super::Device7) -> Result<(), End>)]
+fn destroy_device(ctx: &mut Ctx<'_, '_, Ddraw>, device: super::Device7) -> Result<(), End> {
+    let owns_target = !matches!(device.early.as_ref().map(|early| early.edition), Some(Edition::First { .. }));
+    let target = owns_target.then_some(device.surface);
+    for held in device.vertex_buffer.into_iter().chain(target).chain(device.textures.iter().map(|(_, texture)| *texture)) {
+        drop_ref(ctx, held)?;
+    }
+    if let Some(early) = device.early {
+        for face in early.faces.all().into_iter().flatten() {
+            forget(ctx, face)?;
+        }
+        for view in &early.viewports {
+            super::d3d::view::detached(ctx.dll_mut(), *view);
+        }
+        // 選んだビューポートの参照は Direct3D 6 の装置だけが返す。Direct3D 5 の装置は持ったまま消える (guest/d3d6odd.golden の解放の後)。
+        let chosen = early.current.filter(|_| early.edition == sake_ddraw_core::devices::Edition::Third);
+        for held in chosen.into_iter().chain(early.viewports) {
+            drop_ref(ctx, held)?;
+        }
+    }
+    disown(ctx, device.owner)
 }
 
 /// 本体と共に消えるインターフェイスを、表と区画から外す。
@@ -544,6 +597,9 @@ fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
 fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, surface: Surface) -> Result<(), End> {
     for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma]).flatten() {
         forget(ctx, face)?;
+    }
+    if let Some(device) = surface.device {
+        destroy(ctx, api, device)?;
     }
     match &surface.chain {
         Chain::None | Chain::Back { .. } => {}
@@ -572,7 +628,7 @@ fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, s
         if bequeath(ctx.dll_mut(), pixels, &surface) {
             return Ok(());
         }
-        super::needs::release_pixels(ctx, Va::new(pixels))?;
+        ctx.free_pages(Va::new(pixels))?;
     }
     if let Some(d3d) = surface.d3d7 {
         drop_ref(ctx, d3d)?;

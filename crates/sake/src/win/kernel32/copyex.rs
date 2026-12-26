@@ -4,6 +4,7 @@
 //! 埋めて作ってから最初の呼び出しをする。中身は最初の呼び出しの後で写し、続けて 1 MiB ごとに呼ぶ
 //! (2 回目の呼び出しの時点で、写し先には全部の中身がある)。
 
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 
 use crate::end::End;
@@ -24,6 +25,7 @@ use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::look::length_of;
 use crate::win::kernel32::mapping::{USER_MAPPED_FILE, held};
 use crate::win::kernel32::open::{obstacle_error, register};
+use crate::win::kernel32::link::same_file;
 use crate::win::kernel32::relocate::{Pair, copied, copy_error, guarded, read_pair};
 use crate::win::kernel32::stat::file_time;
 use crate::win::kernel32::{Kernel32, close, notify, overlapped};
@@ -172,7 +174,7 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    if folded_from == folded_to {
+    if same_file(ctx, &from, &to)? {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
     // 元は読むために開き、他の読みと削除を許す。書くハンドルがあれば書きも許す。写し先は共有せずに開き、
@@ -183,8 +185,8 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
         let error = source.err().or(target.err()).ok_or_else(|| crate::win::state("写しの共有"))?;
         return ctx.fail(error, FALSE);
     };
-    let marks = ctx.core().files.marks(&folded_from);
-    let marked = ctx.core().files.marks(&folded_to);
+    let marks = marks_of_name(ctx, &folded_from);
+    let marked = marks_of_name(ctx, &folded_to);
     if !fail && guarded(marked, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
@@ -222,13 +224,14 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
 
 /// `path` を権利 `access` で開くときの開き方。共有 `strict` が他のハンドルとぶつかれば `relaxed` を試し、
 /// それもぶつかれば最後のエラー。
-fn opening(ctx: &Ctx<'_, '_, Kernel32>, path: &crate::host::FoldedPath, access: Access, strict: Share, relaxed: Share) -> Result<Result<Opening, WinError>, End> {
-    let files = &ctx.core().files;
+fn opening(ctx: &mut Ctx<'_, '_, Kernel32>, path: &crate::host::FoldedPath, access: Access, strict: Share, relaxed: Share) -> Result<Result<Opening, WinError>, End> {
+    let (_, core, env) = ctx.parts();
+    let files = &mut core.files;
     let strict = Opening { access, share: strict, vanishes: false };
     let relaxed = Opening { access, share: relaxed, vanishes: false };
-    Ok(match files.obstacle(path, strict) {
+    Ok(match files.obstacle(path, strict, &mut *env.host) {
         None => Ok(strict),
-        Some(_) => match files.obstacle(path, relaxed) {
+        Some(_) => match files.obstacle(path, relaxed, &mut *env.host) {
             None => Ok(relaxed),
             Some(obstacle) => Err(obstacle_error(obstacle)),
         },
@@ -326,7 +329,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, job: &Job) -> Result<(), End> {
     let now = file_time(ctx);
     let files = &mut ctx.parts().1.files;
     files.replaced(&to, job.total);
-    files.stamps().wrote_copy(&from, &to, job.over, now);
+    files.wrote_copy(&from, &to, job.over, now);
     files.mark(to.clone(), Marks::File(copied(job.source, job.target)));
     let (_, core, env) = ctx.parts();
     notify::copied(core, env, &to, job.before, job.total)?;

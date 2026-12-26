@@ -1,0 +1,103 @@
+use super::{PAGE, STREAMS, WRAPPERS, library};
+use crate::stdio::Function;
+
+const BASE: u64 = 0x7000_0000;
+
+fn word(code: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(*code.get(at..).unwrap().first_chunk().unwrap())
+}
+
+/// 関数はどれも、XNU の番号でシステムコールを呼び、失敗なら errno へ書く。番号は XNU の `syscalls.master` の値。
+#[test]
+fn every_function_makes_its_call() {
+    let library = library(BASE);
+    assert!(library.code.len() <= PAGE);
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(13).saturating_add(15));
+    let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
+    // (システムコールを呼ぶ関数は、文字列の関数より前にある)
+    let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
+    for (name, at) in library.symbols.iter().take(wrappers).filter(|(name, _)| !data_names.contains(name)) {
+        assert_eq!(at % 16, 0);
+        assert_eq!(library.find(name), Some(*at));
+        if *name == b"___error" {
+            // lea の行き先は、次の命令の位置に距離を足した所
+            let after = at.saturating_add(7);
+            assert_eq!(after.saturating_add(usize::try_from(word(&library.code, at.saturating_add(3))).unwrap()), PAGE);
+            continue;
+        }
+        // (`exit` は、システムコールの前に stdio の書き出しを呼ぶ)
+        let at = &if *name == b"_exit" {
+            assert_eq!(word(&library.code, at.saturating_add(1)), Function::Flush.number());
+            at.saturating_add(7)
+        } else {
+            *at
+        };
+        let number = word(&library.code, at.saturating_add(4));
+        let expected: u32 = match *name {
+            b"_exit" | b"__exit" => 1,
+            b"_read" => 3,
+            b"_write" => 4,
+            b"_open" => 5,
+            b"_close" => 6,
+            b"_unlink" => 10,
+            b"_getpid" => 20,
+            b"_getuid" => 24,
+            b"_geteuid" => 25,
+            b"_getppid" => 39,
+            b"_dup" => 41,
+            b"_getegid" => 43,
+            b"_getgid" => 47,
+            b"_dup2" => 90,
+            b"_mkdir" => 136,
+            b"_rmdir" => 137,
+            b"_lseek" => 199,
+            other => panic!("知らない名前 {other:?}"),
+        };
+        assert_eq!(number, 0x200_0000 | expected);
+        let store = at.saturating_add(13);
+        assert_eq!(library.code.get(store..store.saturating_add(2)), Some(&[0x89, 0x05][..]));
+        let after = store.saturating_add(6);
+        assert_eq!(after.saturating_add(usize::try_from(word(&library.code, store.saturating_add(2))).unwrap()), PAGE);
+    }
+    assert_eq!(library.find(b"_fopen"), None);
+}
+
+/// `abort` と `__stack_chk_fail` は自分へ SIGABRT を送る。番人の値はデータの頁にあり、下のバイトが 0。
+#[test]
+fn aborting_and_the_guard() {
+    let library = library(BASE);
+    let at = library.find(b"_abort").unwrap();
+    // 始めにホストを呼び (mov eax, 番号 ; syscall)、次に自分を終わらせる
+    for (at, function) in [(at, Function::Flush), (library.find(b"___stack_chk_fail").unwrap(), Function::Smashed)] {
+        assert_eq!(word(&library.code, at.saturating_add(1)), function.number());
+        let kill = at.saturating_add(7);
+        assert_eq!(word(&library.code, kill.saturating_add(1)), 0x200_0014);
+        assert_eq!(word(&library.code, kill.saturating_add(10)), 6);
+        assert_eq!(word(&library.code, kill.saturating_add(20)), 0x200_0025);
+    }
+    let binder = library.find(b"dyld_stub_binder").unwrap();
+    assert_eq!(library.code.get(binder..binder.saturating_add(2)), Some(&[0x0F, 0x0B][..]));
+    let guard = library.find(b"___stack_chk_guard").unwrap();
+    assert_eq!(guard.saturating_sub(PAGE), 8);
+    let value = library.data.get(8..16).unwrap();
+    assert_eq!(value.len(), 8);
+    assert_eq!(value.first(), Some(&0));
+    assert!(value.iter().any(|byte| *byte != 0));
+}
+
+/// 標準の流れの変数は `FILE` を指し、`FILE` の中には記述子の番号がある。
+#[test]
+fn the_streams_point_at_their_files() {
+    let library = library(BASE);
+    for ((name, descriptor), (value, number)) in STREAMS.into_iter().zip(library.streams) {
+        assert_eq!(number, descriptor);
+        let variable = library.find(name).unwrap().checked_sub(PAGE).unwrap();
+        assert_eq!(library.data.get(variable..).and_then(<[u8]>::first_chunk), Some(&value.to_le_bytes()));
+        let file = usize::try_from(value.checked_sub(BASE).unwrap()).unwrap().checked_sub(PAGE).unwrap();
+        assert_eq!(library.data.get(file.saturating_add(18)), Some(&descriptor));
+    }
+    for function in Function::ALL {
+        let call = function.number().to_le_bytes();
+        assert!(library.code.windows(5).any(|bytes| bytes.first() == Some(&0xB8) && bytes.get(1..) == Some(&call[..])), "{function:?}");
+    }
+}

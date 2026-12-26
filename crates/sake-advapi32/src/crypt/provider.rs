@@ -189,10 +189,30 @@ pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, lengt
     if !ctx.dll().crypt.is_provider(provider) {
         return Bad::of(provider.0).answer(ctx, API);
     }
+    fill(ctx, API, length, buffer)
+}
+
+/// RtlGenRandom (advapi32 の名前は SystemFunction036)。提供者の無い [`crypt_gen_random`] (7z.exe の暗号化)。
+///
+/// # 契約
+/// - 拒む: 書けない受け取り先なら `End`
+/// - 後: `length` バイトの乱数を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない) @test(sake::guests x64shell::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Capacity)) -> Result<Reply, End>)]
+pub(super) fn gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (buffer, length): (Va, Capacity)) -> Result<Reply, End> {
+    fill(ctx, "SystemFunction036", length, buffer)
+}
+
+/// 乱数の並びの次を `buffer` へ `length` バイト書いて TRUE。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Capacity, Va) -> Result<Reply, End>)]
+fn fill(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, length: Capacity, buffer: Va) -> Result<Reply, End> {
     let serial = ctx.dll().crypt.randoms;
     let (bytes, taken) = random_bytes(sake::guest::host_len(length.0), serial);
     if abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, Advapi32Case::UnwritableRandom));
+        return Err(unsupported(api, Advapi32Case::UnwritableRandom));
     }
     ctx.dll_mut().crypt.randoms = serial.wrapping_add(taken);
     Ok(Reply::Return(TRUE))
@@ -204,7 +224,7 @@ mod tests {
 
     #[test]
     fn random_blocks_differ() {
-        let blocks: std::collections::BTreeSet<super::Block> = (0..1000).map(block).collect();
+        let blocks: sake_ordered::BTreeSet<super::Block> = (0..1000).map(block).collect();
         assert_eq!(blocks.len(), 1000);
         assert_eq!(block(7), block(7));
     }

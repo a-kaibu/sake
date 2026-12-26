@@ -6,14 +6,17 @@ use sake_save::Save;
 extern crate flux_core;
 
 mod acl;
+pub mod bcrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod crypt;
 mod descriptor;
 mod needs;
+mod privilege;
 mod registry;
 mod sid;
 mod token;
+pub mod userenv;
 mod username;
 
 /// advapi32 の状態。
@@ -48,6 +51,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &sid::known::APIS,
     &sid::memory::APIS,
     &sid::text::APIS,
+    &privilege::APIS,
     &token::APIS,
     &username::APIS,
 ];

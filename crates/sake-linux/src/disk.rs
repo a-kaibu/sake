@@ -85,6 +85,27 @@ const ROOT_MODE: u16 = 0o755;
 /// 根のディレクトリと実行ファイルの持ち主。
 const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 
+/// 利用者の名前の並びの権限。
+const ACCOUNTS_MODE: u16 = 0o644;
+
+/// `/etc/passwd` の内容: 特権の利用者と、`identity` の利用者 (名前は [`HOME`] の `sake`)。
+///
+/// # 契約
+/// - 後: 利用者の番号ごとに一行 @test(sake-linux disk::tests::the_users_are_named)
+fn users(identity: Identity) -> String {
+    let root = "root:x:0:0:root:/root:/bin/sh\n";
+    if identity.user == 0 { root.to_owned() } else { format!("{root}sake:x:{}:{}:sake:/home/sake:/bin/sh\n", identity.user, identity.group) }
+}
+
+/// `/etc/group` の内容。
+///
+/// # 契約
+/// - 後: グループの番号ごとに一行 @test(sake-linux disk::tests::the_users_are_named)
+fn groups(identity: Identity) -> String {
+    let root = "root:x:0:\n";
+    if identity.group == 0 { root.to_owned() } else { format!("{root}sake:x:{}:\n", identity.group) }
+}
+
 /// 時刻 `wall` に作った、`identity` の持つ空のディレクトリに居て、`program` を動かすプロセスのファイル。書いたファイルはメモリの中だけにある。
 ///
 /// # 契約
@@ -111,7 +132,12 @@ impl<S: Store> Disk<S> {
         let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
         files.furnish(TEMPORARY, SYSTEM, TEMPORARY_MODE)?;
+        files.supply(b"/etc/passwd", SYSTEM, ACCOUNTS_MODE, users(identity).as_bytes())?;
+        files.supply(b"/etc/group", SYSTEM, ACCOUNTS_MODE, groups(identity).as_bytes())?;
         files.show_processes(SYSTEM)?;
+        // (番号 1 と始めの親は実行の外に居る)
+        files.overlook(Process(1));
+        files.overlook(Process(identity.parent));
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
@@ -163,6 +189,19 @@ mod tests {
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
         assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+    }
+
+    #[test]
+    fn the_users_are_named() {
+        let identity = Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 };
+        let mut disk = home(identity, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+        for (path, expected) in [(&b"/etc/passwd"[..], "root:x:0:0:root:/root:/bin/sh\nsake:x:7:8:sake:/home/sake:/bin/sh\n"), (b"/etc/group", "root:x:0:\nsake:x:8:\n")] {
+            let how = sake_files::Open { access: Access::Read, status: sake_files::Status::NONE, create: sake_files::Create::No, link: sake_files::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
+            let fd = disk.files.open(sake_files::Path::here(path), how).unwrap();
+            let mut read = [0; 128];
+            let count = disk.files.read(fd, &mut read).unwrap();
+            assert_eq!(read.get(..count), Some(expected.as_bytes()));
+        }
     }
 
     #[test]

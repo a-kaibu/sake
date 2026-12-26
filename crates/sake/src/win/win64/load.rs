@@ -1,17 +1,22 @@
 //! PE32+ のイメージをプロセスに置き、最初のスレッドを x64 の形で始める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::apis::Wide;
+use super::unwinder::Primitive;
 use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
 use crate::win::handles::Object;
-use crate::win::kernel32::library::module_file;
+use crate::win::exports::{Exported, by_ordinal};
+use crate::win::kernel32::library::{module_file, module_stem};
+use crate::win::modules::file_name;
 use crate::win::{Env, GateTarget, Windows, peb, state, userland};
 
 /// 置いた x64 の kernelbase.dll の、".dll" を外した名前。
 const KERNELBASE: &str = "kernelbase";
+/// 置く x64 の msvcrt.dll の名前。
+pub(in crate::win) const MSVCRT: &str = "msvcrt.dll";
 
 impl Windows {
     /// x64 のイメージの import の入口。
@@ -24,14 +29,25 @@ impl Windows {
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
-    fn bind64(&mut self, import: &Import) -> Result<u32, End> {
+    pub(in crate::win) fn bind64(&mut self, import: &Import) -> Result<u32, End> {
         let module = import.module.as_ref().to_owned();
+        // 序数の import は、Windows の DLL のその序数の名前で表を引く。
         let symbol = match &import.symbol {
             Symbol::Name(name) => name.clone(),
-            Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
+            Symbol::Ordinal(ordinal) => match by_ordinal(module_stem(&file_name(&module)), *ordinal) {
+                Some(Exported::Named(name)) => name.to_owned(),
+                Some(Exported::Nameless | Exported::Absent) | None => format!("#{ordinal}"),
+            },
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
             return Ok(entry);
+        }
+        // 読み込んだ x64 の DLL (msvcrt.dll と実行ファイルと同じ所の DLL) に在る名前はその関数。無い名前は、呼ばれたら止まる入口。
+        if self.core.modules.iter().any(|loaded| loaded.wide && loaded.name == file_name(&module)) {
+            return match self.find_export(&module, &import.symbol)? {
+                Some(address) => Ok(address),
+                None => self.wide_gate(module, symbol),
+            };
         }
         if self.beside_exe(&module) {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
@@ -47,9 +63,12 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
-        let target = match Wide::find(&module, &symbol) {
-            Some(wide) => GateTarget::Wide(Box::new(wide)),
-            None => GateTarget::Missing { module, symbol },
+        let target = if let Some(primitive) = Primitive::find(&module, &symbol) {
+            GateTarget::Unwinder(primitive)
+        } else if let Some(wide) = Wide::find(&module, &symbol) {
+            GateTarget::Wide(Box::new(wide))
+        } else {
+            GateTarget::Missing { module, symbol }
         };
         self.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
@@ -115,8 +134,11 @@ impl Windows {
         let version = image.subsystem_version;
         self.win64.tasks = Some(BTreeMap::new());
         self.place_userland(env)?;
+        for needed in self.beside_exe_imports(&image.imports) {
+            self.load_library(env, &needed, &mut Vec::new())?;
+        }
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        let narrow = self.place_environment(env, version, base, exe_path, command, input)?;
+        let narrow = self.place_environment(env, version, base, exe_path, command, crate::win::launch::Streams::Fresh(input))?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.own.kernel32.std_handles)?;
         self.win64.environment = Some(environment);

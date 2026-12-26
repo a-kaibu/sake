@@ -11,7 +11,7 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use core::fmt;

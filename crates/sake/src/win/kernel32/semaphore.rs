@@ -105,17 +105,6 @@ fn create_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, Nam
     named::create(ctx, api, place, recipe, access)
 }
 
-/// 始めの数 `first` と最大の数 `most` のセマフォを作れるか (どちらも符号つき)。
-///
-/// # 契約
-/// - 後: 最大の数が正で、始めの数が 0 から最大の数までにあれば真 @kani(semaphore_counts)
-///
-/// 篩型で絞らない: 数はゲストの値で、u32 の全ての値をとる
-pub(super) const fn countable(first: u32, most: u32) -> bool {
-    let (first, most) = (first.cast_signed(), most.cast_signed());
-    most > 0 && first >= 0 && first <= most
-}
-
 /// `OpenSemaphoreA`。
 ///
 /// # 契約
@@ -148,7 +137,7 @@ fn open_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (A
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
-/// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
+/// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は (ハンドルを調べる前に) ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を増やした後で前の数を書く途中で止まる
 /// - 順序: 数を増やしてから前の数を書く
@@ -156,15 +145,16 @@ fn open_semaphore_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (A
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Va)) -> Result<Reply, End>)]
 fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (Handle, Number, Va)) -> Result<Reply, End> {
+    // 数の誤りはハンドルを調べる前に答える (閉じたハンドルでも ERROR_INVALID_PARAMETER。guest/kernelrandom.golden)。
+    if count.0.cast_signed() <= 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
     pseudo("ReleaseSemaphore", handle.0)?;
     let Some(Object::Semaphore(semaphore)) = ctx.core().handles.get(handle) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     if let Err(error) = semaphore.rights.changes() {
         return ctx.fail(error, FALSE);
-    }
-    if count.0.cast_signed() <= 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let before = match raise(ctx, semaphore.object, count.0)? {
         Ok(before) => before,
@@ -197,6 +187,3 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, Kernel32>, object: ObjectId, count: u3
         Err(error) => Err(End::from(error)),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

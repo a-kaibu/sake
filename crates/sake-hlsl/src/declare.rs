@@ -5,12 +5,12 @@ use std::rc::Rc;
 use sake_shader::preprocess::{Kind as Lexeme, Place, Token};
 use crate::expression::Start;
 use crate::kinds::{Kind, Scalar, Semantic, Shape, Type};
-use crate::reader::{Halt, span};
+use crate::reader::{Cut, Halt, span};
 use crate::scope::Symbol;
 use crate::tree::{Expr, Home, Initial, Variable};
 use crate::specifier::Shaped;
 use crate::usage::{Usage, Word};
-use crate::{Compiler, words};
+use crate::{Compiler, Refusal, words};
 
 /// 名前の後ろの `:` に書かれたもの。
 #[derive(Clone, Debug, Default)]
@@ -361,7 +361,7 @@ impl Compiler {
                 b"packoffset" => self.offset(colon, &mut marks)?,
                 _ => {
                     self.declarator()?;
-                    marks.semantic = Some(Semantic { name: text, place: span(colon, self.read.last) });
+                    marks.semantic = Some(Semantic::read(text, span(colon, self.read.last)).ok_or(Halt::Cut(Cut::Refused(Refusal::LargeNumber)))?);
                 }
             }
             marks.place = Some(span(marks.place.unwrap_or(colon), self.read.last));

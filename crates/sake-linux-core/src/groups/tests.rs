@@ -1,10 +1,21 @@
 //! グループとセッションの判断の性質。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
 use super::*;
+
+#[test]
+fn orphaned_groups_have_no_outside_parent() {
+    let member = |process, parent, group, session| Member { process, parent, group, session, executed: false };
+    // 別のグループの親が同じセッションに居れば、親が居る。
+    assert!(!orphaned(&[member(1, 0, 1, 1), member(2, 0, 2, 2), member(3, 2, 3, 2)], 3));
+    // 親が同じグループか、別のセッションか、番号 1 なら、親が居ない。
+    assert!(orphaned(&[member(2, 0, 2, 2), member(3, 2, 2, 2)], 2));
+    assert!(orphaned(&[member(2, 0, 2, 2), member(3, 2, 3, 3)], 3));
+    assert!(orphaned(&[member(1, 0, 1, 2), member(3, 1, 3, 2)], 3));
+}
 
 #[test]
 fn numbers_name_recipients() {

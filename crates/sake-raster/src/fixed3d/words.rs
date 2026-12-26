@@ -4,20 +4,19 @@
 /// NORMAL (0x10) は 12・DIFFUSE (0x40) は 4・SPECULAR (0x80) は 4、テクスチャは組ごとに 8。
 /// 分からない位置の形は 0 とする (実機は FVF 0 のバッファも作れる — d3d7vb.golden の cvb-fvf0)。
 #[must_use]
-pub fn fvf_stride(fvf: u32) -> u32 {
+pub const fn fvf_stride(fvf: u32) -> u32 {
     let position: u32 = match fvf & 0x0e {
         0x02 => 12,
         0x04 => 16,
         _ => 0,
     };
     let normal: u32 = if fvf & 0x10 != 0 { 12 } else { 0 };
-    let diffuse: u32 = if fvf & 0x40 != 0 { 4 } else { 0 };
-    let specular: u32 = if fvf & 0x80 != 0 { 4 } else { 0 };
-    let textures = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
+    // RESERVED1 (0x20。Direct3D 9 では PSIZE)・DIFFUSE・SPECULAR は、それぞれ 1 語。
+    let words = (fvf & 0xe0).count_ones().saturating_mul(4);
+    let textures = fvf >> 8 & 0x0f;
     position
         .saturating_add(normal)
-        .saturating_add(diffuse)
-        .saturating_add(specular)
+        .saturating_add(words)
         .saturating_add(textures.saturating_mul(8))
 }
 

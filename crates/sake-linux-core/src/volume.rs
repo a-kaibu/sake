@@ -1,0 +1,159 @@
+//! `statfs` の並びと、`/proc/mounts` の内容。
+
+use crate::errno::Errno;
+
+/// 塊のバイト数。
+const BLOCK: u64 = 4096;
+/// 名前の長さの上限。
+const NAME_LIMIT: u64 = 255;
+/// `f_flags`: 値が正しい印。
+const VALID: u64 = 0x20;
+/// `f_flags`: 読んだ時刻を必要なときだけ書き換える。
+const RELATIME: u64 = 0x1000;
+
+/// ものの置かれている所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mount {
+    /// 根の木 (tmpfs)。
+    Root,
+    /// `/proc`。
+    Processes,
+    /// `/dev`。
+    Devices,
+    /// パイプ。
+    Pipes,
+}
+
+impl Mount {
+    /// `f_type` (`include/uapi/linux/magic.h`)。
+    const fn magic(self) -> u64 {
+        match self {
+            Mount::Root | Mount::Devices => 0x0102_1994,
+            Mount::Processes => 0x9fa0,
+            Mount::Pipes => 0x5049_5045,
+        }
+    }
+
+    /// `f_fsid` の下の語 (置き場所の番号)。
+    const fn id(self) -> u64 {
+        match self {
+            Mount::Root => 32,
+            Mount::Processes => 21,
+            Mount::Devices => 6,
+            Mount::Pipes => 14,
+        }
+    }
+
+    /// `f_flags`。
+    const fn flags(self) -> u64 {
+        match self {
+            Mount::Root | Mount::Processes | Mount::Devices => VALID | RELATIME,
+            Mount::Pipes => VALID,
+        }
+    }
+}
+
+/// 一つの所の大きさ。塊は 4096 バイト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Volume {
+    /// 所。
+    pub mount: Mount,
+    /// 全ての塊の数。
+    pub blocks: u64,
+    /// 空いた塊の数。
+    pub free: u64,
+    /// 持てるものの数。
+    pub files: u64,
+    /// 後いくつ持てるか。
+    pub free_files: u64,
+}
+
+/// 構造体の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Record {
+    /// i386 の `struct statfs` (語は 32 ビット)。
+    Narrow,
+    /// i386 の `struct statfs64`。
+    Wide,
+    /// 64 ビットの `struct statfs`。
+    Long,
+}
+
+impl Record {
+    /// 構造体のバイト数。
+    #[must_use]
+    pub const fn size(self) -> usize {
+        match self {
+            Record::Narrow => 64,
+            Record::Wide => 84,
+            Record::Long => 120,
+        }
+    }
+}
+
+/// `volume` を `record` の並びにする。
+///
+/// # 契約
+/// - 拒む: 32 ビットの欄に収まらない数があれば EOVERFLOW
+/// - 後: [`Record::size`] バイトで、残りの欄は 0 @test(files_match_linux) @test(sake-linux-core volume::tests::records_hold_the_numbers)
+///
+/// # Errors
+///
+/// 欄に収まらなければ [`Errno::Overflow`]。
+pub fn record(volume: Volume, record: Record) -> Result<Vec<u8>, Errno> {
+    let Volume { mount, blocks, free, files, free_files } = volume;
+    // (空きはどの利用者にも同じ。f_fsid は二つの 32 ビットの語)
+    let counts = [blocks, free, free, files, free_files];
+    let tail = [NAME_LIMIT, BLOCK, mount.flags()];
+    let (word, count) = match record {
+        Record::Narrow => (4, 4),
+        Record::Wide => (4, 8),
+        Record::Long => (8, 8),
+    };
+    let mut out = Vec::with_capacity(record.size());
+    put(&mut out, mount.magic(), word)?;
+    put(&mut out, BLOCK, word)?;
+    for value in counts {
+        put(&mut out, value, count)?;
+    }
+    put(&mut out, mount.id(), 4)?;
+    put(&mut out, 0, 4)?;
+    for value in tail {
+        put(&mut out, value, word)?;
+    }
+    out.resize(record.size(), 0);
+    Ok(out)
+}
+
+/// `value` の下の `width` バイトを足す。
+fn put(out: &mut Vec<u8>, value: u64, width: usize) -> Result<(), Errno> {
+    let bytes = value.to_le_bytes();
+    let (low, high) = bytes.split_at_checked(width).ok_or(Errno::Overflow)?;
+    if high.iter().any(|byte| *byte != 0) {
+        return Err(Errno::Overflow);
+    }
+    out.extend_from_slice(low);
+    Ok(())
+}
+
+/// `/proc/<番号>/mounts` の内容。`blocks` と `files` は根の木のもの。
+///
+/// # 契約
+/// - 後: 根の木と `/proc` と `/dev` の三行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+#[must_use]
+pub fn mounts(blocks: u64, files: u64) -> Vec<u8> {
+    let kibibytes = blocks.saturating_mul(BLOCK / 1024);
+    format!("tmpfs / tmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size={kibibytes}k,nr_inodes={files} 0 0\n").into_bytes()
+}
+
+/// `/proc/filesystems` の内容。
+///
+/// # 契約
+/// - 後: [`mounts`] に出る三つのファイルシステム。どれも装置が要らない @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+#[must_use]
+pub fn filesystems() -> Vec<u8> {
+    b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n".to_vec()
+}
+
+#[cfg(test)]
+mod tests;

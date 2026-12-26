@@ -2,10 +2,10 @@
 //! ([`Windows::start`]) も、ゲストが作る子のプロセス (`CreateProcessA`) も同じ手順で起動する。
 
 use kome::{AddrWidth, PageSize, ProcessId};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
-use super::handles::{Handles, Object};
+use super::handles::{Handle, Handles, Object};
 use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, ticks, userland};
 use crate::end::{End, Unsupported};
 use abi::Guest;
@@ -17,6 +17,15 @@ use crate::host::Stream;
 use crate::pe::{Image, Import, Tls, Width};
 use crate::svc::files::Files;
 use kome::Start;
+
+/// プロセスの標準ハンドルの置き方。
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Streams {
+    /// 新しく作る。標準入力はこれを指し、出力とエラーはコンソール。
+    Fresh(Object),
+    /// 親から継いだ表の数値。
+    Handed([Handle; 3]),
+}
 
 impl Core {
     /// 実行ファイルを置いた基底の番地。
@@ -118,7 +127,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16], Object) -> Result<(), End>)]
     pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         match image {
-            Executable::Flat(image) => self.load_process(env, *image, exe_path, command, input),
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command, Streams::Fresh(input)),
             Executable::Wide(image) => self.load_wide(env, *image, exe_path, command, input),
             Executable::Segmented(program) => self.load_task(env, *program, exe_path, command, input),
         }
@@ -133,16 +142,26 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 途中まで置いて止まる
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16], Object) -> Result<Va, End>)]
-    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16], input: Object) -> Result<Va, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16], Streams) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16], streams: Streams) -> Result<Va, End> {
         self.core.subsystem_version = version;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         self.core.peb = environment;
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
-        let streams = [input, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in self.own.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+        match streams {
+            Streams::Fresh(input) => {
+                let objects = [input, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
+                for (slot, object) in self.own.kernel32.std_handles.iter_mut().zip(objects) {
+                    *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+                }
+                // 渡されたパイプの標準入力は、起こした側から継ぐハンドル。
+                if let Object::Pipe(_) = input {
+                    let [standard_input, ..] = self.own.kernel32.std_handles;
+                    self.core.handles.set_inherited(standard_input, true);
+                }
+            }
+            Streams::Handed(handles) => self.own.kernel32.std_handles = handles,
         }
         peb::fill(self.core.process, env, peb::NARROW, environment, base, self.own.kernel32.std_handles)?;
         Ok(environment)
@@ -198,8 +217,8 @@ impl Windows {
     /// - 順序: DLL と import を結んでから最初のスレッドを作る @test(sake::dll dll::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16], Object) -> Result<(), End>)]
-    pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image, String, &[u16], Streams) -> Result<(), End>)]
+    pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16], streams: Streams) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let version = image.subsystem_version;
         let needed = self.beside_exe_imports(&image.imports);
@@ -207,7 +226,7 @@ impl Windows {
         let (base, tls) = self.place_executable(env, image, &needed, Self::bind)?;
         self.core.tls = tls;
 
-        let environment = self.place_environment(env, version, base, exe_path, command, input)?;
+        let environment = self.place_environment(env, version, base, exe_path, command, streams)?;
         let start = base.wrapping_add(entry);
         self.first_thread(env, start, environment)?;
         Ok(())
@@ -232,6 +251,38 @@ impl Windows {
 }
 
 impl Windows {
+    /// 子の初めのハンドルの表と標準ハンドル。継ぐパイプは端のハンドルの数を増やす。
+    ///
+    /// # 契約
+    /// - 前: 動いているプロセスは親 @caller
+    /// - 拒む: 継ぐハンドルがパイプとコンソールと NUL の他なら `api` の `Unsupported`、閉じたパイプは `End`
+    /// - 後: 継承も標準ハンドルの指定も無ければ空の表と新しい標準ハンドル。継承を求めれば、印のあるハンドルを同じ数値で持つ表と、
+    ///   指定の (無ければ親の) 標準ハンドル。コンソールと NUL の標準ハンドルは印が無くても持つ
+    ///   @test(sake::guests childpipe::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 標準ハンドルの値はどれでも (表を引くだけ)
+    fn handed(&mut self, handover: &super::kernel32::child::Handover, api: &'static str) -> Result<(Handles, Streams), End> {
+        if !handover.inherit {
+            return Ok((Handles::default(), Streams::Fresh(Object::Null)));
+        }
+        let streams = handover.streams.map_or(self.own.kernel32.std_handles, |values| values.map(Handle));
+        let [input, output, error] = streams;
+        let consoles: Vec<Handle> = [input, output, error]
+            .into_iter()
+            .filter(|&handle| matches!(self.core.handles.get(handle), Some(Object::Null | Object::ConsoleOutput(_))))
+            .collect();
+        let table = self.core.handles.handed_down(&consoles);
+        for object in table.objects() {
+            if let Object::Pipe(end) = object {
+                self.own.kernel32.pipes.duplicated(end).ok_or(state("継ぐハンドルの指すパイプが無い"))?;
+            } else if !matches!(object, Object::Null | Object::ConsoleOutput(_)) {
+                return Err(unsupported(api, Kernel32Case::InheritedHandleKind));
+            }
+        }
+        Ok((table, Streams::Handed(streams)))
+    }
+
     /// 子の実行ファイルの読み込みが終端した。子のプロセスを作ってイメージを置き、最初のスレッドを実行待ちにして、
     /// 親に子のプロセス (CreateProcessA はスレッドも) のハンドルを渡す。
     ///
@@ -263,6 +314,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
+        let (table, streams) = self.handed(&launch.handover, api)?;
         let core = Core::fresh(process, [pid, self.core.pid], image.stack, (self.core.code_page, self.core.speakers), (modules::libraries(&[]), self.core.leaves), super::Rights { elevated: launch.elevated });
         let (current_dir, environment, console) = (self.own.kernel32.current_dir.clone(), self.own.kernel32.environment.inherited(), self.own.kernel32.console.inherited());
 
@@ -271,7 +323,8 @@ impl Windows {
         self.own.kernel32.current_dir = current_dir;
         self.own.kernel32.environment = environment;
         self.own.kernel32.console = console;
-        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, Object::Null);
+        self.core.handles = table;
+        let loaded = self.load_process(env, image, launch.exe_path, &launch.command, streams);
         let thread_id = super::main_thread_id(pid);
         let thread_exit = self.core.records.exit(thread_id);
         self.exchange(&mut parked);

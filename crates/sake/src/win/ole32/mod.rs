@@ -1,10 +1,12 @@
 //! ole32 の関数と、その状態。
 
+use sake_ole32_core::security::Security;
 use sake_save::Save;
 
 pub(super) mod activate;
 pub mod cases;
-pub(super) mod clsid;
+pub(super) mod classobj;
+mod clsid;
 pub mod coinit;
 pub mod com;
 pub mod malloc;
@@ -19,6 +21,7 @@ pub(super) mod taskbar;
 pub mod guidtext;
 mod needs;
 pub mod wmi;
+mod security;
 
 #[cfg(kani)]
 mod proofs;
@@ -50,6 +53,18 @@ pub struct Ole32 {
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     #[save(7)]
     classes_opened: bool,
+    /// 登録したクラスのオブジェクト。
+    #[save(9, absent = classobj::Classes::default())]
+    pub(in crate::win) classes: classobj::Classes,
+    /// CoInitializeSecurity の状態。
+    #[save(10, absent = Security::default())]
+    pub(in crate::win) security: Security,
+    /// CLSIDFromProgID がクラスを返したことがあるか (最初の一度と次からで最後のエラーが違う)。
+    #[save(11, absent = false)]
+    prog_id_found: bool,
+    /// CLSIDFromProgID がクラスを返さなかったことがあるか (同じく)。
+    #[save(12, absent = false)]
+    prog_id_missed: bool,
 }
 
 impl crate::win::Windows {
@@ -63,11 +78,14 @@ impl crate::win::Windows {
 /// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &activate::APIS,
+    &classobj::APIS,
     &clsid::APIS,
     &coinit::APIS,
     &guidtext::APIS,
     &malloc::APIS,
+    &errinfo::APIS,
     &propvariant::APIS,
+    &security::APIS,
     &stream::APIS,
 ];
 

@@ -14,11 +14,10 @@ mod music;
 mod needs;
 mod playback;
 mod score;
-mod stream;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
 

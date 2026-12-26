@@ -7,7 +7,7 @@
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
@@ -20,7 +20,7 @@ use super::loads;
 use super::names::Listing;
 use super::needs;
 use super::objects::{Face, Halt, Object, add_ref, given, hand_out, made, object, query_interface, release, retain, settled, shown, write};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -436,7 +436,7 @@ const fn vector(laid: [u8; 16]) -> [u8; 16] {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &[u8]) -> Result<u32, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Result<u32, Halt> {
     let size = u32::try_from(bytes.len()).map_err(|_| Refusal::OutOfMemory)?;
-    let addr = needs::block(ctx, size)?.ok_or(Refusal::OutOfMemory)?;
+    let addr = ctx.heap_alloc_zeroed(size)?.ok_or(Refusal::OutOfMemory)?;
     if !bytes.is_empty() {
         write(ctx, Va::new(addr), bytes)?;
     }

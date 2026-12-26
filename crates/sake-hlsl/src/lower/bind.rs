@@ -2,7 +2,7 @@
 
 use crate::numbers::short;
 use sake_num::host_len;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::tree::{Block, Home, Variable};
 use crate::lower::entry::Lowered;
@@ -75,7 +75,7 @@ fn spilled(own: &Lowered<'_>) -> Option<Note> {
     let target = own.ask.target;
     let limit = if target.stage == Stage::Vertex && (target.major, target.minor) == (4, 0) { 16 } else { 32 };
     [(&own.inputs, "X4506", "input"), (&own.outputs, "X4571", "output")].into_iter().find_map(|(rows, code, word)| {
-        let count = rows.iter().filter_map(|row| row.register).max().map_or(0, |last| u32::from(last).saturating_add(1));
+        let count = rows.iter().filter_map(|row| row.register).max().map_or(0, |last| last.saturating_add(1));
         let text = format!("{} {word} limit ({limit}) exceeded, shader uses {count} {word}s.", target.name());
         (count > limit).then(|| loose(code, text))
     })

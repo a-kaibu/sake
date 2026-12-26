@@ -103,14 +103,6 @@ fn gdi_face_ascii() {
     }
 }
 
-/// GetObjectA の消したフォント: DC に選んだままなら拒み、他は 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_deleted_font_object() {
-    let selected: bool = kani::any();
-    assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
-}
-
 /// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -131,12 +123,13 @@ fn gdi_dib_usage() {
 fn gdi_select_choice() {
     use super::api::{Choice, choice};
     use sake::win::error::WinError;
-    let (dc, dead, object, font): (u32, bool, u32, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
-    match choice(dc, dead, object, font) {
+    let (dc, dead, object, font, gone): (u32, bool, u32, bool, bool) = kani::any();
+    match choice(dc, dead, object, font, gone) {
         Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
-        Choice::Fail(error) => assert!(dead && error == WinError::INVALID_PARAMETER),
+        Choice::Fail(error) => assert!(dead && (!gone || dc == 0) && error == WinError::INVALID_PARAMETER),
+        Choice::Gone => assert!(gone && dc != 0),
         Choice::Nothing => assert!(object == 0 && !dead),
-        Choice::Select => assert!(object != 0 && !dead && !(dc == 0 && font)),
+        Choice::Select => assert!(object != 0 && !dead && (!gone || dc == 0) && !(dc == 0 && font)),
     }
 }
 
@@ -214,27 +207,6 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
-/// COLORREF の印の意味は、値の全てで測った規則のとおり。色から作った COLORREF はその色のまま戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_colorref_kinds() {
-    use super::colorref::{ColorRef, Kind};
-    let word: u32 = kani::any();
-    let color = ColorRef(word);
-    assert!(color.word() == word);
-    let index = word & 0xFFFF;
-    match color.kind() {
-        Kind::Table(got, rgb) => assert!(word & 0x11FF_0000 == 0x10FF_0000 && u32::from(got) == index && rgb.colorref() == word & 0x00FF_FFFF),
-        Kind::Palette(got) => assert!(word >> 24 & 1 == 1 && u32::from(got) == index),
-        Kind::Rgb(rgb) => assert!(word >> 24 & 1 == 0 && word & 0x10FF_0000 != 0x10FF_0000 && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
-    }
-    match (color.plain(), color.kind()) {
-        (Some(plain), Kind::Rgb(rgb)) => assert!(plain == rgb),
-        (None, Kind::Palette(_) | Kind::Table(..)) => {}
-        _ => panic!("赤・緑・青の色だけを答える"),
-    }
-}
-
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -263,13 +235,14 @@ fn gdi_region_remove() {
 #[kani::unwind(1)]
 fn gdi_handle_families() {
     use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
-    let any = || match kani::any::<u8>() % 6 {
+    let any = || match kani::any::<u8>() % 7 {
         0 => Family::Dc,
         1 => Family::Bitmap,
         2 => Family::Brush,
         3 => Family::Palette,
         4 => Family::Region,
-        _ => Family::Other,
+        5 => Family::Other,
+        _ => Family::ExtPen,
     };
     let (left, right) = (any(), any());
     let (first, second): (u16, u16) = (kani::any(), kani::any());

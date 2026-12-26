@@ -3,8 +3,60 @@
 use crate::name::{Part, Step, parts};
 use crate::processes::Process;
 use crate::program::Program;
-use crate::tree::{Magic, NewBody, NodeId, OPEN_DIRECTORY, Tree};
+use crate::tree::{Body, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::{Answer, Case, Failure, Identity, Refusal, Rules};
+
+/// `/proc` の列挙の中の、`sys` の位置 (`.` と `..` の次)。
+const SYSTEM_PLACE: i64 = 2;
+/// `/proc` の列挙の中の、`stat` の位置。
+const STATISTICS_PLACE: i64 = 3;
+/// `mounts` の位置。
+const MOUNTS_PLACE: i64 = 4;
+/// `uptime`・`cpuinfo`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
+const UPTIME_PLACE: i64 = 5;
+const PROCESSORS_PLACE: i64 = 6;
+const LOAD_PLACE: i64 = 7;
+const MEMORY_PLACE: i64 = 8;
+/// `modules`・`version`・`filesystems` の位置。
+const MODULES_PLACE: i64 = 9;
+const VERSION_PLACE: i64 = 10;
+const FILESYSTEMS_PLACE: i64 = 11;
+/// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
+const SELF_PLACE: i64 = 256;
+/// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
+const PROCESS_PLACE: i64 = 258;
+
+/// `/proc` の列挙の中の名前一つ。
+pub(crate) struct ProcessName {
+    pub(crate) place: i64,
+    pub(crate) name: Vec<u8>,
+    pub(crate) node: NodeId,
+}
+
+/// `/proc` の中の名前 `text` の位置。
+fn place_in_processes(text: &[u8]) -> Answer<i64> {
+    if text == b"self" {
+        return Ok(SELF_PLACE);
+    }
+    // (プロセスでない名前は、Linux では `self` より前に並ぶ)
+    match text {
+        b"sys" => return Ok(SYSTEM_PLACE),
+        b"stat" => return Ok(STATISTICS_PLACE),
+        b"mounts" => return Ok(MOUNTS_PLACE),
+        b"uptime" => return Ok(UPTIME_PLACE),
+        b"cpuinfo" => return Ok(PROCESSORS_PLACE),
+        b"loadavg" => return Ok(LOAD_PLACE),
+        b"meminfo" => return Ok(MEMORY_PLACE),
+        b"modules" => return Ok(MODULES_PLACE),
+        b"version" => return Ok(VERSION_PLACE),
+        b"filesystems" => return Ok(FILESYSTEMS_PLACE),
+        _ => {}
+    }
+    let unknown = Failure::Broken("/proc の知らない名前");
+    let Ok(text) = std::str::from_utf8(text) else { return Err(unknown) };
+    let Ok(number) = text.parse::<u32>() else { return Err(unknown) };
+    Ok(PROCESS_PLACE.saturating_add(number.into()))
+}
 
 impl Tree {
     /// 権限を確かめずに、根からの名前 `path` のものを置く。途中に無いディレクトリは、`above` の持つ、誰でもたどれるものを作る。
@@ -35,15 +87,56 @@ impl Tree {
         Err(Refusal::Exists.into())
     }
 
-    /// カーネルがプロセスを見せるために作ったものにする。
-    pub(crate) fn belong_to_system(&mut self, id: NodeId) -> Answer<()> {
-        self.node_mut(id)?.system = true;
+    /// カーネルが作ったものにする。
+    pub(crate) fn belong_to_system(&mut self, id: NodeId, origin: Origin) -> Answer<()> {
+        self.node_mut(id)?.origin = origin;
         Ok(())
+    }
+
+    /// `/proc` のディレクトリそのものか。
+    pub(crate) fn lists_processes(&self, id: NodeId) -> Answer<bool> {
+        let node = self.node(id)?;
+        if node.origin != Origin::Processes {
+            return Ok(false);
+        }
+        Ok(match &node.body {
+            Body::Directory(directory) => directory.parent == Tree::ROOT,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => false,
+        })
+    }
+
+    /// `/proc` に見せないプロセス `process` を覚える。
+    pub(crate) fn overlook(&mut self, process: Process) {
+        self.unseen.push(process);
+    }
+
+    /// `id` の中の名前 `text` が、どのプロセスのものでもない番号か。`id` が `/proc` でなければ偽。名前が `/proc` に無いときに呼ぶ。
+    pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
+        let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
+        Ok(numbered && self.lists_processes(id)? && !self.unseen.iter().any(|process| process.name() == text))
+    }
+
+    /// `/proc` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`self` の後にプロセスが番号の小さい順に並ぶ。
+    pub(crate) fn process_from(&self, id: NodeId, at: i64) -> Answer<Option<ProcessName>> {
+        let entries = self.directory(id)?.hashed();
+        let mut first = None;
+        let mut before = i64::MAX;
+        let mut index = 0;
+        while let Some(((_, name), _)) = entries.get(index) {
+            let place = place_in_processes(name.bytes())?;
+            if place >= at && place < before {
+                before = place;
+                first = Some(index);
+            }
+            index = index.saturating_add(1);
+        }
+        let Some(index) = first else { return Ok(None) };
+        Ok(entries.get(index).map(|((_, name), node)| ProcessName { place: before, name: name.bytes().to_vec(), node: *node }))
     }
 
     /// カーネルがプロセスを見せるために作ったものでないことを確かめる。
     pub(crate) fn plain(&self, id: NodeId) -> Answer<()> {
-        if self.node(id)?.system { Err(Failure::Unmeasured(Case::Processes)) } else { Ok(()) }
+        if self.node(id)?.origin == Origin::User { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
     }
 
     /// 今のプロセス。
@@ -54,6 +147,42 @@ impl Tree {
     /// 今のプロセスを替える。`/proc/self` は `process` を指す。
     pub(crate) const fn enter(&mut self, process: Process) {
         self.process = process;
+    }
+
+    /// プロセス `process` の今のディレクトリ。
+    ///
+    /// # 契約
+    /// - 拒む: もう終わっていれば `Refusal::NoEntry`
+    /// - 後: 移った先 @test(processes_behave_like_linux)
+    pub(crate) fn place(&self, process: Process) -> Answer<NodeId> {
+        self.places.get(&process).copied().ok_or(Failure::Refused(Refusal::NoEntry))
+    }
+
+    /// 今のプロセスの今のディレクトリ。
+    pub(crate) fn current(&self) -> Answer<NodeId> {
+        self.places.get(&self.process).copied().ok_or(Failure::Broken("今のプロセスの居る所が無い"))
+    }
+
+    /// `process` の今のディレクトリを `place` にする。`None` なら、プロセスは終わっている。前の場所を使い終える。
+    pub(crate) fn stand(&mut self, process: Process, place: Option<NodeId>) -> Answer<Option<NodeId>> {
+        let before = match place {
+            Some(place) => {
+                self.hold(place);
+                self.places.insert(process, place)
+            }
+            None => self.places.remove(&process),
+        };
+        let Some(before) = before else { return Ok(None) };
+        self.release(before)
+    }
+
+    /// プロセスの居る所。
+    pub(crate) fn places(&self) -> Vec<NodeId> {
+        let mut places = Vec::new();
+        for place in self.places.values() {
+            places.push(*place);
+        }
+        places
     }
 
     /// プロセスの動かしているプログラム。
@@ -117,6 +246,15 @@ impl Tree {
         match magic {
             Magic::Current => Ok(self.process.name()),
             Magic::Program(process) => self.program_path(process),
+            Magic::Place(process) => {
+                let place = self.place(process)?;
+                let mut path = self.way(place, true)?;
+                if self.is_nameless(place)? {
+                    path.extend_from_slice(b" (deleted)");
+                }
+                Ok(path)
+            }
+            Magic::Root => Ok(b"/".to_vec()),
         }
     }
 
@@ -127,10 +265,13 @@ impl Tree {
             Some(Step { part: Part::Named(name), .. }) => Ok(name),
             Some(_) | None => Err(absent),
         };
-        let (shown, number, program) = (name(b"proc")?, name(&process.name())?, name(b"exe")?);
+        let (shown, number) = (name(b"proc")?, name(&process.name())?);
+        let files = [name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"comm")?, name(b"environ")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
-        self.unname(own, &program, rules.reading)?;
+        for file in &files {
+            self.unname(own, file, rules.reading)?;
+        }
         self.unname(all, &number, rules.reading)?;
         Ok(())
     }

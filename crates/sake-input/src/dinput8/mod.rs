@@ -9,9 +9,6 @@ pub mod cases;
 pub(crate) mod create;
 pub(crate) mod device;
 pub(crate) mod ids;
-mod keyboard;
-pub(crate) mod layout;
-mod mouse;
 mod needs;
 pub(crate) mod object;
 #[cfg(kani)]
@@ -31,6 +28,9 @@ pub struct Dinput8 {
     /// dinput8.dll のどれかの装置を取得したことがあるか。
     #[save(2)]
     pub(crate) acquired: bool,
+    /// 据えた自作のデータの形式の表 ([`sake_input_core::dinput::layout::Layout::Custom`] の番号で引く)。
+    #[save(3, absent = Vec::new())]
+    pub(crate) formats: Vec<sake_input_core::dinput::custom::Custom>,
 }
 
 sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);

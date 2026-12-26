@@ -65,8 +65,6 @@ pub enum Unmeasured {
     SharedExponent,
     /// 論理の演算の混ぜ方。
     LogicOp,
-    /// 標本の数を決める塗り方。
-    ForcedSamples,
     /// 頂点の並び。
     LayoutElements,
 }
@@ -137,6 +135,7 @@ pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
     Ok(Resource {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
         usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels: vec![level], memory: (),
+        layout: 0,
     })
 }
 
@@ -232,7 +231,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource<()>, Refu
         return Err(Refused::Bad);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::TooBig)?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: () })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: (), layout: 0 })
 }
 
 /// D3D11_TEXTURE1D_DESC から資源を組む。
@@ -280,6 +279,50 @@ pub fn plane(desc: [u32; 11]) -> Result<Resource<()>, Refused> {
     Ok(Resource { desc: vec![width, height, made.mips, array, format, samples, grade, usage, bind, cpu, misc], ..made })
 }
 
+/// D3D11_TEXTURE2D_DESC1 (版0の語の後に並べ方) から資源を組む。
+///
+/// # 契約
+/// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`。他は [`plane`] と同じ
+/// - 後: CPU から触る使い方と書き換えない使い方は、並べ方をどの値でも受けて覚える @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::a_default_texture_takes_no_layout)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn plane1(desc: [u32; 12]) -> Result<Resource<()>, Refused> {
+    let [a, b, c, d, e, f, g, h, i, j, k, layout] = desc;
+    laid(plane([a, b, c, d, e, f, g, h, i, j, k])?, layout)
+}
+
+/// D3D11_TEXTURE3D_DESC1 (版0の語の後に並べ方) から資源を組む。
+///
+/// # 契約
+/// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`。他は [`volume`] と同じ
+/// - 後: CPU から触る使い方と書き換えない使い方は、並べ方をどの値でも受けて覚える @test(sake::guests d3d11planes::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn volume1(desc: [u32; 10]) -> Result<Resource<()>, Refused> {
+    let [a, b, c, d, e, f, g, h, i, layout] = desc;
+    laid(volume([a, b, c, d, e, f, g, h, i])?, layout)
+}
+
+/// 並べ方 `layout` を付ける。
+///
+/// # 契約
+/// - 拒む: 既定の使い方で 0 でない並べ方は `Bad`
+/// - 後: 並べ方だけを変えた資源 @test(tests::a_default_texture_takes_no_layout)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+fn laid(made: Resource<()>, layout: u32) -> Result<Resource<()>, Refused> {
+    if made.usage == Usage::Default && layout != 0 {
+        return Err(Refused::Bad);
+    }
+    Ok(Resource { layout, ..made })
+}
+
 /// D3D11_TEXTURE3D_DESC から資源を組む。
 ///
 /// # 契約
@@ -298,6 +341,56 @@ pub fn volume(desc: [u32; 9]) -> Result<Resource<()>, Refused> {
     let texels = Texels { size: [width, height, depth], mips: asked, array: 1, format, samples: 1, access: Access { usage, bind, cpu }, misc };
     let made = texture(Shape::Volume, texels, TEXTURE_3D)?;
     Ok(Resource { desc: vec![width, height, depth, made.mips, format, usage, bind, cpu, misc], ..made })
+}
+
+/// DXGI_USAGE_SHADER_INPUT。
+pub const USE_SHADER: u32 = 0x10;
+
+/// DXGI_USAGE_RENDER_TARGET_OUTPUT。
+pub const USE_TARGET: u32 = 0x20;
+
+/// DXGI_USAGE_BACK_BUFFER。
+const USE_BACK_BUFFER: u32 = 0x40;
+
+/// DXGI_USAGE_SHARED。
+pub const USE_SHARED: u32 = 0x80;
+
+/// DXGI_USAGE_READ_ONLY。
+const USE_READ_ONLY: u32 = 0x100;
+
+/// DXGI_USAGE_DISCARD_ON_PRESENT。
+const USE_DISCARD: u32 = 0x200;
+
+/// DXGI_USAGE_UNORDERED_ACCESS。
+pub const USE_UNORDERED: u32 = 0x400;
+
+/// 使い道の語で決まる、D3D11_BIND_FLAG。共有の印は結び先を足さない。
+///
+/// # 契約
+/// - 後: シェーダの入力・描く先・順番の無いアクセスの結び先の和 @test(tests::bindings_follow_the_usage_bits) @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+#[must_use]
+pub const fn usage_bind(usage: u32) -> u32 {
+    let shader = if usage & USE_SHADER == 0 { 0 } else { BIND_SHADER };
+    let target = if usage & USE_TARGET == 0 { 0 } else { BIND_TARGET };
+    let unordered = if usage & USE_UNORDERED == 0 { 0 } else { BIND_UNORDERED };
+    shader | target | unordered
+}
+
+/// DXGI_USAGE の語から決まる結び先の旗。
+///
+/// # 契約
+/// - 拒む: BACK_BUFFER と DISCARD_ON_PRESENT は `Bad`、測っていない旗は `None`
+/// - 後: シェーダの入力・描く先・順番の無いアクセスの結び先の和 @test(tests::surface_binds_add_up) @test(sake::guests dxgiwork::the_default_host_matches_windows)
+#[must_use]
+pub const fn surface_bind(usage: u32) -> Option<Result<u32, Refused>> {
+    let known = USE_SHADER | USE_TARGET | USE_BACK_BUFFER | USE_SHARED | USE_READ_ONLY | USE_DISCARD | USE_UNORDERED;
+    if usage & !known != 0 {
+        return None;
+    }
+    if usage & (USE_BACK_BUFFER | USE_DISCARD) != 0 {
+        return Some(Err(Refused::Bad));
+    }
+    Some(Ok(usage_bind(usage)))
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@ mod path {
     use sake::run::CodePage;
     use sake::host::HostPath;
     use sake::win::kernel32::names::NamePage;
+    use sake::win::kernel32::fullpath::full_units;
     use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, resolve_wide, search};
     use sake::text::{Wide, Wtf8};
 
@@ -73,6 +74,17 @@ mod path {
     }
 
     proptest! {
+        /// 素直な部分の名前は、`\\?\` を付けても同じ道筋になる。正規化で変わる部分があれば断る。
+        #[test]
+        fn a_verbatim_name_is_the_plain_name(parts in prop::collection::vec(plain_part(), 0..4), trailing in any::<bool>(), odd in prop_oneof![Just("."), Just(".."), Just("a."), Just("a "), Just("nul"), Just("a/b"), Just("")]) {
+            let tail = if trailing && !parts.is_empty() { "\\" } else { "" };
+            let plain = format!("C:\\{}{tail}", parts.join("\\"));
+            let wide = |name: &str| Wide::new(name.encode_utf16().collect());
+            prop_assert_eq!(resolve_wide(&wide(&format!("\\\\?\\{plain}")), &root()), Ok(path_of(&parts)));
+            let changed = format!("\\\\?\\C:\\x\\{odd}\\y");
+            prop_assert_eq!(resolve_wide(&wide(&changed), &root()), Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace)));
+        }
+
         #[test]
         fn names_fold_dots_like_the_model(pieces in prop::collection::vec(piece(), 1..8), slashes in prop::collection::vec(any::<bool>(), 8), start in start(), current in prop::collection::vec(plain_part(), 0..3)) {
             let (mut text, mut model) = match start {
@@ -241,6 +253,46 @@ mod path {
         assert_eq!(found, Ok(Search { dir: HostPath::new(vec![Wtf8::from("work"), Wtf8::from("ffdir")]), pattern: Wtf8::from("*.txt") }));
         assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: Wtf8::from("krkr.cf") }));
         assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: Wtf8::from("x.txt") }));
+        for (name, dir, pattern) in [(".", root(), "work"), ("a\\b\\..", current.clone(), "a")] {
+            assert_eq!(split(name), Ok(Search { dir, pattern: Wtf8::from(pattern) }), "{name}");
+        }
+        assert_eq!(split(".."), Err(PathError::Guest(WinError::FILE_NOT_FOUND)));
+    }
+
+    proptest! {
+        /// GetFullPathName の畳み方は、ファイルを開くときの畳み方と同じ部分の並びになり、畳んだ名前をもう一度畳んでも
+        /// 変わらない。
+        #[test]
+        fn a_full_name_folds_dots_like_opening_and_is_stable(pieces in prop::collection::vec(piece(), 1..8), current in prop::collection::vec(plain_part(), 0..3)) {
+            let mut model = current.clone();
+            let mut texts = Vec::new();
+            for piece in &pieces {
+                match piece {
+                    Piece::Plain(part) => {
+                        texts.push(part.clone());
+                        model.push(part.clone());
+                    }
+                    Piece::Here => texts.push(String::from(".")),
+                    Piece::Up => {
+                        texts.push(String::from(".."));
+                        model.pop();
+                    }
+                    Piece::Empty => texts.push(String::new()),
+                }
+            }
+            let text = texts.join("\\");
+            prop_assume!(!text.is_empty() && !text.starts_with('\\'));
+            let ends_with_separator = text.ends_with('\\');
+            let here = path_of(&current);
+            let full = full_units(&text.encode_utf16().collect::<Vec<_>>(), &here).unwrap();
+            let mut expected = format!("C:\\{}", model.join("\\"));
+            if ends_with_separator && !model.is_empty() {
+                expected.push('\\');
+            }
+            prop_assert_eq!(&full.bytes, &expected.encode_utf16().collect::<Vec<_>>(), "{}", text);
+            let again = full_units(&full.bytes, &here).unwrap();
+            prop_assert_eq!(&again.bytes, &full.bytes);
+        }
     }
 
     proptest! {

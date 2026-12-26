@@ -1,5 +1,6 @@
 //! 子を連れて動くウィンドウと、ウィンドウに付いてくる gdi32 の面と、Z 順の前後。
 
+use sake_gdi32::windowed::Pane;
 use proptest::prelude::{Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 use super::Seat;
@@ -25,7 +26,7 @@ fn thread() -> kome::ThreadId {
 pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(), user_data: 0,
-        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, icons: super::super::caption::Icons::default(), ime_status_open: false, border: crate::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, system_menu: None,
+        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, icons: super::super::caption::Icons::default(), ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(), menu: None, scroll: None, system_menu: None,
         shutdown_reason: false,
         cues_hidden: false, family, children, role: Role::Guest,
     }
@@ -91,9 +92,9 @@ proptest! {
             }
             for hwnd in (0..4).map(named) {
                 let window = user.windows.get(&hwnd);
-                prop_assert_eq!(surfaces.origin(hwnd), window.map(|window| (window.client().left, window.client().top)));
+                prop_assert_eq!(surfaces.origin(Pane::Client(hwnd)), window.map(|window| (window.client().left, window.client().top)));
                 let size = window.filter(|_| super::super::family::shown(&user, hwnd)).map(|window| window.client().size()).filter(|(width, height)| *width > 0 && *height > 0);
-                let layout = surfaces.layout(hwnd);
+                let layout = surfaces.layout(Pane::Client(hwnd));
                 prop_assert_eq!((layout.width(), layout.height()), size.unwrap_or((0, 0)));
             }
         }
@@ -108,7 +109,7 @@ fn placing_a_window_carries_its_children() {
     user.open(&mut surfaces, Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]));
     user.open(&mut surfaces, Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]));
     user.open(&mut surfaces, Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()));
-    let places = |user: &User| [2, 4, 6].map(|hwnd| (user.windows[&Hwnd(hwnd)].window, user.windows[&Hwnd(hwnd)].client()));
+    let places = |user: &User| [2, 4, 6].map(|hwnd| { let window = &user.windows.get(&Hwnd(hwnd)).unwrap(); (window.window, window.client()) });
     assert_eq!(user.place(&mut surfaces, Hwnd(2), rect(7, 24, 90, 60), rect(8, 25, 80, 50)), Some(()));
     let moved = [(rect(7, 24, 90, 60), rect(8, 25, 80, 50)), (rect(13, 35, 40, 20), rect(13, 35, 40, 20)), (rect(14, 36, 5, 5), rect(14, 36, 5, 5))];
     assert_eq!(places(&user), moved);

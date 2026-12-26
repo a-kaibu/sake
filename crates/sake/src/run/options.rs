@@ -489,5 +489,23 @@ impl<'a> Program<'a> {
     }
 }
 
+/// 知らない画面の大きさの名前。表示は渡した名前と選べる名前の全部 (呼び手が一覧を書き写すと、大きさを足したときに古くなる)。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownScreen(String);
+
+impl core::fmt::Display for UnknownScreen {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}: {}", self.0, Screen::ALL.map(Screen::name).join(" か "))
+    }
+}
+
+impl core::str::FromStr for Screen {
+    type Err = UnknownScreen;
+
+    fn from_str(name: &str) -> Result<Screen, UnknownScreen> {
+        Screen::from_name(name).ok_or_else(|| UnknownScreen(name.into()))
+    }
+}
+
 #[cfg(kani)]
 mod proofs;

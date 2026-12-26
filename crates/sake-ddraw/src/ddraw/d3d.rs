@@ -4,6 +4,10 @@
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
 pub(super) mod device;
+pub(super) mod early;
+pub(super) mod early_draw;
+pub(super) mod matter;
+pub(super) mod view;
 mod draw;
 mod enumerate;
 mod image;
@@ -16,9 +20,10 @@ mod strided;
 mod vb;
 mod xyz;
 
+pub(super) use self::early::{get_stats_early, get_texture_early};
 pub(super) use self::device::{begin_scene, create_device, get_info, load, end_scene, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, multiply_transform, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 pub(super) use self::draw::{clear, draw_indexed_primitive, draw_indexed_primitive_strided, draw_primitive, draw_primitive_strided};
-pub(super) use self::enumerate::{enum_devices, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures};
+pub(super) use self::enumerate::{enum_devices, enum_devices_early, enum_texture_formats_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures};
 pub(super) use self::stateblock::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
 pub(super) use self::vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
 pub(super) use self::xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
@@ -51,12 +56,21 @@ pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> R
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
         Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
-        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Tnl | Rasterizer::Ramp => Err(unsupported(api, DdrawCase::HardwareDevice)),
+    }
+}
+
+/// `this` が Direct3D 6 までの装置の、作ったときに渡したものの他のインターフェイスなら、装置の本体。
+fn face_core(ddraw: &Ddraw, this: u32) -> u32 {
+    match ddraw.objects.get(&this).map(|object| &object.kind) {
+        Some(Kind::DeviceFace { core }) => *core,
+        Some(_) | None => this,
     }
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+    let this = face_core(ddraw, this);
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
@@ -74,6 +88,7 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn any_device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+    let this = face_core(ddraw, this);
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),

@@ -52,6 +52,7 @@ pub mod msg;
 mod msgw;
 pub(crate) mod peek;
 pub mod rects;
+mod scene;
 pub mod paint;
 pub mod place;
 mod reshape;
@@ -75,6 +76,8 @@ pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
 pub mod scroll;
+mod shift;
+mod edge;
 pub(crate) mod spi;
 pub mod monitors;
 pub(crate) mod station;
@@ -101,6 +104,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 mod msgstate;
+pub(crate) mod msgbox;
 pub(crate) mod msgwait;
 pub mod waited;
 pub(crate) mod filter;
@@ -155,7 +159,7 @@ pub use sake::win::encoding::Encoding;
 
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 
@@ -220,7 +224,7 @@ pub struct Class {
 
 pub use self::family::{Family, Role};
 pub use self::destroy::{Destruction, Life};
-pub use self::input::pointer::Travel;
+pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
 /// 長方形 (left, top, right, bottom)。
@@ -291,6 +295,10 @@ pub struct Window {
     /// メッセージが届くまでは失わない。
     #[save(22)]
     pub deactivations: u32,
+    /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、
+    /// ここまでの動きを数える。
+    #[save(33, absent = Moves::default())]
+    pub left: Moves,
     /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
     #[save(23)]
     pub cues_hidden: bool,
@@ -508,6 +516,12 @@ pub struct User {
     /// BeginDeferWindowPos の、まだ終えていない束。
     #[save(43, absent = defer::Batches::default())]
     pub(crate) batches: defer::Batches,
+    /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
+    #[save(44, absent = false)]
+    pub(crate) scroll_shown: bool,
+    /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
+    #[save(45, absent = Default::default())]
+    pub message_boxes: BTreeMap<Hwnd, u32>,
 }
 
 impl Default for User {
@@ -575,10 +589,26 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None`
-    /// - 後: ウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows)
+    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
     #[must_use]
     pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
-        self.windows.get(&hwnd).and_then(|window| self.local.classes.get(&window.atom)).map(|class| class.encoding)
+        let window = self.windows.get(&hwnd)?;
+        if self.in_wide_dialog(window) {
+            return Some(Encoding::Wide);
+        }
+        self.local.classes.get(&window.atom).map(|class| class.encoding)
+    }
+
+    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
+    fn in_wide_dialog(&self, window: &Window) -> bool {
+        match (&window.role, window.family) {
+            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|parent| self.in_wide_dialog(parent)),
+            _ => false,
+        }
     }
 
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
@@ -667,8 +697,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.message_boxes, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -681,6 +711,7 @@ impl User {
         for hwnd in owned {
             self.creating.remove(&hwnd);
             self.dialogs.remove(&hwnd);
+            self.message_boxes.remove(&hwnd);
             if let Some(window) = self.forget(surfaces, hwnd) {
                 props.extend(window.props);
             }
@@ -701,12 +732,16 @@ impl User {
 ///
 /// # 契約
 /// - 拒む: user32 が実行に入っていなければ `End`
-/// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)
+/// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)。最後のエラーを読めない 16 ビットの
+///   プログラムでは観測を進めない @test(sake::win16gui a_timer_sends_its_message_until_killed)
 /// - 変える: loans
 /// - 失敗: 何も変えない
 fn saw(loans: &mut sake::win::leaf::Loans<'_>, win: &sake::win::Windows, first: frame::FirstUse) -> Result<(), sake::end::End> {
     let desk = <Desk as sake::win::gui::Beneath>::lend(loans.gui(), win.process()).ok_or(sake::win::state("user32 の状態"))?;
-    desk.user.local.metrics.saw(first);
+    // 16 ビットのプログラムは最後のエラーを読めないので、一度だけの準備がどの関数で済んだかは結果に出ない。
+    if !win.sixteen_bit() {
+        desk.user.local.metrics.saw(first);
+    }
     Ok(())
 }
 
@@ -746,7 +781,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,
-    &display::fullscreen::APIS,
     &atoms::APIS,
     &caret::APIS,
     &bytemap::APIS,
@@ -782,6 +816,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &menu::info::APIS,
     &menu::marks::APIS,
     &menu::whole::APIS,
+    &msgbox::APIS,
     &msgstate::APIS,
     &menu::names::APIS,
     &menu::resource::APIS,
@@ -798,6 +833,8 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &props::APIS,
     &rects::APIS,
     &scroll::APIS,
+    &shift::APIS,
+    &edge::APIS,
     &resource::APIS,
     &bitmap::APIS,
     &spi::APIS,

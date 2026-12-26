@@ -1,11 +1,12 @@
 //! 画面と入力の状態の全て: user32 の状態と、その下の gdi32 の状態。土台は [`Gui`] としてだけ知る。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ProcessId, ThreadId};
 use sake_font::sysface::FontFile;
 use sake_save::Save;
+use sake_scene::Scene;
 
 use super::User;
 use sake::end::End;
@@ -83,6 +84,12 @@ impl Gui for Desk {
     fn start(&mut self, fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<(), End> {
         *self = Desk { user: User::new(options.screen), gdi: Gdi::started(fonts, list, options)?, current: None, rested: BTreeMap::new() };
         Ok(())
+    }
+
+    fn scene(&self) -> Scene {
+        // 今の表にないプロセスのクラスは、しまった側にある。
+        let classes = core::iter::once(&self.user.local).chain(self.rested.values().map(|locals| &locals.user));
+        super::scene::scene(&self.user, &classes.collect::<Vec<_>>())
     }
 
     fn machine_fonts(&self) -> &[FontFile] {

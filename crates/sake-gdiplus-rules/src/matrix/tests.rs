@@ -1,6 +1,6 @@
 //! 規則を Windows 実機の格子 (guest/gdipmat.golden) の全ての行と照らす。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::{Matrix, Order};
 use crate::Point;
@@ -98,7 +98,7 @@ fn near(element: usize, negative: bool, shift: u32) -> Matrix {
 fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<(String, String)> {
     let (name, rest) = key.split_once(' ')?;
     if let Some(index) = name.strip_prefix('m').and_then(|index| index.parse::<usize>().ok()) {
-        let matrix = matrices[&index];
+        let matrix = matrices.get(&index).copied().unwrap();
         let head = value.split(' ').next().unwrap();
         let text = match rest {
             "elements" => row(OK, elements(&matrix))[1..].to_owned(),
@@ -112,7 +112,7 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
             "equal" => matrices.iter().map(|(other, by)| if *other == index || matrix.equals(by) { '1' } else { '0' }).collect(),
             "prepend" | "append" => {
                 let order = if rest == "prepend" { Order::Prepend } else { Order::Append };
-                format!("{head} {}", row(OK, elements(&matrix.multiplied(&matrices[&head.parse().unwrap()], order))))
+                format!("{head} {}", row(OK, elements(&matrix.multiplied(matrices.get(&head.parse().unwrap()).unwrap(), order))))
             }
             _ => {
                 let (order, at) = head.split_once('.').unwrap();
@@ -179,4 +179,60 @@ fn the_rules_match_the_windows_grid() {
         "angle", "append", "elements", "equal", "identity", "invert", "invertible", "near", "points", "points_i", "prepend", "rect", "rect_i", "rotate", "round", "scale", "shear", "small", "translate", "vectors", "vectors_i",
     ];
     assert_eq!(seen, all.map(str::to_owned).into(), "格子の行の種類");
+}
+
+#[test]
+fn only_a_translation_is_a_shift() {
+    let moved = Matrix::IDENTITY.translated(Real::from_int(3), Real::from_int(4), Order::Prepend);
+    assert_eq!(moved.shift(), Some(Point { x: Real::from_int(3), y: Real::from_int(4) }));
+    assert_eq!(moved.scaled(Real::from_int(2), Real::ONE, Order::Prepend).shift(), None);
+}
+
+#[test]
+fn a_mirrored_rectangle_keeps_its_size_positive() {
+    let mirrored = Matrix::of([-1, 0, 0, 1, 8, 8].map(Real::from_int));
+    let rect = [2, 2, 4, 3].map(Real::from_int);
+    assert_eq!(Matrix::placed(rect, &mirrored), Some([2, 10, 4, 3].map(Real::from_int)));
+}
+
+proptest::proptest! {
+    // 整数の移動と 2 の冪の倍率なら丸めが無いので、画素の座標で正しく合成できる
+    #[test]
+    fn opening_twice_composes_in_pixels(outer in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), inner in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), at in (-64_i32..64, -64_i32..64), shift in 0_u32..3) {
+        let whole = |value: i32| Real::from_int(value);
+        let power = |exponent: u32| whole(1_i32 << exponent);
+        let made = |(dx, dy, x, y): (i32, i32, u32, u32)| Matrix::of([power(x), Real::ZERO, Real::ZERO, power(y), whole(dx), whole(dy)]);
+        let (outer, inner, dots) = (made(outer), made(inner), power(shift));
+        let base = outer.contained(&Matrix::IDENTITY, dots);
+        let point = Point { x: whole(at.0), y: whole(at.1) };
+        let in_pixels = |matrix: &Matrix, p: Point, dots: Real| {
+            let moved = matrix.point(p);
+            Point { x: moved.x * dots, y: moved.y * dots }
+        };
+        // 入れ物の中の単位は画素 (dots 1)
+        let seen = in_pixels(&inner.under(&base, Real::ONE), point, Real::ONE);
+        let wanted = {
+            let step = inner.point(point);
+            let [m11, _, _, m22, dx, dy] = outer.elements();
+            Point { x: step.x * m11 + dx * dots, y: step.y * m22 + dy * dots }
+        };
+        proptest::prop_assert_eq!((seen.x.bits(), seen.y.bits()), (wanted.x.bits(), wanted.y.bits()));
+        let nested = inner.contained(&base, Real::ONE);
+        let twice = in_pixels(&Matrix::IDENTITY.under(&nested, Real::ONE), point, Real::ONE);
+        proptest::prop_assert_eq!((twice.x.bits(), twice.y.bits()), (wanted.x.bits(), wanted.y.bits()));
+    }
+
+    #[test]
+    fn a_mapping_sends_corners_to_corners(at in (-64_i32..64, -64_i32..64, -64_i32..64, -64_i32..64), size in (0_u32..4, 0_u32..4, 0_u32..4, 0_u32..4), shift in 0_u32..3) {
+        let whole = |value: i32| Real::from_int(value);
+        let power = |exponent: u32| whole(1_i32 << exponent);
+        let (dst, src) = ([whole(at.0), whole(at.1), power(size.0), power(size.1)], [whole(at.2), whole(at.3), power(size.2), power(size.3)]);
+        let dots = power(shift);
+        let made = Matrix::mapping(dst, src, dots).unwrap();
+        for (across, down) in [(Real::ZERO, Real::ZERO), (Real::ONE, Real::ONE)] {
+            let from = Point { x: (src[0] + across * src[2]) * dots, y: (src[1] + down * src[3]) * dots };
+            let to = made.point(from);
+            proptest::prop_assert_eq!((to.x.bits(), to.y.bits()), ((dst[0] + across * dst[2]).bits(), (dst[1] + down * dst[3]).bits()));
+        }
+    }
 }

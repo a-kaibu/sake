@@ -7,9 +7,11 @@
 //! (guest/folders.golden)。
 
 pub(super) mod security;
+pub mod tree;
 pub(super) mod system;
 pub(super) mod wide;
 
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
@@ -370,6 +372,20 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u
         Named::Fail(error) => return ctx.fail(error, FALSE),
         Named::Raise(reply) => return Ok(reply),
     };
+    change_path(ctx, api, path, change)
+}
+
+/// 道筋 `path` を `change` で変える ([`change`] の名前を読んだ後)。
+///
+/// # 契約
+/// - 拒む: [`change`] の拒むもの
+/// - 後: [`change`] の答え @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests shfileop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, HostPath, Change) -> Result<Reply, End>)]
+pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
     if path.parts().is_empty() {
         // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、ゲームを動かす利用者の実機 (808、管理者の昇格無し) では
         // 在るディレクトリと同じ ERROR_ALREADY_EXISTS。CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED を返し、
@@ -387,7 +403,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u
     }
     if matches!(change, Change::RemoveFile) {
         let folded = path.folded();
-        if let Some(obstacle) = ctx.core().files.obstacle(&folded, NAME_ONLY) {
+        if let Some(obstacle) = ctx.core().files.name_obstacle(&folded, NAME_ONLY) {
             return ctx.fail(obstacle_error(obstacle), FALSE);
         }
         if ctx.core().files.held_at(&folded) {
@@ -395,7 +411,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u
         }
     }
     // 読み取り専用のファイルとディレクトリは消さない (guest/fileattr.golden の attr.readonly.delete・rodir.remove)。
-    if read_only(ctx.core().files.marks(&path.folded()), change) {
+    if read_only(marks_of_name(ctx, &path.folded()), change) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     match ctx.env().host.change(&path, change) {
@@ -405,7 +421,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u
             let (_, core, env) = ctx.parts();
             match change {
                 Change::CreateDirectory => {
-                    core.files.stamps().born(folded.clone(), Entry::Directory, now);
+                    core.files.born(folded.clone(), Entry::Directory, now);
                     notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
                 }
                 Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),

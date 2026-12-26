@@ -6,5 +6,6 @@ pub mod draw;
 pub mod indices;
 #[cfg(kani)]
 mod proofs;
+pub mod reset;
 pub mod state;
 pub mod surface;

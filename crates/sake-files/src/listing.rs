@@ -72,7 +72,7 @@ impl<S: Store> Files<S> {
         let position = description.offset;
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) => return Err(Refusal::NotSupported.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => return Err(Refusal::NotSupported.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         };
         if self.tree.kind(id)? != Kind::Directory || size == 0 {
@@ -126,10 +126,12 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
         };
         self.tree.directory(id)?;
-        self.tree.plain(id)?;
+        if !self.tree.lists_processes(id)? {
+            self.tree.plain(id)?;
+        }
         if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((id, description.offset)) }
     }
 
@@ -150,6 +152,13 @@ impl<S: Store> Files<S> {
             1 => (1, &b".."[..], self.tree.parent(id)?),
             END => return Ok(None),
             _ => {
+                if self.tree.lists_processes(id)? {
+                    let Some(found) = self.tree.process_from(id, at)? else {
+                        self.table.description_mut(fd)?.offset = END;
+                        return Ok(None);
+                    };
+                    return self.list_at(fd, found.place, found.name.into(), found.node);
+                }
                 let Some((place, name, node)) = self.tree.directory(id)?.from(at) else {
                     self.table.description_mut(fd)?.offset = END;
                     return Ok(None);
@@ -157,7 +166,13 @@ impl<S: Store> Files<S> {
                 (place, name.bytes(), node)
             }
         };
-        let listed = Listed { name: name.into(), number: node.get(), kind: self.tree.kind(node)?, place };
+        let name: Box<[u8]> = name.into();
+        self.list_at(fd, place, name, node)
+    }
+
+    /// 位置 `place` の名前を、今の名前にする。
+    fn list_at(&mut self, fd: i32, place: i64, name: Box<[u8]>, node: NodeId) -> Answer<Option<Listed>> {
+        let listed = Listed { name, number: node.get(), kind: self.tree.kind(node)?, place };
         self.table.description_mut(fd)?.offset = place;
         Ok(Some(listed))
     }
@@ -172,6 +187,13 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn after(&self, fd: i32) -> Answer<i64> {
         let (id, at) = self.listing(fd)?;
+        if self.tree.lists_processes(id)? && at != 0 {
+            let next = if at == 1 { FIRST } else { at.saturating_add(1) };
+            return Ok(match self.tree.process_from(id, next)? {
+                Some(found) => found.place,
+                None => END,
+            });
+        }
         Ok(match at {
             0 => 1,
             1 => self.tree.directory(id)?.from(FIRST).map_or(END, |(place, ..)| place),

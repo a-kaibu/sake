@@ -6,7 +6,7 @@ use crate::Refusal;
 use crate::kinds::{Class, Norm, Object, Type};
 use crate::tree::{Program, Variable};
 use crate::usage::Word;
-use crate::lower::allocate::allocate;
+use crate::lower::allocate::{allocate, seated};
 use crate::lower::clean::{self, walk};
 use crate::lower::code::{Base, Cell, Op, Step, Target};
 use crate::lower::convert::{Sort, sort};
@@ -78,7 +78,7 @@ struct Thing {
 /// 書かれた番号を避けて、番号を割り当てる。`asks` は (書かれた番号, 数)。
 ///
 /// # 契約
-/// - 後: 書かれた番号を避けて、番号を割り当てる。`asks` は (書かれた番号, 数) @test(sake::guests d3dcompile::the_default_host_matches_windows)
+/// - 後: 書かれた番号を避けた番号。空きが無ければ、どの対象の上限も越える `u32::MAX` @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[(Option<u32>, u32)], &[(u32, u32)]) -> Vec<u32>)]
@@ -89,7 +89,7 @@ pub(super) fn slotted(asks: &[(Option<u32>, u32)], held: &[(u32, u32)]) -> Vec<u
             written.unwrap_or_else(|| {
                 let end = |own: u32| own.saturating_add(count);
                 let free = (0..=u32::from(u16::MAX)).find(|&at| taken.iter().all(|&(from, length)| end(at) <= from || at >= from.saturating_add(length)));
-                let at = free.unwrap_or(0);
+                let at = free.unwrap_or(u32::MAX);
                 taken.push((at, count));
                 at
             })
@@ -115,8 +115,8 @@ pub(super) fn stated(own: &Variable) -> bool {
 /// - 後: 使った物に番号を割り当てる @test(sake::guests d3dcompile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 型の確かめを通ったどの式でも
-#[flux_rs::spec(fn(&Program, &std::collections::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed>)]
-fn things(program: &Program, keys: &std::collections::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed> {
+#[flux_rs::spec(fn(&Program, &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed>)]
+fn things(program: &Program, keys: &sake_ordered::BTreeSet<(usize, u32)>) -> Result<Vec<Thing>, Failed> {
     let mut variables: Vec<usize> = keys.iter().map(|own| own.0).collect();
     variables.dedup();
     let mut made = Vec::new();
@@ -375,11 +375,11 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
     let pixel = own.ask.target.stage == Stage::Pixel;
     let ordered = |rows: &[Element]| -> Vec<Element> {
         let mut all = rows.to_vec();
-        all.sort_by_key(|own| (own.register.map_or(u32::MAX, u32::from), own.first));
+        all.sort_by_key(|own| (own.register.unwrap_or(u32::MAX), own.first));
         all
     };
     for row in ordered(&own.inputs).iter().filter(|row| row.used != 0) {
-        let register = row.register.map_or(0, u32::from);
+        let register = row.register.unwrap_or(0);
         let operand = 0x0010_1002 | (u32::from(row.used) << 4);
         let mode = if pixel { row.mode << 11 } else { 0 };
         match (row.role, pixel) {
@@ -400,7 +400,7 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
     }
     for row in ordered(&own.outputs).iter().filter(|row| row.used != 0) {
         let operand = 0x0010_2002 | (u32::from(row.used) << 4);
-        let register = row.register.map_or(0, u32::from);
+        let register = row.register.unwrap_or(0);
         match row.role {
             Role::Special(kind) => words.extend([0x0200_0065, (kind << 12) | 1]),
             Role::Plain | Role::Color => words.extend([0x0300_0065, operand, register]),
@@ -490,6 +490,9 @@ pub(super) fn container(mut own: Lowered<'_>) -> Result<Vec<u8>, Failed> {
         return Err(Failed::Wrong(faults));
     }
     let (seats, count) = allocate(&steps).ok_or(Failed::Refused(Refusal::ManyRegisters))?;
+    if !seated(&steps, &seats) {
+        return Err(Failed::Refused(Refusal::LostValue));
+    }
     crate::lower::order::arrange(&mut steps, &seats, &blocks.iter().map(|own| own.0).collect::<Vec<_>>());
     let slots = blocks.iter().map(|own| (own.0, own.1)).collect();
     let bounds = things

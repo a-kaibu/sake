@@ -173,10 +173,10 @@ fn lifted(code: &[u8]) -> sake_ssa::ir::Block {
 }
 
 /// ブロック `block` を最適化の段で訳した module の命令の名前ごとの数。
-fn operators(block: &sake_ssa::ir::Block) -> std::collections::BTreeMap<String, u32> {
+fn operators(block: &sake_ssa::ir::Block) -> sake_ordered::BTreeMap<String, u32> {
     let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
     let wasm = sake_wasm::tier::module(&head, block).unwrap();
-    let mut counts = std::collections::BTreeMap::new();
+    let mut counts = sake_ordered::BTreeMap::new();
     for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
         let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
         for op in entry.get_operators_reader().unwrap() {

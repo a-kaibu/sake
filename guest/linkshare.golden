@@ -1,0 +1,23 @@
+linkshare: start
+same index=0x00000001 times=0x00000001
+same set created=0x11110000 written=0x11110000
+same wrote moved=0x00000001 equal=0x00000001
+same hidden=0x00000002 cleared=0x00000080
+share=0x00000000 read=0x00000000 error=0x00000020 write=0x00000000 error=0x00000020 alone=0x00000000 error=0x00000020
+ delete=0x00000001 error=0x000004d2 ls\one attributes=0x00000020 size=0x00000006 links=0x00000001
+ move=0x00000000 error=0x00000020
+share=0x00000001 read=0x00000001 error=0x00000000 write=0x00000000 error=0x00000020 alone=0x00000000 error=0x00000020
+ delete=0x00000001 error=0x000004d2 ls\one attributes=0x00000020 size=0x00000006 links=0x00000001
+ move=0x00000000 error=0x00000020
+share=0x00000003 read=0x00000001 error=0x00000000 write=0x00000001 error=0x00000000 alone=0x00000000 error=0x00000020
+ delete=0x00000001 error=0x000004d2 ls\one attributes=0x00000020 size=0x00000006 links=0x00000001
+ move=0x00000000 error=0x00000020
+share move other=0x00000001 error=0x000004d2
+lock first=0x00000001 error=0x000004d2 second=0x00000000 error=0x00000021 read=0x00000000 error=0x00000021
+lock length=0x0000000e cut=0x00000002
+gone on close other=0x00000001 error=0x00000000 after one=0x00000000 error=0x00000002 ls\two attributes=0x00000020 size=0x00000006 links=0x00000001
+gone read only delete=0x00000000 error=0x00000005 ls\one attributes=0x00000001 size=0x00000006 links=0x00000002
+list closed ls\one attributes=0x00000002 size=0x0000000a ls\two attributes=0x00000020 size=0x00000006
+list opened ls\two attributes=0x00000002 size=0x0000000a
+clean=0x00000001 error=0x000004d2
+linkshare: end

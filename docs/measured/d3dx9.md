@@ -41,3 +41,52 @@
 - LoadLibraryA で初めて読み込むと、user32 をまだ読み込んでいないプロセス (kernel32 だけを import) では成功しても最後のエラーが ERROR_SXS_KEY_NOT_FOUND (14007) になる。user32 と gdi32 を import した実行ファイルでは変わらない。二つ目の版を読み込んでも変わらない (一つ目が user32 を読み込んでいる)。35 版と 43 版は同じ。
 - GetProcAddress は大文字と小文字を区別し、無い名前は NULL と ERROR_PROC_NOT_FOUND。二度読み込んで一度放しても読み込んだまま。
 - export は 35 版が 0x14E 個、43 版が 0x149 個で、全て名前を持つ。
+
+## シェーダーのコードを読む関数 (guest/d3dxshader.golden)
+
+- コードは版の語から終わりの語 (0x0000FFFF) まで。2.0 からの命令は後ろの語の数を持ち、1.x の命令は最上位のビットの立つ語が続く。1.x の def は値の四語を含めて後ろが五語
+- D3DXGetShaderSize と D3DXGetShaderVersion は NULL が 0。版の語がシェーダーでなくても大きさと版を返す。長さがコードを越える注釈は、そのまま後ろの記憶を読む
+- D3DXFindShaderComment は目印の後ろに一語より多くある初めの注釈を返し、命令の後の注釈も探す。目印だけの注釈は見つからない。版の上の半分は頂点・画素・テクスチャ (TX) を受ける。無ければ S_FALSE、NULL は INVALIDCALL、他の版は D3DXERR_INVALIDDATA で、どれも出力に 0 を書く
+- 意味と標本の関数は版の上の半分が頂点か画素だけを受け、他は個数 0 で D3DXERR_INVALIDDATA。NULL のコードは、意味の関数は何も書かず INVALIDCALL、D3DXGetShaderSamplers は access violation
+- 入力: 頂点シェーダーと 3.0 の画素シェーダーは入力の dcl の順。2.0 の画素シェーダーも dcl の順で、色は番号 0、テクスチャ座標はレジスターの番号。1.x の画素シェーダーは使ったレジスターから、テクスチャ座標、色の順にそれぞれ番号順
+- 出力: 3.0 の頂点シェーダーは dcl の順。2.0 までの頂点シェーダーは書いたレジスターから、テクスチャ座標、色、位置・霧・点の大きさの順。2.0 からの画素シェーダーは書いた色の番号順の後に深度。1.x は色 0 の一つ
+- D3DXGetShaderSamplers は定数の表 (CTAB) のサンプラーの定数を表の順に詰めて書き、個数は定数の数 (レジスターの数ではない)。名前の番地はコードの中を指す。頂点シェーダーは個数 0
+
+## 行列のスタック (guest/d3dxstack.golden)
+
+- D3DXCreateMatrixStack は旗 0 と 5 を受ける。出力先が NULL なら D3DERR_INVALIDCALL。
+- 行列は 16 の境に並び、GetTop の番地は Push で 64 増え、Pop で 64 減る。今の段が容量 (始めは 16) に届く Push (16・32・64 回目) で別の場所へ移る。Pop では移らない。底の Pop は何もせず S_OK。
+- 掛ける方法は D3DXMatrixMultiply と同じ計算で、`Local` の付かないものは 今の行列 × 掛ける行列、付くものはその逆。回転・拡大・平行移動の行列は同じ名前の関数の答えと同じ (x87 の精度が単精度でも倍精度でも)。
+- QueryInterface は IUnknown と ID3DXMatrixStack に同じポインタを返し、他の IID には E_NOINTERFACE を返して出力先に何も書かない。
+- LoadMatrix・MultMatrix・RotateAxis の引数が NULL なら access violation。
+
+## 版の確認とシェーダーのプロファイル名 (guest/d3dxprofile.golden)
+
+- D3DXCheckVersion は、Direct3D の版が 32 (最上位の旗は問わない) で D3DX の版が 35 のときだけ TRUE。
+- プロファイル名は装置の GetDeviceCaps を一度呼んで決める。失敗の HRESULT と NULL の装置では NULL。
+- 版の語は下の 16 ビットだけを見る (上の 0xFFFE・0xFFFF は問わない)。
+- 頂点: 1.1 は vs_1_1、2.x は vs_2_0 (述語の能力があり、動的な深さ 24 以上、一時レジスタ 13 以上なら vs_2_a)、3.0 以上は vs_3_0。
+- 画素: 1.1〜1.4 は同じ版の名前、3.0 以上は ps_3_0。2.x は、能力の旗の下 5 ビットが全て立ち一時レジスタが 22 以上なら ps_2_a、そうでなく 0x10 の旗があり 32 以上なら ps_2_b、他は ps_2_0。命令の数と流れの制御の深さは使わない。
+- 2.0 の能力の欄は符号つきで比べる (全ビットが 1 の装置は vs_2_0・ps_2_0)。
+
+## テクスチャの要件と作成 (guest/d3dxtexture.golden・d3dxformat.golden)
+
+能力と受ける形式を好きに答える自作の装置と IDirect3D9 (guest/d3dxtexfake.h) を渡して測った。
+
+- 断る: 装置か出力先が NULL、D3DUSAGE_WRITEONLY、置き場 4 以上は、装置に何も聞かずに D3DERR_INVALIDCALL。
+- 聞く順: MANAGED は先に QueryInterface(IID_IDirect3DDevice9Ex) し、答える装置なら Release して D3DERR_INVALIDCALL。次に GetDirect3D・GetDeviceCaps・GetDisplayMode(0)・CheckDeviceFormat(D3DCAPS9 の AdapterOrdinal と DeviceType、表示の形式、使い方、D3DRTYPE_TEXTURE、形式) を表の順に呼び、IDirect3D9 を Release して、もう一度 GetDeviceCaps する。作るときは MANAGED なら QueryInterface をもう一度呼んで CreateTexture する。
+- 頼んだ形式が使えると答えられたら、そこで聞くのを終える。使えなければ表の終わりまで聞き、形式ごとの決まった順で代わりを選ぶ。どれも使えなければ D3DERR_NOTAVAILABLE で、値は変えない (二度目の GetDeviceCaps もしない)。表に無い形式と D3DFMT_UNKNOWN は A8R8G8B8 から選ぶ。
+- 置き場が SCRATCH のときは装置に何も聞かない。UNKNOWN だけを A8R8G8B8 にし、0 を 1 に、塊の形式を 4 の倍数にし、段を大きさから決める。
+- 大きさ: 指定の無い辺 (D3DX_DEFAULT) は他の辺、両方なら 256。0 は 1。順に、装置の最大の辺、縦横の比、2 の冪 (NONPOW2CONDITIONAL で段を 1 と頼み塊の形式でなければそのまま)、正方形 (短い辺)、DXT の 4 の倍数。
+- 段: MIPMAP の能力が無いか、NONPOW2CONDITIONAL の装置で 2 の冪でない辺があれば 1。そうでなければ、D3DUSAGE_AUTOGENMIPMAP は 1 と頼めば 1、他は 0。それ以外は 0 か全部より多い数が大きさから決まる全部。
+- GetDirect3D が失敗すると形式は聞かずに頼んだままにし、GetDisplayMode の失敗は見ない。GetDeviceCaps の失敗も見ず、初期化していないスタックを D3DCAPS9 として使う (値は決まらないので照合しない。sake は 0 で埋めた D3DCAPS9 を使う)。
+
+## キューブと立体テクスチャの要件と作成 (guest/d3dxcube.golden)
+
+平面のテクスチャと同じ装置を渡して測った。聞く順、形式の選び方、断り方は平面と同じで、CheckDeviceFormat の種類は D3DRTYPE_CUBETEXTURE (5) と D3DRTYPE_VOLUMETEXTURE (4)。
+
+- MANAGED で作るときは、GetDirect3D の前に QueryInterface を二度続けて呼び、装置に聞いた後は呼ばない (平面は聞く前と作る前に一度ずつ)。
+- キューブ: 辺は D3DX_DEFAULT なら 256、0 は 1。幅は MaxTextureWidth、高さは MaxTextureHeight に合わせ、返す辺は高さ、段は大きい方から決める。縦横の比と SQUAREONLY は見ない。2 の冪は CUBEMAP_POW2。段の能力は MIPCUBEMAP。
+- 立体: 幅と高さは平面と同じ指定の扱いで、奥行きは指定が無ければ 1。三辺とも MaxVolumeExtent に合わせる。2 の冪は VOLUMEMAP_POW2 (三辺)、DXT の 4 の倍数は幅と高さだけ。段の能力は MIPVOLUMEMAP。
+- NONPOW2CONDITIONAL で段を 1 と頼んでも、辺を変えずに残すのは平面だけ。
+- CUBEMAP と VOLUMEMAP の能力は無くても同じ答え。

@@ -1,0 +1,13 @@
+//! gdi32 の計算と状態。
+//!
+//! この crate は `sake` を引かない。ゲストのメモリ・時計・画面は名指せず、受けた値から答えを作るだけなので、試験はゲストを動かさずに
+//! 済む。ゲストの引数を読み、答えを書き戻すのは `sake-gdi32` である。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod colorref;
+pub mod dash;
+pub mod halftone;
+pub mod placement;

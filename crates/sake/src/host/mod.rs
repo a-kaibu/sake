@@ -17,7 +17,7 @@ pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use sake_save::{Input as Part, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
 
@@ -128,6 +128,15 @@ pub struct OpenHow {
     pub truncate: bool,
 }
 
+/// ファイルの見分け ([`Namespace::identify`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileIdentity {
+    /// 中身の番号。ホストの中で、同じ中身を指す名前は同じ番号。
+    pub node: u64,
+    /// 中身を指す名前の数 (GetFileInformationByHandle の nNumberOfLinks)。
+    pub links: u32,
+}
+
 /// 開いた結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Opened {
@@ -137,6 +146,8 @@ pub struct Opened {
     pub existed: bool,
     /// 開いた後 (切り詰めた後) の長さ。
     pub len: u64,
+    /// 同じ中身を指す名前が他にもあるか (ハードリンク)。
+    pub linked: bool,
 }
 
 /// 記憶域の根からの道筋。名前の大文字と小文字を区別しない照合は、記憶域の実装が行う。
@@ -446,6 +457,22 @@ pub trait Namespace {
     /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError>;
+    /// ファイル `existing` の中身を指す名前 `name` を足す (ハードリンク)。どの名前から読み書きしても同じ中身。
+    ///
+    /// # 契約
+    /// - 拒む: 次の順に確かめる。名前の無い道筋 (`existing` か `name`) は `AccessDenied`。`existing` の途中のディレクトリが無ければ `PathNotFound`、`existing` が無ければ `NotFound`、ディレクトリなら `IsDirectory`。`name` の途中のディレクトリが無ければ `PathNotFound`、`name` が (ディレクトリでも) 在れば `AlreadyExists`。ホストのそれ以外の失敗はその失敗
+    /// - 後: `name` は `existing` と同じ中身を指し、中身のリンクの数は一つ増える。名前の一つを消しても、他の名前の中身は残る @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self, 外のファイル
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError>;
+    /// `path` のファイルの見分け。
+    ///
+    /// # 契約
+    /// - 拒む: 途中のディレクトリが無ければ `PathNotFound`、無ければ `NotFound`。ホストのそれ以外の失敗はその失敗
+    /// - 後: ファイルは中身の見分け (同じ中身を指す名前は同じ `node`)、ディレクトリは `None` @test(links_agree_between_the_native_and_fake_hosts)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 記録係や台本は失敗の答えも記録し消費する
+    fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError>;
     /// ディレクトリの中のものを並べる。
     ///
     /// # 契約

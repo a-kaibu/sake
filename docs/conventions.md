@@ -30,6 +30,10 @@
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
 
+本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
+ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
+ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
+
 実装した API の一覧は、この表そのものだけである。別の台帳は持たない。
 
 ## 計算と副作用
@@ -75,18 +79,35 @@ finish(ctx, API, this.0, checked, (data, out))
 - 件数は 500 に留める。PR を出す前に一度だけ `--release` で 15 万件まで増やして走らせる。見つかった反例は、固定した入力の試験として残す。
 - 比べ方・定数・境の判定をわざと一つずつ壊し、試験が落ちることを確かめる。落ちなければ試験を足す。
 - 全ての入力で成り立つ短い計算は、Kani の証明にもする。
+- 状態のある DLL は、それを使うゲストの名前を `crates/sake/tests/dst.rs` の `subjects!` に足す。保存に書き落とした状態と、失敗を差し込んだときの
+  panic がそこで見つかる ([dst.md](dst.md))。
+- 規則の組み合わせが多い API は、決まった種の乱数で呼び出しの列を作るゲストを実機で動かし、その記録と比べる
+  ([sequence.md](sequence.md))。
 
 ### crate を足す
 
 `sake-d3d11-core` の `Cargo.toml` と `lib.rs` を手本にし、次に足す。
 
-- ルートの `Cargo.toml` の `members` と `workspace.dependencies`
-- `architecture.toml` の表と、使う crate の `dependencies`
-- `.cargo/mutants.toml` の `examine_globs`
+- ルートの `Cargo.toml` の `workspace.dependencies` と、`architecture.toml` の表。どちらも末尾でなく名前の順の所に足す (sake-lint が順を照らす)
+- 使う crate の `architecture.toml` の `dependencies`
 - `fuzz` と `checks/*` の `Cargo.lock`
+
+`members` は `crates/*`、変異試験は全ての crate が対象なので、直さない。変異させない crate (試験や開発の道具) だけ `.cargo/mutants.toml` の
+`exclude_globs` に一行足す。
 
 最初の切り出しの例: Direct3D 9 は [PR 649](https://github.com/a-kaibu/sake/pull/649)、Direct3D 11 は [PR 693](https://github.com/a-kaibu/sake/pull/693)。
 参照の数と後始末は [PR 667](https://github.com/a-kaibu/sake/pull/667)。
+
+## マージ
+
+PR の CI は、push した時点の main と合わせた所を確かめる。その後で main に入った変更とは合わせていないので、それぞれ緑の PR が重なって main を
+壊すことがある (#778 と #937 はコンパイル、#884 と #894 は lint)。マージの直前に最新の main を手元で合わせ、次の二つを通す。
+
+```sh
+git fetch origin main && git merge --no-edit origin/main
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked -p sake-lint
+```
 
 ## 規則 (sake-lint)
 

@@ -16,12 +16,10 @@ pub mod errortext;
 mod mcitext;
 pub mod joystick;
 pub mod mci;
-mod mcicode;
 mod mcicommand;
 pub mod mcimovie;
 mod mcistring;
 pub(crate) mod mciwave;
-mod mciwords;
 pub mod mixer;
 mod movie;
 pub mod mmio;
@@ -36,7 +34,8 @@ mod proofs;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{ObjectId, ProcessId, ThreadId};
 

@@ -5,17 +5,18 @@
 //! - 切り詰める性質があれば、箱より広い行は箱に入るまとまりまでに切れる (印の無いとき)。
 //! - 両端揃えは、折り返して続く行を箱の幅まで広げ、箱より広い行を縮める。まとまりの幅も変わる。
 
+use super::api::E_INVALIDARG;
 use super::Dwrite;
 use super::api::works;
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::format::{Choice, Spacing, Trimming};
-use super::layout::grains::{Grain, grains};
+use super::format::{Choice, Trimming};
+use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::justify::{Edges, Seat, justified, stretch_of};
-use super::layout::levels::{depth, turned};
-use super::layout::place::{Across, Rise, Row, bounds, left_of, rows, spaced, top_of};
+use sake_dwrite_core::levels::{depth, turned};
+use sake_dwrite_core::place::{Across, Pitch, Rise, Row, bounds, left_of, rows, spaced, top_of};
 use super::layout::state::Layout;
-use super::layout::wrap::{Cluster, Line, Role, Wrapping, lines};
+use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, lines};
 use super::measuring::{Asked, answer};
 use super::drawing::painted_layout;
 use super::textlayout::layout_at;
@@ -30,21 +31,13 @@ use sake::win::args::{ComObject, DataLength};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
+use sake_dwrite_core::trim::{CutAt, Kept, Trim, Unit, cut, inked};
 
 /// 読む向きと行の進む向きの食い違い (DWRITE_E_FLOWDIRECTIONCONFLICTS)。
 const FLOW_CONFLICTS: u32 = 0x8898_500B;
 
 /// 入れ物の足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
 const E_NOT_SUFFICIENT_BUFFER: u32 = 0x8007_007A;
-
-/// 切り詰めた行の描くまとまり: 初めの `head` 個と、`tail` 個目からの全て。間に切り詰めの印が入る。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Kept {
-    /// 初めからの描くまとまりの数。
-    pub(super) head: usize,
-    /// 終わりの部分の初めのまとまり。
-    pub(super) tail: usize,
-}
 
 /// 置いた一つの行。
 #[derive(Clone, Debug, PartialEq)]
@@ -101,102 +94,15 @@ fn tallest(pieces: &[Piece], empty: Rise) -> Rise {
     rest.iter().fold(first.rise, |rise, piece| rise.with(piece.rise))
 }
 
-/// 切る単位 `granularity` (DWRITE_TRIMMING_GRANULARITY) で、まとまり `before` の後ろで切ってよいか。
-///
-/// # 契約
-/// - 後: 文字ごとならいつも、単語ごとなら折り返せる所だけ真 @test(sake::guests dwtrim::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位の範囲は [`super::format::Trimming`] を据えるときに確かめる
-const fn splits(before: &Piece, granularity: u32) -> bool {
-    granularity == 1 || before.cluster.wraps
+/// 切り詰めで見る、行 `pieces` のまとまり。
+fn units(pieces: &[Piece]) -> Vec<Unit> {
+    pieces.iter().map(|piece| Unit { cluster: piece.cluster, point: piece.point }).collect()
 }
 
-/// 行 `pieces` の、幅 `side` に入る初めからのまとまりの数と幅 (後ろの空白とタブを除く)。
-///
-/// # 契約
-/// - 後: 切ってよい所までの最も広いもの。切ってよい所まで入らなければ無し。`whole` でなければ、全て入る並びは最後の一つを除く @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> (usize, f32) {
-    let (mut across, mut shown, mut kept) = (0.0, (0, 0.0), (0, 0.0));
-    let last = pieces.len().saturating_sub(1);
-    for (index, piece) in pieces.iter().enumerate() {
-        across += piece.cluster.width;
-        let before = shown;
-        if !piece.cluster.is_white() {
-            shown = (index.saturating_add(1), across);
-        }
-        if shown.1 > side {
-            break;
-        }
-        if splits(piece, granularity) {
-            kept = if whole || index < last { shown } else { before };
-        }
-    }
-    kept
-}
-
-/// 行 `pieces` (空でない) の、幅 `side` に入る終わりまでのまとまりの初めと幅 (前の空白とタブを除く)。
-///
-/// # 契約
-/// - 後: 切ってよい所からの最も広いもの。入る所が無ければ最後の一つ @test(sake::guests dwtrim::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> (usize, f32) {
-    let (mut across, mut shown) = (0.0, (pieces.len(), 0.0));
-    let mut kept = (pieces.len().saturating_sub(1), pieces.last().map_or(0.0, |piece| piece.cluster.width));
-    let mut rest = pieces;
-    while let Some((piece, before)) = rest.split_last() {
-        across += piece.cluster.width;
-        if across > side {
-            break;
-        }
-        if !piece.cluster.is_white() {
-            shown = (before.len(), across);
-        }
-        if shown.1 > 0.0 && before.last().is_none_or(|before| splits(before, granularity)) {
-            kept = shown;
-        }
-        rest = before;
-    }
-    kept
-}
-
-/// 箱の幅 `side` を超えるか、後ろの行が高さに入らない行 `pieces` を `trimming` で切った、描くまとまりとその幅。
-///
-/// # 契約
-/// - 後: 末から数えた区切りの文字 (足りなければ最も前のもの) があれば、そこから終わりまでと、余りに入る初めの部分。そこから終わりまでが
-///   入らなければ終わりの部分 ([`tailed`])、区切りが無ければ初めの部分 ([`headed`]) で、少なくとも一つのまとまりを残す @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> (Kept, f32) {
-    let (mut left, mut first) = (trimming.count, None);
-    for (index, piece) in pieces.iter().enumerate().rev() {
-        if trimming.delimiter != 0 && left > 0 && piece.point == trimming.delimiter {
-            left = left.saturating_sub(1);
-            first = Some(index);
-        }
-    }
-    let Some((before, after)) = first.and_then(|first| pieces.split_at_checked(first)) else {
-        let (head, width) = headed(pieces, side, trimming.granularity, false);
-        let (head, width) = if width > 0.0 { (head, width) } else { (1.min(pieces.len()), pieces.first().map_or(0.0, |piece| piece.cluster.width)) };
-        return (Kept { head, tail: pieces.len() }, width);
-    };
-    let tail: f32 = after.iter().map(|piece| piece.cluster.width).sum();
-    if tail > side {
-        let (tail, width) = tailed(pieces, side, trimming.granularity);
-        return (Kept { head: 0, tail }, width);
-    }
-    let (head, width) = headed(before, side - tail, trimming.granularity, true);
-    (Kept { head, tail: before.len() }, tail + width)
-}
-
-/// 行 `pieces` の、後ろの空白 (タブを除く) の前までのまとまりの数。
-///
-/// # 契約
-/// - 後: 後ろの、空白・CR・改行のまとまりを除いた数 @test(sake::guests dwjustcl::the_default_host_matches_windows)
-pub(super) fn inked(pieces: &[Piece]) -> usize {
-    pieces.iter().rposition(|piece| !piece.cluster.is_white() || piece.cluster.role == Role::Tab).map_or(0, |last| last.saturating_add(1))
+/// 据えた切り方 `trimming` (単位は 1 か 2: 0 の行は切らない)。
+const fn trim_of(trimming: Trimming) -> Trim {
+    let grain = if trimming.granularity == 1 { CutAt::Character } else { CutAt::Word };
+    Trim { grain, delimiter: trimming.delimiter, count: trimming.count }
 }
 
 /// ANSI コードページ `page` の機械で、行 `pieces` の後ろの空白を除くまとまりを、箱の幅 `side` に揃えて広げるか縮める。
@@ -210,7 +116,7 @@ pub(super) fn inked(pieces: &[Piece]) -> usize {
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn(&str, CodePage, &mut [Piece], f32) -> Result<(), End>)]
 fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32) -> Result<(), End> {
-    let end = inked(pieces);
+    let end = inked(pieces.iter().map(|piece| &piece.cluster));
     let first = pieces.iter().take(end).rposition(|piece| piece.cluster.role == Role::Tab).map_or(0, |tab| tab.saturating_add(1));
     let Some(row) = pieces.get_mut(first..end) else { return Ok(()) };
     let mut seats = Vec::with_capacity(row.len());
@@ -228,8 +134,8 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 /// レイアウト `layout` の行の寸法を求める。
 ///
 /// # 契約
-/// - 拒む: [`pieces`] の `End`。GDI に合わせた寸法・縦書き・字の余白を除く揃え・[`turned`] の知らない右から読む文字・両端揃えの切り詰めなら `End`
-/// - 後: 向きが食い違えば DWRITE_E_FLOWDIRECTIONCONFLICTS。他は行と、行の中のまとまり @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+/// - 拒む: [`pieces`] の `End`。縦書き・字の余白を除く揃え・[`turned`] の知らない右から読む文字・両端揃えの切り詰めなら `End`
+/// - 後: 向きが食い違えば DWRITE_E_FLOWDIRECTIONCONFLICTS、合わせる画素の比が 0 以下なら E_INVALIDARG。他は行と、行の中のまとまり @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 失敗の答えは一つの値だけ (決まった語を返すだけ)
@@ -239,11 +145,12 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
     if conflicts(layout) {
         return Ok(Err(FLOW_CONFLICTS));
     }
+    if layout.compatible.is_some_and(|compatible| compatible.scale <= 0.0) {
+        return Ok(Err(E_INVALIDARG));
+    }
     let backward = reading == 1;
     let points = text_points(&layout.text);
-    let strange = if layout.compatible.is_some() {
-        Some(DwriteCase::GdiLayout)
-    } else if reading >= 2 {
+    let strange = if reading >= 2 {
         Some(DwriteCase::VerticalLayout)
     } else if choices.get(Choice::Optical) != 0 {
         Some(DwriteCase::OpticalLayout)
@@ -263,7 +170,7 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
     let frame = Frame {
         sides: layout.sides.map(f32::from_bits),
         tab: f32::from_bits(layout.format.tab),
-        spacing: layout.format.spacing,
+        spacing: layout.format.spacing.pitch(),
         wrapping: wrapping_of(choices.get(Choice::Wrapping), layout.format.trimming.granularity != 0),
         trimming: layout.format.trimming,
         sign: Sign::of(layout)?,
@@ -335,7 +242,7 @@ pub(super) struct Frame {
     /// タブの止まりの間隔。
     tab: f32,
     /// 行の間隔。
-    spacing: Spacing,
+    spacing: Pitch,
     /// 折り返しの方法。
     wrapping: Wrapping,
     /// 入りきらない文字の切り方。
@@ -358,7 +265,7 @@ impl Composed {
     /// # 契約
     /// - 後: 行の順のまとまりの数 @test(sake::guests dwturn::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 数の和は [`super::layout::wrap::lines`] が決める
+    /// 篩型で絞らない: 数の和は [`sake_dwrite_core::wrap::lines`] が決める
     fn counts(&self) -> Vec<usize> {
         self.lines.iter().map(|line| line.line.clusters).collect()
     }
@@ -420,7 +327,7 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
             }
             stretched(api, frame.page, own, side - line.width)?;
         }
-        let (mut at, end) = (0.0, inked(own));
+        let (mut at, end) = (0.0, inked(own.iter().map(|piece| &piece.cluster)));
         for (index, piece) in own.iter_mut().enumerate() {
             let after = piece.cluster.after(at, frame.tab);
             if piece.cluster.role == Role::Tab {
@@ -436,7 +343,7 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
         if trimmed {
             let room = side - frame.sign.map_or(0.0, |sign| sign.width);
             let width;
-            (kept, width) = if wide || hidden { cut(own, room, frame.trimming) } else { (kept, line.width) };
+            (kept, width) = if wide || hidden { cut(&units(own), room, trim_of(frame.trimming)) } else { (kept, line.width) };
             sign = frame.sign.zip(own.first()).map(|(sign, like)| sign.piece(like));
             across.width = width + frame.sign.map_or(0.0, |sign| sign.width);
             across.whole = across.width;

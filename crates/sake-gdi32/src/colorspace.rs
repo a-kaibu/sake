@@ -46,8 +46,8 @@ const WINDOWS: u32 = 0x5769_6E20;
 /// 名前の手前の長さ (17 語)。
 const HEAD: usize = 68;
 /// LOGCOLORSPACEA と LOGCOLORSPACEW の長さ。
-const LENGTH_A: u32 = 0x148;
-const LENGTH_W: u32 = 0x24C;
+pub(crate) const LENGTH_A: u32 = 0x148;
+pub(crate) const LENGTH_W: u32 = 0x24C;
 /// ERROR_PROFILE_NOT_FOUND。
 const PROFILE_NOT_FOUND: WinError = WinError::code::<2016>();
 /// ERROR_INVALID_COLORSPACE。
@@ -119,7 +119,7 @@ impl ColorSpace {
     /// # 契約
     /// - 後: 種類が 0 でなければ真 @kani(gdi_color_space_head)
     /// - 変える: なし
-    const fn profiled(&self) -> bool {
+    pub(crate) const fn profiled(&self) -> bool {
         self.kind != CALIBRATED
     }
 }
@@ -326,7 +326,7 @@ const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
+pub(crate) fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
     for word in told_words(space, wide) {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -412,7 +412,7 @@ fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Hcolorspace,)) -> R
         Deletion::Refuse(case) => Err(unsupported("DeleteColorSpace", case)),
         Deletion::Missing => Ok(Reply::Return(FALSE)),
         Deletion::Untouched => Ok(Reply::Return(TRUE)),
-        Deletion::Keep | Deletion::Remove => {
+        Deletion::Keep | Deletion::Doom | Deletion::Remove => {
             ctx.dll_mut().keep_deleted(space);
             Ok(Reply::Return(TRUE))
         }

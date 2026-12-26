@@ -1,0 +1,110 @@
+//! `malloc` の確保の帳簿。ゲストのメモリを知らない計算で、番地の範囲だけを扱う。
+//!
+//! 実行の側が匿名の対応づけを [`Heap::add`] で足し、帳簿はその中から [`ALIGNMENT`] の倍数の塊を切り出す。macOS の `malloc` の番地は
+//! 実行のたびに変わるので、番地を当てにするプログラムは無い。塊の間隔も同じ理由で合わせない。
+
+use sake_ordered::{BTreeMap, BTreeSet};
+
+/// 塊の番地と長さの倍数 (macOS の `malloc` の返す番地は 16 の倍数)。
+pub const ALIGNMENT: u64 = 16;
+
+/// 確保の帳簿。
+#[derive(Debug, Default)]
+pub struct Heap {
+    /// 空いた範囲の始まりと長さ。隣り合うものは一つにする。
+    free: BTreeMap<u64, u64>,
+    /// 空いた範囲の (長さ, 始まり)。入る一番小さい範囲を、空きの数の対数の時間で探す。
+    sizes: BTreeSet<(u64, u64)>,
+    /// 渡した塊の始まりと長さ。
+    used: BTreeMap<u64, u64>,
+}
+
+impl Heap {
+    /// `size` バイトの頼みに渡す塊の長さ: 0 でも一つ分で、[`ALIGNMENT`] の倍数。表せなければ None。
+    ///
+    /// # 契約
+    /// - 後: `size` 以上の、0 でない [`ALIGNMENT`] の倍数 @test(blocks_never_overlap)
+    ///
+    /// 篩型で絞らない: どの長さでも (大きすぎれば None)
+    #[must_use]
+    pub fn rounded(size: u64) -> Option<u64> {
+        size.max(1).checked_next_multiple_of(ALIGNMENT)
+    }
+
+    /// 使える範囲を足す。`start` は [`ALIGNMENT`] の倍数で、`size` も同じ。帳簿のどの範囲とも重ならない。
+    ///
+    /// # 契約
+    /// - 後: その範囲から切り出せる @test(blocks_never_overlap)
+    pub fn add(&mut self, start: u64, size: u64) {
+        if size == 0 {
+            return;
+        }
+        let (mut start, mut size) = (start, size);
+        let before = self.free.range(..start).next_back().map(|(at, length)| (*at, *length));
+        if let Some((before, length)) = before.filter(|(before, length)| before.saturating_add(*length) == start) {
+            self.take(before);
+            start = before;
+            size = size.saturating_add(length);
+        }
+        if let Some(length) = self.take(start.saturating_add(size)) {
+            size = size.saturating_add(length);
+        }
+        self.put(start, size);
+    }
+
+    fn put(&mut self, start: u64, size: u64) {
+        self.free.insert(start, size);
+        self.sizes.insert((size, start));
+    }
+
+    /// `start` から始まる空いた範囲を外して、その長さを返す。
+    fn take(&mut self, start: u64) -> Option<u64> {
+        let size = self.free.remove(&start)?;
+        self.sizes.remove(&(size, start));
+        Some(size)
+    }
+
+    /// `size` バイトの塊を切り出す。空いた所が無ければ None。
+    ///
+    /// # 契約
+    /// - 後: 他の塊と重ならない、[`Heap::rounded`] の長さの塊の始まり @test(blocks_never_overlap)
+    ///
+    /// 篩型で絞らない: どの長さでも (入らなければ None)
+    pub fn allocate(&mut self, size: u64) -> Option<u64> {
+        let size = Heap::rounded(size)?;
+        let (length, start) = self.sizes.range((size, 0)..).next().copied()?;
+        self.take(start);
+        let left = length.saturating_sub(size);
+        if left > 0 {
+            self.put(start.saturating_add(size), left);
+        }
+        self.used.insert(start, size);
+        Some(start)
+    }
+
+    /// 渡してある塊の長さ。塊の始まりでなければ None。
+    ///
+    /// # 契約
+    /// - 後: [`Heap::allocate`] が切り出した長さ @test(blocks_never_overlap)
+    ///
+    /// 篩型で絞らない: どの番地でも (塊でなければ None)
+    #[must_use]
+    pub fn size_of(&self, at: u64) -> Option<u64> {
+        self.used.get(&at).copied()
+    }
+
+    /// 塊を返す。塊の始まりでなければ false。
+    ///
+    /// # 契約
+    /// - 後: 返した範囲は再び切り出せる @test(blocks_never_overlap)
+    ///
+    /// 篩型で絞らない: どの番地でも (塊でなければ false)
+    pub fn release(&mut self, at: u64) -> bool {
+        let Some(size) = self.used.remove(&at) else { return false };
+        self.add(at, size);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests;

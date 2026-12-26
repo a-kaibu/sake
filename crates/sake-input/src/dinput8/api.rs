@@ -3,8 +3,8 @@
 //! 装置の取得の規則は [`super::device`]、参照の数とポインタは [`super::object`] にあり、ここはゲストのメモリと最後のエラーを扱う。
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
+use sake::guest::{Va, host_len};
+use sake::win::{Reply, state};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Param, Revision, ValueType};
 use crate::dinput8::cases::Dinput8Case;
@@ -16,12 +16,15 @@ use sake::win::args::Hwnd;
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, error_after_enumeration, version_failure};
 use super::device::{Before, DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, E_HANDLE, Front, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
-use super::ids::{DeviceGuid, KEY, device_of, wanted_face};
-use super::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
-use super::layout::{Layout, Place};
-use super::mouse::Single;
+use super::ids::{DeviceGuid, device_of, wanted_face};
+use sake_input_core::dinput::guids::KEY;
+use sake_user32::Travel;
+use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
+use sake_input_core::dinput::layout::{Layout, Place};
+use sake_input_core::dinput::custom::{self, Assignment, Part, Value};
+use sake_input_core::dinput::{keyboard, mouse};
 use super::object::{Edition, Face, Gear, Kind};
-use super::{keyboard, mouse, needs, vtables};
+use super::{needs, vtables};
 use crate::dinput::vtables as classic;
 use sake::win::ole32::shared::Dropped;
 
@@ -32,6 +35,11 @@ pub static APIS: [Api; 1] = [
 
 /// E_POINTER。
 pub(crate) const E_POINTER: u32 = 0x8000_4003;
+/// HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW)。大きすぎる状態の形式の答え。
+const ARITHMETIC_OVERFLOW: u32 = 0x8007_0216;
+/// 受けることを確かめた一番大きい状態のバイト数と、桁あふれになると確かめた一番小さいバイト数 (guest/dinputformat.golden)。
+const MEASURED_STATE: u32 = 0x1_0000;
+const OVERFLOWING_STATE: u32 = 0x7FFF_FFFC;
 /// E_NOINTERFACE。
 pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DIERR_DEVICENOTREG。
@@ -253,8 +261,8 @@ fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
 /// IDirectInput8::CreateDevice — 装置を作る。
 ///
 /// # 契約
-/// - 拒む: IDirectInput8 でないポインタ、集約、システムのキーボード (と dinput.dll のマウス) の他の dinput.h の決まった装置なら `End`。GUID を読めないか出力先に書けなければ access violation
-/// - 後: GUID か出力先が NULL なら E_POINTER で最後のエラーは変えない。GUID_SysKeyboard と dinput.dll の GUID_SysMouse は呼ばれた面と同じ A か W の新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 拒む: IDirectInput8 でないポインタ、集約、システムのキーボードとマウスの他の dinput.h の決まった装置なら `End`。GUID を読めないか出力先に書けなければ access violation
+/// - 後: GUID か出力先が NULL なら E_POINTER で最後のエラーは変えない。GUID_SysKeyboard と GUID_SysMouse は呼ばれた面と同じ A か W の新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -279,8 +287,8 @@ pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
 /// 装置の GUID `wanted` の新しい装置を、世代 `edition` の `face` のポインタで作る。
 ///
 /// # 契約
-/// - 拒む: システムのキーボード (と dinput.dll のマウス) の他の dinput.h の決まった装置なら `End`。出力先に書けなければ access violation
-/// - 後: GUID_SysKeyboard と dinput.dll の GUID_SysMouse は新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput7::the_default_host_matches_windows)
+/// - 拒む: システムのキーボードとマウスの他の dinput.h の決まった装置なら `End`。出力先に書けなければ access violation
+/// - 後: GUID_SysKeyboard と GUID_SysMouse は新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput7::the_default_host_matches_windows) @test(sake::guests dinputformat::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
@@ -289,11 +297,11 @@ pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
 fn new_device(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, wanted: [u8; 16], (edition, face, out): (Edition, Face, Va)) -> Result<Reply, End> {
     match device_of(wanted) {
         DeviceGuid::Keyboard => made(ctx, out, face, Kind::Device(edition, Gear::Keyboard, Device::NEW)),
-        DeviceGuid::Mouse if edition == Edition::Classic => {
-            let travel = needs::travel(ctx);
+        DeviceGuid::Mouse => {
+            let travel = needs::travel(ctx, edition);
             made(ctx, out, face, Kind::Device(edition, Gear::Mouse(travel), Device::NEW))
         }
-        DeviceGuid::Mouse | DeviceGuid::OtherSystem => Err(unsupported(api, Dinput8Case::OtherDevice)),
+        DeviceGuid::OtherSystem => Err(unsupported(api, Dinput8Case::OtherDevice)),
         DeviceGuid::Unknown => {
             ctx.set_last_error(WinError::SUCCESS)?;
             refused(ctx, out, DIERR_DEVICENOTREG)
@@ -410,8 +418,8 @@ fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result
 /// IDirectInputDevice8::SetDataFormat — 状態の形を据える。
 ///
 /// # 契約
-/// - 拒む: 装置でないポインタ、キーボードへの `c_dfDIKeyboard` でもマウスへの `c_dfDIMouse` や一つの軸の形式 ([`set_single`]) でもない正しい形式なら `End`。形式を読めなければ access violation
-/// - 後: NULL は E_POINTER、形の誤りは DIERR_INVALIDPARAM ([`header`])、取得していれば DIERR_ACQUIRED、装置の形式は据えて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 拒む: 装置でないポインタと、[`custom()`] の測っていない形式なら `End`。形式を読めなければ access violation
+/// - 後: NULL は E_POINTER、形の誤りは DIERR_INVALIDPARAM ([`header`])、取得していれば DIERR_ACQUIRED、決まった形式は据えて DI_OK、他は [`custom()`] の答え。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
 ///
@@ -433,79 +441,139 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (C
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
+    if header(words) == Header::Invalid {
+        return Ok(Reply::Return(DIERR_INVALIDPARAM));
+    }
     let gear = gear(ctx, API, this.0)?;
+    let front = front(ctx, API, this.0)?;
+    if acquired(ctx, API, this.0, front)? {
+        return Ok(Reply::Return(DIERR_ACQUIRED));
+    }
+    let layout = match standard(ctx, words, gear)? {
+        Ok(Some(layout)) => layout,
+        Ok(None) => match custom(ctx, this.0, words, gear)? {
+            Ok(layout) => layout,
+            Err(reply) => return Ok(reply),
+        },
+        Err(reply) => return Ok(reply),
+    };
+    Ok(Reply::Return(device(ctx, API, this.0)?.set_format(front, layout)))
+}
+
+/// 頭 `words` の形式が、装置 `gear` の決まった形式 (`c_dfDIKeyboard`・`c_dfDIMouse`) そのものなら、その形。
+///
+/// # 契約
+/// - 拒む: オブジェクトを読めなければ access violation
+/// - 後: 頭と全てのオブジェクトが決まった形式と同じなら `Some` @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストの構造体を写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, [u32; 6], Gear) -> Result<Result<Option<Layout>, Reply>, End>)]
+fn standard(ctx: &mut Ctx<'_, '_, Dinput8>, words: [u32; 6], gear: Gear) -> Result<Result<Option<Layout>, Reply>, End> {
     let (objects, count, layout) = match (header(words), gear) {
-        (Header::Invalid, _) => return Ok(Reply::Return(DIERR_INVALIDPARAM)),
         (Header::Keyboard(objects), Gear::Keyboard) => (objects, keyboard::STATE_LEN, Layout::Keyboard),
         (Header::Unmeasured, Gear::Mouse(_)) if mouse::is_mouse(words) => {
             let [_, _, _, _, count, objects] = words;
             (objects, count, Layout::Mouse)
         }
-        (Header::Unmeasured, Gear::Mouse(_)) if mouse::is_single(words) => return set_single(ctx, API, this.0, words),
-        (Header::Keyboard(_), Gear::Mouse(_)) | (Header::Unmeasured, _) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
+        (Header::Keyboard(_) | Header::Invalid | Header::Unmeasured, _) => return Ok(Ok(None)),
     };
     for index in 0..count {
-        let (kind, rest) = match object_part(ctx, objects.wrapping_add(index.wrapping_mul(OBJECT_SIZE)))? {
+        let part = match object_part(ctx, objects.wrapping_add(index.wrapping_mul(OBJECT_SIZE)))? {
             Ok(part) => part,
-            Err(reply) => return Ok(reply),
+            Err(reply) => return Ok(Err(reply)),
         };
+        let words = [part.offset, part.kind, part.flags];
         let known = match gear {
-            Gear::Keyboard => kind == Some(KEY) && u8::try_from(index).is_ok_and(|index| is_key(index, rest)),
-            Gear::Mouse(_) => mouse::is_part(index, kind, rest),
+            Gear::Keyboard => part.guid == Some(KEY) && u8::try_from(index).is_ok_and(|index| is_key(index, words)),
+            Gear::Mouse(_) => mouse::is_part(index, part.guid, words),
         };
         if !known {
-            return Err(unsupported(API, Dinput8Case::OtherDataFormat));
+            return Ok(Ok(None));
         }
     }
-    let front = front(ctx, API, this.0)?;
-    Ok(Reply::Return(device(ctx, API, this.0)?.set_format(front, layout)))
+    Ok(Ok(Some(layout)))
 }
 
-/// マウス `this` に、頭 `words` の、オブジェクトを一つだけ持つ形式を据える。
+/// 自作の形式の形 ([`Assignment`])。割り当てられなければ装置の前の形式も忘れて、その答え。
 ///
 /// # 契約
-/// - 拒む: [`mouse::single`] の測っていない形なら `End`。オブジェクトを読めなければ access violation
-/// - 後: [`mouse::single`] の答え。据えられる形なら、取得していれば DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinputwheel::the_default_host_matches_windows)
+/// - 拒む: DIOBJECTDATAFORMAT の大きさが 16 でないか、状態の大きさが 0x10000 より大きく 0x7FFFFFFC より小さいもの (測っていない) なら `End`。オブジェクトを読めなければ access violation
+/// - 後: 頭の受けない旗は DIERR_INVALIDPARAM、数があって表が NULL なら E_POINTER で、どちらも装置は変えない。状態が大きすぎれば ERROR_ARITHMETIC_OVERFLOW の HRESULT、割り当てられなければ DIERR_INVALIDPARAM で、どちらも前の形式を忘れる @test(sake::guests dinputformat::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
+/// - 失敗: 変えうる ctx — 形式を読むために借りる
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストの構造体を写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32, [u32; 6]) -> Result<Reply, End>)]
-fn set_single(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, words: [u32; 6]) -> Result<Reply, End> {
-    let [_, _, _, data_size, _, object] = words;
-    let (guid, rest) = match object_part(ctx, object)? {
-        Ok(part) => part,
-        Err(reply) => return Ok(reply),
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32, [u32; 6], Gear) -> Result<Result<Layout, Reply>, End>)]
+fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear) -> Result<Result<Layout, Reply>, End> {
+    const API: &str = "IDirectInputDevice8::SetDataFormat";
+    let [_, object_size, flags, data_size, count, objects] = words;
+    if object_size != OBJECT_SIZE || (MEASURED_STATE < data_size && data_size < OVERFLOWING_STATE) {
+        return Err(unsupported(API, Dinput8Case::OtherDataFormat));
+    }
+    if data_size >= OVERFLOWING_STATE {
+        device(ctx, API, this)?.forget_format();
+        return Ok(Err(Reply::Return(ARITHMETIC_OVERFLOW)));
+    }
+    if objects == 0 && count != 0 {
+        return Ok(Err(Reply::Return(E_POINTER)));
+    }
+    let kind = match gear {
+        Gear::Keyboard => custom::Kind::Keyboard,
+        Gear::Mouse(_) => custom::Kind::Mouse,
     };
-    let layout = match mouse::single(data_size, guid, rest) {
-        Single::Set(layout) => layout,
-        Single::Invalid => return Ok(Reply::Return(DIERR_INVALIDPARAM)),
-        Single::Unmeasured => return Err(unsupported(api, Dinput8Case::OtherDataFormat)),
-    };
-    let front = front(ctx, api, this)?;
-    Ok(Reply::Return(device(ctx, api, this)?.set_format(front, layout)))
+    let Some(mut assignment) = Assignment::new(kind, flags, data_size) else { return Ok(Err(Reply::Return(DIERR_INVALIDPARAM))) };
+    for index in 0..count {
+        let part = match object_part(ctx, objects.wrapping_add(index.wrapping_mul(OBJECT_SIZE)))? {
+            Ok(part) => part,
+            Err(reply) => return Ok(Err(reply)),
+        };
+        let Some(next) = assignment.take(part) else {
+            device(ctx, API, this)?.forget_format();
+            return Ok(Err(Reply::Return(DIERR_INVALIDPARAM)));
+        };
+        assignment = next;
+    }
+    let custom = assignment.finish();
+    let number = u32::try_from(ctx.dll_mut().intern(custom)).map_err(|_| state("DirectInput のデータの形式の数が 32 ビットを超えた"))?;
+    Ok(Ok(Layout::Custom { number, size: custom.size() }))
 }
 
-/// `at` の DIOBJECTDATAFORMAT の、種類の GUID (NULL なら `None`) と後ろの三つの語 (dwOfs・dwType・dwFlags)。
+/// `at` の DIOBJECTDATAFORMAT。
 ///
 /// # 契約
 /// - 拒む: 読めなければ access violation
-/// - 後: 構造体の中身 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
+/// - 後: 構造体の中身 (GUID は NULL なら `None`) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32) -> Result<Result<(Option<[u8; 16]>, [u32; 3]), Reply>, End>)]
-fn object_part(ctx: &mut Ctx<'_, '_, Dinput8>, at: u32) -> Result<Result<(Option<[u8; 16]>, [u32; 3]), Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32) -> Result<Result<Part, Reply>, End>)]
+fn object_part(ctx: &mut Ctx<'_, '_, Dinput8>, at: u32) -> Result<Result<Part, Reply>, End> {
     let [guid_at, offset, kind, flags] = match ctx.read_or_raise::<[u32; 4]>(Va::new(at))? {
         Ok(words) => words,
         Err(reply) => return Ok(Err(reply)),
     };
-    let rest = [offset, kind, flags];
+    let part = Part { guid: None, offset, kind, flags };
     if guid_at == 0 {
-        return Ok(Ok((None, rest)));
+        return Ok(Ok(part));
     }
-    Ok(ctx.read_or_raise::<[u8; 16]>(Va::new(guid_at))?.map(|guid| (Some(guid), rest)))
+    Ok(ctx.read_or_raise::<[u8; 16]>(Va::new(guid_at))?.map(|guid| Part { guid: Some(guid), ..part }))
+}
+
+/// 装置を取得しているか (取得している間は形式も協調レベルも変えられない)。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`
+/// - 後: [`Device::standing`] が取得中なら真 @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32, Front) -> Result<bool, End>)]
+fn acquired(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, front: Front) -> Result<bool, End> {
+    Ok(matches!(device(ctx, api, this)?.standing(front), Standing::Acquired { .. }))
 }
 
 /// IDirectInputDevice8::SetCooperativeLevel — 取得の仕方とウィンドウを据える。
@@ -522,7 +590,7 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
     const API: &str = "IDirectInputDevice8::SetCooperativeLevel";
     let front = front(ctx, API, this.0)?;
     // 取得している間は、旗とウィンドウを確かめる前に断る (guest/dinput8.golden の background.coop.bad・no_window)。
-    if matches!(device(ctx, API, this.0)?.standing(front), Standing::Acquired { .. }) {
+    if acquired(ctx, API, this.0, front)? {
         return Ok(Reply::Return(DIERR_ACQUIRED));
     }
     let level = match level(hwnd, flags.0) {
@@ -534,6 +602,29 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
         return Ok(Reply::Return(E_HANDLE));
     }
     Ok(Reply::Return(device(ctx, API, this.0)?.set_level(front, level)))
+}
+
+/// 前面を失った取得の、失うまでのマウスの動きを合計に足す。取得し直すか放す前に一度だけ呼ぶ。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`
+/// - 後: 失った取得のマウスは、ウィンドウが活性でなくなったときまで読んだことになる。他は何も変えない @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32, Front) -> Result<(), End>)]
+fn settle_lost(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, front: Front) -> Result<(), End> {
+    let held = device(ctx, api, this)?;
+    if held.standing(front) != Standing::Lost {
+        return Ok(());
+    }
+    let window = held.window();
+    let edition = edition(ctx, api, this)?;
+    if let Some(travel) = needs::left(ctx, edition, window) {
+        ctx.dll_mut().read_to(this, travel);
+    }
+    Ok(())
 }
 
 /// IDirectInputDevice8::Acquire — 装置を取得する。
@@ -549,14 +640,16 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Acquire";
     let events = needs::events(ctx, gear(ctx, API, this.0)?);
-    let (front, travel) = (front(ctx, API, this.0)?, needs::travel(ctx));
-    let before = before(ctx, edition(ctx, API, this.0)?);
+    let edition = edition(ctx, API, this.0)?;
+    let (front, travel) = (front(ctx, API, this.0)?, needs::travel(ctx, edition));
+    let before = before(ctx, edition);
+    settle_lost(ctx, API, this.0, front)?;
     let answer = device(ctx, API, this.0)?.acquire(front, events);
     if answer.result == DI_OK {
         if matches!(before, Before::Eight { .. }) {
             ctx.dll_mut().acquired = true;
         }
-        ctx.dll_mut().read_to(this.0, travel);
+        ctx.dll_mut().mark_at(this.0, travel);
         if let Some(error) = error_after_acquire(before, answer.foreground) {
             ctx.set_last_error(error)?;
         }
@@ -578,7 +671,12 @@ pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -
     const API: &str = "IDirectInputDevice8::Unacquire";
     let front = front(ctx, API, this.0)?;
     let edition = edition(ctx, API, this.0)?;
+    settle_lost(ctx, API, this.0, front)?;
+    let travel = needs::travel(ctx, edition);
     let result = device(ctx, API, this.0)?.unacquire(front);
+    if result == DI_OK {
+        ctx.dll_mut().read_to(this.0, travel);
+    }
     if let Some(error) = error_after_unacquire(edition, result) {
         ctx.set_last_error(error)?;
     }
@@ -604,21 +702,24 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         Err(result) => return Ok(Reply::Return(result)),
     };
     let written = match (gear, layout) {
+        (_, Layout::Custom { number, .. }) => {
+            let custom = ctx.dll().formats.get(host_len(number)).copied().ok_or(state("DirectInput のデータの形式の表に番号が無い"))?;
+            let state = custom_state(ctx, this.0, gear, &custom, since)?;
+            ctx.write_or_raise(data, state.as_slice())?
+        }
         (Gear::Keyboard, _) => {
             let state = needs::keys_since(ctx, since);
             ctx.write_or_raise(data, &state)?
         }
         (Gear::Mouse(_), Layout::Keyboard | Layout::Nothing) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
-        (Gear::Mouse(read), Layout::Mouse) => {
-            let travel = needs::travel(ctx);
-            let state = mouse::state(travel.since(read), needs::buttons(ctx));
-            ctx.dll_mut().read_to(this.0, travel);
+        (Gear::Mouse(_), Layout::Mouse) => {
+            let (moved, _) = read_mouse(ctx, this.0)?;
+            let state = mouse::state(moves(moved), needs::buttons(ctx));
             ctx.write_or_raise(data, &state)?
         }
-        (Gear::Mouse(read), Layout::Axis(axis, place)) => {
-            let travel = needs::travel(ctx);
-            let moved = axis.of(travel.since(read));
-            ctx.dll_mut().read_to(this.0, travel);
+        (Gear::Mouse(_), Layout::Axis(axis, place)) => {
+            let (moved, _) = read_mouse(ctx, this.0)?;
+            let moved = axis.of(moves(moved));
             match place {
                 Place::Whole => ctx.write_or_raise(data, &moved.to_le_bytes())?,
                 Place::Late => ctx.write_or_raise(data, &mouse::late(moved))?,
@@ -629,4 +730,59 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         Ok(()) => Reply::Return(DI_OK),
         Err(reply) => reply,
     })
+}
+
+/// 取得しているマウス `this` を今まで読む。前に読んでからの動きと、取得していた間の合計。
+///
+/// # 契約
+/// - 拒む: マウスでないポインタなら `End`
+/// - 後: [`Dinput8::read_to`] の答え @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputformat::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32) -> Result<(Travel, Travel), End>)]
+fn read_mouse(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32) -> Result<(Travel, Travel), End> {
+    let edition = edition(ctx, "IDirectInputDevice8::GetDeviceState", this)?;
+    let travel = needs::travel(ctx, edition);
+    ctx.dll_mut().read_to(this, travel).ok_or(unsupported("IDirectInputDevice8::GetDeviceState", Dinput8Case::NotDevice))
+}
+
+/// 自作の形式 `custom` の今の状態。
+///
+/// # 契約
+/// - 拒む: マウスの装置でマウスでないポインタなら `End`
+/// - 後: キーボードは取得してからのキーの状態、マウスは相対なら前に読んでからの動き、絶対なら取得していた間の動きの合計と
+///   押しているボタンを [`custom::Custom::write`] で並べたもの @test(sake::guests dinputformat::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 形式はどれでも (並べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, u32, Gear, &custom::Custom, u64) -> Result<Vec<u8>, End>)]
+fn custom_state(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, gear: Gear, custom: &custom::Custom, since: u64) -> Result<Vec<u8>, End> {
+    let mut state = vec![0; host_len(custom.size())];
+    match gear {
+        Gear::Keyboard => {
+            let keys = needs::keys_since(ctx, since);
+            custom.write(&mut state, |number| Value::Button(keys.get(number).copied().unwrap_or_default()));
+        }
+        Gear::Mouse(_) => {
+            let (moved, total) = read_mouse(ctx, this)?;
+            let [x, y, wheel] = moves(if custom.is_absolute() { total } else { moved });
+            let [left, right, middle] = needs::buttons(ctx);
+            let objects = [Value::Axis(x), Value::Axis(y), Value::Axis(wheel), Value::Button(left), Value::Button(right), Value::Button(middle)];
+            custom.write(&mut state, |number| objects.get(number).copied().unwrap_or(Value::Button(0)));
+        }
+    }
+    Ok(state)
+}
+
+/// 右・下・前の回転の順の動き。
+///
+/// # 契約
+/// - 後: 合計の三つの軸 @test(sake::guests dinput5::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 動きはどの値でも (並べるだけ)
+const fn moves(travel: Travel) -> [i32; 3] {
+    [travel.x, travel.y, travel.wheel]
 }

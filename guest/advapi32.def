@@ -5,6 +5,7 @@ AddAccessAllowedAceEx@20
 AddAccessDeniedAce@16
 AddAccessDeniedAceEx@20
 AddAce@20
+AdjustTokenPrivileges@24
 AllocateAndInitializeSid@44
 CheckTokenMembership@12
 ConvertSidToStringSidA@8
@@ -18,6 +19,7 @@ CryptAcquireContextW@20
 CryptCreateHash@20
 CryptDestroyHash@4
 CryptGenRandom@12
+SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16
 CryptReleaseContext@8
@@ -44,6 +46,8 @@ IsValidAcl@4
 IsValidSecurityDescriptor@4
 IsValidSid@4
 IsWellKnownSid@8
+LookupPrivilegeValueA@12
+LookupPrivilegeValueW@12
 OpenProcessToken@12
 RegCloseKey@4
 RegCreateKeyA@12

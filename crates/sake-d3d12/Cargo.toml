@@ -9,10 +9,15 @@ description = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコ
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-cpu.workspace = true
+sake-d3d12-core.workspace = true
+sake-float.workspace = true
+sake-d3dx9-core.workspace = true
+sake-num.workspace = true
 sake-save.workspace = true
 sake-hlsl.workspace = true
 sake-shader.workspace = true

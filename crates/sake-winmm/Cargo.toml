@@ -9,11 +9,13 @@ description = "葉の DLL の winmm (音・時計・ジョイスティック・M
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-user32.workspace = true
 sake-mpeg1.workspace = true
+sake-winmm-core.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
 

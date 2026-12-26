@@ -8,7 +8,7 @@
 //! ごとの呼び出し、実装していない import、実行全体の数を覚える。
 
 use core::num::NonZeroU64;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::capture::Capture;
 use crate::event::{Event, Mark, Missing, Timed};
