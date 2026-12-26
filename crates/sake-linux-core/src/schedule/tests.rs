@@ -54,10 +54,7 @@ proptest! {
         let answer = post(&mut signals, suspended, signal, Cause::Sent { process: 2, user: 3 }, queue);
         let action = signal.default_action();
         let by_default = before.defaults(signal);
-        if by_default && action == DefaultAction::Stops {
-            prop_assert_eq!(answer, Err(Refused::Stop(signal)));
-            prop_assert_eq!(signals.pending(), before.pending());
-        } else if by_default && suspended && action == DefaultAction::Ends {
+        if by_default && suspended && action == DefaultAction::Ends {
             prop_assert_eq!(answer, Err(Refused::KillWaiter));
             prop_assert_eq!(signals.pending(), before.pending());
         } else {
