@@ -3061,6 +3061,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_display::usp10::Usp10` = {
   1 { 1? u32, },
   2 list { 1 u32, 2 { 1 { 1? `sake::run::options::CodePage`, }, 2 array 7 packed u32, 3 packed u8, }, },
+  3? list { 1 u32, 2 `sake_display::usp10::cache::Cache`, },
+};
+`sake_display::usp10::cache::Cache` = {
+  1 `sake_gdi32::text::font::Font`,
+  2 u32,
+  4 list { 1 u16, 2 `sake_display::usp10::cache::Measure`, },
+  5 list { 1 u16, 2 array 3 packed i32, },
+};
+`sake_display::usp10::cache::Measure` = {
+  1 `sake_gdi32::text::font::Font`,
+  2 `sake_gdi32::text::smooth::Smooth`,
 };
 `sake_display::uxtheme::Uxtheme` = {
   1 bool,
@@ -3963,6 +3974,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_gdi32::text::smooth::Trace`,
 };
+`sake_gdi32::text::smooth::Smooth` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_gdi32::text::smooth::Trace` = <
   1 {},
   2 {},
@@ -5099,11 +5115,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_input::dinput8::Dinput8` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_input::dinput8::object::Face, sake_input::dinput8::object::Kind>`,
   2 bool,
+  3? list `sake_input_core::dinput::custom::Custom`,
 };
 `sake_input::dinput8::device::Device` = {
   1 { 1? `sake_input_core::dinput::layout::Layout`, },
   2 `sake_input::dinput8::device::Level`,
   3 `sake_input::dinput8::device::Hold`,
+  4? `sake_user32::input::pointer::Travel`,
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
@@ -5150,6 +5168,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_input_core::dinput::custom::Custom` = {
+  1 u32,
+  2 bool,
+  3 array 256 packed u32,
+};
 `sake_input_core::dinput::layout::Axis` = <
   1 {},
   2 {},
@@ -5160,6 +5183,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 `sake_input_core::dinput::layout::Axis`, 2 `sake_input_core::dinput::layout::Place`, },
   4 {},
+  5 { 1 u32, 2 u32, },
 >;
 `sake_input_core::dinput::layout::Place` = <
   1 {},
@@ -6767,6 +6791,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   30 `sake_user32::family::Family`,
   31 list u32,
   32 `sake_user32::family::Role`,
+  33? `sake_user32::input::pointer::Moves`,
 };
 `sake_user32::accel::Route` = {
   1 u32,
@@ -7367,10 +7392,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 u64,
 };
+`sake_user32::input::pointer::Moves` = {
+  1 `sake_user32::input::pointer::Travel`,
+  2 `sake_user32::input::pointer::Travel`,
+};
 `sake_user32::input::pointer::Pointer` = {
   1 `sake_user32::input::pointer::Travel`,
   2 `sake_raster::geom::Point<i32>`,
   3 array 3 list bool,
+  4? `sake_user32::input::pointer::Travel`,
 };
 `sake_user32::input::pointer::Travel` = {
   1 i32,
