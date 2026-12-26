@@ -1247,9 +1247,8 @@ process_globals = []
 
 [component.sake-x64]
 about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"
-dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-num", "sake-save", "sake-ordered"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []

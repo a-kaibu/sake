@@ -4,6 +4,7 @@
 //! セグメントの欄を使わずに 64 ビットで持つ。
 
 pub use sake_cpu::context::FX_BYTES;
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::context::{fx_restore, fx_saved};
 use sake_cpu::sse::{Mxcsr, ReservedMxcsr, Sse};
 
@@ -75,7 +76,7 @@ pub fn restore(cpu: &mut Cpu, image: &[u8; FX_BYTES], wide: bool) -> Result<(), 
         }
     }
     let field = |at: usize| {
-        let value = image.get(at..).and_then(|rest| rest.first_chunk::<8>()).map_or(0, |bytes| i64::from_le_bytes(*bytes));
+        let value = image.get(at..).and_then(|rest| rest.first_chunk::<8>()).map(|bytes| i64::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0);
         if wide { value } else { 0 }
     };
     // CPU は、載せる FIP を正準にする (番地の最も上のビット 47 を上へ広げる)。FDP はそのまま載せる (Intel の CPU で確かめた)。
