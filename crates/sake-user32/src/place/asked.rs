@@ -115,9 +115,10 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     };
     // 旗 0 の HWND_TOP で置く子 (guest/sheetpage.golden) は、WM_WINDOWPOSCHANGED の前に並びの上へ出して WM_CHILDACTIVATE を送る。
     if child && u32::from_le_bytes(*flags) == 0 {
-        let at = steps.len().saturating_sub(1);
+        let changed = steps.pop();
         let raise = Step::Effect(Effect::Reorder { hwnd, slot: crate::child::arrange::Slot::Top });
-        steps.splice(at..at, [sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), raise]);
+        steps.extend([sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), raise]);
+        steps.extend(changed);
     }
     // メニューの行のあるウィンドウは、位置だけの変化でも行を描き直す WM_UAHINITMENU を送る (Windows 実機 guest/formmenu.golden の moved)。
     if row {
