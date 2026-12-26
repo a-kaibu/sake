@@ -1,6 +1,6 @@
-//! 重なりの見分けの証明。答えのビットは範囲外 (guest/dxmath.golden と guest/dxnear.golden)。
+//! 範囲の重なりの見分けの、全ての番地と長さでの証明。
 
-use sake::guest::{Extent, overlaps};
+use super::{Extent, overlaps};
 
 /// 範囲の重なりは、両方に入る番地が在ることと同じ。
 #[kani::proof]

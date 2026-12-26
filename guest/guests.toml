@@ -4464,6 +4464,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputproperty"
+about = "DirectInput 8 のキーボードとマウスの GetProperty・SetProperty のゲスト (`guest/dinputproperty.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
 golden = true

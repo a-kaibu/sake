@@ -27,10 +27,10 @@ struct Body<F: Ord, K> {
     kind: K,
 }
 
-/// オブジェクトの番号 (作った順)。
+/// オブジェクトの番号 (作った順)。使い回さない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[save(transparent)]
-struct BodyId(u64);
+pub struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
 #[derive(Debug, Save)]
@@ -137,6 +137,18 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub fn face(&self, addr: u32, face: F) -> Option<u32> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
+    }
+
+    /// ポインタ `addr` のオブジェクトの番号。面が違っても同じ。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: そのオブジェクトの番号 @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn identity(&self, addr: u32) -> Option<BodyId> {
+        self.owners.get(&addr).copied()
     }
 
     /// ポインタ `addr` の種類。

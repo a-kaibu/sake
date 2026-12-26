@@ -10,7 +10,7 @@ IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 
 static const char *const dlls[] = {
-    "comctl32.dll", "d3d12.dll", "dsound.dll", "oleaut32.dll", "shlwapi.dll", "ws2_32.dll", "xinput1_3.dll", "xinput1_4.dll", "xinput9_1_0.dll",
+    "comctl32.dll", "d3d12.dll", "dsound.dll", "oleaut32.dll", "shlwapi.dll", "uxtheme.dll", "ws2_32.dll", "xinput1_3.dll", "xinput1_4.dll", "xinput9_1_0.dll",
 };
 
 static DWORD at(const unsigned char *base, DWORD offset) {

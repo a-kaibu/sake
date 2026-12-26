@@ -5788,6 +5788,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::ole32::shared::SharedObjects<sake_input::dinput8::object::Face, sake_input::dinput8::object::Kind>`,
   2 bool,
   3? list `sake_input_core::dinput::custom::Custom`,
+  4? list { 1 `sake_input::dinput8::appdata::Slot`, 2 u32, },
+};
+`sake_input::dinput8::appdata::Slot` = {
+  1 u64,
+  2 u32,
 };
 `sake_input::dinput8::device::Device` = {
   1 { 1? `sake_input_core::dinput::layout::Layout`, },
@@ -5799,6 +5804,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7? { 1? bool, },
   8? { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
   9? `sake_input_core::dinput::guids::Instance`,
+  10? u32,
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
