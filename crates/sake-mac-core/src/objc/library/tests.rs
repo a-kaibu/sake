@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{CALLS, CLASS, Call, Named, library};
+use super::{CALLS, CLASS, Call, Named, every, library};
 use crate::libsystem::PAGE;
 
 #[test]
@@ -36,10 +36,10 @@ fn every_name_has_its_place() {
 }
 
 proptest! {
-    /// 番号は呼び出しの表の順で、表の外の番号も、別の組の番号も、何も指さない。
+    /// 番号は全ての呼び出しの順で、その外の番号も、別の組の番号も、何も指さない。
     #[test]
     fn a_number_names_one_call(offset in prop_oneof![0..64_u32, any::<u32>()]) {
-        let listed = usize::try_from(offset).ok().and_then(|at| CALLS.get(at)).copied();
+        let listed = usize::try_from(offset).ok().and_then(|at| every().nth(at));
         prop_assert_eq!(Call::from_number(CLASS.wrapping_add(offset)), listed);
     }
 }
