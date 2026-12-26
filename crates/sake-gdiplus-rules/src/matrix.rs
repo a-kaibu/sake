@@ -224,6 +224,37 @@ impl Matrix {
         Matrix { dx: self.dx * dots, dy: self.dy * dots, ..*self }.then(base)
     }
 
+    /// 長方形 `src` (一単位が `src_dots` 画素) を長方形 `dst` へ移す行列。`src` の幅か高さが 0 なら恒等、
+    /// `dst` の幅か高さが 0 なら潰れるので `None`。長方形は (x, y, 幅, 高さ)。
+    ///
+    /// # 契約
+    /// - 後: `src` の画素の角が `dst` の角に移る @proptest(sake_gdiplus_rules::matrix::tests::a_mapping_sends_corners_to_corners)
+    ///
+    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
+    #[must_use]
+    pub fn mapping(dst: [Real; 4], [x, y, width, height]: [Real; 4], src_dots: Real) -> Option<Matrix> {
+        if width.equals(Real::ZERO) || height.equals(Real::ZERO) {
+            return Some(Matrix::IDENTITY);
+        }
+        let [dx, dy, across, down] = dst;
+        if across.equals(Real::ZERO) || down.equals(Real::ZERO) {
+            return None;
+        }
+        let (sx, sy) = (across / (width * src_dots), down / (height * src_dots));
+        Some(Matrix { m11: sx, m12: Real::ZERO, m21: Real::ZERO, m22: sy, dx: dx - sx * (x * src_dots), dy: dy - sy * (y * src_dots) })
+    }
+
+    /// 長方形版の入れ物の、外の変換 (移動は画素)。`self` は長方形の対応 ([`Matrix::mapping`])、`world` と `dots` は
+    /// 開いた時のワールド変換と長さの単位で、対応の後に順に掛かる。
+    ///
+    /// # 契約
+    /// - 後: `self`、`world`、`dots` 倍、`base` の順に効く行列 @test(sake::guests gdiprectc::the_default_host_matches_windows)
+    #[must_use]
+    pub fn mapped(&self, world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+        let placed = self.then(world);
+        Matrix { m11: placed.m11 * dots, m12: placed.m12 * dots, m21: placed.m21 * dots, m22: placed.m22 * dots, dx: placed.dx * dots, dy: placed.dy * dots }.then(base)
+    }
+
     /// `by` を掛けた行列 (GdipMultiplyMatrix)。
     ///
     /// # 契約
