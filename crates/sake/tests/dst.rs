@@ -53,6 +53,9 @@ subjects!(d3d8reset, d3d9chain, d3d9cube, d3d9own, d3d9query, d3d9random, d3d9re
 // Direct3D 11 と DXGI: 文脈の口に付いた物と、資源の共有と交換の列。
 subjects!(d3d11swap, d3d11use, dxgilegacy, dxgiwork);
 
+// GDI: 選んだまま消したものは、保存と実行の区切りを挟んでも、選んでいる DC が無くなるまで残る。
+subjects!(gdirandom);
+
 // GDI+: 絵・ストリーム・ファイルから読んだ絵・画素を貸した状態は、保存と実行の区切りを挟んでも変わらない。
 subjects!(gdipbuf, gdipfile, gdiplay, gdipload, gdiplock, gdipshare, gdipstart);
 

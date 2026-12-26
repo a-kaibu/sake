@@ -7,6 +7,8 @@
 #include "gdi.h"
 
 IMPORT HGDIOBJ WINAPI CreatePalette(const void *palette);
+IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
+IMPORT HGDIOBJ WINAPI ExtCreatePen(DWORD style, DWORD width, const void *brush, DWORD count, const DWORD *styles);
 IMPORT HGDIOBJ WINAPI CreateRectRgn(int left, int top, int right, int bottom);
 IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 
@@ -47,6 +49,7 @@ static void drop(const char *name, HGDIOBJ object) {
 }
 
 void entry(void) {
+    static const DWORD solid[3] = {0, 0x00102030, 0};
     static const PALETTE palette = {0x300, 2, {0x00102030, 0x00405060}};
     BITMAPINFO256 info;
     void *bits;
@@ -67,6 +70,8 @@ void entry(void) {
     drop("section", CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &bits, NULL, 0));
     drop("bitmap", CreateCompatibleBitmap(dc, 5, 3));
     drop("brush", CreateSolidBrush(0x00102030));
+    drop("pen", CreatePen(0, 1, 0x00102030));
+    drop("extpen", ExtCreatePen(0x10000, 3, solid, 0, NULL));
     drop("palette", CreatePalette(&palette));
     drop("region", CreateRectRgn(0, 0, 5, 3));
     gone("dc", dc, DeleteDC(dc));

@@ -45,9 +45,9 @@ typedef struct {
 /* msvcrt の struct _finddata_t。 */
 typedef struct {
     unsigned int attrib;
-    long time_create;
-    long time_access;
-    long time_write;
+    stamp time_create;
+    stamp time_access;
+    stamp time_write;
     unsigned long size;
     char name[260];
 } FindEntry;
@@ -62,9 +62,9 @@ typedef struct {
     short gid;
     unsigned int rdev;
     long size;
-    long atime;
-    long mtime;
-    long ctime;
+    stamp atime;
+    stamp mtime;
+    stamp ctime;
 } Status;
 
 typedef struct {
@@ -76,9 +76,9 @@ typedef struct {
     short gid;
     unsigned int rdev;
     long long size;
-    long atime;
-    long mtime;
-    long ctime;
+    stamp atime;
+    stamp mtime;
+    stamp ctime;
 } LongStatus;
 
 IMPORT HANDLE WINAPI FindFirstFileA(const char *pattern, FindData *data);
@@ -104,8 +104,8 @@ static long days_from_civil(long year, long month, long day) {
 }
 
 /* ファイルの時刻 (FILETIME、UTC) を、msvcrt と同じく地方時の欄に直してから time_t にする。0 の時刻は missing。
- * 1970 年より前と 2038 年より後は -1。夏時間の規則のある時間帯は localtime と同じく扱わない。 */
-static long file_seconds(unsigned long long time, long missing) {
+ * 1970 年より前と LAST_YEAR より後は -1。夏時間の規則のある時間帯は localtime と同じく扱わない。 */
+static stamp file_seconds(unsigned long long time, stamp missing) {
     unsigned long long local;
     SYSTEMTIME fields;
     TIME_ZONE_INFORMATION zone;
@@ -121,12 +121,12 @@ static long file_seconds(unsigned long long time, long missing) {
         CrtUnsupported("_stat", "夏時間の規則のある時間帯");
         return -1;
     }
-    if (fields.year < 1970 || fields.year > 2037) {
+    if (fields.year < 1970 || fields.year > LAST_YEAR) {
         return -1;
     }
     seconds = (long long)days_from_civil(fields.year, fields.month, fields.day) * 86400 + fields.hour * 3600 +
               fields.minute * 60 + fields.second + (zone.bias + zone.standard_bias) * 60;
-    return seconds < 0 || seconds > TIME_MAX ? -1 : (long)seconds;
+    return seconds < 0 || seconds > TIME_MAX ? -1 : (stamp)seconds;
 }
 
 int _access(const char *name, int mode) {

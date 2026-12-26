@@ -32,7 +32,7 @@ pub enum Life {
     /// 使える。
     #[save(1)]
     Live,
-    /// 消した (ペンは DC に選んだまま消したときだけ)。
+    /// 消した。
     #[save(2)]
     Deleted,
 }
@@ -147,7 +147,7 @@ fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, c
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
-    let handle = ctx.dll_mut().insert(Object::Pen(pen, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Pen(pen)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
