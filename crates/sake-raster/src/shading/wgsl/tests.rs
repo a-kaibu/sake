@@ -18,10 +18,11 @@ const UNARY: [Unary; 16] = [
     Unary::Nearest, Unary::Floor, Unary::Ceil, Unary::Trunc, Unary::InverseRoot, Unary::Root, Unary::Not, Unary::Negate,
 ];
 
-const BINARY: [Binary; 25] = [
+const BINARY: [Binary; 27] = [
     Binary::Add, Binary::Mul, Binary::Div, Binary::Min, Binary::Max, Binary::Equal, Binary::Unequal, Binary::Less, Binary::AtLeast,
     Binary::And, Binary::Or, Binary::Xor, Binary::AddInt, Binary::SubtractInt, Binary::EqualInt, Binary::UnequalInt, Binary::LessInt,
     Binary::AtLeastInt, Binary::MinInt, Binary::MaxInt, Binary::LessUint, Binary::AtLeastUint, Binary::Left, Binary::Right, Binary::RightUint,
+    Binary::MinUint, Binary::MaxUint,
 ];
 
 /// 検査の失敗の理由。通れば `None`。
@@ -76,6 +77,9 @@ fn plain() -> impl Strategy<Value = Step> {
         (0..BINARY.len(), writes(), reads(), reads()).prop_map(|(op, to, a, b)| Step::Two(BINARY[op], to, a, b)),
         (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::Mad(to, a, b, c)),
         (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::Choose(to, a, b, c)),
+        (writes(), reads(), reads(), reads()).prop_map(|(to, a, b, c)| Step::IntMad(to, a, b, c)),
+        (any::<bool>(), writes(), writes(), reads(), reads()).prop_map(|(signed, high, low, a, b)| Step::Product(signed, high, low, a, b)),
+        (writes(), writes(), reads(), reads()).prop_map(|(quotient, rest, a, b)| Step::Quotient(quotient, rest, a, b)),
         (2usize..=PARTS, writes(), reads(), reads()).prop_map(|(width, to, a, b)| Step::Dot(width, to, a, b)),
         (writes(), reads(), 0usize..3, parts(), 0usize..3, proptest::option::of(reads())).prop_map(|(to, at, view, parts, sampler, level)| {
             Step::Sample(Sample { to, at, view, parts, sampler, lod: level.map_or(Lod::Slopes, Lod::Given) })

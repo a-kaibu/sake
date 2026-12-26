@@ -1,5 +1,6 @@
 //! 色の表の試験。値の照合は guest/glcoltab と guest/glpalidx (Windows 実機)。
 
+use crate::query::Ask;
 use proptest::prelude::*;
 use crate::command::Command;
 use crate::error::GlError;
@@ -93,7 +94,7 @@ proptest! {
         } else {
             Err(GlError::InvalidEnum)
         };
-        prop_assert_eq!(loom.context.table_value(&loom.shared, word, name), wanted);
+        prop_assert_eq!(loom.context.table_value(&loom.shared, Ask { of: word, name }), wanted);
     }
 
     #[test]
@@ -156,7 +157,7 @@ fn unset_tables_are_one_white_entry() {
     let start = Palette::start();
     assert_eq!((start.shape(), start.color(9)), (Shape::START, Some([1.0; 4])));
     let loom = Loom::new();
-    assert_eq!(loom.context.table_value(&loom.shared, TWO, 0x80d9), Ok(1));
+    assert_eq!(loom.context.table_value(&loom.shared, Ask { of: TWO, name: 0x80d9 }), Ok(1));
     let (colors, image) = loom.context.shown_table(&loom.shared, TWO, BYTES).unwrap();
     assert_eq!((image.width, colors.texel(0, 0)), (1, Some([1.0; 4])));
     assert_eq!(indexed(INDEX8, &[7]).drawn(None, 0, 0), Some([1.0; 4]));
@@ -179,7 +180,7 @@ fn each_texture_has_its_own_table() {
     let mut loom = Loom::new();
     loom.apply(&Command::BindTexture(TWO, 5)).unwrap();
     loom.context.load_table(&mut loom.shared, Target::Plane, ramp(4));
-    let width = |loom: &Loom, word: u32| loom.context.table_value(&loom.shared, word, 0x80d9);
+    let width = |loom: &Loom, word: u32| loom.context.table_value(&loom.shared, Ask { of: word, name: 0x80d9 });
     assert_eq!([width(&loom, TWO), width(&loom, 0xde0)], [Ok(4), Ok(1)]);
     loom.apply(&Command::BindTexture(TWO, 6)).unwrap();
     assert_eq!(width(&loom, TWO), Ok(1));
@@ -190,7 +191,7 @@ fn each_texture_has_its_own_table() {
 #[test]
 fn proxies_remember_the_shape() {
     let mut loom = Loom::new();
-    let width = |loom: &Loom, word: u32| loom.context.table_value(&loom.shared, word, 0x80d9);
+    let width = |loom: &Loom, word: u32| loom.context.table_value(&loom.shared, Ask { of: word, name: 0x80d9 });
     assert_eq!([width(&loom, 0x8063), width(&loom, 0x8064), width(&loom, 0x1234)], [Ok(1), Ok(1), Err(GlError::InvalidEnum)]);
     loom.context.try_table(Proxy::new(0x8064).unwrap(), Shape { word: RGB, width: 1 << 30 });
     assert_eq!([width(&loom, 0x8063), width(&loom, 0x8064), width(&loom, TWO)], [Ok(1), Ok(1 << 30), Ok(1)]);

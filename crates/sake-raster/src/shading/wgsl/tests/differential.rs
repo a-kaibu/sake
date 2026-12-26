@@ -107,6 +107,9 @@ fn shaped(steps: &[Step]) -> Vec<Step> {
             Step::Two(op, write, a, b) => Step::Two(op, kept_apart(write), runtime_only(a), runtime_only(b)),
             Step::Mad(write, a, b, c) => Step::Mad(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
             Step::Choose(write, a, b, c) => Step::Choose(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
+            Step::IntMad(write, a, b, c) => Step::IntMad(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
+            Step::Product(signed, high, low, a, b) => Step::Product(signed, kept_apart(high), kept_apart(low), runtime_only(a), runtime_only(b)),
+            Step::Quotient(quotient, rest, a, b) => Step::Quotient(kept_apart(quotient), kept_apart(rest), runtime_only(a), runtime_only(b)),
             Step::Dot(width, write, a, b) => Step::Dot(width, kept_apart(write), runtime_only(a), runtime_only(b)),
             Step::Sample(mut sample) => {
                 sample.to = kept_apart(sample.to);
@@ -138,7 +141,7 @@ fn shaped(steps: &[Step]) -> Vec<Step> {
                 depth = depth.saturating_sub(1);
                 made.push(step);
             }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Leave(..) | Step::Return => made.push(step),
+            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Leave(..) | Step::Return => made.push(step),
         }
     }
     made.extend((0..REGISTERS).map(|at| Step::One(Unary::Move, to(Place::Output(at), all), register(Place::Temp(at), same))));
@@ -170,7 +173,7 @@ fn land(steps: &mut [Step]) {
                 let start = open.pop().unwrap();
                 steps[at] = Step::EndLoop(start.saturating_add(1));
             }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::Leave(..) | Step::Return => {}
+            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::Leave(..) | Step::Return => {}
         }
     }
 }
@@ -387,7 +390,19 @@ fn cases_run_on_the_cpu() {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
         position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false,
     };
-    let mut cases: Vec<String> = singles.map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
+    // 整数の積と商。二つ目の書く先は出力 1。引数の符号の印も試す。
+    let second = to(Place::Output(1), all);
+    let flipped = |at| Read { negative: true, ..source(at) };
+    let wide = [
+        Step::IntMad(out, source(0), source(1), source(2)),
+        Step::IntMad(out, flipped(0), source(1), flipped(2)),
+        Step::Product(true, out, second, source(0), source(1)),
+        Step::Product(false, out, second, source(0), source(1)),
+        Step::Product(true, out, second, flipped(0), source(1)),
+        Step::Quotient(out, second, source(0), source(1)),
+    ];
+    let count = wide.len();
+    let mut cases: Vec<String> = singles.chain(wide).map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
     let mut runner = TestRunner::deterministic();
     for _ in 0..RANDOM {
         let steps = shaped(&recipes().new_tree(&mut runner).unwrap().current().steps);
@@ -408,6 +423,6 @@ fn cases_run_on_the_cpu() {
         cases.push(drawing::drawn(&mut runner, at));
     }
     let mixed = MERGED.saturating_mul(2).saturating_add(DRAWN);
-    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED).saturating_add(mixed));
+    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(count).saturating_add(RANDOM).saturating_add(SAMPLED).saturating_add(mixed));
     println!("GPU-CASES [{}]", cases.join(","));
 }

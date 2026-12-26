@@ -11,7 +11,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::compose::{Composed, JUSTIFIED, Placed};
-use sake_dwrite_core::ink::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, stepped, Start, Step, strikethrough, underline};
+use sake_dwrite_core::ink::{Cell, Part, Rule, Run as Glyphed, Start, Step, Width, averaged, glyph_run, is_bare, settled_scripts, spots, stepped, strikethrough, underline};
 use sake_dwrite_core::trim::inked;
 use super::format::Choice;
 use super::fonts::Look;
@@ -240,21 +240,10 @@ impl Ink {
 #[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), End>)]
 fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), End> {
     let Some(head) = run.first().filter(|head| head.seam.object == 0) else { return Ok(()) };
-    let (mut numbers, mut advances, mut offsets, mut clusters) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    for Mark { piece, .. } in run {
-        let start = numbers.len();
-        for _ in 0..piece.cluster.length {
-            let glyph = if head.seam.bare { clusters.len() } else { start };
-            clusters.push(u16::try_from(glyph).map_err(|_| FULL)?);
-        }
-        let widened = piece.cluster.width - piece.drawn.iter().map(|drawn| drawn.advance).sum::<f32>();
-        for (at, drawn) in piece.drawn.iter().enumerate() {
-            let (after, offset) = if at == 0 { (widened, piece.shift) } else { (0.0, piece.shift - widened) };
-            numbers.push(drawn.glyph);
-            advances.push(Word::Value((drawn.advance + after).to_bits()));
-            offsets.extend([Word::Value(offset.to_bits()), Word::Value(0)]);
-        }
-    }
+    let cells: Vec<Cell<'_>> = run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect();
+    let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells, head.seam.bare).ok_or(FULL)?;
+    let advances: Vec<Word> = advances.into_iter().map(|advance| Word::Value(advance.to_bits())).collect();
+    let offsets: Vec<Word> = offsets.into_iter().flat_map(|offset| [Word::Value(offset.to_bits()), Word::Value(0)]).collect();
     let count = measured(numbers.len())?;
     let numbers = Word::Place(ink.units(&numbers)?);
     let advances = Word::Place(ink.words(&advances)?);

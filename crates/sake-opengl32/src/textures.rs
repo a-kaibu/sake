@@ -1,5 +1,6 @@
 //! テクスチャの値の関数 (glTexParameter・glTexEnv・glTexGen・glTexCoord と、それぞれを読む関数)。
 
+use sake_gl::query::Ask;
 use sake_gl::command::layout::Shape;
 use sake_gl::command::{Command, Given};
 use sake_gl::component::Component;
@@ -150,7 +151,7 @@ where
 fn get_env<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask(ctx, |context| {
         context.outside()?;
-        context.groups.env.get(target, name)
+        context.groups.env.get(Ask { of: target, name })
     });
     store::<T>(ctx, at, values)
 }
@@ -164,7 +165,7 @@ fn get_env<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(
 fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask(ctx, |context| {
         context.outside()?;
-        context.groups.gens.get(axis, name)
+        context.groups.gens.get(Ask { of: axis, name })
     });
     store::<T>(ctx, at, values)
 }
@@ -176,7 +177,7 @@ fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(na
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask_both(ctx, |context, shared| context.texture_value(shared, target, name));
+    let values = ask_both(ctx, |context, shared| context.texture_value(shared, Ask { of: target, name }));
     store::<T>(ctx, at, values)
 }
 
@@ -187,6 +188,6 @@ fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_level<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(name), at): (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask_both(ctx, |context, shared| context.level_value(shared, target, level, name));
+    let values = ask_both(ctx, |context, shared| context.level_value(shared, Ask { of: target, name }, level));
     store::<T>(ctx, at, values)
 }

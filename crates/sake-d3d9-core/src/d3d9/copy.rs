@@ -42,6 +42,32 @@ pub fn placed(corner: Corner, part: Rect<u32>, shape: Shape) -> Option<Rect<u32>
     (right <= shape.width && bottom <= shape.height).then_some(Rect { left, top, right, bottom })
 }
 
+/// 画素の行の在りか: `base` の `start` バイト先から `pitch` バイトごと。
+#[derive(Clone, Copy, Debug)]
+pub struct Lines {
+    /// 面の始まりの番地。
+    pub base: u32,
+    /// 初めの行の、面の先頭からのバイト数。
+    pub start: u32,
+    /// 行の間隔。
+    pub pitch: u32,
+}
+
+impl Lines {
+    /// `index` 番の行の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が 32 ビットに収まらなければ `None`
+    /// - 後: `base + start + index * pitch` @test(lines_are_a_pitch_apart)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
+    #[must_use]
+    pub fn at(self, index: usize) -> Option<u32> {
+        let skip = u32::try_from(index).ok()?.checked_mul(self.pitch)?;
+        self.base.checked_add(self.start)?.checked_add(skip)
+    }
+}
+
 /// 写しの指定。
 #[derive(Clone, Copy, Debug)]
 pub struct Copying {
@@ -53,6 +79,21 @@ pub struct Copying {
     pub to: Shape,
     /// 写した先の左上。
     pub corner: [u32; 2],
+}
+
+impl Copying {
+    /// 写した先の矩形。
+    ///
+    /// # 契約
+    /// - 後: 左上が `corner` で大きさが `part` (32 ビットの端で止まる) @test(a_strip_has_the_addresses_and_bytes_of_its_bands)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
+    #[must_use]
+    pub const fn destination(self) -> Rect<u32> {
+        let [left, top] = self.corner;
+        let [width, height] = extent(self.part);
+        Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) }
+    }
 }
 
 /// 帯一つの、元と先の面の先頭からのバイト数。
@@ -99,6 +140,42 @@ impl Strip {
         }
         Some(Strip { bands, line })
     }
+
+    /// 元の面が `from` に、先の面が `into` に在るときの、帯ごとの元と先の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 番地が 32 ビットに収まらなければ `None`
+    /// - 後: 帯の順の、番地に位置を足した組 @test(a_strip_covers_the_rows_of_the_rectangle)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
+    #[must_use]
+    pub fn addresses(&self, surfaces: Surfaces) -> Option<Vec<(u32, u32)>> {
+        let Surfaces { from, into } = surfaces;
+        self.bands.iter().map(|band| Some((from.checked_add(band.from)?, into.checked_add(band.into)?))).collect()
+    }
+
+    /// 面の画素 `pixels` の中の、位置 `into` から始まる帯一つ。
+    ///
+    /// # 契約
+    /// - 拒む: 帯が `pixels` の外なら `None`
+    /// - 後: `into` からの `line` バイト @test(a_strip_covers_the_rows_of_the_rectangle)
+    /// - 変える: 返した帯を通して pixels
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (外なら拒む)
+    #[must_use]
+    pub fn band<'a>(&self, pixels: &'a mut [u8], into: u32) -> Option<&'a mut [u8]> {
+        let start = host_len(into);
+        pixels.get_mut(start..start.checked_add(host_len(self.line))?)
+    }
+}
+
+/// 写しの元と先の面の始まりの番地。
+#[derive(Clone, Copy, Debug)]
+pub struct Surfaces {
+    /// 元の面。
+    pub from: u32,
+    /// 先の面。
+    pub into: u32,
 }
 
 /// `rows` の各行の始めの `line` バイトを、`pitch` バイトごとに行の始まる `into` の行に上から書く。

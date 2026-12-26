@@ -210,6 +210,23 @@ pub fn entries(acl: &[u8]) -> Option<Vec<&[u8]>> {
     (0..count(acl)?).map(|index| acl.get(ace_at(acl, index)?..ace_at(acl, index.checked_add(1)?)?)).collect()
 }
 
+/// ゲストのメモリの一覧の番地。位置や大きさと取り違えないための型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Base(pub u32);
+
+impl Base {
+    /// 一覧の先頭から `offset` バイト先の番地。
+    ///
+    /// # 契約
+    /// - 後: 番地と距離の和 (32 ビットで回す) @kani(acl_walks)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[must_use]
+    pub const fn at(self, offset: u32) -> u32 {
+        self.0.wrapping_add(offset)
+    }
+}
+
 /// 一覧のバイト `acl` (頭の大きさの分) が正しいか。
 ///
 /// # 契約

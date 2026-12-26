@@ -55,6 +55,8 @@ pub enum Cause {
         /// 送った利用者。
         user: u32,
     },
+    /// カーネルが送った (SI_KERNEL。タイマーの SIGALRM)。
+    Kernel,
     /// 子が終わった (SIGCHLD)。
     Child {
         /// si_code (CLD_EXITED か CLD_KILLED)。
