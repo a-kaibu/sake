@@ -32,6 +32,46 @@ IMPORT BOOL WINAPI TerminateProcess(HANDLE process, DWORD code);
 IMPORT void WINAPI FatalAppExitA(DWORD action, LPCSTR text);
 IMPORT void WINAPI FatalAppExitW(DWORD action, const unsigned short *text);
 
+IMPORT void WINAPI Sleep(DWORD milliseconds);
+IMPORT BOOL WINAPI EnumWindows(BOOL (WINAPI *each)(HANDLE window, LPVOID data), LPVOID data);
+IMPORT int WINAPI GetClassNameA(HANDLE window, char *name, int room);
+IMPORT int WINAPI GetWindowTextA(HANDLE window, char *text, int room);
+IMPORT BOOL WINAPI IsWindowVisible(HANDLE window);
+IMPORT BOOL WINAPI EnumChildWindows(HANDLE window, BOOL (WINAPI *each)(HANDLE window, LPVOID data), LPVOID data);
+IMPORT BOOL WINAPI PostMessageA(HANDLE window, DWORD message, DWORD wide, DWORD value);
+
+static void shown(HANDLE window) {
+    static char text[200];
+    static char name[100];
+    name[0] = 0;
+    text[0] = 0;
+    GetClassNameA(window, name, sizeof name);
+    GetWindowTextA(window, text, sizeof text);
+    put("  ");
+    put(name);
+    put(" [");
+    put(text);
+    put("]\r\n");
+}
+
+static BOOL WINAPI part(HANDLE window, LPVOID data) {
+    (void)data;
+    shown(window);
+    return TRUE;
+}
+
+static BOOL WINAPI dialog(HANDLE window, LPVOID data) {
+    static char name[100];
+    (void)data;
+    GetClassNameA(window, name, sizeof name);
+    if (IsWindowVisible(window) && name[0] == '#' && name[1] == '3') {
+        shown(window);
+        EnumChildWindows(window, part, NULL);
+        PostMessageA(window, 0x0111 /* WM_COMMAND */, 1 /* IDOK */, 0);
+    }
+    return TRUE;
+}
+
 static void run(const char *name, char letter) {
     static char command[400];
     static const char words[] = "\" ";
@@ -51,7 +91,9 @@ static void run(const char *name, char letter) {
     put(name);
     put("\r\n");
     line(" created", (DWORD)CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &info));
-    line(" wait", WaitForSingleObject(info.process, 20000));
+    line(" early", WaitForSingleObject(info.process, 3000));
+    EnumWindows(dialog, NULL);
+    line(" wait", WaitForSingleObject(info.process, 10000));
     GetExitCodeProcess(info.process, &code);
     line(" code", code);
     if (code == 259) {
