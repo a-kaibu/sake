@@ -418,6 +418,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
   18 {},
+  19 { 1 { 1 text, 2 text, }, },
+  20 { 1 { 1 text, 2 text, }, },
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1584,6 +1586,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::win64::gate::After` = <
   1 { 1? { 1? { 1 u32, 2 u32, }, }, },
   2 { 1 { 1 text, 2 text, }, 2 list { 1 `sake_win64::call::Copy`, 2 u32, }, },
+  3 {},
 >;
 `sake::win::win64::gate::Level` = <
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },

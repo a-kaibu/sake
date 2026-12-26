@@ -32,7 +32,6 @@ bcrypt	BCryptFinishHash	-	-
 bcrypt	BCryptGetProperty	-	-
 bcrypt	BCryptHashData	-	-
 bcrypt	BCryptOpenAlgorithmProvider	zero	-
-bcryptprimitives	ProcessPrng	-	-
 comctl32	ImageList_Create	-	-
 comctl32	ImageList_Destroy	-	-
 comctl32	ImageList_Draw	-	-

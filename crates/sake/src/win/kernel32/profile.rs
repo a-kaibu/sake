@@ -24,10 +24,10 @@ impl Windows {
             Some(GateTarget::TimerService) => return Frame::Gate(Gate::TimerService),
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
             Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
-            Some(GateTarget::Wide(_) | GateTarget::WideReturn | GateTarget::Unwinder(_)) => return Frame::Gate(Gate::Wide),
+            Some(GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::WideReturn | GateTarget::Unwinder(_)) => return Frame::Gate(Gate::Wide),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler | GateTarget::GuardHandler) => return Frame::Gate(Gate::Exception),
-            Some(GateTarget::Api(spec)) => Some(*spec),
+            Some(GateTarget::Api(spec) | GateTarget::PortableFrame(spec)) => Some(*spec),
             Some(GateTarget::Method(interface, slot)) => interface.method(*slot),
         };
         spec.map(|spec| Frame::Api { module: spec.module.name(), name: spec.name }).absent(Absent::Omitted, Frame::Gate(Gate::Unknown))
@@ -42,7 +42,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
         let spec = match self.target_at(addr)? {
-            GateTarget::Api(spec) => Some(*spec),
+            GateTarget::Api(spec) | GateTarget::PortableFrame(spec) => Some(*spec),
             GateTarget::Method(interface, slot) => interface.method(*slot),
             GateTarget::ThreadReturn
             | GateTarget::CallbackReturn
@@ -58,6 +58,7 @@ impl Windows {
             | GateTarget::Segmented
             | GateTarget::Procedure(_)
             | GateTarget::Wide(_)
+            | GateTarget::PortableImport(_)
             | GateTarget::WideReturn
             | GateTarget::Unwinder(_) => None,
         }?;

@@ -127,7 +127,18 @@ pub const REGISTERS: usize = 4;
 /// 篩型で絞らない: 引数の数はどの値でも (引くだけ)
 #[must_use]
 pub const fn spilled(function: &Function) -> usize {
-    function.params.len().saturating_sub(REGISTERS)
+    stacked(function.params.len())
+}
+
+/// `count` 個の引数のうち、スタックに積まれる数。
+///
+/// # 契約
+/// - 後: [`REGISTERS`] を超える数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
+///
+/// 篩型で絞らない: 数はどの値でも (引くだけ)
+#[must_use]
+pub const fn stacked(count: usize) -> usize {
+    count.saturating_sub(REGISTERS)
 }
 
 /// x64 の呼び出しの引数の値を、前から順に集める。`integers` は RCX・RDX・R8・R9、`floats` は XMM0 から XMM3、`stack` はスタックに積まれた値。
@@ -151,6 +162,79 @@ pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; RE
             (None, _) => pushed.next(),
         })
         .collect()
+}
+
+/// 整数と番地の引数だけを持つ x64 の呼び出しの、`count` 個の引数の値。`integers` は RCX・RDX・R8・R9、`stack` はスタックに積まれた値。
+///
+/// # 契約
+/// - 拒む: `stack` が足りなければ `None`
+/// - 後: 全ての引数が整数の関数の [`gather`] と同じ値 @test(sake-win64::call tests::integer_arguments_are_gathered_like_any_other)
+///
+/// 篩型で絞らない: 値はどれでも (並べるだけ)
+#[must_use]
+pub fn integer_values(count: usize, integers: [u64; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
+    let values: Vec<u64> = integers.into_iter().chain(stack.iter().copied()).take(count).collect();
+    (values.len() == count).then_some(values)
+}
+
+/// 64 ビットの引数の値を、32 ビットのスタックに置く語の並びにする (一つの値は二語、下の語が先)。
+///
+/// # 契約
+/// - 後: [`word_slots`] で元の値に戻る @test(sake-win64::call tests::slots_survive_the_flat_stack)
+///
+/// 篩型で絞らない: 値はどれでも (分けるだけ)
+#[must_use]
+pub fn slot_words(values: &[u64]) -> Vec<u32> {
+    values.iter().flat_map(|value| value.to_le_bytes().as_chunks().0.iter().copied().map(u32::from_le_bytes).collect::<Vec<u32>>()).collect()
+}
+
+/// [`slot_words`] の語の並びを値に戻す。
+///
+/// # 契約
+/// - 拒む: 語の数が奇数なら `None`
+/// - 後: 二語ごとの値 @test(sake-win64::call tests::slots_survive_the_flat_stack)
+///
+/// 篩型で絞らない: 語はどれでも (つなぐだけ)
+#[must_use]
+pub fn word_slots(words: &[u32]) -> Option<Vec<u64>> {
+    let (pairs, []) = words.as_chunks::<2>() else { return None };
+    Some(pairs.iter().map(|&[low, high]| joined(Returned { eax: low, edx: high })).collect())
+}
+
+/// EDX:EAX の 64 ビットの値。
+///
+/// # 契約
+/// - 後: 下の半分が EAX、上の半分が EDX @test(sake-win64::call tests::slots_survive_the_flat_stack)
+///
+/// 篩型で絞らない: 値はどれでも (つなぐだけ)
+#[must_use]
+pub fn joined(Returned { eax, edx }: Returned) -> u64 {
+    u64::from(edx) << 32 | u64::from(eax)
+}
+
+/// 呼び出しの引数の語の並べ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// 32 ビットの stdcall のスタックの語。
+    Stdcall,
+    /// 64 ビットの呼び出しの値を、一つにつき二語 ([`slot_words`])。
+    Slots,
+}
+
+impl Form {
+    /// stdcall で `args` 語を捨てる関数を、この並べ方で呼ぶときの語の数。
+    ///
+    /// # 契約
+    /// - 後: stdcall なら `args`、スロットなら引数ごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (掛けるだけ)
+    #[must_use]
+    pub const fn words(self, args: u8) -> u8 {
+        match self {
+            Form::Stdcall => args,
+            Form::Slots => args.saturating_mul(2),
+        }
+    }
 }
 
 /// 手続きを呼ぶ前のスタックと、戻り先。
