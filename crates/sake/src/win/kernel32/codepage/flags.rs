@@ -7,7 +7,7 @@
 
 use crate::win::cases::Kernel32Case;
 use crate::win::api::unsupported;
-use crate::win::kernel32::ctype::{C3_ALPHA, C3_NONSPACING, ctype3};
+use sake_kernel32_core::ctype::{C3_ALPHA, C3_NONSPACING, ctype3};
 use crate::end::End;
 
 /// WC_COMPOSITECHECK。

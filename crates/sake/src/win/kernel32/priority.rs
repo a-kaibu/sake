@@ -38,11 +38,11 @@ pub static APIS: [Api; 7] = [
 ];
 
 /// スレッドを問う権利のどちらか (THREAD_QUERY_INFORMATION・THREAD_QUERY_LIMITED_INFORMATION)。
-pub(super) const QUERY_ANY: u32 = 0x840;
+pub const QUERY_ANY: u32 = 0x840;
 /// スレッドの設定を変える権利のどちらか (THREAD_SET_INFORMATION・THREAD_SET_LIMITED_INFORMATION)。
-pub(super) const SET_ANY: u32 = 0x420;
+pub const SET_ANY: u32 = 0x420;
 /// スレッドを止めて動かす権利 (THREAD_SUSPEND_RESUME)。
-pub(super) const SUSPEND_RESUME: u32 = 0x2;
+pub const SUSPEND_RESUME: u32 = 0x2;
 
 /// GetThreadPriority の失敗 (THREAD_PRIORITY_ERROR_RETURN)。
 const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
@@ -54,11 +54,11 @@ const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
 /// - 後: 疑似ハンドルなら呼んだスレッド、`right` のどれかを持つスレッドのハンドルならそのスレッド (終わっていても) の ID。権利が無ければ ERROR_ACCESS_DENIED、スレッドでないハンドルか無いハンドルは ERROR_INVALID_HANDLE @test(sake::guests waitmany::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<u32, WinError>, End> {
-    if handle == CURRENT_THREAD {
+pub fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Result<u32, WinError>, End> {
+    if handle.0 == CURRENT_THREAD {
         return caller(ctx, ctx.thread()).map(Ok);
     }
-    let object = ctx.core().handles.get(Handle(handle));
+    let object = ctx.core().handles.get(handle);
     if matches!(object, Some(Object::ChildThread(_))) {
         return Err(unsupported(api, Kernel32Case::ChildThreadHandle));
     }
@@ -86,7 +86,7 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, PriorityNumber)) -> Result<Reply, End>)]
 fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (Handle, PriorityNumber)) -> Result<Reply, End> {
-    let id = match thread_id(ctx, "SetThreadPriority", handle.0, SET_ANY)? {
+    let id = match thread_id(ctx, "SetThreadPriority", handle, SET_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -104,7 +104,7 @@ fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (Han
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    let id = match thread_id(ctx, "GetThreadPriority", handle.0, QUERY_ANY)? {
+    let id = match thread_id(ctx, "GetThreadPriority", handle, QUERY_ANY)? {
         Ok(id) => id,
         Err(error) => return ctx.fail(error, PRIORITY_ERROR),
     };
@@ -176,7 +176,7 @@ fn sleep_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (millis, alertable): (Millis, Bool3
 
 /// スレッドを指すハンドルの指す先。
 #[derive(Clone, Copy, Debug)]
-pub(in crate::win) enum Aimed {
+pub enum Aimed {
     /// 動いているスレッド (止まっているものも含む)。
     Live(kome::ThreadId),
     /// 終わったスレッド。
@@ -188,14 +188,14 @@ pub(in crate::win) enum Aimed {
 }
 
 /// `right` の権利の全てが要るスレッドの関数に渡されたハンドルの指す先を引く。
-pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Aimed, End> {
-    if handle == CURRENT_THREAD {
+pub fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Aimed, End> {
+    if handle.0 == CURRENT_THREAD {
         return Ok(Aimed::Live(ctx.thread()));
     }
-    if handle == CURRENT_PROCESS {
+    if handle.0 == CURRENT_PROCESS {
         return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
-    match thread_object(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(api, case))? {
+    match thread_object(ctx.core().handles.get(handle)).map_err(|case| unsupported(api, case))? {
         Some(thread) if thread.access & right != right => Ok(Aimed::Forbidden),
         Some(thread) => Ok(ctx.core().records.thread(thread.id).map(Aimed::Live).absent(Absent::NotFound, Aimed::Exited)),
         None => Ok(Aimed::NotThread),
@@ -227,7 +227,7 @@ pub(super) const fn thread_object(object: Option<Object>) -> Result<Option<Threa
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    match aimed(ctx, "ResumeThread", handle.0, SUSPEND_RESUME)? {
+    match aimed(ctx, "ResumeThread", handle, SUSPEND_RESUME)? {
         Aimed::Live(thread) => match ctx.env().kernel.unsuspend_thread(thread) {
             Ok(previous) => Ok(Reply::Return(previous)),
             Err(kome::Error::Refused(kome::Refusal::NotSuspended)) => Ok(Reply::Return(0)),

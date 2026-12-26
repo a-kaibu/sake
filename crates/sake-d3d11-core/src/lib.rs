@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod address;
 pub mod clear;
+pub mod context_state;
 pub mod copy;
 pub mod describe;
 pub mod device;

@@ -41,7 +41,7 @@ use crate::win::word::Word;
 pub(super) mod information;
 mod serial;
 use self::serial::serialized;
-pub(super) use self::serial::serialized_process;
+pub use self::serial::serialized_process;
 
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
@@ -269,7 +269,7 @@ fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bo
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, bool) -> Result<Option<u32>, End>)]
-pub(crate) fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+pub fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     alloc_in(ctx, Which::Process, size, zeroed)
 }
 
@@ -296,7 +296,7 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[must_use]
-pub(crate) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
+pub fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
     size_in(ctx, Which::Process, start)
 }
 
@@ -340,7 +340,7 @@ pub(crate) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &str) -> Result<(), End>)]
-pub(crate) fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static str) -> Result<(), End> {
+pub fn return_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, what: &'static str) -> Result<(), End> {
     if free_bytes(ctx, start) { Ok(()) } else { Err(crate::win::state(what)) }
 }
 
@@ -395,9 +395,20 @@ fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u3
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool, bool) -> Result<Option<u32>, End>)]
-pub(crate) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
-    resize_in(ctx, Which::Process, start, size, zeroed, may_move)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Resizing) -> Result<Option<u32>, End>)]
+pub fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, resizing: Resizing) -> Result<Option<u32>, End> {
+    resize_in(ctx, Which::Process, start.get(), resizing.size, resizing.zeroed, resizing.may_move)
+}
+
+/// ブロックの伸縮の仕方。
+#[derive(Clone, Copy, Debug)]
+pub struct Resizing {
+    /// 新しい大きさ。
+    pub size: u32,
+    /// 伸びた分を 0 で埋める。
+    pub zeroed: bool,
+    /// その場で伸ばせなければ移してよい。
+    pub may_move: bool,
 }
 
 /// どの DLL も使う、プロセスのヒープ。
@@ -456,7 +467,7 @@ impl<D: DllState> Ctx<'_, '_, D> {
     /// 篩型で絞らない: 番地と大きさはどの値でも (ヒープに頼むだけ)
     #[flux_rs::spec(fn(&mut Self, Span<u32>) -> Result<Option<u32>, End>)]
     pub fn heap_resize(&mut self, Span { start, len }: Span<u32>) -> Result<Option<u32>, End> {
-        resize_bytes(&mut self.base(), start, len, false, true)
+        resize_bytes(&mut self.base(), Va::new(start), Resizing { size: len, zeroed: false, may_move: true })
     }
 
     /// ゲストの渡した番地 `start` がプロセスのヒープのブロックなら返す ([`free_bytes`])。

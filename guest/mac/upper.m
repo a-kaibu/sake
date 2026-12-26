@@ -43,9 +43,28 @@ __attribute__((objc_root_class))
 - (void)run;
 - (void)terminate:(id)sender;
 @end
+extern NSApplication *NSApp;
 
 int printf(const char *, ...);
 int fflush(void *);
+
+@interface Panel : NSWindow {
+    int made;
+}
+- (int)made;
+@end
+
+@implementation Panel
+- (instancetype)initWithContentRect:(NSRect)rect styleMask:(NSUInteger)style backing:(NSUInteger)backing defer:(BOOL)defer {
+    made = 7;
+    self = [super initWithContentRect:rect styleMask:style backing:backing defer:defer];
+    ++made;
+    return self;
+}
+- (int)made {
+    return made;
+}
+@end
 
 @interface App : NSObject {
     NSTextField *input;
@@ -55,7 +74,7 @@ int fflush(void *);
 
 @implementation App
 - (void)applicationDidFinishLaunching:(id)note {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:(NSRect){0, 0, 320, 120} styleMask:3 backing:2 defer:0];
+    Panel *window = [[Panel alloc] initWithContentRect:(NSRect){0, 0, 320, 120} styleMask:3 backing:2 defer:0];
     [window setTitle:@"Upper"];
     input = [[NSTextField alloc] initWithFrame:(NSRect){20, 70, 280, 24}];
     output = [NSTextField labelWithString:@""];
@@ -65,6 +84,7 @@ int fflush(void *);
     [content addSubview:[NSButton buttonWithTitle:@"Quit" target:self action:@selector(quit:)]];
     [content addSubview:output];
     [window makeKeyAndOrderFront:0];
+    printf("window made %d\n", [window made]);
 }
 - (void)convert:(id)sender {
     [output setStringValue:[[input stringValue] uppercaseString]];
@@ -72,7 +92,7 @@ int fflush(void *);
     fflush(0);
 }
 - (void)quit:(id)sender {
-    [[NSApplication sharedApplication] terminate:sender];
+    [NSApp terminate:sender];
 }
 @end
 

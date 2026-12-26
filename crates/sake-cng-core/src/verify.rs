@@ -152,6 +152,30 @@ impl Pkcs1Signature<'_> {
     }
 }
 
+/// 楕円曲線の署名一つ。
+#[derive(Debug, Clone, Copy)]
+pub struct EcdsaSignature<'a> {
+    /// 曲線。
+    pub curve: crate::Curve,
+    /// 公開鍵の点 (x と y を並べたもの。先頭の 04 は付けない)。
+    pub point: &'a [u8],
+    /// ハッシュの値。
+    pub digest: &'a [u8],
+    /// 署名 (r と s を曲線の大きさに揃えて並べたもの)。
+    pub signature: &'a [u8],
+}
+
+impl EcdsaSignature<'_> {
+    /// 署名が合うか。読めない鍵や署名は合わない。
+    ///
+    /// # 契約
+    /// - 後: 署名が合えば真 @test(sake::guests bcryptsign::the_default_host_matches_windows)
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        ecc::prehash(self.curve, self.digest).is_some_and(|prehash| ecc::verify(self.curve, self.point, &prehash, self.signature))
+    }
+}
+
 impl PublicKey {
     /// 呼び手の dwFlags `requested` の読み方。RSA の 0 は BCRYPT_PAD_PSS と同じで、楕円曲線はそのまま。
     ///

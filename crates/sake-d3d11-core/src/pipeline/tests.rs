@@ -482,3 +482,15 @@ proptest! {
         prop_assert_eq!(pipeline.several_outputs(), at >= 2);
     }
 }
+
+proptest! {
+    #[test]
+    fn swapping_keeps_what_belongs_to_the_context(mine in any::<u32>(), theirs in any::<u32>(), counted in any::<u32>(), topology in any::<u32>()) {
+        let mut context = Pipeline::<u32> { topology, state: Some(mine), ..Pipeline::default() };
+        context.counting.insert(counted);
+        let mut stored = Pipeline::<u32> { state: Some(theirs), ..Pipeline::default() };
+        context.swap_state(&mut stored);
+        prop_assert_eq!((context.topology, context.state, context.counting.contains(&counted)), (0, Some(theirs), true));
+        prop_assert_eq!((stored.topology, stored.state, stored.counting.len()), (topology, Some(mine), 0));
+    }
+}

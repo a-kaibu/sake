@@ -78,6 +78,9 @@ pub(super) enum Call {
         #[save(5)]
         name_length: Va,
     },
+    /// 呼ぶ側の返事を待つ、外への接続。
+    #[save(7)]
+    Dialing,
 }
 
 /// 呼び出し一つ。
@@ -127,7 +130,7 @@ fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     // select は閉じたソケットを自分で数える。
     if !open && !matches!(waiting.call, Call::Select(_)) {
         let error = match waiting.call {
-            Call::Connect { .. } => WinError::WSA_NOT_SOCKET,
+            Call::Connect { .. } | Call::Dialing => WinError::WSA_NOT_SOCKET,
             Call::Accept { .. } | Call::ReceiveFrom { .. } => WinError::WSA_INTERRUPTED,
             Call::Receive { .. } => WinError::WSA_CONNECTION_ABORTED,
             Call::Select(_) => return Err(state("select は閉じたソケットを自分で数える")),
@@ -147,7 +150,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Rep
     let deadline = match call {
         Call::Connect { at, .. } => Deadline::At(Instant::from_nanos(at)),
         Call::Select(ref selection) => selected::wakes_at(ctx, selection)?,
-        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } | Call::ReceiveFrom { .. } => Deadline::Never,
+        Call::Accept { .. } | Call::Send { .. } | Call::Receive { .. } | Call::ReceiveFrom { .. } | Call::Dialing => Deadline::Never,
     };
     let thread = ctx.thread();
     let process = ctx.core().process;
