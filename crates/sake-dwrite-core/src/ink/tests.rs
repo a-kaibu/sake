@@ -1,6 +1,6 @@
 //! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
 
-use super::{Cell, glyph_run, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use super::{Cell, Under, glyph_run, leftmost, slid, starts, tops, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
 use crate::scripts::script_of;
 use crate::shaping::Drawn;
 use proptest::prelude::*;
@@ -91,6 +91,35 @@ proptest! {
     fn bare_characters_are_blank(point in prop_oneof![0_u32..0x3100, any::<u32>()]) {
         let blank = char::from_u32(point).is_some_and(|one| one.is_whitespace() || one == '\u{AD}' || one == '\u{200B}');
         prop_assert!(!is_bare(point) || blank);
+    }
+
+    #[test]
+    fn the_starts_step_by_the_lengths(lengths in proptest::collection::vec(0_u16..9, 0..12)) {
+        let made = starts(lengths.iter().copied());
+        prop_assert_eq!(made.len(), lengths.len().strict_add(1));
+        prop_assert_eq!(made.first(), Some(&0));
+        let steps: Vec<usize> = made.windows(2).map(|pair| pair[1].strict_sub(pair[0])).collect();
+        prop_assert_eq!(steps, lengths.iter().map(|length| usize::from(*length)).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_tops_step_by_the_heights(top in 0_u16..100, heights in proptest::collection::vec(0_u16..100, 0..12)) {
+        let made = tops(f32::from(top), heights.iter().map(|height| f32::from(*height)));
+        let mut sum = u32::from(top);
+        for (own, height) in made.iter().zip(&heights) {
+            prop_assert_eq!(own.to_bits(), f32::from(u16::try_from(sum).unwrap()).to_bits());
+            sum = sum.strict_add(u32::from(*height));
+        }
+        prop_assert_eq!(made.len(), heights.len());
+    }
+
+    #[test]
+    fn a_baseline_point_adds_the_line_place_to_the_origin(x in 0_u16..1000, y in 0_u16..1000, left in 0_u16..1000, top in 0_u16..1000, baseline in 0_u16..1000) {
+        let at = Under { left: f32::from(left), top: f32::from(top), baseline: f32::from(baseline) }.from([f32::from(x), f32::from(y)]);
+        prop_assert_eq!(at.map(f32::to_bits), [f32::from(x.strict_add(left)), f32::from(y.strict_add(top).strict_add(baseline))].map(f32::to_bits));
+        prop_assert_eq!(slid(at, f32::from(left)).map(f32::to_bits), [at[0] + f32::from(left), at[1]].map(f32::to_bits));
+        prop_assert_eq!(leftmost(at, f32::from(left), false).to_bits(), at[0].to_bits());
+        prop_assert_eq!((leftmost(at, f32::from(left), true) + f32::from(left)).to_bits(), at[0].to_bits());
     }
 }
 
