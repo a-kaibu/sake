@@ -10312,3 +10312,27 @@ golden = true
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
+
+[[guest]]
+name = "fdicopy"
+about = "cabinet の FDICopy (無圧縮と MSZIP) のゲスト (`guest/fdicopy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidamage"
+about = "cabinet の FDICopy の壊れた書庫とブロックのゲスト (`guest/fdidamage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidecrypt"
+about = "cabinet の FDICopy の復号の関数を渡したときのゲスト (`guest/fdidecrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdireserve"
+about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
+golden = true
+codepage = 1252

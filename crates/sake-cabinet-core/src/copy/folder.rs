@@ -1,0 +1,271 @@
+//! まとまりの中身を読み、展開して、書き先へ書く。
+//!
+//! 出力の置き場には直前に展開したブロックが残る。同じブロックの中のファイルは読み直さず、前のブロックや別のまとまりを指せば
+//! まとまりの初めから読み直す。MSZIP の一致は出力の置き場を 32 KiB の窓として指すので、辞書は置き場の今の中身である。
+
+use super::{Act, Buffers, Call, DECRYPT, Fault, Folder, Job, Load, Method, Phase, Refusal, Reply, long, word};
+use crate::block;
+
+/// 出力の置き場の大きさ。
+const OUTPUT: u32 = 0x8000;
+
+impl Job {
+    /// 今のファイルの残りを書く。要るブロックが置き場に無ければ読む。
+    pub(super) fn pour(&mut self, buffers: &mut Buffers) -> Act {
+        if self.entry.left == 0 {
+            return self.close_entry();
+        }
+        let wanted = self.entry.offset;
+        let Some(folder) = self.folder.filter(|folder| folder.number == self.entry.folder && wanted >= folder.start) else {
+            return self.load_folder();
+        };
+        let within = wanted.saturating_sub(folder.start);
+        if within >= folder.len {
+            return self.next_block(buffers);
+        }
+        let count = self.entry.left.min(folder.len.saturating_sub(within));
+        let Some(output) = buffers.work.get(1).copied() else {
+            return self.fail(Fault::Decompress);
+        };
+        self.entry.offset = wanted.saturating_add(count);
+        self.entry.left = self.entry.left.saturating_sub(count);
+        self.entry.writing = count;
+        let file = self.entry.target;
+        self.call(Phase::Written, Vec::new(), Call::Write { file, at: output.wrapping_add(within), len: count }, Vec::new())
+    }
+
+    /// 書いた。
+    pub(super) fn written(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value != self.entry.writing {
+            return self.fail(Fault::Target);
+        }
+        self.pour(buffers)
+    }
+
+    /// 次のファイルのまとまりを読み始める。
+    fn load_folder(&mut self) -> Act {
+        let number = self.entry.folder;
+        let step = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
+        let Some(at) = step.checked_mul(u32::from(number)).and_then(|offset| offset.checked_add(self.cabinet.folder_table)) else {
+            return self.fail(Fault::Corrupt);
+        };
+        self.folder = Some(Folder { number, start: 0, len: 0, data: 0, kind: 0 });
+        let file = self.contents();
+        self.seek(Phase::FolderSought, file, at, 0)
+    }
+
+    /// まとまりの見出しの位置へ動いた。
+    pub(super) fn folder_sought(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value == u32::MAX {
+            return self.fail(Fault::Corrupt);
+        }
+        let file = self.contents();
+        let size = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
+        self.read(Phase::FolderRead, file, buffers.folder_at, size)
+    }
+
+    /// まとまりの見出しを読んだ。
+    pub(super) fn folder_read(&mut self, reply: Reply<'_>) -> Act {
+        let size = 8_u32.saturating_add(u32::from(self.cabinet.folder_reserve));
+        let Some([d0, d1, d2, d3, _, _, k0, k1]) = reply.exactly(size).and_then(|bytes| <[u8; 8]>::try_from(bytes.get(..8)?).ok()) else {
+            return self.fail(Fault::Corrupt);
+        };
+        let Some(folder) = self.folder.as_mut() else {
+            return self.fail(Fault::Corrupt);
+        };
+        folder.data = u32::from_le_bytes([d0, d1, d2, d3]);
+        folder.kind = u16::from_le_bytes([k0, k1]);
+        let data = folder.data;
+        let file = self.contents();
+        self.seek(Phase::DataSought, file, data, 0)
+    }
+
+    /// 中身の位置へ動いた。作業の置き場を方式に合わせる。
+    pub(super) fn data_sought(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value == u32::MAX {
+            return self.fail(Fault::Corrupt);
+        }
+        let method = self.method();
+        if matches!(method, Some(Ok(method)) if Some(method) == buffers.method) {
+            return self.unlock_folder(buffers);
+        }
+        self.work_freed(buffers)
+    }
+
+    /// まとまりの圧縮の方式。
+    fn method(&self) -> Option<Result<Method, Refusal>> {
+        match self.folder?.kind & 0x000f {
+            0 => Some(Ok(Method::Stored)),
+            1 => Some(Ok(Method::MsZip)),
+            2 | 3 => Some(Err(Refusal::Packed)),
+            _ => None,
+        }
+    }
+
+    /// 前の方式の置き場を一つずつ返し、返し終えたら新しい方式の置き場を得る。
+    pub(super) fn work_freed(&mut self, buffers: &mut Buffers) -> Act {
+        buffers.method = None;
+        if !buffers.work.is_empty() {
+            let at = buffers.work.remove(0);
+            return self.call(Phase::WorkFreed, Vec::new(), Call::Free { at }, Vec::new());
+        }
+        match self.method() {
+            Some(Ok(method)) => self.next_room(buffers, method),
+            Some(Err(refusal)) => Act::Refused(refusal),
+            None => self.fail(Fault::Compression),
+        }
+    }
+
+    /// 次の作業の置き場を得る。
+    fn next_room(&mut self, buffers: &mut Buffers, method: Method) -> Act {
+        match method.work().get(buffers.work.len()) {
+            Some(&size) => self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new()),
+            None => {
+                buffers.method = Some(method);
+                self.unlock_folder(buffers)
+            }
+        }
+    }
+
+    /// 作業の置き場を得た。
+    pub(super) fn work_allocated(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value == 0 {
+            return self.work_given_back(buffers);
+        }
+        buffers.work.push(reply.value);
+        match self.method() {
+            Some(Ok(method)) => self.next_room(buffers, method),
+            _ => self.fail(Fault::Compression),
+        }
+    }
+
+    /// 得られなかったので、得た分を返してから失敗にする。
+    pub(super) fn work_given_back(&mut self, buffers: &mut Buffers) -> Act {
+        if buffers.work.is_empty() {
+            return self.fail(Fault::Alloc);
+        }
+        let at = buffers.work.remove(0);
+        self.call(Phase::WorkGivenBack, Vec::new(), Call::Free { at }, Vec::new())
+    }
+
+    /// 復号の関数に新しいまとまりを知らせる (fdidtNEW_FOLDER)。
+    fn unlock_folder(&mut self, buffers: &mut Buffers) -> Act {
+        if !self.order.decrypt {
+            return self.next_block(buffers);
+        }
+        let reserve = u16::from(self.cabinet.folder_reserve);
+        let at = if reserve == 0 { 0 } else { buffers.folder_at.wrapping_add(8) };
+        let stores = vec![
+            long(self.at(DECRYPT), 1),
+            long(self.at(DECRYPT + 4), self.order.user),
+            long(self.at(DECRYPT + 8), at),
+            word(self.at(DECRYPT + 12), reserve),
+            word(self.at(DECRYPT + 14), self.entry.folder),
+        ];
+        self.call(Phase::FolderUnlocked, stores, Call::Decrypt, Vec::new())
+    }
+
+    /// 復号の関数がまとまりを受けた。
+    pub(super) fn folder_unlocked(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value == u32::MAX {
+            return self.fail(Fault::Abort);
+        }
+        self.next_block(buffers)
+    }
+
+    /// 次のブロックの見出しを読む。まとまりのブロックの数は確かめず、続くバイトを次のブロックとして読む。
+    fn next_block(&mut self, buffers: &Buffers) -> Act {
+        let file = self.contents();
+        let size = 8_u32.saturating_add(u32::from(self.cabinet.data_reserve));
+        self.read(Phase::BlockHeader, file, buffers.data_at, size)
+    }
+
+    /// ブロックの見出しを読んだ。中身を入力の置き場へ読む。
+    pub(super) fn block_header(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        let size = 8_u32.saturating_add(u32::from(self.cabinet.data_reserve));
+        let Some(bytes) = reply.exactly(size) else {
+            return self.fail(Fault::Corrupt);
+        };
+        self.block = bytes.to_vec();
+        let (Some(packed), Some(&input), Some(&output)) = (block::packed(bytes), buffers.work.first(), buffers.work.get(1)) else {
+            return self.fail(Fault::Corrupt);
+        };
+        // 圧縮後の大きさの上限は入力の置き場の大きさ (無圧縮は 0x8000、MSZIP は 0x800c)。
+        if buffers.method.and_then(|method| method.work().first()).is_none_or(|&room| packed > room) {
+            return self.fail(Fault::Corrupt);
+        }
+        let file = self.contents();
+        let loads = vec![Load { at: input, len: packed }, Load { at: output, len: OUTPUT }];
+        self.call(Phase::BlockData, Vec::new(), Call::Read { file, at: input, len: packed }, loads)
+    }
+
+    /// 中身を読んだ。検査の数を確かめ、復号してから展開する。
+    pub(super) fn block_data(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        let data = reply.part(0);
+        if block::packed(&self.block) != Some(reply.value) || !block::sum_matches(&self.block, data) {
+            return self.fail(Fault::Corrupt);
+        }
+        if self.order.decrypt {
+            return self.unlock_block(buffers, reply.value);
+        }
+        if buffers.method == Some(Method::MsZip) && !data.starts_with(b"CK") {
+            return self.fail(Fault::Corrupt);
+        }
+        self.expand(buffers, data, reply.part(1))
+    }
+
+    /// 復号の関数にブロックを渡す (fdidtDECRYPT)。
+    fn unlock_block(&mut self, buffers: &Buffers, packed: u32) -> Act {
+        let reserve = u16::from(self.cabinet.data_reserve);
+        let at = if reserve == 0 { 0 } else { buffers.data_at.wrapping_add(8) };
+        let (Some(&input), Some(&output), Ok(count)) = (buffers.work.first(), buffers.work.get(1), u16::try_from(packed)) else {
+            return self.fail(Fault::Corrupt);
+        };
+        let split = block::unpacked(&self.block) == Some(0);
+        let stores = vec![
+            long(self.at(DECRYPT), 2),
+            long(self.at(DECRYPT + 4), self.order.user),
+            long(self.at(DECRYPT + 8), at),
+            word(self.at(DECRYPT + 12), reserve),
+            long(self.at(DECRYPT + 16), input),
+            word(self.at(DECRYPT + 20), count),
+            long(self.at(DECRYPT + 24), u32::from(split)),
+            word(self.at(DECRYPT + 28), 0),
+        ];
+        let loads = vec![Load { at: input, len: packed }, Load { at: output, len: OUTPUT }];
+        self.call(Phase::BlockUnlocked, stores, Call::Decrypt, loads)
+    }
+
+    /// 復号の関数がブロックを直した。
+    pub(super) fn block_unlocked(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
+        if reply.value == u32::MAX {
+            return self.fail(Fault::Abort);
+        }
+        self.expand(buffers, reply.part(0), reply.part(1))
+    }
+
+    /// 展開して出力の置き場へ書き、続きを書く。
+    fn expand(&mut self, buffers: &mut Buffers, data: &[u8], window: &[u8]) -> Act {
+        let (Some(unpacked), Some(method), Some(&output)) = (block::unpacked(&self.block), buffers.method, buffers.work.get(1)) else {
+            return self.fail(Fault::Corrupt);
+        };
+        if unpacked == 0 {
+            return self.fail(Fault::Corrupt);
+        }
+        let Some(plain) = block::expand(method, data, window, unpacked) else {
+            return self.fail(Fault::Decompress);
+        };
+        if let Some(folder) = self.folder.as_mut() {
+            folder.start = folder.start.saturating_add(folder.len);
+            folder.len = unpacked;
+        }
+        let act = self.pour(buffers);
+        match act {
+            Act::Call { mut stores, call, loads } => {
+                stores.insert(0, super::Store { at: output, bytes: plain });
+                Act::Call { stores, call, loads }
+            }
+            other => other,
+        }
+    }
+}

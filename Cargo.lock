@@ -680,6 +680,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-save",
+ "zlib-rs",
 ]
 
 [[package]]

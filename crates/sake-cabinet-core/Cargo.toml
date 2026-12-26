@@ -10,6 +10,8 @@ description = "cabinet の書庫の読み方の計算"
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
 flux-rs.workspace = true
+sake-save.workspace = true
+zlib-rs.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
