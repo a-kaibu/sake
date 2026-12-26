@@ -8,6 +8,10 @@ use sake_cpu::{Flags, Masked, Reg};
 
 use crate::machine::{CODE, Machine, STACK};
 
+/// 割り込みの行き先のセグメント。スタックのセグメントの届く 0x2_0000 から 0x2_FFFF の外に置く: 届け出は IP・CS・フラグを積んでから行き先を
+/// 読むので、積む場所と重なると IRET でなく積んだ値を実行する ([`a_frame_pushed_over_the_handler_is_what_runs`])。
+const HANDLER: u16 = 0x3000;
+
 /// 実モードの、でたらめなレジスタの状態。
 fn real() -> impl Strategy<Value = SegCpu> {
     (prop::array::uniform8(any::<u16>()), any::<u32>(), any::<u32>()).prop_map(|(values, flags, high)| {
@@ -73,11 +77,11 @@ proptest! {
     fn an_interrupt_returns_where_it_came_from(cpu in real(), vector in any::<u8>(), ip in 0..0x1000u16, at in any::<u16>(), sp in 3..0x8000u16, traps in any::<bool>()) {
         let mut machine = Machine::new(Mode::Real, &[]);
         let entry = usize::from(vector) << 2;
-        for (slot, byte) in machine.bytes.iter_mut().skip(entry).zip([ip.to_le_bytes(), 0x2800u16.to_le_bytes()].concat()) {
+        for (slot, byte) in machine.bytes.iter_mut().skip(entry).zip([ip.to_le_bytes(), HANDLER.to_le_bytes()].concat()) {
             *slot = byte;
         }
-        // 0x2800:ip に IRET を置く。
-        for slot in machine.bytes.iter_mut().skip(0x2_8000).take(0x1000) {
+        // HANDLER:ip に IRET を置く。
+        for slot in machine.bytes.iter_mut().skip(usize::from(HANDLER) << 4).take(0x1000) {
             *slot = 0xCF;
         }
         let mut before = cpu;
@@ -88,7 +92,7 @@ proptest! {
 
         let mut cpu = before;
         prop_assert_eq!(deliver_real(&mut cpu, &mut machine, vector), Ok(()));
-        prop_assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(0x2800), u32::from(ip)));
+        prop_assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(HANDLER), u32::from(ip)));
         prop_assert!(!cpu.cpu.flags.any(Flags::IF) && !cpu.cpu.flags.any(Flags::TF));
         prop_assert!(!cpu.holds_interrupts);
         prop_assert_eq!(cpu.cpu.reg(Reg::Esp), u32::from(sp.saturating_sub(3)) << 1);
@@ -98,4 +102,24 @@ proptest! {
         before.holds_interrupts = false;
         prop_assert_eq!(cpu, before);
     }
+}
+
+/// 積んだ値が割り込みの行き先を上書きすると、そこから動くのは積んだ値。乱数が見つけた組: 行き先 0x2800:0x08E8 はスタックの 0x88E8 で、積んだ
+/// フラグ 0x0202 が ADD AL, [BP+SI] (02 02) になる。
+#[test]
+fn a_frame_pushed_over_the_handler_is_what_runs() {
+    let mut machine = Machine::new(Mode::Real, &[]);
+    machine.bytes[..4].copy_from_slice(&[0xE8, 0x08, 0x00, 0x28]);
+    machine.bytes[0x2_88E8..0x2_88EA].fill(0xCF);
+    let mut cpu = SegCpu::real(Start { selector: CODE, ip: 0 });
+    cpu.segments.ss = Segment::real(STACK);
+    cpu.cpu.set_reg(Reg::Esp, 0x88EA);
+    cpu.cpu.flags = cpu.cpu.flags.popped(Flags::IF);
+    assert_eq!(deliver_real(&mut cpu, &mut machine, 0), Ok(()));
+    assert_eq!(machine.bytes[0x2_88E4..0x2_88EA], [0x00, 0x00, 0x00, 0x10, 0x02, 0x02]);
+    // BP + SI は 0 で、SS の初めの 7 を足す。
+    machine.bytes[0x2_0000] = 7;
+    assert!(step(&mut cpu, &mut machine).is_ok());
+    assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(0x2800), 0x08EA));
+    assert_eq!((cpu.cpu.reg(Reg::Eax), cpu.cpu.reg(Reg::Esp)), (7, 0x88E4));
 }
