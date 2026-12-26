@@ -3,7 +3,7 @@
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_image::Size;
 
-use super::{aligned, cached, long_enough, scaled, span, wide_enough};
+use super::{Lines, aligned, cached, scaled, wide_enough};
 use crate::refusal::Refusal;
 
 /// 大きさ。小さな値・境の値・整数の端が混ざる。
@@ -18,9 +18,10 @@ proptest! {
     #[test]
     fn a_span_ends_with_the_last_row(row in 0..40u32, stride in 0..40u32, height in 0..20u32, size in 0..900u32) {
         let end = (0..height).map(|line| u64::from(line).saturating_mul(u64::from(stride)).saturating_add(u64::from(row))).max().unwrap_or(0);
-        prop_assert_eq!(span(u64::from(row), stride, height), end);
+        let lines = Lines { row: u64::from(row), stride, height };
+        prop_assert_eq!(lines.span(), end);
         let expected = if u64::from(size) < end { Err(Refusal::InsufficientBuffer) } else { Ok(()) };
-        prop_assert_eq!(long_enough(u64::from(row), stride, height, size), expected);
+        prop_assert_eq!(lines.long_enough(size), expected);
     }
 
     /// 行の幅は一行のバイト数以上だけを受ける。

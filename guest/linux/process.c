@@ -2854,6 +2854,24 @@ static void internet_table(void) {
     tabled("last", tcp, 0, 47951, from);
 }
 
+// 機械の外へのつなぎ。呼ぶ側が相手を引き受ける。
+static void outbound(void) {
+    int fd = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(fd, 0xC0000207, 7));
+    internet_asked("peer", CALL_GETPEERNAME, fd, 16);
+    number("send", said(fd, "ping", 4));
+    number("shut", call3(CALL_SHUTDOWN, (word)fd, 1, 0));
+    char reply[16];
+    sword got;
+    while ((got = six(CALL_RECVFROM, (word)fd, (word)reply, sizeof reply - 1, 0, 0, 0)) > 0) {
+        reply[got] = 0;
+        text(reply);
+    }
+    number("\nend", got);
+    int other = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("refused", dialled(other, 0xC0000207, 9));
+}
+
 static void internet_udp(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 17);
@@ -3574,6 +3592,7 @@ int start(word *stack) {
     else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
+    else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();

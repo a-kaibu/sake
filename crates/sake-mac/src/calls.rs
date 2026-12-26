@@ -74,6 +74,8 @@ const fn errno(refusal: Refusal) -> u8 {
     match refusal {
         Refusal::NotPermitted => 1,
         Refusal::NoEntry => 2,
+        Refusal::TimedOut => 60,
+        Refusal::HostUnreachable => 65,
         Refusal::Io => 5,
         Refusal::Running => 26,
         Refusal::NoDevice => 19,

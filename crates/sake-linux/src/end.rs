@@ -93,7 +93,7 @@ pub enum Case {
     OtherProcess,
     /// 資源の上限を替える (`prlimit64`)。
     ChangeLimit,
-    /// 名前の読み書きでない命令 (`prctl`)。
+    /// 名前の読み書きと権限の読み取りでない命令 (`prctl`)。
     ProcessControl,
     /// 届くはずの無いシグナルを、限りなく待つ。
     EndlessSignal,

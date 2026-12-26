@@ -157,6 +157,7 @@ GetMenuItemID@8
 GetMenuItemInfoA@16
 GetMenuItemInfoW@16
 GetMenuItemRect@16
+    TrackPopupMenu@28
 GetMenuState@12
 GetMenuStringA@20
 GetMenuStringW@20

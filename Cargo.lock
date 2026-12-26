@@ -1108,6 +1108,7 @@ dependencies = [
  "sake-geom",
  "sake-guestmem",
  "sake-harness",
+ "sake-host-fake",
  "sake-host-native",
  "sake-linux",
  "sake-mac",
@@ -1119,6 +1120,7 @@ dependencies = [
  "sake-windows",
  "sake-x11",
  "sha2",
+ "socket2",
 ]
 
 [[package]]
@@ -1557,6 +1559,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -2754,6 +2757,16 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+
+[[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
 
 [[package]]
 name = "spin"

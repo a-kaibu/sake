@@ -97,6 +97,8 @@ pub(super) const fn refused(refusal: Refusal) -> Errno {
         Refusal::NotConnected => Errno::NotConnected,
         Refusal::NotSocket => Errno::NotSocket,
         Refusal::ConnectionRefused => Errno::ConnectionRefused,
+        Refusal::TimedOut => Errno::TimedOut,
+        Refusal::HostUnreachable => Errno::HostUnreachable,
         Refusal::ConnectionReset => Errno::ConnectionReset,
         Refusal::AddressInUse => Errno::AddressInUse,
         Refusal::AddressNotAvailable => Errno::AddressNotAvailable,
