@@ -7,6 +7,7 @@ Windows と sake に当て、一手ごとの答えと状態を比べる。共通
 | --- | --- |
 | `guest/d3d9random.c` | Direct3D 9 の物の寿命・装置の口・状態のブロック |
 | `guest/d3d11random.c` | Direct3D 11 の文脈の口と、見え方の重なり |
+| `guest/ddrandom.c` | DirectDraw の面の寿命・版ごとの参照・貼り付け・ロック |
 | `guest/gdirandom.c` | GDI の選択・オブジェクトの寿命・SaveDC と RestoreDC |
 
 ## ゲストを作る

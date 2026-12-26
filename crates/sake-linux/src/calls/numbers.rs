@@ -1,5 +1,6 @@
 //! システムコールの番号の表。番号は CPU ごとに違う。
 
+use crate::calls::time::Shape;
 use crate::abi::Abi;
 use crate::calls::Call;
 
@@ -112,6 +113,8 @@ pub enum FileCall {
     ResizeOpen,
     /// ftruncate64。
     ResizeOpenWide,
+    /// fallocate。
+    Allocate,
     /// stat。
     Stat,
     /// lstat。
@@ -185,6 +188,7 @@ impl FileCall {
             89 => FileCall::ListOne,
             92 => FileCall::Resize,
             93 => FileCall::ResizeOpen,
+            324 => FileCall::Allocate,
             94 => FileCall::ModeOpen,
             118 | 148 => FileCall::Flush,
             344 => FileCall::FlushVolume,
@@ -264,6 +268,7 @@ impl FileCall {
             44 => FileCall::VolumeOpen,
             45 => FileCall::Resize,
             46 => FileCall::ResizeOpen,
+            47 => FileCall::Allocate,
             48 => FileCall::AccessAt,
             49 => FileCall::Enter,
             50 => FileCall::EnterOpen,
@@ -296,7 +301,7 @@ impl FileCall {
     pub(super) const fn keeps_time(self) -> bool {
         match self {
             FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
-            FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
+            FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
@@ -345,6 +350,9 @@ const fn i386(number: u32) -> Option<Call> {
         23 => Call::SetUser16,
         24 | 49 => Call::User16,
         36 => Call::Sync,
+        103 => Call::Log,
+        240 => Call::Futex(Shape::Long),
+        422 => Call::Futex(Shape::Wide),
         45 => Call::Break,
         46 => Call::SetGroup16,
         47 | 50 => Call::Group16,
@@ -425,6 +433,8 @@ const fn arm64(number: u32) -> Option<Call> {
         71 => Call::SendFile64,
         73 => Call::PollFor,
         81 => Call::Sync,
+        98 => Call::Futex(Shape::Long),
+        116 => Call::Log,
         93 | 94 => Call::Exit,
         220 => Call::Clone,
         435 => Call::CloneWith,

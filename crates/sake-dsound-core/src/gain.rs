@@ -34,6 +34,42 @@ const fn gain(db: i32) -> i64 {
     result
 }
 
+/// `attenuation` (百分の一 dB) の振幅を 16 ビットの整数へ切り捨てた値。
+fn amplitude(attenuation: i32) -> f64 {
+    libm::floor(65536.0 * libm::pow(10.0, f64::from(attenuation) / -2000.0))
+}
+
+/// 一次バッファが SetVolume の値から覚える音量。実機は 10 の段へ丸めた減衰を 16 ビットの振幅にし、同じ振幅になる
+/// 一番小さい音の段を返す (0 から -10000 の全値を測った)。振幅が 0 になる値はどれも -9640。
+///
+/// # 契約
+/// - 前: volume は -10000..=0
+/// - 後: 0 は 0、他は -9640 から -10 の 10 の倍数で、大きい volume ほど小さくならない @test(primary_volume_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[must_use]
+pub fn primary_volume(volume: i32) -> i32 {
+    if volume >= 0 {
+        return 0;
+    }
+    // 5 を引いてから 10 の段へ切り捨てる。0 でない音量は少なくとも 1 段下がる。
+    let attenuation = volume.max(-10_000).saturating_neg();
+    let step = (attenuation.saturating_sub(5) / 10).saturating_mul(10).max(10);
+    let level = amplitude(step);
+    if level < 1.0 {
+        return -9640;
+    }
+    // 振幅は音が小さいほど下がり 0 に着くので、同じ振幅の段はどこかで尽きる。
+    let mut quietest = step;
+    loop {
+        let quieter = quietest.saturating_add(10);
+        if amplitude(quieter) < level {
+            return quietest.saturating_neg();
+        }
+        quietest = quieter;
+    }
+}
+
 /// 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す。
 fn scale(sample: i16, gain: i64) -> i16 {
     let magnitude = multiply(i64::from(sample.unsigned_abs()), gain);

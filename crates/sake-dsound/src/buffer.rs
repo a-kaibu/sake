@@ -6,16 +6,18 @@
 //! - 周波数は 100 から 200000、0 は元に戻す (freq-after=44100)
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
-use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
 use crate::cases::DsoundCase;
 use sake::win::ole32::com::IID_IUNKNOWN;
 use super::wave::{Verdict, Wave};
 use super::version::{Control, caps_flags, controllable};
-use super::api::{DSERR_ALLOCATED, DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::api::{DSERR_ALLOCATED, DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, describes_buffer, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, playback};
-use sake_dsound_core::lock;
+
+/// DSBCAPS_LOCDEFER。
+const DSBCAPS_LOCDEFER: u32 = 0x4_0000;
+use sake_dsound_core::{gain, lock, play};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -37,7 +39,7 @@ fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Res
 fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let Kind::Buffer(buffer) = dobject_mut(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
-    Ok(buffer)
+    Ok(buffer.as_mut())
 }
 
 /// バッファの状態と、ゲストのメモリの入口を同時に借りる (ホストへ出力を知らせるため)。
@@ -46,7 +48,7 @@ fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this:
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let (dsound, _, env) = ctx.parts();
     let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
-    Ok((buffer, env))
+    Ok((buffer.as_mut(), env))
 }
 
 /// バッファの QueryInterface — 実機: 自身は同じポインタ、IUnknown は別のポインタ、
@@ -154,13 +156,13 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, 
 pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, write): (ComObject, Va, Va)) -> Result<Reply, End> {
     let now = ctx.now();
     let buffer = buffer(ctx, API, this.0)?;
-    let pos = buffer.seen_position(now);
-    let spare = u32::clamped(buffer.bytes_per_second() / 100);
-    let write_pos = if buffer.is_playing(now) {
-        pos.saturating_add(spare).checked_rem(buffer.bytes.get().max(1)).unwrap_or(0)
-    } else {
-        pos
-    };
+    let (pos, write_pos) = (buffer.seen_position(now), buffer.write_position(now));
+    // 一次バッファの位置は、書き込みの協調レベルより下では答えない。
+    if let Some(device) = buffer.primary
+        && let Some(access) = primary_access(coop_level(ctx, API, device)?)
+    {
+        return Ok(Reply::Return(access.lock));
+    }
     if play.get() != 0 {
         dwrite(ctx, API, play.get(), &pos.to_le_bytes())?;
     }
@@ -261,7 +263,8 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (ComObject,
     read_control(ctx, (this.0, out.get()), Control::Volume)
 }
 
-/// SetVolume — 実機: 0 から -10000。正も -10000 より下も E_INVALIDARG (dsound.golden)。
+/// SetVolume — 実機: 0 から -10000。正も -10000 より下も E_INVALIDARG (dsound.golden)。一次バッファは
+/// [`gain::primary_volume`] の段へ丸めて覚える (dsoundrandom.golden)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
@@ -298,10 +301,11 @@ fn set_level(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, level: Level, value: u32)
     }
     playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
     let buffer = buffer_mut(ctx, API, this)?;
-    *match level {
-        Level::Volume => &mut buffer.volume,
-        Level::Pan => &mut buffer.pan,
-    } = value;
+    match level {
+        Level::Volume if buffer.primary.is_some() => buffer.volume = gain::primary_volume(value),
+        Level::Volume => buffer.volume = value,
+        Level::Pan => buffer.pan = value,
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -431,18 +435,21 @@ fn coop_level(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, device: u32) -> Resu
 /// 装置 `device` の一次バッファの Lock。`targets` は四つの出力先。
 ///
 /// # 契約
-/// - 拒む: NULL の出力先と 0 でない旗 (一次バッファでは測っていない)、[`primary_access`] の拒む協調レベル、書けない出力先なら `End`
-/// - 後: 四つの出力を 0 にして [`primary_access`] の答え @test(sake::guests dsprimary::the_default_host_matches_windows)
+/// - 拒む: NULL の出力先 (一次バッファでは測っていない)、[`primary_access`] の拒む協調レベル、書けない出力先なら `End`
+/// - 後: 四つの出力を 0 にして、[`lock::mode`] の受けない旗は E_INVALIDARG、他は [`primary_access`] の答え @test(sake::guests dsoundrandom::the_default_host_matches_windows) @test(sake::guests dsprimary::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, [u32; 4], u32) -> Result<Reply, End>)]
 fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: [u32; 4], flags: u32) -> Result<Reply, End> {
-    if flags != 0 || targets.contains(&0) {
+    if targets.contains(&0) {
         return Err(unsupported(API, DsoundCase::LockPrimaryBuffer));
     }
-    let answer = primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock;
+    let answer = match lock::mode(flags) {
+        Some(_) => primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::LockPrimaryBuffer))?.lock,
+        None => E_INVALIDARG,
+    };
     for out in targets {
         dwrite(ctx, API, out, &[0; 4])?;
     }
@@ -452,8 +459,8 @@ fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: [u32; 4], f
 /// Lock — 実機: 出力先と旗と範囲を確かめ、折り返すと二つに分ける (guest/dslock.golden、dsound.golden の lockw-b1=640・b2=1360)。
 ///
 /// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクト、書けない出力先、測っていない旗 ([`lock::flags`])、[`primary_access`] の拒む協調レベルの一次バッファ、一次バッファへの NULL の出力先か旗なら `End`
-/// - 後: 一次バッファは範囲を見ずに四つの出力を 0 にして [`primary_access`] の答え @test(sake::guests dsprimary::the_default_host_matches_windows)。二次バッファは [`lock::outs`] の出力先に 0 を書き、出力先の組・旗・範囲の誤りは E_INVALIDARG (DSBLOCK_FROMWRITECURSOR は最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする)。他は、折り返すときは二つの部分の番地と長さを書いて DS_OK。二つめの出力先が NULL なら一つめの部分だけを書く @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dslock::the_default_host_matches_windows)
+/// - 拒む: バッファでない DirectSound のオブジェクト、書けない出力先、[`primary_access`] の拒む協調レベルの一次バッファ、一次バッファへの NULL の出力先なら `End`
+/// - 後: 一次バッファは範囲を見ずに四つの出力を 0 にして [`primary_access`] の答え @test(sake::guests dsprimary::the_default_host_matches_windows)。二次バッファは [`lock::outs`] の出力先に 0 を書き、出力先の組・旗・範囲の誤りと錠の重なりは E_INVALIDARG ([`refuse_lock`])。DSBLOCK_FROMWRITECURSOR は書き込み位置から、DSBLOCK_ENTIREBUFFER は全体の長さ。他は、折り返すときは二つの部分の番地と長さを書いて DS_OK。二つめの出力先が NULL なら一つめの部分だけを書く @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dslock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 再生した分を渡した後に書く途中で止まる
 ///
@@ -462,7 +469,7 @@ fn lock_primary(ctx: &mut Ctx<'_, '_, Dsound>, device: u32, targets: [u32; 4], f
 pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, flags): (ComObject, Offset, DataLength, Va, Va, Va, Va, Flags)) -> Result<Reply, End> {
     let now = ctx.now();
     let locked = buffer(ctx, API, this.0)?;
-    let (size, primary, memory, playing) = (locked.bytes.get(), locked.primary, locked.memory, locked.is_playing(now));
+    let (size, primary, memory, cursor) = (locked.bytes.get(), locked.primary, locked.memory, locked.write_position(now));
     let targets = [p1, b1, p2, b2].map(Va::get);
     if let Some(device) = primary {
         return lock_primary(ctx, device, targets, flags.0);
@@ -473,16 +480,10 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p
             dwrite(ctx, API, out, &[0; 4])?;
         }
     }
-    if !outs.complete {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    match lock::flags(flags.0, playing) {
-        lock::Flags::Range => {}
-        lock::Flags::FromCursor => return ctx.fail(WinError::SXS_KEY_NOT_FOUND, E_INVALIDARG),
-        lock::Flags::Invalid => return Ok(Reply::Return(E_INVALIDARG)),
-        lock::Flags::Unmeasured => return Err(unsupported(API, DsoundCase::OtherLockFlags)),
-    }
-    let Some((first_len, second_len)) = lock::split(size, offset.0, bytes.0) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let Some(mode) = lock::mode(flags.0).filter(|_| outs.complete) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let start = if mode.from_cursor { cursor } else { offset.0 };
+    let length = if mode.entire { size } else { bytes.0 };
+    let Some((first_len, second_len)) = lock::split(size, start, length) else { return refuse_lock(ctx, mode) };
     let (base, _len) = memory.ok_or(state("二次バッファのデータが無い"))?;
     // 複製元・複製先のどちらで書き換えても、既に消費した音は変えない。
     let pending: Vec<_> = ctx.dll().objects.iter().filter_map(|(&addr, object)| {
@@ -492,8 +493,21 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p
     for addr in pending {
         playback::advance(ctx, addr)?;
     }
+    // 折り返した二つは別々の錠: 二つめが重なって断られても、一つめは錠されたまま残る。
+    for range in [lock::Held { at: start, len: first_len }, lock::Held { at: 0, len: second_len }] {
+        if range.len == 0 {
+            continue;
+        }
+        let others = held_elsewhere(ctx, memory, this.0);
+        if !buffer_mut(ctx, API, this.0)?.hold(&others, range) {
+            return refuse_lock(ctx, mode);
+        }
+    }
+    if mode.from_cursor {
+        ctx.dll_mut().cursor_locked = true;
+    }
     let second = if second_len == 0 { 0 } else { base };
-    for (out, value) in targets.into_iter().zip([base.wrapping_add(offset.0), first_len, second, second_len]) {
+    for (out, value) in targets.into_iter().zip([base.wrapping_add(start), first_len, second, second_len]) {
         if out != 0 {
             dwrite(ctx, API, out, &value.to_le_bytes())?;
         }
@@ -501,19 +515,49 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p
     Ok(Reply::Return(DS_OK))
 }
 
-/// Unlock — 実機は DS_OK (dsound.golden の unlock-hr)。
+/// `memory` を分け合う他のバッファ (複製元と複製先) が錠している範囲。
+#[flux_rs::spec(fn(&Ctx<Dsound>, Option<(u32, u32)>, u32) -> Vec<lock::Held>)]
+fn held_elsewhere(ctx: &Ctx<'_, '_, Dsound>, memory: Option<(u32, u32)>, this: u32) -> Vec<lock::Held> {
+    let mut others = Vec::new();
+    for (&addr, object) in &ctx.dll().objects {
+        if addr != this {
+            others.extend_from_slice(object.kind.held_on(memory));
+        }
+    }
+    others
+}
+
+/// 断る錠の答え。書き込み位置からの錠は、まだ一度も成功していなければ最後のエラーも変える。
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, lock::Mode) -> Result<Reply, End>)]
+fn refuse_lock(ctx: &mut Ctx<'_, '_, Dsound>, mode: lock::Mode) -> Result<Reply, End> {
+    if mode.from_cursor && !ctx.dll().cursor_locked {
+        return ctx.fail(WinError::SXS_KEY_NOT_FOUND, E_INVALIDARG);
+    }
+    Ok(Reply::Return(E_INVALIDARG))
+}
+
+/// Unlock — 指した先頭の錠を外す。長さは見ない。
 ///
 /// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: なし
+/// - 拒む: バッファでない DirectSound のオブジェクトと、[`lock::release`] の測っていない組なら `End`
+/// - 後: 一次バッファは DS_OK。二次バッファは [`lock::release`] の答え @test(sake::guests dsoundrandom::the_default_host_matches_windows)
+/// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
-    buffer(ctx, API, this.0)?;
-    Ok(Reply::Return(DS_OK))
+pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, p1, _b1, p2, _b2): (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
+    let unlocked = buffer(ctx, API, this.0)?;
+    if unlocked.primary.is_some() {
+        return Ok(Reply::Return(DS_OK));
+    }
+    let (base, _len) = unlocked.memory.ok_or(state("二次バッファのデータが無い"))?;
+    let [first, second] = [p1, p2].map(|at| (at.get() != 0).then_some(at.get().wrapping_sub(base)));
+    match buffer_mut(ctx, API, this.0)?.release(first, second) {
+        lock::Release::Done => Ok(Reply::Return(DS_OK)),
+        lock::Release::Refused => Ok(Reply::Return(E_INVALIDARG)),
+        lock::Release::Unmeasured => Err(unsupported(API, DsoundCase::UnmeasuredUnlock)),
+    }
 }
 
 /// 再生の起点を変える直前に出力と通知を同じ時刻まで進める。
@@ -521,25 +565,6 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): 
 fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     playback::advance(ctx, target)?;
     super::notify::scan(ctx, target)
-}
-
-/// Play の引数が求める再生のループの有無。始めずに E_INVALIDARG を返すなら `None`。
-///
-/// # 契約
-/// - 拒む: 0 でない `reserved` は `NonzeroPlayReserved`、DSBPLAY_LOOPING の他の旗は `OtherPlayFlags` @kani(dsound_play_looping)
-/// - 後: 一次バッファのループしない再生は `None` @test(sake::guests dsprimary::the_default_host_matches_windows)。他は DSBPLAY_LOOPING が立つか @kani(dsound_play_looping)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (ビットを見るだけ)
-pub(super) const fn play_looping(primary: bool, reserved: u32, flags: u32) -> Result<Option<bool>, DsoundCase> {
-    if reserved != 0 {
-        return Err(DsoundCase::NonzeroPlayReserved);
-    }
-    match (flags, primary) {
-        (0, true) => Ok(None),
-        (0, false) => Ok(Some(false)),
-        (1, _) => Ok(Some(true)),
-        (2.., _) => Err(DsoundCase::OtherPlayFlags),
-    }
 }
 
 /// Play — 状態のビット 1 (ループなら 4 も)。位置は時計に錨を下ろして進む。
@@ -552,12 +577,22 @@ pub(super) const fn play_looping(primary: bool, reserved: u32, flags: u32) -> Re
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Reserved, Number, Flags)) -> Result<Reply, End>)]
-pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, flags): (ComObject, Reserved, Number, Flags)) -> Result<Reply, End> {
+pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, priority, flags): (ComObject, Reserved, Number, Flags)) -> Result<Reply, End> {
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this.0)?;
-    let primary = buffer(ctx, API, this.0)?.primary.is_some();
-    let Some(looping) = play_looping(primary, reserved.0, flags.0).map_err(|case| unsupported(API, case))? else {
-        return Ok(Reply::Return(E_INVALIDARG));
+    let played = buffer(ctx, API, this.0)?;
+    let kind = if played.primary.is_some() {
+        play::Buffer::Primary
+    } else if played.flags & DSBCAPS_LOCDEFER != 0 {
+        play::Buffer::Deferred
+    } else {
+        play::Buffer::Plain
+    };
+    let looping = match play::looping(kind, reserved.0, priority.0, flags.0) {
+        Ok(looping) => looping,
+        Err(play::Refusal::InvalidArgument) => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(play::Refusal::InvalidCall) => return Ok(Reply::Return(DSERR_INVALIDCALL)),
+        Err(play::Refusal::Unmeasured) => return Err(unsupported(API, DsoundCase::DeferredPlayFlags)),
     };
     sync_playback(ctx, target)?;
     let (buffer, env) = buffer_env(ctx, API, this.0)?;
@@ -629,6 +664,9 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this.0)?;
     let asked = buffer(ctx, API, this.0)?;
+    if asked.primary.is_some() {
+        return Ok(Reply::Return(DSERR_INVALIDCALL));
+    }
     if pos.0 >= asked.bytes.get() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -657,7 +695,7 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 装置か記述が NULL なら E_INVALIDARG、両方あれば DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 装置か記述が NULL か、記述がバッファを作れないものなら E_INVALIDARG、他は DSERR_ALREADYINITIALIZED @test(sake::guests dsoundrandom::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -665,7 +703,7 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, ds, desc): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     let _ = buffer(ctx, API, this.0)?;
-    if ds.0 == 0 || desc.get() == 0 {
+    if ds.0 == 0 || desc.get() == 0 || !describes_buffer(ctx, API, desc.get())? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     Ok(Reply::Return(0x8878_0082))

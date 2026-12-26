@@ -1,0 +1,20 @@
+putenv=0x00000000
+system.null=0x00000001
+child[hello world]
+system.zero=0x00000000
+child[exit7]
+system.code=0x00000007
+popen.opened=0x00000001
+popen.text=6368696c645b65786974335d0a
+pclose=0x00000003
+popen.binary=6368696c645b74776f20776f726473202271756f746564225d0d0a
+pclose.binary=0x00000000
+popen.write=0x00000001
+child[cat]
+in{first
+second
+}
+pclose.write=0x00000000
+popen.mode=0x00000001
+popen.errno=0x00000016
+pclose.other=0xffffffff

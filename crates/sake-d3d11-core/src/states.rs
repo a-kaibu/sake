@@ -94,7 +94,7 @@ pub const fn comparison(value: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 使う欄の誤った番号は `Bad`
-/// - 後: 深さを使わなければ {0, 1, LESS}、ステンシルを使わなければ {0, 0xFFFF, KEEP・KEEP・KEEP・ALWAYS の二組} @test(sake::guests d3d11make::the_default_host_matches_windows)
+/// - 後: 深さを使わなければ {0, 1, LESS} でステンシルの深さの失敗の操作は KEEP、ステンシルを使わなければ {0, 0xFFFF, KEEP・KEEP・KEEP・ALWAYS の二組} @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 ///
@@ -113,8 +113,11 @@ pub fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
     if stencil == 0 {
         words.extend([0, 0xFFFF, 1, 1, 1, 8, 1, 1, 1, 8]);
     } else {
+        // 深さを使わなければ、深さの失敗の時の操作は KEEP。
+        let shallow = |[fail, depth_fail, pass, func]: [u32; 4]| [fail, if enable == 0 { 1 } else { depth_fail }, pass, func];
         words.extend([1, masks & 0xFFFF]);
-        words.extend(faces);
+        words.extend(shallow([a0, a1, a2, a3]));
+        words.extend(shallow([b0, b1, b2, b3]));
     }
     Ok(words)
 }
@@ -247,6 +250,63 @@ pub fn blend(desc: &[u32; 66]) -> Result<Vec<u32>, Refused> {
 /// 実機が拒むか、答えを測っていない説明。
 pub fn blend1(desc: &[u32; 82]) -> Result<Vec<u32>, Refused> {
     blended(desc[0], desc[1], &core::array::from_fn(|at| padded(slot::<10>(desc, at))))
+}
+
+/// D3D10_BLEND_DESC の 17 語 (被覆・描く先 8 個の有効・共通の混ぜ方 6 語・書く色 8 バイト) を、版 1 の 82 語に直す。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒むもの
+/// - 後: 有効か書く色が描く先で異なれば分ける。有効でない描く先は混ぜ方が決まった値 @test(sake::guests d3d10state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn blend10(desc: &[u32; 17]) -> Result<Vec<u32>, Refused> {
+    let [coverage, e0, e1, e2, e3, e4, e5, e6, e7, from, to, op, from_alpha, to_alpha, op_alpha, low, high] = *desc;
+    let masks = (u64::from(high) << 32) | u64::from(low);
+    let targets: [Target; 8] = core::array::from_fn(|at| {
+        let enable = [e0, e1, e2, e3, e4, e5, e6, e7].get(at).copied().unwrap_or(0);
+        let mask = masks.to_le_bytes().get(at).copied().unwrap_or(0);
+        [u32::from(enable != 0), 0, from, to, op, from_alpha, to_alpha, op_alpha, NOOP, u32::from(mask)]
+    });
+    let [first, ..] = targets;
+    blended(coverage, u32::from(targets.iter().any(|each| *each != first)), &targets)
+}
+
+/// 版 1 の 82 語の説明の、D3D10_BLEND_DESC の 17 語。混ぜ方の 6 語は有効な最初の描く先のもの (どれも有効でなければ一つ目)。
+///
+/// # 契約
+/// - 後: 書く色は描く先ごとの 1 バイト @test(sake::guests d3d10state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
+#[must_use]
+pub fn described10(desc: &[u32]) -> [u32; 17] {
+    let targets: [Target; 8] = core::array::from_fn(|at| slot::<10>(desc, at));
+    let [first, ..] = targets;
+    let [_, _, from, to, op, from_alpha, to_alpha, op_alpha, _, _] = targets.into_iter().find(|[enable, ..]| *enable != 0).unwrap_or(first);
+    let [e0, e1, e2, e3, e4, e5, e6, e7] = targets.map(|[enable, ..]| enable);
+    let masks = targets.map(|[.., mask]| mask.to_le_bytes()[0]);
+    let [m0, m1, m2, m3, m4, m5, m6, m7] = masks;
+    let coverage = desc.first().copied().unwrap_or(0);
+    [coverage, e0, e1, e2, e3, e4, e5, e6, e7, from, to, op, from_alpha, to_alpha, op_alpha, u32::from_le_bytes([m0, m1, m2, m3]), u32::from_le_bytes([m4, m5, m6, m7])]
+}
+
+/// 版 1 の 82 語の説明の、D3D10_BLEND_DESC1 の 66 語 (論理の演算の 2 語を除く)。
+///
+/// # 契約
+/// - 後: 描く先ごとに 8 語 @test(sake::guests d3d10state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (並べ替えるだけ)
+#[must_use]
+pub fn described101(desc: &[u32]) -> Vec<u32> {
+    let [coverage, apart] = [0, 1].map(|at: usize| desc.get(at).copied().unwrap_or(0));
+    let mut words = vec![coverage, apart];
+    for at in 0..8 {
+        let [enable, _, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = slot::<10>(desc, at);
+        words.extend([enable, from, to, op, from_alpha, to_alpha, op_alpha, mask]);
+    }
+    words
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@ description = "Direct3D 8 と 9 の、ゲストにも実行にも触れない計
 [dependencies]
 sake-ordered.workspace = true
 flux-rs.workspace = true
+libm.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true

@@ -680,6 +680,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
+ "sake-save",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -881,6 +884,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-num",
  "sake-ordered",
@@ -947,6 +951,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-usp10-core",
  "sake-uxtheme-core",
 ]
 
@@ -1433,6 +1438,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-wasmi",
  "sake-x64",
 ]
 
@@ -1486,6 +1492,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
+ "sake-save",
 ]
 
 [[package]]
@@ -1853,6 +1861,16 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-usp10-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-tablegen",
 ]
 
 [[package]]

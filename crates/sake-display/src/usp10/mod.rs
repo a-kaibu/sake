@@ -1,7 +1,12 @@
 //! usp10 (Uniscribe) の関数と、その状態。
 
 pub mod cases;
+mod digits;
+mod itemize;
+mod justify;
+mod memory;
 mod needs;
+mod position;
 #[cfg(kani)]
 mod proofs;
 mod script;
@@ -27,6 +32,10 @@ sake::win::leaf::leaf!(Usp10, Usp10, over Gdi);
 
 /// この DLL の関数の表。src/usp10/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &digits::APIS,
+    &itemize::APIS,
+    &justify::APIS,
+    &position::APIS,
     &script::APIS,
 ];
 

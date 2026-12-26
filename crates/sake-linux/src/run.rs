@@ -10,18 +10,19 @@ use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
 use sake_files::store::Store;
-use sake_files::Told;
+use sake_files::{Fixed, Told};
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::Spaces;
 
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
+use crate::calls::time::since_1970;
 use crate::calls::{self, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
-use sake_linux_core::system::{self, Load, System, Usage, Words};
+use sake_linux_core::system::{self, Counted, Load, System, Usage, Words};
 use sake_process::space::PAGE_BYTES;
 use sake_linux_core::affinity;
 use sake_linux_core::cmdline;
@@ -70,6 +71,22 @@ pub struct Outcome {
     pub steps: u64,
     /// 同時に置いていたゲストの内容のバイト数の最大。
     pub peak_guest_bytes: u64,
+}
+
+/// ホストの時計の読み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Clocks {
+    /// 起動からの時間 (ナノ秒)。
+    uptime: u64,
+    /// 起動した時刻 (1970 年からの秒)。
+    booted: u64,
+}
+
+/// `host` の今の時計。
+fn clocks<H: Clock>(host: &mut H) -> Clocks {
+    let uptime = host.now().nanos();
+    let booted = since_1970(host.wall()).seconds.saturating_sub(uptime / 1_000_000_000);
+    Clocks { uptime, booted }
 }
 
 /// 置いた実行ファイルと、それを動かすスレッド。
@@ -207,6 +224,12 @@ struct Processes<M: Machine> {
     load: Load,
     /// 全てのプロセスが CPU を使った時間の和 (終わったものも)。
     busy: u64,
+    /// そのうち、nice 値が正のプロセスの時間。
+    niced: u64,
+    /// プロセスに順番を渡した回数。
+    switches: u64,
+    /// 始めたプロセスの数。
+    spawned: u64,
     steps: u64,
 }
 
@@ -249,7 +272,7 @@ fn load<H: Clock + Control, I: Input, S: Store, M: Machine>(host: &mut H, input:
     let load = Load::new(own.started);
     let task = Task { placed, own, signals: Signals::default(), lease: Lease::Own };
     let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
-    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, steps: 0 })
+    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
 }
 
 /// 始めのプロセスの親を、グループの判断に現れる一つのプロセスにする。始めのプロセスがグループ (セッション) の長なら、親は別のグループに居る。
@@ -339,6 +362,9 @@ impl<M: Machine> Processes<M> {
         let ran = host.now().nanos().saturating_sub(before);
         task.own.account.own.time = task.own.account.own.time.saturating_add(ran);
         self.busy = self.busy.saturating_add(ran);
+        if task.own.niceness > Niceness::default() {
+            self.niced = self.niced.saturating_add(ran);
+        }
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
         match stop {
@@ -454,9 +480,9 @@ impl<M: Machine> Processes<M> {
         self.load.advance(now, active);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
-            && let Some(text) = self.text(task, disk, told, now)?
+            && let Some(text) = self.text(task, disk, told, clocks(host))?
         {
             disk.files.keep(source, text).map_err(broken)?;
         }
@@ -510,7 +536,8 @@ impl<M: Machine> Processes<M> {
                 Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
             },
             calls::Outcome::Told(read) => {
-                let value = self.tell(task, disk, read, host.now().nanos())?;
+                let clocks = clocks(host);
+                let value = self.tell(task, disk, read, clocks)?;
                 return self.answer(task, value);
             }
             calls::Outcome::System(at) => {
@@ -809,7 +836,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
     /// - 変える: self, disk, task
     /// - 失敗: 変えうる self, disk, task — 写した後で止まる
-    fn tell<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, now: u64) -> Result<u64, End> {
+    fn tell<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
         let ToldRead { fd, told, from, at, count } = read;
         if !M::ABI.reaches(at, count) {
             return Ok(failure(Errno::BadAddress));
@@ -819,9 +846,9 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load => {
+            Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let Some(line) = self.text(task, disk, told, now)? else { return Ok(failure(Errno::NoProcess)) };
+                    let Some(line) = self.text(task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();
@@ -840,7 +867,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
-    fn text<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, now: u64) -> Result<Option<Vec<u8>>, End> {
+    fn text<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
             Told::Arguments(_) => return Err(state("引数の並びは全体を作らない")),
             Told::Status(process) => self.line(task, process.0)?,
@@ -849,7 +876,26 @@ impl<M: Machine> Processes<M> {
                 Some(volume::mounts(root.blocks, root.files))
             }
             Told::Memory => Some(self.usage(task, disk)?.meminfo()),
-            Told::Uptime => Some(system::uptime(now, self.busy)),
+            Told::Uptime => Some(system::uptime(clocks.uptime, self.busy)),
+            Told::Statistics => {
+                let waiting = self.tasks.values().filter(|entry| matches!(entry, Entry::Suspended(_))).count();
+                let counted = Counted {
+                    uptime: clocks.uptime,
+                    busy: self.busy,
+                    niced: self.niced,
+                    booted: clocks.booted,
+                    switches: self.switches,
+                    started: self.spawned,
+                    running: self.active().saturating_add(1).saturating_sub(len64(waiting)),
+                    blocked: len64(waiting),
+                };
+                Some(system::statistics(&counted))
+            }
+            Told::Fixed(Fixed::Modules) => Some(Vec::new()),
+            Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
+            Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
+            Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
+            Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
@@ -924,6 +970,7 @@ impl<M: Machine> Processes<M> {
             pid = pid.checked_add(1).ok_or(state("プロセスの番号が尽きた"))?;
         }
         self.next = pid.checked_add(1).ok_or(state("プロセスの番号が尽きた"))?;
+        self.spawned = self.spawned.saturating_add(1);
         let number = pid.to_le_bytes();
         let waiter = parent.own.identity().process;
         let mut memory = ProcessMemory { space: self.spaces.of(parent.placed.process), layout: &mut parent.placed.layout };
@@ -1189,6 +1236,9 @@ impl<M: Machine> Processes<M> {
                     continue;
                 }
                 disk.files.switch(sake_files::Process(pid)).map_err(broken)?;
+                if pid != self.running {
+                    self.switches = self.switches.saturating_add(1);
+                }
                 self.running = pid;
                 self.used = 0;
                 match self.tasks.remove(&pid) {

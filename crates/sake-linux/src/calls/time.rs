@@ -17,7 +17,7 @@ use crate::mman::Failure;
 
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Shape {
+pub enum Shape {
     /// 秒とナノ秒が `long` ずつ (old_timespec32。Arm64 では __kernel_timespec と同じ)。
     Long,
     /// 秒とナノ秒が 64 ビットずつ (__kernel_timespec)。
@@ -64,7 +64,7 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの秒とナノ秒。それより前なら 0 @test(sake-linux calls::time::tests::the_wall_clock_counts_from_1970)
-pub(super) const fn since_1970(wall: WallClock) -> Moment {
+pub(crate) const fn since_1970(wall: WallClock) -> Moment {
     let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
     Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
 }
