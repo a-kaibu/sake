@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
     pub fn set_owner_open(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Socket(_) => {
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Socket(_) | Target::Inet(_) => {
                 let own = self.own.identity;
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
             }

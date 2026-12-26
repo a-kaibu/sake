@@ -2219,6 +2219,84 @@ static void message_in(const char *name, sword fd, struct message_header *header
     number("flags", (int)header->flags);
 }
 
+// `sockaddr_in`。番地と port は通信の順。
+struct internet_name { unsigned short family, port; unsigned char address[4], rest[8]; };
+
+static unsigned short swapped(unsigned short value) { return (unsigned short)(value << 8 | value >> 8); }
+
+static void internet_bound(const char *name, sword fd, unsigned short family, word last, unsigned short port, int length) {
+    static struct internet_name at;
+    at = (struct internet_name){family, swapped(port), {(unsigned char)(last >> 24), (unsigned char)(last >> 16), (unsigned char)(last >> 8), (unsigned char)last}, {0}};
+    number(name, call3(CALL_BIND, (word)fd, (word)&at, (word)length));
+}
+
+// 名前を聞いて、長さと家族と番地と、port が 0 か、決めた番号か、選ぶ範囲かを書く。
+static void internet_asked(const char *name, int call, sword fd, int room) {
+    static struct internet_name at;
+    for (word i = 0; i < sizeof at; i++) ((unsigned char *)&at)[i] = 0x23;
+    int length = room;
+    sword got = call3(call, (word)fd, (word)&at, (word)&length);
+    number(name, got);
+    if (got < 0) return;
+    number("length", length);
+    number("family", at.family);
+    for (int i = 0; i < 4; i++) number("address", at.address[i]);
+    number("rest", at.rest[0]);
+    word port = swapped(at.port);
+    number("chosen", port >= 32768 && port <= 60999);
+    number("fixed", port == 47911 ? 1 : port == 0 ? 0 : 2);
+}
+
+// `AF_INET` の流れのソケットの、番地と port。
+static void internet(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static const word asked_sockets[][2] = {{1, 17}, {1, 300}, {1, (word)-1}, {4, 0}, {5, 0}, {3, 0}, {3, 6}, {10, 0}, {11, 0}};
+    for (word i = 0; i < sizeof asked_sockets / sizeof asked_sockets[0]; i++) number("refused", call3(CALL_SOCKET, 2, asked_sockets[i][0], asked_sockets[i][1]));
+    static int ends[2];
+    number("pair", call4(CALL_SOCKETPAIR, 2, 1, 0, (word)ends));
+    sword fd = call3(CALL_SOCKET, 2, 1, 0);
+    sword other = call3(CALL_SOCKET, 2, 1 | 04000 | 02000000, 6);
+    number("descriptor flags", call3(CALL_FCNTL, (word)other, 1, 0));
+    number("status flags", call3(CALL_FCNTL, (word)other, 3, 0));
+    listed_socket(fd);
+    number("polled", polled(fd));
+    static char byte[1];
+    number("read nothing", call3(CALL_READ, (word)fd, (word)byte, 0));
+    number("read", call3(CALL_READ, (word)fd, (word)byte, 1));
+    for (word size = 0; size < 2; size++) {
+        sword child = fork_process();
+        if (child == 0) leave(call3(SYS_write, (word)fd, (word)byte, size) < 0 ? 1 : 2);
+        int status = 0;
+        wait_for(child, &status, 0);
+        number("written", status);
+    }
+    internet_asked("unbound", CALL_GETSOCKNAME, fd, 16);
+    internet_asked("peer", CALL_GETPEERNAME, fd, 16);
+    internet_bound("short", fd, 2, 0x7F000001, 47911, 15);
+    internet_bound("too long", fd, 2, 0x7F000001, 47911, 129);
+    internet_bound("unix", fd, 1, 0x7F000001, 47911, 16);
+    internet_bound("unspecified", fd, 0, 0x7F000001, 47911, 16);
+    internet_bound("foreign", fd, 2, 0x0A636363, 0, 16);
+    internet_bound("privileged", fd, 2, 0x7F000001, 80, 16);
+    internet_bound("bound", fd, 2, 0x7F000001, 47911, 16);
+    internet_bound("again", fd, 2, 0x7F000001, 47911, 16);
+    internet_bound("privileged again", fd, 2, 0x7F000001, 80, 16);
+    internet_asked("named", CALL_GETSOCKNAME, fd, 16);
+    internet_asked("cut", CALL_GETSOCKNAME, fd, 8);
+    internet_bound("same", other, 2, 0x7F000001, 47911, 16);
+    internet_bound("any", other, 2, 0, 47911, 16);
+    internet_bound("other address", other, 2, 0x7F000002, 47911, 20);
+    sword third = call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("chosen", third, 0, 0, 0, 16);
+    internet_asked("named", CALL_GETSOCKNAME, third, 16);
+    sword copy = call3(CALL_DUP, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    sword fourth = call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("held", fourth, 2, 0x7F000001, 47911, 16);
+    call3(CALL_CLOSE, (word)copy, 0, 0);
+    internet_bound("released", fourth, 2, 0x7F000001, 47911, 16);
+}
+
 // `sendmsg` と `recvmsg`。
 static void envelopes(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
@@ -2797,6 +2875,7 @@ int start(word *stack) {
     else if (same(scene, "messages")) messages();
     else if (same(scene, "datagrams")) datagrams();
     else if (same(scene, "envelopes")) envelopes();
+    else if (same(scene, "internet")) internet();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();

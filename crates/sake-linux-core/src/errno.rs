@@ -91,6 +91,8 @@ pub enum Errno {
     WrongType,
     /// EADDRINUSE。
     AddressInUse,
+    /// EADDRNOTAVAIL。
+    AddressNotAvailable,
     /// EISCONN。
     AlreadyConnected,
 }
@@ -133,6 +135,7 @@ impl Errno {
             Errno::WrongType => 91,
             Errno::MessageTooLong => 90,
             Errno::AddressInUse => 98,
+            Errno::AddressNotAvailable => 99,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,
