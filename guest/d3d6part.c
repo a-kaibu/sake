@@ -378,10 +378,7 @@ static void mixed(void *depth) {
     }
     say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
     both(first, second);
-    for (i = 0; i < 4; i++) {
-        release(first);
-        release(second);
-    }
+    /* 参照は手放さない (v3 では持つ数より多く手放すことになり、実機が落ちる)。 */
 }
 
 /* 箱を変えたビューポートでの TransformVertices と、受け付けない引数。 */
