@@ -1,22 +1,19 @@
 //! 署名の確かめ。
 
-use p256::ecdsa::signature::hazmat::PrehashVerifier;
 use rsa::pkcs1v15::Pkcs1v15Sign;
 use rsa::traits::PublicKeyParts;
-use rsa::{BigUint, Pss, RsaPublicKey};
+use rsa::Pss;
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
-use crate::blob::{PublicKey, rsa_parts};
-use crate::{Algorithm, Curve, INVALID_PARAMETER, INVALID_SIGNATURE, SUCCESS};
-
-/// RSA の法のビット数の上限 (BCRYPT の RSA の鍵の上限)。
-const MODULUS_BITS: usize = 16_384;
+use crate::blob::PublicKey;
+use crate::rsa_key::{public_key, public_parts};
+use crate::{Algorithm, INVALID_PARAMETER, INVALID_SIGNATURE, SUCCESS, ecc};
 
 /// BCRYPT_PAD_PKCS1。
-const PAD_PKCS1: u32 = 2;
+pub(crate) const PAD_PKCS1: u32 = 2;
 /// BCRYPT_PAD_PSS。
-const PAD_PSS: u32 = 8;
+pub(crate) const PAD_PSS: u32 = 8;
 
 /// 署名の下のハッシュ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +40,7 @@ impl Hash {
     }
 
     /// ハッシュのバイト数。
-    const fn size(self) -> usize {
+    pub(crate) const fn size(self) -> usize {
         match self {
             Hash::Md5 => 16,
             Hash::Sha1 => 20,
@@ -54,7 +51,7 @@ impl Hash {
     }
 
     /// PKCS#1 v1.5 の DigestInfo の、ハッシュの前の並び (RFC 8017 9.2)。
-    const fn digest_info(self) -> &'static [u8] {
+    pub(crate) const fn digest_info(self) -> &'static [u8] {
         match self {
             Hash::Md5 => &[0x30, 0x20, 0x30, 0x0c, 0x06, 0x08, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x02, 0x05, 0x05, 0x00, 0x04, 0x10],
             Hash::Sha1 => &[0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14],
@@ -83,36 +80,13 @@ pub enum Padding {
     },
 }
 
-/// (指数, 法) の RSA の公開鍵。
-pub(crate) fn rsa_key(exponent: &[u8], modulus: &[u8]) -> Option<RsaPublicKey> {
-    RsaPublicKey::new_with_max_size(BigUint::from_bytes_be(modulus), BigUint::from_bytes_be(exponent), MODULUS_BITS).ok()
-}
-
-/// 座標の並び `point` (x と y) の SEC1 の形。
-fn sec1(point: &[u8]) -> Vec<u8> {
-    let mut whole = vec![4];
-    whole.extend_from_slice(point);
-    whole
-}
-
-/// 座標の並び `point` が曲線の上の点。
-pub(crate) fn on_curve(curve: Curve, point: &[u8]) -> bool {
-    let point = sec1(point);
-    match curve {
-        Curve::P256 => p256::ecdsa::VerifyingKey::from_sec1_bytes(&point).is_ok(),
-        Curve::P384 => p384::ecdsa::VerifyingKey::from_sec1_bytes(&point).is_ok(),
-        Curve::P521 => p521::ecdsa::VerifyingKey::from_sec1_bytes(&point).is_ok(),
-    }
-}
-
-/// 曲線の鍵 `point` で、座標の長さに揃えたハッシュ `prehash` の署名 `signature` (r と s) を確かめる。
-fn ecdsa(curve: Curve, point: &[u8], prehash: &[u8], signature: &[u8]) -> bool {
-    let point = sec1(point);
-    match curve {
-        Curve::P256 => p256::ecdsa::VerifyingKey::from_sec1_bytes(&point).ok().zip(p256::ecdsa::Signature::from_slice(signature).ok()).is_some_and(|(key, signature)| key.verify_prehash(prehash, &signature).is_ok()),
-        Curve::P384 => p384::ecdsa::VerifyingKey::from_sec1_bytes(&point).ok().zip(p384::ecdsa::Signature::from_slice(signature).ok()).is_some_and(|(key, signature)| key.verify_prehash(prehash, &signature).is_ok()),
-        Curve::P521 => p521::ecdsa::VerifyingKey::from_sec1_bytes(&point).ok().zip(p521::ecdsa::Signature::from_slice(signature).ok()).is_some_and(|(key, signature)| key.verify_prehash(prehash, &signature).is_ok()),
-    }
+/// ハッシュ `named` の PKCS#1 v1.5 の署名の形。名前が無ければ、DigestInfo を付けずにハッシュをそのまま使う。
+pub(crate) fn pkcs1(named: Option<Hash>, hash: &[u8]) -> Pkcs1v15Sign {
+    let prefix: &[u8] = match named {
+        Some(named) => named.digest_info(),
+        None => &[],
+    };
+    Pkcs1v15Sign { hash_len: Some(hash.len()), prefix: prefix.into() }
 }
 
 const fn status(holds: bool) -> u32 {
@@ -133,25 +107,20 @@ impl PublicKey {
         match self.algorithm() {
             Algorithm::Rsa => self.verify_rsa(padding, flags, hash, signature),
             Algorithm::Ecdsa { curve } => {
-                let size = curve.size();
-                if flags != 0 || padding != Padding::None || signature.len() != size.saturating_mul(2) {
+                // 旗は 0 か BCRYPT_PAD_PKCS1 を受け、padding info は受けない。
+                if (flags != 0 && flags != PAD_PKCS1) || padding != Padding::None || signature.len() != curve.size().saturating_mul(2) {
                     return Some(INVALID_PARAMETER);
                 }
-                if curve == Curve::P521 && hash.len() > size {
-                    return None;
-                }
-                // 曲線の位数の長さを超える分は捨て、足りなければ上を 0 で埋める。
-                let mut prehash = vec![0; size.saturating_sub(hash.len())];
-                prehash.extend(hash.iter().take(size));
+                let prehash = ecc::prehash(curve, hash)?;
                 let point = self.blob().get(8..)?;
-                Some(status(ecdsa(curve, point, &prehash, signature)))
+                Some(status(ecc::verify(curve, point, &prehash, signature)))
             }
         }
     }
 
     fn verify_rsa(&self, padding: Padding, flags: u32, hash: &[u8], signature: &[u8]) -> Option<u32> {
-        let (exponent, modulus) = rsa_parts(self.blob())?;
-        let key = rsa_key(exponent, modulus)?;
+        let (exponent, modulus) = public_parts(self.blob())?;
+        let key = public_key(exponent, modulus)?;
         let size = key.size();
         let fits = |named: Hash| hash.len() == named.size();
         match (flags, padding) {
@@ -162,13 +131,7 @@ impl PublicKey {
                 if signature.len() > size {
                     return Some(INVALID_SIGNATURE);
                 }
-                // 名前が NULL の PKCS1 は、DigestInfo を付けずにハッシュをそのまま比べる。
-                let prefix: &[u8] = match named {
-                    Some(named) => named.digest_info(),
-                    None => &[],
-                };
-                let scheme = Pkcs1v15Sign { hash_len: Some(hash.len()), prefix: prefix.into() };
-                Some(status(key.verify(scheme, hash, signature).is_ok()))
+                Some(status(key.verify(pkcs1(named, hash), hash, signature).is_ok()))
             }
             (PAD_PSS, Padding::Pss { hash: named, salt }) => {
                 if signature.len() != size {
