@@ -4,7 +4,7 @@ use super::draw::{Held, Refusal, Scene};
 use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use sake_num::host_len;
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
@@ -70,11 +70,11 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
     let first = host_len(held.lod).min(held.levels.len().saturating_sub(1));
     let mut levels = held.levels.get(first..)?.iter().copied();
     let largest = levels.next()??;
-    let filter = Filter::eight(word(16), word(17), word(21));
+    let filter = Filter::eight(FilterCodes { mag: word(16), min: word(17), most: word(21) });
     let mips = match word(18) {
         0 => None,
         code @ (1 | 2) => Some(Mips {
-            filter: Filter::eight(word(17), word(17), word(21)),
+            filter: Filter::eight(FilterCodes { mag: word(17), min: word(17), most: word(21) }),
             blends: code == 2,
             bias: real(state, Key::Stage(stage, 19), 0),
             least: narrow(f64::from(word(20))),
@@ -103,7 +103,7 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
 /// 篩型で絞らない: 段の番号はどの値でも (表を引くだけ)
 fn coordinates(state: &State, stage: u32) -> Option<Coordinates> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
-    Coordinates::of(word(11), word(24), matrix(state, TEXTURE0.saturating_add(stage)))
+    Coordinates::of(CoordinateCodes { index: word(11), flags: word(24) }, matrix(state, TEXTURE0.saturating_add(stage)))
 }
 
 /// 段 `stage`。使わない段は、働かない段。
@@ -143,7 +143,7 @@ fn stage_wrap(state: &State, stage: usize) -> u32 {
 /// - 後: 色もアルファも変えない段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 fn off() -> Option<Stage<'static>> {
     let words = (DISABLE, [1; 3]);
-    Stage::new(words, words, None, Coordinates::of(0, 0, [0.0; 16])?, ([0.0; 4], [0.0; 2]))
+    Stage::new(words, words, None, Coordinates::of(CoordinateCodes { index: 0, flags: 0 }, [0.0; 16])?, ([0.0; 4], [0.0; 2]))
 }
 
 /// 番号 `code` (D3DFOGMODE) の霧の割合の決め方。
@@ -246,7 +246,7 @@ fn output(state: &State, depth: bool, stencil: bool) -> Option<Output> {
         } else {
             None
         },
-        blend: if on(27) { Some(Blend::eight(word(19), word(20), word(171))?) } else { None },
+        blend: if on(27) { Some(Blend::eight(BlendCodes { source: word(19), target: word(20), mix: word(171) })?) } else { None },
         lanes: word(168),
     })
 }

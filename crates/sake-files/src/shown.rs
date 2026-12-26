@@ -129,6 +129,8 @@ pub struct SocketRow {
     pub inode: u64,
     /// つながり。
     pub link: SocketLink,
+    /// 待ち受けているか。
+    pub listening: bool,
     /// `sockaddr_un` の種類より後ろの名前。無ければ空。
     pub name: Vec<u8>,
 }

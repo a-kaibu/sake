@@ -8,7 +8,7 @@ const JOINS: [Join; 3] = [Join::Round, Join::Bevel, Join::Miter(10.0)];
 
 /// 実機の lines の折れ線を `closed` に。
 fn bench(closed: bool) -> Figure {
-    Figure::polyline(&[(3, 3), (18, 4), (5, 19), (20, 20)].map(whole), closed).unwrap()
+    Figure::polyline(&[(3, 3), (18, 4), (5, 19), (20, 20)].map(|(x, y)| whole(crate::geom::Point { x, y })), closed).unwrap()
 }
 
 #[test]

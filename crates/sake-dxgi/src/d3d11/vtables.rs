@@ -20,6 +20,7 @@ use crate::d3d11::device10::{check_format_support10, check_multisample_quality_l
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::{annotation_begin, annotation_end, annotation_mark, annotation_status, get_device};
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
+use super::multithread;
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_feature_level_ten, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
@@ -915,10 +916,10 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Multithread::QueryInterface", query_interface)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::AddRef", add_ref)),
         Slot::Api(api!(D3d11, "ID3D10Multithread::Release", drop_reference)),
-        Slot::Missing("ID3D10Multithread::Enter"),
-        Slot::Missing("ID3D10Multithread::Leave"),
-        Slot::Missing("ID3D10Multithread::SetMultithreadProtected"),
-        Slot::Missing("ID3D10Multithread::GetMultithreadProtected"),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Enter", multithread::enter_lock)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::Leave", multithread::leave_lock)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::SetMultithreadProtected", multithread::set_protected)),
+        Slot::Api(api!(D3d11, "ID3D10Multithread::GetMultithreadProtected", multithread::get_protected)),
     ],
 };
 

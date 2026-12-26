@@ -6,7 +6,7 @@
 use sake_save::Save;
 use core::ops::Range;
 
-use sake::win::geom::{Point, Rect, Size};
+use sake::win::geom::{Point, Rect, Size, Span};
 use sake_gdi32_core::halftone::Channels;
 use sake::win::pixels::{self, Masks, Widen};
 
@@ -155,10 +155,9 @@ pub use sake_raster::gdi::region::{Area, Held, Region};
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
-    let (red, green, blue) = (u32::from(color.red), u32::from(color.green), u32::from(color.blue));
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
-        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Some(depth.masks()?.pack(red, green, blue)),
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Some(depth.masks()?.pack(color.into())),
     }
 }
 
@@ -463,7 +462,7 @@ impl Band {
             let mask = self.layout.depth.mask();
             return Some((u32::from(*bytes.get(byte)?) >> shift) & mask);
         }
-        pixels::read_le(bytes, self.at(x, y)?, self.layout.depth.bytes())
+        pixels::read_le(bytes, Span { start: self.at(x, y)?, len: self.layout.depth.bytes() })
     }
 
     /// 帯 `bytes` の画素 (x, y) へ生の値を書く (形式の幅の外のビットは捨てる)。
@@ -490,7 +489,7 @@ impl Band {
             *cell = (*cell & !clearing) | value;
             return Some(());
         }
-        pixels::write_le(bytes, self.at(x, y)?, depth.bytes(), raw)
+        pixels::write_le(bytes, Span { start: self.at(x, y)?, len: depth.bytes() }, raw)
     }
 
     /// 帯の行 `y` の列 `columns` のバイトの範囲。

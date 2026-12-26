@@ -7,10 +7,20 @@
 //!   ちょうど行の上なら横は `(左 × (65536 − f) + 右 × f) >> 16`、他は二つの項を別々に切り捨てて足す。縦は前者の形で混ぜる。
 //! - マスクは、伸びる軸は画素の中央を選び、縮む軸は畳まれる画素のどれかが透けなければ透けない。
 
+use crate::geom::Size;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 画素 (B・G・R・上の 8 ビット)。
 pub type Pixel = [u8; 4];
+
+/// 一つの軸の、元と先の画素の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Along {
+    /// 元の画素の数。
+    pub source: usize,
+    /// 先の画素の数。
+    pub to: usize,
+}
 
 /// 出力の位置 `o` が中央で写す元の位置: (2o+1)×元 ÷ (2×先)。
 ///
@@ -19,7 +29,7 @@ pub type Pixel = [u8; 4];
 ///
 /// 篩型で絞らない: どの値でも受ける (先が 0 なら 0)
 #[must_use]
-pub fn centred(o: usize, source: usize, to: usize) -> usize {
+pub fn centred(o: usize, Along { source, to }: Along) -> usize {
     o.saturating_mul(2).saturating_add(1).saturating_mul(source).checked_div(to.saturating_mul(2)).absent_default(Absent::DividedByZero)
 }
 
@@ -34,18 +44,19 @@ fn at(pixels: &[Pixel], width: usize, x: usize, y: usize) -> Pixel {
 ///
 /// 篩型で絞らない: どの値でも受ける (元が 0 なら 0)
 #[must_use]
-pub fn folded(i: usize, source: usize, to: usize) -> usize {
+pub fn folded(i: usize, Along { source, to }: Along) -> usize {
     i.saturating_mul(to).saturating_add(source.saturating_sub(1) / 2).checked_div(source).absent_default(Absent::DividedByZero)
 }
 
 /// 軸の先の位置 `o` に写す元の位置。
-fn sources(o: usize, source: usize, to: usize) -> Vec<usize> {
+fn sources(o: usize, axis: Along) -> Vec<usize> {
+    let Along { source, to } = axis;
     if to >= source {
-        return vec![centred(o, source, to)];
+        return vec![centred(o, axis)];
     }
     let mut found = Vec::new();
     for i in 0..source {
-        if folded(i, source, to) == o {
+        if folded(i, axis) == o {
             found.push(i);
         }
     }
@@ -71,12 +82,12 @@ fn all_clear(pixels: &[bool], width: usize, rows: &[usize], columns: &[usize]) -
 ///
 /// 篩型で絞らない: 大きさはどの値でも受ける
 #[must_use]
-pub fn masked(pixels: &[bool], from: (usize, usize), to: (usize, usize)) -> Vec<bool> {
-    let mut out = Vec::with_capacity(to.0.saturating_mul(to.1));
-    for y in 0..to.1 {
-        let rows = sources(y, from.1, to.1);
-        for x in 0..to.0 {
-            out.push(all_clear(pixels, from.0, &rows, &sources(x, from.0, to.0)));
+pub fn masked(pixels: &[bool], from: Size<usize>, to: Size<usize>) -> Vec<bool> {
+    let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
+    for y in 0..to.height {
+        let rows = sources(y, Along { source: from.height, to: to.height });
+        for x in 0..to.width {
+            out.push(all_clear(pixels, from.width, &rows, &sources(x, Along { source: from.width, to: to.width })));
         }
     }
     out
@@ -88,12 +99,12 @@ pub fn masked(pixels: &[bool], from: (usize, usize), to: (usize, usize)) -> Vec<
 /// - 後: 大きさは `to` の画素の数 @test(fitted_pictures_have_the_asked_size)
 ///
 /// 篩型で絞らない: 大きさはどの値でも受ける
-fn picked(pixels: &[Pixel], from: (usize, usize), to: (usize, usize)) -> Vec<Pixel> {
-    let mut out = Vec::with_capacity(to.0.saturating_mul(to.1));
-    for y in 0..to.1 {
-        let row = centred(y, from.1, to.1).saturating_mul(from.0);
-        for x in 0..to.0 {
-            out.extend(pixels.get(row.saturating_add(centred(x, from.0, to.0))).copied());
+fn picked(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
+    let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
+    for y in 0..to.height {
+        let row = centred(y, Along { source: from.height, to: to.height }).saturating_mul(from.width);
+        for x in 0..to.width {
+            out.extend(pixels.get(row.saturating_add(centred(x, Along { source: from.width, to: to.width }))).copied());
         }
     }
     out
@@ -127,14 +138,14 @@ fn aligned(o: usize, source: usize, to: usize) -> (usize, usize, u32) {
 }
 
 /// 端を合わせた双線形。
-fn smoothed(pixels: &[Pixel], from: (usize, usize), to: (usize, usize)) -> Vec<Pixel> {
+fn smoothed(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
     // 下の行から数えた行 `y` の画素。
-    let row = |x: usize, y: usize| at(pixels, from.0, x, from.1.saturating_sub(1).saturating_sub(y));
-    let mut out = Vec::with_capacity(to.0.saturating_mul(to.1));
-    for y in 0..to.1 {
-        let (low, high, down) = aligned(to.1.saturating_sub(1).saturating_sub(y), from.1, to.1);
-        for x in 0..to.0 {
-            let (left, right, across) = aligned(x, from.0, to.0);
+    let row = |x: usize, y: usize| at(pixels, from.width, x, from.height.saturating_sub(1).saturating_sub(y));
+    let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
+    for y in 0..to.height {
+        let (low, high, down) = aligned(to.height.saturating_sub(1).saturating_sub(y), from.height, to.height);
+        for x in 0..to.width {
+            let (left, right, across) = aligned(x, from.width, to.width);
             let along = |y: usize| {
                 let (a, b) = (row(left, y), row(right, y));
                 std::array::from_fn::<u8, 4, _>(|c| blend(a.get(c).copied().absent_default(Absent::PastEnd), b.get(c).copied().absent_default(Absent::PastEnd), across, down != 0))
@@ -147,10 +158,10 @@ fn smoothed(pixels: &[Pixel], from: (usize, usize), to: (usize, usize)) -> Vec<P
 }
 
 /// ちょうど半分への 2×2 の平均。
-fn halved(pixels: &[Pixel], width: usize, to: (usize, usize)) -> Vec<Pixel> {
-    let mut out = Vec::with_capacity(to.0.saturating_mul(to.1));
-    for y in 0..to.1 {
-        for x in 0..to.0 {
+fn halved(pixels: &[Pixel], width: usize, to: Size<usize>) -> Vec<Pixel> {
+    let mut out = Vec::with_capacity(to.width.saturating_mul(to.height));
+    for y in 0..to.height {
+        for x in 0..to.width {
             let (left, top) = (x.saturating_mul(2), y.saturating_mul(2));
             let four = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| at(pixels, width, left.saturating_add(dx), top.saturating_add(dy)));
             out.push(std::array::from_fn(|c| u8::clamped(four.iter().map(|p| u32::from(p.get(c).copied().absent_default(Absent::PastEnd))).fold(0u32, u32::saturating_add) >> 2)));
@@ -167,11 +178,11 @@ fn halved(pixels: &[Pixel], width: usize, to: (usize, usize)) -> Vec<Pixel> {
 ///
 /// 篩型で絞らない: 大きさはどの値でも受ける
 #[must_use]
-pub fn fitted(pixels: &[Pixel], from: (usize, usize), to: (usize, usize)) -> Vec<Pixel> {
-    if to.0 == 1 || to.1 == 1 || from.0 > to.0.saturating_mul(2) || from.1 > to.1.saturating_mul(2) {
+pub fn fitted(pixels: &[Pixel], from: Size<usize>, to: Size<usize>) -> Vec<Pixel> {
+    if to.width == 1 || to.height == 1 || from.width > to.width.saturating_mul(2) || from.height > to.height.saturating_mul(2) {
         picked(pixels, from, to)
-    } else if from.0 == to.0.saturating_mul(2) && from.1 == to.1.saturating_mul(2) {
-        halved(pixels, from.0, to)
+    } else if from.width == to.width.saturating_mul(2) && from.height == to.height.saturating_mul(2) {
+        halved(pixels, from.width, to)
     } else {
         smoothed(pixels, from, to)
     }

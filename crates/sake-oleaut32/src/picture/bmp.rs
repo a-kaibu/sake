@@ -11,6 +11,7 @@ use super::{Dib, bottom_up};
 use crate::cases::Oleaut32Case;
 use sake_gdi32::packed::{Coding, Header, header_of};
 use sake_gdi32::surface::{Depth, Layout};
+use sake::win::geom::Span;
 use sake::win::pixels::read_le;
 
 /// ファイルの初めの "BM"。
@@ -50,7 +51,7 @@ fn read(file: &[u8]) -> Option<Dib> {
     };
     let start = usize::try_from(found.bits_at).ok()?.checked_add(FILE_HEADER)?;
     let end = start.checked_add(usize::try_from(found.bits_len).ok()?)?;
-    let [size, offset] = [read_le(file, 2, 4)?, read_le(file, 10, 4)?];
+    let [size, offset] = [read_le(file, Span { start: 2, len: 4 })?, read_le(file, Span { start: 10, len: 4 })?];
     if usize::try_from(offset) != Ok(start) || usize::try_from(size).ok()? < end {
         return None;
     }

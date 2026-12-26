@@ -202,19 +202,25 @@ impl Matrix {
 }
 
 /// 投影の六つの面 (glOrtho と glFrustum の引数)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Planes {
     /// 左。
+    #[save(1)]
     pub left: f64,
     /// 右。
+    #[save(2)]
     pub right: f64,
     /// 下。
+    #[save(3)]
     pub bottom: f64,
     /// 上。
+    #[save(4)]
     pub top: f64,
     /// 手前。
+    #[save(5)]
     pub near: f64,
     /// 奥。
+    #[save(6)]
     pub far: f64,
 }
 
