@@ -33,6 +33,27 @@ fn holds(name: &str, files: &[(&str, &[u8])]) -> Result<(), String> {
     explore::<sake_windows::All>(&subject, seeds()?).map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))
 }
 
+/// 機械のフォントを渡して、`guest/<name>.c` のゲストを調べる。
+fn holds_with_fonts(name: &str) -> Result<(), String> {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or_else(|| format!("{name} が guest/guests.toml に無い"))?;
+    let files = sake_testkit::machine_fonts()?;
+    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
+    let subject = Subject::new(sake::run::Program::exe(guest.exe).with_fonts(&fonts));
+    explore::<sake_windows::All>(&subject, seeds()?).map_err(|failure| format!("{name} (SAKE_DST_SEED={} で再現): {failure}", failure.seed))
+}
+
+/// 機械のフォントを読むゲストごとに一つの試験にする。
+macro_rules! font_subjects {
+    ($($name:ident),* $(,)?) => {
+        $(
+            #[test]
+            fn $name() {
+                assert_eq!(holds_with_fonts(stringify!($name)), Ok(()));
+            }
+        )*
+    };
+}
+
 /// ゲストごとに一つの試験にする (並べて走らせ、落ちたゲストだけを走らせ直す)。
 macro_rules! subjects {
     ($($name:ident),* $(,)?) => {
@@ -58,6 +79,9 @@ subjects!(gdirandom);
 
 // GDI+: 絵・ストリーム・ファイルから読んだ絵・画素を貸した状態は、保存と実行の区切りを挟んでも変わらない。
 subjects!(gdipbuf, gdipfile, gdiplay, gdipload, gdiplock, gdipshare, gdipstart);
+
+// DirectWrite: 形式・レイアウト・フォントの集まり・書体の状態と参照の数は、保存と実行の区切りと失敗を挟んでも変わらない。
+font_subjects!(dwformat, dwhold, dwcollect, dwtypo, dwlayobj, dwinline, dwdraw, dwfall);
 
 #[test]
 fn headless() {
