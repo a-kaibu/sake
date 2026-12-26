@@ -1,7 +1,7 @@
 //! 書式の旗と、足りない入れ物の切れ方の性質。Windows 実機との照合は guest/cryptenc.c と guest/cryptstep.c の縦断試験。
 
-use super::{Cut, HASH_DATA, NO_CR, NO_CRLF, PERCENT_ESCAPE, Pieces, style};
-use sake::win::error::WinError;
+use super::{Cut, Pieces, Refused, style};
+use crate::{HASH_DATA, NO_CR, NO_CRLF, PERCENT_ESCAPE};
 
 /// 任意の旗の語で、断るのは知らない書式か旗と、百分率にできない十六進だけ。行の終わりは二つの旗だけで決まる。
 #[kani::proof]
@@ -18,7 +18,7 @@ fn crypt_encode_styles() {
             let units = if flags & NO_CRLF != 0 { 0 } else if flags & NO_CR != 0 { 1 } else { 2 };
             assert_eq!(style.eol.len(), units);
         }
-        Err(error) => assert_eq!(error, if format <= 0xD { WinError::INVALID_DATA } else { WinError::INVALID_PARAMETER }),
+        Err(error) => assert_eq!(error, if format <= 0xD { Refused::Data } else { Refused::Parameter }),
     }
 }
 

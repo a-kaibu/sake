@@ -11,7 +11,6 @@
 //! - 入れ物が足りなければ ERROR_MORE_DATA で長さは変えない。十六進は入る所まで書き、他は何も書かない。
 //! - BINARY は、入れ物の大きさだけ文字列のメモリをそのまま写す。旗の無い W の BINARY は、文字列を A として扱う。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -19,218 +18,18 @@ use sake::win::abi::{self, Guest, GuestError};
 use sake::win::state;
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::args::{DataLength, Flags};
-use sake_crypt32_core::base64::{self, Alphabet};
-use sake_crypt32_core::hex::{self, Columns};
-use crate::crypt32::{Crypt32, PERCENT_ESCAPE, STRICT, needs};
+use sake_crypt32_core::decode::{self, Failure, Outcome};
+use sake_crypt32_core::{BINARY, STRICT};
+use crate::crypt32::{Crypt32, needs};
 use sake::win::encoding::Encoding;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 /// 文字列をバイトの列にする関数。
 pub static APIS: [Api; 2] = [
     api!(Crypt32, "CryptStringToBinaryA", string_to_binary_a),
     api!(Crypt32, "CryptStringToBinaryW", string_to_binary_w),
 ];
-
-/// CRYPT_STRING_BASE64。
-const BASE64: u32 = 1;
-/// CRYPT_STRING_BINARY。
-const BINARY: u32 = 2;
-/// CRYPT_STRING_BASE64URI。
-const BASE64_URI: u32 = 0xD;
-/// 頼まれた書式の番号と、その読み方。
-const STANDARD_TRY: (u32, Attempt) = (BASE64, Attempt::Base64(Alphabet::Standard));
-const URL_TRY: (u32, Attempt) = (BASE64_URI, Attempt::Base64(Alphabet::Url));
-/// 見出しの `-----` の前に続いていれば、見出しの一部とみなす `-` の数。
-const EXTRA_DASHES: usize = 2;
-/// 見出しの始まりと終わりと、名前の後ろの字。
-const BEGIN: &[u8] = b"-----BEGIN ";
-const FINISH: &[u8] = b"-----END ";
-const DASHES: &[u8] = b"-----";
-
-/// 一つの書式の試み。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Attempt {
-    /// 見出しの間の Base64。
-    Header,
-    /// 頼まれた字の Base64。
-    Base64(Alphabet),
-    /// そのまま。
-    Binary,
-    /// 番地も字の列も無い十六進。
-    Hex,
-    /// 番地か字の列のある十六進。
-    Columns(Columns),
-}
-
-/// HEXASCII。
-const HEX_ASCII: (u32, Attempt) = (5, Attempt::Columns(Columns { address: false, units: true }));
-/// HEXADDR。
-const HEX_ADDRESS: (u32, Attempt) = (0xA, Attempt::Columns(Columns { address: true, units: false }));
-/// HEXASCIIADDR。
-const HEX_ASCII_ADDRESS: (u32, Attempt) = (0xB, Attempt::Columns(Columns { address: true, units: true }));
-
-/// `text` の初めの印の字 (`-`・`_`・`+`・`/`・`=`) の属する Base64 の字。
-///
-/// # 契約
-/// - 拒む: 印の字が無ければ `None`
-/// - 後: `-` と `_` は BASE64URI、他は標準の字 @test(the_first_mark_chooses_the_alphabet) @test(sake::guests cryptgrid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn marked(text: &[u8]) -> Option<Alphabet> {
-    text.iter().find_map(|unit| match unit {
-        b'-' | b'_' => Some(Alphabet::Url),
-        b'+' | b'/' | b'=' => Some(Alphabet::Standard),
-        _ => None,
-    })
-}
-
-/// `requested` の字を頼まれた、印の字 `marked` の在る Base64 の試み。
-///
-/// # 契約
-/// - 後: `strict` は頼まれた字だけ。他は印の字を選び (無ければ頼まれた字)、BASE64URI の字の次は標準の字 @kani(crypt_decode_attempts) @test(the_first_mark_chooses_the_alphabet)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-const fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) -> &'static [(u32, Attempt)] {
-    const EITHER: [(u32, Attempt); 2] = [URL_TRY, STANDARD_TRY];
-    match (strict, requested, marked) {
-        (true, Alphabet::Url, _) => EITHER.split_at(1).0,
-        (true, Alphabet::Standard, _) | (false, _, Some(Alphabet::Standard)) | (false, Alphabet::Standard, None) => EITHER.split_at(1).1,
-        (false, _, Some(Alphabet::Url)) | (false, Alphabet::Url, None) => &EITHER,
-    }
-}
-
-/// 旗の語 `flags` の書式の、初めの印の字が `marked` の文字列の試みと、使った書式として返す番号 (試す順)。
-///
-/// # 契約
-/// - 後: 知らない書式と旗は空。BASE64_ANY は見出し・BASE64・BASE64URI、ANY はその後に BINARY、HEX_ANY は HEXADDR・HEXASCIIADDR・HEX・HEXASCII @kani(crypt_decode_attempts) @test(sake::guests cryptdec::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (決まった表を選ぶだけ)
-const fn attempts(flags: u32, marked: Option<Alphabet>) -> &'static [(u32, Attempt)] {
-    const ANY: [(u32, Attempt); 4] = [(0, Attempt::Header), STANDARD_TRY, URL_TRY, (BINARY, Attempt::Binary)];
-    const HEX_ANY: [(u32, Attempt); 4] = [HEX_ADDRESS, HEX_ASCII_ADDRESS, (4, Attempt::Hex), HEX_ASCII];
-    match flags & !(STRICT | PERCENT_ESCAPE) {
-        0 => &[(0, Attempt::Header)],
-        BASE64 => alphabets(Alphabet::Standard, marked, flags & STRICT != 0),
-        BINARY => &[(BINARY, Attempt::Binary)],
-        3 => &[(3, Attempt::Header)],
-        4 => &[(4, Attempt::Hex)],
-        5 => &[HEX_ASCII],
-        6 => ANY.split_at(3).0,
-        7 => &ANY,
-        8 => &HEX_ANY,
-        9 => &[(9, Attempt::Header)],
-        0xA => &[HEX_ADDRESS],
-        0xB => &[HEX_ASCII_ADDRESS],
-        0xC => &[(0xC, Attempt::Hex)],
-        BASE64_URI => alphabets(Alphabet::Url, marked, flags & STRICT != 0),
-        _ => &[],
-    }
-}
-
-/// 一つの試みの答え。
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Reading {
-    /// 読んだバイト (読めなくても、読めたところまで)。
-    bytes: Vec<u8>,
-    /// 終わりまで読めたか。
-    whole: bool,
-    /// 使った書式。
-    used: u32,
-    /// 見出しの前の字の数。
-    skipped: usize,
-    /// 途中で別の読み方に失敗し、最後のエラーに ERROR_INVALID_DATA が残るか。
-    stumbled: bool,
-}
-
-impl Reading {
-    /// 読めなかった答え。
-    ///
-    /// # 契約
-    /// - 後: 一バイトも無い、読めなかった答え @test(sake::guests cryptdec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 書式の番号はどの値でも (覚えるだけ)
-    const fn failed(used: u32) -> Self {
-        Reading { bytes: Vec::new(), whole: false, used, skipped: 0, stumbled: true }
-    }
-}
-
-/// `text` の中の `mark` の最初の位置。
-///
-/// # 契約
-/// - 拒む: 無ければ `None`
-/// - 後: `mark` が続く最初の位置 @test(sake::guests cryptline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn found(text: &[u8], mark: &[u8]) -> Option<usize> {
-    (0..text.len()).find(|at| text.get(*at..).is_some_and(|rest| rest.starts_with(mark)))
-}
-
-/// 見出しの前の `text` から、見出しの一部とみなす余りの `-` を除いたもの。
-///
-/// # 契約
-/// - 後: 終わりの `-` を [`EXTRA_DASHES`] 個まで除いた `text` @test(two_dashes_before_a_header_belong_to_it)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn without_extra(text: &[u8]) -> &[u8] {
-    let mut rest = text;
-    for _ in 0..EXTRA_DASHES {
-        rest = rest.strip_suffix(b"-").absent(Absent::NotFound, rest);
-    }
-    rest
-}
-
-/// 見出しの間の Base64 の字と、見出しの前の字の数。
-///
-/// # 契約
-/// - 拒む: 二つの見出しが揃わなければ `None`
-/// - 後: 最初の BEGIN の見出しの後ろから、その後の最初の END の見出しの前まで。どちらも [`without_extra`] @test(sake::guests cryptline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn between_headers(text: &[u8]) -> Option<(&[u8], usize)> {
-    let begin = found(text, BEGIN)?;
-    let name = text.get(begin.saturating_add(BEGIN.len())..)?;
-    let body = name.get(found(name, DASHES)?.saturating_add(DASHES.len())..)?;
-    let end = found(body, FINISH)?;
-    found(body.get(end.saturating_add(FINISH.len())..)?, DASHES)?;
-    Some((without_extra(body.get(..end)?), without_extra(text.get(..begin)?).len()))
-}
-
-/// 番号 `used` の試み `attempt` の、`text` の答え。
-///
-/// # 契約
-/// - 後: 番地か字の列のある十六進は、終わりが一つのバイトだけの HEXASCII の他は `stumbled` @test(sake::guests cryptdec::the_default_host_matches_windows) @test(sake::guests cryptgrid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-fn read(used: u32, attempt: Attempt, text: &[u8], strict: bool) -> Reading {
-    match attempt {
-        Attempt::Header => match between_headers(text) {
-            Some((body, skipped)) => match base64::read(body, Alphabet::Standard, strict) {
-                Some(bytes) => Reading { bytes, whole: true, used, skipped, stumbled: false },
-                None => Reading::failed(used),
-            },
-            None => Reading::failed(used),
-        },
-        Attempt::Base64(alphabet) => match base64::read(text, alphabet, strict) {
-            Some(bytes) => Reading { bytes, whole: true, used, skipped: 0, stumbled: false },
-            None => Reading::failed(used),
-        },
-        Attempt::Binary => Reading { bytes: text.to_vec(), whole: true, used, skipped: 0, stumbled: false },
-        Attempt::Hex => {
-            let hex::Read { bytes, whole } = hex::read_plain(text);
-            Reading { bytes, whole, used, skipped: 0, stumbled: false }
-        }
-        Attempt::Columns(columns) => {
-            let hex::Read { bytes, whole } = hex::read_columns(text, columns);
-            Reading { bytes, whole, used, skipped: 0, stumbled: columns.address || !hex::lone_byte(text) }
-        }
-    }
-}
 
 /// 出力の番地と入れ物。
 #[derive(Debug, Clone, Copy)]
@@ -306,14 +105,14 @@ fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding,
     let at = ctx.at();
     let process = ctx.process();
     let len = host_len(count);
-    if encoding == Encoding::Ansi || flags & !PERCENT_ESCAPE == BINARY {
+    if encoding == Encoding::Ansi || decode::copies_as_is(flags) {
         let bytes = if count == 0 { abi::read_c_string(process, ctx.env(), text, usize::MAX).and_then(|found| found.ok_or(GuestError::End(state("終わりの無い文字列")))) } else { abi::read_vec(process, ctx.env(), text, len) };
         return Ok(bytes.or_raise(at)?.map(|bytes| Some(Source { text: bytes, raw: Raw::Guest(text) })));
     }
     let units = if count == 0 {
         abi::read_wide(process, ctx.env(), text, usize::MAX).and_then(|found| found.map(sake::text::Wide::into_units).ok_or(GuestError::End(state("終わりの無い文字列"))))
     } else {
-        abi::read_vec(process, ctx.env(), text, len.saturating_mul(2)).map(|bytes| bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
+        abi::read_vec(process, ctx.env(), text, decode::wide_bytes(len)).map(|bytes| bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
     };
     let units: Vec<u16> = match units.or_raise(at)? {
         Ok(units) => units,
@@ -352,29 +151,33 @@ fn string_to_binary(
         Err(reply) => return Ok(reply),
     };
     let outputs = Outputs { bytes: (bytes.get() != 0).then_some(bytes), size, skipped: skipped.get(), used: used.get() };
-    let mut error = None;
-    for &(number, attempt) in attempts(flags.0, marked(&source.text)) {
-        if attempt == Attempt::Binary {
-            return binary(ctx, &source, outputs, capacity, error);
+    let made = decode::plan(&source.text, flags.0, outputs.bytes.map(|_| capacity));
+    if let Some(place) = outputs.bytes {
+        for bytes in &made.writes {
+            if let Err(reply) = ctx.write_or_raise(place, bytes)? {
+                return Ok(reply);
+            }
         }
-        let reading = read(number, attempt, &source.text, flags.0 & STRICT != 0);
-        let fits = outputs.bytes.is_none() || reading.bytes.len() <= capacity;
-        let partial = matches!(attempt, Attempt::Hex | Attempt::Columns(_));
-        if let Some(place) = outputs.bytes
-            && (partial || (reading.whole && fits))
-            && let Err(reply) = ctx.write_or_raise(place, reading.bytes.get(..capacity).absent(Absent::PastEnd, &reading.bytes))?
-        {
-            return Ok(reply);
-        }
-        if reading.stumbled {
-            error = Some(WinError::INVALID_DATA);
-        }
-        if reading.whole && fits {
-            return finished(ctx, outputs, [reading.bytes.len(), reading.skipped, host_len(reading.used)], error);
-        }
-        error = Some(if reading.whole { WinError::MORE_DATA } else { WinError::INVALID_DATA });
     }
-    refused(ctx, outputs, error.absent(Absent::Windows("cryptdec"), WinError::INVALID_DATA))
+    let earlier = made.earlier.map(failure);
+    match made.outcome {
+        Outcome::Binary => binary(ctx, &source, outputs, capacity, earlier),
+        Outcome::Read { length, skipped, used } => finished(ctx, outputs, [length, skipped, host_len(used)], earlier),
+        Outcome::Refused(refusal) => refused(ctx, outputs, failure(refusal)),
+    }
+}
+
+/// 読めない理由の最後のエラー。
+///
+/// # 契約
+/// - 後: 読めないのは ERROR_INVALID_DATA、足りないのは ERROR_MORE_DATA @test(sake::guests cryptdec::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らない
+const fn failure(failure: Failure) -> WinError {
+    match failure {
+        Failure::Data => WinError::INVALID_DATA,
+        Failure::More => WinError::MORE_DATA,
+    }
 }
 
 /// BINARY の試み。`error` は前の試みの失敗。

@@ -11,11 +11,6 @@ mod needs;
 #[derive(Debug, Default, Save)]
 pub struct Crypt32;
 
-/// CRYPT_STRING_STRICT。
-const STRICT: u32 = 0x2000_0000;
-/// CRYPT_STRING_PERCENTESCAPE。
-const PERCENT_ESCAPE: u32 = 0x0800_0000;
-
 sake::win::leaf::leaf!(Crypt32, Crypt32);
 
 /// この DLL の関数の表。src/crypt32/ の下の `static APIS` を全て並べる。
