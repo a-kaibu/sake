@@ -224,6 +224,7 @@ static void scene(const char *name, DWORD number, void *depth, DWORD words) {
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
 
+/* 出力の組の版ごとの CreateVertexShader は `make_shader` が書く。作れない版の場面は描かない (番号 0 を据えて描くと実機は落ちる)。 */
 static void shaded(void *depth) {
     DWORD i;
     for (i = 0; i < SCENES; i++) {
@@ -236,7 +237,11 @@ static void shaded(void *depth) {
             stages();
         }
         constants();
-        call1(DEVICE8_SET_VERTEX_SHADER, make_shader(written));
+        DWORD handle = make_shader(written);
+        if (handle == 0) {
+            continue;
+        }
+        call1(DEVICE8_SET_VERTEX_SHADER, handle);
         scene("shaded", i, depth, SHADER_WORDS);
     }
 }
