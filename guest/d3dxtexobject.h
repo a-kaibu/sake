@@ -52,29 +52,6 @@ static DWORD side(DWORD whole, DWORD level) {
     return s ? s : 1u;
 }
 
-/* 4x4 の塊で並ぶ形式の塊のバイト数。画素ごとの形式は 0。 */
-static DWORD block_of(DWORD format) {
-    switch (format) {
-    case DXT1:
-        return 8u;
-    case 0x32545844u: /* DXT2 */
-    case 0x33545844u: /* DXT3 */
-    case 0x34545844u: /* DXT4 */
-    case 0x35545844u: /* DXT5 */
-        return 16u;
-    default:
-        return 0u;
-    }
-}
-
-static DWORD pitch_of(DWORD format, DWORD width) {
-    return block_of(format) ? (width + 3u) / 4u * block_of(format) : width * bytes_of(format);
-}
-
-static DWORD rows_of(DWORD format, DWORD height) {
-    return block_of(format) ? (height + 3u) / 4u : height;
-}
-
 static void said(const char *name, DWORD texture, const DWORD *list, DWORD count) {
     DWORD i;
     put(name);
@@ -152,11 +129,10 @@ static void lock_said(const char *name, DWORD texture, DWORD level, const long *
 }
 
 static HRESULT lock_level(struct texture *t, DWORD level, long *locked, const long *rect) {
-    DWORD pitch = pitch_of(t->format, side(t->width, level));
+    DWORD pitch = side(t->width, level) * bytes_of(t->format);
     BYTE *at = t->bits[level];
     if (rect) {
-        DWORD step = block_of(t->format) ? 4u : 1u;
-        at += (DWORD)rect[1] / step * pitch + (DWORD)rect[0] / step * (block_of(t->format) ? block_of(t->format) : bytes_of(t->format));
+        at += (DWORD)rect[1] * pitch + (DWORD)rect[0] * bytes_of(t->format);
     }
     locked[0] = (long)pitch;
     locked[1] = (long)at;
@@ -277,7 +253,7 @@ static void contents(void) {
     DWORD t, level, b;
     for (t = 0; t < made; t++) {
         for (level = 0; level < textures[t].levels && level < LEVELS; level++) {
-            DWORD count = pitch_of(textures[t].format, side(textures[t].width, level)) * rows_of(textures[t].format, side(textures[t].height, level));
+            DWORD count = side(textures[t].width, level) * side(textures[t].height, level) * bytes_of(textures[t].format);
             put("bits ");
             put_hex(t * 16u + level);
             put(" ");

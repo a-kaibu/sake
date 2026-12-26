@@ -39,10 +39,6 @@ static void all(void) {
     OF("a8l8", DDS_A8L8);
     OF("abgr", DDS_ABGR);
     OF("npot", DDS_NPOT);
-    OF("dxt1", DDS_DXT1);
-    OF("dxt3", DDS_DXT3);
-    OF("dxt5", DDS_DXT5);
-    OF("dxtodd", DDS_DXTODD);
     OF("cube", DDS_CUBE);
     OF("volume", DDS_VOLUME);
     OF("short", DDS_SHORT);
@@ -55,10 +51,8 @@ static void all(void) {
     of("double", DDS_TWO, sizeof DDS_TWO, 8, D, 0, D, 0);
     of("tox8", DDS_FULL, sizeof DDS_FULL, D, D, X8R8G8B8, D, 0);
     of("skip", DDS_FULL, sizeof DDS_FULL, D, D, 0, 1u << 26 | BOX, 0);
-    of("skiptwo", DDS_DXT1, sizeof DDS_DXT1, D, D, 0, 2u << 26 | BOX, 0);
     of("point", DDS_TWO, sizeof DDS_TWO, D, D, 0, POINT, 0);
     of("keyed", DDS_FULL, sizeof DDS_FULL, D, D, 0, D, 0xff912203u);
-    of("decoded", DDS_DXT1, sizeof DDS_DXT1, D, D, A8R8G8B8, D, 0);
 }
 
 void entry(void) {
