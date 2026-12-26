@@ -9,6 +9,7 @@ use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Repl
 use sake_guestmem::region::Region;
 use sake_process::space::within_page;
 
+use crate::abi::Abi;
 use crate::calls::stat::{self, Layout, NO_FOLLOW};
 use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
@@ -88,6 +89,8 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::NoSpace => Errno::NoSpace,
         Refusal::Io => Errno::Io,
         Refusal::Running => Errno::Running,
+        Refusal::NoDevice => Errno::NoDevice,
+        Refusal::FileTooLarge => Errno::TooLarge,
     }
 }
 
@@ -147,11 +150,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 答えを書けないときと、置き場所の失敗のとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 5]) -> Result<u64, Failure>)]
-    pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 5]) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, FileCall, [u64; 6]) -> Result<u64, Failure>)]
+    pub(super) fn file(&mut self, call: FileCall, arguments: [u64; 6]) -> Result<u64, Failure> {
         // 番地と長さは 64 ビットのまま、記述子・旗・権限と、半分ずつ渡される位置は下の 32 ビットだけを見る。
-        let [first, second, third, fourth, fifth] = arguments;
-        let [first32, second32, third32, fourth32, fifth32] = arguments.map(low32);
+        let [first, second, third, fourth, fifth, sixth] = arguments;
+        let [first32, second32, third32, fourth32, fifth32, _] = arguments.map(low32);
         let fd = first32.cast_signed();
         if call.keeps_time() {
             self.tick();
@@ -217,6 +220,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::ResizeWide => self.resize(first, self.abi.position([second, third])),
             FileCall::ResizeOpen => self.resize_open(fd, self.abi.signed(second)),
             FileCall::ResizeOpenWide => self.resize_open(fd, self.abi.position([second, third])),
+            FileCall::Allocate => {
+                // (32 ビットのプロセスは、位置と長さを半分ずつ二つの引数で渡す)
+                let length = match self.abi {
+                    Abi::I386 => self.abi.position([fifth, sixth]),
+                    Abi::Arm64 => self.abi.signed(fourth),
+                };
+                let offset = self.abi.position([third, fourth]);
+                done(self.disk.files.allocate(fd, second32, offset, length))
+            }
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
             FileCall::StatOpen => self.stat_open(fd, second, Layout::Narrow),

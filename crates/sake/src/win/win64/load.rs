@@ -7,14 +7,15 @@ use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
 use crate::win::handles::Object;
-use crate::win::kernel32::library::module_file;
+use crate::win::exports::{Exported, by_ordinal};
+use crate::win::kernel32::library::{module_file, module_stem};
 use crate::win::modules::file_name;
 use crate::win::{Env, GateTarget, Windows, peb, state, userland};
 
 /// 置いた x64 の kernelbase.dll の、".dll" を外した名前。
 const KERNELBASE: &str = "kernelbase";
 /// 置く x64 の msvcrt.dll の名前。
-const MSVCRT: &str = "msvcrt.dll";
+pub(in crate::win) const MSVCRT: &str = "msvcrt.dll";
 
 impl Windows {
     /// x64 のイメージの import の入口。
@@ -27,18 +28,22 @@ impl Windows {
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
-    fn bind64(&mut self, import: &Import) -> Result<u32, End> {
+    pub(in crate::win) fn bind64(&mut self, import: &Import) -> Result<u32, End> {
         let module = import.module.as_ref().to_owned();
+        // 序数の import は、Windows の DLL のその序数の名前で表を引く。
         let symbol = match &import.symbol {
             Symbol::Name(name) => name.clone(),
-            Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
+            Symbol::Ordinal(ordinal) => match by_ordinal(module_stem(&file_name(&module)), *ordinal) {
+                Some(Exported::Named(name)) => name.to_owned(),
+                Some(Exported::Nameless | Exported::Absent) | None => format!("#{ordinal}"),
+            },
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
             return Ok(entry);
         }
-        // 置いた msvcrt.dll に在る名前はその関数。無い名前は、呼ばれたら止まる入口。
-        if file_name(&module) == MSVCRT && self.core.modules.iter().any(|loaded| loaded.name == MSVCRT) {
-            return match self.find_export(MSVCRT, &import.symbol)? {
+        // 読み込んだ x64 の DLL (msvcrt.dll と実行ファイルと同じ所の DLL) に在る名前はその関数。無い名前は、呼ばれたら止まる入口。
+        if self.core.modules.iter().any(|loaded| loaded.wide && loaded.name == file_name(&module)) {
+            return match self.find_export(&module, &import.symbol)? {
                 Some(address) => Ok(address),
                 None => self.wide_gate(module, symbol),
             };
@@ -125,8 +130,8 @@ impl Windows {
         let version = image.subsystem_version;
         self.win64.tasks = Some(BTreeMap::new());
         self.place_userland(env)?;
-        if image.imports.iter().any(|import| file_name(&import.module) == MSVCRT) {
-            self.load_wide_runtime(env, MSVCRT, sake_crt::MSVCRT64, Self::bind64)?;
+        for needed in self.beside_exe_imports(&image.imports) {
+            self.load_library(env, &needed, &mut Vec::new())?;
         }
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
         let narrow = self.place_environment(env, version, base, exe_path, command, crate::win::launch::Streams::Fresh(input))?;

@@ -99,6 +99,16 @@ pub enum Iid {
     RenderTargetView10,
     /// ID3D10DepthStencilView。
     DepthStencilView10,
+    /// ID3D10BlendState。
+    BlendState10,
+    /// ID3D10BlendState1。
+    BlendState10_1,
+    /// ID3D10DepthStencilState。
+    DepthStencilState10,
+    /// ID3D10RasterizerState。
+    RasterizerState10,
+    /// ID3D10SamplerState。
+    SamplerState10,
     /// ID3D11Texture1D。
     Texture1D,
     /// ID3D11Texture2D。
@@ -171,6 +181,24 @@ pub enum Iid {
     Later,
 }
 
+impl Face {
+    /// 種類 `class` の状態の D3D10 の面。
+    ///
+    /// # 契約
+    /// - 後: 混ぜ方は ID3D10BlendState と ID3D10BlendState1 の一つの面 @test(tests::states_answer_direct3d_10_with_one_face_per_kind)
+    ///
+    /// 篩型で絞らない: どの種類でも (全ての値で定まる)
+    #[must_use]
+    pub const fn legacy_state(class: Class) -> Self {
+        match class {
+            Class::Blend => Self::D3d10Blend,
+            Class::Depth => Self::D3d10Depth,
+            Class::Raster => Self::D3d10Raster,
+            Class::Sampler => Self::D3d10Sampler,
+        }
+    }
+}
+
 /// ゲストに見せる面 (仮想関数の表) の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Face {
@@ -222,6 +250,18 @@ pub enum Face {
     /// 深さの見え方の ID3D10DepthStencilView。
     #[save(16)]
     D3d10DepthView,
+    /// 混ぜ方の状態の ID3D10BlendState1。
+    #[save(17)]
+    D3d10Blend,
+    /// 深さとステンシルの状態の ID3D10DepthStencilState。
+    #[save(18)]
+    D3d10Depth,
+    /// 塗り方の状態の ID3D10RasterizerState。
+    #[save(19)]
+    D3d10Raster,
+    /// 標本の取り方の状態の ID3D10SamplerState。
+    #[save(20)]
+    D3d10Sampler,
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -339,6 +379,10 @@ impl Shape {
                 (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
                 _ => None,
             },
+            (Shape::State(class @ Class::Blend), Iid::DeviceChild10 | Iid::BlendState10 | Iid::BlendState10_1)
+            | (Shape::State(class @ Class::Depth), Iid::DeviceChild10 | Iid::DepthStencilState10)
+            | (Shape::State(class @ Class::Raster), Iid::DeviceChild10 | Iid::RasterizerState10)
+            | (Shape::State(class @ Class::Sampler), Iid::DeviceChild10 | Iid::SamplerState10) => Some(Face::legacy_state(class)),
             (Shape::State(class), _) => match (class, iid) {
                 (Class::Blend, Iid::BlendState | Iid::BlendState1)
                 | (Class::Depth, Iid::DepthStencilState)
@@ -366,12 +410,12 @@ impl Shape {
     /// `iid` に答えることは分かっていて、その面がまだ sake に無いか。
     ///
     /// # 契約
-    /// - 後: 状態・問い合わせ・シェーダ・頂点の並びの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
+    /// - 後: 問い合わせ・シェーダ・頂点の並びの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
     ///
     /// 篩型で絞らない: どの形とどの IID でも (全ての値で定まる)
     #[must_use]
     pub const fn unported(self, iid: Iid) -> bool {
-        matches!((self, iid), (Shape::State(_) | Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, Iid::DeviceChild10))
+        matches!((self, iid), (Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, Iid::DeviceChild10))
     }
 
     /// 資源の、`iid` に答える面 (IUnknown と ID3D11DeviceChild を除く)。

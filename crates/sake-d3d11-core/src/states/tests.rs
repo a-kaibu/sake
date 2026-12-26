@@ -1,6 +1,6 @@
 //! 状態の説明の直し方の性質: 直した説明はもう直らず、使わない欄は答えを変えず、使う欄の誤りは拒む。
 
-use super::{blend, blend1, depth, raster, raster2, sampler};
+use super::{blend, blend1, blend10, depth, described10, described101, raster, raster2, sampler};
 use crate::describe::{Refused, Unmeasured};
 use proptest::array::{uniform8, uniform10};
 use proptest::collection::vec;
@@ -159,6 +159,28 @@ fn one_wrong_word_breaks_a_state() {
         desc[at] = to;
         assert_eq!(sampler(desc).err(), Some(Refused::Bad), "{at} 番目の語を {to:#x}");
     }
+}
+
+/// 深さを使わないステンシルは、深さの失敗の時の操作が KEEP になる (guest/d3d10state.golden)。
+#[test]
+fn an_unused_depth_keeps_the_stencil_on_depth_failure() {
+    let desc = |enable| depth([enable, 1, 2, 1, 0x1234, 2, 3, 4, 5, 6, 7, 8, 1]).map(|words| words[5..].to_vec());
+    assert_eq!(desc(0), Ok(vec![2, 1, 4, 5, 6, 1, 8, 1]));
+    assert_eq!(desc(1), Ok(vec![2, 3, 4, 5, 6, 7, 8, 1]));
+}
+
+/// D3D10_BLEND_DESC は、有効か書く色が描く先で違えば分けた版 1 の説明になり、返す 17 語は入れた説明。
+#[test]
+fn a_direct3d_10_blend_splits_only_when_targets_differ() {
+    let same = [0, 1, 1, 1, 1, 1, 1, 1, 1, 5, 6, 1, 2, 1, 1, 0x0F0F_0F0F, 0x0F0F_0F0F];
+    let desc = blend10(&same).map(|desc| (desc[1], described10(&desc)));
+    assert_eq!(desc, Ok((0, same)));
+    let mut apart = same;
+    apart[1] = 0;
+    let desc = blend10(&apart).map(|desc| (desc[1], described10(&desc), described101(&desc).len()));
+    assert_eq!(desc, Ok((1, apart, 66)));
+    apart[15] = 0x1F;
+    assert_eq!(blend10(&apart).err(), Some(Refused::Bad));
 }
 
 proptest! {
