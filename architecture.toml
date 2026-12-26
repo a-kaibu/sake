@@ -188,7 +188,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 4
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
@@ -519,7 +518,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
@@ -554,7 +552,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
@@ -787,7 +784,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 11
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
