@@ -39,6 +39,7 @@ mod iconic;
 mod across;
 pub mod api;
 mod class;
+mod dpi;
 mod classlong;
 mod defproc;
 pub(crate) mod defer;
@@ -397,6 +398,9 @@ pub struct Local {
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     #[save(14, absent = hook::Hooks::default())]
     pub(crate) hooks: hook::Hooks,
+    /// SetProcessDPIAware を呼んだか (IsProcessDPIAware の答え)。
+    #[save(15, absent = false)]
+    pub(crate) dpi_aware: bool,
 }
 
 /// user32 の状態。
@@ -816,6 +820,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &iconmake::APIS,
     &curfile::APIS,
     &desktop::APIS,
+    &dpi::APIS,
     &display::APIS,
     &drawtext::APIS,
     &enumerate::APIS,

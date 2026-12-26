@@ -18,7 +18,7 @@ use crate::uxtheme::cases::UxthemeCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::buffer::Buffer;
-use sake::win::geom::Rect;
+use sake::win::geom::{Point, Rect};
 use sake::win::state;
 use crate::uxtheme::{Uxtheme, needs};
 
@@ -192,7 +192,7 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
         return Err(unsupported(API, UxthemeCase::UnknownPaintTarget));
     }
     let size = rules::dib_size(form, area).ok_or(unsupported(API, UxthemeCase::PaintAreaTooLarge))?;
-    let buffer = needs::open_buffer(ctx, API, sake::win::geom::Point { x: area.left, y: area.top }, size, if form.mono() { Depth::Indexed1 } else { Depth::Rgb32 })?;
+    let buffer = needs::open_buffer(ctx, API, Point { x: area.left, y: area.top }, size, if form.mono() { Depth::Indexed1 } else { Depth::Rgb32 })?;
     let shown = buffer.dc();
     let buffered = &mut ctx.dll_mut().buffered;
     let handle = rules::handle(buffered.begun).ok_or(End::Limit(Resource::Objects))?;
@@ -366,13 +366,13 @@ fn repaint(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32, rect:
     let process = ctx.process();
     for y in part.top..part.bottom {
         const OUTSIDE: &str = "描画のバッファの画素の帯";
-        let band = layout.span(y, part.left, part.right).ok_or(state(OUTSIDE))?;
+        let band = layout.span(y, part.left..part.right).ok_or(state(OUTSIDE))?;
         let at = start.checked_add(band.offset).ok_or(state(OUTSIDE))?;
         let len = usize::try_from(band.len).map_err(|_| state(OUTSIDE))?;
         let mut bytes = abi::read_vec(process, ctx.env(), at, len).or_unsupported(api, UxthemeCase::UnwritablePaintAnswer)?;
         for x in part.left..part.right {
-            let raw = band.get(&bytes, x, y).ok_or(state(OUTSIDE))?;
-            band.put(&mut bytes, x, y, change.raw(raw)).ok_or(state(OUTSIDE))?;
+            let raw = band.get(&bytes, Point { x, y }).ok_or(state(OUTSIDE))?;
+            band.put(&mut bytes, Point { x, y }, change.raw(raw)).ok_or(state(OUTSIDE))?;
         }
         abi::write_bytes(process, ctx.env(), at, &bytes).or_unsupported(api, UxthemeCase::UnwritablePaintAnswer)?;
     }
