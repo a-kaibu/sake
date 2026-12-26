@@ -38,6 +38,7 @@ typedef struct {
 IMPORT LONG WINAPI RegOpenKeyExW(HANDLE key, const WCHAR *name, DWORD options, DWORD access, HANDLE *result);
 IMPORT LONG WINAPI RegQueryValueExW(HANDLE key, const WCHAR *name, DWORD *reserved, DWORD *type, unsigned char *data, DWORD *size);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
+IMPORT unsigned char WINAPI SystemFunction036(void *buffer, DWORD length);
 IMPORT HANDLE WINAPI CreateSemaphoreW(void *security, LONG initial, LONG maximum, const WCHAR *name);
 IMPORT BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
 IMPORT BOOL WINAPI DosDateTimeToFileTime(unsigned short date, unsigned short time, FILETIME *file);
@@ -264,6 +265,19 @@ static void oem(void) {
     line("oemshorterror", GetLastError());
 }
 
+/* 提供者の要らない乱数 (RtlGenRandom)。値は毎回違うので、返り値と、二度が違うことだけを出す。 */
+static void randoms(void) {
+    static DWORD first[4], second[4];
+    int i, same = 1;
+    SetLastError(1234);
+    line("random", SystemFunction036(first, sizeof first));
+    line("randomagain", SystemFunction036(second, sizeof second));
+    for (i = 0; i < 4; i++) same &= first[i] == second[i];
+    line("randomsame", (DWORD)same);
+    line("randomempty", SystemFunction036(NULL, 0));
+    line("randomerror", GetLastError());
+}
+
 void entry(void) {
     HANDLE file;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -276,6 +290,7 @@ void entry(void) {
     strings();
     directories();
     oem();
+    randoms();
     CloseHandle(file);
     ExitProcess(42);
 }

@@ -5,6 +5,7 @@ advapi32	OpenProcessToken	nonzero	-
 advapi32	RegCloseKey	-	-
 advapi32	RegOpenKeyExW	zero	-
 advapi32	RegQueryValueExW	-	-
+advapi32	SystemFunction036	-	-
 bcryptprimitives	ProcessPrng	-	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
