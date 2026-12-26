@@ -2063,6 +2063,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-image",
+ "sake-num",
  "sake-save",
 ]
 

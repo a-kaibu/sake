@@ -90,6 +90,7 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
             Next::Opened(opened) => return (folded(&log), Ok(opened.at)),
             Next::Refused(result) => return (folded(&log), Err(result)),
             Next::Accepted => return (folded(&log), Ok(0)),
+            Next::Unmeasured => return (folded(&log), Ok(1)),
         }
     }
 }
@@ -144,6 +145,36 @@ fn a_palette_is_read_after_the_pixels_are_found() {
     assert_eq!(run(&file(2, &chunks), Fault::default()).0, format!("{HEAD} s0:8 r8 s0:16 r17 s0:33 r8 s0:93 r8 s0:101 r13 s0:114 r8"));
 }
 
+/// [`file`] の IDAT の後に `after` を挟んだファイル。
+fn trailed(after: &[Vec<u8>]) -> Vec<u8> {
+    let mut data = file(3, &[]);
+    let end = data.split_off(data.len().saturating_sub(12));
+    data.extend(after.concat());
+    data.extend(end);
+    data
+}
+
+#[test]
+fn a_palette_after_the_pixels_is_searched_for() {
+    let palette = chunk(*b"PLTE", &[7; 48]);
+    let text = chunk(*b"tEXt", b"Title\0abc");
+    let more = chunk(*b"IDAT", &[0; 4]);
+    let log = |after: &[Vec<u8>]| run(&trailed(after), Fault::default());
+    let head = format!("{HEAD} s0:8 r8 s0:16 r17 s0:33 r8");
+    assert_eq!(log(std::slice::from_ref(&palette)), (format!("{head} s0:105 r8 s0:105 r60"), Ok(33)));
+    assert_eq!(log(&[text, palette.clone()]), (format!("{head} s0:105 r8 s0:113 r13 s0:126 r8 s0:126 r60"), Ok(33)));
+    assert_eq!(log(&[more, palette]), (format!("{head} s0:105 r8 s0:121 r8 s0:121 r60"), Ok(33)));
+    assert_eq!(log(&[]), (format!("{head} s0:105 r8 s0:0n -"), Err(UNKNOWN_FORMAT)));
+}
+
+#[test]
+fn an_unreadable_file_is_given_back() {
+    let (mut opening, _) = Opening::new(24);
+    assert_eq!(opening.give_up(UNKNOWN_FORMAT), Next::Ask(Ask::Back { at: 0 }));
+    assert_eq!(opening.step(&Answer::default()), Next::Ask(Ask::Release));
+    assert_eq!(opening.step(&Answer::default()), Next::Refused(UNKNOWN_FORMAT));
+}
+
 #[test]
 fn failures_and_short_reads_follow_windows() {
     let plain = file(2, &[]);
@@ -154,7 +185,8 @@ fn failures_and_short_reads_follow_windows() {
     assert_eq!(case(Fault { read: 4, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
     assert_eq!(case(Fault { short: 2, ..Fault::default() }).1, Err(UNKNOWN_FORMAT));
     assert_eq!(case(Fault { short: 1, ..Fault::default() }).1, Ok(33));
-    assert_eq!(case(Fault { zero: 1, ..Fault::default() }).1, Ok(33));
+    // 何も読めなければ、Windows は全ての読み手に読ませる。
+    assert_eq!(case(Fault { zero: 1, ..Fault::default() }), (format!("{ASKED} s1:0 r24ZERO"), Ok(1)));
     // Seek の 7 回目は PNG の読み手の番、16 回目は調べ終えた戻し。
     assert_eq!(case(Fault { seek: 7, ..Fault::default() }), (format!("{ASKED} s1:0 r24 s0:0n*5 s0:0nFAIL s0:0n*9 s1:0 -"), Err(NO_COMPONENT)));
     assert_eq!(case(Fault { seek: 2, ..Fault::default() }).1, Ok(33));
@@ -184,6 +216,19 @@ fn a_stream_is_read_from_its_first_byte() {
     // 先頭が PNG でなければ、もう一度読んで断り、呼ばれた位置へ戻す。
     let shifted = [b"XXXXXXX".to_vec(), first].concat();
     assert_eq!(from(&shifted, 7, Fault::default()), (format!("{ASKED} s1:0 r24 s0:7n*15 s1:0 s0:7n s1:0 stat1 s0:0 r8 s0:0 r8 s0:7n -"), Err(UNKNOWN_FORMAT)));
+}
+
+#[test]
+fn the_sniff_is_told_apart() {
+    // 途中から始まる中身は、読み手を調べた後で読み手が見つからない。
+    assert_eq!(from(&file(2, &[]), 7, Fault::default()), (format!("{ASKED} s1:0 r24 s0:7n*15 s1:0 -"), Err(NO_COMPONENT)));
+    let asked = (format!("{ASKED} s1:0 r24"), Ok(1));
+    for start in [&b"GIF89a"[..], b"BM", b"\xff\xd8\xff", b"II*\0", b"MM\0*", b"\0\0\x01\0"] {
+        let mut data = start.to_vec();
+        data.resize(64, 0);
+        assert_eq!(run(&data, Fault::default()), asked);
+    }
+    assert_eq!(run(&SIGNATURE, Fault::default()), asked);
 }
 
 #[test]

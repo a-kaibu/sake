@@ -1214,7 +1214,7 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-image", "sake-save"]
+dependencies = ["flux-rs", "sake-image", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

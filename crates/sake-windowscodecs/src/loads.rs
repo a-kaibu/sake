@@ -162,7 +162,7 @@ pub(super) fn apartments_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows,
     let codecs = ctx.dll_mut();
     codecs.readers = Readers::default();
     if leaves {
-        *codecs = Windowscodecs { stirred: codecs.stirred, ..Windowscodecs::default() };
+        *codecs = Windowscodecs { stirred: codecs.stirred, sniffing: codecs.sniffing.unloaded(), ..Windowscodecs::default() };
     }
     Ok(())
 }
