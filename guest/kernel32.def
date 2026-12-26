@@ -63,6 +63,8 @@ CreateSemaphoreA@16
 CreateSemaphoreExA@24
 CreateSemaphoreExW@24
 CreateSemaphoreW@16
+CreateSymbolicLinkA@12
+CreateSymbolicLinkW@12
 CreateThread@24
 CreateThreadpool@4
 CreateThreadpoolCleanupGroup@0
