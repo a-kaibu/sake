@@ -5203,6 +5203,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_input::dinput8::device::Level`,
   3 `sake_input::dinput8::device::Hold`,
   4? `sake_user32::input::pointer::Travel`,
+  5? u32,
+  6? u32,
+  7? { 1? bool, },
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
@@ -5270,6 +5273,33 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_input_core::dinput::queue::Buffer` = {
+  1 u32,
+  2 list `sake_input_core::dinput::queue::Item`,
+  3 bool,
+};
+`sake_input_core::dinput::queue::Feed` = {
+  1 `sake_input_core::dinput::queue::Shape`,
+  2 `sake_input_core::dinput::queue::Buffer`,
+  3 array 4 packed u64,
+  4 bool,
+  5 array 3 packed i32,
+  6 { 1? array 2 packed i32, },
+  7 array 2 packed i32,
+};
+`sake_input_core::dinput::queue::Item` = {
+  1 u32,
+  2 u32,
+  3 `sake_input_core::dinput::queue::Stamp`,
+};
+`sake_input_core::dinput::queue::Shape` = {
+  1 `sake_input_core::dinput::layout::Layout`,
+  2 { 1? `sake_input_core::dinput::custom::Custom`, },
+};
+`sake_input_core::dinput::queue::Stamp` = {
+  1 u32,
+  2 u32,
+};
 `sake_kernel32_core::memory::heap::Block` = {
   1 u32,
   2 u32,
@@ -7472,6 +7502,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   20 u64,
   21? list u32,
   22? { 1? u32, },
+  23? `sake_user32::input::feeds::Feeds`,
 };
 `sake_user32::input::Kind` = <
   1 { 1 { 1? u8, }, 2 bool, 3 { 1? u16, }, },
@@ -7491,6 +7522,22 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1? u32, },
   3 bool,
   4 { 1? u32, },
+};
+`sake_user32::input::feeds::Feeds` = {
+  1 list { 1 u32, 2 `sake_user32::input::feeds::Watch`, },
+  2 u32,
+  3 u32,
+};
+`sake_user32::input::feeds::Listener` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_user32::input::feeds::Watch` = {
+  1 `sake_input_core::dinput::queue::Feed`,
+  2 `sake_user32::input::feeds::Listener`,
+  3 { 1? { 1 u32, 2 u32, }, },
+  4 bool,
 };
 `sake_user32::input::late::Moved` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
