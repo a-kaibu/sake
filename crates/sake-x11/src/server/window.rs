@@ -60,7 +60,13 @@ impl Window {
 
     /// `events` のどれかを選んでいる接続。
     pub(super) fn listeners(&self, events: u32) -> Vec<Client> {
-        self.selected.iter().filter(|(_, selected)| **selected & events != 0).map(|(client, _)| *client).collect()
+        let mut found = Vec::new();
+        for (client, selected) in &self.selected {
+            if selected & events != 0 {
+                found.push(*client);
+            }
+        }
+        found
     }
 }
 
@@ -135,7 +141,13 @@ impl Windows {
 
     /// `client` の作ったウィンドウ。
     pub(super) fn made_by(&self, client: Client) -> Vec<u32> {
-        self.0.keys().copied().filter(|id| owner(*id) == Some(client)).collect()
+        let mut found = Vec::new();
+        for &id in self.0.keys() {
+            if owner(id) == Some(client) {
+                found.push(id);
+            }
+        }
+        found
     }
 
     /// `id` と先祖。`id` が先頭で、根が末尾。
@@ -193,8 +205,12 @@ impl Windows {
             let Some(clip) = self.inner(parent) else { return empty };
             region = region.intersection(&Region::new(clip));
             let Some(siblings) = self.0.get(&parent).map(|window| window.children.as_slice()) else { return empty };
-            for above in siblings.iter().skip_while(|sibling| **sibling != below).skip(1) {
-                region = region.subtract(&self.covering(*above));
+            let mut higher = false;
+            for &sibling in siblings {
+                if higher {
+                    region = region.subtract(&self.covering(sibling));
+                }
+                higher = higher || sibling == below;
             }
         }
         region
@@ -215,7 +231,9 @@ impl Windows {
         while let Some(id) = rest.pop() {
             if let Some(window) = self.0.get(&id) {
                 found.push(id);
-                rest.extend(window.children.iter().copied());
+                for &child in &window.children {
+                    rest.push(child);
+                }
             }
         }
         found
@@ -229,7 +247,9 @@ impl Windows {
         while let Some(id) = rest.pop() {
             if let Some(window) = self.0.get(&id) {
                 found.push(id);
-                rest.extend(window.children.iter().rev().copied());
+                for &child in window.children.iter().rev() {
+                    rest.push(child);
+                }
             }
         }
         found.reverse();
@@ -242,7 +262,13 @@ impl Windows {
         let mut found = ROOT;
         loop {
             let children = self.0.get(&found).map(|window| window.children.as_slice()).absent_default(Absent::NotFound);
-            let next = children.iter().rev().copied().find(|child| self.0.get(child).is_some_and(|window| window.mapped) && self.outer(*child).is_some_and(holds));
+            let mut next = None;
+            for &child in children.iter().rev() {
+                if self.0.get(&child).is_some_and(|window| window.mapped) && self.outer(child).is_some_and(holds) {
+                    next = Some(child);
+                    break;
+                }
+            }
             match next {
                 Some(next) => found = next,
                 None => return found,

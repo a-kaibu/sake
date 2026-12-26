@@ -442,8 +442,8 @@ impl Server {
         let start = sake_num::host_len(offset).checked_mul(4).filter(|start| *start <= total).ok_or(Fail::Error(Code::Value, offset))?;
         let length = sake_num::host_len(longs).saturating_mul(4).min(total.saturating_sub(start));
         let after = total.saturating_sub(start).saturating_sub(length);
-        let value = found.data.iter().copied().skip(start).take(length).collect::<Vec<u8>>();
-        let value = format.reorder(fields.order(), &value);
+        let value = found.data.get(start..).and_then(|rest| rest.get(..length)).ok_or(Fail::Error(Code::Value, offset))?;
+        let value = format.reorder(fields.order(), value);
         let after32 = sake_num::len32(after).ok_or(Fail::Unsupported(Unsupported::Argument(20)))?;
         let units = sake_num::len32(length.checked_div(format.size()).absent(Absent::DividedByZero, 0)).ok_or(Fail::Unsupported(Unsupported::Argument(20)))?;
         let deleted = delete == 1 && after == 0;

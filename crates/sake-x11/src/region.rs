@@ -12,12 +12,24 @@ type Runs = Vec<(i32, i32)>;
 
 /// `set` の長方形のうち、帯 `top..bottom` を覆うものの横の区間。
 fn runs(set: &[Rect<i32>], top: i32) -> Runs {
-    set.iter().filter(|rect| rect.top <= top && top < rect.bottom).map(|rect| (rect.left, rect.right)).collect()
+    let mut found = Vec::new();
+    for rect in set {
+        if rect.top <= top && top < rect.bottom {
+            found.push((rect.left, rect.right));
+        }
+    }
+    found
 }
 
 /// 二つの区間の並びを、`keep(左にあるか, 右にあるか)` の点だけにする。
 fn combine(first: &Runs, second: &Runs, keep: fn(bool, bool) -> bool) -> Runs {
-    let mut edges: Vec<i32> = first.iter().chain(second).flat_map(|&(left, right)| [left, right]).collect();
+    let mut edges: Vec<i32> = Vec::new();
+    for runs in [first, second] {
+        for &(left, right) in runs {
+            edges.push(left);
+            edges.push(right);
+        }
+    }
     edges.sort_unstable();
     edges.dedup();
     let inside = |runs: &Runs, at: i32| runs.iter().any(|&(left, right)| left <= at && at < right);
@@ -55,7 +67,13 @@ impl Region {
     }
 
     fn operate(&self, other: &Region, keep: fn(bool, bool) -> bool) -> Region {
-        let mut levels: Vec<i32> = self.0.iter().chain(&other.0).flat_map(|rect| [rect.top, rect.bottom]).collect();
+        let mut levels: Vec<i32> = Vec::new();
+        for rects in [&self.0, &other.0] {
+            for rect in rects {
+                levels.push(rect.top);
+                levels.push(rect.bottom);
+            }
+        }
         levels.sort_unstable();
         levels.dedup();
         // (帯の上端, 下端, 区間)

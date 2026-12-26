@@ -23,7 +23,14 @@ impl Server {
     #[must_use]
     pub fn scene(&self) -> Scene {
         let children = self.windows.get(ROOT).map(|root| root.children.as_slice()).absent_default(Absent::NotFound);
-        let windows = children.iter().rev().filter(|id| self.windows.viewable(**id)).filter_map(|id| self.element(*id, true)).collect();
+        let mut windows = Vec::new();
+        for &id in children.iter().rev() {
+            if self.windows.viewable(id)
+                && let Some(element) = self.element(id, true)
+            {
+                windows.push(element);
+            }
+        }
         Scene::new(windows)
     }
 
@@ -75,17 +82,17 @@ impl Server {
             Kind::Pane
         };
         let reach = if pressed { self.reach(id) } else { Reach::Inert };
-        let drawn = texts.iter().map(|written| Element {
-            id: Id(id),
-            kind: Kind::Drawn,
-            name: latin1(&written.text),
-            reach: Reach::Inert,
-            focused: false,
-            menu: Vec::new(),
-            children: Vec::new(),
-        });
-        let parts = window.children.iter().filter(|child| self.windows.get(**child).is_some_and(|window| window.mapped)).filter_map(|child| self.element(*child, false));
-        let children = drawn.chain(parts).collect();
+        let mut children = Vec::new();
+        for written in &texts {
+            children.push(Element { id: Id(id), kind: Kind::Drawn, name: latin1(&written.text), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });
+        }
+        for &child in &window.children {
+            if self.windows.get(child).is_some_and(|window| window.mapped)
+                && let Some(part) = self.element(child, false)
+            {
+                children.push(part);
+            }
+        }
         Some(Element { id: Id(id), kind, name, reach, focused: false, menu: Vec::new(), children })
     }
 }
