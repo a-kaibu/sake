@@ -1024,10 +1024,11 @@ impl<S: Sink> Pen<'_, S> {
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn disk(&mut self, plate: Plate) -> Result<(), S::Stop> {
-        if self.quadric.normals != Normals::None {
-            self.normal([0.0, 0.0, sign(self.quadric.orientation)])?;
+        let Quadric { normals, orientation, style, .. } = self.quadric;
+        if normals != Normals::None {
+            self.normal([0.0, 0.0, sign(orientation)])?;
         }
-        match self.quadric.style {
+        match style {
             DrawStyle::Fill => self.solid_plate(plate),
             DrawStyle::Point => self.dotted_plate(plate),
             DrawStyle::Line => self.wire_plate(plate),
