@@ -509,6 +509,27 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
     Ok((handle.0, units))
 }
 
+/// 作ったダイアログ `hwnd` へ WM_SETFONT を送る。
+///
+/// # 契約
+/// - 拒む: ダイアログの手続きが DefDlgProcA でなければ内部の不変条件の違反
+/// - 後: 最後のエラーを 0 にして WM_SETFONT を送る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+fn send_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    let font = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?.font;
+    let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
+    // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (後の GetSystemMetrics は最後のエラーを変えない)、
+    // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。最初の
+    // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
+    ctx.dll_mut().local.metrics.done(false);
+    ctx.set_last_error(WinError::SUCCESS)?;
+    control::send_dialog(ctx, own, control::WM_SETFONT, font, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
+}
+
 /// テンプレート `template` のダイアログを隠したまま作り、WM_SETFONT を送る。
 ///
 /// テンプレートの書体の基準の単位を決められない理由の、扱わない使い方。
@@ -590,13 +611,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
-    let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
-    // ダイアログを作ると、プロセスで最初の GetSystemMetrics の準備が済み (後の GetSystemMetrics は最後のエラーを変えない)、
-    // WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。最初の
-    // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
-    ctx.dll_mut().local.metrics.done(false);
-    ctx.set_last_error(WinError::SUCCESS)?;
-    control::send_dialog(ctx, own, control::WM_SETFONT, handle, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
+    send_font(ctx, hwnd)
 }
 
 /// テンプレートの項目の子を全て作る (WM_SETFONT はフォントを覚えるだけと同じ)。
@@ -686,7 +701,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
         return Err(unsupported(API, User32Case::DialogDestroyedWhileCreating));
     }
     match step {
-        DialogStep::Notified => child::set_font(ctx, hwnd),
+        DialogStep::Notified => send_font(ctx, hwnd),
         DialogStep::Font => {
             let template = ctx.dll().dialogs.get(&hwnd).cloned().ok_or(state("ダイアログのテンプレートが無い"))?;
             create_children(ctx, hwnd, &template)?;

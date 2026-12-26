@@ -11,18 +11,17 @@ use sake::win::{Reply, state};
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 
 use crate::cases::User32Case;
 use crate::child::{WM_PARENTNOTIFY, notify};
-use crate::control::{self, SystemClass};
+use crate::control::SystemClass;
 use crate::seq::{self, Done, Effect, Send, Step};
 use crate::then::UserThen;
 use crate::{Family, Hwnd, Rect, Role, User};
 
 use super::owner::Opening;
 use super::template::Template;
-use super::{DialogStep, Mode, Modal, Shape, insert, modal, template_font, units::to_pixels};
+use super::{DialogStep, Mode, Modal, Shape, insert, template_font, units::to_pixels};
 
 /// DS_SETFONT と DS_CONTROL と WS_CHILD (測った子のテンプレートの様式。WS_VISIBLE はあってもよい)。
 const CHILD_STYLE: u32 = 0x4000_0440;
@@ -93,24 +92,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     super::put_word(&mut entry.extra, super::DWLP_DLGPROC, *dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     crate::api::send(ctx, parent, WM_PARENTNOTIFY, Arg::Value(notify(WM_CREATE, 0)), Arg::Value(hwnd.0), UserThen::Dialog { hwnd, step: DialogStep::Notified }.then())
-}
-
-/// 親への知らせの後で、ダイアログへ WM_SETFONT を送る。
-///
-/// # 契約
-/// - 拒む: ダイアログの手続きが DefDlgProcA でなければ内部の不変条件の違反
-/// - 後: 最後のエラーを 0 にして WM_SETFONT を送る答え @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
-    let font = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?.font;
-    let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
-    ctx.dll_mut().local.metrics.done(false);
-    ctx.set_last_error(WinError::SUCCESS)?;
-    control::send_dialog(ctx, own, control::WM_SETFONT, font, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
 }
 
 /// WM_INITDIALOG の後で、見えるテンプレートなら見せてダイアログを返す。
