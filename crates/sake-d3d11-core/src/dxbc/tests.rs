@@ -155,3 +155,10 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn bytes_without_the_checksum_have_no_signature(bytes in vec(any::<u8>(), 0..200)) {
+        prop_assert_eq!(super::signature(&bytes), None);
+    }
+}

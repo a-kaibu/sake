@@ -250,7 +250,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 29
-unproven = 35
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
