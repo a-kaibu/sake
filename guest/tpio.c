@@ -114,6 +114,24 @@ static void bind(const char *name, HANDLE file, Completion function, DWORD flags
     say(name, BindIoCompletionCallback(file, function, flags));
 }
 
+static void null_file(void) {
+    make("  create", NULL, completed, NULL);
+}
+
+static void null_bound(void) {
+    bind("  bind", NULL, bound, 0);
+}
+
+static void null_function(void) {
+    HANDLE file = open(ASYNC);
+    make("  create", file, NULL, NULL);
+}
+
+static void null_completion(void) {
+    HANDLE file = open(ASYNC);
+    bind("  bind", file, NULL, 0);
+}
+
 static void creating(void) {
     HANDLE file = open(ASYNC);
     HANDLE io = make("create", file, completed, NULL);
@@ -133,8 +151,10 @@ static void creating(void) {
     bind("bind.event", done, bound, 0);
     make("create.invalid", (HANDLE)0xFFFFFFFFu, completed, NULL);
     bind("bind.invalid", (HANDLE)0xFFFFFFFFu, bound, 0);
-    make("create.null", NULL, completed, NULL);
-    bind("bind.null", NULL, bound, 0);
+    raising("create.null", null_file);
+    raising("bind.null", null_bound);
+    raising("create.no_function", null_function);
+    raising("bind.no_function", null_completion);
 }
 
 static void reading(void) {
