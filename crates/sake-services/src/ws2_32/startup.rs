@@ -95,6 +95,8 @@ fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     ctx.dll_mut().started = left;
     if left == 0 {
         ctx.dll_mut().sockets.forget();
+        let process = ctx.core().process;
+        ctx.beside().dll_mut().ended(process);
     }
     ctx.fail(WinError::SUCCESS, 0)
 }

@@ -21,6 +21,9 @@ use crate::real::{Real, displayed};
 #[cfg(kani)]
 mod proofs;
 
+#[cfg(test)]
+mod tests;
+
 /// 位置を同じと見る差。
 const NEAR: Real = Real::from_bits(0x35A0_0000);
 /// 色の表の長さの限り。

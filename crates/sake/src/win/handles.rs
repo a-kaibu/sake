@@ -167,6 +167,9 @@ pub struct Handles {
     /// 継承の印を付けた添字。
     #[save(3)]
     inherited: BTreeSet<usize>,
+    /// 最後のハンドルを閉じたソケット。呼び出しの終わりに通信の表へ知らせて空にする。
+    #[save(skip = Vec::new())]
+    dropped: Vec<SocketKey>,
 }
 
 impl Handles {
@@ -288,7 +291,21 @@ impl Handles {
             self.free.push(index);
             self.inherited.remove(&index);
         }
+        if let Object::Socket(key) = object
+            && !self.holds(|other| matches!(other, Object::Socket(rest) if *rest == key))
+        {
+            self.dropped.push(key);
+        }
         Some(object)
+    }
+
+    /// 前に呼んでから、最後のハンドルを閉じたソケット。
+    ///
+    /// # 契約
+    /// - 後: 同じソケットは二度返さない @test(sake::guests winbind::the_default_host_matches_windows)
+    /// - 変える: self.dropped
+    pub(in crate::win) fn take_dropped(&mut self) -> Vec<SocketKey> {
+        core::mem::take(&mut self.dropped)
     }
 
     /// 欄の数 (閉じた欄も数える)。[`Handles::slot`] で添字の順に読む (確保せずに全てを回すため)。

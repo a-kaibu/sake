@@ -12,6 +12,7 @@ pub mod imagehlp;
 pub mod mpr;
 pub mod psapi;
 pub mod rpcrt4;
+pub mod sakenet;
 pub mod sfc;
 pub mod shell32;
 pub mod version;
