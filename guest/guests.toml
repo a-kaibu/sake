@@ -11304,3 +11304,9 @@ golden = true
 name = "procw"
 about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
 golden = true
+
+[[guest]]
+name = "dlghelp"
+about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
+golden = true
+codepage = 1252
