@@ -265,10 +265,16 @@ static void modules(void) {
     line("total.over_two", total > 2);
     line("kernel.found", find(snapshot, kernel, &again));
     show("kernel.entry", kernel);
+    put("kernel.path=");
+    put(item.path);
+    put("\r\n");
     put("kernel.name=");
     put(item.name);
     put("\r\n");
     line("ntdll.found", find(snapshot, (unsigned char *)GetModuleHandleA("ntdll.dll"), &again));
+    put("ntdll.path=");
+    put(item.path);
+    put("\r\n");
     put("ntdll.name=");
     put(item.name);
     put("\r\n");
@@ -300,6 +306,9 @@ static void modules(void) {
     line("own.id.self.found", find(snapshot, self, &again));
     line("own.id.winmm.found", find(snapshot, (unsigned char *)loaded, &again));
     show("winmm.entry", (unsigned char *)loaded);
+    put("winmm.path=");
+    put(item.path);
+    put("\r\n");
     put("winmm.name=");
     put(item.name);
     put("\r\n");
