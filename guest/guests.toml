@@ -2666,6 +2666,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cwdefault"
+about = "CW_USEDEFAULT の重なるウィンドウの位置と大きさ (CreateWindowExA) を確かめるゲスト (`guest/cwdefault.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shmalloc"
 about = "シェルの割り当て器 (SHGetMalloc・CoGetMalloc と IMalloc の各関数)を確かめるゲスト (`guest/shmalloc.c`)。"
 golden = true
