@@ -11,6 +11,7 @@ pub mod batch;
 pub mod cascade;
 pub mod edge;
 pub mod msgbox;
+pub mod notify;
 pub mod order;
 pub mod popup;
 pub mod fronting;

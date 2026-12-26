@@ -11689,3 +11689,8 @@ name = "lpixwide"
 about = "lpix の x64 (`guest/lpixwide.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "wideclass"
+about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
+golden = true
