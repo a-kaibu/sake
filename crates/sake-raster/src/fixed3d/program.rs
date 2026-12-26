@@ -322,7 +322,7 @@ pub struct PixelProgram {
 }
 
 /// phase の後の段の命令。
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Phase {
     /// テクスチャの命令。
     pub fetches: Vec<Fetch>,

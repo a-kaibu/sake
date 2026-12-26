@@ -3,6 +3,7 @@
  * 前半は CreatePixelShader が受ける形を、置き場所と引数の形ごとにビットで書く。後半は二つの段のある乱数の場面を描き、画素の FNV-1a を書く。
  */
 #define SCENE_DUMP
+#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define SCENES 120u
@@ -532,6 +533,23 @@ static void scene(DWORD number) {
     call1(DEVICE8_SET_PIXEL_SHADER, 0);
     call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
     picture("ps", number, hr);
+    if (number == 39) {
+        for (i = 0; i < 2; i++) {
+            code[emitted - 1] = 1;
+            code[emitted] = TEMP(0) | 0x00070000u;
+            code[emitted + 1] = TEMP(i == 0 ? 1 : 5) | PLAIN;
+            code[emitted + 2] = ENDING;
+            hr = call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)code, (DWORD)&handle);
+            hr |= clear(1, 0, ONE, 0);
+            call1(DEVICE8_SET_PIXEL_SHADER, handle);
+            call0(DEVICE8_BEGIN_SCENE);
+            hr |= draw_up(4, 2, list, WORDS);
+            call0(DEVICE8_END_SCENE);
+            call1(DEVICE8_SET_PIXEL_SHADER, 0);
+            call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
+            picture("half", i, hr);
+        }
+    }
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
 

@@ -116,7 +116,7 @@ fn fixed3d_addresses() {
 
 /// 一揃いは渡した値を渡した所に持つ。
 #[kani::proof]
-#[kani::unwind(44)]
+#[kani::unwind(53)]
 fn fixed3d_values() {
     let word = || f32::from(kani::any::<i16>());
     let (z, rhw, fog) = (word(), word(), word());

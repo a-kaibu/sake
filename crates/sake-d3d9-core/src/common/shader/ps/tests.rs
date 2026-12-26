@@ -147,7 +147,8 @@ proptest! {
         let mut last = None;
         for fetch in &program.fetches {
             let stage = match *fetch {
-                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Copy { stage, .. } | Fetch::Kill { stage } => stage,
+                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Kill { stage } => stage,
+                Fetch::Load { .. } | Fetch::Copy { .. } | Fetch::KillTemp(_) => return Err(TestCaseError::fail("ps_1_4 の命令")),
                 Fetch::Dependent { to, stage, source, lookup } => {
                     prop_assert_eq!(to, Register::Texture(stage));
                     let Register::Texture(from) = source.register else { return Err(TestCaseError::fail("t# でない元")) };
@@ -166,4 +167,56 @@ proptest! {
         }
         prop_assert_eq!(parse(&words), Ok(program));
     }
+}
+
+/// texld/texcrd (`code`) r`to` の印 `mask` に t`set` を並び `swizzle` で読む。
+fn four(code: u32, to: u32, mask: u32, set: u32, swizzle: u32) -> [u32; 3] {
+    [code, 0x8000_0000 | mask << 16 | to, 0xB000_0000 | swizzle << 16 | set]
+}
+
+/// r0 = v0。
+const PHASED_MOVE: [u32; 4] = [0xFFFD, 1, 0x800F_0000, 0x90E4_0000];
+
+fn joined(parts: &[&[u32]]) -> Vec<u32> {
+    parts.concat()
+}
+
+#[test]
+fn one_coordinate_set_keeps_one_third_component_in_both_phases() {
+    let first = four(0x42, 1, 0xF, 2, 0xF4);
+    let same = four(0x42, 3, 0xF, 2, 0xE4);
+    let other = four(0x42, 3, 0xF, 3, 0xE4);
+    let phase = [0xFFFD];
+    let after = [1, 0x800F_0000, 0x90E4_0000];
+    assert_eq!(read(4, &joined(&[&first, &phase, &same, &after])), Err(Fault::Invalid));
+    assert_eq!(read(4, &joined(&[&first, &phase, &other, &after])), Ok(()));
+}
+
+#[test]
+fn a_texture_instruction_does_not_follow_arithmetic() {
+    let load = four(0x42, 1, 0xF, 1, 0xE4);
+    let next = four(0x42, 2, 0xF, 2, 0xE4);
+    let arithmetic = [1, 0x800F_0003, 0xA0E4_0000];
+    assert_eq!(read(4, &joined(&[&load, &next, &PHASED_MOVE])), Ok(()));
+    assert_eq!(read(4, &joined(&[&load, &arithmetic, &next, &PHASED_MOVE])), Err(Fault::Invalid));
+}
+
+#[test]
+fn bem_takes_plain_or_repeated_sources() {
+    let load = joined(&[&four(0x42, 1, 0xF, 1, 0xE4), &four(0x42, 2, 0xF, 2, 0xE4)]);
+    let bem = |swizzle: u32| [89, 0x8003_0000, 0x8000_0001 | swizzle << 16, 0x80E4_0002];
+    assert_eq!(read(4, &joined(&[&load, &bem(0xE4), &PHASED_MOVE])), Ok(()));
+    assert_eq!(read(4, &joined(&[&load, &bem(0x00), &PHASED_MOVE])), Ok(()));
+    assert_eq!(read(4, &joined(&[&load, &bem(0xA4), &PHASED_MOVE])), Err(Fault::Invalid));
+    assert_eq!(read(4, &joined(&[&load, &bem(0x04), &PHASED_MOVE])), Err(Fault::Invalid));
+}
+
+#[test]
+fn r5_is_not_read_after_texdepth() {
+    let coordinate = four(0x40, 5, 0x7, 1, 0xA4);
+    let depth = [0xFFFD, 87, 0x800F_0005];
+    let color = [1, 0x800F_0000, 0x90E4_0000];
+    let reads = [1, 0x8007_0001, 0x80E4_0005];
+    assert_eq!(read(4, &joined(&[&coordinate, &depth, &color])), Err(Fault::Unmeasured));
+    assert_eq!(read(4, &joined(&[&coordinate, &depth, &reads, &color])), Err(Fault::Invalid));
 }

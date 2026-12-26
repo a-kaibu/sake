@@ -45,7 +45,7 @@ struct Stage {
 }
 
 impl Stage {
-    fn of(part: Part, earlier: [u8; SAMPLERS], thirds: [Option<bool>; SAMPLERS]) -> Self {
+    const fn of(part: Part, earlier: [u8; SAMPLERS], thirds: [Option<bool>; SAMPLERS]) -> Self {
         Stage { part, fetched: [false; SAMPLERS], earlier, computing: false, thirds, deep: false }
     }
 }
