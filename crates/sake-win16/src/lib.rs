@@ -4,9 +4,11 @@
 //! | --- | --- |
 //! | [`api`] | Windows 3.1 のシステムの DLL の API の番号と名前 |
 //! | [`fixup`] | 再配置の書き込み |
+//! | [`global`] | 大域ヒープの塊の大きさとハンドル |
 //! | [`heap`] | 局所ヒープの塊とハンドル |
 //! | [`layout`] | 16 ビットと 32 ビットで欄の幅だけが違う構造体 |
 //! | [`link`] | セレクターと import の番地での結び付けと、外へ見せる関数の頭の書き換え |
+//! | [`math`] | 16 ビットの API の計算 |
 //! | [`message`] | ウィンドウメッセージの引数の、16 ビットと 32 ビットの形 |
 //! | [`names`] | 32 ビットのハンドルとモジュールの、16 ビットの番号 |
 //! | [`ne`] | NE 形式の実行ファイルと DLL の解析 (セグメント・再配置・入口・名前・資源) |
@@ -20,9 +22,11 @@ extern crate flux_core;
 pub mod api;
 mod cursor;
 pub mod fixup;
+pub mod global;
 pub mod heap;
 pub mod layout;
 pub mod link;
+pub mod math;
 pub mod message;
 pub mod names;
 pub mod ne;

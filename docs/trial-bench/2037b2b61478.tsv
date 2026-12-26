@@ -44,7 +44,7 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	4235
+stat.fallback.cold	4236
 stat.fallback.inside	0
 stat.fallback.short	4616
 stat.fallback.unplaced	0

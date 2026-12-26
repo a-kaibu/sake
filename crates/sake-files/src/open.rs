@@ -78,6 +78,52 @@ pub(crate) const fn stored(error: StoreError) -> Failure {
     }
 }
 
+/// fallocate(2) の旗。
+const KEEP_SIZE: u32 = 1;
+const PUNCH_HOLE: u32 = 2;
+const COLLAPSE_RANGE: u32 = 8;
+const ZERO_RANGE: u32 = 0x10;
+const INSERT_RANGE: u32 = 0x20;
+const UNSHARE_RANGE: u32 = 0x40;
+
+/// tmpfs のできる fallocate(2)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Allocation {
+    /// 塊を取っておく。`grow` なら長さも伸ばす。
+    Reserve { grow: bool },
+    /// 穴を空ける。
+    Punch,
+}
+
+impl Allocation {
+    /// どのファイルシステムにも頼めない組を断る (vfs_fallocate)。
+    const fn known(mode: u32) -> Result<(), Refusal> {
+        let collapses = mode & COLLAPSE_RANGE != 0 && mode != COLLAPSE_RANGE;
+        let inserts = mode & INSERT_RANGE != 0 && mode != INSERT_RANGE;
+        let unshares = mode & UNSHARE_RANGE != 0 && mode & !(UNSHARE_RANGE | KEEP_SIZE) != 0;
+        if mode & !(KEEP_SIZE | PUNCH_HOLE | COLLAPSE_RANGE | ZERO_RANGE | INSERT_RANGE | UNSHARE_RANGE) != 0
+            || mode & (PUNCH_HOLE | ZERO_RANGE) == PUNCH_HOLE | ZERO_RANGE
+            || mode & PUNCH_HOLE != 0 && mode & KEEP_SIZE == 0
+        {
+            Err(Refusal::NotSupported)
+        } else if collapses || inserts || unshares {
+            Err(Refusal::Invalid)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// tmpfs にできるのは、取っておくことと穴を空けることだけ (shmem_fallocate)。
+    const fn of(mode: u32) -> Result<Allocation, Refusal> {
+        match mode {
+            0 => Ok(Allocation::Reserve { grow: true }),
+            KEEP_SIZE => Ok(Allocation::Reserve { grow: false }),
+            mode if mode == PUNCH_HOLE | KEEP_SIZE => Ok(Allocation::Punch),
+            _ => Err(Refusal::NotSupported),
+        }
+    }
+}
+
 /// 位置を置き場所の番地にする。
 pub(crate) fn place(offset: i64) -> Answer<u64> {
     u64::try_from(offset).map_err(|_| Refusal::Invalid.into())
@@ -569,7 +615,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load) = self.tree.node(id)?.body
+        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());
@@ -624,6 +670,50 @@ impl<S: Store> Files<S> {
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(self.outside(Refusal::Invalid)),
         }
+    }
+
+    /// ファイルの塊を取っておくか、穴を空ける (fallocate(2))。
+    ///
+    /// # 契約
+    /// - 拒む: 位置が負か長さが 0 以下なら `Refusal::Invalid`、扱わない組の旗なら `Refusal::NotSupported` か `Refusal::Invalid`、
+    ///   書けなければ `Refusal::BadDescriptor`、パイプなら `Refusal::NotSeekable`、装置なら `Refusal::NoDevice`、
+    ///   終わりが表せなければ `Refusal::FileTooLarge`、空きが足りなければ `Refusal::NoSpace`
+    /// - 後: 穴を空ければ範囲は 0。そうでなければ範囲の塊を取っておき、長さを保つ旗が無ければ長さは範囲の終わり以上 @test(processes_behave_like_linux)
+    /// - 変える: self.store, self.tree
+    /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗のときだけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (合わなければ断る)
+    #[flux_rs::spec(fn(&mut Self, i32, u32, i64, i64) -> Result<(), Failure>)]
+    pub fn allocate(&mut self, fd: i32, mode: u32, offset: i64, length: i64) -> Answer<()> {
+        if offset < 0 || length <= 0 {
+            return Err(Refusal::Invalid.into());
+        }
+        match Allocation::known(mode) {
+            Ok(()) => {}
+            Err(refusal) => return Err(refusal.into()),
+        }
+        let description = self.table.description(fd)?;
+        if !description.opened.access.writes() {
+            return Err(Refusal::BadDescriptor.into());
+        }
+        let id = match description.target {
+            Target::Node(id) => id,
+            Target::PipeRead(_) | Target::PipeWrite(_) => return Err(Refusal::NotSeekable.into()),
+            Target::Outside(_) => return Err(self.outside(Refusal::NotSeekable)),
+        };
+        if self.tree.node(id)?.body != Body::File {
+            return Err(Refusal::NoDevice.into());
+        }
+        let end = offset.checked_add(length).ok_or(Refusal::FileTooLarge)?;
+        let allocation = Allocation::of(mode)?;
+        let (at, end) = (place(offset)?, place(end)?);
+        match allocation {
+            Allocation::Reserve { grow } => self.store.reserve(id.get(), at, end, grow),
+            Allocation::Punch => self.store.punch(id.get(), at, end),
+        }
+        .map_err(stored)?;
+        self.disown(id)?;
+        self.tree.written(id)
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。

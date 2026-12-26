@@ -13,6 +13,7 @@ extern crate flux_core;
 pub mod layout;
 pub mod matrix;
 pub mod plane;
+pub mod profile;
 pub mod projection;
 #[cfg(kani)]
 mod proofs;

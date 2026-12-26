@@ -1,7 +1,8 @@
 //! 配る sake_node.wasm (target/wasm32-unknown-unknown/ship/sake_node.wasm) を作って確かめる。
 //!
 //! 作り方は Cargo.toml の `[profile.ship]` (全体を一つに最適化し、関数の名前とデバッグ情報を外す) と、番号と番地を短く書く
-//! `--compress-relocations`。`--compress-relocations` は名前の無い wasm にしか使えないので、release には付けられない。
+//! `--compress-relocations`。`--compress-relocations` は名前の無い wasm にしか使えないので、release には付けられない。作った後に
+//! binaryen の `wasm-opt -Oz` を通す (Ubuntu の binaryen。docs/measurements.md「配る wasm の大きさ」)。
 
 use std::fs;
 use std::path::Path;
@@ -18,12 +19,24 @@ const WASM: &str = "target/wasm32-unknown-unknown/ship/sake_node.wasm";
 const GUESTS: &str = "target/ship-guest";
 /// headless.exe の終了コード (crates/sake-testkit の `HEADLESS_EXIT`)。
 const EXIT: i32 = 42;
+/// `wasm-opt` の指定。wasm は Rust の wasm32 の標準と `+simd128` の命令を使う (名前の節を外すと、使う命令の一覧も残らないので並べる)。
+const OPTIMIZE: [&str; 8] = [
+    "-Oz",
+    "--enable-simd",
+    "--enable-bulk-memory",
+    "--enable-sign-ext",
+    "--enable-mutable-globals",
+    "--enable-nontrapping-float-to-int",
+    "--enable-reference-types",
+    "--enable-multivalue",
+];
 
 /// 作って、実行に使わない節 (名前とデバッグ情報) が無く、上限より小さく、試験のゲスト headless が実機の記録と同じに動くことを確かめる。
 pub fn shipped() -> Result<bool, String> {
     let wasm32 = "wasm32-unknown-unknown";
     run(Command::new("rustup").args(["target", "add", wasm32]))?;
     run(Command::new("cargo").args(["rustc", "-p", "sake-node", "--lib", "--target", wasm32, "--profile", "ship", "--locked", "--", "-C", "link-arg=--compress-relocations"]))?;
+    run(Command::new("wasm-opt").args(OPTIMIZE).args([WASM, "-o", WASM]))?;
     let wasm = Path::new(WASM);
     let bytes = fs::read(wasm).map_err(at(wasm))?;
     let line = format!("配る sake_node.wasm: {} バイト (上限 {LIMIT} バイト)\n", bytes.len());
