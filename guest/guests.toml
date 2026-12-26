@@ -3049,6 +3049,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "fmthresult"
+about = "FormatMessageW で Win32 の番号を包んだ HRESULT を引くゲスト (`guest/fmthresult.c`)。"
+golden = true
+
+[[guest]]
 name = "formatmsg"
 about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
 golden = true
