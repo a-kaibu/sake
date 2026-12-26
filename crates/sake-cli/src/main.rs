@@ -302,6 +302,29 @@ fn agent_linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
     }
 }
 
+/// Mac の実行ファイルの `agent`。
+fn agent_mac(exe: &Exe) -> Result<ExitCode, ExitCode> {
+    let contents = read(&exe.path)?;
+    let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
+    let path = exe.path.to_string_lossy();
+    let mut arguments: Vec<&[u8]> = vec![path.as_bytes()];
+    arguments.extend(exe.arguments.iter().map(String::as_bytes));
+    let files = sake_mac::home::files().map_err(|failure| {
+        eprintln!("sake: 標準の記述子: {failure:?}");
+        ExitCode::from(USAGE)
+    })?;
+    let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] } };
+    let started = agent::mac::start(host, files, program, sake_mac::run::Options::default());
+    match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
+        Ok(None) => Ok(ExitCode::SUCCESS),
+        Ok(Some(ended)) => Ok(agent::mac::code(*ended)),
+        Err(error) => {
+            eprintln!("sake: {error}");
+            Err(ExitCode::from(USAGE))
+        }
+    }
+}
+
 /// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
@@ -349,6 +372,13 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 return Err(ExitCode::from(USAGE));
             }
             agent_linux(&exe, &mounts)
+        }
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::mac::is_macho(&exe.path) => {
+            if root.is_some() || code_page.is_some() || screen.is_some() || !mounts.is_empty() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
+                eprintln!("sake: Mac の実行ファイルの agent に選択肢は無い (引数だけを -- の後に書く)");
+                return Err(ExitCode::from(USAGE));
+            }
+            agent_mac(&exe)
         }
         Command::Agent { mounts, .. } if !mounts.is_empty() => {
             eprintln!("sake: --mount は Linux の実行ファイルだけで使う");

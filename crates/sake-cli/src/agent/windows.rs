@@ -5,10 +5,10 @@ use sake::host::{Button, Clock, InputEvent, Transfers};
 use sake::run::{Options, Pause, Program, Reference, Requests, Slice, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_host_native::NativeHost;
-use sake_scene::{Point, Scene};
+use sake_scene::Scene;
 use sake_windows::Session;
 
-use super::{Screen, after, millis};
+use super::{Press, Screen, after, millis};
 
 /// 一度に進める命令の数。
 const SLICE: u64 = 1_000_000;
@@ -101,7 +101,8 @@ impl Screen for Running {
         self.0.status().time
     }
 
-    fn click(&mut self, point: Point) -> Result<(), String> {
+    fn click(&mut self, on: Press) -> Result<(), String> {
+        let Press::At(point) = on else { return Err("Windows の部品は点で押す".to_owned()) };
         let now = self.now();
         let events = [
             (now, InputEvent::Move { x: point.x, y: point.y }),

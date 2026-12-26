@@ -28,7 +28,7 @@ use sake_scene::Scene;
 use sake_x11::keyboard::Stroke;
 use sake_x11::{Client, Server, Unsupported};
 
-use super::{Screen, after, millis};
+use super::{Press, Screen, after, millis};
 
 /// X の画面の大きさ。
 const SIZE: Size<u16> = Size { width: 1024, height: 768 };
@@ -273,7 +273,8 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
         self.time
     }
 
-    fn click(&mut self, at: sake_scene::Point) -> Result<(), String> {
+    fn click(&mut self, on: Press) -> Result<(), String> {
+        let Press::At(at) = on else { return Err("X の部品は点で押す".to_owned()) };
         let time = self.stamp();
         self.display.server.click(Point { x: at.x, y: at.y }, time).map_err(|what| format!("X サーバーが扱わない入力: {what:?}"))?;
         self.deliver()

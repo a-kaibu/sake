@@ -2,7 +2,10 @@
 
 use proptest::prelude::*;
 
-use super::{Child, Kind, Opening, Screen};
+use sake_scene::{Kind as Role, Text};
+
+use super::{Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use crate::appkit::scene::scene;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -39,5 +42,37 @@ proptest! {
         let was = shown.get(closed) == Some(&true);
         let others = (0_usize..).zip(&shown).any(|(at, visible)| at != closed && *visible);
         prop_assert_eq!(screen.close(sake_num::len64(closed)), was && !others);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2 });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End });
+        screen.place(4, Kind::Button { title: Vec::new(), target: Target(9), action: Action(8) });
+        for child in [3, 4] {
+            let added = screen.add(Child { parent: 2, child });
+            prop_assert!(added);
+        }
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        prop_assert_eq!(screen.type_text(&units(&typed)), Err(Refused::NoFocus));
+        screen.order_front(1);
+        prop_assert_eq!(screen.type_text(&units(&typed)), Ok(()));
+        prop_assert_eq!(screen.type_text(&units(&more)), Ok(()));
+        let shown = scene(&screen);
+        prop_assert_eq!((shown.windows.len(), shown.windows[0].children.len()), (1, 2));
+        let (field, button) = (&shown.windows[0].children[0], &shown.windows[0].children[1]);
+        prop_assert!(field.focused && !button.focused);
+        prop_assert_eq!(&field.kind, &Role::Edit { value: Some(Text::new(&units(&format!("{typed}{more}")))) });
+        let pressed = screen.press(screen.views.get(&4).unwrap().serial);
+        prop_assert_eq!(pressed, Ok(Pressed::Send { target: Target(9), action: Action(8), sender: 4 }));
+        let same = screen.press(screen.views.get(&3).unwrap().serial);
+        prop_assert_eq!(same, Ok(Pressed::Focused));
+        prop_assert_eq!(screen.type_text(&units(&more)), Ok(()));
+        prop_assert_eq!(screen.press(0), Err(Refused::NotPressable));
     }
 }
