@@ -356,7 +356,7 @@ void entry(void) {
     scenario("bar.gray.keys", 1, "dde");
     scenario("bar.gray.click", 1, "gxx");
     scenario("bar.enter.none", 0, "exx");
-    scenario("bar.reclick", 0, "b");
+    scenario("bar.reclick", 0, "bxx");
     scenario("bar.across", 0, "nxx");
     scenario("sub.keys", 2, "ddrde");
     scenario("sub.enter", 2, "ddee");

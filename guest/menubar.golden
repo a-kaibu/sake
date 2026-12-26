@@ -177,10 +177,14 @@ msg=0x00000116 menu=bar lparam=0x00000000
 msg=0x0000011f wparam=0x80900000 menu=bar
 msg=0x00000117 menu=file lparam=0x00000000
 idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=click bar0 item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
 msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
 msg=0x00000215 wparam=0x00000000 capture=0x00000001
 msg=0x0000011f wparam=0xffff0000 menu=null
 msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
 == bar.across item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
 msg=0x000000a1 wparam=0x00000005 capture=0x00000001
 msg=0x00000112 wparam=0x0000f095 capture=0x00000001

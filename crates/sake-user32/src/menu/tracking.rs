@@ -41,6 +41,8 @@ use crate::{Family, Filter, Hwnd, Message, Role, Target, TickCount, User, WM_QUI
 const BAR_API: &str = "DefWindowProcA";
 /// WS_SYSMENU。
 const WS_SYSMENU: u32 = 0x0008_0000;
+/// WM_LBUTTONDBLCLK。
+const WM_LBUTTONDBLCLK: u32 = 0x0203;
 
 pub static APIS: [Api; 1] = [row!(User32, "TrackPopupMenu", track_popup_menu)];
 
@@ -55,7 +57,7 @@ const WM_MOUSEMOVE: u32 = 0x0200;
 const WM_LBUTTONDOWN: u32 = 0x0201;
 const WM_LBUTTONUP: u32 = 0x0202;
 /// 右と中のボタン、ホイールのメッセージ。
-const OTHER_BUTTONS: core::ops::RangeInclusive<u32> = 0x0203..=0x020E;
+const OTHER_BUTTONS: core::ops::RangeInclusive<u32> = 0x0204..=0x020E;
 const VK_RETURN: u32 = 0x0D;
 const VK_ESCAPE: u32 = 0x1B;
 const VK_LEFT: u32 = 0x25;
@@ -197,6 +199,11 @@ pub(crate) fn popup_layout(user: &User, pages: sake::run::CodePage, menu: MenuId
 }
 
 impl User {
+    /// スレッド `thread` がメニューを追跡しているか。
+    pub(crate) fn tracks_menu(&self, thread: ThreadId) -> bool {
+        self.tracking.contains_key(&thread)
+    }
+
     /// メニューの絵を描かずに開く実行か。
     pub(crate) fn draws_no_menus(&self) -> bool {
         self.popup_menus == PopupMenus::Undrawn
@@ -476,7 +483,8 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, message: Me
             }
             key.map(Event::Key)
         }
-        WM_KEYUP => None,
+        // 二度目の押しは何もしない: 開いたメニューは開いたまま (guest/menubar.golden の bar.reclick)。
+        WM_KEYUP | WM_LBUTTONDBLCLK => None,
         WM_CHAR => Some(Event::Char(sake_num::Clamped::clamped(message.wparam))),
         WM_MOUSEMOVE => Some(Event::Move(pointed(ctx, thread, message)?)),
         WM_LBUTTONDOWN => Some(Event::Press(pointed(ctx, thread, message)?)),
