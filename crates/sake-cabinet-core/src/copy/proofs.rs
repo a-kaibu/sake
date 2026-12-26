@@ -1,6 +1,6 @@
 //! [`super`] の証明。
 
-use super::{Fault, Method, text};
+use super::{Fault, Method, Room, text};
 
 /// 名前は初めの NUL の前。NUL が無ければ名前は無い。
 #[kani::proof]
@@ -16,13 +16,16 @@ fn a_name_ends_at_the_first_nul() {
     }
 }
 
-/// どの方式の置き場も、入力と出力の二つを持ち、出力は 32 KiB。
+/// どの方式も、入力と出力の二つの置き場を持ち、出力は 32 KiB。LZX の五つ目は窓で、大きさが範囲の外なら拒む。
 #[kani::proof]
 fn every_method_has_input_and_output() {
-    for method in [Method::Stored, Method::MsZip] {
-        let work = method.work();
-        assert!(work.len() >= 2 && work[0] >= 0x8000 && work[1] == 0x8000);
+    let window: u8 = kani::any();
+    for method in [Method::Stored, Method::MsZip, Method::Lzx { window }] {
+        assert!(matches!(method.room(0), Room::Alloc(size) if size >= 0x8000));
+        assert!(method.room(1) == Room::Alloc(0x8000));
     }
+    let fifth = Method::Lzx { window }.room(4);
+    assert_eq!(fifth == Room::BadWindow, !(15..=21).contains(&window));
 }
 
 /// 失敗の番号は FDIERROR の 1 から 11 で、空きの 10 と成功の 0 にならない。
