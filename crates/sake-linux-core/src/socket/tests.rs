@@ -14,6 +14,8 @@ fn the_type_carries_the_flags() {
     assert_eq!(local(11, 0), Err(Errno::Invalid));
     assert_eq!(accepting(CLOSE_ON_EXEC), Some(Accepting { close_on_exec: true, nonblocking: false }));
     assert_eq!(accepting(1), None);
+    assert_eq!(message(0x4002), Some(Message { peek: true, nonblocking: false, quiet: true }));
+    assert_eq!(message(1), None);
     assert_eq!(made(Asked { domain: 46, kind: STREAM, protocol: 0 }), Err(Errno::FamilyNotSupported));
     assert_eq!(made(Asked { domain: 2, kind: STREAM | NONBLOCK, protocol: 6 }), Ok(None));
 }

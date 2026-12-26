@@ -1116,11 +1116,15 @@ name = "sake-cng-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "num-bigint-dig",
+ "num-integer",
+ "num-traits",
  "p256",
  "p384",
  "p521",
  "proptest",
  "rsa",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
@@ -1175,6 +1179,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-save",
+ "sake-x64",
 ]
 
 [[package]]
@@ -1712,10 +1717,12 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-meter",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+ "sake-x64",
 ]
 
 [[package]]
@@ -2121,6 +2128,7 @@ dependencies = [
  "sake",
  "sake-host-fake",
  "sake-jit",
+ "sake-ssa",
  "sake-wasmi",
 ]
 

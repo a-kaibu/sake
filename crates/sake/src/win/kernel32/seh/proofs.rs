@@ -6,7 +6,7 @@ use super::{BLOCK_CALL, BLOCK_DISPATCHER, BLOCK_POINTERS, Block, Kind, Stage};
 #[kani::proof]
 #[kani::unwind(29)]
 fn seh_block_round_trip() {
-    let kind = match kani::any::<u8>() { 0 => Kind::Exception, 1 => Kind::Unwind, 2 => Kind::Final, 3 => Kind::Called, 4 => Kind::WideText, 5 => Kind::Fatal, _other => Kind::AnsiText };
+    let kind = match kani::any::<u8>() { 0 => Kind::Exception, 1 => Kind::Unwind, 2 => Kind::Final, 3 => Kind::Called, 4 => Kind::WideText, 5 => Kind::Fatal, 6 => Kind::Guard, _other => Kind::AnsiText };
     let stage = match kani::any::<u8>() { 0 => Stage::Handler, 1 => Stage::Filter, 2 => Stage::Vectored, _other => Stage::Continuing };
     let block = Block {
         kind,

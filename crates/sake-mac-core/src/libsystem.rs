@@ -18,8 +18,8 @@ const BSD: u32 = 0x200_0000;
 
 /// システムコールをそのまま呼ぶ関数の、C から見た名前と番号。
 ///
-/// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は終わる前に stdio の溜めた分を書く。`atexit` の関数は
-/// この libSystem に無く、使うプログラムは名前が解けずに始まらない)
+/// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
+/// 書いてから終わる)
 pub const WRAPPERS: [(&[u8], u16); 17] = [
     (b"_exit", 1),
     (b"__exit", 1),
@@ -55,7 +55,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 31] = [
+const HOSTED: [(&[u8], Function); 32] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -87,6 +87,7 @@ const HOSTED: [(&[u8], Function); 31] = [
     (b"_ftell", Function::Ftell),
     (b"_feof", Function::Feof),
     (b"_ferror", Function::Ferror),
+    (b"_atexit", Function::Atexit),
 ];
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
@@ -149,6 +150,20 @@ fn wrapper(code: &mut Vec<u8>, number: u16) {
     code.extend_from_slice(&[0x48, 0xC7, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF, 0xC3]);
 }
 
+/// C の `exit` の、システムコールの前: `atexit` の関数が無くなるまで呼び、stdio の溜めた分を書く。状態は EBX に持つ
+/// (呼び出しの時の RSP は 16 の倍数)。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+fn exit(code: &mut Vec<u8>) {
+    // push rbx ; mov ebx, edi
+    code.extend_from_slice(&[0x53, 0x89, 0xFB]);
+    // 繰り返し: 次の関数を受け取る ; test rax, rax ; jz 抜ける ; call rax ; jmp 繰り返し
+    host(code, Function::NextHandler);
+    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x04, 0xFF, 0xD0, 0xEB, 0xF0]);
+    host(code, Function::Flush);
+    // mov edi, ebx
+    code.extend_from_slice(&[0x89, 0xDF]);
+}
+
 /// 関数の始まりを 16 バイトに揃え、その位置を返す (間は `int3`)。
 #[flux_rs::spec(fn(&mut Vec<u8>) -> usize)]
 fn begin(code: &mut Vec<u8>) -> usize {
@@ -203,9 +218,8 @@ pub fn library(base: u64) -> Library {
     let mut symbols = Vec::new();
     for (name, number) in WRAPPERS.into_iter().chain([LSEEK]) {
         symbols.push((name, begin(&mut code)));
-        // (C の `exit` は、先に stdio の溜めた分を書く)
         if name == b"_exit" {
-            host(&mut code, Function::Flush);
+            exit(&mut code);
         }
         wrapper(&mut code, number);
     }
@@ -264,11 +278,11 @@ pub fn library(base: u64) -> Library {
         }
         symbols.push((name, PAGE.saturating_add(pointer)));
     }
-    // main の戻り先: mov edi, eax ; mov eax, exit ; syscall
+    // main の戻り先: mov edi, eax ; call exit
     let main_return = begin(&mut code);
-    code.extend_from_slice(&[0x89, 0xC7]);
-    host(&mut code, Function::Flush);
-    code.extend_from_slice(&[0xB8, 0x01, 0x00, 0x00, 0x02, 0x0F, 0x05]);
+    code.extend_from_slice(&[0x89, 0xC7, 0xE8]);
+    let exit = symbols.iter().find(|(name, _)| *name == b"_exit").map(|(_, at)| *at).absent(Absent::NotFound, aborting);
+    jump(&mut code, exit);
     Library { code, data, symbols, streams, main_return }
 }
 
