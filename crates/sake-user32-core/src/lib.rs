@@ -12,6 +12,7 @@ pub mod batch;
 pub mod cascade;
 pub mod changes;
 pub mod clipboard;
+pub mod color;
 #[cfg(test)]
 mod corners;
 pub mod edge;
@@ -39,6 +40,7 @@ pub mod hotkey;
 pub mod icon;
 pub mod le;
 pub mod listview;
+pub mod look;
 pub mod longs;
 pub mod selection;
 pub mod template;

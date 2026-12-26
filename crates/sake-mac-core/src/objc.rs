@@ -92,6 +92,10 @@ struct Class {
     class_methods: BTreeMap<Vec<u8>, u64>,
 }
 
+/// 下のクラスかどうかを聞く、上のクラスの番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ancestor(pub u64);
+
 /// 登録したクラスの表。
 pub struct Runtime {
     classes: BTreeMap<u64, Class>,
@@ -304,6 +308,24 @@ impl Runtime {
             next = class.superclass;
         }
         None
+    }
+
+    /// クラス `class` が `ancestor` か、その下のクラスか。
+    ///
+    /// # 契約
+    /// - 後: 上へ辿って `ancestor` があれば真 @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
+    ///
+    /// 篩型で絞らない: どの番地でも (登録していなければ偽)
+    #[must_use]
+    pub fn inherits(&self, class: u64, ancestor: Ancestor) -> bool {
+        let mut next = Some(class);
+        while let Some(at) = next {
+            if at == ancestor.0 {
+                return self.classes.contains_key(&at);
+            }
+            next = self.classes.get(&at).and_then(|class| class.superclass);
+        }
+        false
     }
 
     /// クラス `class` のインスタンスのバイト数。
