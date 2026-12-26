@@ -2941,8 +2941,8 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "verlangscan"
-about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangscan.c`)。"
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
 golden = true
 codepage = 1252
 
