@@ -1,6 +1,6 @@
 //! 写し方の表と、面としての説明。
 
-use super::{allowed, described, mapping};
+use super::{Access, allowed, described, mapping, openable};
 use crate::describe::{buffer, linear, plane, volume};
 use crate::resource::{Shape, Usage};
 
@@ -45,4 +45,15 @@ fn a_surface_describes_its_resource() {
     let bytes = buffer([64, 0, 8, 0, 0, 0]).expect("受ける説明");
     assert_eq!(described(&bytes), Some([64, 1, 0, 1, 0]));
     assert_eq!(described(&volume([4, 4, 4, 1, 28, 0, 8, 0, 0]).expect("受ける説明")), None);
+}
+
+#[test]
+fn a_null_map_opens_only_default_textures_the_cpu_may_use() {
+    for (cpu, open) in ACCESS.into_iter().zip([[false, false, false], [false, true, false], [true, false, false], [true, true, true]]) {
+        for (access, expected) in [Access::Read, Access::Write, Access::Both].into_iter().zip(open) {
+            assert_eq!(openable(Shape::Plane, Usage::Default, cpu, access), expected);
+            assert!(!openable(Shape::Buffer, Usage::Default, cpu, access));
+            assert!(!openable(Shape::Plane, Usage::Staging, cpu, access));
+        }
+    }
 }

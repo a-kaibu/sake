@@ -52,11 +52,17 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
 
 #[test]
 fn the_loaded_paths_keep_the_measured_spelling() {
-    assert_eq!(super::named_path("user32", "user32"), r"C:\Windows\System32\user32.DLL");
-    assert_eq!(super::named_path("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax");
-    assert_eq!(super::named_path("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL");
-    assert_eq!(super::named_path("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
-    assert_eq!(super::named_path("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
+    let cases = [
+        (("user32", "user32"), r"C:\Windows\System32\user32.DLL"),
+        (("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax"),
+        (("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL"),
+        (("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll"),
+        (("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll"),
+        (("uxtheme", "uxtheme"), r"C:\Windows\SYSTEM32\uxtheme.DLL"),
+    ];
+    for ((stem, text), path) in cases {
+        assert_eq!(super::named_path(stem, text), path, "{stem}");
+    }
     assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
 }
 
@@ -70,6 +76,7 @@ fn the_measured_routes_are_unique_and_keep_errors() {
         let first = match route.target {
             "combase" => First::Set(WinError::FILE_NOT_FOUND),
             "user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+            "uxtheme" => First::Set(WinError::SUCCESS),
             _ => First::Keep,
         };
         assert_eq!(first_load(route.target), first, "{}", route.name);

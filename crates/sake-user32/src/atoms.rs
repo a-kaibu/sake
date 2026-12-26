@@ -18,7 +18,7 @@ use sake::win::{Reply, access_violation};
 /// 登録したメッセージとクリップボードの形式。
 pub static APIS: [Api; 4] = [
     row!(User32, "RegisterWindowMessageA", register_window_message_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "RegisterWindowMessageW", register_window_message_w),
+    row!(User32, "RegisterWindowMessageW", register_window_message_w, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
     row!(User32, "RegisterClipboardFormatW", register_clipboard_format_w),
 ];
