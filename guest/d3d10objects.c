@@ -170,6 +170,9 @@ static void layout(const char *name, const ELEMENT *elements, DWORD many, const 
     reported(name, answer, made, names);
 }
 
+typedef void(WINAPI *CONTEXT_STEP)(void *context, void *query);
+typedef DWORD(WINAPI *CONTEXT_DATA)(void *context, void *query, void *out, DWORD len, DWORD flags);
+
 static void shaders(void) {
     void *made = (void *)0x11, *again = (void *)0x11;
     shader("vs", CREATE_VS10, VERTEX, sizeof VERTEX, 1);
@@ -293,8 +296,83 @@ static void queries(void) {
     }
 }
 
-typedef void(WINAPI *CONTEXT_STEP)(void *context, void *query);
-typedef DWORD(WINAPI *CONTEXT_DATA)(void *context, void *query, void *out, DWORD len, DWORD flags);
+IMPORT DWORD WINAPI D3DCompile(const void *source, DWORD size, const char *name, const void *defines, const void *include, const char *start, const char *target, DWORD flags, DWORD effect, void **code, void **errors);
+
+typedef void *(WINAPI *BUFFER_POINTER)(void *blob);
+typedef DWORD(WINAPI *BUFFER_SIZE)(void *blob);
+
+/* 版の違うシェーダを D3D10 の装置で作る。 */
+static void models(void) {
+    static const char SOURCE_VS[] = "float4 main():SV_Position{return float4(0,0,0,1);}";
+    static const struct { const char *target; DWORD slot; } CASES[] = {
+        {"vs_4_1", CREATE_VS10}, {"vs_5_0", CREATE_VS10}, {"ps_4_1", CREATE_PS10},
+    };
+    DWORD level, i;
+    for (level = 0; level < 2; level++) {
+        DWORD answer;
+        if (level == 1) {
+            SLOT(COUNT, device10, RELEASE)(device10);
+            answer = D3D10CreateDevice1(NULL, 5, NULL, 0, 0xA000, 32, &device10);
+            put_value("create100", answer);
+            done();
+        }
+        for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+            void *blob = NULL, *errors = NULL;
+            answer = D3DCompile(SOURCE_VS, sizeof SOURCE_VS - 1, NULL, NULL, NULL, "main", CASES[i].target, 0, 0, &blob, &errors);
+            put(CASES[i].target);
+            put_value("compiled", answer);
+            if (answer == 0) {
+                void *made = (void *)0x11;
+                const void *code = SLOT(BUFFER_POINTER, blob, 3)(blob);
+                DWORD len = SLOT(BUFFER_SIZE, blob, 4)(blob);
+                answer = SLOT(SHADER10, device10, CASES[i].slot)(device10, code, len, &made);
+                put_value("hr", answer);
+                if (answer == 0) {
+                    SLOT(COUNT, made, RELEASE)(made);
+                } else {
+                    put_value("out", (DWORD)made);
+                }
+                SLOT(COUNT, blob, RELEASE)(blob);
+            }
+            done();
+        }
+    }
+}
+
+static void counters(void) {
+    DWORD desc[2], i;
+    for (i = 0; i <= 24; i++) {
+        void *made = (void *)0x11;
+        desc[0] = i < 22 ? i : i == 22 ? 0x3FFFFFFF : i == 23 ? 0x40000000 : 0x40000001;
+        desc[1] = 0;
+        put_value("counter", desc[0]);
+        put_value("hr", SLOT(MAKE_OBJECT, device10, CREATE_COUNTER10)(device10, desc, &made));
+        put_value("out", (DWORD)made);
+        done();
+    }
+    desc[0] = 0;
+    desc[1] = 1;
+    put_value("countermisc", SLOT(MAKE_OBJECT, device10, CREATE_COUNTER10)(device10, desc, NULL));
+    put_value("counternodesc", SLOT(MAKE_OBJECT, device10, CREATE_COUNTER10)(device10, NULL, NULL));
+    done();
+}
+
+/* 条件の手がかりの旗のある隠れの条件の、D3D11 の文脈の GetData。 */
+static void hinted(void) {
+    static const DWORD HINT[2] = {5, 1};
+    void *made = NULL;
+    DWORD words[2], answer;
+    answer = SLOT(MAKE_OBJECT, device, CREATE_PREDICATE11)(device, HINT, &made);
+    put_value("hinted", answer);
+    if (answer == 0) {
+        SLOT(CONTEXT_STEP, context, 27)(context, made);
+        SLOT(CONTEXT_STEP, context, 28)(context, made);
+        put_value("data", SLOT(CONTEXT_DATA, context, 29)(context, made, words, 4, 0));
+        put_value("nodata", SLOT(CONTEXT_DATA, context, 29)(context, made, NULL, 0, 0));
+        SLOT(COUNT, made, RELEASE)(made);
+    }
+    done();
+}
 
 static void from11(void) {
     static const DWORD EVENT[2] = {0, 0}, OCCLUSION[2] = {5, 0};
@@ -350,6 +428,9 @@ void entry(void) {
     shaders();
     queries();
     from11();
+    hinted();
+    counters();
+    models();
     put("d3d10objects: end\r\n");
     ExitProcess(42);
 }
