@@ -408,7 +408,6 @@ sake::cases! {
         ResourceIdTitle = "資源の番号の題名",
         RevealInPlace = "隠れたウィンドウの左上か大きさを変えずに、活性にせずに見せる HWND_NOTOPMOST の SetWindowPos",
         RevealMovesVisible = "見えるウィンドウの長方形を変える、SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS の SetWindowPos",
-        RevertSystemMenu = "元に戻す GetSystemMenu(TRUE)",
         RewriteExtendedStyle = "WS_EX_TOPMOST を足すか WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す他の拡張様式の書き換え (測っていない)",
         RewriteModuleParentId = "モジュール・親・番号の書き換え",
         RichEditOutsideDialog = "ダイアログ (DefDlgProcA の手続きのまま) の子でない RichEdit の作成",

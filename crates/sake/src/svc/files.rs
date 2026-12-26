@@ -11,11 +11,13 @@ use crate::host::{Change, FileToken, FoldedPath, HostPath, Namespace};
 use crate::svc::attributes::Marks;
 use crate::svc::stamps::{Entry, Pinned, Stamp, Stamps, Wishes};
 
+pub mod directory;
 pub mod hold;
 mod linked;
 pub mod opening;
 pub mod span;
 use self::linked::{Left, Linked, Subject};
+pub use self::directory::OpenDirectory;
 pub use self::hold::{Hold, Usage};
 pub use self::opening::{Access, Obstacle, Opening, Share};
 pub use self::span::Span;
@@ -279,6 +281,9 @@ pub struct Files {
     /// list closed・list opened)。
     #[save(9, absent = BTreeMap::new())]
     listed: BTreeMap<FoldedPath, Listed>,
+    /// 開いているディレクトリ。鍵はファイルと同じ番号の並び。
+    #[save(10, absent = BTreeMap::new())]
+    directories: BTreeMap<FileKey, OpenDirectory>,
 }
 
 /// 組の名前の、ディレクトリの一覧に出る情報。
@@ -480,6 +485,75 @@ impl Files {
         self.get(key).map(|file| &file.path)
     }
 
+    /// ディレクトリ `path` を `opening` で開いた。
+    ///
+    /// # 契約
+    /// - 後: 新しい鍵で覚える @test(sake::guests dirhandle::the_default_host_matches_windows)
+    /// - 変える: self.directories, self.next
+    pub fn open_directory(&mut self, path: FoldedPath, opening: Opening) -> FileKey {
+        let key = FileKey(self.next);
+        self.next = self.next.wrapping_add(1);
+        self.directories.insert(key, OpenDirectory::new(path, opening));
+        key
+    }
+
+    /// 開いているディレクトリ。
+    ///
+    /// # 契約
+    /// - 拒む: 無い鍵なら `None`
+    /// - 後: その鍵のディレクトリ @test(sake::guests dirhandle::the_default_host_matches_windows)
+    #[must_use]
+    pub fn directory(&self, key: FileKey) -> Option<&OpenDirectory> {
+        self.directories.get(&key)
+    }
+
+    /// ディレクトリのハンドルを一つ写した (DuplicateHandle)。
+    ///
+    /// # 契約
+    /// - 後: ハンドルの数を一つ増やす。無い鍵なら何もしない @test(sake::guests dirhandle::the_default_host_matches_windows)
+    /// - 変える: self.directories
+    pub fn duplicated_directory(&mut self, key: FileKey) {
+        if let Some(directory) = self.directories.get_mut(&key) {
+            directory.handles = directory.handles.saturating_add(1);
+        }
+    }
+
+    /// ディレクトリのハンドルを一つ閉じた。最後なら忘れる。
+    ///
+    /// # 契約
+    /// - 後: ハンドルの数を一つ減らし、0 になれば表から消す。無い鍵なら何もしない @test(sake::guests dirhandle::the_default_host_matches_windows)
+    /// - 変える: self.directories
+    pub fn close_directory(&mut self, key: FileKey) {
+        if let Some(directory) = self.directories.get_mut(&key) {
+            directory.handles = directory.handles.saturating_sub(1);
+            if directory.handles == 0 {
+                self.directories.remove(&key);
+            }
+        }
+    }
+
+    /// 開いたディレクトリの三つの時刻を、時刻 `now` に `wishes` で決めた (SetFileTime)。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば、その道筋の時刻を [`Stamps::set`] で決める @test(sake::guests dirhandle::the_default_host_matches_windows)
+    /// - 変える: self.stamps
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, Wishes, u64))]
+    pub fn set_directory_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
+        let Some(directory) = self.directories.get(&key) else { return };
+        self.stamps.set(&directory.path, wishes, now);
+    }
+
+    /// 道筋 `path` のディレクトリを開いているか。
+    ///
+    /// # 契約
+    /// - 後: 道筋が `path` のディレクトリがあれば真 @test(sake::guests dirhandle::the_default_host_matches_windows)
+    #[must_use]
+    pub fn directory_held(&self, path: &FoldedPath) -> bool {
+        self.directories.values().any(|directory| directory.path == *path)
+    }
+
     /// 道筋 `path` の名前の属性を `marks` にする (作ったとき、属性を変えたとき、写した先)。
     ///
     /// # 契約
@@ -551,7 +625,9 @@ impl Files {
         if self.vanishing.contains(path) {
             return Some(Obstacle::Vanishing);
         }
-        self.open.values().any(|file| file.held() && same(file) && file.opening.clashes(opening)).then_some(Obstacle::Sharing)
+        let file = self.open.values().any(|file| file.held() && same(file) && file.opening.clashes(opening));
+        let directory = self.directories.values().any(|directory| directory.path == *path && directory.opening().clashes(opening));
+        (file || directory).then_some(Obstacle::Sharing)
     }
 
     /// 道筋 `path` のファイルが、消えると決まって残りのハンドルを待っているか。
@@ -578,7 +654,8 @@ impl Files {
     /// - 後: ゲストが閉じていないどれかの道筋が `path` より長く `path` で始まるか @test(open_files_follow_the_model)
     #[must_use]
     pub fn held_below(&self, path: &FoldedPath) -> bool {
-        self.open.values().any(|file| file.held() && file.path.parts().len() > path.parts().len() && file.path.parts().starts_with(path.parts()))
+        let below = |other: &FoldedPath| other.parts().len() > path.parts().len() && other.parts().starts_with(path.parts());
+        self.open.values().any(|file| file.held() && below(&file.path)) || self.directories.values().any(|directory| below(&directory.path))
     }
 
     /// `path` を開いたものが表に残っているか (ゲストが閉じて要求の終端を待つものも含める)。
@@ -605,6 +682,11 @@ impl Files {
         for file in self.open.values_mut() {
             if let Some(path) = file.path.rebased(from, to) {
                 file.path = path;
+            }
+        }
+        for directory in self.directories.values_mut() {
+            if let Some(path) = directory.path.rebased(from, to) {
+                directory.path = path;
             }
         }
         self.linked.rebase(from, to);
@@ -985,7 +1067,8 @@ impl Files {
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
-        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _ } = self;
+        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _, directories } = self;
+        directories.clear();
         locks.clear();
         lengths.clear();
         vanishing.clear();

@@ -85,8 +85,8 @@ pub(crate) fn system_item(id: u32) -> Item {
 }
 
 /// # 契約
-/// - 拒む: GetSystemMenu(TRUE)、NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
+/// - 拒む: NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、ハンドルが尽きた途中で止まる
 ///
@@ -94,9 +94,6 @@ pub(crate) fn system_item(id: u32) -> Item {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
-    if revert.0 != FALSE {
-        return Err(unsupported(API, User32Case::RevertSystemMenu));
-    }
     if hwnd.0 == 0 {
         return super::super::imewnd::missing(ctx, hwnd.0, 0);
     }
@@ -107,6 +104,9 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
         SystemMenu::Absent => return Ok(Reply::Return(0)),
         SystemMenu::Standard => {}
     }
+    if revert.0 != FALSE {
+        return Ok(revert_system_menu(ctx, hwnd));
+    }
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu.get()));
     }
@@ -115,6 +115,21 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
         window.system_menu = Some(made.menu);
     }
     Ok(Reply::Return(made.menu.get()))
+}
+
+/// ウィンドウ `hwnd` が GetSystemMenu で作ったメニューを壊す。答えは NULL。
+///
+/// # 契約
+/// - 後: ウィンドウのシステムメニューは作る前と同じで、作ったメニューは無い。作っていなければ何も変えない。答えは 0 @test(sake::guests sysmenurevert::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Reply)]
+fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
+    if let Some(menu) = ctx.dll_mut().windows.get_mut(hwnd).and_then(|window| window.system_menu.take()) {
+        ctx.dll_mut().menus.destroy_system(menu);
+    }
+    Reply::Return(0)
 }
 
 /// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。

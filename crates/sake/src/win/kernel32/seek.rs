@@ -76,6 +76,7 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32
             Ok(Target::Pipe(end))
         }
         Some(Object::Null) => Ok(Target::Null),
+        Some(Object::Directory(_)) => Err(unsupported(api, Kernel32Case::DirectoryHandle)),
         Some(Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::ConsoleHandle)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
@@ -321,7 +322,7 @@ fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Resul
 #[flux_rs::sig(fn(Option<Object>) -> Result<Option<u32{v: v <= 3}>, Kernel32Case>)]
 const fn file_type(object: Option<Object>) -> Result<Option<u32>, Kernel32Case> {
     match object {
-        Some(Object::File(_)) => Ok(Some(FILE_TYPE_DISK)),
+        Some(Object::File(_) | Object::Directory(_)) => Ok(Some(FILE_TYPE_DISK)),
         Some(Object::Null) => Ok(Some(FILE_TYPE_CHAR)),
         Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => Ok(Some(FILE_TYPE_PIPE)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),

@@ -79,6 +79,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
             crate::win::kernel32::pipe::close(dll, process, env, end)?;
         }
         Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
+        Object::Directory(key) => ctx.parts().1.files.close_directory(key),
         Object::File(key) => {
             let (_, core, env) = ctx.parts();
             let Closing { written, removed } = core.files.close(key, env.host);
