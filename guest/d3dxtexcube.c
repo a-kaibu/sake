@@ -117,6 +117,8 @@ static void levels(void) {
     volume_of("volume built", DDS_VOLUME, sizeof DDS_VOLUME, D, D, 0, 0, D, 0);
     volume_of("volume point", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 2, 2, 1, 0, D, 0);
     volume_of("volume box", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 8, 8, 1, 0, D, 0);
+    cube_of("cube from flat", DDS_TWO, sizeof DDS_TWO, D, D, 0, D, 0);
+    cube_of("cube from volume", DDS_VOLUME, sizeof DDS_VOLUME, D, D, 0, D, 0);
     cube_of("cube mips double", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, 8, 0, 0, D, 0);
     volume_of("volume mips double", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 8, 4, 0, 0, D, 0);
     filtered("filtered none", 3, 3, 1);
