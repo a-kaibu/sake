@@ -4,6 +4,7 @@
 //! 埋めて作ってから最初の呼び出しをする。中身は最初の呼び出しの後で写し、続けて 1 MiB ごとに呼ぶ
 //! (2 回目の呼び出しの時点で、写し先には全部の中身がある)。
 
+use crate::win::kernel32::secured::{self, Doing};
 use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 
@@ -195,6 +196,8 @@ fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars
     }
     let over = length_of(ctx, &to).is_ok();
     let before = notify::length_before(ctx, &to)?;
+    secured::require(ctx, api, &from.folded(), Doing::Read)?;
+    secured::require(ctx, api, &to.folded(), Doing::PutFile)?;
     let total = match ctx.env().host.relocate(&from, &to, Relocation { how: Relocate::Reserve, replace: !fail }) {
         Ok(total) => total,
         Err(error) => {

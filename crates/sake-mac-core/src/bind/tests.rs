@@ -2,6 +2,7 @@ use proptest::prelude::*;
 use sake_macho::{Fixup, Import, Library, Linking, Source, Value};
 
 use super::{LIBOBJC, LIBSYSTEM, Unbound, Write, writes};
+use crate::appkit::library::APPKIT;
 use crate::foundation::library::{COREFOUNDATION, FOUNDATION};
 
 /// 解ける名前と番地。
@@ -22,7 +23,7 @@ fn import() -> impl Strategy<Value = Import<'static>> {
 }
 
 fn libraries() -> impl Strategy<Value = Vec<Library<'static>>> {
-    let name = prop_oneof![8 => Just(LIBSYSTEM), 8 => Just(LIBOBJC), 4 => Just(FOUNDATION), 4 => Just(COREFOUNDATION), 1 => Just(&b"/usr/lib/libz.1.dylib"[..])];
+    let name = prop_oneof![8 => Just(LIBSYSTEM), 8 => Just(LIBOBJC), 4 => Just(FOUNDATION), 4 => Just(COREFOUNDATION), 4 => Just(APPKIT), 1 => Just(&b"/usr/lib/libz.1.dylib"[..])];
     prop::collection::vec((name, any::<bool>()).prop_map(|(name, weak)| Library { name, weak }), 0..3)
 }
 
@@ -41,7 +42,7 @@ proptest! {
     /// 断る理由はライブラリが先、次に取り込みの順。書き込みは書き換えの順で、番地も値も 2^64 で回る。
     #[test]
     fn writes_match_a_slow_count(linking in linking(), slide in any::<u64>()) {
-        let other = linking.libraries.iter().map(|library| library.name).find(|name| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION].contains(name));
+        let other = linking.libraries.iter().map(|library| library.name).find(|name| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT].contains(name));
         let unresolved = linking.imports.iter().find_map(|import| {
             if let Source::Library(number) = import.source
                 && let Some(library) = linking.libraries.get(number)

@@ -16,6 +16,7 @@ mod cng_guest;
 mod crypt;
 mod descriptor;
 mod entries;
+mod named;
 mod needs;
 mod privilege;
 mod registry;
@@ -50,6 +51,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,
+    &named::APIS,
     &registry::APIS,
     &registry::values::APIS,
     &registry::get::APIS,

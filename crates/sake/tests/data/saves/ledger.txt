@@ -163,6 +163,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8? list { 1 list packed u8, 2 list packed u8, },
   9? list { 1 list packed u8, 2 `sake::svc::files::Listed`, },
   10? list { 1 u32, 2 `sake::svc::files::directory::OpenDirectory`, },
+  11? list { 1 list packed u8, 2 `sake_advapi32_core::inherit::Record`, },
 };
 `sake::svc::files::Held` = {
   1 u64,
@@ -1699,6 +1700,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32_core::bcrypt::Providers` = {
   1 u32,
   2 packed u32,
+};
+`sake_advapi32_core::inherit::Ace` = {
+  1 u8,
+  2 u8,
+  3 u32,
+  4 packed u8,
+};
+`sake_advapi32_core::inherit::Record` = {
+  1 packed u8,
+  2 packed u8,
+  3 bool,
+  4 bool,
+  5 { 1? list `sake_advapi32_core::inherit::Ace`, },
 };
 `sake_advapi32_core::key::Rc4Key` = {
   1 packed u8,
@@ -4339,6 +4353,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19? bool,
   20? list u32,
   21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
+  22? list { 1 u32, 2 u32, },
+  23? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdi32::metafile::MetaWrite`, },
+  24? list u32,
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -4413,6 +4430,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_gdi32::metafile::MetaWrite` = {
+  1 { 1 text, 2 text, },
+  2 u32,
+  3 u32,
+};
 `sake_gdi32::metafile::Metafile` = {
   1 `sake_gdi32::metafile::Format`,
   2 packed u8,

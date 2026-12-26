@@ -3,6 +3,7 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
+use sake_advapi32_core::inherit::{Node, Record};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -14,9 +15,11 @@ use crate::svc::stamps::{Entry, Pinned, Stamp, Stamps, Wishes};
 pub mod directory;
 pub mod hold;
 mod linked;
+mod security;
 pub mod opening;
 pub mod span;
 use self::linked::{Left, Linked, Subject};
+use self::security::Securities;
 pub use self::directory::OpenDirectory;
 pub use self::hold::{Hold, Usage};
 pub use self::opening::{Access, Obstacle, Opening, Share};
@@ -293,6 +296,9 @@ pub struct Files {
     /// 開いているディレクトリ。鍵はファイルと同じ番号の並び。
     #[save(10, absent = BTreeMap::new())]
     directories: BTreeMap<FileKey, OpenDirectory>,
+    /// ゲストが付けたか移した記述子。
+    #[save(11, absent = Securities::default())]
+    securities: Securities,
 }
 
 /// 組の名前の、ディレクトリの一覧に出る情報。
@@ -477,10 +483,12 @@ impl Files {
                     self.lengths.insert(to.clone(), len);
                 }
                 self.stamps.copied(from.path(), to.path());
+                self.securities.renamed(from.path(), to.path());
             }
             Some(Left::Orphaned(gone)) => {
                 self.marks.remove(&gone);
                 self.lengths.remove(&gone);
+                self.securities.removed(gone.path());
             }
             None => {
                 self.marks.remove(&own);
@@ -596,6 +604,7 @@ impl Files {
             self.detach(path);
         } else {
             self.marks.remove(&self.linked.subject(path));
+            self.securities.removed(self.linked.subject(path).path());
         }
         self.stamps.forget(path, entry, now);
     }
@@ -692,6 +701,7 @@ impl Files {
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
     pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         self.detach(to);
+        self.securities.renamed(from, to);
         self.stamps.renamed(from, to, over, now);
         for file in self.open.values_mut() {
             if let Some(path) = file.path.rebased(from, to) {
@@ -708,6 +718,45 @@ impl Files {
         self.vanishing = std::mem::take(&mut self.vanishing).into_iter().map(|path| path.rebased(from, to).absent(Absent::Declined, path)).collect();
         self.marks = std::mem::take(&mut self.marks).into_iter().map(|(subject, marks)| (Linked::rebased(subject, from, to), marks)).collect();
         self.listed = std::mem::take(&mut self.listed).into_iter().map(|(path, listed)| (path.rebased(from, to).absent(Absent::Declined, path), listed)).collect();
+    }
+
+    /// 記述子を一つでも持つか。持たなければ、どの道筋も根から受け継いだままである。
+    #[must_use]
+    pub const fn secured(&self) -> bool {
+        !self.securities.is_empty()
+    }
+
+    /// `path` か上のどれかに記述子を置いたか。置いていなければ、根から受け継いだままである。
+    #[must_use]
+    pub fn governed(&self, path: &FoldedPath) -> bool {
+        self.securities.governed(self.linked.subject(path).path())
+    }
+
+    /// `path` (種類は `node`) の記述子。
+    ///
+    /// # 契約
+    /// - 拒む: 受け継ぐ中身を測っていなければ `None`
+    #[must_use]
+    pub fn security(&self, path: &FoldedPath, node: Node) -> Option<Record> {
+        self.securities.of(self.linked.subject(path).path(), node)
+    }
+
+    /// `path` に記述子 `record` を置く。
+    ///
+    /// # 契約
+    /// - 拒む: 下の記述子の中身を測っていなければ偽
+    /// - 変える: self.securities
+    #[must_use]
+    pub fn set_security(&mut self, path: &FoldedPath, record: Record) -> bool {
+        self.securities.set(self.linked.subject(path).path(), record)
+    }
+
+    /// `path` を移す前に、今の記述子を持つ。
+    ///
+    /// # 契約
+    /// - 変える: self.securities
+    pub fn pin_security(&mut self, path: &FoldedPath, node: Node) {
+        self.securities.pin(self.linked.subject(path).path(), node);
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
@@ -1081,7 +1130,7 @@ impl Files {
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
-        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _, directories } = self;
+        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _, directories, securities: _ } = self;
         directories.clear();
         locks.clear();
         lengths.clear();
