@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod codepage;
 pub mod dates;
+pub mod environ;
 pub mod files;
 pub mod resources;
 pub mod sortkey;

@@ -148,7 +148,7 @@ pub const fn object_length(provider: Provider) -> u32 {
     match (provider.hash, provider.keyed) {
         (Hash::Md5, false) => 0x136,
         (Hash::Sha1 | Hash::Sha256, false) => 0x146,
-        (Hash::Md5, true) => 0x196,
+        (Hash::Md5, true) => 0x176,
         (Hash::Sha384 | Hash::Sha512, false) | (Hash::Sha1 | Hash::Sha256, true) => 0x1a6,
         (Hash::Sha384 | Hash::Sha512, true) => 0x246,
     }

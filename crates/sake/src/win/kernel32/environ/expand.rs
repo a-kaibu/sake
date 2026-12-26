@@ -13,6 +13,8 @@
 //! 測っていない使い方 (値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字、NULL でない書き先の大きさ 0、
 //! NULL の書き先に 0 でない大きさ、932 で変換できないバイト) は `Unsupported`。
 
+use std::ops::Range;
+
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::end::End;
@@ -75,7 +77,16 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, End> {
-    substituted(source, |name| Ok(environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes)))
+    let text = substituted(source, |name| Ok(environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes)))?;
+    Ok(text.map(|expanded| expanded.text))
+}
+
+/// 展開した文字。
+pub(super) struct Expanded<T> {
+    /// 文字の列。
+    pub(super) text: Vec<T>,
+    /// `text` のうち、変数の値を置いた範囲。
+    pub(super) values: Vec<Range<usize>>,
 }
 
 /// `source` (バイトか UTF-16 の単位) の `%名前%` を `value` の答えに替える。
@@ -85,10 +96,11 @@ pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: Code
 /// - 後: 値のある `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(environment_names_expand_once)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, End>) -> Result<Result<Vec<T>, Kernel32Case>, End> {
+pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(&[T]) -> Result<Option<Vec<T>>, End>) -> Result<Result<Expanded<T>, Kernel32Case>, End> {
     let percent = T::from(b'%');
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
+    let mut values = Vec::new();
     while let Some(open) = rest.iter().position(|&unit| unit == percent) {
         let (before, after) = rest.split_at(open);
         out.extend_from_slice(before);
@@ -97,7 +109,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
             // 閉じない % はそのまま。
             out.push(percent);
             out.extend_from_slice(after);
-            return Ok(Ok(out));
+            return Ok(Ok(Expanded { text: out, values }));
         };
         let (name, tail) = after.split_at(close);
         let tail = tail.get(1..).absent_default(Absent::PastEnd);
@@ -106,7 +118,9 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
             if found.contains(&percent) {
                 return Ok(Err(Kernel32Case::ExpandPercentInValue));
             }
+            let start = out.len();
             out.extend_from_slice(&found);
+            values.push(start..out.len());
         } else {
             // 残した %名前% の後の % が新しい名前の初めになるかは測っていない。
             if tail.contains(&percent) {
@@ -119,7 +133,7 @@ pub(super) fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: i
         rest = tail;
     }
     out.extend_from_slice(rest);
-    Ok(Ok(out))
+    Ok(Ok(Expanded { text: out, values }))
 }
 
 /// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。既定の ANSI コードページで変換できない文字があれば
