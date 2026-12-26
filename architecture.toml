@@ -175,7 +175,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-core]
 about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
@@ -270,7 +269,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 3
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
@@ -369,7 +367,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 5
-unproven = 2
 
 [component.sake-dst]
 about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
@@ -581,7 +578,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-host-fake]
 about = "制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す"
@@ -623,7 +619,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
@@ -680,7 +675,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-lint]
 about = "設計上の規則の検査"
@@ -740,7 +734,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 5
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックと、動的リンカと Objective-C の表を読む純粋な計算"
@@ -777,7 +770,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 4
-unproven = 4
 
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
@@ -836,7 +828,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 1
 
 [component.sake-net-core]
 about = "通信の DLL の計算と、OS に依らないソケットの状態。ゲストのメモリも実行の文脈も知らない"
@@ -982,7 +973,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
@@ -1084,7 +1074,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 2
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
@@ -1298,7 +1287,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"

@@ -1,6 +1,6 @@
 //! 見せる名前の性質。部品から組み立てた道筋の名前を、組み立てた部品と比べる。
 
-use super::{Refusal, hidden, title_parts};
+use super::{Refusal, Shown, hidden, shown_name, title_parts};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// UTF-16 の列。
@@ -43,7 +43,8 @@ proptest! {
         prop_assert!(parts.is_ok());
         if let Ok(parts) = parts {
             prop_assert_eq!(parts.from, from);
-            prop_assert_eq!(path.get(parts.shown(&path)).map(<[u16]>::to_vec), Some(shown));
+            prop_assert_eq!(path.get(parts.shown(&path)).map(<[u16]>::to_vec), Some(shown.clone()));
+            prop_assert_eq!(shown_name(&path), Ok(Shown { name: shown, whole: !unseen && !slash }));
         }
     }
 

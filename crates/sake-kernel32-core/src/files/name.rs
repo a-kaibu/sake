@@ -12,7 +12,7 @@ pub const SLASH: u16 = 0x2F;
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[must_use]
-pub const fn separator(unit: u16) -> bool {
+pub(super) const fn separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH
 }
 
