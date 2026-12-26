@@ -3935,6 +3935,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "accesscheck"
+about = "アクセスの判定 (AccessCheck・MapGenericMask・AreAllAccessesGranted・AreAnyAccessesGranted) のゲスト (`guest/accesscheck.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "othershow"
 about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
 golden = true

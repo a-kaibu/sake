@@ -1,0 +1,8 @@
+--- guest/accesscheck.golden
++++ windows-2025/accesscheck
+@@ -107 +107 @@
+-admins.allow returned=0x00000001 error=0x00000005 granted=0x00000000 status=0x00000000 length=0x00000040 count=0x00000000 control=0x00000000 next=0xcdcdcdcd
++admins.allow returned=0x00000001 error=0x000004d2 granted=0x00000001 status=0x00000001 length=0x00000040 count=0x00000000 control=0x00000000 next=0xcdcdcdcd
+@@ -115 +115 @@
+-localadmin.allow returned=0x00000001 error=0x00000005 granted=0x00000000 status=0x00000000 length=0x00000040 count=0x00000000 control=0x00000000 next=0xcdcdcdcd
++localadmin.allow returned=0x00000001 error=0x000004d2 granted=0x00000001 status=0x00000001 length=0x00000040 count=0x00000000 control=0x00000000 next=0xcdcdcdcd
