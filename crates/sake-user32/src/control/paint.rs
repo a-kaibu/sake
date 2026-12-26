@@ -337,9 +337,8 @@ fn wrapped_labels(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, 
     let mut rows = Vec::new();
     for row in wrapped_rows(ctx, dc, &wide, width)? {
         let bytes = found.text.get(row.head..).and_then(|rest| rest.get(..row.text.len())).ok_or(state("折り返した行が文字の外"))?;
-        // 折り返した行の末尾の空白は、寄せる幅に数えない (Windows 実機 guest/ctlwrap.golden の右寄せと中央)。
-        let inked = bytes.iter().rposition(|byte| *byte != b' ').map(|last| last.saturating_add(1)).absent(Absent::NotFound, 0);
-        let bytes = bytes.get(..inked).ok_or(state("折り返した行が文字の外"))?;
+        // 折り返した所の空白は一つだけ寄せる幅に数えない: 前に残る空白は数える (Windows 実機 guest/ctlwrap.golden の右寄せと中央)。
+        let bytes = bytes.strip_suffix(b" ").absent(Absent::NotFound, bytes);
         rows.push((row.top, label(ctx, dc, bytes, false, (i64::MAX, i64::MAX))?));
     }
     Ok(Some(rows))
