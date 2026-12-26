@@ -419,7 +419,7 @@ impl Shelf {
     /// 葉の DLL `dll` の export しない入口の全て。
     #[must_use]
     pub fn entries(self, dll: Dll) -> &'static [Api] {
-        self.get(dll).map(|leaf| leaf.entries).absent(Absent::PastEnd, &[])
+        self.get(dll).map(|leaf| leaf.entries).absent(Absent::NotFound, &[])
     }
 
     /// 葉の DLL `dll` の、名前 `name` の export しない入口。ゲストが名前で引く [`Shelf::find`] からは見えない。

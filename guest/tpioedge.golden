@@ -1,0 +1,61 @@
+tpioedge: start
+restart.old:
+  read.1 returned=0x00000000 error=0x000003e5
+  read.2 returned=0x00000000 error=0x000003e5
+  write returned=0x00000001 error=0x00001234
+  first waited=0x00000000
+    which=0x00000001
+    result=0x00000000
+    bytes=0x00000003
+  write returned=0x00000001 error=0x00001234
+  second waited=0x00000102
+  calls=0x00000001
+restart.new:
+  read.1 returned=0x00000000 error=0x000003e5
+  read.2 returned=0x00000000 error=0x000003e5
+  cancel.2 returned=0x00000001 error=0x00001234
+  second waited=0x00000000
+    which=0x00000002
+    result=0x000003e3
+    bytes=0x00000000
+  write returned=0x00000001 error=0x00001234
+  first waited=0x00000102
+  calls=0x00000001
+close.cancel:
+  read.1 returned=0x00000000 error=0x000003e5
+  cancel returned=0x00000001 error=0x00001234
+  call waited=0x00000000
+    which=0x00000001
+    result=0x000003e3
+    bytes=0x00000000
+  calls=0x00000001
+close.write:
+  read.1 returned=0x00000000 error=0x000003e5
+  write returned=0x00000001 error=0x00001234
+  call waited=0x00000000
+    which=0x00000001
+    result=0x00000000
+    bytes=0x00000003
+  calls=0x00000001
+close.waited:
+  read.1 returned=0x00000000 error=0x000003e5
+  cancel returned=0x00000001 error=0x00001234
+  call waited=0x00000102
+  calls=0x00000000
+group.keep:
+  read.1 returned=0x00000000 error=0x000003e5
+  returned.before waited=0x00000102
+  cancel returned=0x00000001 error=0x00001234
+  returned.after waited=0x00000000
+  call waited=0x00000000
+    which=0x00000001
+    result=0x000003e3
+    bytes=0x00000000
+  calls=0x00000001
+group.cancel:
+  read.1 returned=0x00000000 error=0x000003e5
+  returned.before waited=0x00000000
+  cancel returned=0x00000001 error=0x00001234
+  returned.after waited=0x00000000
+  call waited=0x00000102
+  calls=0x00000000

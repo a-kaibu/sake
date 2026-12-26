@@ -80,6 +80,7 @@ cases! {
         ResourceNameTooLong = "255 文字を超える資源の名前",
         ResourceNameWithHash = "# で始まる資源の名前",
         LinkWatched = "ディレクトリの変化の通知があるときの CreateHardLink (伝わる変化を測っていない)",
+        ElevatedSymbolicLink = "SeCreateSymbolicLinkPrivilege を持つ (管理者に上げた) プロセスの CreateSymbolicLink (リンクの実体を作る)",
         SetTimeOtherHandle = "パイプの端か NUL のハンドルの SetFileTime",
         SetTimeWatched = "ディレクトリの変化の通知があるときの SetFileTime (伝わる変化を測っていない)",
         UnmeasuredFileTime = "SetFileTime の、全てのビットが立つ値でない負の時刻 (Windows で測っていない)",

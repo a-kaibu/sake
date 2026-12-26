@@ -16,6 +16,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::{Capacity, Ctx};
 use sake::win::kernel32::folders::Chars;
 use sake::win::{Reply, state};
+use sake_num::{Absent, OrAbsent as _};
 
 /// キーの情報と既定の値の関数。
 pub static APIS: [Api; 4] = [
@@ -49,7 +50,7 @@ fn totals(registry: &Registry, api: &'static str, node: &Node) -> Result<Totals,
     for value in &node.values {
         longest_data = longest_data.max(answer_of(api, Chars::Wide, &value.data)?.bytes.len());
     }
-    let longest_value = node.values.iter().map(|value| value.name.len()).max().unwrap_or(0);
+    let longest_value = node.values.iter().map(|value| value.name.len()).max().absent(Absent::Empty, 0);
     Ok(Totals { keys: len32(node.children.len())?, longest_key: len32(longest_key)?, values: len32(node.values.len())?, longest_value: len32(longest_value)?, longest_data: len32(longest_data)? })
 }
 

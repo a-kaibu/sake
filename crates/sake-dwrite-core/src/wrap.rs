@@ -9,6 +9,8 @@
 
 use core::ops::Range;
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 折り返しの方法 (DWRITE_WORD_WRAPPING)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wrapping {
@@ -221,7 +223,7 @@ pub fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut
             count = overrun(rest, width, wrapping, tab).max(1);
         }
         first = first.saturating_add(count);
-        let (line, after) = rest.split_at_checked(count).unwrap_or((rest, &[]));
+        let (line, after) = rest.split_at_checked(count).absent(Absent::PastEnd, (rest, &[]));
         lines.push(measured_line(line, tab));
         rest = after;
     }

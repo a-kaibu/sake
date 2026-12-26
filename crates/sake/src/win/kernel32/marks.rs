@@ -6,7 +6,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::host::HostPath;
+use crate::host::{FoldedPath, HostPath};
 use crate::win::kernel32::look::{length_of, marks_of_name};
 use crate::guest::Va;
 use crate::win::args::Flags;
@@ -64,14 +64,24 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, 
         Some(marks) => {
             let folded = path.folded();
             adopt_link(ctx, &path);
-            let before = marks_of_name(ctx, &folded).absent(Absent::Unset, fresh(kind));
-            let (_, core, env) = ctx.parts();
-            core.files.mark(folded.clone(), marks);
-            notify::changed(core, env, &folded, Kinds::ATTRIBUTES.when(before != marks))?;
+            remember(ctx, &folded, kind, marks)?;
             Ok(Reply::Return(TRUE))
         }
         None => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     }
+}
+
+/// 種類 `kind` の名前 `path` の印を `marks` にし、変われば属性の変化を知らせる。
+///
+/// # 契約
+/// - 後: 印を覚え、前と違えば見張りに属性の変化を知らせる @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests ntbasic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 印を覚えた後で知らせる途中で止まる
+fn remember(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, kind: Kind, marks: Marks) -> Result<(), End> {
+    let before = marks_of_name(ctx, path).absent(Absent::Unset, fresh(kind));
+    let (_, core, env) = ctx.parts();
+    core.files.mark(path.clone(), marks);
+    notify::changed(core, env, path, Kinds::ATTRIBUTES.when(before != marks))
 }
 
 /// FILE_BASIC_INFORMATION の大きさ (作った・触れた・書いた・変えた時刻と属性、8 の揃え)。
@@ -148,10 +158,7 @@ pub(in crate::win) fn nt_set_basic(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
         Kind::Directory => ctx.parts().1.files.set_directory_times(key, wishes, now),
     }
     if let Some(marks) = marks {
-        let before = marks_of_name(ctx, &path).absent(Absent::Unset, fresh(kind));
-        let (_, core, env) = ctx.parts();
-        core.files.mark(path.clone(), marks);
-        notify::changed(core, env, &path, Kinds::ATTRIBUTES.when(before != marks))?;
+        remember(ctx, &path, kind, marks)?;
     }
     if let Some((at, done)) = report.written(0)
         && let Err(reply) = ctx.write_or_raise(at, &done)?

@@ -1529,6 +1529,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 {},
+  7 {},
+  8 {},
 >;
 `sake::win::word::Word` = <
   1 {},
@@ -2972,7 +2975,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+  5? u32,
+  6? `sake_ddraw::ddraw::VertexBufferVersion`,
+  7? bool,
 };
+`sake_ddraw::ddraw::VertexBufferVersion` = <
+  1 {},
+  2 {},
+>;
 `sake_ddraw::ddraw::attach::Link` = {
   1 u32,
   2 bool,
@@ -8006,6 +8016,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_vector::form::Format`,
   3 packed u8,
 };
+`sake_vector::letters::Dot` = {
+  1 array 2 packed u32,
+  2 array 3 packed u8,
+};
+`sake_vector::letters::Letters` = {
+  1 array 3 packed u8,
+  2 list `sake_vector::letters::Dot`,
+};
 `sake_vector::marks::Flags` = {
   1 bool,
   2 bool,
@@ -8082,6 +8100,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_vector::paint::Placed`, 2 `sake_vector::paint::Source`, },
   3 { 1 `sake_vector::paint::Clip`, },
   4 {},
+  5 { 1 `sake_vector::letters::Letters`, },
 >;
 `sake_vector::ramp::Path` = <
   1 {},

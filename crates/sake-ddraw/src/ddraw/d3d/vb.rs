@@ -12,7 +12,11 @@ use sake_ddraw_core::figures::{Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{d3d7_owner, device7, vertex_buffer};
+use super::{any_device7, d3d3_owner, d3d7_owner, device7, vertex_buffer, vertex_buffer_mut};
+use super::early::any_early;
+use crate::ddraw::refs::core_of;
+use super::early_draw::{counted, ready};
+use super::super::VertexBufferVersion;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -29,35 +33,87 @@ pub(in crate::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this
     if !draw_version(ctx.dll(), API, maker)?.held() {
         return Ok(Reply::Return(E_INVALIDARG_VB));
     }
-    let bytes = read_in(ctx, API, desc.get(), 16)?;
-    let numverts = sake::win::api::le_i32_at(&bytes, 3).cast_unsigned();
-    let fvf = sake::win::api::le_i32_at(&bytes, 2).cast_unsigned();
-    if numverts == 0 {
+    let form = read_form(ctx, API, desc)?;
+    if form.numverts == 0 {
         return Ok(Reply::Return(E_INVALIDARG_VB));
     }
-    let stride = fvf_stride(fvf);
-    let size = stride.checked_mul(numverts).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
-    let reserved = PageLen::covering(size).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
-    let base = super::super::needs::allocate_pixels(ctx, reserved)?;
-    let owner = owned(ctx, API, maker, 1)?;
-    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { owner, fvf, numverts, memory: base.get() });
-    let addr = new_object(ctx, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
-    write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     let _ = unused;
+    make_buffer(ctx, API, maker, (VertexBufferVersion::Seventh, form), out)
+}
+
+/// IDirect3D3::CreateVertexBuffer。頂点の数 0 は E_INVALIDARG、FVF 0 は D3DERR_INVALIDVERTEXFORMAT で、どちらも NULL を書く。
+/// 実機は dwSize とフラグを確かめない (d3d6vb.golden の size・flags)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn create_vertex_buffer_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, flags, unused): (ComObject, Va, Va, Flags, ComObject)) -> Result<Reply, End> {
+    const API: &str = "IDirect3D3::CreateVertexBuffer";
+    let maker = d3d3_owner(ctx, API, this.0)?;
+    let form = read_form(ctx, API, desc)?;
+    let refused = if form.numverts == 0 {
+        Some(E_INVALIDARG_VB)
+    } else if form.fvf == 0 {
+        Some(D3DERR_INVALIDVERTEXFORMAT)
+    } else {
+        None
+    };
+    if let Some(answer) = refused {
+        write_out(ctx, API, out.get(), &0u32.to_le_bytes())?;
+        return Ok(Reply::Return(answer));
+    }
+    let _ = (flags, unused);
+    make_buffer(ctx, API, maker, (VertexBufferVersion::First, form), out)
+}
+
+/// D3DVERTEXBUFFERDESC の dwCaps・dwFVF・dwNumVertices。
+#[derive(Clone, Copy)]
+struct Form {
+    caps: u32,
+    fvf: u32,
+    numverts: u32,
+}
+
+fn read_form(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, desc: Va) -> Result<Form, End> {
+    let bytes = read_in(ctx, api, desc.get(), 16)?;
+    let word = |at| sake::win::api::le_i32_at(&bytes, at).cast_unsigned();
+    Ok(Form { caps: word(1), fvf: word(2), numverts: word(3) })
+}
+
+fn make_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, maker: u32, (version, form): (VertexBufferVersion, Form), out: Va) -> Result<Reply, End> {
+    let Form { caps, fvf, numverts } = form;
+    let size = fvf_stride(fvf).checked_mul(numverts).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
+    let reserved = PageLen::covering(size).ok_or(unsupported(api, DdrawCase::VertexBufferTooLarge))?;
+    let base = super::super::needs::allocate_pixels(ctx, reserved)?;
+    // Direct3D 6 の頂点バッファは DirectDraw の参照を持たない (実機: d3d6vb.golden の root)。
+    let held = u32::from(matches!(version, VertexBufferVersion::Seventh));
+    let owner = owned(ctx, api, maker, held)?;
+    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { owner, fvf, numverts, memory: base.get(), caps, version, optimized: false });
+    let table = match version {
+        VertexBufferVersion::First => &super::super::vtables::IDIRECT3DVERTEXBUFFER,
+        VertexBufferVersion::Seventh => &super::super::vtables::IDIRECT3DVERTEXBUFFER7,
+    };
+    let addr = new_object(ctx, table, kind)?;
+    write_out(ctx, api, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
 const E_INVALIDARG_VB: u32 = 0x8007_0057;
+const D3DERR_INVALIDVERTEXFORMAT: u32 = 0x8876_0800;
+const D3DERR_VERTEXBUFFEROPTIMIZED: u32 = 0x8876_080c;
 
 /// バッファのメモリの番地と大きさ (頂点の数×大きさ) を書く。実機は重ねてロックしても。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data, size): (ComObject, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Lock";
     let vb = vertex_buffer(ctx.dll(), API, this.0)?;
+    if vb.optimized {
+        return Ok(Reply::Return(D3DERR_VERTEXBUFFEROPTIMIZED));
+    }
     let memory = vb.memory;
     let total = fvf_stride(vb.fvf).saturating_mul(vb.numverts);
     write_out(ctx, API, data.get(), &memory.to_le_bytes())?;
-    write_out(ctx, API, size.get(), &total.to_le_bytes())?;
+    // 大きさの出力は省ける (実機: d3d6vb.golden の NULL)。
+    if size.get() != 0 {
+        write_out(ctx, API, size.get(), &total.to_le_bytes())?;
+    }
     let _ = flags;
     Ok(Reply::Return(DD_OK))
 }
@@ -70,13 +126,13 @@ pub(in crate::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObj
     Ok(Reply::Return(DD_OK))
 }
 
-/// caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc、。
+/// caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc と caps-size)。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::GetVertexBufferDesc";
     let vb = vertex_buffer(ctx.dll(), API, this.0)?;
     let mut bytes = [0u8; 12];
-    let fields = [0u32, vb.fvf, vb.numverts];
+    let fields = [vb.caps, vb.fvf, vb.numverts];
     for (chunk, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields.iter()) {
         chunk.copy_from_slice(&value.to_le_bytes());
     }
@@ -93,7 +149,9 @@ pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
         _ => 0,
     };
     let normal = if fvf & 0x10 != 0 { 3usize } else { 0 };
-    let diffuse_at = position.saturating_add(normal);
+    // D3DFVF_RESERVED1 は位置と法線の後の 1 語。
+    let reserved = usize::from(fvf & 0x20 != 0);
+    let diffuse_at = position.saturating_add(normal).saturating_add(reserved);
     let diffuse = if fvf & 0x40 != 0 { Some(diffuse_at) } else { None };
     let specular_at = diffuse_at.saturating_add(usize::from(diffuse.is_some()));
     let specular = if fvf & 0x80 != 0 { Some(specular_at) } else { None };
@@ -174,7 +232,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let screen = Screen::of(&viewport);
+    // Direct3D 6 の装置は端をずらさない (実機: d3d6vb.golden の process)。
+    let screen = if dev.early.is_some() { Screen::early(&viewport) } else { Screen::of(&viewport) };
     let minz = f32::from_bits(viewport[4]);
     let maxz = f32::from_bits(viewport[5]);
     let mut processed = Vec::new();
@@ -346,5 +405,55 @@ pub(in crate::ddraw) fn optimize(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, fl
     if flags.0 != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    vertex_buffer_mut(ctx.dll_mut(), API, this.0)?.optimized = true;
     Ok(Reply::Return(DD_OK))
+}
+
+/// Direct3D 6 の装置で描く前の支度 (ビューポート・材料・光) をして、装置の本体を返す。描けないならその答え。
+fn prepared_for(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, flags: u32) -> Result<Result<u32, u32>, End> {
+    let core = core_of(ctx.dll(), this);
+    let fvf = vertex_buffer(ctx.dll(), api, vb)?.fvf;
+    Ok(match ready(ctx.dll_mut(), api, core, fvf, flags)? {
+        Some(answer) => Err(answer),
+        None => Ok(core),
+    })
+}
+
+/// IDirect3DDevice3::DrawPrimitiveVB。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, ComObject, Index, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn draw_primitive_vb_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, vb, start, count, flags): (ComObject, ValueType, ComObject, Index, DataLength, Flags)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::DrawPrimitiveVB";
+    match prepared_for(ctx, API, this.0, vb.0, flags.0)? {
+        Ok(core) => {
+            let drawn = draw_vb(ctx, API, core, vb.0, kind.0, 0, VbTake::Run { start: start.0, count: count.0 })?;
+            counted(ctx.dll_mut(), core, count.0, drawn)
+        }
+        Err(answer) => Ok(Reply::Return(answer)),
+    }
+}
+
+/// IDirect3DDevice3::DrawIndexedPrimitiveVB。Direct3D 7 と違い、最初の頂点と数を渡さない。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn draw_indexed_primitive_vb_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind, vb, indices, index_count, flags): (ComObject, ValueType, ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::DrawIndexedPrimitiveVB";
+    match prepared_for(ctx, API, this.0, vb.0, flags.0)? {
+        Ok(core) => {
+            let drawn = draw_vb(ctx, API, core, vb.0, kind.0, 0, VbTake::Indexed { indices: indices.get(), count: index_count.0 })?;
+            counted(ctx.dll_mut(), core, index_count.0, drawn)
+        }
+        Err(answer) => Ok(Reply::Return(answer)),
+    }
+}
+
+/// IDirect3DVertexBuffer::ProcessVertices。Direct3D 6 の装置は、描くときと同じく選んだビューポートと材料と光を使う。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Index, DataLength, ComObject, Index, ComObject, Flags)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn process_vertices_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, src, src_idx, device, flags): (ComObject, Flags, Index, DataLength, ComObject, Index, ComObject, Flags)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexBuffer::ProcessVertices";
+    let core = core_of(ctx.dll(), device.0);
+    let _ = any_early(ctx.dll(), API, core)?;
+    let _ = any_device7(ctx.dll(), API, core)?;
+    match prepared_for(ctx, API, core, src.0, 0)? {
+        Ok(core) => process_vertices(ctx, (this, op, dst_idx, count, src, src_idx, ComObject(core), flags)),
+        Err(answer) => Ok(Reply::Return(answer)),
+    }
 }

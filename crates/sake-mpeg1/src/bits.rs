@@ -62,7 +62,7 @@ impl<'a> Bits<'a> {
             [a] => u32::from_be_bytes([a, 0, 0, 0]),
             [] => 0,
         };
-        word.wrapping_shl(self.used).checked_shr(32_u32.saturating_sub(count.min(PEEK_MOST))).unwrap_or(0)
+        word.wrapping_shl(self.used).unbounded_shr(32_u32.saturating_sub(count.min(PEEK_MOST)))
     }
 
     /// `count` ビット進む。

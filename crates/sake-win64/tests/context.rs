@@ -5,7 +5,7 @@ mod tests {
     use proptest::prelude::*;
     use sake_cpu::Flags;
     use sake_cpu::sse::Mxcsr;
-    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, RECORD, USER_FLAGS, capture, decode, encode, load_registers, store_registers};
+    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, RECORD, USER_FLAGS, PARAMETERS, Record, capture, decode, encode, load_registers, machine_frame, store_registers};
     use sake_x64::{Cpu, Reg, XmmReg};
 
     /// 汎用レジスタ・RIP・RFLAGS (ゲストが書けるビット)・XMM・MXCSR を持つ状態。
@@ -104,6 +104,23 @@ mod tests {
                 }
             }
             prop_assert_eq!(out.get(FLAGS_AT..FLAGS_AT + 4), Some(&0x0010_000F_u32.to_le_bytes()[..]));
+        }
+
+        #[test]
+        fn a_record_round_trips(code: u32, flags: u32, address: u64, count in 0u32..16, information in any::<[u64; PARAMETERS]>()) {
+            let record = Record { code, flags, address, count, information };
+            prop_assert_eq!(Record::read(&record.bytes()), record);
+            prop_assert_eq!(usize::try_from(RECORD), Ok(record.bytes().len()));
+        }
+
+        #[test]
+        fn the_machine_frame_lies_below(below in 0x1000_u64.., rip: u64, flags: u32, rsp: u64) {
+            let (top, frame) = machine_frame(below, rip, flags, rsp);
+            prop_assert_eq!(top & 15, 0);
+            prop_assert!(top.checked_add(72).is_some_and(|end| end <= below));
+            prop_assert!(below.wrapping_sub(top) < 72 + 16);
+            let words: Vec<u64> = frame.as_chunks::<8>().0.iter().map(|word| u64::from_le_bytes(*word)).collect();
+            prop_assert_eq!(words, vec![rip, 0x33, u64::from(flags), rsp, 0x2B]);
         }
 
         #[test]
