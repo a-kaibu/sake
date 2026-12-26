@@ -632,6 +632,15 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
@@ -11223,6 +11232,14 @@ golden = true
 name = "d3d6state"
 about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true
+
+[[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
 
 [[guest]]
 name = "gdipsynth"
