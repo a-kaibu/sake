@@ -1,6 +1,6 @@
 /*
  * IDirect3DDevice (Direct3D の最初の装置) の行列・場面・初期化・能力の答え。装置は面の QueryInterface で得る。行列の番号は
- * そのまま書き、割り当ての順と、消した番号の再利用を見る。
+ * 番地なので値は書かず、消した番号の再利用と 0 の番号を見る (知らない番号は Windows が落ちるので呼ばない)。
  */
 #include "ddpix.h"
 #include "d3dim.h"
@@ -48,7 +48,6 @@ static void get(const char *name, DWORD handle) {
     fill(100.0f);
     hr = DEV(get_matrix)(device, handle, matrix);
     say(name, hr);
-    word("handle", handle);
     dump();
     end_line();
 }
@@ -56,14 +55,13 @@ static void get(const char *name, DWORD handle) {
 static void set(const char *name, DWORD handle, float value) {
     fill(value);
     say(name, DEV(set_matrix)(device, handle, matrix));
-    word("handle", handle);
     end_line();
 }
 
 static DWORD create(const char *name) {
     DWORD handle = 0x5a5a5a5a;
     say(name, DEV(create_matrix)(device, &handle));
-    word("handle", handle);
+    word("zero", handle == 0);
     end_line();
     return handle;
 }
@@ -74,6 +72,9 @@ static void matrices(void) {
     DWORD third;
     first = create("create");
     second = create("create");
+    put("  distinct");
+    word("value", first != second);
+    end_line();
     get("fresh", first);
     set("set", first, 1.0f);
     set("set", second, 2.0f);
@@ -81,19 +82,15 @@ static void matrices(void) {
     get("get", second);
     set("set zero", 0, 3.0f);
     get("get zero", 0);
-    set("set unknown", 0x1234, 3.0f);
-    get("get unknown", 0x1234);
     say("delete", DEV(delete_matrix)(device, first));
-    end_line();
-    get("get deleted", first);
-    set("set deleted", first, 4.0f);
-    say("delete again", DEV(delete_matrix)(device, first));
-    end_line();
-    say("delete unknown", DEV(delete_matrix)(device, 0x1234));
     end_line();
     say("delete zero", DEV(delete_matrix)(device, 0));
     end_line();
     third = create("create after delete");
+    put("  reuse");
+    word("first", third == first);
+    word("second", third == second);
+    end_line();
     get("reused", third);
     get("kept", second);
 }
