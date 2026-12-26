@@ -31,6 +31,10 @@ pub struct Wanting {
     pub at_once: bool,
     /// 終わった子を知らせる。
     pub exited: bool,
+    /// 止まった子を知らせる。
+    pub stops: bool,
+    /// 続いた子を知らせる。
+    pub continues: bool,
     /// 知らせた子を残す。
     pub kept: bool,
     /// SIGCHLD でない子だけを待つ。
@@ -56,7 +60,7 @@ pub const fn wanting(kind: u32, id: u32, options: u32) -> Result<Wanting, Errno>
         3 if !negative => return Err(Errno::BadDescriptor),
         _ => return Err(Errno::Invalid),
     };
-    Ok(Wanting { child, at_once: options & NO_HANG != 0, exited: options & EXITED != 0, kept: options & KEPT != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
+    Ok(Wanting { child, at_once: options & NO_HANG != 0, exited: options & EXITED != 0, stops: options & STOPPED != 0, continues: options & CONTINUED != 0, kept: options & KEPT != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
 
 /// 知らせる子。
