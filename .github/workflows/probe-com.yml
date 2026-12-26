@@ -1,0 +1,59 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: cryptrc4
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > cryptrc4.exe
+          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
+          Z4tnp+eA58JrPg/f//8Nv8btfwAcAAA=
+          B64
+          set +e
+          timeout 60 ./cryptrc4.exe < /dev/null > cryptrc4.txt
+          echo "exit=$?"
+          sha256sum cryptrc4.txt
+          echo BEGIN-cryptrc4
+          gzip -9c cryptrc4.txt | base64 -w 4000
+          echo END-cryptrc4
