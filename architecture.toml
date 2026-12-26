@@ -626,9 +626,8 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-process", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-num", "sake-process", "sake-ordered"]
 unsafe = false
-unexplained = 59
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []
 real_time = []
