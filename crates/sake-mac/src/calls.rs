@@ -66,6 +66,8 @@ mod socket;
 mod stdio;
 pub use stdio::Libc;
 pub(crate) use messaging::Messaging;
+/// 画面の操作を断った理由。
+pub use sake_mac_core::appkit::views::Refused;
 
 /// 失敗の errno。
 ///

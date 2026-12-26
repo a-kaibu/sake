@@ -9,7 +9,8 @@
 //! - `menu "File" "Open"`: メニューの項目を行から順に名前で選んで、その後の木。開いたメニューがあれば、その中から選ぶ。
 //!   行の項目はマウスで押し、開いたメニューの中は下向きの矢印と Enter で選ぶ。途中の名前を選べなければ、開いたメニューは開いたままになる。
 //! - `type <文字>`: フォーカスのある入力欄のキャレットの所に文字を打って、その後の木。入力欄は `click` でフォーカスを移して、押した
-//!   所 (中央) にキャレットを置く。打てるのは ASCII の印字できる文字で、行の残りがそのまま文字になる。
+//!   所 (中央) にキャレットを置く (AppKit の欄は文字の後ろに打つ)。打てるのは ASCII の印字できる文字で、行の残りがそのまま
+//!   文字になる。
 //! - `wait <ミリ秒>`: 仮想の時刻を進めて、その後の木。
 //! - `quit`: やめる。
 //!
@@ -17,15 +18,16 @@
 
 //!
 //! 命令の読み取りと答えの形は OS に依らない。実行する側は [`Screen`] を実装する (Windows は [`windows`]、X11 を使う Linux は
-//! [`linux`])。
+//! [`linux`]、AppKit を使う Mac は [`mac`])。
 
 pub(crate) mod linux;
+pub(crate) mod mac;
 pub(crate) mod windows;
 
 use std::io::{BufRead, Write};
 
 use kome::{Duration, Instant};
-use sake_scene::{MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
+use sake_scene::{Id, MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
 
 /// `count` ミリ秒 (u64 のナノ秒の上限で止まる)。
 const fn millis(count: u64) -> Duration {
@@ -48,8 +50,8 @@ pub(crate) trait Screen: Sized {
     /// 仮想の時刻。
     fn now(&self) -> Instant;
 
-    /// 画面の点 `at` を左のボタンで押して離す入力を渡す。
-    fn click(&mut self, at: Point) -> Result<(), String>;
+    /// 部品を押す入力を渡す。
+    fn click(&mut self, on: Press) -> Result<(), String>;
 
     /// 下向きの矢印を `downs` 回と Enter を打つ入力を渡す。
     fn choose(&mut self, downs: u32) -> Result<(), String>;
@@ -65,6 +67,15 @@ pub(crate) trait Screen: Sized {
 
     /// 終わり方の一行。
     fn ending(ended: &Self::Ended) -> String;
+}
+
+/// 押す先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Press {
+    /// 画面の点 (左のボタンで押して離す)。
+    At(Point),
+    /// 名指しで押す部品。
+    Element(Id),
 }
 
 /// 一行の命令。
@@ -128,7 +139,7 @@ fn pick(screen: &mut impl Screen, name: &Text, opened: bool) -> Result<(), Strin
         MenuMiss::Closed => format!("{name} を選ぶメニューが開いていない"),
     })?;
     match step {
-        MenuStep::Click(at) => screen.click(at),
+        MenuStep::Click(at) => screen.click(Press::At(at)),
         MenuStep::Choose { downs } => screen.choose(downs),
     }
 }
@@ -143,13 +154,14 @@ fn typed(text: &str) -> Result<Line, String> {
 }
 
 /// `selector` の部品を押す点。
-fn target(scene: &Scene, selector: &Selector) -> Result<Point, String> {
+fn target(scene: &Scene, selector: &Selector) -> Result<Press, String> {
     let element = scene.find(selector).map_err(|miss| match miss {
         Miss::Nothing => format!("{selector} に合う部品が無い"),
         Miss::Several(ids) => format!("{selector} に合う部品が複数ある: {}", ids.iter().map(|id| format!("#{}", id.0)).collect::<Vec<_>>().join(" ")),
     })?;
     match element.reach {
-        Reach::At(point) => Ok(point),
+        Reach::At(point) => Ok(Press::At(point)),
+        Reach::Press => Ok(Press::Element(element.id)),
         Reach::Covered => Err(format!("{selector} は別のウィンドウに隠れている")),
         Reach::OffScreen => Err(format!("{selector} は画面の外にある")),
         Reach::Disabled => Err(format!("{selector} は使えない状態")),

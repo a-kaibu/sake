@@ -13,8 +13,17 @@ mod messaging {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use sake_guestbuild::{run, tool};
+    use sake_core::exec::{Reference, WideExecutor};
+    use sake_files::Files;
+    use sake_files::store::InMemory;
+    use sake_guestbuild::{run as built, tool};
+    use sake_guestmem::region::VecRegion;
+    use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::end::{End, Messaging, Signal, Unsupported};
+    use sake_mac::input::Whole;
+    use sake_mac::run::{self, Cpu, Options, Process, Progress, Spaces};
+    use sake_mac::stack::Contents;
+    use sake_scene::Selector;
 
     use crate::common::hex;
     use crate::runs;
@@ -30,19 +39,61 @@ mod messaging {
         if arc {
             compile.arg("-fobjc-arc");
         }
-        run(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
+        built(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object)).unwrap();
         let mut link = Command::new(tool("ld64.lld"));
         link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
         for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd"] {
             link.arg(source.join(library));
         }
-        run(&mut link).unwrap();
+        built(&mut link).unwrap();
         std::fs::read(binary).unwrap()
     }
 
     fn execute(name: &str, arc: bool) -> (End, String) {
         let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"], &[]);
         (end, hex(&out))
+    }
+
+    /// 画面を操作しながら動かすアプリ。
+    struct Agent {
+        host: FakeHost,
+        spaces: Spaces<VecRegion>,
+        process: Process,
+        files: Files<InMemory>,
+    }
+
+    impl Agent {
+        fn start(file: &[u8]) -> Self {
+            let mut host = FakeHost::new(Behavior::default());
+            let mut files = crate::common::files();
+            let mut spaces = run::spaces(&mut host, WideExecutor::<Cpu>::start(&mut Reference), Options::default().limits).unwrap();
+            let contents = Contents { path: b"/private/tmp/a", arguments: &[b"a"], environment: &[] };
+            let mut process = Process::load(&mut spaces, &mut files, file, contents, Options::default()).unwrap();
+            process.interact();
+            Self { host, spaces, process, files }
+        }
+
+        /// 操作を待つか終わるまで進める。
+        fn wait(&mut self) -> Progress {
+            for _ in 0..10_000 {
+                let progress = self.process.step(&mut self.spaces, &mut self.host, &mut Whole(b""), &mut Reference, &mut self.files, Options::default());
+                match progress {
+                    Ok(Progress::Ran) => {}
+                    Ok(progress @ (Progress::Waiting | Progress::Over(_))) => return progress,
+                    Err(end) => return Progress::Over(end),
+                }
+            }
+            Progress::Ran
+        }
+
+        fn press(&mut self, selector: &Selector) {
+            let id = self.process.scene().find(selector).map(|element| element.id).unwrap();
+            self.process.press(id.0).unwrap();
+        }
+    }
+
+    fn units(text: &str) -> Vec<u16> {
+        text.encode_utf16().collect()
     }
 
     /// 本物の macOS で同じ源を動かした終わり方と、パイプに出たもの (`guest/mac/golden/`、kikizake の `mac/objc/golden/` の写し)。
@@ -108,6 +159,22 @@ mod messaging {
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {
         assert_eq!(execute("nested", false), (End::Unsupported(Unsupported::Messaging(Messaging::Receiver)), hex(&[])));
+    }
+
+    /// 画面を操作する呼ぶ側は、欄に打って、ボタンを名指しで押して、結果を画面の木で読む。
+    #[test]
+    fn an_agent_types_and_presses() {
+        let mut agent = Agent::start(&build("upper", false));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        let button = |title: &str| format!("button \"{title}\"").parse::<Selector>().unwrap();
+        assert_eq!(agent.process.type_text(&units("hello")), Ok(()));
+        agent.press(&button("Convert"));
+        assert_eq!(agent.wait(), Progress::Waiting);
+        let tree = agent.process.scene().to_string();
+        assert!(tree.contains("HELLO") && tree.contains("Upper"), "{tree}");
+        agent.press(&button("Quit"));
+        assert_eq!(agent.wait(), Progress::Over(End::Exited(0)));
+        assert_eq!(agent.host.stdout(), b"converted [HELLO]\n");
     }
 
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
