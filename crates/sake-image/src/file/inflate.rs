@@ -35,6 +35,70 @@ const CHUNK: usize = 0x1_0000;
 /// 見出しの窓の大きさの上限 (2 の何乗か)。
 const WINDOW: u8 = 15;
 
+/// 少しずつ届く流れから出せる中身のバイト数を、数え続ける。中身は捨てる。
+///
+/// 覚えているのは解き器の途中の状態だけで、同じデータを渡し直せば同じ答えになる。写すと初めの状態になる。
+#[derive(Default)]
+pub struct Tally {
+    /// 解き器。初めて数えるまで作らない。
+    stream: Option<Box<Inflate>>,
+    /// 解き器に渡し終えたバイト数。
+    fed: usize,
+    /// 出せた中身のバイト数。
+    made: usize,
+    /// 流れの決まりに合わない所があったか。
+    broken: bool,
+}
+
+impl Clone for Tally {
+    fn clone(&self) -> Tally {
+        Tally::default()
+    }
+}
+
+impl std::fmt::Debug for Tally {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tally").field("fed", &self.fed).field("made", &self.made).finish_non_exhaustive()
+    }
+}
+
+impl Tally {
+    /// これまでのデータの後に続きが付いた `data` で、出せる中身のバイト数。流れの決まりに合わなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: `data` は前に渡したデータで始まる @caller
+    /// - 後: 一度に解いたときと同じバイト数 @test(a_tally_counts_what_a_whole_stream_makes)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: データはどのバイト列でも
+    pub fn reach(&mut self, data: &[u8]) -> Option<usize> {
+        let stream = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
+        let mut chunk = vec![0; CHUNK];
+        while !self.broken {
+            let (before_in, before_out) = (stream.total_in(), stream.total_out());
+            let input = data.get(self.fed..).absent(Absent::PastEnd, &[]);
+            let status = stream.decompress(input, &mut chunk, InflateFlush::NoFlush);
+            let moved = (stream.total_in().saturating_sub(before_in), stream.total_out().saturating_sub(before_out));
+            let (Ok(took), Ok(made)) = (usize::try_from(moved.0), usize::try_from(moved.1)) else {
+                self.broken = true;
+                break;
+            };
+            self.fed = self.fed.saturating_add(took);
+            self.made = self.made.saturating_add(made);
+            match status {
+                Ok(Status::StreamEnd) => break,
+                Err(_) => self.broken = true,
+                Ok(Status::Ok | Status::BufError) => {
+                    if took == 0 && made == 0 {
+                        break;
+                    }
+                }
+            }
+        }
+        if self.broken { None } else { Some(self.made) }
+    }
+}
+
 /// 流れを解く。`want` バイトを出したら、次のバイトを出す手前で止まる。`seams` は、小さい順のデータの切れ目。
 ///
 /// # 契約

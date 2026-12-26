@@ -94,6 +94,27 @@ fn passes(size: Size, bits: u32) -> Result<Vec<Pass>, Fault> {
     Ok(passes)
 }
 
+/// 組み込んだ絵の上から `rows` 行を作るのに要る、画素の流れの中身の長さ。
+///
+/// Windows は上の行から順に作るので、それまでのどの行に使う段の行も揃う所まで要る。
+///
+/// # 契約
+/// - 拒む: [`passes`] の拒むもの
+/// - 後: 段ごとの、`rows` 行目より上の行の終わりのうち最も後。全ての行なら 7 段目の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
+///
+/// 篩型で絞らない: 大きさと行はどの値でも (拒む)
+pub(super) fn length(size: Size, bits: u32, rows: u32) -> Result<usize, Fault> {
+    let mut length = 0_usize;
+    for pass in passes(size, bits)? {
+        let (_, top, _, down) = pass.grid;
+        let count = usize::try_from(rows.saturating_sub(top).div_ceil(down)).map_err(|_| Fault::Pixels)?.min(pass.height);
+        if count > 0 {
+            length = length.max(pass.start.saturating_add(count.saturating_mul(pass.line)));
+        }
+    }
+    Ok(length)
+}
+
 /// 6 段目までを解く、一回ごとのバイト数。`end` は 6 段目の終わり。
 ///
 /// Windows は絵の 0 行目を作りながら、使う段の初めの行が揃うまで [`BLOCK`] バイト以上ずつ解く。1 行目は 7 段目から来るので、残りを
@@ -136,7 +157,10 @@ pub(super) fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, F
     let held = if let Taken::Bad(held) = taken { held } else { data.len() };
     let (moved, _) = moved(&runs, held);
     let short = taken == Taken::Short && held < seventh.start;
-    let written = if taken == Taken::Short && !short {
+    let written = if found.partial {
+        // 途中まで読んだ流れは、揃った行を全て残す (読み手は、使う行が揃うまでしか流れを読まない)。
+        held
+    } else if taken == Taken::Short && !short {
         // 7 段目の途中までの行の残りは 0。
         let part = held.saturating_sub(seventh.start).next_multiple_of(seventh.line);
         data.resize(seventh.start.saturating_add(part), 0);
