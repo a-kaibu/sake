@@ -181,7 +181,7 @@ pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetMetrics", this.0)?;
-    Ok(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&look.row.metrics))?, Reply::Return(0)))
 }
 
 /// IDWriteFont::GetFaceNames。

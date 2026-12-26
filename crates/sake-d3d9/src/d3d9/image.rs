@@ -309,7 +309,7 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
         if image.lockable {
             return Err(unsupported(api, D3d9Case::LockTarget));
         }
-        return Ok(put_or_raise(ctx, out, &[0, 0])?.err().unwrap_or(Reply::Return(INVALIDCALL)));
+        return Ok(Reply::after(put_or_raise(ctx, out, &[0, 0])?, Reply::Return(INVALIDCALL)));
     };
     known_lock(api, flags)?;
     let (shape, pitch) = (image.shape, image.shape.pitch()?);

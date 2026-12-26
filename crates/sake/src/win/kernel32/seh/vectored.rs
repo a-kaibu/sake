@@ -6,6 +6,7 @@
 //!
 //! 順と答えの扱いは Windows 実機で測った (guest/vectored.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::*;
 
@@ -122,7 +123,7 @@ impl Vectored {
             List::Exceptions => &self.exceptions,
             List::Continues => &self.continues,
         };
-        let from = after.map_or(core::ops::Bound::Unbounded, core::ops::Bound::Excluded);
+        let from = after.map(core::ops::Bound::Excluded).absent(Absent::Omitted, core::ops::Bound::Unbounded);
         entries.range((from, core::ops::Bound::Unbounded)).next().map(|(number, handler)| (*number, *handler))
     }
 

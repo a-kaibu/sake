@@ -8,6 +8,7 @@
 use sake_save::Save;
 use kome::{IoId, IoOutcome};
 
+use sake_num::Clamped as _;
 use super::{SectionProtect, align_up, existing_name, publish};
 use crate::end::End;
 use crate::guest::{PAGE, host_len, len64};
@@ -135,7 +136,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     }
     // 最後のページの、写像の大きさの後ろもファイルの中身を見せる。
     let whole = align_up(len, PAGE).ok_or(unsupported(api, Kernel32Case::MappingOver4GiB))?;
-    let asked = u32::try_from(size).map_or(whole, |size| size.min(whole));
+    let asked = u32::clamped(size).min(whole);
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };

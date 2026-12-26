@@ -319,7 +319,7 @@ pub(super) fn find_family_name(ctx: &mut Ctx<'_, '_, Dwrite>, (this, name, index
         Err(reply) => return Ok(reply),
     };
     let position = fonts::family_named(rows, &name);
-    Ok(found(ctx, (index, exists), position)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(found(ctx, (index, exists), position)?, Reply::Return(S_OK)))
 }
 
 /// 家族 `home` の書体 `look` を新しく作り、`out` へ書いて S_OK を返す。

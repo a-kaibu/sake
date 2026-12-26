@@ -8,6 +8,8 @@
 //! - UTF-16 から UTF-8: 組になった代用は一つの 4 バイトの文字、組にならない代用の単位は一つずつ EF BF BD (U+FFFD)。
 //! - 入れ物が足りなければ: UTF-16 へは入るだけの単位 (代用の組の前半だけでも) を、UTF-8 へは入るだけの文字を書く。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// U+FFFD。
 const REPLACEMENT: u16 = 0xFFFD;
 
@@ -205,7 +207,7 @@ pub(crate) fn decode(bytes: &[u8], capacity: Option<usize>) -> Decoded {
                 decoded.units.push(*unit);
             }
         }
-        rest = rest.get(read.len..).unwrap_or_default();
+        rest = rest.get(read.len..).absent_default(Absent::PastEnd);
     }
     decoded
 }
@@ -237,7 +239,7 @@ pub(crate) fn encode(units: &[u16], capacity: Option<usize>) -> Utf8Filled {
         } else {
             filled.bytes.extend(char.bytes.iter().take(char.len));
         }
-        rest = rest.get(char.read..).unwrap_or_default();
+        rest = rest.get(char.read..).absent_default(Absent::PastEnd);
     }
     filled
 }

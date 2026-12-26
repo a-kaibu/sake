@@ -154,7 +154,7 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out
     };
     let bounds = bounds_of(block, &settings.world, settings.page.dots()).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredClip))?;
     let bytes = bounds.map(|value| value.bits().to_le_bytes());
-    Ok(ctx.write_or_raise(out, bytes.as_flattened())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, bytes.as_flattened())?, Status::Ok.reply()))
 }
 
 /// 切り抜き (`visible` なら絵の中の描いてよい画素) を含む長方形と、描く先の設定。
@@ -220,7 +220,7 @@ fn tell_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out)
         Ok((block, _)) => u32::from(block.is_none()),
         Err(status) => return Ok(status.reply()),
     };
-    Ok(ctx.write_or_raise(out, &empty.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &empty.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// `GdipIsClipEmpty(描く先, 出力先)`。

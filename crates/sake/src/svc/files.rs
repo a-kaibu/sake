@@ -3,6 +3,7 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -129,7 +130,7 @@ impl From<&OpenFile> for SavedFile {
 impl From<SavedFile> for OpenFile {
     fn from(saved: SavedFile) -> Self {
         let SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes, vanishes } = saved;
-        let access = Access { read, write, delete, attributes: attributes.unwrap_or(write) };
+        let access = Access { read, write, delete, attributes: attributes.absent(Absent::Omitted, write) };
         OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned }
     }
 }
@@ -561,9 +562,9 @@ impl Files {
         }
         self.linked.rebase(from, to);
         self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(subject, len)| (Linked::rebased(subject, from, to), len)).collect();
-        self.vanishing = std::mem::take(&mut self.vanishing).into_iter().map(|path| path.rebased(from, to).unwrap_or(path)).collect();
+        self.vanishing = std::mem::take(&mut self.vanishing).into_iter().map(|path| path.rebased(from, to).absent(Absent::Declined, path)).collect();
         self.marks = std::mem::take(&mut self.marks).into_iter().map(|(subject, marks)| (Linked::rebased(subject, from, to), marks)).collect();
-        self.listed = std::mem::take(&mut self.listed).into_iter().map(|(path, listed)| (path.rebased(from, to).unwrap_or(path), listed)).collect();
+        self.listed = std::mem::take(&mut self.listed).into_iter().map(|(path, listed)| (path.rebased(from, to).absent(Absent::Declined, path), listed)).collect();
     }
 
     /// 記憶域で `path` のファイルの中身を長さ `len` のものに置き換えた (CopyFileA の写す先)。
@@ -727,7 +728,7 @@ impl Files {
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, Option<u64>, &mut N))]
     pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: Option<u64>, storage: &mut N) {
-        let start = self.open.get(&key).map_or(0, OpenFile::position);
+        let start = self.open.get(&key).map(OpenFile::position).absent(Absent::NotFound, 0);
         self.end_at(key, start, advance, wrote, true, storage);
     }
 

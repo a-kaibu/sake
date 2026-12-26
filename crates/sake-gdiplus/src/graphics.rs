@@ -469,7 +469,7 @@ fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpI
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics.0)? {
-        Ok(held) => Ok(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?.err().unwrap_or(Status::Ok.reply())),
+        Ok(held) => Ok(Reply::after(ctx.write_or_raise(out, &held.interpolation.to_le_bytes())?, Status::Ok.reply())),
         Err(status) => Ok(status.reply()),
     }
 }
