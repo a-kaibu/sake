@@ -187,7 +187,7 @@ impl Print {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));
         // 一字でも描ける所からはみ出す並びは、どの字も覆いが 0 の画素を書かない (guest/gdipmodeu.golden)
-        let cut = Seen { limits: [columns, lines], size: [plane.width, plane.height] }.cut(self.figure.cells.iter().flatten());
+        let cut = Seen { limits: [columns, lines], size: [plane.width, plane.height] }.cut(&self.figure.cells);
         for (index, row) in self.figure.rows.iter().enumerate() {
             let blanks = self.figure.cells.get(index).and_then(Option::as_ref).is_some_and(|held| !cut.contains(&held.run));
             let touched = Stretch { from: row.left, count: len64(row.depths.len()) }.within(columns.map(|(from, to)| from..to), plane.width);

@@ -85,8 +85,16 @@ impl Seen {
 
     /// 描ける所からはみ出す箱を持つ並びの番号。
     #[must_use]
-    pub fn cut<'a>(&self, cells: impl Iterator<Item = &'a Cell>) -> Vec<usize> {
-        cells.filter(|held| !self.holds(&held.cell)).map(|held| held.run).collect()
+    pub fn cut(&self, cells: &[Option<Cell>]) -> Vec<usize> {
+        let mut runs = Vec::new();
+        for held in cells {
+            if let Some(held) = held
+                && !self.holds(&held.cell)
+            {
+                runs.push(held.run);
+            }
+        }
+        runs
     }
 }
 
@@ -122,7 +130,7 @@ mod tests {
             let inside = left >= 0 && left.saturating_add(width) <= i64::from(side);
             prop_assert_eq!(seen.holds(&cell.cell), inside);
             let expected = if inside { Vec::new() } else { vec![3] };
-            prop_assert_eq!(seen.cut(std::iter::once(&cell)), expected);
+            prop_assert_eq!(seen.cut(&[None, Some(cell)]), expected);
         }
     }
 
