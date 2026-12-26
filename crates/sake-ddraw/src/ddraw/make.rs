@@ -5,12 +5,14 @@ use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{CO_E_NOTINITIALIZED, not_initialized, DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
 use sake_raster::surface::plane::{Cell, Format, Plane};
-use super::create::{Body, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_MIPMAPSUBLEVEL, Group, Pixels, Plan, faces_below, first_face, plan};
+use sake_ddraw_core::creation::{DDSCAPS2_MIPMAPSUBLEVEL, Link, Member, faces_below, first_face};
+
+use super::create::{Body, Group, Pixels, Plan, plan};
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
 use super::faces::{Direct3dVersion, Maker, SurfaceVersion};
 use super::refs::{d3d_face, draw_version, new_object, owned_by, retain};
 use super::surface::screen;
-use super::{Backing, Chain, DDSCAPS_BACKBUFFER, DDSCAPS_FRONTBUFFER, DDSCAPS_TEXTURE, Kind, Owner, Surface};
+use super::{Backing, Chain, DDSCAPS_TEXTURE, Kind, Owner, Surface};
 use sake::end::End;
 use sake::guest::{PageLen, host_len};
 use sake::win::api::unsupported;
@@ -168,12 +170,7 @@ fn chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, bac
         let owner = owned_by(ctx, API, this)?;
         let mut surface = Surface::new(owner, plan, plane, Some(pixels), version);
         surface.chain = if position == 0 { Chain::Front { next: 0, backs } } else { Chain::Back { next: 0 } };
-        if position > 0 {
-            surface.caps.caps &= !DDSCAPS_FRONTBUFFER;
-        }
-        if position == 1 {
-            surface.caps.caps |= DDSCAPS_BACKBUFFER;
-        }
+        surface.caps.caps = Link { caps: surface.caps.caps, position }.link_caps();
         ring.push(root(ctx, this, surface)?);
     }
     let front = *ring.first().ok_or(state("連鎖の先頭"))?;
@@ -293,7 +290,7 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let plane = Plane::aligned(Size { width: shrink(width), height: shrink(height) }, format, align).ok_or(state("ミップマップの段の大きさ"))?;
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let sublevel = if level > 0 { DDSCAPS2_MIPMAPSUBLEVEL } else { 0 };
-    let caps2 = if face == 0 { plan.caps.caps2 } else { plan.caps.caps2 & !DDSCAPS2_FACES | DDSCAPS2_CUBEMAP | face };
+    let caps2 = Member { caps2: plan.caps.caps2, face }.face_caps2();
     let caps = Caps2 { caps2: caps2 | sublevel, ..plan.caps };
     let mipmaps = plan.mipmaps.and(levels.checked_sub(level));
     let pixels = backing(ctx, plane)?;

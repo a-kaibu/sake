@@ -10,7 +10,7 @@ use super::api::*;
 use super::query::DescForm;
 use super::refs::{core_of, drop_ref, lend, retain, surface_version};
 use sake_raster::surface::plane::{Cell, Format, Plane, Rect};
-use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
+use sake_ddraw_core::creation::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
 use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
 use super::{Backing, Chain, ClipList, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Entries, Held, Kind, Palette, Surface};

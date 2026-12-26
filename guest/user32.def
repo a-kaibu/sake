@@ -101,6 +101,7 @@ EqualRect@8
 FillRect@12
 FindWindowA@8
 FindWindowExA@16
+FindWindowExW@16
 FindWindowW@8
 FrameRect@12
 GetActiveWindow@0
@@ -133,6 +134,7 @@ GetDlgCtrlID@4
 GetDlgItem@8
 GetDlgItemInt@16
 GetDlgItemTextA@16
+GetDlgItemTextW@16
 GetDoubleClickTime@0
 GetFocus@0
 GetForegroundWindow@0
@@ -157,6 +159,11 @@ GetMenuItemID@8
 GetMenuItemInfoA@16
 GetMenuItemInfoW@16
 GetMenuItemRect@16
+IsCharAlphaNumericW@4
+IsCharLowerW@4
+IsCharUpperW@4
+SendDlgItemMessageW@20
+SetDlgItemTextW@12
     TrackPopupMenu@28
 GetMenuState@12
 GetMenuStringA@20

@@ -7,6 +7,7 @@ mod proofs;
 use kome::ProcessId;
 use sake_isa::MemFault;
 
+use crate::win::kernel32::folders::Chars;
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::{Data, Key};
@@ -63,6 +64,23 @@ pub fn caught_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, n
         return Err(unsupported(api, Kernel32Case::NonAsciiResourceName));
     }
     ascii_key(api, &text, hash).map(Ok)
+}
+
+/// [`Chars`] の形の資源の名前の鍵。"#" に続く十進の数は番号 (FindResource と同じ)。
+///
+/// # 契約
+/// - 拒む: [`key_of`] の拒む名前と、読めない番地
+/// - 後: 鍵 @test(sake::guests d3dxtexres::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+pub fn readable_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, (chars, name): (Chars, u32)) -> Result<Key, End> {
+    let read = match chars {
+        Chars::Ansi => caught_key_of(process, env, api, name, Hash::Number)?,
+        Chars::Wide => caught_wide_key_of(process, env, api, name, Hash::Number)?,
+    };
+    read.map_err(|MemFault { .. }| unsupported(api, Kernel32Case::UnreadableResourceName))
 }
 
 /// ASCII の資源の名前 `text` の鍵。

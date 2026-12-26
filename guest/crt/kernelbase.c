@@ -824,3 +824,62 @@ void WINAPI InitializeSListHead(unsigned long long header[2]) {
     header[1] = 0;
 }
 #endif
+
+/*
+ * FatalAppExitA・FatalAppExitW: 「実行ファイルの名前 - Fatal Application Exit」の題の、OK だけの知らせの箱を出し、
+ * 閉じられたら終了コード 0 で終える (guest/fatalapp.golden)。user32.dll は呼ばれたときに読み込む。
+ */
+IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
+IMPORT LPVOID WINAPI GetProcAddress(HANDLE module, const char *name);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *path, DWORD room);
+IMPORT int WINAPI WideCharToMultiByte(UINT page, DWORD flags, const unsigned short *wide, int length, char *text, int room,
+                                      const char *replacement, BOOL *replaced);
+IMPORT void WINAPI ExitProcess(UINT code);
+
+typedef int(WINAPI *MESSAGE_BOX)(HWND owner, const char *text, const char *caption, UINT type);
+
+#define FATAL_PATH 260
+#define FATAL_TEXT 1024
+
+static void fatal_app_exit(const char *api, UINT action, const char *text) {
+    static const char tail[] = " - Fatal Application Exit";
+    char path[FATAL_PATH];
+    char title[FATAL_PATH + sizeof tail];
+    DWORD end;
+    DWORD start = 0;
+    DWORD at = 0;
+    DWORD i;
+    MESSAGE_BOX box;
+    if (action != 0) {
+        CrtUnsupported(api, "0 でない action");
+        return;
+    }
+    end = GetModuleFileNameA(0, path, FATAL_PATH);
+    for (i = 0; i < end && i < FATAL_PATH; i++) {
+        if (path[i] == '\\') {
+            start = i + 1;
+        }
+    }
+    for (i = start; i < end && i < FATAL_PATH; i++) {
+        title[at++] = path[i];
+    }
+    for (i = 0; i < sizeof tail; i++) {
+        title[at++] = tail[i];
+    }
+    box = (MESSAGE_BOX)GetProcAddress(LoadLibraryA("user32.dll"), "MessageBoxA");
+    box(0, text, title, 0);
+    ExitProcess(0);
+}
+
+void WINAPI FatalAppExitA(UINT action, const char *text) {
+    fatal_app_exit("FatalAppExitA", action, text);
+}
+
+void WINAPI FatalAppExitW(UINT action, const unsigned short *text) {
+    char bytes[FATAL_TEXT];
+    if (WideCharToMultiByte(0, 0, text, -1, bytes, FATAL_TEXT, 0, 0) == 0) {
+        CrtUnsupported("FatalAppExitW", "長すぎる本文");
+        return;
+    }
+    fatal_app_exit("FatalAppExitW", action, bytes);
+}

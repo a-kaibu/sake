@@ -7,7 +7,9 @@ use sake::win::leaf;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Param};
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
-use super::create::{Body, DDSD_CKSRCBLT, DDSD_KEPT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, KNOWN_CAPS3, plan};
+use sake_ddraw_core::creation::half_sized;
+use sake_ddraw_core::creation::{DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, KNOWN_CAPS3};
+use super::create::{Body, DDSD_KEPT, plan};
 use super::desc::{DESC_LEN, Layout, PixelFormat, SurfaceDesc};
 use super::formats::colors;
 use super::faces::{DrawVersion, SurfaceVersion};
@@ -85,7 +87,7 @@ impl Search {
         if desc.caps.caps4 != 0 || desc.caps.caps3 & !KNOWN_CAPS3 != 0 || desc.caps.caps2 & DDSCAPS2_RESERVED != 0 {
             return Err(DDERR_INVALIDCAPS);
         }
-        let one_side = !matches!(desc.flags & SIZED, 0 | SIZED);
+        let one_side = half_sized(desc.flags);
         if one_side || desc.caps.caps & BUFFERS != 0 || matches!(self, Self::Creatable) && desc.flags & DDSD_KEYS != 0 { Err(E_INVALIDARG) } else { Ok(()) }
     }
 }

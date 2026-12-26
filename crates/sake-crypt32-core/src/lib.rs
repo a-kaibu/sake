@@ -8,8 +8,13 @@ extern crate flux_core;
 
 pub mod base64;
 pub mod decode;
+pub mod der;
 pub mod encode;
+#[cfg(test)]
+mod fixture;
 pub mod hex;
+pub mod query;
+pub mod signed;
 
 /// CRYPT_STRING_BASE64。
 pub const BASE64: u32 = 1;

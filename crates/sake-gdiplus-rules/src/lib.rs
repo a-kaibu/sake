@@ -6,6 +6,7 @@
 extern crate flux_core;
 
 pub mod blend;
+pub mod bounds;
 pub mod cap;
 pub mod clip;
 pub mod loaded;
