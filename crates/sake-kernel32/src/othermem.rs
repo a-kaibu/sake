@@ -18,7 +18,7 @@ use sake::win::args::{DataLength, Number, Protection};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::Handle;
-use sake::win::kernel32::settings::{granted, own_access, own_process};
+use sake::win::kernel32::settings::{Held, granted, own_access, own_process};
 use sake::win::kernel32::vm::BasicInfo;
 use sake::win::kernel32::vm::look::Look;
 use crate::memory;
@@ -60,9 +60,9 @@ const LANE: usize = 16;
 /// - 後: 他は `Ok` (guest/othermem.golden の handle access) @kani(memory_rights) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-const fn can_query(access: u32) -> Result<(), WinError> {
+const fn can_query(access: Held) -> Result<(), WinError> {
     let both = OPERATION | WRITE;
-    if access & both == both { Ok(()) } else { granted(access, QUERY) }
+    if access.0 & both == both { Ok(()) } else { granted(access, QUERY) }
 }
 
 /// WriteProcessMemory が始めのページを見て決めること。
@@ -200,7 +200,7 @@ fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> R
     while done < size {
         let chunk = size.wrapping_sub(done).min(CHUNK);
         let (Some(source), Some(target)) = (from.checked_add(done), to.checked_add(done)) else { return Ok(done) };
-        if !needs::readable(ctx, source, chunk)? {
+        if !needs::readable(ctx, Va::new(source), chunk)? {
             return Ok(done);
         }
         let copied = copy(ctx, source, target, chunk)?;
@@ -281,7 +281,7 @@ const fn whole(done: u32, size: u32) -> Result<(), WinError> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size, count): (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "ReadProcessMemory", process.0, READ)? {
+    if let Err(error) = own_process(ctx, "ReadProcessMemory", process, READ)? {
         return counted(ctx, count.get(), 0, Err(error));
     }
     let done = transfer(ctx, from.get(), to.get(), size.0)?;
@@ -320,7 +320,7 @@ fn toolhelp_read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, size, count): (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End> {
-    let access = match own_access(ctx, "WriteProcessMemory", process.0)?.and_then(|access| can_query(access).map(|()| access)) {
+    let access = match own_access(ctx, "WriteProcessMemory", process)?.and_then(|access| can_query(access).map(|()| access)) {
         Ok(access) => access,
         Err(error) => return ctx.fail(error, FALSE),
     };
@@ -367,7 +367,7 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
 fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind, protect): (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End> {
-    match own_process(ctx, "VirtualAllocEx", process.0, OPERATION)? {
+    match own_process(ctx, "VirtualAllocEx", process, OPERATION)? {
         Ok(()) => memory::virtual_alloc(ctx, (addr, size, kind, protect)),
         Err(error) => ctx.fail(error, 0),
     }
@@ -382,7 +382,7 @@ fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind): (Handle, Va, DataLength, Number)) -> Result<Reply, End> {
-    match own_process(ctx, "VirtualFreeEx", process.0, OPERATION)? {
+    match own_process(ctx, "VirtualFreeEx", process, OPERATION)? {
         Ok(()) => memory::virtual_free(ctx, (addr, size, kind)),
         Err(error) => ctx.fail(error, FALSE),
     }
@@ -397,7 +397,7 @@ fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
 fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, protect, old): (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End> {
-    let Err(error) = own_process(ctx, "VirtualProtectEx", process.0, OPERATION)? else {
+    let Err(error) = own_process(ctx, "VirtualProtectEx", process, OPERATION)? else {
         return memory::virtual_protect(ctx, (addr, size, protect, old));
     };
     if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), old, &0u32.to_le_bytes()).or_fault()? {
@@ -415,7 +415,7 @@ fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, pro
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn virtual_query_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, info, length): (Handle, Va, Va, DataLength)) -> Result<Reply, End> {
-    let allowed = own_access(ctx, "VirtualQueryEx", process.0)?.and_then(can_query);
+    let allowed = own_access(ctx, "VirtualQueryEx", process)?.and_then(can_query);
     match allowed {
         Err(error) if length.0 >= BasicInfo::LEN => ctx.fail(error, 0),
         Ok(()) | Err(_) => memory::virtual_query(ctx, (addr, info, length)),
@@ -437,7 +437,7 @@ fn virtual_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength))
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), addr, host_len(size.0), Access::Read).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
     }
-    if needs::hold_pages(ctx, addr.get(), size.0, true) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::WORKING_SET_QUOTA, FALSE) }
+    if needs::hold_pages(ctx, addr, size.0, true) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::WORKING_SET_QUOTA, FALSE) }
 }
 
 /// # 契約
@@ -452,7 +452,7 @@ fn virtual_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength
     if size.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if needs::hold_pages(ctx, addr.get(), size.0, false) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::NOT_LOCKED, FALSE) }
+    if needs::hold_pages(ctx, addr, size.0, false) { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::NOT_LOCKED, FALSE) }
 }
 
 #[cfg(kani)]

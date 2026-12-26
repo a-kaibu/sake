@@ -15,7 +15,7 @@ use sake::win::ctx::Ctx;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::close::close_handle;
-use sake::win::kernel32::file::{resize, transfer};
+use sake::win::kernel32::file::{Asked, resize, transfer};
 use sake::win::kernel32::folders::Chars;
 use sake::win::kernel32::open::{CREATE_ALWAYS, FILE_SHARE_READ, FILE_SHARE_WRITE, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING, create_file};
 use sake::win::kernel32::seek::move_pointer;
@@ -166,7 +166,7 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, byte
     if bytes.0 == 0 {
         return resize(ctx, api, file.0, Report::Returned);
     }
-    transfer(ctx, api, [file.0, buffer.get(), bytes.0], Access::Read, Report::Returned)
+    transfer(ctx, api, Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Read, Report::Returned)
 }
 
 /// 今の位置から読む。
@@ -180,7 +180,7 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, byte
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
-    transfer(ctx, "_lread", [file.0, buffer.get(), bytes.0], Access::Write, Report::Returned)
+    transfer(ctx, "_lread", Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Write, Report::Returned)
 }
 
 /// 今の位置から読む (`_lread` と同じ)。
@@ -194,7 +194,7 @@ fn lread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, Dat
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn hread(ctx: &mut Ctx<'_, '_, Kernel32>, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
-    transfer(ctx, "_hread", [file.0, buffer.get(), bytes.0], Access::Write, Report::Returned)
+    transfer(ctx, "_hread", Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Write, Report::Returned)
 }
 
 /// 今の位置へ書く。

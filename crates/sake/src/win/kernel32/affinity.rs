@@ -14,7 +14,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object, ThreadRef};
-use crate::win::kernel32::settings::granted;
+use crate::win::kernel32::settings::{Held, granted};
 use crate::win::kernel32::priority::{Aimed, QUERY_ANY, SET_ANY, aimed};
 use crate::win::kernel32::whom::{Right, target_of};
 use crate::win::{Reply, state};
@@ -286,13 +286,13 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (Ha
     match aimed(ctx, API, handle.0, 0)? {
         Aimed::Live(thread) => {
             // 前のマスクを問う権利、マスク、置く権利の順に調べる。
-            if let Err(error) = granted(access, QUERY_ANY) {
+            if let Err(error) = granted(Held(access), QUERY_ANY) {
                 return ctx.fail(error, 0);
             }
             let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
             let whole = ctx.core().records.fresh().mask();
             let Some(mask) = Mask::of(mask.0).and_then(|mask| mask.shared(whole)) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-            if let Err(error) = granted(access, SET_ANY) {
+            if let Err(error) = granted(Held(access), SET_ANY) {
                 return ctx.fail(error, 0);
             }
             let placement = ctx.parts().1.records.placement(id).ok_or(state("動いているスレッドに記録が無い"))?;
@@ -322,7 +322,7 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
     } else {
         match ctx.core().handles.get(handle) {
-            Some(Object::Thread(thread)) => match granted(thread.access, SET_INFORMATION_THREAD) {
+            Some(Object::Thread(thread)) => match granted(Held(thread.access), SET_INFORMATION_THREAD) {
                 Ok(()) => thread.id,
                 Err(error) => return ctx.fail(error, u32::MAX),
             },

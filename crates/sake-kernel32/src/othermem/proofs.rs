@@ -1,5 +1,6 @@
 //! 他のプロセスのメモリの関数の判断の証明。
 
+use sake::win::kernel32::settings::Held;
 use super::{LANE, Writing, can_query, smeared, step, whole, writing};
 use sake::win::error::WinError;
 
@@ -9,7 +10,7 @@ use sake::win::error::WinError;
 fn memory_rights() {
     let access: u32 = kani::any();
     let allowed = access & 0x400 != 0 || access & 0x1000 != 0 || (access & 0x08 != 0 && access & 0x20 != 0);
-    assert_eq!(can_query(access), if allowed { Ok(()) } else { Err(WinError::ACCESS_DENIED) });
+    assert_eq!(can_query(Held(access)), if allowed { Ok(()) } else { Err(WinError::ACCESS_DENIED) });
     let (done, size): (u32, u32) = (kani::any(), kani::any());
     assert_eq!(whole(done, size).is_ok(), done == size);
 }

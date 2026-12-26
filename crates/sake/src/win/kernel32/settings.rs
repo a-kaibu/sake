@@ -181,6 +181,10 @@ fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -
     Ok(act(habits))
 }
 
+/// ハンドルの持つ権利。求める権利と取り違えないよう別の型にする。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Held(pub u32);
+
 /// 権利 `access` のハンドルで、`right` のどれかの権利の要ることができるか。
 ///
 /// # 契約
@@ -188,8 +192,8 @@ fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -
 /// - 後: 一つでも持てば `Ok` @kani(handle_rights) @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-pub const fn granted(access: u32, right: u32) -> Result<(), WinError> {
-    if access & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
+pub const fn granted(access: Held, right: u32) -> Result<(), WinError> {
+    if access.0 & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
 
 /// 自分のプロセスを指すハンドル `handle` の権利。
@@ -199,12 +203,12 @@ pub const fn granted(access: u32, right: u32) -> Result<(), WinError> {
 /// - 後: 疑似ハンドルなら全ての権利、自分のプロセスのハンドルならそれを開いた権利、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests othermem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u32, WinError>, End> {
-    if handle == CURRENT_PROCESS {
-        return Ok(Ok(u32::MAX));
+pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle) -> Result<Result<Held, WinError>, End> {
+    if handle.0 == CURRENT_PROCESS {
+        return Ok(Ok(Held(u32::MAX)));
     }
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Process(access)) => Ok(Ok(access)),
+    match ctx.core().handles.get(handle) {
+        Some(Object::Process(access)) => Ok(Ok(Held(access))),
         Some(Object::ChildProcess(_)) => Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
         Some(Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::Port(_) | Object::File(_) | Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Key(..) | Object::Change(_)) | None => {
@@ -220,7 +224,7 @@ pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -
 /// - 後: 疑似ハンドルか、`right` のどれかを持つ自分のプロセスのハンドルなら `Ok`、権利が無ければ ERROR_ACCESS_DENIED、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-pub fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: u32) -> Result<Result<(), WinError>, End> {
+pub fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Result<(), WinError>, End> {
     Ok(own_access(ctx, api, handle)?.and_then(|access| granted(access, right)))
 }
 
@@ -296,7 +300,7 @@ fn get_thread_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Bool32)) -> Result<Reply, End>)]
 fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disabled): (Handle, Bool32)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "SetProcessPriorityBoost", process.0, SET_INFORMATION)? {
+    if let Err(error) = own_process(ctx, "SetProcessPriorityBoost", process, SET_INFORMATION)? {
         return ctx.fail(error, FALSE);
     }
     let (kernel32, core, _) = ctx.parts();
@@ -316,7 +320,7 @@ fn set_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, disable
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (Handle, Va)) -> Result<Reply, End> {
-    if let Err(error) = own_process(ctx, "GetProcessPriorityBoost", process.0, QUERY_ANY)? {
+    if let Err(error) = own_process(ctx, "GetProcessPriorityBoost", process, QUERY_ANY)? {
         return ctx.fail(error, FALSE);
     }
     let disabled = u32::from(ctx.dll().settings.boost_disabled);

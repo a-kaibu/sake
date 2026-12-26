@@ -326,8 +326,19 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     match object {
         Some(Object::Pipe(end)) => pipe::transfer(ctx, end, reading, (Va::new(buffer), len), count, area),
         Some(Object::Null) => null_transfer(ctx, reading, (Va::new(buffer), len), count, area),
-        _ => transfer(ctx, api, [handle, buffer, len], buffer_access, Report::Counted(count)),
+        _ => transfer(ctx, api, Asked { handle: Handle(handle), buffer: Va::new(buffer), len }, buffer_access, Report::Counted(count)),
     }
+}
+
+/// 同期の読み書きの頼み。
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// 読み書きするハンドル。
+    pub handle: Handle,
+    /// ゲストのバッファ。
+    pub buffer: Va,
+    /// 読み書きするバイト数。
+    pub len: u32,
 }
 
 /// `NtReadFile` (`buffer_access` が書き込み) と `NtWriteFile` (読み出し)。結果は `block` の IO_STATUS_BLOCK と NTSTATUS。
@@ -337,14 +348,14 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
 /// - 後: 書けない `block` は STATUS_ACCESS_VIOLATION で何もしない。他は [`transfer`] の答え (NTSTATUS の形) @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`transfer`] の途中で止まる
-pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, args: [u32; 3], buffer_access: Access, block: Va) -> Result<Reply, End> {
+pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, asked: Asked, buffer_access: Access, block: Va) -> Result<Reply, End> {
     let word = needs::word(ctx);
     let report = Report::Status(block, word);
     let size = host_len(word.len()).saturating_mul(2);
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), block, size, Access::Write).or_fault()? {
         return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
     }
-    transfer(ctx, api, args, buffer_access, report)
+    transfer(ctx, api, asked, buffer_access, report)
 }
 
 /// 開いたファイルの今の位置での同期の読み書き。`buffer_access` が書き込みなら読み、読み出しなら書く。結果は `report` の形で返す。
@@ -357,10 +368,10 @@ pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 /// - 順序: ハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], Access, Report) -> Result<Reply, End>)]
-pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buffer, len]: [u32; 3], buffer_access: Access, report: Report) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Asked, Access, Report) -> Result<Reply, End>)]
+pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { handle, buffer, len }: Asked, buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
-    let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
+    let Some(channel) = channel(ctx.core().handles.get(handle), reading).map_err(|case| unsupported(api, case))? else {
         return refuse(ctx, api, report, WinError::INVALID_HANDLE);
     };
     let (file, stream) = match channel {
@@ -369,7 +380,7 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buf
         Channel::Pipe(_) | Channel::Null => return Err(unsupported(api, Kernel32Case::HfileDevice)),
     };
     let file_state = match file {
-        Some(key) if ctx.core().asyncs.contains_key(&key) => return placeless(ctx, key, (buffer, len), reading, report),
+        Some(key) if ctx.core().asyncs.contains_key(&key) => return placeless(ctx, key, (buffer.get(), len), reading, report),
         Some(key) => match granted(ctx, api, key, reading, report)? {
             Ok((token, position)) => Some((key, token, position)),
             Err(reply) => return Ok(reply),
@@ -387,7 +398,6 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buf
     let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(sake_geom::Span { start: offset, len: u64::from(len) }), if reading { Usage::Read } else { Usage::Write }));
     // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、錠を見る。書き込みは錠を見てから中身を読む
     // (guest/filelock.golden の nobuffer)。
-    let buffer = Va::new(buffer);
     let request = if reading {
         if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
             return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));

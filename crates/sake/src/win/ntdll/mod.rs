@@ -83,7 +83,7 @@ fn transfer(ctx: &mut Ctx<'_, '_, Ntdll>, api: &'static str, (handle, event, apc
     if event.0 != 0 || [apc, apc_context, offset, key].iter().any(|given| given.get() != 0) {
         return Err(unsupported(api, NtdllCase::AsynchronousTransfer));
     }
-    kernel32::file::nt_transfer(&mut ctx.base::<Kernel32>(), api, [handle.0, buffer.get(), len.0], buffer_access, block)
+    kernel32::file::nt_transfer(&mut ctx.base::<Kernel32>(), api, kernel32::file::Asked { handle, buffer, len: len.0 }, buffer_access, block)
 }
 
 /// `RtlNtStatusToDosError`。

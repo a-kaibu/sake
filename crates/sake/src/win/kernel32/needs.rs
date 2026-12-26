@@ -414,10 +414,10 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Look, End> {
 /// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<bool, End>)]
-pub fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result<bool, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<bool, End>)]
+pub fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> Result<bool, End> {
     let (win, env) = ctx.whole();
-    win.readable(env, addr, size)
+    win.readable(env, addr.get(), size)
 }
 
 /// `addr` から `size` バイトのページを留める (`hold`) か、留めるのをやめる。
@@ -428,10 +428,10 @@ pub fn readable(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> Result
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, bool) -> bool)]
-pub fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, hold: bool) -> bool {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, bool) -> bool)]
+pub fn hold_pages(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32, hold: bool) -> bool {
     let (win, _) = ctx.whole();
-    if hold { win.lock_pages(addr, size) } else { win.unlock_pages(addr, size) }
+    if hold { win.lock_pages(addr.get(), size) } else { win.unlock_pages(addr.get(), size) }
 }
 
 /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
