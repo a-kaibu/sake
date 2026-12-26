@@ -54,14 +54,20 @@ enum Rest {
 
 /// 時刻 `now` に `pause` で返り、渡していない入力が `inputs` 個ある実行を、次にどうするか。`since` は命令を受けた時刻。
 const fn rest(pause: Pause, now: Instant, inputs: usize, since: Instant) -> Rest {
-    let waited = now.nanos().saturating_sub(since.nanos());
+    if now.nanos().saturating_sub(since.nanos()) > PATIENCE.nanos() {
+        return Rest::Busy;
+    }
     match pause {
-        _ if waited > PATIENCE.nanos() => Rest::Busy,
         Pause::Budget | Pause::Backlog => Rest::Run,
         Pause::Idle { until, host: Requests::Unannounced } => Rest::Await(until),
-        Pause::Idle { until: Some(until), host: Requests::Settled } if inputs > 0 || until.nanos() <= now.nanos().saturating_add(QUIET.nanos()) => Rest::Sleep(until),
-        Pause::Idle { host: Requests::Settled, .. } => Rest::Settled,
+        Pause::Idle { until, host: Requests::Settled } => quiet(until, now, inputs),
     }
+}
+
+/// ホストへの頼みの無い実行が `until` の時限を待っている。渡していない入力があるか、時限が [`QUIET`] 以内なら進める。
+const fn quiet(until: Option<Instant>, now: Instant, inputs: usize) -> Rest {
+    let Some(until) = until else { return Rest::Settled };
+    if inputs > 0 || until.nanos() <= now.nanos().saturating_add(QUIET.nanos()) { Rest::Sleep(until) } else { Rest::Settled }
 }
 
 /// `time` の `span` 後。
@@ -84,8 +90,12 @@ fn settle(mut session: Running, until: Instant) -> Result<(Running, bool), Box<E
             Rest::Run => {}
             Rest::Sleep(at) => paused.host_mut().sleep_until(at),
             Rest::Await(at) => paused.host_mut().await_ready(at),
-            Rest::Settled if status.time < until => paused.host_mut().sleep_until(until),
-            Rest::Settled => return Ok((paused, true)),
+            Rest::Settled => {
+                if status.time >= until {
+                    return Ok((paused, true));
+                }
+                paused.host_mut().sleep_until(until);
+            }
             Rest::Busy => return Ok((paused, false)),
         }
         session = paused;

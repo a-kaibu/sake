@@ -23,8 +23,20 @@ const MENU_DEPTH: u32 = 16;
 
 /// `user` の画面の木。`locals` は全てのプロセスの、プロセスごとの状態 (クラスの名前を引く)。
 pub(crate) fn scene(user: &User, locals: &[&Local]) -> Scene {
-    let windows = user.desktop.front_first().iter().filter(|hwnd| user.window(hwnd.0).is_some_and(Window::visible));
-    Scene::new(windows.filter_map(|hwnd| element(user, locals, *hwnd, false)).collect())
+    Scene::new(elements(user, locals, user.desktop.front_first(), false))
+}
+
+/// `windows` のうち見えるものの部品 (順は `windows` のまま)。
+fn elements(user: &User, locals: &[&Local], windows: &[Hwnd], stopped: bool) -> Vec<Element> {
+    let mut found = Vec::new();
+    for hwnd in windows {
+        if user.window(hwnd.0).is_some_and(Window::visible)
+            && let Some(element) = element(user, locals, *hwnd, stopped)
+        {
+            found.push(element);
+        }
+    }
+    found
 }
 
 /// ウィンドウ `hwnd` と見える子孫。`stopped` は先祖のどれかが使えないか。
@@ -43,7 +55,7 @@ fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<
     let menu = window.menu.as_ref().map_or_else(Vec::new, |menu| entries(&user.menus, menu.handle, MENU_DEPTH));
     // コンボボックスの中の Edit は、コンボボックスの値として載る。
     let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
-    let children = inside.iter().filter(|child| user.window(child.0).is_some_and(Window::visible)).filter_map(|child| element(user, locals, *child, stopped)).collect();
+    let children = elements(user, locals, inside, stopped);
     Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window, takes, stopped), focused, menu, children })
 }
 
@@ -102,12 +114,24 @@ fn reach(user: &User, hwnd: Hwnd, window: &Window, takes: bool, stopped: bool) -
     let Some(hit) = user.window_at(point) else { return Reach::Covered };
     if hit == hwnd {
         Reach::At(At { x: point.x, y: point.y })
-    } else if std::iter::successors(user.parent_of(hit), |above| user.parent_of(*above)).any(|above| above == hwnd) {
+    } else if descends(user, hit, hwnd) {
         // 中央を押すと子が受けるので、このウィンドウそのものは押せない (子を操作する)。
         Reach::Inert
     } else {
         Reach::Covered
     }
+}
+
+/// `hwnd` が `above` の子孫か。
+fn descends(user: &User, hwnd: Hwnd, above: Hwnd) -> bool {
+    let mut current = hwnd;
+    while let Some(parent) = user.parent_of(current) {
+        if parent == above {
+            return true;
+        }
+        current = parent;
+    }
+    false
 }
 
 /// メニュー `handle` の項目。
