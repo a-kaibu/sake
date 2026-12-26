@@ -10947,3 +10947,17 @@ codepage = 1252
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
 golden = true
+
+[[guest]]
+name = "gdiplarge"
+about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiplargeb"
+about = "GDI+ の 101 画素より大きい字の描く画素を確かめるゲスト (`guest/gdiplargeb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
