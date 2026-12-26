@@ -21,6 +21,8 @@ use sake_ordered::BTreeMap;
 use crate::{Format, Palette, Size};
 
 pub use self::jpeg::{Groups, Reading, Shrink};
+pub use self::inflate::Tally;
+pub use self::png::{Needed, Partial};
 pub use self::meta::{Answer, Block, Entry, Found, Item, Kind, Meta, Miss, Name, Place, Value};
 pub use self::reach::{Close, Ending, Extras, Reads, Scan};
 
@@ -206,6 +208,30 @@ impl File {
     pub fn head_of_png(data: &[u8]) -> Result<File, Unread> {
         let picture = png::head(data)?;
         Ok(File { container: Container::Png, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::of_png(data) })
+    }
+}
+
+impl Partial<'_> {
+    /// 画素の流れを途中まで読んだ絵。流れが届かない行は空の行になる。
+    ///
+    /// # 契約
+    /// - 拒む: [`File::head_of_png`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
+    /// - 後: 流れが届く行は [`File::read`] と同じ @test(a_partial_stream_gives_the_rows_it_reaches)
+    ///
+    /// 篩型で絞らない: データはどのバイト列でも (拒む)
+    pub fn picture(self) -> Result<Picture, Unread> {
+        png::partial(self)
+    }
+
+    /// 絵の上から `rows` 行を作るのに要る中身。
+    ///
+    /// # 契約
+    /// - 拒む: [`File::head_of_png`] の拒むもの @test(a_partial_stream_gives_the_rows_it_reaches)
+    /// - 後: 上から順の絵は行の数だけ、組み込んだ絵はその行より上で使う段の行まで @test(a_partial_stream_gives_the_rows_it_reaches)
+    ///
+    /// 篩型で絞らない: 行はどの値でも
+    pub fn needed(self, rows: u32) -> Result<Needed, Unread> {
+        png::needed(self.head, rows)
     }
 }
 

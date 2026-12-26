@@ -1,5 +1,6 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use super::blend::{laid, over, restored, scaled, softened};
 use super::cover::{Cover, Edges, bounds, moved, raised, upright};
@@ -194,7 +195,7 @@ impl Canvas {
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
         let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
-        let [width, height] = area.sides();
+        let Size { width, height } = area.sides();
         if width == 0 || height == 0 {
             return None;
         }

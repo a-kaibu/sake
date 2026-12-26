@@ -2,6 +2,7 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
 use super::brush::{Linear, stops};
@@ -84,7 +85,7 @@ impl Target {
     /// - 後: 残っている切り抜きの中に、今の変換と滑らかさで描く @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub(super) fn canvas(&self) -> Canvas {
         let matrix = super::cover::device(reals(self.state.matrix), self.dots);
-        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels)), matrix, smooth: self.state.smoothing == 0 }
+        Canvas { pixels: self.pixels, area: self.queue.room(Area::whole(self.pixels.into())), matrix, smooth: self.state.smoothing == 0 }
     }
 }
 
@@ -128,7 +129,7 @@ where
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Clear";
     let [red, green, blue, alpha] = match optional::<4>(ctx, color)? {
-        Ok(color) => reals(color.unwrap_or([0; 4])),
+        Ok(color) => reals(color.absent(Absent::Omitted, [0; 4])),
         Err(raised) => return Ok(raised),
     };
     if !ready(ctx, API, this.0, None)? {
@@ -275,7 +276,7 @@ fn shape_of(dll: &D2d1, api: &'static str, geometry: u32) -> Result<Option<Figur
         winding = winding.or(Some(outline.winding));
         parts.push((outline, stages));
     }
-    Ok(Some(Figure { parts, winding: winding.unwrap_or(false) }))
+    Ok(Some(Figure { parts, winding: winding.absent(Absent::Empty, false) }))
 }
 
 /// 描画先 `this` に、図形 `geometry` を描くときの図形。
@@ -432,14 +433,14 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     if client.contains(&0) || image.pixels().contains(&0) {
         return Ok(None);
     }
-    let bytes = |image: &Image| Area::whole(client).places().filter_map(|(x, y)| image.color(x, y)).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
+    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(x, y)).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
     if image.pixels() == client {
         return Ok(Some(bytes(image)));
     }
     let mut stretched = Image::new(client, Format { code: BGRA, alpha: IGNORED }).ok_or(D2d1Case::HugeImage)?;
     let one = Real::ONE;
     let matrix = [one, Real::ZERO, Real::ZERO, one, Real::ZERO, Real::ZERO];
-    let canvas = Canvas { pixels: client, area: Area::whole(client), matrix, smooth: true };
+    let canvas = Canvas { pixels: client, area: Area::whole(client.into()), matrix, smooth: true };
     let [width, height] = client.map(count);
     let drawing = Drawing { image: image.clone(), scale: [one, one], opacity: one, linear: true, opaque: true };
     if let Some((placed, source)) = spread(&canvas, drawing, Some([Real::ZERO, Real::ZERO, width, height]), None)? {
@@ -492,5 +493,8 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
     let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
     let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
-    pixels.map_or(Ok(()), |pixels| super::needs::show_on_window(ctx, hwnd, pixels))
+    if let Some(pixels) = pixels {
+        super::needs::show_on_window(ctx, hwnd, pixels)?;
+    }
+    Ok(())
 }

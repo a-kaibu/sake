@@ -1,5 +1,6 @@
 //! 資源を作る方法 (CreateBuffer・CreateTexture1D・CreateTexture2D・CreateTexture3D)。説明の確かめ方は [`sake_d3d11_core::describe`]。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::ComObject;
 use super::Kind as Child;
 use super::store::Memory;
@@ -146,7 +147,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, 
         return failed(ctx, api, out.get(), Refused::TooBig);
     };
     let id = ctx.dll().id(api, made)?;
-    for (sub, rows) in contents.flatten().unwrap_or_default().into_iter().enumerate() {
+    for (sub, rows) in contents.flatten().absent_default(Absent::Omitted).into_iter().enumerate() {
         let part = u32::try_from(sub).ok().and_then(|sub| ctx.dll().resource_of(id).ok()?.part(sub));
         let part = part.ok_or(unsupported(api, D3d11Case::BadPointer))?;
         super::copy::scatter(ctx, id, part, ([0; 3], part.level.size), &rows)?;

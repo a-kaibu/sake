@@ -1,5 +1,6 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use sake_raster::geom::Point;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Coord, Hdc, Hrgn, Number};
@@ -75,7 +76,7 @@ pub(crate) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Co
     }
     let (current, _, region) = visible(ctx, API, dc.0)?;
     let (px, py) = current.shift("PtVisible")?.point(x.0, y.0);
-    let inside = region.contains(px, py);
+    let inside = region.contains(Point { x: px, y: py });
     Ok(Reply::Return(u32::from(inside)))
 }
 
@@ -109,7 +110,7 @@ pub(crate) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coor
         return Ok(Reply::Return(0));
     }
     let Some(clip) = &dc_ref_of(ctx.dll(), API, dc.0)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
-    let moved = clip.offset(i64::from(x.0), i64::from(y.0));
+    let moved = clip.offset(Point { x: i64::from(x.0), y: i64::from(y.0) });
     let code = complexity(moved.points());
     ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
@@ -156,7 +157,7 @@ pub(crate) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) ->
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
     let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
-    let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
+    let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::clamped(v).to_le_bytes());

@@ -7,11 +7,12 @@ rust-version.workspace = true
 repository.workspace = true
 description = "x86-64 (64 ビットモード) の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存は篩型の注釈 (flux-rs)、CPU に依らない語彙 (sake-isa)、32 ビットまでの演算とフラグ (sake-cpu) だけ。
+# 依存は篩型の注釈 (flux-rs)、CPU に依らない語彙 (sake-isa)、32 ビットまでの演算とフラグ (sake-cpu)、無い値の理由の語彙 (sake-num) など。
 [dependencies]
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-isa.workspace = true
+sake-num.workspace = true
 sake-save.workspace = true
 
 [lints]

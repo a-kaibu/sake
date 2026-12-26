@@ -3,6 +3,7 @@
 //! guest/sysmisc.c の縦断試験。
 
 use super::{count_in, Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
+use crate::win::word::Word;
 
 /// 範囲: present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 #[kani::proof]
@@ -69,4 +70,28 @@ fn processor_wow64_answer() {
         Wow64Target::Own => assert_eq!(answer, 1),
         Wow64Target::Null => assert_eq!(answer, 0),
     }
+}
+
+/// NUMA のノードは 0 の 1 個で、マスクはシステムの親和性のマスク。
+#[kani::proof]
+#[kani::unwind(1)]
+fn processor_node_mask() {
+    let node: u16 = kani::any();
+    let mask = super::numa::node_mask(node);
+    assert_eq!(mask.is_some(), node == 0);
+    if let Some(mask) = mask {
+        assert_eq!(mask, super::super::affinity::PROCESSORS);
+    }
+}
+
+/// GROUP_AFFINITY は先頭がマスクで、残り (組 0 と予約) は 0。
+#[kani::proof]
+#[kani::unwind(20)]
+fn processor_group_affinity() {
+    let mask: u32 = kani::any();
+    let word = if kani::any() { Word::Narrow } else { Word::Wide };
+    let bytes = super::numa::group_affinity(word, mask);
+    assert_eq!(bytes.len(), if word == Word::Narrow { 12 } else { 16 });
+    assert_eq!(bytes[..4], mask.to_le_bytes());
+    assert!(bytes[4..].iter().all(|&byte| byte == 0));
 }

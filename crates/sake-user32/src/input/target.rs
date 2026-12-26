@@ -59,6 +59,6 @@ fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
             },
             Role::Dialog(_) | Role::Screen => false,
         };
-        window.visible() && !passed && window.window.contains(pt.x, pt.y)
+        window.visible() && !passed && window.window.contains(pt)
     })))
 }

@@ -1,5 +1,6 @@
 //! 伸縮転送の境界と、行単位の処理を画素ごとの集約で確かめる試験。
 
+use sake_raster::geom::{Point, Size};
 use super::{Area, Depth, Format, Layout, Pattern, Pixels, Region, SRCCOPY, ScaledBlit, Surface, Target, scaled_pixel, scaled_span};
 use crate::Gdi;
 use std::ops::Range;
@@ -88,7 +89,7 @@ fn scaled_rows_match_pointwise() {
         let pixels: Vec<_> = (1..=sw.saturating_mul(sh)).map(|i| i.wrapping_mul(0x9e37_79b9)).collect();
         let (sw, sh, dw, dh) = (i64::from(sw), i64::from(sh), i64::from(dw), i64::from(dh));
         for mode in 1..=3 {
-            let area = Area::at(3, 4, dw, dh);
+            let area = Area::at(Point { x: 3, y: 4 }, Size { width: dw, height: dh });
             let job = ScaledBlit { api: "StretchBlt", source: Depth::Rgb32, target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh, dw, dh, mode, code: SRCCOPY };
             let one = |span: Range<i64>| span.start >= 0 && span.end - span.start == 1;
             for part in [area, Area { left: area.right - 1, top: area.top + dh / 2, ..area }] {
@@ -147,7 +148,7 @@ fn replaced_rows_match_pointwise() {
                 let now = gdi.device_mut(bitmap).unwrap();
                 for at in 0..cells.len() {
                     let (x, y) = (i64::try_from(at).unwrap() % w, i64::try_from(at).unwrap() / w);
-                    if area.contains(x, y) {
+                    if area.contains(Point { x, y }) {
                         let from = usize::try_from((y - top) * (right - left) + x - left).unwrap();
                         assert_eq!((now.pixels[at], now.spare_of(at)), (from_raw(source[from], Depth::Rgb32, &[]).unwrap(), source[from].to_be_bytes()[0]));
                     } else {
@@ -201,12 +202,12 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             let rect = if round % 8 == 0 {
                 Area { left: i64::from(i32::MIN), top: 0, right: i64::from(i32::MAX), bottom: 1 }
             } else {
-                Area::at(coord(next()), coord(next()), i64::from(next() % 24), i64::from(next() % 19))
+                Area::at(Point { x: coord(next()), y: coord(next()) }, Size { width: i64::from(next() % 24), height: i64::from(next() % 19) })
             };
             // 別々の二枚の clip。中央の切り欠きと面の外は書き換えない。
             let clip = [
-                Area::at(-2, -2, 7, 20),
-                Area::at(6, 2, 20, 20),
+                Area::at(Point { x: -2, y: -2 }, Size { width: 7, height: 20 }),
+                Area::at(Point { x: 6, y: 2 }, Size { width: 20, height: 20 }),
             ];
             let raw = next();
             let color = from_raw(raw, Depth::Rgb32, &[]).unwrap();
@@ -220,7 +221,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             for (at, (old, old_top)) in expected.iter_mut().zip(&mut tops).enumerate() {
                 let stride = usize::try_from(layout.width()).unwrap();
                 let (x, y) = (i64::try_from(at % stride).unwrap(), i64::try_from(at / stride).unwrap());
-                if rect.contains(x, y) && clip.iter().any(|r| r.contains(x, y)) {
+                if rect.contains(Point { x, y }) && clip.iter().any(|r| r.contains(Point { x, y })) {
                     *old_top = top;
                     let prior = to_raw(*old, Depth::Rgb32, &[]).unwrap();
                     *old = from_raw(rop3(PATCOPY, raw, 0, prior), Depth::Rgb32, &[]).unwrap();

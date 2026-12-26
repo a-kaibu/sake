@@ -3,6 +3,7 @@
 //! 外側の 1 画素は親の背景のまま、その中に、四隅 4 × 4 の決まった画素と、その間の幅 1 の辺と、中の一色を置く。四隅の画素は親の背景
 //! COLOR_3DFACE (0xF0F0F0) と混ざった色。既定の押しボタンはフォーカスが無くても青い枠のまま。
 
+use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::{Area, Rgb};
 
@@ -119,7 +120,7 @@ pub(super) fn ops(default: bool, (width, height): (u32, u32)) -> Vec<Op> {
     for (corner, (x, y)) in face.corners.iter().zip([(1, 1), (far_x, 1), (1, far_y), (far_x, far_y)]) {
         for (row, y) in corner.iter().zip(y..) {
             for (pixel, x) in row.iter().zip(x..) {
-                ops.push(Op::Fill(Area::at(x, y, 1, 1), color(*pixel)));
+                ops.push(Op::Fill(Area::at(Point { x, y }, Size { width: 1, height: 1 }), color(*pixel)));
             }
         }
     }

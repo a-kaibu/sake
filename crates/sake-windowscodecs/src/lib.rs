@@ -103,6 +103,9 @@ pub struct Windowscodecs {
     /// ゲームの流れの名乗りを読む大きさを決める、これまで。
     #[save(17, absent = Sniffing::Short)]
     sniffing: Sniffing,
+    /// ゲームの流れの画素を写す途中 (番号から)。
+    #[save(18, absent = BTreeMap::new())]
+    copies: BTreeMap<u32, incoming::copy::Copying>,
 }
 
 /// 読んだ部品の表。
@@ -156,6 +159,8 @@ pub enum Next {
     Source(foreign::Step),
     /// ゲームの流れの方法。作り途中のデコーダーの番号。
     Opening(u32),
+    /// ゲームの流れの方法。画素を写す途中の番号。
+    Copying(u32),
 }
 
 /// [`Next`] の書き方。1 番の欄は、続きが GetColorCount_Proxy の一つだけだった版の出力先で、その保存もそのまま読める。
@@ -170,24 +175,29 @@ pub struct Written {
     /// 作り途中のデコーダーの番号。
     #[save(3, absent = None)]
     opening: Option<u32>,
+    /// 画素を写す途中の番号。
+    #[save(4, absent = None)]
+    copying: Option<u32>,
 }
 
 impl From<&Next> for Written {
     fn from(next: &Next) -> Written {
         match *next {
-            Next::Counting(counting) => Written { counting: counting.out(), source: None, opening: None },
-            Next::Source(step) => Written { counting: Va::new(0), source: Some(step), opening: None },
-            Next::Opening(ticket) => Written { counting: Va::new(0), source: None, opening: Some(ticket) },
+            Next::Counting(counting) => Written { counting: counting.out(), source: None, opening: None, copying: None },
+            Next::Source(step) => Written { counting: Va::new(0), source: Some(step), opening: None, copying: None },
+            Next::Opening(ticket) => Written { counting: Va::new(0), source: None, opening: Some(ticket), copying: None },
+            Next::Copying(ticket) => Written { counting: Va::new(0), source: None, opening: None, copying: Some(ticket) },
         }
     }
 }
 
 impl From<Written> for Next {
     fn from(written: Written) -> Next {
-        match (written.source, written.opening) {
-            (Some(step), _) => Next::Source(step),
-            (None, Some(ticket)) => Next::Opening(ticket),
-            (None, None) => Next::Counting(proxies::Counting::new(written.counting)),
+        match (written.source, written.opening, written.copying) {
+            (Some(step), _, _) => Next::Source(step),
+            (None, Some(ticket), _) => Next::Opening(ticket),
+            (None, None, Some(ticket)) => Next::Copying(ticket),
+            (None, None, None) => Next::Counting(proxies::Counting::new(written.counting)),
         }
     }
 }
@@ -201,6 +211,10 @@ impl Continues for Windowscodecs {
                 Err(objects::Halt::End(end)) => Err(end),
             },
             Next::Opening(ticket) => match incoming::returned(ctx, ticket, result, contents) {
+                Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
+                Err(objects::Halt::End(end)) => Err(end),
+            },
+            Next::Copying(ticket) => match incoming::copy::returned(ctx, ticket, result, contents) {
                 Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
                 Err(objects::Halt::End(end)) => Err(end),
             },
