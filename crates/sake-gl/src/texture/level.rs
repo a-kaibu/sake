@@ -367,7 +367,7 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 持つ成分だけが残る。単精度の数の明るさと強さは赤の値。単精度の数は、変えていない画像の並び ([`Offered::plain`]) が持つ成分の並びと同じときだけそのままで、他は面の成分の倍率を往復する。画像の外の画素は捨てる @test(sake-gl texture::upload::tests::parts_of_images_are_replaced) @test(sake::guests gltexel::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, &[[f32; 4]], Offered))]
+    #[flux_rs::spec(fn(&mut Self, At, &[[f32; 4]], Offered))]
     pub fn put(&mut self, At { column, row }: At, colors: &[[f32; 4]], given: Offered) {
         let Some(start) = self.at(column, row) else { return };
         let count = index(self.looks.width.saturating_sub(column)).min(colors.len());
