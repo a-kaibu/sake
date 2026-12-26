@@ -957,6 +957,7 @@ dependencies = [
  "sake-float",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
@@ -1719,6 +1720,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-save",
