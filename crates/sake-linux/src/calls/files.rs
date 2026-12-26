@@ -615,7 +615,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             0o010_000 => Special::Fifo,
             0o020_000 if device == 0 => return Err(Failure::Unsupported(Case::SpecialFile)),
             0o020_000 | 0o060_000 => Special::Device,
-            0o140_000 => return Err(Failure::Unsupported(Case::SpecialFile)),
+            0o140_000 => Special::Socket,
             0o040_000 => return Err(Errno::NotPermitted.into()),
             _ => return Err(Errno::Invalid.into()),
         };

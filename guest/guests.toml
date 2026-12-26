@@ -4311,6 +4311,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
+
+[[guest]]
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true
@@ -11109,6 +11114,11 @@ golden = true
 [[guest]]
 name = "showhide"
 about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
 golden = true
 
 [[guest]]

@@ -1,6 +1,7 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
 use sake_save::Save;
+use super::together;
 use crate::win::api::Dll;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
@@ -23,6 +24,39 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 /// 一度読み込むと FreeLibrary でも放さない DLL と、それが一緒に読み込む DLL とそのパス (guest/loadexw.golden の
 /// end.user32.dll・end.gdi32.dll)。
 pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
+
+/// DLL `stem` のファイルを Windows が覚えるパスのうち、測ったもの。
+///
+/// # 契約
+/// - 拒む: どの表にも無ければ `None`
+/// - 後: [`RESIDENT`]・[`APISET_PATHS`]・[`KEPT`]・[`together::TOGETHER`] のその名前のパス @test(sake::guests toolmod::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+pub(super) fn measured(stem: &str) -> Option<&'static str> {
+    for &(name, path) in RESIDENT.iter().chain(&APISET_PATHS) {
+        if name == stem {
+            return Some(path);
+        }
+    }
+    for set in &together::TOGETHER {
+        for &(name, path) in set.companions {
+            if name == stem {
+                return Some(path);
+            }
+        }
+        for &(name, path) in set.stays {
+            if name == stem {
+                return Some(path);
+            }
+        }
+    }
+    for &(_, name, path) in &KEPT {
+        if name == stem {
+            return Some(path);
+        }
+    }
+    None
+}
 
 /// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
 /// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。体験版 47d8 は起動で d3dx9_43.dll から D3DXCreateEffect を引き、効果を使う設定のときだけ
@@ -418,8 +452,8 @@ fn measured_stem(stem: &str) -> bool {
 }
 
 /// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
-/// guest/loadusp.golden・loaddmo.golden)。
-const SEARCHED: [&str; 2] = ["msdmo", "usp10"];
+/// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
+const SEARCHED: [&str; 3] = ["msdmo", "usp10", "winmm"];
 
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
