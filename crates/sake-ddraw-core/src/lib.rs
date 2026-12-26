@@ -19,5 +19,6 @@ pub mod spheres;
 pub mod states;
 pub mod texels;
 pub mod tracking;
+pub mod transformed;
 pub mod vertices;
 pub mod view;

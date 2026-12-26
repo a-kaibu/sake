@@ -52,6 +52,7 @@ const fn refusal(object: Option<Object>, asked: Asked) -> Result<WinError, Kerne
     match (object, asked) {
         (Some(Object::Key(..) | Object::Desktop | Object::Station), _) => Err(Kernel32Case::RegistryKeyHandle),
         (Some(Object::Socket(_)), _) => Err(Kernel32Case::SocketHandle),
+        (Some(Object::Directory(_)), _) => Err(Kernel32Case::DirectoryHandle),
         (Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_)), Asked::Write | Asked::Read) => Ok(WinError::INVALID_FUNCTION),
         (Some(Object::File(_)), Asked::Read) => Ok(WinError::INVALID_PARAMETER),
         (Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_)), Asked::Screen)

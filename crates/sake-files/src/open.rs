@@ -689,7 +689,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
+        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());
@@ -1015,6 +1015,17 @@ impl<S: Store> Files<S> {
     pub fn set_kept(&mut self, fd: i32, kept: u32) -> Answer<()> {
         self.table.description_mut(fd)?.opened.kept = kept;
         Ok(())
+    }
+
+    /// 全てのプロセスの開いているソケットの種類と inode 番号。
+    ///
+    /// # 契約
+    /// - 後: 作った順 @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 数を受け取らない
+    #[must_use]
+    pub fn sockets(&self) -> Vec<(SocketKind, u64)> {
+        self.table.sockets()
     }
 
     /// `kind` の、相手の無いソケットを作る (Linux)。

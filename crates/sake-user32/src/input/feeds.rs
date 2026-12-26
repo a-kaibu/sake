@@ -2,7 +2,8 @@
 //!
 //! 装置が持つのは行き先の番号だけで、中身 ([`Feed`]) はここにある。出来事の通し番号は全ての装置で一つ。
 
-use sake_input_core::dinput::queue::{Feed, Stamp};
+use kome::{ObjectId, ProcessId};
+use sake_input_core::dinput::queue::{Arrival, Feed, Stamp};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
@@ -22,6 +23,17 @@ pub enum Listener {
     Mouse,
 }
 
+/// 状態が変わったときと取得を失ったときに立てるイベント (SetEventNotification)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Alarm {
+    /// イベントを持つプロセス。
+    #[save(1)]
+    pub process: ProcessId,
+    /// イベント。
+    #[save(2)]
+    pub event: ObjectId,
+}
+
 /// 一つの行き先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Watch {
@@ -36,13 +48,16 @@ pub struct Watch {
     /// 取得しているか。
     #[save(4)]
     active: bool,
+    /// 立てるイベント。
+    #[save(5, absent = None)]
+    alarm: Option<Alarm>,
 }
 
 impl Watch {
     /// 取得したばかりの装置の行き先。
     #[must_use]
-    pub const fn new(feed: Feed, listener: Listener, window: Option<(Hwnd, u32)>) -> Watch {
-        Watch { feed, listener, window, active: true }
+    pub const fn new(feed: Feed, listener: Listener, window: Option<(Hwnd, u32)>, alarm: Option<Alarm>) -> Watch {
+        Watch { feed, listener, window, active: true, alarm }
     }
 
     /// 出来事を受けるのをやめる (バッファは残す)。
@@ -114,41 +129,64 @@ impl Feeds {
         self.watches.get_mut(&number)
     }
 
-    /// 時刻 `time` の出来事 `report` を、受けている行き先に渡す。`deactivations` はウィンドウが活性でなくなった回数。
+    /// ウィンドウ `hwnd` が `now` 回目に活性でなくなったときに、取得を失う行き先の立てるイベント。
+    ///
+    /// # 契約
+    /// - 後: 取得していて、前の回数で `hwnd` に結び付いた行き先のイベント @test(sake::guests dinputnotify::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも (比べるだけ)
+    #[must_use]
+    pub(crate) fn lost(&self, hwnd: Hwnd, now: u32) -> Vec<Alarm> {
+        let bound = Some((hwnd, now.wrapping_sub(1)));
+        let mut alarms = Vec::new();
+        for watch in self.watches.values() {
+            if watch.active && watch.window == bound {
+                alarms.extend(watch.alarm);
+            }
+        }
+        alarms
+    }
+
+    /// 時刻 `time` の出来事 `report` を、受けている行き先に渡し、状態が変わった行き先の立てるイベントを返す。`deactivations` はウィンドウが活性でなくなった回数。
     ///
     /// # 契約
     /// - 後: 取得していて、前面に結び付いていればそのウィンドウがまだ活性を失っていない同じ種類の行き先に渡す。渡す行き先があるときだけ通し番号を一つ進める @test(only_live_listeners_of_the_kind_receive) @test(sake::guests dinputdata::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 出来事はどれでも (渡すだけ)
-    pub(crate) fn report(&mut self, report: Report, time: u32, deactivations: impl Fn(Hwnd) -> Option<u32>) {
+    pub(crate) fn report(&mut self, report: Report, time: u32, deactivations: impl Fn(Hwnd) -> Option<u32>) -> Vec<Alarm> {
         let sequence = self.events.wrapping_add(1);
         let stamp = Stamp { sequence, time };
         let mut reached = false;
+        let mut alarms = Vec::new();
         for watch in self.watches.values_mut() {
             let lost = watch.window.is_some_and(|(hwnd, seen)| deactivations(hwnd) != Some(seen));
             if !watch.active || lost {
                 continue;
             }
             let feed = &mut watch.feed;
-            match (watch.listener, report) {
+            let arrival = match (watch.listener, report) {
                 (Listener::Keyboard, Report::Key(key, down)) => feed.key(key, down, stamp),
                 (Listener::ClassicMouse | Listener::Mouse, Report::Button(button, down)) => feed.button(button, down, stamp),
                 (Listener::ClassicMouse | Listener::Mouse, Report::Wheel(wheel)) => feed.moved([0, 0, wheel], stamp),
                 (Listener::ClassicMouse | Listener::Mouse, Report::Move([x, y])) | (Listener::ClassicMouse, Report::Place { by: [x, y], .. }) => feed.moved([x, y, 0], stamp),
-                (Listener::Mouse, Report::Place { at, .. }) => {
-                    if !feed.place(at, stamp) {
-                        continue;
-                    }
-                }
+                (Listener::Mouse, Report::Place { at, .. }) => feed.place(at, stamp),
                 (Listener::Keyboard, Report::Button(..) | Report::Wheel(_) | Report::Move(_) | Report::Place { .. })
-                | (Listener::ClassicMouse | Listener::Mouse, Report::Key(..)) => continue,
+                | (Listener::ClassicMouse | Listener::Mouse, Report::Key(..)) => Arrival::Ignored,
+            };
+            match arrival {
+                Arrival::Ignored => {}
+                Arrival::Unchanged => reached = true,
+                Arrival::Changed => {
+                    reached = true;
+                    alarms.extend(watch.alarm);
+                }
             }
-            reached = true;
         }
         if reached {
             self.events = sequence;
         }
+        alarms
     }
 }
 
@@ -161,7 +199,7 @@ mod tests {
 
     fn watch(listener: Listener, window: Option<(Hwnd, u32)>) -> Watch {
         let layout = if listener == Listener::Keyboard { Layout::Keyboard } else { Layout::Mouse };
-        Watch::new(Feed::new(Shape::new(layout, None), Buffer::new(16), false, [0; 3]), listener, window)
+        Watch::new(Feed::new(Shape::new(layout, None), Buffer::new(16), false, [0; 3]), listener, window, None)
     }
 
     fn read(feeds: &mut Feeds, number: u32) -> Vec<(u32, u32)> {

@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Buffer, Feed, Item, Shape, Source, Stamp};
+use super::{Arrival, Buffer, Feed, Item, Shape, Source, Stamp};
 use crate::dinput::layout::{Axis, Layout, Place};
 
 const fn item(number: u32) -> Item {
@@ -48,8 +48,9 @@ proptest! {
         let mut shown = std::collections::BTreeSet::new();
         let mut expected = Vec::new();
         for (key, down) in steps {
-            feed.key(key, down, Stamp::default());
+            let arrival = feed.key(key, down, Stamp::default());
             let changed = if down { shown.insert(key) } else { shown.remove(&key) };
+            prop_assert_eq!(arrival == Arrival::Changed, changed);
             if changed {
                 expected.push((u32::from(key), if down { 0x80 } else { 0 }));
             }
