@@ -38,7 +38,7 @@ mod messaging {
     }
 
     fn execute(name: &str, arc: bool) -> (End, String) {
-        let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"]);
+        let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"], &[]);
         (end, hex(&out))
     }
 
