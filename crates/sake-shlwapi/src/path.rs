@@ -14,6 +14,7 @@
 pub(super) mod join;
 mod rules;
 
+use sake::win::state;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -145,9 +146,8 @@ fn read_text(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, 
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, &[u16], &[u16]) -> Result<(), End>)]
 fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32, was: &[u16], now: &[u16]) -> Result<(), End> {
     let differs = |i: usize| was.get(i) != now.get(i);
-    let Some(first) = (0..now.len()).find(|&i| differs(i)) else { return Ok(()) };
-    let last = (0..now.len()).rev().find(|&i| differs(i)).unwrap_or(first);
-    let changed = now.get(first..last.saturating_add(1)).unwrap_or_default();
+    let (Some(first), Some(last)) = ((0..now.len()).find(|&i| differs(i)), (0..now.len()).rfind(|&i| differs(i))) else { return Ok(()) };
+    let changed = now.get(first..=last).ok_or(state("変わった単位の範囲がバッファの外"))?;
     let bytes: Vec<u8> = match family {
         // A の単位はゲストのバイトか規則が足す ASCII の字なので、下のバイトがそのバイト。
         Family::Ansi => changed.iter().map(|&unit| unit.to_le_bytes()[0]).collect(),
