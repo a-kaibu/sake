@@ -244,7 +244,7 @@ pub fn quotient(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     if up && value == LIMIT.saturating_sub(1) {
         // 一番大きい値の切り上げは、2 の 96 乗を 10 で割って丸めた値。
         let places = places.checked_sub(1).ok_or(Refused::Overflow)?;
-        return shortened(negative, places, nearest(LIMIT, 10));
+        return shortened(negative, places, nearest(LIMIT, crate::decimal::By(10)));
     }
     shortened(negative, places, if up { value.saturating_add(1) } else { value })
 }

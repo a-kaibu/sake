@@ -71,8 +71,8 @@ fn attributes(list: &[(u32, u32)], opcode: u8) -> Result<Attributes, Fail> {
                 if value & !mask::ALL != 0 {
                     return Err(Fail::Error(Code::Value, value));
                 }
-                // ウィンドウマネージャの横取りと、VisibilityNotify は扱わない。
-                if value & (mask::RESIZE_REDIRECT | mask::SUBSTRUCTURE_REDIRECT | (1 << 16)) != 0 {
+                // ウィンドウマネージャの横取りと、VisibilityNotify と KeymapNotify は扱わない。
+                if value & (mask::RESIZE_REDIRECT | mask::SUBSTRUCTURE_REDIRECT | (1 << 14) | (1 << 16)) != 0 {
                     return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
                 }
                 found.events = Some(value);
@@ -210,7 +210,7 @@ impl Server {
         Ok(())
     }
 
-    fn listeners(&self, window: u32, events: u32) -> Vec<Client> {
+    pub(super) fn listeners(&self, window: u32, events: u32) -> Vec<Client> {
         self.windows.get(window).map(|window| window.listeners(events)).absent_default(Absent::NotFound)
     }
 

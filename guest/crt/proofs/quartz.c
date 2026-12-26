@@ -22,7 +22,7 @@ void CrtUnsupported(const char *api, const char *what) {
     unsupported_calls++;
     __CPROVER_assume(FALSE);
 }
-void *MusicGraph(void) { static void *table[1]; music_graphs++; return table; }
+void *MusicGraphOn(HANDLE noticed) { (void)noticed; static void *table[1]; music_graphs++; return table; }
 HANDLE GetProcessHeap(void) { return (HANDLE)1; }
 void *__CPROVER_allocate(__CPROVER_size_t size, __CPROVER_bool zero);
 /* 一つの証明が作るのは入れ物かグラフの一つまで。断ることもある。 */

@@ -11,6 +11,7 @@ use sake_linux::machine::I386;
 use sake_linux::machine::Machine as _;
 use sake_linux::run::{Options, Outcome, Processes, Progress, run, spaces};
 use sake_linux::stack::{Contents, Identity};
+use sake_files::SocketName;
 use sake_testkit::linux;
 
 /// 試験で実行するプロセス。
@@ -238,4 +239,41 @@ fn a_datagram_queue_holds_eleven_by_default() {
     assert_eq!(outcome.end, End::Exited(0));
     let wanted = "bind 0\nconnect 0\nqueue 11\nfull -11\nconnected while full -11\npolled full 0\nafter the read 1\nwaited 1\nstatus 0\ndone 0\n";
     assert_eq!(String::from_utf8_lossy(host.stdout()), wanted);
+}
+
+#[test]
+fn a_host_peer_is_served_between_the_turns() {
+    let mut host = FakeHost::new(Behavior::default());
+    let identity = IDENTITY;
+    let contents = Contents { path: c"guest", arguments: &[c"guest", c"hosted"], environment: &[], identity };
+    let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
+    let listener = disk.host_listen(SocketName::Abstract(b"host")).unwrap();
+    let options = Options { yields: true, ..Options::default() };
+    let mut executor = Reference;
+    let mut machine = I386::new(&mut executor);
+    let mut kernel = spaces(&mut host, machine.begin(), options.limits).unwrap();
+    let mut input = Whole(b"");
+    let mut processes = Processes::load(&mut kernel, &mut host, &mut input, &mut disk, machine, contents, options).unwrap();
+    let mut accepted = None;
+    let mut received = Vec::new();
+    let end = loop {
+        match processes.advance(&mut kernel, &mut host, &mut input, &mut disk, options).unwrap() {
+            Progress::Ran => {}
+            Progress::Waiting => {
+                if accepted.is_none() {
+                    accepted = disk.host_accept(&listener).unwrap();
+                }
+                let socket = accepted.take().expect("接続を待たずに待った");
+                let mut piece = [0; 16];
+                let count = disk.host_receive(&socket, &mut piece).unwrap();
+                received.extend_from_slice(&piece[..count]);
+                disk.host_send(&socket, b"pong").unwrap();
+                disk.host_close(socket).unwrap();
+            }
+            Progress::Over(end) => break end,
+        }
+    };
+    assert_eq!(end, End::Exited(0));
+    assert_eq!(received, b"ping");
+    assert_eq!(String::from_utf8_lossy(host.stdout()), "connect 0\nsend 4\nanswer 4\npong\nend 0\n");
 }

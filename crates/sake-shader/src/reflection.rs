@@ -196,7 +196,7 @@ impl Reflection {
             *word = len32(length).ok_or(Unread::Broken)?;
         }
         words[7..].copy_from_slice(&statistics.described(len32(patches).ok_or(Unread::Broken)?));
-        Ok(Self { words, level: level(program.version, nine, features), needs: program.needs | features & FEATURES, program, statistics, resources, signatures })
+        Ok(Self { words, level: level(crate::program::Claims { version: program.version, nine, features }), needs: program.needs | features & FEATURES, program, statistics, resources, signatures })
     }
 
     /// D3D11_SHADER_DESC。作り手の名前は、入れ物の写しの先頭 `block` からの番地。

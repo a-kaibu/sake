@@ -1,10 +1,11 @@
 //! 標本の像の合成と濃さ。
 
+use super::Smear;
 use super::{Samples, Six};
 
 /// 絵 (左が最初の標本) の標本。
 fn six(picture: &str) -> Six {
-    picture.bytes().zip(0i64..).filter(|(mark, _)| *mark == b'#').map(|(_, at)| Six::span(at, at.saturating_add(1))).fold(Six::default(), Six::or)
+    picture.bytes().zip(0i64..).filter(|(mark, _)| *mark == b'#').map(|(_, at)| Six::span(at..at.saturating_add(1))).fold(Six::default(), Six::or)
 }
 
 /// 絵の行の並びの像 (一行に `width` 画素)。
@@ -28,9 +29,9 @@ fn the_samples_keep_every_lit_column() {
 #[test]
 fn the_bold_cells_smear_and_fill() {
     // 二つの画素が重なる所は全て灯り、一つだけならその標本のまま。
-    let smeared = samples(5, &["...#.. ...... #..... ...... ......"]).bold(1, 0);
+    let smeared = samples(5, &["...#.. ...... #..... ...... ......"]).bold(Smear { right: 1, up: 0 });
     assert_eq!(smeared, samples(5, &["...#.. ...#.. #..... #..... ......"]));
-    let filled = samples(5, &["....## ##.... ...... ...... ......"]).bold(2, 0);
+    let filled = samples(5, &["....## ##.... ...... ...... ......"]).bold(Smear { right: 2, up: 0 });
     assert_eq!(filled, samples(5, &["....## ###### ###### ##.... ......"]));
 }
 
@@ -50,7 +51,7 @@ fn the_bold_rows_take_the_larger_number() {
         assert_eq!(six(over).raised(six(under)), six(kept), "{over} {under}");
     }
     // 行ごとに一つ下の行と比べ、二回なら二つ下まで届く。
-    assert_eq!(samples(1, &["......", "......", "###...", "......"]).bold(0, 2), samples(1, &["###...", "###...", "###...", "......"]));
+    assert_eq!(samples(1, &["......", "......", "###...", "......"]).bold(Smear { right: 0, up: 2 }), samples(1, &["###...", "###...", "###...", "......"]));
 }
 
 #[test]
