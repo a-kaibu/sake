@@ -30,3 +30,7 @@ WaitOnAddress
 WakeByAddressSingle
 WakeByAddressAll
 InitializeSListHead
+KiUserExceptionDispatcher
+RtlUnwindEx
+RtlUnwind
+__C_specific_handler

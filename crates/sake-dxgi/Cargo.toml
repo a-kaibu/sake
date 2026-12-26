@@ -16,6 +16,7 @@ sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-cpu.workspace = true
 sake-d2d1-core.workspace = true
+sake-font.workspace = true
 sake-d3d11-core.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true

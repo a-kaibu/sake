@@ -233,6 +233,15 @@ typedef struct {
 
 typedef struct {
     UNKNOWN(void);
+    METHOD(lock, void *self, DWORD, void *, void *);
+    METHOD(unlock, void *self);
+    METHOD(process_vertices, void *self, DWORD, DWORD, DWORD, void *, DWORD, void *, DWORD);
+    METHOD(get_vertex_buffer_desc, void *self, void *);
+    METHOD(optimize, void *self, void *, DWORD);
+} D3DVB_VTBL; /* IDirect3DVertexBuffer */
+
+typedef struct {
+    UNKNOWN(void);
     METHOD(initialize, void *self, void *, void *);
     METHOD(get_handle, void *self, void *, void *);
     METHOD(palette_changed, void *self, DWORD, DWORD);

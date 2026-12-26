@@ -10,7 +10,7 @@ use sake_cpu::ieee::{self, Mode, Size};
 ///
 /// 篩型で絞らない: 値はどの値でも (収まらなければ端で止まる)
 #[must_use]
-pub fn trunc_i32(value: f32) -> i32 {
+pub const fn trunc_i32(value: f32) -> i32 {
     let bits = value.to_bits();
     let exponent = bits >> 23 & 0xff;
     if exponent < 127 {
@@ -21,9 +21,9 @@ pub fn trunc_i32(value: f32) -> i32 {
     let magnitude = if power >= 31 {
         i32::MAX
     } else if power <= 23 {
-        mantissa.checked_shr(23u32.saturating_sub(power)).unwrap_or(0).cast_signed()
+        mantissa.unbounded_shr(23u32.saturating_sub(power)).cast_signed()
     } else {
-        mantissa.checked_shl(power.saturating_sub(23)).unwrap_or(0).cast_signed()
+        mantissa.unbounded_shl(power.saturating_sub(23)).cast_signed()
     };
     if value.is_sign_negative() { magnitude.saturating_neg() } else { magnitude }
 }

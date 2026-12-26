@@ -18,6 +18,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use super::{REVISION, sid_len};
+use sake_num::{Absent, OrAbsent as _};
 
 /// メモリの中の SID の関数。
 pub static APIS: [Api; 8] = [
@@ -141,7 +142,7 @@ pub(crate) fn part_count(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Res
 /// 篩型で絞らない: バイトはどの長さでも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(crate) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
-    if let Err(reply) = ctx.write_or_raise(sid.wrapping_add(1), bytes.get(1..2).unwrap_or_default())? {
+    if let Err(reply) = ctx.write_or_raise(sid.wrapping_add(1), bytes.get(1..2).absent_default(Absent::PastEnd))? {
         return Ok(Err(reply));
     }
     ctx.write_or_raise(sid, bytes)

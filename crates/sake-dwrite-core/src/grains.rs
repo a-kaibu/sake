@@ -2,6 +2,8 @@
 //!
 //! 結合する文字は基底の文字と一つのまとまりになり、後ろで折り返せるかはまとまりの最後の文字が決める ([`super::breaks`])。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::units::character;
 use super::breaks::{After, Class, breaks, class_of, mandatory, unit};
 use super::scripts::{parted, script_of};
@@ -74,7 +76,7 @@ pub fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let mut rest = text;
     while let Some((point, width)) = character(rest) {
         points.push((point, width));
-        rest = rest.get(width..).unwrap_or_default();
+        rest = rest.get(width..).absent_default(Absent::PastEnd);
     }
     let classes: Vec<Class> = points.iter().map(|(point, _)| class_of(*point)).collect();
     let mut grains: Vec<Grain> = Vec::new();

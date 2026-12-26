@@ -310,6 +310,21 @@ impl Device {
         if held { DI_OK } else { S_FALSE }
     }
 
+    /// Poll の答え。キーボードとマウスは取得していれば読むものが無い (DirectInput 8 は S_FALSE の DI_NOEFFECT、dinput.dll は DI_OK)。
+    ///
+    /// # 契約
+    /// - 後: 取得していなければ DIERR_NOTACQUIRED、失っていれば DIERR_INPUTLOST、取得していれば世代の値。形式を据えたかは見ない @test(sake::guests dinputcaps::the_default_host_matches_windows) @kani(dinput_device_steps)
+    ///
+    /// 篩型で絞らない: 回数はどの値でも (比べるだけ)
+    pub(crate) const fn poll(&self, front: Front, edition: Edition) -> u32 {
+        match (self.standing(front), edition) {
+            (Standing::Idle, _) => DIERR_NOTACQUIRED,
+            (Standing::Lost, _) => DIERR_INPUTLOST,
+            (Standing::Acquired { .. }, Edition::Eight) => S_FALSE,
+            (Standing::Acquired { .. }, Edition::Classic) => DI_OK,
+        }
+    }
+
     /// `size` バイトの状態を読めるか。読めるなら、据えた形と、取得したときまでに届いたキーの出来事の数。
     ///
     /// # 契約

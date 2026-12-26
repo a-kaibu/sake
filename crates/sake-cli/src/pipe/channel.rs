@@ -1,0 +1,106 @@
+//! 二つの実行の間のパイプ: 書いた順のバイトと、両側が閉じたか。
+
+use sake::host::StorageError;
+use sake_mac::input::{Arrival, Input, Span};
+
+/// パイプ。書く側は [`Channel::push`]、読む側は [`Input`]。
+#[derive(Debug, Default)]
+pub(crate) struct Channel {
+    bytes: Vec<u8>,
+    /// `bytes` の中で読み終えた長さ。
+    done: usize,
+    /// 書く側が閉じた。
+    closed: bool,
+    /// 読む側が居なくなった。
+    abandoned: bool,
+}
+
+impl Channel {
+    /// 読んでいない長さ。
+    pub(crate) const fn len(&self) -> usize {
+        self.bytes.len().saturating_sub(self.done)
+    }
+
+    /// 読む側が待つしかないか (何も無く、書く側も開いている)。
+    pub(crate) const fn is_starved(&self) -> bool {
+        self.len() == 0 && !self.closed
+    }
+
+    /// 後ろへ書く。読む側が居なければ書けない。
+    pub(crate) fn push(&mut self, data: &[u8]) -> Result<(), StorageError> {
+        if self.abandoned {
+            return Err(StorageError::Failed);
+        }
+        self.bytes.drain(..self.done.min(self.bytes.len()));
+        self.done = 0;
+        self.bytes.extend_from_slice(data);
+        Ok(())
+    }
+
+    /// 書く側を閉じる。
+    pub(crate) const fn close(&mut self) {
+        self.closed = true;
+    }
+
+    /// 読む側が居なくなる。
+    pub(crate) fn abandon(&mut self) {
+        self.abandoned = true;
+        self.bytes.clear();
+        self.done = 0;
+    }
+}
+
+impl Input for Channel {
+    /// 届いていて読んでいないバイト。何も無く書く側が開いていれば、この呼び出しの中では届かないので失敗。
+    fn arrived(&mut self) -> Result<&[u8], StorageError> {
+        if self.is_starved() {
+            return Err(StorageError::Failed);
+        }
+        Ok(self.bytes.get(self.done..).unwrap_or(&[]))
+    }
+
+    fn wait(&mut self, limit: Option<Span>) -> Result<Arrival, StorageError> {
+        match (self.len(), self.closed, limit) {
+            (1.., _, _) => Ok(Arrival::Bytes),
+            (0, true, _) => Ok(Arrival::Ended),
+            (0, false, Some(_)) => Ok(Arrival::Nothing),
+            (0, false, None) => Err(StorageError::Failed),
+        }
+    }
+
+    fn consume(&mut self, count: usize) {
+        self.done = self.done.saturating_add(count).min(self.bytes.len());
+    }
+
+    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
+        crate::input::random(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bytes_arrive_in_order_until_the_writer_closes() {
+        let mut channel = Channel::default();
+        assert_eq!(channel.wait(Some(Span::from_nanos(0))), Ok(Arrival::Nothing));
+        assert!(channel.arrived().is_err());
+        channel.push(b"abc").unwrap();
+        assert_eq!(channel.arrived(), Ok(&b"abc"[..]));
+        channel.consume(2);
+        channel.push(b"de").unwrap();
+        assert_eq!(channel.arrived(), Ok(&b"cde"[..]));
+        channel.consume(3);
+        channel.close();
+        assert_eq!(channel.wait(None), Ok(Arrival::Ended));
+        assert_eq!(channel.arrived(), Ok(&b""[..]));
+    }
+
+    #[test]
+    fn writing_without_a_reader_fails() {
+        let mut channel = Channel::default();
+        channel.abandon();
+        assert_eq!(channel.push(b"a"), Err(StorageError::Failed));
+    }
+}

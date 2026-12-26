@@ -11,10 +11,10 @@ use super::api::{create_clipper, create_palette, set_cooperative_level, restore_
 use super::search::enum_surfaces;
 use super::modes::enum_display_modes;
 use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, set_display_mode_first, start_mode_test};
-use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_devices_early, enum_texture_formats_early, get_texture_early, get_stats_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
+use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, create_vertex_buffer_early, draw_primitive_vb_early, draw_indexed_primitive_vb_early, process_vertices_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_devices_early, enum_texture_formats_early, get_texture_early, get_stats_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
 use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, set_d3d_light, set_d3d_material};
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
-use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, end, index, vertex};
+use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
@@ -131,6 +131,22 @@ pub static IDIRECT3DDEVICE7: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::SetClipPlane", set_clip_plane)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetClipPlane", get_clip_plane)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice7::GetInfo", get_info)),
+    ],
+};
+
+/// IDirect3DVertexBuffer。IDirect3D3::CreateVertexBuffer で作る頂点バッファ。
+pub static IDIRECT3DVERTEXBUFFER: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DVertexBuffer",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::QueryInterface", query_interface_child)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Release", release)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Lock", vb_lock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Unlock", vb_unlock)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::ProcessVertices", process_vertices_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::GetVertexBufferDesc", vb_get_desc)),
+        Slot::Api(api!(Ddraw, "IDirect3DVertexBuffer::Optimize", optimize)),
     ],
 };
 
@@ -579,7 +595,7 @@ pub static IDIRECT3D3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateViewport", create_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3D3::FindDevice", find_device)),
         Slot::Api(api!(Ddraw, "IDirect3D3::CreateDevice", create_device_third)),
-        Slot::Missing("IDirect3D3::CreateVertexBuffer"),
+        Slot::Api(api!(Ddraw, "IDirect3D3::CreateVertexBuffer", create_vertex_buffer_early)),
         Slot::Missing("IDirect3D3::EnumZBufferFormats"),
         Slot::Missing("IDirect3D3::EvictManagedTextures"),
     ],
@@ -736,11 +752,11 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitive", draw_indexed_primitive_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetClipStatus", set_clip_status)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetClipStatus", get_clip_status)),
-        Slot::Missing("IDirect3DDevice3::DrawPrimitiveStrided"),
-        Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveStrided"),
-        Slot::Missing("IDirect3DDevice3::DrawPrimitiveVB"),
-        Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveVB"),
-        Slot::Missing("IDirect3DDevice3::ComputeSphereVisibility"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawPrimitiveStrided", draw_primitive_strided_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitiveStrided", draw_indexed_primitive_strided_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawPrimitiveVB", draw_primitive_vb_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::DrawIndexedPrimitiveVB", draw_indexed_primitive_vb_early)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::ComputeSphereVisibility", compute_sphere_visibility)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTexture", get_texture_early)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", set_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", get_texture_stage_state)),
@@ -807,11 +823,12 @@ pub static IDIRECT3DLIGHT: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 26] = [
+pub static INTERFACES: [&Interface; 27] = [
     &IDIRECTDRAW7,
     &IDIRECT3D7,
     &IDIRECT3DDEVICE7,
     &IDIRECT3DVERTEXBUFFER7,
+    &IDIRECT3DVERTEXBUFFER,
     &IDIRECTDRAW,
     &IDIRECTDRAW2,
     &IDIRECTDRAW4,

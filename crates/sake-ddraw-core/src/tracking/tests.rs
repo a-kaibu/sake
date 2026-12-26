@@ -61,6 +61,15 @@ fn a_vertex_no_figure_uses_still_counts() {
     assert_eq!(extents(status), [3.0, 16.0, 3.0, 15.0]);
 }
 
+/// 同じ三角形を重ねて描くと、範囲は一画素ずつ広がる (d3d6vb.golden の first と again)。
+#[test]
+fn drawing_again_grows_the_box_again() {
+    let triangle = [vertex(-0.75, -0.75, 0.0), vertex(-0.75, 0.875, 0.5), vertex(0.875, 0.5, 1.0)];
+    let once = projected(UNDRAWN, &[&triangle]);
+    assert_eq!(extents(once), [1.0, 16.0, 0.0, 15.0]);
+    assert_eq!(extents(projected(once, &[&triangle])), [0.0, 16.0, 0.0, 16.0]);
+}
+
 #[test]
 fn stats_words_have_no_spans() {
     let counts = Counts { triangles: 1, lines: 2, points: 3, vertices: 4 };

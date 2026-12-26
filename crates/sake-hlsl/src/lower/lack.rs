@@ -1,5 +1,6 @@
 //! 決まっていない値の出所と、それを使った所の誤り。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 
 use sake_shader::preprocess::Place;
@@ -63,7 +64,7 @@ impl Lower<'_> {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Lack) -> Cell)]
     fn lacking(&mut self, own: Lack) -> Cell {
-        let at = self.lacks.iter().position(|one| *one == own).unwrap_or_else(|| {
+        let at = self.lacks.iter().position(|one| *one == own).absent_with(Absent::NotFound, || {
             self.lacks.push(own);
             self.lacks.len().saturating_sub(1)
         });
@@ -292,11 +293,11 @@ impl Lower<'_> {
         all.sort_by_key(|&(at, own)| (own.variable, at));
         let mut told: Vec<Option<usize>> = Vec::new();
         for (at, own) in all {
-            let place = own.first.unwrap_or(self.current);
+            let place = own.first.absent(Absent::Omitted, self.current);
             if own.nature == Nature::Vague {
                 self.warn(place, "X4000", "use of potentially uninitialized variable ((unknown))".to_owned());
                 if operated.contains(&at) {
-                    self.wrong(own.second.unwrap_or(place), "X4575", "reading uninitialized value".to_owned());
+                    self.wrong(own.second.absent(Absent::Omitted, place), "X4575", "reading uninitialized value".to_owned());
                 }
                 continue;
             }
@@ -304,7 +305,7 @@ impl Lower<'_> {
                 continue;
             }
             told.push(own.variable);
-            let name = own.variable.and_then(|number| self.program.variables.get(number)).map_or_else(Vec::new, |own| own.name.clone());
+            let name = own.variable.and_then(|number| self.program.variables.get(number)).map(|own| own.name.clone()).absent_with(Absent::PastEnd, Vec::new);
             let text = format!("variable '{}' used without having been completely initialized", String::from_utf8_lossy(&name));
             self.wrong(place, "X4000", text);
         }
