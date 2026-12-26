@@ -569,3 +569,12 @@ RtlRestoreContext@8
 RtlVirtualUnwind@32
 RtlUnwindEx@24
 __C_specific_handler
+EnumResourceTypesA@12
+EnumResourceTypesW@12
+EnumResourceNamesA@16
+EnumResourceNamesW@16
+EnumResourceLanguagesA@20
+EnumResourceLanguagesW@20
+FindResourceExA@16
+FindResourceExW@16
+SetThreadLocale@4
