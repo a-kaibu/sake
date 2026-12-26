@@ -11719,3 +11719,8 @@ machine = "x64"
 name = "wideclass"
 about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
 golden = true
+
+[[guest]]
+name = "crthread"
+about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
+golden = true
