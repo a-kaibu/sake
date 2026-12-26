@@ -18,11 +18,12 @@ pub(super) enum First {
 /// DLL `target` (".dll" を外した小文字) が初めて読み込まれたときの最後のエラー。
 ///
 /// # 契約
-/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
+/// - 後: combase は ERROR_FILE_NOT_FOUND、user32 は ERROR_SXS_KEY_NOT_FOUND、uxtheme は 0、他は変えない @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests apisetcom::the_default_host_matches_windows) @kani(load_ex_routes)
 pub(super) const fn first_load(target: &str) -> First {
     match target.as_bytes() {
         b"combase" => First::Set(WinError::FILE_NOT_FOUND),
         b"user32" => First::Set(WinError::SXS_KEY_NOT_FOUND),
+        b"uxtheme" => First::Set(WinError::SUCCESS),
         _ => First::Keep,
     }
 }
