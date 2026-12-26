@@ -88,8 +88,9 @@ impl Block {
         let (_, rest) = (parts.next(), parts.next());
         match (&self.name, rest) {
             (b"tEXt", None) => Checked::Refused(E_INVALIDARG),
-            (b"iCCP", Some([0, ..])) => Checked::Fine,
-            (b"iTXt", Some([0, 0, texts @ ..])) if texts.iter().filter(|&&byte| byte == 0).count() >= 2 => Checked::Fine,
+            (b"iCCP", Some(method)) if method.starts_with(&[0]) => Checked::Fine,
+            // 縮めない印の後に、言語と訳した言葉の区切りがある。
+            (b"iTXt", Some(flags)) if flags.starts_with(&[0, 0]) && flags.iter().skip(2).filter(|&&byte| byte == 0).count() >= 2 => Checked::Fine,
             (b"iCCP" | b"iTXt", _) => Checked::Unmeasured,
             _ => Checked::Fine,
         }
