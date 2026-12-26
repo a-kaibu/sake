@@ -1054,3 +1054,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 入れ物が足りなければ ERROR_INSUFFICIENT_BUFFER と要る長さ。32 ビットは入る項目を丸ごと書き、64 ビットは何も書かない。
 - 32 ビットはコア・パッケージ・ダイ・モジュールの項目の GROUP_AFFINITY の予約 6 バイトを書かない。
 - 大きさの受け取り先が NULL なら ERROR_INVALID_PARAMETER。知らない種類 (8・9・0x100) は ERROR_GEN_FAILURE で、64 ビットだけ大きさに 0 を書く。
+
+## CreateRemoteThread と CreateRemoteThreadEx (guest/crthread.golden)
+
+- 自分のプロセスの疑似ハンドルと OpenProcess のハンドルでは、CreateThread と同じようにスレッドができる。CREATE_SUSPENDED なら ResumeThread まで走らない。
+- OpenProcess で求めた権利は問わない (PROCESS_CREATE_THREAD を欠いても、それだけでも成功する)。
+- NULL、スレッドのハンドル、イベント、閉じたハンドルは ERROR_INVALID_HANDLE で 0 を返し、ID は書かない。
+- CreateRemoteThreadEx は属性の並びが NULL なら CreateRemoteThread と同じ。

@@ -11,3 +11,6 @@ fn	sake	ReportFailure	-	w,v
 fn	sake	SectionWait	-	v
 fn	sake	SectionWake	-	v
 fn	sake	TlsExpand	w	
+struct	UAHDRAWMENUITEM	116	144	0:0:b20,20:24:H,24:32:H,28:40:b16,44:56:Z,48:64:H,52:72:H,56:80:b4,60:88:b56
+struct	UAHMEASUREMENUITEM	92	112	0:0:b20,20:24:Z,24:32:H,28:40:H,32:48:b4,36:56:b56
+struct	UAHMENU	12	24	0:0:H,4:8:H,8:16:b4

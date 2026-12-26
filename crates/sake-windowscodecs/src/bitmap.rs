@@ -18,7 +18,7 @@ use super::foreign::{lazy, view};
 use super::loads;
 use super::needs;
 use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, replied, retain, settled, write};
-use sake_windowscodecs_core::buffer::{aligned, span};
+use sake_windowscodecs_core::buffer::{Lines, aligned};
 use sake_windowscodecs_core::grid::{Grid, column, end_column, lines};
 use sake_windowscodecs_core::lock::{Access, Locks};
 use sake_windowscodecs_core::rect::inside;
@@ -535,7 +535,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     let lock = match bitmap_at(ctx, API, this)?.pixels {
         Pixels::Held(held) | Pixels::Section { held, .. } if first.aligned => {
             let across = u32::try_from(first.byte).map_err(|_| Refusal::ValueOverflow)?;
-            let bytes = u32::try_from(span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
+            let bytes = u32::try_from(Lines { row, stride: held.stride, height: rect.size.height }.span()).map_err(|_| Refusal::ValueOverflow)?;
             Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: grid(held).shifted(across).row(rect.y), bytes, place: Place::Inside }
         }
         Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) | Pixels::Guest(_) => {

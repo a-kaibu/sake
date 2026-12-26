@@ -1,7 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
-use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset};
+use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset, RecordableDc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use sake::win::handles::Handle as KernelHandle;
@@ -111,8 +111,12 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Rep
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc,)) -> Result<Reply, End>)]
+fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply, End> {
+    // メタファイルの DC は消せない (guest/gdimeta.golden の deletedc)。
+    if super::metafile::is_recording(ctx.dll(), dc.0) {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
     match ctx.dll().display(Hgdi(dc.0)).map(super::display::delete_answer) {
         Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
         Some(super::display::Delete::Remove) => {
@@ -398,7 +402,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
         Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(..)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
         Some(Object::ColorSpace(_, Life::Live)) => return super::colorspace::choose(ctx, API, dc.0, object.0),
-        Some(Object::Dc(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
+        Some(Object::Dc(_) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
     let old = ctx.dll_mut().pick(dc, object).ok_or(refused)?;
     release_orphans(ctx)?;
@@ -443,6 +447,10 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         Deletion::Doom => {
             ctx.dll_mut().doom(object);
             return Ok(Reply::Return(TRUE));
+        }
+        Deletion::Destroy => {
+            ctx.dll_mut().remove(object);
+            return Ok(Reply::Return(FALSE));
         }
         Deletion::Remove => {}
     }

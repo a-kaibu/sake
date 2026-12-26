@@ -69,6 +69,8 @@ mod macos {
             Refusal::MessageTooLong => 40,
             Refusal::NotConnected => 57,
             Refusal::ConnectionRefused => 61,
+            Refusal::TimedOut => 60,
+            Refusal::HostUnreachable => 65,
             Refusal::AlreadyConnected => 56,
             Refusal::AddressInUse => 48,
             Refusal::AddressNotAvailable => 49,

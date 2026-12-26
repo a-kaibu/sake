@@ -25,8 +25,6 @@ pub static APIS: [Api; 3] = [
     api!(Advapi32, "AdjustTokenPrivileges", adjust_token_privileges),
 ];
 
-/// TOKEN_ADJUST_PRIVILEGES
-const ADJUST_PRIVILEGES: u32 = 0x20;
 /// ERROR_NOT_ALL_ASSIGNED
 const NOT_ALL_ASSIGNED: WinError = WinError::code::<1300>();
 /// ERROR_NO_SUCH_PRIVILEGE
@@ -103,12 +101,12 @@ fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all, new_state, _length, previous, _needed): (Handle, Flags, Va, Capacity, Va, Va)) -> Result<Reply, End> {
     const API: &str = "AdjustTokenPrivileges";
-    let access = match ctx.core().handles.get(token) {
-        Some(Object::Token(access)) => access,
+    let rights = match ctx.core().handles.get(token) {
+        Some(Object::Token(rights, _)) => rights,
         Some(_) => return Err(unsupported(API, Advapi32Case::NotToken)),
         None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
-    if access & ADJUST_PRIVILEGES == 0 {
+    if !rights.adjust_privileges() {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     if disable_all.0 != 0 || new_state.get() == 0 || previous.get() != 0 {

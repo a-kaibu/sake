@@ -1,0 +1,198 @@
+imperson: start
+none returned=0x00000000 error=0x000003f0 token=0x00000000
+none.self returned=0x00000000 error=0x000003f0 token=0x00000000
+none.null returned=0x00000000 error=0x00000006 token=0x00000000
+none.event returned=0x00000000 error=0x00000006 token=0x00000000
+revert.none returned=0x00000001 error=0x000004d2
+impersonate returned=0x00000001 error=0x000004d2 level=0x00000002
+after returned=0x00000001 error=0x000004d2 token=0x00000002
+after returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+after returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+after.self returned=0x00000001 error=0x000004d2 token=0x00000002
+after.self returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+after.self returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+revert returned=0x00000001 error=0x000004d2
+impersonate returned=0x00000001 error=0x000004d2 level=0x00000003
+after returned=0x00000001 error=0x000004d2 token=0x00000002
+after returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+after returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000003 written=0x00000004
+after.self returned=0x00000001 error=0x000004d2 token=0x00000002
+after.self returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+after.self returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000003 written=0x00000004
+revert returned=0x00000001 error=0x000004d2
+impersonate returned=0x00000000 error=0x00000542 level=0x00000004
+after returned=0x00000000 error=0x000003f0 token=0x00000000
+after.self returned=0x00000000 error=0x000003f0 token=0x00000000
+revert returned=0x00000001 error=0x000004d2
+impersonate returned=0x00000000 error=0x00000542 level=0xffffffff
+after returned=0x00000000 error=0x000003f0 token=0x00000000
+after.self returned=0x00000000 error=0x000003f0 token=0x00000000
+revert returned=0x00000001 error=0x000004d2
+access.none returned=0x00000000 error=0x00000005 token=0x00000000
+thread.event returned=0x00000000 error=0x00000006 token=0x00000000
+thread.null returned=0x00000000 error=0x00000006 token=0x00000000
+other returned=0x00000000 error=0x000003f0 token=0x00000000
+revert.held returned=0x00000001 error=0x000004d2
+held returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+held returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+reverted returned=0x00000000 error=0x000003f0 token=0x00000000
+process returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+process returned=0x00000000 error=0x00000057 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+ level=0x00000000
+duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000000 written=0x00000004
+ level=0x00000001
+duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000001 written=0x00000004
+ level=0x00000002
+duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ level=0x00000003
+duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000003 written=0x00000004
+ level=0x00000004
+duplicate returned=0x00000000 error=0x00000542 token=0x00000000
+ level=0xffffffff
+duplicate returned=0x00000000 error=0x00000542 token=0x00000000
+duplicate.narrow returned=0x00000000 error=0x00000005 token=0x00000000
+duplicate.event returned=0x00000000 error=0x00000006 token=0x00000000
+duplicate.null returned=0x00000000 error=0x00000006 token=0x00000000
+duplicate.closed returned=0x00000000 error=0x00000006 token=0x00000000
+ level=0x00000002 type=0x00000000
+ex.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000002 type=0x00000001
+ex.kind returned=0x00000001 error=0x000004d2 token=0x00000002
+ex.kind returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+ex.kind returned=0x00000000 error=0x00000057 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+ level=0x00000002 type=0x00000002
+ex.kind returned=0x00000001 error=0x000004d2 token=0x00000002
+ex.kind returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+ex.kind returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ level=0x00000002 type=0x00000003
+ex.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000004 type=0x00000002
+ex.level returned=0x00000000 error=0x00000542 token=0x00000000
+ level=0x00000004 type=0x00000001
+ex.level.primary returned=0x00000000 error=0x00000542 token=0x00000000
+ level=0x00000002 type=0x00000002
+ex.query returned=0x00000001 error=0x000004d2 token=0x00000002
+ex.query returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+ex.query returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ level=0x00000002 type=0x00000002
+ex.narrow returned=0x00000001 error=0x000004d2 token=0x00000002
+ex.narrow returned=0x00000000 error=0x00000005 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+ex.narrow returned=0x00000000 error=0x00000005 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+ level=0x00000002 type=0x00000002
+ex.event returned=0x00000000 error=0x00000006 token=0x00000000
+from.identify.up returned=0x00000000 error=0x00000542 token=0x00000000
+from.identify.same returned=0x00000001 error=0x000004d2 token=0x00000002
+from.identify.same returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+from.identify.same returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000001 written=0x00000004
+from.identify.down returned=0x00000001 error=0x000004d2 token=0x00000002
+from.identify.down returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+from.identify.down returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000000 written=0x00000004
+ level=0x00000000 type=0x00000001
+from.identify.primary returned=0x00000000 error=0x00000542 token=0x00000000
+order.none.access returned=0x00000000 error=0x000003f0 token=0x00000000
+order.event.level returned=0x00000000 error=0x00000542 token=0x00000000
+order.narrow.level returned=0x00000000 error=0x00000542 token=0x00000000
+ level=0x00000004 type=0x00000003
+order.event.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000004 type=0x00000003
+order.level.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000002 type=0x00000003
+order.narrow.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000002 type=0x00000003
+order.identify.kind returned=0x00000000 error=0x00000057 token=0x00000000
+ level=0x00000002 type=0x00000001
+order.identify.primary returned=0x00000000 error=0x00000542 token=0x00000000
+ level=0x00000002 type=0x00000002
+impersonation.primary returned=0x00000001 error=0x000004d2 token=0x00000002
+impersonation.primary returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+impersonation.primary returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ level=0x00000000 type=0x00000001
+from.impersonation.primary returned=0x00000001 error=0x000004d2 token=0x00000002
+from.impersonation.primary returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+from.impersonation.primary returned=0x00000000 error=0x00000057 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+from.impersonation.up returned=0x00000000 error=0x00000542 token=0x00000000
+short.type returned=0x00000000 error=0x0000007a kind=0x00000008 value=0xcdcdcdcd written=0x00000004
+short.type.zero returned=0x00000000 error=0x0000007a kind=0x00000008 value=0xcdcdcdcd written=0x00000004
+short.level.primary returned=0x00000000 error=0x00000057 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+short.level returned=0x00000000 error=0x0000007a kind=0x00000009 value=0xcdcdcdcd written=0x00000004
+short.type.narrow returned=0x00000000 error=0x00000006 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+short.denied returned=0x00000000 error=0x00000005 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+ended.thread returned=0x00000000 error=0x000003f0 token=0x00000000
+self.handle returned=0x00000001 error=0x000004d2 token=0x00000002
+self.handle returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+self.handle returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+self.closed returned=0x00000000 error=0x00000006 token=0x00000000
+ access=0x00100000
+self.limited returned=0x00000000 error=0x00000005 token=0x00000000
+ access=0x00000040
+self.limited returned=0x00000001 error=0x000004d2 token=0x00000002
+self.limited returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+self.limited returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ access=0x00000800
+self.limited returned=0x00000001 error=0x000004d2 token=0x00000002
+self.limited returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+self.limited returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+ access=0x00000001
+self.limited returned=0x00000000 error=0x00000005 token=0x00000000
+revert.end returned=0x00000001 error=0x000004d2
+again.bad returned=0x00000000 error=0x00000542
+again.kept returned=0x00000001 error=0x000004d2 token=0x00000002
+again.kept returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+again.kept returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+revert.under returned=0x00000001 error=0x000004d2
+ asked=0x02000000 open returned=0x00000001 error=0x000004d2
+asked.query returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+asked.adjust returned=0x00000001 error=0x00000000
+ asked=0x80000000 open returned=0x00000001 error=0x000004d2
+asked.query returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+asked.adjust returned=0x00000000 error=0x00000005
+ asked=0x40000000 open returned=0x00000001 error=0x000004d2
+asked.query returned=0x00000000 error=0x00000005 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+asked.duplicate returned=0x00000000 error=0x00000005 token=0x00000000
+asked.adjust returned=0x00000001 error=0x00000000
+ asked=0x20000000 open returned=0x00000001 error=0x000004d2
+asked.query returned=0x00000000 error=0x00000005 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+asked.duplicate returned=0x00000000 error=0x00000005 token=0x00000000
+asked.adjust returned=0x00000000 error=0x00000005
+ asked=0x10000000 open returned=0x00000001 error=0x000004d2
+asked.query returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 token=0x00000002
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+asked.duplicate returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+asked.adjust returned=0x00000001 error=0x00000000
+again.copy returned=0x00000000 error=0x00000005 token=0x00000000
+ level=0x00000002 type=0x00000001
+again.copy.primary returned=0x00000000 error=0x00000005 token=0x00000000
+ pseudo=0x00000004
+pseudo.type returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+pseudo.impersonating.type returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+pseudo.impersonating.level returned=0x00000000 error=0x00000057 kind=0x00000009 value=0xcdcdcdcd written=0xcdcdcdcd
+pseudo.duplicate returned=0x00000000 error=0x00000006 token=0x00000000
+revert.pseudo returned=0x00000001 error=0x000004d2
+ pseudo=0x00000005
+pseudo.type returned=0x00000000 error=0x000003f0 kind=0x00000008 value=0xcdcdcdcd written=0xcdcdcdcd
+pseudo.impersonating.type returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+pseudo.impersonating.level returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+pseudo.duplicate returned=0x00000000 error=0x00000006 token=0x00000000
+revert.pseudo returned=0x00000001 error=0x000004d2
+ pseudo=0x00000006
+pseudo.type returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000001 written=0x00000004
+pseudo.impersonating.type returned=0x00000001 error=0x000004d2 kind=0x00000008 value=0x00000002 written=0x00000004
+pseudo.impersonating.level returned=0x00000001 error=0x000004d2 kind=0x00000009 value=0x00000002 written=0x00000004
+pseudo.duplicate returned=0x00000000 error=0x00000006 token=0x00000000
+revert.pseudo returned=0x00000001 error=0x000004d2
+imperson: end

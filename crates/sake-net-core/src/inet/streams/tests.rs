@@ -37,11 +37,14 @@ proptest! {
     #[test]
     fn a_closed_peer_takes_one_more_send(data in prop::collection::vec(any::<u8>(), 1..50)) {
         let mut streams = joined();
+        prop_assert_eq!(streams.refused_by(1), None);
         streams.close(2);
+        prop_assert_eq!(streams.refused_by(1), None);
         prop_assert_eq!(streams.ready(1).map(|ready| (ready.read, ready.write, ready.ended, ready.unread, ready.shut)), Ok((true, true, false, false, true)));
         prop_assert!(streams.named(1));
         prop_assert_eq!(streams.send(1, &data), Ok(data.len()));
         prop_assert!(!streams.named(1));
+        prop_assert_eq!(streams.refused_by(1), Some(2));
         prop_assert_eq!(streams.ready(1).map(|ready| (ready.ended, ready.unread)), Ok((true, true)));
         prop_assert_eq!(streams.take(1, &mut [0]), Ok(0));
         prop_assert_eq!(streams.send(1, &data), Err(Trouble::NoReader));

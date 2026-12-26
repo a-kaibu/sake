@@ -46,16 +46,7 @@ pub(super) struct Lead {
     pub(super) pairs: [Pair; 256],
 }
 
-/// UTF-16 の一文字を 932 にした結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Encoded {
-    /// 1 バイト。
-    One(u8),
-    /// 2 バイト。
-    Two(u8, u8),
-    /// 変換できず、既定の文字に置き換える。
-    Default,
-}
+pub use sake_kernel32_core::codepage::Encoded;
 
 include!(concat!(env!("OUT_DIR"), "/cp932_table.rs"));
 

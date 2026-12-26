@@ -1,4 +1,5 @@
-//! プロセスのトークン (advapi32 の `OpenProcessToken`・`GetTokenInformation`)。
+//! プロセスのトークンとなりすまし (advapi32 の `OpenProcessToken`・`GetTokenInformation`・`ImpersonateSelf`・`OpenThreadToken`・
+//! `RevertToSelf`・`DuplicateToken`・`DuplicateTokenEx`)。
 //!
 //! sake のプロセスのトークンは、Windows 実機 808 の管理者に上げていない普段の利用者 (UAC の分けたトークン) と同じものを
 //! 見せる (guest/token.golden、[`super::sid`] の所属と同じ利用者): 昇格の種類 (TokenElevationType) は
@@ -19,97 +20,96 @@
 //!   32 ビットの形との差の 8 を引いた値) を書いて ERROR_INVALID_HANDLE。
 //! - CloseHandle で閉じると TRUE (kernel32 の CloseHandle、最後のエラーを変えない)。
 
-#[cfg(kani)]
-mod proofs;
+//!
+//! なりすまし (guest/imperson.golden): ImpersonateSelf は呼んだスレッドだけを水準 0〜3 でなりすまさせ、3 を超える水準は
+//! ERROR_BAD_IMPERSONATION_LEVEL。匿名と識別の水準の間は、他の物を開く呼び出し (ファイル・プロセスのトークン) が
+//! ERROR_BAD_IMPERSONATION_LEVEL で拒まれる。sake はこの拒みをファイルなどの全ての入口で再現する仕組みを持たないので、
+//! その二つの水準の ImpersonateSelf は [`Advapi32Case::LowImpersonation`] で止まる。
+//!
+//! 疑似ハンドル -4 (プロセス)・-5 (スレッド)・-6 (どちらか効く方) は GetTokenInformation だけが受け、複製は
+//! ERROR_INVALID_HANDLE。
 
-use sake::win::ctx::Capacity;
-use sake::win::handles::Handle as KernelHandle;
-use sake::win::args::{AccessMask, InfoClass};
 use sake::end::End;
+use sake_num::{Absent, OrAbsent};
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
+use sake::win::args::{AccessMask, Bool32, InfoClass};
+use sake::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
+use sake::win::ctx::{Capacity, Ctx};
+use sake::win::error::{Side, WinError};
+use sake::win::handles::{Handle as KernelHandle, Handle, Object, ThreadRef};
+use sake_advapi32_core::token::{Answer, Asked, Duplicate, KindNumber, Label, Level, LevelNumber, Question, Refusal, Rights, ThreadRights, Token, Worn, Kind, DWORD_LEN, LABEL_LEN};
+
 use crate::Advapi32;
-use sake::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
 use crate::cases::Advapi32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::handles::{Handle, Object};
 
 /// トークンの関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 7] = [
     api!(Advapi32, "OpenProcessToken", open_process_token),
     api!(Advapi32, "GetTokenInformation", get_token_information),
+    api!(Advapi32, "ImpersonateSelf", impersonate_self),
+    api!(Advapi32, "RevertToSelf", revert_to_self),
+    api!(Advapi32, "OpenThreadToken", open_thread_token),
+    api!(Advapi32, "DuplicateToken", duplicate_token),
+    api!(Advapi32, "DuplicateTokenEx", duplicate_token_ex),
 ];
 
-/// TOKEN_QUERY。
-const TOKEN_QUERY: u32 = 0x8;
-/// TokenElevationType。
-const ELEVATION_TYPE: u32 = 18;
-/// TokenElevation。
-const ELEVATION: u32 = 20;
 /// TokenIntegrityLevel。
 const INTEGRITY_LEVEL: u32 = 25;
-/// 整合性の水準の中 (SECURITY_MANDATORY_MEDIUM_RID、管理者に上げていない利用者)。
-const MEDIUM: u32 = 0x2000;
-/// 整合性の水準の高 (SECURITY_MANDATORY_HIGH_RID、管理者に上げた利用者)。
-const HIGH: u32 = 0x3000;
-/// 整合性の水準の答え (TOKEN_MANDATORY_LABEL と SID) の大きさ。
-const LABEL_LEN: u32 = 20;
 /// 閉じたハンドルに整合性の水準を問うたときに、書いた大きさの受け取り先へ書かれる値。
 const CLOSED_LABEL_LEN: u32 = 0xFFFF_FFF8;
-/// TokenElevationTypeLimited (UAC の分けたトークンの、昇格していない側)。
-const ELEVATION_TYPE_LIMITED: u32 = 3;
-/// TokenElevationTypeFull (UAC の分けたトークンの、昇格した側)。
-const ELEVATION_TYPE_FULL: u32 = 2;
-/// 昇格の種類と昇格したかの大きさ (DWORD)。
-const DWORD_LEN: u32 = 4;
+/// GetCurrentProcessToken・GetCurrentThreadToken・GetCurrentThreadEffectiveToken の疑似ハンドル。
+const PROCESS_TOKEN: u32 = 0xFFFF_FFFC;
+/// スレッドのトークンの疑似ハンドル。
+const THREAD_TOKEN: u32 = 0xFFFF_FFFB;
+/// 効いているトークンの疑似ハンドル。
+const EFFECTIVE_TOKEN: u32 = 0xFFFF_FFFA;
 
-/// GetTokenInformation の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Answer {
-    /// 値を書いて TRUE。
-    Value(u32),
-    /// この水準の [`label_words`] を書いて TRUE。
-    Label(u32),
-    /// 値を書かずに FALSE と ERROR_INSUFFICIENT_BUFFER (要る大きさ)。
-    Short(u32),
-}
-
-/// 権利 `access` で開いたトークンへの、種類 `class`・大きさ `length` の問いの答え (`elevated` は管理者に上げたプロセスか)。
-/// 昇格の種類と昇格したかの大きさは 4、整合性の水準は 20。
+/// 拒みの理由の Windows の誤り。
 ///
 /// # 契約
-/// - 拒む: TOKEN_QUERY の無い権利、昇格の種類と昇格したかと整合性の水準の他の種類は (測っていない) `None`
-/// - 後: 要る大きさに足りなければ [`Answer::Short`]、他は上げていなければ昇格の種類 3・昇格したか 0 (guest/token.golden)・水準 0x2000
-///   (guest/tokenlevel.golden)、上げていれば 2・1 (guest/runas.golden の child)・0x3000 (guest/windows-2025/tokenlevel.diff) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
-pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated: bool) -> Option<Answer> {
-    if access & TOKEN_QUERY == 0 {
-        return None;
+/// - 後: 理由ごとの誤り @test(sake::guests imperson::the_default_host_matches_windows)
+const fn error_of(refusal: Refusal) -> WinError {
+    match refusal {
+        Refusal::Parameter => WinError::INVALID_PARAMETER,
+        Refusal::Level => WinError::BAD_IMPERSONATION_LEVEL,
+        Refusal::Denied => WinError::ACCESS_DENIED,
+        Refusal::NoToken => WinError::NO_TOKEN,
     }
-    let value = match (class, elevated) {
-        (ELEVATION_TYPE, false) => ELEVATION_TYPE_LIMITED,
-        (ELEVATION_TYPE, true) => ELEVATION_TYPE_FULL,
-        (ELEVATION, false) => 0,
-        (ELEVATION, true) => 1,
-        (INTEGRITY_LEVEL, _) => {
-            return Some(if length < LABEL_LEN { Answer::Short(LABEL_LEN) } else { Answer::Label(if elevated { HIGH } else { MEDIUM }) });
-        }
-        _ => return None,
-    };
-    Some(if length < DWORD_LEN { Answer::Short(DWORD_LEN) } else { Answer::Value(value) })
 }
 
-/// 置き場 `buffer` に書く、水準 `level` の TOKEN_MANDATORY_LABEL と SID の語。
+/// 権利 `rights`・種類 `kind` のトークンのハンドルを足して、`out` に書いて TRUE。
 ///
 /// # 契約
-/// - 後: SID の番地 (置き場の 8 バイト先)、属性 SE_GROUP_INTEGRITY | SE_GROUP_INTEGRITY_ENABLED (0x60)、S-1-16-`level` の SID (版 1・部分 1 つ・権限 16・部分) @kani(advapi_token_label) @test(sake::guests tokenlevel::the_default_host_matches_windows)
+/// - 拒む: 書けない受け取り先は `Unsupported`、ハンドルの表が尽きたら `End`
+/// - 後: 新しいハンドルを書いて TRUE (最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
 ///
-/// 篩型で絞らない: 引数はどの値でも (番地は回す)
-const fn label_words(buffer: u32, level: u32) -> [u32; 5] {
-    [buffer.wrapping_add(8), 0x60, u32::from_le_bytes([1, 1, 0, 0]), u32::from_le_bytes([0, 0, 0, 16]), level]
+/// 篩型で絞らない: 受け取り先はどの番地でも
+fn give(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, token: Token, out: Va) -> Result<Reply, End> {
+    let handle = ctx.parts().1.handles.insert(Object::Token(token.rights, token.kind)).ok_or(End::Limit(kome::Resource::Objects))?;
+    abi::write_u32(ctx.process(), ctx.env(), out, handle.0).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 受け取り先に 0 を書く。書けなければ FALSE と触れられないバッファの誤りの返事。
+///
+/// Windows はトークンのハンドルを返す呼び出しで、他の引数より先に受け取り先を確かめる (guest/rawptrk.golden の *.out)。
+///
+/// # 契約
+/// - 拒む: 書けない受け取り先は [`WinError::of_buffer`] の返事。kome の失敗は `End`
+/// - 後: 受け取り先に 0 @test(sake::guests rawptrk::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 受け取り先はどの番地でも
+fn cleared(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va) -> Result<Result<(), Reply>, End> {
+    match abi::write_u32(ctx.process(), ctx.env(), out, 0).or_fault()? {
+        Ok(()) => Ok(Ok(())),
+        Err(fault) => ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE).map(Err),
+    }
 }
 
 /// `OpenProcessToken(プロセス, 権利, 受け取り先)`。
@@ -124,25 +124,45 @@ const fn label_words(buffer: u32, level: u32) -> [u32; 5] {
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va)) -> Result<Reply, End>)]
 fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_out): (KernelHandle, AccessMask, Va)) -> Result<Reply, End> {
     const API: &str = "OpenProcessToken";
+    if let Err(reply) = cleared(ctx, token_out)? {
+        return Ok(reply);
+    }
     match process.0 {
-        0 => {
-            abi::write_u32(ctx.process(), ctx.env(), token_out, 0).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-            ctx.fail(WinError::INVALID_HANDLE, FALSE)
-        }
+        0 => ctx.fail(WinError::INVALID_HANDLE, FALSE),
         CURRENT_PROCESS => {
-            let handle = ctx.parts().1.handles.insert(Object::Token(access.0)).ok_or(End::Limit(kome::Resource::Objects))?;
-            abi::write_u32(ctx.process(), ctx.env(), token_out, handle.0).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-            Ok(Reply::Return(TRUE))
+            give(ctx, API, Token { rights: Rights::granted(access.0), kind: Kind::Primary }, token_out)
         }
         _ => Err(unsupported(API, Advapi32Case::OtherProcessToken)),
     }
 }
 
+/// ハンドル `token` の指すトークン (疑似ハンドルを含む)。`None` は開いていないハンドル。
+///
+/// # 契約
+/// - 拒む: なりすましていないスレッドの -5 は ERROR_NO_TOKEN の返事になる `Err`。トークンでない開いたハンドルは `Unsupported`
+/// - 後: -4 と、なりすましていない -6 はプロセスのトークン、他はスレッドのなりすまし (guest/imperson.golden の pseudo.*) @test(sake::guests imperson::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも
+fn queried(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, token: u32) -> Result<Result<Option<Token>, WinError>, End> {
+    let primary = Token { rights: Rights::granted(0x0200_0000), kind: Kind::Primary };
+    let worn = ctx.core().impersonation(ctx.thread()).map(|worn| Token { kind: Kind::Impersonation(worn.level()), ..primary });
+    Ok(match token {
+        PROCESS_TOKEN => Ok(Some(primary)),
+        THREAD_TOKEN => worn.map(Some).ok_or(WinError::NO_TOKEN),
+        EFFECTIVE_TOKEN => Ok(Some(worn.absent(Absent::Omitted, primary))),
+        _ => match ctx.core().handles.get(Handle(token)) {
+            Some(Object::Token(rights, kind)) => Ok(Some(Token { rights, kind })),
+            Some(_) => return Err(unsupported(api, Advapi32Case::NotToken)),
+            None => Ok(None),
+        },
+    })
+}
+
 /// `GetTokenInformation(トークン, 種類, 置き場, 大きさ, 書いた大きさ)`。
 ///
 /// # 契約
-/// - 拒む: トークンの疑似ハンドル・トークンでない開いたハンドル、[`token_answer`] の拒むもの、書けない置き場は `Unsupported`
-/// - 後: [`token_answer`] の値か [`label_words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは、整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests token::the_default_host_matches_windows)
+/// - 拒む: トークンでない開いたハンドル、[`Token::answer`] の測っていない種類、書けない置き場は `Unsupported`
+/// - 後: [`Token::answer`] の値か [`Label::words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。権利の無いトークンは ERROR_ACCESS_DENIED、プロセスのトークンの水準は ERROR_INVALID_PARAMETER。開いていないハンドルは、整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden・guest/imperson.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を書いた後で書いた大きさを書けずに止まる
 ///
@@ -150,57 +170,169 @@ fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_o
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End>)]
 fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer, length, written): (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "GetTokenInformation";
-    // トークンの疑似ハンドル (-4・-5・-6) は表に無い。
-    if token.0 >= 0xFFFF_FFFA {
-        return Err(unsupported(API, Advapi32Case::NotToken));
-    }
-    let access = match ctx.core().handles.get(Handle(token.0)) {
-        Some(Object::Token(access)) => access,
-        Some(
-            Object::Null
-            | Object::Pipe(_)
-            | Object::ConsoleOutput(_)
-            | Object::File(_)
-            | Object::Event(_)
-            | Object::Thread(_)
-            | Object::Mutex(_)
-            | Object::Semaphore(_)
-            | Object::Key(..)
-            | Object::Desktop
-            | Object::Station
-            | Object::Socket(_)
-            | Object::Process(_)
-            | Object::Timer(_)
-            | Object::Change(_) | Object::Port(_)
-            | Object::ChildProcess(_)
-            | Object::ChildThread(_)
-            | Object::Section(..)
-            | Object::Snapshot(_)
-            | Object::Directory(_),
-        ) => return Err(unsupported(API, Advapi32Case::NotToken)),
-        None => {
+    let token = match queried(ctx, API, token.0)? {
+        Ok(Some(token)) => token,
+        Ok(None) => {
             if class.0 == INTEGRITY_LEVEL {
                 abi::write_u32(ctx.process(), ctx.env(), written, CLOSED_LABEL_LEN).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
             }
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
+        Err(error) => return ctx.fail(error, FALSE),
     };
-    let answer = token_answer(access, class.0, length.0, ctx.core().start.elevated).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
-    let len = match answer {
+    let question = Question { class: class.0, length: length.0, elevated: ctx.core().start.elevated };
+    let answer = token.answer(question).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
+    let (len, done) = match answer {
         Answer::Value(value) => {
             abi::write_u32(ctx.process(), ctx.env(), buffer, value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-            DWORD_LEN
+            (DWORD_LEN, None)
         }
         Answer::Label(level) => {
-            let bytes = sake::guest::le_bytes(&label_words(buffer.get(), level));
+            let bytes = sake::guest::le_bytes(&Label { buffer: buffer.get(), level }.words());
             abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-            LABEL_LEN
+            (LABEL_LEN, None)
         }
-        Answer::Short(needed) => needed,
+        Answer::Short(needed) => (needed, Some(WinError::INSUFFICIENT_BUFFER)),
+        Answer::Denied => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
+        Answer::NotImpersonation => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     abi::write_u32(ctx.process(), ctx.env(), written, len).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    match answer {
-        Answer::Value(_) | Answer::Label(_) => Ok(Reply::Return(TRUE)),
-        Answer::Short(_) => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+    match done {
+        None => Ok(Reply::Return(TRUE)),
+        Some(error) => ctx.fail(error, FALSE),
     }
+}
+
+/// `ImpersonateSelf(水準)`。
+///
+/// # 契約
+/// - 拒む: 匿名と識別の水準は `Unsupported` (モジュールの説明)
+/// - 後: 3 を超える水準は ERROR_BAD_IMPERSONATION_LEVEL で FALSE で、今のなりすましはそのまま。他は呼んだスレッドをその水準でなりすまさせて TRUE (最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (InfoClass,)) -> Result<Reply, End>)]
+fn impersonate_self(ctx: &mut Ctx<'_, '_, Advapi32>, (level,): (InfoClass,)) -> Result<Reply, End> {
+    let Some(level) = Level::from_number(level.0) else { return ctx.fail(WinError::BAD_IMPERSONATION_LEVEL, FALSE) };
+    let worn = Worn::at(level).ok_or(unsupported("ImpersonateSelf", Advapi32Case::LowImpersonation))?;
+    let thread = ctx.thread();
+    ctx.parts().1.set_impersonation(thread, Some(worn));
+    Ok(Reply::Return(TRUE))
+}
+
+/// `RevertToSelf()`。
+///
+/// # 契約
+/// - 後: 呼んだスレッドのなりすましを戻して TRUE (なりすましていなくても。最後のエラーは変えない) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, ()) -> Result<Reply, End>)]
+fn revert_to_self(ctx: &mut Ctx<'_, '_, Advapi32>, (): ()) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    ctx.parts().1.set_impersonation(thread, None);
+    Ok(Reply::Return(TRUE))
+}
+
+/// `OpenThreadToken(スレッド, 権利, 自分として開くか, 受け取り先)`。
+///
+/// # 契約
+/// - 拒む: 子のプロセスのスレッドと書けない受け取り先は `Unsupported`
+/// - 後: 受け取り先を先に確かめ ([`cleared`])、失敗は 0 を残して FALSE。スレッドでないハンドルは ERROR_INVALID_HANDLE、問う権利の無いスレッドのハンドルは ERROR_ACCESS_DENIED、なりすましていない (終わった) スレッドは ERROR_NO_TOKEN、権利を何も求めなければ ERROR_ACCESS_DENIED。他はなりすましのトークンのハンドル (guest/imperson.golden) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End>)]
+fn open_thread_token(ctx: &mut Ctx<'_, '_, Advapi32>, (thread, access, _as_self, token_out): (KernelHandle, AccessMask, Bool32, Va)) -> Result<Reply, End> {
+    const API: &str = "OpenThreadToken";
+    if let Err(reply) = cleared(ctx, token_out)? {
+        return Ok(reply);
+    }
+    let thread = if thread.0 == CURRENT_THREAD {
+        Some(ctx.thread())
+    } else {
+        match ctx.core().handles.get(thread) {
+            Some(Object::Thread(ThreadRef { id, access })) => {
+                if !ThreadRights(access).opens_token() {
+                    return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+                }
+                ctx.core().thread_numbered(id)
+            }
+            Some(Object::ChildThread(_)) => return Err(unsupported(API, Advapi32Case::ChildThreadToken)),
+            Some(_) | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        }
+    };
+    let worn = thread.and_then(|thread| ctx.core().impersonation(thread));
+    match Asked(access.0).open(worn) {
+        Ok(token) => give(ctx, API, token, token_out),
+        Err(refusal) => ctx.fail(error_of(refusal), FALSE),
+    }
+}
+
+/// トークン `from` を `requested` の形で、権利 `rights` (元の権利から決める) のハンドルに複製する。
+///
+/// # 契約
+/// - 拒む: 書けない受け取り先は `Unsupported`、トークンでない開いたハンドルは ERROR_INVALID_HANDLE
+/// - 後: 形の拒み・開いていないハンドル・[`Duplicate::of`] の拒みの順に調べ、0 を残して FALSE。他は新しいハンドル (guest/imperson.golden の duplicate・ex.*・order.*) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを足した後で受け取り先に書けずに止まる
+///
+/// 篩型で絞らない: ハンドルと番地はどの値でも
+fn duplicated(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KernelHandle, requested: Result<Duplicate, Refusal>, rights: impl Fn(Rights) -> Rights, out: Va) -> Result<Reply, End> {
+    if let Err(reply) = cleared(ctx, out)? {
+        return Ok(reply);
+    }
+    let requested = match requested {
+        Ok(requested) => requested,
+        Err(refusal) => return ctx.fail(error_of(refusal), FALSE),
+    };
+    let Some(Object::Token(held, kind)) = ctx.core().handles.get(from) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    match requested.of(Token { rights: held, kind }) {
+        Ok(kind) => give(ctx, api, Token { rights: rights(held), kind }, out),
+        Err(refusal) => ctx.fail(error_of(refusal), FALSE),
+    }
+}
+
+/// `DuplicateToken(トークン, 水準, 受け取り先)`。
+///
+/// # 契約
+/// - 後: 水準のなりすましのトークン (権利は TOKEN_QUERY と TOKEN_IMPERSONATE) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`duplicated`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, InfoClass, Va)) -> Result<Reply, End>)]
+fn duplicate_token(ctx: &mut Ctx<'_, '_, Advapi32>, (from, level, out): (KernelHandle, InfoClass, Va)) -> Result<Reply, End> {
+    let requested = Duplicate::requested(LevelNumber(level.0), KindNumber::IMPERSONATION);
+    duplicated(ctx, "DuplicateToken", from, requested, |_| Rights::COPIED, out)
+}
+
+/// `DuplicateTokenEx(トークン, 権利, 属性, 水準, 種類, 受け取り先)`。
+///
+/// # 契約
+/// - 拒む: 読めない属性は access violation、記述子のある属性は `Unsupported`
+/// - 後: 求めた種類・水準・権利 (0 は元と同じ) のトークン @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`duplicated`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, AccessMask, Va, InfoClass, InfoClass, Va)) -> Result<Reply, End>)]
+fn duplicate_token_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (from, access, attributes, level, kind, out): (KernelHandle, AccessMask, Va, InfoClass, InfoClass, Va)) -> Result<Reply, End> {
+    const API: &str = "DuplicateTokenEx";
+    if attributes.get() != 0 {
+        // Windows は継ぐかの欄から読む (guest/rawptrk.golden の DuplicateTokenEx.attributes)。
+        if let Err(reply) = ctx.read_or_raise::<[u8; 4]>(attributes.wrapping_add(8))? {
+            return Ok(reply);
+        }
+        let head = match ctx.read_or_raise::<[u8; 8]>(attributes)? {
+            Ok(head) => head,
+            Err(reply) => return Ok(reply),
+        };
+        let [_, _, _, _, d0, d1, d2, d3] = head;
+        if [d0, d1, d2, d3] != [0; 4] {
+            return Err(unsupported(API, Advapi32Case::TokenAttributes));
+        }
+    }
+    let requested = Duplicate::requested(LevelNumber(level.0), KindNumber(kind.0));
+    duplicated(ctx, API, from, requested, |held| Asked(access.0).over(held), out)
 }

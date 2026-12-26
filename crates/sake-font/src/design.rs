@@ -244,6 +244,7 @@ mod tests {
     use super::super::ttf::Reader;
     use super::{behavior, grouped, long_metric};
     use proptest::prelude::*;
+    use crate::sysface::FontFile;
 
     /// 長い欄の後ろのグリフは最後の送りと、続く余白。
     #[test]
@@ -294,6 +295,36 @@ mod tests {
             words.extend(rows.iter().flat_map(|row| [row.0, row.1]));
             let table: Vec<u8> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
             prop_assert_eq!(behavior(&table, pixels), rows.iter().find(|row| pixels <= row.0).map(|row| row.1));
+        }
+    }
+
+    /// msgothic.ttc のバイト列。
+    fn gothic() -> Vec<u8> {
+        sake_testkit::machine_font("msgothic.ttc").unwrap().clone()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(24))]
+
+        /// 途中で切れたファイルは、読めないか、全体と同じ答え。
+        #[test]
+        fn a_cut_file_answers_nothing_or_the_same(kept in 0_usize..1024, glyph in any::<u16>(), tag in any::<[u8; 4]>()) {
+            let whole = gothic();
+            let full = FontFile::parse(&whole).unwrap();
+            let Some(cut) = FontFile::parse(&whole[..whole.len().strict_div(1024).strict_mul(kept)]) else { return Ok(()) };
+            prop_assert!(cut.extent(0, glyph).is_none_or(|found| Some(found) == full.extent(0, glyph)));
+            prop_assert!(cut.strings(0, 1).is_none_or(|found| Some(found) == full.strings(0, 1)));
+            prop_assert!(cut.modified().is_none_or(|found| Some(found) == full.modified()));
+            prop_assert!(cut.script_tags(0, tag).is_none_or(|found| Some(found) == full.script_tags(0, tag)));
+        }
+
+        /// 字の箱は、設計の輪郭の全ての点を含む。
+        #[test]
+        fn the_box_holds_every_design_point(glyph in any::<u16>()) {
+            let file = FontFile::parse(&gothic()).unwrap();
+            let (Some(extent), Some(contours)) = (file.extent(0, glyph), file.design_contours(0, glyph)) else { return Ok(()) };
+            let [left, bottom, right, top] = extent.bounds;
+            prop_assert!(contours.iter().flatten().all(|point| (left..=right).contains(&point.x) && (bottom..=top).contains(&point.y)));
         }
     }
 }

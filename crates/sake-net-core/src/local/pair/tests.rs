@@ -80,3 +80,48 @@ fn a_shut_direction_stays_shut() {
     assert_eq!(pairs.send(2, b"back"), Ok(()));
     assert_eq!(pairs.take(1, &mut out), Ok(4));
 }
+
+use crate::local::SocketLink;
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_parted_end_tells_its_peer(
+        to_second in prop::collection::vec(any::<u8>(), 0..20),
+        to_first in prop::collection::vec(any::<u8>(), 0..20),
+        name in prop::option::of(prop::collection::vec(any::<u8>(), 0..8)),
+        live in prop::collection::vec(any::<u8>(), 1..8),
+        abandoned in any::<bool>(),
+    ) {
+        let mut pairs = joined();
+        prop_assert_eq!(pairs.send(1, &to_second), Ok(()));
+        prop_assert_eq!(pairs.send(2, &to_first), Ok(()));
+        prop_assert_eq!(pairs.link(1), SocketLink::Joined);
+        prop_assert_eq!(pairs.link(3), SocketLink::Alone);
+        prop_assert_eq!(pairs.peer_name(1, |id| (id == 2).then(|| live.clone())), Some(live.clone()));
+        prop_assert_eq!(pairs.peer_name(3, |_| None), None);
+        prop_assert_eq!(pairs.unsent(1), if to_second.is_empty() { Ok(0) } else { Err(Trouble::Unmeasured) });
+        if abandoned {
+            pairs.abandon(2, name.clone());
+        } else {
+            pairs.leave(2, name.clone());
+        }
+        prop_assert_eq!(pairs.link(1), SocketLink::Cut);
+        prop_assert_eq!(pairs.link(2), SocketLink::Alone);
+        prop_assert_eq!(pairs.unsent(1), Ok(0));
+        prop_assert_eq!(pairs.peer_name(1, |_| Some(live.clone())), Some(name.unwrap_or_default()));
+        prop_assert_eq!(pairs.fault(1), abandoned || !to_second.is_empty());
+        prop_assert_eq!(pairs.waiting(1), Some(to_first.len()));
+    }
+
+    /// 閉じた向きの合わせは、向きごとの「どちらか」。
+    #[test]
+    fn closed_directions_add_up(a in any::<(bool, bool)>(), b in any::<(bool, bool)>()) {
+        let shut = |(read, write)| Shut { read, write };
+        let both = shut(a).and(shut(b));
+        prop_assert_eq!(both, shut((a.0 || b.0, a.1 || b.1)));
+        prop_assert_eq!(both, shut(b).and(shut(a)));
+        prop_assert_eq!(both.and(shut(a)), both);
+    }
+}

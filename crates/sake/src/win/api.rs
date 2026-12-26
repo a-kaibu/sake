@@ -33,6 +33,8 @@ pub struct Call<'a> {
     pub eip: u32,
     /// スタックから読んだ引数。
     pub args: &'a [u32],
+    /// 呼んだ関数の名前 (断るときに言う)。
+    pub name: &'static str,
 }
 
 /// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が
@@ -172,9 +174,10 @@ pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) ->
 pub const TRUE: u32 = 1;
 /// 偽の BOOL。
 pub const FALSE: u32 = 0;
-/// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
+/// 現在のプロセスを表す疑似ハンドル。
 pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
-pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+/// 現在のスレッドを表す疑似ハンドル。
+pub const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
