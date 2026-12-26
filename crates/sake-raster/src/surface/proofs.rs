@@ -14,11 +14,11 @@ fn ddraw_distances_cover_every_coordinate() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_scaled_pixels_stay_in_the_source() {
-    use super::blit::{Scale, scale_index};
+    use super::blit::{Along, Scale, scale_index};
     let (from, to, index): (u8, u8, u8) = kani::any();
     let scale = match kani::any::<u8>() { 0 => Scale::Across, 1 => Scale::Down, 2 => Scale::Device, 3 => Scale::DeviceAlpha, 4 => Scale::DeviceOver, 5 => Scale::Middle, _other => Scale::Floor };
     let (from, to, index) = (u32::from(from), u32::from(to), u32::from(index));
-    let found = scale_index(scale, from, to, index);
+    let found = scale_index(scale, Along { from, to }, index);
     // 重なる縦の拡大の最後の画素は、一つ前の画素の要る読み方。
     let alone = scale == Scale::DeviceOver && from == 1 && to > 1;
     assert_eq!(found.is_some(), from > 0 && index < to && !alone);

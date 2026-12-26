@@ -114,7 +114,7 @@ impl Desktop {
         let length = usize::try_from(u64::from(width).saturating_mul(u64::from(height)).saturating_mul(4)).map_err(|_| "画面が大きすぎる")?;
         let mut pixels = vec![0; length];
         self.stdout.read_exact(&mut pixels).map_err(broken)?;
-        Ok((games, Grid::of(width, height, &pixels).map(|cells| Seen { left, top, size: format!("{width}x{height}"), cells })))
+        Ok((games, Grid::of(sake_raster::geom::Size { width, height }, &pixels).map(|cells| Seen { left, top, size: format!("{width}x{height}"), cells })))
     }
 }
 

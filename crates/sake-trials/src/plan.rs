@@ -283,7 +283,7 @@ until title 700 click 1 2
     /// 左の半分が色 `a`、右の半分が色 `b` の画面。
     pub(crate) fn half(a: u8, b: u8) -> Grid {
         let row: Vec<u8> = [a, b].into_iter().flat_map(|color| vec![color; 16 * 4]).collect();
-        Grid::of(32, 24, &row.repeat(24)).unwrap()
+        Grid::of(sake_raster::geom::Size { width: 32, height: 24 }, &row.repeat(24)).unwrap()
     }
 
     fn record(plan: &str, desktop: &str, screens: &[(&str, Grid)]) -> String {

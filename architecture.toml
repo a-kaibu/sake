@@ -441,7 +441,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 31
+swappable = 29
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -941,7 +941,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 53
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"

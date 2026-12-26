@@ -684,8 +684,8 @@ pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 位置はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (i32, i32)))]
-pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: (i32, i32)) {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Point<i32>))]
+pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>) {
     ctx.under_mut().move_origin(dc, at);
 }
 

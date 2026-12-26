@@ -79,6 +79,15 @@ pub enum Scale {
     Middle,
 }
 
+/// 転送元と転送先の、一方の向きの大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Along {
+    /// 転送元。
+    pub from: u32,
+    /// 転送先。
+    pub to: u32,
+}
+
 /// 拡大か縮小の写像。転送先の番号 `i` の画素が、転送元のどの画素から来るか。
 ///
 /// 実機の規則 (kikizake dd8 の stretchx・stretchy: 1 から 9 画素を 1 から 20 画素へ、全ての形式):
@@ -89,7 +98,7 @@ pub enum Scale {
 /// - 拒む: どちらかが 0 か、`i` が転送先の大きさ以上なら `None`。[`Scale::DeviceOver`] で転送元が 1 画素なら `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい)。等倍なら `i` @kani(ddraw_scaled_pixels_stay_in_the_source) @test(transfers_repeat_pixels)
 #[must_use]
-pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
+pub fn scale_index(scale: Scale, Along { from, to }: Along, i: u32) -> Option<u32> {
     if i >= to {
         return None;
     }
@@ -345,7 +354,7 @@ impl Work<'_> {
         let wide = to.width()?;
         let index = distance(to.left, x)?;
         let index = if mirror.across { wide.checked_sub(1)?.checked_sub(index)? } else { index };
-        let column = u32::try_from(from.left).ok()?.checked_add(scale_index(across, from.width()?, wide, index)?)?;
+        let column = u32::try_from(from.left).ok()?.checked_add(scale_index(across, Along { from: from.width()?, to: wide }, index)?)?;
         usize::try_from(column.checked_mul(format.bytes())?).ok()
     }
 
@@ -359,7 +368,7 @@ impl Work<'_> {
         let high = to.height()?;
         let index = distance(to.top, y)?;
         let index = if mirror.down { high.checked_sub(1)?.checked_sub(index)? } else { index };
-        let row = u32::try_from(from.top).ok()?.checked_add(scale_index(down, from.height()?, high, index)?)?;
+        let row = u32::try_from(from.top).ok()?.checked_add(scale_index(down, Along { from: from.height()?, to: high }, index)?)?;
         self.source.bytes.get(usize::try_from(row.checked_mul(self.source.plane.pitch())?).ok()?..)
     }
 

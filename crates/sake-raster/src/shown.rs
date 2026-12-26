@@ -6,6 +6,7 @@ use sake_num::host_len;
 use sake_save::Save;
 
 use crate::drawing::Drawing;
+use crate::geom::Size;
 use crate::shading::contents::Contents;
 
 /// 面の 1 画素のバイト数。
@@ -195,14 +196,14 @@ impl Shown {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
-    pub fn reflow(&mut self, before: (u32, u32), after: (u32, u32)) {
+    #[flux_rs::spec(fn(&mut Self, Size<u32>, Size<u32>))]
+    pub fn reflow(&mut self, before: Size<u32>, after: Size<u32>) {
         if before == after {
             return;
         }
         self.lend(|pixels| {
             if !pixels.is_empty() {
-                *pixels = relaid(pixels, host_len(before.0), host_len(after.0), host_len(after.1));
+                *pixels = relaid(pixels, host_len(before.width), host_len(after.width), host_len(after.height));
             }
         });
     }

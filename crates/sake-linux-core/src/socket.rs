@@ -138,6 +138,29 @@ pub fn peer(kind: Kind, address: &[u8]) -> Result<Peer<'_>, Errno> {
     name(address).map(Peer::Named)
 }
 
+/// `accept4` の旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Accepting {
+    /// exec で閉じる。
+    pub close_on_exec: bool,
+    /// 待たない。
+    pub nonblocking: bool,
+}
+
+/// `accept4` の旗を読む。知らない旗があれば `None`。
+///
+/// # 契約
+/// - 後: SOCK_CLOEXEC と SOCK_NONBLOCK だけを読む @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+pub const fn accepting(flags: u32) -> Option<Accepting> {
+    if flags & !(NONBLOCK | CLOSE_ON_EXEC) != 0 {
+        return None;
+    }
+    Some(Accepting { close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 })
+}
+
 /// `bind` の番地の指す名前。`None` は、使っていない名前を選ぶ。
 ///
 /// # 契約

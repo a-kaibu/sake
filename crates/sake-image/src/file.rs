@@ -211,6 +211,31 @@ impl File {
     }
 }
 
+impl File {
+    /// 大きさ `length` のファイルの、画素の前までを `data` に読んだ BMP。画素は空の行で、流れを読んだ位置は持たない。
+    ///
+    /// # 契約
+    /// - 拒む: [`File::read`] の BMP の拒むもの。画素が `length` に収まらなければ `Pixels` @test(a_bitmap_head_tells_what_the_whole_file_tells)
+    /// - 後: 画素のほかは [`File::read`] と同じ @test(a_bitmap_head_tells_what_the_whole_file_tells)
+    ///
+    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+    pub fn head_of_bmp(data: &[u8], length: u64) -> Result<File, Unread> {
+        let picture = bmp::head(data, length)?;
+        Ok(File { container: Container::Bmp, pictures: vec![picture], palette: None, rest: None, scan: None, extras: Extras::default() })
+    }
+}
+
+/// 画素の前までの `data` の BMP の、上から順に並べた行 `rows` だけを持つ絵。
+///
+/// # 契約
+/// - 拒む: [`File::read`] と同じ @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
+/// - 後: 高さが行の数の絵 @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
+///
+/// 篩型で絞らない: バイト列はどれでも (拒む)
+pub fn cut_bmp(data: &[u8], rows: &[&[u8]]) -> Result<Picture, Unread> {
+    bmp::cut(data, rows)
+}
+
 impl Partial<'_> {
     /// 画素の流れを途中まで読んだ絵。流れが届かない行は空の行になる。
     ///

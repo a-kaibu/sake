@@ -1,5 +1,6 @@
 //! 他の DLL の描画のバッファ (uxtheme の BeginBufferedPaint) にする、画素のメモリ・ビットマップ・メモリ DC の一組。
 
+use sake_raster::geom::{Point, Size};
 use sake_save::Save;
 use sake::win::args::{Blend, Coord, Extent, Hdc, RasterOp};
 use kome::Resource;
@@ -76,8 +77,8 @@ impl Buffer {
 /// - 失敗: 変えうる ctx — 画素のメモリを確保した後で止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (i32, i32), (i32, i32), Depth) -> Result<Buffer, End>)]
-pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: (i32, i32), (width, height): (i32, i32), depth: Depth) -> Result<Buffer, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Point<i32>, Size<i32>, Depth) -> Result<Buffer, End>)]
+pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: Point<i32>, Size { width, height }: Size<i32>, depth: Depth) -> Result<Buffer, End> {
     let layout = Layout::new(width, height, depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     let palette = if depth == Depth::Indexed1 { MONO.to_vec() } else { Vec::new() };

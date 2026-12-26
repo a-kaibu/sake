@@ -3,6 +3,7 @@
 //! ペンで引く関数は [`Canvas`] を受け取り、その作り手は [`sink`] だけなので、パスを記録している DC の面へ
 //! 線を引くことはできない。
 
+use sake_raster::geom::Point;
 use sake_raster::gdi::arc::Turn;
 use sake_raster::gdi::figure::{Segment, Spot};
 use sake_raster::gdi::path::Recording;
@@ -114,7 +115,7 @@ impl Sink {
     pub(super) fn position(&self, api: &'static str) -> Result<Spot, End> {
         Ok(match self.dc().place.start() {
             Start::Device(at) => at,
-            Start::Logical([x, y]) => self.plane(api)?.spot((x, y)),
+            Start::Logical([x, y]) => self.plane(api)?.spot(Point { x, y }),
         })
     }
 

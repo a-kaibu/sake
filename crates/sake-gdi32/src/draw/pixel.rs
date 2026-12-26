@@ -286,7 +286,7 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 
 /// 論理の点の装置の座標。clip の外なら `None`。
 pub(super) fn point(target: &Target, lay: &Lay, x: u32, y: u32) -> Option<Area> {
-    let (x, y) = lay.point(x.cast_signed(), y.cast_signed());
+    let Point { x, y } = lay.point(x.cast_signed(), y.cast_signed());
     target.clip.contains(Point { x, y }).then_some(Area::at(Point { x, y }, Size { width: 1, height: 1 }))
 }
 

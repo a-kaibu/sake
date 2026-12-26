@@ -223,7 +223,7 @@ impl Image {
         let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
             return Err(state("CPU が Lock できない面の大きさ"));
         };
-        let mut drawing = Drawing::new(width, height, shape.has_alpha());
+        let mut drawing = Drawing::new(sake_raster::geom::Size { width, height }, shape.has_alpha());
         if let Some(format) = shape.converted() {
             // 0 の画素の塊も、色にすると 0 とは限らない (アルファの無い形式と DXT1 は不透明の黒)。
             let zeros = vec![0; host_len(shape.bytes()?)];
