@@ -1,5 +1,6 @@
 //! 32 ビットのハンドルとモジュールの、16 ビットの番号。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -98,7 +99,7 @@ impl Names for Handles {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn wide(&self, value: u16) -> u32 {
-        widened(value).or_else(|| self.wide.get(&value).copied()).unwrap_or(u32::from(value))
+        widened(value).or_else(|| self.wide.get(&value).copied()).absent(Absent::NotFound, u32::from(value))
     }
 }
 

@@ -12,6 +12,7 @@ mod proofs;
 mod tests;
 
 use std::cmp::Reverse;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeSet;
 
 use super::{Palette, Pixel};
@@ -65,7 +66,7 @@ fn cell(red: u8, green: u8, blue: u8) -> usize {
 ///
 /// 篩型で絞らない: 重みはどの値でも (0 なら 0)
 fn mean(sum: u64, weight: u64) -> u8 {
-    let level = sum.checked_div(weight).unwrap_or(0).min(31);
+    let level = sum.checked_div(weight).absent(Absent::DividedByZero, 0).min(31);
     let [byte, ..] = (level.wrapping_mul(255).wrapping_add(15) / 31).to_le_bytes();
     byte
 }
@@ -155,7 +156,7 @@ impl Census {
             for green in low[1]..=high[1].min(31) {
                 let mut line = 0_u64;
                 for blue in low[2]..=high[2].min(31) {
-                    let held = self.cells.get(cell(red, green, blue)).copied().unwrap_or(0);
+                    let held = self.cells.get(cell(red, green, blue)).copied().absent(Absent::PastEnd, 0);
                     line = line.saturating_add(held);
                     sums[2] = sums[2].saturating_add(held.saturating_mul(u64::from(blue)));
                 }
@@ -188,8 +189,8 @@ impl Census {
             }
             let Some((at, axis)) = chosen else { break };
             let Some(whole) = cut.get_mut(at) else { break };
-            let sum = whole.sums.get(axis).copied().unwrap_or(0);
-            let [level, ..] = sum.checked_div(whole.weight).unwrap_or(0).to_le_bytes();
+            let sum = whole.sums.get(axis).copied().absent(Absent::PastEnd, 0);
+            let [level, ..] = sum.checked_div(whole.weight).absent(Absent::DividedByZero, 0).to_le_bytes();
             let (mut top, mut low) = (whole.high, whole.low);
             if let Some(end) = top.get_mut(axis) {
                 *end = level;

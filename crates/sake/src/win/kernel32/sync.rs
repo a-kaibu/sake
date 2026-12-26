@@ -7,6 +7,7 @@
 //! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
 //! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
@@ -207,7 +208,7 @@ fn unknown(api: &'static str) -> End {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
-    Ok(initialize(ctx, "InitializeCriticalSection", cs, Spin(DEFAULT_SPIN))?.unwrap_or(Reply::Return(0)))
+    Ok(initialize(ctx, "InitializeCriticalSection", cs, Spin(DEFAULT_SPIN))?.absent(Absent::Declined, Reply::Return(0)))
 }
 
 /// # 契約
@@ -217,7 +218,7 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) ->
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
-    Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.unwrap_or(Reply::Return(TRUE)))
+    Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.absent(Absent::Declined, Reply::Return(TRUE)))
 }
 
 /// # 契約
@@ -235,7 +236,7 @@ fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, fl
         ExInit::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
         ExInit::Static => Ok(Reply::Return(TRUE)),
         ExInit::ForcedDebugInfo => Err(unsupported(API, Kernel32Case::ForcedDebugInfo)),
-        ExInit::Fields(count) => Ok(initialize(ctx, API, cs, Spin(count))?.unwrap_or(Reply::Return(TRUE))),
+        ExInit::Fields(count) => Ok(initialize(ctx, API, cs, Spin(count))?.absent(Absent::Declined, Reply::Return(TRUE))),
     }
 }
 
@@ -354,7 +355,7 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
         Err(fault) => return Ok(Err(fault)),
     };
     let next = contended_spin(spin);
-    if debug_info != record.map_or(shape.0.ones(), u64::from) {
+    if debug_info != record.map(u64::from).absent(Absent::Omitted, shape.0.ones()) {
         return Err(unsupported(API, Kernel32Case::ForeignSectionFields));
     }
     if spin & NO_DEBUG_INFO_FLAG != 0 {

@@ -7,6 +7,7 @@
 
 use alloc::vec::Vec;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Lanes, Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
 use crate::isa::{Entry, Isa, LazyFlags, Statepoint, Word, amount};
 
@@ -124,7 +125,7 @@ pub fn demand_at<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>,
         Node::Const(_) | Node::Input(_) | Node::Load(_) => false,
     });
     if referenced {
-        demand(block, roots).get(target.index()).copied().unwrap_or(zero)
+        demand(block, roots).get(target.index()).copied().absent(Absent::PastEnd, zero)
     } else {
         let mut bits = zero;
         for (value, next) in roots {
@@ -157,14 +158,14 @@ pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, ro
     }
     let constant = |value: Value| block.constant(value);
     for (at, node) in block.nodes.iter().copied().enumerate().rev() {
-        let bits = need.get(at).copied().unwrap_or(zero);
+        let bits = need.get(at).copied().absent(Absent::PastEnd, zero);
         if bits == zero {
             continue;
         }
         match node {
             Node::Bin(op, a, b) => {
                 let (to_a, to_b) = match op {
-                    Bin::And => (bits & constant(b).unwrap_or(all), bits & constant(a).unwrap_or(all)),
+                    Bin::And => (bits & constant(b).absent(Absent::NotFound, all), bits & constant(a).absent(Absent::NotFound, all)),
                     Bin::Or | Bin::Xor => (bits, bits),
                     Bin::Add | Bin::Sub | Bin::Mul => (below(bits), below(bits)),
                     Bin::Shl => match constant(b) {

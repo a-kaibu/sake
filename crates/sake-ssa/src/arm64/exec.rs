@@ -10,6 +10,7 @@ use sake_arm64::inst::{
 };
 use sake_arm64::{Gpr, Index, Size};
 
+use sake_num::{OrAbsent as _, Absent};
 use crate::build::{Breadth, Builder};
 use crate::exact::Settled;
 use crate::ir::{Bin, Node, Un, V128, Value, Wide};
@@ -64,10 +65,7 @@ pub(super) struct ArmExec<'a> {
 impl ArmExec<'_> {
     /// レジスタ `reg` の 64 ビットの値。
     pub(super) fn reg(&mut self, reg: Gpr) -> Value {
-        match self.now.register(reg) {
-            Some(value) => value,
-            None => self.b.c(0),
-        }
+        self.now.register(reg).absent_with(Absent::NotFound, || self.b.c(0))
     }
 
     /// 幅 `size` に切った `value`。

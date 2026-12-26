@@ -3,7 +3,7 @@
 //! 図形の API は、パスの記録の間はこの輪郭をパスへ足し、他では同じ輪郭を塗ってなぞる (kikizake の GDI.PATH と GDI.SHAPE)。
 
 use sake_save::Save;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::arc::{self, Reach, Turn};
 use super::plane::{Frame, Plane};
@@ -149,7 +149,7 @@ impl Figure {
     /// 終わりの点。
     #[must_use]
     pub fn end(&self) -> Spot {
-        self.segments.last().map_or(self.start, Segment::end)
+        self.segments.last().map(Segment::end).absent(Absent::Empty, self.start)
     }
 
     /// 曲線を折れ線にした輪郭。

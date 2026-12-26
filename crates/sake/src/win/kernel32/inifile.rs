@@ -26,6 +26,7 @@
 mod proofs;
 pub mod write;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{DataLength, Number};
 use kome::IoOutcome;
@@ -169,9 +170,9 @@ const fn blank(unit: u16) -> bool {
 /// 篩型で絞らない: 切れ端はどの長さでも (切り出すだけ)
 #[must_use]
 pub fn trim(units: &[u16]) -> &[u16] {
-    let start = units.iter().position(|unit| !blank(*unit)).unwrap_or(units.len());
-    let end = units.iter().rposition(|unit| !blank(*unit)).map_or(start, |last| last.saturating_add(1));
-    units.get(start..end).unwrap_or_default()
+    let start = units.iter().position(|unit| !blank(*unit)).absent(Absent::NotFound, units.len());
+    let end = units.iter().rposition(|unit| !blank(*unit)).map(|last| last.saturating_add(1)).absent(Absent::NotFound, start);
+    units.get(start..end).absent_default(Absent::PastEnd)
 }
 
 /// 値を囲む同じ引用符を外す。
@@ -207,7 +208,7 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
         let line = if last {
             raw
         } else if raw.last() == Some(&0x0D) {
-            raw.get(..raw.len().saturating_sub(1)).unwrap_or_default()
+            raw.get(..raw.len().saturating_sub(1)).absent_default(Absent::PastEnd)
         } else {
             return Err(Kernel32Case::ProfileBareLineFeed);
         };
@@ -222,7 +223,7 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
                 if line.len() < 2 || line.last() != Some(&0x5D) {
                     return Err(Kernel32Case::ProfileSectionUnclosed);
                 }
-                let name = trim(line.get(1..line.len().saturating_sub(1)).unwrap_or_default());
+                let name = trim(line.get(1..line.len().saturating_sub(1)).absent_default(Absent::PastEnd));
                 if name.is_empty() || name.contains(&0x5D) {
                     return Err(Kernel32Case::ProfileSectionNameUnmeasured);
                 }
@@ -232,7 +233,7 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
             (_, Some(_)) => {
                 let Some(section) = sections.last_mut() else { return Err(Kernel32Case::ProfileLineBeforeSection) };
                 let Some(equals) = line.iter().position(|unit| *unit == 0x3D) else { continue };
-                let (key, value) = (trim(line.get(..equals).unwrap_or_default()), trim(line.get(equals.saturating_add(1)..).unwrap_or_default()));
+                let (key, value) = (trim(line.get(..equals).absent_default(Absent::PastEnd)), trim(line.get(equals.saturating_add(1)..).absent_default(Absent::PastEnd)));
                 if key.is_empty() {
                     return Err(Kernel32Case::ProfileEmptyKey);
                 }
@@ -321,7 +322,7 @@ pub fn fit_text(text: &[u8], size: u32, fits: WinError, short: WinError) -> Resu
     let (taken, error) = if text.len() <= room {
         (text, fits)
     } else if text.is_ascii() {
-        (text.get(..room).unwrap_or_default(), short)
+        (text.get(..room).absent_default(Absent::PastEnd), short)
     } else {
         return Err(Kernel32Case::ProfileTruncatedNonAscii);
     };
@@ -376,13 +377,13 @@ pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
         Some(0x2B) => (false, true),
         _ => (false, false),
     };
-    let rest = if signed { text.get(1..).unwrap_or_default() } else { text };
+    let rest = if signed { text.get(1..).absent_default(Absent::PastEnd) } else { text };
     let (radix, digits) = match (rest.first(), rest.get(1)) {
         (Some(0x30), Some(0x78)) => {
             if signed {
                 return Err(Kernel32Case::ProfileSignedHex);
             }
-            (16, rest.get(2..).unwrap_or_default())
+            (16, rest.get(2..).absent_default(Absent::PastEnd))
         }
         (Some(0x30), Some(0x58 | 0x6F | 0x4F | 0x62 | 0x42)) => return Err(Kernel32Case::ProfileIntBaseUnmeasured),
         _ => (10, rest),
@@ -419,7 +420,7 @@ fn bytes_of(units: &[u16], code_page: CodePage) -> Result<Vec<u8>, Kernel32Case>
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> Result<Answer, Kernel32Case> {
-    let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> { sections.map_or(Ok(None), |all| find_section(all, section)) };
+    let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> { sections.map(|all| find_section(all, section)).absent(Absent::Omitted, Ok(None)) };
     match ask {
         Ask::Text { section: None, key: _, default: _, size } => {
             let Some(all) = sections else { return Err(Kernel32Case::ProfileSectionsOfMissingFile) };
@@ -660,10 +661,10 @@ fn get_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, 
     let out = buffer(ctx, API, out.get(), size.0)?;
     let section = read_label(ctx, API, section.get())?;
     let key = read_label(ctx, API, key.get())?;
-    let default = read_text(ctx, API, default.get())?.unwrap_or_default();
+    let default = read_text(ctx, API, default.get())?.absent_default(Absent::Omitted);
     // 既定の値は後ろの空白だけを除く (guest/profile.golden の missing_trail)。前の空白と後ろのタブは測っていない。
-    let end = default.iter().rposition(|unit| *unit != 0x20).map_or(0, |last| last.saturating_add(1));
-    let kept = default.get(..end).unwrap_or_default();
+    let end = default.iter().rposition(|unit| *unit != 0x20).map(|last| last.saturating_add(1)).absent(Absent::NotFound, 0);
+    let kept = default.get(..end).absent_default(Absent::PastEnd);
     if matches!(kept.first(), Some(0x20 | 0x09)) || matches!(kept.last(), Some(0x09)) {
         return Err(unsupported(API, Kernel32Case::ProfileDefaultBlankUnmeasured));
     }

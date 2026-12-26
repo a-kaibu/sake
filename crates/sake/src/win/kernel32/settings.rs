@@ -320,7 +320,7 @@ fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (
         return ctx.fail(error, FALSE);
     }
     let disabled = u32::from(ctx.dll().settings.boost_disabled);
-    Ok(ctx.write_or_raise(out, &disabled.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &disabled.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// `SetThreadPriorityBoost(スレッド, 上げないか)`。
@@ -358,7 +358,7 @@ fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (Ha
         Err(error) => return ctx.fail(error, FALSE),
     };
     let disabled = u32::from(ctx.parts().1.records.habits(id).ok_or(state("優先度の上げ方を読むスレッドの記録が無い"))?.boost_disabled);
-    Ok(ctx.write_or_raise(out, &disabled.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &disabled.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// `SetThreadExecutionState(要求)`。
@@ -416,7 +416,7 @@ fn get_current_thread_stack_limits(ctx: &mut Ctx<'_, '_, Kernel32>, (low_out, hi
     if let Err(reply) = ctx.write_or_raise(low_out, &low.to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(high_out, &high.to_le_bytes())?.err().unwrap_or(Reply::Return(0)))
+    Ok(Reply::after(ctx.write_or_raise(high_out, &high.to_le_bytes())?, Reply::Return(0)))
 }
 
 #[cfg(kani)]

@@ -9,6 +9,7 @@ description = "Mac のコマンドの、ゲストのメモリを知らない計�
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
+sake-num.workspace = true
 flux-rs.workspace = true
 sake-macho.workspace = true
 sake-ordered.workspace = true

@@ -5,7 +5,7 @@
 
 use alloc::vec::Vec;
 use core::ops::Range;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
@@ -595,7 +595,7 @@ impl<M: Isa> Block<M> {
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
         let mut order: Vec<usize> = (0..self.nodes.len()).collect();
-        order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
+        order.sort_by_key(|at| times.get(*at).copied().absent(Absent::PastEnd, u32::MAX));
         Some((order, times))
     }
 
@@ -634,7 +634,7 @@ impl<M: Isa> Block<M> {
             .iter()
             .map(|node| match *node {
                 Node::Input(input) => input.kind(),
-                Node::Load(k) => self.effects.get(k.index()).map_or(Kind::Word, |effect| effect.kind()),
+                Node::Load(k) => self.effects.get(k.index()).map(|effect| effect.kind()).absent(Absent::PastEnd, Kind::Word),
                 Node::Packed(op) => op.kind(),
                 Node::Const(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => Kind::Word,
             })

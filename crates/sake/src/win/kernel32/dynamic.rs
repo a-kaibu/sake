@@ -14,6 +14,7 @@
 //! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
 //! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{Flags, Hinstance};
 use crate::win::cases::Kernel32Case;
@@ -287,7 +288,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     let mut measured_set = None;
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
         measured_set = paths::matching_set(class, &kernel32.unmeasured_loads());
-        let extra = measured_set.and_then(|index| index.of(class)).map_or(&[][..], |set| set.extra);
+        let extra = measured_set.and_then(|index| index.of(class)).map(|set| set.extra).absent(Absent::NotFound, &[][..]);
         for &companion in class.loads.iter().copied().flatten().chain(extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
             companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));

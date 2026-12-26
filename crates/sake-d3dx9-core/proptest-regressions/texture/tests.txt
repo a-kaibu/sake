@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c4e52f090c3b5b23511e12113d263bcf169a8668dd962de0fecf56b9b8b4678b # shrinks to kind = Cube, asked = Extent { width: 2049, height: 0, depth: 0, mips: 4294967295 }, limits = Limits { texture: 196608, max_width: 4096, max_height: 1, max_volume: 1, max_aspect: 0 }, format = 20, usage = 1368451072
+cc 44309d5c2826c3b08b7cdad0e060c8ef50a13b4f32ec940b97e7bea61edaf109 # shrinks to kind = Cube, asked = Extent { width: 4294967295, height: 0, depth: 0, mips: 6 }, limits = Limits { texture: 65536, max_width: 32, max_height: 4, max_volume: 4, max_aspect: 0 }, format = 20, usage = 0, scratch = false

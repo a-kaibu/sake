@@ -3,6 +3,8 @@
 //! 節: D3D9.DRAW.LINES・LINECLIP、D3D8.LINE.VALUES (値は、切って 1/256 画素へ置いた両端の間で、長い向きだけに補間する)、D3D8.LINE.NEAR (遠近の値は同次の
 //! 座標の逆数を掛けて補間し、画素で戻す)、D3D8.LINE.FOOT (足跡は長い向きの 2 画素の差だけ)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::clip::{Corner, SIDES, Side, along, between, shifted};
 use super::color::Rgba;
 use super::cover::{places, snap};
@@ -196,7 +198,7 @@ impl Brush<'_> {
                 let values = value(f32::from(at) + 0.5);
                 let first = paired(at, base);
                 let pair = [value(first), value(first + 1.0)];
-                self.dot(target, [column, row], &Run { values: hue.map_or(values, |hue| values.colored(hue)), pair, tall });
+                self.dot(target, [column, row], &Run { values: hue.map(|hue| values.colored(hue)).absent(Absent::Omitted, values), pair, tall });
             }
         }
     }

@@ -1,5 +1,7 @@
 //! グラデーションの色の足し込みを、直接の色の面の画素にする。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::Sum;
 use crate::gdi::colormap::Colormap;
 
@@ -72,7 +74,7 @@ impl Dither {
             usize::from(low & 15)
         };
         let table = if self == Dither::Cube6 { &SIXFOLD } else { &THREEFOLD };
-        let threshold = table.get(place(y)).and_then(|row| row.get(place(x))).copied().unwrap_or(0);
+        let threshold = table.get(place(y)).and_then(|row| row.get(place(x))).copied().absent(Absent::PastEnd, 0);
         color.map(|value| {
             let value = u16::from(value);
             match self {
@@ -148,7 +150,7 @@ fn dithered([blue, green_sum, red, _]: Sum, x: i64, y: i64, green: u32) -> u32 {
         let [low, ..] = at.to_le_bytes();
         usize::from(low & 3)
     };
-    let threshold = BAYER.get(place(y)).and_then(|row| row.get(place(x))).copied().unwrap_or(0) << 12;
+    let threshold = BAYER.get(place(y)).and_then(|row| row.get(place(x))).copied().absent(Absent::PastEnd, 0) << 12;
     let level = |sum: u64, bits: u32| {
         let [a, b, c, d, ..] = sum.to_be_bytes();
         // 下の 16 ビットを端数にした、`bits` ビットの段。

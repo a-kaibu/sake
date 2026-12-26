@@ -38,11 +38,7 @@ impl Functions {
     /// 篩型で絞らない: 番号はどの値でも (表の外なら None)
     #[must_use]
     pub fn get(&self, contents: &[u8], index: u32) -> Option<Function> {
-        if index >= self.count {
-            return None;
-        }
-        let at = index.checked_mul(Function::BYTES)?.checked_add(self.rva)?;
-        contents.get(host_len(at)..)?.first_chunk().copied().map(Function::from_bytes)
+        contents.get(host_len(self.entry(index)?)..)?.first_chunk().copied().map(Function::from_bytes)
     }
 
     /// イメージ `contents` の、`rva` を含む関数。
@@ -54,19 +50,45 @@ impl Functions {
     /// 篩型で絞らない: 位置はどの値でも (無ければ None)
     #[must_use]
     pub fn find(&self, contents: &[u8], rva: u32) -> Option<Function> {
+        let Ok(found) = self.search(rva, |index| Ok::<_, core::convert::Infallible>(self.get(contents, index)));
+        found.map(|(_, function)| function)
+    }
+
+    /// `index` 番目の項目の RVA。
+    ///
+    /// # 契約
+    /// - 拒む: 表の外なら `None`
+    /// - 後: 表の始まりから 12 バイトずつの位置 @test(sake-pe::unwind_search searched_like_the_table_in_memory)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表の外なら None)
+    #[must_use]
+    pub fn entry(&self, index: u32) -> Option<u32> {
+        if index >= self.count {
+            return None;
+        }
+        index.checked_mul(Function::BYTES)?.checked_add(self.rva)
+    }
+
+    /// `rva` を含む関数を、`read` で項目を読みながら二分探索する。読み手はイメージの写しでもゲストのメモリでもよい。
+    ///
+    /// # 契約
+    /// - 拒む: `read` が断れば、その理由
+    /// - 後: `rva` を含む項目とその番号。無いか、項目が読めなければ (`read` の `None`) `None` @test(sake-pe::unwind_search searched_like_the_table_in_memory)
+    pub fn search<E>(&self, rva: u32, mut read: impl FnMut(u32) -> Result<Option<Function>, E>) -> Result<Option<(u32, Function)>, E> {
         let (mut low, mut high) = (0u32, self.count);
         while low < high {
             let middle = low.midpoint(high);
-            let function = self.get(contents, middle)?;
+            let Some(function) = read(middle)? else { return Ok(None) };
             if rva < function.start {
                 high = middle;
             } else if rva >= function.end {
-                low = middle.checked_add(1)?;
+                let Some(next) = middle.checked_add(1) else { return Ok(None) };
+                low = next;
             } else {
-                return Some(function);
+                return Ok(Some((middle, function)));
             }
         }
-        None
+        Ok(None)
     }
 }
 
@@ -77,10 +99,10 @@ impl Functions {
 /// - 後: 大きさに収まる数の項目の表。ディレクトリが無ければ空 @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
 /// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かなければ Err で返す)
-pub(super) fn functions(contents: &[u8], directory: Option<(u32, u32)>) -> Result<Functions, PeError> {
+/// 篩型で絞らない: 大きさはどの値でも (届かなければ Err で返す)
+pub(super) fn functions(image: usize, directory: Option<(u32, u32)>) -> Result<Functions, PeError> {
     let Some((rva, len)) = directory else { return Ok(Functions::default()) };
-    if rva.checked_add(len).is_none_or(|end| host_len(end) > contents.len()) {
+    if rva.checked_add(len).is_none_or(|end| host_len(end) > image) {
         return Err(PeError::Malformed(Defect::Exceptions));
     }
     Ok(Functions { rva, count: len / Function::BYTES })

@@ -3,6 +3,7 @@
 //!
 //! 置き場は module を実行器へ返さない: 外した module を返り値で渡し、統括がつなぎを外してから実行器へ返す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
@@ -243,7 +244,7 @@ impl<A: Address, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     pub(crate) fn evict(&mut self) -> Option<M> {
         // 一周で全ての印を消すので、もう一つ調べれば印の無いブロックが必ず見つかる。
         for _ in 0..=self.entries.len() {
-            let after = self.hand.map_or(Bound::Unbounded, Bound::Excluded);
+            let after = self.hand.map(Bound::Excluded).absent(Absent::Omitted, Bound::Unbounded);
             let start = self.entries.range((after, Bound::Unbounded)).next().or_else(|| self.entries.iter().next()).map(|(start, _)| *start)?;
             self.hand = Some(start);
             let entry = self.entries.get_mut(&start)?;
@@ -287,7 +288,7 @@ impl<A: Address> Cold<A> {
     /// - 後: 入口 `at` に参照実行器で入った回数が translate_after に届いていなければ数えて `true` (数えた回数が batch_after に届いたら warm に入れる)、届いたら数えるのをやめて `false`。数える入口が上限に届いたら全て忘れる @test(warm_entries_are_loaded_in_one_module)
     /// - 変える: self.counts, self.warm
     pub(crate) fn entered(&mut self, at: A, heat: Heat) -> bool {
-        let runs = self.counts.get(&at).copied().unwrap_or(0);
+        let runs = self.counts.get(&at).copied().absent(Absent::NotFound, 0);
         if runs >= heat.translate_after {
             self.forget(at);
             return false;

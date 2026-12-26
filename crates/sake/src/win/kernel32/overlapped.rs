@@ -5,6 +5,7 @@
 //! ファイルの読み込みだけが ERROR_IO_PENDING で答える。ここでも記憶域の転送が済むまで呼んだスレッドを待たせ、済んだ結果
 //! (OVERLAPPED の欄・イベント・ファイルの合図・完了ポートの通知) を書いてから、実機と同じ答えで戻す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::Flags;
 use kome::{IoId, IoOutcome, ObjectId, SignalMode, SignalOp, SignalSpec};
@@ -544,7 +545,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, do
         return Err(unsupported(api, Kernel32Case::OverlappedLost));
     }
     let known = ctx.core().asyncs.get(&overlap.file).copied();
-    let quiet = known.map_or_else(Quiet::default, |known| known.quiet);
+    let quiet = known.map(|known| known.quiet).absent_with(Absent::Omitted, Quiet::default);
     if let Some(event) = overlap.event {
         set(ctx, event, true)?;
     } else if let Some(known) = known

@@ -11,6 +11,7 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
@@ -506,6 +507,16 @@ impl Windows {
         (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
     }
 
+    /// `addr` を含む置いたイメージの基底。
+    ///
+    /// # 契約
+    /// - 後: `addr` がイメージの確保の中なら、その先頭。他は `None` @test(sake::guests x64unwind::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    pub(in crate::win) fn image_at(&self, addr: u32) -> Option<u32> {
+        self.allocation_of(addr).and_then(|(base, allocation)| matches!(allocation.origin, Origin::Image).then_some(base))
+    }
+
     /// `addr` を含む `VirtualAlloc` の領域の先頭と長さ。他の出どころの確保は扱わない。
     fn region_of(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
@@ -778,7 +789,7 @@ impl Windows {
             // (guest/vquery.golden の free.zero)。
             let next = env.kernel.next_mapping(self.core.process, Va::new(page.max(USER_FIRST)).kome())?;
             let start = next.map(|mapping| u32::try_from(mapping.range().start().get())).transpose().map_err(|_| state("32 ビットに収まらないマッピング"))?;
-            let end = start.map_or(fixed, |start| start.min(fixed));
+            let end = start.map(|start| start.min(fixed)).absent(Absent::Omitted, fixed);
             if end <= page {
                 return Err(state("利用者の範囲に記録の無いマッピングがある"));
             }

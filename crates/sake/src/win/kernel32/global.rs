@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_kernel32_core::memory::moveable::{Alloc, AllocRefused, Block, DDESHARE, Family, MOVEABLE, Moveable, Resize, ResizeRefused, ZEROINIT};
 use crate::win::args::{DataLength, Flags, Hglobal};
@@ -96,7 +97,7 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
     ctx.dll_mut().globals.moveable.insert(handle, block);
     let entry = handle.wrapping_sub(4);
     abi::write_u32(ctx.process(), ctx.env(), Va::new(entry), block.entry())
-        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), block.data.unwrap_or(0)))
+        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), block.data.absent(Absent::Omitted, 0)))
         .or_fault()?
         .map_err(|_| crate::win::state("動かせるブロックの項目へ書けない"))
 }
@@ -406,7 +407,7 @@ pub(in crate::win) struct Contents {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
     match target(ctx, api, handle)? {
-        Block::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
+        Block::Moveable(block) => Ok(Contents { at: block.data.absent(Absent::Omitted, 0), size: block.size, resets_error: block.locks == 0 }),
         Block::Fixed => {
             let size = heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?;
             Ok(Contents { at: handle, size, resets_error: false })

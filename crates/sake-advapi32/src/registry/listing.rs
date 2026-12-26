@@ -106,7 +106,7 @@ fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     }
     if name.get() == 0 {
         return Ok(match chars {
-            Chars::Ansi => ctx.write_or_raise(name, &child.bytes)?.err().unwrap_or(Reply::Return(MORE_DATA)),
+            Chars::Ansi => Reply::after(ctx.write_or_raise(name, &child.bytes)?, Reply::Return(MORE_DATA)),
             Chars::Wide => Reply::Return(MORE_DATA),
         });
     }

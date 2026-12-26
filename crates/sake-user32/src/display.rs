@@ -177,5 +177,5 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
     let written = [(0, setting.name), (DM_SPEC_VERSION, head.as_slice()), (DM_BITS, tail.as_slice())]
         .into_iter()
         .try_for_each(|(offset, bytes)| abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(offset), bytes));
-    Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(written.or_raise(at)?, Reply::Return(TRUE)))
 }

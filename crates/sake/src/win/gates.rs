@@ -64,6 +64,9 @@ pub(super) enum GateTarget {
     /// x64 のコードが呼んだ 32 ビットの関数の戻り先 ([`Windows::resume_wide`])。
     #[save(16)]
     WideReturn,
+    /// x64 のコードが呼ぶ巻き戻しの口。
+    #[save(17)]
+    Unwinder(#[save(1)] win64::Primitive),
 }
 
 /// 境界の入口の表の `index` 番目のアドレス。

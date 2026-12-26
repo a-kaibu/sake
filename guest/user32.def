@@ -377,3 +377,6 @@ WindowFromPoint@8
 wsprintfA
 wsprintfW
 wvsprintfA@12
+CreateDialogParamW@20
+DialogBoxParamW@20
+DefDlgProcW@16
