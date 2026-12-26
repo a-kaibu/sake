@@ -101,6 +101,11 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
                 window.ime_status_open = true;
             }
         }
+        Effect::StatusClose(hwnd) => {
+            if let Some(window) = user.windows.get_mut(hwnd) {
+                window.ime_status_open = false;
+            }
+        }
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
         Effect::Arranged if user.desktop.activation.behind() => {}

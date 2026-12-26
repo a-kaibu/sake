@@ -5458,6 +5458,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
+`sake_image::file::jpeg::consume::Bits` = {
+  1 u64,
+  2 u64,
+  3 u32,
+  4 bool,
+};
+`sake_image::file::jpeg::consume::Consumed` = {
+  1 `sake_image::file::jpeg::consume::Bits`,
+  2 u32,
+};
 `sake_image::file::jpeg::groups::Groups` = {
   1 u32,
   2 u32,
@@ -8353,6 +8363,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45 { 1 u32, },
   46 { 1 u32, 2 u32, },
   47 { 1 u32, },
+  48 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
@@ -8832,6 +8843,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 bool,
   13 `sake_windowscodecs::frame::Scanned`,
   14? { 1? `sake_windowscodecs::incoming::copy::Idat`, },
+  15? { 1? `sake_windowscodecs_core::incoming::scan::Stream`, },
 };
 `sake_windowscodecs::decoder::Rooms` = {
   1 u32,
@@ -9301,6 +9313,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1? { 1 array 8 packed u8, 2 u64, }, },
   12? bool,
   13? `sake_windowscodecs_core::incoming::bitmap::Head`,
+  14? bool,
 };
 `sake_windowscodecs_core::incoming::Stage` = <
   1 {},
@@ -9332,6 +9345,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   27 {},
   28 {},
   29 { 1 u32, },
+  30 {},
+  31 {},
+  32 {},
 >;
 `sake_windowscodecs_core::incoming::bitmap::Head` = {
   1 packed u8,
@@ -9414,6 +9430,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 u32, },
   7 {},
 >;
+`sake_windowscodecs_core::incoming::scan::Stream` = {
+  1 packed u8,
+  2 `sake_image::file::jpeg::consume::Consumed`,
+  3 u32,
+  4 bool,
+  5 bool,
+  6 bool,
+  7 u64,
+  8 u32,
+};
 `sake_windowscodecs_core::incoming::sniffing::Sniffing` = <
   1 {},
   2 {},

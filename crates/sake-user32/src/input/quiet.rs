@@ -16,6 +16,8 @@ use crate::group::yield_steps;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, User};
 
+/// HWND_BOTTOM。
+const HWND_BOTTOM: u32 = 1;
 /// SW_HIDE。
 const SW_HIDE: u32 = 0;
 /// SW_SHOWNOACTIVATE。
@@ -63,10 +65,11 @@ fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
 }
 
 /// 後ろの窓の語。
-const fn word(behind: Behind<Hwnd>) -> u32 {
+pub(crate) const fn word(behind: Behind<Hwnd>) -> u32 {
     match behind {
         Behind::Unset => 0,
         Behind::Foreign => OTHER_APP_WINDOW,
+        Behind::Bottom => HWND_BOTTOM,
         Behind::Window(window) => window.0,
     }
 }
@@ -78,7 +81,7 @@ const fn word(behind: Behind<Hwnd>) -> u32 {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 4])]
-const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
+pub(crate) const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
         Step::Effect(Effect::Activate(to)),
         Step::Send(Send::values(to, WM_NCACTIVATE, 1, from.0)),
