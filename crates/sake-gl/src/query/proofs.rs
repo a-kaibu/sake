@@ -1,5 +1,6 @@
 //! 読む呼び出しの Kani の証明: 知っている語だけに答え、書いた値が決めた個数で返る。
 
+use crate::query::Ask;
 use crate::shared::Shared;
 use super::{GlString, Look};
 use crate::command::layout::Shape;
@@ -21,10 +22,10 @@ fn gl_query_lengths() {
         Shape::Four | Shape::Color => Some(4),
     };
     let context = fresh();
-    let answer = context.light(which, name);
+    let answer = context.light(Ask { of: which, name });
     let expected = if 0x4000 <= which && which <= 0x4007 { length(Shape::of_light(name)) } else { None };
     assert!(answer.as_ref().ok().map(Vec::len) == expected && (answer.is_ok() || answer == Err(GlError::InvalidEnum)));
-    let answer = context.material(which, name);
+    let answer = context.material(Ask { of: which, name });
     // GL_AMBIENT_AND_DIFFUSE は書く名前で、読めない。
     let expected = if matches!(which, 0x404 | 0x405) && name != 0x1602 { length(Shape::of_material(name)) } else { None };
     assert!(answer.as_ref().ok().map(Vec::len) == expected && (answer.is_ok() || answer == Err(GlError::InvalidEnum)));
@@ -46,7 +47,7 @@ fn gl_query_values() {
         Ok([Value::Float(held)]) => Some(held.to_bits()),
         Ok(_) | Err(_) => None,
     };
-    assert!(single(context.light(0x4000, 0x1207)) == Some(if value < 0.0 { 1.0 } else { value }.to_bits()));
+    assert!(single(context.light(Ask { of: 0x4000, name: 0x1207 })) == Some(if value < 0.0 { 1.0 } else { value }.to_bits()));
     assert!(single(context.get(0xb01, Look { height: 4, bits: [8; 3] })) == Some(value.to_bits()));
     assert!(matches!(context.get(0xba2, Look { height: 4, bits: [8; 3] }).as_deref(), Ok([Value::Int(x), Value::Int(2), Value::Int(3), Value::Int(4)]) if *x == word));
     assert!(context.get(0xb0a, Look { height: 4, bits: [8; 3] }) == Err(GlError::InvalidEnum));

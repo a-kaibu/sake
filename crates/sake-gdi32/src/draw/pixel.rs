@@ -357,7 +357,7 @@ pub(crate) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coo
     let band = band_of(&target.pixels, at)?;
     let bytes = read_target_band(ctx, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
-    let raw = band.get(&bytes, coord(at.left)?, coord(at.top)?).ok_or(state("帯の外の画素"))?;
+    let raw = band.get(&bytes, Point { x: coord(at.left)?, y: coord(at.top)? }).ok_or(state("帯の外の画素"))?;
     let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, Gdi32Case::PixelOutsideColorTable))?;
     Ok(Reply::Return(found.colorref()))
 }

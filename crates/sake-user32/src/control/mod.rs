@@ -68,6 +68,12 @@ const SS_RIGHT: u32 = 0x02;
 const SS_BITMAP: u32 = 0x0E;
 /// SS_GRAYFRAME。
 const SS_GRAYFRAME: u32 = 0x08;
+/// 塗りつぶした矩形と枠 (guest/dlgrects.golden)。
+const SS_BLACKRECT: u32 = 0x04;
+const SS_GRAYRECT: u32 = 0x05;
+const SS_WHITERECT: u32 = 0x06;
+const SS_BLACKFRAME: u32 = 0x07;
+const SS_WHITEFRAME: u32 = 0x09;
 /// SS_ETCHEDHORZ。
 const SS_ETCHEDHORZ: u32 = 0x10;
 /// SS_ETCHEDVERT。
@@ -388,7 +394,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
                 SS_ETCHEDVERT => (Kind::EtchedStatic { vertical: true }, WS_EX_STATICEDGE),
-                SS_ETCHEDFRAME | SS_GRAYFRAME => (Kind::FrameStatic, sunken),
+                SS_ETCHEDFRAME | SS_GRAYFRAME | SS_BLACKRECT | SS_GRAYRECT | SS_WHITERECT | SS_BLACKFRAME | SS_WHITEFRAME => (Kind::FrameStatic, sunken),
                 _ => return Err(User32Case::UnmeasuredControlStyle),
             };
             Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })

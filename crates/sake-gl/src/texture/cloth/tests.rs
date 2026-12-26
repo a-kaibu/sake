@@ -1,5 +1,6 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
+use crate::query::Ask;
 use crate::names::{PolygonMode, Primitive};
 use crate::frame::pen::Figure;
 use crate::command::{Command, Given};
@@ -42,7 +43,7 @@ fn environments_follow_the_table() {
     let (own, texel) = ([127.5, 255.0, 0.0, 51.0], [0.5, 0.25, 1.0, 0.5]);
     let over = |mode: Blend, base: Base| {
         let mut env = Env::START;
-        env.set(0x2300, 0x2201, Given::Many([1.0, 0.0, 1.0, 1.0])).unwrap();
+        env.set(Ask { of: 0x2300, name: 0x2201 }, Given::Many([1.0, 0.0, 1.0, 1.0])).unwrap();
         env.mode = mode;
         env.over(base, own, texel, scales, Figure::Area)
     };

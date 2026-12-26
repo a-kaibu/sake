@@ -633,6 +633,87 @@ static void replaced(void) {
     collect("any", (word)-1);
 }
 
+static volatile word rings;
+
+static void on_alarm(int signal, struct info *info) {
+    if (!rings++) {
+        line("got", (word)signal);
+        line("code", (word)info->code);
+    }
+}
+
+// 実時間のタイマー: `alarm` と `setitimer` の SIGALRM が、眠り・読み・走っている最中に届く。
+static void timers(void) {
+    enum { ALARM = 14, CALL_ALARM = 27, CALL_SET = 104, CALL_GET = 105, CALL_NAP = 162 };
+    static word timer[4], old[4], nap[2], rest[2];
+    line("idle", (word)call3(CALL_ALARM, 0, 0, 0));
+    act(ALARM, (word)on_alarm, SA_SIGINFO, 0);
+    line("first", (word)call3(CALL_ALARM, 100, 0, 0));
+    line("get", (word)call3(CALL_GET, 0, (word)timer, 0));
+    line("once", timer[0] == 0 && timer[1] == 0);
+    line("left", timer[2] == 99 || (timer[2] == 100 && timer[3] == 0));
+    line("again", (word)call3(CALL_ALARM, 1, 0, 0));
+    nap[0] = 5;
+    line("slept", (word)call3(CALL_NAP, (word)nap, (word)rest, 0));
+    line("rest", rest[0] == 3 || rest[0] == 4);
+    line("rang", rings);
+
+    // 読みを中断する。
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    char byte;
+    rings = 0;
+    timer[2] = 0;
+    timer[3] = 20000;
+    line("set", (word)call3(CALL_SET, 0, (word)timer, (word)old));
+    line("old", old[2] == 0 && old[3] == 0);
+    line("read", (word)call3(SYS_read, (word)ends[0], (word)&byte, 1));
+
+    // 間隔をおいて繰り返す。
+    rings = 0;
+    timer[0] = 0;
+    timer[1] = 10000;
+    timer[3] = 10000;
+    call3(CALL_SET, 0, (word)timer, 0);
+    while (rings < 5) call3(CALL_PAUSE, 0, 0, 0);
+    static word off[4];
+    call3(CALL_SET, 0, (word)off, (word)old);
+    line("interval", old[0] == 0 && old[1] == 10000);
+    call3(CALL_GET, 0, (word)old, 0);
+    line("stopped", old[0] | old[1] | old[2] | old[3]);
+
+    // システムコールをせずに走っていても届く。
+    rings = 0;
+    timer[1] = 0;
+    timer[3] = 20000;
+    call3(CALL_SET, 0, (word)timer, 0);
+    while (!rings) {
+    }
+    line("spun", rings);
+
+    line("no such timer", (word)call3(CALL_SET, 3, (word)timer, 0));
+    line("no such timer", (word)call3(CALL_GET, 3, (word)old, 0));
+    line("nowhere", (word)call3(CALL_GET, 0, 0, 0));
+    line("unreadable", (word)call3(CALL_SET, 0, 16, 0));
+    timer[3] = 1000000;
+    line("microseconds", (word)call3(CALL_SET, 0, (word)timer, 0));
+    line("nothing", (word)call3(CALL_SET, 0, 0, 0));
+
+    // 写した子にタイマーは無い。処理する関数が無ければ、終わる。
+    call3(CALL_ALARM, 100, 0, 0);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        line("child", (word)call3(CALL_ALARM, 0, 0, 0));
+        act(ALARM, 0, 0, 0);
+        timer[3] = 10000;
+        call3(CALL_SET, 0, (word)timer, 0);
+        call3(CALL_PAUSE, 0, 0, 0);
+        leave(3);
+    }
+    finished(pid);
+    line("kept", (word)call3(CALL_ALARM, 0, 0, 0));
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -656,6 +737,7 @@ int start(word *stack) {
     else if (same(scene, "grouped")) grouped();
     else if (same(scene, "waiter")) waiter();
     else if (same(scene, "replaced")) replaced();
+    else if (same(scene, "timers")) timers();
     else return 2;
     return 0;
 }

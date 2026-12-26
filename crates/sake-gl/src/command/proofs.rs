@@ -1,5 +1,6 @@
 //! 呼び出し ([`Context::apply`]) の Kani の証明: ゲストの渡すどの語と数でも、受け付ける範囲と残る値が決めた通りで、誤りなら状態が変わらない。
 
+use crate::query::Ask;
 use crate::shared::Shared;
 use super::layout::Shape;
 use super::{Command, Given};
@@ -263,8 +264,8 @@ fn gl_command_between() {
     assert!(answer(&mut context, Command::ClipPlane(other, [0.0; 4])));
     assert!(context.enabled(other) == Err(GlError::InvalidOperation));
     assert!(context.get(other, Look { height: 4, bits: [8; 3] }) == Err(GlError::InvalidOperation));
-    assert!(context.light(word, other) == Err(GlError::InvalidOperation));
-    assert!(context.material(word, other) == Err(GlError::InvalidOperation));
+    assert!(context.light(Ask { of: word, name: other }) == Err(GlError::InvalidOperation));
+    assert!(context.material(Ask { of: word, name: other }) == Err(GlError::InvalidOperation));
     assert!(context.plane(other) == Err(GlError::InvalidOperation));
     assert!(context.apply(&mut Shared::default(), &Command::Flush) == Ok(()));
     assert!(context.end().is_ok());

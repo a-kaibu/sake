@@ -39,6 +39,7 @@ mod iconic;
 mod across;
 pub mod api;
 mod class;
+mod dpi;
 mod classlong;
 mod defproc;
 pub(crate) mod defer;
@@ -819,6 +820,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &iconmake::APIS,
     &curfile::APIS,
     &desktop::APIS,
+    &dpi::APIS,
     &display::APIS,
     &drawtext::APIS,
     &enumerate::APIS,
