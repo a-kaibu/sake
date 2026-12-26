@@ -3,7 +3,7 @@
 //! 画素の規則は状態の組ごとに Windows 実機 (guest/d3d8scene.golden・d3d8draw.golden) で測ったものだけを持ち、他の組は [`Refusal`] で拒む。
 
 use super::pipeline::{pipeline, stages_on};
-use super::state::{Key, SOFTWARE_VERTICES, State};
+use super::state::{Key, SOFTWARE_VERTICES, State, STAGE_COUNT};
 use sake_raster::shading::indices::Width;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_raster::fixed3d::{Format, Layout, Level, Shaded, Shape, Target};
@@ -45,6 +45,8 @@ pub struct Scene<'a> {
     pub palette: Option<&'a [[u8; 4]]>,
     /// 深度の面の形式 (D3DFORMAT)。
     pub depth: Option<u32>,
+    /// 据えた画素シェーダーのコードの語。
+    pub shader: Option<&'a [u32]>,
 }
 
 /// 一回の描画の描き方。
@@ -274,7 +276,9 @@ fn lacks_palette(scene: &Scene<'_>) -> bool {
 /// - 後: 段の順のオブジェクト @test(sake::guests d3d8scene::the_default_host_matches_windows)
 #[must_use]
 pub fn bound(state: &State) -> Vec<u32> {
-    (0..stages_on(state)).map(|stage| state.word(Key::Texture(stage), 0)).collect()
+    // 画素シェーダーは段の演算を読まず、どの段のテクスチャも標本できる。
+    let used = if state.word(Key::PixelShader, 0) == 0 { stages_on(state) } else { STAGE_COUNT };
+    (0..used).map(|stage| state.word(Key::Texture(stage), 0)).collect()
 }
 
 #[cfg(test)]

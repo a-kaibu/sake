@@ -2,6 +2,8 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。線は [`super::segment`]、三角形は [`super::triangle`] が描く。
 
+use super::color::Rgba;
+use super::program::{CONSTANTS, PixelProgram};
 use super::clip::{SIDES, Side};
 use super::color::color;
 use super::cover::point;
@@ -197,6 +199,8 @@ pub struct Pipeline<'a> {
     pub stages: [Stage<'a>; STAGES],
     /// D3DRS_TEXTUREFACTOR (D3DCOLOR)。
     pub factor: u32,
+    /// 段の演算の代わりに画素の色を作る画素シェーダーと、その定数。
+    pub shader: Option<(PixelProgram, [Rgba; CONSTANTS])>,
     /// 平らな塗りか (D3DSHADE_FLAT)。
     pub flat: bool,
     /// 描かない向き。
@@ -290,7 +294,10 @@ impl Pipeline<'_> {
         }
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if is_placed { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), shines, self.output.specular), bounds: self.space.bounds(), base, window };
+        let brush = Brush { pipeline: self, chain: match &self.shader {
+            Some((program, constants)) => Chain::shaded(&self.stages, program, constants),
+            None => Chain::new(&self.stages, color(self.factor), shines, self.output.specular),
+        }, bounds: self.space.bounds(), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);
         }

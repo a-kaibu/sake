@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
+use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
@@ -90,7 +91,10 @@ pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sour
     };
     // 中空のブラシでパターンを使う ROP は何も描かずに成功する (Windows 実機 guest/hollowfill.golden)。
     if let Some(pat) = &input.pat {
+        // 裏の画面に描いた文字は、写した先でも読める。
+        let moved = if code == SRCCOPY { texts::carried(ctx, API, &input.source, (&input.target, input.area), input.shift)? } else { Vec::new() };
         blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.mix, input.shift), (code, pat))?;
+        texts::carry(ctx, API, &input.target, moved)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -577,7 +581,14 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
+    // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
+    let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
+        texts::carried(ctx, API, &input.source, (&input.target, input.area), (srect.left.saturating_sub(input.area.left), srect.top.saturating_sub(input.area.top)))?
+    } else {
+        Vec::new()
+    };
     paint_scaled(ctx, &job)?;
+    texts::carry(ctx, API, &input.target, moved)?;
     Ok(Reply::Return(TRUE))
 }
 

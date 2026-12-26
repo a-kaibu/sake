@@ -5,11 +5,16 @@
 use sake_save::Save;
 
 mod blob;
+mod ecc;
+mod entropy;
+mod rsa_key;
+mod sign;
 mod table;
 mod verify;
 
-pub use blob::{BlobType, PublicKey, blob_type};
-pub use table::Keys;
+pub use blob::{BlobType, Imported, Key, PublicKey, blob_type};
+pub use sign::{Output, Request, Unfinished};
+pub use table::{Held, Keys};
 pub use verify::{Hash, Padding};
 
 /// STATUS_SUCCESS。
@@ -42,6 +47,16 @@ pub enum Curve {
 }
 
 impl Curve {
+    /// 曲線のビット数。
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        match self {
+            Curve::P256 => 256,
+            Curve::P384 => 384,
+            Curve::P521 => 521,
+        }
+    }
+
     /// 座標一つと署名の半分のバイト数。
     #[must_use]
     pub const fn size(self) -> usize {

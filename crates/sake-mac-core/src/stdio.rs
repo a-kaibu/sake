@@ -84,11 +84,15 @@ pub enum Function {
     Feof,
     /// `ferror`
     Ferror,
+    /// `atexit`
+    Atexit,
+    /// `exit` が次に呼ぶ、`atexit` の関数 (無ければ 0)。
+    NextHandler,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 33] = [
+    pub const ALL: [Function; 35] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -122,6 +126,8 @@ impl Function {
         Function::Ftell,
         Function::Feof,
         Function::Ferror,
+        Function::Atexit,
+        Function::NextHandler,
     ];
 
     /// RAX に置く値。

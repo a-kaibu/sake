@@ -400,4 +400,31 @@ end
 case seek_fresh
 run exit 16 303b40383139323b353030303b39373b40383139323b
 end
+case atexit_order
+run exit 10 6f75740a74776f0a6f6e650a
+end
+case atexit_exit
+run exit 3 6f75740a74776f0a6f6e650a
+end
+case atexit_quit
+run exit 4
+end
+case atexit_abort
+run signal 6 6f75740a
+end
+case atexit_again
+run exit 9 74687265650a74776f0a6f6e650a
+end
+case atexit_stops
+run exit 8
+end
+case atexit_nested
+run exit 0 74776f0a696e6e65720a6f6e650a
+end
+case atexit_status
+run exit 5 6f6e650a
+end
+case atexit_stream
+run exit 14 6f75740a6f6e650a66696c65
+end
 done
