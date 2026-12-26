@@ -11,6 +11,9 @@
 //! - 入れ物が足りなければ ERROR_MORE_DATA で長さは変えない。十六進は入る所まで書き、他は何も書かない。
 //! - BINARY は、入れ物の大きさだけ文字列のメモリをそのまま写す。旗の無い W の BINARY は、文字列を A として扱う。
 
+use crate::crypt32::cases::Crypt32Case;
+use sake::win::api::unsupported;
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -94,12 +97,9 @@ fn marked(text: &[u8]) -> Option<Alphabet> {
 /// - 後: `strict` は頼まれた字だけ。他は印の字を選び (無ければ頼まれた字)、BASE64URI の字の次は標準の字 @kani(crypt_decode_attempts) @test(the_first_mark_chooses_the_alphabet)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-const fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) -> &'static [(u32, Attempt)] {
+fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) -> &'static [(u32, Attempt)] {
     const EITHER: [(u32, Attempt); 2] = [URL_TRY, STANDARD_TRY];
-    let chosen = match marked {
-        Some(marked) => marked,
-        None => requested,
-    };
+    let chosen = marked.absent(Absent::NotFound, requested);
     match (strict, requested, chosen) {
         (true, Alphabet::Url, _) => EITHER.split_at(1).0,
         (true, Alphabet::Standard, _) | (false, _, Alphabet::Standard) => EITHER.split_at(1).1,
@@ -113,7 +113,7 @@ const fn alphabets(requested: Alphabet, marked: Option<Alphabet>, strict: bool) 
 /// - 後: 知らない書式と旗は空。BASE64_ANY は見出し・BASE64・BASE64URI、ANY はその後に BINARY、HEX_ANY は HEXADDR・HEXASCIIADDR・HEX・HEXASCII @kani(crypt_decode_attempts) @test(sake::guests cryptdec::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (決まった表を選ぶだけ)
-const fn attempts(flags: u32, marked: Option<Alphabet>) -> &'static [(u32, Attempt)] {
+fn attempts(flags: u32, marked: Option<Alphabet>) -> &'static [(u32, Attempt)] {
     const ANY: [(u32, Attempt); 4] = [(0, Attempt::Header), STANDARD_TRY, URL_TRY, (BINARY, Attempt::Binary)];
     const HEX_ANY: [(u32, Attempt); 4] = [HEX_ADDRESS, HEX_ASCII_ADDRESS, (4, Attempt::Hex), HEX_ASCII];
     match flags & !(STRICT | PERCENT_ESCAPE) {
@@ -182,7 +182,7 @@ fn found(text: &[u8], mark: &[u8]) -> Option<usize> {
 fn without_extra(text: &[u8]) -> &[u8] {
     let mut rest = text;
     for _ in 0..EXTRA_DASHES {
-        rest = rest.strip_suffix(b"-").unwrap_or(rest);
+        rest = rest.strip_suffix(b"-").absent(Absent::NotFound, rest);
     }
     rest
 }
@@ -309,16 +309,19 @@ fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding,
     let process = ctx.process();
     let len = host_len(count);
     if encoding == Encoding::Ansi || flags & !PERCENT_ESCAPE == BINARY {
-        let bytes = if count == 0 { abi::read_c_string(process, ctx.env(), text, usize::MAX).map(Option::unwrap_or_default) } else { abi::read_vec(process, ctx.env(), text, len) };
-        return Ok(bytes.or_raise(at)?.map(|bytes| Some(Source { text: bytes, raw: Raw::Guest(text) })));
+        let bytes = if count == 0 { abi::read_c_string(process, ctx.env(), text, usize::MAX) } else { abi::read_vec(process, ctx.env(), text, len).map(Some) };
+        return Ok(match bytes.or_raise(at)? {
+            Ok(bytes) => Ok(Some(Source { text: bytes.ok_or(unsupported(api, Crypt32Case::TextWithoutEnd))?, raw: Raw::Guest(text) })),
+            Err(reply) => Err(reply),
+        });
     }
     let units = if count == 0 {
-        abi::read_wide(process, ctx.env(), text, usize::MAX).map(|wide| wide.map_or_else(Vec::new, sake::text::Wide::into_units))
+        abi::read_wide(process, ctx.env(), text, usize::MAX).map(|wide| wide.map(sake::text::Wide::into_units))
     } else {
-        abi::read_vec(process, ctx.env(), text, len.saturating_mul(2)).map(|bytes| bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect())
+        abi::read_vec(process, ctx.env(), text, len.saturating_mul(2)).map(|bytes| Some(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect()))
     };
     let units: Vec<u16> = match units.or_raise(at)? {
-        Ok(units) => units,
+        Ok(units) => units.ok_or(unsupported(api, Crypt32Case::TextWithoutEnd))?,
         Err(reply) => return Ok(Err(reply)),
     };
     if units.is_empty() {
@@ -364,7 +367,7 @@ fn string_to_binary(
         let partial = matches!(attempt, Attempt::Hex | Attempt::Columns(_));
         if let Some(place) = outputs.bytes
             && (partial || (reading.whole && fits))
-            && let Err(reply) = ctx.write_or_raise(place, reading.bytes.get(..capacity).unwrap_or(&reading.bytes))?
+            && let Err(reply) = ctx.write_or_raise(place, reading.bytes.get(..capacity).absent(Absent::PastEnd, &reading.bytes))?
         {
             return Ok(reply);
         }
@@ -376,7 +379,7 @@ fn string_to_binary(
         }
         error = Some(if reading.whole { WinError::MORE_DATA } else { WinError::INVALID_DATA });
     }
-    refused(ctx, outputs, error.unwrap_or(WinError::INVALID_DATA))
+    refused(ctx, outputs, error.absent(Absent::Unset, WinError::INVALID_DATA))
 }
 
 /// BINARY の試み。`error` は前の試みの失敗。

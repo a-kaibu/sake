@@ -10,6 +10,7 @@
 pub mod cases;
 pub mod copy;
 
+use sake_num::{Absent, OrAbsent};
 use sake_cabinet_core::copy::Buffers;
 use sake_cabinet_core::header::{HEADER, Probe, probe};
 use sake_ordered::BTreeMap;
@@ -214,7 +215,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
         return Ok(Reply::Return(0));
     }
     let fdi = ctx.dll_mut().opened.remove(&handle).ok_or(unsupported(API, CabinetCase::UnknownHandle))?;
-    let mut rest = ctx.dll_mut().buffers.remove(&handle).map_or_else(Vec::new, |buffers| buffers.owned());
+    let mut rest = ctx.dll_mut().buffers.remove(&handle).map(|buffers| buffers.owned()).absent_default(Absent::Unset);
     rest.push(handle);
     Ok(free_next(ctx, fdi.free, rest))
 }
@@ -248,7 +249,7 @@ impl Continues for Cabinet {
             Step::Read { erf, info } => {
                 const API: &str = "FDIIsCabinet";
                 let read = contents.first().filter(|_| sake_num::host_len(result) == HEADER);
-                match read.map_or(Probe::Foreign, |bytes| probe(bytes)) {
+                match read.map(|bytes| probe(bytes)).absent(Absent::PastEnd, Probe::Foreign) {
                     Probe::Foreign => Ok(Reply::Return(0)),
                     Probe::Version(version) => {
                         report(ctx, API, erf, [UNKNOWN_VERSION, u32::from(version), 1])?;

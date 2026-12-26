@@ -942,7 +942,6 @@ process_globals = []
 about = "システムの小さな仕事を受け持つ葉の DLL"
 dependencies = ["sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
 unsafe = false
-unexplained = 30
 host_io = []
 io_paths = []
 real_time = []

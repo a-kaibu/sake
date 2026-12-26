@@ -272,6 +272,18 @@ fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply
     answer(ctx, out.get(), &NIL, RPC_S_OK)
 }
 
+/// このプロセスの、順に作る UUID のノード。最初に尋ねたときに決める。
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+fn process_node(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
+    if let Some(node) = ctx.dll().node {
+        return node;
+    }
+    let node = needs::next_guid(ctx);
+    ctx.dll_mut().node = Some(node);
+    node
+}
+
 /// `UuidCreateSequential(UUID の出力先)`。
 ///
 /// # 契約
@@ -285,13 +297,7 @@ fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply
 fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
     start(ctx)?;
     let now = ctx.env().host.wall().utc;
-    let node = if let Some(node) = ctx.dll().node {
-        node
-    } else {
-        let node = needs::next_guid(ctx);
-        ctx.dll_mut().node = Some(node);
-        node
-    };
+    let node = process_node(ctx);
     let ticks = ctx.dll_mut().ticks.take(now);
     answer(ctx, out.get(), &sequential(ticks, node), RPC_S_UUID_LOCAL_ONLY)
 }

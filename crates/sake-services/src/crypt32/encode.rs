@@ -157,7 +157,7 @@ impl Pieces {
                 }
             }
         }
-        let mut bytes = self.text.get(..placed).unwrap_or_default().to_vec();
+        let mut bytes: Vec<u8> = self.text.iter().copied().take(placed).collect();
         if ended {
             bytes.push(0);
         }

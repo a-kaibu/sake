@@ -7,6 +7,7 @@
 //! - inet_ntoa はスレッドごとに一つの入れ物へ書いてその番地を返し、最後のエラーを 0 にする。
 //! - WSASetLastError は最後のエラーをその値にする (SetLastError と同じ欄)。
 
+use sake_num::{Absent, OrAbsent};
 use kome::ThreadId;
 use sake_net_core::address::{dotted, parsed, swapped_short};
 
@@ -87,7 +88,7 @@ fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (Va,)) -> Result<Reply, End
     }
     let text = abi::read_c_string(ctx.process(), ctx.env(), text, TEXT_LIMIT).or_unsupported(API, Ws2_32Case::UnreadableAddressText)?;
     let text = text.ok_or(unsupported(API, Ws2_32Case::LongAddressText))?;
-    Ok(Reply::Return(parsed(&text).map_or(INADDR_NONE, u32::swap_bytes)))
+    Ok(Reply::Return(parsed(&text).map(u32::swap_bytes).absent(Absent::Windows("netaddr"), INADDR_NONE)))
 }
 
 /// `inet_ntoa(住所)`。
