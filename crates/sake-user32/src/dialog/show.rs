@@ -129,11 +129,23 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Step::Effect(Effect::ShowFamily(hwnd)),
     ]);
     steps.extend(children.iter().map(|child| Step::Effect(Effect::Expose(*child))));
-    steps.push(send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing));
-    steps.push(send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(hwnd)));
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()) }, Check::Nothing));
+    let moved = send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()) }, Check::Nothing);
+    steps.extend(painted(hwnd, &children, Some(moved)));
+    seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
+}
+
+/// 出した箱の最初の描画の段: 非クライアント、背景、(動いた知らせ `moved`)、箱と子の WM_PAINT、ホストへ見せる。
+///
+/// # 契約
+/// - 後: 上の順の段 @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
+pub(crate) fn painted(hwnd: Hwnd, children: &[Hwnd], moved: Option<Step>) -> Vec<Step> {
+    let send = |message, wparam, check| Step::Send(Send { hwnd, message, wparam, lparam: Param::Value(0), check });
+    let mut steps = vec![send(WM_NCPAINT, Param::Value(1), Check::Nothing), send(WM_ERASEBKGND, Param::Dc, Check::Erase(hwnd))];
+    steps.extend(moved);
     steps.push(Step::Send(Send::values(hwnd, WM_PAINT, 0, 0)));
     steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, WM_PAINT, 0, 0))));
     steps.push(Step::Effect(Effect::Present(hwnd)));
-    seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
+    steps
 }

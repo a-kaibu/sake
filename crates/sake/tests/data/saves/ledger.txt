@@ -6474,6 +6474,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   42? list { 1 u32, 2 `sake_user32::iconic::Parked`, },
   43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
   44? bool,
+  45? list { 1 u32, 2 u32, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -6649,6 +6650,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_user32::control::combo::List`, 2 i32, },
   10 { 1 i32, 2 i32, 3 i32, },
   11 { 1 u32, 2 bool, },
+  12 {},
 >;
 `sake_user32::control::caret::Blink` = {
   1 u32,
