@@ -646,6 +646,7 @@ name = "sake-cabinet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-save",
  "zlib-rs",
 ]
@@ -1247,6 +1248,7 @@ name = "sake-ole32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1261,6 +1263,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-num",
  "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
@@ -1271,6 +1274,7 @@ name = "sake-oleaut32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-save",
 ]
 
@@ -1611,6 +1615,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-image",
+ "sake-num",
  "sake-save",
 ]
 

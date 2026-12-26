@@ -7,7 +7,6 @@ use sake::win::api::{Api, api};
 use sake::win::args::{Flags, LocaleNumber};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::text::Wide;
 use sake::win::abi::{self, Guest};
 use sake_variant::Refused;
 use sake_variant::parse::{Parsed, parse};
@@ -15,6 +14,7 @@ use sake_variant::parse::{Parsed, parse};
 use crate::Oleaut32;
 use crate::answer::{DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, S_OK, Stop, after, failed, put, settled, word_at};
 use crate::cases::Oleaut32Case;
+use sake::win::api::unsupported;
 use crate::variant::change::locale;
 
 /// 数の文字列を分ける関数。
@@ -58,7 +58,8 @@ fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, text: u32, lcid: u32, numbers: u32, dig
         return Err(failed(DISP_E_TYPEMISMATCH));
     }
     let units = abi::read_wide(ctx.process(), ctx.env(), Va::new(text), usize::MAX).or_unsupported(API, Oleaut32Case::BstrUnreadable)?;
-    let units = units.map_or_else(Vec::new, Wide::into_units);
+    let Some(units) = units else { return Err(unsupported(API, Oleaut32Case::BstrUnreadable).into()) };
+    let units = units.into_units();
     let locale = locale(ctx, API, lcid)?;
     let Parsed { verdict, digits: written, count, flags, used, shift, power, radix } = parse(&units, locale, allowed, room);
     if !radix {
