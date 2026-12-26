@@ -110,7 +110,7 @@ impl Method {
             Self::Stored => &[0x8000, 0x8000],
             Self::MsZip => &[0x800c, 0x8000, 0x10, 0x22b4],
             Self::Lzx { window } => match (index, window) {
-                (4, 15..=21) => return Room::Alloc(1_u32.wrapping_shl(window as u32).saturating_add(0x105)),
+                (4, 15..=21) => return Room::Alloc(1_u32.wrapping_shl(u32::from(window)).saturating_add(0x105)),
                 (4, _) => return Room::BadWindow,
                 (5.., _) => return Room::Ready,
                 _ => &[0x9804, 0x8000, 0x2c, 0x2efc],

@@ -56,16 +56,16 @@ struct Writer {
 impl Writer {
     fn put(&mut self, width: u32, value: u32) {
         self.held = (self.held << width) | u64::from(value);
-        self.count += width;
+        self.count = self.count.saturating_add(width);
         while self.count >= 16 {
-            self.count -= 16;
+            self.count = self.count.saturating_sub(16);
             self.words.extend(u16::try_from((self.held >> self.count) & 0xFFFF).unwrap().to_le_bytes());
         }
     }
 
     fn done(mut self) -> Vec<u8> {
         if self.count > 0 {
-            self.put(16 - self.count, 0);
+            self.put(16_u32.saturating_sub(self.count), 0);
         }
         self.words
     }
@@ -115,7 +115,7 @@ proptest! {
 #[test]
 fn the_slots_cover_the_window() {
     for bits in 0..32 {
-        let covered = slots(bits).map(|count| super::base(count));
+        let covered = slots(bits).map(super::base);
         assert_eq!(covered, (15..=21).contains(&bits).then(|| 1 << bits), "{bits}");
         assert_eq!(Lzx::new(bits).is_some(), (15..=21).contains(&bits));
     }

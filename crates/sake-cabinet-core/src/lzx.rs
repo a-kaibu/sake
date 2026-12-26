@@ -98,9 +98,9 @@ pub struct Lzx {
 ///
 /// 篩型で絞らない: 大きさは書庫の値で、どの値もある
 #[must_use]
-pub const fn slots(bits: u32) -> Option<usize> {
+pub const fn slots(bits: u32) -> Option<u32> {
     match bits {
-        15..=19 => Some(2 * bits as usize),
+        15..=19 => Some(bits.saturating_mul(2)),
         20 => Some(42),
         21 => Some(50),
         _ => None,
@@ -108,17 +108,17 @@ pub const fn slots(bits: u32) -> Option<usize> {
 }
 
 /// 位置の区分 `slot` の、続けて読むビットの数。
-const fn footer(slot: usize) -> u32 {
+const fn footer(slot: u32) -> u32 {
     match slot {
         0..4 => 0,
-        4..36 => (slot / 2 - 1) as u32,
+        4..36 => (slot / 2).saturating_sub(1),
         _ => 17,
     }
 }
 
 /// 位置の区分 `slot` の初めの値 (前の区分の幅の和)。
-fn base(slot: usize) -> u32 {
-    (0..slot).map(|before| 1_u32 << footer(before)).fold(0, u32::saturating_add)
+fn base(slot: u32) -> u32 {
+    (0..slot).map(|before| 1_u32.wrapping_shl(footer(before))).fold(0, u32::saturating_add)
 }
 
 impl Lzx {
@@ -131,7 +131,7 @@ impl Lzx {
     /// 篩型で絞らない: 大きさは書庫の値で、どの値もある
     #[must_use]
     pub fn new(bits: u32) -> Option<Self> {
-        let main = slots(bits)?.checked_mul(8)?.checked_add(CHARS)?;
+        let main = usize::try_from(slots(bits)?).ok()?.checked_mul(8)?.checked_add(CHARS)?;
         Some(Self {
             window: vec![0; 1 << bits],
             made: 0,
@@ -179,7 +179,7 @@ impl Lzx {
                 Kind::Between => return None,
                 Kind::Uncompressed { padded } => {
                     for &byte in bits.raw(usize::try_from(run).ok()?)? {
-                        self.put(&mut plain, byte);
+                        self.put(&mut plain, byte)?;
                     }
                     if padded && run == self.remaining {
                         self.pad = bits.skip_pad();
@@ -197,7 +197,7 @@ impl Lzx {
             }
             self.remaining = self.remaining.checked_sub(run)?;
         }
-        self.translate(&mut plain);
+        self.translate(&mut plain)?;
         self.frames = self.frames.saturating_add(1);
         Some(plain)
     }
@@ -252,14 +252,14 @@ impl Lzx {
         while plain.len() < end {
             let symbol = usize::from(main.decode(bits)?);
             let Some(header) = symbol.checked_sub(CHARS) else {
-                self.put(plain, u8::try_from(symbol).ok()?);
+                self.put(plain, u8::try_from(symbol).ok()?)?;
                 continue;
             };
             let mut length = header % 8;
             if length == LONG {
                 length = length.checked_add(usize::from(lengths.decode(bits)?))?;
             }
-            let distance = self.distance(bits, aligned, header / 8)?;
+            let distance = self.distance(bits, aligned, u32::try_from(header / 8).ok()?)?;
             let size = u64::try_from(self.window.len()).ok()?;
             if distance == 0 || u64::from(distance) > size {
                 return None;
@@ -267,14 +267,14 @@ impl Lzx {
             for _ in 0..length.checked_add(SHORTEST)? {
                 let from = self.made.wrapping_add(size).wrapping_sub(u64::from(distance)).checked_rem(size)?;
                 let byte = *self.window.get(usize::try_from(from).ok()?)?;
-                self.put(plain, byte);
+                self.put(plain, byte)?;
             }
         }
         Some(())
     }
 
     /// 位置の区分 `slot` の一致の距離を読み、直前の三つの距離を進める。
-    fn distance(&mut self, bits: &mut Bits<'_>, aligned: Option<&Code>, slot: usize) -> Option<u32> {
+    fn distance(&mut self, bits: &mut Bits<'_>, aligned: Option<&Code>, slot: u32) -> Option<u32> {
         let [first, second, third] = self.recent;
         let (distance, recent) = match slot {
             0 => (first, [first, second, third]),
@@ -283,7 +283,7 @@ impl Lzx {
             _ => {
                 let width = footer(slot);
                 let extra = match aligned {
-                    Some(aligned) if width >= 3 => (bits.take(width - 3)? << 3).checked_add(u32::from(aligned.decode(bits)?))?,
+                    Some(aligned) if width >= 3 => (bits.take(width.checked_sub(3)?)? << 3).checked_add(u32::from(aligned.decode(bits)?))?,
                     _ => bits.take(width)?,
                 };
                 let distance = base(slot).checked_add(extra)?.checked_sub(2)?;
@@ -295,39 +295,38 @@ impl Lzx {
     }
 
     /// 一バイトを窓と出力に足す。
-    fn put(&mut self, plain: &mut Vec<u8>, byte: u8) {
-        let size = self.window.len() as u64;
-        if let Some(slot) = self.made.checked_rem(size).and_then(|at| usize::try_from(at).ok()).and_then(|at| self.window.get_mut(at)) {
-            *slot = byte;
-        }
+    fn put(&mut self, plain: &mut Vec<u8>, byte: u8) -> Option<()> {
+        let size = u64::try_from(self.window.len()).ok()?;
+        let at = usize::try_from(self.made.checked_rem(size)?).ok()?;
+        *self.window.get_mut(at)? = byte;
         self.made = self.made.wrapping_add(1);
         plain.push(byte);
+        Some(())
     }
 
     /// E8 の呼び出しの絶対の宛先を、相対の宛先に戻す。窓は訳す前のまま持つ。
-    fn translate(&self, plain: &mut [u8]) {
+    fn translate(&self, plain: &mut [u8]) -> Option<()> {
         let file = self.translation.map_or(0, u32::cast_signed);
-        if file == 0 || self.frames >= TRANSLATED_FRAMES || plain.len() <= 10 {
-            return;
-        }
+        let Some(last) = plain.len().checked_sub(10).filter(|_| file != 0 && self.frames < TRANSLATED_FRAMES) else {
+            return Some(());
+        };
         // この枠の初めの、まとまりの中の位置。
-        let start = i32::try_from(self.made.wrapping_sub(plain.len() as u64)).unwrap_or(i32::MAX);
-        let last = plain.len() - 10;
-        let mut at = 0;
+        let start = i32::try_from(self.made.checked_sub(u64::try_from(plain.len()).ok()?)?).ok()?;
+        let mut at = 0_usize;
         while at < last {
             if plain.get(at) != Some(&0xE8) {
-                at += 1;
+                at = at.checked_add(1)?;
                 continue;
             }
-            let here = start.saturating_add(i32::try_from(at).unwrap_or(i32::MAX));
-            if let Some(target) = plain.get_mut(at + 1..at + 5).and_then(<[u8]>::first_chunk_mut::<4>) {
-                let absolute = i32::from_le_bytes(*target);
-                if absolute >= here.saturating_neg() && absolute < file {
-                    let relative = if absolute >= 0 { absolute.wrapping_sub(here) } else { absolute.wrapping_add(file) };
-                    *target = relative.to_le_bytes();
-                }
+            let here = start.checked_add(i32::try_from(at).ok()?)?;
+            let target = plain.get_mut(at.checked_add(1)?..at.checked_add(5)?)?.first_chunk_mut::<4>()?;
+            let absolute = i32::from_le_bytes(*target);
+            if absolute >= here.checked_neg()? && absolute < file {
+                let relative = if absolute >= 0 { absolute.wrapping_sub(here) } else { absolute.wrapping_add(file) };
+                *target = relative.to_le_bytes();
             }
-            at += 5;
+            at = at.checked_add(5)?;
         }
+        Some(())
     }
 }

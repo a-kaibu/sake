@@ -31,10 +31,10 @@ impl<'d> Bits<'d> {
             let low = self.data.get(self.at).copied().unwrap_or(0);
             let high = self.data.get(self.at.saturating_add(1)).copied().unwrap_or(0);
             self.held = (self.held << 16) | u64::from(u16::from_le_bytes([low, high]));
-            self.count += 16;
+            self.count = self.count.saturating_add(16);
             self.at = self.at.saturating_add(2);
         }
-        self.count -= width;
+        self.count = self.count.checked_sub(width)?;
         let value = (self.held >> self.count) & 1_u64.checked_shl(width)?.checked_sub(1)?;
         u32::try_from(value).ok()
     }
@@ -67,9 +67,9 @@ impl<'d> Bits<'d> {
     }
 
     /// 無圧縮のブロックの詰めのバイトを飛ばす。この枠に無ければ真 (次の枠の初めにある)。
-    pub(super) fn skip_pad(&mut self) -> bool {
+    pub(super) const fn skip_pad(&mut self) -> bool {
         if self.at < self.data.len() {
-            self.at += 1;
+            self.at = self.at.saturating_add(1);
             false
         } else {
             true
