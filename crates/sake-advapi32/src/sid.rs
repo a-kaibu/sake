@@ -23,6 +23,7 @@ use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::Reply;
+pub(super) use sake_advapi32_core::sid::len as sid_len;
 use sake_advapi32_core::account::MACHINE_SID as MACHINE;
 
 /// SID とトークンの関数。
@@ -43,16 +44,6 @@ const NT_AUTHORITY: [u8; 6] = [0, 0, 0, 0, 0, 5];
 const BUILTIN: u32 = 32;
 /// SID の頭 (版・部分の数・権限) の大きさ。
 const HEAD: usize = 8;
-
-/// 部分の数 `count` の SID の大きさ (バイト)。
-///
-/// # 契約
-/// - 後: 頭の 8 バイトと部分ごとの 4 バイト @kani(advapi_sid_layout)
-///
-/// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
-pub(super) fn sid_len(count: u8) -> usize {
-    HEAD.saturating_add(usize::from(count).saturating_mul(4))
-}
 
 /// 権限 `authority` と部分 `parts` の初めの `count` 個の SID のバイト (前から [`sid_len`] バイト)。
 ///
