@@ -24,6 +24,11 @@ fn real() -> impl Strategy<Value = SegCpu> {
     })
 }
 
+/// 割り込みの先のセグメント。スタックのセグメント (どの SP でも) と重ならない所に置く。重なると、積んだ値が
+/// 先の IRET を書き潰す。
+const HANDLER: u16 = 0x3000;
+const _: () = assert!(HANDLER >= STACK + 0x1000);
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 1_000, ..ProptestConfig::default() })]
 
@@ -73,11 +78,11 @@ proptest! {
     fn an_interrupt_returns_where_it_came_from(cpu in real(), vector in any::<u8>(), ip in 0..0x1000u16, at in any::<u16>(), sp in 3..0x8000u16, traps in any::<bool>()) {
         let mut machine = Machine::new(Mode::Real, &[]);
         let entry = usize::from(vector) << 2;
-        for (slot, byte) in machine.bytes.iter_mut().skip(entry).zip([ip.to_le_bytes(), 0x2800u16.to_le_bytes()].concat()) {
+        for (slot, byte) in machine.bytes.iter_mut().skip(entry).zip([ip.to_le_bytes(), HANDLER.to_le_bytes()].concat()) {
             *slot = byte;
         }
-        // 0x2800:ip に IRET を置く。
-        for slot in machine.bytes.iter_mut().skip(0x2_8000).take(0x1000) {
+        // HANDLER:ip に IRET を置く。
+        for slot in machine.bytes.iter_mut().skip(usize::from(HANDLER) << 4).take(0x1000) {
             *slot = 0xCF;
         }
         let mut before = cpu;
@@ -88,7 +93,7 @@ proptest! {
 
         let mut cpu = before;
         prop_assert_eq!(deliver_real(&mut cpu, &mut machine, vector), Ok(()));
-        prop_assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(0x2800), u32::from(ip)));
+        prop_assert_eq!((cpu.segments.cs, cpu.cpu.eip), (Segment::real(HANDLER), u32::from(ip)));
         prop_assert!(!cpu.cpu.flags.any(Flags::IF) && !cpu.cpu.flags.any(Flags::TF));
         prop_assert!(!cpu.holds_interrupts);
         prop_assert_eq!(cpu.cpu.reg(Reg::Esp), u32::from(sp.saturating_sub(3)) << 1);
