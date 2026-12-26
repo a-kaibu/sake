@@ -545,6 +545,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmodex"
+about = "GDI+ の SourceCopy の下の、下線と打ち消し線のある文字の画素を比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodey"
+about = "gdipmodex の残り。打ち消し線と、下線と打ち消し線の両方"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -7311,6 +7323,12 @@ about = "IsDialogMessageA がコントロールへ問うメッセージと、フ
 golden = true
 
 [[guest]]
+name = "dlgnc"
+about = "IsDialogMessageA がクライアントの外のマウスのメッセージを手続きへ配るかを問うゲスト (`guest/dlgnc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
@@ -10812,6 +10830,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcb"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (同じ形式の変換器とビットマップ)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (切り抜き、上下の反転、重ねた物)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcd"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の途中の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjce"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の三つ目の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12023,6 +12071,12 @@ codepage = 1252
 [[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctlframe"
+about = "矩形と枠の固定文 (SS_BLACKRECT から SS_WHITEFRAME) の絵と色の問いのゲスト (`guest/ctlframe.c`)。"
 golden = true
 codepage = 1252
 

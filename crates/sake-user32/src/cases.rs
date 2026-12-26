@@ -108,7 +108,7 @@ sake::cases! {
         DialogFontUnbound = "名前で結びつくフォントの無いダイアログの書体",
         DialogFontUnmeasuredSize = "機械のフォントの、寸法を測っていない大きさか形のダイアログの書体",
         DialogFontUnsized = "大きさか幅の決まらないダイアログの書体",
-        DialogInputMessage = "IsDialogMessageA の、Alt のキー、ボタンの上でない文字、左でないボタン、クライアントの外のボタンとホイールのメッセージ",
+        DialogInputMessage = "IsDialogMessageA の、Alt のキー、ボタンの上でない文字、左でないボタン (クライアントの外も)、ホイールのメッセージ",
         DialogKeyOutsideControl = "IsDialogMessageA の、ダイアログの直の子でないウィンドウへのキー",
         DialogLargerThanWorkArea = "作業の領域より大きいダイアログ",
         DialogMenuOrClass = "メニューかクラスのあるダイアログのテンプレート",

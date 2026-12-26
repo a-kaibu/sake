@@ -19,8 +19,5 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE);
         }
     };
-    let mut args = args.into_iter().peekable();
-    // 命令の数は、自分を `bench --run-one <シナリオ>` で Cachegrind の下に起こして数える。先頭の `bench` は読み飛ばす。
-    args.next_if(|first| first == sake_bench::command::COMMAND);
-    sake_bench::command::main(args)
+    sake_bench::command::main(args.into_iter())
 }

@@ -1102,7 +1102,6 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
- "sake-bench",
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
@@ -1869,6 +1868,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-process",
+ "sake-scene",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
@@ -1885,6 +1885,7 @@ dependencies = [
  "sake-macho",
  "sake-num",
  "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]
