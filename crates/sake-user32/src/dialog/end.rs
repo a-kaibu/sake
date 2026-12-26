@@ -78,7 +78,7 @@ pub(super) fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lre
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result.0);
     let owner = modal.owner.take();
-    let owner_shown = owned.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(|window| window.visible()));
+    let owner_shown = owned.is_some_and(|owner| ctx.dll().window(owner.0).is_some_and(crate::Window::visible));
     if held && (owner.is_some() || (owned.is_some() && (shown || owner_shown))) {
         return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
     }

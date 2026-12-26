@@ -92,7 +92,7 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 /// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Done) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<Hwnd>, Done) -> Result<Reply, End>)]
 pub(crate) fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, owner: Option<Hwnd>, then: Done) -> Result<Reply, End> {
     const API: &str = "SetFocus";
     if ctx.dll().windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
