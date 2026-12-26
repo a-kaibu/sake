@@ -321,6 +321,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
   12? { 1? `sake::win::ThreadLocale`, },
+  13? { 1? `sake_advapi32_core::token::Worn`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
@@ -436,7 +437,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 `sake::win::kernel32::notify::ChangeWatch`, },
   13 { 1 `sake::win::kernel32::child::ChildProcess`, },
   14 { 1 `sake::win::kernel32::child::ChildThread`, },
-  15 { 1 u32, },
+  15 { 1 u32, 2? `sake_advapi32_core::token::Kind`, },
   16 { 1 u32, 2 `sake::win::kernel32::mapping::SectionRights`, },
   17 { 1 `sake::win::kernel32::ports::PortKey`, },
   18 {},
@@ -1721,6 +1722,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 packed u8,
 };
+`sake_advapi32_core::token::Kind` = <
+  1 {},
+  2 { 1 `sake_advapi32_core::token::Level`, },
+>;
+`sake_advapi32_core::token::Level` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_advapi32_core::token::Worn` = <
+  1 {},
+  2 {},
+>;
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
   2 u32,
@@ -1913,6 +1928,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_cng_core::ncrypt::NcryptKeys` = {
   1 u32,
   2 list { 1 u32, 2 `sake_cng_core::ncrypt::Slot`, },
+  3? list { 1 u32, 2 `sake_cng_core::ncrypt::properties::Settings`, },
+  4? bool,
+};
+`sake_cng_core::ncrypt::properties::Settings` = {
+  1 { 1? u32, },
+  2 { 1? u32, },
+  3 u32,
+  4 u32,
+  5 { 1? packed u8, },
+  6 { 1? packed u8, },
 };
 `sake_cng_core::ncrypt::Slot` = <
   1 { 1 `sake_cng_core::sign::Unfinished`, },
@@ -7567,7 +7592,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::User` = {
   1 `sake_user32::Local`,
   2 list { 1 packed u8, 2 `sake_user32::atoms::Registered`, },
-  3 `sake_user32::clipboard::board::Board`,
+  3 `sake_user32_core::clipboard::Board<kome::id::Id<kome::id::kind::Thread>, sake::win::args::Hwnd>`,
   4 list { 1 u32, 2 `sake_user32::Window`, },
   5 `sake_user32::queue::Queues`,
   6 retired,
@@ -7732,42 +7757,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::clipboard::ClipStep` = <
   1 {},
   2 { 1 u32, 2 u32, },
-  3 { 1 `sake_user32::clipboard::board::Notice`, 2 `sake_user32::clipboard::Announced`, },
+  3 { 1 `sake_user32_core::clipboard::Notice<sake::win::args::Hwnd>`, 2 `sake_user32::clipboard::Announced`, },
 >;
-`sake_user32::clipboard::board::Board` = {
-  1 { 1? `sake_user32::clipboard::board::Opener`, },
-  2 { 1? u32, },
-  3 list `sake_user32::clipboard::board::Entry`,
-  4 list `sake_user32::clipboard::board::PlacedBlock`,
-  5 u32,
-  6 bool,
-  7 { 1? u32, },
-  8 { 1? u32, },
-  9 list u32,
-};
-`sake_user32::clipboard::board::Data` = <
-  1 { 1 `sake_user32::clipboard::board::PlacedBlock`, },
-  2 {},
-  3 {},
->;
-`sake_user32::clipboard::board::Entry` = {
-  1 u32,
-  2 `sake_user32::clipboard::board::Data`,
-};
-`sake_user32::clipboard::board::Notice` = {
-  1 { 1? u32, },
-  2 { 1? u32, },
-  3 list u32,
-  4 u32,
-};
-`sake_user32::clipboard::board::Opener` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 { 1? u32, },
-};
-`sake_user32::clipboard::board::PlacedBlock` = {
-  1 u32,
-  2 u32,
-};
 `sake_user32::control::Control` = {
   1 `sake_user32::control::Kind`,
   2 u32,
@@ -8017,6 +8008,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1? u32, },
   8? `sake_user32::dialog::Mode`,
   9? bool,
+  10? bool,
 };
 `sake_user32::dialog::Mode` = <
   1 {},
@@ -8638,6 +8630,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 `sake_user32::msg::Dispatcher`, },
   11 { 1 `sake_user32::menu::rect::Relaying`, },
   12 { 1 u32, 2? bool, },
+  13 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
@@ -8719,6 +8712,40 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_user32_core::cascade::Cascade` = {
   1 u32,
+};
+`sake_user32_core::clipboard::Board<kome::id::Id<kome::id::kind::Thread>, sake::win::args::Hwnd>` = {
+  1 { 1? `sake_user32_core::clipboard::Opener<kome::id::Id<kome::id::kind::Thread>, sake::win::args::Hwnd>`, },
+  2 { 1? u32, },
+  3 list `sake_user32_core::clipboard::Entry`,
+  4 list `sake_user32_core::clipboard::PlacedBlock`,
+  5 u32,
+  6 bool,
+  7 { 1? u32, },
+  8 { 1? u32, },
+  9 list u32,
+};
+`sake_user32_core::clipboard::Data` = <
+  1 { 1 `sake_user32_core::clipboard::PlacedBlock`, },
+  2 {},
+  3 {},
+>;
+`sake_user32_core::clipboard::Entry` = {
+  1 u32,
+  2 `sake_user32_core::clipboard::Data`,
+};
+`sake_user32_core::clipboard::Notice<sake::win::args::Hwnd>` = {
+  1 { 1? u32, },
+  2 { 1? u32, },
+  3 list u32,
+  4 u32,
+};
+`sake_user32_core::clipboard::Opener<kome::id::Id<kome::id::kind::Thread>, sake::win::args::Hwnd>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1? u32, },
+};
+`sake_user32_core::clipboard::PlacedBlock` = {
+  1 u32,
+  2 u32,
 };
 `sake_user32_core::hotkey::Chord` = {
   1 u32,

@@ -1,9 +1,11 @@
 //! 動的リンカが書く番地を決める。
 //!
-//! 読み込めるライブラリは自前で持つ [`LIBSYSTEM`] と [`LIBOBJC`] だけ。名前を解けない取り込みは、弱いものでも誤りにする
+//! 読み込めるライブラリは自前で持つ [`LIBSYSTEM`]・[`LIBOBJC`]・`Foundation`・`CoreFoundation` だけ。名前を解けない取り込みは、弱いものでも誤りにする
 //! (本物のライブラリにある名前を 0 にすると、macOS と違う答えになる)。
 
 use sake_macho::{Linking, Source, Value};
+
+use crate::foundation::library::{COREFOUNDATION, FOUNDATION};
 
 /// C のライブラリ。
 pub const LIBSYSTEM: &[u8] = b"/usr/lib/libSystem.B.dylib";
@@ -41,7 +43,7 @@ pub struct Write {
 ///
 /// 篩型で絞らない: ずらす量はどの値でも (番地は 2^64 で回り、置けない番地は書くときに断る)
 pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8]) -> Option<u64>) -> Result<Vec<Write>, Unbound<'a>> {
-    if let Some(other) = linking.libraries.iter().find(|library| library.name != LIBSYSTEM && library.name != LIBOBJC) {
+    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION].contains(&library.name)) {
         return Err(Unbound::Library(other.name));
     }
     let mut targets = Vec::new();

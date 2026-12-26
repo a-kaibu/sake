@@ -32,7 +32,7 @@
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
+dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-advapi32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -473,7 +473,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 24
+unproven = 0
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -714,7 +714,7 @@ unproven = 10
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-net-core", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1193,7 +1193,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 752
+calculations = 751
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1333,7 +1333,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 54
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"

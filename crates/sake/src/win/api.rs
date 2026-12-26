@@ -174,9 +174,10 @@ pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) ->
 pub const TRUE: u32 = 1;
 /// 偽の BOOL。
 pub const FALSE: u32 = 0;
-/// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
+/// 現在のプロセスを表す疑似ハンドル。
 pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
-pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+/// 現在のスレッドを表す疑似ハンドル。
+pub const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {

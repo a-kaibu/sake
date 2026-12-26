@@ -10,6 +10,7 @@
 //! - 一行ずつの写しの行の幅は、二度目の S の幅で数える。
 //! - F・S・R・P・CopyPixels の失敗はそのまま返す。成功の答え (S_FALSE) は成功と扱う。QueryInterface の失敗は無視する。
 
+use sake_windowscodecs_core::grid::Grid;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -534,7 +535,7 @@ fn fits(format: Format, size: Size, wide: u32) -> Result<(), Refusal> {
 fn whole(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, Halt> {
     let Size { width, height } = asking.size;
     let step = aligned(asking.format.row_bytes(width))?;
-    let bytes = step.checked_mul(height).ok_or(Refusal::ValueOverflow)?;
+    let bytes = Grid { at: 0, stride: step }.size(height).ok_or(Refusal::ValueOverflow)?;
     let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     let args = vec![Arg::Block(rect_bytes([0, 0, width, height])), Arg::Value(step), Arg::Value(bytes), Arg::Value(block)];
     let reading = Reading { asking, block, step, row: 0 };
@@ -554,7 +555,7 @@ fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, H
     let step = aligned(asking.format.row_bytes(asking.size.width))?;
     // 源が渡した行の幅の全てに書いても収まるように、最後の行の後ろにその分を空ける。
     let asked_stride = aligned(asking.format.row_bytes(asking.wide))?;
-    let bytes = step.checked_mul(asking.size.height).and_then(|rows| rows.checked_add(asked_stride)).ok_or(Refusal::ValueOverflow)?;
+    let bytes = Grid { at: 0, stride: step }.size_before(asking.size.height, Grid { at: 0, stride: asked_stride }).ok_or(Refusal::ValueOverflow)?;
     let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     row(ctx, Reading { asking, block, step, row: 0 })
 }
@@ -571,7 +572,7 @@ fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, H
 fn row(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply, Halt> {
     let Reading { asking, block, step, row } = reading;
     let stride = aligned(asking.format.row_bytes(asking.wide))?;
-    let at = block.wrapping_add(step.wrapping_mul(row));
+    let at = Grid { at: block, stride: step }.row(row);
     let args = vec![Arg::Block(rect_bytes([0, row, asking.size.width, 1])), Arg::Value(stride), Arg::Value(stride), Arg::Value(at)];
     asked(ctx, asking.start.source, COPY_PIXELS, args, super::Step::Sample(Step::Copied(reading)))
 }
@@ -632,8 +633,9 @@ fn built(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<(), H
     }
     let row = crate::source::row_len(format, size.width)?;
     let mut bytes = Vec::new();
+    let held = Grid { at: block, stride: step };
     for y in 0..size.height {
-        bytes.extend(read_many(ctx, Va::new(block.wrapping_add(step.wrapping_mul(y))), row)?);
+        bytes.extend(read_many(ctx, Va::new(held.row(y)), row)?);
     }
     let count = sake::guest::host_len(start.count);
     let found = picked(format, colors.as_ref(), size.width, &bytes, count, start.transparent)?;

@@ -19,10 +19,15 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::api::{WM_NCPAINT, WM_SHOWWINDOW};
-use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::input::{WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::retrieve::WM_PAINT;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Family, Hwnd, Role, family};
+use crate::defproc::WM_DWMNCRENDERINGCHANGED;
+use crate::group::yield_steps;
+use crate::input::front;
+use sake_user32_core::fronting::{self, Desk, Plan, To};
+use sake_user32_core::restack::Unmeasured;
 
 use super::DM_GETDEFID;
 use crate::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
@@ -109,16 +114,19 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// - 後: モジュールの説明の列を始め、終われば [`super::modal::begin`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     let user = ctx.dll();
-    if family::parent_word(user.window(hwnd.0).ok_or(sake::win::state("見せるダイアログが無い"))?.family) != 0 {
-        return Err(unsupported(API, User32Case::DialogShowOwned));
-    }
-    if user.desktop.activation.active() != Some(hwnd) {
-        return Err(unsupported(API, User32Case::DialogShowInactive));
-    }
+    let owner = match user.window(hwnd.0).map(|window| window.family) {
+        Some(Family::Owned { owner }) => Some(owner),
+        Some(Family::Top | Family::Child { .. }) | None => None,
+    };
     let first = super::first_tab_stop(user, hwnd);
+    if user.desktop.activation.active() != Some(hwnd) {
+        let owner = owner.filter(|owner| user.desktop.activation.active() == Some(*owner) && !user.desktop.activation.behind());
+        let (Some(owner), Some(first)) = (owner, first) else { return Err(unsupported(API, User32Case::DialogShowInactive)) };
+        return taken_over(ctx, thread, hwnd, (owner, first));
+    }
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
     let refocus = if focus == first {
         None
@@ -134,8 +142,44 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     };
     let mut steps: Vec<Step> = refocus.into_iter().collect();
     steps.extend([Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)), Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))]);
+    // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
+    let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
+        Some(_) => {
+            steps.push(Step::Send(Send::values(hwnd, WM_DWMNCRENDERINGCHANGED, 1, 0)));
+            Done::Modal(hwnd)
+        }
+        None => Done::ModalBegin(hwnd),
+    };
     steps.extend(showing(user, hwnd));
-    seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
+    seq::run(ctx, thread, steps, then)
+}
+
+/// 前面の持ち主 `owner` から、まだ見せていないダイアログ `hwnd` へ活性を移してフォーカスを最初の WS_TABSTOP の子 `first` へ当て、
+/// もう一度 [`start`] へ進む (Windows 実機 guest/dlgfront.golden: 持ち主の WM_NCACTIVATE (0)・WM_ACTIVATE (0)、二つの
+/// WM_WINDOWPOSCHANGING、ダイアログの WM_NCACTIVATE (1)・WM_ACTIVATE (1))。
+///
+/// # 契約
+/// - 拒む: [`fronting::plan`] の扱わない重なりなら `End`
+/// - 後: 上の列を始め、終われば [`start`] @test(sake::guests dlgfront::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner, first): (Hwnd, Hwnd)) -> Result<Reply, End> {
+    const API: &str = "DialogBoxParamA";
+    let user = ctx.dll();
+    let owned = |window: Hwnd| user.windows.get(&window).and_then(|window| family::owner(window.family));
+    let desk = Desk { order: user.desktop.stack.front_first(), ime_host: user.desktop.ime_host };
+    let plan: Plan<Hwnd> = fronting::plan(desk, hwnd, To::Active, owned).map_err(|_unmeasured: Unmeasured| unsupported(API, User32Case::OtherZOrder))?;
+    let mut steps = vec![Step::Succeed];
+    steps.extend(yield_steps(owner, hwnd));
+    steps.extend(plan.changing.iter().map(|one| front::placing(WM_WINDOWPOSCHANGING, one)));
+    steps.push(Step::Effect(Effect::Raise(hwnd)));
+    steps.push(Step::Effect(Effect::Activate(hwnd)));
+    steps.push(Step::Send(Send::values(hwnd, WM_NCACTIVATE, 1, owner.0)));
+    steps.push(Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, owner.0)));
+    steps.push(Step::Focus(first));
+    seq::run(ctx, thread, steps, Done::DialogShow(hwnd))
 }
 
 /// 見せる段 (WM_SHOWWINDOW からダイアログと子の WM_PAINT まで)。
