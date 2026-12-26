@@ -473,6 +473,45 @@ static void failures(void) {
     mode_refusal = 0;
 }
 
+/* 形式ごとの大きさの直し方、段の無い装置の条件つきの 2 の冪、CheckDeviceFormat に渡すアダプターと種類。 */
+static void last(void) {
+    DWORD i, w, h, m, format;
+    logging = 0;
+    for (i = 0; i < FORMAT_COUNT; i++) {
+        DWORD list[7];
+        w = 33;
+        h = 17;
+        m = 0;
+        format = FORMATS[i];
+        D3DXCheckTextureRequirements(device, &w, &h, &m, 0, &format, 3);
+        list[0] = FORMATS[i];
+        list[1] = w;
+        list[2] = h;
+        list[3] = m;
+        w = 1;
+        h = 1;
+        m = 1;
+        D3DXCheckTextureRequirements(device, &w, &h, &m, 0, &format, 0);
+        list[4] = w;
+        list[5] = h;
+        list[6] = format;
+        logging = 1;
+        values("block", list, 7);
+        logging = 0;
+    }
+    logging = 1;
+    caps[TEXTURE_CAPS] = 0x102;
+    check(33, 17, 0, 0, 21, 0);
+    check(33, 17, 1, 0, 21, 0);
+    check(33, 17, 3, 0, 21, 0);
+    caps[TEXTURE_CAPS] = 0x4000;
+    caps[DEVICE_TYPE] = 2;
+    caps[1] = 3;
+    check(33, 17, 1, 0, 21, 0);
+    caps[DEVICE_TYPE] = 1;
+    caps[1] = 0;
+}
+
 static void null_device(void) {
     DWORD w = 1, h = 1, m = 1, f = 21;
     line("null.check", (DWORD)D3DXCheckTextureRequirements(NULL, &w, &h, &m, 0, &f, 0));
@@ -527,6 +566,7 @@ void entry(void) {
     unknown_ranking(0xFFFFFFFDu);
     scratch();
     failures();
+    last();
     put("d3dxtexture: end\r\n");
     ExitProcess(42);
 }
