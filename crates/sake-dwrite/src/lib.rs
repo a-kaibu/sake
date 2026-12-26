@@ -44,7 +44,6 @@ mod params;
 #[cfg(kani)]
 mod proofs;
 use sake_dwrite_core::real;
-mod sorting;
 mod strings;
 mod text;
 mod textlayout;

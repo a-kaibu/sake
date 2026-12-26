@@ -11,10 +11,7 @@ use sake::win::kernel32::ctype::upper;
 /// 地域の名前と文字列の並び。
 pub(super) type Strings = &'static [(&'static str, &'static str)];
 
-/// 太字の模倣 (DWRITE_FONT_SIMULATIONS_BOLD)。
-pub(super) const BOLD: u32 = 1;
-/// 斜体の模倣 (DWRITE_FONT_SIMULATIONS_OBLIQUE)。
-pub(super) const OBLIQUE: u32 = 2;
+pub(super) use sake_dwrite_core::matching::{BOLD, OBLIQUE};
 
 /// 集まりの一つの書体。
 #[derive(Debug, PartialEq, Eq)]

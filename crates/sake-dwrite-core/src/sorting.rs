@@ -1,4 +1,4 @@
-//! 書体の並べ替えの手順。書体の合い方は推移的でない ([`super::matching`]) ので、並びは比べ方だけでなく手順でも決まる。
+//! 書体の並べ替えの手順。書体の合い方は推移的でない ([`crate::matching`]) ので、並びは比べ方だけでなく手順でも決まる。
 //!
 //! Windows の手順は、32 個以下なら差し込み、それより多ければ、先頭・中央・末の中央値と、合う組・同じ組・合わない組に分けてから、組ごとに
 //! 並べる。分けるのは書体の多い家族だけなので、Sitka の 36 の書体の順 (CI の guest/dwtypomatch.golden の 74 番の家族) がこの手順の全ての枝を
@@ -44,7 +44,7 @@ const fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
 ///
 /// 篩型で絞らない: 並びはどの長さでも (先頭から順に見るだけ)
 #[flux_rs::spec(fn(&mut [T], &F))]
-pub(super) fn inserted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
+pub fn inserted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     for taken in 1..items.len() {
         let first = goes_before(items, taken, 0, before);
         let mut at = taken;
@@ -86,7 +86,7 @@ fn centred<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], low: usize, middle: us
 ///
 /// 篩型で絞らない: 並びはどの長さでも (空なら空の範囲)
 #[flux_rs::spec(fn(&mut [T], &F) -> Range<usize>)]
-pub(super) fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -> Range<usize> {
+pub fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -> Range<usize> {
     let end = items.len();
     let middle = 0_usize.midpoint(end);
     centred(items, 0, middle, end.saturating_sub(1), before);
@@ -155,7 +155,7 @@ pub(super) fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -
 ///
 /// 篩型で絞らない: 並びはどの長さでも (分けるたびに短くなる)
 #[flux_rs::spec(fn(&mut [T], &F))]
-pub(super) fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
+pub fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     if items.len() <= INSERTED {
         inserted(items, before);
         return;
@@ -170,32 +170,4 @@ pub(super) fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{sorted, split};
-
-    /// 長さ 1 から 8 の、三つの値の全ての並びで、分けた後は、範囲の前が軸より小さく、中が同じで、後が大きく、要素を失わない。
-    #[test]
-    fn every_small_list_splits_around_its_middle() {
-        for length in 1..=8 {
-            for number in 0..3usize.pow(length) {
-                let given: Vec<(usize, u32)> = (0..length).map(|at| (number / 3usize.pow(at) % 3, at)).collect();
-                let mut items = given.clone();
-                let same = split(&mut items, &|(a, _): (usize, u32), (b, _): (usize, u32)| a < b);
-                let (pivot, _) = items[same.start];
-                assert!(items[..same.start].iter().all(|(value, _)| *value < pivot), "{given:?}");
-                assert!(items[same.clone()].iter().all(|(value, _)| *value == pivot), "{given:?}");
-                assert!(items[same.end..].iter().all(|(value, _)| *value > pivot), "{given:?}");
-                items.sort_by_key(|(_, at)| *at);
-                assert_eq!(items, given);
-            }
-        }
-    }
-
-    /// 32 を超える並びも、分けて差し込んだ後は小さい順。
-    #[test]
-    fn a_long_list_ends_in_order() {
-        let mut items: Vec<usize> = (0..41).map(|at| at * 17 % 41 / 2).collect();
-        sorted(&mut items, &|a, b| a < b);
-        assert!(items.is_sorted());
-    }
-}
+mod tests;
