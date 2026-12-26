@@ -1,8 +1,8 @@
 //! 実機の記録 (guest/smallwin.golden) の手と、どの登録の列でも成り立つ性質の試験。
 
-use proptest::prelude::{ProptestConfig, Strategy, prop_assert_eq, proptest};
+use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
-use super::{Chord, HotKeys, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, Pressed, Strike, Taken, Unregistered};
+use super::{Chord, HotKeys, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, Modifying, Pressed, Strike, Taken, Unregistered, known_modifiers, release_lparam};
 
 const BOTH: u32 = MOD_CONTROL | MOD_SHIFT;
 
@@ -72,5 +72,29 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn modifier_flags_name_exactly_the_keys_held(shift: bool, control: bool, alt: bool, win: bool) {
+        let flags = Modifying { shift, control, alt, win }.flags();
+        for (down, flag) in [(shift, MOD_SHIFT), (control, MOD_CONTROL), (alt, MOD_ALT), (win, MOD_WIN)] {
+            prop_assert_eq!(flags & flag != 0, down);
+        }
+        prop_assert!(known_modifiers(flags | MOD_NOREPEAT));
+    }
+
+    #[test]
+    fn known_modifiers_are_the_five_flags(modifiers: u32) {
+        let others = modifiers & !(MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN | MOD_NOREPEAT);
+        prop_assert_eq!(known_modifiers(modifiers), others == 0);
+    }
+
+    #[test]
+    fn only_a_swallowed_key_loses_the_previous_state_bit(lparam: u32) {
+        prop_assert_eq!(release_lparam(lparam, false), lparam);
+        prop_assert_eq!(release_lparam(lparam, true) & (1 << 30), 0);
+        prop_assert_eq!(release_lparam(lparam, true) | (lparam & (1 << 30)), lparam);
     }
 }

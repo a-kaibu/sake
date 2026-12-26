@@ -24,6 +24,9 @@ pub const MOD_NOREPEAT: u32 = 0x4000;
 /// 修飾キーの印の全て。
 const KEYS: u32 = MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN;
 
+/// キーのメッセージの lParam の「前は押していた」の印。
+const PREVIOUSLY_DOWN: u32 = 1 << 30;
+
 /// 修飾と仮想キーの組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Chord {
@@ -90,6 +93,45 @@ pub struct HotKeys<T> {
     entries: Vec<Entry<T>>,
     #[save(2)]
     swallowed: Vec<u32>,
+}
+
+/// 押している修飾キー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Modifying {
+    /// Shift。
+    pub shift: bool,
+    /// Ctrl。
+    pub control: bool,
+    /// Alt。
+    pub alt: bool,
+    /// 左右どちらかの Windows キー。
+    pub win: bool,
+}
+
+impl Modifying {
+    /// 押している修飾キーの MOD_* の印の組。
+    #[must_use]
+    pub fn flags(self) -> u32 {
+        let mut flags = 0;
+        for (down, flag) in [(self.shift, MOD_SHIFT), (self.control, MOD_CONTROL), (self.alt, MOD_ALT), (self.win, MOD_WIN)] {
+            if down {
+                flags |= flag;
+            }
+        }
+        flags
+    }
+}
+
+/// RegisterHotKey の受ける MOD_* の印だけか。
+#[must_use]
+pub const fn known_modifiers(modifiers: u32) -> bool {
+    modifiers & !(KEYS | MOD_NOREPEAT) == 0
+}
+
+/// キーの離しのメッセージの lParam。`swallowed` は押下をホットキーが取ったキーで、「前は押していた」の印を付けない。
+#[must_use]
+pub const fn release_lparam(lparam: u32, swallowed: bool) -> u32 {
+    if swallowed { lparam & !PREVIOUSLY_DOWN } else { lparam }
 }
 
 impl<T> Default for HotKeys<T> {

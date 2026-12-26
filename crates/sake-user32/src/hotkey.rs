@@ -9,15 +9,13 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::{Env, Reply, WinError};
 use sake_save::Save;
-use sake_user32_core::hotkey::{Chord, Pressed, Taken, Unregistered};
+use sake_user32_core::hotkey::{Chord, Pressed, Taken, Unregistered, known_modifiers};
 
 use crate::cases::User32Case;
 use crate::{Hwnd, Message, TickCount, User};
 
 /// WM_HOTKEY。
 pub(crate) const WM_HOTKEY: u32 = 0x0312;
-/// MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN | MOD_NOREPEAT。
-const KNOWN_MODIFIERS: u32 = 0x400F;
 
 sake::word_args! {
     u32, std::convert::identity;
@@ -72,7 +70,7 @@ fn register_hot_key(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, modifiers, vk): (Hwn
     const API: &str = "RegisterHotKey";
     let target = target(ctx, API, hwnd)?;
     let modifiers = modifiers.0;
-    if modifiers & !KNOWN_MODIFIERS != 0 {
+    if !known_modifiers(modifiers) {
         return Err(unsupported(API, User32Case::OtherHotKey));
     }
     match ctx.dll_mut().desktop.hot_keys.register(target, id.0, Chord { modifiers, vk: vk.0 }) {
