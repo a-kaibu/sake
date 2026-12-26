@@ -12,7 +12,6 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI RegisterHotKey(HWND hwnd, int id, UINT modifiers, UINT key);
 IMPORT BOOL WINAPI UnregisterHotKey(HWND hwnd, int id);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
-IMPORT UINT WINAPI SendInput(UINT count, const INPUT *inputs, int size);
 
 #define MARK 1234u
 #define VK_SHIFT_ 0x10u
