@@ -64,6 +64,8 @@ pub enum Kind {
     Group,
     /// 文字。
     Label,
+    /// ウィンドウに GDI で直接描いた文字 (部品でないので、ハンドルは描いたウィンドウのもの)。
+    Drawn,
     /// 入力欄。
     Edit {
         /// 中身。伏せ字の欄 (ES_PASSWORD) は `None`。
@@ -105,6 +107,7 @@ impl Kind {
             Kind::CheckBox { .. } => "checkbox",
             Kind::Group => "group",
             Kind::Label => "text",
+            Kind::Drawn => "drawn",
             Kind::Edit { .. } => "edit",
             Kind::ComboBox { .. } => "combobox",
             Kind::Progress { .. } => "progressbar",

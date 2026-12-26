@@ -306,12 +306,12 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     }
 
     /// 今の画面の木: 見えるウィンドウと部品の役割・名前・状態・押す点。画面の絵を読まずに画面を知り、部品の点
-    /// ([`sake_scene::Reach::At`]) を [`Session::input`] で押すのに使う。実行は変えない。
+    /// ([`sake_scene::Reach::At`]) を [`Session::input`] で押すのに使う。実行の結果は変えない (面の遅らせた塗りを済ませるだけ)。
     ///
     /// # 契約
     /// - 後: 今の状態の画面の木 @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
     #[must_use]
-    pub fn scene(&self) -> sake_scene::Scene {
+    pub fn scene(&mut self) -> sake_scene::Scene {
         self.inner.runtime.scene()
     }
 
