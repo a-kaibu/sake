@@ -38,6 +38,8 @@ const HWND_NOTOPMOST: u32 = u32::MAX - 1;
 ///   常に手前のウィンドウも前面のウィンドウも無ければ真 @test(sake::guests zorder::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+// Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/zorder.golden の試験で守る。
+#[flux_rs::trusted]
 pub(crate) fn applies(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> bool {
     let activation = &user.desktop.activation;
     matches!(flags, RAISE | ORDER)
@@ -69,6 +71,8 @@ const fn word(after: After<Hwnd>) -> u32 {
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+// Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
+#[flux_rs::trusted]
 pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, after: u32, flags: u32) -> Result<Reply, End> {
     const TRUE: u32 = 1;
     const FALSE: u32 = 0;

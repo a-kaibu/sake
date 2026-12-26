@@ -72,11 +72,38 @@ pub enum Unmeasured {
 }
 
 /// `order` の `window` の前のウィンドウ。
+// Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
+#[flux_rs::trusted]
 fn before<W: Copy + PartialEq>(order: &[W], window: W) -> Option<W> {
-    order.iter().copied().take_while(|other| *other != window).last()
+    let mut previous = None;
+    for other in order {
+        if *other == window {
+            return previous;
+        }
+        previous = Some(*other);
+    }
+    None
+}
+
+/// `member` を抜いて `below` のすぐ上へ差した並び。
+// Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
+#[flux_rs::trusted]
+fn moved_above<W: Copy + PartialEq>(order: &[W], member: W, below: W) -> Result<Vec<W>, Unmeasured> {
+    let mut moved = Vec::new();
+    for other in order {
+        if *other == below {
+            moved.push(member);
+        }
+        if *other != member {
+            moved.push(*other);
+        }
+    }
+    if moved.len() == order.len() { Ok(moved) } else { Err(Unmeasured::Unlisted) }
 }
 
 /// `target` と一緒に動く組 (前から。持たれるウィンドウが持ち主より前)。
+// Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
+#[flux_rs::trusted]
 fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn(W) -> Option<W>) -> Result<Vec<W>, Unmeasured> {
     let eldest = match owner(target) {
         Some(first) if owner(first).is_some() => return Err(Unmeasured::DeepGroup),
@@ -96,6 +123,8 @@ fn group<W: Copy + PartialEq>(order: &[W], target: W, owner: &impl Fn(W) -> Opti
 ///
 /// # Errors
 /// 測っていない組み合わせなら [`Unmeasured`]。
+// Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
+#[flux_rs::trusted]
 pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, place: Place<W>, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
@@ -113,11 +142,13 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, place: Place<W>, 
             }
             let mut moved = Vec::new();
             let mut below = eldest;
-            for member in members.iter().rev().copied().skip(1) {
+            // 持ち主から組の前へ順に、すぐ下のもののすぐ上に無ければそこへ下ろす。
+            let mut rest = members.len().saturating_sub(1);
+            while rest > 0 {
+                rest = rest.saturating_sub(1);
+                let Some(member) = members.get(rest).copied() else { return Err(Unmeasured::Unlisted) };
                 if before(&order, below) != Some(member) {
-                    order.retain(|other| *other != member);
-                    let at = order.iter().position(|other| *other == below).ok_or(Unmeasured::Unlisted)?;
-                    order.insert(at, member);
+                    order = moved_above(&order, member, below)?;
                     moved.push(member);
                 }
                 below = member;
