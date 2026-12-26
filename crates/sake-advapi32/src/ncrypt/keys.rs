@@ -11,7 +11,7 @@ use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
 
 use super::cases::NcryptCase;
 use super::{Ncrypt, ObjectHandle, put, refused_provider};
-use crate::cng_guest::{Refusal, bytes_at, give, name_at, room, seed, signed_input};
+use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input};
 
 /// 乱数の番号の始まり (bcrypt と `CryptGenRandom` の番号と重ならない)。
 const FIRST_RANDOM: u64 = 1 << 61;
@@ -32,7 +32,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, answer: Answer, out
 /// `NCryptCreatePersistedKey(提供者, 鍵の出力先, アルゴリズム, 鍵の名前, 旧い鍵の種類, 旗)`。
 ///
 /// # 契約
-/// - 拒む: 開いていない提供者、名前の有る鍵、[`sake_cng_core::ncrypt::NcryptKeys::create`] の拒むもの、書けない出力先は `Unsupported`
+/// - 拒む: 開いていない提供者、[`sake_cng_core::ncrypt::NcryptKeys::create`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、他は create の答えで、成功ならだけ鍵を書く。NULL のアルゴリズムは最後のエラーを 0 にする @test(sake::guests ncryptkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
@@ -40,7 +40,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, answer: Answer, out
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn create_persisted_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
-    (ObjectHandle(provider), out, algorithm, name, _spec, Flags(flags)): (ObjectHandle, Va, Va, Va, Flags, Flags),
+    (ObjectHandle(provider), out, algorithm, name, Flags(spec), Flags(flags)): (ObjectHandle, Va, Va, Va, Flags, Flags),
 ) -> Result<Reply, End> {
     const API: &str = "NCryptCreatePersistedKey";
     if let Some(refused) = refused_provider(ctx, API, provider)? {
@@ -49,14 +49,12 @@ pub(super) fn create_persisted_key(
     if out.get() == 0 {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
-    if name.get() != 0 {
-        return Err(refusal(API, NcryptCase::NamedKey).end());
-    }
+    let name = key_name_at(ctx, refusal(API, NcryptCase::UnreadableName), name)?;
     let algorithm = name_at(ctx, refusal(API, NcryptCase::UnreadableName), algorithm)?;
     if algorithm.is_none() {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    match ctx.dll_mut().keys.create(Creation { algorithm: algorithm.as_deref(), flags }).ok_or(refusal(API, NcryptCase::UnmeasuredCreate).end())? {
+    match ctx.dll_mut().keys.create(Creation { algorithm: algorithm.as_deref(), name: name.as_deref(), spec, flags }).ok_or(refusal(API, NcryptCase::UnmeasuredCreate).end())? {
         Ok(key) => {
             ctx.dll_mut().keys.opened_by(Opening { key, provider });
             put(ctx, API, out, key)?;

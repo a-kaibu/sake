@@ -13,6 +13,7 @@ use crate::Dib;
 use crate::api::BI_RGB;
 use crate::entry::transferred;
 use crate::surface::{Depth, Layout, Quad, from_raw};
+use sake_geom::{Point, Size};
 use sake::win::pixels::Masks;
 use sake::win::{Env, Reply, state};
 use kome::ProcessId;
@@ -150,7 +151,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         }
         _ => None,
     };
-    let layout = depth.and_then(|d| Layout::new(width.cast_signed(), height, d)).ok_or(bad_format)?;
+    let layout = depth.and_then(|d| Layout::new(Size { width: width.cast_signed(), height }, d)).ok_or(bad_format)?;
     let depth = layout.depth();
     let (from, to) = match direction {
         Direction::Read => (image.layout.depth(), depth),
@@ -233,8 +234,8 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
         Direction::Write => ((memory, colors.as_slice()), (section, image.palette)),
     };
     let width = layout.width();
-    let input = src.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
-    let output = dst.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
+    let input = src.layout.span(0, 0..width).ok_or(state("行の長さ"))?;
+    let output = dst.layout.span(0, 0..width).ok_or(state("行の長さ"))?;
     let (from, to) = (src.layout.depth(), dst.layout.depth());
     let same = from == to && source == target;
     for j in 0..count {
@@ -260,14 +261,14 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
                 Direction::Write => vec![0; host_len(output.len)],
             };
             for x in 0..width {
-                let raw = input.get(&bytes, x, 0).ok_or(state("画素の位置"))?;
+                let raw = input.get(&bytes, Point { x, y: 0 }).ok_or(state("画素の位置"))?;
                 let value = if same {
                     raw
                 } else {
                     let rgb = from_raw(raw, from, source).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
                     transferred(rgb, from, to, target).map_err(|case| unsupported(api, case))?
                 };
-                output.put(&mut row, x, 0, value).ok_or(state("画素の位置"))?;
+                output.put(&mut row, Point { x, y: 0 }, value).ok_or(state("画素の位置"))?;
             }
             row
         };
@@ -278,7 +279,7 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
 
 #[cfg(test)]
 mod tests {
-    use super::{Depth, Direction, Layout, Plane, row_offset, transfer_rows};
+    use super::{Depth, Direction, Layout, Plane, Size, row_offset, transfer_rows};
 
     // 画像の各行の下からの番号を、メモリに現れる順で列挙する。
     fn memory_rows(height: u32, top_down: bool) -> Vec<u32> {
@@ -300,7 +301,7 @@ mod tests {
         let depths = [Depth::Indexed1, Depth::Indexed4, Depth::Indexed8, Depth::Rgb555, Depth::Rgb565, Depth::Rgb24, Depth::Rgb32];
         for h in 1i32..=4 {
             let height = h.unsigned_abs();
-            let layouts: Vec<_> = depths.iter().flat_map(|&depth| [h, -h].map(|signed| Layout::new(7, signed, depth).unwrap())).collect();
+            let layouts: Vec<_> = depths.iter().flat_map(|&depth| [h, -h].map(|signed| Layout::new(Size { width: 7, height: signed }, depth).unwrap())).collect();
             for start in 0..=height {
                 for lines in 0..=height.saturating_add(1) {
                     let wanted = (start..height).take(usize::try_from(lines).unwrap()).collect::<Vec<_>>();

@@ -12,7 +12,7 @@ use sake::win::args::Flags;
 use sake::win::ctx::{Capacity, Ctx};
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
-use sake_advapi32_core::privilege::{held, number};
+use sake_advapi32_core::privilege::{Change, adjusted, number};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::Advapi32;
@@ -118,22 +118,14 @@ fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all,
     let mut entries = vec![[0u8; 12]; count];
     abi::read_into(ctx.process(), ctx.env(), Va::new(new_state.get().wrapping_add(4)), entries.as_flattened_mut()).or_unsupported(API, Advapi32Case::OtherPrivilegeAdjustment)?;
     let elevated = ctx.core().start.elevated;
-    let mut all = true;
-    for [a, b, c, d, e, f, g, h, i, j, k, l] in entries {
-        let (low, high, attributes) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), u32::from_le_bytes([i, j, k, l]));
-        let present = high == 0 && held(low, elevated).ok_or_else(unreadable)?;
-        // 持たない特権は、どの属性で変えても持たないまま。持つ特権は有効と無効だけを変えられる。
-        if attributes != 0 && attributes != 2 && (attributes != REMOVED || present) {
-            return Err(unreadable());
-        }
-        all &= present;
-    }
+    let changes: Vec<Change> = entries
+        .into_iter()
+        .map(|[a, b, c, d, e, f, g, h, i, j, k, l]| Change { low: u32::from_le_bytes([a, b, c, d]), high: u32::from_le_bytes([e, f, g, h]), attributes: u32::from_le_bytes([i, j, k, l]) })
+        .collect();
+    let all = adjusted(&changes, elevated).ok_or_else(unreadable)?;
     ctx.set_last_error(if all { WinError::SUCCESS } else { NOT_ALL_ASSIGNED })?;
     Ok(Reply::Return(TRUE))
 }
-
-/// SE_PRIVILEGE_REMOVED。
-const REMOVED: u32 = 4;
 
 /// 一度に変えられる特権の数の上限 (知っている特権の数)。
 const fn held_at_most() -> usize {

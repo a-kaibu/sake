@@ -1,4 +1,4 @@
-//! ncrypt の名前の無い鍵: 作る・仕上げる・読み込む・書き出す・署名する・確かめる・放す。
+//! ncrypt の鍵: 作る・仕上げる・読み込む・書き出す・署名する・確かめる・放す。名前の付いた鍵の置き場は [`named`]。
 //!
 //! 鍵の中身は bcrypt の公開鍵 ([`crate::Key`]) と同じで、引数の確かめ方と答え (SECURITY_STATUS) が違う。全て Windows 実機
 //! (guest/ncryptkey.golden) で測った。測っていない使い方は `None` で答え、呼び出し側が拒む。
@@ -9,10 +9,12 @@
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+use self::named::{EXISTS, Identity, MACHINE, NAME_LIMIT, Named as NamedKey, OVERWRITE, SPECS_MEASURED, Stored};
 use self::properties::Settings;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, NULL_REF, SUCCESS};
 use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, algorithm_named, blob_type, word};
 
+pub mod named;
 pub mod properties;
 #[cfg(test)]
 mod tests;
@@ -36,8 +38,8 @@ pub const BUFFER_TOO_SMALL: u32 = 0x8009_0028;
 
 /// NCRYPT_SILENT_FLAG。
 const SILENT: u32 = 0x40;
-/// NCRYPT_MACHINE_KEY_FLAG と NCRYPT_OVERWRITE_KEY_FLAG。名前の無い鍵には働かない。
-const MACHINE_AND_OVERWRITE: u32 = 0x20 | 0x80;
+/// 作成が受ける旗。NCRYPT_MACHINE_KEY_FLAG と NCRYPT_OVERWRITE_KEY_FLAG は名前の無い鍵には働かない。
+const CREATION_FLAGS: u32 = SILENT | MACHINE | OVERWRITE;
 /// NCRYPT_NO_KEY_VALIDATION。
 const NO_VALIDATION: u32 = 8;
 /// 読み込みが拒む旗。
@@ -103,6 +105,10 @@ pub struct Opening {
 pub struct Creation<'a> {
     /// pszAlgId。NULL は `None`。
     pub algorithm: Option<&'a [u16]>,
+    /// pszKeyName。NULL は `None`。
+    pub name: Option<&'a [u16]>,
+    /// dwLegacyKeySpec。
+    pub spec: u32,
     /// dwFlags。
     pub flags: u32,
 }
@@ -179,6 +185,15 @@ pub struct NcryptKeys {
     /// 鍵の "Name" を一度でも聞いたか。初めて聞いた呼び出しは最後のエラーを 0 にする。
     #[save(4, absent = false)]
     name_asked: bool,
+    /// 名前の付いた鍵のハンドル。
+    #[save(5, absent = BTreeMap::new())]
+    named: BTreeMap<u32, NamedKey>,
+    /// 名前の付いた鍵の置き場。
+    #[save(6, absent = BTreeMap::new())]
+    stored: BTreeMap<Identity, Stored>,
+    /// 途中の `NCryptEnumKeys` の一覧 (状態の番地ごとの、残りの鍵)。
+    #[save(7, absent = BTreeMap::new())]
+    walks: BTreeMap<u32, Vec<Identity>>,
 }
 
 /// 並びの見出しの印の曲線。
@@ -250,22 +265,27 @@ impl NcryptKeys {
     /// - 変える: self
     pub fn free(&mut self, handle: u32) -> bool {
         self.settings.remove(&handle);
+        self.named.remove(&handle);
         self.live.remove(&handle).is_some()
     }
 
     /// `NCryptDeleteKey` の答え。
     ///
     /// # 契約
-    /// - 後: 受けない旗は NTE_BAD_FLAGS で何もしない。鍵でないハンドルは NTE_INVALID_HANDLE、鍵は放して 0 @test(keys_match_a_set_model) @test(sake::guests ncryptkey::the_default_host_matches_windows)
+    /// - 後: 受けない旗は NTE_BAD_FLAGS で何もしない。鍵でないハンドルは NTE_INVALID_HANDLE、置き場に無くなった名前の付いた鍵は NTE_BAD_KEYSET で残し、他は放して (名前の付いた仕上げた鍵は置き場から消して) 0 @test(named_keys_match_a_model) @test(keys_match_a_set_model) @test(sake::guests ncryptkey::the_default_host_matches_windows)
     /// - 変える: self
     pub fn delete(&mut self, Flagged { handle, flags }: Flagged) -> u32 {
         if flags & !SILENT != 0 {
-            BAD_FLAGS
-        } else if self.free(handle) {
-            SUCCESS
-        } else {
-            INVALID_HANDLE
+            return BAD_FLAGS;
         }
+        if !self.holds(handle) {
+            return INVALID_HANDLE;
+        }
+        let status = self.discard(handle);
+        if status == SUCCESS {
+            self.free(handle);
+        }
+        status
     }
 
     /// 鍵のハンドルを開いた提供者を覚える。
@@ -279,25 +299,48 @@ impl NcryptKeys {
         }
     }
 
-    /// `NCryptCreatePersistedKey` の、名前の無い鍵の答え: 仕上げていない鍵のハンドルか SECURITY_STATUS。
+    /// `NCryptCreatePersistedKey` の答え: 仕上げていない鍵のハンドルか SECURITY_STATUS。
     ///
     /// # 契約
-    /// - 拒む: RSA と ECDSA の他の、提供者が持つアルゴリズム、渡し尽くしたハンドルは `None`
+    /// - 拒む: RSA と ECDSA の他の、提供者が持つアルゴリズム、名前の有る鍵の測っていない旧い鍵の種類、渡し尽くしたハンドルは `None`
     /// - 後: NULL の名前は 0x800706F4、受けない旗は NTE_BAD_FLAGS、提供者の持たない名前と大文字小文字の違う名前は NTE_NOT_SUPPORTED @test(sake::guests ncryptkey::the_default_host_matches_windows) @test(creation_answers_by_flags_and_name)
     /// - 変える: self
-    pub fn create(&mut self, Creation { algorithm, flags }: Creation) -> Option<Result<u32, u32>> {
-        let Some(name) = algorithm else { return Some(Err(NULL_REF)) };
-        if flags & !(SILENT | MACHINE_AND_OVERWRITE) != 0 {
+    pub fn create(&mut self, Creation { algorithm, name, spec, flags }: Creation) -> Option<Result<u32, u32>> {
+        let Some(wanted) = algorithm else { return Some(Err(NULL_REF)) };
+        if flags & !CREATION_FLAGS != 0 {
             return Some(Err(BAD_FLAGS));
         }
-        let algorithm = match algorithm_named(name) {
+        let algorithm = match algorithm_named(wanted) {
             Some(Named::Known(algorithm)) => algorithm,
             Some(Named::OtherCase) => return Some(Err(NOT_SUPPORTED)),
-            None => return (crate::storage::supported_status(name, 0) == NOT_SUPPORTED).then_some(Err(NOT_SUPPORTED)),
+            None => return (crate::storage::supported_status(wanted, 0) == NOT_SUPPORTED).then_some(Err(NOT_SUPPORTED)),
+        };
+        let named = match name {
+            Some(name) => {
+                let machine = flags & MACHINE != 0;
+                if name.len() > NAME_LIMIT {
+                    return Some(Err(INVALID_PARAMETER));
+                }
+                if flags & OVERWRITE == 0 && self.stores(name, machine) {
+                    return Some(Err(EXISTS));
+                }
+                if spec > SPECS_MEASURED {
+                    return None;
+                }
+                if spec == SPECS_MEASURED && algorithm != Algorithm::Rsa {
+                    return Some(Err(INVALID_PARAMETER));
+                }
+                Some(NamedKey { identity: Identity::new(name, machine), name: name.to_vec(), spec })
+            }
+            None => None,
         };
         let bits = if algorithm == Algorithm::Rsa { RSA_BITS } else { 0 };
         let started = Unfinished::begin(algorithm, Request { bits, flags: 0 })?.ok()?;
-        self.add(Slot::Unfinished(started)).map(Ok)
+        let handle = self.add(Slot::Unfinished(started))?;
+        if let Some(named) = named {
+            self.named.insert(handle, named);
+        }
+        Some(Ok(handle))
     }
 
     /// `NCryptFinalizeKey` の答え。`seed` は仕上げていない鍵を作る乱数の種。
@@ -314,6 +357,7 @@ impl NcryptKeys {
         }
         let &Slot::Unfinished(started) = slot else { return answer(INVALID_HANDLE, true) };
         let made = started.finish(seed)?;
+        self.keep(handle, &made);
         self.live.insert(handle, Slot::Ready(made));
         answer(SUCCESS, true)
     }

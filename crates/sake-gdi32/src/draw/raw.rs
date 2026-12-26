@@ -9,7 +9,7 @@ use super::{Area, Pixels, band_of, draw_target, source_target, paint, read_targe
 use sake::end::End;
 use sake::guest::host_len;
 use sake::win::ctx::Ctx;
-use sake_geom::Size;
+use sake_geom::{Point, Size};
 use crate::surface::{Band, Depth};
 use crate::windowed::Pane;
 use crate::{Format, Gdi, Hgdi};
@@ -214,7 +214,7 @@ impl Lent {
         let mut lines = values.chunks_exact(host_len(width));
         for y in rows {
             let row = lines.next().ok_or(state("帯より少ない画素"))?;
-            band.write_row(&mut bytes, y, 0, row).ok_or(state("帯の外の画素"))?;
+            band.write_row(&mut bytes, Point { x: 0, y }, row).ok_or(state("帯の外の画素"))?;
         }
         write_band(ctx, &self.pixels, band, &bytes)
     }
