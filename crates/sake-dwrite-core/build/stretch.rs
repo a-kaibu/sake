@@ -1,14 +1,14 @@
-//! 両端揃えの、文字の広がり方の表 (win/dwrite/layout/justify.rs) を、全ての文字を測った Windows 実機の出力 (guest/dwjustset.golden) から作る。
+//! 両端揃えの、文字の広がり方の表 (sake-dwrite-core/src/justify.rs) を、全ての文字を測った Windows 実機の出力 (guest/dwjustset.golden) から作る。
 //!
 //! 出力の `group` は広げたとき、`squeeze` は縮めたときの、前の「一」の広がり・その文字のずらしと広がり・後の「一」のずらしが同じ文字の範囲
 //! (書き方は guest/dwjustset.c)。二つの組の値の組み合わせが、文字の広がり方になる。
 
-/// 広がり方の番号のビットの数。上に文字が入る (win/dwrite/layout/justify.rs の `STRETCH_BITS`)。
+/// 広がり方の番号のビットの数。上に文字が入る (sake-dwrite-core/src/justify.rs の `STRETCH_BITS`)。
 const STRETCH_BITS: u32 = 3;
 /// Unicode の文字の範囲の終わり。
 const END: u32 = 0x11_0000;
 
-/// 広げたときの値と縮めたときの値と、広がり方の番号 (win/dwrite/layout/justify.rs の `Stretch::numbered`)。
+/// 広げたときの値と縮めたときの値と、広がり方の番号 (sake-dwrite-core/src/justify.rs の `Stretch::numbered`)。
 /// 無い組み合わせは 0 番で、一つの字の縁の決まりに合わない文字 (前の文字とまとまる・改行・タブなど)。
 const KINDS: [(&str, &str, u32); 6] = [
     ("000000e0,00000000,000001c0,000000e0", "fffffffa,00000000,ffffffcd,fffffffa", 1),
