@@ -1,6 +1,8 @@
 //! 画素の一つずつの検査と書き込み (はさみ・アルファ・ステンシル・奥行き・混ぜ方・ディザ・ビットの演算・書く成分、kikizake の
 //! opengl の draw-*・stencil-*・depth-*・dither-*、Windows 実機)。
 
+use crate::frame::thick::Cell;
+use crate::frame::blend::Words;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
@@ -276,7 +278,7 @@ impl<'a> Pen<'a> {
         let index = if fragment.rounding == Rounding::Span && self.groups.enables.has(Cap::Dither) { index + dither(fragment.x, self.frame.down(fragment.y)) } else { index };
         let (value, whole) = (index_word(f64::from(index)), self.frame.format.index_mask());
         for plane in self.planes {
-            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, value, self.frame.index_at(*plane, at)) } else { value };
+            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, Words { source: value, held: self.frame.index_at(*plane, at) }) } else { value };
             self.frame.write_index_at(*plane, at, value, self.groups.color.index_mask & whole);
         }
     }
@@ -309,7 +311,7 @@ impl<'a> Pen<'a> {
             let mut new = drawn.absent_with(Absent::Declined, || {
                 match fragment.rounding {
                     Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
-                    Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
+                    Rounding::Weighted(weight) => return weighted(state.blend, color, weight, Cell { held: [red, green, blue], bits: [red_bits, green_bits, blue_bits] }),
                     Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
                 let pair = Pair { source: color, held: [red, green, blue], held_alpha };
@@ -317,7 +319,7 @@ impl<'a> Pen<'a> {
             });
             if self.groups.enables.has(Cap::ColorLogicOp) {
                 new.iter_mut().zip(old).zip(bits).for_each(|((new, old), bits)| {
-                    let [low, ..] = logic(state.logic, u32::from(*new), u32::from(old)).to_le_bytes();
+                    let [low, ..] = logic(state.logic, Words { source: u32::from(*new), held: u32::from(old) }).to_le_bytes();
                     *new = low & largest(bits);
                 });
             }

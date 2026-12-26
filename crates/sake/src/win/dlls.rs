@@ -8,14 +8,13 @@ use sake_save::shape::{Shape, Shapes};
 
 use super::api::Api;
 use super::ctx::{Borrowed, DllState, Within};
-use super::leaf::{Loans, by_name, leaf};
-use super::ole32::com::Interface;
+use super::leaf::{Loans, by_name};
 use super::*;
 
-/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。COM のインターフェイスを持つ DLL は、後ろに `, interfaces 一覧` を書く。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
+/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
 macro_rules! dlls {
     (
-        own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty $(, interfaces $own_faces:expr)?;)* }
+        own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty;)* }
         leaf { $($(#[$leaf_doc:meta])* $leaf:ident = $leaf_name:literal;)* }
     ) => {
         /// 互換層が関数を実装する DLL。名前の比べ方 (大文字と小文字・拡張子) を一か所に置き、表の行は列挙子で書く。
@@ -42,14 +41,6 @@ macro_rules! dlls {
             pub(in crate::win) fn within(self) -> Option<&'static [&'static [Api]]> {
                 match self {
                     $(Dll::$own => Some($own_at::TABLES),)*
-                    $(Dll::$leaf => None,)*
-                }
-            }
-
-            /// 本体の DLL の COM のインターフェイスの全て。葉の DLL なら `None`。どちらの一覧も [`super::leaf::Shelf`] で引く。
-            pub(in crate::win) fn interfaces_within(self) -> Option<&'static [&'static Interface]> {
-                match self {
-                    $(Dll::$own => Some(leaf!(@interfaces $($own_faces)?)),)*
                     $(Dll::$leaf => None,)*
                 }
             }
@@ -108,7 +99,7 @@ dlls! {
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
-        Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
+        Ole32 = "ole32", ole32: ole32::Ole32;
         /// kernel32 を通さない読み書き。
         Ntdll = "ntdll", ntdll: ntdll::Ntdll;
     }

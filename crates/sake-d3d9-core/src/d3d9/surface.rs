@@ -126,6 +126,17 @@ impl Shape {
         width.div_ceil(side).checked_mul(bytes)
     }
 
+    /// 高さ `height` 画素が並ぶ塊の行の数。
+    ///
+    /// # 契約
+    /// - 後: 塊の辺で割って切り上げた数 @test(rows_cover_every_pixel)
+    ///
+    /// 篩型で絞らない: 高さはどの値でも (割るだけ)
+    #[must_use]
+    pub const fn rows(self, height: u32) -> u32 {
+        height.div_ceil(self.cell().0)
+    }
+
     /// 画素の行の幅 (バイト)。
     ///
     /// # 契約

@@ -5,7 +5,7 @@ use sake::host::{Button, Clock, InputEvent, Scan, Transfers, Vk};
 use sake::run::{Options, Pause, Program, Reference, Requests, Slice, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_host_native::NativeHost;
-use sake_scene::Scene;
+use sake_scene::{Id, Scene};
 use sake_windows::Session;
 
 use super::{Press, Screen, after, millis};
@@ -127,6 +127,10 @@ impl Screen for Running {
         events.try_for_each(|event| self.0.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
     }
 
+    fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {
+        Err("Windows の画面の欄は置き換えられない (click して type で打つ)".to_owned())
+    }
+
     fn settle(self, until: Instant) -> Result<(Running, bool), Box<Ended<NativeHost>>> {
         settle(self.0, until).map(|(session, settled)| (Running(session), settled))
     }
@@ -138,6 +142,10 @@ impl Screen for Running {
     fn ending(ended: &Ended<NativeHost>) -> String {
         let end = &ended.outcome.end;
         if let sake::end::End::Exited { code, .. } = end { format!("exited {code}") } else { format!("stopped {end:?}") }
+    }
+
+    fn status(ended: &Ended<NativeHost>) -> u8 {
+        if let sake::end::End::Exited { code, .. } = &ended.outcome.end { code.to_le_bytes()[0] } else { crate::NOT_EXITED }
     }
 }
 

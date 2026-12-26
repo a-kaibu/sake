@@ -14,6 +14,7 @@ use super::chain::lend;
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9};
 use sake_d3d9_core::common::NOTAVAILABLE;
+use sake_d3d9_core::d3d9::tally::{Unwritten, occluded};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -250,7 +251,7 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flag
     } else {
         Progress::Ended(match asked {
             Asked::Event => 1,
-            Asked::Occlusion => counting.remove(&this).map(|drawn| drawn & u64::from(u32::MAX)).absent(Absent::Windows("d3d9query"), 0),
+            Asked::Occlusion => counting.remove(&this).map(occluded).absent(Absent::Windows("d3d9query"), 0),
             Asked::Timestamp => now,
             Asked::Frequency => PERFORMANCE_FREQUENCY,
             Asked::Disjoint | Asked::Pressure => 0,
@@ -276,15 +277,14 @@ pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _f
         return Ok(Reply::Return(if query.asked == Asked::Pressure { E_FAIL } else { S_FALSE }));
     };
     // 長さはゲストの決める値なので、後ろの 0 は一ページずつ書き、書けない所で例外にする。
-    let (mut at, mut left, mut part) = (out.get(), length.0, known);
-    while left != 0 {
-        part.truncate(host_len(left));
-        if let Err(raised) = ctx.write_or_raise(Va::new(at), &part)? {
+    let (mut to, mut part) = (Unwritten { at: out.get(), left: length.0 }, known);
+    while to.left != 0 {
+        part.truncate(host_len(to.left));
+        if let Err(raised) = ctx.write_or_raise(Va::new(to.at), &part)? {
             return Ok(raised);
         }
         let wrote = u32::try_from(part.len()).map_err(|_| state("答えの一度に書く長さが 32 ビットを超える"))?;
-        at = at.wrapping_add(wrote);
-        left = left.saturating_sub(wrote);
+        to = to.after(wrote);
         part = vec![0; PAGE];
     }
     Ok(Reply::Return(D3D_OK))

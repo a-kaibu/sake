@@ -547,4 +547,6 @@ CreateCompatibleBitmap を選んだメモリ DC、ウィンドウの DC、GdipCr
 - 画素は、同じ下地の 32bppRGB の絵に描いたのと同じになる。DC の切り抜きの外は変わらない。
 - 例外: 不透明な一色の筆の長方形の塗りは、滑らかさが 4・5 でなく世界の変換が単位行列なら、塗った画素の上位のバイトが 0 になる (GDI の塗り)。半透明の塗り、線、文字、回した塗り、模様の筆では 0 にならない。
 - GdipCreateFromHWND の描く先もウィンドウのクライアント域で、同じ決まりになる。
+- DC の描く先は、作ったときの DC の切り抜きを使う。後で DC に選ぶ切り抜きも、外す操作も、塗りと見える範囲に効かない (guest/gdiplate.golden)。
+- GdipGetVisibleClipBounds と GdipIsVisibleClipEmpty は、面の全体、その切り抜き、描く先の切り抜きの重なりを答える。ウィンドウは隠れていてもクライアント域の全体になる (guest/gdipvis.golden)。
 - 画面全体 (GdipCreateFromHWND に 0) は測っていないので断る。

@@ -1,5 +1,6 @@
 //! 面の関数の引数と画素の範囲の Kani の証明。
 
+use crate::frame::read::Stretch;
 use sake_geom::{Point, Size};
 use super::accum::{Channel, Operation};
 use super::cells::Cells;
@@ -54,7 +55,7 @@ fn gl_accum_values() {
 #[kani::unwind(1)]
 fn gl_overlaps() {
     let (origin, size, limit): (i32, u32, u32) = kani::any();
-    let Overlap { window, image, count } = Overlap::new(origin, size, limit);
+    let Overlap { window, image, count } = Overlap::new(Stretch { origin, size }, limit);
     if count > 0 {
         assert!(u64::from(window) + u64::from(count) <= u64::from(limit) && u64::from(image) + u64::from(count) <= u64::from(size));
         assert!(i64::from(window) - i64::from(origin) == i64::from(image));

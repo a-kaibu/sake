@@ -209,6 +209,15 @@ pub(crate) fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pa
     [mix(red, held_red, red_bits, false), mix(green, held_green, green_bits, false), mix(blue, held_blue, blue_bits, false), pair.held_alpha.map(|held| mix(alpha, held, 8, true)).absent(Absent::NotFound, 0)]
 }
 
+/// ビットの演算に渡す二つの値。
+#[derive(Clone, Copy, Debug)]
+pub struct Words {
+    /// 描く値。
+    pub source: u32,
+    /// 面の値。
+    pub held: u32,
+}
+
 /// ビットの演算 `operation` の結果。
 ///
 /// # 契約
@@ -216,7 +225,7 @@ pub(crate) fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pa
 ///
 /// 篩型で絞らない: どの値でも (要るビットは呼ぶ側が残す)
 #[must_use]
-pub const fn logic(operation: LogicOp, source: u32, held: u32) -> u32 {
+pub const fn logic(operation: LogicOp, Words { source, held }: Words) -> u32 {
     match operation {
         LogicOp::Clear => 0,
         LogicOp::And => source & held,
@@ -288,6 +297,7 @@ pub fn rounded(value: f32) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    use crate::frame::blend::Words;
     use super::{Pair, blended, blended_small, dither, logic, passes, rounded};
     use crate::frame::pen::Figure;
     use crate::names::{Compare, DestFactor, LogicOp, SourceFactor};
@@ -331,7 +341,7 @@ mod tests {
     fn logic_operations_follow_the_table() {
         // 語の下の 4 ビットは、(描く値, 面の値) が (0,0)・(0,1)・(1,0)・(1,1) のときの結果を並べたもの。
         for operation in LogicOp::ALL {
-            let bits = [(1, 1), (1, 0), (0, 1), (0, 0)].map(|(source, held)| logic(*operation, source, held) & 1);
+            let bits = [(1, 1), (1, 0), (0, 1), (0, 0)].map(|(source, held)| logic(*operation, Words { source, held }) & 1);
             let word = bits.iter().enumerate().fold(0, |word, (place, bit)| word | bit << place);
             assert_eq!(word, operation.word() & 15, "{operation:?}");
         }

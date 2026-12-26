@@ -106,6 +106,10 @@ void entry(void) {
     load(L"MS PGothic", 'i', 'l');
     runs();
     release(typeface);
+    /* かなの「ぐ」と「ざ」は、像か命令の送り幅が比例と違う大きさがある。 */
+    load(L"MS PGothic", 0x3050, 0x3056);
+    runs();
+    release(typeface);
     release(black);
     release(writer);
     release(target);

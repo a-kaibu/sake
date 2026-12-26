@@ -15,4 +15,5 @@ pub mod scale;
 pub mod sizes;
 pub mod state;
 pub mod surface;
+pub mod tally;
 pub mod window;

@@ -557,6 +557,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvis"
+about = "DC とウィンドウの描く先の GdipGetVisibleClipBounds と GdipIsVisibleClipEmpty"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplate"
+about = "GDI+ の描く先を作った後に DC に選ぶ切り抜きは、塗りにも見える範囲にも効かない"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -5098,6 +5110,16 @@ golden = true
 [[guest]]
 name = "d3d8miporder"
 about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vshade"
+about = "Direct3D 8 の画面の座標を渡す頂点の色の補間の値を読むゲスト (`guest/d3d8vshade.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psbyte"
+about = "Direct3D 8 の画素シェーダーの定数が 8 ビットになる境を測るゲスト (`guest/d3d8psbyte.c`)。"
 golden = true
 
 [[guest]]
