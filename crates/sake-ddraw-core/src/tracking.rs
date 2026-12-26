@@ -1,7 +1,7 @@
 //! Direct3D 5・6 の装置が描くたびに書き換える、クリップの状態と統計 (guest/d3d6count.golden)。
 //!
 //! クリップの状態の語は、下位が「どれかの頂点が外」、12 ビット上が「どの頂点も外」の外側の符号。範囲は描いた頂点を囲む箱で、
-//! 変換の要る頂点の箱は一画素ずつ広げてビューポートに収め、手前と奥で切った点はそのまま足す。画面座標の頂点は置いた位置のままで収めない。
+//! 変換の要る頂点の箱は前の範囲と合わせてから一画素ずつ広げてビューポートに収め、手前と奥で切った点はそのまま足す。画面座標の頂点は置いた位置のままで収めない。
 
 use sake_raster::soft3d::clip::{ClipVertex, Screen, small_f32};
 use sake_save::Save;
@@ -235,11 +235,12 @@ pub fn after_projected(status: Status, (figures, loose): (&[&[ClipVertex]], &[Cl
             }
         }
         let view = view_of(area);
-        let mut drawn = own.grown().within(view);
+        // 一画素の広げは、前の範囲と合わせた後に掛かる。同じ図形を重ねて描くと範囲は一度ずつ広がる (guest/d3d6vb.golden の again)。
+        let mut reach = Reach::of(bits).joined(own).grown().within(view);
         if made.left <= made.right {
-            drawn = drawn.joined(made.within(view));
+            reach = reach.joined(made.within(view));
         }
-        bits = Reach::of(bits).joined(drawn).bits();
+        bits = reach.bits();
     }
     (word, bits)
 }

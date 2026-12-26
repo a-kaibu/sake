@@ -224,6 +224,8 @@ pub enum Event {
     },
     /// [`crate::host::Screen::frame`]。
     Frame(FrameKey),
+    /// 見せた枠。
+    Border(FrameKey),
     /// [`crate::host::Speaker::sound`]。
     Sound(SoundKey),
     /// [`crate::host::Browser::page`]。

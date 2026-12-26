@@ -1,5 +1,7 @@
 //! WAVE の装置の状態と、仮想の時計に沿った進み方 (ゲストのメモリにもホストにも触れない)。
 
+use std::num::TryFromIntError;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::{Duration, Instant, ObjectId, ThreadId};
 
@@ -54,7 +56,10 @@ impl Travel {
             Travel::Stopped { at } | Travel::Paused { at } => at,
             Travel::Playing { anchor, base } => {
                 let played = pcm.bytes_in(now.nanos().saturating_sub(anchor.nanos()));
-                u32::try_from(u64::from(base).saturating_add(played)).map_or(end, |at| at.min(end))
+                match u32::try_from(u64::from(base).saturating_add(played)) {
+                    Ok(at) => at.min(end),
+                    Err(TryFromIntError { .. }) => end,
+                }
             }
         }
     }
@@ -138,7 +143,7 @@ impl Deck {
         let clip = &media.clip;
         let at = self.travel.position(clip.pcm, self.end, now);
         let range = sake::guest::host_len(self.heard)..sake::guest::host_len(at);
-        let bytes = clip.data.get(range).unwrap_or_default().to_vec();
+        let bytes = clip.data.get(range).absent(Absent::PastEnd, &[]).to_vec();
         self.heard = at;
         if at >= self.end {
             self.travel = Travel::Stopped { at };
@@ -147,7 +152,7 @@ impl Deck {
         let piece = (clip.pcm.rate() / PIECES).max(1).saturating_mul(u32::from(clip.pcm.block()));
         let target = at.saturating_add(piece).min(self.end);
         let wait = clip.pcm.nanos_for(u64::from(target.saturating_sub(base)));
-        let next = anchor.checked_add(Duration::from_nanos(wait)).unwrap_or(Instant::from_nanos(u64::MAX));
+        let next = anchor.checked_add(Duration::from_nanos(wait)).absent(Absent::OutOfRange, Instant::from_nanos(u64::MAX));
         Some(Advance { bytes, next: Some(next) })
     }
 
@@ -227,7 +232,10 @@ mod tests {
         let mut lengths = Vec::new();
         while let Some(Advance { bytes, next }) = deck.advance(now) {
             lengths.push(bytes.len());
-            now = next.unwrap_or(now);
+            now = match next {
+                Some(next) => next,
+                None => now,
+            };
         }
         assert_eq!((lengths, now, deck.travel), (vec![0, 800, 800, 400], Instant::from_nanos(250_000_005), Travel::Stopped { at: 2000 }));
     }

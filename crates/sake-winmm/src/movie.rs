@@ -3,6 +3,7 @@
 //! 動画の時刻は 0 から始まる。映像と音の始まりは、多重化されたストリームに書かれた見せる時刻の、早い方からの差。絵は見せる
 //! 速さの間隔で替わり、音は標本の速さで進む。最後の絵を一つ分の間見せ、音を鳴らし終えたら終わる。ゲストのメモリや窓には触れない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -217,8 +218,8 @@ impl Movie {
         let video = streams.video.ok_or(Broken::Header)?;
         let ticks = |stream: &Elementary| stream.start.map(sake_mpeg1::Ticks::count);
         let starts = (ticks(&video), streams.audio.as_ref().and_then(ticks));
-        let first = starts.0.into_iter().chain(starts.1).min().unwrap_or(0);
-        let start = |ticks: Option<u64>| span(ticks.unwrap_or(first).saturating_sub(first), TICKS);
+        let first = starts.0.into_iter().chain(starts.1).min().absent(Absent::Empty, 0);
+        let start = |ticks: Option<u64>| span(ticks.absent(Absent::NotFound, first).saturating_sub(first), TICKS);
         let pictures = Pictures::open(video, start(starts.0))?;
         let sounds = streams.audio.map(|audio| Sounds::open(audio, start(starts.1))).transpose()?;
         Ok(Movie { size: pictures.video.sequence().size, pictures, sounds })
@@ -250,12 +251,17 @@ impl Movie {
     /// - 失敗: 変えうる self — 壊れた所の手前まで進む
     pub(super) fn step(&mut self, at: Duration) -> Result<Step, Broken> {
         let picture = self.pictures.step(at.nanos())?;
-        let sound = self.sounds.as_mut().map_or(Ok(Vec::new()), |sounds| sounds.step(at.nanos()))?;
+        let sound = match self.sounds.as_mut() {
+            Some(sounds) => sounds.step(at.nanos())?,
+            None => Vec::new(),
+        };
         let next = if self.pictures.next.is_some() {
             self.pictures.due()
         } else {
-            let sounds = self.sounds.as_mut().map_or(Ok(0), Sounds::end)?;
-            self.pictures.due().max(sounds)
+            match self.sounds.as_mut() {
+                Some(sounds) => self.pictures.due().max(sounds.end()?),
+                None => self.pictures.due(),
+            }
         };
         Ok(Step { picture, sound, next: (next > at.nanos()).then(|| Duration::from_nanos(next)) })
     }

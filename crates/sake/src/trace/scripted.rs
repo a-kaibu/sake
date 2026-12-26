@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +124,7 @@ impl Scripted {
                 | Event::Now { .. }
                 | Event::Sleep { .. }
                 | Event::Frame(_)
+                | Event::Border(_)
                 | Event::Sound(_)
                 | Event::Page(_) => {}
                 Event::Wall { at } => walls.push_back(*at),
@@ -411,6 +412,12 @@ impl Screen for Scripted {
     /// - 後: 何もしない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
+
+    // 枠もゲストへ何も返さないので捨てる。
+    /// # 契約
+    /// - 後: 何もしない (枠は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
+    /// - 変える: なし
+    fn border(&mut self, _border: Border) {}
 }
 
 impl Speaker for Scripted {

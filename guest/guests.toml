@@ -1983,6 +1983,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "moveprogress"
+about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
@@ -7011,6 +7017,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dximage"
+about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxformat"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャの形式を装置の受けるものから選ぶ規則のゲスト (`guest/d3dxformat.c`)。"
 golden = true
@@ -7230,6 +7243,12 @@ exit = 42
 [[guest]]
 name = "d2dtext"
 about = "Direct2D の DrawGlyphRun がウィンドウの描画先に描く画素と、同じ字の DirectWrite の濃さの表のゲスト (`guest/d2dtext.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dtextbig"
+about = "埋め込みのビットマップが無い大きさの字を Direct2D が塗る画素のゲスト (`guest/d2dtextbig.c`)。"
 golden = true
 exit = 42
 
@@ -10780,3 +10799,8 @@ name = "fdinext2"
 about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6vb"
+about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描画、球の見え方を確かめるゲスト (`guest/d3d6vb.c`)。"
+golden = true

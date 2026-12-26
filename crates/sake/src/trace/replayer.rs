@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -292,6 +292,16 @@ impl Screen for Replayer {
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn frame(&mut self, frame: Frame) {
         let key = Event::Frame(FrameKey::of(&frame));
+        self.take(|| format!("{key:?}"), |event| *event == key);
+    }
+
+    /// # 契約
+    /// - 拒む: 次の記録が同じ枠の `Border` でなければ、食い違いを覚える @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 次の記録が同じ枠なら位置を進める @test(any_recorded_run_replays_the_same)
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
+    fn border(&mut self, border: Border) {
+        let key = Event::Border(FrameKey::of_border(&border));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }

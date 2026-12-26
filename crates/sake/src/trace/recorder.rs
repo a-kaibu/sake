@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, PageKey, Polled, SoundKey, TicketKey};
-use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use crate::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -225,6 +225,14 @@ impl<H: Screen> Screen for Recorder<H> {
     fn frame(&mut self, frame: Frame) {
         self.events.push(Event::Frame(FrameKey::of(&frame)));
         self.host.frame(frame);
+    }
+
+    /// # 契約
+    /// - 後: 枠の記録の形を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
+    /// - 変える: self.events, self.host
+    fn border(&mut self, border: Border) {
+        self.events.push(Event::Border(FrameKey::of_border(&border)));
+        self.host.border(border);
     }
 }
 

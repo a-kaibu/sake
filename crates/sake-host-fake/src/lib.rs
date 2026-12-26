@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
@@ -660,6 +660,21 @@ impl FakeHost {
         frames
     }
 
+    /// 見せた枠 (受けた順)。
+    ///
+    /// # 契約
+    /// - 後: 受けた出力のうちの枠 (受けた順) @test(the_fake_host_follows_the_model)
+    #[must_use]
+    pub fn borders(&self) -> Vec<Border> {
+        let mut borders = Vec::new();
+        for output in &self.outputs {
+            if let Output::Border(border) = output {
+                borders.push(Border::clone(border));
+            }
+        }
+        borders
+    }
+
     /// HTML の部品の変化 (受けた順)。
     ///
     /// # 契約
@@ -728,6 +743,13 @@ impl Screen for FakeHost {
     /// - 変える: self.outputs
     fn frame(&mut self, frame: Frame) {
         self.outputs.push(Output::Frame(frame));
+    }
+
+    /// # 契約
+    /// - 後: 枠を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
+    /// - 変える: self.outputs
+    fn border(&mut self, border: Border) {
+        self.outputs.push(Output::Border(Box::new(border)));
     }
 }
 

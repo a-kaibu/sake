@@ -627,6 +627,7 @@ dependencies = [
  "sake",
  "sake-advapi32-core",
  "sake-cpu",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
@@ -1036,6 +1037,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-font",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
@@ -2088,6 +2090,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-save",
 ]
 
