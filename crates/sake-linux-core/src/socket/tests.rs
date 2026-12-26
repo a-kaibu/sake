@@ -4,16 +4,16 @@ use super::*;
 
 #[test]
 fn the_type_carries_the_flags() {
-    assert_eq!(local(STREAM | NONBLOCK | CLOSE_ON_EXEC, 0), Ok(Made { kind: Kind::Stream, close_on_exec: true, nonblocking: true }));
-    assert_eq!(local(RAW, LOCAL).map(|made| made.kind), Ok(Kind::Datagram));
-    assert_eq!(local(PACKET, 0).map(|made| made.kind), Ok(Kind::Packet));
+    let local = |kind, protocol| made(Asked { domain: LOCAL, kind, protocol });
+    assert_eq!(local(STREAM | NONBLOCK | CLOSE_ON_EXEC, 0), Ok(Some(Made { kind: Kind::Stream, close_on_exec: true, nonblocking: true })));
+    assert_eq!(local(RAW, LOCAL).map(|made| made.map(|made| made.kind)), Ok(Some(Kind::Datagram)));
+    assert_eq!(local(PACKET, 0).map(|made| made.map(|made| made.kind)), Ok(Some(Kind::Packet)));
     assert_eq!(local(4, 0), Err(Errno::KindNotSupported));
     assert_eq!(local(STREAM, 2), Err(Errno::ProtocolNotSupported));
-    assert_eq!(family(LOCAL, STREAM | 0x10), Err(Errno::Invalid));
-    assert_eq!(family(LOCAL, 11), Err(Errno::Invalid));
-    assert_eq!(family(46, STREAM), Err(Errno::FamilyNotSupported));
-    assert_eq!(family(2, STREAM | NONBLOCK), Ok(Family::Other));
-    assert_eq!(family(LOCAL, STREAM), Ok(Family::Local));
+    assert_eq!(local(STREAM | 0x10, 0), Err(Errno::Invalid));
+    assert_eq!(local(11, 0), Err(Errno::Invalid));
+    assert_eq!(made(Asked { domain: 46, kind: STREAM, protocol: 0 }), Err(Errno::FamilyNotSupported));
+    assert_eq!(made(Asked { domain: 2, kind: STREAM | NONBLOCK, protocol: 6 }), Ok(None));
 }
 
 #[test]
