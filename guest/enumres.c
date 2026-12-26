@@ -158,7 +158,7 @@ void entry(void) {
     static const unsigned short multi_w[] = {'m', 'u', 'l', 't', 'i', 0};
     static const unsigned short none_w[] = {'N', 'O', 'N', 'E', 0};
     static const DWORD THREADS[] = {0x407, 0x411, 0x40c, 0x809};
-    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US"};
+    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("enumres: start\r\n");
@@ -205,7 +205,7 @@ void entry(void) {
     put_found(FindResourceExA(module, ID(10), "MULTI", 0));
     put("\r\n");
     for (i = 0; i < COUNT(THREADS); i++) {
-        static const char *const SOME[] = {"NOEN", "DEEN", "USGB", "DEFR"};
+        static const char *const SOME[] = {"NOEN", "DEEN", "USGB", "DEFR", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "EN9EN1", "DEEN0", "DE0DF", "DESYS"};
         DWORD j;
         put_value("thread-locale", THREADS[i]);
         SetThreadLocale(THREADS[i]);
