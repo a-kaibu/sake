@@ -1,7 +1,12 @@
 //! ExtTextOutA と ExtTextOutW: 選択肢の矩形・進みの列・グリフの番号を読んで、文字列を描く。
 
 use sake::win::args::{Coord, DataLength, Flags, Hdc};
-use super::{Opts, Text, draw_text, drawn_bytes, read_units};
+use crate::colorref::ColorRef;
+use crate::surface::Rgb;
+use sake_num::{Absent, OrAbsent};
+use crate::api::dc_ref_of;
+use crate::{Attributes, Hgdi};
+use super::{Behind, Opts, Text, draw_text, drawn_bytes, read_units};
 use super::laid::Pace;
 use super::super::widths::is_no_dc;
 use sake::end::End;
@@ -60,7 +65,7 @@ impl Request {
             let [x0, y0, x1, y1] = abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(self.rect)).or_unsupported(api, Gdi32Case::UnreadableRectangle)?.map(|word| i64::from(word.cast_signed()));
             Some(Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) })
         };
-        Ok(Opts { opaque: area.filter(|_| self.options & OPAQUE != 0), clip: area.filter(|_| self.options & CLIPPED != 0), pace: self.pace(ctx, api)? })
+        Ok(Opts { opaque: area.filter(|_| self.options & OPAQUE != 0), clip: area.filter(|_| self.options & CLIPPED != 0), behind: Behind::Own, pace: self.pace(ctx, api)? })
     }
 
     /// 文字列 `text` を描いて答える。
@@ -148,4 +153,51 @@ pub(super) fn ext_text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rec
     let units = read_units(ctx, API, text.get(), len.0)?;
     let text = if options.0 & GLYPH_INDEX == 0 { Text::Wide(units) } else { Text::Glyphs(units) };
     request.draw(ctx, API, &text)
+}
+
+/// グリフの列を描く範囲と色。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Frame {
+    /// 背景の色で塗る矩形。
+    pub opaque: Option<Area>,
+    /// 文字を切る矩形。
+    pub clip: Option<Area>,
+    /// 文字の色。`None` なら DC の色で描く。
+    pub ink: Option<Rgb>,
+    /// 背景の色。`None` なら DC の背景の色で塗る。
+    pub ground: Option<Rgb>,
+    /// 背景が不透明のときに、文字の後ろを塗る範囲。
+    pub behind: Behind,
+}
+
+/// 位置 `at` に、グリフの列 `glyphs` を進みの列 `steps` で描く (usp10 の描画)。
+///
+/// # 契約
+/// - 拒む: [`draw_text`] の拒むもの、DC でないハンドル
+/// - 後: ETO_GLYPH_INDEX の ExtTextOutW と同じ描画。渡した色と文字の後ろの範囲で描いてから、DC の色を戻す。最後のエラーは変えない @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描きかけで止まることがある
+///
+/// 篩型で絞らない: 番号と座標はどの値でも (描くだけ)
+pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (x, y): (Coord, Coord), (glyphs, steps): (Vec<u16>, Vec<i32>), frame: Frame) -> Result<(), End> {
+    let opts = Opts { opaque: frame.opaque, clip: frame.clip, behind: frame.behind, pace: Pace::Across(steps) };
+    let old = dc_ref_of(ctx.dll(), api, dc.0)?.attributes;
+    let chosen = Attributes { text: frame.ink.map(ColorRef::of).absent(Absent::Omitted, old.text), background: frame.ground.map(ColorRef::of).absent(Absent::Omitted, old.background), ..old };
+    set_attributes(ctx.dll_mut(), dc, chosen);
+    let drawn = draw_text(ctx, api, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Glyphs(glyphs), &opts);
+    set_attributes(ctx.dll_mut(), dc, old);
+    drawn
+}
+
+/// DC `dc` の属性を `attributes` にする。
+///
+/// # 契約
+/// - 後: DC でなければ何もしない @test(sake::guests uspdraw::the_default_host_matches_windows)
+/// - 変える: gdi
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+fn set_attributes(gdi: &mut Gdi, dc: Hdc, attributes: Attributes) {
+    if let Some(state) = gdi.dc_state_mut(Hgdi(dc.0)) {
+        state.attributes = attributes;
+    }
 }

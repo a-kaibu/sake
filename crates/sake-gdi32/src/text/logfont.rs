@@ -3,6 +3,8 @@
 //! Windows の論理フォントの実体は ENUMLOGFONTEXDVW (LOGFONTW の前の 28 バイト、名前の欄 4 つ、軸の無い DESIGNVECTOR)
 //! の 356 バイトで、A の関数はそれを ENUMLOGFONTEXDVA に直して書く。全て Windows 実機 guest/objectw.golden で測った。
 
+use super::font::before_nul;
+use sake_num::{Absent, OrAbsent};
 use crate::cases::Gdi32Case;
 use sake::run::CodePage;
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
@@ -65,8 +67,8 @@ impl Written {
 
     /// 欄 `field` の NUL の前の単位。
     fn field(&self, field: Field) -> &[u16] {
-        let all = self.names.get(field.start..field.start.saturating_add(field.units)).unwrap_or_default();
-        all.split(|&unit| unit == 0).next().unwrap_or_default()
+        let all = self.names.get(field.start..field.start.saturating_add(field.units)).absent_default(Absent::PastEnd);
+        before_nul(all)
     }
 
     /// ENUMLOGFONTEXDVW の 356 バイト。
@@ -100,7 +102,7 @@ pub(super) type Writes = Vec<(u32, Vec<u8>)>;
 /// 篩型で絞らない: バイトはどの値でも (変換するだけ)
 #[must_use]
 pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
-    let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
+    let name = before_nul(face);
     // 置き換える変換は全ての列に単位を返す (`widen` の契約)。
     let units = codepage::widen(name, code_page, Invalid::Replace).into_iter().flatten();
     Written::new(units.take(FACE.units), DESIGN_STAMP)
@@ -122,8 +124,8 @@ pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
 pub(super) fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, size: u32, code_page: CodePage) -> Result<(Writes, u32), Gdi32Case> {
     let head = || header.iter().flat_map(|word| word.to_le_bytes());
     // 名前と NUL (欄を埋めた名前は欄の長さで切る)。
-    let shown = face.iter().position(|&byte| byte == 0).map_or(face.len(), |end| end.saturating_add(1));
-    let to_nul = || face.get(..shown).unwrap_or(face).iter().copied();
+    let shown = face.iter().position(|&byte| byte == 0).map(|end| end.saturating_add(1)).absent(Absent::NotFound, face.len());
+    let to_nul = || face.get(..shown).absent(Absent::PastEnd, face).iter().copied();
     match size {
         NARROW_LEN | WIDE_LEN => Ok((vec![(0, head().chain(to_nul()).collect())], NARROW_LEN)),
         NARROW_EXTENDED_LEN | NARROW_RECORD_LEN => {

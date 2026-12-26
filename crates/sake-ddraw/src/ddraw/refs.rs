@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
 use super::VertexBufferVersion;
@@ -38,7 +39,7 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
-    ddraw.objects.get(&this).and_then(|object| object.kind.core()).unwrap_or(this)
+    ddraw.objects.get(&this).and_then(|object| object.kind.core()).absent(Absent::NotFound, this)
 }
 
 /// `this` の参照を数えるオブジェクト。IDirect3D は初めに問い合わせた DirectDraw が、テクスチャは面を作った版が数える。
@@ -211,7 +212,7 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// 参照を一つ増やし、増やした後の数を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let api = ctx.dll().objects.get(&this.0).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
+    let api = ctx.dll().objects.get(&this.0).map(|object| method_name(&object.kind, true)).absent(Absent::NotFound, ANY_ADD_REF);
     Ok(Reply::Return(retain(ctx, api, this.0)?))
 }
 
@@ -407,7 +408,7 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
     }
     // 実機: どの版の IDirect3D も一つの物で、初めに作らせた DirectDraw のインターフェイスがまとめて数える (guest/d3d6make.golden)。
     let [first, ..] = super::api::device(ctx.dll(), api, this)?.d3d.all();
-    let owner = first.map_or(this, |known| counted(ctx.dll(), known));
+    let owner = first.map(|known| counted(ctx.dll(), known)).absent(Absent::Unset, this);
     let made = new_object(ctx, version.interface(), Kind::Direct3d { owner, version })?;
     set_refs(ctx.dll_mut(), made, 0);
     super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;

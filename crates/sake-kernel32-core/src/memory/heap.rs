@@ -1,6 +1,7 @@
 //! ヒープの置き場所の覚え: 空いた範囲と使っているブロック。ゲストのメモリには触れず、番地を数えるだけ。Windows 実機との照合は
 //! sake の guest/heap.c・guest/heapcreate.c の縦断試験。
 
+use sake_geom::Span;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
@@ -22,6 +23,29 @@ struct Requested(u32);
 #[save(transparent, valid = |capacity: &Capacity| capacity.0 > 0 && capacity.0.is_multiple_of(SMALLEST_ALIGN))]
 struct Capacity(u32);
 
+/// ブロックの容量を揃える大きさ。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    /// 8 バイト。
+    Eight,
+    /// 16 バイト。
+    Sixteen,
+}
+
+impl Align {
+    /// バイト数。
+    ///
+    /// # 契約
+    /// - 後: 8 か 16 @test(capacities_match_wide_arithmetic)
+    #[must_use]
+    pub const fn bytes(self) -> u32 {
+        match self {
+            Align::Eight => 8,
+            Align::Sixteen => 16,
+        }
+    }
+}
+
 /// 一つのブロックの大きさ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Block {
@@ -37,15 +61,14 @@ impl Block {
     /// `size` バイトの要求を `align` の境に揃えて入れるブロック (0 バイトの要求も一つ分)。
     ///
     /// # 契約
-    /// - 前: `align` は 8 か 16 @caller
     /// - 拒む: 揃えると 32 ビットを超えれば `None`
     /// - 後: 容量は `size` 以上の最も小さい `align` の倍数 (0 なら一つ分) @kani(heap_block_capacity) @test(capacities_match_wide_arithmetic)
     ///
     /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
     #[must_use]
-    pub const fn new(size: u32, align: u32) -> Option<Block> {
+    pub const fn new(size: u32, align: Align) -> Option<Block> {
         let least = if size == 0 { 1 } else { size };
-        match least.checked_next_multiple_of(align) {
+        match least.checked_next_multiple_of(align.bytes()) {
             Some(capacity) => Some(Block { size: Requested(size), capacity: Capacity(capacity) }),
             None => None,
         }
@@ -86,24 +109,24 @@ impl Heap {
     /// 中に収まる。
     ///
     /// # 契約
-    /// - 前: `[start, start + len)` は新しく確保した領域の全体 @caller
+    /// - 前: `region` は新しく確保した領域の全体 @caller
     /// - 後: 領域の先頭を覚え、その範囲を一つの空いた範囲に入れる @test(calls_match_the_byte_map)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    pub fn add_region(&mut self, start: u32, len: u32) {
-        self.regions.insert(start);
-        self.release(start, len);
+    pub fn add_region(&mut self, region: Span<u32>) {
+        self.regions.insert(region.start);
+        self.release(region);
     }
 
     /// 空いた範囲を入れ、同じ領域の中の前後の空いた範囲とつなぐ。
     ///
     /// # 契約
-    /// - 前: `[start, start + len)` は使っているブロックとも空いた範囲とも重ならない @caller
+    /// - 前: `freed` は使っているブロックとも空いた範囲とも重ならない @caller
     /// - 後: その範囲を空いた範囲に入れ、同じ領域の中で隣り合う空いた範囲を一つにする @test(calls_match_the_byte_map)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    pub fn release(&mut self, start: u32, len: u32) {
-        let (mut start, mut len) = (start, len);
+    pub fn release(&mut self, freed: Span<u32>) {
+        let Span { mut start, mut len } = freed;
         if !self.regions.contains(&start)
             && let Some((&before, &size)) = self.free.range(..start).next_back()
             && before.saturating_add(size) == start
@@ -160,7 +183,7 @@ impl Heap {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn free(&mut self, start: u32) -> bool {
         let Some(found) = self.used.remove(&start) else { return false };
-        self.release(start, found.capacity.0);
+        self.release(Span { start, len: found.capacity.0 });
         true
     }
 
@@ -178,7 +201,7 @@ impl Heap {
         if want <= have {
             self.used.insert(start, block);
             if want < have {
-                self.release(start.saturating_add(want), have.saturating_sub(want));
+                self.release(Span { start: start.saturating_add(want), len: have.saturating_sub(want) });
             }
             return Some(true);
         }

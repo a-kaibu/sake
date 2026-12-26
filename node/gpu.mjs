@@ -23,9 +23,8 @@ async function page() {
     const failures = [];
     for (const [index, one] of cases.entries()) {
       const code = `${one.code}
-fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }
-@group(2) @binding(0) var<storage, read> feed: array<u32>;
-@group(2) @binding(1) var<storage, read_write> answer: array<u32>;
+@group(3) @binding(0) var<storage, read> feed: array<u32>;
+@group(3) @binding(1) var<storage, read_write> answer: array<u32>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let quad = id.x;
   depth = vec4<u32>(0u);
@@ -58,7 +57,12 @@ fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> R
         pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries }));
       }
       const entries = [{ binding: 0, resource: { buffer: filled(one.inputs) } }, { binding: 1, resource: { buffer: answer } }];
-      pass.setBindGroup(2, device.createBindGroup({ layout: pipeline.getBindGroupLayout(2), entries }));
+      pass.setBindGroup(3, device.createBindGroup({ layout: pipeline.getBindGroupLayout(3), entries }));
+      // 標本する並びは、テクスチャと表のバッファも持つ。
+      if (one.texels) {
+        const bound = [{ binding: 0, resource: { buffer: filled(one.texels) } }, { binding: 1, resource: { buffer: filled(one.tables) } }];
+        pass.setBindGroup(2, device.createBindGroup({ layout: pipeline.getBindGroupLayout(2), entries: bound }));
+      }
       pass.dispatchWorkgroups(4);
       pass.end();
       encoder.copyBufferToBuffer(answer, 0, read, 0, words * 4);

@@ -1,6 +1,7 @@
 //! 複数の対象の待ち (WaitForMultipleObjects) の、対象の並びの扱い。合図の型と mutex の鍵の型は呼び出し側が持つ。Windows 実機との
 //! 照合は sake の guest/waitmany.c の縦断試験。
 
+use super::mutex::Taken;
 use sake_save::Save;
 
 #[cfg(kani)]
@@ -57,15 +58,19 @@ pub const fn countable(count: u32) -> bool {
     count >= 1 && count <= MOST
 }
 
-/// 位置 `index` の対象を取った答え (`base` は WAIT_OBJECT_0 か WAIT_ABANDONED)。
+/// 位置 `index` の対象を取った答え。
 ///
 /// # 契約
 /// - 拒む: 和が 32 ビットを超えれば `None`
-/// - 後: `base + index` @kani(wait_values_keep_the_place) @test(counts_and_places)
+/// - 後: WAIT_OBJECT_0 か WAIT_ABANDONED に `index` を足した値 @kani(wait_values_keep_the_place) @test(counts_and_places)
 ///
 /// 篩型で絞らない: 値はどの値でも (足すだけ)
 #[must_use]
-pub const fn placed(base: u32, index: u32) -> Option<u32> {
+pub const fn placed(taken: Taken, index: u32) -> Option<u32> {
+    let base: u32 = match taken {
+        Taken::Released => 0,
+        Taken::Abandoned => 0x80,
+    };
     base.checked_add(index)
 }
 

@@ -9,6 +9,7 @@
 //! - 時差は秒の数を 32 ビットで回して数える。表せない切り替えか答えは ERROR_INVALID_PARAMETER で、出力に触れない。
 //! - 変換の初めての成功は最後のエラーを 0 にし、その後の成功は変えない。
 
+use sake_variant::calendar::Month;
 use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::Va;
@@ -204,8 +205,8 @@ fn cut_ticks(cut: &Cut, year: u64) -> Option<u64> {
     if fixed_year != 0 {
         return from_fields(cut);
     }
-    let before = days_before(year, month);
-    let day = cut_day(weekday, day, before.saturating_add(1) % 7, month_length(year, month))?;
+    let before = days_before(Month { year, month });
+    let day = cut_day(weekday, day, before.saturating_add(1) % 7, month_length(Month { year, month }))?;
     // 年は SYSTEMTIME の範囲を超えることがある (30827 年の終わりの地方時) ので、日の中の時刻だけを確かめる。
     let of_day = from_fields(&[1601, 1, 0, 1, hour, minute, second, milliseconds])?;
     Some(before.saturating_add(day.saturating_sub(1)).saturating_mul(DAY_SECONDS).saturating_mul(SECOND).saturating_add(of_day))

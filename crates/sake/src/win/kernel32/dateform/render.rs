@@ -1,5 +1,6 @@
 //! 日付と時刻の書式を文字にする規則 (guest/datefmt.golden・guest/eradate.golden)。記憶やゲストには触れない。
 
+use sake_variant::calendar::Month;
 use core::num::ParseIntError;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -245,7 +246,7 @@ impl Date {
     ///
     /// 篩型で絞らない: 余りの範囲はバイトを介すので Flux は追えない
     fn weekday(self) -> usize {
-        low(days_before(self.year, self.month).saturating_add(self.day.saturating_sub(1)) % 7)
+        low(days_before(Month { year: self.year, month: self.month }).saturating_add(self.day.saturating_sub(1)) % 7)
     }
 
     /// 元号の番号 (令和が 0) と、その元号の年。
@@ -341,7 +342,7 @@ impl Date {
     ///
     /// 篩型で絞らない: 欄はゲストの値で、u16 の全ての値をとる (誤りは None)
     pub(super) fn checked(year: u64, month: u64, day: u64) -> Option<Date> {
-        ((1601..=30827).contains(&year) && day != 0 && day <= month_length(year, month)).then_some(Date { year, month, day })
+        ((1601..=30827).contains(&year) && day != 0 && day <= month_length(Month { year, month })).then_some(Date { year, month, day })
     }
 }
 

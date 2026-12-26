@@ -453,6 +453,11 @@ about = "GDI の座標変換 (写像と世界の変換) のゲスト (`guest/gdi
 golden = true
 
 [[guest]]
+name = "mappoly"
+about = "伸縮と裏返しのある写像の下の Polyline と SetPixel のゲスト (`guest/mappoly.c`)。"
+golden = true
+
+[[guest]]
 name = "mapdraw"
 about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`guest/mapdraw.c`)。"
 golden = true
@@ -4306,6 +4311,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
+
+[[guest]]
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true
@@ -4675,6 +4685,54 @@ codepage = 1252
 [[guest]]
 name = "uspkeep"
 about = "SCRIPT_CACHE がグリフの幅をどの DC で測って覚えるかを読むゲスト (`guest/uspkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspdraw"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、メモリのフォントと MS ゴシックの面で読むゲスト (`guest/uspdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspdrawp"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、MS P ゴシックと太字の MS UI Gothic の面で読むゲスト (`guest/uspdrawp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroup"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、メモリのフォントの面で読むゲスト (`guest/uspgroup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupg"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、前の半分の文字列について読むゲスト (`guest/uspgroupg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupk"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、後ろの半分の文字列について読むゲスト (`guest/uspgroupk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupp"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS P ゴシックの面で読むゲスト (`guest/uspgroupp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupu"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、太字の MS UI Gothic の面で読むゲスト (`guest/uspgroupu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspjoin"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを読むゲスト (`guest/uspjoin.c`)。"
 golden = true
 codepage = 1252
 
@@ -7328,6 +7386,12 @@ exit = 42
 [[guest]]
 name = "d2dparams"
 about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgray"
+about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
 exit = 42
 
@@ -10032,6 +10096,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiconload"
+about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でデコーダーを作るときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10764,6 +10834,16 @@ about = "テクスチャの形式と合わせ方ごとの画素を確かめる�
 golden = true
 
 [[guest]]
+name = "gltexdraw"
+about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -10998,6 +11078,11 @@ about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描
 golden = true
 
 [[guest]]
+name = "editline"
+about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
+golden = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11025,4 +11110,19 @@ behaviors = "none"
 [[guest]]
 name = "d3d6part"
 about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10chain"
+about = "D3D10CreateDeviceAndSwapChain(1) の省ける引数・拒む答え・鎖の説明と裏の面のゲスト (`guest/d3d10chain.c`)。"
+golden = true
+
+[[guest]]
+name = "showhide"
+about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
 golden = true

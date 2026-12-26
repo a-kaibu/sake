@@ -1,5 +1,6 @@
 //! メニューのハンドルの番号。どれも 0 にならず、前に返した番号を使い回さない。
 
+use sake_num::{Absent, OrAbsent};
 use core::num::NonZeroU32;
 
 /// 最初のハンドル (ウィンドウ・アイコン・カーソル・アクセラレータの並びと重ならない奇数)。
@@ -14,13 +15,7 @@ const STEP: u32 = 2;
 /// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
 ///
 /// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
-pub(super) const fn minted(next: u32) -> Option<(NonZeroU32, u32)> {
-    let handle = match NonZeroU32::new(next) {
-        Some(next) => next,
-        None => FIRST_MENU,
-    };
-    match handle.get().checked_add(STEP) {
-        Some(next) => Some((handle, next)),
-        None => None,
-    }
+pub(super) fn minted(next: u32) -> Option<(NonZeroU32, u32)> {
+    let handle = NonZeroU32::new(next).absent(Absent::OutOfRange, FIRST_MENU);
+    handle.get().checked_add(STEP).map(|next| (handle, next))
 }

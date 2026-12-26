@@ -1,5 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
 use sake::guest::Va;
@@ -281,7 +282,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
         for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
             *word = *value;
         }
-        let src_word = |slot: Option<usize>| slot.and_then(|at| source.get(at)).copied().unwrap_or(0);
+        let src_word = |slot: Option<usize>| slot.and_then(|at| source.get(at)).copied().absent(Absent::NotFound, 0);
         if flags & 1 == 0 && let Some(word) = dst_diffuse.and_then(|slot| words.get_mut(slot)) {
             *word = if op & D3DVOP_LIGHT != 0 || src_diffuse.is_none() { vertex.color } else { src_word(src_diffuse) };
         }
@@ -293,8 +294,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
             let dst_at = dst_uv.saturating_add(pair.saturating_mul(2));
             let src_at = src_uv.saturating_add(pair.saturating_mul(2));
             if dst_at.saturating_add(1) < words.len() {
-                let u = source.get(src_at).copied().unwrap_or(0);
-                let v = source.get(src_at.saturating_add(1)).copied().unwrap_or(0);
+                let u = source.get(src_at).copied().absent(Absent::PastEnd, 0);
+                let v = source.get(src_at.saturating_add(1)).copied().absent(Absent::PastEnd, 0);
                 if let Some(word) = words.get_mut(dst_at) {
                     *word = u;
                 }
@@ -360,7 +361,11 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
         // 実機は、列挙の外の種類と、画面の座標の頂点を索引で指す点だけを断る (d3d7vb.golden の drawvb-badtype、d3d7place.golden の placed 01 02 01)。
         return Ok(Reply::Return(if placed || Topology::of(primtype).is_none() { E_FAIL } else { DD_OK }));
     };
-    if indices.map_or(count, |(_, picks)| picks) == 0 {
+    let picked = match indices {
+        Some((_, picks)) => picks,
+        None => count,
+    };
+    if picked == 0 {
         return Ok(Reply::Return(DD_OK));
     }
     if !placed && fvf & 0x0e != 0x02 {

@@ -8,7 +8,7 @@ mod space {
     use sake_core::host::Control;
     use sake_guestmem::region::VecRegion;
     use sake_isa::{Addr64, Bus as _};
-    use sake_process::abort::{Abort, remaining};
+    use sake_process::abort::{Spent, Abort, remaining};
     use sake_process::space::{PAGE_BYTES, Ran, Space, Spaces, Why, is_accessible, page_down, page_up, within_page};
 
     const PAGES: usize = 16;
@@ -28,6 +28,15 @@ mod space {
     /// プロセスが一つの実行。
     fn alone(limits: Limits, width: AddrWidth) -> (Spaces<VecRegion>, ProcessId) {
         Spaces::alone(Kernel::new(InstanceId::new(1), limits).unwrap().0, VecRegion::default(), width).unwrap()
+    }
+
+    /// 読み書きできる所 `places` を、中身の始まりと置いた空間を一つ持つプロセス。
+    fn holding(places: &[(std::ops::Range<u64>, &[u8])]) -> (Spaces<VecRegion>, ProcessId) {
+        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+        for (range, bytes) in places {
+            spaces.of(process).place(range, Prot::READ_WRITE, bytes).unwrap().unwrap();
+        }
+        (spaces, process)
     }
 
     fn count(page: usize) -> u64 {
@@ -60,20 +69,20 @@ mod space {
                 let clear = model[start..end].iter().all(Option::is_none);
                 match step {
                     Step::Place(prot, first) if clear => {
-                        space.place(at(start), at(end), prot, first.as_slice()).unwrap().unwrap();
+                        space.place(&(at(start)..at(end)), prot, first.as_slice()).unwrap().unwrap();
                         model[start..end].fill(Some((prot, 0)));
                         model[start] = Some((prot, first.unwrap_or(0)));
                     }
                     Step::Unmap => {
-                        space.unmap(at(start), at(end)).unwrap().unwrap();
+                        space.unmap(&(at(start)..at(end))).unwrap().unwrap();
                         model[start..end].fill(None);
                     }
                     Step::Protect(prot) => {
-                        space.protect(at(start), at(end), prot).unwrap().unwrap();
+                        space.protect(&(at(start)..at(end)), prot).unwrap().unwrap();
                         model[start..end].iter_mut().flatten().for_each(|held| held.0 = prot);
                     }
                     Step::Populate(page, prot) if (start..end).contains(&page) && model[page].is_none() => {
-                        space.populate(at(page), at(start), at(end), prot).unwrap();
+                        space.populate(at(page), &(at(start)..at(end)), prot).unwrap();
                         let low = (start..page).rev().find(|below| model[*below].is_some()).map_or(start, |below| below.checked_add(1).unwrap());
                         let high = (page..end).find(|above| model[*above].is_some()).unwrap_or(end);
                         model[low..high].fill(Some((prot, 0)));
@@ -112,9 +121,9 @@ mod space {
             for (who, page, value) in steps {
                 let mut space = spaces.of(processes[who]);
                 match (models[who][page], value) {
-                    (None, Some(value)) => space.place(at(page), at(page.wrapping_add(1)), Prot::READ_WRITE, &[value]).unwrap().unwrap(),
+                    (None, Some(value)) => space.place(&(at(page)..at(page.wrapping_add(1))), Prot::READ_WRITE, &[value]).unwrap().unwrap(),
                     (Some(_), Some(value)) => assert!(space.write(at(page), &[value]).unwrap()),
-                    (Some(_), None) => space.unmap(at(page), at(page.wrapping_add(1))).unwrap().unwrap(),
+                    (Some(_), None) => space.unmap(&(at(page)..at(page.wrapping_add(1)))).unwrap().unwrap(),
                     (None, None) => {}
                 }
                 models[who][page] = value;
@@ -155,14 +164,14 @@ mod space {
         let mut refusals = Vec::new();
         for limits in [Limits::DEFAULT.with_mappings(1), Limits::DEFAULT.with_backings(1), Limits::DEFAULT.with_backing_bytes(PAGE_BYTES * 4)] {
             let (mut spaces, process) = alone(limits, AddrWidth::Bits64);
-            spaces.of(process).place(0x1_0000, 0x1_4000, Prot::READ_WRITE, b"kept").unwrap().unwrap();
+            spaces.of(process).place(&(0x1_0000..0x1_4000), Prot::READ_WRITE, b"kept").unwrap().unwrap();
             assert_eq!(spaces.peak_bytes(), 0x4000);
             let mut space = spaces.of(process);
             refusals.extend([
-                space.place(0x2_0000, 0x2_1000, Prot::READ, &[]).unwrap().err(),
-                space.unmap(0x1_1000, 0x1_2000).unwrap().err(),
-                space.protect(0x1_1000, 0x1_2000, Prot::READ).unwrap().err(),
-                space.populate(0x4_0000, 0x4_0000, 0x4_1000, Prot::READ).err().map(|abort| match abort {
+                space.place(&(0x2_0000..0x2_1000), Prot::READ, &[]).unwrap().err(),
+                space.unmap(&(0x1_1000..0x1_2000)).unwrap().err(),
+                space.protect(&(0x1_1000..0x1_2000), Prot::READ).unwrap().err(),
+                space.populate(0x4_0000, &(0x4_0000..0x4_1000), Prot::READ).err().map(|abort| match abort {
                     Abort::Limit(resource) => resource,
                     other @ (Abort::Broken(_) | Abort::StepLimit | Abort::Halted) => panic!("{other:?}"),
                 }),
@@ -179,17 +188,15 @@ mod space {
     /// 置いていない所だけを埋め、置いてある内容は残る。
     #[test]
     fn filling_places_only_the_holes() {
-        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+        let (mut spaces, process) = holding(&[(0x2000..0x3000, b"a"), (0x5000..0x6000, b"b")]);
         let mut space = spaces.of(process);
-        space.place(0x2000, 0x3000, Prot::READ_WRITE, b"a").unwrap().unwrap();
-        space.place(0x5000, 0x6000, Prot::READ_WRITE, b"b").unwrap().unwrap();
         assert_eq!(space.resident().unwrap(), 0x2000);
-        assert_eq!(space.resident_between(0x2000, 0x5000).unwrap(), 0x1000);
-        space.fill(0x1000, 0x7000, Prot::READ_WRITE).unwrap();
-        space.fill(0x2000, 0x3000, Prot::READ_WRITE).unwrap();
+        assert_eq!(space.resident_between(&(0x2000..0x5000)).unwrap(), 0x1000);
+        space.fill(&(0x1000..0x7000), Prot::READ_WRITE).unwrap();
+        space.fill(&(0x2000..0x3000), Prot::READ_WRITE).unwrap();
         let mut bytes = vec![9; 0x6000];
         assert_eq!(space.resident().unwrap(), 0x6000);
-        assert_eq!(space.resident_between(0x1800, 0x2800).unwrap(), 0x1000);
+        assert_eq!(space.resident_between(&(0x1800..0x2800)).unwrap(), 0x1000);
         assert_eq!(spaces.held_bytes(), 0x6000);
         let mut space = spaces.of(process);
         assert!(space.read(0x1000, &mut bytes).unwrap());
@@ -201,9 +208,8 @@ mod space {
     /// スレッドを一つ終わらせても、残りのスレッドが使うアドレス空間はそのまま。
     #[test]
     fn a_thread_ends_without_ending_the_space() {
-        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+        let (mut spaces, process) = holding(&[(0x1000..0x2000, b"a")]);
         let mut space = spaces.of(process);
-        space.place(0x1000, 0x2000, Prot::READ_WRITE, b"a").unwrap().unwrap();
         space.thread().unwrap();
         let ended = space.thread().unwrap();
         space.end_thread(ended).unwrap();
@@ -220,9 +226,9 @@ mod space {
         let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits64);
         let mut space = spaces.of(process);
         let empty = Err(Abort::Broken(Broken::State("空の範囲")));
-        assert_eq!(space.place(0x1000, 0x1000, Prot::READ, &[]), empty);
-        assert_eq!(space.unmap(0x2000, 0x1000), empty);
-        assert_eq!(space.unmap(0x1000, 0x1000), empty);
+        assert_eq!(space.place(&(0x1000..0x1000), Prot::READ, &[]), empty);
+        assert_eq!(space.unmap(&std::ops::Range { start: 0x2000, end: 0x1000 }), empty);
+        assert_eq!(space.unmap(&(0x1000..0x1000)), empty);
         assert_eq!(space.finish(), Ok(()));
     }
 
@@ -249,7 +255,7 @@ mod space {
             (true, 0, 10, Err(Abort::Halted)),
             (true, 10, 10, Err(Abort::Halted)),
         ] {
-            assert_eq!(remaining(&mut Stopping(halted), steps, limit), answer);
+            assert_eq!(remaining(&mut Stopping(halted), Spent { steps, limit }), answer);
         }
     }
 
@@ -262,7 +268,7 @@ mod space {
     fn a_thread_waits_until_it_is_resumed() {
         let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits64);
         let mut space = spaces.of(process);
-        space.place(0x1000, 0x2000, Prot::READ_WRITE, &[]).unwrap().unwrap();
+        space.place(&(0x1000..0x2000), Prot::READ_WRITE, &[]).unwrap().unwrap();
         let thread = space.thread().unwrap();
         let first = space.turn(thread, 7, |_| None, |_, budget| ran(Why::Budget, budget)).unwrap();
         assert_eq!(first, Ran { exit: Why::Budget, why: Why::Budget, steps: 7 });

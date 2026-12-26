@@ -9,6 +9,7 @@
 //! 解釈は純粋 (ゲストのメモリにも状態にも触れない)。長さが足りない・文字列が終わらない・知らないクラスの番号は
 //! 型の違う誤りで返す。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 #[cfg(kani)]
@@ -423,7 +424,7 @@ impl Reader<'_> {
             }
         };
         let class = self.class()?;
-        let text = self.name()?.unwrap_or(Name::Text(Vec::new()));
+        let text = self.name()?.absent(Absent::Omitted, Name::Text(Vec::new()));
         let len = self.word()?;
         let data = self.take(usize::from(len))?;
         Ok(Item { help_id, style, ex_style, units, id, class, text, data })

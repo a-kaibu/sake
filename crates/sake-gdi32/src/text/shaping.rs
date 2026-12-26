@@ -8,6 +8,9 @@ use sake::win::api::unsupported;
 
 use super::font::{Bound, Font};
 use super::measured;
+pub use super::tables::Reshaped;
+pub use super::draw::Behind;
+pub use super::draw::ext::{Frame, glyph_run};
 pub use super::smooth::Smooth;
 use super::widths::{Fonted, Shape, machine};
 use crate::cases::Gdi32Case;

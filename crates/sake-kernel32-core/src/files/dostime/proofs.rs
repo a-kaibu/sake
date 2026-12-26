@@ -2,8 +2,8 @@
 //! FILETIME (`from_fields`)。日の数の数え方の全ての日付と Windows 実機との照合は guest/trialmisc.c・
 //! guest/dostime.c の縦断試験。
 
-use super::{SECOND, SYSTEM_YEARS, TimeFields, from_fields, time_fields};
-use sake_variant::calendar::month_length;
+use super::{Clock, Date, SECOND, SYSTEM_YEARS, TimeFields, from_fields, time_fields};
+use sake_variant::calendar::{Month, month_length};
 
 /// 範囲: time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 #[kani::proof]
@@ -13,7 +13,7 @@ fn system_time_fields() {
     let [year, month, _weekday, day, hour, minute, second, milliseconds] = fields;
     let valid = SYSTEM_YEARS.contains(&year)
         && day >= 1
-        && day <= month_length(year, month)
+        && day <= month_length(Month { year, month })
         && hour < 24
         && minute < 60
         && second < 60
@@ -23,7 +23,7 @@ fn system_time_fields() {
         Some(checked) => {
             assert!(valid);
             // 曜日は見ずに、他の欄をそのまま渡す。
-            assert_eq!(checked, TimeFields { date: (year, month, day), time: (hour, minute, second), milliseconds });
+            assert_eq!(checked, TimeFields { date: Date { year, month, day }, time: Clock { hour, minute, second }, milliseconds });
         }
     }
     // 欄の数が 8 でなければ None。

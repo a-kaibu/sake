@@ -1,7 +1,7 @@
 //! 開いたものへの操作。
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::shown::SocketKind;
+use crate::shown::{SocketKind, SocketLink};
 use crate::program::Program;
 use crate::tree::{Last, Magic, Origin};
 use sake_num::len64;
@@ -240,6 +240,9 @@ impl<S: Store> Files<S> {
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
+        if self.tree.node(id)?.body == Body::Socket {
+            return Err(Refusal::NothingThere.into());
+        }
         let target = if self.tree.node(id)?.body == Body::Fifo {
             // (待たずに書く向きに開くには、読む側が要る)
             if how.access == Access::Write && how.status.has(Status::NONBLOCK) && !self.table.is_read(id) {
@@ -268,9 +271,9 @@ impl<S: Store> Files<S> {
         let write = how.access.writes() || how.truncate;
         match self.tree.kind(id)? {
             Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo if how.directory => return Err(Refusal::NotDirectory.into()),
+            Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket if how.directory => return Err(Refusal::NotDirectory.into()),
             Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo => {}
+            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) | Kind::Fifo | Kind::Socket => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
         self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
@@ -364,7 +367,7 @@ impl<S: Store> Files<S> {
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
-            Body::Device(_) | Body::Fifo => Err(Refusal::Invalid.into()),
+            Body::Device(_) | Body::Fifo | Body::Socket => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
             Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
@@ -411,6 +414,7 @@ impl<S: Store> Files<S> {
                 Ok(count)
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().take(id, out),
             // (何も頼まなければ、繋がっていなくても 0)
             Target::Socket(_) if out.is_empty() && self.rules.manner == Manner::Linux => Ok(0),
             Target::Socket(id) => Err(self.outside(match self.table.socket_state(id)?.kind {
@@ -476,6 +480,7 @@ impl<S: Store> Files<S> {
                 }
             }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs_mut().send(id, data)?,
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
         }
         if !data.is_empty() {
@@ -549,6 +554,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::PipeRead(id) => self.table.look(id, out),
+            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().look(id, out),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
             Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Fifo { .. } => Err(Refusal::BadDescriptor.into()),
         }
@@ -653,7 +659,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => (0, 0),
         };
         let mut stat = self.tree.stat(&self.rules, id, size, held)?;
         // (記述子のリンクの大きさはいつも 64、`fd` のディレクトリの大きさは記述子の数)
@@ -881,13 +887,14 @@ impl<S: Store> Files<S> {
     pub fn ready(&self, fd: i32) -> Answer<Ready> {
         let description = self.table.description(fd)?;
         match description.target {
-            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false, banded: false }),
+            Target::Node(_) => Ok(Ready { read: true, write: true, ended: false, unread: false, banded: false, shut: false }),
             Target::PipeRead(id) => self.table.readable(id),
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
             // (繋がっていない流れは、書けて、切れている)
-            Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true }),
+            Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true, shut: false }),
         }
     }
 
@@ -1017,15 +1024,68 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// 全てのプロセスの開いているソケットの種類と inode 番号。
+    /// 全てのプロセスの開いているソケットの種類と inode 番号とつながり。
     ///
     /// # 契約
     /// - 後: 作った順 @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
     #[must_use]
-    pub fn sockets(&self) -> Vec<(SocketKind, u64)> {
+    pub fn sockets(&self) -> Vec<(SocketKind, u64, SocketLink)> {
         self.table.sockets()
+    }
+
+    /// つながった流れのソケットの組を作る (Linux)。
+    ///
+    /// # 契約
+    /// - 拒む: 記述子が二つ空いていなければ `Refusal::TooManyOpen`、macOS なら `Failure::Unmeasured`
+    /// - 後: 互いに読み書きする二つの記述子 @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    /// - 失敗: 変えうる self.table — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<(i32, i32), Failure>)]
+    pub fn socket_pair(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+        match self.rules.manner {
+            Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
+            Manner::Linux => self.table.socket_pair(status, close_on_exec),
+        }
+    }
+
+    /// 次に開く二つの記述子の番号。
+    ///
+    /// # 契約
+    /// - 拒む: 空いていなければ `Refusal::TooManyOpen`
+    /// - 後: 空いている小さい方から二つ @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 引数を受け取らない
+    pub fn free_pair(&self) -> Answer<(i32, i32)> {
+        self.table.free_pair()
+    }
+
+    /// 組のソケットを指す記述子なら、読まずに一度に写せる塊の長さの上限。
+    ///
+    /// # 契約
+    /// - 後: 組でなければ `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub fn socket_piece(&self, fd: i32) -> Option<usize> {
+        self.table.paired(fd).map(|_| crate::pair::CHUNK)
+    }
+
+    /// ソケットの、送って相手が読んでいない量 (`TIOCOUTQ`)。
+    ///
+    /// # 契約
+    /// - 拒む: 相手が読み残している間は、塊の実の大きさで決まるので `Failure::Unmeasured`
+    /// - 後: つながっていないか、読み終えていれば 0 @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn unsent(&self, fd: i32) -> Answer<usize> {
+        match self.table.paired(fd) {
+            Some(id) => self.table.pairs().unsent(id),
+            None => Ok(0),
+        }
     }
 
     /// `kind` の、相手の無いソケットを作る (Linux)。

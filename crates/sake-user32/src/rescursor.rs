@@ -16,6 +16,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
@@ -210,12 +211,12 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
 
 /// `bytes` の `at` からの little endian の 16 ビット (外なら 0)。
 pub(super) fn word(bytes: &[u8], at: usize) -> u16 {
-    bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
+    bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map(u16::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// `bytes` の `at` からの little endian の 32 ビット (外なら 0)。
 pub(super) fn dword(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)
+    bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// RT_GROUP_CURSOR の内容から、一つだけの像の RT_CURSOR の番号。

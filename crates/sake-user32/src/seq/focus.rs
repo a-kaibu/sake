@@ -1,5 +1,6 @@
 //! フォーカスを移す・外す段。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::ThreadId;
 
@@ -152,7 +153,7 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
     if before.is_none() && button && !super::super::family::shown(user, hwnd) {
         steps.push(Step::Error(WinError::INVALID_HANDLE));
     }
-    run(ctx, thread, steps, Done::Value(before.map_or(0, |before| before.0)))
+    run(ctx, thread, steps, Done::Value(before.map(|before| before.0).absent(Absent::Unset, 0)))
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。

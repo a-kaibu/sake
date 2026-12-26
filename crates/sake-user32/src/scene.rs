@@ -48,7 +48,7 @@ fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<
     let text = Text::new(window.text.units());
     let (kind, name) = part(user, locals, window, child, &text);
     let takes = match &window.role {
-        Role::Control(control) => control.kind.presses(),
+        Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
         Role::Guest | Role::Derived(_) => true,
         Role::Dialog(_) | Role::Screen => false,
     };

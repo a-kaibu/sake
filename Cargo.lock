@@ -957,6 +957,7 @@ dependencies = [
  "sake-float",
  "sake-font",
  "sake-gdi32",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
@@ -1163,6 +1164,7 @@ name = "sake-comdlg32-core"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -1722,6 +1724,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2207,6 +2210,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-shlwapi-core",
@@ -2221,6 +2225,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]

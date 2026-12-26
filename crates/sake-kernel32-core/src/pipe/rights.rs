@@ -21,6 +21,15 @@ const MEASURED_ACCESS: u32 = 0xF200_0000 | 0x001F_01FF;
 #[save(transparent)]
 pub struct Rights(u32);
 
+/// サーバーの端から見た、流れの向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ways {
+    /// クライアントからの流れを読む。
+    pub inward: bool,
+    /// クライアントへの流れに書く。
+    pub outward: bool,
+}
+
 impl Rights {
     /// FILE_READ_DATA。
     pub const READ: Rights = Rights(0x1);
@@ -57,14 +66,14 @@ impl Rights {
         self.0 & other.0 == other.0
     }
 
-    /// サーバーの端の権利: 読む向き `inward` があれば GENERIC_READ、書く向き `outward` があれば GENERIC_WRITE の指す権利。
+    /// サーバーの端の権利: 読む向きがあれば GENERIC_READ、書く向きがあれば GENERIC_WRITE の指す権利。
     ///
     /// # 契約
-    /// - 後: `inward` なら READ と READ_ATTRIBUTES、`outward` なら WRITE と WRITE_ATTRIBUTES @kani(named_pipe_rights) @test(the_server_end_follows_the_directions)
+    /// - 後: 読む向きなら READ と READ_ATTRIBUTES、書く向きなら WRITE と WRITE_ATTRIBUTES @kani(named_pipe_rights) @test(the_server_end_follows_the_directions)
     ///
     /// 篩型で絞らない: ビットの和は Flux の篩型に無い
     #[must_use]
-    pub const fn served(inward: bool, outward: bool) -> Rights {
+    pub const fn served(Ways { inward, outward }: Ways) -> Rights {
         let read = if inward { Rights::READ.with(Rights::READ_ATTRIBUTES) } else { Rights(0) };
         let write = if outward { Rights::WRITE.with(Rights::WRITE_ATTRIBUTES) } else { Rights(0) };
         read.with(write)

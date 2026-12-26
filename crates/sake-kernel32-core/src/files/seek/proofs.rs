@@ -1,6 +1,6 @@
 //! ファイルの位置の移動 ([`moved`]) と二つの半分 (`split`・`join`) の性質。Windows 実機との照合は guest/seek.c・guest/seekex.c の縦断試験。
 
-use super::{join, moved, split};
+use super::{Halves, join, moved, split};
 
 /// 分けた半分は元の値の下と上で、繋げば元に戻る。
 #[kani::proof]
@@ -9,7 +9,7 @@ fn file_size_halves() {
     let size: u64 = kani::any();
     let (low, high) = split(size);
     assert!(low == size as u32 && high == (size >> 32) as u32);
-    assert_eq!(join(low, high), size);
+    assert_eq!(join(Halves { low, high }), size);
 }
 
 /// 64 ビットの全ての位置と動く長さで、答えは数の和で、0 以上で符号つきの 64 ビットに収まるときだけある。
