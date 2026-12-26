@@ -133,6 +133,8 @@ dlls! {
         Advapi32 = "advapi32";
         /// CNG の乱数の提供者。
         Bcrypt = "bcrypt";
+        /// CNG の鍵の保管 (ncrypt)。
+        Ncrypt = "ncrypt";
         /// プロセスの乱数 (ProcessPrng)。
         Bcryptprimitives = "bcryptprimitives";
         /// 利用者のフォルダー (userenv)。

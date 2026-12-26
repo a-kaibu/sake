@@ -96,3 +96,26 @@ proptest! {
         prop_assert!(Rendering::read(&read).is_some_and(|found| found.symmetric == symmetric && found.swapped == (geometry == 2)));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_sample_count_scales_to_a_level(count in any::<u8>()) {
+        let expected = u16::from(count.min(16)).strict_mul(255).strict_add(8) >> 4;
+        prop_assert_eq!(u16::from(sampled_level(count)), expected);
+    }
+
+    #[test]
+    fn nothing_is_covered_without_a_level_or_a_paint(levels in any::<[u8; 3]>(), paint in any::<[u32; 4]>(), gray in any::<bool>()) {
+        let shading = if gray { Shading::Gray } else { Shading::ClearType };
+        let none = Cover { color: [0; 3], alpha: [0; 3] };
+        prop_assert_eq!(shading.stamp([0; 3], paint), none);
+        prop_assert_eq!(shading.stamp(levels, [0; 4]), none);
+    }
+
+    #[test]
+    fn gray_weights_are_empty_at_no_level_and_full_at_the_top(ink in [0.0..=1.0_f32, 0.0..=1.0_f32, 0.0..=1.0_f32]) {
+        let weights = Weights::gray(ink.map(Real::of), Real::ONE);
+        prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
+        prop_assert_eq!(weights.weigh([255; 3]), [255; 3]);
+    }
+}

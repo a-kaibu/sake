@@ -25,6 +25,7 @@ kernel32
 mpr
 msacm32
 msvfw32
+ncrypt
 ntdll
 ole32
 oleaut32
