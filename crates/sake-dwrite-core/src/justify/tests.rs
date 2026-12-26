@@ -1,6 +1,7 @@
 //! 両端揃えの分け方の試験。期待する値は Windows 実機 (guest/dwjustcl.golden・dwjustset.golden) の出力から写した。
 
-use super::{Page, Seat, Stretch, justified, stretch_of};
+use super::{Edges, Page, Seat, Stretch, justified, stretch_of};
+use crate::shaping::Spread;
 use proptest::prelude::*;
 
 /// guest/dwjustcl.golden の、広げた行と縮めた行の幅とずらし。
@@ -58,5 +59,12 @@ proptest! {
         let [western, japanese] = [Page::Western, Page::Japanese].map(|page| stretch_of(page, point));
         prop_assert!(western.is_some());
         prop_assert_eq!(western, japanese);
+    }
+
+    #[test]
+    fn edges_widen_the_cluster_and_shift_its_glyphs(before in 0_u16..100, after in 0_u16..100, width in 0_u16..100, shift in 0_u16..100) {
+        let made = Edges { before: f32::from(before), after: f32::from(after) }.onto(Spread { width: f32::from(width), shift: f32::from(shift) });
+        prop_assert_eq!(made.width.to_bits(), f32::from(before.strict_add(after).strict_add(width)).to_bits());
+        prop_assert_eq!(made.shift.to_bits(), f32::from(before.strict_add(shift)).to_bits());
     }
 }

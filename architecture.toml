@@ -411,7 +411,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 39
+calculations = 29
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1250,7 +1250,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 21
-unproven = 13
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
