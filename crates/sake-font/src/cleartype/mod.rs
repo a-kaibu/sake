@@ -110,6 +110,66 @@ pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem
     Some(Samples::of(&scan.spans(dropout)?, 0).map_or_default(|samples| samples.alphas()))
 }
 
+/// 灰色の滑らかさの一画素の標本の横と縦の数。
+pub const GRAY: i64 = 4;
+
+/// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の、横 4・縦 4 の標本の灯りの数 (1 から 16) と画素 (列, 下向きの行)。
+/// `shift` は原点の画素からのずれ (右と下へ 1/4 画素の数)。座標の丸めは [`coverage`] と同じ。
+///
+/// Direct2D の灰色の文字の滑らかさで、CI の Windows の画素 (guest/d2dgray.golden) で測った。
+///
+/// # 契約
+/// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
+/// - 後: 灯りのある画素ごとの標本の数 @test(sake::guests d2dgray::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
+#[must_use]
+pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, [right, down]: [i64; 2]) -> Option<Vec<((i64, i64), u8)>> {
+    let mut scan = Scan::rounding(Midpoint::Downward);
+    for contour in contours {
+        let place = |point: &OutlinePoint| Point {
+            x: placed_outward(point.x, ppem, upm).saturating_mul(GRAY).saturating_add(right.saturating_mul(64)),
+            y: placed_outward(point.y, ppem, upm).saturating_mul(GRAY).saturating_sub(down.saturating_mul(64)),
+            on: point.on,
+        };
+        scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
+    }
+    let mut samples = Vec::new();
+    for (row, spans) in scan.spans(Dropout::Off)? {
+        let down = row.checked_neg()?.checked_sub(1)?;
+        for column in spans.into_iter().flat_map(|(start, end)| start..end) {
+            samples.push((floor_div(down, GRAY), floor_div(column, GRAY), column, down));
+        }
+    }
+    // 範囲は重なることがあるので、同じ標本は一度だけ数える。
+    samples.sort_unstable();
+    samples.dedup();
+    let mut lit: Vec<((i64, i64), u8)> = Vec::new();
+    for (row, column, _, _) in samples {
+        match lit.last_mut() {
+            Some((at, count)) if *at == (column, row) => *count = count.saturating_add(1),
+            _ => lit.push(((column, row), 1)),
+        }
+    }
+    Some(lit)
+}
+
+/// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の、平滑化せずに描く画素の (列, 下向きの行)。座標の丸めは [`coverage`] と同じ。
+///
+/// Direct2D の二値の文字の滑らかさで、CI の Windows の画素 (guest/d2dgray.golden) で測った。
+///
+/// # 契約
+/// - 拒む: [`solid`] の拒むもの
+/// - 後: 丸めた座標の [`solid`] @test(sake::guests d2dgray::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (溢れは止める)
+#[must_use]
+pub fn aliased(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32) -> Option<Vec<(i64, i64)>> {
+    let place = |point: &OutlinePoint| Point { x: placed_outward(point.x, ppem, upm), y: placed_outward(point.y, ppem, upm), on: point.on };
+    let placed: Vec<Vec<Point>> = contours.iter().map(|contour| contour.iter().map(place).collect()).collect();
+    solid(&placed, Dropout::Off)
+}
+
 /// 1/64 画素の点の輪郭 `contours` を、平滑化せずに描く画素の (列, 行)。行は基線のすぐ下を 0 として下向き。
 ///
 /// # 契約

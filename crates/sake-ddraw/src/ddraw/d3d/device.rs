@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::fixed3d::mat_mul;
 use sake_num::Clamped;
 use sake::guest::Va;
@@ -84,7 +85,7 @@ pub(in crate::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid,
     retain(ctx, API, target.get())?;
     let owner = owned(ctx, API, maker, rasterizer.holds())?;
     let mut device = made(rasterizer, owner, (this.0, target.get()), viewport);
-    device.states = core::array::from_fn(|index| state_default(rasterizer, index).unwrap_or(0));
+    device.states = core::array::from_fn(|index| state_default(rasterizer, index).absent(Absent::Unset, 0));
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
     if has_depth && let Some(slot) = device.states.get_mut(7) {
         *slot = 1;
@@ -449,10 +450,7 @@ pub(in crate::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, sr
     if !dst_format.same(&src_format) || !dst_plane.format().is_flat() {
         return Err(unsupported(API, DdrawCase::LoadMixedTextureFormats));
     }
-    let from = match read_rect(ctx, API, rect.get())? {
-        Some(rect) => rect,
-        None => src_plane.bounds(),
-    };
+    let from = read_rect(ctx, API, rect.get())?.absent(Absent::Omitted, src_plane.bounds());
     if !src_plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
@@ -526,13 +524,7 @@ pub(in crate::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info, out,
 pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipStatus";
     let _ = device7(ctx.dll(), API, this.0)?;
-    let first = read_in(ctx, API, ptr.get(), 8)?;
-    let word = |bytes: &[u8], index: usize| {
-        let at = index.saturating_mul(4);
-        u32::from_le_bytes(bytes.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]))
-    };
-    let flags = word(&first, 0);
-    let status = word(&first, 1);
+    let [flags, status] = read_words(ctx, API, ptr.get())?;
     // 版 2 はどの旗も受けて、ビット 2 と 4 のどちらでも範囲を覚える (実機: d3d6count.golden)。
     let (refused, ranged) = match device7(ctx.dll(), API, this.0)?.early.as_ref().map(|early| early.edition) {
         None => (!3, 2),
@@ -542,13 +534,7 @@ pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr
     if flags & refused != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let mut extents = [0u32; 4];
-    if flags & ranged != 0 {
-        let rest = read_in(ctx, API, ptr.get().saturating_add(8), 16)?;
-        for (index, slot) in extents.iter_mut().enumerate() {
-            *slot = word(&rest, index);
-        }
-    }
+    let extents: [u32; 4] = if flags & ranged != 0 { read_words(ctx, API, ptr.get().saturating_add(8))? } else { [0; 4] };
     let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     if flags & 1 != 0 {
         dev.clip_status.0 = status;
@@ -586,7 +572,7 @@ pub(in crate::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, inde
 pub(in crate::ddraw) fn get_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetClipPlane";
     let dev = device7(ctx.dll(), API, this.0)?;
-    let plane = dev.clip_planes.iter().find(|(at, _)| *at == index.0).map_or([0u32; 4], |(_, plane)| *plane);
+    let plane = dev.clip_planes.iter().find(|(at, _)| *at == index.0).map(|(_, plane)| *plane).absent(Absent::Windows("d3d7clip"), [0u32; 4]);
     write_words(ctx, API, out.get(), &plane)?;
     Ok(Reply::Return(DD_OK))
 }

@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d7halcopy.golden): 同じ大きさのテクスチャを、頂点を半画素ずらした四角で写すと、線形の標本化でも最近傍の標本化でも
 //! 描画先はテクセルの色そのものになり、使わない上の 8 ビットは 0 になる。GPU の補間の細かさが見える描き方は受けない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Point;
 use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::surface::blit;
@@ -91,7 +92,7 @@ fn measured(dev: &Device7State) -> bool {
     let states = (0..).zip(dev.states).all(|(index, value)| match index {
         22 => matches!(value, 1..=3),
         137 => value == 0,
-        _ => value == state_default(Rasterizer::Hal, index).unwrap_or(0),
+        _ => value == state_default(Rasterizer::Hal, index).absent(Absent::Unset, 0),
     });
     let stages = dev.texstates.iter().all(|(stage, index, value)| {
         let set = *stage == 0

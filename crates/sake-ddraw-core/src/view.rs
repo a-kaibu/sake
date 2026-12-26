@@ -1,5 +1,6 @@
 //! Direct3D 5・6 のビューポート・光のオブジェクトの計算: 視野の二つの形と、並びのたどり方、光の記述の受け付け。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::{Clamped, guid};
 use sake_save::Save;
 
@@ -85,12 +86,12 @@ pub fn fits(area: [u32; 4], width: u32, height: u32) -> bool {
 #[must_use]
 pub fn walked(listed: &[u32], from: u32, flag: u32) -> Option<u32> {
     match flag {
-        2 => Some(listed.first().copied().unwrap_or_default()),
-        4 => Some(listed.last().copied().unwrap_or_default()),
+        2 => Some(listed.first().copied().absent(Absent::Empty, 0)),
+        4 => Some(listed.last().copied().absent(Absent::Empty, 0)),
         1 => {
             let mut rest = listed.iter().skip_while(|at| **at != from);
             rest.next()?;
-            Some(rest.next().copied().unwrap_or_default())
+            Some(rest.next().copied().absent(Absent::PastEnd, 0))
         }
         _ => None,
     }
@@ -115,7 +116,7 @@ pub fn light_accepted(words: &[u32]) -> bool {
 /// 0 から 1 の色の成分 (f32 のビット) を、255 倍して切り捨てる。範囲の外は端になる。
 fn byte(value: u32) -> u8 {
     let scaled = f32::from_bits(value).clamp(0.0, 1.0) * 255.0;
-    (0..=255u8).rev().find(|byte| f32::from(*byte) <= scaled).unwrap_or_default()
+    (0..=255u8).rev().find(|byte| f32::from(*byte) <= scaled).absent(Absent::OutOfRange, 0)
 }
 
 /// Direct3D 7 の材料の 17 語 (拡散・環境・鏡面・放射の色と、鏡面の強さ) は、D3DMATERIAL の 20 語の大きさの後ろ。
@@ -142,7 +143,7 @@ pub fn material_fill(words: &[u32; 20]) -> u32 {
 pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
     const ACTIVE: u32 = 1;
     const NO_SPECULAR: u32 = 2;
-    let flags = words.get(19).copied().unwrap_or(ACTIVE);
+    let flags = words.get(19).copied().absent(Absent::Omitted, ACTIVE);
     let (kind, rest) = words.get(1..)?.split_first()?;
     if flags & ACTIVE == 0 {
         return None;

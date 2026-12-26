@@ -132,10 +132,16 @@ fn content(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: Reference, 
     };
     let content = match target {
         Target::Bytes(count) => {
-            let mut bytes = bytes_at(ctx, Va::new(from.at), count)?;
-            bytes.resize(8, 0);
-            let bits = bytes.first_chunk::<8>().map_or(0, |bytes| u64::from_le_bytes(*bytes));
-            Kind::of(kind).map_or_else(|| Content::Error(sake_cpu::alu::low32(bits)), |kind| Content::Bits(kind, bits))
+            let bytes = bytes_at(ctx, Va::new(from.at), count)?;
+            let mut eight = [0; 8];
+            for (slot, byte) in eight.iter_mut().zip(bytes) {
+                *slot = byte;
+            }
+            let bits = u64::from_le_bytes(eight);
+            match Kind::of(kind) {
+                Some(kind) => Content::Bits(kind, bits),
+                None => Content::Error(sake_cpu::alu::low32(bits)),
+            }
         }
         Target::Decimal => Content::Decimal(ctx.read_or_raise::<[u32; 4]>(Va::new(from.at))?.map_err(Stop::Answer)?),
         Target::Text => Content::Text(word_at(ctx, from.at)?),
