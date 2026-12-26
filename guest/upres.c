@@ -26,6 +26,7 @@ IMPORT BOOL WINAPI EndUpdateResourceW(HANDLE update, BOOL discard);
 
 static unsigned char before[ROOM];
 static unsigned char after[ROOM];
+static unsigned char pattern[0x3001];
 static DWORD before_size;
 static DWORD after_size;
 
@@ -162,11 +163,146 @@ static void report(void) {
     }
 }
 
-static void fresh(const char *name) {
-    static char own[300];
-    GetModuleFileNameA(NULL, own, sizeof own);
-    CopyFileA(own, name, 0);
+static void rewrite(const char *name, DWORD size) {
+    HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80u, NULL);
+    DWORD written = 0;
+    WriteFile(file, before, size, &written, NULL);
+    CloseHandle(file);
     before_size = read_all(name, before);
+}
+
+static void write16(DWORD at, DWORD value) {
+    before[at] = (unsigned char)value;
+    before[at + 1] = (unsigned char)(value >> 8);
+}
+
+static void write32(DWORD at, DWORD value) {
+    write16(at, value & 0xFFFFu);
+    write16(at + 2, value >> 16);
+}
+
+static void write_text(DWORD at, const char *text) {
+    while (*text != 0) {
+        before[at++] = (unsigned char)*text++;
+    }
+}
+
+/* 節の表の `index` 番目の見出し。 */
+static void section(DWORD index, const char *name, const DWORD *fields, DWORD characteristics) {
+    DWORD at = 0x178 + 40 * index;
+    write_text(at, name);
+    write32(at + 8, fields[0]);
+    write32(at + 12, fields[1]);
+    write32(at + 16, fields[2]);
+    write32(at + 20, fields[3]);
+    write32(at + 36, characteristics);
+}
+
+/* 資源のディレクトリの頭。 */
+static void directory(DWORD at, DWORD named, DWORD ids) {
+    write16(at + 12, named);
+    write16(at + 14, ids);
+}
+
+static void item(DWORD at, DWORD name, DWORD target) {
+    write32(at, name);
+    write32(at + 4, target);
+}
+
+static void leaf(DWORD at, DWORD address, DWORD size, DWORD codepage) {
+    write32(at, address);
+    write32(at + 4, size);
+    write32(at + 8, codepage);
+}
+
+/* 書き換える小さな PE を `before` に作る。コンパイラの出す実行ファイルに依らないように、ここで組む。 */
+static void make_image(void) {
+    static const DWORD TEXT[] = {0x100, 0x1000, 0x200, 0x400};
+    static const DWORD RDATA[] = {0x100, 0x2000, 0x200, 0x600};
+    static const DWORD DATA[] = {0x1000, 0x3000, 0, 0};
+    static const DWORD RSRC[] = {0x110, 0x4000, 0x200, 0x800};
+    static const DWORD RELOC[] = {12, 0x5000, 0x200, 0xa00};
+    DWORD i, r = 0x800;
+    for (i = 0; i < ROOM; i++) {
+        before[i] = 0;
+    }
+    write_text(0, "MZ");
+    write32(0x3c, 0x80);
+    write_text(0x80, "PE");
+    write16(0x84, 0x14c);
+    write16(0x86, 5);
+    write16(0x94, 0xe0);
+    write16(0x96, 0x102);
+    write16(0x98, 0x10b);
+    write32(0x9c, 0x200);
+    write32(0xa0, 0x600);
+    write32(0xa8, 0x1000);
+    write32(0xac, 0x1000);
+    write32(0xb0, 0x2000);
+    write32(0xb4, 0x400000);
+    write32(0xb8, 0x1000);
+    write32(0xbc, 0x200);
+    write16(0xc0, 4);
+    write16(0xc8, 4);
+    write32(0xd0, 0x6000);
+    write32(0xd4, 0x400);
+    write16(0xdc, 3);
+    write32(0xe0, 0x100000);
+    write32(0xe4, 0x1000);
+    write32(0xe8, 0x100000);
+    write32(0xec, 0x1000);
+    write32(0xf4, 16);
+    write32(0x98 + 96 + 16, 0x4000);
+    write32(0x98 + 96 + 20, 0x110);
+    write32(0x98 + 96 + 40, 0x5000);
+    write32(0x98 + 96 + 44, 12);
+    section(0, ".text", TEXT, 0x60000020u);
+    section(1, ".rdata", RDATA, 0x40000040u);
+    section(2, ".data", DATA, 0xC0000040u);
+    section(3, ".rsrc", RSRC, 0x40000040u);
+    section(4, ".reloc", RELOC, 0x42000040u);
+    write32(0x400, 0x00c3c031u);
+    write_text(0x600, "rdata");
+    directory(r, 0, 2);
+    item(r + 0x10, 1, 0x80000020u);
+    item(r + 0x18, 10, 0x80000038u);
+    directory(r + 0x20, 1, 0);
+    item(r + 0x30, 0x800000e8u, 0x80000058u);
+    directory(r + 0x38, 1, 1);
+    item(r + 0x48, 0x800000f0u, 0x80000070u);
+    item(r + 0x50, 10, 0x80000088u);
+    directory(r + 0x58, 0, 1);
+    item(r + 0x68, 0x409, 0xa8);
+    directory(r + 0x70, 0, 1);
+    item(r + 0x80, 0x409, 0xb8);
+    directory(r + 0x88, 0, 2);
+    item(r + 0x98, 0x409, 0xc8);
+    item(r + 0xa0, 0x411, 0xd8);
+    leaf(r + 0xa8, 0x40fc, 3, 0);
+    leaf(r + 0xb8, 0x4100, 5, 0);
+    leaf(r + 0xc8, 0x4108, 3, 1252);
+    leaf(r + 0xd8, 0x410c, 2, 932);
+    write16(r + 0xe8, 3);
+    write16(r + 0xea, 'Z');
+    write16(r + 0xec, 'E');
+    write16(r + 0xee, 'D');
+    write16(r + 0xf0, 5);
+    write16(r + 0xf2, 'A');
+    write16(r + 0xf4, 'L');
+    write16(r + 0xf6, 'P');
+    write16(r + 0xf8, 'H');
+    write16(r + 0xfa, 'A');
+    write_text(r + 0xfc, "zed");
+    write_text(r + 0x100, "alpha");
+    write_text(r + 0x108, "ten");
+    write_text(r + 0x10c, "ja");
+    write32(0xa00, 0x1000);
+    write32(0xa04, 12);
+}
+
+static void fresh(const char *name) {
+    make_image();
+    rewrite(name, 0xc00);
 }
 
 static void shown(const char *title, BOOL result) {
@@ -242,13 +378,6 @@ static void tried(const char *title, HANDLE update, const void *type, const void
 }
 
 /* 読み込んだ `before` を直してから `name` に書き直す。 */
-static void rewrite(const char *name, DWORD size) {
-    HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80u, NULL);
-    DWORD written = 0;
-    WriteFile(file, before, size, &written, NULL);
-    CloseHandle(file);
-    before_size = read_all(name, before);
-}
 
 /* 見出しの中の、資源のディレクトリの位置を持つ節の見出し。 */
 static DWORD section_of_resources(void) {
@@ -417,7 +546,7 @@ static void debug_probe(DWORD which) {
     put_hex(size);
     put("\r\n");
     update = begin("dbg.exe", 0);
-    set(update, ID(10), "grow", 0x409, before, 0x1001);
+    set(update, ID(10), "grow", 0x409, pattern, 0x1001);
     ended("end", update, 0);
     length = read_all("dbg.exe", after);
     put(" size=");
@@ -468,6 +597,12 @@ void entry(void) {
     static const unsigned short wide_name[] = {'w', '.', 'e', 'x', 'e', 0};
     static const unsigned short wide_type[] = {'w', 'i', 'd', 'e', 0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    {
+        DWORD i;
+        for (i = 0; i < sizeof(pattern); i++) {
+            pattern[i] = (unsigned char)(i * 7 + 1);
+        }
+    }
     put("upres: start\r\n");
 
     put("== unchanged\r\n");
@@ -516,7 +651,7 @@ void entry(void) {
     put("== large\r\n");
     fresh("g.exe");
     update = begin("g.exe", 0);
-    set(update, ID(10), "big", 0x409, before, 0x3001);
+    set(update, ID(10), "big", 0x409, pattern, 0x3001);
     finish("g.exe", update, 0);
 
     put("== wide\r\n");
@@ -621,7 +756,7 @@ void entry(void) {
         rewrite("n.exe", before_size + 0x40);
     }
     update = begin("n.exe", 0);
-    set(update, ID(10), "big", 0x409, before, 0x1001);
+    set(update, ID(10), "big", 0x409, pattern, 0x1001);
     finish("n.exe", update, 0);
 
     put("== shrink\r\n");
@@ -789,7 +924,7 @@ void entry(void) {
         rewrite("s2.exe", before_size);
         put("== directories past the resources\r\n");
         update = begin("s2.exe", 0);
-        set(update, ID(10), "grow", 0x409, before, 0x1001);
+        set(update, ID(10), "grow", 0x409, pattern, 0x1001);
         finish("s2.exe", update, 0);
     }
     {
@@ -919,5 +1054,5 @@ void entry(void) {
         put("\r\n");
     }
     put("upres: end\r\n");
-    ExitProcess(0);
+    ExitProcess(42);
 }
