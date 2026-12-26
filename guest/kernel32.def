@@ -599,3 +599,5 @@ EndUpdateResourceA@8
 EndUpdateResourceW@8
 GetFinalPathNameByHandleW@16
 GetFinalPathNameByHandleA@16
+FatalAppExitA@8
+FatalAppExitW@8
