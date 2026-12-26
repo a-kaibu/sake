@@ -2,7 +2,6 @@
  * 整数の重みの標本を切り捨てる条件 (D3D8.TEX.SUMS) を画素シェーダーで測る Direct3D 8 のゲスト。
  * 定数は 1 なので、どの並びも段 0 の標本をそのまま出す。
  */
-#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define SCENES 8u

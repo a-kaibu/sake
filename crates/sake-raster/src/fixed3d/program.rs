@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::color::Rgba;
 
+mod kept;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +26,20 @@ pub enum Register {
     Constant(usize),
     /// t# (ps_1_1 から ps_1_3)。
     Texture(usize),
+}
+
+impl Register {
+    /// 書けるレジスターの値を、r# の並び `temps` か t# の並び `textures` から引く。
+    ///
+    /// # 契約
+    /// - 後: r# か t# の番号の所。v# と c# と範囲の外は無い @test(sake_raster::fixed3d::program::tests::only_temporaries_and_textures_have_a_slot)
+    pub fn slot<'a, T>(self, temps: &'a mut [T], textures: &'a mut [T]) -> Option<&'a mut T> {
+        match self {
+            Register::Temp(index) => temps.get_mut(index),
+            Register::Texture(index) => textures.get_mut(index),
+            Register::Color(_) | Register::Constant(_) => None,
+        }
+    }
 }
 
 /// 読んだ値に掛ける修飾。
@@ -102,18 +117,6 @@ pub enum Operation {
     Positive(Operand, Operand, Operand),
     /// bem: a の赤と緑に、書く r# の番号の段の凹凸の行列を掛けた b の赤と緑を足す。
     Bump(Operand, Operand),
-}
-
-impl Operation {
-    /// 引数のどれかが `register` を読むか。
-    fn reads(self, register: Register) -> bool {
-        let is = |operand: Operand| operand.register == register;
-        match self {
-            Operation::Move(a) => is(a),
-            Operation::Add(a, b) | Operation::Subtract(a, b) | Operation::Multiply(a, b) | Operation::Dot3(a, b) | Operation::Dot4(a, b) | Operation::Bump(a, b) => is(a) || is(b),
-            Operation::MultiplyAdd(a, b, c) | Operation::Interpolate(a, b, c) | Operation::Above(a, b, c) | Operation::Positive(a, b, c) => is(a) || is(b) || is(c),
-        }
-    }
 }
 
 /// 答えに掛ける倍率。
@@ -305,7 +308,9 @@ pub(super) trait Inputs {
     ///
     /// # 契約
     /// - 後: 段の標本の状態で読んだ色 @test(sake::guests d3d8ps::the_default_host_matches_windows)
-    fn sample(&self, stage: usize, place: Place) -> Rgba;
+    ///
+    /// `phase` は ps_1_4 の phase の後なら 1。
+    fn sample(&self, phase: usize, stage: usize, place: Place) -> Rgba;
 
     /// 段の凹凸の行列と、明るさの倍率とずれ。
     ///
@@ -401,9 +406,9 @@ impl Machine<'_> {
     }
 
     /// 段 `stage` の、先に読んだ値 `held` を `lookup` で使う命令の答え。
-    fn dependent(&self, stage: usize, held: Rgba, lookup: Lookup, inputs: &impl Inputs) -> Rgba {
+    fn dependent(&self, phase: usize, stage: usize, held: Rgba, lookup: Lookup, inputs: &impl Inputs) -> Rgba {
         let [r, g, b, a] = held;
-        let at = |u: f32, v: f32| inputs.sample(stage, Place::At([f64::from(u), f64::from(v)]));
+        let at = |u: f32, v: f32| inputs.sample(phase, stage, Place::At([f64::from(u), f64::from(v)]));
         let dot = |row: usize| {
             let [u, v, w] = inputs.coordinates(row);
             u * r + v * g + w * b
@@ -415,7 +420,7 @@ impl Machine<'_> {
                 let [m00, m01, m10, m11] = matrix.map(f64::from);
                 let (du, dv) = (f64::from(r), f64::from(g));
                 // 固定機能の凹凸の段とは、行列の読む向きが逆 (docs/measured/d3d8.md)。
-                let read = inputs.sample(stage, Place::Moved([m00 * du + m01 * dv, m10 * du + m11 * dv]));
+                let read = inputs.sample(phase, stage, Place::Moved([m00 * du + m01 * dv, m10 * du + m11 * dv]));
                 if !lit {
                     return read;
                 }
@@ -469,23 +474,23 @@ impl Machine<'_> {
     }
 
     /// テクスチャの命令を一つ実行する。捨てる画素は `false`。
-    fn fetch(&mut self, fetch: Fetch, inputs: &impl Inputs) -> bool {
+    fn fetch(&mut self, phase: usize, fetch: Fetch, inputs: &impl Inputs) -> bool {
         match fetch {
-            Fetch::Sample { to, stage } => self.write(to, inputs.sample(stage, Place::Own)),
+            Fetch::Sample { to, stage } => self.write(to, inputs.sample(phase, stage, Place::Own)),
             Fetch::Coordinate { to, stage } => {
                 let [u, v, w] = inputs.coordinates(stage).map(|part| part.clamp(0.0, 1.0));
                 self.write(to, [u, v, w, 1.0]);
             }
             Fetch::Load { to, stage, source } => {
                 let [u, v, _] = self.coordinate(source, inputs);
-                self.write(to, inputs.sample(stage, Place::At([f64::from(u), f64::from(v)])));
+                self.write(to, inputs.sample(phase, stage, Place::At([f64::from(u), f64::from(v)])));
             }
             Fetch::Copy { to, source } => {
                 let [u, v, w] = self.coordinate(source, inputs);
                 self.write(to, [u, v, w, 0.0]);
             }
             Fetch::Dependent { to, stage, source, lookup } => {
-                let made = self.dependent(stage, self.read(source), lookup, inputs);
+                let made = self.dependent(phase, stage, self.read(source), lookup, inputs);
                 self.write(to, made);
             }
             Fetch::Kill { stage } => return !inputs.coordinates(stage).iter().any(|part| *part < 0.0),
@@ -498,9 +503,9 @@ impl Machine<'_> {
     }
 
     /// 命令の並びを順に実行する。捨てる画素は `false`。
-    fn phase(&mut self, fetches: &[Fetch], steps: &[Issue], inputs: &impl Inputs) -> bool {
+    fn phase(&mut self, phase: usize, fetches: &[Fetch], steps: &[Issue], inputs: &impl Inputs) -> bool {
         for fetch in fetches {
-            if !self.fetch(*fetch, inputs) {
+            if !self.fetch(phase, *fetch, inputs) {
                 return false;
             }
         }
@@ -551,24 +556,6 @@ fn choose([tr, tg, tb, ta]: Rgba, [yr, yg, yb, ya]: Rgba, [nr, ng, nb, na]: Rgba
 }
 
 impl PixelProgram {
-    /// 段 `stage` の読んだ色が、選んで写すだけか。そうなら整数の重みの和は切り捨て、他は 1/128 の刻みで持つ (D3D8.TEX.SUMS)。
-    ///
-    /// # 契約
-    /// - 後: 演算が全て mov で、その色を次の読み取りが使わず、texbeml の明るさを掛けないときだけ真 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (命令が無ければ演算だけで決まる)
-    pub(super) fn selects(&self, stage: usize) -> bool {
-        let moves = self.steps.iter().chain(&self.later.steps).flat_map(|issue| std::iter::once(issue.first).chain(issue.second)).all(|step| {
-            matches!(step.operation, Operation::Move(_)) || !step.operation.reads(Register::Temp(stage)) && !step.operation.reads(Register::Texture(stage))
-        });
-        let used = self.fetches.iter().chain(&self.later.fetches).any(|fetch| match *fetch {
-            Fetch::Dependent { stage: at, source, lookup, .. } => source.register == Register::Texture(stage) || at == stage && lookup == (Lookup::Bump { lit: true }),
-            Fetch::Load { source, .. } | Fetch::Copy { source, .. } => source.from == TexOrigin::Temp(stage),
-            Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Kill { .. } | Fetch::KillTemp(_) => false,
-        });
-        moves && !used
-    }
-
     /// 画素を捨てる命令があるか。
     ///
     /// # 契約
@@ -592,7 +579,7 @@ impl PixelProgram {
         // 定数は -1 から 1 で読む。一時の値は止めない。
         let held = held.map(|constant| constant.map(|part| part.clamp(-1.0, 1.0)));
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held };
-        if !machine.phase(&self.fetches, &self.steps, inputs) || !machine.phase(&self.later.fetches, &self.later.steps, inputs) {
+        if !machine.phase(0, &self.fetches, &self.steps, inputs) || !machine.phase(1, &self.later.fetches, &self.later.steps, inputs) {
             return None;
         }
         Some(machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0)))

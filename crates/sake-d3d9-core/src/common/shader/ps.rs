@@ -162,11 +162,7 @@ struct Reader {
 
 impl Reader {
     fn written(&mut self, register: Register) -> Option<&mut Written> {
-        match register {
-            Register::Temp(index) => self.temps.get_mut(index),
-            Register::Texture(index) => self.textures.get_mut(index),
-            Register::Color(_) | Register::Constant(_) => None,
-        }
+        register.slot(&mut self.temps, &mut self.textures)
     }
 
     /// `need` の成分を読めるか。
