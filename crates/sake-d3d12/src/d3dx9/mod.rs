@@ -43,22 +43,35 @@ pub struct D3dx9 {
     /// テクスチャにする画像のファイルの読み込み。
     #[save(5, absent = BTreeMap::new())]
     texture_reads: BTreeMap<IoId, file::Reading>,
+    /// 面に読み込む画像のファイルの読み込み。
+    #[save(6, absent = BTreeMap::new())]
+    surface_reads: BTreeMap<IoId, load::Reading>,
 }
 
 /// 画像のファイルを読み終えた後。
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        if ctx.dll().texture_reads.contains_key(&read.io) { file::settled(&mut ctx, read) } else { image::settled(&mut ctx, read) }
+        if ctx.dll().texture_reads.contains_key(&read.io) {
+            file::settled(&mut ctx, read)
+        } else if ctx.dll().surface_reads.contains_key(&read.io) {
+            load::settled(&mut ctx, read)
+        } else {
+            image::settled(&mut ctx, read)
+        }
     },
     resumed: Some(|loans, process, at, io| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, D3dx9> = enter(loans, process, at)?;
-        file::resumed(&mut ctx, io)
+        match file::resumed(&mut ctx, io)? {
+            Some(reply) => Ok(Some(reply)),
+            None => load::resumed(&mut ctx, io),
+        }
     }),
     forget: |loans, win, io| {
         if let Some((d3dx9, _, _)) = <D3dx9 as sake::win::ctx::DllState>::lend(loans, win.process()) {
             d3dx9.image_reads.remove(&io);
             d3dx9.texture_reads.remove(&io);
+            d3dx9.surface_reads.remove(&io);
         }
         Ok(())
     },
@@ -84,7 +97,8 @@ impl sake::win::leaf::Continues for D3dx9 {
         let held = match &next {
             profile::Asked::Texture(job) => job.held(),
             profile::Asked::File(job) => job.held(),
-            profile::Asked::Load(_) | profile::Asked::Vertex | profile::Asked::Pixel => None,
+            profile::Asked::Load(job) => job.held(),
+            profile::Asked::Vertex | profile::Asked::Pixel => None,
         };
         let reply = match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
