@@ -5,6 +5,7 @@
 mod proofs;
 
 use kome::ProcessId;
+use sake_isa::MemFault;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -12,7 +13,7 @@ use crate::pe::{Data, Key};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{At, unsupported};
 use crate::win::cases::Kernel32Case;
-use crate::win::{Env, Reply};
+use crate::win::{Env, Reply, access_violation};
 
 /// "#" で始まる資源の名前の読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,12 +35,29 @@ pub enum Hash {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 pub fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
+    Ok(match caught_key_of(process, env, api, name, hash)? {
+        Ok(key) => Ok(key),
+        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
+    })
+}
+
+/// [`key_of`] の、読めない番地を呼び出し元に返す形 (自分で受ける関数が使う)。
+///
+/// # 契約
+/// - 拒む: [`key_of`] と同じ
+/// - 後: [`key_of`] と同じ鍵。読めなければその失敗 @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, Hash) -> Result<Result<Key, MemFault>, End>)]
+pub fn caught_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, MemFault>, End> {
     if let [low, high, 0, 0] = name.to_le_bytes() {
         return Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))));
     }
-    let text = match abi::read_name(process, env, Va::new(name), NAME_LIMIT, unsupported(api, Kernel32Case::ResourceNameTooLong)).or_raise(at)? {
+    let text = match abi::read_name(process, env, Va::new(name), NAME_LIMIT, unsupported(api, Kernel32Case::ResourceNameTooLong)).or_fault()? {
         Ok(text) => text,
-        Err(reply) => return Ok(Err(reply)),
+        Err(fault) => return Ok(Err(fault)),
     };
     if !text.is_ascii() {
         return Err(unsupported(api, Kernel32Case::NonAsciiResourceName));
@@ -79,27 +97,30 @@ const NAME_LIMIT: usize = 255;
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 pub fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    let [low, high, 0, 0] = name.to_le_bytes() else {
-        return wide_text_key(process, env, at, api, name, hash);
-    };
-    Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))))
+    Ok(match caught_wide_key_of(process, env, api, name, hash)? {
+        Ok(key) => Ok(key),
+        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
+    })
 }
 
-/// [`wide_key_of`] の、HIWORD が 0 でない名前 (UTF-16 の文字列) の鍵。
+/// [`wide_key_of`] の、読めない番地を呼び出し元に返す形。
 ///
 /// # 契約
-/// - 拒む: [`wide_key_of`] の拒む文字列なら `End`
-/// - 後: [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
+/// - 拒む: [`wide_key_of`] と同じ
+/// - 後: [`wide_key_of`] と同じ鍵。読めなければその失敗 @test(sake::guests enumres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
-fn wide_text_key(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    let text = match abi::read_wide(process, env, Va::new(name), NAME_LIMIT.saturating_add(1)).or_raise(at)? {
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, Hash) -> Result<Result<Key, MemFault>, End>)]
+pub fn caught_wide_key_of(process: ProcessId, env: &mut Env<'_>, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, MemFault>, End> {
+    if let [low, high, 0, 0] = name.to_le_bytes() {
+        return Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))));
+    }
+    let text = match abi::read_wide(process, env, Va::new(name), NAME_LIMIT.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(api, Kernel32Case::ResourceNameTooLong)),
-        Err(reply) => return Ok(Err(reply)),
+        Err(fault) => return Ok(Err(fault)),
     };
     let text: Vec<u8> = text.units().iter().map(|unit| ascii_unit(*unit)).collect::<Option<_>>().ok_or(unsupported(api, Kernel32Case::NonAsciiResourceName))?;
     ascii_key(api, &text, hash).map(Ok)

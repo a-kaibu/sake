@@ -5,6 +5,7 @@
 //! 引数を読み直した写し (番号はそのまま)、W 版は呼び出し元の番地そのもの。呼び返しが FALSE を返せば FALSE と
 //! ERROR_RESOURCE_ENUM_USER_STOP。呼び尽くせば TRUE で、言語の列挙だけは最後のエラーを 0 にする。
 
+use sake_isa::MemFault;
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
@@ -18,7 +19,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::path::encode_units;
-use crate::win::kernel32::resname::{Hash, key_of, wide_key_of};
+use crate::win::kernel32::resname::{Hash, caught_key_of, caught_wide_key_of};
 use crate::win::series::{self, OnZero};
 
 /// 資源を列挙する関数。
@@ -60,18 +61,18 @@ fn argument(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, key: &
 ///
 /// # 契約
 /// - 拒む: [`key_of`]・[`wide_key_of`] の拒む名前
-/// - 後: A 版は鍵の写し ([`argument`])、W 版は `given` そのもの。読めなければ access violation の答え @test(sake::guests enumres::the_default_host_matches_windows)
+/// - 後: A 版は鍵の写し ([`argument`])、W 版は `given` そのもの。読めなければ ERROR_INVALID_PARAMETER で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 fn asked(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<(Key, Arg), Reply>, End> {
-    let at = ctx.at();
     let key = match chars {
-        Chars::Ansi => key_of(ctx.process(), ctx.env(), at, api, given.get(), Hash::Number)?,
-        Chars::Wide => wide_key_of(ctx.process(), ctx.env(), at, api, given.get(), Hash::Number)?,
+        Chars::Ansi => caught_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
+        Chars::Wide => caught_wide_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
     };
     let key = match key {
         Ok(key) => key,
-        Err(reply) => return Ok(Err(reply)),
+        // 名前を写すのは関数の中で受ける (guest/rawptrk.golden の kernel と guarded)。
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0).map(Err),
     };
     let passed = match chars {
         Chars::Ansi => argument(ctx, api, chars, &key)?,

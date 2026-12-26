@@ -11,12 +11,13 @@ use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::args::Number;
 use crate::win::kernel32::nls::default_locale;
-use crate::win::kernel32::resname::{Hash, key_of, wide_key_of};
+use crate::win::kernel32::resname::{Hash, caught_key_of, caught_wide_key_of};
 use sake_kernel32_core::resources::{Picked, Screen, Wanted, pick};
 use sake_num::Clamped as _;
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::end::End;
+use sake_isa::MemFault;
 use crate::pe::Data;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -42,16 +43,15 @@ pub static APIS: [Api; 8] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceA";
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let name = match caught_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
-    let kind = match key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match caught_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     find(ctx, API, module, (&kind, &name), Wanted(0))
 }
@@ -67,16 +67,15 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceExA";
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let kind = match key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match caught_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
-    let name = match key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let name = match caught_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     // 言語は WORD。
     find(ctx, API, module, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
@@ -93,16 +92,15 @@ fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceExW";
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let kind = match wide_key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match caught_wide_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
-    let name = match wide_key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let name = match caught_wide_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     find(ctx, API, module, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
 }
@@ -118,16 +116,15 @@ fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "FindResourceW";
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match wide_key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let name = match caught_wide_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
-    let kind = match wide_key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match caught_wide_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
         Ok(key) => key,
-        Err(reply) => return Ok(reply),
+        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     find(ctx, API, module, (&kind, &name), Wanted(0))
 }

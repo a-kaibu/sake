@@ -399,7 +399,7 @@ languages null-proc A
 types bad-proc result=0x00000000 error=0x000003e6
 types faulting-proc result=0x00000000 error=0x000003e6
 types raising-proc result=0x00000000 error=0xe0000005
-types dividing-proc result=0x00000000 error=0x00000216
+types dividing-proc result=0x00000000 error=0xc0000094
 types invalid-proc result=0x00000000 error=0x00000006
 types catching-proc result=0x00000001 error=0x000004d2
   caught=0x00000004

@@ -15,7 +15,7 @@ const TABLE: [(u32, WinError); 9] = [
     (0xC000_0054, WinError::LOCK_VIOLATION),
     (0xC000_009A, WinError::NO_SYSTEM_RESOURCES),
     (0xC000_0011, WinError::HANDLE_EOF),
-    (0xC000_0094, WinError::ARITHMETIC_OVERFLOW),
+    (0xC000_0094, WinError::INTEGER_DIVIDE),
 ];
 
 /// エラー `error` の NTSTATUS。
