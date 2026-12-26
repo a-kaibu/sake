@@ -3,8 +3,9 @@
 //! 出力の置き場には直前に展開したブロックが残る。同じブロックの中のファイルは読み直さず、前のブロックや別のまとまりを指せば
 //! まとまりの初めから読み直す。MSZIP の一致は出力の置き場を 32 KiB の窓として指すので、辞書は置き場の今の中身である。
 
-use super::{Act, Buffers, Call, DECRYPT, Fault, Folder, Job, Load, Method, Phase, Refusal, Reply, long, word};
-use crate::block;
+use super::{Act, Buffers, Call, DECRYPT, Fault, Folder, Job, Load, Method, Phase, Refusal, Reply, Room, long, word};
+use crate::block::{self, Unpacker};
+use crate::lzx::Lzx;
 
 /// 出力の置き場の大きさ。
 const OUTPUT: u32 = 0x8000;
@@ -76,6 +77,11 @@ impl Job {
         folder.data = u32::from_le_bytes([d0, d1, d2, d3]);
         folder.kind = u16::from_le_bytes([k0, k1]);
         let data = folder.data;
+        // まとまりの初めから読むので、展開の状態も作り直す。
+        self.lzx = match self.method() {
+            Some(Ok(Method::Lzx { window })) => Lzx::new(u32::from(window)),
+            _ => None,
+        };
         let file = self.contents();
         self.seek(Phase::DataSought, file, data, 0)
     }
@@ -86,7 +92,7 @@ impl Job {
             return self.fail(Fault::Corrupt);
         }
         let method = self.method();
-        if matches!(method, Some(Ok(method)) if Some(method) == buffers.method) {
+        if matches!(method, Some(Ok(method)) if Some(method) == buffers.method) && buffers.kind == self.folder.map(|folder| folder.kind) {
             return self.unlock_folder(buffers);
         }
         self.work_freed(buffers)
@@ -97,7 +103,11 @@ impl Job {
         match self.folder?.kind & 0x000f {
             0 => Some(Ok(Method::Stored)),
             1 => Some(Ok(Method::MsZip)),
-            2 | 3 => Some(Err(Refusal::Packed)),
+            2 => Some(Err(Refusal::Quantum)),
+            3 => {
+                let [_, window] = self.folder?.kind.to_le_bytes();
+                Some(Ok(Method::Lzx { window }))
+            }
             _ => None,
         }
     }
@@ -118,11 +128,24 @@ impl Job {
 
     /// 次の作業の置き場を得る。
     fn next_room(&mut self, buffers: &mut Buffers, method: Method) -> Act {
-        if let Some(&size) = method.work().get(buffers.work.len()) {
-            return self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new());
+        match method.room(buffers.work.len()) {
+            Room::Alloc(size) => self.call(Phase::WorkAllocated, Vec::new(), Call::Alloc { size }, Vec::new()),
+            Room::Ready => {
+                buffers.method = Some(method);
+                buffers.kind = self.folder.map(|folder| folder.kind);
+                self.unlock_folder(buffers)
+            }
+            Room::BadWindow => self.window_given_back(buffers),
         }
-        buffers.method = Some(method);
-        self.unlock_folder(buffers)
+    }
+
+    /// 窓の大きさが扱えないので、得た分を返してから失敗にする。
+    pub(super) fn window_given_back(&mut self, buffers: &mut Buffers) -> Act {
+        if buffers.work.is_empty() {
+            return self.fail(Fault::Decompress);
+        }
+        let at = buffers.work.remove(0);
+        self.call(Phase::WindowGivenBack, Vec::new(), Call::Free { at }, Vec::new())
     }
 
     /// 作業の置き場を得た。
@@ -188,8 +211,8 @@ impl Job {
         let (Some(packed), Some(&input), Some(&output)) = (block::packed(bytes), buffers.work.first(), buffers.work.get(1)) else {
             return self.fail(Fault::Corrupt);
         };
-        // 圧縮後の大きさの上限は入力の置き場の大きさ (無圧縮は 0x8000、MSZIP は 0x800c)。
-        if buffers.method.and_then(|method| method.work().first()).is_none_or(|&room| packed > room) {
+        // 圧縮後の大きさの上限は入力の置き場の大きさ (無圧縮は 0x8000、MSZIP は 0x800c、LZX は 0x9804)。
+        if buffers.method.is_none_or(|method| !matches!(method.room(0), Room::Alloc(room) if packed <= room)) {
             return self.fail(Fault::Corrupt);
         }
         let file = self.contents();
@@ -250,7 +273,12 @@ impl Job {
         if unpacked == 0 {
             return self.fail(Fault::Corrupt);
         }
-        let Some(plain) = block::expand(method, data, window, unpacked) else {
+        let unpacker = match method {
+            Method::Stored => Some(Unpacker::Stored),
+            Method::MsZip => Some(Unpacker::MsZip { window }),
+            Method::Lzx { .. } => self.lzx.as_mut().map(Unpacker::Lzx),
+        };
+        let Some(plain) = unpacker.and_then(|unpacker| block::expand(unpacker, data, unpacked)) else {
             return self.fail(Fault::Decompress);
         };
         if let Some(folder) = self.folder.as_mut() {
