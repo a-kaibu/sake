@@ -1,0 +1,54 @@
+//! 番地と長さの計算の性質。揃えた値は 64 ビットの倍数の数え方と、重なりは小さな範囲のバイトの集まりと比べる。
+
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
+
+use super::{Extent, GRANULE, PAGE, PageLen, To, align_down, align_up, le_bytes, overlaps};
+
+/// 端と、倍数の隣の混ざる値。
+fn value() -> impl Strategy<Value = u32> {
+    prop_oneof![any::<u32>(), 0..5u32, u32::MAX - 5..=u32::MAX, (0..0xFFFFu32, 0..3u32).prop_map(|(high, low)| (high << 16).wrapping_add(low).wrapping_sub(1))]
+}
+
+/// `value` 以上で一番小さい `align` の倍数 (64 ビットで)。
+fn above(value: u32, align: u32) -> u64 {
+    u64::from(value).div_ceil(u64::from(align)) * u64::from(align)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 揃えた値は、上と下の一番近い倍数。32 ビットに収まらなければ無し。
+    #[test]
+    fn alignment_picks_the_nearest_multiple(value in value(), power in 0..32u32) {
+        let align = 1 << power;
+        prop_assert_eq!(align_up(value, To(align)).map(u64::from), Some(above(value, align)).filter(|up| u32::try_from(*up).is_ok()));
+        prop_assert_eq!(align_down(value, To(align)), value / align * align);
+    }
+
+    /// ページの長さは、`bytes` を覆う一番短い、0 でない倍数。
+    #[test]
+    fn page_lengths_are_whole_pages(bytes in value()) {
+        for (len, unit) in [(PageLen::covering(bytes), PAGE), (PageLen::granules(bytes), GRANULE)] {
+            prop_assert_eq!(len.map(|len| u64::from(len.get())), Some(above(bytes.max(1), unit)).filter(|up| u32::try_from(*up).is_ok()));
+        }
+    }
+
+    /// 重なりは、同じ番地のバイトが両方にあること。
+    #[test]
+    fn extents_overlap_where_they_share_a_byte(a in 0..12u32, a_len in 0..6usize, b in 0..12u32, b_len in 0..6usize, base in prop_oneof![any::<u32>(), 0..1u32]) {
+        let bytes = |at: u32, len: usize| (0..len).map(move |step| usize::try_from(at).unwrap() + step);
+        let shared = bytes(a, a_len).any(|at| bytes(b, b_len).any(|other| at == other));
+        let base = base.min(u32::MAX - 20);
+        prop_assert_eq!(overlaps(Extent { at: base + a, len: a_len }, Extent { at: base + b, len: b_len }), shared);
+    }
+
+    /// 並べたバイトを切り分けて読むと、元の値に戻る。
+    #[test]
+    fn little_endian_bytes_read_back(words in prop::collection::vec(any::<u32>(), 0..9), halves in prop::collection::vec(any::<u16>(), 0..9)) {
+        let bytes = le_bytes(&words);
+        prop_assert!(bytes.as_chunks::<4>().1.is_empty());
+        prop_assert_eq!(bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four)).collect::<Vec<_>>(), words);
+        let bytes = le_bytes(&halves);
+        prop_assert_eq!(bytes.as_chunks::<2>().0.iter().map(|two| u16::from_le_bytes(*two)).collect::<Vec<_>>(), halves);
+    }
+}
