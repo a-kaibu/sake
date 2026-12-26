@@ -2,11 +2,13 @@
 //!
 //! | モジュール | 中身 |
 //! | --- | --- |
+//! | [`affinity`] | 動ける CPU の集まり |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
 //! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
 //! | [`inode`] | stat・statx の欄の並び |
 //! | [`groups`] | プロセスグループとセッション、`kill` と `wait4` の相手 |
+//! | [`priority`] | nice 値の相手と許し、順番の長さ |
 //! | [`signal`] | シグナルの番号と、既定の動作 |
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
 //! | [`signals`] | シグナルごとの動作、止めているシグナル、残っているシグナルと配る判断、別のスタック |
@@ -19,6 +21,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod affinity;
 pub mod cmdline;
 pub mod dirent;
 #[cfg(test)]
@@ -26,6 +29,7 @@ mod little;
 pub mod errno;
 pub mod groups;
 pub mod inode;
+pub mod priority;
 pub mod schedule;
 pub mod signal;
 pub mod signals;
