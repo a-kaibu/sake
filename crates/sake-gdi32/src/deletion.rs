@@ -66,7 +66,10 @@ impl Gdi {
     /// - 変える: なし
     pub(super) fn deletion(&self, handle: Hgdi) -> Deletion {
         let in_use = self.in_use(handle) || self.palette_in_use(handle) || self.color_space_in_use(handle);
-        deletion(self.get(handle), self.is_stock(handle), in_use)
+        match deletion(self.get(handle), self.is_stock(handle), in_use) {
+            Deletion::Destroy if self.meta_files.contains_key(&handle) => Deletion::Refuse(Gdi32Case::MetafileDeletedAsObject),
+            chosen @ (Deletion::Destroy | Deletion::Untouched | Deletion::Missing | Deletion::Keep | Deletion::Doom | Deletion::Remove | Deletion::Refuse(_)) => chosen,
+        }
     }
 
     /// SelectObject で DC に選んだもの (ペン・ブラシ・フォント・ビットマップ) か。SaveDC で積んだ状態も見る。

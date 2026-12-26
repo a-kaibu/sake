@@ -258,6 +258,7 @@ cases! {
         ProfileInvalidFileName = "使えない初期化ファイルの名前",
         ProfileLineBeforeSection = "初期化ファイルの最初の節の前の行",
         ProfileListBufferUnder2 = "鍵か節の一覧の 2 バイトより小さい入れ物",
+        OutputNotReopened = "書き終えた出力のファイルを開き直せない",
         ProfileNoSystemResources = "初期化ファイルの読み込みの要求を作れない",
         ProfileNonAsciiCase = "ASCII でない文字の大文字と小文字だけが違う節か鍵の名前",
         ProfileNulInFile = "NUL を含む初期化ファイル",

@@ -42,6 +42,7 @@ mod localeid;
 pub mod localename;
 mod ordinal;
 mod othermem;
+pub mod output;
 mod dosname;
 mod lock;
 pub(in crate::win) mod notice;
