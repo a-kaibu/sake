@@ -1,12 +1,15 @@
-//! ポインタとボタン。
+//! ポインタとボタンとキー。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
 use sake_geom::Size;
 
 use super::window::mask;
+use crate::keyboard::{SHIFT, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
+/// Shift を押している状態の旗。
+const SHIFTED: u16 = 1;
 /// 押している最初のボタン (左) の状態の旗。
 const BUTTON1: u16 = 0x100;
 
@@ -58,6 +61,32 @@ impl Server {
             self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
         }
         Ok(())
+    }
+
+    /// `stroke` のキーを打つ。入力の焦点は PointerRoot なので、ポインタのある所のウィンドウが受ける。`time` は出来事の時刻
+    /// (ミリ秒)。
+    pub fn type_stroke(&mut self, stroke: Stroke, time: u32) {
+        self.time = time;
+        if stroke.shifted() {
+            self.key(Key::Down, SHIFT, 0);
+        }
+        let state = if stroke.shifted() { SHIFTED } else { 0 };
+        self.key(Key::Down, stroke.code(), state);
+        self.key(Key::Up, stroke.code(), state);
+        if stroke.shifted() {
+            self.key(Key::Up, SHIFT, SHIFTED);
+        }
+    }
+
+    fn key(&mut self, key: Key, code: u8, state: u16) {
+        let (number, events) = match key {
+            Key::Down => (2, mask::KEY_PRESS),
+            Key::Up => (3, mask::KEY_RELEASE),
+        };
+        let Some((event, child)) = self.receiver(self.windows.at(self.pointer.at), events) else { return };
+        for client in self.listeners(event, events) {
+            self.pointer_event(client, (number, code), Delivery { event, child, state });
+        }
     }
 
     /// ポインタのある一番深いウィンドウを調べ直し、変わっていれば出入りを知らせる。
@@ -169,6 +198,13 @@ impl Server {
     }
 }
 
+/// キーの上げ下げ。
+#[derive(Clone, Copy)]
+enum Key {
+    Down,
+    Up,
+}
+
 /// 出入りの理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -205,7 +241,7 @@ impl Edge {
     }
 }
 
-/// ボタンの出来事の届け先。
+/// ボタンとキーの出来事の届け先。
 #[derive(Clone, Copy)]
 struct Delivery {
     event: u32,

@@ -327,6 +327,37 @@ impl Runtime {
     pub fn name(&self, class: u64) -> &[u8] {
         self.classes.get(&class).map(|class| class.name.as_slice()).absent_default(Absent::NotFound)
     }
+
+    /// 受け手に無いセレクタを送ったプロセスが、`abort` の前に標準エラーへ書く行 (objc4 の `objc_defaultForwardHandler`)。
+    ///
+    /// # 契約
+    /// - 後: メタクラスが受けるなら `+`、他は `-` を付けた一行。`isa` が登録していない番地なら `None` @test(sake-mac-core objc::tests::an_unknown_selector_is_reported_as_objc4_does)
+    ///
+    /// 篩型で絞らない: どの番地と名前でも (登録していなければ None)
+    #[must_use]
+    pub fn unrecognized(&self, sent: &Unrecognized<'_>) -> Option<Vec<u8>> {
+        let class = self.class_of(sent.isa)?;
+        let (sign, kind) = if self.metas.contains_key(&sent.isa) { ('+', "class") } else { ('-', "instance") };
+        let mut line = format!("objc[{}]: {sign}[", sent.process).into_bytes();
+        line.extend_from_slice(self.name(class));
+        line.push(b' ');
+        line.extend_from_slice(sent.selector);
+        line.extend_from_slice(format!("]: unrecognized selector sent to {kind} {:#x} (no message forward handler is installed)\n", sent.receiver).as_bytes());
+        Some(line)
+    }
+}
+
+/// 受け手に無いセレクタの送信。
+#[derive(Clone, Copy, Debug)]
+pub struct Unrecognized<'a> {
+    /// 送ったプロセスの番号。
+    pub process: u32,
+    /// 受け手の `isa`。
+    pub isa: u64,
+    /// 受け手。
+    pub receiver: u64,
+    /// セレクタの名前。
+    pub selector: &'a [u8],
 }
 
 #[cfg(test)]

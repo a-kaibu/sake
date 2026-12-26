@@ -76,6 +76,10 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("dxgi", &["gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("gdi32", &["gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("gdiplus", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
+    ("glu32", &[
+        "advapi32", "combase", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "opengl32", "rpcrt4", "sechost",
+        "ucrtbase", "user32", "win32u",
+    ]),
     ("hid", &["msvcrt"]),
     ("imagehlp", &["ucrtbase"]),
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),

@@ -189,6 +189,7 @@ leaves! {
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;
         D3d10 = sake_dxgi::d3d10;
+        Glu32 = sake_opengl32::glu;
         D3d101 = sake_dxgi::d3d10_1;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;

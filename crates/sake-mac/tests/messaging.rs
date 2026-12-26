@@ -14,7 +14,7 @@ mod messaging {
     use std::process::Command;
 
     use sake_guestbuild::{run, tool};
-    use sake_mac::end::{End, Messaging, Name, Unsupported};
+    use sake_mac::end::{End, Signal};
 
     use crate::common::hex;
     use crate::runs;
@@ -42,42 +42,33 @@ mod messaging {
         (end, hex(&out))
     }
 
-    /// 改行で終わる行を並べた出力の 16 進。
-    fn printed(lines: &[&str]) -> String {
-        hex(&lines.iter().flat_map(|line| [line.as_bytes(), b"\n"]).collect::<Vec<_>>().concat())
+    /// 本物の macOS で同じ源を動かした終わり方と、パイプに出たもの (`guest/mac/golden/`、kikizake の `mac/objc/golden/` の写し)。
+    fn recorded(name: &str) -> (End, String) {
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden");
+        let status = std::fs::read_to_string(golden.join(format!("{name}.exit"))).unwrap();
+        // (134 はシェルが SIGABRT (6) に付ける 128 + 6)
+        let end = match status.trim().parse().unwrap() {
+            134_u8 => End::Signaled(Signal::Abort),
+            code => End::Exited(code),
+        };
+        (end, hex(&std::fs::read(golden.join(format!("{name}.stdout"))).unwrap()))
     }
 
     /// メッセージ・継承・super・カテゴリ・nil・参照の数・自動解放の入れ子。
     #[test]
     fn messages_run_as_the_methods_say() {
-        let lines = [
-            "shape 4 15",
-            "triangle 3 7",
-            "extra 1 2 3 4 5 2.50 0.50 3",
-            "shape triangle",
-            "nil 0",
-            "still 4",
-            "dealloc shape",
-            "inner",
-            "dealloc shape",
-            "outer",
-            "dealloc triangle",
-            "done",
-        ];
-        assert_eq!(execute("objc", false), (End::Exited(0), printed(&lines)));
+        assert_eq!(execute("objc", false), recorded("objc"));
     }
 
     /// ARC: 戻り値は自動解放せずに手渡され、書き換えた強い参照はその場で、残りは `.cxx_destruct` で手放される。
     #[test]
     fn strong_references_are_released() {
-        let lines = ["dealloc 3", "built 4", "dealloc 1", "dealloc 2", "dealloc 4", "done"];
-        assert_eq!(execute("arc", true), (End::Exited(0), printed(&lines)));
+        assert_eq!(execute("arc", true), recorded("arc"));
     }
 
-    /// クラスに無いセレクタは、名前を添えて止まる。パイプの stdout に溜めた分は、他の対応範囲の外と同じく書かれない。
+    /// クラスに無いセレクタは SIGABRT で終わり、パイプの stdout に溜めた分は書かれない。
     #[test]
-    fn an_unknown_selector_stops() {
-        let stopped = End::Unsupported(Unsupported::Messaging(Messaging::Selector(Name::new(b"fly"))));
-        assert_eq!(execute("unknown", false), (stopped, printed(&[])));
+    fn an_unknown_selector_aborts() {
+        assert_eq!(execute("unknown", false), recorded("unknown"));
     }
 }
