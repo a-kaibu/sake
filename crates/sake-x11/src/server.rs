@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 mod draw;
+mod id;
 mod input;
 mod property;
 mod request;
@@ -15,12 +16,13 @@ mod window;
 use sake_geom::Size;
 use sake_ordered::BTreeMap as Map;
 
+use self::id::{ContextId, FontId, WindowId};
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
 use crate::wire::{Fields, Order, Short, Writer, pad};
 
 /// 一番上のウィンドウの番号。
-const ROOT: u32 = 0x0000_0100;
+const ROOT: WindowId = WindowId(0x0000_0100);
 /// 始めからある色の表。
 const COLORMAP: u32 = 0x0000_0020;
 /// 根のウィンドウの見た目。
@@ -136,7 +138,7 @@ struct Font;
 #[derive(Clone, Copy, Debug)]
 struct Context {
     /// `ImageText8`・`PolyText8` の字形。
-    font: Option<u32>,
+    font: Option<FontId>,
 }
 
 /// X サーバー。
@@ -146,8 +148,8 @@ pub struct Server {
     atoms: Atoms,
     clients: Map<Client, Connection>,
     windows: Windows,
-    fonts: Map<u32, Font>,
-    contexts: Map<u32, Context>,
+    fonts: Map<FontId, Font>,
+    contexts: Map<ContextId, Context>,
     pointer: input::Pointer,
     /// 出来事の時刻 (ミリ秒)。
     time: u32,
@@ -172,9 +174,8 @@ impl Server {
         if self.clients.remove(&client).is_none() {
             return;
         }
-        let owned = |id: &u32| owner(*id) == Some(client);
-        self.fonts.retain(|id, _| !owned(id));
-        self.contexts.retain(|id, _| !owned(id));
+        self.fonts.retain(|id, _| owner(id.0) != Some(client));
+        self.contexts.retain(|id, _| owner(id.0) != Some(client));
         self.windows.forget(client);
         for id in self.windows.made_by(client) {
             self.destroy(id);
@@ -259,12 +260,12 @@ impl Server {
 
     /// `client` が新しく作る番号として `id` が使えることを確かめる。
     fn fresh(&self, client: Client, id: u32) -> Result<(), Fail> {
-        let used = self.windows.get(id).is_some() || self.fonts.contains_key(&id) || self.contexts.contains_key(&id);
+        let used = self.windows.get(WindowId(id)).is_some() || self.fonts.contains_key(&FontId(id)) || self.contexts.contains_key(&ContextId(id));
         if owner(id) != Some(client) || used { Err(Fail::Error(Code::IdChoice, id)) } else { Ok(()) }
     }
 
-    fn window(&self, id: u32) -> Result<&Window, Fail> {
-        self.windows.get(id).ok_or(Fail::Error(Code::Window, id))
+    fn window(&self, id: WindowId) -> Result<&Window, Fail> {
+        self.windows.get(id).ok_or(Fail::Error(Code::Window, id.0))
     }
 }
 

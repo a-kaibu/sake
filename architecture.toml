@@ -511,7 +511,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 222
+calculations = 221
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -858,7 +858,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 17
+unproven = 16
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -1132,7 +1132,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 4
-unproven = 72
 
 [component.sake-tablegen]
 about = "build script が、測った出力 (guest/ の golden) から表の Rust を作るときの道具"
@@ -1337,7 +1336,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 102
+calculations = 87
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
