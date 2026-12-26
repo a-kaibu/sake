@@ -161,9 +161,8 @@ pub fn member(sid: &[u8], elevated: bool) -> Option<Member> {
     match (authority, parts.as_slice()) {
         (1, [0]) | (2, [0 | 1]) | (5, [4 | 11 | 15 | 113] | [32, 545] | [64, 10]) => Some(Member::Yes),
         (5, [32, 544] | [114]) => Some(administrators),
-        (0 | 3, [0]) | (5, [2 | 3 | 6 | 7 | 12 | 14 | 18] | [32, 547]) | (16, [0x2000]) => Some(Member::No),
         (5, &[21, a, b, c, rid]) => other_account([a, b, c, rid]),
-        (5, [21, ..]) => Some(Member::No),
+        (0 | 3, [0]) | (5, [2 | 3 | 6 | 7 | 12 | 14 | 18] | [32, 547] | [21, ..]) | (16, [0x2000]) => Some(Member::No),
         _ => None,
     }
 }
