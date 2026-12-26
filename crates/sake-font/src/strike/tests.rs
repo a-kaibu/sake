@@ -1,6 +1,7 @@
 //! 埋め込みビットマップの表の読み方を、msgothic.ttc の像で確かめる。
 
-use super::{Dots, StrikeError, Strikes};
+use super::{Dot, Dots, StrikeError, Strikes};
+use proptest::prelude::*;
 use crate::sysface::tests::gothic;
 
 /// 太字の合成は、点を右へ 1 ずらして重ね、送り幅は変えない。
@@ -75,4 +76,39 @@ fn the_inked_columns_leave_out_the_empty_edges() {
     let blank = Dots { bits: vec![0, 0], ..dots };
     assert_eq!(blank.inked(), (-2, 5));
     assert_eq!(Dots::default().inked(), (0, 0));
+}
+
+fn dots() -> impl Strategy<Value = Dots> {
+    (1_u8..12, 0_u8..12, any::<i8>()).prop_flat_map(|(width, height, left)| {
+        let len = usize::from(width).strict_mul(usize::from(height)).div_ceil(8);
+        proptest::collection::vec(any::<u8>(), len).prop_map(move |bits| Dots { width, height, left, top: 0, advance: 0, bits })
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    #[test]
+    fn striking_twice_adds_the_dot_to_the_left(thin in dots()) {
+        let bold = thin.struck_twice().unwrap();
+        for y in 0..thin.height {
+            for x in 0..bold.width {
+                let before = x.checked_sub(1).is_some_and(|x| thin.lit(Dot { x, y }));
+                prop_assert_eq!(bold.lit(Dot { x, y }), thin.lit(Dot { x, y }) || before);
+            }
+        }
+    }
+
+    #[test]
+    fn the_inked_columns_hold_every_dot(image in dots()) {
+        let (from, width) = image.inked();
+        let lit: Vec<i32> = (0..image.width).filter(|&x| (0..image.height).any(|y| image.lit(Dot { x, y }))).map(|x| i32::from(image.left) + i32::from(x)).collect();
+        let expected = lit.first().zip(lit.last()).map_or((i32::from(image.left), i32::from(image.width)), |(first, last)| (*first, last - first + 1));
+        prop_assert_eq!((from, width), expected);
+    }
+
+    #[test]
+    fn tables_without_a_strike_give_no_dots(places in proptest::collection::vec(any::<u8>(), 0..8), images in proptest::collection::vec(any::<u8>(), 0..8), ppem in any::<u32>(), glyph in any::<u16>()) {
+        prop_assert_eq!(Strikes { places, images }.dots(ppem, glyph), Err(StrikeError::NoStrike));
+    }
 }
