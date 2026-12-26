@@ -4,6 +4,8 @@
 //! 足す名前は区切りで終わってもよく、元のファイルの名前が区切りで終われば ERROR_DIRECTORY。安全性の記述子は使わない。
 //! 成功は最後のエラーを変えない。
 
+use crate::win::kernel32::look::length_of;
+use crate::win::kernel32::stat::file_time;
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{HostPath, StorageError};
@@ -75,7 +77,12 @@ fn create_hard_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: C
     }
     notify::refuse_watched(ctx, api, Kernel32Case::LinkWatched)?;
     match ctx.env().host.link(&existing, &name) {
-        Ok(()) => Ok(Reply::Return(TRUE)),
+        Ok(()) => {
+            let len = length_of(ctx, &existing).map_err(End::Host)?;
+            let now = file_time(ctx);
+            ctx.parts().1.files.link(&existing.folded(), name.folded(), len, now);
+            Ok(Reply::Return(TRUE))
+        }
         Err(error) => match move_error(error) {
             Some(guest) => ctx.fail(guest, FALSE),
             None => Err(End::Host(error)),

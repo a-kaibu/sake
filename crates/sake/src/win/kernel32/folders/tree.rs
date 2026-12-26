@@ -97,7 +97,7 @@ pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
             let folded = path.folded();
             let now = file_time(ctx);
             let (_, core, env) = ctx.parts();
-            core.files.stamps().born(folded.clone(), Entry::Directory, now);
+            core.files.born(folded.clone(), Entry::Directory, now);
             notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
             Ok(WinError::SUCCESS)
         }

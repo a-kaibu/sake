@@ -1,6 +1,6 @@
 //! 書庫を開いて見出しと前後の書庫の名前を読み、知らせるまで。
 
-use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
+use super::{Act, Buffers, Call, Fault, Job, Load, NEXT, NEXT_DISK, NOTE, PREVIOUS, PREVIOUS_DISK, Phase, Reply, SCRATCH, Store, long, name_and_next, word};
 use crate::header::{HEADER, Probe, probe};
 
 /// 書庫を開くときの旗 (_O_BINARY)。
@@ -103,7 +103,7 @@ impl Job {
             return self.fail(Fault::Corrupt);
         };
         // `names` の下の桁から、前の書庫、前のディスク、次の書庫、次のディスクの順。前のディスクの名前は知らせに使わない。
-        let slot = [Some(PREVIOUS), None, Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
+        let slot = [Some(PREVIOUS), Some(PREVIOUS_DISK), Some(NEXT), Some(NEXT_DISK)].into_iter().zip(0_u32..).find_map(|(slot, bit)| (self.names.trailing_zeros() == bit).then_some(slot)).flatten();
         let mut stores = Vec::new();
         if let Some(slot) = slot {
             let mut bytes = name.to_vec();
