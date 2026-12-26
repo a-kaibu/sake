@@ -66,13 +66,49 @@ static void build(void) {
     }
 }
 
+/* WM_GETICON は他のプロセス (シェル) も送り、実機の回ごとに数が変わるので書かない。 */
+#define SKIPPED(msg) ((msg) == 0x007Fu)
+
+/* 引数がハンドルのメッセージ (WM_SETFONT・WM_INITDIALOG・WM_CTLCOLOR*・WM_ENTERIDLE) は、値は実行ごとに変わるので、0 でないかと窓の名前を書く。 */
+static int handles(UINT msg) {
+    return msg == 0x0030u || msg == WM_INITDIALOG || msg == 0x0121u || msg == 0x0135u || msg == 0x0136u;
+}
+
+static void enter_window(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (!handles(msg)) {
+        enter(hwnd, msg, wparam, lparam);
+        return;
+    }
+    indent();
+    put_window("proc", hwnd);
+    put_value(" msg", msg);
+    put_value(" handle", wparam != 0);
+    put_window(" window", (HWND)lparam);
+    put("\r\n");
+    depth++;
+}
+
+static LRESULT CALLBACK owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT result;
+    name_first(hwnd);
+    /* WM_ENTERIDLE は輪が待つたびに来て、回数は実行ごとに変わりうるので、初めの一つだけ書く。 */
+    static int idled;
+    if (unlogged(msg, lparam) || SKIPPED(msg) || (msg == 0x0121u && idled++)) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    enter_window(hwnd, msg, wparam, lparam);
+    result = DefWindowProcA(hwnd, msg, wparam, lparam);
+    leave(hwnd, msg, lparam, result);
+    return result;
+}
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result = FALSE;
     int logged;
     name_first(hwnd);
-    logged = !unlogged(msg, lparam);
+    logged = !unlogged(msg, lparam) && !SKIPPED(msg);
     if (logged) {
-        enter(hwnd, msg, wparam, lparam);
+        enter_window(hwnd, msg, wparam, lparam);
     }
     if (msg == WM_INITDIALOG) {
         SetTimer(hwnd, 1, 200, NULL);
@@ -92,7 +128,7 @@ void entry(void) {
     static WNDCLASSA wc;
     HWND owner;
     LRESULT result;
-    wc.proc = naming_proc;
+    wc.proc = owner_proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeDlgFront";
     out = GetStdHandle(STD_OUTPUT_HANDLE);

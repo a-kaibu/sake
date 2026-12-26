@@ -7879,6 +7879,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1? u32, },
   8? `sake_user32::dialog::Mode`,
   9? bool,
+  10? bool,
 };
 `sake_user32::dialog::Mode` = <
   1 {},
@@ -8495,6 +8496,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 `sake_user32::msg::Dispatcher`, },
   11 { 1 `sake_user32::menu::rect::Relaying`, },
   12 { 1 u32, 2? bool, },
+  13 { 1 u32, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
