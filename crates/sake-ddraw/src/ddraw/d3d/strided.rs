@@ -5,7 +5,7 @@ use sake_num::Clamped;
 use crate::ddraw::api::read_words;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::read_in;
-use super::vb::vertex_slots;
+use sake_ddraw_core::buffers::{Part, Row, place, strided_fvf, strided_parts};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -25,34 +25,19 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
         Some(&[ptr, stride]) => Ok((ptr, stride)),
         None => Err(state("strided の配列の番号")),
     };
-    let build_fvf = if fvf & 0x0e == 0 { fvf | 0x02 } else { fvf };
+    let build_fvf = strided_fvf(fvf);
     let stride = fvf_stride(build_fvf);
     if stride == 0 {
         return Err(unsupported(api, DdrawCase::SourceVertexWithoutPosition));
     }
-    let (diffuse_slot, specular_slot, uv_slot) = vertex_slots(build_fvf);
-    let tex_pairs = build_fvf >> 8 & 0x0f;
-    let has_normal = build_fvf & 0x10 != 0;
+    let parts = strided_parts(build_fvf, read_normal);
     let mut bytes = Vec::new();
     for index in 0..count {
         let mut words = vec![0u32; usize::clamped(stride / 4)];
-        let read_element = |ctx: &mut Ctx<'_, '_, Ddraw>, array: usize, length: u32| -> Result<Vec<u8>, End> {
+        for &Part { array, length, word } in &parts {
             let (ptr, elem_stride) = pair(array)?;
-            let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
-            read_in(ctx, api, at, length)
-        };
-        // (配列, バイト数, 頂点の中の語の位置): 位置、法線、拡散色、鏡面色、テクスチャ座標の順。
-        let parts = [Some((0, 12, 0)), (has_normal && read_normal).then_some((1, 12, 3)), diffuse_slot.map(|slot| (2, 4, slot)), specular_slot.map(|slot| (3, 4, slot))]
-            .into_iter()
-            .flatten()
-            .chain((0..tex_pairs).map(|tex| (usize::clamped(tex.saturating_add(4)), 8, uv_slot.saturating_add(sake::guest::host_len(tex).saturating_mul(2)))));
-        for (array, length, base) in parts {
-            let element = read_element(ctx, array, length)?;
-            for (at, chunk) in element.as_chunks::<4>().0.iter().enumerate() {
-                if let Some(word) = words.get_mut(base.saturating_add(at)) {
-                    *word = u32::from_le_bytes(*chunk);
-                }
-            }
+            let at = Row { base: ptr, stride: elem_stride }.at(index).ok_or(state("頂点の番地"))?;
+            place(&mut words, word, &read_in(ctx, api, at, length)?);
         }
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
