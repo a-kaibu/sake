@@ -11,7 +11,7 @@ use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 use crate::surface::Band;
-use crate::api::{BI_RGB, header_word};
+use crate::api::{BI_RGB, header_extent, header_word};
 
 /// DIB のメモリ `bits` の `row` 行目から `count` 行 (一行は `row_bytes` バイト) を一度に読む。
 ///
@@ -211,7 +211,7 @@ impl SourceDib {
     /// - 後: 行の全体の帯と、色表の外の番号を黒にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &str, &Pixels, Placing) -> Result<(Band, Conversion), End>)]
     fn reader<'a>(&'a self, api: &'static str, target: &'a Pixels, placing: Placing) -> Result<(Band, Conversion<'a>), End> {
-        let span = self.layout.span(0, 0, self.layout.width()).ok_or(state("転送元の行"))?;
+        let span = self.layout.span(0, 0..self.layout.width()).ok_or(state("転送元の行"))?;
         Ok((span, Conversion::of_memory(api, (self.layout.depth(), &self.palette), (target.layout().depth(), target.palette()), placing)))
     }
 }
@@ -242,7 +242,7 @@ fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: 
         Some(depth @ (Depth::Indexed8 | Depth::Rgb24 | Depth::Rgb32)) => depth,
         Some(Depth::Indexed1 | Depth::Indexed4 | Depth::Rgb555 | Depth::Rgb565) | None => return Err(unsupported(api, Gdi32Case::OtherBitCount)),
     };
-    let layout = Layout::new(header_word(&header, 4).cast_signed(), header_word(&header, 8).cast_signed(), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
+    let layout = Layout::new(header_extent(&header), depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let palette = if depth == Depth::Indexed8 {
         let count = match header_word(&header, 32) {
             0 => FULL_TABLE,

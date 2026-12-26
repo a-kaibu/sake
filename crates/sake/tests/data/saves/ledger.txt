@@ -3996,6 +3996,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 array 2 packed u32,
+  5? { 1? `sake_dxgi::d2d1::layout::Compatible`, },
+};
+`sake_dxgi::d2d1::layout::Compatible` = {
+  1 u32,
+  2 array 6 packed u32,
+  3 bool,
 };
 `sake_dxgi::d2d1::layout::Job` = {
   1 u32,
@@ -4304,7 +4310,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32::Dib` = {
   1 u32,
   2 u32,
-  3 `sake_gdi32::surface::Layout`,
+  3 `sake_gdi32_core::surface::Layout`,
   4 list `sake_raster::color::Quad`,
 };
 `sake_gdi32::Format` = <
@@ -4377,7 +4383,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gdi32::buffer::Buffer` = {
   1 u32,
-  2 `sake_gdi32::surface::Layout`,
+  2 `sake_gdi32_core::surface::Layout`,
   3 `sake_gdi32::Lent`,
 };
 `sake_gdi32::colorspace::ColorSpace` = {
@@ -4394,7 +4400,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32::draw::strip::Grain` = <
   1 {},
   2 {},
-  3 { 1 `sake_gdi32::surface::Depth`, },
+  3 { 1 `sake_gdi32_core::surface::Depth`, },
 >;
 `sake_gdi32::draw::strip::Share` = <
   1 {},
@@ -4430,22 +4436,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 packed u8, },
 >;
-`sake_gdi32::surface::Depth` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
->;
-`sake_gdi32::surface::Layout` = {
-  1 u32,
-  2 u32,
-  3 bool,
-  4 `sake_gdi32::surface::Depth`,
-  5 u32,
-};
 `sake_gdi32::text::font::Bound` = <
   1 {},
   2 { 1 u32, },
@@ -4544,7 +4534,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_gdi32::tile::Cells`,
-  4 `sake_gdi32::surface::Depth`,
+  4 `sake_gdi32_core::surface::Depth`,
   5 u32,
 };
 `sake_gdi32::windowed::Reach` = <
@@ -4610,6 +4600,22 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 array 2 packed i32, },
   2 { 1 { 1 i64, 2 i64, }, 2 { 1? array 2 packed i32, }, 3 bool, },
 >;
+`sake_gdi32_core::surface::Depth` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+>;
+`sake_gdi32_core::surface::Layout` = {
+  1 u32,
+  2 u32,
+  3 bool,
+  4 `sake_gdi32_core::surface::Depth`,
+  5 u32,
+};
 `sake_gdiplus::Gdiplus` = {
   1 u32,
   2 packed u32,
@@ -9839,11 +9845,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 `sake_windowscodecs_core::incoming::markers::Step`,
   11? bool,
 };
+`sake_windowscodecs_core::incoming::markers::Probe` = <
+  1 {},
+  2 {},
+>;
 `sake_windowscodecs_core::incoming::markers::Segment` = {
   1 u64,
   2 u32,
   3 { 1? { 1 u8, 2 u8, }, },
   4? bool,
+  5? { 1? `sake_windowscodecs_core::incoming::markers::Probe`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
@@ -9857,6 +9868,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 {},
   10 { 1 u32, 2 u32, },
   11 {},
+  12 { 1 u32, },
 >;
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
