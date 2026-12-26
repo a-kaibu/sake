@@ -54,7 +54,7 @@ static void *table[119];
 static void **device[1] = {table};
 
 static DWORD extended;
-static HRESULT refusal;
+static HRESULT refusal, caps_refusal, direct3d_refusal, mode_refusal;
 
 static HRESULT WINAPI query(void *self, const void *iid, void **found) {
     values("query", (const DWORD *)iid, 4);
@@ -75,6 +75,9 @@ static DWORD WINAPI release(void *self) {
 static HRESULT WINAPI get_direct3d(void *self, void **to) {
     (void)self;
     values("GetDirect3D", NULL, 0);
+    if (direct3d_refusal) {
+        return direct3d_refusal;
+    }
     *to = d3d;
     return 0;
 }
@@ -83,6 +86,9 @@ static HRESULT WINAPI get_caps(void *self, DWORD *to) {
     DWORD i;
     (void)self;
     values("GetDeviceCaps", NULL, 0);
+    if (caps_refusal) {
+        return caps_refusal;
+    }
     for (i = 0; i < CAPS_WORDS; i++) {
         to[i] = caps[i];
     }
@@ -92,6 +98,9 @@ static HRESULT WINAPI get_caps(void *self, DWORD *to) {
 static HRESULT WINAPI get_display_mode(void *self, DWORD chain, DWORD *mode) {
     (void)self;
     values("GetDisplayMode", &chain, 1);
+    if (mode_refusal) {
+        return mode_refusal;
+    }
     mode[0] = 640;
     mode[1] = 480;
     mode[2] = 60;
@@ -404,6 +413,66 @@ static void extras(void) {
     tried("null.out", null_out);
 }
 
+/* 表に無い形式を頼み、装置が限られた形式だけを受けるときの選び方。 */
+static void unknown_ranking(DWORD requested) {
+    DWORD i;
+    restricted = 1;
+    logging = 0;
+    for (i = 0; i < FORMAT_COUNT; i++) {
+        refused[i] = 0;
+    }
+    put("unknown ");
+    put_hex(requested);
+    put(":");
+    for (;;) {
+        DWORD w = 16, h = 16, m = 1, format = requested, chosen;
+        HRESULT hr = D3DXCheckTextureRequirements(device, &w, &h, &m, 0, &format, 0);
+        if (hr != 0) {
+            put(" !");
+            put_hex((DWORD)hr);
+            break;
+        }
+        chosen = index_of(format);
+        put(" ");
+        small(chosen);
+        if (chosen >= FORMAT_COUNT || refused[chosen]) {
+            break;
+        }
+        refused[chosen] = 1;
+    }
+    put("\r\n");
+    restricted = 0;
+}
+
+/* 置き場が scratch のとき、装置に何を聞き何を直すか。 */
+static void scratch(void) {
+    static const DWORD GIVEN[][5] = {{5000, 3, 0, 0, 21}, {33, 17, 0, 0, 0x31545844u}, {33, 17, 0, 0, 0}, {33, 17, 0, 0, 999}, {0, 0, 0, 0, 21},
+        {0xFFFFFFFFu, 100, 3, 0, 21}, {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0xFFFFFFFFu}, {0xFFFFFFFEu, 100, 1, 0, 21}, {33, 17, 0, 0x400, 21},
+        {33, 17, 20, 1, 20}};
+    DWORD i;
+    logging = 1;
+    for (i = 0; i < sizeof GIVEN / sizeof GIVEN[0]; i++) {
+        check(GIVEN[i][0], GIVEN[i][1], GIVEN[i][2], GIVEN[i][3], GIVEN[i][4], 3);
+    }
+    make(33, 17, 0, 0, 0, 3);
+}
+
+static void failures(void) {
+    logging = 1;
+    check(33, 17, 0, 0, 21, 4);
+    check(33, 17, 0, 8, 21, 1);
+    caps_refusal = (HRESULT)0x80004005;
+    check(33, 17, 0, 0, 21, 0);
+    make(33, 17, 1, 0, 21, 0);
+    caps_refusal = 0;
+    direct3d_refusal = (HRESULT)0x80004005;
+    check(33, 17, 0, 0, 21, 0);
+    direct3d_refusal = 0;
+    mode_refusal = (HRESULT)0x80004005;
+    check(33, 17, 0, 0, 21, 0);
+    mode_refusal = 0;
+}
+
 static void null_device(void) {
     DWORD w = 1, h = 1, m = 1, f = 21;
     line("null.check", (DWORD)D3DXCheckTextureRequirements(NULL, &w, &h, &m, 0, &f, 0));
@@ -453,6 +522,11 @@ void entry(void) {
     limits();
     pools();
     extras();
+    unknown_ranking(0);
+    unknown_ranking(999);
+    unknown_ranking(0xFFFFFFFDu);
+    scratch();
+    failures();
     put("d3dxtexture: end\r\n");
     ExitProcess(42);
 }
