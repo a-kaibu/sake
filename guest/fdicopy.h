@@ -65,6 +65,15 @@ static DWORD image_size;
 #define SLOTS 8
 static DWORD positions[SLOTS];
 static int taken[SLOTS];
+/* 名前で選ぶ書庫の組 (無ければ、どの名前も image を開く)。 */
+typedef struct {
+    const char *name;
+    const BYTE *bytes;
+    DWORD size;
+} PART;
+static PART parts[8];
+static DWORD part_count;
+static DWORD slot_part[SLOTS];
 static DWORD reads_left;
 static DWORD read_limit;
 static int open_fails;
@@ -116,7 +125,26 @@ static int CDECL open_file(char *name, int flags, int mode) {
     while (slot < SLOTS - 1 && taken[slot]) {
         slot++;
     }
-    if (open_fails || opens_left == 0) {
+    DWORD part = 0;
+    if (part_count != 0) {
+        const char *base = name;
+        for (const char *at = name; *at != 0; at++) {
+            if (*at == '\\') {
+                base = at + 1;
+            }
+        }
+        for (; part < part_count; part++) {
+            const char *left = base, *right = parts[part].name;
+            while (*left != 0 && *left == *right) {
+                left++;
+                right++;
+            }
+            if (*left == *right) {
+                break;
+            }
+        }
+    }
+    if (open_fails || opens_left == 0 || (part_count != 0 && part == part_count)) {
         add_text(" -> -1");
         finish();
         return -1;
@@ -124,10 +152,21 @@ static int CDECL open_file(char *name, int flags, int mode) {
     opens_left--;
     taken[slot] = 1;
     positions[slot] = 0;
+    slot_part[slot] = part;
     add_text(" -> ");
     add_number((DWORD)(5 + slot));
     finish();
     return 5 + slot;
+}
+
+static const BYTE *contents(int file, DWORD *size) {
+    if (part_count == 0) {
+        *size = image_size;
+        return image;
+    }
+    const PART *part = &parts[slot_part[(file - 5) % SLOTS]];
+    *size = part->size;
+    return part->bytes;
 }
 
 static unsigned CDECL read_file(int file, void *buffer, unsigned count) {
@@ -141,13 +180,15 @@ static unsigned CDECL read_file(int file, void *buffer, unsigned count) {
         return (unsigned)-1;
     }
     reads_left--;
-    DWORD left = *position < image_size ? image_size - *position : 0;
+    DWORD size;
+    const BYTE *bytes = contents(file, &size);
+    DWORD left = *position < size ? size - *position : 0;
     DWORD got = count < left ? count : left;
     if (got > read_limit) {
         got = read_limit;
     }
     for (DWORD at = 0; at < got; at++) {
-        ((BYTE *)buffer)[at] = image[*position + at];
+        ((BYTE *)buffer)[at] = bytes[*position + at];
     }
     *position += got;
     return got;
@@ -190,7 +231,9 @@ static long CDECL seek_file(int file, long offset, int origin) {
         return -1;
     }
     DWORD *position = &positions[(file - 5) % SLOTS];
-    *position = origin == 0 ? (DWORD)offset : origin == 1 ? *position + (DWORD)offset : image_size + (DWORD)offset;
+    DWORD size;
+    contents(file, &size);
+    *position = origin == 0 ? (DWORD)offset : origin == 1 ? *position + (DWORD)offset : size + (DWORD)offset;
     return (long)*position;
 }
 
@@ -201,6 +244,12 @@ static void text(const char *name, const char *value) {
     add_text(value == NULL ? "(null)" : value);
 }
 
+/* fdintNEXT_CABINET (kind 4) への答え方。 */
+static int (*next_cabinet)(NOTIFICATION *about);
+
+/* fdintPARTIAL_FILE (kind 1) への答え。 */
+static int partial_answer;
+
 static int CDECL told(int kind, NOTIFICATION *about) {
     add_text("notify");
     note("kind", (DWORD)kind);
@@ -210,14 +259,17 @@ static int CDECL told(int kind, NOTIFICATION *about) {
     }
     text("1", about->first);
     text("2", about->second);
-    if (kind == 0) {
+    if (kind == 0 || kind == 1 || kind == 4) {
         text("3", about->third);
+    }
+    if (kind == 4) {
+        note("fdie", (DWORD)about->error);
     }
     note("user", (DWORD)about->user);
     if (kind == 3) {
         note("file", (DWORD)about->file);
     }
-    if (kind == 2 || kind == 3) {
+    if (kind == 1 || kind == 2 || kind == 3) {
         note("date", about->date);
         note("time", about->time);
         note("attribs", about->attribs);
@@ -228,8 +280,14 @@ static int CDECL told(int kind, NOTIFICATION *about) {
         note("folder", about->folder);
     }
     finish();
+    if (kind == 4 && next_cabinet != 0) {
+        return next_cabinet(about);
+    }
     if (kind == 0) {
         return cabinet_info_answer;
+    }
+    if (kind == 1) {
+        return partial_answer;
     }
     if (kind == 2) {
         DWORD index = copies++;
@@ -373,7 +431,7 @@ static void put_filler(DWORD count) {
 
 static DWORD sum_mode;
 
-static void build(const FOLDER_PLAN *folders, DWORD folder_count, const FILE_PLAN *files, DWORD file_count) {
+__attribute__((unused)) static void build(const FOLDER_PLAN *folders, DWORD folder_count, const FILE_PLAN *files, DWORD file_count) {
     image_size = 0;
     put_long(0x4643534d);
     put_long(0);
@@ -462,7 +520,7 @@ static void build(const FOLDER_PLAN *folders, DWORD folder_count, const FILE_PLA
 
 static ERF erf;
 static void *handle;
-static char cabinet_name[] = "a.cab";
+static char cabinet_name[16] = "a.cab";
 static char cabinet_path[] = "c:\\dir\\";
 
 static void defaults(void) {

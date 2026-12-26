@@ -327,7 +327,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Kernel32>, job: &Job) -> Result<(), End> {
     let now = file_time(ctx);
     let files = &mut ctx.parts().1.files;
     files.replaced(&to, job.total);
-    files.stamps().wrote_copy(&from, &to, job.over, now);
+    files.wrote_copy(&from, &to, job.over, now);
     files.mark(to.clone(), Marks::File(copied(job.source, job.target)));
     let (_, core, env) = ctx.parts();
     notify::copied(core, env, &to, job.before, job.total)?;

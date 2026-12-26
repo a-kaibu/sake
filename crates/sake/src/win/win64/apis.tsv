@@ -5,6 +5,7 @@ advapi32	OpenProcessToken	nonzero	-
 advapi32	RegCloseKey	-	-
 advapi32	RegOpenKeyExW	zero	-
 advapi32	RegQueryValueExW	-	-
+advapi32	SystemFunction036	-	-
 bcryptprimitives	ProcessPrng	-	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
@@ -98,6 +99,7 @@ kernel32	GetSystemTime	-	-
 kernel32	GetSystemTimeAsFileTime	-	-
 kernel32	GetTempPathW	-	-
 kernel32	GetThreadDescription	always	-
+kernel32	GetTickCount	-	-
 kernel32	GetTickCount64	-	-
 kernel32	GetTimeFormatW	-	-
 kernel32	GetTimeZoneInformation	-	-
