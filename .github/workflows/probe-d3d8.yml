@@ -11,5 +11,5 @@ jobs:
       - uses: ./.github/actions/tools
       - shell: bash
         run: |
-          timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 d3d8psvalid; echo "code=$?"
+          timeout 600 cargo run --release -q -p sake-guestbuild --bin native-guest -- windows windows-2025 d3d8ps; echo "code=$?"
           for f in target/windows-*.txt; do n=${f#target/windows-}; n=${n%.txt}; echo "BEGIN $n"; gzip -c "$f" | base64 -w 120; echo "END $n"; done
