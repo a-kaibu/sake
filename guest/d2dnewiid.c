@@ -40,6 +40,23 @@ static void ask(const char *name, void *object) {
     }
 }
 
+/* ウィンドウの描画先と、合わせた描画先の照会。 */
+static void targets(void) {
+    void *window_target, *compatible = UNTOUCHED;
+    DWORD hr;
+    target_start("d2dnewiid window");
+    window_target = target_new();
+    ask("window", window_target);
+    hr = SLOT(CALL5, window_target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(window_target, 0, 0, 0, 0, (DWORD)&compatible);
+    made_line("compatible", hr, &compatible);
+    if (hr == 0) {
+        ask("compatible", compatible);
+        release_line("compatible.release", compatible);
+    }
+    release_line("window.release", window_target);
+    target_end("d2dnewiid window");
+}
+
 void entry(void) {
     void *made, *device, *context, *other;
     DWORD i, hr;
@@ -84,5 +101,6 @@ void entry(void) {
     release_line("context.release", context);
     release_line("device.release", device);
     measure_end("d2dnewiid");
+    targets();
     ExitProcess(42);
 }
