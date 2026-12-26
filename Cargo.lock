@@ -2016,6 +2016,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]

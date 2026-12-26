@@ -840,7 +840,7 @@ process_globals = []
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "sake-num"]
+dependencies = ["flux-rs", "sake-save", "sake-num", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
