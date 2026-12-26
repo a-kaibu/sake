@@ -118,7 +118,21 @@ sake::cases! {
         HookKind = "WH_GETMESSAGE の他のフック",
         HookOtherThread = "別のスレッドに掛けるフック",
         HookTwoRefusals = "関数も種類も正しくない SetWindowsHookExA",
+        MenuDisabledMnemonic = "灰色の項目の下線の文字",
+        MenuKeyOnBarCommand = "メニューの行の番号の項目を Enter・上下・文字で選ぶこと",
+        MenuPointAtParent = "サブメニューを開いたまま親のメニューを指すこと",
+        MenuPointAtSeparator = "開いたメニューの区切りを指すこと",
+        MenuSharedMnemonic = "同じ下線の文字の項目のあるメニューでのその文字",
+        PopupMenuArgument = "TrackPopupMenu の測っていない旗・予約の引数・長方形・ハンドル",
+        PopupMenuClickOutside = "開いたメニューの外のクリック",
+        PopupMenuHoverSubmenu = "サブメニューのある項目をマウスで指すこと",
+        PopupMenuOffScreen = "画面の上・右・下からはみ出るポップアップメニュー",
+        PopupMenuOtherButton = "開いたメニューの間の左でないボタン",
+        PopupMenuOwner = "前面でないか捕まえられたマウスのある持ち主、二重の追跡、追跡の間に壊された持ち主",
+        PopupMenuQuit = "開いたメニューの間の WM_QUIT",
         SentWhileWaiting = "WaitForCompletion の間に別のスレッドから SendMessage で送られたメッセージ",
+        UndrawnPopupMenu = "絵を描けないポップアップメニューを開くこと (`sake agent` の他の実行)",
+        UnmeasuredPopupItem = "大きさを測っていないポップアップメニューの項目",
         UnmeasuredQueueStatus = "まだ積んでいないマウスの動きのあるときの、QS_MOUSEMOVE の GetQueueStatus",
         UpdateRectErase = "消去を送る GetUpdateRect",
         CancelModeWithCapture = "マウスを捕まえている間の WM_CANCELMODE",
@@ -592,5 +606,19 @@ sake::cases! {
         ZeroLengthMissingString = "長さ 0 で無い文字列",
         ZeroLengthPointerReturn = "長さ 0 のポインター返却",
         ZeroSizeBuffer = "大きさ 0 の入れ物",
+    }
+}
+
+impl User32Case {
+    /// メニューの追跡の記録に無い操作の扱い。
+    pub(crate) const fn unmeasured_menu(unmeasured: sake_user32_core::track::Unmeasured) -> User32Case {
+        use sake_user32_core::track::Unmeasured;
+        match unmeasured {
+            Unmeasured::PointAtSeparator => User32Case::MenuPointAtSeparator,
+            Unmeasured::PointAtParent => User32Case::MenuPointAtParent,
+            Unmeasured::SharedMnemonic => User32Case::MenuSharedMnemonic,
+            Unmeasured::DisabledMnemonic => User32Case::MenuDisabledMnemonic,
+            Unmeasured::KeyOnBarCommand => User32Case::MenuKeyOnBarCommand,
+        }
     }
 }

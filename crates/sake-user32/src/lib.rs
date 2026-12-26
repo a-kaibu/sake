@@ -425,6 +425,12 @@ pub struct User {
     /// EM_STREAMIN の呼び返しから読んでいる途中の文書 (始めた順の番号ごとに、読むスレッドと中身)。
     #[save(41)]
     documents: BTreeMap<u32, (ThreadId, Vec<u8>)>,
+    /// スレッドごとの、開いているメニューの追跡 ([`menu::tracking`])。
+    #[save(46, absent = BTreeMap::new())]
+    tracking: BTreeMap<ThreadId, menu::tracking::Tracking>,
+    /// ポップアップメニューを開くか。
+    #[save(47, absent = sake::run::PopupMenus::Unsupported)]
+    popup_menus: sake::run::PopupMenus,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     #[save(7)]
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -774,6 +780,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &accel::APIS,
+    &menu::tracking::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
     &hook::APIS,

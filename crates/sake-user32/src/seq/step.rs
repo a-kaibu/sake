@@ -182,4 +182,7 @@ pub enum Done {
         #[save(2, absent = false)]
         visible: bool,
     },
+    /// 開いたメニューの追跡を続ける ([`crate::menu::tracking::advance`])。
+    #[save(13)]
+    Menu,
 }

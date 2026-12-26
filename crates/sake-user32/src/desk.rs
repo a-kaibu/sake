@@ -84,6 +84,7 @@ impl Gui for Desk {
 
     fn start(&mut self, fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<(), End> {
         *self = Desk { user: User::new(options.screen), gdi: Gdi::started(fonts, list, options)?, current: None, rested: BTreeMap::new() };
+        self.user.popup_menus = options.popup_menus;
         Ok(())
     }
 

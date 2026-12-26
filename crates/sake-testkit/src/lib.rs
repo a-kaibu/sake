@@ -204,6 +204,8 @@ pub struct Guest {
     pub exit: u32,
     /// golden と比べるとき sake を動かす ANSI コードページ (guests.toml に無ければ、golden を出した CI の Windows の 1252)。
     pub codepage: u16,
+    /// sake を、ポップアップメニューを絵を描かずに開く設定で動かすか。
+    pub undrawn_menus: bool,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
     /// コマンド行の引数 (実行ファイルの名前の後)。

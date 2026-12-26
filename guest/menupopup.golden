@@ -1,0 +1,92 @@
+menupopup: start
+msg=0x00000086 wparam=0x00000000 capture=0x00000000
+msg=0x00000006 wparam=0x00000001 capture=0x00000000
+msg=0x00000007 wparam=0x00000000 capture=0x00000000
+msg=0x00000086 wparam=0x00000001 capture=0x00000001
+== shown
+== popup.returncmd
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=down
+msg=0x0000011f wparam=0x00800065 menu=context
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=down
+msg=0x0000011f wparam=0x00800066 menu=context
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=return
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000066
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== popup.command
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=down
+msg=0x0000011f wparam=0x00800065 menu=context
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=return
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000001
+msg=0x00000111 wparam=0x00000065 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== popup.escape
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000000
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== popup.nonotify
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=down
+msg=0x0000011f wparam=0x00800065 menu=context
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=return
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+result=0x00000065
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== popup.corner
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0xffffffd8 top=0x0000000b right=0x00000057 bottom=0x00000046 do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000000
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== popup.cancel
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== popup.right
+msg=0x00000211 wparam=0x00000001 capture=0x00000001
+msg=0x00000116 menu=context lparam=0x00000000
+msg=0x00000117 menu=context lparam=0x00000000
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=down
+msg=0x0000011f wparam=0x00800065 menu=context
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=right
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=left
+idle class=#32768 left=0x0000003c top=0x00000046 right=0x000000bb bottom=0x00000081 do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x00000125 menu=context lparam=0x00000000
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000001 capture=0x00000001
+result=0x00000000
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+menupopup: end

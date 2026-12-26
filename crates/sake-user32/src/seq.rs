@@ -722,6 +722,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
         Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
+        Done::Menu => super::menu::tracking::advance(ctx, thread),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),

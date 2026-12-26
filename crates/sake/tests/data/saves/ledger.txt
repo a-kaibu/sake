@@ -103,6 +103,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake::run::options::PopupMenus` = <
+  1 {},
+  2 {},
+>;
 `sake::run::options::Screen` = <
   1 {},
   2 {},
@@ -2222,6 +2226,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_d3d11_core::query::Progress`,
   4? u32,
 };
+`sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
+};
 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
   1 `sake_d3d11_core::resource::Shape`,
   2 packed u32,
@@ -4058,14 +4069,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
   2 list `sake_dxgi::d3d11::command::Command`,
-  3 list `sake_dxgi::d3d11::command::Mapped`,
-};
-`sake_dxgi::d3d11::command::Mapped` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 bool,
+  3 list `sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>`,
 };
 `sake_dxgi::d3d11::device::Device` = {
   1 u32,
@@ -7465,6 +7469,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
   44? bool,
   45? list { 1 u32, 2 u32, },
+  46? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::menu::tracking::Tracking`, },
+  47? `sake::run::options::PopupMenus`,
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8240,6 +8246,26 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 nonzero u32,
   2 nonzero u32,
 };
+`sake_user32::menu::tracking::Finishing` = <
+  1 {},
+  2 { 1 { 1? `sake_user32_core::track::Chosen`, }, },
+>;
+`sake_user32::menu::tracking::Popup` = {
+  1 u32,
+  2 `sake_user32_core::track::MenuId`,
+  3 list `sake_geom::Rect<i32>`,
+};
+`sake_user32::menu::tracking::Tracking` = {
+  1 u32,
+  2 `sake_user32_core::track::Track`,
+  3 bool,
+  4 { 1 i32, 2 i32, },
+  5 u32,
+  6 list `sake_user32::menu::tracking::Popup`,
+  7 list `sake_user32_core::track::Effect`,
+  8 `sake_user32::menu::tracking::Finishing`,
+  9 bool,
+};
 `sake_user32::menu::whole::Whole` = {
   1 u32,
   2 u32,
@@ -8267,6 +8293,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::msg::Dispatcher` = <
   1 { 1 `sake::win::encoding::Encoding`, },
   2 { 1 u32, },
+  3 {},
 >;
 `sake_user32::msgwait::Caller` = <
   1 {},
@@ -8370,6 +8397,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32::retrieve::Out` = <
   1 { 1 u32, },
   2 { 1 u32, },
+  3 {},
 >;
 `sake_user32::retrieve::Retrieve` = {
   1 `sake_user32::retrieve::Out`,
@@ -8544,6 +8572,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 `sake_user32::msg::Dispatcher`, },
   11 { 1 `sake_user32::menu::rect::Relaying`, },
   12 { 1 u32, 2? bool, },
+  13 {},
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },
@@ -8591,6 +8620,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 `sake_user32::props::PropWalk`, },
   13 { 1 u32, 2 bool, },
   14 { 1 `sake_user32::hook::HookAfter`, },
+  15 {},
 >;
 `sake_user32::then::Wait` = <
   1 {},
@@ -8663,6 +8693,47 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32_core::scroll::Wanted` = {
   1 u8,
+};
+`sake_user32_core::track::Chosen` = {
+  1 u32,
+  2 bool,
+};
+`sake_user32_core::track::Effect` = <
+  1 { 1 bool, },
+  2 { 1 `sake_user32_core::track::MenuId`, },
+  3 { 1 `sake_user32_core::track::MenuId`, 2 u32, 3 bool, },
+  4 { 1 `sake_user32_core::track::MenuId`, },
+  5 { 1 `sake_user32_core::track::MenuId`, },
+  6 { 1 `sake_user32_core::track::MenuId`, 2 bool, },
+  7 { 1 u32, 2 { 1? `sake_user32_core::track::MenuId`, }, },
+  8 { 1 u32, 2 `sake_user32_core::track::MenuId`, },
+  9 {},
+  10 { 1 bool, },
+  11 {},
+  12 { 1 { 1? `sake_user32_core::track::Chosen`, }, },
+  13 {},
+>;
+`sake_user32_core::track::Level` = {
+  1 `sake_user32_core::track::MenuId`,
+  2 bool,
+  3 { 1? u32, },
+};
+`sake_user32_core::track::MenuId` = {
+  1 u32,
+};
+`sake_user32_core::track::Root` = <
+  1 { 1 `sake_user32_core::track::MenuId`, 2 { 1? `sake_user32_core::track::MenuId`, }, },
+  2 { 1 `sake_user32_core::track::MenuId`, 2 bool, },
+>;
+`sake_user32_core::track::Slot` = <
+  1 {},
+  2 { 1 u32, },
+>;
+`sake_user32_core::track::Track` = {
+  1 `sake_user32_core::track::Root`,
+  2 list `sake_user32_core::track::Level`,
+  3 { 1? `sake_user32_core::track::Slot`, },
+  4 bool,
 };
 `sake_uxtheme_core::buffered::Form` = <
   1 {},

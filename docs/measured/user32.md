@@ -1376,6 +1376,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
 - TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
 - TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
+- sake の TrackPopupMenu (`sake-user32` の `menu::tracking`、guest/menupopup.golden) は、ポップアップの絵をまだ描かないので、`sake agent` と `sake run --undrawn-menus` でだけ開く (他の実行は扱わない機能として止まる)。メニューの外のクリック、サブメニューの項目をマウスで指すこと、左でないボタン、大きさを測っていない項目も扱わないものとして止まる。
 
 ## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
 
