@@ -57,7 +57,7 @@ static void must(const char *name, DWORD answer) {
     }
 }
 
-static DWORD next(void) {
+static inline DWORD next(void) {
     seed = seed * 1103515245u + 12345u;
     return seed >> 8;
 }
@@ -81,7 +81,7 @@ static void *texture(const TEXTURE2 *desc, const INITIAL *data) {
     return made;
 }
 
-static void *state(DWORD slot, const void *desc) {
+static inline void *state(DWORD slot, const void *desc) {
     void *made = NULL;
     must("state", DEV(MAKE, slot)(device, desc, &made));
     return made;
@@ -110,13 +110,13 @@ static TARGET target_over(DWORD width, DWORD height, DWORD format, DWORD deepnes
 
 static TARGET target(DWORD width, DWORD height, DWORD format) { return target_over(width, height, format, DEEP); }
 
-static void clear(TARGET *into, float red, float green, float blue, float alpha) {
+static inline void clear(TARGET *into, float red, float green, float blue, float alpha) {
     float color[4] = {red, green, blue, alpha};
     CTX(CLEAR_COLOR, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, into->view, color);
     CTX(CLEAR_DEPTH, CONTEXT2_CLEAR_DEPTH_STENCIL_VIEW)(context, into->deep_view, 3, 1.0f, 0);
 }
 
-static void drop(TARGET *gone) {
+static inline void drop(TARGET *gone) {
     CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
     release(gone->view);
     release(gone->deep_view);
@@ -160,7 +160,7 @@ static void show_memory(const char *name, void *memory, const TEXTURE2 *desc, DW
 
 static void show(const char *name, TARGET *from, DWORD raw) { show_memory(name, from->memory, &from->desc, raw); }
 
-static void use(void *pixel) { CTX(SHADER_CALL, CONTEXT2_PS_SET_SHADER)(context, pixel, NULL, 0); }
+static inline void use(void *pixel) { CTX(SHADER_CALL, CONTEXT2_PS_SET_SHADER)(context, pixel, NULL, 0); }
 
 static void corner(DWORD at, float x, float y, float z, float w, float u, float v, float s, float t) {
     VERTEX made = {{x, y, z, w}, {u, v, s, t}, {t, s, v, u}};
@@ -184,7 +184,7 @@ static void whole(float z, float u0, float v0, float u1, float v1, float s, floa
 }
 
 /* 頂点をそのまま渡すシェーダーと、頂点の並びとバッファを結び付ける。 */
-static void open_paint(void) {
+static inline void open_paint(void) {
     static const ELEMENT ELEMENTS[] = {{"POSITION", 0, FLOATS, 0, 0, 0, 0}, {"TEXCOORD", 0, FLOATS, 0, 16, 0, 0}, {"TEXCOORD", 1, FLOATS, 0, 32, 0, 0}};
     static const DWORD STRIDE = sizeof(VERTEX), START = 0;
     open_device();
