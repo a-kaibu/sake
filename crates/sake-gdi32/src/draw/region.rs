@@ -1,5 +1,6 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
+use sake_raster::geom::Point;
 use sake::win::args::{Extent, Hbrush, Hdc, Hrgn};
 use crate::cases::Gdi32Case;
 use crate::mapping::Shift;
@@ -26,8 +27,8 @@ fn logical_coord(value: i64) -> Result<i32, End> {
 fn region_device_areas(shift: Shift, region: &Region) -> Result<Vec<Area>, End> {
     let mut out = Vec::with_capacity(region.areas().len());
     for area in region.areas() {
-        let (x0, y0) = shift.point(logical_coord(area.left)?, logical_coord(area.top)?);
-        let (x1, y1) = shift.point(logical_coord(area.right)?, logical_coord(area.bottom)?);
+        let Point { x: x0, y: y0 } = shift.point(logical_coord(area.left)?, logical_coord(area.top)?);
+        let Point { x: x1, y: y1 } = shift.point(logical_coord(area.right)?, logical_coord(area.bottom)?);
         out.push(Area { left: x0, top: y0, right: x1, bottom: y1 });
     }
     Ok(out)

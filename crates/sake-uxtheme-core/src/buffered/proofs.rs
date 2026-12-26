@@ -1,7 +1,7 @@
 //! 描画のバッファの純な規則の Kani の証明。
 
 use super::{self as rules, Change, Form};
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Rect, Size};
 
 /// 番号 0 から 3 だけが形で、大きさは四角の幅と高さ (白黒は 32 の倍数へ切り上げ、上の行からの形は高さが負)。任意の番号と四角。
 #[kani::proof]
@@ -17,7 +17,7 @@ fn buffered_paint_form_and_size() {
     let wide = i64::from(area.right) - i64::from(area.left);
     let high = i64::from(area.bottom) - i64::from(area.top);
     match rules::dib_size(form, area) {
-        Some((width, height)) => {
+        Some(Size { width, height }) => {
             assert!(wide > 0 && high > 0);
             assert_eq!(i64::from(height), if format >= 2 { -high } else { high });
             if form == Form::TopDownMono {

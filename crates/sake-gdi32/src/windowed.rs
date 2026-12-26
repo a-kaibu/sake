@@ -165,7 +165,8 @@ impl WindowSurfaces {
     #[flux_rs::spec(fn(&mut Self, Hwnd, Rect<i32>))]
     pub fn place(&mut self, hwnd: Hwnd, client: Rect<i32>) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
-            window.canvas.reflow(window.client.size(), client.size());
+            let [from, to] = [window.client, client].map(|area| <[u32; 2]>::from(area.size()).into());
+            window.canvas.reflow(from, to);
             window.client = client;
         }
         self.settle(hwnd);

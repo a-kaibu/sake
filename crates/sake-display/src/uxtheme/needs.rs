@@ -7,7 +7,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::buffer::{self, Buffer};
 use sake_gdi32::look::{self, Op};
 use sake_gdi32::surface::{Area, Depth};
-use sake::win::geom::Rect;
+use sake::win::geom::{Point, Rect, Size};
 
 use super::Uxtheme;
 
@@ -20,8 +20,8 @@ use super::Uxtheme;
 /// - 失敗: 変えうる ctx — [`buffer::open`] に従う
 ///
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, (i32, i32), (i32, i32), Depth) -> Result<Buffer, End>)]
-pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, origin: (i32, i32), size: (i32, i32), depth: Depth) -> Result<Buffer, End> {
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, Point<i32>, Size<i32>, Depth) -> Result<Buffer, End>)]
+pub(super) fn open_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, origin: Point<i32>, size: Size<i32>, depth: Depth) -> Result<Buffer, End> {
     buffer::open(&mut ctx.on::<Gdi>(), api, origin, size, depth)
 }
 
