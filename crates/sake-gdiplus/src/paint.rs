@@ -28,9 +28,9 @@ use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::{self, Point};
 use sake_gdiplus_rules::paint::area::{Reach, reach};
 use sake_gdiplus_rules::paint::cover::{Cover, Strip};
-use crate::paint::ink::{Ink, shared_color};
+use crate::paint::ink::Ink;
+use sake_gdiplus_rules::paint::brush::{Samples, Stretch};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
-use crate::paint::print::within;
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
 use sake_gdiplus_rules::stroke::{reached, stroke, turned};
 use crate::pen::Pen;
@@ -64,7 +64,7 @@ struct Fill<'a> {
 impl Canvas {
     /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。切り抜きと `clip` の両方に入り、絵の中のもの。
     fn areas(&self) -> Vec<[Range<u32>; 2]> {
-        let ((width, height), [columns, lines]) = (self.size, self.clip);
+        let ((width, height), [columns, lines]) = (self.size, self.clip.map(|limit| limit.map(|(from, to)| from..to)));
         let span = |from: i32, to: i32| (i64::from(from), u64::from(to.max(from).abs_diff(from)));
         self.held
             .seen()
@@ -72,7 +72,7 @@ impl Canvas {
             .iter()
             .map(|block| {
                 let ((left, across), (top, down)) = (span(block.left, block.right), span(block.top, block.bottom));
-                [within(left, across, columns, width), within(top, down, lines, height)]
+                [Stretch { from: left, count: across }.within(columns.clone(), width), Stretch { from: top, count: down }.within(lines.clone(), height)]
             })
             .filter(|area| area.iter().all(|range| !range.is_empty()))
             .collect()
@@ -96,7 +96,7 @@ impl Fill<'_> {
         }
         let mut colors = self.ink.row(memory, y, strip.columns())?;
         for (color, count) in colors.iter_mut().zip(&strip.counts) {
-            *color = shared_color(*color, *count, full);
+            *color = Samples { count: *count, full }.share(*color);
         }
         Ok(colors)
     }
