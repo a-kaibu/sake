@@ -29,6 +29,7 @@ pub mod link;
 pub mod math;
 pub mod menu;
 pub mod message;
+pub mod module;
 pub mod names;
 pub mod ne;
 pub mod selector;

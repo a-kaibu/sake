@@ -39,6 +39,30 @@ pub fn dynamic_files() -> Result<Vec<(&'static str, Vec<u8>, &'static str)>, Str
     recorded(include_str!("../../sake-mac/tests/macos/dynamic.txt"), include_str!("../../sake-mac/tests/macos/dynamic.answers.txt"))
 }
 
+/// 組 dynamic の場合の名前と、その標準入力 (`input <回数> <十六進>` の行のある場合だけ)。
+///
+/// # Errors
+/// 記録の形が崩れていれば、その理由。
+pub fn dynamic_inputs() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let mut name = "";
+    let mut all = Vec::new();
+    for line in include_str!("../../sake-mac/tests/macos/dynamic.txt").lines() {
+        let words: Vec<&str> = line.split_ascii_whitespace().collect();
+        let bad = || format!("読めない行: {line}");
+        match *words.as_slice() {
+            ["case", case] => name = case,
+            ["input", _] => all.push((name, Vec::new())),
+            ["input", times, hex] => {
+                let mut once = vec![0; hex.len().div_euclid(2)];
+                put(&mut once, 0, hex)?;
+                all.push((name, once.repeat(times.parse().map_err(|_| bad())?)));
+            }
+            _ => {}
+        }
+    }
+    Ok(all)
+}
+
 /// 実行ファイルの列 `files` と、その答え `answers` を読む。
 fn recorded(files: &'static str, answers: &'static str) -> Result<Vec<(&'static str, Vec<u8>, &'static str)>, String> {
     let mut answers = answers.lines().filter_map(|line| line.strip_prefix("run "));
@@ -53,7 +77,8 @@ fn recorded(files: &'static str, answers: &'static str) -> Result<Vec<(&'static 
         match *words.as_slice() {
             ["file", size] => all.last_mut().ok_or_else(bad)?.1 = vec![0; size.parse().map_err(|_| bad())?],
             ["at", at, hex] => put(&mut all.last_mut().ok_or_else(bad)?.1, at.parse().map_err(|_| bad())?, hex)?,
-            ["run" | "end"] | [] => {}
+            // (標準入力は [`dynamic_inputs`] が読む)
+            ["run" | "end"] | ["input", ..] | [] => {}
             [first, ..] if first.starts_with('#') => {}
             _ => return Err(bad()),
         }

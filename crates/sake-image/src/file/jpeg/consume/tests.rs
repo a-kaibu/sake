@@ -42,12 +42,20 @@ fn other_shapes_are_not_measured() {
 }
 
 #[test]
-fn a_file_that_ends_early_is_not_measured() {
+fn a_cut_file_has_all_of_its_rows() {
     let data = include_bytes!("data/big.jpg");
-    assert_eq!(Consumed::default().advance(&data[..12664], true, 40), Reached::Ready);
-    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Unmeasured);
+    assert_eq!(Consumed::default().advance(&data[..12664], true, 96), Reached::Ready);
+    // 流れの終わりでなければ続きが要る。
+    assert_eq!(Consumed::default().advance(&data[..12664], false, 96), Reached::More);
     // 絵の終わりの印が無いだけのファイルは、全部の行を解読できる。
     assert_eq!(Consumed::default().advance(&data[..data.len() - 2], true, 96), Reached::Ready);
+}
+
+#[test]
+fn an_ended_file_that_is_short_of_bits_is_not_measured() {
+    let mut data = include_bytes!("data/big.jpg")[..12664].to_vec();
+    data.extend_from_slice(&[0xff, 0xd9]);
+    assert_eq!(Consumed::default().advance(&data, true, 96), Reached::Unmeasured);
 }
 
 proptest::proptest! {

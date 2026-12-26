@@ -12,6 +12,10 @@ use crate::stdio::BLOCK;
 pub struct Reader {
     block: Vec<u8>,
     taken: usize,
+    /// `ungetc` で戻したバイト (次に読むものが先頭)。`fseek` で捨てる。
+    pushed: Vec<u8>,
+    /// 戻したバイトから今渡した分。
+    given: Vec<u8>,
 }
 
 /// `fseek` の動かし方。
@@ -34,6 +38,9 @@ impl Reader {
     /// まだ渡していない分。
     #[must_use]
     pub fn ahead(&self) -> &[u8] {
+        if !self.pushed.is_empty() {
+            return &self.pushed;
+        }
         self.block.get(self.taken..).absent(Absent::PastEnd, &[])
     }
 
@@ -42,10 +49,29 @@ impl Reader {
     /// # 契約
     /// - 後: 返した分は `ahead` の先頭で、`ahead` はその後ろになる @test(a_reader_returns_the_file_in_order)
     pub fn take(&mut self, most: usize) -> &[u8] {
+        if !self.pushed.is_empty() {
+            let count = self.pushed.len().min(most);
+            self.given = self.pushed.drain(..count).collect();
+            return &self.given;
+        }
         let from = self.taken;
         let count = self.ahead().len().min(most);
         self.taken = from.saturating_add(count);
         self.block.get(from..self.taken).absent(Absent::PastEnd, &[])
+    }
+
+    /// `ungetc`: `byte` を次に読むものにする。
+    ///
+    /// # 契約
+    /// - 後: 次の `take` は `byte` から始まる @test(a_byte_put_back_is_read_first)
+    pub fn put_back(&mut self, byte: u8) {
+        self.pushed.insert(0, byte);
+    }
+
+    /// まだ渡していない全ての長さ (戻したバイトとブロックの残り)。
+    #[must_use]
+    pub const fn waiting(&self) -> usize {
+        self.pushed.len().saturating_add(self.block.len().saturating_sub(self.taken))
     }
 
     /// 記述子から読んだ次のブロックを入れる。
@@ -57,6 +83,7 @@ impl Reader {
     /// 入れ物を空にする。
     pub fn clear(&mut self) {
         self.filled(Vec::new());
+        self.pushed.clear();
     }
 
     /// 記述子が `offset` にあるとき、位置 `target` へ移る方法。
@@ -67,6 +94,7 @@ impl Reader {
         let length = u64::clamped(self.block.len());
         let start = offset.saturating_sub(length);
         if target >= start && target < offset {
+            self.pushed.clear();
             self.taken = usize::clamped(target.saturating_sub(start));
             return Plan::Within;
         }
