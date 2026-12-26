@@ -244,4 +244,7 @@ ask=0x0000ffff
 null.length=0x00000000 error=0x00000057
 null.buffer=0x00000000 error=0x000003e6
   need=0x00000000
+unknown.length=0x00000000 error=0x0000001f
+  length=0x00000000
+unknown.null=0x00000000 error=0x00000057
 lpix: end
