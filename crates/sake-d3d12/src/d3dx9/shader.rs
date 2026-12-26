@@ -8,6 +8,7 @@ use sake::win::args::Fourcc;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_num::len32;
+use sake_d3dx9_core::address::{Stride, dword_length};
 use sake_d3dx9_core::shader::{self as read, Refusal, Side};
 
 use super::D3dx9;
@@ -56,7 +57,7 @@ impl From<End> for Stop {
 /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 fn load(ctx: &mut Ctx<'_, '_, D3dx9>, code: Va) -> Result<Vec<u32>, Stop> {
     read::gather(|at| {
-        let from = Va::new(code.get().wrapping_add(at.wrapping_mul(4)));
+        let from = Va::new(Stride { base: code.get(), step: 4 }.at(at));
         ctx.read_or_raise::<u32>(from)?.map_err(Stop::Answer)
     })
 }
@@ -92,7 +93,7 @@ fn size(ctx: &mut Ctx<'_, '_, D3dx9>, (code,): (Va,)) -> Result<Reply, End> {
         return Ok(Reply::Return(0));
     }
     match load(ctx, code) {
-        Ok(words) => Ok(Reply::Return(len32(words.len()).and_then(|words| words.checked_mul(4)).ok_or(state("コードの長さ"))?)),
+        Ok(words) => Ok(Reply::Return(dword_length(words.len()).ok_or(state("コードの長さ"))?)),
         Err(stop) => answered(stop),
     }
 }
@@ -135,7 +136,7 @@ fn find_comment(ctx: &mut Ctx<'_, '_, D3dx9>, (code, four, data, bytes): (Va, Fo
             Err(stop) => return answered(stop),
         };
         match read::comment(&words, four.0) {
-            Ok(Some((offset, size))) => (OK, code.get().wrapping_add(offset), size),
+            Ok(Some((offset, size))) => (OK, Stride { base: code.get(), step: 1 }.at(offset), size),
             Ok(None) => (FALSE, 0, 0),
             Err(Refusal::NotShader) => (INVALIDDATA, 0, 0),
             Err(Refusal::Unmeasured) => return Err(unsupported("D3DXFindShaderComment", D3dx9Case::UnmeasuredShader)),
@@ -226,7 +227,7 @@ fn samplers(ctx: &mut Ctx<'_, '_, D3dx9>, (code, names, count): (Va, Va, Va)) ->
         Err(Refusal::NotShader) => (INVALIDDATA, Vec::new()),
         Err(Refusal::Unmeasured) => return Err(unsupported("D3DXGetShaderSamplers", D3dx9Case::UnmeasuredShader)),
     };
-    let pointers: Vec<u32> = found.iter().map(|offset| code.get().wrapping_add(*offset)).collect();
+    let pointers: Vec<u32> = found.iter().map(|offset| Stride { base: code.get(), step: 1 }.at(*offset)).collect();
     if !pointers.is_empty()
         && let Err(reply) = put(ctx, names, &pointers)?
     {
