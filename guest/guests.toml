@@ -11683,3 +11683,8 @@ name = "lpixwide"
 about = "lpix の x64 (`guest/lpixwide.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "crthread"
+about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
+golden = true
