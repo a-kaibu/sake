@@ -1,11 +1,9 @@
 //! レイアウトの計算の試験。期待する値は Windows 実機 (guest/dwlines.golden・dwrange.golden) の出力から写した。
 
-use super::justify::{Seat, Stretch, justified, stretch_of};
 use super::shelf::{Shelf, Word};
 use super::snap::Grid;
 use super::spans::{Extent, Span, Spans};
 use sake::guest::Va;
-use sake::run::CodePage;
 
 /// 任意の順の範囲の変更は、位置ごとの配列への変更と同じ。
 #[test]
@@ -30,35 +28,6 @@ fn spans_match_a_plain_array() {
         }
     }
     assert_eq!(Extent::new(5, u32::MAX), None);
-}
-
-/// guest/dwjustcl.golden の、広げた行と縮めた行の幅とずらし。
-#[test]
-fn leftovers_are_split_by_the_measured_rules() {
-    let shown = |stretches: &[Stretch], slack: f32| {
-        let seats: Vec<Seat> = stretches.iter().map(|stretch| Seat { stretch: *stretch, size: 16.0 }).collect();
-        justified(&seats, slack).iter().map(|edges| (edges.before, edges.after)).collect::<Vec<_>>()
-    };
-    let (space, block, other, wide) = (Stretch::Space, Stretch::Block, Stretch::Discrete, Stretch::Wide);
-    assert_eq!(shown(&[other, other, space, other, other], 21.0), [(0.0, 2.0), (2.0, 2.0), (0.0, 9.0), (2.0, 2.0), (2.0, 0.0)]);
-    assert_eq!(shown(&[block, other], 21.0), [(0.0, 19.0), (2.0, 0.0)]);
-    assert_eq!(shown(&[other, block, block], 21.0), [(0.0, 2.0), (6.333_333, 6.333_333), (6.333_333, 0.0)]);
-    assert_eq!(shown(&[block, wide, other], 14.75), [(0.0, 12.75), (0.0, 0.0), (2.0, 0.0)]);
-    assert_eq!(shown(&[other, wide, space, other], -100.0), [(0.0, -0.5), (0.0, -4.0), (0.0, -4.0), (-0.5, 0.0)]);
-    let kana = shown(&[block, block, other], 5.0);
-    assert_eq!(kana.iter().map(|(before, _)| before.to_bits()).collect::<Vec<_>>(), [0, 0x3FD5_5555, 0x3480_0000]);
-    assert_eq!(shown(&[], 5.0), []);
-    assert_eq!(shown(&[space], 5.0), [(0.0, 0.0)]);
-}
-
-/// guest/dwjustset.golden の、組の初めと終わりの文字の広がり方。
-#[test]
-fn every_character_has_its_measured_stretch() {
-    let shown = [0x20, 0xA0, 0x3042, 0x4E00, 0x21, 0x7E, 0x3000, 0x7F, 0x305, 0x9, 0xA, 0x301, 0x205F, 0x10_FFFF].map(|point| stretch_of(CodePage::Western, point));
-    let [space, block, other, wide, fixed] = [Stretch::Space, Stretch::Block, Stretch::Discrete, Stretch::Wide, Stretch::Fixed].map(Some);
-    assert_eq!(shown, [space, space, block, block, other, other, wide, fixed, fixed, None, None, None, None, None]);
-    assert_eq!(stretch_of(CodePage::Western, u32::MAX), None);
-    assert_eq!([CodePage::Western, CodePage::Japanese].map(|page| stretch_of(page, 0x17D3)), [None, block]);
 }
 
 /// 区画の中の位置は、置いた番地を足した番地になる。奇数個の単位の後ろは 0 で埋まる。

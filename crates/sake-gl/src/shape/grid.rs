@@ -39,7 +39,7 @@ impl Sub {
     ///
     /// 篩型で絞らない: どの値でも
     #[must_use]
-    pub const fn past(self, from: Sub) -> i64 {
+    pub(crate) const fn past(self, from: Sub) -> i64 {
         self.0.saturating_sub(from.0)
     }
 }
@@ -63,7 +63,7 @@ pub fn pixels(length: i64) -> f32 {
 ///
 /// 篩型で絞らない: どの整数でも
 #[must_use]
-pub fn divided(value: i64, by: i64) -> i64 {
+pub(crate) fn divided(value: i64, by: i64) -> i64 {
     if by <= 0 {
         return 0;
     }
@@ -121,7 +121,7 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    pub fn divide([x, y, z, w]: [f32; 4]) -> [f32; 3] {
+    pub(crate) fn divide([x, y, z, w]: [f32; 4]) -> [f32; 3] {
         let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
         [x * inverse, y * inverse, z * inverse]
     }
@@ -156,7 +156,7 @@ impl Window {
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
-    pub fn spot(&self, clip: [f32; 4]) -> Spot {
+    pub(crate) fn spot(&self, clip: [f32; 4]) -> Spot {
         let place = self.biased(clip);
         let count = |at: f32| whole(f64::from(at - BIAS) * 256.0);
         Spot { x: Sub(count(place.x)), y: Sub(i64::from(self.height).saturating_mul(256).saturating_sub(count(place.y))) }

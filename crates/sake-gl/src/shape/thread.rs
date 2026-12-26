@@ -150,7 +150,7 @@ fn length(from: Place, to: Place) -> f32 {
 ///
 /// 篩型で絞らない: どの太さでも
 #[must_use]
-pub fn thickness(width: f32) -> f32 {
+pub(crate) fn thickness(width: f32) -> f32 {
     if width <= 0.5 {
         0.5
     } else if width >= 10.0 {
@@ -268,7 +268,7 @@ pub struct Speck {
 /// - 後: 線を並べた列ごとに、始まりから一画素ずつ。割合は、横切る長さと両端からの長さと破線で決まり、0 なら渡さない @test(threads_fade_at_their_sides)
 ///
 /// 篩型で絞らない: どの色でも
-pub fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32, dashes: Option<Dashes>, mut each: impl FnMut(&Speck)) {
+pub(crate) fn specks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], width: f32, dashes: Option<Dashes>, mut each: impl FnMut(&Speck)) {
     let (dx, dy, reach) = (to.x - from.x, to.y - from.y, length(from, to));
     let inverse = if reach == 0.0 { 0.0 } else { 1.0 / reach };
     let (right, down) = (dx * inverse, dy * inverse);
@@ -387,7 +387,7 @@ pub const fn upper(value: i32) -> u8 {
 /// - 後: 一歩ごとに隣り合う二つの画素。二つの重みの和は 255 @test(thin_threads_split_two_pixels)
 ///
 /// 篩型で絞らない: どの色でも
-pub fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], scale: f32, [wide, high]: [u32; 2], mut each: impl FnMut(&Fleck)) {
+pub(crate) fn flecks([from, to]: [Place; 2], [first, second]: [[f32; 4]; 2], scale: f32, [wide, high]: [u32; 2], mut each: impl FnMut(&Fleck)) {
     let far = |from: f32, to: f32| i64::from(to.to_bits()).saturating_sub(i64::from(from.to_bits()));
     let (dx, dy) = (far(from.x, to.x), far(from.y, to.y));
     let level = dx.saturating_abs() > dy.saturating_abs();

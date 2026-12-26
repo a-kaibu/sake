@@ -120,7 +120,7 @@ impl<'a> Weave<'a> {
     /// # 契約
     /// - 後: 段を使うか、二つの見つけ方が違えば真 @test(sake-gl texture::cloth::tests::shrunk_images_come_from_their_levels)
     #[must_use]
-    pub fn depends_on_rate(&self) -> bool {
+    pub(crate) fn depends_on_rate(&self) -> bool {
         self.params.shrink.step() != (Step::First, self.params.grow == Grow::Linear)
     }
 

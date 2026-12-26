@@ -361,7 +361,7 @@ pub fn held(first: i64, end: i64, left: u32, right: u32) -> core::ops::Range<u32
 /// - 後: 左の辺より右で右の辺までに中心のある画素を、上の行から左から @test(centers_right_of_the_left_edge_are_drawn) @test(depths_walk_down_the_left_edge)
 ///
 /// 篩型で絞らない: 角はどこにあってもよい
-pub fn triangle(posts: [Post; 3], bounds: Bounds, slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
+pub(crate) fn triangle(posts: [Post; 3], bounds: Bounds, slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
     let shape = Ordered::new(posts);
     let mut walk = slant.map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
     let Some(mut rows) = Rows::new(&shape) else { return };
