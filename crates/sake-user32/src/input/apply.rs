@@ -95,6 +95,12 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         }
         Effect::ActivateHidden(hwnd) => user.activate_hidden(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
+        // WM_IME_SETCONTEXT の手続きの中で壊されたら何もしない。
+        Effect::StatusOpen(hwnd) => {
+            if let Some(window) = user.windows.get_mut(hwnd) {
+                window.ime_status_open = true;
+            }
+        }
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
         Effect::Arranged if user.desktop.activation.behind() => {}

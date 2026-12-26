@@ -1,7 +1,7 @@
 //! 開いたものへの操作。
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::shown::{SocketKind, SocketLink};
+use crate::shown::{SocketKind, SocketRow};
 use crate::program::Program;
 use crate::tree::{Last, Magic, Origin};
 use sake_num::len64;
@@ -343,6 +343,11 @@ impl<S: Store> Files<S> {
         }
         if let Target::Node(id) | Target::Fifo { node: id, .. } = target {
             self.tree.look(id)?;
+            let freed = self.tree.release(id)?;
+            self.discard(freed)?;
+        }
+        // (ソケットの名前の節)
+        for id in self.table.take_released() {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
@@ -892,6 +897,7 @@ impl<S: Store> Files<S> {
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
             // (繋がっていない流れは、書けて、切れている)
             Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true, shut: false }),
@@ -1024,14 +1030,14 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// 全てのプロセスの開いているソケットの種類と inode 番号とつながり。
+    /// 全てのプロセスの開いているソケットの様子。
     ///
     /// # 契約
     /// - 後: 作った順 @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 数を受け取らない
     #[must_use]
-    pub fn sockets(&self) -> Vec<(SocketKind, u64, SocketLink)> {
+    pub fn sockets(&self) -> Vec<SocketRow> {
         self.table.sockets()
     }
 
@@ -1117,22 +1123,6 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
-    }
-
-    /// 名前の指す相手につなぐ。名前のソケットを作れるのは `bind` と `mknod` だけで、どちらもソケットの節を作らないので、
-    /// 在るものはどれもソケットでない。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、在れば `Refusal::ConnectionRefused`
-    /// - 後: 何も返さない (いつも断る) @test(processes_behave_like_linux)
-    /// - 変える: self.tree
-    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
-    pub fn connect(&mut self, path: Path<'_>) -> Answer<()> {
-        let id = self.existing(path, true)?;
-        self.tree.permit(id, self.own.identity, WRITE)?;
-        Err(Refusal::ConnectionRefused.into())
     }
 
     /// パイプを作る。

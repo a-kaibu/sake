@@ -37,6 +37,12 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};
 use sake::win::ctx::Ctx;
 use crate::Gdi;
+use crate::Object;
+use crate::windowed::Pane;
+use sake::run::CodePage;
+use sake::win::args::Hwnd;
+use sake::win::geom::Rect;
+use sake::win::kernel32::codepage::wide;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 4] = [
@@ -304,6 +310,10 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         return unseen::pass(ctx, api, dc_handle, text, &opts.pace);
     }
     let depth = target.pixels.layout().depth();
+    let window = match target.pixels {
+        Pixels::Window { pane: Pane::Client(hwnd), .. } => Some(hwnd),
+        Pixels::Window { pane: Pane::Whole(_), .. } | Pixels::Guest(_) | Pixels::Device { .. } | Pixels::Nowhere { .. } => None,
+    };
     let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra, &opts.pace), depth, Smoothing::Font)?;
     if !text.is_empty() {
         ctx.dll_mut().text_used(dc_handle, text.trace());
@@ -341,6 +351,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::draw::PATCOPY)?;
     }
     target.clip = clip;
+    let cell = moved(back, ox, oy);
     let back = match opts.behind {
         Behind::Own => Some(back),
         Behind::Row(width) => Some(marks.row(i64::from(width), height)),
@@ -352,9 +363,43 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 
     ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
 
+    if let Some(hwnd) = window.filter(|_| !text.is_empty()) {
+        remember(ctx, api, dc_handle, hwnd, text, target.clip.intersect(cell).areas())?;
+    }
+
     if align & 1 != 0 {
         advance(ctx.dll_mut(), api, dc_handle, (x, line), end)?;
     }
+    Ok(())
+}
+
+/// ウィンドウ `hwnd` に描いた文字 `text` を、文字の範囲のうち描けた所 `drawn` を囲む長方形で覚える。
+///
+/// # 契約
+/// - 拒む: DC が無いか、長方形が 32 ビットに収まらなければ `End`
+/// - 後: 描けた所があれば [`crate::windowed::WindowSurfaces::wrote`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (覚えるだけ)
+fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, hwnd: Hwnd, text: &Text, drawn: &[Area]) -> Result<(), End> {
+    let Some(around) = drawn.iter().copied().reduce(|one, other| Area { left: one.left.min(other.left), top: one.top.min(other.top), right: one.right.max(other.right), bottom: one.bottom.max(other.bottom) }) else {
+        return Ok(());
+    };
+    let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
+    let area = Rect { left: long(around.left)?, top: long(around.top)?, right: long(around.right)?, bottom: long(around.bottom)? };
+    let units = match text {
+        Text::Wide(units) => Some(units.clone()),
+        Text::Glyphs(_) => None,
+        Text::Ansi(bytes) => {
+            let state = dc_ref_of(ctx.dll(), api, dc)?;
+            let charset = if let Some(Object::Font(font, _)) = ctx.dll().get(state.font.handle()) { Some(font.charset()) } else { None };
+            let page = if charset == Some(system::SHIFTJIS_CHARSET) { CodePage::Japanese } else { ctx.core().code_page };
+            // 変換できないバイトの列は、グリフの番号と同じく読めない文字にする。
+            wide(bytes, page)
+        }
+    };
+    ctx.dll_mut().windows.wrote(hwnd, area, units);
     Ok(())
 }
 

@@ -42,3 +42,12 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn reading_blocks_follows_the_measured_cases() {
+    let read = |from: Sniffing, names: &[&[u8; 4]]| from.listed(names.iter().map(|&&name| name));
+    assert_eq!(read(Sniffing::Short, &[b"gAMA", b"iTXt"]), Sniffing::Long);
+    assert_eq!(read(Sniffing::Short, &[b"gAMA"]), Sniffing::Unsure);
+    assert_eq!(read(Sniffing::Long, &[b"gAMA"]), Sniffing::Long);
+    assert_eq!(read(Sniffing::Short, &[]), Sniffing::Short);
+}

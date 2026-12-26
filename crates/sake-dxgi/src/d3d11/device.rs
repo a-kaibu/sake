@@ -1,5 +1,7 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use kome::ThreadId;
+use sake_d3d11_core::gate::Gate;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
@@ -69,6 +71,12 @@ pub(crate) struct Device {
     /// D3D10CreateDevice で作った装置の、ドライバの種類 (D3D10_DRIVER_TYPE)。D3D11 の装置は `None`。
     #[save(6, absent = None)]
     ten: Option<u32>,
+    /// ID3D10Multithread::SetMultithreadProtected で決めた守りの旗。決めていなければ `None`。
+    #[save(7, absent = None)]
+    protected: Option<bool>,
+    /// ID3D10Multithread::Enter の錠。
+    #[save(8, absent = Gate::default())]
+    pub(crate) gate: Gate<ThreadId>,
 }
 
 /// 作った装置の、出すのを待つ画面の数の上限。
@@ -103,6 +111,26 @@ impl Device {
     /// D3D10 の装置か。
     pub(crate) const fn is_ten(&self) -> bool {
         self.ten.is_some()
+    }
+
+    /// 守りの旗。初めは D3D10 の装置だけが立っている (guest/d3d10mt.golden)。
+    ///
+    /// # 契約
+    /// - 後: 決めていなければ装置が D3D10 のものか @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    pub(crate) fn protected(&self) -> bool {
+        self.protected.absent_with(Absent::Unset, || self.ten.is_some())
+    }
+
+    /// 守りの旗を決めて、前の旗を返す。
+    ///
+    /// # 契約
+    /// - 後: 旗は `on` で、返すのは前の旗 @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(crate) fn protect(&mut self, on: bool) -> bool {
+        let before = self.protected();
+        self.protected = Some(on);
+        before
     }
 
     /// QueryInterface の形。
@@ -289,7 +317,7 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
     } else {
         None
     };
-    let (made, child) = born(ctx, api, asked.adapter, Device { level: chosen, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: None })?;
+    let (made, child) = born(ctx, api, asked.adapter, Device { level: chosen, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: None, protected: None, gate: Gate::default() })?;
     if outs.context != 0 {
         ctx.dll_mut().retain(child)?;
     }
@@ -644,7 +672,7 @@ pub(crate) fn open_ten(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Te
     } else {
         None
     };
-    let (made, _) = born(ctx, api, asked.adapter, Device { level, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: Some(asked.kind) })?;
+    let (made, _) = born(ctx, api, asked.adapter, Device { level, flags: asked.flags, raise: 0, urgency: 0, latency: LATENCY, ten: Some(asked.kind), protected: None, gate: Gate::default() })?;
     ctx.dll_mut().retain(made)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     let chain = planned_chain(ctx, api, made, planned)?;

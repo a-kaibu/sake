@@ -1,4 +1,5 @@
 use super::{Walk, Walked};
+use crate::incoming::Chunk;
 use crate::incoming::fake::Fake;
 use proptest::prelude::*;
 
@@ -15,7 +16,7 @@ fn file(chunks: &[(&[u8; 4], usize)]) -> Vec<u8> {
 
 /// たどり終えるまで回して、呼び順の記録と終わり方を返す。`fail` 番目 (1 から) の呼び出しは失敗する。
 fn run(data: &[u8], fail: u32) -> (String, Walked) {
-    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap());
+    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
     let (mut stream, mut calls) = (Fake::new(data), 0_u32);
     loop {
         calls = calls.saturating_add(1);
@@ -25,7 +26,7 @@ fn run(data: &[u8], fail: u32) -> (String, Walked) {
         }
         match walk.step(&answer) {
             Walked::Ask(next) => ask = next,
-            done @ (Walked::Done | Walked::Metadata) => return (stream.trace(), done),
+            done @ (Walked::Done | Walked::Unmeasured) => return (stream.trace(), done),
         }
     }
 }
@@ -43,7 +44,39 @@ fn every_chunk_is_visited() {
     assert_eq!(run(&indexed, 0).0, "s0:8 r8 s0:16 r17 s0:33 r8 s0:93 r8 s0:101 r7 s0:108 r8 s0:147 r8");
     // 途中で切れた塊の中身は読まない。
     assert_eq!(run(&plain()[..60], 0).0, "s0:8 r8 s0:16 r17 s0:33 r8");
-    assert_eq!(run(&file(&[(b"IHDR", 13), (b"tEXt", 9)]), 0).1, Walked::Metadata);
+    let cut = file(&[(b"IHDR", 13), (b"tEXt", 9)]);
+    assert_eq!(run(&cut[..cut.len() - 2], 0).1, Walked::Unmeasured);
+}
+
+#[test]
+fn metadata_chunks_are_collected() {
+    let data = file(&[(b"IHDR", 13), (b"iCCP", 18), (b"IDAT", 37), (b"iCCP", 18), (b"prIv", 3), (b"IEND", 0)]);
+    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
+    let mut stream = Fake::new(&data);
+    while let Walked::Ask(next) = walk.step(&stream.answer(&ask)) {
+        ask = next;
+    }
+    let names: Vec<_> = walk.blocks().iter().map(|block| &block.name).collect();
+    assert_eq!(names, [b"iCCP", b"iCCP", b"prIv"]);
+    // 中身を読めなかった塊は覚えない。
+    let data = file(&[(b"IHDR", 13), (b"tEXt", 9), (b"IEND", 0)]);
+    let (mut walk, mut ask) = Walk::new(0, u64::try_from(data.len()).unwrap(), None);
+    let mut stream = Fake::new(&data);
+    let mut calls = 0_u32;
+    while let Walked::Ask(next) = {
+        calls = calls.saturating_add(1);
+        let mut answer = stream.answer(&ask);
+        if calls == 7 {
+            answer.result = 0x8004_1234;
+        }
+        walk.step(&answer)
+    } {
+        ask = next;
+    }
+    assert!(walk.blocks().is_empty());
+    // 見出しの iCCP は、たどる前に中身を読み直す。
+    let color = Chunk { at: 33, header: *b"\0\0\0\x12iCCP", body: Vec::new() };
+    assert_eq!(Walk::new(0, 100, Some(&color)).1, crate::incoming::Ask::Go { at: 41 });
 }
 
 #[test]
