@@ -4316,6 +4316,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputcaps"
+about = "DirectInput 8 と DirectInput のキーボードとマウスの Poll・GetCapabilities のゲスト (`guest/dinputcaps.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -8423,6 +8429,13 @@ machine = "x64"
 name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
 golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64seh"
+about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
+golden = true
+exit = 3758101044
 machine = "x64"
 
 [[guest]]

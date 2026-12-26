@@ -63,6 +63,14 @@ fn dinput_device_steps() {
             Some((since, _)) => Standing::Acquired { since },
         };
         assert_eq!(device.standing(front), standing);
+        let classic: bool = kani::any();
+        let edition = if classic { Edition::Classic } else { Edition::Eight };
+        let polled = match standing {
+            Standing::Idle => 0x8007_000C,
+            Standing::Lost => 0x8007_001E,
+            Standing::Acquired { .. } => u32::from(!classic),
+        };
+        assert_eq!(device.poll(front, edition), polled);
         assert_eq!(device.window(), if let Level::Foreground(hwnd) = level { Some(hwnd) } else { None });
         match kani::any::<u8>() {
             0 => {

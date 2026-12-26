@@ -1,5 +1,7 @@
 //! 文と関数の前の `[ ]` の指定。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Refusal;
 use crate::kinds::Scalar;
 use crate::tree::{Attribute, Expr, Node, Unary, Value};
@@ -122,7 +124,7 @@ impl Lower<'_> {
         for own in all {
             if spot == Spot::Entry && own.name == b"RootSignature" {
                 if self.target.major < 5 {
-                    let place = own.arguments.first().map_or(own.place, |one| one.place);
+                    let place = own.arguments.first().map(|one| one.place).absent(Absent::Empty, own.place);
                     return Err(self.wrong(place, "X4615", "RootSignature is allowed only for 5.0+ targets".to_owned()));
                 }
                 return Err(Stuck::Refused(Refusal::RootSignature));

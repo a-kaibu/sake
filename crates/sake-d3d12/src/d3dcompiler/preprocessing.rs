@@ -1,5 +1,6 @@
 //! D3DPreprocess と、翻訳する関数 ([`super::compiling`]) に共通の、ソースを読む仕事: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::DataLength;
 use std::rc::Rc;
@@ -230,7 +231,10 @@ impl Preprocessing {
         let Verdict::Open(Request { name, system, parent }) = outcome.verdict else { return self.finish(ctx, outcome) };
         match self.handler {
             Handler::Guest(object) => {
-                let parent = parent.and_then(|index| self.places.get(index)).copied().unwrap_or(0);
+                let parent = match parent {
+                    Some(index) => *self.places.get(index).ok_or(state("取り込む側のソース"))?,
+                    None => 0,
+                };
                 let name = Arg::Block([name.as_slice(), b"\0"].concat());
                 let args = vec![Arg::Value(object), Arg::Value(u32::from(system)), name, Arg::Value(parent), Arg::Block(vec![0; 4]), Arg::Block(vec![0; 4])];
                 self.stage = Stage::Opening;
@@ -238,8 +242,8 @@ impl Preprocessing {
             }
             Handler::Standard | Handler::Absent => {
                 // 標準の取り込みは、名前の書き方に関わらず、まず最初のソースのディレクトリから探す。
-                let size = self.input.name.iter().rposition(|&byte| byte == b'\\').map_or(0, |at| at.saturating_add(1));
-                let folder = self.input.name.get(..size).unwrap_or_default();
+                let size = self.input.name.iter().rposition(|&byte| byte == b'\\').map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
+                let folder = self.input.name.get(..size).absent_default(Absent::PastEnd);
                 let near = [folder, &name].concat();
                 self.loaded(ctx, Reading::start(Name::Narrow(near)), Some(name))
             }
