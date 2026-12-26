@@ -16,6 +16,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::win::args::{Flags, Reserved};
 use crate::win::cases::Ole32Case;
@@ -110,7 +111,7 @@ impl Com {
     ///
     /// 篩型で絞らない: 回数は u32 の全ての値をとる
     fn count(&self, thread: ThreadId) -> u32 {
-        self.entered.get(&thread).map_or(0, |entered| entered.count.get())
+        self.entered.get(&thread).map(|entered| entered.count.get()).absent(Absent::NotFound, 0)
     }
 
     /// 次の版 4 の GUID (CoCreateGuid と、rpcrt4 の UuidCreate)。
@@ -455,7 +456,7 @@ fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Res
         return Err(unsupported(API, Ole32Case::OleReservedArg));
     }
     let thread = ctx.thread();
-    let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
+    let ole = ctx.dll().co_init.ole.get(&thread).copied().absent(Absent::NotFound, 0);
     let next = ole.checked_add(1).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
     let answer = initialize_single(ctx, API)?;
     ctx.dll_mut().co_init.ole.insert(thread, next);
@@ -469,7 +470,7 @@ fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Res
 /// - 失敗: 変えうる ctx — OLE の回数を減らした後で止まる
 fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
+    let ole = ctx.dll().co_init.ole.get(&thread).copied().absent(Absent::NotFound, 0);
     let co = ctx.dll().co_init.count(thread);
     match ole_release(ole, co).map_err(|case| unsupported("OleUninitialize", case))? {
         OleRelease::Nothing => Ok(Reply::Return(0)),

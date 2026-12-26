@@ -968,3 +968,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## ReleaseSemaphore の数の誤り (guest/kernelrandom.golden、CI の Windows、2026-12-25)
 
 - 正でない数は、ハンドルを調べる前に ERROR_INVALID_PARAMETER (閉じたハンドルや NULL でも 87。ERROR_INVALID_HANDLE にならない)。
+
+## 置き場で受ける読み書き (guest/tpio.golden、CI の Windows、2026-12-26)
+
+- `CreateThreadpoolIo` と `BindIoCompletionCallback` はファイルを一度だけ結ぶ。閉じた後も結んだままで、二度目と位置を渡さないファイルは 87、ファイルでないハンドルは 6。NULL のハンドルは `CreateThreadpoolIo` では例外 0xC000000D (最後のエラー 87)、`BindIoCompletionCallback` では 87 で FALSE。NULL の関数は `CreateThreadpoolIo` だけが例外にし、`BindIoCompletionCallback` は結ぶ。
+- `CreateThreadpoolIo` の関数の結果は Win32 のエラー (ファイルの終わりは 38、取り消しは 995、切れたパイプは 109)。`BindIoCompletionCallback` の関数は同じ所に NTSTATUS (0xC0000011) を受ける。
+- すぐに成功した読み書きでも関数は呼ばれる。すぐに失敗した読み書き (触れない受け取り先) では呼ばれない。
+- `WaitForThreadpoolIoCallbacks` は、取り消さなければ済んでいない読み書きが済んで関数が戻るまで待つ。取り消すと待たずに戻り、その読み書きが後で済んでも関数は呼ばれない。

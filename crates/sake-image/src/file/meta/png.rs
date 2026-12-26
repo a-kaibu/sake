@@ -2,6 +2,8 @@
 
 use std::rc::Rc;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::inflate::{End, inflate};
 use super::super::png::SIGNATURE;
 use super::{Block, Entry, Item, Kind, Name, Value, block, text, unknown};
@@ -28,7 +30,7 @@ const COLORS: [(&str, u32); 8] = [
 /// 篩型で絞らない: ファイルはどのバイト列でも
 pub(super) fn blocks(data: &[u8]) -> (Vec<Entry>, usize) {
     let mut found = Vec::new();
-    let mut rest = data.get(SIGNATURE.len()..).unwrap_or(&[]);
+    let mut rest = data.get(SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
     let mut end = data.len().saturating_sub(rest.len());
     while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
         end = data.len().saturating_sub(after.len());
@@ -38,9 +40,9 @@ pub(super) fn blocks(data: &[u8]) -> (Vec<Entry>, usize) {
         match &name {
             b"IEND" => break,
             b"IHDR" | b"PLTE" | b"IDAT" | b"tRNS" | b"pHYs" => {}
-            _ => found.push(chunk(name, body, rest.get(..length.saturating_add(8)).unwrap_or(&[]))),
+            _ => found.push(chunk(name, body, rest.get(..length.saturating_add(8)).absent(Absent::PastEnd, &[]))),
         }
-        rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
+        rest = after.get(length.saturating_add(4)..).absent(Absent::PastEnd, &[]);
         end = data.len().saturating_sub(rest.len());
     }
     (found, end)
@@ -58,7 +60,7 @@ fn chunk(name: [u8; 4], body: &[u8], raw: &[u8]) -> Entry {
             &[intent @ 0..=3] => intent,
             _ => 0,
         }))]),
-        b"gAMA" => block(Kind::Gama, vec![("ImageGamma", Value::Long(<[u8; 4]>::try_from(body).map_or(45455, u32::from_be_bytes)))]),
+        b"gAMA" => block(Kind::Gama, vec![("ImageGamma", Value::Long(gamma(body)))]),
         b"cHRM" => colors(body),
         b"tEXt" => texts(body),
         b"bKGD" => block(Kind::Bkgd, vec![("BackgroundColor", match *body {
@@ -85,6 +87,19 @@ fn shorts(body: &[u8]) -> Vec<u16> {
     body.as_chunks::<2>().0.iter().map(|&pair| u16::from_be_bytes(pair)).collect()
 }
 
+/// gAMA の値。
+///
+/// # 契約
+/// - 後: 4 バイトならその数。長さが違えば決まった値 @test(blocks_match_windows)
+///
+/// 篩型で絞らない: 中身はどのバイト列でも
+const fn gamma(body: &[u8]) -> u32 {
+    match body {
+        &[a, b, c, d] => u32::from_be_bytes([a, b, c, d]),
+        _ => 45455,
+    }
+}
+
 /// cHRM。
 ///
 /// # 契約
@@ -95,7 +110,7 @@ fn colors(body: &[u8]) -> Entry {
     let given = if body.len() == 32 { body.as_chunks::<4>().0 } else { &[] };
     let mut items = Vec::new();
     for (at, &(name, usual)) in COLORS.iter().enumerate() {
-        items.push((name, Value::Long(given.get(at).map_or(usual, |&word| u32::from_be_bytes(word)))));
+        items.push((name, Value::Long(given.get(at).map(|&word| u32::from_be_bytes(word)).absent(Absent::PastEnd, usual))));
     }
     block(Kind::Chrm, items)
 }
@@ -125,7 +140,7 @@ fn texts(body: &[u8]) -> Entry {
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
 fn time(body: &[u8]) -> Entry {
-    let [y1, y0, month, day, hour, minute, second] = body.first_chunk::<7>().filter(|_| body.len() == 7).copied().unwrap_or_default();
+    let [y1, y0, month, day, hour, minute, second] = body.first_chunk::<7>().filter(|_| body.len() == 7).copied().absent_default(Absent::PastEnd);
     let from_one = |value: u8, last: u8| Value::Byte(if (1..=last).contains(&value) { value } else { 1 });
     let from_zero = |value: u8, last: u8| Value::Byte(if value <= last { value } else { 0 });
     block(Kind::Time, vec![
@@ -207,12 +222,12 @@ impl International {
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも
 fn international(body: &[u8]) -> Entry {
-    let International { keyword, compressed, language, translated, text } = International::read(body).unwrap_or_default();
+    let International { keyword, compressed, language, translated, text } = International::read(body).absent_default(Absent::Windows("wickinds"));
     if keyword == b"XML:com.adobe.xmp" {
         return Entry::Unmeasured;
     }
     block(Kind::Itxt, vec![
-        ("Keyword", Value::Text(keyword.get(..LONGEST).unwrap_or(&keyword).to_vec())),
+        ("Keyword", Value::Text(keyword.get(..LONGEST).absent(Absent::PastEnd, &keyword).to_vec())),
         ("CompressionFlag", Value::Byte(u8::from(compressed))),
         ("LanguageTag", Value::Text(language)),
         ("TranslatedKeyword", Value::Wide(translated)),

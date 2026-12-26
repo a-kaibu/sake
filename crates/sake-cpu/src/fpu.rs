@@ -6,7 +6,7 @@
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
 use core::cmp::Ordering;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
@@ -374,7 +374,7 @@ impl Fpu {
     /// - 後: ST(`i`) のレジスタの中身 (空きでも、前に置いた値) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub fn raw(&self, i: RegBits) -> F80 {
-        self.regs.get(usize::from(physical(self.top, i))).copied().unwrap_or_default()
+        self.regs.get(usize::from(physical(self.top, i))).copied().absent_default(Absent::PastEnd)
     }
 
     /// ST(0) から ST(7) のレジスタの中身をこの順に (空きでも、前に置いた値。FXSAVE・FSAVE の並び)。
@@ -527,7 +527,7 @@ impl Fpu {
     /// 篩型で絞らない: MM レジスタの値は生のビットの並びで、番号は下位 3 ビットだけを使うので全ての値を受け付ける
     #[must_use]
     pub fn mm(&self, i: RegBits) -> u64 {
-        self.regs.get(usize::from(i % 8)).map_or(0, |reg| reg.significand)
+        self.regs.get(usize::from(i % 8)).map(|reg| reg.significand).absent(Absent::PastEnd, 0)
     }
 
     /// x87 から MMX の状態へ移る (EMMS の他の MMX の命令の完了): TOP を 0、全てのレジスタを空きでなくする。

@@ -1,5 +1,6 @@
 //! 線の書式 (ID2D1StrokeStyle) の規則。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::real::Real;
 
@@ -82,7 +83,7 @@ impl Stroke {
     /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     #[must_use]
     pub fn new([start, end, dash, join, miter, style, offset]: Properties, custom: Vec<u32>) -> Stroke {
-        let dashes = pattern(style).map_or(custom, |dashes| dashes.iter().map(|dash| dash.bits()).collect());
+        let dashes = pattern(style).map(|dashes| dashes.iter().map(|dash| dash.bits()).collect()).absent(Absent::NotFound, custom);
         Stroke { start, end, dash, join, miter: Real::from_bits(miter), style, offset: Real::from_bits(offset), dashes }
     }
 }

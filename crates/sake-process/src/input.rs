@@ -2,6 +2,7 @@
 
 pub use kome::Duration as Span;
 use sake_core::host::StorageError;
+use sake_num::{Absent, OrAbsent as _};
 
 /// 標準入力の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +82,7 @@ impl Input for Whole<'_> {
     /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn consume(&mut self, count: usize) {
-        self.0 = self.0.get(count..).unwrap_or(&[]);
+        self.0 = self.0.get(count..).absent(Absent::PastEnd, &[]);
     }
 
     ///

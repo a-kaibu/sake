@@ -1,6 +1,7 @@
 //! FLS の番号と、スレッドとファイバーごとの値 (`FlsAlloc`・`FlsSetValue`・`FlsGetValue`・`FlsFree`)。後始末の関数は呼ばず、呼ぶものを
 //! 順に返す。Windows 実機との照合は sake の guest/fls.c・guest/flsorder.c・guest/flsexit.c の縦断試験。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
@@ -123,7 +124,7 @@ impl<T: Ord + Copy> Fls<T> {
     ///
     /// 篩型で絞らない: 関数の番地はゲストが決める
     pub fn alloc(&mut self, function: u32) -> Result<Index, Exhausted> {
-        let top = self.used.keys().next_back().map_or(0, |index| index.0);
+        let top = self.used.keys().next_back().map(|index| index.0).absent(Absent::Empty, 0);
         let Some(next) = Index::next(top) else {
             let hole = (1..LIMIT).any(|raw| !self.used.contains_key(&Index(raw)));
             return Err(if hole { Exhausted::ReuseAfterTop } else { Exhausted::Full });
@@ -141,7 +142,7 @@ impl<T: Ord + Copy> Fls<T> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn get(&self, thread: T, index: Index) -> Option<u64> {
-        self.values.get(&thread).map(|slots| slots.values.get(&index).copied().unwrap_or(0))
+        self.values.get(&thread).map(|slots| slots.values.get(&index).copied().absent(Absent::Unset, 0))
     }
 
     /// `thread` の番号 `index` に値を置く。欄が無ければ作る。
@@ -199,7 +200,7 @@ impl<T: Ord + Copy> Fls<T> {
     /// - 後: 欄が無くなり、関数のある番号の値を番号の順に @test(calls_match_the_plain_table)
     #[must_use = "返した後始末は呼ぶ"]
     pub fn thread_ends(&mut self, thread: T) -> Vec<Cleanup> {
-        self.values.remove(&thread).map_or(Vec::new(), |slots| self.cleanups_of(&slots))
+        self.values.remove(&thread).map(|slots| self.cleanups_of(&slots)).absent(Absent::Unset, Vec::new())
     }
 
     /// 消える眠ったファイバー `record` の欄を捨て、呼ぶ後始末を番号の順に返す。
@@ -210,7 +211,7 @@ impl<T: Ord + Copy> Fls<T> {
     /// 篩型で絞らない: 記録の番地はどの値でも (表を引くだけ)
     #[must_use = "返した後始末は呼ぶ"]
     pub fn fiber_ends(&mut self, record: u32) -> Vec<Cleanup> {
-        self.asleep.remove(&record).map_or(Vec::new(), |slots| self.cleanups_of(&slots))
+        self.asleep.remove(&record).map(|slots| self.cleanups_of(&slots)).absent(Absent::Unset, Vec::new())
     }
 
     /// `thread` がファイバー `from` から `to` へ切り替える。

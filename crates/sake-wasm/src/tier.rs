@@ -19,7 +19,7 @@
 
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, state_uses};
 use sake_ssa::ir::{Bin, Block, Effect, Input, Node, NodeOf, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
@@ -183,7 +183,7 @@ const REG_SLOTS: [(u32, u32); 8] = [
 impl Tier<'_> {
     /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
     fn kept(&self, index: u32) -> bool {
-        usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
+        usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().absent(Absent::PastEnd, false)
     }
 
     /// 命令 `instruction` を末尾へ足す。
@@ -200,7 +200,7 @@ impl Tier<'_> {
     /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値
     /// ([`inlined`]) はその式を書く。
     fn value(&mut self, value: Value) {
-        if self.inline.get(value.index()).copied().unwrap_or(false) {
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false) {
             self.expression(value.index());
         } else {
             self.op(Instruction::LocalGet(local(self.block, value)));
@@ -260,7 +260,7 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn compute(&mut self, at: usize) {
         let Some(node) = self.block.node_at(at) else { return };
-        if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().unwrap_or(false) {
+        if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().absent(Absent::PastEnd, false) {
             return;
         }
         self.expression(at);
@@ -276,7 +276,7 @@ impl Tier<'_> {
                 break;
             }
             self.next = self.next.saturating_add(1);
-            if !self.done.get(at).copied().unwrap_or(true) {
+            if !self.done.get(at).copied().absent(Absent::PastEnd, true) {
                 self.compute(at);
                 if let Some(slot) = self.done.get_mut(at) {
                     *slot = true;

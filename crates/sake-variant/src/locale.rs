@@ -3,6 +3,8 @@
 //! 全て Windows 実機 (guest/vartext.golden・guest/varjapan.golden・guest/varflag.golden) で測った。日本語は、数と日時の文字列を読む前に全角の ASCII を半角にする。
 //! 英語はしない。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 0 と LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT。
 const DEFAULTS: [u32; 3] = [0, 0x400, 0x800];
 /// 米国の英語。
@@ -93,7 +95,7 @@ impl<'a> Cursor<'a> {
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
-        Cursor { left: units.split(|&unit| unit == 0).next().unwrap_or(&[]), locale, read: 0 }
+        Cursor { left: units.split(|&unit| unit == 0).next().absent(Absent::Empty, &[]), locale, read: 0 }
     }
 
     /// 次の文字 (揃えた後)。
@@ -105,7 +107,10 @@ impl<'a> Cursor<'a> {
     /// 次の ASCII の文字。他の文字は 0。
     #[must_use]
     pub fn ascii(&self) -> Option<u8> {
-        self.peek().map(|unit| u8::try_from(unit).ok().filter(u8::is_ascii).unwrap_or(0))
+        self.peek().map(|unit| match u8::try_from(unit) {
+            Ok(byte) if byte.is_ascii() => byte,
+            Ok(_) | Err(_) => 0,
+        })
     }
 
     /// 次の文字へ進む。

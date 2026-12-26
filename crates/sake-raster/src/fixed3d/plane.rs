@@ -4,6 +4,8 @@
 //! 先に作る)、D3D9.DRAW.RHW (遠近の値は同次の座標の逆数を掛けて補間し、画素で割る)、D3D9.STAGE.PROJFOOT (足跡は 2 × 2 画素の左上からの差)、
 //! D3D9.SHADE.FLAT。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::stage::Varied;
@@ -239,7 +241,7 @@ impl Varied for Spot<'_> {
     }
 
     fn diffuse(&self) -> Rgba {
-        self.surface.flat.unwrap_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)))
+        self.surface.flat.absent_with(Absent::Omitted, || self.surface.planes.diffuse().map(|plane| self.value(&plane)))
     }
 
     fn specular(&self) -> Rgba {

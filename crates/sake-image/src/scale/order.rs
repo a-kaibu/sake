@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -112,7 +113,7 @@ impl Held {
     ///
     /// 篩型で絞らない: 行はどれでも
     pub(super) fn rows(&self) -> Vec<Rc<[u8]>> {
-        self.lines.iter().map(|line| line.as_ref().map_or_else(|| Rc::from([]), |(_, line)| Rc::clone(line))).collect()
+        self.lines.iter().map(|line| line.as_ref().map(|(_, line)| Rc::clone(line)).absent_with(Absent::Unset, || Rc::from([]))).collect()
     }
 
     /// 写しの順 `order` の後に残る行を覚える。`before` は [`Held::rows`]、`read` は [`Order::reads`] の順に読んだ画素。
@@ -180,7 +181,7 @@ pub(super) fn order(mode: Interpolation, across: (u32, u32), down: Side, held: &
     for at in down.start..end {
         let rows = wanted(mode, down, at);
         slots = moved(mode, &slots, &rows);
-        let mut placed = Placed { first: rows.first().copied().unwrap_or(0), from: Vec::with_capacity(rows.len()) };
+        let mut placed = Placed { first: rows.first().copied().absent(Absent::Empty, 0), from: Vec::with_capacity(rows.len()) };
         for (slot, &row) in slots.iter_mut().zip(&rows) {
             let (_, from) = *slot.get_or_insert_with(|| {
                 order.reads.push(row);

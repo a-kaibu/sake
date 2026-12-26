@@ -231,5 +231,5 @@ pub(super) fn get_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, 
     given(API, &[out])?;
     let surface = shared(ctx.dll(), API, this.0)?.surface;
     let pointer = needs::hand_surface(ctx, surface)?;
-    Ok(ctx.write_or_raise(out, &pointer.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &pointer.to_le_bytes())?, Reply::Return(S_OK)))
 }

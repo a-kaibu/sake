@@ -3,6 +3,7 @@
 //! CI の Windows (コントラスト 1200、`SPI_GETFONTSMOOTHINGCONTRAST` の答えと同じ) の画素で測った。直線の値は 256 段の表で、
 //! 混ぜる重みは 1024 分のいくつか。三色とも全て灯る画素は表を通さず文字の色のまま。
 
+use sake_num::{Absent, OrAbsent as _, by_byte};
 use super::bits::{FULL, Levels};
 use sake_raster::color::Rgb;
 
@@ -61,11 +62,11 @@ const fn table(linear: bool) -> [u8; 256] {
 ///
 /// 篩型で絞らない: 濃さは表を引くだけ
 fn mixed(ink: u8, under: u8, level: u8) -> u8 {
-    let line = |value: u8| LINEAR.get(usize::from(value)).map_or(0, |line| i32::from(*line));
+    let line = |value: u8| i32::from(*by_byte(&LINEAR, value));
     let Some(share) = SHARES.get(usize::from(level)) else { return ink };
     let moved = line(ink).wrapping_sub(line(under)).wrapping_mul(*share).wrapping_add(512) >> 10;
     let at = usize::try_from(line(under).wrapping_add(moved)).ok();
-    at.and_then(|at| CURVED.get(at)).copied().unwrap_or(ink)
+    at.and_then(|at| CURVED.get(at)).copied().absent(Absent::PastEnd, ink)
 }
 
 /// 文字の色 `ink` と下の色 `under` を、三色の濃さ `levels` (赤, 緑, 青) で混ぜる。

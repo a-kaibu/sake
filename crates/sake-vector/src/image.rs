@@ -1,5 +1,6 @@
 //! 描画先とビットマップの画素。画素は形式のバイトの並びのまま持ち、読み書きは画素の範囲を [`Area`] で受ける。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -137,7 +138,7 @@ impl Image {
     pub fn color(&self, x: u32, y: u32) -> Option<Pixel> {
         let order = self.format.order()?;
         let held = self.row(x, y, 1)?;
-        let [blue, green, red, alpha] = order.map(|at| held.get(at).copied().unwrap_or(0));
+        let [blue, green, red, alpha] = order.map(|at| held.get(at).copied().absent(Absent::PastEnd, 0));
         Some([blue, green, red, if self.format.alpha == IGNORED { 255 } else { alpha }])
     }
 
@@ -167,7 +168,7 @@ impl Image {
     pub fn crop(&self, area: Area) -> Image {
         let ([width, _], size) = (area.sides(), self.format.bytes());
         let blank = vec![0; host_len(width).saturating_mul(size)];
-        let rows = (area.top..area.bottom).flat_map(|y| self.row(area.left, y, width).unwrap_or(&blank));
+        let rows = (area.top..area.bottom).flat_map(|y| self.row(area.left, y, width).absent(Absent::PastEnd, &blank));
         Image { pixels: area.sides(), format: self.format, data: Rc::new(rows.copied().collect()) }
     }
 

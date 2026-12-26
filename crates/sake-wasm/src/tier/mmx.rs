@@ -5,6 +5,7 @@
 //! 80 ビットの形で書いた後は、このブロックで計算する)。抜け道は、書いたレジスタの仮数と符号・指数 (全て 1) を書き、
 //! TOP と空きの印を MMX の命令の後の形にする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Block, Effect, LiftedMmx, Step, Unit};
 use wasm_encoder::{BlockType, Instruction};
 
@@ -114,7 +115,7 @@ impl Plan {
 
 /// 命令 `op` の書く MM レジスタのビット。
 fn written(op: LiftedMmx) -> u8 {
-    op.writes().map_or(0, |reg| 1u8 << (reg & 7))
+    op.writes().map(|reg| 1u8 << (reg & 7)).absent(Absent::Omitted, 0)
 }
 
 impl State {
@@ -125,7 +126,7 @@ impl State {
 
     /// MM レジスタ `reg` の局所変数。
     pub(super) fn register(&self, reg: sake_cpu::RegBits) -> u32 {
-        self.plan.registers.get(usize::from(reg & 7)).copied().unwrap_or(u32::MAX)
+        self.plan.registers.get(usize::from(reg & 7)).copied().absent(Absent::PastEnd, u32::MAX)
     }
 
     /// 命令 `op` を終えた。

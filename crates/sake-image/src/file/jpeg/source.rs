@@ -1,5 +1,7 @@
 //! JPEG のファイルのバイト。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// ファイルのバイト。終わりを越えると、絵の終わりの印 (`FF D9`) が続くとみなす。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Source<'a> {
@@ -30,7 +32,7 @@ impl<'a> Source<'a> {
     #[flux_rs::spec(fn(&mut Self) -> u8)]
     pub(super) fn byte(&mut self) -> u8 {
         let past = if self.at.wrapping_sub(self.data.len()).is_multiple_of(2) { 0xff } else { 0xd9 };
-        let byte = self.data.get(self.at).copied().unwrap_or(past);
+        let byte = self.data.get(self.at).copied().absent(Absent::PastEnd, past);
         self.at = self.at.saturating_add(1);
         byte
     }

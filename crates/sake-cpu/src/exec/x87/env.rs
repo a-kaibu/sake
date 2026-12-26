@@ -8,7 +8,7 @@
 //! 実モードの形は語の数と幅が同じで、FIP・FDP の語が線形番地の下位 16 ビット、FCS・FDS の語がその上の
 //! ビット (ビット 12 から) と FOP (FCS の語の下位 11 ビット) を持つ (Intel SDM 1 巻の図 8-11・8-12)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::fpu::{EXCEPTIONS, Fpu};
 use crate::inst::MemRef;
 use crate::inst::x87::Layout;
@@ -113,8 +113,8 @@ pub(crate) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
 fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
     let word = |at: usize| -> u32 {
         match layout {
-            Layout::Bits32 | Layout::Real32 => bytes.get(at * 4..at * 4 + 4).and_then(|b| b.try_into().ok()).map_or(0, u32::from_le_bytes),
-            Layout::Bits16 | Layout::Real16 => bytes.get(at * 2..at * 2 + 2).and_then(|b| b.try_into().ok()).map_or(0, |b| u32::from(u16::from_le_bytes(b))),
+            Layout::Bits32 | Layout::Real32 => bytes.get(at * 4..at * 4 + 4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0),
+            Layout::Bits16 | Layout::Real16 => bytes.get(at * 2..at * 2 + 2).and_then(|b| b.try_into().ok()).map(|b| u32::from(u16::from_le_bytes(b))).absent(Absent::PastEnd, 0),
         }
     };
     let low = |value: u32| u16::clamped(value & 0xFFFF);
@@ -163,7 +163,7 @@ impl<B: Bus> Ctx<'_, B> {
         let env = environment(&self.old.fpu, layout);
         let control = self.old.fpu.control();
         self.fpu().set_control(control | EXCEPTIONS);
-        let bytes = env.get(..env_bytes(layout)).unwrap_or(&env);
+        let bytes = env.get(..env_bytes(layout)).absent(Absent::PastEnd, &env);
         Done::store(Some(Store::bytes(address_of(self.old, mem), bytes)))
     }
 

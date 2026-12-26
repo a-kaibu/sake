@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use crate::cmyk::{Inking, Inks};
 use crate::linear::{Curve, color_word, gray_word};
@@ -227,7 +228,7 @@ pub struct Conversion {
 ///
 /// 篩型で絞らない: 全ての値を受ける
 fn divided(value: u8, alpha: u8) -> u8 {
-    let reciprocal = 0x00ff_0000_u32.checked_div(u32::from(alpha)).unwrap_or(0);
+    let reciprocal = 0x00ff_0000_u32.checked_div(u32::from(alpha)).absent(Absent::DividedByZero, 0);
     let [byte, ..] = (u32::from(value).wrapping_mul(reciprocal) >> 16).min(0xff).to_le_bytes();
     byte
 }
@@ -250,10 +251,10 @@ fn multiplied(value: u8, alpha: u8) -> u8 {
 /// - 後: 0 は 0、全てのビットが立てば 255 @kani(fields_widen_by_repeating_bits)
 ///
 /// 篩型で絞らない: どの語でも
-fn widened(word: u16, at: u32, bits: u32) -> u8 {
-    let [byte, _] = word.checked_shr(at).unwrap_or(0).to_le_bytes();
-    let high = byte.checked_shl(8_u32.saturating_sub(bits)).unwrap_or(0);
-    high | high.checked_shr(bits).unwrap_or(0)
+const fn widened(word: u16, at: u32, bits: u32) -> u8 {
+    let [byte, _] = word.unbounded_shr(at).to_le_bytes();
+    let high = byte.unbounded_shl(8_u32.saturating_sub(bits));
+    high | high.unbounded_shr(bits)
 }
 
 impl Steps {
@@ -304,7 +305,7 @@ impl Value {
 /// 篩型で絞らない: 段の数は呼ぶ側の定数
 fn grays(top: u8) -> Vec<Pixel> {
     let mut table = vec![BLACK; 256];
-    let step = u8::MAX.checked_div(top).unwrap_or(0);
+    let step = u8::MAX / top.at_least_one();
     for (pixel, at) in table.iter_mut().zip(0..=top) {
         let gray = at.wrapping_mul(step);
         *pixel = [gray, gray, gray, u8::MAX];
@@ -367,7 +368,7 @@ impl Read {
                     let mut byte = byte;
                     for pixel in group {
                         byte = byte.rotate_left(bits);
-                        *pixel = table.get(usize::from(byte & mask)).copied().unwrap_or(BLACK);
+                        *pixel = table.get(usize::from(byte & mask)).copied().absent(Absent::PastEnd, BLACK);
                     }
                 }
             }
@@ -511,11 +512,11 @@ impl Write {
         match self {
             Write::Small(depth, value) => {
                 let mut values = [0; BATCH];
-                for (pixels, target) in pixels.chunks(BATCH).zip(target.chunks_mut(BATCH.checked_div(depth.pixels()).unwrap_or(1).max(1))) {
+                for (pixels, target) in pixels.chunks(BATCH).zip(target.chunks_mut((BATCH / depth.pixels().at_least_one()).max(1))) {
                     for (out, &pixel) in values.iter_mut().zip(pixels) {
                         *out = value.of(pixel);
                     }
-                    pack(*depth, values.get(..pixels.len()).unwrap_or(&[]), target);
+                    pack(*depth, values.get(..pixels.len()).absent(Absent::PastEnd, &[]), target);
                 }
             }
             Write::Gray16 => {

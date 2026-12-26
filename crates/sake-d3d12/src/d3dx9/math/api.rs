@@ -139,7 +139,7 @@ fn store<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single;
 /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Target<N>, [Single; N]) -> Result<Reply, End>)]
 fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Target<N>, values: [Single; N]) -> Result<Reply, End> {
-    Ok(store(ctx, out.at(), values)?.err().unwrap_or(Reply::Return(out.at().get())))
+    Ok(Reply::after(store(ctx, out.at(), values)?, Reply::Return(out.at().get())))
 }
 
 /// 呼んだスレッドの計算の環境で `rule` を計算し、答えを場所 `out` へ書く。

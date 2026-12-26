@@ -2,7 +2,7 @@
 //!
 //! 規則は Windows 実機の出力 (guest/d3d7light.golden・guest/d3d7shine.golden・guest/d3d6shine.golden) で確かめる。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::float::truncate;
 
@@ -136,7 +136,7 @@ pub struct Sources {
 
 /// 光の記述の位置 `at` の数。
 fn float(words: &[u32; 26], at: usize) -> f32 {
-    words.get(at).map_or(0.0, |word| f32::from_bits(*word))
+    words.get(at).map(|word| f32::from_bits(*word)).absent(Absent::PastEnd, 0.0)
 }
 
 /// 光の記述の位置 `at` からの三つの数。
@@ -147,14 +147,14 @@ fn triple(words: &[u32; 26], at: usize) -> Vector {
 /// 26 語の光の記述 `words` から、届き方と向き。`at` と `along` は灯す空間へ写したもの。点光・スポット・方向光・平行点光のほかは [`OtherKind`]。
 /// 平行点光 (4) は Direct3D 5・6 だけが持つ。
 fn reach_of(words: &[u32; 26], law: Law, at: Vector, along: Option<Vector>) -> Result<Option<(Reach, Vector)>, OtherKind> {
-    let kind = words.first().map_or(0, |word| *word);
+    let kind = words.first().copied().absent(Absent::Empty, 0);
     let falloff = match law {
         Law::Seven | Law::Second => float(words, 20),
         Law::First => 1.0,
     };
     let from = |cone| Reach::From { at, range: float(words, 19), fading: triple(words, 21), cone };
     Ok(match (kind, along) {
-        (1, along) => Some((from(None), along.unwrap_or([0.0; 3]))),
+        (1, along) => Some((from(None), along.absent(Absent::Omitted, [0.0; 3]))),
         (2, Some(along)) => Some((from(Some(Cone { inner: libm::cosf(float(words, 24) / 2.0), outer: libm::cosf(float(words, 25) / 2.0), falloff })), along)),
         (3, Some(along)) => Some((Reach::Everywhere, along)),
         (2 | 3, None) => None,
@@ -242,7 +242,7 @@ impl Light {
             };
             let eye = turned(minus(space.eye, space.shift), &space.rows);
             let zero = [0.0; 3];
-            Gloss::Halfway(unit(plus(unit(from).unwrap_or(zero), unit(eye).unwrap_or(zero))).unwrap_or(zero))
+            Gloss::Halfway(unit(plus(unit(from).absent(Absent::DividedByZero, zero), unit(eye).absent(Absent::DividedByZero, zero))).absent(Absent::DividedByZero, zero))
         };
         Ok(Some(lit(words, law, (reach, along), scale, gloss)))
     }
@@ -338,7 +338,7 @@ impl Camera {
 
     fn moved(&self, bare: &Bare) -> (Vector, Vector) {
         let normal = turned(bare.normal, &self.normal);
-        (plus(through(bare.at, &self.rows), self.shift), if self.evened { unit(normal).unwrap_or(normal) } else { normal })
+        (plus(through(bare.at, &self.rows), self.shift), if self.evened { unit(normal).absent(Absent::DividedByZero, normal) } else { normal })
     }
 }
 
@@ -358,7 +358,7 @@ impl Rig {
     /// 頂点の拡散の色と鏡面の色。
     #[must_use]
     pub fn shade(&self, bare: &Bare) -> [u32; 2] {
-        let (at, normal) = self.camera.as_ref().map_or((bare.at, bare.normal), |camera| camera.moved(bare));
+        let (at, normal) = self.camera.as_ref().map(|camera| camera.moved(bare)).absent(Absent::Omitted, (bare.at, bare.normal));
         let material = &self.material;
         let pick = |source: Source, own: [f32; 4]| match source {
             Source::Material => [own[0], own[1], own[2]],
@@ -404,7 +404,7 @@ impl Rig {
             Gloss::ByState => (unit(minus([0.0; 3], at)).and_then(|seen| unit(minus(seen, arrival.ray))), arrival.strength),
             Gloss::Viewer(eye) => (unit(minus(eye, times(at, light.scale))).and_then(|seen| unit(minus(seen, arrival.ray))), arrival.strength),
         };
-        let facing = toward.map_or(0.0, |way| dot(normal, way));
+        let facing = toward.map(|way| dot(normal, way)).absent(Absent::Omitted, 0.0);
         let facing = match light.law {
             Law::Seven => facing,
             Law::First | Law::Second => facing.min(1.0),
@@ -437,7 +437,7 @@ fn shift(m: &Matrix) -> Vector {
 }
 
 fn three(m: &Matrix, at: usize) -> Vector {
-    [at, at.saturating_add(1), at.saturating_add(2)].map(|index| m.get(index).map_or(0.0, |word| f32::from_bits(*word)))
+    [at, at.saturating_add(1), at.saturating_add(2)].map(|index| m.get(index).map(|word| f32::from_bits(*word)).absent(Absent::PastEnd, 0.0))
 }
 
 const fn dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> f32 {
@@ -509,7 +509,7 @@ fn inverse([[a, b, c], [d, e, f], [g, h, i]]: &[Vector; 3]) -> [Vector; 3] {
 
 /// 0 から 1 の浮動小数点を、255 倍して最も近い 8 ビットのチャンネルに。真ん中なら偶数へ丸める。
 fn nearest(value: f32) -> u32 {
-    truncate((value.clamp(0.0, 1.0) * 255.0).round_ties_even()).map_or(0, u32::clamped)
+    truncate((value.clamp(0.0, 1.0) * 255.0).round_ties_even()).map(u32::clamped).absent(Absent::OutOfRange, 0)
 }
 
 /// 赤・緑・青のチャンネルを、アルファが 0 の一語に並べる。
