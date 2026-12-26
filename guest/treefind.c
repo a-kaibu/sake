@@ -45,6 +45,29 @@ static void made(const char *path, const char *look) {
     put("\r\n");
 }
 
+static char padded[600];
+
+/* ".\" を並べた後に tf で、全体が length 文字の根 (length が奇数なら終わりに \ を足す)。 */
+static void long_root(DWORD length) {
+    DWORD i, count = (length - 2) / 2;
+    for (i = 0; i < count; i++) {
+        padded[2 * i] = '.';
+        padded[2 * i + 1] = '\\';
+    }
+    padded[2 * count] = 't';
+    padded[2 * count + 1] = 'f';
+    padded[2 * count + 2] = length % 2 != 0 ? '\\' : 0;
+    padded[2 * count + 3] = 0;
+}
+
+static void long_name(DWORD length) {
+    DWORD i;
+    for (i = 0; i < length; i++) {
+        padded[i] = 'n';
+    }
+    padded[length] = 0;
+}
+
 static void searched(const char *root, const char *name) {
     static char found[600];
     DWORD result, error, i, same;
@@ -91,20 +114,6 @@ static void searched(const char *root, const char *name) {
         put_text(found);
     }
     put("\r\n");
-}
-
-static char padded[600];
-
-/* ".\" を count 回並べた後に tf。 */
-static void long_root(DWORD count) {
-    DWORD i;
-    for (i = 0; i < count; i++) {
-        padded[2 * i] = '.';
-        padded[2 * i + 1] = '\\';
-    }
-    padded[2 * count] = 't';
-    padded[2 * count + 1] = 'f';
-    padded[2 * count + 2] = 0;
 }
 
 static void file(const char *name) {
