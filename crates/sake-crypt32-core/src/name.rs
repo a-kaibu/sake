@@ -27,7 +27,7 @@ pub const ISSUER_FLAG: u32 = 1;
 /// 書く文字の一切れ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
-    /// OID の番号で書く見出し (入り切らなければ丸ごと飛ばす)。
+    /// CERT_OID_NAME_STR の番号の見出し (入り切らなければ丸ごと飛ばす)。
     Numbered(String),
     /// 名前の見出しと他の文字 (入り切らなければ切り詰める)。
     Text(String),
@@ -62,7 +62,7 @@ impl Written {
         u32::clamped(count.saturating_add(1))
     }
 
-    /// 長さ `room` (単位) の入れ物に書く UTF-16 の単位と NUL。入り切らない番号の見出しは飛ばし、他の文字は切り詰める
+    /// 長さ `room` (単位) の入れ物に書く UTF-16 の単位と NUL。入り切らない番号の見出し (CERT_OID_NAME_STR) は飛ばし、他の文字は切り詰める
     /// (Windows 実機、guest/sigcert.golden の oid_name)。長さ 0 の入れ物には何も書かない。
     #[must_use]
     pub fn fitted(&self, room: u32) -> Vec<u16> {
@@ -171,7 +171,7 @@ pub fn text(name: &[u8], kind: u32) -> Option<Written> {
             OIDS => Some(Piece::Numbered(entry.oid.clone())),
             X500 => Some(match key(&entry.oid) {
                 Some(known) => Piece::Text(known.to_owned()),
-                None => Piece::Numbered(format!("OID.{}", entry.oid)),
+                None => Piece::Text(format!("OID.{}", entry.oid)),
             }),
             _ => return None,
         };

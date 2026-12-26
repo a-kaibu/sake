@@ -247,4 +247,4 @@ keys_x500=0x000000a5
 cut_name=0x00000009
  text=E=v, STR
 cut_number=0x00000047
- text=E=v, STREET=v, SERIALNUMBER=v, T=v, SN=v, G=v, DC=v, PostalCode=v, =v,
+ text=E=v, STREET=v, SERIALNUMBER=v, T=v, SN=v, G=v, DC=v, PostalCode=v, OID
