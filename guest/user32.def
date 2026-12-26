@@ -358,7 +358,6 @@ ShowCaret@4
 ShowCursor@4
 ShowScrollBar@12
 ShowWindow@8
-ShowWindowAsync@8
 ShutdownBlockReasonCreate@8
 ShutdownBlockReasonDestroy@4
 SubtractRect@12

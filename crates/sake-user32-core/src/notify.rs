@@ -41,6 +41,15 @@ pub enum Notify {
     Unmeasured,
 }
 
+/// SendMessageTimeout の知っている旗 (SMTO_BLOCK・SMTO_ABORTIFHUNG・SMTO_NOTIMEOUTIFNOTHUNG)。
+const TIMEOUT_FLAGS: u32 = 0x1 | 0x2 | 0x8;
+
+/// SendMessageTimeout の旗が知っているものだけか。
+#[must_use]
+pub const fn timeout_flags_known(flags: u32) -> bool {
+    flags & !TIMEOUT_FLAGS == 0
+}
+
 /// 番号 `number` が範囲の一つに入るか。
 const fn within(number: u32, (first, last): (u32, u32)) -> bool {
     first <= number && number <= last

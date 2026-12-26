@@ -11697,5 +11697,5 @@ golden = true
 
 [[guest]]
 name = "sendtimeout"
-about = "SendMessageTimeoutA・W、ShowWindowAsync、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
 golden = true

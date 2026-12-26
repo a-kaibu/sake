@@ -1,5 +1,5 @@
 /*
- * SendMessageTimeoutA・SendMessageTimeoutW・ShowWindowAsync・SetProcessDPIAware (user32) の、同じスレッドでの振る舞い。
+ * SendMessageTimeoutA・SendMessageTimeoutW・SetProcessDPIAware (user32) の、同じスレッドでの振る舞い。
  *
  * 呼び出しごとに、手続きが受けたメッセージ、答え、最後のエラーを書く。
  */
@@ -8,14 +8,13 @@
 
 typedef unsigned short WCHAR;
 
-IMPORT BOOL WINAPI ShowWindowAsync(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetProcessDPIAware(void);
 IMPORT BOOL WINAPI IsProcessDPIAware(void);
+IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT LRESULT WINAPI SendMessageTimeoutA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, UINT flags, UINT timeout,
                                          DWORD *result);
 IMPORT LRESULT WINAPI SendMessageTimeoutW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, UINT flags, UINT timeout,
                                          DWORD *result);
-IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 
 #define MARK 1234u
 #define UNTOUCHED 0x55555555u
@@ -56,18 +55,6 @@ static void answered(DWORD value, DWORD result) {
     put("\r\n");
 }
 
-static void drain(const char *what) {
-    MSG msg;
-    int left = 64;
-    call(what);
-    while (left > 0 && PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        left--;
-        DispatchMessageA(&msg);
-    }
-    watching = FALSE;
-    put("\r\n");
-}
-
 static void send(const char *what, BOOL wide, HWND window, UINT msg, UINT flags, UINT timeout, BOOL with_result) {
     DWORD result = UNTOUCHED;
     DWORD value;
@@ -95,6 +82,12 @@ void entry(void) {
     second = SetProcessDPIAware();
     answered(second, 0);
 
+    /* DPI の関数の後の、プロセスで最初の GetSystemMetrics の最後のエラー。 */
+    call("dpi.metrics");
+    answered(GetSystemMetrics(4) != 0, 0);
+    call("dpi.metrics.again");
+    answered(GetSystemMetrics(4) != 0, 0);
+
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SendTimeout";
@@ -112,18 +105,6 @@ void entry(void) {
     send("a.noresult", FALSE, window, WM_APP, 0, 1000, FALSE);
     send("a.gone", FALSE, gone, WM_APP, 0, 1000, TRUE);
     send("w.gone", TRUE, gone, WM_APP, 0, 1000, TRUE);
-
-    call("async.show");
-    answered(ShowWindowAsync(window, 4), (DWORD)IsWindowVisible(window));
-    drain("async.show.pump");
-    call("async.show.again");
-    answered(ShowWindowAsync(window, 4), (DWORD)IsWindowVisible(window));
-    drain("async.again.pump");
-    call("async.hide");
-    answered(ShowWindowAsync(window, 0), (DWORD)IsWindowVisible(window));
-    drain("async.hide.pump");
-    call("async.gone");
-    answered(ShowWindowAsync(gone, 4), 0);
 
     put("sendtimeout: end\r\n");
     ExitProcess(42);

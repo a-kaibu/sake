@@ -398,6 +398,9 @@ pub struct Local {
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     #[save(14, absent = hook::Hooks::default())]
     pub(crate) hooks: hook::Hooks,
+    /// SetProcessDPIAware を呼んだか (IsProcessDPIAware の答え)。
+    #[save(15, absent = false)]
+    pub(crate) dpi_aware: bool,
 }
 
 /// user32 の状態。

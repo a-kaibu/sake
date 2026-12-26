@@ -1,6 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
-use sake_user32_core::notify::{Notify, Refusal, notify};
+use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
 use sake_save::Save;
 use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::cases::User32Case;
@@ -146,6 +146,99 @@ pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
         return super::sent::send_to_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
     }
     send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
+}
+
+/// 手続きの答えを `out` (NULL でなければ) へ書いて TRUE を返す。
+///
+/// # 契約
+/// - 拒む: 書けない番地は `Unsupported` (Windows で測っていない)
+/// - 後: 上の通り。手続きの置いた最後のエラーは変えない (guest/sendtimeout.golden の a.normal) @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
+pub(crate) fn timeout_returned(ctx: &mut Ctx<'_, '_, User>, out: Va, result: u32) -> Result<Reply, End> {
+    write_result(ctx, "SendMessageTimeoutA", out, result)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// `out` が NULL でなければ `value` を書く。
+///
+/// # 契約
+/// - 拒む: 書けない番地は `Unsupported`
+/// - 後: 上の通り @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
+fn write_result(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: Va, value: u32) -> Result<(), End> {
+    if out.get() == 0 {
+        return Ok(());
+    }
+    if abi::write_bytes(ctx.core().process, ctx.env(), out, &value.to_le_bytes()).or_fault()?.is_err() {
+        return Err(unsupported(api, User32Case::UnwritableSendResult));
+    }
+    Ok(())
+}
+
+/// `SendMessageTimeoutA(hwnd, message, wparam, lparam, fuFlags, uTimeout, lpdwResult)`。
+///
+/// # 契約
+/// - 拒む: [`send_message_timeout`] の拒むもの
+/// - 後: [`send_message_timeout`] の A 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn send_message_timeout_a(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
+    send_message_timeout(ctx, (Encoding::Ansi, "SendMessageTimeoutA"), args)
+}
+
+/// `SendMessageTimeoutW(hwnd, message, wparam, lparam, fuFlags, uTimeout, lpdwResult)`。
+///
+/// # 契約
+/// - 拒む: [`send_message_timeout`] の拒むもの
+/// - 後: [`send_message_timeout`] の W 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn send_message_timeout_w(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
+    send_message_timeout(ctx, (Encoding::Wide, "SendMessageTimeoutW"), args)
+}
+
+/// SendMessageTimeoutA・W の引数。
+type TimeoutArgs = (Hwnd, MessageNumber, Wparam, Lparam, Flags, Millis, Va);
+
+/// SendMessageTimeoutA と SendMessageTimeoutW の共通。同じスレッドのウィンドウは待たないので、旗と期限は結果を変えない。
+///
+/// # 契約
+/// - 拒む: HWND_BROADCAST、知らない旗、別のスレッドのウィンドウ、既定の IME のウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `Unsupported`
+/// - 後: 無いウィンドウは `out` に 0 を書き ERROR_INVALID_WINDOW_HANDLE で 0 (guest/sendtimeout.golden の a.gone)。他は手続きを呼び [`timeout_returned`] @test(sake::guests sendtimeout::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn send_message_timeout(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam, flags, _millis, out): TimeoutArgs) -> Result<Reply, End> {
+    if hwnd.0 == HWND_BROADCAST {
+        return Err(unsupported(api, User32Case::Broadcast));
+    }
+    if !timeout_flags_known(flags.0) {
+        return Err(unsupported(api, User32Case::OtherSendTimeoutFlags));
+    }
+    if super::imewnd::is_own(ctx, hwnd.0)? {
+        return Err(unsupported(api, User32Case::SendTimeoutToImeWindow));
+    }
+    let thread = ctx.thread();
+    let Some(owner) = ctx.dll().window(hwnd.0).map(|window| window.thread) else {
+        write_result(ctx, api, out, 0)?;
+        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+    };
+    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
+    if owner != thread {
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
+    }
+    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), UserThen::Timeout { out }.then())
 }
 
 /// 知らせを断る最後のエラー。
