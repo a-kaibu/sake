@@ -21,6 +21,7 @@ sake-x64.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-wasmi.workspace = true
 
 [lints]
 workspace = true

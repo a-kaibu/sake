@@ -42,7 +42,7 @@ const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }
 }
 
-use Param::{Far, Int, Long, Word};
+use Param::{Far, Instance, Int, Long, Word};
 
 /// 関数の表。
 static KERNEL: &[Api16] = &[
@@ -68,6 +68,11 @@ static KERNEL: &[Api16] = &[
     own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
     thunk("WRITEPRIVATEPROFILESTRING", &[Far, Far, Far, Far], "WritePrivateProfileStringA"),
+    thunk("GETPRIVATEPROFILEINT", &[Far, Far, Int, Far], "GetPrivateProfileIntA"),
+    thunk("OUTPUTDEBUGSTRING", &[Far], "OutputDebugStringA"),
+    // 手続きの呼び出しは自動データを AX で渡すので、手続きの番地をそのまま返す。
+    own!("MAKEPROCINSTANCE", &[Long, Instance], |_, _, call| Ok(Reply16::Return(call.args.first().copied().ok_or(state("引数の数"))?))),
+    own!("FREEPROCINSTANCE", &[Long], |_, _, _| Ok(Reply16::Keep)),
 ];
 
 /// `module` の関数 `name`。

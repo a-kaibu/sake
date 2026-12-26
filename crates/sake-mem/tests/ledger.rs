@@ -1,4 +1,4 @@
-//! 内容の台帳 ([`sake::mem::Backings`]): 置けなかった実体は kome の回収を待って一度だけ消え、置いた実体は
+//! 内容の台帳 ([`sake_mem::mem::Backings`]): 置けなかった実体は kome の回収を待って一度だけ消え、置いた実体は
 //! 全て 0 から始まる (0 で埋め直すのは前に実体を置いたことのある所だけ)。
 
 #[cfg(test)]
@@ -10,7 +10,7 @@ mod ledger {
     use super::memory_kernel::{PAGE, kernel};
     use kome::BackingId;
     use proptest::prelude::*;
-    use sake::mem::{Backings, OutOfHostMemory, Reclaimed, UnknownBacking};
+    use sake_mem::mem::{Backings, OutOfHostMemory, Reclaimed, UnknownBacking};
     use sake_guestmem::region::{Region, RegionFull, VecRegion};
 
     /// 先頭から `cap` バイトまでしか伸ばせない領域 (ホストのメモリが足りなくなった実行器の模型)。

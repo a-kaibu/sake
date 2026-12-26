@@ -115,6 +115,10 @@ pub enum Refusal {
     NoSpace,
     /// 置き場所の失敗 (`EIO`)。
     Io,
+    /// その装置にはできない操作 (`ENODEV`)。
+    NoDevice,
+    /// ファイルに持てる大きさを超える (`EFBIG`)。
+    FileTooLarge,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
     Running,
 }
