@@ -12,6 +12,7 @@ pub mod cases;
 mod commands;
 mod contexts;
 pub mod glu;
+mod extensions;
 mod formats;
 mod fragment;
 mod layers;
@@ -78,6 +79,9 @@ pub struct Opengl32 {
     /// 形式の並びを使ったか (初めての成功だけが最後のエラーを残す)。
     #[save(6)]
     listed: bool,
+    /// 描く先ごとの、次の入れ替えに知らせた四角 (glAddSwapHintRectWIN)。
+    #[save(11, absent = BTreeMap::new())]
+    hints: BTreeMap<Target, Vec<sake_gl::hint::HintRect>>,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
     #[save(7)]
     pub(crate) asked: bool,
@@ -104,7 +108,7 @@ impl Opengl32 {
 
 impl Default for Opengl32 {
     fn default() -> Opengl32 {
-        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new(), glu_texts: Vec::new() }
+        Opengl32 { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new(), glu_texts: Vec::new() }
     }
 }
 
@@ -126,12 +130,13 @@ fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Open
     Ok(Opengl32::lend(loans, process).ok_or(state("opengl32 の状態"))?.0)
 }
 
-sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &borrowed::ENTRIES, hooks HOOKS);
+sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &extensions::ENTRIES, hooks HOOKS);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &arrays::APIS,
     &contexts::APIS,
+    &extensions::APIS,
     &formats::APIS,
     &fragment::APIS,
     &images::APIS,
