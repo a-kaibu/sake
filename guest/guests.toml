@@ -7306,6 +7306,12 @@ about = "IsDialogMessageA がコントロールへ問うメッセージと、フ
 golden = true
 
 [[guest]]
+name = "dlgnc"
+about = "IsDialogMessageA がクライアントの外のマウスのメッセージを手続きへ配るかを問うゲスト (`guest/dlgnc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
