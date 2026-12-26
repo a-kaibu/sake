@@ -304,6 +304,24 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
     }
 }
 
+/// 名前で読み込んだ DLL `stem` の、Windows が覚えるパス。comctl32 は実行ファイルの manifest が求める版で変わる。
+///
+/// # 契約
+/// - 拒む: manifest を読めなければ `End`
+/// - 後: [`named_path`] のパス。manifest の comctl32 の版を測っていない comctl32 は `None` @test(sake::guests loadcc6::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べてつなぐだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<String>, End>)]
+fn loaded_path(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, text: &str) -> Result<Option<String>, End> {
+    if stem != "comctl32" {
+        return Ok(Some(named_path(stem, text, false)));
+    }
+    let controls = super::manifest::common_controls(ctx)?;
+    Ok(controls.measured.then(|| named_path(stem, text, controls.version6)))
+}
+
 /// 表の DLL `stem` を読み込んだ数を一つ増やす。読み込んでいなかったなら、Windows が覚えるパスを `path` にし、[`KEPT`] の DLL
 /// なら放さないものにして一緒に読み込む DLL も読み込み、[`brings_user32`] の DLL なら user32 と gdi32 を放さないものにし、[`CLASS_DLLS`] の DLL ならどの組でも読み込まれる DLL と、合う測った組でその後に読み込まれていた DLL の数も
 /// 一つずつ増やす (そのパスは測っていない)。
@@ -482,7 +500,7 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
             First::Keep => None,
             First::Set(error) => ctx.dll().first_load_in_windows(route.target).ok_or(unsupported(API, Kernel32Case::ApisetHostMaybeLoaded))?.then_some(error),
         };
-        let path = if route.name == route.target { Some(named_path(&stem, &text)) } else { APISET_PATHS.iter().find(|(host, _)| *host == route.target).map(|(_, path)| (*path).to_owned()) };
+        let path = if route.name == route.target { loaded_path(ctx, &stem, &text)? } else { APISET_PATHS.iter().find(|(host, _)| *host == route.target).map(|(_, path)| (*path).to_owned()) };
         count_load(ctx.dll_mut(), API, route.target, path)?;
         let handle = needs::table_handle(ctx, route.target)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
         if let Some(error) = error {
@@ -613,7 +631,8 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
         return absent::unserved_or_missing(ctx, api, &wanted);
     }
     let left = needs::left_by_load(ctx, api, &stem)?;
-    count_load(ctx.dll_mut(), api, &stem, Some(named_path(&stem, &text)))?;
+    let path = loaded_path(ctx, &stem, &text)?;
+    count_load(ctx.dll_mut(), api, &stem, path)?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
     if let Some(error) = left {
         ctx.set_last_error(error)?;

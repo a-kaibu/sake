@@ -10,25 +10,26 @@ use super::{PathSource, TablePath, path_source};
 use crate::win::kernel32::library::{Unloaded, unloaded};
 
 /// `bytes` の初めの任意の長さの名前 (UTF-8 でなければ無し)。
-fn short_name(bytes: &[u8; 7]) -> Option<&str> {
+fn short_name<const N: usize>(bytes: &[u8; N]) -> Option<&str> {
     let len: usize = kani::any();
     kani::assume(len <= bytes.len());
     core::str::from_utf8(&bytes[..len]).ok()
 }
 
-/// 旗は 0 と 0x800 だけを受け取り、7 バイトまでの行き先の名前は combase・user32・uxtheme だけが初めての読み込みで最後のエラーを変える。
+/// 旗は 0 と 0x800 だけを受け取り、8 バイトまでの行き先の名前は combase・comctl32・user32・uxtheme だけが初めての読み込みで最後のエラーを変える。
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(10)]
 fn load_ex_routes() {
     let flags: u32 = kani::any();
     assert_eq!(measured_flags(flags), flags == 0 || flags == LOAD_LIBRARY_SEARCH_SYSTEM32);
-    let bytes: [u8; 7] = kani::any();
+    let bytes: [u8; 8] = kani::any();
     let Some(target) = short_name(&bytes) else { return };
     let first = first_load(target);
     assert_eq!(first == First::Set(WinError::FILE_NOT_FOUND), target == "combase");
     assert_eq!(first == First::Set(WinError::SXS_KEY_NOT_FOUND), target == "user32");
     assert_eq!(first == First::Set(WinError::SUCCESS), target == "uxtheme");
-    assert!(first == First::Keep || target == "combase" || target == "user32" || target == "uxtheme");
+    assert_eq!(first == First::Set(WinError::MOD_NOT_FOUND), target == "comctl32");
+    assert!(first == First::Keep || target == "combase" || target == "comctl32" || target == "user32" || target == "uxtheme");
 }
 
 /// 範囲: lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
