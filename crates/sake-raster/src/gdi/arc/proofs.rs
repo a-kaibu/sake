@@ -9,8 +9,8 @@ use super::Reach;
 fn gdi_extent_ends() {
     let (lo, hi): (i32, i32) = kani::any();
     kani::assume(lo.unsigned_abs() < 1 << 26 && hi.unsigned_abs() < 1 << 26);
-    assert_eq!(Reach::Framed.ends(lo, hi), (lo * 16, hi * 16 - 16));
-    let (from, to) = Reach::Filled.ends(lo, hi);
+    assert_eq!(Reach::Framed.ends(lo..hi), lo * 16..hi * 16 - 16);
+    let std::ops::Range { start: from, end: to } = Reach::Filled.ends(lo..hi);
     let at: i32 = kani::any();
     kani::assume(at.unsigned_abs() < 1 << 26);
     assert_eq!(from <= at * 16 && at * 16 <= to, lo <= at && at <= hi - 2);

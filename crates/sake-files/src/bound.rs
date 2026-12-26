@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
-use crate::table::{Bound, Target};
+use crate::table::{Bound, Claim, Status, Target};
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 
 /// `bind` に渡す名前。
@@ -59,7 +59,7 @@ impl<S: crate::store::Store> Files<S> {
                 self.tree.hold(node);
                 let mut shown = name.to_vec();
                 shown.push(0);
-                self.table.name(id, Bound { path: shown, node: Some(node) });
+                self.table.name(id, Bound { path: shown, claim: Claim::Node(node) });
             }
             SocketName::Abstract(name) => {
                 if taken {
@@ -70,12 +70,12 @@ impl<S: crate::store::Store> Files<S> {
                 if self.table.named(&shown, kind)?.is_some() {
                     return Err(Refusal::AddressInUse.into());
                 }
-                self.table.name(id, Bound { path: shown, node: None });
+                self.table.name(id, Bound { path: shown, claim: Claim::Abstract });
             }
             SocketName::Any => {
                 if !taken {
                     let shown = self.table.unused_name(kind)?;
-                    self.table.name(id, Bound { path: shown, node: None });
+                    self.table.name(id, Bound { path: shown, claim: Claim::Abstract });
                 }
             }
         }
@@ -86,14 +86,17 @@ impl<S: crate::store::Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 無いか、たどれなければその理由、書けなければ `Refusal::Denied`、相手の種類が違えば `Refusal::WrongType`、
-    ///   待っている相手が居なければ `Refusal::ConnectionRefused`、伝文のソケットの相手があれば `Failure::Unmeasured`
-    /// - 後: 何も返さない (いつも断る) @test(processes_behave_like_linux)
-    /// - 変える: self.tree
+    ///   待ち受ける相手が居なければ `Refusal::ConnectionRefused`、相手の列が一杯なら `Refusal::WouldBlock`、つながっていれば
+    ///   `Refusal::AlreadyConnected`、待ち受けていれば `Refusal::Invalid`、伝文や区切りのあるソケットの相手は
+    ///   `Failure::Unmeasured`
+    /// - 後: つながり、相手の受け付けの列に入る @test(processes_behave_like_linux)
+    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     ///
     /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn connect(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
-        let kind = self.table.socket_state(self.socket_number(fd)?)?.kind;
+        let id = self.socket_number(fd)?;
+        let kind = self.table.socket_state(id)?.kind;
         if self.rules.manner == Manner::Xnu {
             return Err(Failure::Unmeasured(Case::Outside));
         }
@@ -115,9 +118,64 @@ impl<S: crate::store::Store> Files<S> {
             return Err(Refusal::WrongType.into());
         }
         match kind {
-            SocketKind::Datagram => Err(Failure::Unmeasured(Case::DatagramPeer)),
-            SocketKind::Stream | SocketKind::Packet => Err(Refusal::ConnectionRefused.into()),
+            SocketKind::Stream | SocketKind::Packet if !self.table.listening(peer) => Err(Refusal::ConnectionRefused.into()),
+            SocketKind::Datagram | SocketKind::Packet => Err(Failure::Unmeasured(Case::MessagePeer)),
+            SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
+            SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
+            SocketKind::Stream => {
+                if self.table.queue(id, peer)? { Ok(()) } else { Err(Refusal::WouldBlock.into()) }
+            }
         }
+    }
+
+    /// 待ち受けを始める (`listen`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、伝文のソケットなら `Refusal::NotSupported`、名前が無いか
+    ///   つながっていれば `Refusal::Invalid`
+    /// - 後: 待てる数は `backlog` (4096 まで) @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<(), Failure>)]
+    pub fn listen(&mut self, fd: i32, backlog: u32) -> Answer<()> {
+        let id = self.socket_number(fd)?;
+        if self.table.socket_state(id)?.kind == SocketKind::Datagram {
+            return Err(Refusal::NotSupported.into());
+        }
+        if self.table.bound(id).is_none() || self.table.pairs().holds(id) {
+            return Err(Refusal::Invalid.into());
+        }
+        self.table.listen(id, backlog);
+        Ok(())
+    }
+
+    /// 待っている接続を受け付ける (`accept`)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`、伝文のソケットなら `Refusal::NotSupported`、待ち受けて
+    ///   いなければ `Refusal::Invalid`、記述子が空いていなければ `Refusal::TooManyOpen`、接続が無ければ
+    ///   `Refusal::WouldBlock`
+    /// - 後: つながったソケットの記述子 @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    #[flux_rs::spec(fn(&mut Self, i32, Status, bool) -> Result<i32, Failure>)]
+    pub fn accept(&mut self, fd: i32, status: Status, close_on_exec: bool) -> Answer<i32> {
+        let id = self.socket_number(fd)?;
+        if self.table.socket_state(id)?.kind == SocketKind::Datagram {
+            return Err(Refusal::NotSupported.into());
+        }
+        if !self.table.listening(id) {
+            return Err(Refusal::Invalid.into());
+        }
+        self.table.accept(id, status, close_on_exec)?.ok_or(Failure::Refused(Refusal::WouldBlock))
+    }
+
+    /// 待ち受けているソケットの記述子か。
+    #[must_use]
+    pub fn listening(&self, fd: i32) -> bool {
+        self.socket_number(fd).is_ok_and(|id| self.table.listening(id))
     }
 
     /// ソケットの名前 (`sockaddr_un` の種類より後ろ)。無ければ空。

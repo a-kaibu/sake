@@ -4,6 +4,9 @@
 //! 値の間の変換 ([`Masks::pack`]・[`Masks::unpack`])、バイトの境に揃った画素のメモリの読み書き
 //! ([`read_le`]・[`write_le`]) をここだけに置く。
 
+use crate::color::Rgb;
+use crate::geom::Span;
+
 /// 赤・緑・青の色マスク (どれも連続したビット。定数は幅 8 以下、[`Masks::from_words`] は 5 以上で重ならない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Masks {
@@ -19,6 +22,23 @@ pub enum Widen {
     Repeat,
     /// 下の桁は 0 (Direct3D のソフトウェアラスタライザ: 5 ビットの 31 は 248 — d3d7tex.golden)。
     Zero,
+}
+
+/// 三つのチャンネルの値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Channels {
+    /// 赤。
+    pub red: u32,
+    /// 緑。
+    pub green: u32,
+    /// 青。
+    pub blue: u32,
+}
+
+impl From<Rgb> for Channels {
+    fn from(Rgb { red, green, blue }: Rgb) -> Self {
+        Self { red: red.into(), green: green.into(), blue: blue.into() }
+    }
 }
 
 impl Masks {
@@ -89,7 +109,7 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    pub const fn join(self, red: u32, green: u32, blue: u32) -> u32 {
+    pub const fn join(self, Channels { red, green, blue }: Channels) -> u32 {
         ((red << self.red.trailing_zeros()) & self.red) | ((green << self.green.trailing_zeros()) & self.green) | ((blue << self.blue.trailing_zeros()) & self.blue)
     }
 
@@ -100,7 +120,7 @@ impl Masks {
     #[must_use]
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    pub const fn pack(self, red: u32, green: u32, blue: u32) -> u32 {
+    pub const fn pack(self, Channels { red, green, blue }: Channels) -> u32 {
         place_channel(self.red, red) | place_channel(self.green, green) | place_channel(self.blue, blue)
     }
 
@@ -159,15 +179,15 @@ const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
     byte
 }
 
-/// バイトの境に揃った画素 (1 から 4 バイト) の生の値を `bytes` の `at` から読む。
+/// バイトの境に揃った画素 (1 から 4 バイト) の生の値を `bytes` の範囲から読む。
 ///
 /// # 契約
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` @test(pixels_read_and_write_their_bytes)
-/// - 後: `at` からの `len` バイトのリトルエンディアンの値 @test(pixels_read_and_write_their_bytes)
+/// - 後: 範囲のバイトのリトルエンディアンの値 @test(pixels_read_and_write_their_bytes)
 #[must_use]
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
-pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
+pub fn read_le(bytes: &[u8], Span { start: at, len }: Span<usize>) -> Option<u32> {
     if !(1..=4).contains(&len) {
         return None;
     }
@@ -181,12 +201,12 @@ pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` (何も書かない) @test(pixels_read_and_write_their_bytes)
-/// - 後: `at` からの `len` バイトだけに、値の下の `len` バイトを書く @test(pixels_read_and_write_their_bytes)
+/// - 後: 範囲のバイトだけに、値の下の `len` バイトを書く @test(pixels_read_and_write_their_bytes)
 /// - 変える: bytes
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
-#[flux_rs::spec(fn(&mut [u8], usize, usize, u32) -> Option<()>)]
-pub fn write_le(bytes: &mut [u8], at: usize, len: usize, raw: u32) -> Option<()> {
+#[flux_rs::spec(fn(&mut [u8], Span<usize>, u32) -> Option<()>)]
+pub fn write_le(bytes: &mut [u8], Span { start: at, len }: Span<usize>, raw: u32) -> Option<()> {
     if !(1..=4).contains(&len) {
         return None;
     }
@@ -197,7 +217,11 @@ pub fn write_le(bytes: &mut [u8], at: usize, len: usize, raw: u32) -> Option<()>
 
 #[cfg(test)]
 mod tests {
-    use super::{read_le, write_le, Masks, Widen};
+    use super::{read_le, write_le, Channels, Masks, Span, Widen};
+
+    const fn channels(red: u32, green: u32, blue: u32) -> Channels {
+        Channels { red, green, blue }
+    }
 
     #[test]
     fn masks_from_words_take_contiguous_fields() {
@@ -212,9 +236,9 @@ mod tests {
 
     #[test]
     fn masks_pack_and_unpack_each_channel() {
-        assert_eq!(Masks::RGB565.pack(240, 18, 90), (30 << 11) | (4 << 5) | 0x0B);
-        assert_eq!(Masks::RGB555.pack(255, 255, 255), 0x7FFF);
-        assert_eq!(Masks::RGB888.pack(0x12, 0x34, 0x56), 0x0012_3456);
+        assert_eq!(Masks::RGB565.pack(channels(240, 18, 90)), (30 << 11) | (4 << 5) | 0x0B);
+        assert_eq!(Masks::RGB555.pack(channels(255, 255, 255)), 0x7FFF);
+        assert_eq!(Masks::RGB888.pack(channels(0x12, 0x34, 0x56)), 0x0012_3456);
         assert_eq!(Masks::RGB565.unpack(0xFFFF, Widen::Repeat), [255, 255, 255]);
         assert_eq!(Masks::RGB565.unpack(0xFFFF, Widen::Zero), [248, 252, 248]);
         assert_eq!(Masks::RGB555.unpack(0x8000 | (1 << 10), Widen::Repeat), [8, 0, 0]);
@@ -223,16 +247,16 @@ mod tests {
         assert_eq!(Masks::RGB565.limits(), [31, 63, 31]);
         assert_eq!(Masks::RGB555.limits(), [31, 31, 31]);
         assert_eq!(Masks::RGB888.limits(), [255, 255, 255]);
-        assert_eq!(Masks::RGB565.join(31, 0, 1), 0xF801);
-        assert_eq!(Masks::RGB565.join(32, 64, 32), 0);
-        assert_eq!(Masks::RGB888.join(0x12, 0x34, 0x56), 0x0012_3456);
+        assert_eq!(Masks::RGB565.join(channels(31, 0, 1)), 0xF801);
+        assert_eq!(Masks::RGB565.join(channels(32, 64, 32)), 0);
+        assert_eq!(Masks::RGB888.join(channels(0x12, 0x34, 0x56)), 0x0012_3456);
         assert_eq!(Masks::RGB565.bitfields(), [0x00, 0xF8, 0, 0, 0xE0, 0x07, 0, 0, 0x1F, 0, 0, 0]);
         for masks in [Masks::RGB565, Masks::RGB555, Masks::RGB888] {
             for value in 0u32..=255 {
-                let [red, green, blue] = masks.unpack(masks.pack(value, value, value), Widen::Repeat);
+                let [red, green, blue] = masks.unpack(masks.pack(channels(value, value, value)), Widen::Repeat);
                 // 広げてからもう一度詰めると同じ生の値 (上のビットは保たれる)
-                assert_eq!(masks.pack(u32::from(red), u32::from(green), u32::from(blue)), masks.pack(value, value, value));
-                let [red, ..] = masks.unpack(masks.pack(value, 0, 0), Widen::Zero);
+                assert_eq!(masks.pack(channels(u32::from(red), u32::from(green), u32::from(blue))), masks.pack(channels(value, value, value)));
+                let [red, ..] = masks.unpack(masks.pack(channels(value, 0, 0)), Widen::Zero);
                 assert!(u32::from(red) <= value && value.saturating_sub(u32::from(red)) < 8);
             }
         }
@@ -241,14 +265,14 @@ mod tests {
     #[test]
     fn pixels_read_and_write_their_bytes() {
         let mut bytes = [0xEEu8; 6];
-        assert_eq!(write_le(&mut bytes, 1, 3, 0xAA11_2233), Some(()));
+        assert_eq!(write_le(&mut bytes, Span { start: 1, len: 3 }, 0xAA11_2233), Some(()));
         assert_eq!(bytes, [0xEE, 0x33, 0x22, 0x11, 0xEE, 0xEE]);
-        assert_eq!(read_le(&bytes, 1, 3), Some(0x0011_2233));
-        assert_eq!(read_le(&bytes, 2, 4), Some(0xEEEE_1122));
-        assert_eq!(read_le(&bytes, 3, 4), None);
-        assert_eq!(read_le(&bytes, 0, 0), None);
-        assert_eq!(read_le(&bytes, 0, 5), None);
-        assert_eq!(write_le(&mut bytes, 5, 2, 0), None);
+        assert_eq!(read_le(&bytes, Span { start: 1, len: 3 }), Some(0x0011_2233));
+        assert_eq!(read_le(&bytes, Span { start: 2, len: 4 }), Some(0xEEEE_1122));
+        assert_eq!(read_le(&bytes, Span { start: 3, len: 4 }), None);
+        assert_eq!(read_le(&bytes, Span { start: 0, len: 0 }), None);
+        assert_eq!(read_le(&bytes, Span { start: 0, len: 5 }), None);
+        assert_eq!(write_le(&mut bytes, Span { start: 5, len: 2 }, 0), None);
         assert_eq!(bytes, [0xEE, 0x33, 0x22, 0x11, 0xEE, 0xEE]);
     }
 }

@@ -7,13 +7,19 @@ use sake::win::error::WinError;
 use crate::Gdi;
 use sake_gdi32_core::dash::Phase;
 use sake_raster::gdi::arc::{Reach, Turn};
-use sake_raster::gdi::figure::{Figure, Segment, Slice};
-use sake_raster::gdi::plane::Frame;
+use sake_raster::geom::{Point, Size};
+use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
+use sake_raster::gdi::plane::{Corners, Frame};
+
+/// API の引数の並び (左・上・右・下) の、論理の対角の二点。
+const fn opposite(left: Coord, top: Coord, right: Coord, bottom: Coord) -> Corners {
+    Corners(Point { x: left.0, y: top.0 }, Point { x: right.0, y: bottom.0 })
+}
 
 /// 対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。幅か高さが 0 なら `None`。
-fn boxed(lay: Lay, [left, top, right, bottom]: [i32; 4]) -> Option<Area> {
-    let [from, to] = [lay.point(left, top), lay.point(right, bottom)];
-    let area = Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) };
+fn boxed(lay: Lay, Corners(from, to): Corners) -> Option<Area> {
+    let [from, to] = [lay.point(from.x, from.y), lay.point(to.x, to.y)];
+    let area = Area { left: from.x.min(to.x), top: from.y.min(to.y), right: from.x.max(to.x), bottom: from.y.max(to.y) };
     (area.left < area.right && area.top < area.bottom).then_some(area)
 }
 
@@ -26,7 +32,7 @@ pub(crate) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, botto
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let corners = [left.0, top.0, right.0, bottom.0];
+    let corners = opposite(left, top, right, bottom);
     let sink = sink(ctx, API, dc)?;
     match &sink {
         Sink::Path(tape) => {
@@ -45,8 +51,8 @@ pub(crate) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, botto
 /// - 後: 中をブラシで塗り、枠をペンで引く @test(sake::guests gdiline::the_default_host_matches_windows) @test(sake::guests mapdraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Canvas, Turn, [i32; 4]) -> Result<(), End>)]
-fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corners: [i32; 4]) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Canvas, Turn, Corners) -> Result<(), End>)]
+fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corners: Corners) -> Result<(), End> {
     const API: &str = "Rectangle";
     let pen = pen_draw(ctx, API, canvas)?;
     let Some(area) = boxed(lay(ctx, API, canvas.target(), Drawn::Frame(&pen))?, corners) else { return Ok(()) };
@@ -89,8 +95,8 @@ fn arc_figure(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, ri
         return Ok(Err(Reply::Return(FALSE)));
     }
     let sink = sink(ctx, api, dc)?;
-    let frame = sink.plane(api)?.frame([left.0, top.0, right.0, bottom.0], reach(ctx, &sink), sink.turn());
-    let figure = frame.and_then(|frame| Figure::arc(&frame, (sx.0, sy.0), (ex.0, ey.0), slice));
+    let frame = sink.plane(api)?.frame(opposite(left, top, right, bottom), reach(ctx, &sink), sink.turn());
+    let figure = frame.and_then(|frame| Figure::arc(&frame, Between { start: Point { x: sx.0, y: sy.0 }, end: Point { x: ex.0, y: ey.0 } }, slice));
     Ok(figure.map(|figure| (sink, figure)).ok_or(Reply::Return(TRUE)))
 }
 
@@ -184,10 +190,10 @@ pub(crate) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, radius, start, sw
     if radius < 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let Some(figure) = Figure::angle_arc(&sink.plane(API)?, (x.0, y.0), radius, start, sweep) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let Some(figure) = Figure::angle_arc(&sink.plane(API)?, Point { x: x.0, y: y.0 }, radius, Sweep { start, by: sweep }) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     if let Sink::Canvas(canvas) = &sink {
         let center = canvas.target().dc.shift(API)?.point(x.0, y.0);
-        let edges = [center.0.saturating_sub(radius), center.0.saturating_add(radius), center.1.saturating_sub(radius), center.1.saturating_add(radius)];
+        let edges = [center.x.saturating_sub(radius), center.x.saturating_add(radius), center.y.saturating_sub(radius), center.y.saturating_add(radius)];
         if edges.iter().any(|edge| i32::try_from(edge.saturating_mul(16)).is_err()) {
             return Err(unsupported(API, Gdi32Case::WrappedArc));
         }
@@ -268,7 +274,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, to
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let corners = [left.0, top.0, right.0, bottom.0];
+    let corners = opposite(left, top, right, bottom);
     let sink = sink(ctx, api, dc)?;
     let Some(boxed_in) = sink.plane(api)?.frame(corners, reach(ctx, &sink), sink.turn()) else { return Ok(Reply::Return(TRUE)) };
     let figure = outline(&boxed_in);
@@ -316,6 +322,6 @@ pub(crate) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bott
     if corner_w.0 == 0 || corner_h.0 == 0 {
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
-    let corner = (corner_w.0, corner_h.0);
+    let corner = Size { width: corner_w.0, height: corner_h.0 };
     draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |frame| Figure::round_rect(frame, corner))
 }

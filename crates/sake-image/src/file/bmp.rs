@@ -92,6 +92,33 @@ impl Header {
     }
 }
 
+/// 画素より前の中身。
+struct Front {
+    header: Header,
+    size: Size,
+    /// ビットの欄の絵の欄。
+    fields: Option<Fields>,
+    /// パレットの色。
+    palette: Vec<u32>,
+    /// パレットの終わりの位置。
+    after: usize,
+}
+
+/// 見出し、大きさ、ビットの欄、パレットを読む。
+///
+/// # 契約
+/// - 拒む: [`Header::read`]・[`Header::size`]・[`fields`]・[`palette`] の拒むもの @test(broken_bitmaps_answer_as_windows)
+/// - 後: 画素より前の中身 @test(bitmaps_match_the_measured_rules)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+fn front(data: &[u8]) -> Result<Front, Unread> {
+    let header = Header::read(data)?;
+    let size = Header::size(header.width, header.height, header.bits)?;
+    let fields = if header.compression == 3 { Some(fields(data, header.len)?) } else { None };
+    let (palette, after) = palette(data, header)?;
+    Ok(Front { header, size, fields, palette, after })
+}
+
 /// BMP を読む。
 ///
 /// # 契約
@@ -100,14 +127,10 @@ impl Header {
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
-    let header = Header::read(data)?;
-    let size = Header::size(header.width, header.height, header.bits)?;
-    let fields = if header.compression == 3 { Some(fields(data, header.len)?) } else { None };
-    let (palette, after) = palette(data, header)?;
+    let Front { header, size, fields, palette, after } = front(data)?;
     let first = u64::try_from(header.pixels).map_err(|_| Fault::Short)?;
     let rest = (after == header.pixels).then_some(first);
-    let [across, down] = header.density;
-    let resolution = [super::png::single(inches(across)), super::png::single(inches(down))];
+    let resolution = resolution(header);
     let pixels = data.get(header.pixels..).absent(Absent::PastEnd, &[]);
     let blank = |format: Format| usize::try_from(format.row_bytes(size.width)).map(|row| vec![0; row]).map_err(|_| Fault::Pixels);
     let picture = |format, palette, rows, reads| (Picture { size, format, resolution, palette, pixels: Ok(rows), reads }, rest);
@@ -118,9 +141,7 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
         _ => return Err(Unread::Unmeasured),
     }
     let (format, fields) = format(header.bits, fields).ok_or(Unread::Unmeasured)?;
-    let stride = usize::try_from(Format::row_bytes(format_of_bits(header.bits), size.width).next_multiple_of(4)).map_err(|_| Fault::Pixels)?;
-    let height = usize::try_from(size.height).map_err(|_| Fault::Pixels)?;
-    let whole = stride.checked_mul(height).ok_or(Fault::Pixels)?;
+    let Laid { stride, whole } = laid(header.bits, size)?;
     let pixels = pixels.get(..whole).ok_or(Fault::Pixels)?;
     let blank = blank(format)?;
     let row = blank.len();
@@ -132,14 +153,133 @@ pub(super) fn read(data: &[u8]) -> Result<(Picture, Option<u64>), Unread> {
             None => line.get(..row).absent(Absent::PastEnd, line).to_vec(),
         });
     }
-    let reads = Reads::Lines {
+    let reads = lines_of(header, first, stride, size)?;
+    Ok(picture(format, if header.bits <= 8 { Palette::custom(palette) } else { None }, rows, reads))
+}
+
+/// 画素の並びの大きさ。
+#[derive(Clone, Copy, Debug)]
+struct Laid {
+    /// 次の行までのバイト数。
+    stride: usize,
+    /// 全ての行のバイト数。
+    whole: usize,
+}
+
+/// 詰めた画素の並びの大きさ。
+///
+/// # 契約
+/// - 拒む: バイト数が数え切れなければ `Pixels` @test(bitmaps_match_the_measured_rules)
+/// - 後: 4 バイトに揃えた行と、全ての行 @test(bitmaps_match_the_measured_rules)
+///
+/// 篩型で絞らない: 大きさはどの値でも (拒む)
+fn laid(bits: u16, size: Size) -> Result<Laid, Unread> {
+    let stride = usize::try_from(format_of_bits(bits).row_bytes(size.width).next_multiple_of(4)).map_err(|_| Fault::Pixels)?;
+    let height = usize::try_from(size.height).map_err(|_| Fault::Pixels)?;
+    let whole = stride.checked_mul(height).ok_or(Fault::Pixels)?;
+    Ok(Laid { stride, whole })
+}
+
+/// 画素を写すときに読む所。
+///
+/// # 契約
+/// - 拒む: 行の幅が数え切れなければ `Pixels` @test(files_tell_where_they_are_read)
+/// - 後: 画素の始まりと行の並び @test(files_tell_where_they_are_read)
+///
+/// 篩型で絞らない: 見出しはどれでも (拒む)
+fn lines_of(header: Header, first: u64, stride: usize, size: Size) -> Result<Reads, Unread> {
+    Ok(Reads::Lines {
         first,
         height: size.height,
         upward: header.height > 0,
         stride: u64::try_from(stride).map_err(|_| Fault::Pixels)?,
         row: format_of_bits(header.bits).row_bytes(size.width),
-    };
-    Ok(picture(format, if header.bits <= 8 { Palette::custom(palette) } else { None }, rows, reads))
+    })
+}
+
+/// 大きさ `length` のファイルの、画素の前までを `data` に読んだ詰めた画素の BMP の絵。画素は空の行になる。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じで、画素が `length` に収まらなければ `Pixels`、圧縮した絵は `Unmeasured` @test(a_bitmap_head_tells_what_the_whole_file_tells)
+/// - 後: [`read`] と同じ大きさ・形式・解像度・パレット・読む所 @test(a_bitmap_head_tells_what_the_whole_file_tells)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub(super) fn head(data: &[u8], length: u64) -> Result<Picture, Unread> {
+    let Front { header, size, fields, palette, after: _ } = front(data)?;
+    if header.compression != 0 && header.compression != 3 {
+        return Err(Unread::Unmeasured);
+    }
+    let (format, _) = format(header.bits, fields).ok_or(Unread::Unmeasured)?;
+    let Laid { stride, whole } = laid(header.bits, size)?;
+    let first = u64::try_from(header.pixels).map_err(|_| Fault::Short)?;
+    let whole = u64::try_from(whole).map_err(|_| Fault::Pixels)?;
+    if first.saturating_add(whole) > length {
+        return Err(Fault::Pixels.into());
+    }
+    let row = usize::try_from(format.row_bytes(size.width)).map_err(|_| Fault::Pixels)?;
+    let resolution = resolution(header);
+    let palette = if header.bits <= 8 { Palette::custom(palette) } else { None };
+    Ok(Picture { size, format, resolution, palette, pixels: Ok(Rows::new(vec![0; row])), reads: lines_of(header, first, stride, size)? })
+}
+
+/// 画素の前までの `data` の BMP の、上から順に並べた行 `rows` (一行は行のバイト数) だけを持つ絵。
+///
+/// # 契約
+/// - 拒む: [`read`] と同じ @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
+/// - 後: 高さが行の数の、[`read`] と同じ形式の絵 @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
+///
+/// 篩型で絞らない: バイト列はどれでも (拒む)
+pub(super) fn cut(data: &[u8], rows: &[&[u8]]) -> Result<Picture, Unread> {
+    let header = Header::read(data)?;
+    let size = Header::size(header.width, header.height, header.bits)?;
+    let Laid { stride, .. } = laid(header.bits, size)?;
+    let count = i32::try_from(rows.len()).map_err(|_| Fault::Pixels)?;
+    let mut file = data.to_vec();
+    let start = header.pixels.max(file.len());
+    file.resize(start, 0);
+    // 下の行から並ぶファイルは、下の行を先に置く。
+    let mut ordered = rows.to_vec();
+    if header.height > 0 {
+        ordered.reverse();
+    }
+    for row in ordered {
+        let end = file.len().saturating_add(stride);
+        file.extend_from_slice(row);
+        file.resize(end, 0);
+    }
+    let offset = u32::try_from(start).map_err(|_| Fault::Pixels)?.to_le_bytes();
+    patch(&mut file, 10, &offset);
+    let height = if header.height > 0 { count } else { count.saturating_neg() };
+    if header.len == 12 {
+        patch(&mut file, 20, &u16::try_from(height).map_err(|_| Fault::Pixels)?.to_le_bytes());
+    } else {
+        patch(&mut file, 22, &height.to_le_bytes());
+    }
+    read(&file).map(|(picture, _)| picture)
+}
+
+/// `file` の `at` からを `bytes` にする。
+///
+/// # 契約
+/// - 後: 収まる分だけ書き換える @test(rows_of_a_bitmap_make_a_picture_of_those_rows)
+/// - 変える: file
+///
+/// 篩型で絞らない: 位置はどの値でも
+fn patch(file: &mut [u8], at: usize, bytes: &[u8]) {
+    for (held, byte) in file.iter_mut().skip(at).zip(bytes) {
+        *held = *byte;
+    }
+}
+
+/// 横と縦の、1 インチの画素の数。
+///
+/// # 契約
+/// - 後: 見出しの密度を [`inches`] にした単精度の数 @test(bitmaps_match_the_measured_rules)
+///
+/// 篩型で絞らない: 見出しはどれでも
+fn resolution(header: Header) -> [f64; 2] {
+    let [across, down] = header.density;
+    [super::png::single(inches(across)), super::png::single(inches(down))]
 }
 
 /// 1 メートルの画素の数を、1 インチの数にする。

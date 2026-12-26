@@ -60,7 +60,7 @@ fn drawn(state: &State, kind: Primitive, points: &[(i16, i16)]) -> Drawn {
 
 /// 命令を塗った面の、画素ごとに塗ったか。
 fn painted(drawn: Drawn) -> Vec<bool> {
-    let mut face = Drawing::new(SIDE, SIDE, false);
+    let mut face = Drawing::new(sake_raster::geom::Size { width: SIDE, height: SIDE }, false);
     for stroke in drawn.strokes {
         face.add(stroke);
     }

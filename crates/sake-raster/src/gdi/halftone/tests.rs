@@ -1,5 +1,7 @@
 //! HALFTONE の伸縮の性質。
 
+use super::Turned;
+use crate::geom::Size;
 use super::{Picture, QUANTUM, axis, enlarge, stretched};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
@@ -34,31 +36,31 @@ fn axis_weights_sum_to_the_quantum() {
 #[test]
 fn large_sources_are_refused_only_when_enlarging() {
     let big = picture(64, 48, 1);
-    assert!(stretched(&big, 65, 48).is_none() && stretched(&big, 30, 96).is_none());
-    assert!(stretched(&big, 64, 48).is_some() && stretched(&big, 32, 24).is_some());
-    assert!(stretched(&picture(48, 48, 1), 72, 64).is_some());
+    assert!(stretched(&big, Size { width: 65, height: 48 }).is_none() && stretched(&big, Size { width: 30, height: 96 }).is_none());
+    assert!(stretched(&big, Size { width: 64, height: 48 }).is_some() && stretched(&big, Size { width: 32, height: 24 }).is_some());
+    assert!(stretched(&picture(48, 48, 1), Size { width: 72, height: 64 }).is_some());
 }
 
 #[test]
 fn flipped_pictures_turn_over_each_axis() {
     let p = Picture::new(2, vec![[1; 3], [2; 3], [3; 3], [4; 3]]).unwrap();
     let values = |p: Picture| p.pixels().iter().map(|x| x.first().copied().unwrap()).collect::<Vec<_>>();
-    assert_eq!(values(p.flipped(true, false)), [2, 1, 4, 3]);
-    assert_eq!(values(p.flipped(false, true)), [3, 4, 1, 2]);
-    assert_eq!(values(p.flipped(true, true)), [4, 3, 2, 1]);
+    assert_eq!(values(p.flipped(Turned { across: true, down: false })), [2, 1, 4, 3]);
+    assert_eq!(values(p.flipped(Turned { across: false, down: true })), [3, 4, 1, 2]);
+    assert_eq!(values(p.flipped(Turned { across: true, down: true })), [4, 3, 2, 1]);
 }
 
 proptest! {
     #[test]
     fn stretched_pictures_have_the_asked_size(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, seed in any::<u32>()) {
-        let out = stretched(&picture(sw, sh, seed), w, h).unwrap();
+        let out = stretched(&picture(sw, sh, seed), Size { width: w, height: h }).unwrap();
         prop_assert_eq!((out.width(), out.height()), (w, h));
     }
 
     #[test]
     fn uniform_pictures_stay_uniform(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, colour in any::<[u8; 3]>()) {
         let source = Picture::new(sw, vec![colour; sw.saturating_mul(sh)]).unwrap();
-        let out = stretched(&source, w, h).unwrap();
+        let out = stretched(&source, Size { width: w, height: h }).unwrap();
         prop_assert!(out.pixels().iter().all(|p| *p == colour), "{:?}", out.pixels());
     }
 

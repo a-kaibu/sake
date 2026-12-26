@@ -13,7 +13,10 @@ use super::super::super::paint::Slab;
 use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
 use super::super::super::texture::{Reach, Sampler, Texels, Texture};
 use super::super::bindings::{Bindings, Viewed};
-use super::super::TEXTURE;
+use super::super::{OUTPUT, TEXTURE};
+use super::super::merging::{merging, testing};
+use super::super::super::output::{Compare, Depths, Join, Keep, Merge, Mix, Side, Stencil, Test, Weight};
+use crate::texel::encode::drawn_half;
 use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
 use super::{BINARY, UNARY, recipes};
@@ -206,6 +209,108 @@ fn case<S: Sampling>(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32],
     format!("{{\"code\":{code:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}{textures}}}")
 }
 
+/// 混ぜと試しの並びの数。
+const MERGED: usize = 80;
+
+/// 並びの番号ごとに、四つのレジスタの語を持つ。
+type Words = [[[u32; 4]; 4]; LANES];
+
+/// `output.wgsl` を呼ぶ `shade` の並び。
+fn called(body: &str, inputs: &Words, want: &Words) -> String {
+    let code = format!(
+        "{}\n{OUTPUT}\nvar<private> inputs: array<Reg, 4>;\nvar<private> outputs: array<Reg, 4>;\nfn shade() {{ for (var l = 0u; l < 4u; l++) {{ {body} }} }}",
+        include_str!("../common.wgsl"),
+    );
+    let inputs: Vec<u32> = inputs.iter().flatten().flatten().copied().collect();
+    let want: Vec<u32> = want.iter().flat_map(|lane| lane.iter().flatten().copied().chain([0, 0])).collect();
+    format!("{{\"code\":{code:?},\"steps\":{body:?},\"inputs\":{inputs:?},\"constants\":[],\"want\":{want:?}}}")
+}
+
+fn weights() -> impl Strategy<Value = Weight> {
+    proptest::sample::select(vec![1u32, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15]).prop_map(|word| Weight::of(word).unwrap())
+}
+
+fn mixes() -> impl Strategy<Value = Mix> {
+    (weights(), weights(), 1u32..=5).prop_map(|(source, target, join)| Mix { source, target, join: Join::of(join).unwrap() })
+}
+
+/// 混ぜ方。半分は色とアルファが一つの式。
+fn merges() -> impl Strategy<Value = Merge> {
+    let pairs = prop_oneof![
+        mixes().prop_map(|mix| Some([mix, mix])),
+        [mixes(), mixes()].prop_map(Some),
+        Just(None),
+    ];
+    (pairs, proptest::array::uniform4(shades()), proptest::array::uniform4(any::<bool>())).prop_map(|(mixes, factor, mask)| Merge { mixes, factor: factor.map(f32::from_bits), mask })
+}
+
+/// 色の語。0 から 1 の近くと、8 ビットの境目が多い。
+fn shades() -> impl Strategy<Value = u32> {
+    prop_oneof![
+        (-0.25f32..1.25).prop_map(f32::to_bits),
+        (0u16..=255, -1i32..=1).prop_map(|(step, more)| ((f32::from(step) + 0.5) / 255.0).to_bits().wrapping_add_signed(more)),
+        words(),
+    ]
+}
+
+/// 一画素を混ぜて、四つの語を半精度にする。
+fn merged(runner: &mut TestRunner) -> String {
+    let merge = merges().new_tree(runner).unwrap().current();
+    let (mut inputs, mut want) = (Words::default(), Words::default());
+    for (inputs, want) in inputs.iter_mut().zip(&mut want) {
+        let source: [u32; 4] = proptest::array::uniform4(shades()).new_tree(runner).unwrap().current();
+        let under: [u8; 4] = any::<[u8; 4]>().new_tree(runner).unwrap().current();
+        *inputs = [source, under.map(u32::from), merging(&merge), merge.factor.map(f32::to_bits)];
+        want[0] = merge.bytes(source.map(f32::from_bits), under).map(u32::from);
+        want[1] = source.map(drawn_half);
+    }
+    let body = "let merged = merged_bytes(vec4<u32>(inputs[2][0][l], inputs[2][1][l], inputs[2][2][l], inputs[2][3][l]), vec4<u32>(inputs[3][0][l], inputs[3][1][l], inputs[3][2][l], inputs[3][3][l]), vec4<u32>(inputs[0][0][l], inputs[0][1][l], inputs[0][2][l], inputs[0][3][l]), vec4<u32>(inputs[1][0][l], inputs[1][1][l], inputs[1][2][l], inputs[1][3][l])); for (var p = 0u; p < 4u; p++) { outputs[0][p][l] = merged[p]; outputs[1][p][l] = drawn_half_word(inputs[0][p][l]); }";
+    called(body, &inputs, &want)
+}
+
+fn compares() -> impl Strategy<Value = Compare> {
+    (1u32..=8).prop_map(|word| Compare::of(word).unwrap())
+}
+
+fn sides() -> impl Strategy<Value = Side> {
+    let keep = || (1u32..=8).prop_map(|word| Keep::of(word).unwrap());
+    (keep(), keep(), keep(), compares()).prop_map(|(fail, behind, pass, compare)| Side { fail, behind, pass, compare })
+}
+
+fn tests() -> impl Strategy<Value = Test> {
+    let depth = proptest::option::of((compares(), any::<bool>()));
+    let stencil = proptest::option::of((any::<[u8; 2]>(), any::<u8>(), [sides(), sides()]).prop_map(|(masks, reference, sides)| Stencil { masks, reference, sides }));
+    (depth, stencil).prop_map(|(depth, stencil)| Test { depth, stencil, depths: Depths::Single })
+}
+
+/// 深さの語。等しい値がよく現れる。
+fn depths() -> impl Strategy<Value = u32> {
+    prop_oneof![(0u8..=4).prop_map(|step| (f32::from(step) / 4.0).to_bits()), (-0.25f32..1.25).prop_map(f32::to_bits), words()]
+}
+
+/// 一画素を、単精度の面と 16 ビットの面で試す。
+fn tried(runner: &mut TestRunner) -> String {
+    let test = tests().new_tree(runner).unwrap().current();
+    let short = Test { stencil: None, depths: Depths::Short, ..test };
+    let (mut inputs, mut want) = (Words::default(), Words::default());
+    for (inputs, want) in inputs.iter_mut().zip(&mut want) {
+        let (depth, old, rest, front) = (depths(), depths(), any::<u32>(), any::<bool>()).new_tree(runner).unwrap().current();
+        let below = prop_oneof![proptest::sample::select(vec![0u16, 0x4000, 0x8000, 0xFFFF]), any::<u16>()].new_tree(runner).unwrap().current();
+        *inputs = [[depth, u32::from(front), old, rest], [u32::from(below), 0, 0, 0], testing(&test), testing(&short)];
+        let mut pixel = [0; 8];
+        pixel[..4].copy_from_slice(&old.to_le_bytes());
+        pixel[4..].copy_from_slice(&rest.to_le_bytes());
+        let drawn = test.draw(f32::from_bits(depth), front, &mut pixel);
+        let [a, b, c, d, e, f, g, h] = pixel;
+        want[0] = [u32::from(drawn), u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]), 0];
+        let mut pixel = below.to_le_bytes();
+        let drawn = short.draw(f32::from_bits(depth), front, &mut pixel);
+        want[1] = [u32::from(drawn), u32::from(u16::from_le_bytes(pixel)), 0, 0];
+    }
+    let body = "let single = tested_single(vec4<u32>(inputs[2][0][l], inputs[2][1][l], inputs[2][2][l], inputs[2][3][l]), inputs[0][0][l], inputs[0][1][l] != 0u, vec2<u32>(inputs[0][2][l], inputs[0][3][l])); let short_test = tested_short(vec4<u32>(inputs[3][0][l], inputs[3][1][l], inputs[3][2][l], inputs[3][3][l]), inputs[0][0][l], vec2<u32>(inputs[1][0][l], 0u)); outputs[0][0][l] = u32(single.drawn); outputs[0][1][l] = single.pixel.x; outputs[0][2][l] = single.pixel.y; outputs[1][0][l] = u32(short_test.drawn); outputs[1][1][l] = short_test.pixel.x;";
+    called(body, &inputs, &want)
+}
+
 /// 一つのテクスチャを一つの取り方で標本する。
 #[derive(Debug)]
 struct Sheets {
@@ -290,6 +395,11 @@ fn cases_run_on_the_cpu() {
         let bound = Bindings::new(&[Viewed { slot: 0, texture: &from.texture, bytes: &from.bytes }], &[(0, from.sampler)]);
         cases.push(case(&recipe(sampling(at % 2 == 0)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
     }
-    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED));
+    for _ in 0..MERGED {
+        cases.push(merged(&mut runner));
+        cases.push(tried(&mut runner));
+    }
+    let mixed = MERGED.saturating_mul(2);
+    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED).saturating_add(mixed));
     println!("GPU-CASES [{}]", cases.join(","));
 }

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Number, SingleBits};
-use sake_raster::texel::encode::{color, depth, depth_range, raw};
+use sake_raster::texel::encode::{Cleared, color, depth, depth_range, raw};
 use super::store::Memory;
 use sake_raster::texel::integral;
 use sake_d3d11_core::clear::{DEPTH, STENCIL, Sheet, planes, shade, surfaces};
@@ -172,7 +172,7 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
     if !depth_range(value.0) || flags.0 & (DEPTH | STENCIL) == 0 {
         return Ok(Reply::Return(0));
     }
-    let fresh = depth(format, flags.0, value.0, stencil.0).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
+    let fresh = depth(format, Cleared { flags: flags.0, depth: value.0, stencil: stencil.0 }).ok_or(unsupported(API, D3d11Case::ClearFormat))?;
     fill(ctx.dll_mut(), resource, &planes, true, fresh)?;
     Ok(Reply::Return(0))
 }

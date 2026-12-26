@@ -176,7 +176,7 @@ fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8]) -> Result<Option<Job>, End>)]
 fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target, &Target), [x, y, width, height, sx, sy, swidth, sheight]: [u32; 8]) -> Result<Option<Job>, End> {
     let area = area(api, &target.dc, x, y, width, height)?;
-    let (left, top) = source.dc.shift(api)?.point(sx.cast_signed(), sy.cast_signed());
+    let Point { x: left, y: top } = source.dc.shift(api)?.point(sx.cast_signed(), sy.cast_signed());
     let from = Area::at(Point { x: left, y: top }, Size { width: i64::from(swidth), height: i64::from(sheight) });
     if from.intersect(source.pixels.layout().bounds()) != from {
         return Ok(None);
