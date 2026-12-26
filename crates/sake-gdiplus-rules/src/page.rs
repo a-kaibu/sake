@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::Point;
 use crate::grid::first_pixel;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -203,6 +204,38 @@ impl Length {
     #[must_use]
     pub fn stroked(self, dots: Real) -> Real {
         self.value * Unit::of(self.unit).map(|unit| Page { unit, scale: Real::ONE }.dots()).absent(Absent::NotFound, dots)
+    }
+}
+
+/// 均等な拡大の下の移動。
+#[derive(Clone, Copy, Debug)]
+pub struct Shift {
+    /// 倍率。
+    pub zoom: Real,
+    /// 移動。
+    pub by: Point,
+}
+
+impl Shift {
+    /// 長さ 1 が `dots` 画素の面で、移動が横も縦も整数の画素になるか。
+    ///
+    /// # 契約
+    /// - 後: 両方向の `移動 * dots` が、それを切り下げた値と等しければ真
+    #[must_use]
+    pub fn whole_pixels(self, dots: Real) -> bool {
+        [self.by.x, self.by.y].iter().all(|moved| {
+            let pixels = *moved * dots;
+            Real::from_int(pixels.floored()).equals(pixels)
+        })
+    }
+
+    /// 長方形 (左, 上, 幅, 高さ) の左上に、倍率で割った移動を足したもの。
+    ///
+    /// # 契約
+    /// - 後: 幅と高さは変わらない
+    #[must_use]
+    pub fn moved(self, [x, y, width, height]: [Real; 4]) -> [Real; 4] {
+        [x + self.by.x / self.zoom, y + self.by.y / self.zoom, width, height]
     }
 }
 

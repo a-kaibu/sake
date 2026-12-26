@@ -92,10 +92,22 @@ fn the_kana_of_pgothic_take_the_widths_of_windows() {
     assert_eq!([width(18144, 7), width(18146, 26), width(16197, 12)], [Some(7), Some(26), Some(4)]);
 }
 
+/// 値は Windows 実機 (日本語版の GetGdiCompatibleGlyphMetrics) の Meiryo。
+#[test]
+fn measured_natural_widths_of_meiryo_are_those_of_windows() {
+    let width = |units, ppem: u16| {
+        let measured = Measured { face: MeasuredFace::Meiryo, glyph: 0, gridfit: ppem > 10 };
+        let hinting = Hinting::Instructed { classic: None, natural: Some(measured) };
+        advance(Letter { units, upm: 2048, fixed_average: None, hinting, strike: false }, grid(f32::from(ppem)), true)
+    };
+    assert_eq!([width(1533, 6), width(1398, 8), width(1701, 9), width(715, 10), width(1020, 11)], [Some(4), Some(5), Some(8), Some(4), Some(6)]);
+    assert_eq!([width(1000, 5), width(1000, 65)], [None, None]);
+}
+
 #[test]
 fn only_the_measured_families_are_named() {
     let named = |name: &str| MeasuredFace::named(&name.encode_utf16().collect::<Vec<u16>>());
-    assert_eq!([named("Segoe UI"), named("Microsoft Sans Serif"), named("MS UI Gothic"), named("MS Gothic")], [Some(MeasuredFace::SegoeUi), Some(MeasuredFace::SansSerif), Some(MeasuredFace::Gothic), None]);
+    assert_eq!([named("Segoe UI"), named("Microsoft Sans Serif"), named("MS UI Gothic"), named("Meiryo UI"), named("MS Gothic")], [Some(MeasuredFace::SegoeUi), Some(MeasuredFace::SansSerif), Some(MeasuredFace::Gothic), Some(MeasuredFace::Meiryo), None]);
 }
 
 /// 1 対 1 の比の組が一つで、大きさ 11 に 11 と -2 を持つ VDMX の表。

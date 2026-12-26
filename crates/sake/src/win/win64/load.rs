@@ -72,7 +72,7 @@ impl Windows {
             GateTarget::Unwinder(primitive)
         } else if let Some(wide) = Wide::find(&module, &symbol) {
             GateTarget::Wide(Box::new(wide))
-        } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find(dll, &symbol)).filter(|api| api.portable) {
+        } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find_wide(dll, &symbol)) {
             GateTarget::PortableImport(api)
         } else {
             GateTarget::Missing { module, symbol }

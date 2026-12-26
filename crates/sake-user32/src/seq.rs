@@ -26,6 +26,7 @@ pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use self::focus::Focus;
 pub use self::step::{Done, Step};
+use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
@@ -714,6 +715,7 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
+        Done::LongPtr(value) => Ok(Reply::Return64(sign_extended(value))),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy(it) => super::destroy::resume(ctx, it),
         Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
