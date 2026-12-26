@@ -11,6 +11,7 @@
 //! - A 版は、入れ物の大きさを W 版の文の単位の数と見て足りなければ (大きさ ≦ W 版の長さ) 何も書かない。足りれば
 //!   バイトへ変え、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでを書いて 0 を置く (どちらも 0 を返して
 //!   ERROR_INSUFFICIENT_BUFFER)。
+//! - Win32 の番号を包んだ HRESULT (0x8007xxxx) は、包んだ番号の文 (guest/formatmsg.golden の hresult)。
 //! - 成功は最後のエラーを変えない。無い番号は ERROR_MR_MID_NOT_FOUND で、入れ物を変えない。
 //! - 差し込み (`%1` など) の無い文は、FORMAT_MESSAGE_IGNORE_INSERTS が無くても同じ答え (guest/fmtnoins.golden)。
 //! - FORMAT_MESSAGE_MAX_WIDTH_MASK (0xFF) は終わりの CRLF を空白一つにする。
@@ -221,6 +222,19 @@ enum Found {
     Unmeasured,
 }
 
+/// Win32 の番号を包んだ HRESULT (FACILITY_WIN32) の上位 16 ビット。
+const WIN32_HRESULT: u32 = 0x8007;
+
+/// 表を引く番号: Win32 の番号を包んだ HRESULT は、包んだ番号の文を持つ。
+///
+/// # 契約
+/// - 後: 上位 16 ビットが [`WIN32_HRESULT`] なら下位 16 ビット、他は `id` @test(sake::guests formatmsg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (ビットを分けるだけ)
+const fn win32_code(id: u32) -> u32 {
+    if id >> 16 == WIN32_HRESULT { id & 0xFFFF } else { id }
+}
+
 /// 番号の文。
 ///
 /// # 契約
@@ -228,6 +242,7 @@ enum Found {
 ///
 /// 篩型で絞らない: 番号はゲストが渡すどの値でも (表を引くだけ)
 fn find(id: u32, language: Language) -> Found {
+    let id = win32_code(id);
     match MESSAGES.iter().find(|message| message.id == id) {
         Some(message) => Found::Text(match language {
             Language::English => message.english,

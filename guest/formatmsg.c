@@ -168,6 +168,12 @@ void entry(void) {
     both("noaccess", 998);
     both("window_handle", 1400);
 
+    put("-- hresult\r\n");
+    both("hresult_file_not_found", 0x80070002u);
+    both("hresult_denied", 0x80070005u);
+    both("hresult_parameter", 0x80070057u);
+    message_w("hresult_unknown.w", SYSTEM, 0x8007FFFFu, 0, 512);
+
     put("-- languages\r\n");
     message_a("lang.neutral_default.a", SYSTEM, 2, 0x400, 512);
     message_w("lang.neutral_default.w", SYSTEM, 2, 0x400, 512);
