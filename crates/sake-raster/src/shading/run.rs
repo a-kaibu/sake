@@ -177,8 +177,10 @@ fn binary(op: Binary, a: &Lane, b: &Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: 整数の命令なら `integer`、他は `plain` で読んだ二つ @test(a_shader_runs_every_lane)
-pub(super) fn operands<T, P: Fn(&Read) -> T, I: Fn(&Read) -> T>(op: Binary, reads: [&Read; 2], plain: P, integer: I) -> [T; 2] {
-    reads.map(|read| if op.integral() { integer(read) } else { plain(read) })
+#[inline]
+pub(super) fn operands<T, P: Fn(&Read) -> T, I: Fn(&Read) -> T>(op: Binary, [a, b]: [&Read; 2], plain: P, integer: I) -> [T; 2] {
+    // 配列の map は wasm で展開されず、命令を回す所が値を写し続けるので、二つを書き下す。
+    if op.integral() { [integer(a), integer(b)] } else { [plain(a), plain(b)] }
 }
 
 /// 符号の無い整数の積の上の 32 ビット。
