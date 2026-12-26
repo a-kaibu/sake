@@ -165,6 +165,22 @@ impl Dxgi {
         Ok((id, device))
     }
 
+    /// 装置 `id` の書き換えられる状態。
+    ///
+    /// # 契約
+    /// - 拒む: 装置でなければ `End`
+    /// - 後: 装置 (自らは変えない) @test(sake::guests d3d10mt::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(crate) fn device_at_mut(&mut self, id: Id) -> Result<&mut Device, End> {
+        let Kind::Device(device) = &mut self.object_mut(id)?.kind else {
+            return Err(state("装置の番号の相手が装置でない"));
+        };
+        Ok(device)
+    }
+
     /// 面 `this` の装置の書き換えられる状態。
     ///
     /// # 契約

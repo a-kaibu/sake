@@ -4311,6 +4311,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
+
+[[guest]]
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true
@@ -4368,6 +4373,12 @@ codepage = 1252
 [[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputobjects"
+about = "DirectInput 8 のキーボードとマウスの EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo のゲスト (`guest/dinputobjects.c`)。"
 golden = true
 codepage = 1252
 
@@ -7166,6 +7177,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexfile"
+about = "d3dx9_35.dll の D3DXCreateTextureFromFileInMemory{,Ex} が装置とテクスチャに呼ぶ方法と書く画素のゲスト (`guest/d3dxtexfile.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -11109,4 +11127,31 @@ golden = true
 [[guest]]
 name = "showhide"
 about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10mt"
+about = "ID3D10Multithread の守りの旗と Enter・Leave のゲスト (`guest/d3d10mt.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipdc"
+about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6fog"
+about = "Direct3D 5・6 の光の状態の霧 (FOGMODE・FOGSTART・FOGEND・FOGDENSITY) で描く画素を確かめるゲスト (`guest/d3d6fog.c`)。"
+golden = true
+
+[[guest]]
+name = "termthread"
+about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true

@@ -224,7 +224,12 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
-    let units: Vec<u16> = cp932::decode(bytes, Invalid::Replace).unwrap_or_default().into_iter().map(|unit| letter.apply(unit)).collect();
+    let decoded = match cp932::decode(bytes, Invalid::Replace) {
+        Ok(units) => units,
+        // Replace は変換できない組を U+30FB にするので、失敗を返さない。
+        Err(_invalid) => Vec::new(),
+    };
+    let units: Vec<u16> = decoded.into_iter().map(|unit| letter.apply(unit)).collect();
     let [default, _] = CP932_INFO.default_char;
     let mut out = encode_into(&units, CodePage::Japanese, true, default, None).bytes;
     out.truncate(bytes.len());

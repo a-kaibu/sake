@@ -1,0 +1,124 @@
+toolmod: start
+create result=0x00000001 error=0x000004d2
+first result=0x00000001 error=0x000004d2
+first.entry
+  size=0x00000224
+  module_id=0x00000001
+  own.process=0x00000001
+  process.kept=0x00000000
+  global_usage=0x0000ffff
+  process_usage=0x0000ffff
+  base=0x00000001
+  image=0x00000001
+  handle=0x00000001
+  path=0x00000001
+  name=0x00000001
+  name.exact=0x00000001
+  path.exact=0x00000001
+  name.after=0x00000000
+  path.after=0x00000000
+self.found=0x00000001
+total.over_two=0x00000001
+kernel.found=0x00000001
+kernel.entry
+  size=0x00000224
+  module_id=0x00000001
+  own.process=0x00000000
+  process.kept=0x00000001
+  global_usage=0x0000ffff
+  process_usage=0x0000ffff
+  base=0x00000001
+  image=0x00000001
+  handle=0x00000001
+  path=0x00000001
+  name=0x00000001
+  name.exact=0x00000001
+  path.exact=0x00000001
+  name.after=0x00000000
+  path.after=0x00000000
+kernel.path=C:\Windows\System32\KERNEL32.DLL
+kernel.name=KERNEL32.DLL
+ntdll.found=0x00000001
+ntdll.path=C:\Windows\SYSTEM32\ntdll.dll
+ntdll.name=ntdll.dll
+end result=0x00000000 error=0x00000012
+end.size=0x00000224
+end.again result=0x00000000 error=0x00000012
+size.zero result=0x00000000 error=0x00000057
+  size=0x00000000 changed=0x00000000
+size.less result=0x00000000 error=0x00000057
+  size=0x00000223 changed=0x00000000
+size.more result=0x00000001 error=0x000004d2
+  size=0x00000228 changed=0x00000001
+frozen.total=0x00000001
+frozen.winmm=0x00000000
+brought.others=0x00000001
+brought.least=0x00000001
+brought.most=0x00000001
+fresh.next result=0x00000000 error=0x00000012
+own.id.self.found=0x00000001
+own.id.winmm.found=0x00000001
+winmm.entry
+  size=0x00000224
+  module_id=0x00000001
+  own.process=0x00000000
+  process.kept=0x00000001
+  global_usage=0x00000001
+  process_usage=0x00000001
+  base=0x00000001
+  image=0x00000001
+  handle=0x00000001
+  path=0x00000001
+  name=0x00000001
+  name.exact=0x00000001
+  path.exact=0x00000001
+  name.after=0x00000000
+  path.after=0x00000000
+winmm.path=C:\Windows\SYSTEM32\winmm.dll
+winmm.name=winmm.dll
+ucrtbase.found=0x00000001
+ucrtbase.path=C:\Windows\System32\ucrtbase.dll
+ucrtbase.usage=0x00000001
+twice.found=0x00000001
+twice.global_usage=0x00000002
+twice.process_usage=0x00000002
+next.first result=0x00000001 error=0x000004d2
+next.first.self=0x00000001
+process.snapshot result=0x00000000 error=0x00000012
+module.snapshot result=0x00000000 error=0x00000012
+invalid result=0x00000000 error=0x00000006
+create.no_process result=0x00000000 error=0x00000057
+both.self=0x00000001
+both.process result=0x00000001 error=0x000004d2
+both.process.id=0x00000000
+wide.first result=0x00000001 error=0x000004d2
+  size=0x00000428
+  module_id=0x00000001
+  base=0x00000001
+  image=0x00000001
+  handle=0x00000001
+  path=0x00000001
+  name=0x00000001
+  own.process=0x00000001
+  name.after=0x00000001
+  path.after=0x00000001
+wide.next result=0x00000001 error=0x000004d2
+  size=0x00000428
+  own.process=0x00000001
+  process.zero=0x00000000
+  name.after=0x00000001
+wide.size.less result=0x00000000 error=0x00000018
+  size=0x00000427
+wide.size.ansi result=0x00000000 error=0x00000018
+process.first result=0x00000001 error=0x000004d2
+  size=0x0000022c
+  id=0x00000000
+  parent=0x00000000
+  name=0x00000001
+  name.after=0x00000001
+process.second result=0x00000001 error=0x000004d2
+  id=0x00000004
+  name=0x00000001
+process.size.less result=0x00000000 error=0x00000018
+  size=0x0000022b
+process.end result=0x00000000 error=0x00000012
