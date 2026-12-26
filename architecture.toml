@@ -694,7 +694,7 @@ process_globals = []
 swappable = 3
 
 [component.sake-macho]
-about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
+about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックと、動的リンカと Objective-C の表を読む純粋な計算"
 dependencies = ["sake-num", "flux-rs", "sake-guestmem", "sake-ordered"]
 unsafe = false
 host_io = []
