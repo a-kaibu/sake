@@ -1,0 +1,113 @@
+use super::super::fake::Fake;
+use super::*;
+
+/// JFIF (縮小した絵は 2x1) と COM を持つ、走査の見出しまでの JPEG。
+fn file(comment: usize) -> Vec<u8> {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe0, 0, 22, b'J', b'F', b'I', b'F', 0, 1, 1, 0, 0, 96, 0, 96, 2, 1];
+    data.extend_from_slice(&[9; 6]);
+    data.extend_from_slice(&[0xff, 0xfe]);
+    data.extend_from_slice(&u16::try_from(comment.saturating_add(2)).unwrap().to_be_bytes());
+    data.resize(data.len().saturating_add(comment), b'x');
+    data.extend_from_slice(&[0xff, 0xda, 0, 2, 1, 2, 3]);
+    data
+}
+
+/// 走査の見出しまで読んだ JPEG。
+fn found(data: &[u8], base: u64) -> Jpeg {
+    Jpeg { base, size: u64::try_from(data.len()).unwrap(), bytes: data.to_vec() }
+}
+
+/// `data` の流れを読み直す。`fail` 番目 (0 から) の呼び出しは失敗する。呼び順と結果を返す。
+fn run(data: &[u8], fail: Option<usize>) -> (String, Marked) {
+    let mut stream = Fake::new(data);
+    let Some((mut markers, mut ask)) = Markers::new(&found(data, 0)) else { return (String::new(), Marked::Unmeasured) };
+    let mut calls = 0;
+    loop {
+        let mut answer = stream.answer(&ask);
+        if fail == Some(calls) {
+            answer.result = 0x8004_1234;
+        }
+        calls = calls.saturating_add(1);
+        match markers.step(&answer) {
+            Marked::Ask(next) => ask = next,
+            done @ (Marked::Done(_) | Marked::Failed(_) | Marked::Unmeasured) => return (stream.trace(), done),
+        }
+    }
+}
+
+#[test]
+fn a_jfif_and_a_comment_are_read_in_the_order_of_windows() {
+    let data = file(5);
+    let (trace, done) = run(&data, None);
+    let end = data.len();
+    let pieces = |places: &[(u32, u32)]| {
+        let taken = places.iter().enumerate().map(|(index, (at, len))| {
+            let unused = if index == 0 { "" } else { "n" };
+            format!("s1:0 s0:{at}{unused} r{len} s0:{end}n")
+        });
+        taken.collect::<Vec<_>>().join(" ")
+    };
+    let jfif = pieces(&[(4, 2), (2, 24), (6, 5), (11, 9), (20, 6)]);
+    let comment = pieces(&[(28, 2), (26, 9), (28, 2), (30, 5)]);
+    let left = format!("s0:{end}n");
+    let expected = format!("s0:0 r{end} s1:0 s1:0 s1:0 {jfif} {left} s1:0 {comment} {left}");
+    assert_eq!(trace, expected);
+    assert_eq!(done, Marked::Done(true));
+}
+
+#[test]
+fn a_long_header_is_read_as_it_is_passed() {
+    let data = file(9000);
+    let (trace, done) = run(&data, None);
+    assert!(trace.starts_with("s0:0 r4096 s1:0 r4096 r4096 s1:0 s1:0 s1:0 s0:4 r2"), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+}
+
+#[test]
+fn failures_follow_windows() {
+    let data = file(5);
+    let end = data.len();
+    assert_eq!(run(&data, Some(1)).1, Marked::Failed(BAD_IMAGE));
+    // 塊を読み越えた後の位置の失敗は、その塊の読み手を作らないだけである。
+    let (trace, done) = run(&data, Some(2));
+    assert_eq!(done, Marked::Done(true));
+    assert!(trace.contains("s0:28 r2"), "{trace}");
+    assert!(!trace.contains("s0:4 r2"), "{trace}");
+    for (fail, tail) in [
+        (4, "s1:0".to_owned()),
+        (5, format!("s1:0 s0:{end}n")),
+        (6, format!("s0:4 s0:{end}n s0:{end}n")),
+        (7, format!("r2 s0:{end}n s0:{end}n")),
+        (8, format!("r2 s0:{end}n s0:{end}n")),
+    ] {
+        let (trace, done) = run(&data, Some(fail));
+        assert_eq!(done, Marked::Failed(0x8004_1234), "{fail}");
+        assert!(trace.ends_with(&tail), "{fail}: {trace}");
+    }
+}
+
+#[test]
+fn other_segments_are_not_measured() {
+    for data in [
+        &[0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &[0xff, 0xd8, 0xff, 0xfe, 0, 2, 0xff, 0xda, 0, 2],
+        &[0xff, 0xd8, 0x00],
+    ] {
+        assert!(Markers::new(&found(data, 0)).is_none(), "{data:?}");
+    }
+    assert!(Markers::new(&found(&[0xff, 0xd8, 0xff, 0xda, 0, 2], 0)).is_some());
+}
+
+#[test]
+fn the_stream_is_read_again_from_its_start() {
+    let data = file(5);
+    let answer = |bytes: &[u8]| Answer { result: 0, value: 0, bytes: bytes.to_vec() };
+    let read = |base, bytes: &[u8]| {
+        let (mut markers, _) = Markers::new(&found(&data, base)).unwrap();
+        markers.step(&answer(&[]));
+        markers.step(&answer(bytes))
+    };
+    assert_eq!(read(7, &[0; 16]), Marked::Failed(BAD_IMAGE));
+    assert_eq!(read(7, &data), Marked::Unmeasured);
+    assert_eq!(read(0, &[0; 16]), Marked::Unmeasured);
+}
