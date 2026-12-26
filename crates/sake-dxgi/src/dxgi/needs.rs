@@ -1,6 +1,7 @@
 //! dxgi と d3d11 が他の DLL とプロセス全体に頼むこと。自分の状態 ([`super::Dxgi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_d3d11_core::address::Table;
 use sake_user32::User;
 use kome::Resource;
 
@@ -65,7 +66,7 @@ pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<
 /// 篩型で絞らない: 位置はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, len: u32) -> Result<Vec<u8>, End> {
-    let addr = base.get().checked_add(offset).ok_or(state("資源の中身の位置"))?;
+    let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
     let len = usize::try_from(len).map_err(|_| state("資源の中身の長さ"))?;
     abi::read_vec(ctx.process(), ctx.env(), Va::new(addr), len).or_unsupported("ID3D11DeviceContext", D3d11Case::BadPointer)
 }
@@ -81,7 +82,7 @@ pub(crate) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, l
 /// 篩型で絞らない: 位置はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, &[u8]) -> Result<(), End>)]
 pub(crate) fn write_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, bytes: &[u8]) -> Result<(), End> {
-    let addr = base.get().checked_add(offset).ok_or(state("資源の中身の位置"))?;
+    let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_unsupported("ID3D11DeviceContext", D3d11Case::BadPointer)
 }
 

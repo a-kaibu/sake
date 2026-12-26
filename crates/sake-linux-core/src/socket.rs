@@ -101,7 +101,8 @@ pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Er
     let made = Made { kind: Kind::Stream, close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 };
     match (asked.kind & KIND, asked.protocol) {
         (STREAM, 0 | TCP) => Ok(Some(made)),
-        (STREAM, MULTIPATH) | (DATAGRAM, 0 | UDP) => Ok(None),
+        (DATAGRAM, 0 | UDP) => Ok(Some(Made { kind: Kind::Datagram, ..made })),
+        (STREAM, MULTIPATH) => Ok(None),
         (DATAGRAM, ICMP) => Err(Errno::Access),
         (STREAM | DATAGRAM, _) | (RAW, 0) => Err(Errno::ProtocolNotSupported),
         (RAW | WIRE, _) if !privileged => Err(Errno::NotPermitted),
@@ -200,6 +201,32 @@ pub fn internet_peer(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
         return Err(Errno::FamilyNotSupported);
     }
     Ok((address, port))
+}
+
+/// 伝文の送り先の `sockaddr_in`。`AF_UNSPEC` も受ける。
+///
+/// # 契約
+/// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でも `AF_UNSPEC` でもなければ EAFNOSUPPORT
+/// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
+///
+/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
+pub fn internet_destination(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
+    let (family, address, port) = internet_fields(address)?;
+    if family != INTERNET && family != UNSPECIFIED {
+        return Err(Errno::FamilyNotSupported);
+    }
+    Ok((address, port))
+}
+
+/// `connect` の番地が、相手を外す `AF_UNSPEC` か。
+///
+/// # 契約
+/// - 後: 2 バイトに満たなければ `false` @test(sake-linux-core socket::tests::an_internet_address_reads_back)
+///
+/// 篩型で絞らない: バイト列はどれでも
+#[must_use]
+pub const fn unspecified(address: &[u8]) -> bool {
+    matches!(address, [0, 0, ..])
 }
 
 /// `getsockname` の返す `sockaddr_in`。

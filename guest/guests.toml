@@ -666,6 +666,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipddb"
+about = "GDI+ の塗り・線・文字を、装置のビットマップのメモリ DC とウィンドウの DC に切り抜きと共に描くゲスト (`guest/gdipddb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
@@ -7666,6 +7672,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstateparams"
+about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgditext"
 about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
@@ -11654,6 +11666,11 @@ golden = true
 [[guest]]
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
+golden = true
+
+[[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
 
 [[guest]]
