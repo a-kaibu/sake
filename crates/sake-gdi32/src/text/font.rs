@@ -88,6 +88,32 @@ pub enum Bound {
 }
 
 impl Font {
+    /// 測ったフォント `row` の論理フォント。どのフォントにも対応づかない。
+    ///
+    /// # 契約
+    /// - 後: その七語と名前の論理フォント @test(sake::guests dxfont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 測った表の行はどれでも (写すだけ)
+    #[must_use]
+    pub fn measured_request(row: &super::measured::MeasuredFont) -> Font {
+        let mut face = [0; FACE_LEN];
+        for (to, from) in face.iter_mut().zip(row.face()) {
+            *to = *from;
+        }
+        Font { header: *row.header(), face, bound: Bound::Nothing, written: None }
+    }
+
+    /// 対応づきを持たない論理フォントが、`other` と同じ頼みか。
+    ///
+    /// # 契約
+    /// - 後: この方がどのフォントにも対応づかず、七語と名前が同じなら真 @test(sake::guests dxfont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 論理フォントはどの値でも (比べるだけ)
+    #[must_use]
+    pub fn is_unbound_request_of(&self, other: &Font) -> bool {
+        self.bound == Bound::Nothing && self.header == other.header && self.face == other.face
+    }
+
     /// 標準のオブジェクトの表 (build.rs が guest/stock.golden から作る `OUT_DIR/stock_table.rs`) のフォント。
     /// 名前は build.rs が最初の NUL で切って後ろを 0 で埋める。
     ///
