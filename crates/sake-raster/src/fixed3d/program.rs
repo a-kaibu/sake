@@ -423,6 +423,21 @@ fn choose([tr, tg, tb, ta]: Rgba, [yr, yg, yb, ya]: Rgba, [nr, ng, nb, na]: Rgba
 }
 
 impl PixelProgram {
+    /// 段 `stage` の読んだ色が、選んで写すだけか。そうなら整数の重みの和は切り捨て、他は 1/128 の刻みで持つ (D3D8.TEX.SUMS)。
+    ///
+    /// # 契約
+    /// - 後: 演算が全て mov で、その色を次の読み取りが使わず、texbeml の明るさを掛けないときだけ真 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 段の番号はどの値でも (命令が無ければ演算だけで決まる)
+    pub(super) fn selects(&self, stage: usize) -> bool {
+        let moves = self.steps.iter().all(|issue| matches!(issue.first.operation, Operation::Move(_)) && issue.second.is_none());
+        let used = self.fetches.iter().any(|fetch| match *fetch {
+            Fetch::Dependent { stage: at, source, lookup, .. } => source.register == Register::Texture(stage) || at == stage && lookup == (Lookup::Bump { lit: true }),
+            Fetch::Sample { .. } | Fetch::Coordinate { .. } | Fetch::Copy { .. } | Fetch::Kill { .. } => false,
+        });
+        moves && !used
+    }
+
     /// 画素を捨てる命令があるか。
     ///
     /// # 契約

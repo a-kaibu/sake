@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{CONSTANTS, Fetch, Inputs, Issue, Modifier, Operand, Operation, PixelProgram, Place, Register, Scale, Step};
+use super::{CONSTANTS, Fetch, Inputs, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Place, Register, Scale, Step};
 use crate::fixed3d::color::Rgba;
 
 /// どの段も同じ座標で、テクスチャの色は 0。
@@ -62,4 +62,18 @@ proptest! {
             prop_assert!((got - expected).abs() < f32::EPSILON);
         }
     }
+}
+
+#[test]
+fn a_color_that_is_read_again_is_not_floored() {
+    let moved = Operation::Move(Operand { register: Register::Texture(1), replicate: None, modifier: Modifier::Plain });
+    let copy = Issue { first: Step { operation: moved, to: Register::Temp(0), mask: 15, saturate: false, scale: Scale::One }, second: None };
+    let sample = Fetch::Sample { to: Register::Texture(0), stage: 0 };
+    let source = Operand { register: Register::Texture(0), replicate: None, modifier: Modifier::Plain };
+    let read = Fetch::Dependent { to: Register::Texture(1), stage: 1, source, lookup: Lookup::Bump { lit: false } };
+    let program = PixelProgram { fetches: vec![sample, read], steps: vec![copy], ..PixelProgram::default() };
+    assert_eq!((program.selects(0), program.selects(1)), (false, true));
+    let lit = Fetch::Dependent { to: Register::Texture(1), stage: 1, source, lookup: Lookup::Bump { lit: true } };
+    let program = PixelProgram { fetches: vec![sample, lit], ..program };
+    assert!(!program.selects(1));
 }

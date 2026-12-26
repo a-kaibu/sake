@@ -11,6 +11,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::program::{CONSTANTS, Inputs, PixelProgram, Place};
 use super::aniso::Footprint;
 use super::color::Rgba;
+use super::format::Format;
 use super::texgen::Coordinates;
 use super::texture::{Sums, Texture};
 use crate::single::narrow;
@@ -523,6 +524,19 @@ impl<'a> Chain<'a> {
         Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded: true, factor: [0.0; 4], shader: Some((program, constants, stages)) }
     }
 
+    /// 描く先の形式 `format` に書く手順。
+    ///
+    /// # 契約
+    /// - 後: 画素シェーダーの手順は、1 画素が 4 バイトの先なら、選んで写す段の和を切り捨てる @test(sake::guests d3d8psdep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 形式はどれでも
+    pub(super) const fn onto(mut self, format: Format) -> Self {
+        if self.shader.is_some() && format.bytes() == 4 {
+            self.sums = Sums::Floored;
+        }
+        self
+    }
+
     /// 画素を捨てることがあるか。
     ///
     /// # 契約
@@ -538,7 +552,7 @@ impl<'a> Chain<'a> {
     pub(super) fn color<V: Varied>(&self, input: &V) -> Option<Rgba> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
-            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums });
+            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, program });
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
@@ -602,6 +616,7 @@ struct Pixel<'a, V> {
     input: &'a V,
     stages: &'a [Stage<'a>; STAGES],
     sums: Sums,
+    program: &'a PixelProgram,
 }
 
 impl<V: Varied> Inputs for Pixel<'_, V> {
@@ -619,7 +634,8 @@ impl<V: Varied> Inputs for Pixel<'_, V> {
         };
         let texture = self.stages.get(stage).and_then(|stage| stage.texture.as_ref());
         // テクスチャの無い段の標本。
-        texture.map(|texture| texture.sample(at, || self.input.footprint(stage), self.sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
+        let sums = if self.program.selects(stage) { self.sums } else { Sums::Kept };
+        texture.map(|texture| texture.sample(at, || self.input.footprint(stage), sums)).absent(Absent::Windows("d3d8ps"), [1.0; 4])
     }
 
     fn bump(&self, stage: usize) -> ([f32; 4], [f32; 2]) {
