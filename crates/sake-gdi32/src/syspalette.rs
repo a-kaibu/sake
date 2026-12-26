@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Color, DataLength, Hdc, Hpalette, Number};
 use super::colorref::{BLACK, ColorRef, Kind, entry};
 use super::surface::{Depth, Quad, Rgb};
@@ -53,7 +54,7 @@ const UNFIXED: std::ops::RangeInclusive<u32> = 8..=11;
 /// 篩型で絞らない: 番号はどの値でも (無い番号は 0)
 fn system_entry(index: u32) -> u32 {
     let at = if index >= SYSTEM_TAIL { index.wrapping_sub(SYSTEM_TAIL).wrapping_add(10) } else if index < 10 { index } else { return 0 };
-    super::palette::DEFAULT_ENTRIES.get(sake::guest::host_len(at)).copied().unwrap_or(0)
+    super::palette::DEFAULT_ENTRIES.get(sake::guest::host_len(at)).copied().absent(Absent::PastEnd, 0)
 }
 
 /// # 契約
@@ -129,13 +130,13 @@ fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
         Kind::Rgb(color) => color,
         Kind::Palette(index) => entry(entries, index),
         Kind::Table(index, color) => return match depths {
-            Depths::Table(table) => table.get(usize::from(index)).or(table.first()).map_or(BLACK, |quad| quad.rgb()),
+            Depths::Table(table) => table.get(usize::from(index)).or(table.first()).map(|quad| quad.rgb()).absent(Absent::Empty, BLACK),
             Depths::True | Depths::High(_) => color,
         },
     };
     match depths {
-        Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(sake::guest::host_len(index))).map_or(BLACK, |quad| quad.rgb()),
-        Depths::High(depth) if matches!(kind, Kind::Palette(_)) => super::surface::to_raw(wanted, depth, &[]).and_then(|raw| super::surface::from_raw(raw, depth, &[])).unwrap_or(wanted),
+        Depths::Table(table) => wanted.nearest(table).and_then(|index| table.get(sake::guest::host_len(index))).map(|quad| quad.rgb()).absent(Absent::Empty, BLACK),
+        Depths::High(depth) if matches!(kind, Kind::Palette(_)) => super::surface::to_raw(wanted, depth, &[]).and_then(|raw| super::surface::from_raw(raw, depth, &[])).absent(Absent::OutOfRange, wanted),
         Depths::True | Depths::High(_) => wanted,
     }
 }
@@ -219,7 +220,7 @@ fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (Hpal
         Kind::Palette(index) => entry(entries, index),
     };
     let standard = Hgdi(palette.0) == Gdi::default_palette();
-    Ok(Reply::Return(nearest_entry(entries, wanted, standard).unwrap_or(CLR_INVALID)))
+    Ok(Reply::Return(nearest_entry(entries, wanted, standard).absent(Absent::Empty, CLR_INVALID)))
 }
 
 /// 作った論理パレットの項目 (標準のパレットは変えられない)。
@@ -259,7 +260,9 @@ fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
-    let total = made_palette(ctx.dll_mut(), palette.0).map_or(0, |entries| entries.len());
+    let Some(total) = made_palette(ctx.dll_mut(), palette.0).map(|entries| entries.len()) else {
+        return Ok(Reply::Return(FALSE));
+    };
     let shown = sake::guest::host_len(count.0).min(total.saturating_sub(sake::guest::host_len(start.0)));
     if shown == 0 || entries.get() == 0 {
         return Ok(Reply::Return(FALSE));
