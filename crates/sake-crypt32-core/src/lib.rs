@@ -13,6 +13,7 @@ pub mod encode;
 #[cfg(test)]
 mod fixture;
 pub mod hex;
+pub mod msg;
 pub mod query;
 pub mod signed;
 

@@ -152,6 +152,7 @@ cases! {
         NonzeroReservedArg = "0 でない予約の引数",
         NotCreatedHeap = "作ったヒープでない",
         ExpandAfterKeptName = "残した %名前% の後にまだ % のある ExpandEnvironmentStringsA の文字",
+        ExpandTruncatedKeptName = "残した %名前% がある文字が入れ物に収まらない ExpandEnvironmentStringsW",
         ExpandPercentInValue = "値に % のある変数の ExpandEnvironmentStringsA",
         ExpandUnmeasuredDestination = "NULL でない書き先の大きさ 0 か、NULL の書き先に 0 でない大きさの ExpandEnvironmentStringsA",
         ExpandUntranslatable = "既定の ANSI コードページで変換できないバイトの ExpandEnvironmentStringsA",

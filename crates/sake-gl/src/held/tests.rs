@@ -1,5 +1,6 @@
 //! 文脈の表の性質。どんな順に呼んでも、表と組が食い違わないこと。
 
+use crate::frame::Dims;
 use proptest::prelude::*;
 
 use super::{ContextHandle, Contexts, Groups, copy, create, delete, share};
@@ -38,7 +39,7 @@ fn run(contexts: &mut Contexts, groups: &mut Groups, next: &mut u32, call: Call)
         }
         Call::Current(handle, size) => {
             if let Some(held) = contexts.get_mut(&ContextHandle(handle)) {
-                held.make_current(size, size);
+                held.make_current(Dims { width: size, height: size });
                 if let Some((_, group)) = held.state() {
                     groups.entry(group).or_default();
                 }
@@ -106,11 +107,11 @@ proptest! {
         let [Some(from), Some(to)] = handles else { return Err(TestCaseError::fail("作れない")) };
         prop_assert!(copy(&mut contexts, from, to, Mask(0x000f_ffff)).is_err());
         if let Some(held) = contexts.get_mut(&from) {
-            held.make_current(source, source);
+            held.make_current(Dims { width: source, height: source });
         }
         prop_assert!(copy(&mut contexts, from, to, Mask(0x000f_ffff)).is_ok());
         let held = contexts.get_mut(&to).ok_or_else(|| TestCaseError::fail("写し先が無い"))?;
-        held.make_current(width, height);
+        held.make_current(Dims { width, height });
         let area = held.state().map(|(context, _)| (context.groups.viewport.area.width, context.groups.viewport.area.height));
         prop_assert_eq!(area, Some((width, height)));
     }

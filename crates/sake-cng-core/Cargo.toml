@@ -21,9 +21,10 @@ sake-num.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
 sha1.workspace = true
-sha2.workspace = true
+sha2 = { workspace = true, features = ["compress"] }
 
 [dev-dependencies]
+md-5.workspace = true
 proptest.workspace = true
 
 [lints]
