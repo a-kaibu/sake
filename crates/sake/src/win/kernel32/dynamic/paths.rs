@@ -33,9 +33,29 @@ pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windo
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn measured(stem: &str) -> Option<&'static str> {
-    let brought = together::TOGETHER.iter().flat_map(|set| set.companions.iter().chain(set.stays));
-    let kept = KEPT.iter().map(|&(_, name, path)| (name, path));
-    RESIDENT.iter().chain(&APISET_PATHS).chain(brought).copied().chain(kept).find(|&(name, _)| name == stem).map(|(_, path)| path)
+    for &(name, path) in RESIDENT.iter().chain(&APISET_PATHS) {
+        if name == stem {
+            return Some(path);
+        }
+    }
+    for set in &together::TOGETHER {
+        for &(name, path) in set.companions {
+            if name == stem {
+                return Some(path);
+            }
+        }
+        for &(name, path) in set.stays {
+            if name == stem {
+                return Some(path);
+            }
+        }
+    }
+    for &(_, name, path) in &KEPT {
+        if name == stem {
+            return Some(path);
+        }
+    }
+    None
 }
 
 /// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
