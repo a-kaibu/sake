@@ -205,7 +205,7 @@ const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態
 #[must_use]
 ///
 /// 篩型で絞らない: 番号と欄はどの値でも (下位のビットを読む。収まりはビットごとの演算の性質で Flux は追えない)
-pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
+pub(crate) fn xmm_lane(xmm: u8, lane: u8) -> u32 {
     XMM.saturating_add(u32::from(xmm & 7).saturating_mul(16)).saturating_add(u32::from(lane & 3).saturating_mul(4))
 }
 
@@ -593,7 +593,7 @@ pub const fn width_code(width: Width) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (8・16・32 でなければ拒む)
-pub const fn width_from(code: i32) -> Option<Width> {
+pub(crate) const fn width_from(code: i32) -> Option<Width> {
     match code {
         8 => Some(Width::W8),
         16 => Some(Width::W16),
@@ -628,7 +628,7 @@ pub const fn shift_code(shift: Shift) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 7 でないか 6 なら拒む)
-pub fn shift_from(code: i32) -> Option<Shift> {
+pub(crate) fn shift_from(code: i32) -> Option<Shift> {
     let bits = u8::try_from(code).ok().filter(|bits| *bits < 8 && *bits != 6)?;
     Some(Shift::from_bits(bits))
 }
@@ -668,7 +668,7 @@ pub const fn cond_code(cond: Cond) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 15 でなければ拒む)
-pub fn cond_from(code: i32) -> Option<Cond> {
+pub(crate) fn cond_from(code: i32) -> Option<Cond> {
     u8::try_from(code).ok().filter(|bits| *bits < 16).map(Cond::from_bits)
 }
 
@@ -695,7 +695,7 @@ pub const fn muldiv_code(op: MulDiv) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 3 でなければ拒む)
-pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
+pub(crate) const fn muldiv_from(code: i32) -> Option<MulDiv> {
     match code {
         0 => Some(MulDiv::Mul),
         1 => Some(MulDiv::Imul),
@@ -727,7 +727,7 @@ pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号はどの値でも (0 から 2 でなければ拒む)
-pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
+pub(crate) const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
     match code {
         0 => Some(Ok(())),
         1 => Some(Err(DivideError::ByZero)),

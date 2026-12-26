@@ -587,6 +587,19 @@ mod tests {
     }
 
     proptest! {
+        /// 場面の外の描画は、場面の中で一度でも描いた後だけ受ける。記録の間は答えず、何も覚えない。
+        #[test]
+        fn drawing_starts_inside_a_scene(steps in proptest::collection::vec((any::<bool>(), proptest::bool::weighted(0.2)), 1..12)) {
+            let mut state = State::new(false, 640, 480);
+            let mut seen = false;
+            for (scene, records) in steps {
+                state.scene = scene;
+                state.recording = records.then(Values::new);
+                seen |= scene && !records;
+                prop_assert_eq!(state.admit(), (!records).then_some(seen));
+            }
+        }
+
         /// 据えたときに留め、[`State::put`] と [`State::clear`] の答えたときに外せば、留めの数はいつも状態の持つオブジェクトの数と同じ。
         /// 記録の間に据えた値は装置の値を変えない。
         #[test]

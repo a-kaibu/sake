@@ -12062,6 +12062,11 @@ about = "署名の付いたファイルを開く CryptQueryObject と閉じる�
 golden = true
 
 [[guest]]
+name = "sigmsg"
+about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`guest/sigmsg.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true

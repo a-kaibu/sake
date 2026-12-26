@@ -244,27 +244,4 @@ impl<P> Dirty<P> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Dirty, PARTS};
-    use sake_raster::geom::{Point, Rect};
-
-    /// 六つまでは足した矩形の画素の和、七つ目からは全体。
-    #[test]
-    fn added_rectangles_cover_their_union_until_there_are_too_many() {
-        const SIDE: u32 = 8;
-        let bounds = Rect { left: 0, top: 0, right: SIDE, bottom: SIDE };
-        let given = [(0, 0, 2, 2), (1, 1, 4, 3), (0, 0, 2, 2), (5, 0, 6, 8), (7, 7, 8, 8), (0, 6, 3, 7), (2, 2, 3, 3), (4, 4, 5, 5)].map(|(left, top, right, bottom)| Rect { left, top, right, bottom });
-        let mut dirty = Dirty::all(given[0]);
-        for index in 0..given.len() - 1 {
-            dirty.add(bounds, given[index + 1]);
-            let parts = dirty.parts();
-            for y in 0..SIDE {
-                for x in 0..SIDE {
-                    let union = given.iter().take(index + 2).any(|part| part.contains(Point { x, y }));
-                    assert_eq!(parts.iter().any(|part| part.contains(Point { x, y })), union || index + 1 >= PARTS, "{index} ({x},{y})");
-                }
-            }
-        }
-        assert!(!dirty.take().is_empty() && dirty.take().is_empty());
-    }
-}
+mod tests;

@@ -5,6 +5,7 @@
 //! どの試験も同じメモリを実行をまたいで使い (差分試験の `same_for` は実行ごとに元のメモリを写すので、つなぎは
 //! 残らない)、参照実行器も自分のメモリで同じ順に動かす。
 
+use proptest::prelude::*;
 use sake_ordered::BTreeSet;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, run};
@@ -14,6 +15,7 @@ use sake_cpu::{Cpu, Reg};
 use sake_guestmem::backing::{Backing, Fast, Generation, MapId, Space, Stamp};
 use sake_guestmem::Page;
 use sake_wasm::TargetProfile;
+use sake_wasm::abi::Watch;
 use sake_wasm::dispatch::Limits;
 
 use super::harness::{CODE, DATA, GATE, Jit, Links, Ram, Wasmi, jit, program};
@@ -308,5 +310,24 @@ fn an_access_through_an_empty_segment_faults_in_every_tier() {
                 assert_eq!(ran.exit, Exit::Trap(if selector <= 3 { Trap::Protection } else { Trap::Privileged }), "{code:x?} {profile:?} {round}");
             }
         }
+    }
+}
+
+proptest! {
+    /// 見張る頁は、書かれるか対応が変わったときだけ変わったと答える (見張らない頁の変更では変わらない)。
+    #[test]
+    fn a_watch_sees_changes_of_its_own_pages(first in 0u32..4, second in prop::option::of(0u32..4), changed in 0u32..4, moves in any::<bool>()) {
+        let addr = |page: u32| CODE.saturating_add(page << sake_guestmem::PAGE_BITS);
+        let mut bus = Remap { ram: Ram::new(true), maps: 0, moved: BTreeSet::new() };
+        let held: Vec<(Page, Generation)> = core::iter::once(first).chain(second).map(|page| Page::of(addr(page))).map(|page| (page, bus.generation(page))).collect();
+        let watch = Watch::new(&held).expect("一つか二つの頁");
+        prop_assert!(!watch.changed(&bus));
+        prop_assert_eq!(watch.mappings().collect::<Vec<_>>(), held.iter().map(|(page, generation)| (*page, generation.map)).collect::<Vec<_>>());
+        if moves {
+            bus.remap(addr(changed), &[0x90]);
+        } else {
+            prop_assert!(bus.store(addr(changed), &[0x90]).is_ok());
+        }
+        prop_assert_eq!(watch.changed(&bus), first == changed || second == Some(changed));
     }
 }
