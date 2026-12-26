@@ -222,26 +222,20 @@ fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     // A 版は文字列を UTF-16 へ直してからハンドルを固定し、W 版はハンドルを固定してから文字列を読む。
-    if let Chars::Wide = chars {
-        match locked(ctx, handle)? {
-            Held::Open => {}
-            Held::Nothing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-            Held::Raised(reply) => return Ok(reply),
-        }
-    }
-    let kind = match key(ctx, api, chars, kind)? {
-        Ok(key) => key,
+    let read = match chars {
+        Chars::Ansi => match keys(ctx, api, chars, [kind, name])? {
+            Ok(read) => updatable(ctx, handle)?.map(|()| read),
+            Err(reply) => Err(reply),
+        },
+        Chars::Wide => match updatable(ctx, handle)? {
+            Ok(()) => keys(ctx, api, chars, [kind, name])?,
+            Err(reply) => Err(reply),
+        },
+    };
+    let [kind, name] = match read {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let name = match key(ctx, api, chars, name)? {
-        Ok(key) => key,
-        Err(reply) => return Ok(reply),
-    };
-    match locked(ctx, handle)? {
-        Held::Open => {}
-        Held::Nothing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-        Held::Raised(reply) => return Ok(reply),
-    }
     if (data.get() == 0) != (size.0 == 0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -336,6 +330,23 @@ fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Held, End> 
     Ok(match ctx.read_vec_or_raise(Va::new(handle.0.wrapping_add(UPDATE_FIELD)), 4)? {
         Ok(_) => Held::Nothing,
         Err(reply) => Held::Raised(reply),
+    })
+}
+
+/// `UpdateResource` の種類と名前を順に読む。読めなければ例外の返し。
+fn keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [kind, name]: [Va; 2]) -> Result<Result<[Key; 2], Reply>, End> {
+    Ok(match key(ctx, api, chars, kind)? {
+        Ok(kind) => key(ctx, api, chars, name)?.map(|name| [kind, name]),
+        Err(reply) => Err(reply),
+    })
+}
+
+/// `handle` が開いている更新でなければ、`UpdateResource` の返し。
+fn updatable(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Result<(), Reply>, End> {
+    Ok(match locked(ctx, handle)? {
+        Held::Open => Ok(()),
+        Held::Nothing => Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?),
+        Held::Raised(reply) => Err(reply),
     })
 }
 
