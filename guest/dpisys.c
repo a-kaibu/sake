@@ -6,8 +6,8 @@
  */
 #include "out.h"
 
-IMPORT UINT WINAPI GetDpiForSystem(void);
-IMPORT UINT WINAPI GetDpiForWindow(HWND window);
+IMPORT DWORD WINAPI GetDpiForSystem(void);
+IMPORT DWORD WINAPI GetDpiForWindow(HWND window);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR class_name, LPCSTR name, DWORD style, int x, int y, int cx, int cy, HWND parent, HANDLE menu, HANDLE instance, void *param);
 IMPORT BOOL WINAPI DestroyWindow(HWND window);
@@ -16,7 +16,7 @@ IMPORT BOOL WINAPI DestroyWindow(HWND window);
 
 static void system_dpi(void) {
     SetLastError(MARK);
-    UINT dpi = GetDpiForSystem();
+    DWORD dpi = GetDpiForSystem();
     DWORD error = GetLastError();
     line("system", dpi);
     line(" error", error);
@@ -24,7 +24,7 @@ static void system_dpi(void) {
 
 static void window_dpi(const char *name, HWND window) {
     SetLastError(MARK);
-    UINT dpi = GetDpiForWindow(window);
+    DWORD dpi = GetDpiForWindow(window);
     DWORD error = GetLastError();
     put(name);
     put("\r\n");
