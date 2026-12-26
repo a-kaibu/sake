@@ -160,7 +160,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
         return Ok(());
     };
     // 写しは 32 ビットの色にしたもの。
-    shown.resize(host_len(shape.width.checked_mul(shape.height).and_then(|pixels| pixels.checked_mul(4)).ok_or(state("写しのバイト数"))?), 0);
+    shown.resize(host_len(shape.shown_bytes().ok_or(state("写しのバイト数"))?), 0);
     let mut raw = vec![0; host_len(shape.bytes()?)];
     for (_, part) in parts {
         let strip = Guests::of(Source { shape, base, part }, shape, [part.left, part.top])?;

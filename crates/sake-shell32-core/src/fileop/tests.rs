@@ -73,4 +73,14 @@ proptest! {
         let situation = Situation { destination_is_directory: a, trailing_separator: b, several_sources: c, wildcard: d };
         prop_assert_eq!(into_directory(situation), a || b || c || d);
     }
+
+    /// 型紙の文字と終わりの区切りは、どんな並びの名前でも見つかる。
+    #[test]
+    fn one_unit_makes_a_name_special(before in "[a-z.\\\\]{0,6}", special in prop::sample::select(vec!["*", "?", "\\", ".", "/"]), after in "[a-z.]{0,3}") {
+        let name = units(&format!("{before}{special}{after}"));
+        prop_assert_eq!(wild(&name), special == "*" || special == "?");
+        let last = if after.is_empty() { special } else { "" };
+        prop_assert_eq!(ends_with_separator(&name), last == "\\");
+        prop_assert_eq!((wild(&units(&before)), ends_with_separator(&units(&before))), (false, before.ends_with('\\')));
+    }
 }

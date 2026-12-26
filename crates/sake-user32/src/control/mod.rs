@@ -125,7 +125,7 @@ const ES_AUTOHSCROLL: u32 = 0x0080;
 /// コンボボックスの中の Edit の周りの余白 (Windows 実機 guest/dialog.golden の inner の rect)。
 pub(super) const COMBO_EDIT_MARGIN: i32 = 3;
 /// SM_CXVSCROLL (コンボボックスの開くボタンの幅)。
-pub(super) const SM_CXVSCROLL: i32 = 17;
+pub(super) use sake_user32_core::bar::SM_CXVSCROLL;
 /// コンボボックスの高さの、フォントの tmHeight に足す数。
 pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
 
@@ -529,23 +529,6 @@ const PBM_SETPOS: u32 = 0x0402;
 const PBM_GETPOS: u32 = 0x0408;
 /// コントロールの文字の長さの上限 (それを超える文字は読まない)。
 const TEXT_LIMIT: usize = 0x7FFF;
-
-/// 範囲 `low`..=`high` に収めた位置 (逆さの範囲は `low` 側を優先する)。
-///
-/// # 契約
-/// - 後: `low` 以上 `high` 以下に収めた `pos` (`high` < `low` なら `low`) @kani(user_progress_clamp_in_range)
-///
-/// 篩型で絞らない: 位置はどの値でも (収めるだけ)
-#[must_use]
-pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
-    if pos > high {
-        if high < low { low } else { high }
-    } else if pos < low {
-        low
-    } else {
-        pos
-    }
-}
 
 /// コントロールの手続き (sakeuser32.dll の ControlProc)。
 ///

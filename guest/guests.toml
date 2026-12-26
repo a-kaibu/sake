@@ -516,6 +516,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
+name = "gdipmodeb"
+about = "GDI+ の合成モードと GdipGraphicsClear を、色の並び・筆・線・文字・状態の保存・DC の描く先で比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -762,8 +773,23 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halftaps"
+about = "HALFTONE の縦横2〜8倍拡大で重みと丸め順を調べる (`guest/halftaps.c`)。"
+golden = true
+
+[[guest]]
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
+name = "halfrows"
+about = "HALFTONE の拡大で新しい色を置く行の数による分岐を調べる (`guest/halfrows.c`)。"
+golden = true
+
+[[guest]]
+name = "halfposition"
+about = "HALFTONE で追加の一色を置く行と色の値による拡大の切り替えを測る (`guest/halfposition.c`)。"
 golden = true
 
 [[guest]]
@@ -2950,6 +2976,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "verinfow"
 about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
 golden = true
@@ -4996,6 +5040,31 @@ about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8
 golden = true
 
 [[guest]]
+name = "d3d8edges"
+about = "Direct3D 8 の切り取り・段の境・異方性の画素を測るゲスト (`guest/d3d8edges.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mipstep"
+about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mipstep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8magfilter"
+about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miphalf"
+about = "Direct3D 8 の段間の補間が整数の中点になる色を前後の色と比べるゲスト (`guest/d3d8miphalf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miporder"
+about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -6469,6 +6538,11 @@ golden = true
 [[guest]]
 name = "winwait"
 about = "待つ connect・accept・recv と、待ち受けの列の長さのゲスト (`guest/winwait.c`)。"
+golden = true
+
+[[guest]]
+name = "winselect"
+about = "select が読める・書ける・例外と答える場面と、残す順のゲスト (`guest/winselect.c`)。"
 golden = true
 
 [[guest]]
@@ -8519,6 +8593,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
@@ -8991,7 +9071,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9161,6 +9241,20 @@ machine = "x64"
 [[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64bcrypt"
+about = "x64 のアプリが使う bcrypt のハッシュと HMAC のゲスト (`guest/x64bcrypt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64expand"
+about = "x64 のアプリが呼ぶ ExpandEnvironmentStringsW のゲスト (`guest/x64expand.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -11703,6 +11797,14 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11982,9 +12084,20 @@ about = "署名の付いたファイルを開く CryptQueryObject と閉じる�
 golden = true
 
 [[guest]]
+name = "sigmsg"
+about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`guest/sigmsg.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
+
+[[guest]]
+name = "halfsweep"
+about = "HALFTONE の大きな元の拡大を、元の大きさ・色の置き方・倍率を変えて確かめるゲスト (`guest/halfsweep.c`)。大きな面を何度も伸縮するので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "dlgtextw"

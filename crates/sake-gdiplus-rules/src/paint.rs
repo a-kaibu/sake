@@ -5,6 +5,7 @@ pub mod brush;
 pub mod cover;
 pub mod lent;
 pub mod mix;
+pub mod row;
 pub mod shape;
 pub mod sixteen;
 pub mod trace;

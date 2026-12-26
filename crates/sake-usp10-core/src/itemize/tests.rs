@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{CONTROL, Mode, divided};
+use super::{CONTEXTUAL, CONTROL, Mode, divided, mode_of};
 use crate::kinds::{Way, breaks, kind_of};
 
 /// `text` の部分の始まりと種類の並び。
@@ -93,5 +93,18 @@ proptest! {
                 prop_assert_eq!(breaks(pair).and_then(|two| two.get(1).copied()), Some(*answer));
             }
         }
+    }
+
+    /// 向きを決める印も制御文字も無ければ素の区切り方で、前の文字に従うのは印と旗の両方があるときだけ。
+    #[test]
+    fn a_state_or_a_control_directs_the_text(units in proptest::collection::vec(unit(), 0..4), flag: bool, noise: u32, state in prop_oneof![Just(0u16), any::<u16>()]) {
+        let control = noise & !CONTEXTUAL | if flag { CONTEXTUAL } else { 0 };
+        let controls = units.iter().filter_map(|unit| kind_of(*unit)).filter(|kind| kind.script == CONTROL).count();
+        let expected = match (state, controls) {
+            (0, 0) => Mode::Plain,
+            (0, _) => Mode::Directed { contextual: false },
+            _ => Mode::Directed { contextual: flag },
+        };
+        prop_assert_eq!(mode_of(&units, control, state), expected);
     }
 }

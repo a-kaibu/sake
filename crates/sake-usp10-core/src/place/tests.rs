@@ -41,4 +41,12 @@ proptest! {
         prop_assert!(!placed.push([i32::MAX, middle, 0], 0));
         prop_assert_eq!(placed, Placed::default());
     }
+
+    /// グリフにした印が一つでもあれば置け、無ければ種類だけで決まる。
+    #[test]
+    fn one_shaped_mark_is_enough(script in prop_oneof![0u16..200, any::<u16>()], marks in proptest::collection::vec(prop_oneof![Just(0x14u16), Just(0x54), Just(0x112), any::<u16>()], 0..6)) {
+        let shaped = marks.iter().any(|mark| mark & SHAPED != 0);
+        prop_assert_eq!(placeable(script, &marks), shaped || placeable(script, &[]));
+        prop_assert!(script < 196 || placeable(script, &[]));
+    }
 }

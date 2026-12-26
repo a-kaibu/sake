@@ -11,6 +11,7 @@ description = "Direct3D 11 の、ゲストにも実行にも触れない計算�
 [dependencies]
 sake-ordered.workspace = true
 flux-rs.workspace = true
+sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-shader.workspace = true

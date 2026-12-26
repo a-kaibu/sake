@@ -7,6 +7,8 @@ use sake_save::Save;
 mod blob;
 mod ecc;
 mod entropy;
+pub mod hashing;
+mod running;
 mod rsa_key;
 mod sign;
 pub mod ncrypt;
@@ -16,6 +18,7 @@ mod verify;
 
 pub use blob::{BlobType, Imported, Key, PublicKey, blob_type, word};
 pub use sign::{Output, Request, Unfinished};
+pub use running::Running;
 pub use table::{Held, Keys};
 pub use verify::{Hash, InfoForm, PadFlags, Padding, Pkcs1Signature};
 

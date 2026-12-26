@@ -39,6 +39,7 @@ sake-dst-unix.workspace = true
 sake-process.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
+proptest.workspace = true
 
 [lints]
 workspace = true

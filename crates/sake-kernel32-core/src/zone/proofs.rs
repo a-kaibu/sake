@@ -1,6 +1,7 @@
 //! 時差の決まりの読み方と、切り替えの日と、夏時間の期間の証明。Windows 実機との照合は guest/zones.c の縦断試験。
 
-use super::{LARGEST, Way, ZONE_INFO_LEN, Zone, cut_day, in_summer, plain_info, shifted, ticks_of};
+use super::{CutDay, Summer, Way, ZONE_INFO_LEN, Zone, cut_day, in_summer, plain_info, shifted, ticks_of};
+use crate::clock::LARGEST;
 
 /// 名前の欄を読まずに、決まった位置の時差と切り替えの欄を読む。書いた時差だけの情報は、その時差の決まりに戻る。
 #[kani::proof]
@@ -28,7 +29,7 @@ fn zone_fields_are_read_in_place() {
 #[kani::unwind(1)]
 fn summer_lies_between_the_cuts() {
     let (standard, daylight, at): (i64, i64, i64) = kani::any();
-    let summer = in_summer(standard, daylight, at);
+    let summer = in_summer(Summer { standard, daylight }, at);
     if daylight < standard {
         assert!(summer == (at >= daylight && at < standard));
     } else {
@@ -58,7 +59,7 @@ fn cut_days_are_the_named_weekday() {
     let (weekday, week, first, length): (u8, u8, u8, u8) = kani::any();
     kani::assume(first < 7 && (length == 0 || (length >= 28 && length <= 31)));
     let (first, length, wide) = (u64::from(first), u64::from(length), u64::from(week));
-    let found = cut_day(u64::from(weekday), wide, first, length);
+    let found = cut_day(CutDay { weekday: u64::from(weekday), week: wide, first, length });
     assert!(found.is_some() == (wide >= 1 && wide <= 5 && length != 0));
     if let Some(day) = found {
         assert!(day >= 1 && day <= length);

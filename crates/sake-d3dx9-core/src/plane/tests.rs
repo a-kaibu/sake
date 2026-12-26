@@ -2,8 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{from_point_normal, from_points, intersect_line, normalize};
-use crate::samples::{config, floats, singles, small, value, values};
+use super::{from_point_normal, from_points, intersect_line, left_lanes, normalize, saturate};
+use crate::samples::{all_close, config, floats, part, single, singles, small, value, values};
 
 /// 平面の式に点を入れた値。
 fn side(plane: [f32; 4], point: [f32; 3]) -> f32 {
@@ -68,5 +68,25 @@ proptest! {
             Err(_) => prop_assert!(slope == 0.0),
         }
         prop_assert_eq!(value(crate::samples::single(0.0)), 0.0);
+    }
+
+    /// 彩度は、明るさの重みで作った灰色 (0) と元の色 (1) の間を一直線に進み、不透明度は変えない。
+    #[test]
+    fn saturation_moves_between_grey_and_the_colour(color in prop::array::uniform4(part()), rate in part()) {
+        let [red, green, blue, alpha] = color;
+        let grey = red * 0.2125 + green * 0.7154 + blue * 0.0721;
+        let answer = values(saturate(singles(color), single(rate)));
+        let expected = [red, green, blue].map(|part| grey + rate * (part - grey));
+        prop_assert!(all_close(answer, [expected[0], expected[1], expected[2], alpha], 1e-5), "{answer:?}");
+    }
+
+    /// 残った欄の足し算は、一つでもシグナルを出す NaN か非正規化数があれば、その旗だけを残す。
+    #[test]
+    fn left_lanes_raise_what_adding_zero_raises(lanes in prop::array::uniform4(prop_oneof![Just(0u32), Just(0x3F80_0000), Just(0x7F80_0000), Just(0x7FC0_0000), Just(0x7F80_0001), Just(1), any::<u32>()])) {
+        let class = |bits: u32| (bits >> 23 & 0xFF, bits & 0x7F_FFFF);
+        let invalid = lanes.iter().any(|bits| matches!(class(*bits), (0xFF, 1..=0x3F_FFFF)));
+        let denormal = lanes.iter().any(|bits| matches!(class(*bits), (0, 1..)));
+        let (sse, x87) = left_lanes(floats().singles(lanes)).registers();
+        prop_assert_eq!((sse.bits(), x87), (u16::from(invalid) | u16::from(denormal) << 1, 0));
     }
 }

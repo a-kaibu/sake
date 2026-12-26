@@ -89,7 +89,7 @@ pub const fn named(data1: u32) -> Option<Named> {
 ///
 /// 篩型で絞らない: 列挙だけ
 #[must_use]
-pub const fn instance_guid(named: Named) -> [u8; 16] {
+pub(super) const fn instance_guid(named: Named) -> [u8; 16] {
     system_device(match (named.gear, named.instance) {
         (Kind::Keyboard, Instance::System) => SYSTEM_KEYBOARD,
         (Kind::Mouse, Instance::System) => SYSTEM_MOUSE,
@@ -102,8 +102,19 @@ pub const fn instance_guid(named: Named) -> [u8; 16] {
 
 #[cfg(test)]
 mod tests {
-    use super::{Instance, Named, instance_guid, named};
+    use proptest::prelude::*;
+
+    use super::{Instance, Named, instance_guid, named, system_device};
     use crate::dinput::custom::Kind;
+
+    proptest! {
+        /// 名前の付く番号は測った六つだけで、付いた名前の GUID の頭は元の番号。
+        #[test]
+        fn a_name_gives_back_its_number(data1 in prop_oneof![0x6F1D_2B58_u32..0x6F1D_2B90, any::<u32>()]) {
+            let known = matches!(data1, 0x6F1D_2B60 | 0x6F1D_2B61 | 0x6F1D_2B80..=0x6F1D_2B83);
+            prop_assert_eq!(named(data1).map(instance_guid), known.then(|| system_device(data1)));
+        }
+    }
 
     #[test]
     fn named_and_instance_guid_agree() {

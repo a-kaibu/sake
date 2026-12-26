@@ -30,6 +30,8 @@ use sake_gdiplus_rules::text::scripts::{Kind, script_of};
 use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
+use sake_gdiplus_rules::bounds::PerUnit;
+use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
@@ -695,6 +697,10 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
+    // SourceCopy の下では、システムの決める字と ClearType は描けない (guest/gdipmodeb.golden)
+    if Compose::of(graphics.mode) == Compose::Copy {
+        return if matches!(graphics.hint, 0 | 5) { Ok(Status::InvalidParameter.reply()) } else { Err(unsupported(API, GdiplusCase::CopiedText)) };
+    }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
         if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * graphics.page.dots(); Real::from_int(pixels.floored()).equals(pixels) }) {
@@ -717,6 +723,6 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Err(status) => return Ok(status.reply()),
     };
     let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
-    let clip = if flags & NO_CLIP == 0 { clipped(rect.map(|value| value * dots)) } else { [None; 2] };
+    let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
     print(ctx, API, &graphics, &Print { figure, color, clip })
 }

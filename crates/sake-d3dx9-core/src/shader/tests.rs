@@ -3,7 +3,7 @@
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{CONSTANT_TABLE, Refusal, Side, comment, gather, items, sampler_names, semantics};
+use super::{CONSTANT_TABLE, Refusal, Side, comment, gather, items, sampler_names, samplers, semantics};
 
 /// 終わりの語。
 const END: u32 = 0x0000_FFFF;
@@ -97,5 +97,33 @@ proptest! {
         let wanted: Vec<u32> = (0u32..).zip(&sets).filter(|(_, set)| **set == 3).map(|(name, _)| name).collect();
         prop_assert_eq!(sampler_names(&table), Some(wanted));
         prop_assert_eq!(sampler_names(table.get(..4).expect("表の初め")), None);
+    }
+
+    /// サンプラーの名前の位置は、表の中の位置に、注釈の本体の位置を足したもの。表の無い画素シェーダーと頂点シェーダーは空。
+    #[test]
+    fn samplers_are_placed_from_the_start_of_the_code(before in vec(vec(0u32..9, 0..4), 0..3), sets in vec(0u32..5, 0..6), cut in 0usize..12, version in prop_oneof![4 => Just(PS20), 1 => Just(VS20), 1 => any::<u32>()]) {
+        let count = u32::try_from(sets.len()).expect("収まる");
+        let mut table = vec![28, 0, 0, count, 28, 0, 0];
+        for (name, set) in (0u32..).zip(&sets) {
+            table.extend([name, *set, 0, 0, 0]);
+        }
+        let short = cut < 3;
+        table.truncate(if short { table.len().saturating_sub(cut).saturating_sub(1) } else { table.len() });
+        let note = |body: &[u32]| (0xFFFE | u32::try_from(body.len()).expect("収まる") << 16, body.to_vec());
+        let mut listed: Vec<(u32, Vec<u32>)> = before.iter().map(|body| note(body)).collect();
+        let start = before.iter().fold(3u32, |sum, body| sum.saturating_add(1).saturating_add(u32::try_from(body.len()).expect("収まる")));
+        let bare = words(version, &listed);
+        let mut body = vec![CONSTANT_TABLE];
+        body.extend(table);
+        listed.push(note(&body));
+        let wanted: Vec<u32> = (0u32..).zip(&sets).filter(|(_, set)| **set == 3).map(|(name, _)| start.saturating_mul(4).saturating_add(name)).collect();
+        let (named, unnamed) = match version >> 16 {
+            0xFFFF => (if short { Err(Refusal::Unmeasured) } else { Ok(wanted) }, Ok(Vec::new())),
+            0xFFFE => (Ok(Vec::new()), Ok(Vec::new())),
+            _ => (Err(Refusal::NotShader), Err(Refusal::NotShader)),
+        };
+        prop_assert_eq!(samplers(&words(version, &listed)), named);
+        prop_assert_eq!(samplers(&bare), unnamed);
+        prop_assert_eq!(samplers(&[]), Err(Refusal::NotShader));
     }
 }

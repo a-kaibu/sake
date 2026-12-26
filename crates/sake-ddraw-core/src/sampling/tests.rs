@@ -81,4 +81,12 @@ proptest! {
         prop_assert_eq!(after.stage.alpha.operation, if opaque { Operation::Current } else { before.stage.alpha.operation });
         prop_assert_eq!(after.stage.alpha.arguments, before.stage.alpha.arguments);
     }
+
+    /// 段を混ぜない読み方だけが、一番細かい段の後で面をたどるのをやめる。
+    #[test]
+    fn unmixed_levels_stop_after_the_finest(least in prop_oneof![0u32..6, any::<u32>()], mixing in 0u32..5, count in prop_oneof![0usize..8, any::<usize>()]) {
+        let read = Sampling::of(stage(&[(16, 1), (17, 1), (18, mixing), (20, least)]), &[]);
+        let past = u32::try_from(count).is_ok_and(|count| count > least);
+        prop_assert_eq!(read.enough(count), !matches!(mixing, 2 | 3) && past);
+    }
 }

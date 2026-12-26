@@ -58,4 +58,23 @@ proptest! {
         prop_assert_eq!(mark & ZERO_WIDTH, 0);
         prop_assert_eq!(mark & !SHAPED == BLANK, unit == 0x0C || unit == 0x20);
     }
+
+    /// 決まった形の無い種類は、その種類の文字だけを受け、制御文字の種類はどの文字も受ける。数字の書体を求めるのは 4 と 6 だけ。
+    #[test]
+    fn a_script_takes_its_own_units(unit in prop_oneof![0u16..=0xFF, Just(0x2640)], other in 0u16..=0xFF, script in prop_oneof![0u16..100, any::<u16>()]) {
+        let (Some(kind), Some(other)) = (kind_of(unit), kind_of(other)) else { return Ok(()) };
+        prop_assert!(takes(kind, u16::from(kind.script)) && takes(kind, u16::from(CONTROL)));
+        let owned = [kind, other].iter().any(|kind| u16::from(kind.script) == script);
+        prop_assert!(owned || takes(kind, script) == takes(other, script));
+        prop_assert!(owned || script < 94 || !takes(kind, script));
+        prop_assert_eq!(wants_digits(script), script | 2 == 6);
+    }
+
+    /// グリフにしない文字の印は、その文字を自分の種類でグリフにしたときの印と同じ。
+    #[test]
+    fn unshaped_units_are_marked_like_shaped_ones(unit in 0u16..=0xFF, own: Option<u16>) {
+        let Some(kind) = kind_of(unit) else { return Ok(()) };
+        let shaped = glyph_of(unit, kind, u16::from(kind.script), own, 0).1;
+        prop_assert_eq!(unshaped_mark(kind), (kind.script != CONTROL).then_some(shaped & !SHAPED));
+    }
 }
