@@ -14,7 +14,7 @@ use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
 use crate::flags::Status;
-use crate::ir::{Bin, Block, Effect, Input, Lazy, Node, State, Step, Stop, Value};
+use crate::ir::{Bin, Block, Chunk, Effect, Input, Lazy, Node, State, Step, Stop, Value};
 use crate::support::{Support, support};
 
 mod control;
@@ -404,6 +404,27 @@ impl Exec<'_> {
         self.write(width, dst, written);
     }
 
+    /// CMPXCHG8B: EDX:EAX と 64 ビットの宛先を比べ、等しければ ECX:EBX を、違えば宛先の値をそのまま宛先へ書き
+    /// (必ず書く)、EDX:EAX を宛先の前の値にする (等しいときは同じ値)。変えるフラグは ZF だけ。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ CMPXCHG8B (宛先へは必ず書く) @test(cmpxchg8b_blocks_match_the_reference)
+    /// - 変える: self.b, self.next, self.store, self.flags
+    fn cmpxchg8b(&mut self, mem: MemRef) {
+        let addr = self.address(self.old, mem);
+        let [low, high] = self.quad(addr);
+        let [eax, edx, ebx, ecx] = [Reg::Eax, Reg::Edx, Reg::Ebx, Reg::Ecx].map(|reg| self.old_part(RegRef::full(reg)));
+        let low_equal = self.b.bin(Bin::Eq, low, eax);
+        let high_equal = self.b.bin(Bin::Eq, high, edx);
+        let equal = self.b.bin(Bin::And, low_equal, high_equal);
+        let written = [self.b.select(equal, ebx, low), self.b.select(equal, ecx, high)];
+        let zero_flag = self.b.bin_c(Bin::Shl, equal, Flags::ZF.trailing_zeros());
+        self.flags.set(self.b, Flags::ZF, zero_flag);
+        self.set_part(RegRef::full(Reg::Eax), low);
+        self.set_part(RegRef::full(Reg::Edx), high);
+        self.store = Some(Effect::StoreWide { addr, chunk: Chunk::Eight(written) });
+    }
+
     /// # 契約
     /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next, self.store, self.flags
@@ -490,6 +511,7 @@ impl Exec<'_> {
             }
             Op::Xadd { width, dst, src } => self.xadd(width, dst, src),
             Op::Cmpxchg { width, dst, src } => self.cmpxchg(width, dst, src),
+            Op::Cmpxchg8b { mem } => self.cmpxchg8b(mem),
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
             Op::X87(op) => return self.x87(op, self.at, self.len),
@@ -556,7 +578,6 @@ impl Exec<'_> {
             | Op::Popf { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::Cmpxchg8b { .. }
             | Op::Cpuid
             | Op::Rdtsc
             | Op::StoreSegment { .. }

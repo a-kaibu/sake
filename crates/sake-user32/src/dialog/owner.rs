@@ -6,7 +6,7 @@
 use sake_save::Save;
 use kome::ThreadId;
 
-use super::template::Template;
+use sake_user32_core::template::Template;
 use super::super::seq::{self, Done, Effect, Send, Step};
 use super::super::{Family, Hwnd, User, family};
 use sake::end::End;

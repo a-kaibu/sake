@@ -6,6 +6,7 @@
 
 pub mod api;
 pub mod cases;
+mod appdata;
 pub(crate) mod create;
 pub(crate) mod device;
 pub(crate) mod enumerate;
@@ -32,6 +33,9 @@ pub struct Dinput8 {
     /// 据えた自作のデータの形式の表 ([`sake_input_core::dinput::layout::Layout::Custom`] の番号で引く)。
     #[save(3, absent = Vec::new())]
     pub(crate) formats: Vec<sake_input_core::dinput::custom::Custom>,
+    /// DIPROP_APPDATA で据えた値。
+    #[save(4, absent = appdata::AppData::default())]
+    pub(crate) app: appdata::AppData,
 }
 
 sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);

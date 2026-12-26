@@ -14,8 +14,8 @@ sake::cases! {
         OtherDevice = "システムのキーボードの他の装置",
         OtherEnumeration = "測っていない種類の EnumDevices",
         OtherObjectFilter = "測っていない旗の EnumObjects",
-        OtherProperty = "DIPROP_BUFFERSIZE と DIPROP_AXISMODE の他のプロパティ",
-        OtherPropertyTarget = "測っていない dwHow",
+        OtherPropertyTarget = "測っていないプロパティの指し方",
+        OtherPropertyValue = "測っていないプロパティの値、または取得中の設定",
         OtherInstance = "読み込んだイメージの基底でないモジュールのハンドル",
     }
 }
