@@ -1,11 +1,11 @@
 /*
  * 整数の重みの標本を切り捨てる条件 (D3D8.TEX.SUMS) を画素シェーダーで測る Direct3D 8 のゲスト。
- * 定数と頂点の色は 1 なので、どの並びも段 0 の標本をそのまま出す。
+ * 定数は 1 なので、どの並びも段 0 の標本をそのまま出す。
  */
 #define SCENE_DUMP
 #include "d3d8scene.h"
 
-#define SCENES 6u
+#define SCENES 8u
 /* 変換した位置、色、反射の色、四成分の座標の組六つ。 */
 #define WORDS 30u
 #define FORM (0x004u | 0x040u | 0x080u | 0x600u | 0x0AAA0000u)
@@ -28,29 +28,34 @@ static void corners(DWORD *into) {
 #define T1 0xB0E40001u
 #define R0 0x80E40000u
 #define R1 0x80E40001u
-#define V0 0x90E40000u
 #define C0 0xA0E40000u
 
 static const DWORD shaders[][20] = {
     /* 写すだけ。 */
     {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 0x0000FFFF},
     /* 標本を演算で読む。 */
-    {0xFFFF0101, 66, 0xB00F0000, 5, 0x800F0000, T0, V0, 0x0000FFFF},
+    {0xFFFF0101, 66, 0xB00F0000, 5, 0x800F0000, T0, C0, 0x0000FFFF},
     /* 写した先を演算で読む。 */
     {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 5, 0x800F0000, R0, C0, 0x0000FFFF},
     /* 他の標本は演算で読む。 */
-    {0xFFFF0101, 66, 0xB00F0000, 66, 0xB00F0001, 1, 0x80070000, T0, 2, 0x80080000, T1, V0, 0x0000FFFF},
+    {0xFFFF0101, 66, 0xB00F0000, 66, 0xB00F0001, 1, 0x80070000, T0, 2, 0x80080000, T1, C0, 0x0000FFFF},
     /* 標本を読まない演算がある。 */
-    {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 2, 0x800F0001, V0, C0, 0x0000FFFF},
+    {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 2, 0x800F0001, C0, C0, 0x0000FFFF},
     /* 同じ標本を写して、演算でも読む。 */
-    {0xFFFF0101, 66, 0xB00F0000, 1, 0x80080000, T0, 5, 0x80070000, T0, V0, 0x0000FFFF},
+    {0xFFFF0101, 66, 0xB00F0000, 1, 0x80080000, T0, 5, 0x80070000, T0, C0, 0x0000FFFF},
     /* 1.4: 読まない演算がある。 */
-    {0xFFFF0104, 66, 0x800F0000, 0xB0E40000, 1, 0x800F0000, R0, 5, 0x800F0001, V0, C0, 0x0000FFFF},
+    {0xFFFF0104, 66, 0x800F0000, 0xB0E40000, 1, 0x800F0000, R0, 5, 0x800F0001, C0, C0, 0x0000FFFF},
     /* 1.4: 写した先を演算で読む。 */
     {0xFFFF0104, 66, 0x800F0001, 0xB0E40000, 1, 0x800F0000, R1, 5, 0x800F0000, R0, C0, 0x0000FFFF},
+    /* 標本を読む演算の答えは読まれない。 */
+    {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 2, 0x800F0001, T0, C0, 0x0000FFFF},
+    /* 写した先のアルファだけを演算で読む。 */
+    {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 5, 0x80080000, R0, C0, 0x0000FFFF},
+    /* 写した先の色だけを演算で読む。 */
+    {0xFFFF0101, 66, 0xB00F0000, 1, 0x800F0000, T0, 5, 0x80070000, R0, C0, 0x0000FFFF},
 };
 
-#define KINDS 8
+#define KINDS 11
 
 static void scene(DWORD number) {
     DWORD list[6 * WORDS];
@@ -87,7 +92,7 @@ static void scene(DWORD number) {
         call0(DEVICE8_END_SCENE);
         call1(DEVICE8_SET_PIXEL_SHADER, 0);
         call1(DEVICE8_DELETE_PIXEL_SHADER, handle);
-        picture("kind", number * 10 + k, hr);
+        picture("kind", number * 16 + k, hr);
     }
     SLOT(CALL0, target, SURFACE8_RELEASE)(target);
 }
