@@ -93,11 +93,15 @@ pub struct Unshaped {
 pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshaped> {
     let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
     let after = |steps: usize| at.saturating_add(steps);
-    let Some([Arg::Word(message), Arg::Word(wparam), passed]) = args.get_mut(*at..after(3)) else { return Ok(()) };
-    let (message, wparam) = (*message, *wparam);
+    let word = |index: usize| match args.get(index) {
+        Some(Arg::Word(word)) => Some(*word),
+        Some(Arg::Long(_) | Arg::Inline { .. } | Arg::Copy(_)) | None => None,
+    };
+    let (Some(message), Some(wparam)) = (word(*at), word(after(1))) else { return Ok(()) };
     if values.get(after(2)) == Some(&0) {
         return Ok(());
     }
+    let Some(passed) = args.get_mut(after(2)) else { return Ok(()) };
     match lparam(Sent { message, wparam }) {
         Lparam::Plain => Ok(()),
         Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Ok(()),
