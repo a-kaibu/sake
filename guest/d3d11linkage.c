@@ -120,7 +120,7 @@ static void shaded(const char *name, void *linkage, void **shader, void *like) {
 }
 
 void entry(void) {
-    void *linkage = NULL, *other = NULL, *plain = NULL, *linked = NULL, *second = NULL, *third = NULL, *found = NULL;
+    void *linkage = NULL, *other = NULL, *plain = NULL, *linked = NULL, *second = NULL, *third = NULL;
     void *first, *again, *back;
     DWORD answer;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -144,12 +144,7 @@ void entry(void) {
     shaded("linked", linkage, &linked, plain);
     shaded("linked.again", linkage, &second, linked);
     shaded("linked.other", other, &third, linked);
-    found = (void *)0x11;
-    answer = SLOT(FIND, linkage, LINKAGE_GET_CLASS_INSTANCE)(linkage, "missing", 0, &found);
-    put("get.missing");
-    put_value("hr", answer);
-    put_value("out", (DWORD)found);
-    done();
+    looked("get.missing", linkage, "missing", 0);
     first = made("make", linkage, "Red", 0, 0, 0, 0);
     again = made("make.again", linkage, "Red", 1, 2, 3, 4);
     line("make.distinct", first != again);
