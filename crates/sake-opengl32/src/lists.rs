@@ -1,5 +1,6 @@
 //! 表示リストの関数 (glNewList・glCallList など)。
 
+use sake_gl::memory::{Batch, Batches, Places};
 use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
 use sake_gl::list::{Asked, NameKind, Names};
@@ -137,9 +138,9 @@ fn gl_call_lists(ctx: &mut Ctx<'_, '_, Opengl32>, (GlInt(count), GlEnum(kind), f
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, u32, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn read_list(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, count: u32, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let (process, mut list) = (ctx.process(), Vec::new());
-    for start in (0..count).step_by(index(BATCH)) {
-        let (at, len) = (from.get().wrapping_add(start.wrapping_mul(size)), count.saturating_sub(start).min(BATCH));
-        let bytes = read_vec(process, ctx.env(), Va::new(at), index(len.saturating_mul(size))).or_fault()?;
+    let places = Places { start: from.get(), stride: size };
+    for Batch { start, count: len } in (Batches { count, size: BATCH }).split() {
+        let bytes = read_vec(process, ctx.env(), Va::new(places.at(start)), index(places.length(len))).or_fault()?;
         match ctx.or_raise(bytes) {
             Ok(bytes) => list.extend(bytes),
             Err(reply) => return Ok(Err(reply)),
