@@ -510,7 +510,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 175
+calculations = 145
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
