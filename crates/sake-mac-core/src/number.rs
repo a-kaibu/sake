@@ -108,3 +108,6 @@ pub fn read(text: &[u8], base: i32) -> Number {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

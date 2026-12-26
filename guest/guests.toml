@@ -516,6 +516,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
+name = "gdipmodeb"
+about = "GDI+ の合成モードと GdipGraphicsClear を、色の並び・筆・線・文字・状態の保存・DC の描く先で比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -7846,6 +7857,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmode"
+about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstateparams"
 about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
 golden = true
@@ -10749,6 +10766,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstconv"
+about = "ゲームの作った流れの PNG と BMP の絵を、変換器・ビットマップ・拡大縮小・切り抜き・回転の源にするときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12097,4 +12120,9 @@ behaviors = "none"
 [[guest]]
 name = "dlgtextw"
 about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11logic"
+about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true

@@ -275,6 +275,18 @@ pub struct Counts {
     pub vertices: u32,
 }
 
+impl Counts {
+    /// 渡した頂点を `vertices` 個足す。
+    ///
+    /// # 契約
+    /// - 後: 頂点の数だけが、32 ビットで回って増える @test(sake_ddraw_core::tracking::tests::submitted_vertices_are_counted)
+    ///
+    /// 篩型で絞らない: どの値でも (回るだけ)
+    pub const fn submit(&mut self, vertices: u32) {
+        self.vertices = self.vertices.wrapping_add(vertices);
+    }
+}
+
 /// D3DSTATS の大きさ。
 pub const STATS_BYTES: u32 = 24;
 

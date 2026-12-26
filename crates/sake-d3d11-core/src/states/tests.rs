@@ -1,7 +1,7 @@
 //! 状態の説明の直し方の性質: 直した説明はもう直らず、使わない欄は答えを変えず、使う欄の誤りは拒む。
 
 use super::{blend, blend1, blend10, depth, described10, described101, raster, raster2, sampler};
-use crate::describe::{Refused, Unmeasured};
+use crate::describe::Refused;
 use proptest::array::{uniform8, uniform10};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
@@ -149,7 +149,8 @@ fn one_wrong_word_breaks_a_state() {
     for (at, to) in [(2, 0), (2, 12), (2, 13), (2, 20), (3, 0), (4, 0), (4, 6), (5, 3), (5, 17), (6, 9), (7, 0), (7, 6), (9, 16)] {
         assert_eq!(broken(at, to), Some(Refused::Bad), "{at} 番目の語を {to}");
     }
-    assert_eq!(broken(1, 1), Some(Refused::Unmeasured(Unmeasured::LogicOp)));
+    // 描く先ごとに分けると、論理の演算はどの描く先にも置けない。
+    assert_eq!(broken(1, 1), Some(Refused::Bad));
     assert_eq!(raster([3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4]).map(|desc| desc.get(10).copied()), Ok(Some(4)));
     assert_eq!(raster([3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2]).err(), Some(Refused::Bad));
     let sampled = [0x55, 1, 1, 1, 0, 16, 0, 0, 0, 0, 0, 0, 0];
@@ -219,4 +220,18 @@ proptest! {
             prop_assert_eq!(later.first().copied(), Some(coverage));
         }
     }
+}
+
+/// 論理の演算の混ぜ方は、係数を既定にした説明になる (実機 guest/d3d11logic.golden)。
+#[test]
+fn a_logic_blend_keeps_only_the_operation_and_the_mask() {
+    let described = |target: [u32; 10]| blend1(&listed(0, 0, &[target; 8])).map(|desc| desc[2..12].to_vec());
+    let written = Ok(vec![0, 1, 2, 1, 1, 2, 1, 1, 6, 15]);
+    assert_eq!(described([0, 1, 2, 1, 1, 2, 1, 1, 6, 15]), written);
+    assert_eq!(described([0, 2, 99, 99, 99, 99, 99, 99, 6, 15]), written);
+    for bad in [[1, 1, 2, 1, 1, 2, 1, 1, 6, 15], [0, 1, 2, 1, 1, 2, 1, 1, 16, 15], [0, 1, 2, 1, 1, 2, 1, 1, 6, 16]] {
+        assert_eq!(described(bad), Err(Refused::Bad), "{bad:?}");
+    }
+    let unused = described([0, 0, 2, 1, 1, 2, 1, 1, 16, 15]).map(|words| words[8]);
+    assert_eq!(unused, Ok(4));
 }

@@ -72,7 +72,7 @@ fn mix(mix: Mix) -> u32 {
 /// `merged_bytes` の `merge` の語。
 ///
 /// # 契約
-/// - 後: 色とアルファの混ぜ方、混ぜるかと書く要素、0 @test(cases_run_on_the_cpu)
+/// - 後: 色とアルファの混ぜ方、混ぜるかと書く要素、論理の演算があれば 16 と真理値表 (無ければ 0) @test(cases_run_on_the_cpu)
 #[must_use]
 pub fn merging(merge: &Merge) -> [u32; 4] {
     let [color, alpha] = match merge.mixes {
@@ -80,7 +80,11 @@ pub fn merging(merge: &Merge) -> [u32; 4] {
         None => [0; 2],
     };
     let mask = merge.mask.iter().zip([2, 4, 8, 16]).fold(0, |made, (wanted, bit)| made | if *wanted { bit } else { 0 });
-    [color, alpha, u32::from(merge.mixes.is_some()) | mask, 0]
+    let logic = match merge.logic {
+        Some(logic) => 16 | u32::from(logic.truth()),
+        None => 0,
+    };
+    [color, alpha, u32::from(merge.mixes.is_some()) | mask, logic]
 }
 
 /// `tested_single` と `tested_short` の `test` の語。
