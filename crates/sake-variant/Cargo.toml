@@ -8,6 +8,7 @@ repository.workspace = true
 description = "VARIANT の型の変換と演算の計算。ゲストのメモリも状態も知らない"
 
 [dependencies]
+sake-num.workspace = true
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-mem.workspace = true

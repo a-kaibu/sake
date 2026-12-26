@@ -3,6 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
+use sake_linux_core::cpuinfo::Processor;
 use kome::ThreadId;
 use sake_core::host::Clock;
 use sake_guestmem::region::Region;
@@ -98,6 +99,14 @@ pub trait Machine {
     ///
     /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64;
+
+    /// `/proc/cpuinfo` に出す CPU。
+    ///
+    /// # 契約
+    /// - 後: [`Machine::features`] と同じ機能を持つ CPU @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 決まった表を返すだけ
+    fn processor(&self) -> Processor;
 
     /// 実行ファイルを始める CPU の状態。`pointer` はスタックポインタ。
     ///

@@ -2,7 +2,7 @@
 //!
 //! 規則は Windows 実機の出力 (guest/d3d7text.golden の operations と guest/d3d7tss.golden) で確かめる。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::texture::Color;
 
@@ -233,7 +233,7 @@ impl Stage {
             None => [red, green, blue],
         };
         let alpha = match self.alpha.given(texel, vertex, self.factor) {
-            Some(([.., t], [.., d])) => operated(self.alpha.operation, t, d, alphas).map_or(alpha, kept),
+            Some(([.., t], [.., d])) => operated(self.alpha.operation, t, d, alphas).map(kept).absent(Absent::Declined, alpha),
             None => alpha,
         };
         [red, green, blue, alpha]

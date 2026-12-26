@@ -5,6 +5,7 @@
 
 pub mod key;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 
@@ -189,7 +190,7 @@ impl Handles {
     pub fn insert(&mut self, object: Object) -> Option<Handle> {
         // 数値と置く欄を先に確かめ、表せなければ何も変えない。
         let reused = self.free.last().copied();
-        let index = reused.unwrap_or(self.slots.len());
+        let index = reused.absent(Absent::Omitted, self.slots.len());
         let value = u32::try_from(index).ok()?.checked_add(1)?.checked_mul(4)?;
         match reused {
             Some(index) => {

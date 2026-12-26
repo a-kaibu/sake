@@ -4,8 +4,9 @@
 
 use sake_cpu::Flags;
 use sake_cpu::sse::Mxcsr;
+use sake_num::{Absent, OrAbsent as _};
 use sake_x64::context::FX_BYTES;
-use sake_x64::{Cpu, Reg};
+use sake_x64::{Cpu, Reg, XmmReg};
 
 /// CONTEXT のバイト数。
 pub const CONTEXT: usize = 0x4D0;
@@ -86,12 +87,32 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 
 /// `bytes` の `at` バイト目からの `N` バイト (範囲の外は 0)。
 fn get<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
-    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or([0; N])
+    bytes.get(at..).and_then(|rest| rest.first_chunk()).copied().absent(Absent::PastEnd, [0; N])
 }
 
 /// 汎用レジスタの CONTEXT の並び (番号の順) の位置と、そのレジスタ。
 fn integers() -> impl Iterator<Item = (usize, Reg)> {
     (0u8..16).map(|number| (INTEGERS_AT.saturating_add(usize::from(number).saturating_mul(8)), Reg::from_bits(number)))
+}
+
+/// RtlCaptureContext が書く ContextFlags (制御・整数・セグメント・浮動小数点)。
+const CAPTURED_FLAGS: u32 = 0x0010_000F;
+/// FXSAVE の像の中の XMM0 の位置。
+const IMAGE_XMM_AT: usize = 160;
+
+/// ContextFlags を `flags` にして、状態 `cpu` のセグメント・RFLAGS・汎用レジスタ・RIP・MXCSR・FXSAVE の像を `out` へ書く。
+fn write(out: &mut [u8], flags: u32, cpu: &Cpu) {
+    put(out, FLAGS_AT, &flags.to_le_bytes());
+    put(out, MXCSR_AT, &u32::from(cpu.mxcsr.bits()).to_le_bytes());
+    for (at, segment) in SEGMENTS.into_iter().enumerate() {
+        put(out, SEGMENTS_AT.saturating_add(at.saturating_mul(2)), &segment.to_le_bytes());
+    }
+    put(out, EFLAGS_AT, &cpu.flags.bits().to_le_bytes());
+    for (at, reg) in integers() {
+        put(out, at, &cpu.reg(reg).to_le_bytes());
+    }
+    put(out, RIP_AT, &cpu.rip.to_le_bytes());
+    put(out, FLOAT_AT, &sake_x64::context::saved(cpu, false));
 }
 
 /// スレッドの状態 `cpu` の CONTEXT。
@@ -103,18 +124,59 @@ fn integers() -> impl Iterator<Item = (usize, Reg)> {
 #[must_use]
 pub fn encode(cpu: &Cpu) -> [u8; CONTEXT] {
     let mut out = [0u8; CONTEXT];
-    put(&mut out, FLAGS_AT, &CONTEXT_FLAGS.to_le_bytes());
-    put(&mut out, MXCSR_AT, &cpu.mxcsr.bits().to_le_bytes());
-    for (at, segment) in SEGMENTS.into_iter().enumerate() {
-        put(&mut out, SEGMENTS_AT.saturating_add(at.saturating_mul(2)), &segment.to_le_bytes());
-    }
-    put(&mut out, EFLAGS_AT, &cpu.flags.bits().to_le_bytes());
-    for (at, reg) in integers() {
-        put(&mut out, at, &cpu.reg(reg).to_le_bytes());
-    }
-    put(&mut out, RIP_AT, &cpu.rip.to_le_bytes());
-    put(&mut out, FLOAT_AT, &sake_x64::context::saved(cpu, false));
+    write(&mut out, CONTEXT_FLAGS, cpu);
     out
+}
+
+/// RtlCaptureContext: 状態 `cpu` を、呼んだ側の CONTEXT `out` へ書く。Windows が書かない欄 (引数の置き場・デバッグレジスタ・
+/// ベクタレジスタ) はそのまま残る。
+///
+/// # 契約
+/// - 後: ContextFlags が制御・整数・セグメント・浮動小数点、その部分の欄が `cpu` @test(sake-win64::context a_capture_keeps_the_other_fields)
+/// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は書かない)
+pub fn capture(out: &mut [u8], cpu: &Cpu) {
+    write(out, CAPTURED_FLAGS, cpu);
+}
+
+/// 巻き戻しが使うレジスタ (汎用レジスタ・RIP・XMM) を、ContextFlags によらず CONTEXT `bytes` から読む。
+///
+/// # 契約
+/// - 後: 16 の汎用レジスタ・RIP・16 の XMM が `bytes` の値で、他は変わらない @test(sake-win64::context the_unwound_registers_round_trip)
+/// - 変える: cpu
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (無い所は 0)
+pub fn load_registers(cpu: &mut Cpu, bytes: &[u8]) {
+    for (at, reg) in integers() {
+        cpu.set_reg(reg, u64::from_le_bytes(get(bytes, at)));
+    }
+    cpu.rip = u64::from_le_bytes(get(bytes, RIP_AT));
+    for (at, reg) in vectors() {
+        cpu.set_xmm(reg, u128::from_le_bytes(get(bytes, at)));
+    }
+}
+
+/// RtlVirtualUnwind: 巻き戻した状態 `cpu` の汎用レジスタ・RIP・XMM を CONTEXT `out` へ書き戻す。
+///
+/// # 契約
+/// - 後: 16 の汎用レジスタ・RIP・16 の XMM の欄が `cpu` で、他の欄は変わらない @test(sake-win64::context the_unwound_registers_round_trip)
+/// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は書かない)
+pub fn store_registers(out: &mut [u8], cpu: &Cpu) {
+    for (at, reg) in integers() {
+        put(out, at, &cpu.reg(reg).to_le_bytes());
+    }
+    put(out, RIP_AT, &cpu.rip.to_le_bytes());
+    for (at, reg) in vectors() {
+        put(out, at, &cpu.xmm(reg).to_le_bytes());
+    }
+}
+
+/// XMM レジスタの CONTEXT の中の位置と、そのレジスタ。
+fn vectors() -> impl Iterator<Item = (usize, XmmReg)> {
+    XmmReg::ALL.into_iter().enumerate().map(|(number, reg)| (FLOAT_AT.saturating_add(IMAGE_XMM_AT).saturating_add(number.saturating_mul(16)), reg))
 }
 
 /// CONTEXT `bytes` の、その ContextFlags の部分を `cpu` へ読み戻す。

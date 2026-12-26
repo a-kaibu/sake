@@ -64,7 +64,7 @@ fn get_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, out): (GpImage, Coor
         Err(reply) => return Ok(reply),
     };
     match pixel(plane.format, &bytes, index).and_then(|value| convert::color_of(plane.format, value, &palette)) {
-        Some(color) => Ok(ctx.write_or_raise(out, &color)?.err().unwrap_or(Status::Ok.reply())),
+        Some(color) => Ok(Reply::after(ctx.write_or_raise(out, &color)?, Status::Ok.reply())),
         None => Ok(Status::InvalidParameter.reply()),
     }
 }
@@ -95,7 +95,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, x, y, color): (GpImage, Co
         Err(reply) => return Ok(reply),
     };
     match set_pixel(plane.format, &mut bytes, index, value) {
-        Some(()) => Ok(ctx.write_or_raise(at, &bytes)?.err().unwrap_or(Status::Ok.reply())),
+        Some(()) => Ok(Reply::after(ctx.write_or_raise(at, &bytes)?, Status::Ok.reply())),
         None => Ok(Status::InvalidParameter.reply()),
     }
 }

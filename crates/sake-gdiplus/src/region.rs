@@ -160,7 +160,7 @@ fn seen_region(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graphics)
         Ok(graphics) => graphics,
         Err(status) => return Ok(Err(status)),
     };
-    if !graphics.world.is_identity() {
+    if !graphics.placing().is_identity() {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
     Ok(Ok((region, graphics.page)))
@@ -183,7 +183,7 @@ fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (region, graph
         Ok((Region::Rects(rects), _)) => bounding(&rects),
         Err(status) => return Ok(status.reply()),
     };
-    Ok(ctx.write_or_raise(out, rect.map(|value| word(value).to_le_bytes()).as_flattened())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, rect.map(|value| word(value).to_le_bytes()).as_flattened())?, Status::Ok.reply()))
 }
 
 /// `GdipIsEmptyRegion(領域, 描く先, BOOL の出力先)`。
@@ -206,7 +206,7 @@ fn is_empty_region(ctx: &mut Ctx<'_, '_, Gdiplus>, (region, graphics, out): (GpR
         Region::Rect(rect) => page.misses(rect),
         Region::Rects(rects) => rects.into_iter().all(|rect| page.misses(rect)),
     };
-    Ok(ctx.write_or_raise(out, &u32::from(empty).to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &u32::from(empty).to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// `GdipGetRegionBounds(領域, 描く先, 長方形の出力先)`。

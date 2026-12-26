@@ -643,7 +643,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
+        if let Body::Told(Told::Name(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());

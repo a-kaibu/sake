@@ -6127,6 +6127,11 @@ about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 �
 golden = true
 
 [[guest]]
+name = "d3d10objects"
+about = "Direct3D 10 のシェーダ・入力の並び・問い合わせ・数え上げの作成と QueryInterface、問い合わせの答えのゲスト (`guest/d3d10objects.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -6995,6 +7000,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxcube"
+about = "D3DX 9 (d3dx9_35.dll) のキューブと立体のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
 golden = true
@@ -7413,6 +7425,12 @@ codepage = 1252
 name = "pool"
 about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
 golden = true
+
+[[guest]]
+name = "tpio"
+about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "tpwork"
@@ -8386,6 +8404,12 @@ machine = "x64"
 [[guest]]
 name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64unwind"
+about = "x64 のスタックの巻き戻しの縦断シナリオのゲスト (`guest/x64unwind.c`)。"
 golden = true
 machine = "x64"
 
@@ -10438,6 +10462,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicshrunk"
+about = "向きを変えた写しを持つ源の上の大きさの変換の、大きさと形式ごとの呼び出し (`guest/wicshrunk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkb"
+about = "同じ大きさの変換の初期化の失敗 (`guest/wicshrunkb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkc"
+about = "同じ大きさの変換の初期化と写しの失敗 (`guest/wicshrunkc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkd"
+about = "向きを変えた写しを持たない源の上の大きさの変換の、源の参照を足し引きする順 (`guest/wicshrunkd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstack"
 about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
 golden = true
@@ -10575,6 +10623,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprandom"
+about = "GDI+ の描く先の状態へ、乱数の呼び出しの列を当てるゲスト (`guest/gdiprandom.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiprectc"
+about = "GDI+ の長方形版の入れ物を確かめるゲスト (`guest/gdiprectc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10647,6 +10708,10 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "agentapp"
+about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -10661,3 +10726,20 @@ codepage = 1252
 name = "d3d6count"
 about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
 golden = true
+
+[[guest]]
+name = "dlgwide"
+about = "CreateDialogParamW と DialogBoxParamW のダイアログを問うゲスト (`guest/dlgwide.c`)。"
+golden = true
+
+[[guest]]
+name = "fdinext"
+about = "cabinet の FDICopy が次の書庫を開いて読み続けるゲスト (`guest/fdinext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdinext2"
+about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
+golden = true
+codepage = 1252

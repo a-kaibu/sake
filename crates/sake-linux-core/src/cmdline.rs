@@ -1,4 +1,6 @@
-//! `/proc/<番号>/cmdline` の内容 (Linux の `get_mm_cmdline`)。
+//! `/proc/<番号>/cmdline` と `environ` の内容 (Linux の `get_mm_cmdline`・`environ_read`)。
+
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 
 /// 引数の並びを書き換えて使うプログラム (setproctitle) の題として読む長さの上限 (一ページ)。
 const PAGE: usize = 4096;
@@ -13,15 +15,33 @@ const PAGE: usize = 4096;
 pub fn piece(area: &[u8], arguments: usize, at: u64, count: u64) -> &[u8] {
     let overwritten = arguments.checked_sub(1).and_then(|last| area.get(last)).is_some_and(|last| *last != 0);
     let shown = if overwritten {
-        let page = area.get(..area.len().min(PAGE)).unwrap_or(area);
+        let page = area.get(..PAGE).absent(Absent::PastEnd, area);
         // (0 があれば、それも内容に含める)
-        page.iter().position(|byte| *byte == 0).map_or(page.len(), |zero| zero.saturating_add(1))
+        page.iter().position(|byte| *byte == 0).map(|zero| zero.saturating_add(1)).absent(Absent::NotFound, page.len())
     } else {
         arguments.min(area.len())
     };
-    let start = usize::try_from(at).map_or(shown, |at| at.min(shown));
-    let end = usize::try_from(count).map_or(shown, |count| start.saturating_add(count).min(shown));
-    area.get(start..end).unwrap_or_default()
+    part(area.get(..shown).absent(Absent::PastEnd, area), at, count)
+}
+
+/// 環境の並びの位置 `at` から `count` バイトまで。`area` と `arguments` は [`piece`] と同じ。
+///
+/// # 契約
+/// - 後: 引数の並びより後ろの `at` からの部分で、`count` バイト以下。終わりより先は空 @test(processes_behave_like_linux) @test(sake-linux-core cmdline::tests::the_environment_follows_the_arguments)
+#[must_use]
+pub fn environment(area: &[u8], arguments: usize, at: u64, count: u64) -> &[u8] {
+    part(area.get(arguments..).absent_default(Absent::PastEnd), at, count)
+}
+
+/// `text` の位置 `at` から `count` バイトまで。
+///
+/// # 契約
+/// - 後: 終わりより先は空 @test(sake-linux-core cmdline::tests::the_environment_follows_the_arguments)
+#[must_use]
+pub fn part(text: &[u8], at: u64, count: u64) -> &[u8] {
+    let start = usize::clamped(at).min(text.len());
+    let end = start.saturating_add(usize::clamped(count)).min(text.len());
+    text.get(start..end).absent_default(Absent::PastEnd)
 }
 
 #[cfg(test)]

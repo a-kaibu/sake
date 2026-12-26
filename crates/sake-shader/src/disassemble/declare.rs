@@ -1,5 +1,7 @@
 //! 宣言の文。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::instruction::Extras;
 use super::names;
 use super::numbers::{decimal, single};
@@ -201,9 +203,9 @@ impl Writer<'_, '_> {
             }
             0x71 => " ".to_owned(),
             0x93 | 0x94 => format!(" {}", value & 0x3F),
-            0x95 => format!(" {}", ["???", "domain_isoline", "domain_tri", "domain_quad"].get(usize::try_from(value & 3).ok()?).unwrap_or(&"???")),
-            0x96 => format!(" {}", ["???", "partitioning_integer", "partitioning_pow2", "partitioning_fractional_odd", "partitioning_fractional_even"].get(usize::try_from(value & 7).ok()?).unwrap_or(&"???")),
-            0x97 => ["", " output_point", " output_line", " output_triangle_cw", " output_triangle_ccw"].get(usize::try_from(value & 7).ok()?).copied().unwrap_or_default().to_owned(),
+            0x95 => format!(" {}", ["???", "domain_isoline", "domain_tri", "domain_quad"].get(usize::try_from(value & 3).ok()?).absent(Absent::PastEnd, &"???")),
+            0x96 => format!(" {}", ["???", "partitioning_integer", "partitioning_pow2", "partitioning_fractional_odd", "partitioning_fractional_even"].get(usize::try_from(value & 7).ok()?).absent(Absent::PastEnd, &"???")),
+            0x97 => ["", " output_point", " output_line", " output_triangle_cw", " output_triangle_ccw"].get(usize::try_from(value & 7).ok()?).copied().absent_default(Absent::PastEnd).to_owned(),
             _ => return None,
         })
     }

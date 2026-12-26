@@ -597,6 +597,7 @@ dependencies = [
  "sake-raster",
  "sake-runner",
  "sake-save",
+ "sake-scene",
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
@@ -713,6 +714,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "getrandom",
+ "kome",
  "sake",
  "sake-bench",
  "sake-files",
@@ -723,6 +725,7 @@ dependencies = [
  "sake-mac",
  "sake-meter",
  "sake-prof",
+ "sake-scene",
  "sake-testkit",
  "sake-windows",
  "sha2",
@@ -1066,6 +1069,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1227,6 +1231,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "weezl",
@@ -1347,6 +1352,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
 ]
 
@@ -1382,6 +1388,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-macho",
+ "sake-num",
  "sake-ordered",
 ]
 
@@ -1393,6 +1400,7 @@ dependencies = [
  "object 0.37.3",
  "proptest",
  "sake-guestmem",
+ "sake-num",
  "sake-ordered",
  "sake-testkit",
 ]
@@ -1459,6 +1467,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-num",
  "sake-save",
 ]
 
@@ -1492,6 +1501,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1583,6 +1593,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
 ]
 
 [[package]]
@@ -1611,6 +1622,7 @@ dependencies = [
  "sake-guestmem",
  "sake-isa",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1701,6 +1713,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-scene"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-services"
 version = "0.1.0"
 dependencies = [
@@ -1730,6 +1749,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1847,6 +1867,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-testkit",
  "sake-user32-core",
@@ -1891,6 +1912,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1902,6 +1924,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -1956,6 +1979,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1970,6 +1994,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-testkit",

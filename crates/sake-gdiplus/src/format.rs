@@ -111,7 +111,7 @@ fn give_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generi
         Some(handle) => handle,
         None => objects::adopt_generic(ctx, api, which)?,
     };
-    Ok(ctx.write_or_raise(out, &handle.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &handle.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// ゲストの渡した並びの数 `count` (INT)。
@@ -215,7 +215,7 @@ fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetStringFormatFlags(並べ方, 出力先)`。
@@ -319,7 +319,7 @@ fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, f
         }
         Ok(())
     })?;
-    Ok(ctx.or_raise(written).err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.or_raise(written), Status::Ok.reply()))
 }
 
 /// `GdipGetStringFormatTrimming(並べ方, 出力先)`。

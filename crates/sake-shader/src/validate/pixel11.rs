@@ -3,6 +3,7 @@
 //! 合うと言うのは DirectX 9 SDK の ps_1_1 の決まりを全て満たす列だけ (Windows 実機 guest/d3d9shade.golden で三つを作った)。
 //! 誤りは guest/d3d9rule.golden で測ったもの。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{plural, starred};
 use super::{DEF, Fault, Step};
@@ -116,11 +117,11 @@ impl Pixel11 {
             (DEF, [target, ..]) => {
                 let fresh = self.temps | self.sampled | self.arithmetic == 0 && !self.doubtful;
                 let number = numbered(*target, 0xA00F_0000, 8).filter(|number| fresh && self.constants >> number & 1 == 0);
-                self.constants |= number.map_or(0, |number| 1 << number);
+                self.constants |= number.map(|number| 1 << number).absent(Absent::Omitted, 0);
                 Step::fits(number.is_some())
             }
             (TEX, [target]) => self.sample(*target),
-            _ => self.compute(opcode, operands).unwrap_or(Step::Unmeasured),
+            _ => self.compute(opcode, operands).absent(Absent::Declined, Step::Unmeasured),
         }
     }
 

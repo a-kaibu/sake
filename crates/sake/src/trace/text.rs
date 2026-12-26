@@ -185,7 +185,7 @@ pub fn line(event: &Event) -> String {
         Event::Begin { instance } => format!("begin {instance}"),
         Event::Halted => "halted".to_owned(),
         Event::Open { path: p, how: h, result: Ok(opened) } => {
-            format!("open {} {} ok {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len)
+            format!("open {} {} ok {} {} {} {}", path(p), how(*h), opened.file.0, u8::from(opened.existed), opened.len, u8::from(opened.linked))
         }
         Event::Open { path: p, how: h, result: Err(e) } => format!("open {} {} err {}", path(p), how(*h), error(*e)),
         Event::Change { path: p, change: c, result } => match result {
@@ -478,7 +478,13 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                         "1" => true,
                         _ => return Err(words.bad("在ったかは 0 か 1")),
                     };
-                    Ok(Opened { file, existed, len: words.u64()? })
+                    let len = words.u64()?;
+                    let linked = match words.word()? {
+                        "0" => false,
+                        "1" => true,
+                        _ => return Err(words.bad("リンクの印は 0 か 1")),
+                    };
+                    Ok(Opened { file, existed, len, linked })
                 }
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),

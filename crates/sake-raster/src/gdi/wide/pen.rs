@@ -4,7 +4,7 @@
 //! 決まった頂点の表 (Hobby のペン)、他は円のベジェを折れ線にしたもの (kikizake の GDI.PEN.WIDE)。
 use std::cmp::Ordering;
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::Pt;
 use crate::division::floor_div;
@@ -93,7 +93,7 @@ impl Ring {
 
     /// 頂点。
     pub(super) fn spot(&self, index: usize) -> Pt {
-        self.spots.get(index).copied().unwrap_or((0, 0))
+        self.spots.get(index).copied().absent(Absent::PastEnd, (0, 0))
     }
 
     /// 頂点の並び。
@@ -109,7 +109,7 @@ impl Ring {
 
     /// `index` から `by` だけ先の頂点の番号。
     pub(super) fn ahead(&self, index: usize, by: usize) -> usize {
-        index.saturating_add(by).checked_rem(self.len()).unwrap_or(0)
+        index.saturating_add(by).checked_rem(self.len()).absent(Absent::DividedByZero, 0)
     }
 
     /// 進む向き `way` の側 `hand` で最も遠い頂点の番号。辺が向きと平行なら、測った決まりで端のどちらかを取る。
@@ -117,12 +117,12 @@ impl Ring {
     /// 向きを右向き (真っすぐ縦の辺と、左右の端の頂点に触れる辺では下向き) に揃えて、より先へ進む方。
     pub(super) fn drawn(&self, way: Pt, hand: Hand) -> usize {
         let reach = |spot: Pt| cross(spot, way);
-        let farthest = self.spots.iter().copied().map(reach).max().unwrap_or(0);
+        let farthest = self.spots.iter().copied().map(reach).max().absent(Absent::Empty, 0);
         let tied: Vec<usize> = (0..self.len()).filter(|&index| reach(self.spot(index)) == farthest).collect();
         let steep = way.0 == 0 || tied.iter().any(|&index| self.spot(index).1 == 0);
         let back = if steep { way.1 < 0 } else { way.0 < 0 };
         let along = if back { opposite(way) } else { way };
-        let left = tied.into_iter().max_by_key(|&index| dot(self.spot(index), along)).unwrap_or(0);
+        let left = tied.into_iter().max_by_key(|&index| dot(self.spot(index), along)).absent(Absent::Empty, 0);
         match hand {
             Hand::Left => left,
             Hand::Right => self.ahead(left, self.len() / 2),
@@ -138,7 +138,7 @@ impl Ring {
             Hand::Right => (way.1.saturating_neg(), way.0),
         };
         let reach = |index: usize| dot(outward, self.spot(index));
-        let best = (0..self.len()).max_by_key(|&index| reach(index)).unwrap_or(0);
+        let best = (0..self.len()).max_by_key(|&index| reach(index)).absent(Absent::Empty, 0);
         let (before, after) = (self.ahead(best, self.len().saturating_sub(1)), self.ahead(best, 1));
         if reach(after) > reach(before) { after } else { best }
     }
@@ -146,7 +146,7 @@ impl Ring {
     /// 半分の輪の最後の頂点か。
     pub(super) fn closes_half(&self, index: usize) -> bool {
         let spot = self.spot(index);
-        let widest = self.spots.iter().map(|spot| spot.0.saturating_abs()).max().unwrap_or(0);
+        let widest = self.spots.iter().map(|spot| spot.0.saturating_abs()).max().absent(Absent::Empty, 0);
         spot.0.saturating_abs() == widest && mul(spot.0, spot.1) <= 0
     }
 
@@ -158,7 +158,7 @@ impl Ring {
         let ahead = if back { opposite(way) } else { way };
         let outward = (ahead.1.saturating_neg(), ahead.0);
         let reach = |index: usize| dot(outward, self.spot(index));
-        let best = (0..self.len()).rev().max_by_key(|&index| reach(index)).unwrap_or(0);
+        let best = (0..self.len()).rev().max_by_key(|&index| reach(index)).absent(Absent::Empty, 0);
         let (before, after) = (self.ahead(best, self.len().saturating_sub(1)), self.ahead(best, 1));
         let draw = self.spot(best);
         let behind = reach(before) >= reach(after);

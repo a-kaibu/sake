@@ -9,6 +9,7 @@ description = "MPEG-1 (ISO/IEC 11172) の復号: システムストリーム・�
 
 # 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
 [dependencies]
+sake-num.workspace = true
 flux-rs.workspace = true
 sake-save.workspace = true
 

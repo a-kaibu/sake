@@ -2,6 +2,8 @@
 
 use core::ops::{Add, Neg, Sub};
 
+use sake_num::{Absent, OrAbsent as _};
+
 #[cfg(kani)]
 mod proofs;
 
@@ -84,7 +86,7 @@ impl Fine {
     /// 篩型で絞らない: 数はどの値でも (0 で割れば 0)
     #[must_use]
     pub fn split(self, parts: i32) -> Fine {
-        Fine(self.0.checked_div(i128::from(parts)).unwrap_or_default())
+        Fine(self.0.checked_div(i128::from(parts)).absent_default(Absent::DividedByZero))
     }
 }
 

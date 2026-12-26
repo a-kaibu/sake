@@ -1,8 +1,8 @@
 //! 前処理の字句の切り出し: 空白・注釈・行のつなぎ・文字列と、位置。
 
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use super::scan;
 use super::token::{Join, Kind, Name, Place, Sources, Text, Token};
-use sake_mem::guest::len32;
 
 /// 字句の誤り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +83,7 @@ impl Lexer {
     pub fn renumber(&mut self, line: u32, name: Option<Name>) {
         self.line = line;
         self.last.0 = line;
-        self.name = name.unwrap_or(self.name);
+        self.name = name.absent(Absent::Omitted, self.name);
     }
 
     /// 置き場 `source` を、名前 `name` のソースとして読み始める。
@@ -104,7 +104,7 @@ impl Lexer {
     /// `size` バイト進む。
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn skip(&mut self, size: usize) {
-        self.at = self.at.saturating_add(len32(size).unwrap_or(u32::MAX));
+        self.at = self.at.saturating_add(u32::clamped(size));
     }
 
     /// `size` バイト進んで、次の行に入る。

@@ -308,6 +308,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-variant",
  "sake-vector",
@@ -490,6 +491,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -633,6 +635,7 @@ name = "sake-font"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -766,6 +769,7 @@ name = "sake-image"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "weezl",
@@ -875,6 +879,7 @@ name = "sake-mpeg1"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-save",
 ]
 
@@ -906,6 +911,7 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -966,6 +972,7 @@ name = "sake-ordered"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]
@@ -1038,6 +1045,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-scene"
+version = "0.1.0"
+
+[[package]]
 name = "sake-services"
 version = "0.1.0"
 dependencies = [
@@ -1065,6 +1076,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1135,6 +1147,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-user32-core",
 ]
@@ -1154,6 +1167,7 @@ name = "sake-usp10-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-raster",
  "sake-tablegen",
 ]
 
@@ -1173,6 +1187,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
 ]
 
 [[package]]
@@ -1183,6 +1198,7 @@ dependencies = [
  "libm",
  "sake-cpu",
  "sake-mem",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -1199,6 +1215,7 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1210,6 +1227,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-num",
  "sake-save",
  "sake-x64",
 ]

@@ -1,4 +1,5 @@
 //! 太いペンの通り道: 輪郭の点と、点の間を進む向き。
+use sake_num::{Absent, OrAbsent as _};
 use super::Pt;
 use super::pen::{add, opposite, plus};
 use crate::gdi::bezier;
@@ -94,7 +95,7 @@ impl Track {
             return;
         }
         let chord = apart(last.at, at);
-        self.ways.push(Way { heading: heading.unwrap_or(chord), chord });
+        self.ways.push(Way { heading: heading.absent(Absent::Omitted, chord), chord });
         self.stops.push(Stop { at, smooth });
     }
 

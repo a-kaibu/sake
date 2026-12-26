@@ -3,6 +3,8 @@
 //! 前進差分で歩き、差分の大きさで歩幅を半分か倍にする。小さい曲線は 32 ビットの差分、入らない曲線は粗く分けてから細かく分ける 64 ビットの
 //! 差分 (guest/d2dshape.golden の ellipse.*、guest/d2dgeom.golden の curve.* の全ての画素で確かめた)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::fine::Fine;
 
 /// 28.4 の点 (横、縦)。
@@ -282,5 +284,5 @@ fn long(curve: [[Fine; 4]; 2], seen: Frame) -> Vec<Mark> {
 pub fn flattened(curve: [Mark; 4], seen: [i32; 4]) -> Vec<Mark> {
     let lines = [curve.map(|[x, _]| Fine::of(x)), curve.map(|[_, y]| Fine::of(y))];
     let seen = seen.map(Fine::of);
-    short(lines, seen).unwrap_or_else(|| long(lines, seen))
+    short(lines, seen).absent_with(Absent::Declined, || long(lines, seen))
 }

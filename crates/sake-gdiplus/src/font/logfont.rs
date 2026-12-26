@@ -286,7 +286,7 @@ pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (f
     let marks = [mark(font.style, ITALIC), mark(font.style, UNDERLINE), mark(font.style, STRIKEOUT), charset];
     let mut bytes = le_bytes(&[em.to_int().wrapping_neg(), 0, 0, 0, weight, u32::from_le_bytes(marks), 0]);
     bytes.extend(face);
-    Ok(ctx.write_or_raise(out, &bytes)?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &bytes)?, Status::Ok.reply()))
 }
 
 /// 名前 `face` を LOGFONTW の欄にする。
