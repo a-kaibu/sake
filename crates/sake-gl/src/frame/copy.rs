@@ -1,5 +1,6 @@
 //! 面の画素を面の別の所へ写す (glCopyPixels、kikizake の opengl の other-calls-*・copy-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::frame::draw::{Brush, Paint, Stamp, stencil_byte};
 use crate::error::GlError;
 use crate::format::Depth;
@@ -48,7 +49,7 @@ pub struct Copy {
 fn shown_color(frame: &Frame, groups: &Groups, change: Change<'_>, place: usize, alpha: f64) -> [f32; 4] {
     let unit = |value: u8, most: u8| f64::from(value) / f64::from(most);
     let channels = frame.channels();
-    let raw = frame.pixels(read_plane(groups.read)).get(place).copied().unwrap_or(0);
+    let raw = frame.pixels(read_plane(groups.read)).get(place).copied().absent(Absent::PastEnd, 0);
     let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(raw), channels.bits());
     change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow)
 }
@@ -165,7 +166,7 @@ impl Copy {
                 Paint::Color(if indexed(frame.format()) {
                     [narrow(change.index(f64::from(frame.index_at(read_plane(groups.read), place)))), 0.0, 0.0, 0.0]
                 } else {
-                    shown_color(frame, groups, change, place, frame.alpha_at(place).map_or(1.0, |alpha| f64::from(alpha) / f64::from(u8::MAX)))
+                    shown_color(frame, groups, change, place, frame.alpha_at(place).map(|alpha| f64::from(alpha) / f64::from(u8::MAX)).absent(Absent::NotFound, 1.0))
                 })
             }
         }).collect()

@@ -114,10 +114,14 @@ impl Tree {
         self.unseen.push(process);
     }
 
-    /// `id` の中の名前 `text` が、どのプロセスのものでもない番号か。`id` が `/proc` でなければ偽。名前が `/proc` に無いときに呼ぶ。
+    /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
+    /// 口 `/dev/log`。`id` が `/proc` か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
         if matches!(self.node(id)?.origin, Origin::Descriptors(_)) {
             return Ok(true);
+        }
+        if self.node(id)?.origin == Origin::Devices {
+            return Ok(text == b"log");
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
         Ok(numbered && self.lists_processes(id)? && !self.unseen.iter().any(|process| process.name() == text))
@@ -273,6 +277,7 @@ impl Tree {
             Magic::Root => Ok(b"/".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Socket(id))) => Ok(format!("socket:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Node { node, description }) => {
                 if self.is_directory(node)? {
                     let mut path = self.way(node, true)?;

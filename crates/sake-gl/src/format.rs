@@ -7,6 +7,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::error::GlError;
 use crate::number::{narrow, truncated};
@@ -502,6 +503,6 @@ impl Wanted {
                 best = Some((distance, number));
             }
         }
-        best.map_or(Number(1), |(_, number)| number)
+        best.map(|(_, number)| number).absent(Absent::NotFound, Number(1))
     }
 }

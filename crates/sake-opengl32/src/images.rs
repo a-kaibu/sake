@@ -1,5 +1,6 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_cpu::exec::MemFault;
 use sake_gl::error::GlError;
 use sake_gl::frame::Bounds;
@@ -46,7 +47,7 @@ pub(super) fn place(base: Va, piece: &Piece) -> Va {
 /// 篩型で絞らない: どの番地でも (32 ビットで回る)
 fn before(fault: MemFault, start: Va, group: u32) -> u32 {
     let reached = fault.addr.wrapping_sub(start.get());
-    reached.checked_rem(group).map_or(0, |rest| reached.saturating_sub(rest))
+    reached.checked_rem(group).map(|rest| reached.saturating_sub(rest)).absent(Absent::DividedByZero, 0)
 }
 
 /// 読めたバイトと、途中で触れられなかったときの access violation の答え。
@@ -67,7 +68,11 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece,
     match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
         Ok(bytes) => Ok((bytes, None)),
         Err(fault) => {
-            let held = read_vec(process, ctx.env(), start, index(before(fault, start, group))).or_fault()?.unwrap_or_default();
+            // 前の続きも読めなければ、読めたバイトは無い。
+            let held = match read_vec(process, ctx.env(), start, index(before(fault, start, group))).or_fault()? {
+                Ok(held) => held,
+                Err(MemFault { .. }) => Vec::new(),
+            };
             Ok((held, ctx.or_raise(Err::<(), _>(fault)).err()))
         }
     }
@@ -111,7 +116,7 @@ pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &P
 pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8], group: u32) -> Result<Option<Reply>, End> {
     let process = ctx.process();
     let Err(fault) = write_bytes(process, ctx.env(), start, bytes).or_fault()? else { return Ok(None) };
-    let reached = bytes.get(..index(before(fault, start, group))).unwrap_or(&[]);
+    let reached = bytes.get(..index(before(fault, start, group))).absent(Absent::PastEnd, &[]);
     write_bytes(process, ctx.env(), start, reached).or_none()?;
     Ok(ctx.or_raise(Err::<(), _>(fault)).err())
 }
@@ -182,7 +187,7 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
             })
             .collect::<Vec<_>>()
     })?;
-    for (piece, bytes, kept) in made.unwrap_or_default() {
+    for (piece, bytes, kept) in made.absent_default(Absent::Unset) {
         let start = place(out, &piece);
         let stopped = if kept.is_empty() {
             write_part(ctx, start, &bytes, image.unit(false))?
@@ -281,7 +286,7 @@ fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind,
             brush.row(&stamp, columns.start, &paints, stamp.up.cells(*row));
         }
     })?;
-    Ok(stopped.unwrap_or(Reply::Return(0)))
+    Ok(stopped.absent(Absent::NotFound, Reply::Return(0)))
 }
 
 /// # 契約

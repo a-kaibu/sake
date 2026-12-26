@@ -1,5 +1,6 @@
 //! テクスチャと頂点の色の合わせ方 (glTexEnv。kikizake の opengl の tex-open-env-*・tex-draw-env-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::frame::pen::Figure;
 use sake_save::Save;
 use crate::command::Given;
@@ -127,7 +128,7 @@ impl Env {
                 let other = zip(self.color, scales, |part, scale| part * (scale / 255.0));
                 let mixed = |own: f32, texel: f32, other: f32| (1.0 - texel) * own + texel * other;
                 let ([red, green, blue, strong], [.., own], [.., cover]) = (each(parts, color, other, mixed), color, parts);
-                [red, green, blue, if base == Base::Intensity { strong } else { cover.map_or(own, |cover| own * cover) }]
+                [red, green, blue, if base == Base::Intensity { strong } else { cover.map(|cover| own * cover).absent(Absent::NotFound, own) }]
             }
         }
     }
@@ -139,6 +140,6 @@ impl Env {
 /// - 後: 値の無い成分は `own` のまま @test(sake-gl texture::cloth::tests::environments_follow_the_table)
 fn each<F: Fn(f32, f32, f32) -> f32>(parts: [Option<f32>; 4], own: [f32; 4], with: [f32; 4], make: F) -> [f32; 4] {
     let ([a, b, c, d], [red, green, blue, alpha], [e, f, g, h]) = (parts, own, with);
-    let one = |part: Option<f32>, own: f32, with: f32| part.map_or(own, |part| make(own, part, with));
+    let one = |part: Option<f32>, own: f32, with: f32| part.map(|part| make(own, part, with)).absent(Absent::NotFound, own);
     [one(a, red, e), one(b, green, f), one(c, blue, g), one(d, alpha, h)]
 }

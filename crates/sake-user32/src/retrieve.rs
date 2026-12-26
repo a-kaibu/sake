@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
 use crate::cases::User32Case;
@@ -300,7 +301,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let timer = ctx.dll().next_due(thread, fresh.filter);
-        let deadline = timer.map_or(Deadline::Never, Deadline::At);
+        let deadline = timer.map(Deadline::At).absent(Absent::Unset, Deadline::Never);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => {
                 let queue = super::msg::queue(ctx.dll_mut(), thread)?;
@@ -331,7 +332,7 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;
     let hwnd = if waiting.next().is_none() { first } else {
-        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).unwrap_or(first)
+        user.desktop.stack.front_first().iter().find_map(|top| core::iter::once(*top).chain(super::family::visible_descendants(user, *top)).find(|hwnd| due(*hwnd))).absent(Absent::NotFound, first)
     };
     Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: user.desktop.cursor })
 }
@@ -409,7 +410,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                     if hit.fate(wheel) == Fate::Discard {
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
-                    let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
+                    let message = double_click(ctx, thread, &entry, hit).absent(Absent::Declined, entry.message);
                     deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw: None })
                 }
                 (Kind::Leave | Kind::Raw(_), _) => Err(state("当たりを確かめないメッセージの当たりの戻り")),
@@ -507,7 +508,7 @@ pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: Hit) -> Option<Message> {
     let Kind::Mouse { button: Some((pressed, true)), .. } = entry.kind else { return None };
     let window = ctx.dll().window(entry.message.hwnd)?;
-    let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
+    let style = ctx.dll().local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
     let quick = within_double_click(click.time.get(), entry.message.time.get());
@@ -534,7 +535,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
     queue.remove_input(serial);
-    let message = double.unwrap_or(entry.message);
+    let message = double.absent(Absent::Declined, entry.message);
     match entry.kind {
         Kind::Key { side, down, packet } => {
             queue.keys.press_sync(Vk(u8::clamped(entry.message.wparam)), side, down);

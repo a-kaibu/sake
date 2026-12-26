@@ -65,6 +65,9 @@ mod macos {
             Refusal::TooManyOpen => 24,
             Refusal::Running => 26,
             Refusal::NoDevice => 19,
+            Refusal::NotSocket => 38,
+            Refusal::NotConnected => 57,
+            Refusal::ConnectionRefused => 61,
             Refusal::FileTooLarge => 27,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
@@ -141,7 +144,7 @@ mod macos {
             // (FFLAGS は、変えられる旗を取り出す前に 1 を足す)
             4 => files.set_status(fd, status(u32::try_from(value & 0xFFFF_FFFF).unwrap().wrapping_add(1))).map(|()| 0),
             _ => Err(match files.stat_open(fd)? {
-                Shown::Node(_) => Failure::Unmeasured(sake_files::Case::Outside),
+                Shown::Node(_) | Shown::Socket { .. } => Failure::Unmeasured(sake_files::Case::Outside),
                 Shown::Pipe { .. } | Shown::Outside(_) => Refusal::BadDescriptor.into(),
             }),
         }
@@ -259,11 +262,13 @@ mod macos {
             ["ftruncate", fd, size] => done(files.resize_open(small(fd), number(size))),
             ["stat", path] => files.stat(here(path), true).map(stat),
             ["lstat", path] => files.stat(here(path), false).map(stat),
-            ["fstat", fd] => files.stat_open(small(fd)).map(|shown| match shown {
-                Shown::Node(shown) => stat(shown),
-                Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
-                Shown::Outside(number) => format!("outside {number}"),
-            }),
+            ["fstat", fd] => match files.stat_open(small(fd))? {
+                Shown::Node(shown) => Ok(stat(shown)),
+                Shown::Pipe { waiting, .. } => Ok(format!("0 mode 010660 links 0 size {waiting}")),
+                Shown::Outside(number) => Ok(format!("outside {number}")),
+                // (macOS の側は、ソケットを作らない)
+                Shown::Socket { .. } => Err(Failure::Unmeasured(sake_files::Case::Outside)),
+            },
             ["times", path] => files.stat(here(path), false).map(|stat| shown_times(stat.times, clock)),
             ["space", path] => files.stat(here(path), false).map(|stat| format!("0 size {} blocks {} of 4096 flags 0", stat.size, stat.held / 512)),
             ["ftimes", fd] => files.times_open(small(fd)).map(|times| shown_times(times, clock)),
@@ -274,6 +279,7 @@ mod macos {
                 Shown::Node(_) => Ok("0".to_owned()),
                 Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
                 Shown::Outside(number) => Ok(format!("outside {number}")),
+                Shown::Socket { .. } => Err(Failure::Unmeasured(sake_files::Case::Outside)),
             },
             ["list", fd, size] => list(files, small(fd), small(size)),
             _ => panic!("知らない操作 {words:?}"),

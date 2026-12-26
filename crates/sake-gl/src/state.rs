@@ -344,7 +344,7 @@ impl Groups {
             Kind::Index => format.index_mask(),
             Kind::Rgb | Kind::Rgba => 0,
         };
-        let stencil = u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS))).unwrap_or(0);
+        let stencil = u8::MAX.unbounded_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS)));
         Groups {
             enables: Enables::default(),
             current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height) },

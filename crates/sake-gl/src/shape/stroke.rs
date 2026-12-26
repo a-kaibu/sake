@@ -1,5 +1,6 @@
 //! 線の画素 (kikizake の opengl の line-*・lines-*・prim-*・persp-more-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::format::Depth;
 use crate::frame::stored_depth;
 use crate::number::{narrow, real, whole};
@@ -131,7 +132,7 @@ impl Stroke {
         };
         let pixel = self.length.saturating_mul(256);
         let value = self.across.saturating_add(steps.saturating_mul(256).saturating_mul(self.drift)).saturating_sub(count.saturating_add(1).saturating_mul(self.length.saturating_mul(128)));
-        let (low, rest) = (value.checked_div_euclid(pixel).unwrap_or(0), value.checked_rem_euclid(pixel).unwrap_or(0));
+        let (low, rest) = (value.checked_div_euclid(pixel).absent(Absent::DividedByZero, 0), value.checked_rem_euclid(pixel).absent(Absent::DividedByZero, 0));
         let pair = self.width == Width::Pair;
         let first = if rest == 0 && !self.upright && !pair { low } else { low.saturating_add(1) };
         let (first, count) = if pair { (if self.upright { first } else { first.saturating_sub(1) }, 2) } else { (first, count) };
@@ -175,7 +176,7 @@ impl Stroke {
 /// 篩型で絞らない: どの番目でも
 #[must_use]
 pub fn stippled(pattern: u16, factor: u8, count: u32) -> bool {
-    let bit = count.checked_div(u32::from(factor)).unwrap_or(0) & 15;
+    let bit = count.checked_div(u32::from(factor)).absent(Absent::DividedByZero, 0) & 15;
     pattern >> bit & 1 != 0
 }
 
@@ -245,7 +246,7 @@ impl GdiLine {
         let level = right.saturating_abs() >= down.saturating_abs();
         let (minor, ahead) = if level { (down.saturating_abs(), down < 0) } else { (right.saturating_abs(), right < 0) };
         let (value, twice) = (at.saturating_mul(2).saturating_mul(minor).saturating_add(self.length()), self.length().saturating_mul(2));
-        let across = value.checked_div(twice).unwrap_or(0).saturating_sub(i64::from(value.checked_rem(twice) == Some(0) && !ahead));
+        let across = value.checked_div(twice).absent(Absent::DividedByZero, 0).saturating_sub(i64::from(value.checked_rem(twice) == Some(0) && !ahead));
         let (along, across) = if level { (at, across) } else { (across, at) };
         [x.saturating_add(right.signum().saturating_mul(along)), y.saturating_add(down.signum().saturating_mul(across))]
     }

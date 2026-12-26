@@ -1,5 +1,6 @@
 //! 番地で渡す値の、名前ごとの並び (glLightfv など)。
 
+use sake_num::{Absent, OrAbsent};
 use super::{COLOR_INDEXES, FOG_COLOR, LOCAL_VIEWER, LightVector, SCENE_AMBIENT, SHININESS, TWO_SIDE};
 use crate::component::Component;
 use crate::fog::FogScalar;
@@ -36,7 +37,7 @@ impl Shape {
             Some(LightVector::Ambient | LightVector::Diffuse | LightVector::Specular) => Shape::Color,
             Some(LightVector::Position) => Shape::Four,
             Some(LightVector::SpotDirection) => Shape::Three,
-            None => LightScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
+            None => LightScalar::new(name).map(|_| Shape::One).absent(Absent::NotFound, Shape::Unknown),
         }
     }
 
@@ -49,7 +50,7 @@ impl Shape {
         match name {
             SHININESS => Shape::One,
             COLOR_INDEXES => Shape::Three,
-            _ => Tracked::new(name).map_or(Shape::Unknown, |_| Shape::Color),
+            _ => Tracked::new(name).map(|_| Shape::Color).absent(Absent::NotFound, Shape::Unknown),
         }
     }
 
@@ -74,7 +75,7 @@ impl Shape {
     pub fn of_fog(name: u32) -> Shape {
         match name {
             FOG_COLOR => Shape::Color,
-            _ => FogScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
+            _ => FogScalar::new(name).map(|_| Shape::One).absent(Absent::NotFound, Shape::Unknown),
         }
     }
 

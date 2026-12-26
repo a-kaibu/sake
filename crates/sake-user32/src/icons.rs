@@ -6,6 +6,7 @@
 //! ([`ARROW`]) は IDC_ARROW の共有のハンドルとは違う。資源のディレクトリの無いモジュールは NULL と
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
+use sake_num::{Absent, OrAbsent};
 use sake::guest::Va;
 use sake::win::args::{Extent, Hicon, Hinstance, Number};
 use crate::cases::User32Case;
@@ -110,7 +111,7 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn system_cursor(id: u32) -> u32 {
-    handle_of(Kind::Cursor, id).map_or(0, |handle| handle.0)
+    handle_of(Kind::Cursor, id).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
 
 /// 共有のハンドルの種類。
@@ -155,7 +156,7 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 /// 篩型で絞らない: ハンドルは表の値 (引くだけ)
 #[must_use]
 pub fn application_icon() -> u32 {
-    handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
+    handle_of(Kind::Icon, 32512).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
 
 /// LoadIconA・LoadIconW・LoadCursorA・LoadCursorW。A 版と W 版は名前の読み方だけが違う (Windows 実機 guest/loadiconw.golden)。
@@ -195,7 +196,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
         None => Err(unsupported(api, User32Case::UnmeasuredIndex)),
         Some(Loaded::Null) => Ok(Reply::Return(0)),
         Some(Loaded::Missing(error)) => ctx.fail(error, 0),
-        Some(Loaded::Shared) => Ok(Reply::Return(handle_of(kind, name).map_or(0, |handle| handle.0))),
+        Some(Loaded::Shared) => Ok(Reply::Return(handle_of(kind, name).map(|handle| handle.0).absent(Absent::NotFound, 0))),
     }
 }
 

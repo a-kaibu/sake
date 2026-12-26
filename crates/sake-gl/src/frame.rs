@@ -12,6 +12,7 @@ pub mod pen;
 pub mod read;
 pub mod thick;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
 use crate::frame::cells::{Cells, Channels};
@@ -187,7 +188,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
     fn index_at(&self, plane: Plane, at: usize) -> u32 {
-        self.pixels(plane).get(at).map_or(0, |raw| self.cells.decode(*raw))
+        self.pixels(plane).get(at).map(|raw| self.cells.decode(*raw)).absent(Absent::PastEnd, 0)
     }
 
     /// 色の面 `plane` の画素 `at` の、色の番号のビット `mask` だけを `value` にする。
@@ -292,7 +293,7 @@ impl Frame {
     /// 篩型で絞らない: どの行と列でも (外は空)
     fn row(&self, y: u32, left: u32, right: u32) -> core::ops::Range<usize> {
         let first = self.spot(left, y).filter(|_| left < right && right <= self.width);
-        first.map_or(0..0, |first| first..first.saturating_add(index(right.saturating_sub(left))))
+        first.map(|first| first..first.saturating_add(index(right.saturating_sub(left)))).absent(Absent::NotFound, 0..0)
     }
 
     /// 色の面 `plane` の画素。
@@ -333,7 +334,7 @@ impl Frame {
     /// 篩型で絞らない: どの行でも (外は空)
     #[must_use]
     pub fn line(&self, plane: Plane, y: u32) -> &[u32] {
-        self.pixels(plane).get(self.row(y, 0, self.width)).unwrap_or(&[])
+        self.pixels(plane).get(self.row(y, 0, self.width)).absent(Absent::PastEnd, &[])
     }
 
     /// 色の面 `plane` の、行 `y` の全ての画素を書き換える切れ端。
@@ -347,7 +348,7 @@ impl Frame {
     #[flux_rs::spec(fn(&mut Self, Plane, u32) -> &mut [u32])]
     pub fn line_mut(&mut self, plane: Plane, y: u32) -> &mut [u32] {
         let row = self.row(y, 0, self.width);
-        self.pixels_mut(plane).get_mut(row).unwrap_or(&mut [])
+        self.pixels_mut(plane).get_mut(row).absent(Absent::PastEnd, &mut [])
     }
 
     /// 画素 `at` のアルファ。
@@ -368,7 +369,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
     pub(crate) fn depth_at(&self, at: usize) -> u64 {
-        self.depth.get(at).copied().unwrap_or(0)
+        self.depth.get(at).copied().absent(Absent::PastEnd, 0)
     }
 
     /// 画素 `at` のステンシルの値。
@@ -378,7 +379,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
     fn stencil_at(&self, at: usize) -> u8 {
-        self.stencil.get(at).copied().unwrap_or(0)
+        self.stencil.get(at).copied().absent(Absent::PastEnd, 0)
     }
 
     /// 画素 `at` のステンシルの値の、書いてよいビット `mask` だけを `value` にする。
@@ -432,12 +433,12 @@ fn moved<T: Copy + Default>(values: &mut Vec<T>, (width, height): (u32, u32), (w
     let mut made = Vec::new();
     for y in 0..high {
         // 上の行から数えて同じ行。
-        let held = (y.saturating_add(height)).checked_sub(high).map_or(&[][..], |y| {
+        let held = (y.saturating_add(height)).checked_sub(high).map(|y| {
             let first = index(y).saturating_mul(index(width));
-            values.get(first..first.saturating_add(index(width))).unwrap_or(&[])
-        });
+            values.get(first..first.saturating_add(index(width))).absent(Absent::PastEnd, &[])
+        }).absent(Absent::PastEnd, &[][..]);
         for x in 0..index(wide) {
-            made.push(held.get(x).copied().unwrap_or_default());
+            made.push(held.get(x).copied().absent_default(Absent::PastEnd));
         }
     }
     *values = made;
