@@ -103,7 +103,7 @@ impl Extras {
     /// - 後: ずれがあれば `_aoffimmi`、次元か型があれば `_indexable` @test(sake::guests d3dasm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 修飾はどの値でも
-    pub const fn suffix(self) -> &'static str {
+    pub(super) const fn suffix(self) -> &'static str {
         match (self.offsets.0 != 0, self.dimensions.0 != 0 || self.components.0 != 0) {
             (true, true) => "_aoffimmi_indexable",
             (true, false) => "_aoffimmi",
@@ -118,7 +118,7 @@ impl Extras {
     /// - 後: ずれ・次元・型の順に、語の数だけ最後の値を繰り返す @test(sake::guests d3dasm::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 修飾はどの値でも
-    pub fn lists(self) -> String {
+    pub(super) fn lists(self) -> String {
         let [u, v, w] = [3, 7, 11].map(|shift| nibble(self.offsets.1 >> shift));
         let dimension = names::dimension(self.dimensions.1 & 0x1F);
         let stride = self.dimensions.1 >> 5 & 0xFFF;

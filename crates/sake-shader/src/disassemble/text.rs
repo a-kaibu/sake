@@ -49,7 +49,7 @@ impl Text {
     ///
     /// 篩型で絞らない: 色はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str))]
-    pub fn open(&mut self, color: &str) {
+    pub(super) fn open(&mut self, color: &str) {
         if self.colored {
             self.push("<font color = \"");
             self.push(color);
@@ -65,7 +65,7 @@ impl Text {
     ///
     /// 篩型で絞らない: 引数はどの値でも
     #[flux_rs::spec(fn(&mut Self))]
-    pub fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         if self.colored {
             self.push("</font>");
         }

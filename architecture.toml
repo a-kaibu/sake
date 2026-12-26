@@ -309,7 +309,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 15
+unproven = 14
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
@@ -471,7 +471,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 0
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -520,7 +519,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 50
+unproven = 48
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -1067,7 +1066,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 3
-unproven = 93
 
 [component.sake-shape]
 about = "書体の表による文字の組み立て (harfrust)。グリフの番号の並びと書体の表だけを見る"
@@ -1189,7 +1187,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 749
+calculations = 748
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1308,7 +1306,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
+unproven = 1
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
