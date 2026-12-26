@@ -12,6 +12,7 @@ pub mod dash;
 pub mod extpen;
 pub mod halftone;
 pub mod metafile;
+pub mod packed;
 pub mod placement;
 pub mod surface;
 

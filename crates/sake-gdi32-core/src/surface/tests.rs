@@ -46,7 +46,7 @@ fn depth() -> impl Strategy<Value = Depth> {
     prop_oneof![Just(Depth::Indexed8), Just(Depth::Rgb555), Just(Depth::Rgb24), Just(Depth::Rgb32)]
 }
 
-fn rgb() -> impl Strategy<Value = Rgb> {
+pub(crate) fn rgb() -> impl Strategy<Value = Rgb> {
     any::<[u8; 3]>().prop_map(|[red, green, blue]| Rgb { red, green, blue })
 }
 
