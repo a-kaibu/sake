@@ -252,6 +252,19 @@ impl Object {
         }
     }
 
+    /// 装置の参照を分け持つ描画先なら、その装置。分け持つ 2 を自分の数に入れて保存した前の版の描画先は含めない。
+    ///
+    /// # 契約
+    /// - 後: [`Place::shares_device`] の描画先で、持つ装置の参照が [`Place::DEVICE_REFS`] のものの装置 @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    fn shares(&self) -> Option<u32> {
+        match self {
+            Object::Owned(device, Thing::Target(target)) => (target.place.shares_device() && target.device_refs == Place::DEVICE_REFS).then_some(*device),
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => None,
+        }
+    }
+
     /// 参照を一つずつ持つオブジェクトのポインタ (持つ参照の数だけ並ぶ)。
     ///
     /// # 契約
@@ -273,6 +286,9 @@ impl Object {
         }
     }
 }
+
+/// 装置の上で合わせた描画先でないものが生きている間、まとめて多く持つ装置の参照の数 (guest/d2dnewiid.golden の device.after)。
+const SHARED_DEVICE_REFS: usize = 2;
 
 /// 種類 `class` のポインタ `face` の仮想関数の表。
 ///
@@ -359,7 +375,8 @@ pub(super) fn maker(dll: &D2d1, api: &'static str, this: u32) -> Result<u32, End
 /// 篩型で絞らない: 返す番地は確保した区画のどれでも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Object) -> Result<u32, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, object: Object) -> Result<u32, End> {
-    for held in object.holds() {
+    let shared = object.shares().filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device)));
+    for held in object.holds().into_iter().chain(shared.into_iter().flat_map(|device| [device; SHARED_DEVICE_REFS])) {
         ctx.dll_mut().objects.add_ref(held, stranger(api))?;
     }
     let addr = ctx.com_object(interface(object.class(), Face::Main))?;
@@ -495,12 +512,16 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
 fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
     let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
-    let held = object.holds();
+    let mut held = object.holds();
+    let shares = object.shares();
     let outside = object.outside();
     let returns = object.returns();
     match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
         Dropped::Left(left) => Ok(Ok(left)),
         Dropped::Last(faces) => {
+            if let Some(device) = shares.filter(|&device| !ctx.dll().objects.any(|other| other.shares() == Some(device))) {
+                held.extend([device; SHARED_DEVICE_REFS]);
+            }
             calls.extend(returns);
             for face in faces {
                 ctx.free_com_object(face)?;
