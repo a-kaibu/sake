@@ -280,3 +280,10 @@ GdipVectorTransformMatrixPoints@12
 GdipVectorTransformMatrixPointsI@12
 GdiplusShutdown@4
 GdiplusStartup@12
+GdipGetWorldTransform@8
+GdipSetWorldTransform@8
+GdipMultiplyWorldTransform@12
+GdipTranslateWorldTransform@16
+GdipScaleWorldTransform@16
+GdipRotateWorldTransform@12
+GdipResetWorldTransform@4

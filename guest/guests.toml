@@ -4251,6 +4251,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlldirs"
+about = "DLL の探し方を狭める SetDefaultDllDirectories のゲスト (`guest/dlldirs.c`、7-Zip)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "privilege"
+about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
+golden = true
+codepage = 1252
+
+
+[[guest]]
 name = "loadplug"
 about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true
@@ -4559,6 +4572,12 @@ codepage = 1252
 [[guest]]
 name = "uspitem"
 about = "ScriptItemize・ScriptBreak・ScriptApplyDigitSubstitution の答えと、断る引数のゲスト (`guest/uspitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspmath"
+about = "ScriptJustify・ScriptCPtoX・ScriptXtoCP の答えと、断る引数のゲスト (`guest/uspmath.c`)。"
 golden = true
 codepage = 1252
 
@@ -10355,6 +10374,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstack"
+about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstackb"
+about = "ゲストの作った源の上の形式の変換器・写したビットマップの上に物を重ねたときの測定 (`guest/wicstackb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstackm"
+about = "ゲストの作った源の上に重ねた物からの、パレット作成と矩形の写しの測定 (`guest/wicstackm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcut"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の形式・変換の先・しきい値ごとの呼ぶ順と画素 (`guest/wicguestcut.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutcmyk"
+about = "ゲストの作った源の色からパレットを選んで変える測定: CMYK の源と、しきい値と種類の組 (`guest/wicguestcutcmyk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutfail"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の呼び出しの失敗 (`guest/wicguestcutfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutclear"
+about = "中央値分割のパレットが透明な黒を足す源の形式を、ゲストの源とそのビットマップで問う (`guest/wicguestcutclear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
@@ -10402,6 +10463,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "glblend"
+about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
+golden = true
+
+[[guest]]
 name = "glrandom"
 about = "GL の状態と wgl の文脈へ乱数の呼び出しの列を当てるゲスト (`guest/glrandom.c`)。"
 golden = true
@@ -10423,6 +10489,11 @@ about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー�
 golden = true
 
 [[guest]]
+name = "d3d6more"
+about = "Direct3D 5・6 の装置の描画先の付け替え、GetTexture と ValidateDevice を確かめるゲスト (`guest/d3d6more.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgshown"
 about = "見えるテンプレートのモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgshown.c`)。"
 golden = true
@@ -10434,8 +10505,25 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipworld"
+about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipshift"
+about = "GDI+ の移動だけのワールド変換の下の GdipDrawString と GdipMeasureString を測るゲスト (`guest/gdipshift.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgownedless"
+about = "持ち主のあるモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgownedless.c`)。"
 golden = true
 
 [[guest]]

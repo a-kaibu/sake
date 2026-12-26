@@ -345,7 +345,7 @@ process_globals = []
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -720,7 +720,7 @@ process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1044,7 +1044,7 @@ process_globals = []
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
