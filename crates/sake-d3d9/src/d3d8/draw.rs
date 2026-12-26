@@ -75,7 +75,7 @@ fn see_textures(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Re
         let mut unseen = Vec::new();
         for (index, image) in ctx.dll().texture(api, texture)?.images.iter().enumerate() {
             if let Image { shape, place: Place::Guest(base), seen: None, .. } = image {
-                unseen.push((index, base.get(), shape.bytes()?));
+                unseen.push((index, base.get(), shape.bytes().ok_or(sake::win::state("面のバイト数"))?));
             }
         }
         for (index, from, len) in unseen {
@@ -122,7 +122,7 @@ pub(super) fn take_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth:
         Place::Depth(pixels) => Ok(std::mem::take(pixels)),
         Place::Guest(_) if format == D16_LOCKABLE => {
             let pixels = load(ctx, api, Spot::Object(depth))?;
-            let (pitch, _) = shape.rows()?;
+            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
             Ok(widened(&pixels, host_len(pitch), host_len(shape.width)))
         }
         Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
@@ -149,7 +149,7 @@ pub(super) fn put_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: 
         }
         Place::Guest(_) if shape.format == D16_LOCKABLE => {
             let mut pixels = load(ctx, api, Spot::Object(depth))?;
-            let (pitch, _) = shape.rows()?;
+            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
             narrow(&depths, &mut pixels, host_len(pitch), host_len(shape.width));
             store(ctx, api, Spot::Object(depth), pixels)
         }
@@ -196,7 +196,7 @@ fn level(image: &Image) -> Option<Level<'_>> {
         (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
         (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
     };
-    let (pitch, _) = shape.rows().ok()?;
+    let (pitch, _) = shape.rows()?;
     Some(Level { width: u16::try_from(shape.width).ok()?, height: u16::try_from(shape.height).ok()?, pitch: host_len(pitch), texels })
 }
 
@@ -288,7 +288,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, mesh: &Mesh<'
     let form = depth.map(|depth| ctx.dll().image(api, depth).map(|image| image.shape)).transpose()?;
     let shape = ctx.dll().image(api, target)?.shape;
     let size = |side: u32| u16::try_from(side).or(Err(state("描く先の大きさ")));
-    let (width, height, pitch) = (size(shape.width)?, size(shape.height)?, host_len(shape.rows()?.0));
+    let (width, height, pitch) = (size(shape.width)?, size(shape.height)?, host_len(shape.rows().ok_or(state("面の行の幅"))?.0));
     let format = Format::of(shape.format).ok_or(unsupported(api, D3d8Case::DrawState))?;
     let deep = match form {
         Some(form) => Some((grain(form.format).ok_or(unsupported(api, D3d8Case::DrawState))?, host_len(form.width))),

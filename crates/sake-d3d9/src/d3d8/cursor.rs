@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8cursor.golden): 印は 32x32 の user32 のカーソルで、見せることは SetCursor で据えること、隠すことは SetCursor(NULL)。
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
+use sake::win::state;
 use sake::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
 use super::screen::display_mode;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
@@ -163,7 +164,7 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (Co
     // 全画面の装置の表の写しにはアルファが無い (guest/d3d8full.golden の front)。
     let opaque = if ctx.dll().full.contains_key(&this.0) { 0 } else { 0xFF };
     let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
-    let (pitch, _) = shape.rows()?;
+    let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
     let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
     for (to, from) in rows {
         for ([blue, green, red, alpha], [b, g, r, _]) in to.as_chunks_mut::<4>().0.iter_mut().zip(from.as_chunks::<4>().0) {
