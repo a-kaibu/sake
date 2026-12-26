@@ -1,5 +1,7 @@
 //! セグメントから、始めるときのメモリを作る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::bytes::{PAGE, length, long, page_after, page_of, word};
 use crate::fat::Slice;
 use crate::{Fault, Region, Rights};
@@ -135,7 +137,7 @@ impl<'a> Space<'a> {
         let file = self.file;
         if filled != 0 {
             let from = usize::try_from(at).ok().and_then(|at| file.get(at..)).ok_or(Fault::Segment)?;
-            let bytes = usize::try_from(filled).ok().and_then(|filled| from.get(..filled)).unwrap_or(from);
+            let bytes = usize::try_from(filled).ok().and_then(|filled| from.get(..filled)).absent(Absent::PastEnd, from);
             self.add(Region { start: first, size: filled, rights, bytes })?;
         }
         if size > filled {

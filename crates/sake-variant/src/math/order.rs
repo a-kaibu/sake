@@ -12,6 +12,7 @@ use core::cmp::Ordering;
 use sake_cpu::alu::low32;
 use sake_cpu::ieee::{self, Mode, Size};
 
+use sake_num::{OrAbsent as _, Absent};
 use crate::Refused;
 use crate::amount::{Amount, Whole};
 use crate::decimal::{Decimal, Precise};
@@ -44,7 +45,7 @@ pub fn ordered(left: &Operand, right: &Operand) -> Result<Ordering, Refused> {
     if real || either(Grade::Single) {
         let (first, second) = (first.double()?, second.double()?);
         let order = if real && either(Grade::Single) { single(first).partial_cmp(&single(second)) } else { first.partial_cmp(&second) };
-        return Ok(order.unwrap_or(Ordering::Equal));
+        return Ok(order.absent(Absent::Windows("varcmpedge"), Ordering::Equal));
     }
     Ok(whole(first, second))
 }
@@ -87,7 +88,7 @@ fn placed<T>(left: Placed<T>, right: Placed<T>, order: impl FnOnce(&T, &T) -> Or
 fn exact(amount: &Amount) -> Result<Placed<Decimal>, Refused> {
     let Amount::Real(value, _) = amount else { return amount.decimal().map(Placed::Within) };
     let outside = if *value < 0.0 { Placed::Below } else { Placed::Above };
-    Ok(Decimal::from_real(*value, Precise::Fifteen).map_or(outside, Placed::Within))
+    Ok(Decimal::from_real(*value, Precise::Fifteen).map(Placed::Within).absent(Absent::Windows("varcmpedge"), outside))
 }
 
 /// 通貨にした数。

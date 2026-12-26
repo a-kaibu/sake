@@ -2,6 +2,8 @@
 //!
 //! 入れ物を読む規則 (部分の並び方の確かめ方) は DLL ごとに違うので、読む DLL が持つ。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 計算値の欄の始まり (名前の後)。
 const SUM: usize = 4;
 /// 計算値が覆う所の始まり (名前と計算値の後)。
@@ -83,7 +85,7 @@ fn mixed(state: [u32; 4], words: &[u32; 16]) -> [u32; 4] {
                 Mix::Parity => b ^ c ^ d,
                 Mix::Lean => c ^ (b | !d),
             };
-            let word = words.get(*at).copied().unwrap_or(0);
+            let word = words.get(*at).copied().absent(Absent::PastEnd, 0);
             let sum = a.wrapping_add(mix).wrapping_add(*sine).wrapping_add(word);
             a = d;
             d = c;
@@ -120,7 +122,7 @@ fn words_of(bytes: &[u8]) -> [u32; 16] {
 ///
 /// 篩型で絞らない: バイトはどの値でも
 fn checksum(container: &[u8]) -> [u8; 16] {
-    let data = container.get(COVERED..).unwrap_or(&[]);
+    let data = container.get(COVERED..).absent(Absent::PastEnd, &[]);
     let mut state = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
     let (blocks, rest) = data.as_chunks::<BLOCK>();
     for block in blocks {

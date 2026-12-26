@@ -8,6 +8,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
@@ -77,7 +79,7 @@ fn short_shaped(name: &[u16]) -> bool {
 fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name: &Wtf8) -> Result<Wtf8, End> {
     let wanted = HostPath::new(vec![name.clone()]).folded();
     let listed = ctx.env().host.list(dir).map_err(End::Host)?;
-    Ok(listed.into_iter().map(|entry| entry.name).find(|entry| HostPath::new(vec![entry.clone()]).folded() == wanted).unwrap_or_else(|| name.clone()))
+    Ok(listed.into_iter().map(|entry| entry.name).find(|entry| HostPath::new(vec![entry.clone()]).folded() == wanted).absent_with(Absent::NotFound, || name.clone()))
 }
 
 /// 在る名前 `name` の長い形。
@@ -92,15 +94,15 @@ fn stored_name(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath, name: &Wtf8) -> 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &[u16]) -> Result<Vec<u16>, End>)]
 fn long_name(ctx: &mut Ctx<'_, '_, Kernel32>, name: &[u16]) -> Result<Vec<u16>, End> {
     let drive = if name.get(1) == Some(&COLON) { 2 } else { 0 };
-    let mut out = name.get(..drive).unwrap_or_default().to_vec();
-    let rest = name.get(drive..).unwrap_or_default();
+    let mut out = name.get(..drive).absent_default(Absent::PastEnd).to_vec();
+    let rest = name.get(drive..).absent_default(Absent::PastEnd);
     let rooted = rest.first().is_some_and(|unit| separator(*unit));
     let mut dir: Vec<Wtf8> = if rooted { Vec::new() } else { ctx.dll().current_dir.parts().to_vec() };
     let mut left = rest;
     while !left.is_empty() {
         let length = left.iter().take_while(|unit| !separator(**unit)).count();
-        let (part, after) = left.split_at_checked(length).unwrap_or((left, &[]));
-        let (ending, next) = after.split_at_checked(1).unwrap_or((&[], &[]));
+        let (part, after) = left.split_at_checked(length).absent(Absent::PastEnd, (left, &[]));
+        let (ending, next) = after.split_at_checked(1).absent(Absent::PastEnd, (&[], &[]));
         left = next;
         if part == [DOT, DOT] {
             dir.pop();

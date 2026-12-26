@@ -54,7 +54,7 @@ pub(super) const fn bounded(value: f32) -> f32 {
 ///
 /// 篩型で絞らない: 値はどの値でも (範囲で止める)
 pub(super) fn quantized(value: f32, bits: u32) -> u32 {
-    let most = 1u16.checked_shl(bits).map_or(u16::MAX, |over| over.wrapping_sub(1));
+    let most = 1u16.unbounded_shl(bits).wrapping_sub(1);
     trunc_i32((bounded(value) * f32::from(most)).round_ties_even()).unsigned_abs()
 }
 

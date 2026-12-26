@@ -1,6 +1,8 @@
 //! シェーダーの文を語に分ける: 空白と改行は区切りで、注釈 (`;`・`//` の行末まで、`/* */`) は読み飛ばす。改行は命令を
 //! 終えず、知らせの行番号だけに効く (Windows 実機 guest/asmps10.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::assemble::Refusal;
 
 /// 一つの語。
@@ -40,7 +42,7 @@ impl<'a> Lexer<'a> {
     ///
     /// 篩型で絞らない: 文はどのバイト列でも (読むだけ)
     pub fn new(source: &'a [u8]) -> Lexer<'a> {
-        Lexer { rest: source.strip_suffix(&[0]).unwrap_or(source), line: 1 }
+        Lexer { rest: source.strip_suffix(&[0]).absent(Absent::NotFound, source), line: 1 }
     }
 
     /// 次の語。
@@ -77,7 +79,7 @@ impl<'a> Lexer<'a> {
         loop {
             let len = match self.rest {
                 [b' ' | b'\t' | b'\r' | b'\n', ..] => 1,
-                [b';', ..] | [b'/', b'/', ..] => self.rest.iter().position(|&byte| byte == b'\n').unwrap_or(self.rest.len()),
+                [b';', ..] | [b'/', b'/', ..] => self.rest.iter().position(|&byte| byte == b'\n').absent(Absent::NotFound, self.rest.len()),
                 [b'/', b'*', ..] => {
                     let body = self.rest.get(2..).ok_or(Refusal::UnmeasuredSource)?;
                     let close = body.windows(2).position(|pair| pair == b"*/").ok_or(Refusal::UnmeasuredSource)?;
@@ -119,7 +121,7 @@ impl<'a> Lexer<'a> {
     /// 篩型で絞らない: 長さは内側で残りの中に収まる (整数を受け取らず返さない)
     #[flux_rs::spec(fn(&mut Self, F) -> Result<&str, Refusal>)]
     fn take<F: Fn(u8) -> bool>(&mut self, wanted: F) -> Result<&'a str, Refusal> {
-        let len = self.rest.iter().position(|&byte| !wanted(byte)).unwrap_or(self.rest.len());
+        let len = self.rest.iter().position(|&byte| !wanted(byte)).absent(Absent::NotFound, self.rest.len());
         core::str::from_utf8(self.advance(len)?).map_err(|_| Refusal::UnmeasuredSource)
     }
 

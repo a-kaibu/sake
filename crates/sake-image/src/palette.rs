@@ -4,6 +4,7 @@ mod optimal;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use crate::{Depth, Format};
 
@@ -73,7 +74,7 @@ pub struct Palette {
 /// 篩型で絞らない: 段の数は呼ぶ側の定数
 fn level(at: u32, count: u32) -> u32 {
     let steps = count.saturating_sub(1).max(1);
-    at.wrapping_mul(510).wrapping_add(steps).checked_div(steps.wrapping_mul(2)).unwrap_or(0)
+    at.wrapping_mul(510).wrapping_add(steps) / steps.wrapping_mul(2).at_least_one()
 }
 
 impl Predefined {
@@ -315,7 +316,7 @@ impl Nearest {
     /// 篩型で絞らない: 全ての画素を受ける
     pub(crate) fn index(&self, [blue, green, red, _]: Pixel) -> u8 {
         let cell = usize::from(red >> 4) << 8 | usize::from(green & 0xf0) | usize::from(blue >> 4);
-        self.0.get(cell).copied().unwrap_or(0)
+        self.0.get(cell).copied().absent(Absent::PastEnd, 0)
     }
 }
 

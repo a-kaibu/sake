@@ -8,6 +8,7 @@
 //! ごとの呼び出し、実装していない import、実行全体の数を覚える。
 
 use core::num::NonZeroU64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::capture::Capture;
@@ -200,7 +201,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
         for _ in 1..CALIBRATION_READS {
             last = clock.now_ns();
         }
-        let read_cost_ns = last.saturating_sub(first).checked_div(CALIBRATION_READS.saturating_sub(1)).unwrap_or(0);
+        let read_cost_ns = last.saturating_sub(first) / (CALIBRATION_READS - 1);
         let start_ns = clock.now_ns();
         let start = allocs.totals();
         Recorder {
@@ -249,7 +250,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
 
     /// 今いる節 (開いている一番内側の枠、無ければ根)。
     fn current(&self) -> NodeId {
-        self.stack.last().map_or(ROOT, |opened| opened.node)
+        self.stack.last().map(|opened| opened.node).absent(Absent::Empty, ROOT)
     }
 
     /// 時計を読む (読んだ回数に数える)。

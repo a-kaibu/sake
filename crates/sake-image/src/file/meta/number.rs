@@ -3,6 +3,8 @@
 //! - 十進の数は、前後の空白・符号・括弧・桁の区切り・小数・指数を読み、整数の型へは半分を偶数へ丸める。
 //! - `&H` と `&O` と `&` で始まる数は 16 進か 8 進のビットの並び。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::query::Miss;
 
 /// 数の型。
@@ -246,7 +248,7 @@ fn exponent(text: &[u16]) -> Result<(i32, &[u16]), Miss> {
     };
     let mut value = None;
     while let Some((&unit @ 0x30..=0x39, next)) = rest.split_first() {
-        value = Some(value.unwrap_or(0_i32).saturating_mul(10).saturating_add(i32::from(unit.wrapping_sub(0x30))));
+        value = Some(value.absent(Absent::Unset, 0_i32).saturating_mul(10).saturating_add(i32::from(unit.wrapping_sub(0x30))));
         rest = next;
     }
     match value {

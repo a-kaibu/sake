@@ -363,12 +363,12 @@ pub(super) fn query_renderer(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (Com
     if answer != 0 {
         ctx.dll_mut().objects.add_ref(answer, stranger(API))?;
     }
-    Ok(ctx.write_or_raise(out, &answer.to_le_bytes())?.err().unwrap_or(Reply::Return(code)))
+    Ok(Reply::after(ctx.write_or_raise(out, &answer.to_le_bytes())?, Reply::Return(code)))
 }
 
 /// `value` の語を `out` へ書いて S_OK。
 fn told(ctx: &mut Ctx<'_, '_, D2d1>, out: Va, value: &[u32]) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(out, &le_bytes(value))?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(value))?, Reply::Return(S_OK)))
 }
 
 /// IDWritePixelSnapping::IsPixelSnappingDisabled。

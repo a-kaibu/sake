@@ -4,7 +4,7 @@
 //! FPREM・FPREM1 は仮数の整数の割り算の余りを返す (余りは常に厳密)。照らし合わせる相手は実機の x87
 //! (checks/x86-oracle)。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, denormal_operands, nan_operands, round_pack};
 
 /// FSCALE が指数に足す量の上限 (これより大きい量は、どの有限の値も桁あふれか 0 にする)。
@@ -145,7 +145,7 @@ impl F80 {
         if difference >= 64 {
             let n = 32i32.wrapping_add(difference & 31);
             let dividend = u128::from(ma) << n;
-            let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
+            let rest = dividend.checked_rem(u128::from(mb)).absent(Absent::DividedByZero, 0);
             let value = pack(negative, ea.wrapping_sub(n), u64::clamped(rest)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
@@ -167,7 +167,7 @@ impl F80 {
         let shift = u32::clamped(difference);
         let dividend = u128::from(ma) << shift;
         let divisor = u128::from(mb);
-        let (mut quotient, mut rest) = (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0));
+        let (mut quotient, mut rest) = (dividend.checked_div(divisor).absent(Absent::DividedByZero, 0), dividend.checked_rem(divisor).absent(Absent::DividedByZero, 0));
         let mut sign = negative;
         // 余りは除数 (2^64 未満) より小さいので、2 倍しても桁あふれしない。
         if nearest && (rest << 1 > divisor || (rest << 1 == divisor && quotient & 1 != 0)) {

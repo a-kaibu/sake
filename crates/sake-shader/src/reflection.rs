@@ -1,5 +1,6 @@
 //! シェーダーの入れ物から D3DReflect の答えになる値を全て読む。ゲストのメモリには触れない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_mem::guest::len32;
 
@@ -190,7 +191,7 @@ impl Reflection {
         let [inputs, outputs, patches] = signatures.each_ref().map(Vec::len);
         let mut words = [0; 38];
         words[0] = program.version;
-        words[2] = resources.as_ref().map_or(0, |found| found.flags);
+        words[2] = resources.as_ref().map(|found| found.flags).absent(Absent::Omitted, 0);
         for (word, length) in words[3..7].iter_mut().zip([lengths[0], lengths[1], inputs, outputs]) {
             *word = len32(length).ok_or(Unread::Broken)?;
         }

@@ -1,5 +1,6 @@
 //! 時計の割り込みの格子: GetTickCount・timeGetTime・待ち・待機可能タイマが分け合う、割り込みの時刻の計算と、分解能の要求。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -24,7 +25,7 @@ impl Periods {
     /// - 変える: self
     #[must_use]
     pub(in crate::win) fn request(&mut self, period: NonZeroU32) -> Option<()> {
-        let count = self.0.get(&period).copied().unwrap_or(0).checked_add(1)?;
+        let count = self.0.get(&period).copied().absent(Absent::NotFound, 0).checked_add(1)?;
         self.0.insert(period, count);
         Some(())
     }
@@ -55,7 +56,7 @@ impl Periods {
     /// 篩型で絞らない: 分解能はどの値でも (表の最初の鍵を写すだけ)
     #[must_use]
     pub fn interval_nanos(&self) -> NonZeroU64 {
-        self.0.keys().next().map_or(TICK, |millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK))
+        self.0.keys().next().map(|millis| NonZeroU64::from(*millis).saturating_mul(MILLI).min(TICK)).absent(Absent::Empty, TICK)
     }
 
     /// 待ちを今 `now` から `millis` ミリ秒にしたときに解ける時刻: `now + millis` の後 (同じ時刻は含まない) の

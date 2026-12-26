@@ -5,6 +5,8 @@
 //! - 倍精度は始めの 19 桁、単精度は 12 桁だけを使い、その値に一番近い数にする。
 //! - DECIMAL は始めの 30 桁を残し、96 ビットに入る一番多い桁へ丸める。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::Refused;
 use super::decimal::{Decimal, PLACES};
 
@@ -111,9 +113,9 @@ impl Digits {
         }
         let mut whole = 0u128;
         for index in 0..count {
-            whole = whole.saturating_mul(10).saturating_add(u128::from(self.digits.get(index).copied().unwrap_or(0)));
+            whole = whole.saturating_mul(10).saturating_add(u128::from(self.digits.get(index).copied().absent(Absent::PastEnd, 0)));
         }
-        let rest = match self.digits.get(count).copied().unwrap_or(0) {
+        let rest = match self.digits.get(count).copied().absent(Absent::PastEnd, 0) {
             0..5 => Rest::Below,
             5 if self.digits.len() == count.saturating_add(1) => Rest::Half,
             _ => Rest::Above,
@@ -157,7 +159,7 @@ impl Digits {
     fn spelled(&self, count: usize) -> String {
         let mut text = String::from(if self.negative { "-" } else { "" });
         text.extend(self.digits.iter().take(count).map(|&digit| char::from(digit.saturating_add(b'0'))));
-        format!("{text}e{}", self.exponent.saturating_add(length(self.digits.get(count..).unwrap_or_default())))
+        format!("{text}e{}", self.exponent.saturating_add(length(self.digits.get(count..).absent_default(Absent::PastEnd))))
     }
 
     /// 倍精度の数。
@@ -190,7 +192,7 @@ impl Digits {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub fn decimal(&self) -> Result<Decimal, Refused> {
-        let dropped = length(self.digits.get(DECIMAL_DIGITS..).unwrap_or_default());
+        let dropped = length(self.digits.get(DECIMAL_DIGITS..).absent_default(Absent::PastEnd));
         let kept: Vec<u8> = self.digits.iter().copied().take(DECIMAL_DIGITS).collect();
         let short = Digits::new(self.negative, &kept, self.exponent.saturating_add(dropped));
         if self.point() < DECIMAL_LEAST {

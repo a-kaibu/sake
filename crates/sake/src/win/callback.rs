@@ -340,7 +340,7 @@ impl Windows {
 
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
     fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
-        let at = At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
+        let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
         let (result, contents) = returned;
         match then {
             Then::Result => Ok(Reply::Return(result)),

@@ -1,5 +1,7 @@
 //! 画面を 32x24 の升に分けた平均の色。違う機械で動かした同じ場面を、絵を持たずに見比べるために使う。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::geom::Rect;
 
 /// 横と縦の升の数。
@@ -39,7 +41,7 @@ pub struct Part(Vec<bool>);
 
 /// 長さ `size` を `count` に分けた升ごとに、全体が `from` 以上 `to` 未満にあるか。
 fn within(count: u32, size: u32, (from, to): (i64, i64)) -> Vec<bool> {
-    let edge = |at: u32| i64::from(at).saturating_mul(i64::from(size)).checked_div(i64::from(count)).unwrap_or_default();
+    let edge = |at: u32| i64::from(at).saturating_mul(i64::from(size)).checked_div(i64::from(count)).absent_default(Absent::DividedByZero);
     (0..count).map(|at| from <= edge(at) && edge(at.saturating_add(1)) <= to).collect()
 }
 
@@ -141,7 +143,7 @@ impl Grid {
     /// 一色の画面 (場面と場面の間の暗転) か。どの升も、最初の升との差が `slack` 以下。
     #[must_use]
     pub fn is_blank(&self, slack: u8) -> bool {
-        let first = self.0.get(..3).unwrap_or_default();
+        let first = self.0.get(..3).absent_default(Absent::PastEnd);
         self.0.chunks(3).all(|cell| cell.iter().zip(first).all(|(value, first)| value.abs_diff(*first) <= slack))
     }
 }

@@ -1,5 +1,7 @@
 //! シグナルの設定: シグナルごとの動作 (rt_sigaction)、止めているシグナル (rt_sigprocmask)、別のスタック (sigaltstack)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::errno::Errno;
 use crate::signal::{DefaultAction, Signal};
 
@@ -385,7 +387,7 @@ impl Signals {
 
     /// シグナル `signal` の動作。
     fn disposition(&self, signal: Signal) -> Action {
-        self.actions.get(usize::from(signal.number().wrapping_sub(1))).copied().unwrap_or_default()
+        self.actions.get(usize::from(signal.number().wrapping_sub(1))).copied().absent_default(Absent::Unset)
     }
 
     /// 今の動作が、シグナル `signal` を捨てるものか。
@@ -631,7 +633,7 @@ impl Signals {
         }
         let number = signal.number();
         let bit = signal.bit();
-        let (blocked, stack) = (self.saved.take().unwrap_or(self.blocked), self.stack);
+        let (blocked, stack) = (self.saved.take().absent(Absent::Unset, self.blocked), self.stack);
         let action = self.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
         let caught = Caught {
             number,

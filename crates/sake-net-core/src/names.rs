@@ -5,6 +5,8 @@
 //!   同じ)。ASCII でない字は並べ方の重みで比べ、`^` と U+02C6 も同じになる。写しで同じになる字の組だけを答える。
 //! - 確かめ方は、長さ、名札、字の順に見る。長さは UTF-8 のバイトで数え、終わりの `.` を除いて 253 まで、名札は 63 まで。
 
+use sake_num::{Absent, OrAbsent as _};
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -119,7 +121,7 @@ fn utf8_len(units: &[u16]) -> usize {
 ///
 /// 篩型で絞らない: 単位はどの値でも (最後を見るだけ)
 fn without_dot(name: &[u16]) -> &[u16] {
-    name.strip_suffix(&[DOT]).unwrap_or(name)
+    name.strip_suffix(&[DOT]).absent(Absent::NotFound, name)
 }
 
 /// 書式 `format` (DNS_NAME_FORMAT) で確かめた名前 `name` の答え。

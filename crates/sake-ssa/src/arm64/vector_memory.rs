@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use sake_arm64::inst::{Lane, Layout, MemSize, VectorMemory};
 use sake_arm64::{Span, Vreg};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::build::Breadth;
 use crate::exact::Floats;
 use crate::ir::vector::{Half, Packed};
@@ -166,7 +167,7 @@ impl ArmExec<'_> {
                 for register in 0..groups.wrapping_mul(members) {
                     // 逆引き: このレジスタの要素が、メモリの中の何番目か。
                     let total = small(shape.count.wrapping_mul(groups).wrapping_mul(members));
-                    let place = |index: u8| (0..total).find(|at| spot(count, step, *at) == (small(register), index)).unwrap_or(0);
+                    let place = |index: u8| (0..total).find(|at| spot(count, step, *at) == (small(register), index)).absent(Absent::NotFound, 0);
                     let value = self.picked(shape.lane, &pieces, place);
                     self.finish(shape, rt.after(register), value);
                 }
@@ -214,8 +215,8 @@ impl ArmExec<'_> {
     #[flux_rs::spec(fn<F>(&mut Self, Lane, &[V128], F) -> V128)]
     fn picked<F: Fn(u8) -> u8>(&mut self, lane: Lane, pieces: &[V128], place: F) -> V128 {
         let whole = full(lane);
-        let piece = |at: u8| place(at).checked_div(whole).unwrap_or(0);
-        let within = |at: u8| place(at).checked_rem(whole).unwrap_or(0);
+        let piece = |at: u8| place(at).checked_div(whole).absent(Absent::DividedByZero, 0);
+        let within = |at: u8| place(at).checked_rem(whole).absent(Absent::DividedByZero, 0);
         let mut value: Option<V128> = None;
         for (number, from) in (0u8..).zip(pieces) {
             if (0..whole).all(|at| piece(at) != number) {
@@ -226,10 +227,7 @@ impl ArmExec<'_> {
                 Some(before) => self.arranged(lane, [before, *from], |at| if piece(at) == number { within(at).wrapping_add(whole) } else { at }),
             });
         }
-        match value {
-            Some(value) => value,
-            None => self.constant(0),
-        }
+        value.absent_with(Absent::Empty, || self.constant(0))
     }
 
     /// 要素の並びの書き込みの値。

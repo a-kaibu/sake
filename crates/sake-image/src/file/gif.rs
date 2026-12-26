@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{Close, Fault, Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 use weezl::decode::Decoder;
@@ -205,7 +206,7 @@ impl<'a> Layout<'a> {
 pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close), Unread> {
     let layout = Layout::read(data)?;
     let ground = if layout.colors.is_some() { layout.head[11] } else { 0 };
-    let global = layout.colors.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
+    let global = layout.colors.absent_with(Absent::Omitted, || vec![0xff00_0000, 0xffff_ffff]);
     let mut pictures = Vec::new();
     let mut clear = None;
     let mut whole = None;
@@ -264,7 +265,7 @@ impl<'a> GifBytes<'a> {
                 let [.., flags] = head;
                 let colors = self.table(flags, Fault::Argument)?;
                 let least = self.byte().filter(|least| *least <= 8).ok_or(Fault::Argument)?;
-                let data = self.data.get(self.at..).unwrap_or(&[]);
+                let data = self.data.get(self.at..).absent(Absent::PastEnd, &[]);
                 self.skip();
                 Ok(Ok(Section::Shot(Shot { head, colors, least, data })))
             }
@@ -296,20 +297,20 @@ impl<'a> GifBytes<'a> {
             let count = self.byte().ok_or(Fault::Short)?;
             if count == 0 {
                 // 回数の塊の無い繰り返しは、初めの 0 を終わりの印と見ない。
-                let named = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
+                let named = self.data.get(first..self.at.saturating_sub(1)).absent(Absent::PastEnd, &[]);
                 if loops(label, named).is_some_and(<[u8]>::is_empty) {
                     continue;
                 }
                 break;
             }
-            let named = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
+            let named = self.data.get(first..self.at.saturating_sub(1)).absent(Absent::PastEnd, &[]);
             // 応用の名前と、繰り返しの初めの塊の一バイト目は、飛ばさずに読む。
             let names = label == 0xff && named.is_empty() && count == 11;
             let bare = self.at >= self.data.len() && loops(label, named).is_some_and(<[u8]>::is_empty);
             self.take(usize::from(count)).ok_or(if names || bare { Fault::Short } else { Fault::Argument })?;
         }
-        let body = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
-        Ok(Extension::Other { label, raw: self.data.get(start..self.at).unwrap_or(&[]), body })
+        let body = self.data.get(first..self.at.saturating_sub(1)).absent(Absent::PastEnd, &[]);
+        Ok(Extension::Other { label, raw: self.data.get(start..self.at).absent(Absent::PastEnd, &[]), body })
     }
 }
 
@@ -323,10 +324,10 @@ impl<'a> GifBytes<'a> {
 fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
     let [_, _, _, _, w0, w1, h0, h1, flags] = shot.head;
     let size = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
-    if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).unwrap_or(0)) {
+    if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).absent(Absent::DividedByZero, 0)) {
         return Err(Fault::Overflow.into());
     }
-    let colors = shot.colors.clone().unwrap_or_else(|| global.to_vec());
+    let colors = shot.colors.clone().absent_with(Absent::Omitted, || global.to_vec());
     let pixels = rows(shot.data, shot.least, size, flags & 0x40 != 0, ground);
     if pixels.is_err() && clear.is_some() {
         return Err(Unread::Unmeasured);
@@ -434,7 +435,7 @@ impl<'a> Lines<'a> {
         let mut done = 0_usize;
         while let Some(rest) = row.get_mut(done..).filter(|rest| !rest.is_empty()) {
             let step = self.lzw.decode_bytes(self.held, rest);
-            self.held = self.held.get(step.consumed_in..).unwrap_or(&[]);
+            self.held = self.held.get(step.consumed_in..).absent(Absent::PastEnd, &[]);
             done = done.saturating_add(step.consumed_out);
             match step.status {
                 Ok(LzwStatus::Ok) => {}

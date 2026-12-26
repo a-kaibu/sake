@@ -13,7 +13,7 @@ use super::output::{Merge, Test};
 use super::program::{Recipe, PARTS, System};
 use super::run::{ACROSS, LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Sampler, Texture};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 
 /// 描く先の並びの中の、二次元の面。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -43,7 +43,7 @@ impl Slab {
     fn line<'a>(&self, bytes: &'a mut [u8], y: usize, columns: Range<usize>, size: usize) -> &'a mut [u8] {
         let start = y.checked_mul(self.row).and_then(|y| self.offset.checked_add(y));
         let place = start.and_then(|start| Some(start.checked_add(columns.start.checked_mul(size)?)?..start.checked_add(columns.end.checked_mul(size)?)?));
-        place.and_then(|place| bytes.get_mut(place)).unwrap_or_default()
+        place.and_then(|place| bytes.get_mut(place)).absent_default(Absent::PastEnd)
     }
 }
 
@@ -273,7 +273,7 @@ impl Action {
     pub(super) fn depth(&self) -> usize {
         match self {
             Action::Fill(..) => 0,
-            Action::Draw(draw) => draw.textures.iter().map(|(_, texture)| texture.memory.depth()).max().unwrap_or(0),
+            Action::Draw(draw) => draw.textures.iter().map(|(_, texture)| texture.memory.depth()).max().absent(Absent::Empty, 0),
         }
     }
 
@@ -291,7 +291,7 @@ impl Action {
             }
             Action::Draw(draw) => {
                 if let Some((color, rest)) = planes.split_first_mut() {
-                    draw.paint(painter, color, rest.first_mut().map_or(&mut [], |deep| deep.as_mut_slice()));
+                    draw.paint(painter, color, rest.first_mut().map(Vec::as_mut_slice).absent(Absent::Empty, &mut []));
                 }
             }
         }
@@ -320,8 +320,8 @@ impl Vertices {
         let at = host_len(index);
         let start = at.saturating_mul(self.width);
         Corner {
-            position: self.places.get(at).copied().unwrap_or([f32::NAN; PARTS]),
-            values: self.values.get(start..start.saturating_add(self.width)).unwrap_or_default(),
+            position: self.places.get(at).copied().absent(Absent::PastEnd, [f32::NAN; PARTS]),
+            values: self.values.get(start..start.saturating_add(self.width)).absent_default(Absent::PastEnd),
         }
     }
 }
@@ -373,8 +373,8 @@ pub(super) fn field(bytes: &[u8], field: Field) -> [u32; PARTS] {
     for (at, made) in made.iter_mut().enumerate() {
         match field {
             Field::Singles(count) if at >= count => {}
-            Field::Singles(_) => *made = u32::from_le_bytes(bytes.as_chunks::<4>().0.get(at).copied().unwrap_or([0; 4])),
-            Field::Bytes => *made = (f32::from(bytes.get(at).copied().unwrap_or(0)) / 255.0).to_bits(),
+            Field::Singles(_) => *made = u32::from_le_bytes(bytes.as_chunks::<4>().0.get(at).copied().absent(Absent::PastEnd, [0; 4])),
+            Field::Bytes => *made = (f32::from(bytes.get(at).copied().absent(Absent::PastEnd, 0)) / 255.0).to_bits(),
         }
     }
     made
@@ -387,7 +387,7 @@ impl Draw {
     /// - 後: 番号の使う頂点ごとの位置と、画素シェーダーの読む値 @test(a_drawn_square_samples_an_unpainted_target)
     fn vertices(&self) -> Vertices {
         let reads = &self.pixel.code.reads;
-        let count = self.indices.iter().max().map_or(0, |most| host_len(*most).saturating_add(1));
+        let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
         let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
         for start in (0..count).step_by(LANES) {
@@ -396,7 +396,7 @@ impl Draw {
                 let Some(register) = machine.inputs.get_mut(element.register) else { continue };
                 for lane in 0..LANES {
                     let at = start.saturating_add(lane).saturating_mul(stream.stride).saturating_add(element.offset);
-                    let words = field(stream.bytes.get(at..).unwrap_or_default(), element.field);
+                    let words = field(stream.bytes.get(at..).absent_default(Absent::PastEnd), element.field);
                     for (part, word) in register.iter_mut().zip(words) {
                         if let Some(part) = part.get_mut(lane) {
                             *part = word;
@@ -407,10 +407,10 @@ impl Draw {
             machine.run(&Nothing);
             let word = |register: usize, part: usize, lane: usize| {
                 let lanes = machine.outputs.get(register).and_then(|register| register.get(part));
-                f32::from_bits(lanes.and_then(|lanes| lanes.get(lane)).copied().unwrap_or(0))
+                f32::from_bits(lanes.and_then(|lanes| lanes.get(lane)).copied().absent(Absent::PastEnd, 0))
             };
             for lane in 0..LANES.min(count.saturating_sub(start)) {
-                let place = self.vertex.code.position.unwrap_or(usize::MAX);
+                let place = self.vertex.code.position.absent(Absent::Omitted, usize::MAX);
                 made.places.push([0, 1, 2, 3].map(|part| word(place, part, lane)));
                 made.values.extend(reads.iter().map(|(register, part)| word(*register, *part, lane)));
             }

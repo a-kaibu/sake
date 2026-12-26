@@ -14,6 +14,8 @@ mod render;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -212,7 +214,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let length = pattern.as_ref().map_or(0, Vec::len);
+    let length = pattern.as_ref().map(Vec::len).absent(Absent::Omitted, 0);
     if length >= TEXT_LIMIT {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
@@ -224,13 +226,13 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
                 return ctx.fail(WinError::INVALID_PARAMETER, 0);
             };
             eras = wanted && language == Language::Japanese;
-            date.render(&pattern.unwrap_or_else(|| language.date_format(style, wanted)), language, eras, mark)
+            date.render(&pattern.absent_with(Absent::Omitted, || language.date_format(style, wanted)), language, eras, mark)
         }
         Plan::Time(omit, twenty_four) => {
             let Some(time) = Time::checked(hour, minute, second, milliseconds) else {
                 return ctx.fail(WinError::INVALID_PARAMETER, 0);
             };
-            time.render(&pattern.unwrap_or_else(|| language.time_format()), language, twenty_four, omit)
+            time.render(&pattern.absent_with(Absent::Omitted, || language.time_format()), language, twenty_four, omit)
         }
     };
     if text.len() >= TEXT_LIMIT {
@@ -299,12 +301,12 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_
     }
     if needed > request.size {
         let room = usize::try_from(request.size).map_err(|_| unsupported(api, Kernel32Case::TextTooLong))?;
-        if chars == Chars::Ansi && let Err(reply) = ctx.write_or_raise(out, bytes.get(..room).unwrap_or_default())? {
+        if chars == Chars::Ansi && let Err(reply) = ctx.write_or_raise(out, bytes.get(..room).absent_default(Absent::PastEnd))? {
             return Ok(reply);
         }
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    Ok(ctx.write_or_raise(out, &bytes)?.err().unwrap_or(Reply::Return(needed)))
+    Ok(Reply::after(ctx.write_or_raise(out, &bytes)?, Reply::Return(needed)))
 }
 
 /// バイトの列の 16 ビットの語を、順に `fields` へ入れる。
