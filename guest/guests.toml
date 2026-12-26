@@ -5702,6 +5702,12 @@ about = "見えるウィンドウの中の隠れた子の作成・並べ替え�
 golden = true
 
 [[guest]]
+name = "shownctl"
+about = "見えるウィンドウの中の子のコントロール (ボタン・Static) の作成・出し入れ・破棄のゲスト (`guest/shownctl.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childshow"
 about = "見えるウィンドウの中の子を見せる・隠す・見せたまま作る・見えるまま壊すゲスト (`guest/childshow.c`、体験版 7766)。"
 golden = true
