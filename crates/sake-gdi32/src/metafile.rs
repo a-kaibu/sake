@@ -199,34 +199,46 @@ fn description(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, at: Va, wide_text:
     Err(unsupported(api, Gdi32Case::DescriptionTooLong))
 }
 
+/// 参照の DC の値 `reference` を使えるか。DC でも GDI のオブジェクトでもない値は偽。画面とウィンドウの DC の他は断る。
+fn usable_reference(gdi: &Gdi, api: &'static str, reference: u32) -> Result<bool, End> {
+    match gdi.dc_ref(Hgdi(reference)) {
+        Some(dc) if matches!(dc.surface, Surface::Screen | Surface::Window(_)) => Ok(true),
+        Some(_) => Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
+        None if gdi.get(Hgdi(reference)).is_some() => Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
+        None => Ok(false),
+    }
+}
+
+/// CreateEnhMetaFile に渡した枠 (NULL なら無し)。
+fn asked_frame(ctx: &mut Ctx<'_, '_, Gdi>, at: Va) -> Result<Result<Option<Rect<i32>>, Reply>, End> {
+    if at.get() == 0 {
+        return Ok(Ok(None));
+    }
+    match ctx.read_or_raise::<[u32; 4]>(at)? {
+        Ok(words) => {
+            let [left, top, right, bottom] = words.map(u32::cast_signed);
+            Ok(Ok(Some(Rect { left, top, right, bottom })))
+        }
+        Err(reply) => Ok(Err(reply)),
+    }
+}
+
 /// CreateEnhMetaFileA と CreateEnhMetaFileW。
 fn create_enhanced(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [reference, file, frame, text]: [u32; 4], wide_text: bool) -> Result<Reply, End> {
-    if reference != 0 {
-        let surface = ctx.dll().dc_ref(Hgdi(reference)).map(|dc| dc.surface);
-        match surface {
-            Some(Surface::Screen | Surface::Window(_)) => {}
-            Some(Surface::Bitmap(_) | Surface::Frame(_)) => return Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
-            None if ctx.dll().get(Hgdi(reference)).is_some() => return Err(unsupported(api, Gdi32Case::OtherReferenceDc)),
-            // DC でない値を参照に渡すと、最後のエラーを変えずに NULL (guest/gdimeta.golden の badreference)。
-            None => return Ok(Reply::Return(0)),
-        }
+    if reference != 0 && !usable_reference(ctx.dll(), api, reference)? {
+        // DC でない値を参照に渡すと、最後のエラーを変えずに NULL (guest/gdimeta.golden の badreference)。
+        return Ok(Reply::Return(0));
     }
     if let Some(reply) = named(ctx, api, Va::new(file), wide_text)? {
         return Ok(reply);
     }
-    let frame = if frame == 0 {
-        None
-    } else {
-        let [left, top, right, bottom] = match ctx.read_or_raise::<[u32; 4]>(Va::new(frame))? {
-            Ok(words) => words.map(u32::cast_signed),
-            Err(reply) => return Ok(reply),
-        };
-        let frame = Rect { left, top, right, bottom };
-        if !metafile::accepts(frame) {
-            return ctx.fail(WinError::INVALID_PARAMETER, 0);
-        }
-        Some(frame)
+    let frame = match asked_frame(ctx, Va::new(frame))? {
+        Ok(frame) => frame,
+        Err(reply) => return Ok(reply),
     };
+    if frame.is_some_and(|frame| !metafile::accepts(frame)) {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
     let described = if text == 0 {
         Vec::new()
     } else {

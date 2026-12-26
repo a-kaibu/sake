@@ -315,7 +315,7 @@ pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
 /// - 失敗: 変えうる ctx — `set_point` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
     set_point(ctx, "SetBrushOrgEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::BrushOrigin)
 }
