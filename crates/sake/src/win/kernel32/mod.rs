@@ -277,8 +277,8 @@ pub struct Kernel32 {
     #[save(51, absent = resupdate::Updates::default())]
     pub(in crate::win) updates: resupdate::Updates,
     /// 外したページから数える、使ったメモリの最大と返した量 ([`memcounters`])。
-    #[save(52, absent = memcounters::Usage::default())]
-    pub(in crate::win) usage: memcounters::Usage,
+    #[save(52, absent = sake_kernel32_core::memory::counters::Usage::default())]
+    pub(in crate::win) usage: sake_kernel32_core::memory::counters::Usage,
 }
 
 impl Default for Kernel32 {
@@ -306,7 +306,7 @@ impl Default for Kernel32 {
             apcs: apc::Apcs::default(),
             exe_dir_unsearched: false,
             started: None,
-            usage: memcounters::Usage::default(),
+            usage: sake_kernel32_core::memory::counters::Usage::default(),
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),

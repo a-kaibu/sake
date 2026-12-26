@@ -3,6 +3,9 @@
 //! 渡した長さに収まる一番新しい版を書き、cb の欄はその版の長さになる。後の版は、前の版の後ろに欄を足したもの。
 
 use sake_num::Clamped as _;
+use sake_save::Save;
+
+use super::pages::PAGE;
 
 #[cfg(test)]
 mod tests;
@@ -16,6 +19,48 @@ pub struct Counters {
     pub working: u64,
     /// 作業セットの最大。
     pub peak_working: u64,
+}
+
+/// 使ったメモリの、今の量からは分からない分。
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
+pub struct Usage {
+    /// 外す前の作業セットの最大。
+    #[save(1)]
+    peak: u64,
+    /// 外して返した量の和。
+    #[save(2)]
+    returned: u64,
+}
+
+/// ページを外す前と後の作業セット (バイト)。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shrink {
+    /// 外す直前。
+    pub before: u64,
+    /// 外した後。
+    pub after: u64,
+}
+
+impl Usage {
+    /// ページを外したことを覚える。
+    ///
+    /// # 契約
+    /// - 後: 最大を `before` 以上にし、減った量を返した量に足す @test(returned_pages_stay_in_the_peak_and_the_faults)
+    /// - 変える: self
+    pub fn note(&mut self, Shrink { before, after }: Shrink) {
+        self.peak = self.peak.max(before);
+        self.returned = self.returned.saturating_add(before.saturating_sub(after));
+    }
+
+    /// 作業セットが `current` バイトの今の量。
+    ///
+    /// # 契約
+    /// - 後: フォルトは今と返した分のページの数、最大は覚えた最大と今の大きい方 @test(returned_pages_stay_in_the_peak_and_the_faults)
+    #[must_use]
+    pub fn counters(self, current: u64) -> Counters {
+        let faults = u32::clamped(current.saturating_add(self.returned).div_euclid(u64::from(PAGE)));
+        Counters { faults, working: current, peak_working: self.peak.max(current) }
+    }
 }
 
 /// 呼び出し元の語の幅。

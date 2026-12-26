@@ -7,12 +7,10 @@
 //! sake は確定したページを全て使っているものとし、作業セットは実体を対応づけた量 ([`kome::Kernel::mapped_bytes`])。
 //! 最大と返した量は、ページを外す所 ([`Windows::note_returned`]) で覚える。
 
-use sake_kernel32_core::memory::counters::{Counters, Width, bytes, versions};
-use sake_num::Clamped as _;
-use sake_save::Save;
+use sake_kernel32_core::memory::counters::{Shrink, Width, bytes, versions};
 
 use crate::end::End;
-use crate::guest::{PAGE, Va};
+use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
 use crate::win::args::Capacity;
@@ -31,17 +29,6 @@ pub static APIS: [Api; 1] = [api!(Kernel32, "K32GetProcessMemoryInfo", k32_get_p
 const QUERY: u32 = 0x1400;
 /// ERROR_INSUFFICIENT_BUFFER
 const INSUFFICIENT: WinError = WinError::code::<122>();
-
-/// 使ったメモリの、今からは分からない量。
-#[derive(Debug, Default, Clone, Copy, Save)]
-pub(in crate::win) struct Usage {
-    /// 外す前の作業セットの最大。
-    #[save(1)]
-    peak: u64,
-    /// 外して返した量の和。
-    #[save(2)]
-    returned: u64,
-}
 
 impl Windows {
     /// プロセスが実体を対応づけている量。
@@ -62,9 +49,7 @@ impl Windows {
     /// - 変える: self
     pub(in crate::win) fn note_returned(&mut self, env: &Env<'_>, before: u64) -> Result<(), End> {
         let after = self.mapped_bytes(env)?;
-        let usage = &mut self.own.kernel32.usage;
-        usage.peak = usage.peak.max(before);
-        usage.returned = usage.returned.saturating_add(before.saturating_sub(after));
+        self.own.kernel32.usage.note(Shrink { before, after });
         Ok(())
     }
 
@@ -98,9 +83,7 @@ impl Windows {
             return Ok(Err(WinError::ACCESS_DENIED));
         }
         let current = self.mapped_bytes(env)?;
-        let usage = self.own.kernel32.usage;
-        let faults = u32::clamped(current.saturating_add(usage.returned).div_euclid(u64::from(PAGE)));
-        let counters = Counters { faults, working: current, peak_working: usage.peak.max(current) };
+        let counters = self.own.kernel32.usage.counters(current);
         Ok(bytes(counters, width, cb.0).ok_or(INSUFFICIENT))
     }
 }
