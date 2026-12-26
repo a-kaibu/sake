@@ -650,6 +650,10 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         edit::EM_POSFROMCHAR if matches!(kind, Kind::Edit { .. }) => typed::position_of(ctx, handle, wparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::retrieve::WM_PAINT => paint::paint_message(ctx, handle),
+        // 見えないコントロールの置き直し (プロパティシートの下のボタン) は、既定の処理が受ける (guest/sheetpage.golden)。
+        super::input::WM_WINDOWPOSCHANGING | super::input::WM_WINDOWPOSCHANGED | super::api::WM_NCCALCSIZE | super::api::WM_MOVE | super::api::WM_SIZE if !super::family::shown(ctx.dll(), handle) => {
+            super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
+        }
         // ボタンはマウスを受け、文字と組の枠は下のウィンドウへ通す (Windows 実機 guest/dxclick.golden)。
         super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Takes => Ok(Reply::Return(super::retrieve::HTCLIENT)),
         super::retrieve::WM_NCHITTEST if kind.mouse(style) == Mouse::Through => Ok(Reply::Return(super::hit::HTTRANSPARENT)),

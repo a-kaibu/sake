@@ -18,6 +18,7 @@ use sake::guest::Va;
 use sake::win::api::{Api, At, TRUE, unsupported};
 use crate::desktop;
 use sake_user32_core::cascade::{Area, Asked, Cascade, Corner, Extent};
+use sake_user32_core::template::{self, Styles};
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation};
 
@@ -213,7 +214,13 @@ pub fn era(api: &'static str, core: &sake::win::Core) -> Result<FrameEra, End> {
 /// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL), window.ex_style, false)
+    let style = window.style & !(WS_VSCROLL | WS_HSCROLL);
+    let styles = Styles { style, ex_style: window.ex_style };
+    let styles = match window.role {
+        crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
+        crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
+    };
+    insets(api, era, styles.style, styles.ex_style, false)
 }
 
 /// 最小化したウィンドウ `window` の、元に戻したときの枠 (WM_GETMINMAXINFO の中身は、最小化する間も元の枠で決まる。guest/minimize.golden)。
