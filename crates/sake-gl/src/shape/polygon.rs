@@ -388,7 +388,12 @@ impl Painter<'_> {
             let color = if one { a.color } else { [red.at(patch.at), green.at(patch.at), blue.at(patch.at), alpha.at(patch.at)] };
             let [index, _, _, opaque] = color;
             let faded = fog.map(|fog| fog.at(patch.at));
-            let worn = coords.map(|coords| Worn { coords: Coords::still(coords.map(|level| level.at(patch.at))), left: faded });
+            // 画像の画素と座標の割合から、拾い方と段を決める。
+            let worn = coords.map(|[s, t, _, q]| {
+                let ([sx, sy], [tx, ty], [qx, qy]) = (s.slope(), t.slope(), q.slope());
+                let (across, down) = ([sx, tx, qx], [sy, ty, qy]);
+                Worn { coords: Coords { at: [s, t, q].map(|level| level.at(patch.at)), across, up: down }, left: faded }
+            });
             let (color, rounding) = if numbered {
                 (([covered_index(faded.map_or(index, |left| index + (1.0 - left) * fog_index), patch.cover), 0.0, 0.0, 0.0]), Rounding::Image)
             } else {
