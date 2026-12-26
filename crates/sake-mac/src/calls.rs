@@ -122,6 +122,8 @@ impl From<Failure> for Stop {
         match failure {
             Failure::Refused(refusal) => refusal.into(),
             Failure::Unmeasured(case) => Stop::Unmeasured(Case::Files(case)),
+            // (`/proc` は Linux だけにある)
+            Failure::Unnamed(_) => Stop::Unmeasured(Case::Files(sake_files::Case::Processes)),
             Failure::Broken(what) => Stop::End(state(what)),
         }
     }

@@ -22,7 +22,7 @@ use sake_user32::Travel;
 use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
 use sake_input_core::dinput::layout::{Layout, Place};
 use sake_input_core::dinput::custom::{self, Assignment, Part, Value};
-use sake_input_core::dinput::{keyboard, mouse};
+use sake_input_core::dinput::{caps, keyboard, mouse};
 use super::object::{Edition, Face, Gear, Kind};
 use super::{needs, vtables};
 use crate::dinput::vtables as classic;
@@ -730,6 +730,60 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         Ok(()) => Reply::Return(DI_OK),
         Err(reply) => reply,
     })
+}
+
+/// IDirectInputDevice8::Poll — キーボードとマウスは読むものが無いので、取得の状態だけを答える。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`
+/// - 後: [`Device::poll`] の答え @test(sake::guests dinputcaps::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn poll(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    const API: &str = "IDirectInputDevice8::Poll";
+    let edition = edition(ctx, API, this.0)?;
+    let front = front(ctx, API, this.0)?;
+    Ok(Reply::Return(device(ctx, API, this.0)?.poll(front, edition)))
+}
+
+/// IDirectInputDevice8::GetCapabilities — DIDEVCAPS を書く。
+///
+/// # 契約
+/// - 拒む: 装置でないポインタなら `End`。読み書きできない番地なら access violation
+/// - 後: NULL は E_POINTER、知らない dwSize は E_INVALIDARG で何も書かず、他は [`caps::words`] を dwSize の後に書いて DI_OK @test(sake::guests dinputcaps::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn get_capabilities(ctx: &mut Ctx<'_, '_, Dinput8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirectInputDevice8::GetCapabilities";
+    let classic = edition(ctx, API, this.0)? == Edition::Classic;
+    let kind = match gear(ctx, API, this.0)? {
+        Gear::Keyboard => custom::Kind::Keyboard,
+        Gear::Mouse(_) => custom::Kind::Mouse,
+    };
+    if out.get() == 0 {
+        return Ok(Reply::Return(E_POINTER));
+    }
+    let size = match ctx.read_or_raise::<u32>(out)? {
+        Ok(size) => size,
+        Err(reply) => return Ok(reply),
+    };
+    let Some(words) = caps::words(kind, classic, size) else {
+        return Ok(Reply::Return(DIERR_INVALIDPARAM));
+    };
+    let mut at = out;
+    for word in words.iter().take(caps::count(size)) {
+        at = at.wrapping_add(4);
+        if let Err(reply) = ctx.write_or_raise(at, &word.to_le_bytes())? {
+            return Ok(reply);
+        }
+    }
+    Ok(Reply::Return(DI_OK))
 }
 
 /// 取得しているマウス `this` を今まで読む。前に読んでからの動きと、取得していた間の合計。
