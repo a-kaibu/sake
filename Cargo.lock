@@ -1224,6 +1224,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-geom",
  "sake-save",
  "sake-vector",
 ]

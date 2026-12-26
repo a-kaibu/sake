@@ -215,7 +215,7 @@ process_globals = []
 
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-d3d11-core", "sake-save", "sake-vector"]
+dependencies = ["flux-rs", "sake-d3d11-core", "sake-geom", "sake-save", "sake-vector"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

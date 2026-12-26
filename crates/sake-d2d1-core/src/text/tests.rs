@@ -1,9 +1,10 @@
 //! 文字の置き場所を、整数で計算した答えと照らす。
 
 use proptest::prelude::*;
+use sake_geom::Point;
 use sake_vector::real::Real;
 
-use super::{Advanced, Grid, bitmapped, designed, pens, runs};
+use super::{Advanced, Grid, bitmapped, designed, file_name, pens, placed, runs, same_name};
 use crate::{Refused, Unmeasured};
 
 /// 4 分の 1 画素の数 `quarters` の数。単精度で正確。
@@ -95,5 +96,34 @@ proptest! {
             }
         }
         prop_assert_eq!(covered, expected);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_file_name_is_what_follows_the_last_backslash(before in "[a-zA-Z:\\\\]{0,12}", name in "[a-zA-Z0-9._]{0,12}", tail in proptest::collection::vec(any::<u8>(), 0..4)) {
+        let mut bytes: Vec<u8> = format!("{before}\\{name}").encode_utf16().flat_map(u16::to_le_bytes).collect();
+        bytes.extend([0, 0]);
+        bytes.extend(tail);
+        prop_assert_eq!(file_name(&bytes), name.encode_utf16().collect::<Vec<u16>>());
+    }
+
+    #[test]
+    fn names_differ_only_in_ascii_case_are_the_same(name in "[a-zA-Z0-9._ ]{0,12}", other in any::<char>()) {
+        let upper: Vec<u16> = name.to_ascii_uppercase().encode_utf16().collect();
+        prop_assert!(same_name(&name, &upper));
+        let mut longer = upper.clone();
+        longer.extend(other.encode_utf16(&mut [0; 2]).iter());
+        prop_assert!(!same_name(&name, &longer));
+    }
+
+    #[test]
+    fn placed_dots_move_by_the_corner([column, row] in any::<[i32; 2]>(), dots in proptest::collection::vec(((-1000_i64..1000, -1000_i64..1000), any::<[u8; 3]>()), 0..8)) {
+        let moved: Vec<_> = placed(Point { x: column, y: row }, dots.clone()).collect();
+        prop_assert_eq!(moved.len(), dots.len());
+        for (([x, y], levels), ((across, down), given)) in moved.into_iter().zip(dots) {
+            prop_assert_eq!([x.wrapping_sub(across), y.wrapping_sub(down)], [i64::from(column), i64::from(row)]);
+            prop_assert_eq!(levels, given);
+        }
     }
 }
