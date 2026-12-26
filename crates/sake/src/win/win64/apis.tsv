@@ -251,6 +251,9 @@ sake	ReportFailure	-	-
 sake	SectionWait	-	-
 sake	SectionWake	-	-
 sake	TlsExpand	-	-
+shlwapi	ColorAdjustLuma	-	-
+shlwapi	ColorHLSToRGB	-	-
+shlwapi	ColorRGBToHLS	-	-
 shlwapi	PathAppendW	-	-
 shlwapi	PathCombineW	-	-
 shlwapi	PathFindExtensionW	-	-
