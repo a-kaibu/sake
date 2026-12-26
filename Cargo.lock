@@ -597,6 +597,7 @@ dependencies = [
  "sake-raster",
  "sake-runner",
  "sake-save",
+ "sake-scene",
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
@@ -724,6 +725,7 @@ dependencies = [
  "sake-mac",
  "sake-meter",
  "sake-prof",
+ "sake-scene",
  "sake-testkit",
  "sake-windows",
  "sha2",
@@ -1702,6 +1704,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-scene"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "sake-services"
 version = "0.1.0"
 dependencies = [
@@ -1848,6 +1857,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-testkit",
  "sake-user32-core",

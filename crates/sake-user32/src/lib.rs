@@ -52,6 +52,7 @@ pub mod msg;
 mod msgw;
 pub(crate) mod peek;
 pub mod rects;
+mod scene;
 pub mod paint;
 pub mod place;
 mod reshape;

@@ -24,6 +24,8 @@
 //! - `sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]`: 縮めた記録を `<出力>` へ書く。
 //!   縮めた記録は、既定では同じ終わり方を、`--keep-output` なら出力にその文字列を含むことを保つ
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
+//! - `sake agent <実行ファイル> [--root …] [--codepage …] [--screen …]`: 画面を文字の木で読み、部品を名指しで押す命令を
+//!   標準入力から受ける ([`agent`])。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
@@ -39,6 +41,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod agent;
 mod input;
 mod linux;
 mod mac;
@@ -71,12 +74,14 @@ const HELP: &str = "使い方:
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
   (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
    [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
+  sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>]
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
 enum Command {
     Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
+    Agent { exe: Exe, root: Option<PathBuf>, code_page: Option<CodePage>, screen: Option<Screen> },
     Replay { exe: Exe, trace: PathBuf },
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
 }
@@ -148,6 +153,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
         "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, compat, record: None, bench },
         "record" => Command::Run { exe: exe(next("実行ファイル")?), record: Some(next("記録")?), root, steps, speakers, code_page, screen, compat, bench },
+        "agent" if steps.is_some() || speakers.is_some() || compat.is_some() || bench || keep_output.is_some() => return Err("agent の選択肢は --root・--codepage・--screen・--fonts・--measured-font-list だけ".to_owned()),
+        "agent" if stdin.as_deref() == Some(Path::new("-")) => return Err("agent の標準入力は命令に使う (--stdin - は使えない)".to_owned()),
+        "agent" => Command::Agent { exe: exe(next("実行ファイル")?), root, code_page, screen },
         "replay" | "minimize" if options => return Err(format!("{command} は記録の設定で実行する (--root・--steps・--speakers・--codepage・--screen・--compat・--bench は使えない)")),
         "replay" => Command::Replay { exe: exe(next("実行ファイル")?), trace: next("記録")? },
         "minimize" => {
@@ -301,6 +309,25 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 return Ok(ExitCode::SUCCESS);
             }
             Ok(finish(&outcome))
+        }),
+        Command::Agent { exe, root, code_page, screen } => with_program(&exe, |program| {
+            let root = root.unwrap_or_else(|| exe.path.parent().map_or_default(PathBuf::from));
+            let host = NativeHost::new(root).with_virtual_clock().with_output_on_stderr();
+            let mut options = Options::default();
+            if let Some(code_page) = code_page {
+                options.code_page = code_page;
+            }
+            if let Some(screen) = screen {
+                options.screen = screen;
+            }
+            match agent::serve(host, program, options, std::io::stdin().lock(), std::io::stdout().lock()) {
+                Ok(None) => Ok(ExitCode::SUCCESS),
+                Ok(Some(ended)) => Ok(finish(&ended.outcome)),
+                Err(error) => {
+                    eprintln!("sake: {error}");
+                    Err(ExitCode::from(USAGE))
+                }
+            }
         }),
         Command::Replay { exe, trace: path } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
