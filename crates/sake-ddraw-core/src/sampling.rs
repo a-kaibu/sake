@@ -73,6 +73,17 @@ impl Sampling {
         }
     }
 
+    /// Direct3D 6 までの装置の読み方へ直す。WRAPU (5) と WRAPV (6) でも巻き付く。`opaque` なら (混ぜ方が MODULATE で、
+    /// テクスチャに透明さが無い)、アルファは頂点のまま。
+    pub fn earlier(&mut self, states: &[u32], opaque: bool) {
+        let [u, v] = self.wound;
+        let set = |index: usize| states.get(index).is_some_and(|value| *value != 0);
+        self.wound = [u || set(5), v || set(6)];
+        if opaque {
+            self.stage.alpha.operation = Operation::of_alpha(1);
+        }
+    }
+
     /// 段を `count` 枚読んだら、小さい段を読まなくてよいか。段を混ぜないときは、使う段までで足りる。
     #[must_use]
     pub fn enough(&self, count: usize) -> bool {

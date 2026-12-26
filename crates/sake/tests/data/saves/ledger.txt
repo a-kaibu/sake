@@ -1815,6 +1815,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 {},
   12 {},
   13 {},
+  14 {},
+  15 {},
+  16 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -2638,6 +2641,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? { 1? u32, },
   7? list bool,
   8? { 1? `sake_ddraw::ddraw::d3d::early_draw::Batch`, },
+  9? `sake_ddraw_core::texels::Texels`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -2837,6 +2841,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_ddraw_core::texels::Texels` = {
+  1 list { 1 u32, 2 u32, },
+  2 bool,
+};
 `sake_ddraw_core::view::Window` = {
   1 array 4 packed u32,
   2 array 6 packed u32,
@@ -3256,6 +3264,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::d2d1::Next` = <
   1 { 1 `sake_dxgi::d2d1::wic::Step`, },
   2 { 1 `sake_dxgi::d2d1::text::Step`, },
+  3 { 1 `sake_dxgi::d2d1::layout::Step`, },
 >;
 `sake_dxgi::d2d1::bitmap::Bitmap` = {
   1 `sake_vector::image::Image`,
@@ -3282,6 +3291,33 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1? u32, },
   3 u64,
 };
+`sake_dxgi::d2d1::layout::Asked` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 2 packed u32,
+};
+`sake_dxgi::d2d1::layout::Job` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 2 packed u32,
+  5 u32,
+  6 { 1? u32, },
+};
+`sake_dxgi::d2d1::layout::Painter` = {
+  1 u32,
+  2 u32,
+  3 bool,
+};
+`sake_dxgi::d2d1::layout::Step` = <
+  1 { 1 `sake_dxgi::d2d1::layout::Job`, 2 `sake_dxgi::d2d1::layout::Asked`, },
+  2 { 1 `sake_dxgi::d2d1::layout::Job`, },
+  3 { 1 `sake_dxgi::d2d1::layout::Job`, },
+  4 { 1 `sake_dxgi::d2d1::layout::Job`, 2 u32, },
+  5 { 1 u32, },
+  6 {},
+>;
 `sake_dxgi::d2d1::object::Body` = <
   1 { 1 array 4 list u32, },
   2 { 1 array 6 list u32, },
@@ -3302,6 +3338,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 u32, },
   4 { 1 `sake_dxgi::d2d1::device::Device`, },
   5 { 1 u32, 2 `sake_dxgi::d2d1::object::Thing`, },
+  6 { 1 `sake_dxgi::d2d1::layout::Painter`, },
 >;
 `sake_dxgi::d2d1::object::Thing` = <
   1 { 1 `sake_dxgi::d2d1::target::Target`, },

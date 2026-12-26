@@ -1,5 +1,6 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_ddraw_core::texels::texstate_default;
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
@@ -151,8 +152,13 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let cull = dev.states[22];
     let (view, screen) = (viewport_of(dev.viewport), if dev.early.is_some() { Screen::early(&dev.viewport) } else { Screen::of(&dev.viewport) });
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
-    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
-    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);
+    let tss = |index: u32| match &dev.early {
+        Some(early) => early.texels.at(index),
+        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| texstate_default(0, index), |(_, _, v)| *v),
+    };
+    // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
+    let bound = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, texture)| *texture);
+    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).copied())).unwrap_or_default();
     if let Ok(texture) = surface(ddraw, api, tex_handle)
         && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
     {
@@ -160,7 +166,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         return Ok(Reply::Return(D3DERR_TEXTURE_SIZE));
     }
     let image = match surface(ddraw, api, tex_handle) {
-        Ok(_) if tex_handle != 0 => Some(Image::read(process, env, api, ddraw, tex_handle, (tss, &dev.states))?),
+        Ok(_) if tex_handle != 0 => Some(Image::read(process, env, api, ddraw, tex_handle, (tss, &dev.states, dev.early.as_ref().map(|early| early.texels.loose())))?),
         Ok(_) | Err(_) => None,
     };
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む

@@ -89,6 +89,16 @@ pub enum Iid {
     Texture2D10,
     /// ID3D10Texture3D。
     Texture3D10,
+    /// ID3D10View。
+    View10,
+    /// ID3D10ShaderResourceView。
+    ShaderResourceView10,
+    /// ID3D10ShaderResourceView1。
+    ShaderResourceView10_1,
+    /// ID3D10RenderTargetView。
+    RenderTargetView10,
+    /// ID3D10DepthStencilView。
+    DepthStencilView10,
     /// ID3D11Texture1D。
     Texture1D,
     /// ID3D11Texture2D。
@@ -203,6 +213,15 @@ pub enum Face {
     /// 3D のテクスチャの ID3D10Texture3D。
     #[save(13)]
     D3d10Volume,
+    /// シェーダの資源の見え方の ID3D10ShaderResourceView1。
+    #[save(14)]
+    D3d10ShaderView,
+    /// 描く先の見え方の ID3D10RenderTargetView。
+    #[save(15)]
+    D3d10TargetView,
+    /// 深さの見え方の ID3D10DepthStencilView。
+    #[save(16)]
+    D3d10DepthView,
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -247,7 +266,11 @@ pub enum Shape {
     /// 3D のテクスチャ。
     Volume,
     /// 見え方。
-    View(Role),
+    View(
+        Role,
+        /// D3D10 の面に答えるか ([`super::view::View::legacy`])。
+        bool,
+    ),
     /// 状態の物。
     State(Class),
     /// 問い合わせ。
@@ -303,7 +326,11 @@ impl Shape {
             (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device { .. } | Shape::Context { .. }, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
             (Shape::Buffer { .. } | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
-            (Shape::View(role), _) => match (role, iid) {
+            (Shape::View(role, true), Iid::View10 | Iid::DeviceChild10)
+            | (Shape::View(role @ Role::Shader, true), Iid::ShaderResourceView10 | Iid::ShaderResourceView10_1)
+            | (Shape::View(role @ Role::Target, true), Iid::RenderTargetView10)
+            | (Shape::View(role @ Role::Depth, true), Iid::DepthStencilView10) => Self::legacy_view(role),
+            (Shape::View(role, _), _) => match (role, iid) {
                 (_, Iid::View)
                 | (Role::Shader, Iid::ShaderResourceView | Iid::ShaderResourceView1)
                 | (Role::Target, Iid::RenderTargetView | Iid::RenderTargetView1)
@@ -323,15 +350,28 @@ impl Shape {
         }
     }
 
+    /// 種類 `role` の見え方の D3D10 の面。
+    ///
+    /// # 契約
+    /// - 後: 順番の無い見え方には無い @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
+    const fn legacy_view(role: Role) -> Option<Face> {
+        match role {
+            Role::Shader => Some(Face::D3d10ShaderView),
+            Role::Target => Some(Face::D3d10TargetView),
+            Role::Depth => Some(Face::D3d10DepthView),
+            Role::Unordered => None,
+        }
+    }
+
     /// `iid` に答えることは分かっていて、その面がまだ sake に無いか。
     ///
     /// # 契約
-    /// - 後: 見え方・状態・問い合わせ・シェーダ・頂点の並びの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
+    /// - 後: 状態・問い合わせ・シェーダ・頂点の並びの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
     ///
     /// 篩型で絞らない: どの形とどの IID でも (全ての値で定まる)
     #[must_use]
     pub const fn unported(self, iid: Iid) -> bool {
-        matches!((self, iid), (Shape::View(_) | Shape::State(_) | Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, Iid::DeviceChild10))
+        matches!((self, iid), (Shape::State(_) | Shape::Query { .. } | Shape::Shader(_) | Shape::Layout, Iid::DeviceChild10))
     }
 
     /// 資源の、`iid` に答える面 (IUnknown と ID3D11DeviceChild を除く)。
