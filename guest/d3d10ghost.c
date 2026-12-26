@@ -190,6 +190,22 @@ static void queries(void) {
     asked("ghost.flushed", query, ten);
 }
 
+static void flushed(void) {
+    static const DWORD blue[4] = {0, 0, ONE_BITS, ONE_BITS};
+    void *target = texture(8, 1, 28, 1, 0, 0x28, 0, 0), *rtv = view(target, DEVICE3_CREATE_RENDER_TARGET_VIEW);
+    void *source = texture(8, 1, 28, 1, 0, 0x28, 0, 0), *source_rtv = view(source, DEVICE3_CREATE_RENDER_TARGET_VIEW);
+    d10_clear(rtv, ONE_BITS, 0);
+    C2(ghost, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, rtv, blue);
+    C0(ghost, CONTEXT2_FLUSH);
+    put_value("rtv.flushed", read_pixel(target, 28, 1, 0));
+    d10_clear(source_rtv, 0, ONE_BITS);
+    C2(ghost, CONTEXT2_COPY_RESOURCE, target, source);
+    C0(ghost, CONTEXT2_FLUSH);
+    put_value("copy.flushed", read_pixel(target, 28, 1, 0));
+    put_value("removed", C0(d11, DEVICE3_GET_DEVICE_REMOVED_REASON));
+    done();
+}
+
 static void states(void) {
     DWORD topology = 0xCCCCCCCC;
     void *context1 = (void *)0x11;
@@ -217,6 +233,7 @@ void entry(void) {
     maps();
     queries();
     states();
+    flushed();
     (void)level;
     (void)BUFFER10;
     put("d3d10ghost: end\r\n");

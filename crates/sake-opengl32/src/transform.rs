@@ -12,7 +12,8 @@ use sake::win::args::{GlBits, GlEnum};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
-use super::commands::{Behind, Do, current, run};
+use super::orders::submit;
+use super::commands::{Behind, Do, current};
 
 /// 行列と窓の関数。
 pub static APIS: [Api; 24] = [
@@ -107,8 +108,8 @@ fn clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (GlEnum, Va)) -> Res
     if !current(ctx) {
         return Ok(Reply::Return(0));
     }
-    Ok(match ctx.read_or_raise::<[f64; 4]>(at)? {
-        Ok(equation) => run(ctx, &Command::ClipPlane(plane.0, equation)),
-        Err(reply) => reply,
-    })
+    match ctx.read_or_raise::<[f64; 4]>(at)? {
+        Ok(equation) => submit(ctx, Command::ClipPlane(plane.0, equation).into()),
+        Err(reply) => Ok(reply),
+    }
 }

@@ -1,6 +1,8 @@
 //! テクスチャの画像を渡す関数の引数 (glTexImage・glTexSubImage・glCopyTexImage・glCopyTexSubImage・glGetTexImage。kikizake の
 //! opengl の tex-open-errors・tex-open-sub・tex-open-copy・tex-open-more-proxy、Windows 実機)。
 
+use crate::order::NewLevel;
+use sake_save::Save;
 use crate::context::Context;
 use crate::error::GlError;
 use crate::frame::indexed;
@@ -81,6 +83,21 @@ fn source(format: u32, kind: u32) -> Result<(PixelFormat, Packing), GlError> {
     if refused { Err(GlError::InvalidEnum) } else { Ok((format, packing)) }
 }
 
+/// 渡す画像の、画素の形式と要素の型の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Elements {
+    /// 画素の形式の語。
+    pub format: u32,
+    /// 要素の型の語。
+    pub kind: u32,
+}
+
+impl From<[u32; 2]> for Elements {
+    fn from([format, kind]: [u32; 2]) -> Elements {
+        Elements { format, kind }
+    }
+}
+
 /// 新しい段の画像の渡し方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Whole {
@@ -93,13 +110,16 @@ pub struct Whole {
 }
 
 /// 段の大きさの引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Size {
     /// 縁を含む幅。
+    #[save(1)]
     pub width: i32,
     /// 縁を含む高さ。一次元では使わない。
+    #[save(2)]
     pub height: i32,
     /// 縁の幅。
+    #[save(3)]
     pub border: i32,
 }
 
@@ -109,6 +129,19 @@ impl Whole {
     /// # 契約
     /// - 拒む: 先・型・形式・段・中の形式・縁・大きさの順に、合わない引数の誤り。確かめるだけの先の大き過ぎる画像は拒まない
     /// - 後: 渡し方と、ゲストの画像の置き方 @test(sake-gl texture::upload::tests::images_are_checked_in_order) @test(sake::guests gltexlev::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&NewLevel, Elements) -> Result<(), GlError>)]
+    pub fn sizing(&NewLevel { target, word, size: Size { width, height, border }, .. }: &NewLevel, Elements { format, kind }: Elements) -> Result<(), GlError> {
+        if Place::new(word)?.target() != target {
+            return Err(GlError::InvalidEnum);
+        }
+        source(format, kind)?;
+        if !(0..=1).contains(&border) || width < 0 || height < 0 {
+            return Err(GlError::InvalidValue);
+        }
+        Ok(())
+    }
+
+    /// 画像を渡して作る段と、渡される画像。
     pub fn given(target: Target, word: u32, level: i32, internal: u32, size: Size, (format, kind): (u32, u32)) -> Result<(Whole, Image), GlError> {
         let place = Place::new(word)?;
         if place.target() != target {
@@ -177,16 +210,33 @@ pub struct Part {
 }
 
 /// 段の一部の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rect {
     /// 縁の内側から数えた、左から。
+    #[save(1)]
     pub x: i32,
     /// 縁の内側から数えた、下から。
+    #[save(2)]
     pub y: i32,
     /// 幅。
+    #[save(3)]
     pub width: i32,
     /// 高さ。
+    #[save(4)]
     pub height: i32,
+}
+
+impl Rect {
+    /// この部分に渡す、形式 `format` と型 `kind` のゲストの画像。
+    ///
+    /// # 契約
+    /// - 拒む: 合わない形式と型は [`GlError::InvalidEnum`]、負の大きさは [`GlError::InvalidValue`]
+    /// - 後: 部分と同じ大きさの画像 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
+    pub fn image(&self, Elements { format, kind }: Elements) -> Result<Image, GlError> {
+        let (format, packing) = source(format, kind)?;
+        let (Ok(width), Ok(height)) = (u32::try_from(self.width), u32::try_from(self.height)) else { return Err(GlError::InvalidValue) };
+        Ok(Image { width, height, format, packing })
+    }
 }
 
 /// 縁 `border` を含む一辺 `side` の中の、`from` から `count` 個の、縁も数えた始まりと数。

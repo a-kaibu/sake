@@ -1333,3 +1333,11 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   変わらなければ隠れていたウィンドウだけが SWP_NOZORDER 付きで受ける。見えるウィンドウへは WM_SHOWWINDOW と WM_WINDOWPOSCHANGING を
   送り、順が変われば組の全ての WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED が続く。
 - どれも最後のエラーを変えない。
+
+## 活性を替える ShowWindow の表示と非表示 (guest/showactive.golden、CI の Windows、2026-12-26)
+
+- 同じスレッドの別のウィンドウが活性のときに隠れたウィンドウへ SW_SHOW すると、持ち主の組ごと先頭へ動かして活性にする。活性にする段の
+  2 回目の WM_WINDOWPOSCHANGING は組の全てへ送る。最後のエラーは 0。
+- 活性のウィンドウへの SW_HIDE は、隠してから、順で隠すウィンドウの次 (後ろが尽きれば前から) の持ち主の無い見えるウィンドウを
+  組ごと先頭へ動かして活性にする。隠すウィンドウの組が先頭になければ、先に先頭へ動かす。
+- 同じスレッドの中でフォーカスが移るときは、入力文脈が同じなので WM_IME_NOTIFY は来ない。

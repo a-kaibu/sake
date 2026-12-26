@@ -314,6 +314,9 @@ pub struct Groups {
     /// テクスチャの座標の作り方 (GL_TEXTURE_BIT)。
     #[save(22, absent = Gens::START)]
     pub gens: Gens,
+    /// リストの名前の基 (GL_LIST_BIT)。
+    #[save(23, absent = 0)]
+    pub list_base: u32,
 }
 
 impl Groups {
@@ -377,6 +380,7 @@ impl Groups {
             hints: Hints::START,
             scissor: area,
             stipple: [u32::MAX; 32],
+            list_base: 0,
         }
     }
 
@@ -387,7 +391,7 @@ impl Groups {
     /// - 変える: self
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
-        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens } = *saved;
+        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base } = *saved;
         self.enables.restore(enables, mask);
         back(mask, Group::Current, &mut self.current, current);
         back(mask, Group::Point, &mut self.point_size, point_size);
@@ -410,6 +414,7 @@ impl Groups {
         back(mask, Group::Texture, &mut self.env, env);
         back(mask, Group::Texture, &mut self.gens, gens);
         back(mask, Group::PolygonStipple, &mut self.stipple, stipple);
+        back(mask, Group::List, &mut self.list_base, list_base);
     }
 }
 
@@ -479,6 +484,7 @@ mod tests {
         changed.hints.set(HintTarget::Fog, HintMode::Nicest);
         changed.scissor.x = 5;
         changed.stipple = [5; 32];
+        changed.list_base = 7;
         changed.env.mode = Blend::Replace;
         let mut all = changed;
         all.restore(&saved, Mask(u32::MAX));
@@ -488,6 +494,6 @@ mod tests {
             one.restore(&saved, Mask(1 << bit));
             one != changed
         });
-        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 19]);
+        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17, 18, 19]);
     }
 }
