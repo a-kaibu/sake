@@ -369,6 +369,23 @@ state
 release=0x00000000
 context.release=0x00000000
 device.release=0x00000000
+device.alone=0x00000001
+0x00000000 context=0x00000000 out=0x00000001
+device.after.made=0x00000006
+0x00000000 context=0x00000000 out=0x00000001
+device.after.made=0x00000009
+0x00000000 context=0x00000000 out=0x00000001
+device.after.made=0x0000000c
+context.release=0x00000000
+device.after.release=0x00000009
+context.release=0x00000000
+device.after.release=0x00000006
+context.release=0x00000000
+device.after.release=0x00000001
+0x00000000 context=0x00000000 out=0x00000001
+device.again=0x00000006
+context.release=0x00000000
+device.release=0x00000000
 factory.release=0x00000000
 d2dnewiid: end
 d2dnewiid window: start
