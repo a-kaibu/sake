@@ -59,11 +59,17 @@ static void put_id(const void *id) {
     put("]");
 }
 
+/* 呼び返しが残す最後のエラー (0 なら触れない)。 */
+static DWORD left;
+
 static BOOL next(HANDLE in, DWORD param) {
     put_value(" module", in == module);
     put_value(" param", param);
     put("\r\n");
     calls++;
+    if (left != 0) {
+        SetLastError(left);
+    }
     return calls != stop_at;
 }
 
@@ -158,7 +164,7 @@ void entry(void) {
     static const unsigned short multi_w[] = {'m', 'u', 'l', 't', 'i', 0};
     static const unsigned short none_w[] = {'N', 'O', 'N', 'E', 0};
     static const DWORD THREADS[] = {0x407, 0x411, 0x40c, 0x809};
-    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE"};
+    static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "DE0FR0"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("enumres: start\r\n");
@@ -188,6 +194,14 @@ void entry(void) {
     for (i = 0; i < COUNT(MANY); i++) {
         found_all(MANY[i]);
     }
+    wide = 0;
+    left = 55;
+    types(module, 0);
+    types(module, 1);
+    names("names saketype", module, "saketype", 0);
+    languages("languages saketype 5", "saketype", ID(5), 0);
+    languages("languages stop", ID(10), "multi", 1);
+    left = 0;
     put("find no-name");
     SetLastError(MARK);
     put_found(FindResourceExA(module, ID(10), "NONE", 0x409));
@@ -205,7 +219,7 @@ void entry(void) {
     put_found(FindResourceExA(module, ID(10), "MULTI", 0));
     put("\r\n");
     for (i = 0; i < COUNT(THREADS); i++) {
-        static const char *const SOME[] = {"NOEN", "DEEN", "USGB", "DEFR", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "EN9EN1", "DEEN0", "DE0DF", "DESYS"};
+        static const char *const SOME[] = {"NOEN", "DEEN", "USGB", "DEFR", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "EN9EN1", "DEEN0", "DE0DF", "DESYS", "DE0FR0"};
         DWORD j;
         put_value("thread-locale", THREADS[i]);
         SetThreadLocale(THREADS[i]);
