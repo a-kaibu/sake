@@ -47,6 +47,8 @@ static HMENU bar;
 static HMENU file;
 static HMENU help;
 static HMENU context;
+static HMENU more;
+static HMENU nested;
 static const char *script;
 static int step;
 
@@ -57,7 +59,7 @@ static void put_value(const char *name, DWORD value) {
 }
 
 static void put_menu(HMENU menu) {
-    put(menu == NULL ? "null" : menu == bar ? "bar" : menu == file ? "file" : menu == help ? "help" : menu == context ? "context" : "other");
+    put(menu == NULL ? "null" : menu == bar ? "bar" : menu == file ? "file" : menu == help ? "help" : menu == context ? "context" : menu == more ? "more" : menu == nested ? "nested" : "other");
 }
 
 static void put_rect(const RECT *rect) {
@@ -95,6 +97,13 @@ static void click_item(HWND owner, HMENU menu, UINT position) {
     inputs[1] = inputs[0];
     inputs[1].u.mi.flags = MOUSEEVENTF_LEFTUP;
     SendInput(2, inputs, sizeof(INPUT));
+}
+
+static void hover(HWND owner, HMENU menu, UINT position) {
+    RECT rect;
+    if (GetMenuItemRect(owner, menu, position, &rect)) {
+        SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    }
 }
 
 /* 追跡の中で、台本の次の一文字の入力を送る。 */
@@ -136,6 +145,18 @@ static void act(HWND menu_window) {
     } else if (next == 'g') {
         put(" do=click gray");
         click_item(NULL, help, 1);
+    } else if (next == 's') {
+        put(" do=hover more1");
+        hover(NULL, more, 1);
+    } else if (next == 'n') {
+        put(" do=hover bar1");
+        hover(window, bar, 1);
+    } else if (next == 'b') {
+        put(" do=click bar0");
+        click_item(window, bar, 0);
+    } else if (next == 'f') {
+        put(" do=letter h");
+        key('H');
     } else if (next == 'e') {
         put(" do=return");
         key(VK_RETURN);
@@ -311,10 +332,19 @@ void entry(void) {
     AppendMenuA(help, MF_GRAYED, ID_UPDATE, "&Update");
     AppendMenuA(bar, MF_POPUP, (UINT_PTR)file, "&File");
     AppendMenuA(bar, MF_POPUP, (UINT_PTR)help, "&Help");
+    more = CreatePopupMenu();
+    nested = CreatePopupMenu();
+    AppendMenuA(nested, MF_STRING, 201u, "&One");
+    AppendMenuA(nested, MF_STRING, 202u, "&Two");
+    AppendMenuA(more, MF_STRING, 203u, "&First");
+    AppendMenuA(more, MF_POPUP, (UINT_PTR)nested, "&Sub");
+    AppendMenuA(more, MF_STRING, 204u, "&Last");
+    AppendMenuA(bar, MF_POPUP, (UINT_PTR)more, "&More");
+    AppendMenuA(bar, MF_STRING, 205u, "&Go");
     AppendMenuA(context, MF_STRING, ID_OPEN, "Open");
     AppendMenuA(context, MF_SEPARATOR, 0, NULL);
     AppendMenuA(context, MF_STRING, ID_EXIT, "Exit");
-    window = CreateWindowExA(8, CLASS_NAME, "Menu", 0x00CF0000u, 40, 40, 320, 240, NULL, bar, module, NULL);
+    window = CreateWindowExA(8, CLASS_NAME, "Menu", 0x00CF0000u, 40, 40, 420, 240, NULL, bar, module, NULL);
     ShowWindow(window, SW_SHOW);
     SetForegroundWindow(window);
     UpdateWindow(window);
@@ -332,7 +362,22 @@ void entry(void) {
     scenario("bar.badletter", 0, "qxx");
     scenario("bar.gray.keys", 1, "dde");
     scenario("bar.gray.click", 1, "gxx");
+    scenario("bar.enter.none", 0, "exx");
+    scenario("bar.reclick", 0, "b");
+    scenario("bar.across", 0, "nxx");
+    scenario("sub.keys", 2, "ddrde");
+    scenario("sub.enter", 2, "ddee");
+    scenario("sub.left", 2, "ddrlxx");
+    scenario("sub.escape", 2, "ddrxxx");
+    scenario("sub.hover", 2, "sxxx");
+    scenario("bar.command", 3, "xx");
     keys("alt.keys", "dde");
+    keys("alt.enter", "exx");
+    keys("alt.up", "uxx");
+    keys("alt.escape", "x");
+    keys("alt.right", "rrrrrx");
+    keys("alt.letter", "fxx");
+    keys("alt.badletter", "qx");
     popup("popup.returncmd", TPM_RETURNCMD, "dde");
     popup("popup.command", 0, "de");
     popup("popup.escape", TPM_RETURNCMD, "x");
