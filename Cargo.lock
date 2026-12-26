@@ -627,6 +627,7 @@ dependencies = [
  "sake",
  "sake-advapi32-core",
  "sake-cpu",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sha1",
