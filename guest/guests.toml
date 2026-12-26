@@ -10239,6 +10239,7 @@ about = "DrawEdge の狭い長方形と、BF_ADJUST の無い旗のゲスト (`g
 golden = true
 codepage = 1252
 
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
