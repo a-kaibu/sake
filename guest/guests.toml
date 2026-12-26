@@ -9845,6 +9845,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwgdiseg"
+about = "DirectWrite の GDI に合わせたレイアウトの、Segoe UI の送り幅のゲスト (`guest/dwgdiseg.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwcluster"
 about = "DirectWrite の文字のレイアウトの、字と結合する記号のまとまりの幅のゲスト (`guest/dwcluster.c`)。"
 golden = true
