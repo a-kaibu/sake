@@ -183,6 +183,8 @@ impl Registry {
             let software = self.add_root(MACHINE_ROOT_64, "HKEY_LOCAL_MACHINE", Known::Partial);
             let microsoft = self.add(software, &units("Microsoft"), Known::Partial);
             windows::add(self, microsoft, &windows::VALUES_64);
+            windows::add_cryptography(self, microsoft);
+            self.share(MACHINE_ROOT, MACHINE_ROOT_64, &units("SYSTEM"));
             if let Some(user) = self.node_mut(USER_ROOT) {
                 user.missing = vec!["HARDWARE".to_owned()];
             }
@@ -201,6 +203,20 @@ impl Registry {
     fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
         self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new(), written: None });
         self.add(id, &units("Software"), software)
+    }
+
+    /// `from` の子 `name` を `to` の下にも置く (二つの見え方で一つのキー)。
+    ///
+    /// # 契約
+    /// - 前: `from` に子 `name` があり、`to` には無い @caller
+    /// - 後: `to` の子 `name` は `from` の子と同じキー @test(sake::guests x64guid::the_default_host_matches_windows)
+    /// - 変える: self.nodes
+    fn share(&mut self, from: KeyId, to: KeyId, name: &[u16]) {
+        let key = folded(name);
+        let Some(id) = self.nodes.get(&from).and_then(|node| node.children.get(&key)).copied() else { return };
+        if let Some(node) = self.nodes.get_mut(&to) {
+            node.children.insert(key, id);
+        }
     }
 
     /// HKEY_LOCAL_MACHINE\Software\Microsoft の `microsoft` の下に Direct3D を足す。値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
