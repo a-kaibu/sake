@@ -1123,6 +1123,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 u32,
   13 list text,
   14 list text,
+  15? bool,
 };
 `sake::win::modules::Plug` = {
   1 text,

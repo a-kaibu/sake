@@ -206,7 +206,8 @@ static Conversion convert(Piece *piece, const Spec *spec, int letter, int wide_f
         convert_whole(piece, letter, precision, whole_argument(spec->flags, 0, args));
         return CONVERTED;
     case 'p':
-        convert_whole(piece, letter, 8, whole_argument(spec->flags, 0, args));
+        /* ポインタの桁を全部書く (32 ビットは 8 桁、64 ビットは 16 桁)。 */
+        convert_whole(piece, letter, 2 * (int)sizeof(void *), whole_argument(sizeof(void *) == 8 ? spec->flags | FL_I64 : spec->flags, 0, args));
         return CONVERTED;
     case 'e':
     case 'E':

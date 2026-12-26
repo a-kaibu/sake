@@ -6,9 +6,9 @@
 #define UNIX_EPOCH 116444736000000000ull
 
 /* msvcrt の time と同じ: GetSystemTimeAsFileTime の UTC を 1970 年からの秒にし、timer があれば書く。
- * 32 ビットの time_t で表せない時刻 (1970 年より前と 2038 年 1 月 19 日 3 時 14 分 7 秒より後) は
+ * time_t で表せない時刻 (1970 年より前と TIME_MAX より後) は
  * Windows で測っていないので止める。 */
-long time(long *timer) {
+stamp time(stamp *timer) {
     unsigned long long now = 0;
     unsigned long long seconds;
     GetSystemTimeAsFileTime(&now);
@@ -19,26 +19,32 @@ long time(long *timer) {
     /* 100 ナノ秒から秒へ。 */
     seconds = now - UNIX_EPOCH;
     divide(&seconds, 10000000u);
-    if (seconds > 0x7FFFFFFFull) {
-        CrtUnsupported("time", "2038 年 1 月 19 日より後の時刻");
+    if (seconds > (unsigned long long)TIME_MAX) {
+        CrtUnsupported("time", "time_t の最後より後の時刻");
         return -1;
     }
     if (timer != NULL) {
-        *timer = (long)seconds;
+        *timer = (stamp)seconds;
     }
-    return (long)seconds;
+    return (stamp)seconds;
 }
 
-/* 32 ビットの time_t では time と同じ。 */
+/* 32 ビットの time_t の time。2038 年 1 月 19 日より後は表せない (Windows で測っていないので止める)。 */
 long _time32(long *timer) {
-    return time(timer);
+    stamp now = time(NULL);
+    if (now > 0x7FFFFFFF) {
+        CrtUnsupported("_time32", "2038 年 1 月 19 日より後の時刻");
+        return -1;
+    }
+    if (timer != NULL) {
+        *timer = (long)now;
+    }
+    return (long)now;
 }
 
 /* ---- 暦 (gmtime・localtime) -------------------------------------------------------------- */
 
 #define DAY_SECONDS 86400L
-/* 32 ビットの time_t の最後 (2038 年 1 月 19 日 3 時 14 分 7 秒)。 */
-#define TIME_MAX 0x7FFFFFFFL
 
 /* 1970 年 1 月 1 日からの日数 days (0 以上) の年月日と曜日と年の中の日を、tm (msvcrt の struct tm の欄の順) へ。
  * 400 年 (146097 日) ごとに同じ暦が回るので、1600 年 3 月 1 日からの日数にして、400 年・100 年・4 年・1 年の
@@ -64,26 +70,26 @@ static void civil_of(long days, int *tm) {
 }
 
 /* 0 以上の時刻 seconds の UTC の欄を tm へ。夏時間でない。 */
-static void calendar_of(long seconds, int *tm) {
-    long in_day = seconds % DAY_SECONDS;
+static void calendar_of(stamp seconds, int *tm) {
+    long in_day = (long)(seconds % DAY_SECONDS);
     tm[0] = (int)(in_day % 60L);
     tm[1] = (int)(in_day / 60L % 60L);
     tm[2] = (int)(in_day / 3600L);
-    civil_of(seconds / DAY_SECONDS, tm);
+    civil_of((long)(seconds / DAY_SECONDS), tm);
     tm[8] = 0;
 }
 
 /* 時間帯でずらす分の最小 (msvcrt の _MIN_LOCAL_TIME、-12 時間)。 */
 #define LOCAL_MIN (-43200L)
 
-/* msvcrt の gmtime と同じ: 1970 年 1 月 1 日からの秒 (32 ビット) の UTC の欄を、スレッドごとの置き場に書いて
+/* msvcrt の gmtime と同じ: 1970 年 1 月 1 日からの秒 (time_t) の UTC の欄を、スレッドごとの置き場に書いて
  * 返す。localtime と置き場を分け合い、次の呼び出しが上書きする。timer の NULL は引数の誤り。-43200 秒より前は
  * 知らせを出さずに NULL と EINVAL。
  * -43200 秒から -1 秒は 1970 年 1 月 1 日 (木曜、年の中の 0 日目) のまま、時・分・秒を 0 へ向けて切り捨てた
  * 割り算で負にする (Windows 実機: -1 秒は 0 時 0 分 -1 秒)。 */
-int *gmtime(const long *timer) {
+int *gmtime(const stamp *timer) {
     int *tm = thread_data()->calendar;
-    long value;
+    stamp value;
     if (timer == NULL) {
         invalid_parameter();
         return NULL;
@@ -101,16 +107,20 @@ int *gmtime(const long *timer) {
         tm[8] = 0;
         return tm;
     }
+    if (value > TIME_MAX) {
+        CrtUnsupported("gmtime", "time_t の最後より後の時刻");
+        return NULL;
+    }
     calendar_of(value, tm);
     return tm;
 }
 
 /* msvcrt の localtime と同じ: GetTimeZoneInformation の時間帯 (Bias と StandardBias、分) だけずらした gmtime。
  * 夏時間の規則の無い時間帯だけを扱う (sake のホストは規則を持たない)。負の時刻は NULL。 */
-int *localtime(const long *timer) {
+int *localtime(const stamp *timer) {
     TIME_ZONE_INFORMATION zone;
     long bias;
-    long value = *timer;
+    stamp value = *timer;
     if (value < 0L) {
         return NULL;
     }
@@ -123,12 +133,12 @@ int *localtime(const long *timer) {
         CrtUnsupported("localtime", "夏時間の規則のある時間帯");
         return NULL;
     }
-    /* msvcrt は 1970 年の 3 日目まで と 2038 年の最後の 3 日の地方時を、UTC の欄を一つずつずらして作る。
+    /* msvcrt は 1970 年の 3 日目まで と time_t の最後の 3 日の地方時を、UTC の欄を一つずつずらして作る。
      * その形 (年や日の繰り下がり) は Windows で測っていないので止める。 */
     if (value <= 3L * DAY_SECONDS || value >= TIME_MAX - 3L * DAY_SECONDS) {
-        CrtUnsupported("localtime", "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻");
+        CrtUnsupported("localtime", "1970 年の 3 日目まで と time_t の最後の 3 日の時刻");
         return NULL;
     }
     bias = (zone.bias + zone.standard_bias) * 60L;
-    return gmtime(&(long){value - bias});
+    return gmtime(&(stamp){value - bias});
 }

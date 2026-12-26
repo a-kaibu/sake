@@ -8192,6 +8192,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64crt"
+about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64exportsrt"
 about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
