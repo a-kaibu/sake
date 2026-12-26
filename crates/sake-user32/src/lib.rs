@@ -711,12 +711,16 @@ impl User {
 ///
 /// # 契約
 /// - 拒む: user32 が実行に入っていなければ `End`
-/// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)
+/// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)。最後のエラーを読めない 16 ビットの
+///   プログラムでは観測を進めない @test(sake::win16gui a_timer_sends_its_message_until_killed)
 /// - 変える: loans
 /// - 失敗: 何も変えない
 fn saw(loans: &mut sake::win::leaf::Loans<'_>, win: &sake::win::Windows, first: frame::FirstUse) -> Result<(), sake::end::End> {
     let desk = <Desk as sake::win::gui::Beneath>::lend(loans.gui(), win.process()).ok_or(sake::win::state("user32 の状態"))?;
-    desk.user.local.metrics.saw(first);
+    // 16 ビットのプログラムは最後のエラーを読めないので、一度だけの準備がどの関数で済んだかは結果に出ない。
+    if !win.sixteen_bit() {
+        desk.user.local.metrics.saw(first);
+    }
     Ok(())
 }
 
