@@ -17,6 +17,8 @@ static const float AWAY[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1};
 /* 視点の z が 1 から 10 の範囲を映し、w が視点の z になる射影。 */
 static const float DEEP[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.1111111f, 1, 0, 0, -1.1111111f, 0};
 
+static DWORD handle;
+
 static void triangles(DWORD version, const float *depth) {
     static const DWORD FORMS[2][3] = {{1, 2, 3}, {0x112, 0x1e2, 0x1c4}};
     float lit[3][8] = {{-0.875f, -0.875f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f}, {-0.875f, 0.875f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 1.0f}, {0.875f, -0.25f, 0.0f, 0.0f, 0.0f, -1.0f, 1.0f, 0.0f}};
@@ -54,12 +56,62 @@ static void modes(DWORD version, const float *depth, float start, float end, flo
     }
 }
 
+/* 始めと終わりが同じ霧、材料の無い描画、specular の無い FVF。 */
+static void edges(DWORD version) {
+    static const float DEPTHS[3] = {0.125f, 0.5f, 0.875f};
+    static const float BARE[3][4] = {{-0.875f, -0.875f, 0.125f, 0.0f}, {-0.875f, 0.875f, 0.5f, 0.0f}, {0.875f, -0.25f, 0.875f, 0.0f}};
+    static const float NORMAL[3][7] = {{-0.875f, -0.875f, 0.125f, 0.0f, 0.0f, -1.0f, 0.0f}, {-0.875f, 0.875f, 0.5f, 0.0f, 0.0f, -1.0f, 0.0f}, {0.875f, -0.25f, 0.875f, 0.0f, 0.0f, -1.0f, 0.0f}};
+    struct {
+        float at[3];
+        DWORD color;
+    } plain[3];
+    struct {
+        float at[6];
+        DWORD color;
+    } normal[3];
+    DWORD mode;
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < 3; i++) {
+        for (k = 0; k < 3; k++) {
+            plain[i].at[k] = BARE[i][k];
+        }
+        for (k = 0; k < 6; k++) {
+            normal[i].at[k] = NORMAL[i][k];
+        }
+        plain[i].color = normal[i].color = 0xffc04080u;
+    }
+    put("edges\r\n");
+    DEVICE(set_render_state)(device, 35, 0);
+    DEVICE(set_light_state)(device, 4, 3);
+    DEVICE(set_light_state)(device, 5, bits_of(0.5f));
+    DEVICE(set_light_state)(device, 6, bits_of(0.5f));
+    triangles(version, DEPTHS);
+    DEVICE(set_light_state)(device, 5, bits_of(0.25f));
+    DEVICE(set_light_state)(device, 6, bits_of(0.75f));
+    say("nomaterial", DEVICE(set_light_state)(device, 1, 0));
+    put("\r\n");
+    for (mode = 0; mode < 4; mode += 3) {
+        DEVICE(set_light_state)(device, 4, mode);
+        triangles(version, DEPTHS);
+    }
+    if (version == 1) {
+        say("material", DEVICE(set_light_state)(device, 1, handle));
+        put("\r\n");
+        for (mode = 0; mode < 4; mode += 3) {
+            DEVICE(set_light_state)(device, 4, mode);
+            scene("plain", 4, 0x042, plain, 3, 0);
+            scene("normal", 4, 0x052, normal, 3, 0);
+        }
+    }
+}
+
 static void version_of(DWORD version) {
     static const float NEAR_DEPTHS[3] = {0.125f, 0.5f, 0.875f};
     static const float FAR_DEPTHS[3] = {2.0f, 5.0f, 9.0f};
     DWORD given[20];
-    DWORD handle = 0;
     DWORD i;
+    handle = 0;
     open_version(version, SIDE);
     put(at->name);
     put("\r\n");
@@ -127,6 +179,7 @@ static void version_of(DWORD version) {
     put("table only\r\n");
     triangles(version, NEAR_DEPTHS);
     placed(version);
+    edges(version);
 
     word("end", release(view));
     word("end", release(material));
