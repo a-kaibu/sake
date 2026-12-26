@@ -74,6 +74,22 @@ proptest! {
         prop_assert_eq!(shape.whole_blocks(part), made == part);
     }
 
+    /// アルファを持たない形式の画素はどの並びでも透けず、持つ形式には透ける並びがある。
+    #[test]
+    fn only_formats_with_alpha_turn_transparent(format in format(), bytes in prop::collection::vec(any::<u8>(), 64)) {
+        let shape = Shape { format, ..level(4, 1) };
+        let total = usize::try_from(shape.total_bytes().unwrap()).unwrap();
+        let clear = |raw: &[u8]| shape.expanded(Rc::new(raw[..total].to_vec())).unwrap().as_chunks::<4>().0.iter().any(|pixel| pixel[3] < 0xFF);
+        // DXT1 は、二色が同じで番号が 3 の画素だけが透ける。他は全てのビットが 0 の画素。
+        let empty = if format == DXT1 { [0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF].repeat(8) } else { vec![0; 64] };
+        if shape.converted().is_some() {
+            prop_assert_eq!(clear(&empty), shape.has_alpha());
+            prop_assert!(shape.has_alpha() || !clear(&bytes));
+        } else {
+            prop_assert_eq!(shape.has_alpha(), format == A8R8G8B8);
+        }
+    }
+
     /// 一部を開くと、その塊の画素だけが、全体を開いたのと同じになる。4 バイトの形式は開かずにそのまま。
     #[test]
     fn a_part_unpacks_like_the_whole(format in format(), side in 1u32..10, bytes in prop::collection::vec(any::<u8>(), 400), [a, b, c, d] in [0u32..10, 0u32..10, 0u32..10, 0u32..10]) {
