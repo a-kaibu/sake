@@ -5,6 +5,7 @@
 //! - CopyPixels の拒み方は物ごとに違う ([`copied`])。拒んだときは何も書かない。
 //! - 8 ビット未満の形式で行の終わりがバイトの途中なら、写しはバイトごとで、変換は終わりのバイトの残りのビットを変えない。
 
+use sake_num::{Absent, OrAbsent};
 use std::rc::Rc;
 
 use sake_image::{Format, Held, Palette, Rect, Shrink, Size};
@@ -532,7 +533,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out)
         return Ok(reply);
     }
     if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this.0)?) {
-        let guid = state.format().map_or(DONT_CARE, guid_of);
+        let guid = state.format().map(guid_of).absent(Absent::Unset, DONT_CARE);
         return settled(write(ctx, out, &guid));
     }
     settled(given(out).and_then(|()| facts(ctx, API, this.0)).and_then(|facts| write(ctx, out, &guid_of(facts.format))))

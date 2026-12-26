@@ -367,6 +367,8 @@ MoveFileA@8
 MoveFileExA@12
 MoveFileExW@12
 MoveFileW@8
+MoveFileWithProgressA@20
+MoveFileWithProgressW@20
 MulDiv@12
 MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4

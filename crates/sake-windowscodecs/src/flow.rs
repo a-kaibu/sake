@@ -6,6 +6,7 @@
 //! - ファイルの流れは、開いている間は書き手を許さない。
 //! - デコーダーは IWICStream の見える参照を増やさずに中の流れを持つので、中の流れの参照は物とは別に数える。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -435,7 +436,7 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
         }
         Flow::Region { under, start, size, at } => {
             let whole = extent(ctx, api, self::tap(ctx, api, under)?)?.0;
-            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).unwrap_or(0) }.sought(origin, by)?;
+            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).absent(Absent::PastEnd, 0) }.sought(origin, by)?;
             (Flow::Region { under, start, size, at: Spot::At(at) }, at)
         }
         Flow::File(at) => {
@@ -511,7 +512,7 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
         }
         Flow::Region { under, start, size, at } => {
             let (source, at) = (self::tap(ctx, api, under)?, placed(at, api)?);
-            let left = present(start, size, extent(ctx, api, source)?.0).unwrap_or(0).saturating_sub(at);
+            let left = present(start, size, extent(ctx, api, source)?.0).absent(Absent::PastEnd, 0).saturating_sub(at);
             let len = within(count, left);
             if len == 0 {
                 return Ok(Vec::new());
@@ -524,8 +525,8 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
         }
         Flow::File(at) => {
             let (bytes, at) = (contents(ctx.dll(), number)?, placed(at, api)?);
-            let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).unwrap_or(&[]);
-            let read = from.get(..host_len(count)).unwrap_or(from).to_vec();
+            let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).absent_default(Absent::PastEnd);
+            let read = from.get(..host_len(count)).absent(Absent::PastEnd, from).to_vec();
             let len = len32(read.len()).ok_or(state("流れから読んだ長さ"))?;
             set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(at.saturating_add(u64::from(len)))))?;
             ctx.set_last_error(WinError::SUCCESS)?;

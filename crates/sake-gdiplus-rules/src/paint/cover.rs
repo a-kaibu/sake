@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use sake_num::{host_len, len64};
@@ -93,7 +94,7 @@ impl Cover {
             }
             Cover::Shape(shape) => shape.strip(y, width),
             Cover::Trace(rows) => {
-                let columns = rows.get(host_len(y)).cloned().unwrap_or(0..0);
+                let columns = rows.get(host_len(y)).cloned().absent(Absent::PastEnd, 0..0);
                 Strip { first: columns.start, counts: columns.map(|_| 1).collect() }
             }
         }

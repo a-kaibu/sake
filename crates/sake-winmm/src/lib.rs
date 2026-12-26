@@ -246,7 +246,10 @@ const READS: Reads = Reads {
 const HOOKS: Hooks = Hooks {
     serve: Some(serve),
     release_host: Some(release_host),
-    starved: Some(|loans, process| Winmm::lend(loans, process).map_or_else(Vec::new, |(winmm, _, _)| winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect())),
+    starved: Some(|loans, process| match Winmm::lend(loans, process) {
+        Some((winmm, _, _)) => winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect(),
+        None => Vec::new(),
+    }),
     waits: Some(Waits {
         woken: |loans, process, at, _| mciwave::woken(&mut enter(loans, process, at)?),
         forget: |loans, win, thread| {

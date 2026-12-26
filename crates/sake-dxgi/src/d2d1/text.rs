@@ -247,6 +247,20 @@ pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brus
     glyph_run(ctx, this.0, [x, y], run, brush.0, measuring.0)
 }
 
+/// ID2D1DeviceContext::DrawGlyphRun (字の並びの説明を受ける版)。説明は字の区切りを伝えるだけで、描き方を変えない。
+///
+/// # 契約
+/// - 拒む: [`draw_glyph_run`] の拒むもの
+/// - 後: [`draw_glyph_run`] と同じ @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Va, Va, ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn draw_described_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, _description, brush, measuring): (ComObject, Real, Real, Va, Va, ComObject, EnumNumber)) -> Result<Reply, End> {
+    glyph_run(ctx, this.0, [x, y], run, brush.0, measuring.0)
+}
+
 /// 描画先 `this` に、番地 `run` の字の並びを基線の原点 `[x, y]` から描く。
 ///
 /// # 契約

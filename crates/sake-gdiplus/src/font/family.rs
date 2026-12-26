@@ -3,6 +3,7 @@
 //! 機械の族はいくらでも借りて返せるが、渡した書体の族は借りの数を持つ (集まりが一つ、名前で探すたびと写すたびに一つ)。0 になった族を Windows は
 //! 空けるので、sake は表から外し、後で使えば [`GdiplusCase::UnknownObject`] で止まる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -102,7 +103,7 @@ enum Parsed {
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn parsed(bytes: &[u8]) -> Parsed {
     match bytes.first_chunk::<4>() {
-        Some([0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") => FontFile::parse(bytes).map_or(Parsed::Unreadable, Parsed::Font),
+        Some([0, 1, 0, 0] | b"OTTO" | b"true" | b"ttcf") => FontFile::parse(bytes).map(Parsed::Font).absent(Absent::Declined, Parsed::Unreadable),
         Some(_) | None => Parsed::Nothing,
     }
 }
@@ -147,7 +148,7 @@ impl Given {
     ///
     /// 篩型で絞らない: 名前はどの単位の並びでも
     fn plain(&self) -> &[u16] {
-        self.titled(ENGLISH).or(self.titles.first()).map_or(&[], |title| &title.units)
+        self.titled(ENGLISH).or(self.titles.first()).map(|title| title.units.as_slice()).absent_default(Absent::Empty)
     }
 
     /// どれかの言語の名前が `name` か。
@@ -376,7 +377,7 @@ pub(crate) fn use_cells(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handl
 pub(crate) fn face_in<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<(&'a FontFile, &'a Face), End> {
     let found = match ctx.dll().objects.family(handle).ok_or(unsupported(api, GdiplusCase::UnknownObject))? {
         Family::Given(Given { font, index, .. }) => font.faces.get(*index).map(|face| (&**font, face)),
-        Family::Machine(listed) => needs::system_face(ctx, listed.names.first().map_or(&[], |name| name.units)),
+        Family::Machine(listed) => needs::system_face(ctx, listed.names.first().map(|name| name.units).absent_default(Absent::Empty)),
     };
     found.ok_or(unsupported(api, GdiplusCase::UnloadedFace))
 }

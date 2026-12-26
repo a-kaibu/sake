@@ -6,6 +6,7 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_image::{Container, Format, Palette, Size};
 
@@ -605,7 +606,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
             }
         }
     }
-    Ok(left.unwrap_or(0))
+    left.ok_or_else(|| unsupported(api, WindowscodecsCase::NotWicObject))
 }
 
 /// 作った物のポインタを、確かめた出力先へ書く。
@@ -652,7 +653,7 @@ fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) ->
     given(out)?;
     let iid = read::<[u8; 16]>(ctx, iid)?;
     let addr = face_of(ctx, API, this, iid)?;
-    write(ctx, out, &addr.unwrap_or(0).to_le_bytes())?;
+    write(ctx, out, &addr.absent(Absent::NotFound, 0).to_le_bytes())?;
     if addr.is_none() {
         return Err(Refusal::NoInterface.into());
     }
@@ -685,7 +686,7 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let held = ctx.dll().objects.kind_ref(this.0).map_or_else(Vec::new, foreign::held);
+    let held = ctx.dll().objects.kind_ref(this.0).into_iter().flat_map(foreign::held).collect::<Vec<_>>();
     let left = drop_reference(ctx, "IWICUnknown::Release", this.0)?;
     // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
     if left == 0 && !held.is_empty() {

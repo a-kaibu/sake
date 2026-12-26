@@ -756,10 +756,62 @@ pub struct Frame {
     pub shown: Shown,
 }
 
+/// 互換層が見せた枠: GetWindowDC の DC でウィンドウの枠 (クライアントの外) に描いた画素。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Border {
+    /// ウィンドウのハンドル。
+    pub window: u32,
+    /// 画面の座標のウィンドウの左上。
+    pub left: i32,
+    /// 画面の座標のウィンドウの左上。
+    pub top: i32,
+    /// ウィンドウの幅。
+    pub width: u32,
+    /// ウィンドウの高さ。
+    pub height: u32,
+    /// 見せた時刻 (仮想の時計)。
+    pub at: Instant,
+    /// ウィンドウの大きさの画素 (BGR と四つ目のバイト)。四つ目が 255 の画素が描いた画素で、0 の画素 (描いていない画素と
+    /// クライアントの中) はホストの飾る枠か [`Frame`] の画素のまま。
+    pub shown: Shown,
+}
+
+impl Border {
+    /// この枠の中にクライアントの画面 `frame` を置いた、ウィンドウの全体の画面。描いていない枠の画素は黒。
+    ///
+    /// # 契約
+    /// - 後: 大きさと左上はウィンドウのもので、時刻は遅い方。描いた枠の画素は枠から、クライアントの中の画素は `frame` から取る @test(a_border_surrounds_its_client)
+    #[must_use]
+    pub fn around(&self, frame: &Frame) -> Frame {
+        let border = self.shown.pixels();
+        let client = frame.shown.pixels();
+        let (across, down) = (i64::from(frame.left).saturating_sub(i64::from(self.left)), i64::from(frame.top).saturating_sub(i64::from(self.top)));
+        let width = crate::guest::host_len(self.width).max(1);
+        let inner = crate::guest::host_len(frame.width);
+        let mut whole = Vec::with_capacity(border.len());
+        for (at, pixel) in border.as_chunks::<4>().0.iter().enumerate() {
+            let place = |along: Option<usize>, offset: i64, size: u32| {
+                along.and_then(|along| i64::try_from(along).ok()).and_then(|along| along.checked_sub(offset)).and_then(|along| u32::try_from(along).ok()).filter(|along| *along < size)
+            };
+            let inside = place(at.checked_rem(width), across, frame.width).zip(place(at.checked_div(width), down, frame.height));
+            let from_client = inside.and_then(|(x, y)| client.as_chunks::<4>().0.get(crate::guest::host_len(y).saturating_mul(inner).saturating_add(crate::guest::host_len(x))));
+            let [blue, green, red, drawn] = *pixel;
+            whole.extend(match from_client {
+                Some(seen) => *seen,
+                None if drawn == 0 => [0; 4],
+                None => [blue, green, red, 0],
+            });
+        }
+        Frame { window: self.window, left: self.left, top: self.top, width: self.width, height: self.height, at: self.at.max(frame.at), shown: Shown::Pixels(whole) }
+    }
+}
+
 /// 画面の出力先。
 pub trait Screen {
     /// 見せた画面を受け取る。
     fn frame(&mut self, frame: Frame);
+    /// 見せた枠を受け取る。
+    fn border(&mut self, border: Border);
 }
 
 /// 互換層からホストへの、ゲストへ何も返さない出力。
@@ -769,6 +821,8 @@ pub enum Output {
     Sound(Sound),
     /// 画面。
     Frame(Frame),
+    /// ウィンドウの枠 (GetWindowDC を使うプログラムだけなので、出力の大きさを増やさないように置き場を分ける)。
+    Border(Box<Border>),
     /// HTML の部品。
     Page(Page),
 }
@@ -776,12 +830,13 @@ pub enum Output {
 /// 出力をホストへ渡す。
 ///
 /// # 契約
-/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`]、HTML の部品なら [`Browser::page`] へ渡す @test(the_audio_scenario_matches_windows)
+/// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`]、枠なら [`Screen::border`]、HTML の部品なら [`Browser::page`] へ渡す @test(the_audio_scenario_matches_windows)
 /// - 変える: host
 pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Output) {
     match output {
         Output::Sound(sound) => host.sound(sound),
         Output::Frame(frame) => host.frame(frame),
+        Output::Border(border) => host.border(*border),
         Output::Page(page) => host.page(page),
     }
 }

@@ -1,5 +1,6 @@
 //! 機械の書体の族の表 (Windows 実機の guest/gdiplist.golden と日本語版の guest/gdiplist.ja-golden から build/families.rs が作る) と、その引き方。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake::run::CodePage;
 use sake::win::error::WinError;
@@ -58,7 +59,7 @@ impl Listed {
     /// 篩型で絞らない: 言語はどの値でも
     pub(super) fn titled(&self, language: u16) -> &'static [u16] {
         let of = |language: u16| self.names.iter().find(|name| name.language == language);
-        of(language).or_else(|| of(0)).or(self.names.first()).map_or(&[], |name| name.units)
+        of(language).or_else(|| of(0)).or(self.names.first()).map(|name| name.units).absent_default(Absent::Empty)
     }
 }
 
@@ -175,7 +176,7 @@ impl Machine {
             return Found::Family(index);
         }
         if let Some(other) = self.others.iter().find(|other| same_name(other.name, name)) {
-            return other.family.map_or(Found::Absent, Found::Family);
+            return other.family.map(Found::Family).absent(Absent::NotFound, Found::Absent);
         }
         if name.iter().all(|unit| *unit < 0x80) { Found::Absent } else { Found::Unlisted }
     }

@@ -9,4 +9,12 @@ ScriptItemize@28
 ScriptJustify@24
 ScriptPlace@36
 ScriptShape@40
+ScriptStringAnalyse@52
+ScriptStringCPtoX@16
+ScriptStringFree@4
+ScriptStringGetLogicalWidths@8
+ScriptStringXtoCP@16
+ScriptString_pLogAttr@4
+ScriptString_pSize@4
+ScriptString_pcOutChars@4
 ScriptXtoCP@36
