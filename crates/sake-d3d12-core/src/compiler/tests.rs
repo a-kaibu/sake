@@ -1,9 +1,9 @@
 //! 入れ物の確かめの性質。64 ビットで素直に計算する手本と比べ、並べて作った入れ物は端まで通る。
 
 use proptest::collection::vec;
-use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{BLOB_HEAD, HEAD, INVALID_CALL, blob_refused, chunk_end, head, head_fits};
+use super::{BLOB_HEAD, Group, HEAD, INVALID_CALL, Placed, blob_refused, chunk_end, head, head_fits, old_program};
 
 /// 位置と大きさ。小さい値と、32 ビットの端の近くと、どの値も。
 fn number() -> impl Strategy<Value = u32> {
@@ -12,6 +12,26 @@ fn number() -> impl Strategy<Value = u32> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_placed_container_addresses_its_table_and_chunks(data in number(), entry in number()) {
+        let placed = Placed { data };
+        let low = |wide: u64| u32::try_from(wide & u64::from(u32::MAX)).unwrap();
+        prop_assert_eq!(placed.entry(entry), low(u64::from(data).saturating_add(u64::from(HEAD)).saturating_add(u64::from(entry).saturating_mul(4))));
+        prop_assert_eq!(placed.at(entry), low(u64::from(data).saturating_add(u64::from(entry))));
+    }
+
+    #[test]
+    fn old_programs_are_known_by_their_upper_half(high in prop_oneof![Just(0xFFFFu16), Just(0xFFFE), Just(0x4C50), Just(0x4C56), any::<u16>()], low in any::<u16>()) {
+        let word = u32::from(high).wrapping_shl(16) | u32::from(low);
+        prop_assert_eq!(old_program(word), [0xFFFF, 0xFFFE, 0x4C50, 0x4C56].contains(&high));
+    }
+
+    #[test]
+    fn a_group_counts_the_product_of_its_sides(x in number(), y in number(), z in number()) {
+        let wide = u128::from(x).wrapping_mul(u128::from(y)).wrapping_mul(u128::from(z));
+        prop_assert_eq!(u128::from(Group { sides: [x, y, z] }.threads()), wide & u128::from(u32::MAX));
+    }
 
     #[test]
     fn a_container_of_adjacent_chunks_is_walked_to_its_end(sizes in vec(0u32..4096, 0..8)) {

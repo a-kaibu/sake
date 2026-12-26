@@ -14,12 +14,16 @@ use sake_guestmem::region::Region;
 use sake_macho::{Refusal, Registers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::{Spent, Abort, remaining};
-use sake_process::space::{Ran, Spaces, Why};
+use sake_process::space::{Ran, Why};
+pub use sake_process::space::Spaces;
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
-use sake_x64::{Cpu, Reg, canonical};
+pub use sake_x64::Cpu;
+use sake_x64::{Reg, canonical};
 
-use crate::calls::{StandardPipe, Libc, stamp};
+use crate::calls::{Pending, StandardPipe, Libc, stamp};
+use crate::calls::{Messaging, Refused};
+use sake_scene::Scene;
 use crate::dynamic;
 use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
@@ -82,7 +86,7 @@ pub struct Process {
     steps: u64,
     pipe: StandardPipe,
     libc: Libc,
-    sending: usize,
+    pending: Pending,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -203,7 +207,41 @@ impl Process {
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, sending: 0 })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default() })
+    }
+
+    /// 画面を操作する呼ぶ側がいることにする。起動の後の `run` は `Waiting` で操作を待つ。AppKit を読み込まない
+    /// プログラムは変わらない。
+    pub const fn interact(&mut self) {
+        if let Some(messaging) = self.libc.messaging_mut() {
+            messaging.interact();
+        }
+    }
+
+    /// 今の画面の木。
+    #[must_use]
+    pub fn scene(&self) -> Scene {
+        self.libc.messaging().map(Messaging::scene).absent_default(Absent::Omitted)
+    }
+
+    /// 画面の木の番号 `serial` の部品を押す。
+    ///
+    /// # Errors
+    ///
+    /// 押せる部品でない。
+    ///
+    /// 篩型で絞らない: どの番号でも (無ければ断る)
+    pub fn press(&mut self, serial: u32) -> Result<(), Refused> {
+        self.libc.messaging_mut().ok_or(Refused::NotPressable)?.press(serial)
+    }
+
+    /// 入力先の欄に `units` を打つ。
+    ///
+    /// # Errors
+    ///
+    /// 入力先が無いか、打った文字の入る所が分からない。
+    pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
+        self.libc.messaging_mut().ok_or(Refused::NoFocus)?.type_text(units)
     }
 
     /// 実行した命令の数。
@@ -245,7 +283,7 @@ impl Process {
         let end = match exit {
             Exit::Budget => return Ok(Progress::Ran),
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, sending: &mut self.sending };
+                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(spaces),
                     Called::Wait => {

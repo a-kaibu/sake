@@ -33,6 +33,8 @@ pub struct Id(pub u32);
 pub enum Reach {
     /// この点を押せば、この部品が受ける。
     At(Point),
+    /// 点を持たず、部品を名指して操作する (アクセシビリティの操作)。
+    Press,
     /// 別のウィンドウが上に重なっている。
     Covered,
     /// 押す点が画面の外にある。
@@ -77,6 +79,20 @@ pub enum Kind {
     ComboBox {
         /// 選んでいる文字。
         value: Text,
+    },
+    /// 一覧。中の項目は [`Kind::ListItem`]。
+    ListBox,
+    /// 一覧か、選ぶ欄の一覧の項目。
+    ListItem {
+        /// 選んでいる項目か。
+        selected: bool,
+    },
+    /// タブの帯。中の見出しは [`Kind::TabItem`]。
+    Tab,
+    /// タブの見出し。
+    TabItem {
+        /// 選んでいる見出しか。
+        selected: bool,
     },
     /// 進み具合の棒。
     Progress {
@@ -123,6 +139,10 @@ impl Kind {
             Kind::Drawn => "drawn",
             Kind::Edit { .. } => "edit",
             Kind::ComboBox { .. } => "combobox",
+            Kind::ListBox => "listbox",
+            Kind::ListItem { .. } => "listitem",
+            Kind::Tab => "tabcontrol",
+            Kind::TabItem { .. } => "tab",
             Kind::Progress { .. } => "progressbar",
             Kind::Image => "image",
             Kind::Line => "line",
@@ -135,7 +155,7 @@ impl Kind {
 
     /// 自分の文字を持たず、直前の文字の部品が名前になる役割か (UI Automation と同じ)。
     const fn labelled(&self) -> bool {
-        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. })
+        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ListBox | Kind::Progress { .. })
     }
 }
 

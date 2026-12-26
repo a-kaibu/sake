@@ -84,6 +84,10 @@ impl input::Input for JsInput {
         Ok(if self.at < self.bytes.len() { input::Arrival::Bytes } else { input::Arrival::Ended })
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        Ok(true)
+    }
+
     ///
     /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
     #[flux_rs::spec(fn(&mut Self, usize))]

@@ -84,6 +84,69 @@ pub const fn failure(error: u32) -> u32 {
     0x8007_0000 | (error & 0xFFFF)
 }
 
+/// ゲストのメモリの中の入れ物。番地の計算は 32 ビットで折り返す。
+#[derive(Clone, Copy)]
+pub struct Placed {
+    /// 入れ物の初めの番地。
+    pub data: u32,
+}
+
+impl Placed {
+    /// `entry` 番目の区画の位置を書いた語の番地。
+    ///
+    /// # 契約
+    /// - 後: 頭のすぐ後ろから 4 バイトずつ @test(a_placed_container_addresses_its_table_and_chunks)
+    ///
+    /// 篩型で絞らない: 番地と番号はどの値でも (折り返す)
+    #[must_use]
+    pub const fn entry(self, entry: u32) -> u32 {
+        self.data.wrapping_add(HEAD).wrapping_add(entry.wrapping_mul(4))
+    }
+
+    /// 入れ物の初めから `offset` バイトの番地。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットで折り返す和 @test(a_placed_container_addresses_its_table_and_chunks)
+    ///
+    /// 篩型で絞らない: 番地と位置はどの値でも (折り返す)
+    #[must_use]
+    pub const fn at(self, offset: u32) -> u32 {
+        self.data.wrapping_add(offset)
+    }
+}
+
+/// `D3DDisassemble` に渡した塊の初めの語が、9 の代までのシェーダーの本体の版か。
+///
+/// # 契約
+/// - 後: 上の 16 ビットが画素 (0xFFFF)・頂点 (0xFFFE)・効果 (0x4C50、0x4C56) の印なら真 @test(old_programs_are_known_by_their_upper_half)
+///
+/// 篩型で絞らない: 語はどの値でも
+#[must_use]
+pub const fn old_program(head: u32) -> bool {
+    matches!(head >> 16, 0xFFFF | 0xFFFE | 0x4C50 | 0x4C56)
+}
+
+/// スレッドの組の大きさ。
+#[derive(Clone, Copy)]
+pub struct Group {
+    /// x、y、z の順。
+    pub sides: [u32; 3],
+}
+
+impl Group {
+    /// 組のスレッドの数。`GetThreadGroupSize` が返す。
+    ///
+    /// # 契約
+    /// - 後: 三つの大きさの 32 ビットで折り返す積 @test(a_group_counts_the_product_of_its_sides)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (折り返す)
+    #[must_use]
+    pub const fn threads(self) -> u32 {
+        let [x, y, z] = self.sides;
+        x.wrapping_mul(y).wrapping_mul(z)
+    }
+}
+
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -31,6 +31,8 @@ fn com_vtables() {
         &crate::d3d11::vtables::ID3D11QUERY,
         &crate::d3d11::vtables::ID3D11QUERY1,
         &crate::d3d11::vtables::ID3D11INPUTLAYOUT,
+        &crate::d3d11::vtables::ID3D11CLASSLINKAGE,
+        &crate::d3d11::vtables::ID3D11CLASSINSTANCE,
         &crate::d3d11::vtables::ID3D11VERTEXSHADER,
         &crate::d3d11::vtables::ID3D11PIXELSHADER,
         &crate::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,

@@ -11,6 +11,7 @@ use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
 use sake::win::state;
 use sake_d3dx9_core::matrix::{self, Matrix};
 use sake_d3dx9_core::rotation;
+use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::stack::{self as rules, ENTRY_BYTES, Levels, Side};
 use sake_float::Floats;
 use sake_save::Save;
@@ -25,9 +26,6 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 const INVALIDCALL: u32 = 0x8876_086C;
 /// IID_ID3DXMatrixStack。
 const IID_STACK: [u8; 16] = guid(0xC788_5BA7, 0xF990, 0x4FE7, [0x92, 0x2D, 0x85, 0x15, 0xE4, 0x77, 0xDD, 0x85]);
-/// 行列の並びの境。
-const ALIGN: u32 = 16;
-
 /// 一つのスタック。
 #[derive(Clone, Copy, Debug, Save)]
 pub(in crate::d3dx9) struct Stack {
@@ -65,7 +63,7 @@ impl Stack {
     ///
     /// 篩型で絞らない: どの値でも (表せなければ拒む)
     fn entry(self, depth: u32) -> Result<Va, End> {
-        let at = depth.checked_mul(ENTRY_BYTES).and_then(|offset| self.base.checked_add(offset));
+        let at = Stride { base: self.base, step: ENTRY_BYTES }.checked(depth);
         at.map(Va::new).ok_or(state("ID3DXMatrixStack の行列の番地"))
     }
 }
@@ -114,9 +112,9 @@ pub(in crate::d3dx9) static APIS: [Api; 1] = [api!(D3dx9, "D3DXCreateMatrixStack
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(u32, u32), End>)]
 fn storage(ctx: &mut Ctx<'_, '_, D3dx9>, capacity: u32) -> Result<(u32, u32), End> {
     let full = End::Limit(kome::Resource::BackingBytes);
-    let size = capacity.checked_mul(ENTRY_BYTES).and_then(|bytes| bytes.checked_add(ALIGN)).ok_or(full.clone())?;
+    let size = rules::block_bytes(capacity).ok_or(full.clone())?;
     let block = ctx.heap_alloc(size)?.ok_or(full.clone())?;
-    let base = block.checked_next_multiple_of(ALIGN).ok_or(full)?;
+    let base = rules::aligned(block).ok_or(full)?;
     Ok((block, base))
 }
 

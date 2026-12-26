@@ -12,10 +12,14 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
 use sake::win::state;
+use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
 use super::{D3dx9, load, file, texture};
+
+/// D3DCAPS9 のバイト数。
+const CAPS_BYTES: usize = CAPS_WORDS * 4;
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -108,7 +112,7 @@ fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    let args = vec![Arg::Value(device.0), Arg::Block(vec![0; CAPS_WORDS * 4])];
+    let args = vec![Arg::Value(device.0), Arg::Block(vec![0; CAPS_BYTES])];
     Ok(leaf::call(ctx, target, args, &asked))
 }
 
@@ -126,7 +130,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
     if result.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let caps = contents.last().and_then(|block| <&[u8; CAPS_WORDS * 4]>::try_from(block.as_slice()).ok()).ok_or(state("装置に渡した D3DCAPS9 が戻っていない"))?;
+    let caps = contents.last().and_then(|block| <&[u8; CAPS_BYTES]>::try_from(block.as_slice()).ok()).ok_or(state("装置に渡した D3DCAPS9 が戻っていない"))?;
     let mut words = [0; CAPS_WORDS];
     for (to, from) in words.iter_mut().zip(caps.as_chunks::<4>().0) {
         *to = u32::from_le_bytes(*from);
@@ -156,7 +160,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Profile) -> Result<Va, End>)]
 fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> {
     let base = if ctx.dll().names == 0 {
-        let size = sake_num::len32(Profile::ALL.len()).and_then(|count| count.checked_mul(NAME_STRIDE)).ok_or(state("名前の置き場の大きさ"))?;
+        let size = sake_num::len32(Profile::ALL.len()).and_then(|count| Stride { base: 0, step: NAME_STRIDE }.checked(count)).ok_or(state("名前の置き場の大きさ"))?;
         let base = ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
         let mut bytes = Vec::new();
         for known in Profile::ALL {
@@ -172,5 +176,5 @@ fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> 
         ctx.dll().names
     };
     let number = Profile::ALL.iter().position(|known| *known == name).and_then(sake_num::len32);
-    number.and_then(|number| number.checked_mul(NAME_STRIDE)).and_then(|at| base.checked_add(at)).map(Va::new).ok_or(state("名前の番地"))
+    number.and_then(|number| Stride { base, step: NAME_STRIDE }.checked(number)).map(Va::new).ok_or(state("名前の番地"))
 }

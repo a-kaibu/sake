@@ -1,0 +1,76 @@
+jpg clip0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  size: 59x632
+  size=0x00000000 refs=2 at=4096
+  format:
+  format=0x00000000 refs=2 at=4096
+  r1: sum=0xcfb3667c
+  r1=0x00000000 refs=2 at=4096
+  all: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0xc9febb9b
+  all=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg flip0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  r1: r4096 r4096 r4096 r4096 sum=0xaa36e92d
+  r1=0x00000000 refs=2 at=18701
+  all: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0x684281cf
+  all=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg bitmapconv0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  make: s0:0 r4096 r4096 r4096 r4096 r4096
+  make=0x00000000 refs=2 at=18701
+  release converter: left=0
+  released=0x00000000 refs=2 at=18701
+  all: sum=0xacb3430f
+  all=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg twice0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  init2:
+  init2=0x00000000 refs=2 at=4096
+  r3: s0:0 r4096 sum=0x92bc03b4
+  r3=0x00000000 refs=2 at=4096
+  release converter: left=3
+  released=0x00000000 refs=2 at=4096
+  release made: left=0
+  released=0x00000000 refs=2 at=4096
+  release frame: left=1
+  released=0x00000000 refs=2 at=4096
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=4096

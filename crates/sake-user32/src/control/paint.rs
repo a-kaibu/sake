@@ -32,6 +32,7 @@ use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Align, Label, Look, Paints, Shown};
 use super::{Control, Kind, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK};
+use sake_user32_core::frames::{Painted, Shade, painted};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 const API: &str = "コントロールの描画";
@@ -90,7 +91,36 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
         Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
         Kind::Progress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
+        Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::FrameStatic => Err(User32Case::VisibleControlRepaint),
+    }
+}
+
+/// 濃さ `shade` の色。
+///
+/// # 契約
+/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの濃さでも (分けるだけ)
+const fn shaded(shade: Shade) -> Color {
+    match shade {
+        Shade::Black => Color::DarkShadow3d,
+        Shade::Gray => Color::Shadow3d,
+        Shade::White => Color::Window,
+    }
+}
+
+/// 矩形か枠の固定文の様式 `style` の描き方。SS_ETCHEDFRAME は `None`。
+///
+/// # 契約
+/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (分けるだけ)
+const fn framed(style: u32) -> Option<Look> {
+    match painted(style) {
+        Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
+        Some(Painted::Frame(shade)) => Some(Look::Outlined(shaded(shade))),
+        None => None,
     }
 }
 
@@ -432,7 +462,8 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         },
         Kind::ImageStatic { image } => *image != 0,
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } => true,
-        Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
+        Kind::FrameStatic => framed(style).is_some(),
+        Kind::Progress { .. } | Kind::RichEdit { .. } => false,
     };
     if !measured {
         return Err(refuse(User32Case::UnmeasuredControlFace));
@@ -477,7 +508,8 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
                 (Look::EditText { enabled, left }, label(ctx, dc, &words, false, (room.0.saturating_sub(left), room.1))?)
             }
         },
-        Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
+        Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
+        Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {

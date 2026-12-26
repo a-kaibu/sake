@@ -4,6 +4,7 @@ use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::{ANY, Claim, Endpoint, InternetRow, Right, Taken, Transport};
 use sake_net_core::local::Shut;
 
+use crate::route::RouteKind;
 use crate::store::Store;
 use crate::table::{Status, Target};
 use crate::{Answer, Case, Failure, Files, Refusal, SocketKind, Manner};
@@ -25,6 +26,8 @@ pub enum Family {
     Local,
     /// `AF_INET`。
     Internet,
+    /// OS への問い合わせ (`AF_NETLINK`)。
+    Route(RouteKind),
 }
 
 /// ソケットの種類と、待ち受けているか。
@@ -72,7 +75,7 @@ impl<S: Store> Files<S> {
     pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
         match self.table.description(fd).ok()?.target {
             Target::Inet(id) => Some(self.table.internet_local(id)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => None,
         }
     }
 
@@ -113,7 +116,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn internet_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Route(_) | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -256,6 +259,21 @@ impl<S: Store> Files<S> {
         Ok(linked || matches!(self.table.attempts().of(id), Some(Attempt::Dialing { .. })))
     }
 
+    /// インターネットのソケットの、もう進まない向き。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、インターネットのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
+    /// - 後: 断られた接続は両方、繋いでいない流れはどちらでもない @test(sake-files internet::tests::halves_follow_shutdown_on_both_ends)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn internet_halves(&self, fd: i32) -> Answer<Shut> {
+        let id = self.internet_number(fd)?;
+        if matches!(self.table.attempts().of(id), Some(Attempt::Failed { .. })) {
+            return Ok(Shut { read: true, write: true });
+        }
+        Ok(if self.table.internet_kind(id)? == SocketKind::Datagram { self.table.datagrams().shut(id) } else { self.table.streams().halves(id) })
+    }
+
     /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
     ///
     /// # 契約
@@ -301,6 +319,7 @@ impl<S: Store> Files<S> {
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
             Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, reports: self.table.reports(id) }),
+            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, reports: false }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => {
                 Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, reports: false })
             }

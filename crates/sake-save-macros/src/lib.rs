@@ -164,8 +164,11 @@ fn body(path: &TokenStream, fields: &Fields, retired: &[LitInt]) -> Result<Body>
                 saves.push(quote!(out.field(#number, #bound);));
                 let (kind, ty) = (if absent.is_some() { quote!(Optional) } else { quote!(Always) }, &field.ty);
                 shapes.push(quote!((#number, ::sake_save::shape::Field::#kind(<#ty as ::sake_save::Save>::shape(shapes)))));
-                let missing = if let Some(value) = absent { quote!(#value) } else { quote!(return Err(::sake_save::LoadError::Malformed)) };
-                loads.push(quote!(#member: match #bound { Some(part) => ::sake_save::Save::load(part)?, None => #missing }));
+                loads.push(if let Some(value) = absent {
+                    quote!(#member: match #bound { Some(part) => ::sake_save::Save::load(part)?, None => #value })
+                } else {
+                    quote!(#member: ::sake_save::required(#bound)?)
+                });
                 slots.push(bound);
                 numbers.push(number);
             }

@@ -75,6 +75,11 @@ impl Input for Feed {
         }
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        self.ask()?;
+        Ok(self.pieces.len() <= 1)
+    }
+
     fn consume(&mut self, count: usize) {
         if let Some(Some(piece)) = self.pieces.front_mut() {
             piece.drain(..count.min(piece.len()));

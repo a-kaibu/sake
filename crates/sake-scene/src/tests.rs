@@ -186,3 +186,12 @@ fn a_lone_surrogate_and_a_quote_stay_on_one_line() {
     assert_eq!(Text::unquote("\"a\"b\""), None);
     assert_eq!(Text::unquote("\"\\u{110000}\""), None);
 }
+
+#[test]
+fn lists_and_tabs_show_their_items_and_the_selected_one() {
+    let items = vec![part(2, Kind::ListItem { selected: false }, "Red", Vec::new()), part(2, Kind::ListItem { selected: true }, "Green", Vec::new())];
+    let tabs = vec![part(3, Kind::TabItem { selected: true }, "General", Vec::new())];
+    let inside = vec![part(1, Kind::Label, "Color", Vec::new()), part(2, Kind::ListBox, "", items), part(3, Kind::Tab, "", tabs)];
+    let scene = Scene::new(vec![part(0, Kind::Window, "", inside)]);
+    assert_eq!(scene.to_string(), "window \"\" #0\n  text \"Color\" #1\n  listbox \"Color\" #2\n    listitem \"Red\" #2\n    listitem \"Green\" #2 [selected]\n  tabcontrol \"\" #3\n    tab \"General\" #3 [selected]\n");
+}

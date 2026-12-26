@@ -63,6 +63,11 @@ impl List {
         List { items: Vec::new(), sorted, selected: None }
     }
 
+    /// 項目の文字 (一覧の順) と、選んだ項目か。
+    pub(crate) fn choices(&self) -> impl Iterator<Item = (&[u8], bool)> {
+        self.items.iter().enumerate().map(|(at, text)| (&text[..], self.selected == Some(at)))
+    }
+
     /// 項目の数。
     ///
     /// # 契約

@@ -105,7 +105,7 @@ pub(in crate::win) fn changed(core: &mut Core, env: &mut Env<'_>, path: &FoldedP
 /// - 後: `path` へ `name` と `also`、その上のディレクトリへ LAST_WRITE の変化を一つずつ伝える @test(sake::guests chgkinds::the_default_host_matches_windows)
 /// - 変える: core, env
 /// - 失敗: 変えうる core, env — 合図を立てる途中で止まる
-pub(in crate::win) fn created(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, name: Kinds, also: Kinds) -> Result<(), End> {
+pub fn created(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, name: Kinds, also: Kinds) -> Result<(), End> {
     changed(core, env, path, name.with(also))?;
     match path.parent() {
         Some(parent) if !core.watches.is_empty() => changed(core, env, &parent, Kinds::LAST_WRITE),

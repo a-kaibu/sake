@@ -5,7 +5,7 @@
 //!
 //! 画像から読む版は、画像を読めるか確かめて情報を書き、読む矩形を画像の中で確かめてから面を呼ぶ (guest/d3dxloadfile.golden)。
 
-use sake_geom::Size;
+use sake_geom::{Rect, Size};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -16,6 +16,7 @@ use sake::win::kernel32::folders::Chars;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Pending, Whole};
 use kome::IoId;
+use sake_d3dx9_core::address::{Rows, Stride, extent, signed_extent};
 use sake_d3dx9_core::bitmap::{self, Bitmap, Part, Unread};
 use sake_d3dx9_core::dxt;
 use sake_d3dx9_core::image::{self, Info};
@@ -542,8 +543,7 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
         Err(Refused::Invalid) => return Ok(Ok(INVALIDCALL)),
         Err(Refused::Unmeasured) => return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter)),
     };
-    let [to_left, to_top, to_right, to_bottom] = target.rect;
-    let size = Size { width: to_right.saturating_sub(to_left), height: to_bottom.saturating_sub(to_top) };
+    let size = extent(sides(target.rect));
     let made = match request.pixels {
         Pixels::Memory => match from_memory_pixels(ctx, request, target.format, size, filter)? {
             Ok(made) => made,
@@ -563,6 +563,11 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
 /// 直した画素か、書かずに終える呼び出しの答え。
 type Made = Result<Vec<u8>, Result<u32, Reply>>;
 
+/// RECT の語の並び (左・上・右・下) の矩形。
+const fn sides([left, top, right, bottom]: [u32; 4]) -> Rect<u32> {
+    Rect { left, top, right, bottom }
+}
+
 /// 呼び出し元の画素を、大きさ `size` の形式 `to` に直す。
 fn from_memory_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, to: u32, size: Size<u32>, filter: Filter) -> Result<Made, End> {
     let known = |code: u32| FORMATS.contains(&code);
@@ -572,17 +577,16 @@ fn from_memory_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, to: u32, s
     let (Some(source), Some(format)) = (Format::from_code(request.format), Format::from_code(to)) else {
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredSurfaceFormat));
     };
-    let [left, top, right, bottom] = request.from;
-    let [width, height] = [right.cast_signed().saturating_sub(left.cast_signed()), bottom.cast_signed().saturating_sub(top.cast_signed())];
-    let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
+    let [left, top, ..] = request.from;
+    let Some(Size { width, height }) = signed_extent(sides(request.from)) else {
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredRect));
     };
     let bytes = if width == 0 || height == 0 {
         Vec::new()
     } else {
-        let start = request.memory.get().wrapping_add(top.wrapping_mul(request.pitch)).wrapping_add(left.wrapping_mul(source.bytes()));
-        let length = u64::from(height.saturating_sub(1)).saturating_mul(u64::from(request.pitch)).saturating_add(u64::from(width).saturating_mul(u64::from(source.bytes())));
-        let length = u32::try_from(length).map_err(|_| unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
+        let row = Stride { base: request.memory.get(), step: request.pitch }.at(top);
+        let start = Stride { base: row, step: source.bytes() }.at(left);
+        let length = Rows { pitch: request.pitch, line: source.row_bytes(width), height }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
         match ctx.read_vec_or_raise(Va::new(start), host_len(length))? {
             Ok(bytes) => bytes,
             Err(raised) => return Ok(Err(Err(raised))),
@@ -602,7 +606,7 @@ fn from_picture_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, bytes: u3
         Ok(found) => found,
         Err(reply) => return Ok(Err(Err(reply))),
     };
-    let part = Part { from: request.from, width: info.width };
+    let part = Part { from: sides(request.from), width: info.width };
     let made = if let Some(codec) = picture.blocks {
         let control = needs::x87_control(ctx)?;
         let whole = Size { width: info.width, height: info.height };
@@ -625,7 +629,7 @@ pub(super) fn write_rows(ctx: &mut Ctx<'_, '_, D3dx9>, made: &[u8], line: usize,
         return Ok(Ok(()));
     }
     for (row, pixels) in (0u32..).zip(made.chunks_exact(line)) {
-        let at = bits.wrapping_add(row.wrapping_mul(pitch));
+        let at = Stride { base: bits, step: pitch }.at(row);
         if let Err(raised) = ctx.write_or_raise(Va::new(at), pixels)? {
             return Ok(Err(raised));
         }

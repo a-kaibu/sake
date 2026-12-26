@@ -98,7 +98,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
 
 /// 一つの待ちの対象。
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Target {
+pub enum Target {
     /// kome の合図。
     Object(ObjectId),
     /// mutex。
@@ -108,7 +108,7 @@ pub(super) enum Target {
 }
 
 /// ハンドル `handle` を一つだけ待つときの対象。待てないハンドルなら最後のエラー (`api` は扱わないハンドルを拒むときの名前)。
-pub(super) fn aim(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<Target, WinError>, End> {
+pub fn aim(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<Target, WinError>, End> {
     if handle == CURRENT_PROCESS || handle == CURRENT_THREAD {
         return Ok(Ok(Target::Ourselves));
     }
@@ -122,7 +122,7 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -
 }
 
 /// `target` を `millis` ミリ秒まで待つ。警告可能で積まれた手続きがあれば、対象を取らずにそれを呼ぶ。
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Kernel32>, target: Target, millis: u32, alertable: Bool32) -> Result<Reply, End> {
+pub fn start(ctx: &mut Ctx<'_, '_, Kernel32>, target: Target, millis: u32, alertable: Bool32) -> Result<Reply, End> {
     let thread = ctx.thread();
     let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
     let alert = match listen(ctx, alertable, Delivered::Waited) {

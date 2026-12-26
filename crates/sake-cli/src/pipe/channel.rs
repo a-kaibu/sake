@@ -25,6 +25,10 @@ impl Input for Reading<'_> {
         }
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        Ok(self.0.is_closed())
+    }
+
     fn consume(&mut self, count: usize) {
         self.0.consume(count);
     }

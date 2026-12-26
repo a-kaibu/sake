@@ -1,0 +1,42 @@
+jpg full0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  size: 64x640
+  size=0x00000000 refs=2 at=4096
+  format:
+  format=0x00000000 refs=2 at=4096
+  all: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0xacb3430f
+  all=0x00000000 refs=2 at=18701
+  again: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0xacb3430f
+  again=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg rows0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  init:
+  init=0x00000000 refs=2 at=4096
+  r10: s0:0 r4096 sum=0xd1638538
+  r10=0x00000000 refs=2 at=4096
+  r13: sum=0x145facd5
+  r13=0x00000000 refs=2 at=4096
+  r2: s0:0 r4096 sum=0xbb8dc848
+  r2=0x00000000 refs=2 at=4096
+  part: r4096 r4096 r4096 r4096 sum=0xf114feb1
+  part=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701

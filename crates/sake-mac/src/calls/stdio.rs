@@ -63,6 +63,16 @@ pub struct Libc {
 }
 
 impl Libc {
+    /// Objective-C のランタイムの状態。
+    pub(crate) const fn messaging(&self) -> Option<&Messaging> {
+        self.messaging.as_ref()
+    }
+
+    /// Objective-C のランタイムの状態。
+    pub(crate) const fn messaging_mut(&mut self) -> Option<&mut Messaging> {
+        self.messaging.as_mut()
+    }
+
     /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
     pub(crate) fn new(streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>) -> Libc {
         // (標準入力は、開いたストリームの一つめ)

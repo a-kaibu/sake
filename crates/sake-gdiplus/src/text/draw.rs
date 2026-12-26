@@ -398,9 +398,6 @@ impl Text<'_> {
                 }
             }
         }
-        if compose == Compose::Copy && !rules.is_empty() {
-            return Err(GdiplusCase::CopiedText);
-        }
         Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine, cells })
     }
 

@@ -97,6 +97,9 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
 `sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 と gdi32 の型を知らない。
 
+kernel32 の関数は、実行の土台 (`sake`) も呼ぶものだけを `sake` に置き、他は `sake-kernel32` に置く。状態の型は `sake` の `Kernel32` の一つで、
+`leaf!` の表が本体の表に足される。関数を足すときは、土台が呼ばない限り `sake-kernel32` へ書く。
+
 本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
 ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
 ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
