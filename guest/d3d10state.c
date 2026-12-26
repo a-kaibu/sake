@@ -93,6 +93,12 @@ static void state(const char *name, DWORD slot, const DWORD *desc, int names) {
         if (SLOT(QUERY, made, QUERY_INTERFACE)(made, &NAMES[8].iid, &other) == 0) {
             fill(words, sizeof words, 0xCC);
             SLOT(OUT1, other, STATE_DESC10)(other, words);
+            {
+                DWORD t;
+                for (t = 0; t < 8; t++) {
+                    words[2 + 8 * t + 7] &= 0xFF;
+                }
+            }
             put_words(words, 67);
             SLOT(COUNT, other, RELEASE)(other);
         }
@@ -117,6 +123,11 @@ static const DWORD BLEND10[][17] = {
     {0, 1, 1, 1, 1, 1, 1, 1, 1, 20, 1, 1, 2, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
     {0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 1, 1, 2, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
     {0, 1, 0, 0, 0, 0, 0, 0, 0, 16, 1, 1, 2, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
+    {0, 1, 1, 1, 1, 1, 1, 1, 1, 5, 6, 1, 2, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 20, 9, 20, 20, 9, 0x0F0F0F0F, 0x0F0F0F0F},
+    {0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 3, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
+    {0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 1, 1, 0x0F0F0F1F, 0x0F0F0F0F},
+    {2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 2, 1, 1, 0x0F0F0F0F, 0x0F0F0F0F},
 };
 static const DWORD DEPTHS[][13] = {
     {1, 1, 2, 0, 0xFFFF, 1, 1, 1, 8, 1, 1, 1, 8},
@@ -171,6 +182,12 @@ static void from10(void) {
         state("sampler", CREATE_SAMPLER10, SAMPLERS[i], i == 0);
     }
     state("nodesc", CREATE_BLEND10, NULL, 0);
+    state("nodesc101", CREATE_BLEND101, NULL, 0);
+    state("nodescdepth", CREATE_DEPTH10, NULL, 0);
+    state("nodescraster", CREATE_RASTER10, NULL, 0);
+    state("nodescsampler", CREATE_SAMPLER10, NULL, 0);
+    fill(blend101, sizeof blend101, 0);
+    state("zero101", CREATE_BLEND101, blend101, 0);
     put_value("nullout", SLOT(STATE10, device10, CREATE_DEPTH10)(device10, DEPTHS[0], NULL));
     done();
 }
