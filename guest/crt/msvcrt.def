@@ -118,6 +118,9 @@ acos
 asin
 atan
 log10
+cosh
+sinh
+tanh
 _mkdir
 _access
 _chmod

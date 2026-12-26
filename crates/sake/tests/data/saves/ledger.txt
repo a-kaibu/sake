@@ -1211,6 +1211,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>` = {
   1 list { 1 u32, 2 { 1 u32, 2 `sake_d3d12::d3dcompiler::blob::Blob`, }, },
 };
+`sake::win::ole32::com::Counted<sake_d3d12::d3dx9::math::api::stack::Stack>` = {
+  1 list { 1 u32, 2 { 1 u32, 2 `sake_d3d12::d3dx9::math::api::stack::Stack`, }, },
+};
 `sake::win::ole32::com::Counted<sake_oleaut32::picture::Picture>` = {
   1 list { 1 u32, 2 { 1 u32, 2 `sake_oleaut32::picture::Picture`, }, },
 };
@@ -2153,6 +2156,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
+  2? `sake::win::ole32::com::Counted<sake_d3d12::d3dx9::math::api::stack::Stack>`,
+};
+`sake_d3d12::d3dx9::math::api::stack::Stack` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
 };
 `sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>` = <
   1 {},
@@ -2902,16 +2912,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 { 1? u32, },
   20 bool,
   21 { 1? { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
+  22? list `sake_dsound_core::lock::Held`,
 };
 `sake_dsound::Device` = {
   1 `sake_dsound::Version`,
   2 `sake_dsound::stage::Stage`,
   3 u32,
   4 u32,
+  5? { 1? `sake_dsound::Buffer`, },
 };
 `sake_dsound::Dsound` = {
   1 list { 1 u32, 2 `sake_dsound::Object`, },
   2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, },
+  3? bool,
 };
 `sake_dsound::Kind` = <
   1 { 1 `sake_dsound::Device`, },
@@ -2951,6 +2964,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u16,
   7 u16,
   8 packed u8,
+};
+`sake_dsound_core::lock::Held` = {
+  1 u32,
+  2 u32,
 };
 `sake_dwrite::Dwrite` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_dwrite::object::Face, sake_dwrite::object::Kind>`,
@@ -3885,6 +3902,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 array 2 packed u32,
+  9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
+};
+`sake_gdiplus::graphics::Settings` = {
+  1 `sake_gdiplus_rules::page::Page`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 array 2 packed u32,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
@@ -3952,6 +3979,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1? u32, },
   15 list { 1 `sake_gdiplus_rules::format::Generic`, 2 u32, },
   16 u32,
+  17? u32,
 };
 `sake_gdiplus::pen::Pen` = {
   1 u32,
@@ -4094,6 +4122,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus_rules::pixel::palette::Palette` = {
   1 u32,
   2 packed u32,
+};
+`sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>` = {
+  1 u32,
+  2 `sake_gdiplus_rules::states::Kind`,
+  3 `sake_gdiplus::graphics::Settings`,
+};
+`sake_gdiplus_rules::states::Kind` = <
+  1 {},
+  2 {},
+>;
+`sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>` = {
+  1 list `sake_gdiplus_rules::states::Entry<sake_gdiplus::graphics::Settings>`,
 };
 `sake_gdiplus_rules::status::Status` = <
   1 {},
@@ -6451,6 +6491,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   42? list { 1 u32, 2 `sake_user32::iconic::Parked`, },
   43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
   44? bool,
+  45? list { 1 u32, 2 u32, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -6626,6 +6667,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_user32::control::combo::List`, 2 i32, },
   10 { 1 i32, 2 i32, 3 i32, },
   11 { 1 u32, 2 bool, },
+  12 {},
 >;
 `sake_user32::control::caret::Blink` = {
   1 u32,
@@ -7466,7 +7508,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, },
   10 { 1 u32, 2 `sake_user32::msg::Dispatcher`, },
   11 { 1 `sake_user32::menu::rect::Relaying`, },
-  12 { 1 u32, },
+  12 { 1 u32, 2? bool, },
 >;
 `sake_user32::seq::step::Step` = <
   1 { 1 `sake_user32::seq::Send`, },

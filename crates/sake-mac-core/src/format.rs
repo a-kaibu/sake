@@ -29,6 +29,37 @@ pub enum Unformatted {
     Long,
 }
 
+/// 書式にした結果。
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Formatted {
+    /// 書くバイト列。
+    pub bytes: Vec<u8>,
+    /// `bytes` の中の、`%s` の文字列そのもの (詰め物を除く) の始まりと終わり。順に並ぶ。
+    strings: Vec<(usize, usize)>,
+}
+
+/// 文字列でない所を stdio に渡す一つ分の長さ (macOS の詰め物の一つ分)。
+const PIECE: usize = 16;
+
+impl Formatted {
+    /// stdio に順に渡す分け方: `%s` の文字列は一つのまま、他は短く分ける。
+    ///
+    /// # 契約
+    /// - 後: 続けると [`Formatted::bytes`] @test(a_string_is_handed_over_whole)
+    #[must_use]
+    pub fn pieces(&self) -> Vec<&[u8]> {
+        let mut pieces = Vec::new();
+        let mut at = 0;
+        for &(start, end) in &self.strings {
+            pieces.extend(self.bytes.get(at..start).unwrap_or_default().chunks(PIECE));
+            pieces.extend(self.bytes.get(start..end).filter(|text| !text.is_empty()));
+            at = end;
+        }
+        pieces.extend(self.bytes.get(at..).unwrap_or_default().chunks(PIECE));
+        pieces
+    }
+}
+
 /// 指定の旗。
 #[derive(Clone, Copy, Debug, Default)]
 struct Flags {
@@ -232,7 +263,7 @@ fn integer(out: &mut Vec<u8>, spec: &Spec, prefix: &[u8], value: u64, radix: u64
 }
 
 /// 一つの変換を足す。
-fn convert<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, conversion: u8, arguments: &mut A) -> Result<(), Unformatted> {
+fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, spec: &Spec, conversion: u8, arguments: &mut A) -> Result<(), Unformatted> {
     let next = |arguments: &mut A| arguments.integer().ok_or(Unformatted::Argument);
     match conversion {
         b'd' | b'i' => {
@@ -261,7 +292,12 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, conversion: u8, argumen
             let most = spec.precision.unwrap_or(LIMIT);
             let mut text = if at == 0 { b"(null)".to_vec() } else { arguments.string(at, most).ok_or(Unformatted::Argument)? };
             text.truncate(most);
-            field(out, spec, b"", &text, false)
+            // (詰め物が左か右かで、文字列の始まりが決まる)
+            let before = if spec.flags.left { 0 } else { spec.width.saturating_sub(text.len()) };
+            let start = out.len().saturating_add(before);
+            field(out, spec, b"", &text, false)?;
+            strings.push((start, start.saturating_add(text.len())));
+            Ok(())
         }
         b'f' | b'F' | b'e' | b'E' | b'g' | b'G' => {
             let value = f64::from_bits(arguments.double().ok_or(Unformatted::Argument)?);
@@ -286,7 +322,7 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, conversion: u8, argumen
     }
 }
 
-/// `format` (終わりの 0 を含まない) を `arguments` で書いたバイト列。
+/// `format` (終わりの 0 を含まない) を `arguments` で書いた結果。
 ///
 /// # 契約
 /// - 拒む: 扱わない指定、読めない引数、[`LIMIT`] より長い結果 @test(what_cannot_be_formatted_is_refused)
@@ -294,8 +330,9 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, spec: &Spec, conversion: u8, argumen
 ///
 /// # Errors
 /// 上の拒む条件なら [`Unformatted`]。
-pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Vec<u8>, Unformatted> {
+pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Formatted, Unformatted> {
     let mut out = Vec::new();
+    let mut strings = Vec::new();
     let mut reader = Reader { format, at: 0 };
     while let Some(byte) = reader.take() {
         if byte != b'%' {
@@ -305,13 +342,13 @@ pub fn format<A: Arguments>(format: &[u8], arguments: &mut A) -> Result<Vec<u8>,
         } else {
             let spec = spec(&mut reader, arguments)?;
             let conversion = reader.take().ok_or(Unformatted::Directive)?;
-            convert(&mut out, &spec, conversion, arguments)?;
+            convert(&mut out, &mut strings, &spec, conversion, arguments)?;
         }
         if out.len() > LIMIT {
             return Err(Unformatted::Long);
         }
     }
-    Ok(out)
+    Ok(Formatted { bytes: out, strings })
 }
 
 #[cfg(test)]

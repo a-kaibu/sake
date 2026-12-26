@@ -210,6 +210,9 @@ pub enum Kind {
         #[save(2)]
         whole: bool,
     },
+    /// MessageBoxA の本文 (複数行の Static)。
+    #[save(12)]
+    MessageText,
 }
 
 /// コントロールの状態。
@@ -271,7 +274,7 @@ impl Kind {
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
-            Self::GroupBox => Mouse::Through,
+            Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
         }
     }
@@ -313,7 +316,7 @@ impl Kind {
         const DLGC_STATIC: u32 = 0x0100;
         const DLGC_BUTTON: u32 = 0x2000;
         Some(match self {
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox => DLGC_STATIC,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::GroupBox | Self::MessageText => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
             Self::CheckBox { .. } => DLGC_BUTTON,
@@ -432,7 +435,7 @@ pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
     }
 }
 
@@ -569,7 +572,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
     match message.0 {
         WM_SETTEXT => {
@@ -616,7 +619,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
-            if lparam.0 != 0 && !is_button && !matches!(kind, Kind::TextStatic) {
+            if lparam.0 != 0 && !is_button && !matches!(kind, Kind::TextStatic | Kind::MessageText) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))
@@ -650,7 +653,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。文字の Static は
         // チェックの問いと指定にも 0 を返す (Windows 実機 guest/dlgitem.golden の is.label・check)。
-        super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED | button::BM_GETCHECK | button::BM_SETCHECK if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
+        super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED | button::BM_GETCHECK | button::BM_SETCHECK if matches!(kind, Kind::TextStatic | Kind::MessageText) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
         super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
         // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。

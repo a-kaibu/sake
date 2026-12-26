@@ -1285,6 +1285,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "crthyp"
+about = "双曲線関数 (msvcrt の cosh・sinh・tanh) のゲスト (`guest/crthyp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "crtmath"
 about = "逆三角関数と常用対数 (msvcrt の acos・asin・atan・log10) のゲスト (`guest/crtmath.c`)。"
 golden = true
@@ -2823,6 +2829,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "msgbox"
+about = "MessageBoxA の寸法と子と戻り値のゲスト (`guest/msgbox.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profwrite"
 about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
 golden = true
@@ -3995,6 +4007,11 @@ golden = true
 [[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
+golden = true
+
+[[guest]]
+name = "hardlink"
+about = "CreateHardLinkA・CreateHardLinkW の答えと、リンクの数、名前の間の書き込み・消すこと・移動・写しのゲスト (`guest/hardlink.c`)。"
 golden = true
 
 [[guest]]
@@ -5528,6 +5545,11 @@ about = "timeGetTime を先に呼んだプロセスで最初の mmio の関数�
 golden = true
 
 [[guest]]
+name = "dsoundrandom"
+about = "DirectSound のバッファの作成・複製・参照・再生・停止・位置・値・ロックへ、乱数の呼び出しの列を当てるゲスト (`guest/dsoundrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "dsoundord"
 about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
 golden = true
@@ -6863,6 +6885,13 @@ codepage = 1252
 [[guest]]
 name = "d3dxshader"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxstack"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXMatrixStack の返す値・GetTop の番地・操作の行列のゲスト (`guest/d3dxstack.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10257,6 +10286,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawedge"
+about = "DrawEdge の縁・辺・塗り方の全ての組のゲスト (`guest/drawedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawsmall"
+about = "DrawEdge の狭い長方形と、BF_ADJUST の無い旗のゲスト (`guest/drawsmall.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgcreateindirect"
 about = "ゲストのメモリのテンプレートから作る隠れたモードレスのダイアログ (CreateDialogIndirectParamA) を問うゲスト (`guest/dlgcreateindirect.c`)。"
 golden = true
@@ -10333,6 +10374,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "glrandom"
+about = "GL の状態と wgl の文脈へ乱数の呼び出しの列を当てるゲスト (`guest/glrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "wicview"
 about = "毎回源を読むビットマップ (ゲストの作った源の上) の測定: 呼ぶ順、据え付け、写しの拒みを書くゲスト (`guest/wicview.c`)。"
 golden = true
@@ -10346,4 +10392,25 @@ golden = true
 [[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgshown"
+about = "見えるテンプレートのモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgshown.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipstate"
+about = "GDI+ の描く先の状態の保存と復元、入れ物を確かめるゲスト (`guest/gdipstate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d6lists"
+about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrandom"
+about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
 golden = true
