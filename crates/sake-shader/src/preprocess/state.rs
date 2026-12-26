@@ -1,5 +1,6 @@
 //! 前処理の状態: 開いているソース・条件の組・マクロの表・誤りの文。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::collections::VecDeque;
@@ -209,13 +210,13 @@ impl State {
     /// 今読んでいるソース。
     #[must_use]
     pub fn file(&self) -> &File {
-        self.included.last().unwrap_or(&self.main)
+        self.included.last().absent(Absent::Empty, &self.main)
     }
 
     /// 今読んでいるソースの字句の切り出し。
     #[flux_rs::spec(fn(&mut Self) -> &mut Lexer)]
     pub fn lexer(&mut self) -> &mut Lexer {
-        &mut self.included.last_mut().unwrap_or(&mut self.main).lexer
+        &mut self.included.last_mut().absent(Absent::Empty, &mut self.main).lexer
     }
 
     /// 字句を 1 つ読む分だけ、残りの回数を減らす。
@@ -288,7 +289,7 @@ impl State {
         if raised.is_some() && core::mem::replace(&mut self.warnings, Warnings::Raised) == Warnings::Strict {
             self.report(place, "error X3129", &[b"warning treated as error"]);
         }
-        let class = raised.as_deref().unwrap_or(class);
+        let class = raised.as_deref().absent(Absent::Declined, class);
         self.wrong |= class.starts_with("error");
         let name = self.sources.named(place.name).iter().take(NAME_ROOM).map(|&byte| if byte.is_ascii() || self.naming == Naming::Whole { byte } else { b'?' });
         let mut line: Vec<u8> = name.collect();
@@ -366,7 +367,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self) -> Token)]
     pub fn plain(&mut self) -> Token {
         let mut flaws = Flaws::new();
-        let token = self.included.last_mut().unwrap_or(&mut self.main).lexer.next(&self.sources, &mut flaws);
+        let token = self.included.last_mut().absent(Absent::Empty, &mut self.main).lexer.next(&self.sources, &mut flaws);
         self.flaws(flaws);
         self.budget = BUDGET;
         token
@@ -383,7 +384,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self, bool) -> Option<(Token, bool)>)]
     pub fn path(&mut self, angled: bool) -> Option<(Token, bool)> {
         let mut flaws = Flaws::new();
-        let path = self.included.last_mut().unwrap_or(&mut self.main).lexer.path(&self.sources, &mut flaws, angled);
+        let path = self.included.last_mut().absent(Absent::Empty, &mut self.main).lexer.path(&self.sources, &mut flaws, angled);
         self.flaws(flaws);
         path
     }
@@ -397,7 +398,7 @@ impl State {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Vec<u8>)]
     pub fn drop_line(&mut self) -> Vec<u8> {
-        self.included.last_mut().unwrap_or(&mut self.main).lexer.skip_line(&self.sources)
+        self.included.last_mut().absent(Absent::Empty, &mut self.main).lexer.skip_line(&self.sources)
     }
 
     /// 文字 `bytes` を新しい置き場にして、全ての字句に切る。

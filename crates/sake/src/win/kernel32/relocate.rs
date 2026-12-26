@@ -276,7 +276,15 @@ pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair
         }
     }
     let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
-    let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
+    let kind = if ctx.core().watches.is_empty() {
+        Kind::File
+    } else {
+        match kind_of(ctx, from, Ending::Name)? {
+            Ok(kind) => kind,
+            // 開けない名前は、続く移動がその失敗で終わるので、種類は使われない。
+            Err(WinError { .. }) => Kind::File,
+        }
+    };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
             let now = file_time(ctx);

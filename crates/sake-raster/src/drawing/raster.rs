@@ -6,6 +6,7 @@
 //!   一度だけ 8 ビットへ、半分は偶数へ丸める。描いた画素の X のバイトは 0 になり、アルファのある面の混ぜは [`whole::layered`]
 //!   (guest/d3d9shade.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use self::columns::Columns;
 pub use self::mesh::{Mesh, Triangle};
 use self::pieces::{Piece, Spot};
@@ -316,14 +317,14 @@ impl Line<'_> {
             let mut picked = [[0; 4]; whole::RUN];
             // 等倍の所はテクセルの並びのまま、他は一つずつ集めて混ぜる。
             let straight = self.texels.get(column..).and_then(|texels| texels.get(..run.min(rest.len()))).filter(|texels| texels.len() >= whole::RUN.min(rest.len()));
-            let texels = straight.unwrap_or_else(|| {
+            let texels = straight.absent_with(Absent::Omitted, || {
                 let found = reads.iter().map_while(|(column, _)| self.texels.get((*column)?));
                 let mut read = 0usize;
                 for (to, texel) in picked.iter_mut().zip(found).take(rest.len()) {
                     *to = *texel;
                     read = read.saturating_add(1);
                 }
-                picked.get(..read).unwrap_or_default()
+                picked.get(..read).absent_default(Absent::PastEnd)
             });
             if texels.is_empty() {
                 break;
@@ -406,7 +407,7 @@ impl Canvas<'_> {
             let span = inside(triangle.outline().span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
             let texels = source.line(y);
             // 端数の無いテクセルだけの初めの所は、まとめて混ぜる。
-            let whole = texels.zip(line.get_mut(span.clone())).map_or(0, |(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels));
+            let whole = texels.zip(line.get_mut(span.clone())).map(|(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels)).absent(Absent::NotFound, 0);
             // アルファのある描く先は、元の色を先に 8 ビットにする。
             let first = if self.alpha { Blend::Replace } else { blend };
             for (x, pixel) in (0..self.width).zip(line).skip(span.start).take(span.len()).skip(whole) {
@@ -489,8 +490,8 @@ fn host_range(range: std::ops::Range<i64>) -> std::ops::Range<usize> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
 fn reach(places: [i64; 3], len: i64) -> std::ops::Range<i64> {
-    let least = places.iter().copied().min().unwrap_or(0);
-    let most = places.iter().copied().max().unwrap_or(0);
+    let least = places.iter().copied().min().absent(Absent::Empty, 0);
+    let most = places.iter().copied().max().absent(Absent::Empty, 0);
     let start = ceil_div(least, GRID).clamp(0, len);
     start..floor_div(most, GRID).saturating_add(1).clamp(start, len)
 }

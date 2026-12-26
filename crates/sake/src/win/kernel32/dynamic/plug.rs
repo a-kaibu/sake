@@ -12,6 +12,7 @@
 //!
 //! Windows のローダは一つの錠の中で動く。他のスレッドが DllMain の途中の読み込み・解放は、錠が空くまで待つ ([`super::lock`])。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -422,7 +423,7 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
     }
     tries.push(inside(&ctx.dll().current_dir, name));
     let page = NamePage::ansi(ctx.core().code_page);
-    for dir in ctx.dll().environment.value(b"PATH", ctx.core().code_page)?.unwrap_or_default().split(|byte| *byte == b';') {
+    for dir in ctx.dll().environment.value(b"PATH", ctx.core().code_page)?.absent_default(Absent::Unset).split(|byte| *byte == b';') {
         if dir.is_empty() {
             continue;
         }

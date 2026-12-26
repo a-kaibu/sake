@@ -12,6 +12,7 @@ use sake::host::scenes::Scenes;
 use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::imports;
 
 /// JavaScript の上のホスト。
@@ -76,7 +77,7 @@ impl input::Input for JsInput {
     /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
     fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        Ok(self.bytes.get(self.at..).unwrap_or(&[]))
+        Ok(self.bytes.get(self.at..).absent(Absent::PastEnd, &[]))
     }
 
     fn wait(&mut self, _limit: Option<input::Span>) -> Result<input::Arrival, StorageError> {
@@ -122,7 +123,7 @@ const fn how_bits(how: OpenHow) -> u32 {
 
 /// JavaScript の失敗の番号を戻す。知らない番号は止める失敗にする。
 fn storage_error(code: i64) -> StorageError {
-    u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
+    u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).absent(Absent::NotFound, StorageError::Failed)
 }
 
 impl JsHost {

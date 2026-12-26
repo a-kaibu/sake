@@ -8,6 +8,7 @@ use sake_mem::mem::{Backings, Memory, Reclaimed};
 use sake_guestmem::region::Region;
 use sake_isa::{Addr64, Bus as _};
 
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use crate::abort::{Abort, limited, state};
 
 #[cfg(kani)]
@@ -416,7 +417,7 @@ impl<R: Region> Space<'_, R> {
     pub fn fill(&mut self, start: u64, end: u64, prot: Prot) -> Result<(), Abort> {
         let mut from = start;
         while from < end {
-            let (first, last) = self.placed_from(from)?.map_or((end, end), |(first, last)| (first.min(end), last));
+            let (first, last) = self.placed_from(from)?.map(|(first, last)| (first.min(end), last)).absent(Absent::NotFound, (end, end));
             if from < first {
                 self.place(from, first, prot, &[])?.map_err(Abort::Limit)?;
             }
@@ -427,8 +428,11 @@ impl<R: Region> Space<'_, R> {
 }
 
 /// メモリの経路に障害が無いことを確かめる。
-fn sound(memory: &Memory<'_>) -> Result<(), Abort> {
-    memory.broken().map_or(Ok(()), |broken| Err(Abort::Broken(Broken::Memory(broken))))
+const fn sound(memory: &Memory<'_>) -> Result<(), Abort> {
+    match memory.broken() {
+        Some(broken) => Err(Abort::Broken(Broken::Memory(broken))),
+        None => Ok(()),
+    }
 }
 
 /// アクセスできたか。失敗の理由は [`Memory::fault`] が持つ。
@@ -444,7 +448,7 @@ const fn reached(done: Result<(), sake_isa::MemFault<Addr64>>) -> bool {
 #[flux_rs::spec(fn(u64, usize[@n]) -> usize{v: v <= n})]
 #[must_use]
 pub fn within_page(at: u64, len: usize) -> usize {
-    usize::try_from(PAGE_BYTES.saturating_sub(at % PAGE_BYTES)).map_or(len, |rest| rest.min(len))
+    usize::clamped(PAGE_BYTES.saturating_sub(at % PAGE_BYTES)).min(len)
 }
 
 /// 許すアクセスの権限。どの CPU のページも、書けるか実行できれば読める。

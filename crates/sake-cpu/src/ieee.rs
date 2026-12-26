@@ -10,7 +10,7 @@
 //! (checks/testfloat、8086-SSE の規則)。
 
 use core::cmp::Ordering;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use crate::f80::{Exceptions, Rounding, jam, shift_round};
 
@@ -470,8 +470,8 @@ pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
                 // (sa × 2^64) ÷ sb は 2^63 より大きく 2^65 より小さい。商 / 2^64 × 2^(ea - eb) = (商 / 2^127) × 2^(ea - eb + 63)
                 let dividend = u128::from(sa) << 64;
                 let divisor = u128::from(sb);
-                let quotient = dividend.checked_div(divisor).unwrap_or(0);
-                let rest = dividend.checked_rem(divisor).unwrap_or(0);
+                let quotient = dividend.checked_div(divisor).absent(Absent::DividedByZero, 0);
+                let rest = dividend.checked_rem(divisor).absent(Absent::DividedByZero, 0);
                 // 商を左へ寄せてから、余りがあれば最下位を立てる (寄せた商の下のビットは 0)。
                 let shift = quotient.leading_zeros().saturating_sub(1);
                 let sig = (quotient << (shift & 127)) | u128::from(rest != 0);

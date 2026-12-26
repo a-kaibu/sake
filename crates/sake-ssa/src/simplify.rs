@@ -7,6 +7,7 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::vector::Folded;
 use crate::ir::{Bin, Block, Lanes, Node, NodeOf, Step, Un, Value, Wide};
 use crate::isa::{Action, Isa, Entry, Statepoint, Word, amount};
@@ -158,7 +159,7 @@ impl Hasher for Mix {
 impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
     fn with_room(count: usize) -> Seen {
-        let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
+        let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().absent(Absent::OutOfRange, 64).max(64);
         Seen { slots: alloc::vec![0; size], len: 0 }
     }
 
@@ -449,19 +450,19 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
 
     /// 値が立てうるビット (分からなければ全ビット)。未知も全ビットの定数も同じ上からの見積もり。
     fn reach(&self, a: Value) -> W {
-        self.reached.get(a.index()).copied().unwrap_or(W::MAX)
+        self.reached.get(a.index()).copied().absent(Absent::PastEnd, W::MAX)
     }
 
     /// 新しい節の事実は、先に確定したオペランドの事実だけから求める。
     fn reach_of(&self, node: Node<W, I, V>) -> W {
         match node {
             Node::Const(k) => k,
-            Node::Bin(Bin::And, x, y) => self.constant(x).or_else(|| self.constant(y)).unwrap_or(W::MAX),
+            Node::Bin(Bin::And, x, y) => self.constant(x).or_else(|| self.constant(y)).absent(Absent::NotFound, W::MAX),
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => W::from(1),
             Node::Un(..) => W::from((W::BITS << 1).wrapping_sub(1)),
             Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => self.reach(x) | self.reach(y),
-            Node::Bin(Bin::Shl, x, by) => self.constant(by).map_or(W::MAX, |by| self.reach(x).wrapping_shl(by.low())),
-            Node::Bin(Bin::Shr, x, by) => self.constant(by).map_or(W::MAX, |by| self.reach(x).wrapping_shr(by.low())),
+            Node::Bin(Bin::Shl, x, by) => self.constant(by).map(|by| self.reach(x).wrapping_shl(by.low())).absent(Absent::NotFound, W::MAX),
+            Node::Bin(Bin::Shr, x, by) => self.constant(by).map(|by| self.reach(x).wrapping_shr(by.low())).absent(Absent::NotFound, W::MAX),
             Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) | Node::Packed(_) => W::MAX,
         }
     }
@@ -480,10 +481,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Value {
         match (self.constant(hi), self.constant(lo), self.constant(divisor)) {
             (Some(h), Some(l), Some(d)) => self.add(Node::Const(op.apply(h, l, d))),
-            _unknown => match self.divide_by_constant(op, hi, lo, divisor) {
-                Some(value) => value,
-                None => self.add(Node::Wide(op, hi, lo, divisor)),
-            },
+            _unknown => self.divide_by_constant(op, hi, lo, divisor).absent_with(Absent::Declined, || self.add(Node::Wide(op, hi, lo, divisor))),
         }
     }
 
@@ -519,7 +517,7 @@ fn top<W: Word>(k: W) -> bool {
 
 /// 既に処理した値の新しい番号。
 fn mapped(map: &[Value], value: Value) -> Value {
-    map.get(value.index()).copied().unwrap_or(value)
+    map.get(value.index()).copied().absent(Absent::PastEnd, value)
 }
 
 /// 前から一度だけ見て、畳み込み・恒等式・共有を行う。
@@ -532,7 +530,7 @@ fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
             Node::Load(effect) => {
                 let value = table.add(*node);
                 // 作用が返す値は Action::loaded_bits の幅から 0 で広げられる (SMT の読み出しも同じ)。
-                let bits = block.effects.get(effect.index()).map_or(M::Word::BITS, |effect| effect.loaded_bits());
+                let bits = block.effects.get(effect.index()).map(|effect| effect.loaded_bits()).absent(Absent::PastEnd, M::Word::BITS);
                 let mask = if bits == 0 {
                     M::Word::from(0)
                 } else if bits < M::Word::BITS {
@@ -588,7 +586,7 @@ fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
         }
     }
     for at in (0..block.nodes.len()).rev() {
-        if !live.get(at).copied().unwrap_or(false) {
+        if !live.get(at).copied().absent(Absent::PastEnd, false) {
             continue;
         }
         let operands = match block.nodes.get(at).copied() {
@@ -611,7 +609,7 @@ fn sweep<M: Isa>(mut block: Block<M>, mut map: Vec<Value>) -> Block<M> {
     // fold が作った領域をそのまま詰める。残す値の番号を先に記録してから、その値の参照を直す。
     // 番号は前から順なので、参照先の新しい番号は必ず既に表にある。
     block.nodes.retain_mut(|node| {
-        let keep = live.get(at).copied().unwrap_or(false);
+        let keep = live.get(at).copied().absent(Absent::PastEnd, false);
         at = at.saturating_add(1);
         map.push(Value(next));
         if keep {

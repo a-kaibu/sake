@@ -14,6 +14,7 @@
 //! と同じ。MAX は `pmax(b, a)` (`b < a ? a : b`)。入力が NaN か非正規化数なら IE・DE なので抜ける。結果は入力の一つ。
 
 use sake_cpu::ieee::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Arith, Step, Value};
 use wasm_encoder::Instruction;
 
@@ -72,7 +73,7 @@ impl Tier<'_> {
     /// XMM `xmm` の v128 の写しの局所変数。写しが古ければ、二つの半分の局所変数から組み立てて写しへ置く。
     #[flux_rs::spec(fn(&mut Self, u8) -> u32)]
     pub(super) fn vector_of(&mut self, xmm: u8) -> u32 {
-        let local = self.xmm.vectors.get(usize::from(xmm & 7)).copied().flatten().unwrap_or(u32::MAX);
+        let local = self.xmm.vectors.get(usize::from(xmm & 7)).copied().flatten().absent(Absent::PastEnd, u32::MAX);
         let mark = 1u8 << (xmm & 7);
         if self.vec_valid & mark == 0 {
             self.op(Instruction::LocalGet(self.half_local(half(xmm, 0))));
@@ -165,7 +166,7 @@ impl Tier<'_> {
     /// (settle_halves)。抜け道は写しから書く (flush_halves)。`known` は、全ての欄が正規化数か 0 と分かっている精度。
     #[flux_rs::spec(fn(&mut Self, u8, Option<Size>) -> ())]
     pub(super) fn set_vector(&mut self, dst: u8, known: Option<Size>) {
-        self.op(Instruction::LocalSet(self.xmm.vectors.get(usize::from(dst & 7)).copied().flatten().unwrap_or(u32::MAX)));
+        self.op(Instruction::LocalSet(self.xmm.vectors.get(usize::from(dst & 7)).copied().flatten().absent(Absent::PastEnd, u32::MAX)));
         let mark = 1u8 << (dst & 7);
         for lane in [0u8, 2] {
             let at = half(dst, lane);

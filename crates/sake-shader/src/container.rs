@@ -2,6 +2,7 @@
 
 use sake_mem::guest::{Va, host_len};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::body::Body;
 use crate::part::Tag;
 
@@ -50,8 +51,8 @@ impl Container {
     /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
     #[must_use]
     pub fn body(&self, chunk: Chunk) -> Body<'_> {
-        let rest = self.bytes.get(host_len(chunk.body)..).unwrap_or_default();
-        Body::new(rest.get(..host_len(chunk.size)).unwrap_or(rest), chunk.body)
+        let rest = self.bytes.get(host_len(chunk.body)..).absent_default(Absent::PastEnd);
+        Body::new(rest.get(..host_len(chunk.size)).absent(Absent::PastEnd, rest), chunk.body)
     }
 
     /// 区画 `chunk` の中身の先頭から、入れ物の終わりまで。
@@ -62,6 +63,6 @@ impl Container {
     /// 篩型で絞らない: 区画は確かめた入れ物のもの (はみ出す所は切る)
     #[must_use]
     pub fn onward(&self, chunk: Chunk) -> Body<'_> {
-        Body::new(self.bytes.get(host_len(chunk.body)..).unwrap_or_default(), chunk.body)
+        Body::new(self.bytes.get(host_len(chunk.body)..).absent_default(Absent::PastEnd), chunk.body)
     }
 }

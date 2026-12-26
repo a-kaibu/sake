@@ -9,6 +9,7 @@ description = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTree
 
 # 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
 [dependencies]
+sake-num.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]

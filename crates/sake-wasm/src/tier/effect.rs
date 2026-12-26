@@ -8,7 +8,7 @@ mod packed;
 mod vector;
 mod x87;
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::ir::{Effect, Step, Unit, Value};
 use wasm_encoder::Instruction;
 
@@ -51,7 +51,7 @@ impl Tier<'_> {
             }
             // 受け渡しの領域から (組で直に読む XMM の書き込みだけが使うなら何も作らない)。
             Effect::LoadLane { of: _, lane } => {
-                if self.xmm.silent.get(usize::clamped(k)).copied().unwrap_or(false) {
+                if self.xmm.silent.get(usize::clamped(k)).copied().absent(Absent::PastEnd, false) {
                     return;
                 }
                 self.konst(0);

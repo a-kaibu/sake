@@ -35,6 +35,8 @@
 
 use std::cmp::Ordering;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
@@ -222,7 +224,7 @@ fn weight(byte: u8, rules: Rules) -> Weight {
         CodePage::Japanese => JAPANESE_WEIGHTS.iter().find(|(measured, _)| *measured == byte).map(|(_, weight)| *weight),
         CodePage::Western => None,
     };
-    rules.placed(japanese.unwrap_or_else(|| SORT_WEIGHTS.get(usize::from(byte)).copied().unwrap_or(Weight::Unmeasured)))
+    rules.placed(japanese.absent_with(Absent::Omitted, || SORT_WEIGHTS.get(usize::from(byte)).copied().absent(Absent::PastEnd, Weight::Unmeasured)))
 }
 
 /// 日本語 (日本) の地域の 2 バイトの文字 `code` (先頭のバイトが上) の重み。
@@ -235,7 +237,7 @@ fn japanese_char(code: u16) -> Weight {
     if let Some((_, weight)) = ORDERED_CHARS.iter().find(|(ordered, _)| *ordered == code) {
         return *weight;
     }
-    JAPANESE_CHARS.binary_search_by_key(&code, |(measured, _)| *measured).ok().and_then(|at| JAPANESE_CHARS.get(at)).map_or(Weight::Unmeasured, |(_, weight)| *weight)
+    JAPANESE_CHARS.binary_search_by_key(&code, |(measured, _)| *measured).ok().and_then(|at| JAPANESE_CHARS.get(at)).map(|(_, weight)| *weight).absent(Absent::PastEnd, Weight::Unmeasured)
 }
 
 /// 列の `at` から始まる文字の重みとバイトの数 (日本語の地域では 2 バイトの文字を一つにまとめる)。
@@ -248,7 +250,7 @@ fn japanese_char(code: u16) -> Weight {
 fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> {
     let byte = *text.get(at)?;
     let (found, len) = match rules.code_page {
-        CodePage::Japanese if cp932::is_lead(byte) => text.get(at.checked_add(1)?).map_or((Weight::Wide(LONE_LEAD), 1), |trail| (japanese_char(u16::from_be_bytes([byte, *trail])), 2)),
+        CodePage::Japanese if cp932::is_lead(byte) => text.get(at.checked_add(1)?).map(|trail| (japanese_char(u16::from_be_bytes([byte, *trail])), 2)).absent(Absent::PastEnd, (Weight::Wide(LONE_LEAD), 1)),
         CodePage::Japanese | CodePage::Western => (weight(byte, rules), 1),
     };
     if found == Weight::Unmeasured { None } else { Some((found, len)) }
@@ -451,7 +453,7 @@ fn number(text: &[u8]) -> Option<(Vec<u8>, usize)> {
     let len = text.iter().take(RUN).take_while(|byte| byte.is_ascii_digit()).count();
     let run = text.get(..len).filter(|run| !run.is_empty())?;
     let zeros = run.iter().take_while(|byte| **byte == b'0').count();
-    let digits = run.get(zeros..).unwrap_or_default();
+    let digits = run.get(zeros..).absent_default(Absent::PastEnd);
     let mut weight = ZERO.to_vec();
     weight.extend(ascending(digits.len()));
     weight.extend(digits.iter().map(|digit| digit | HIGH));
@@ -487,7 +489,7 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     let mut counted: u16 = 0;
     let mut at = 0;
     while at < text.len() {
-        let rest = text.get(at..).unwrap_or_default();
+        let rest = text.get(at..).absent_default(Absent::PastEnd);
         if rules.ignore_symbols && rest.first().is_some_and(|byte| byte.is_ascii() && !byte.is_ascii_alphanumeric()) {
             at = at.saturating_add(1);
             continue;
@@ -603,7 +605,7 @@ fn only_symbols(rest: &[u8]) -> bool {
 ///
 /// 篩型で絞らない: キーはバイトの列で、どの長さでも
 fn primary_part(key: &[u8]) -> (&[u8], &[u8]) {
-    key.iter().position(|byte| *byte == SEPARATOR).and_then(|at| key.split_at_checked(at)).unwrap_or((key, &[]))
+    key.iter().position(|byte| *byte == SEPARATOR).and_then(|at| key.split_at_checked(at)).absent(Absent::NotFound, (key, &[]))
 }
 
 /// SORT_STRINGSORT の二つのキーの順。

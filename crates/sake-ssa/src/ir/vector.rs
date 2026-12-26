@@ -14,6 +14,7 @@ use sake_cpu::ieee::{IntWidth, Size};
 use sake_cpu::inst::sse::{Lane, Shift};
 use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::Value;
 
 mod float;
@@ -255,7 +256,7 @@ impl VectorBin {
 fn shuffled(a: u128, b: u128, order: [u8; 16]) -> u128 {
     let bytes = order.map(|at| {
         let from = if at & 16 == 0 { a } else { b };
-        from.to_le_bytes().get(usize::from(at & 15)).copied().unwrap_or(0)
+        from.to_le_bytes().get(usize::from(at & 15)).copied().absent(Absent::PastEnd, 0)
     });
     u128::from_le_bytes(bytes)
 }
@@ -442,10 +443,7 @@ impl Lanes for Packed {
                 (Some(Packed::Half(a, Half::Low)), Some(Packed::Half(b, Half::High))) if a == b => Folded::Same(a.0),
                 (Some(_) | None, _) => Folded::New(self),
             },
-            Packed::Bin(op, [a, b]) => match op.settled([a, b], [constant(a), constant(b)]) {
-                Some(settled) => settled,
-                None => Folded::New(self),
-            },
+            Packed::Bin(op, [a, b]) => op.settled([a, b], [constant(a), constant(b)]).absent(Absent::Declined, Folded::New(self)),
             Packed::Pick(_, [a, b]) => if a == b { Folded::Same(a.0) } else { Folded::New(self) },
             Packed::Const(_) | Packed::Splat(..) | Packed::Un(..) | Packed::Shift(..) | Packed::Shuffle(..) | Packed::Mask(..) | Packed::FromWord(..) | Packed::ToWord(..) | Packed::Test(..) => Folded::New(self),
         }

@@ -7,6 +7,7 @@
 //!   最後に 8 ビットへ丸める。
 //! - 深さは描く範囲の手前と奥の間に収め、単精度のまま比べて書く。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::math::unit;
 use crate::texel::encode::{Tie, drawn_half, unorm};
@@ -378,7 +379,7 @@ impl Weight {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn share(self, part: usize, source: &Four<f32>, target: &Four<f32>, given: &Four<f32>) -> f32 {
-        let pick = |of: &Four<f32>, part: usize| of.get(part).copied().unwrap_or(0.0);
+        let pick = |of: &Four<f32>, part: usize| of.get(part).copied().absent(Absent::PastEnd, 0.0);
         let (share, rest) = match self {
             Weight::Zero => (0.0, false),
             Weight::One => (1.0, false),
@@ -400,7 +401,7 @@ impl Weight {
     ///
     /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn times(self, value: u8, part: usize, source: Four<u8>, target: Four<u8>, given: Four<u8>) -> u16 {
-        let pick = |of: Four<u8>, part: usize| of.get(part).copied().unwrap_or(0);
+        let pick = |of: Four<u8>, part: usize| of.get(part).copied().absent(Absent::PastEnd, 0);
         let (share, rest) = match self {
             Weight::Zero => return 0,
             Weight::One => return u16::from_le_bytes([0, value]),

@@ -3,6 +3,7 @@
 //! Direct2D は描く命令を溜め、Flush か EndDraw か CopyFromRenderTarget で初めて画素にする (guest/d2dorder.golden の pending.* の行)。
 //! 命令は、使う色とビットマップの画素を呼ばれたときのまま持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::image::{Area, Image, Pixel};
 use super::paint::{Clip, Placed, Source, wash};
@@ -61,7 +62,7 @@ impl Queue {
     ///
     /// 篩型で絞らない: 範囲はどの値でも (写すだけ)
     pub fn room(&self, whole: Area) -> Area {
-        self.clips.last().map_or(whole, Clip::area)
+        self.clips.last().map(Clip::area).absent(Absent::Empty, whole)
     }
 
     /// まだ画素にしていない命令があるか。

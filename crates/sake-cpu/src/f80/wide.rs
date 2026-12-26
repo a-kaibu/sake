@@ -5,7 +5,7 @@
 //! 一つ分 (2^-127 の相対誤差) より小さい。結果の 64 ビットの仮数へ丸めるまでに数十回の演算を重ねても、
 //! 誤差は丸めに使う下の 64 ビットの中に収まる。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use super::{BIAS, F80, Precision, Rounded, Rounding, low, round_pack};
 
 /// 級数を打ち切る項の大きさ (指数の差)。基準より 2^-140 小さい項は 128 ビットの仮数の外。
@@ -131,13 +131,13 @@ impl Wide {
         let shift = u32::clamped(big.exponent.wrapping_sub(small.exponent));
         if big.negative == small.negative {
             // 一つ右へずらした仮数で足し、桁上がりの場所を空ける。
-            let s = small.mantissa.checked_shr(shift.saturating_add(1)).unwrap_or(0);
+            let s = small.mantissa.unbounded_shr(shift.saturating_add(1));
             Wide::new(big.negative, big.exponent.wrapping_add(1), (big.mantissa >> 1).wrapping_add(s))
         } else {
             // 差は大きい方より小さいので、ずらさずに引ける (負にならないので飽和はしない)。引く数の外へ出たビットは切り上げる。そうしないと
             // 差が真の値より大きくなり、0 へ向けた切り捨てにならない (指数が同じなら外へ出るビットは無い)。
-            let s = small.mantissa.checked_shr(shift).unwrap_or(0);
-            let lost = s.checked_shl(shift).unwrap_or(0) != small.mantissa;
+            let s = small.mantissa.unbounded_shr(shift);
+            let lost = s.unbounded_shl(shift) != small.mantissa;
             Wide::new(big.negative, big.exponent, big.mantissa.saturating_sub(s).saturating_sub(u128::from(lost)))
         }
     }
@@ -179,15 +179,15 @@ impl Wide {
             return Wide::ZERO;
         }
         let d = u128::from(divisor);
-        let high = self.mantissa.checked_div(d).unwrap_or(0);
-        let rest = self.mantissa.checked_rem(d).unwrap_or(0);
+        let high = self.mantissa.checked_div(d).absent(Absent::DividedByZero, 0);
+        let rest = self.mantissa.checked_rem(d).absent(Absent::DividedByZero, 0);
         // rest < divisor < 2^64 なので、rest × 2^64 は 128 ビットに収まる。
-        let more = (rest << 64).checked_div(d).unwrap_or(0);
+        let more = (rest << 64).checked_div(d).absent(Absent::DividedByZero, 0);
         // 商は high × 2^64 + more。high は 2^127 ÷ divisor 以上なので 2^63 以上 (先頭の 0 は 64 個まで)。
         let zeros = high.leading_zeros();
         let mantissa = match zeros {
             0 => high,
-            _ => (high << zeros) | more.checked_shr(64u32.saturating_sub(zeros)).unwrap_or(0),
+            _ => (high << zeros) | more.unbounded_shr(64u32.saturating_sub(zeros)),
         };
         Wide { negative: self.negative, exponent: self.exponent.wrapping_sub(crate::count_to_i32(zeros)), mantissa }
     }

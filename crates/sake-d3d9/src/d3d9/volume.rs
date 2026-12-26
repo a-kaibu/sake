@@ -86,7 +86,7 @@ fn lock_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32, level:
         return Ok(Reply::Return(INVALIDCALL));
     }
     let (shape, base) = (image.shape, image.memory().ok_or(state("立体の段の画素がゲストのメモリに無い"))?);
-    let refused = |ctx: &mut Ctx<'_, '_, D3d9>| Ok(put_or_raise(ctx, out, &[0, 0, 0])?.err().unwrap_or(Reply::Return(INVALIDCALL)));
+    let refused = |ctx: &mut Ctx<'_, '_, D3d9>| Ok(Reply::after(put_or_raise(ctx, out, &[0, 0, 0])?, Reply::Return(INVALIDCALL)));
     if shape.pool == POOL_DEFAULT && shape.usage & USAGE_DYNAMIC == 0 {
         return refused(ctx);
     }
@@ -204,7 +204,7 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObje
     let volume = volume_of(ctx.dll(), API, this.0)?;
     let image = ctx.dll().texture(API, volume.texture)?.image(Place { face: 0, level: volume.level });
     let desc = image.ok_or(state("指す立体の段が無い"))?.shape.volume_desc();
-    Ok(put_or_raise(ctx, out.get(), &desc)?.err().unwrap_or(Reply::Return(D3D_OK)))
+    Ok(Reply::after(put_or_raise(ctx, out.get(), &desc)?, Reply::Return(D3D_OK)))
 }
 
 /// IDirect3DVolume9::GetContainer。

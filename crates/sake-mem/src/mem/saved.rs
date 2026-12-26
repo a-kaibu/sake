@@ -8,7 +8,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use kome::{BackingId, Kernel, ProcessId};
 use sake_guestmem::PAGE;
 use sake_guestmem::region::Region;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_save::Save;
 
 use super::{Backings, Content, OutOfHostMemory};
@@ -110,7 +110,7 @@ impl Backings {
     pub fn restored<R: Region + ?Sized>(kernel: &mut Kernel, region: &mut R, capacity: u64, saved: SavedBackings) -> Result<Backings, RestoreError> {
         let SavedBackings { placed, unplaced, copies, copying, peak } = saved;
         // kome が回収の知らせをまだ配っていない実体は、kome には無く、内容だけがある。
-        let agrees = kernel.backings().all(|(backing, len)| placed.get(&backing).map_or_else(|| unplaced.contains(&backing), |bytes| bytes.len == len));
+        let agrees = kernel.backings().all(|(backing, len)| placed.get(&backing).map(|bytes| bytes.len == len).absent_with(Absent::NotFound, || unplaced.contains(&backing)));
         if !agrees {
             return Err(RestoreError::Mismatch);
         }

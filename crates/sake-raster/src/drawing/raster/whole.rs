@@ -7,6 +7,8 @@
 //! アルファのある描く先 (A8R8G8B8) の混ぜもここに置く: 実機は元の色を先に 8 ビットへ丸め、16 ビットの整数の掛け算で混ぜる
 //! (guest/d3d9shade.golden の texture の面の全体のハッシュと一致)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::{Blend, Channels, Dye, blend_share, nearest_byte, shares};
 
 /// 一度に混ぜる画素の数。
@@ -51,7 +53,7 @@ pub(super) fn row(dye: Dye, blend: Blend, alpha: bool, texels: &[Channels<u8>], 
                 let mut colors = [[0; 4]; RUN];
                 dyed(dye, Blend::Replace, texels, &mut colors);
                 let plain = Dye { tint: [u8::MAX; 4], glow: [0; 4] };
-                row(plain, blend, alpha, colors.get(..texels.len()).unwrap_or_default(), pixels);
+                row(plain, blend, alpha, colors.get(..texels.len()).absent_default(Absent::PastEnd), pixels);
             } else {
                 dyed(dye, blend, texels, pixels);
                 clear(texels.len(), pixels);
@@ -90,7 +92,7 @@ pub(super) fn tested(dye: Dye, blend: Blend, alpha: bool, drawn: &[bool; 256], t
         }
         row(dye, blend, alpha, texels, pixels);
         for ((pixel, [_, _, _, own]), under) in pixels.iter_mut().zip(texels).zip(unders) {
-            if !drawn.get(usize::from(*own)).copied().unwrap_or_default() {
+            if !drawn.get(usize::from(*own)).copied().absent_default(Absent::PastEnd) {
                 *pixel = under;
             }
         }

@@ -2,7 +2,7 @@
 //!
 //! 画素は書かない。輪は 28.4 固定小数点で、WINDING で塗る。規則は WidenPath と GetPath で測った
 //! (guest/widenpath.golden と kikizake の GDI.PEN.WIDE)。
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::figure::{Figure, Spot};
 use crate::division::floor_div;
@@ -68,7 +68,7 @@ impl Nib {
         let track = Track::new(figure);
         let mut trail = Trail { nib: self, spots: Vec::new() };
         let mut loops: Vec<Vec<Pt>> = if track.len() == 1 {
-            trail.dot(track.stops.first().map_or((0, 0), |stop| stop.at));
+            trail.dot(track.stops.first().map(|stop| stop.at).absent(Absent::Empty, (0, 0)));
             vec![trail.spots]
         } else if track.round() {
             [Hand::Right, Hand::Left].map(|hand| self.side(&track, hand)).into()

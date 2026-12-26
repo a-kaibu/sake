@@ -10,6 +10,8 @@
 //!
 //! A 版は、名前を UTF-16 にして同じに畳み、既定の ANSI コードページのバイトへ戻す。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
@@ -67,7 +69,7 @@ struct Rooted<'a> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (範囲の外なら長さ)
 fn part_end(text: &[u16], at: usize) -> usize {
-    text.iter().skip(at).position(|&unit| separator(unit)).map_or(text.len(), |len| at.saturating_add(len))
+    text.iter().skip(at).position(|&unit| separator(unit)).map(|len| at.saturating_add(len)).absent(Absent::NotFound, text.len())
 }
 
 /// 名前 `name` の頭と残り。
@@ -80,8 +82,8 @@ fn rooted<'a>(name: &'a [u16], current: &HostPath) -> Rooted<'a> {
     let at = |index: usize| name.get(index).copied();
     let is_separator = |index: usize| at(index).is_some_and(separator);
     let here = current_units(current);
-    let (drive_root, base) = here.split_at_checked(3).unwrap_or((&here, &[]));
-    let after = |from: usize| name.get(from..).unwrap_or_default();
+    let (drive_root, base) = here.split_at_checked(3).absent(Absent::PastEnd, (&here, &[]));
+    let after = |from: usize| name.get(from..).absent_default(Absent::PastEnd);
     // 頭が名前に書いてあれば、長さは名前の長さ。
     let absolute = |root: Vec<u16>, from: usize| Rooted { root, base: Vec::new(), rest: after(from), joined: name.len() };
     // 書いていない頭は、続く部分との間に区切りを足す。
@@ -96,7 +98,7 @@ fn rooted<'a>(name: &'a [u16], current: &HostPath) -> Rooted<'a> {
             return absolute(vec![BACKSLASH, BACKSLASH, mark, BACKSLASH], 4);
         }
         let share = part_end(name, part_end(name, 2).saturating_add(1));
-        let written = name.get(..share).unwrap_or_default();
+        let written = name.get(..share).absent_default(Absent::PastEnd);
         return absolute(written.iter().map(|&unit| if separator(unit) { BACKSLASH } else { unit }).collect(), share);
     }
     if is_separator(0) {
@@ -106,7 +108,7 @@ fn rooted<'a>(name: &'a [u16], current: &HostPath) -> Rooted<'a> {
         if is_separator(2) {
             return absolute(vec![drive, COLON, BACKSLASH], 3);
         }
-        if upper(drive) != upper(drive_root.first().copied().unwrap_or_default()) {
+        if upper(drive) != upper(drive_root.first().copied().absent_default(Absent::Empty)) {
             // 他のドライブの現在のディレクトリは、移っていなければその根 (sake のドライブは C: だけ)。
             return relative(vec![upper(drive), COLON, BACKSLASH], &[], 2);
         }
@@ -145,7 +147,7 @@ const fn inner_len(part: &[u16]) -> usize {
 ///
 /// 篩型で絞らない: 部分はゲストの単位で、どの長さでも
 fn last_len(part: &[u16]) -> usize {
-    part.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map_or(0, |at| at.saturating_add(1))
+    part.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0)
 }
 
 /// 名前 `name` が DOS のデバイスなら、そのデバイスの名前。
@@ -156,16 +158,16 @@ fn last_len(part: &[u16]) -> usize {
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 fn device(name: &[u16]) -> Option<&[u16]> {
-    let kept = name.iter().rposition(|unit| !matches!(*unit, DOT | SPACE | COLON)).map_or(0, |at| at.saturating_add(1));
-    let name = name.get(..kept).unwrap_or_default();
+    let kept = name.iter().rposition(|unit| !matches!(*unit, DOT | SPACE | COLON)).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
+    let name = name.get(..kept).absent_default(Absent::PastEnd);
     if name.iter().take(2).filter(|&&unit| separator(unit)).count() == 2 {
         return None;
     }
     if is_whole(name) && !name.contains(&DOT) && (is_device(name) || raised_port(name)) {
         return Some(name);
     }
-    let last = name.rsplit(|&unit| separator(unit)).next().unwrap_or(name);
-    let last = if is_whole(name) && last.get(1) == Some(&COLON) { last.get(2..).unwrap_or_default() } else { last };
+    let last = name.rsplit(|&unit| separator(unit)).next().absent(Absent::Empty, name);
+    let last = if is_whole(name) && last.get(1) == Some(&COLON) { last.get(2..).absent_default(Absent::PastEnd) } else { last };
     ascii_eq(last, b"NUL").then_some(last)
 }
 
@@ -181,7 +183,7 @@ fn is_whole(name: &[u16]) -> bool {
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 fn raised_port(name: &[u16]) -> bool {
-    let (head, digit) = name.split_at_checked(3).unwrap_or((name, &[]));
+    let (head, digit) = name.split_at_checked(3).absent(Absent::PastEnd, (name, &[]));
     (ascii_eq(head, b"COM") || ascii_eq(head, b"LPT")) && matches!(digit, [0xB9 | 0xB2 | 0xB3])
 }
 
@@ -222,7 +224,7 @@ pub fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
                 parts.pop();
             }
             _ => {
-                parts.push(if last { piece } else { piece.get(..inner_len(piece)).unwrap_or_default() });
+                parts.push(if last { piece } else { piece.get(..inner_len(piece)).absent_default(Absent::PastEnd) });
             }
         }
     }
@@ -256,7 +258,7 @@ pub fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
 pub fn full_name(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<Full<u8>>, PathError> {
     let Some(Full { bytes: units, part, joined }) = full_units(&decode(name, page)?, current) else { return Ok(None) };
     let part = match part {
-        Some(at) => Some(answer_units(units.get(..at).unwrap_or_default(), page.answers())?.len()),
+        Some(at) => Some(answer_units(units.get(..at).absent_default(Absent::PastEnd), page.answers())?.len()),
         None => None,
     };
     Ok(Some(Full { bytes: answer_units(&units, page.answers())?, part, joined }))
