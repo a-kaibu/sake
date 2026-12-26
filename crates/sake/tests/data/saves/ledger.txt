@@ -3594,6 +3594,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17 `sake_gdi32::windowed::WindowSurfaces`,
   18 `sake_gdi32::Local`,
   19? bool,
+  20? list u32,
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -3611,7 +3612,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_gdi32::Bitmap`, 2 { 1? u32, }, },
   3 { 1 `sake_gdi32::Brush`, },
   4 { 1 packed u32, 2? `sake_gdi32::PaletteOrigin`, },
-  5 { 1 `sake_gdi32::pen::Pen`, 2 `sake_gdi32::pen::Life`, },
+  5 { 1 `sake_gdi32::pen::Pen`, 2 retired, },
   6 { 1 `sake_gdi32::text::font::Font`, 2 `sake_gdi32::pen::Life`, },
   7 { 1 `sake_gdi32::colorspace::ColorSpace`, 2 `sake_gdi32::pen::Life`, },
   8 { 1 `sake_raster::gdi::region::Held`, },
