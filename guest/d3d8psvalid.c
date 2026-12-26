@@ -196,6 +196,70 @@ static void lengths(void) {
     }
 }
 
+/* 乱数の場面で拒まれて、上の表で説明の付かないコード。引数か書く先の修飾を一つずつ外した形も受けるかを調べる。 */
+static const DWORD left[][32] = {
+    {0xFFFF0101u, 0x42u, 0xB00F0000u, 0x42u, 0xB00F0001u, 0x4u, 0x8F1F0000u, 0xA1FF0000u, 0x93FF0001u, 0x94E40000u, 0x3u, 0x821F0001u, 0x84E40000u, 0xA0E40002u, 0x4u, 0x811F0000u, 0x81E40000u, 0x81E40000u, 0xB6FF0001u, 0x2u, 0x801F0000u, 0xA3E40000u, 0x85FF0000u, 0xFFFFu},
+    {0xFFFF0101u, 0x42u, 0xB00F0000u, 0x42u, 0xB00F0001u, 0x1u, 0x801F0000u, 0x92E40001u, 0x4u, 0x8F170000u, 0x95E40000u, 0x81FF0000u, 0xA1E40001u, 0xFFFFu},
+};
+
+static DWORD accepts(const DWORD *words) {
+    DWORD i = 0;
+    emitted = 0;
+    while (words[i] != ENDING) {
+        put_word(words[i++]);
+    }
+    return made();
+}
+
+static void reduced(void) {
+    DWORD i;
+    for (i = 0; i < COUNT(left); i++) {
+        DWORD words[32];
+        DWORD k, at;
+        for (k = 0; k < 32; k++) {
+            words[k] = left[i][k];
+        }
+        /* 語の位置ごとに、修飾と繰り返しを外す (引数) か、倍率と飽和を外し四要素を書く (書く先)。版の語と tex は変えない。 */
+        for (at = 5; words[at] != ENDING; at++) {
+            DWORD word = words[at];
+            DWORD got[4];
+            if ((word & 0x80000000u) == 0) {
+                continue;
+            }
+            got[0] = i;
+            got[1] = at;
+            got[2] = word;
+            words[at] = (word & 0x00FF0000u) == 0x00E40000u || (word & 0x00FF0000u) == 0x00FF0000u ? (word & 0xF0FFFFFFu) : ((word & 0xF00FFFFFu) | ALL);
+            got[3] = accepts(words);
+            words[at] = word;
+            d3d_words("reduced", 0, got, 4);
+        }
+        /* 後ろの命令を一つずつ削る代わりに、前から何命令までなら受けるか。 */
+        {
+            DWORD got[2];
+            DWORD end = 5;
+            got[0] = i;
+            got[1] = 0;
+            while (words[end] != ENDING) {
+                DWORD next = end + 1;
+                DWORD kept;
+                while ((words[next] & 0x80000000u) != 0 && next < 31) {
+                    next++;
+                }
+                if (words[next] == ENDING) {
+                    break;
+                }
+                kept = words[next];
+                words[next] = ENDING;
+                got[1] = (got[1] << 1) | accepts(words);
+                words[next] = kept;
+                end = next;
+            }
+            d3d_words("prefix", 0, got, 2);
+        }
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8psvalid");
@@ -203,6 +267,7 @@ void entry(void) {
     destinations();
     registers();
     lengths();
+    reduced();
     put("d3d8psvalid: end\r\n");
     ExitProcess(42);
 }
