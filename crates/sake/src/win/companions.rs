@@ -31,6 +31,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("avrt", &["sechost"]),
     ("bcrypt", &["sechost"]),
     ("bcryptprimitives", &[]),
+    ("cabinet", &["ucrtbase"]),
     ("combase", &["rpcrt4", "ucrtbase"]),
     ("comctl32", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("comdlg32", &[

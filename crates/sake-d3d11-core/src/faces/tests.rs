@@ -11,7 +11,9 @@ fn shapes() -> Vec<Shape> {
         Shape::Factory, Shape::Factory1, Shape::Adapter, Shape::Output, Shape::SwapChain, Shape::Device { ten: false, multithread: false }, Shape::Device { ten: true, multithread: true }, Shape::Context { multithread: false }, Shape::Context { multithread: true }, Shape::Buffer { structured: false }, Shape::Buffer { structured: true }, Shape::Line,
         Shape::Lines, Shape::Plane, Shape::Planes, Shape::Volume, Shape::Query { predicate: false }, Shape::Query { predicate: true }, Shape::Layout,
     ];
-    all.extend([Role::Shader, Role::Target, Role::Depth, Role::Unordered].map(Shape::View));
+    for role in [Role::Shader, Role::Target, Role::Depth, Role::Unordered] {
+        all.extend([Shape::View(role, false), Shape::View(role, true)]);
+    }
     all.extend([Class::Blend, Class::Depth, Class::Raster, Class::Sampler].map(Shape::State));
     all.extend([Stage::Vertex, Stage::Pixel, Stage::Geometry, Stage::Hull, Stage::Domain, Stage::Compute].map(Shape::Shader));
     all
@@ -130,8 +132,9 @@ fn resources_answer_direct3d_10_and_other_children_are_not_ported() {
         assert_eq!([iid, Iid::Resource10, Iid::DeviceChild10].map(|iid| shape.answer(iid)), [Some(face); 3], "{shape:?}");
     }
     assert_eq!(Shape::Buffer { structured: true }.answer(Iid::D3d10Buffer), None);
-    let view = Shape::View(Role::Shader);
-    assert!(view.unported(Iid::DeviceChild10));
-    assert!(!view.unported(Iid::Resource10) && view.answer(Iid::Resource10).is_none());
+    let view = Shape::View(Role::Shader, true);
+    assert_eq!([Iid::View10, Iid::DeviceChild10, Iid::ShaderResourceView10, Iid::ShaderResourceView10_1].map(|iid| view.answer(iid)), [Some(Face::D3d10ShaderView); 4]);
+    assert_eq!(Shape::View(Role::Shader, false).answer(Iid::View10), None);
+    assert!(Shape::State(Class::Blend).unported(Iid::DeviceChild10));
     assert!(!Shape::Plane.unported(Iid::DeviceChild10));
 }

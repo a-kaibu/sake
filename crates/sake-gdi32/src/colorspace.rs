@@ -412,7 +412,7 @@ fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Hcolorspace,)) -> R
         Deletion::Refuse(case) => Err(unsupported("DeleteColorSpace", case)),
         Deletion::Missing => Ok(Reply::Return(FALSE)),
         Deletion::Untouched => Ok(Reply::Return(TRUE)),
-        Deletion::Keep | Deletion::Remove => {
+        Deletion::Keep | Deletion::Doom | Deletion::Remove => {
             ctx.dll_mut().keep_deleted(space);
             Ok(Reply::Return(TRUE))
         }
