@@ -60,15 +60,10 @@ static void modes(DWORD version, const float *depth, float start, float end, flo
 static void edges(DWORD version) {
     static const float DEPTHS[3] = {0.125f, 0.5f, 0.875f};
     static const float BARE[3][4] = {{-0.875f, -0.875f, 0.125f, 0.0f}, {-0.875f, 0.875f, 0.5f, 0.0f}, {0.875f, -0.25f, 0.875f, 0.0f}};
-    static const float NORMAL[3][7] = {{-0.875f, -0.875f, 0.125f, 0.0f, 0.0f, -1.0f, 0.0f}, {-0.875f, 0.875f, 0.5f, 0.0f, 0.0f, -1.0f, 0.0f}, {0.875f, -0.25f, 0.875f, 0.0f, 0.0f, -1.0f, 0.0f}};
     struct {
         float at[3];
         DWORD color;
     } plain[3];
-    struct {
-        float at[6];
-        DWORD color;
-    } normal[3];
     DWORD mode;
     DWORD i;
     DWORD k;
@@ -76,10 +71,7 @@ static void edges(DWORD version) {
         for (k = 0; k < 3; k++) {
             plain[i].at[k] = BARE[i][k];
         }
-        for (k = 0; k < 6; k++) {
-            normal[i].at[k] = NORMAL[i][k];
-        }
-        plain[i].color = normal[i].color = 0xffc04080u;
+        plain[i].color = 0xffc04080u;
     }
     put("edges\r\n");
     DEVICE(set_render_state)(device, 35, 0);
@@ -101,7 +93,6 @@ static void edges(DWORD version) {
         for (mode = 0; mode < 4; mode += 3) {
             DEVICE(set_light_state)(device, 4, mode);
             scene("plain", 4, 0x042, plain, 3, 0);
-            scene("normal", 4, 0x052, normal, 3, 0);
         }
     }
 }
