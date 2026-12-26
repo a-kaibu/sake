@@ -427,6 +427,7 @@ user32	GetDlgItem	-	-
 user32	GetDlgItemInt	-	-
 user32	GetDlgItemTextA	-	-
 user32	GetDoubleClickTime	-	-
+user32	GetDpiForSystem	-	-
 user32	GetFocus	-	-
 user32	GetKeyState	-	-
 user32	GetKeyboardLayout	-	-
