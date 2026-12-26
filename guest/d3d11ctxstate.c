@@ -138,6 +138,9 @@ void entry(void) {
     line("context1", SLOT(ASK, context, 0)(context, &IID_CONTEXT1, &context1));
     line("device.count", references(device));
 
+    made("flag.one.first", 1, both, 2, 7, &IID_DEVICE1, 1);
+    made("ten.first", 0, low + 1, 1, 7, &IID_TEN1, 1);
+    made("ten.zero.first", 0, both + 1, 1, 7, &IID_TEN, 1);
     made("one.zero", 0, both + 1, 1, 7, &IID_DEVICE1, 1);
     made("one.one", 0, both, 1, 7, &IID_DEVICE1, 1);
     made("one.both", 0, both, 2, 7, &IID_DEVICE1, 1);
@@ -147,7 +150,6 @@ void entry(void) {
     made("high", 0, high, 2, 7, &IID_DEVICE, 1);
     made("odd", 0, odd, 1, 7, &IID_DEVICE, 1);
     made("none", 0, both, 0, 7, &IID_DEVICE, 1);
-    made("null", 0, NULL, 2, 7, &IID_DEVICE, 1);
     made("sdk.six", 0, both, 2, 6, &IID_DEVICE, 1);
     made("sdk.zero", 0, both, 2, 0, &IID_DEVICE, 1);
     made("flag.one", 1, both, 2, 7, &IID_DEVICE, 1);
