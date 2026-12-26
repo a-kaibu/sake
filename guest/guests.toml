@@ -8931,6 +8931,13 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64gui"
+about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64window"
 about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
 golden = true
