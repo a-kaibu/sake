@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod buffer;
 pub mod holds;
+pub mod incoming;
 pub mod lock;
 #[cfg(kani)]
 mod proofs;
