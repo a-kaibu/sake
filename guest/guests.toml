@@ -11427,3 +11427,8 @@ golden = true
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
+
+[[guest]]
+name = "smallwin"
+about = "MessageBeep・FlashWindow・LockWindowUpdate・ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
+golden = true

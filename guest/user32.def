@@ -101,6 +101,7 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FindWindowW@8
+FlashWindow@8
 FrameRect@12
 GetActiveWindow@0
 GetAncestor@8
@@ -251,12 +252,14 @@ LoadMenuIndirectW@4
 LoadMenuW@8
 LoadStringA@16
 LoadStringW@16
+LockWindowUpdate@4
 MapDialogRect@8
 MapVirtualKeyA@8
 MapVirtualKeyExA@12
 MapVirtualKeyExW@12
 MapVirtualKeyW@8
 MapWindowPoints@16
+MessageBeep@4
 ModifyMenuA@20
 ModifyMenuW@20
 MonitorFromPoint@12
@@ -288,6 +291,7 @@ RegisterClassExW@4
 RegisterClipboardFormatA@4
 RegisterClipboardFormatW@4
 RegisterDeviceNotificationW@12
+RegisterHotKey@16
 RegisterRawInputDevices@12
 RegisterTouchWindow@8
 RegisterWindowMessageA@4
@@ -367,6 +371,7 @@ UnionRect@12
 UnregisterClassA@8
 UnregisterClassW@8
 UnregisterDeviceNotification@4
+UnregisterHotKey@8
 UnregisterTouchWindow@4
 UpdateWindow@4
 ValidateRect@8
