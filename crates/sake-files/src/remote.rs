@@ -49,6 +49,12 @@ impl<S: Store> Wire<'_, S> {
         self.0.table.open_network();
     }
 
+    /// 外との接続があり、呼ぶ側の働きで進みうるか ([`Files::networking`])。
+    #[must_use]
+    pub fn networking(&self) -> bool {
+        self.0.networking()
+    }
+
     /// まだ受け取っていない、つないでほしい接続。
     ///
     /// # 契約

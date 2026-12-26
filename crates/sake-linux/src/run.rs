@@ -301,10 +301,10 @@ pub fn run<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &
 /// 進みが [`Progress::Waiting`] なら、進めるものができるか少し経つまで待つ。
 ///
 /// # 契約
-/// - 拒む: `between` の失敗はそのまま終わり方にする
+/// - 拒む: `between` の失敗は、実行を止める終わり方にする
 /// - 後: 終わるまで実行した結果 @test(sake-linux::run a_connection_leaves_the_machine_through_the_caller)
 /// - 変える: disk, host, input
-pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options, mut between: impl FnMut(&mut H, &mut I, &mut Disk<S>, &Progress) -> Result<(), End>) -> Outcome {
+pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I, disk: &mut Disk<S>, mut machine: M, contents: Contents<'_>, options: Options, mut between: impl FnMut(&mut H, &mut I, &mut Disk<S>, &Progress) -> Result<(), sake_files::Failure>) -> Outcome {
     let mut spaces = match spaces(host, machine.begin(), options.limits) {
         Ok(spaces) => spaces,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
@@ -318,8 +318,8 @@ pub fn run_between<H: Clock + Console + Control, I: Input, S: Store, M: Machine>
             Ok(progress) => progress,
             Err(end) => break end,
         };
-        if let Err(end) = between(host, input, disk, &progress) {
-            break end;
+        if let Err(failure) = between(host, input, disk, &progress) {
+            break broken(failure);
         }
         if let Progress::Over(end) = progress {
             break end;
