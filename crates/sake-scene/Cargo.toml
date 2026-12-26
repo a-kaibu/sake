@@ -1,0 +1,17 @@
+[package]
+name = "sake-scene"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "画面の木: 画面の部品を、役割・名前・状態を持つ値の木にして、名指しで探して文字にする"
+
+# 依存は architecture.toml の表だけ。ゲストもホストも知らないので、木を作る側と読む側が同じ型を使える。
+[dependencies]
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

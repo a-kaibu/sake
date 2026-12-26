@@ -10450,6 +10450,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicshrunk"
+about = "向きを変えた写しを持つ源の上の大きさの変換の、大きさと形式ごとの呼び出し (`guest/wicshrunk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkb"
+about = "同じ大きさの変換の初期化の失敗 (`guest/wicshrunkb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkc"
+about = "同じ大きさの変換の初期化と写しの失敗 (`guest/wicshrunkc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicshrunkd"
+about = "向きを変えた写しを持たない源の上の大きさの変換の、源の参照を足し引きする順 (`guest/wicshrunkd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstack"
 about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
 golden = true
@@ -10587,6 +10611,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprandom"
+about = "GDI+ の描く先の状態へ、乱数の呼び出しの列を当てるゲスト (`guest/gdiprandom.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10659,6 +10690,10 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "agentapp"
+about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -10673,3 +10708,15 @@ codepage = 1252
 name = "d3d6count"
 about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
 golden = true
+
+[[guest]]
+name = "fdinext"
+about = "cabinet の FDICopy が次の書庫を開いて読み続けるゲスト (`guest/fdinext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdinext2"
+about = "cabinet の FDICopy の分かれた組の圧縮なしと LZX、壊れた次の書庫のゲスト (`guest/fdinext2.c`)。"
+golden = true
+codepage = 1252

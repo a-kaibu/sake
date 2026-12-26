@@ -112,6 +112,9 @@ pub(crate) struct Graphics {
     /// 開いている入れ物の外の切り抜き。`clip` と重ねて描く。
     #[save(12, absent = Area::everything())]
     pub(super) outer: Area,
+    /// 開いている入れ物の外の変換 (移動は画素)。
+    #[save(13, absent = Matrix::IDENTITY)]
+    base: Matrix,
 }
 
 /// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
@@ -147,9 +150,17 @@ pub(super) struct Settings {
     /// 開いている入れ物の外の切り抜き。
     #[save(10, absent = Area::everything())]
     pub(super) outer: Area,
+    /// 開いている入れ物の外の変換 (移動は画素)。
+    #[save(11, absent = Matrix::IDENTITY)]
+    base: Matrix,
 }
 
 impl Settings {
+    /// 描くのに使う変換 (移動は長さの単位)。
+    pub(super) fn placing(&self) -> Matrix {
+        self.world.under(&self.base, self.page.dots())
+    }
+
     /// 描いてよい画素。
     pub(super) fn seen(&self) -> Area {
         self.outer.met(&self.clip)
@@ -164,21 +175,26 @@ impl Graphics {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything() }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY }
     }
 
     /// 今の設定。
     pub(super) fn settings(&self) -> Settings {
-        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, .. } = *self;
-        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone() }
+        let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, base, .. } = *self;
+        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone(), base }
     }
 
     /// 設定を `held` にする。
     fn take(&mut self, held: Settings) {
-        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer } = held;
-        (self.world, self.clip, self.outer) = (world, clip, outer);
+        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer, base } = held;
+        (self.world, self.clip, self.outer, self.base) = (world, clip, outer, base);
         (self.page, self.quality, self.interpolation, self.smoothing) = (page, quality, interpolation, smoothing);
         (self.hint, self.contrast, self.origin) = (hint, contrast, origin);
+    }
+
+    /// 描くのに使う変換 (移動は長さの単位)。
+    pub(super) fn placing(&self) -> Matrix {
+        self.world.under(&self.base, self.page.dots())
     }
 
     /// 今の設定を番号 `id` で保存する。
@@ -188,6 +204,7 @@ impl Graphics {
     }
 
     /// 番号 `id` の入れ物を開ける。中は描き方を始めの設定にする。描く先と原点は外のまま。中の切り抜きは限り無しで、外の切り抜きと重ねて描く。
+    /// 外の変換は中の描画に掛かり続ける。
     ///
     /// # 契約
     /// - 後: 単位と倍率と描き方は [`Graphics::on`] のもので、原点は変わらない @test(sake::guests gdipstate::the_default_host_matches_windows)
@@ -197,9 +214,11 @@ impl Graphics {
     pub(super) fn open(&mut self, id: u32) {
         let held = self.settings();
         let (outer, origin) = (held.seen(), held.origin);
+        let base = held.world.contained(&held.base, held.page.dots());
         self.states.push(id, Kind::Contained, held);
         let fresh = Graphics::on(self.target).settings();
         self.take(Settings { origin, outer, ..fresh });
+        self.base = base;
     }
 
     /// 番号 `id` の `kind` の積みを戻す。無ければ何も起きない。

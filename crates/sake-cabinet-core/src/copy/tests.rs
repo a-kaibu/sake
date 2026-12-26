@@ -97,6 +97,115 @@ impl Plan {
     }
 }
 
+/// 一つのまとまりを、`split` 番目のブロックの途中で二つの書庫に分けた組。ファイルはまとまりを前から順に区切る。
+#[derive(Clone, Debug)]
+struct Set {
+    folder: Folder,
+    /// ファイルの大きさ (前から)。
+    sizes: Vec<usize>,
+    split: usize,
+    cut: prop::sample::Index,
+}
+
+impl Set {
+    /// (初めの書庫にあるファイルの範囲, 二つの書庫)。
+    fn build(&self) -> (Vec<(usize, usize)>, [Vec<u8>; 2]) {
+        let plain = self.folder.plain();
+        let before: usize = self.folder.blocks[..self.split].iter().map(Vec::len).sum();
+        let after = before.wrapping_add(self.folder.blocks[self.split].len());
+        let mut ranges = Vec::new();
+        let mut offset = 0;
+        for &size in &self.sizes {
+            let size = size.min(plain.len().wrapping_sub(offset));
+            if size > 0 {
+                ranges.push((offset, size));
+            }
+            offset = offset.wrapping_add(size);
+        }
+        let blocks: Vec<(Vec<u8>, u16)> = self
+            .folder
+            .blocks
+            .iter()
+            .map(|plain| {
+                let size = u16::try_from(plain.len()).expect("大きさ");
+                let data = if self.folder.zip { [b"CK\x01".as_slice(), &size.to_le_bytes(), &(!size).to_le_bytes(), plain].concat() } else { plain.clone() };
+                (data, size)
+            })
+            .collect();
+        let (data, size) = &blocks[self.split];
+        let cut = 1_usize.wrapping_add(self.cut.index(data.len()));
+        let cut = cut.min(data.len());
+        let mut first = blocks[..self.split].to_vec();
+        first.push((data[..cut].to_vec(), 0));
+        let mut second = vec![(data[cut..].to_vec(), *size)];
+        second.extend_from_slice(&blocks[self.split.wrapping_add(1)..]);
+        let mine: Vec<(usize, usize)> = ranges.iter().copied().filter(|&(offset, _)| offset < after).collect();
+        let listed = |continued: u16, only_continued: bool| -> Vec<(usize, usize, usize, u16)> {
+            ranges
+                .iter()
+                .enumerate()
+                .filter_map(|(index, &(offset, size))| {
+                    let spans = offset < after && offset.wrapping_add(size) > before;
+                    match (spans, offset < after) {
+                        (true, _) => Some((index, offset, size, continued)),
+                        (false, true) => (!only_continued).then_some((index, offset, size, 0)),
+                        (false, false) => only_continued.then_some((index, offset, size, 0)),
+                    }
+                })
+                .collect()
+        };
+        let zip = self.folder.zip;
+        let one = cabinet(2, b"b.cab\0d\0", 0, zip, &first, &listed(0xfffe, false));
+        let two = cabinet(1, b"a.cab\0d\0", 1, zip, &second, &listed(0xfffd, true));
+        (mine, [one, two])
+    }
+}
+
+/// まとまりが一つの書庫。`files` は (番号, 位置, 大きさ, まとまりの欄)。
+fn cabinet(flags: u16, other: &[u8], index: u16, zip: bool, blocks: &[(Vec<u8>, u16)], files: &[(usize, usize, usize, u16)]) -> Vec<u8> {
+    let mut out = b"MSCF".to_vec();
+    out.resize(24, 0);
+    out.extend([3, 1, 1, 0]);
+    out.extend(u16::try_from(files.len()).expect("数").to_le_bytes());
+    out.extend(flags.to_le_bytes());
+    out.extend([0x34, 0x12]);
+    out.extend(index.to_le_bytes());
+    out.extend(other);
+    let folder_at = out.len();
+    out.extend([0; 4]);
+    out.extend(u16::try_from(blocks.len()).expect("数").to_le_bytes());
+    out.extend(u16::from(zip).to_le_bytes());
+    let table = u32::try_from(out.len()).expect("位置").to_le_bytes();
+    out[16..20].copy_from_slice(&table);
+    for &(index, offset, size, folder) in files {
+        out.extend(u32::try_from(size).expect("大きさ").to_le_bytes());
+        out.extend(u32::try_from(offset).expect("位置").to_le_bytes());
+        out.extend(folder.to_le_bytes());
+        out.extend([0; 6]);
+        out.extend(Plan::name(index));
+        out.push(0);
+    }
+    let start = u32::try_from(out.len()).expect("位置").to_le_bytes();
+    out[folder_at..][..4].copy_from_slice(&start);
+    for (data, size) in blocks {
+        let mut covered = u16::try_from(data.len()).expect("大きさ").to_le_bytes().to_vec();
+        covered.extend(size.to_le_bytes());
+        out.extend(checksum(&covered, checksum(data, 0)).to_le_bytes());
+        out.extend(covered);
+        out.extend(data);
+    }
+    out
+}
+
+fn set() -> impl Strategy<Value = Set> {
+    let block = proptest::collection::vec(any::<u8>(), 1..40);
+    (any::<bool>(), proptest::collection::vec(block, 1..4), proptest::collection::vec(1usize..50, 1..5), any::<prop::sample::Index>(), any::<prop::sample::Index>())
+        .prop_map(|(zip, blocks, sizes, split, cut)| {
+            let split = split.index(blocks.len());
+            Set { folder: Folder { zip, blocks }, sizes, split, cut }
+        })
+}
+
 /// 一度の呼び出しで失敗を差し込むときの答え方。
 #[derive(Clone, Copy, Debug)]
 enum Spoil {
@@ -111,7 +220,10 @@ enum Spoil {
 /// ゲストの代わり。
 struct Host {
     memory: Vec<u8>,
-    image: Vec<u8>,
+    /// 開く名前ごとの書庫。初めのものは名前を問わない。
+    images: Vec<(Vec<u8>, Vec<u8>)>,
+    /// 開いている書庫の中身。
+    opened: BTreeMap<u32, usize>,
     heap: u32,
     /// 開いている書庫と、その位置。
     open: BTreeMap<u32, usize>,
@@ -128,7 +240,7 @@ struct Host {
 
 impl Host {
     fn new(image: Vec<u8>) -> Self {
-        Self { memory: vec![0; MEMORY], image, heap: HEAP, open: BTreeMap::new(), next_file: 5, targets: BTreeMap::new(), done: Vec::new(), closed_targets: Vec::new(), copies: 0, calls: 0, spoiled: None }
+        Self { memory: vec![0; MEMORY], images: vec![(Vec::new(), image)], opened: BTreeMap::new(), heap: HEAP, open: BTreeMap::new(), next_file: 5, targets: BTreeMap::new(), done: Vec::new(), closed_targets: Vec::new(), copies: 0, calls: 0, spoiled: None }
     }
 
     fn span(&mut self, at: u32, len: u32) -> &mut [u8] {
@@ -149,12 +261,16 @@ impl Host {
             Call::Open => {
                 let file = self.next_file;
                 self.next_file = self.next_file.wrapping_add(1);
+                let name: Vec<u8> = self.span(BLOCK + SCRATCH, 0x100).iter().copied().take_while(|&byte| byte != 0).collect();
+                let which = self.images.iter().position(|(wanted, _)| !wanted.is_empty() && name.ends_with(wanted)).unwrap_or(0);
+                self.opened.insert(file, which);
                 self.open.insert(file, 0);
                 file
             }
             Call::Read { file, at, len } => {
                 let position = self.position(file);
-                let got: Vec<u8> = self.image.iter().skip(position).take(usize::try_from(len).expect("長さ")).copied().collect();
+                let which = self.opened.get(&file).copied().expect("開いた書庫");
+                let got: Vec<u8> = self.images[which].1.iter().skip(position).take(usize::try_from(len).expect("長さ")).copied().collect();
                 self.open.insert(file, position.wrapping_add(got.len()));
                 let count = u32::try_from(got.len()).expect("長さ");
                 self.span(at, count).copy_from_slice(&got);
@@ -203,7 +319,7 @@ impl Host {
 
     /// 手順を終わりまで進める。`spoil` 番目の呼び出しは失敗させる。
     fn run(&mut self, buffers: &mut Buffers, decrypt: bool, spoil: Option<(usize, Spoil)>) -> Result<Option<(Fault, u32)>, Refusal> {
-        let mut job = Job::new(Order { block: BLOCK, open: b"c:\\a.cab".to_vec(), path: 0x80, user: 0x55, decrypt });
+        let mut job = Job::new(Order { block: BLOCK, open: b"c:\\a.cab".to_vec(), path: 0x80, user: 0x55, decrypt, folder_path: b"c:\\".to_vec() });
         let mut value = 0;
         let mut loaded = Vec::new();
         for _ in 0..100_000 {
@@ -302,6 +418,24 @@ proptest! {
             prop_assert!(host.open.is_empty(), "{:?}", host.open);
             // 閉じると知らせに -1 や 0 が返ったときは、書き先は知らせを受けた側のもの。
             prop_assert!(host.targets.len() <= 1);
+        }
+    }
+
+    /// 二つの書庫に分けた組でも、初めの書庫にあるファイルはその範囲が書かれる。
+    #[test]
+    fn a_split_set_gives_every_file_its_range(set in set(), decrypt in any::<bool>(), spoil in proptest::option::of(spoil())) {
+        let (ranges, [one, two]) = set.build();
+        let mut host = Host::new(one);
+        host.images.push((b"b.cab".to_vec(), two));
+        let outcome = host.run(&mut Buffers::default(), decrypt, spoil);
+        if spoil.is_none() {
+            prop_assert_eq!(outcome, Ok(None));
+            prop_assert!(host.open.is_empty() && host.targets.is_empty());
+            let plain = set.folder.plain();
+            let want: Vec<(usize, Vec<u8>)> = ranges.iter().enumerate().map(|(index, &(offset, size))| (index, plain[offset..][..size].to_vec())).collect();
+            prop_assert_eq!(&host.done, &want);
+        } else if outcome.is_ok() {
+            prop_assert!(host.open.is_empty());
         }
     }
 

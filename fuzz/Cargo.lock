@@ -308,6 +308,7 @@ dependencies = [
  "sake-pe",
  "sake-raster",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-variant",
  "sake-vector",
@@ -490,6 +491,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1038,6 +1040,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-scene"
+version = "0.1.0"
+
+[[package]]
 name = "sake-services"
 version = "0.1.0"
 dependencies = [
@@ -1135,6 +1141,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-scene",
  "sake-tablegen",
  "sake-user32-core",
 ]
@@ -1154,6 +1161,7 @@ name = "sake-usp10-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-raster",
  "sake-tablegen",
 ]
 

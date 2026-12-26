@@ -252,10 +252,10 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    if !held.world.is_identity() && !matches!(brush, Brush::Solid { .. }) {
+    if !held.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let Some(rect) = Matrix::placed(rect, &held.world) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    let Some(rect) = Matrix::placed(rect, &held.placing()) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
     let dots = held.page.dots();
     let place = reach(rect.map(|value| value * dots), held.smoothing, canvas.size);
     paint(ctx, api, &canvas, &brush, place)
@@ -285,7 +285,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Ok(canvas) => canvas,
         Err(status) => return Ok(status.reply()),
     };
-    let Some(shift) = held.world.shift() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
+    let Some(shift) = held.placing().shift() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
     let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) + shift.x, y: Real::from_int(y.0) + shift.y });
     let nib = pen.nib(held.page.dots());
     // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
