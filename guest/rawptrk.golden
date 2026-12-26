@@ -235,4 +235,18 @@ UpdateResourceA.handle.name_only result=0x00000000 error=0x00000057 kept
 UpdateResourceA.handle.data result=0x00000000 error=0x00000057 kept
 UpdateResourceW.handle.names result=0x00000000 error=0x00000057 kept
 UpdateResourceW.handle.type_only result=0x00000000 error=0x00000057 kept
+UpdateResourceA.handle.free result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.free result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.one result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.one result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.two result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.two result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.four result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.four result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.eight result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.eight result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.guarded result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.guarded result=0x00000000 error=0x00000006 kept
+UpdateResourceA.handle.kernel result=0x00000000 error=0x00000057 kept
+EndUpdateResourceA.handle.kernel result=0x00000000 error=0x00000006 kept
 rawptrk: end

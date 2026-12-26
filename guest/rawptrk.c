@@ -67,6 +67,7 @@ IMPORT DWORD WINAPI BeginUpdateResourceA(DWORD, DWORD);
 IMPORT DWORD WINAPI BeginUpdateResourceW(DWORD, DWORD);
 IMPORT DWORD WINAPI UpdateResourceA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI UpdateResourceW(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI EndUpdateResourceA(DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -341,6 +342,20 @@ static const Case CASES[] = {
     {"UpdateResourceA.handle.data", UpdateResourceA, 6, TRUE, {0x1234, TEXT, TEXT, 0, KERNEL, 4}},
     {"UpdateResourceW.handle.names", UpdateResourceW, 6, TRUE, {0x1234, KERNEL, KERNEL, 0, 0, 0}},
     {"UpdateResourceW.handle.type_only", UpdateResourceW, 6, TRUE, {0x1234, KERNEL, 0, 0, 0, 0}},
+    {"UpdateResourceA.handle.free", UpdateResourceA, 6, TRUE, {BAD, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.free", EndUpdateResourceA, 2, TRUE, {BAD, 1}},
+    {"UpdateResourceA.handle.one", UpdateResourceA, 6, TRUE, {0x1001u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.one", EndUpdateResourceA, 2, TRUE, {0x1001u, 1}},
+    {"UpdateResourceA.handle.two", UpdateResourceA, 6, TRUE, {0x1002u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.two", EndUpdateResourceA, 2, TRUE, {0x1002u, 1}},
+    {"UpdateResourceA.handle.four", UpdateResourceA, 6, TRUE, {0x1004u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.four", EndUpdateResourceA, 2, TRUE, {0x1004u, 1}},
+    {"UpdateResourceA.handle.eight", UpdateResourceA, 6, TRUE, {0x1008u, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.eight", EndUpdateResourceA, 2, TRUE, {0x1008u, 1}},
+    {"UpdateResourceA.handle.guarded", UpdateResourceA, 6, TRUE, {GUARDED, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.guarded", EndUpdateResourceA, 2, TRUE, {GUARDED, 1}},
+    {"UpdateResourceA.handle.kernel", UpdateResourceA, 6, TRUE, {KERNEL, TEXT, TEXT, 0, 0, 0}},
+    {"EndUpdateResourceA.handle.kernel", EndUpdateResourceA, 2, TRUE, {KERNEL, 1}},
 };
 
 static const Case *now;
