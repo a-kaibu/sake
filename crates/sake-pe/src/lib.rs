@@ -21,6 +21,7 @@ mod exports;
 mod resources;
 mod seh;
 mod unwind;
+pub mod update;
 mod width;
 
 pub use self::seh::Handlers;
@@ -337,6 +338,17 @@ const DIR_TLS: usize = 9;
 const DIR_LOAD_CONFIG: usize = 10;
 const DIR_COM: usize = 14;
 
+/// データディレクトリの表 (`table` から `count` 個) の (番地、大きさ)。`field` はオプションヘッダの 32 ビットの欄。
+fn directory_entries(count: usize, table: usize, field: impl Fn(usize) -> Result<u32, PeError>) -> Result<Vec<(u32, u32)>, PeError> {
+    let small = PeError::Malformed(Defect::OptionalHeaderSize);
+    let mut directories = Vec::new();
+    for index in 0..count {
+        let entry = index.checked_mul(8).and_then(|offset| offset.checked_add(table)).ok_or(small)?;
+        directories.push((field(entry)?, field(entry.checked_add(4).ok_or(small)?)?));
+    }
+    Ok(directories)
+}
+
 /// 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステムとその版、DllCharacteristics、スタックの予約と確定、データディレクトリ。
 fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>, PeError> {
     let short = PeError::Truncated(Part::OptionalHeader);
@@ -356,11 +368,7 @@ fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>
     if count > 16 {
         return Err(small);
     }
-    let mut directories = Vec::new();
-    for index in 0..count {
-        let entry = index.checked_mul(8).and_then(|offset| offset.checked_add(table)).ok_or(small)?;
-        directories.push((field(entry)?, field(entry.checked_add(4).ok_or(small)?)?));
-    }
+    let directories = directory_entries(count, table, field)?;
     Ok(Optional {
         entry: field(16)?,
         base: address(A::BASE)?,

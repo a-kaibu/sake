@@ -1,0 +1,89 @@
+//! 資源の書き換え ([`sake_pe::update`]) の性質: どんな操作の列でも、書き直したファイルを読めば同じ表になり、
+//! 壊れた入力では止まらない。
+
+use proptest::prelude::*;
+use sake_pe::update::{self, ResourceId, Tree};
+use sake_pe::Key;
+
+/// 資源の節の無い、小さな PE32 (`.text` と `.reloc`)。
+fn image() -> Vec<u8> {
+    let mut file = vec![0u8; 0x800];
+    let mut put = |at: usize, bytes: &[u8]| {
+        if let Some(out) = file.get_mut(at..).and_then(|rest| rest.get_mut(..bytes.len())) {
+            out.copy_from_slice(bytes);
+        }
+    };
+    put(0, b"MZ");
+    put(0x3C, &0x80u32.to_le_bytes());
+    put(0x80, b"PE\0\0");
+    put(0x86, &2u16.to_le_bytes());
+    put(0x94, &0xE0u16.to_le_bytes());
+    put(0x98, &0x10Bu16.to_le_bytes());
+    for (at, value) in [(0xA0, 0x200u32), (0xB8, 0x1000), (0xBC, 0x200), (0xD0, 0x3000), (0xD4, 0x400), (0xF4, 16)] {
+        put(at, &value.to_le_bytes());
+    }
+    put(0x98 + 96 + 40, &0x2000u32.to_le_bytes());
+    // .text と .reloc の節の見出し: 名前、大きさと番地と生の大きさと生の位置。
+    for (at, name, fields) in [(0x178, b".text\0\0\0", [0x10u32, 0x1000, 0x200, 0x400]), (0x1A0, b".reloc\0\0", [0x0C, 0x2000, 0x200, 0x600])] {
+        put(at, name);
+        for (index, value) in fields.iter().enumerate() {
+            put(at.wrapping_add(8).wrapping_add(index.wrapping_mul(4)), &value.to_le_bytes());
+        }
+    }
+    file
+}
+
+fn key() -> impl Strategy<Value = Key> {
+    prop_oneof![(1u16..6).prop_map(Key::Id), prop::collection::vec(0x41u16..0x45, 0..3).prop_map(Key::Name)]
+}
+
+fn id() -> impl Strategy<Value = ResourceId> {
+    (key(), key(), 0x409u16..0x40C).prop_map(|(kind, name, language)| ResourceId { kind, name, language })
+}
+
+#[derive(Clone, Debug)]
+enum Step {
+    Set(ResourceId, Vec<u8>),
+    Delete(ResourceId),
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![(id(), prop::collection::vec(any::<u8>(), 0..0x900)).prop_map(|(id, data)| Step::Set(id, data)), id().prop_map(Step::Delete)]
+}
+
+proptest! {
+    #[test]
+    fn a_rewritten_file_reads_back_as_the_same_tree(rounds in prop::collection::vec(prop::collection::vec(step(), 0..6), 1..4)) {
+        let mut file = image();
+        let mut tree = Tree::default();
+        for steps in rounds {
+            for step in steps {
+                match step {
+                    Step::Set(id, data) => tree.set(id, data),
+                    Step::Delete(id) => {
+                        let had = tree.all().iter().any(|(each, _)| *each == id);
+                        prop_assert_eq!(tree.delete(&id), had);
+                    }
+                }
+            }
+            file = update::rewrite(&file, &tree).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+            let read = update::read(&file).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+            prop_assert_eq!(&read, &tree);
+            let again = update::rewrite(&file, &tree).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+            prop_assert_eq!(again, file.clone());
+        }
+    }
+
+    #[test]
+    fn a_damaged_file_never_stops_the_rewriting(at in 0usize..0x800, byte in any::<u8>(), len in 0usize..0x800) {
+        let mut file = image();
+        if let Some(slot) = file.get_mut(at) {
+            *slot = byte;
+        }
+        file.truncate(len.max(at.min(0x800)));
+        let mut tree = Tree::default();
+        tree.set(ResourceId { kind: Key::Id(10), name: Key::Id(1), language: 0x409 }, vec![1, 2, 3]);
+        let _ignored = update::rewrite(&file, &tree);
+        let _ignored = update::read(&file);
+    }
+}

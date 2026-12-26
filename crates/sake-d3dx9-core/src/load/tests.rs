@@ -56,7 +56,7 @@ proptest! {
     #[test]
     fn encoded_pixels_have_the_formats_size(format in formats(), color in any::<[f32; 4]>(), dither in any::<bool>(), x in any::<u32>(), y in any::<u32>()) {
         let bytes = format.encode(color, bias(dither, Point { x, y }, 8), Precision::Double);
-        let used = usize::try_from(format.bytes()).unwrap_or(4);
+        let used = usize::try_from(format.bytes()).unwrap_or(8);
         prop_assert!(bytes.iter().skip(used).all(|&byte| byte == 0));
     }
 
@@ -64,7 +64,7 @@ proptest! {
     #[test]
     fn decoding_an_encoded_pixel_keeps_it(format in formats(), bytes in pixel()) {
         let first = format.encode(format.decode(&bytes), 0.5, Precision::Double);
-        let used = usize::try_from(format.bytes()).unwrap_or(4);
+        let used = usize::try_from(format.bytes()).unwrap_or(8);
         let again = format.encode(format.decode(first.get(..used).unwrap_or(&[])), 0.5, Precision::Double);
         prop_assert_eq!(first, again);
     }
@@ -73,7 +73,8 @@ proptest! {
     #[test]
     fn dithering_keeps_exact_values(bytes in pixel(), x in any::<u32>(), y in any::<u32>()) {
         let color = Format::A8R8G8B8.decode(&bytes);
-        prop_assert_eq!(Format::A8R8G8B8.encode(color, bias(true, Point { x, y }, 8), Precision::Double), bytes);
+        let made = Format::A8R8G8B8.encode(color, bias(true, Point { x, y }, 8), Precision::Double);
+        prop_assert_eq!(made.first_chunk::<4>(), Some(&bytes));
     }
 
     #[test]
