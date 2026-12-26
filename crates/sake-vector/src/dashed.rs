@@ -15,6 +15,9 @@ use super::widen::Look;
 use crate::Refusal;
 use crate::real::{Double, Real};
 
+#[cfg(test)]
+mod tests;
+
 /// 点線の書式。
 #[derive(Clone, Debug)]
 pub struct Dashes {

@@ -63,6 +63,9 @@ pub fn write() -> Result<bool, String> {
     let base = base(&event)?;
     let (heavy, light) = ready(&event)?;
     let change = base.as_deref().map(git::change).transpose()?;
+    if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
+        suite::tightened(change)?;
+    }
     let repo = git::repo()?;
     let every = proof::proofs(&repo).len();
     let selected = match &change {
