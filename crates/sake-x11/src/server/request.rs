@@ -196,7 +196,7 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             selected,
-            do_not_propagate: found.do_not_propagate.unwrap_or_default(),
+            do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, 0),
             properties: Map::new(),
             written: Vec::new(),
         };
@@ -329,7 +329,7 @@ impl Server {
         let id = fields.u32()?;
         fields.done()?;
         let window = self.window(id)?;
-        let parent = window.parent.unwrap_or_default();
+        let parent = window.parent.absent(Absent::NotFound, 0);
         let children = window.children.clone();
         let count = u16::try_from(children.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(15)))?;
         self.reply(client, 0, |out| children.iter().fold(out.u32(ROOT).u32(parent).u16(count).zeros(14), |out, child| out.u32(*child)));
@@ -343,7 +343,7 @@ impl Server {
         fields.end()?;
         at_most(u32::from(only_if_exists), 1)?;
         let atom = if only_if_exists == 1 {
-            self.atoms.find(name).unwrap_or_default()
+            self.atoms.find(name).absent(Absent::NotFound, 0)
         } else {
             self.atoms.intern(name).ok_or(Fail::Unsupported(Unsupported::Argument(16)))?
         };
