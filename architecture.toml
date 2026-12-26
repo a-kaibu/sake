@@ -1255,7 +1255,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 21
-unproven = 83
+unproven = 71
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
