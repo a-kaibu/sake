@@ -1972,6 +1972,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procgroups"
+about = "CPU の組と組の CPU の数を尋ねるゲスト (`guest/procgroups.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true

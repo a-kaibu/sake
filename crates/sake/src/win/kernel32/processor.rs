@@ -16,17 +16,64 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::handles::{Handle, Object};
+use crate::win::args::Number;
+use crate::win::error::WinError;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 use sake_cpu::exec::cpuid::leaf;
 
 /// 処理器の機能の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "IsProcessorFeaturePresent", is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", get_system_info),
     api!(Kernel32, "GetNativeSystemInfo", get_native_system_info),
     api!(Kernel32, "IsWow64Process", is_wow64_process),
+    api!(Kernel32, "GetActiveProcessorGroupCount", processor_group_count),
+    api!(Kernel32, "GetMaximumProcessorGroupCount", processor_group_count),
+    api!(Kernel32, "GetActiveProcessorCount", processors_in_group),
+    api!(Kernel32, "GetMaximumProcessorCount", processors_in_group),
 ];
+
+/// 見せる処理器の組の数 (4 つの CPU は 1 つの組に収まる)。
+const GROUPS: u32 = 1;
+/// 全ての組を指す番号 (ALL_PROCESSOR_GROUPS)。
+const ALL_GROUPS: u32 = 0xFFFF;
+
+/// 組 `group` の CPU の数。無い組は `None`。
+///
+/// # 契約
+/// - 後: 組 0 と全ての組 (下位 16 ビットで見る) は [`super::affinity::PROCESSORS`] のビットの数、他は `None` @test(sake::guests procgroups::the_default_host_matches_windows) @kani(processor_group_count_of)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (無い組は `None`)
+const fn count_in(group: u32) -> Option<u32> {
+    match group & 0xFFFF {
+        0 | ALL_GROUPS => Some(super::affinity::PROCESSORS.count_ones()),
+        _ => None,
+    }
+}
+
+/// `GetActiveProcessorGroupCount`・`GetMaximumProcessorGroupCount`。
+///
+/// # 契約
+/// - 後: [`GROUPS`] を返し、最後のエラーを変えない @test(sake::guests procgroups::the_default_host_matches_windows)
+const fn processor_group_count(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(GROUPS))
+}
+
+/// `GetActiveProcessorCount(組)`・`GetMaximumProcessorCount(組)`。
+///
+/// # 契約
+/// - 後: [`count_in`] の数を返して最後のエラーを変えない。無い組は ERROR_INVALID_PARAMETER で 0 @test(sake::guests procgroups::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn processors_in_group(ctx: &mut Ctx<'_, '_, Kernel32>, (group,): (Number,)) -> Result<Reply, End> {
+    match count_in(group.0) {
+        Some(count) => Ok(Reply::Return(count)),
+        None => ctx.fail(WinError::INVALID_PARAMETER, 0),
+    }
+}
 
 /// CPUID の表のどこのビットか。
 #[derive(Clone, Copy, Debug)]
