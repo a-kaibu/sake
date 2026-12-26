@@ -490,6 +490,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1160,6 +1161,7 @@ name = "sake-usp10-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-raster",
  "sake-tablegen",
 ]
 
