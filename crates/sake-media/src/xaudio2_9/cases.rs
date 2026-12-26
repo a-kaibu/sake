@@ -4,7 +4,15 @@ sake::cases! {
     /// xaudio2_9 の、扱わない使い方。
     Xaudio2Case {
         DefaultMatrix = "既定の行列を Windows で測っていない送り方 (9 チャンネル以上か、既定でない話者の配置)",
-        EffectChain = "効果 (XAPO) の列を付けた声",
+        EffectChain = "32 個を超える効果の列",
+        EffectChannels = "チャンネルの数を変える効果",
+        ConvertedEffect = "周波数の変換を受けるソース声の効果",
+        MasterEffect = "主の声の効果",
+        LegacyEffect = "2.7 の効果",
+        EffectAnswer = "Windows で順を測っていない効果の答え方",
+        PropertiesBlock = "ヒープのブロックでない XAPO の登録の情報",
+        EffectFrames = "標本の数を変える効果",
+        EffectEngineRelease = "効果の列を持つ声を残したエンジンの片付け",
         FilteredSound = "無音でない標本を、音を変えるフィルタに通す声",
         IdleStopListener = "XAUDIO2_STOP_ENGINE_WHEN_IDLE で作ったエンジンの知らせの受け手",
         LastReleaseInCallback = "知らせの中での最後の Release",
