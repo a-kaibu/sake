@@ -220,39 +220,6 @@ static void bitmaps(void) {
     glBitmap(8, 6, 0.0f, 0.0f, 0.0f, 0.0f, source + next(64));
 }
 
-/* 一行の名前ごとの、面を書き出さない回 (ビット i が回 i)。どの回も描いて乱数は進める。 */
-static const struct {
-    const char *name;
-    DWORD rounds;
-} WITHHELD[] = {
-    {"points", 0x4u},
-    {"points.round", 0x19u},
-    {"lines", 0xBFu},
-    {"lines.wide", 0x7u},
-    {"lines.smooth", 0xC5u},
-    {"triangles", 0x1000u},
-    {"triangles.smooth", 0x15u},
-    {"outlines", 0x3Au},
-    {"images", 0x4u},
-    {"images.zoomed", 0x4u},
-};
-
-static BOOL is_written(const char *name, DWORD round) {
-    DWORD i;
-    for (i = 0; i < sizeof WITHHELD / sizeof WITHHELD[0]; i++) {
-        const char *a = WITHHELD[i].name;
-        const char *b = name;
-        while (*a != 0 && *a == *b) {
-            a++;
-            b++;
-        }
-        if (*a == *b) {
-            return (WITHHELD[i].rounds >> round & 1u) == 0;
-        }
-    }
-    return TRUE;
-}
-
 static void rounds(const char *name, Drawing drawing, DWORD count) {
     DWORD i;
     for (i = 0; i < count; i++) {
@@ -264,9 +231,7 @@ static void rounds(const char *name, Drawing drawing, DWORD count) {
         weather();
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         drawing();
-        if (is_written(name, i)) {
-            shown(name);
-        }
+        shown(name);
         line(name, glGetError());
     }
 }
