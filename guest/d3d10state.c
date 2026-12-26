@@ -74,11 +74,28 @@ static void state(const char *name, DWORD slot, const DWORD *desc, int names) {
     }
     fill(words, sizeof words, 0xCC);
     SLOT(OUT1, made, STATE_DESC10)(made, words);
+    if (slot == CREATE_DEPTH10) {
+        words[4] &= 0xFFFF;
+    }
     put_words(words, slot == CREATE_BLEND101 ? 17 : words_of(slot) + 1);
     if (slot == CREATE_BLEND101) {
         fill(words, sizeof words, 0xCC);
         SLOT(OUT1, made, STATE_DESC101)(made, words);
         put_words(words, 67);
+    }
+    if (slot == CREATE_BLEND10 || slot == CREATE_BLEND101) {
+        void *other = NULL;
+        if (slot == CREATE_BLEND10) {
+            fill(words, sizeof words, 0xCC);
+            SLOT(OUT1, made, STATE_DESC101)(made, words);
+            put_words(words, 67);
+        }
+        if (SLOT(QUERY, made, QUERY_INTERFACE)(made, &NAMES[8].iid, &other) == 0) {
+            fill(words, sizeof words, 0xCC);
+            SLOT(OUT1, other, STATE_DESC10)(other, words);
+            put_words(words, 67);
+            SLOT(COUNT, other, RELEASE)(other);
+        }
     }
     SLOT(STATE10, device10, slot)(device10, desc, &again);
     put_value("shared", again == made);
@@ -116,6 +133,9 @@ static const DWORD SAMPLERS[][13] = {
     {0x55, 3, 3, 3, 0, 16, 4, 0x3F000000, 0, 0, 0, 0, 0},
     {0, 4, 4, 4, 0x3F800000, 0, 0, 0x3F800000, 0x3F800000, 0x3F800000, 0x3F800000, 0, 0x40000000},
     {0x200, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0x100, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0x180, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0},
+    {0x95, 1, 1, 1, 0, 1, 3, 0, 0, 0, 0, 0, 0},
 };
 
 static void from10(void) {
@@ -181,9 +201,12 @@ static void from11(void) {
             if (answer == 0) {
                 fill(words, sizeof words, 0xCC);
                 SLOT(OUT1, face, CASES[i].iid10 == 4 ? STATE_DESC101 : STATE_DESC10)(face, words);
+                if (CASES[i].iid10 == 5) {
+                    words[4] &= 0xFFFF;
+                }
                 put_words(words, CASES[i].words);
                 SLOT(OUT1, face, GET_DEVICE10)(face, &owner);
-                put_value("device", (DWORD)owner != 0);
+                put_value("owner", (DWORD)owner);
                 queried(face);
                 SLOT(COUNT, face, RELEASE)(face);
             }

@@ -97,11 +97,11 @@ fn ddraw_stage_writes() {
 #[kani::unwind(1)]
 fn ddraw_stage_defaults() {
     let (stage, state): (u32, u32) = kani::any();
-    let value = super::super::texstate_default(stage, state);
+    let value = sake_ddraw_core::texels::texstate_default(stage, state);
     if stage != 0 && (state == 1 || state == 4) {
         assert_eq!(value, 1);
     } else {
-        assert_eq!(value, super::super::texstate_default(0, state));
+        assert_eq!(value, sake_ddraw_core::texels::texstate_default(0, state));
     }
     if state == 0 || state > 21 {
         assert_eq!(value, if state == 0 { 0xffff_ffff } else { 0 });

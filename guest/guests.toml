@@ -7053,6 +7053,12 @@ about = "Direct2D の楕円と、傾いた変換の長方形・ビットマッ�
 golden = true
 
 [[guest]]
+name = "d2dlayout"
+about = "Direct2D の DrawText と DrawTextLayout がウィンドウの描画先に描く画素のゲスト (`guest/d2dlayout.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dtext"
 about = "Direct2D の DrawGlyphRun がウィンドウの描画先に描く画素と、同じ字の DirectWrite の濃さの表のゲスト (`guest/d2dtext.c`)。"
 golden = true
@@ -10278,4 +10284,14 @@ behaviors = "none"
 [[guest]]
 name = "glline"
 about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6text"
+about = "Direct3D 5・6 の装置のテクスチャの番号と、レンダーステートと段の状態の関わりを確かめるゲスト (`guest/d3d6text.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6mode"
+about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
