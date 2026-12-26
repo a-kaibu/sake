@@ -77,6 +77,10 @@ void entry(void) {
     line("found.135", ordinal(135) != NULL);
     line("found.136", ordinal(136) != NULL);
     SetLastError(MARK);
+    /* 一度も refresh しないうちの指定。 */
+    preferred(2);
+    state();
+    preferred(0);
     state();
     act("refresh", 104);
     act("flush", 136);
