@@ -16,6 +16,15 @@ pub struct Peer {
     pub port: u16,
 }
 
+/// `setsockopt`・`getsockopt` の設定の指し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 階層。
+    pub level: u64,
+    /// 階層の中の名前。
+    pub name: u64,
+}
+
 /// 扱う設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
@@ -42,7 +51,7 @@ pub struct Directions {
 /// - 後: [`sockaddr`] の書いたものは元に戻る @test(an_address_comes_back)
 #[must_use]
 #[flux_rs::spec(fn(&[u8]) -> Option<Peer>)]
-pub fn peer(bytes: &[u8]) -> Option<Peer> {
+pub const fn peer(bytes: &[u8]) -> Option<Peer> {
     let [_, FAMILY, high, low, a, b, c, d, _, _, _, _, _, _, _, _] = *bytes else { return None };
     Some(Peer { address: [a, b, c, d], port: u16::from_be_bytes([high, low]) })
 }
@@ -53,23 +62,23 @@ pub fn peer(bytes: &[u8]) -> Option<Peer> {
 /// - 後: [`peer`] が元に戻す @test(an_address_comes_back)
 #[must_use]
 #[flux_rs::spec(fn(Peer) -> [u8; 16])]
-pub fn sockaddr(peer: Peer) -> [u8; SOCKADDR] {
+pub const fn sockaddr(peer: Peer) -> [u8; 16] {
     let [high, low] = peer.port.to_be_bytes();
     let [a, b, c, d] = peer.address;
     [16, FAMILY, high, low, a, b, c, d, 0, 0, 0, 0, 0, 0, 0, 0]
 }
 
-/// `level` と `name` の設定。扱わないものは `None`。
+/// `asked` の指す設定。扱わないものは `None`。
 ///
 /// # 契約
 /// - 後: `SOL_SOCKET` の `SO_REUSEADDR`・`SO_ERROR`・`SO_TYPE` だけ @test(only_three_settings_are_known)
 #[must_use]
-#[flux_rs::spec(fn(u64, u64) -> Option<Setting>)]
-pub fn setting(level: u64, name: u64) -> Option<Setting> {
-    if level != SOCKET_LEVEL {
+#[flux_rs::spec(fn(Asked) -> Option<Setting>)]
+pub const fn setting(asked: Asked) -> Option<Setting> {
+    if asked.level != SOCKET_LEVEL {
         return None;
     }
-    match name {
+    match asked.name {
         0x0004 => Some(Setting::Reuse),
         0x1007 => Some(Setting::Error),
         0x1008 => Some(Setting::Kind),

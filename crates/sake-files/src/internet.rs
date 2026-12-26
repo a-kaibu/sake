@@ -6,7 +6,7 @@ use sake_net_core::local::Shut;
 
 use crate::store::Store;
 use crate::table::{Status, Target};
-use crate::{Answer, Case, Failure, Files, Refusal, SocketKind};
+use crate::{Answer, Case, Failure, Files, Refusal, SocketKind, Manner};
 
 /// 届かなかったわけに当たる断り方。
 pub(crate) const fn unreached(why: Unreached) -> Refusal {
@@ -186,6 +186,10 @@ impl<S: Store> Files<S> {
             if matches!(attempt, Attempt::Waiting { .. } | Attempt::Dialing { .. }) {
                 return Err(if nonblocking { Refusal::AlreadyInProgress } else { Refusal::WouldBlock }.into());
             }
+            // (XNU は、断られた後の二度目の connect にも、後の呼び出しにも、つながっていると答える)
+            if self.rules.manner == Manner::Xnu && matches!(attempt, Attempt::Failed { told: true, .. }) {
+                return Err(Refusal::AlreadyConnected.into());
+            }
             self.table.attempts_mut().forget(id);
             return match attempt {
                 Attempt::Failed { why, told: false } => Err(unreached(why).into()),
@@ -218,7 +222,12 @@ impl<S: Store> Files<S> {
         }
         match attempt {
             Attempt::Connected => Ok(()),
-            Attempt::Failed { why, .. } => Err(unreached(why).into()),
+            Attempt::Failed { why, .. } => {
+                if self.rules.manner == Manner::Xnu {
+                    self.table.attempts_mut().set(id, Attempt::Failed { why, told: true });
+                }
+                Err(unreached(why).into())
+            }
             Attempt::Waiting { .. } | Attempt::Dialing { .. } => Err(Refusal::WouldBlock.into()),
         }
     }
@@ -323,7 +332,12 @@ impl<S: Store> Files<S> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
             self.internet_unjoined(id)?;
-            return Err(Refusal::NoReader.into());
+            // (XNU はつながっていない TCP の送りを ENOTCONN で断り、SIGPIPE を送らない)
+            return Err(match self.rules.manner {
+                Manner::Xnu => Refusal::NotConnected,
+                Manner::Linux => Refusal::NoReader,
+            }
+            .into());
         }
         let sent = self.table.streams_mut().send(id, data)?;
         // (切れた相手は切断を返すので、相手の残りは消える)

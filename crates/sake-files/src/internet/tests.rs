@@ -95,3 +95,20 @@ fn a_closed_server_port_stays_for_a_minute() {
     assert_eq!(files.set_reuse(again, true), Ok(()));
     assert_eq!(files.socket_facts(again).map(|facts| facts.reuse), Ok(true));
 }
+
+/// XNU は、断られた後の connect につながっていると答え、つながっていない送りを ENOTCONN で断る。
+#[test]
+fn xnu_remembers_a_refused_connection() {
+    let mut files = files();
+    files.rules = crate::Rules::MACOS;
+    let closed = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_bind(closed, Endpoint { address: [127, 0, 0, 1], port: 0 }), Ok(()));
+    let to = files.internet_endpoint(closed).unwrap();
+    assert_eq!(files.close(closed), Ok(()));
+    let client = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_send(client, b"a"), Err(Refusal::NotConnected.into()));
+    assert_eq!(files.internet_connect(client, to), Err(Refusal::ConnectionRefused.into()));
+    assert_eq!(files.internet_connect(client, to), Err(Refusal::AlreadyConnected.into()));
+    assert_eq!(files.internet_connect(client, to), Err(Refusal::AlreadyConnected.into()));
+    assert_eq!(files.socket_fault(client), Ok(None));
+}

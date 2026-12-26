@@ -5,7 +5,7 @@ use sake_core::host::{Clock, Console};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{Reception, Refusal, Status};
-use sake_mac_core::socket::{self, Peer, Setting};
+use sake_mac_core::socket::{self, Asked, Peer, Setting};
 use sake_net_core::inet::Endpoint;
 use sake_net_core::local::Shut;
 use sake_guestmem::region::Region;
@@ -32,7 +32,7 @@ const UNKNOWN: Stop = Stop::Unmeasured(Case::Socket);
 fn refused(failure: sake_files::Failure) -> Stop {
     match failure {
         sake_files::Failure::Refused(Refusal::NotSupported) => Stop::Errno(NOT_SUPPORTED),
-        other => other.into(),
+        other @ (sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) | sake_files::Failure::Broken(_)) => other.into(),
     }
 }
 
@@ -41,7 +41,7 @@ fn refused(failure: sake_files::Failure) -> Stop {
 fn waiting(failure: sake_files::Failure, dontwait: bool) -> Stop {
     match failure {
         sake_files::Failure::Refused(Refusal::WouldBlock) if !dontwait => UNKNOWN,
-        other => refused(other),
+        other @ (sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) | sake_files::Failure::Broken(_)) => refused(other),
     }
 }
 
@@ -101,7 +101,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `at` から `size` バイトの `sockaddr_in` の指す先。
     fn address(&mut self, at: u64, size: u64) -> Result<Endpoint, Stop> {
-        if size != socket::SOCKADDR as u64 {
+        if size != sake_mem::guest::len64(socket::SOCKADDR) {
             return Err(UNKNOWN);
         }
         let bytes = self.take(at, socket::SOCKADDR)?;
@@ -215,7 +215,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     fn set_option(&mut self, fd: i32, (level, name): (u64, u64), at: u64, size: u64) -> Answer {
         self.files.socket_facts(fd).map_err(refused)?;
-        match socket::setting(level, name) {
+        match socket::setting(Asked { level, name }) {
             Some(Setting::Reuse) if size == 4 => {
                 let value = self.word32(at)?;
                 self.files.set_reuse(fd, value != 0).map_err(refused)?;
@@ -227,7 +227,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     fn get_option(&mut self, fd: i32, (level, name): (u64, u64), at: u64, size_at: u64) -> Answer {
         let facts = self.files.socket_facts(fd).map_err(refused)?;
-        let value: u32 = match socket::setting(level, name) {
+        let value: u32 = match socket::setting(Asked { level, name }) {
             Some(Setting::Kind) => {
                 if facts.kind == sake_files::SocketKind::Datagram { 2 } else { 1 }
             }

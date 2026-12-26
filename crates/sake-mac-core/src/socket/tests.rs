@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Directions, Peer, Setting, peer, setting, shutdown, sockaddr};
+use super::{Asked, Directions, Peer, Setting, peer, setting, shutdown, sockaddr};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -25,9 +25,9 @@ proptest! {
     #[test]
     fn only_three_settings_are_known(level in prop_oneof![Just(0xFFFFu64), any::<u64>()], name in prop_oneof![Just(4u64), Just(0x1007), Just(0x1008), any::<u64>()]) {
         let known = level == 0xFFFF && matches!(name, 4 | 0x1007 | 0x1008);
-        prop_assert_eq!(setting(level, name).is_some(), known);
+        prop_assert_eq!(setting(Asked { level, name }).is_some(), known);
         if known && name == 4 {
-            prop_assert_eq!(setting(level, name), Some(Setting::Reuse));
+            prop_assert_eq!(setting(Asked { level, name }), Some(Setting::Reuse));
         }
     }
 
