@@ -973,16 +973,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::kernel32::ports::PortKey`,
   2 bool,
 };
-`sake::win::kernel32::priority::Priority` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
-  8 {},
->;
 `sake::win::kernel32::process::Process` = {
   1 text,
   2 packed u8,
@@ -1390,10 +1380,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1? u32, },
   4 u32,
   5 `sake::win::kernel32::affinity::Placement`,
-  6 `sake::win::kernel32::priority::Priority`,
+  6 `sake_kernel32_core::thread::priority::Priority`,
   7 `sake::win::kernel32::settings::Habits`,
   8 `sake::win::records::Lifespan`,
-  9 { 1? `sake::win::kernel32::priority::Priority`, },
+  9 { 1? `sake_kernel32_core::thread::priority::Priority`, },
   10? packed u16,
 };
 `sake::win::records::Records<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>` = {
@@ -1733,6 +1723,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   39 {},
   40 {},
   41 {},
+  42 {},
 >;
 `sake_cabinet_core::lzx::Kind` = <
   1 {},
@@ -5213,6 +5204,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u64,
   2 list { 1 u32, 2 u64, },
 };
+`sake_kernel32_core::thread::priority::Priority` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+>;
 `sake_kernel32_core::thread::tls::Slots` = {
   1 packed u32,
 };
