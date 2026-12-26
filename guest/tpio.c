@@ -199,6 +199,38 @@ static void reading(void) {
     CloseHandle(file);
 }
 
+/* 別の仕事のスレッドで、関数を待つ。戻ったら gate を立てる。 */
+static HANDLE awaited;
+static BOOL dropping;
+
+static void WINAPI awaits(HANDLE instance, LPVOID context, HANDLE work) {
+    (void)instance;
+    (void)context;
+    (void)work;
+    WaitForThreadpoolIoCallbacks(awaited, dropping);
+    SetEvent(gate);
+}
+
+/* 済んでいない読み込みがある間に、待つことが戻るか。 */
+static void outstanding(const char *name, HANDLE io, HANDLE server, BOOL cancel) {
+    HANDLE work = CreateThreadpoolWork(awaits, NULL, NULL);
+    awaited = io;
+    dropping = cancel;
+    ResetEvent(gate);
+    put(name);
+    put("\r\n");
+    StartThreadpoolIo(io);
+    transfer("  read", TRUE, server, 0, 16, bytes);
+    SubmitThreadpoolWork(work);
+    waited("  returned.before", gate, QUIET);
+    SetLastError(MARK);
+    say("  cancel", CancelIoEx(server, &overlapped));
+    waited("  returned.after", gate, SOON);
+    called("  call", SOON);
+    WaitForThreadpoolWorkCallbacks(work, FALSE);
+    CloseThreadpoolWork(work);
+}
+
 static void cancelling(void) {
     HANDLE server = pipe();
     HANDLE client = CreateFileA(PIPE, READ_WRITE, 0, NULL, 3, 0, NULL);
@@ -225,6 +257,15 @@ static void cancelling(void) {
     CloseHandle(client);
     called("pipe.broken", SOON);
     WaitForThreadpoolIoCallbacks(io, FALSE);
+    CloseHandle(server);
+    CloseThreadpoolIo(io);
+    server = pipe();
+    client = CreateFileA(PIPE, READ_WRITE, 0, NULL, 3, 0, NULL);
+    io = make("pipe.second", server, completed, NULL);
+    seen_io = io;
+    outstanding("wait.outstanding", io, server, FALSE);
+    outstanding("wait.cancelling", io, server, TRUE);
+    CloseHandle(client);
     CloseThreadpoolIo(io);
     CloseHandle(server);
 }
