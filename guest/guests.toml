@@ -2862,6 +2862,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "shlocs"
+about = "特別なフォルダーの ITEMIDLIST を繰り返し求めたときの最後のエラーを確かめるゲスト (`guest/shlocs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shpaths"
+about = "特別なフォルダーの道筋の関数と IsUserAnAdmin を確かめるゲスト (`guest/shpaths.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
@@ -9378,6 +9390,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64longs"
+about = "x64 のウィンドウの値 (GetWindowLongPtr・SetWindowLongPtr) のシナリオのゲスト (`guest/x64longs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -10894,6 +10913,60 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjs"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsb"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsc"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsd"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjse"
+about = "ゲームの作った流れの JPEG の絵の上の大きさの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsf"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsg"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsh"
+about = "ゲームの作った流れの JPEG の絵の上の向きの変換の読みの失敗の呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjsi"
+about = "ゲームの作った流れの JPEG の絵の上の割合を変えて写すの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -12303,3 +12376,14 @@ name = "xaudiofx"
 about = "XAudio2 の効果の列の呼ばれ方のゲスト (`guest/xaudiofx.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "d3d11ctxstate"
+about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
+golden = true
+
+[[guest]]
+name = "msgwaitex"
+about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
+golden = true
+codepage = 1252

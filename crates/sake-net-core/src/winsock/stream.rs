@@ -116,7 +116,7 @@ pub(super) struct Side {
 }
 
 impl Side {
-    const fn joined(local: Endpoint, remote: Endpoint) -> Side {
+    pub(super) const fn joined(local: Endpoint, remote: Endpoint) -> Side {
         Side { local, remote, deaf: false, mute: false, broken: None }
     }
 }
@@ -156,6 +156,8 @@ pub struct Dial {
 pub enum Connected {
     /// つながった。
     Joined,
+    /// 外へ頼んだ。成り行きは後で分かる ([`Machine::dialing`])。
+    Dialing,
     /// この時刻に、この理由で失敗する。
     FailedAt {
         /// 失敗する時刻 (ナノ秒)。
@@ -178,6 +180,9 @@ pub enum Failure {
     /// 行き先にできない番地 (WSAEADDRNOTAVAIL)。
     #[save(3)]
     NoAddress,
+    /// 返事が無い (WSAETIMEDOUT)。
+    #[save(4)]
+    TimedOut,
 }
 
 /// 外への網の無い機械が番地 `address` へつないだときの失敗。127.0.0.0/8 は機械の中で、`None`。
@@ -258,7 +263,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: 待ち受けていれば `Invalid`、つながっていれば `AlreadyConnected`、断られる途中なら `AlreadyConnecting`、
     ///   0.0.0.0 か port 0 なら `AddressNotAvailable`
-    /// - 後: 127.0.0.0/8 の列に空きのある待ち受けにはつながり、他は [`REFUSAL`] 後に断られる。外はすぐ [`outside`] の失敗
+    /// - 後: 127.0.0.0/8 の列に空きのある待ち受けにはつながり、他は [`REFUSAL`] 後に断られる。外は、引き受けていれば呼ぶ側に頼み、他はすぐ [`outside`] の失敗
     ///   @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
     /// - 変える: self
     ///
@@ -274,7 +279,7 @@ impl<O: Copy + Ord> Machine<O> {
         if self.sides.contains_key(&number) {
             return Err(Denied::AlreadyConnected);
         }
-        if self.refusals.get(&number).is_some_and(|&at| dial.now < at) {
+        if self.outside.dials.contains_key(&number) || self.refusals.get(&number).is_some_and(|&at| dial.now < at) {
             return Err(Denied::AlreadyConnecting);
         }
         self.refusals.remove(&number);
@@ -289,8 +294,13 @@ impl<O: Copy + Ord> Machine<O> {
             self.ports.bind(number, claim, crate::inet::Right::Privileged).map_err(super::refused)?;
             local = self.ports.endpoint(number);
         }
-        if let Some(failure) = outside(to.address) {
-            return Ok(Connected::FailedAt { at: now, failure });
+        match outside(to.address) {
+            Some(Failure::Unreachable) if self.outside.source.is_some() => {
+                self.outside.dials.insert(number, super::outside::Dialing::new(to));
+                return Ok(Connected::Dialing);
+            }
+            Some(failure) => return Ok(Connected::FailedAt { at: now, failure }),
+            None => {}
         }
         let Some(listener) = self.ports.listener(Transport::Stream, to).filter(|listener| self.queues.get(listener).is_some_and(|queue| !queue.full())) else {
             return Ok(Connected::FailedAt { at: now.saturating_add(REFUSAL), failure: Failure::Refused });

@@ -15,7 +15,7 @@ use sake::win::Reply;
 use sake::win::adapters::DisplayAdapter;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::memstatus::PHYSICAL_LIMIT;
+use sake_kernel32::memstatus::PHYSICAL_LIMIT;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_user32::monitors::PRIMARY;

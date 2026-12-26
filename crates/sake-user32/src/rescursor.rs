@@ -16,7 +16,7 @@
 use sake_save::Save;
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
-use sake::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
+use sake_kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use sake_gdi32::surface::Depth;

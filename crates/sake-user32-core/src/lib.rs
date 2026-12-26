@@ -38,6 +38,7 @@ pub mod layout;
 pub mod hotkey;
 pub mod icon;
 pub mod le;
+pub mod longs;
 pub mod selection;
 pub mod template;
 pub mod timers;

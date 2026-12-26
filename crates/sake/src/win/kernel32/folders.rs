@@ -387,7 +387,7 @@ pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, cha
 ///
 /// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, HostPath, Change) -> Result<Reply, End>)]
-pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
+pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
     if path.parts().is_empty() {
         // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、ゲームを動かす利用者の実機 (808、管理者の昇格無し) では
         // 在るディレクトリと同じ ERROR_ALREADY_EXISTS。CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED を返し、
@@ -545,7 +545,7 @@ const IN_WINDOWS: &str = "twain_32.dll";
 ///
 /// # 契約
 /// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
-pub(super) fn is_system_dll(path: &HostPath) -> bool {
+pub fn is_system_dll(path: &HostPath) -> bool {
     let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
     match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
         ["windows", file] => *file == IN_WINDOWS,

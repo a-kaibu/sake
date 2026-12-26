@@ -216,7 +216,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 失敗: 変えうる self — 始める前なので、実行は終わる
     ///
     /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
-    pub fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
+    pub(crate) fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
         let data = at.saturating_add(PAGE_BYTES);
         let end = data.saturating_add(PAGE_BYTES);
         if self.layout.areas.overlaps(&(at..end)) {

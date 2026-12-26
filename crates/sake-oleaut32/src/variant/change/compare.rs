@@ -24,7 +24,7 @@ use sake::win::args::{Flags, LocaleNumber};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::valid;
-use sake::win::kernel32::compare::{Unordered, linguistic_order};
+use sake_kernel32::compare::{Unordered, linguistic_order};
 use sake_variant::math::compute::Operand;
 use sake_variant::math::grade::Grade;
 use sake_variant::math::order;

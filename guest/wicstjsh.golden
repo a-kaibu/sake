@@ -1,0 +1,48 @@
+jpg turnfail1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  fail=2
+  all: r4096 r4096! sum=0xd61429f1
+  all=0x88982f60 refs=2 at=8192
+  after: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0x8ec18479
+  after=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg turnfail2
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  fail=1
+  all: r4096! sum=0xbb34ff89
+  all=0x88982f60 refs=2 at=4096
+  after: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0xd4686851
+  after=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701
+jpg turnfail8
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096
+  decoder=0x00000000 refs=2 at=4096
+  frame:
+  frame=0x00000000 refs=2 at=4096
+  fail=3
+  all: r4096 r4096 r4096! sum=0x3eba9804
+  all=0x88982f60 refs=2 at=12288
+  after: s0:0 r4096 r4096 r4096 r4096 r4096 sum=0xf491c051
+  after=0x00000000 refs=2 at=18701
+  release made: left=0
+  released=0x00000000 refs=2 at=18701
+  release frame: left=1
+  released=0x00000000 refs=2 at=18701
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=18701

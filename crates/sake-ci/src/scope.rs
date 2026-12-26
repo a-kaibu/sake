@@ -27,12 +27,12 @@ fn api(path: &str, query: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
-/// 予定の実行を走らせるかを `GITHUB_OUTPUT` の `run` に書く。順番を待つ PR の CI の run が [`BUSY`] 本以上あれば飛ばす。
+/// 全件の実行 (予定でも手の起動でも) を走らせるかを `GITHUB_OUTPUT` の `run` に書く。順番を待つ PR の CI の run が [`BUSY`] 本以上あれば飛ばす。
 /// `workflow` の過去の run のうち、最後に全件を走らせたものと通ったものの日時を要約に出す (飛ばした run は report のジョブも飛ぶ)。
 pub fn quiet(workflow: &str) -> Result<bool, String> {
     let waiting = api("actions/workflows/ci.yml/runs?event=pull_request&status=queued&per_page=1", ".total_count")?;
     let waiting: u64 = waiting.parse().map_err(|error| format!("待っている run の数 {waiting}: {error}"))?;
-    let run = from("GITHUB_EVENT_NAME") != "schedule" || waiting < BUSY;
+    let run = waiting < BUSY;
     let past = api(&format!("actions/workflows/{workflow}/runs?status=completed&per_page=30"), ".workflow_runs[] | \"\\(.id) \\(.created_at) \\(.conclusion)\"")?;
     let (mut ran, mut passed) = (None, None);
     for line in past.lines() {
