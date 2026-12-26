@@ -3,8 +3,10 @@
 pub mod cases;
 mod digits;
 mod itemize;
+mod justify;
 mod memory;
 mod needs;
+mod position;
 #[cfg(kani)]
 mod proofs;
 mod script;
@@ -32,6 +34,8 @@ sake::win::leaf::leaf!(Usp10, Usp10, over Gdi);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &digits::APIS,
     &itemize::APIS,
+    &justify::APIS,
+    &position::APIS,
     &script::APIS,
 ];
 
