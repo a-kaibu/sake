@@ -174,6 +174,7 @@ void entry(void) {
 
     value("leaf.function", (QWORD)RtlLookupFunctionEntry((QWORD)leaf, &base, NULL));
     value("leaf.base", base - image);
+    base = 1;
     value("outside.function", (QWORD)RtlLookupFunctionEntry(0x10, &base, NULL));
     value("outside.base", base);
     value("header.result", (QWORD)RtlPcToFileHeader((void *)entry, &header) - image);

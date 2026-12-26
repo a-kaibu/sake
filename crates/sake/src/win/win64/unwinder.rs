@@ -184,9 +184,10 @@ impl Windows {
             }
             Primitive::Lookup => {
                 let image = self.wide_image(&mut memory, first)?;
-                memory.write(second, &image.map_or(0, |image| u64::from(image.base)).to_le_bytes())?;
                 let mut found = 0;
+                // どのイメージの番地でもなければ、ImageBase は呼んだ側の値のまま (guest/x64unwind.golden の outside.base)。
                 if let Some(image) = image {
+                    memory.write(second, &u64::from(image.base).to_le_bytes())?;
                     let rva = u32::try_from(first.wrapping_sub(u64::from(image.base))).map_err(|_| GuestError::End(state("イメージの外の番地")))?;
                     let searched = image.table.search(rva, |index| memory.entry(image, index))?;
                     if let Some(at) = searched.and_then(|(index, _)| image.table.entry(index)) {
