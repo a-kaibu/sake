@@ -30,6 +30,12 @@ static void of(const char *name, const void *data, DWORD size, DWORD side, DWORD
 
 #define OF(label, image) of(label, image, sizeof image, D, 1, 0, 0)
 
+/* 透明度の桁が全て 0 の 16 bit と 32 bit の TGA と、一つだけ立つ 16 bit の TGA (2x2、テクスチャ)。 */
+static const BYTE TGA16_CLEAR[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 0, 1, 36, 2, 72, 3, 108, 229, 0};
+static const BYTE TGA16_CLEAR1[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 1, 1, 36, 2, 72, 3, 108, 229, 0};
+static const BYTE TGA16_ONE[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 16, 0, 1, 36, 2, 200, 3, 108, 229, 0};
+static const BYTE TGA32_CLEAR[] = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 10, 11, 12, 0};
+
 static void all(void) {
     OF("bgr", TGA_BGR);
     OF("bgrtop", TGA_BGRTOP);
@@ -52,6 +58,10 @@ static void all(void) {
     OF("ident", TGA_IDENT);
     OF("cut", TGA_CUT);
     OF("cutrle", TGA_CUTRLE);
+    OF("tga16clear", TGA16_CLEAR);
+    OF("tga16one", TGA16_ONE);
+    OF("tga32clear", TGA32_CLEAR);
+    OF("tga16clear1", TGA16_CLEAR1);
     of("keyed", TGA_BGR, sizeof TGA_BGR, D, 1, 0, 0xff330221u);
 }
 
