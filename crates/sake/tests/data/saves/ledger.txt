@@ -1593,6 +1593,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
   3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
+  4 { 1 u32, 2 `sake_advapi32_core::public_key::RsaPublic`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1665,6 +1666,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 256 packed u8,
   2 u8,
   3 u8,
+};
+`sake_advapi32_core::public_key::RsaPublic` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 packed u8,
 };
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
