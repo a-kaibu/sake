@@ -506,6 +506,9 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
         Ok(units) => units,
         Err(reply) => return Ok(Err(reply)),
     };
+    if !graphics.world.is_identity() {
+        return Err(unsupported(api, GdiplusCase::TransformedDrawing));
+    }
     let order = Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false };
     Ok(Ok((graphics, order)))
 }
