@@ -8,6 +8,7 @@
 //! - WM_SETFOCUS は最後のエラーを 5 にして EN_SETFOCUS を送り、(1, 1) に挿入点を置く。WM_KILLFOCUS は最後のエラーを変えずに
 //!   EN_KILLFOCUS を送る。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -263,11 +264,11 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: 
         let (mut at, mut x) = (head, 0i32);
         while at < end {
             let link = links.iter().find(|link| link.contains(&at));
-            let next = link.map_or_else(|| links.iter().map(|link| link.start).find(|start| *start > at).unwrap_or(end), |link| link.end).min(end);
-            let run = letters.get(at..next).unwrap_or_default();
+            let next = link.map(|link| link.end).absent_with(Absent::NotFound, || links.iter().map(|link| link.start).find(|start| *start > at).absent(Absent::NotFound, end)).min(end);
+            let run = letters.get(at..next).absent_default(Absent::PastEnd);
             let words = run.iter().take_while(|letter| **letter != u16::from(b'\t')).count();
             let left = i64::from(MARGIN).saturating_add(i64::from(x));
-            for width in widths.get(at..at.saturating_add(words)).unwrap_or_default() {
+            for width in widths.get(at..at.saturating_add(words)).absent_default(Absent::PastEnd) {
                 x = x.checked_add(*width).ok_or_else(unmeasured)?;
             }
             let color = if link.is_some() { LINK } else { rgb(Color::WindowText) };

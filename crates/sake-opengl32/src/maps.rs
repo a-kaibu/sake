@@ -1,5 +1,6 @@
 //! 画素の値の表の関数 (glPixelMap・glGetPixelMap)。型の違う形は、表の値の型 ([`Entry`]) だけが違う。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
 use sake_gl::maps::{Entry, MapName};
 use sake_gl::number::index;
@@ -71,5 +72,5 @@ fn get_pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, to): (GlEnum,
     for value in values {
         value.put(&mut bytes);
     }
-    Ok(write_part(ctx, to, &bytes, T::SIZE)?.unwrap_or(Reply::Return(0)))
+    Ok(write_part(ctx, to, &bytes, T::SIZE)?.absent(Absent::NotFound, Reply::Return(0)))
 }

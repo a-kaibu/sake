@@ -11,6 +11,7 @@
 //!   符号も聞き、どちらかが押しボタンなら、移す先から並びを一周して符号を聞き、既定のものを BM_SETSTYLE で既定でなくする。
 //!   移す先が既定でない押しボタンだったなら既定にし、他は DM_GETDEFID を送る。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::ThreadId;
 
@@ -346,8 +347,8 @@ const fn shift_steps(shift: Shift) -> [Step; 2] {
 /// # 契約
 /// - 後: 子ごとに符号を聞いて [`Act::Strip`] へ進む段 (`from` が子でなければ並びの初めから) @test(sake::guests dlgspy::the_default_host_matches_windows)
 fn strip_steps(user: &User, dialog: Hwnd, from: Hwnd) -> Vec<Step> {
-    let children = user.window(dialog.0).map_or_else(Vec::new, |window| window.children.clone());
-    let first = children.iter().position(|child| *child == from).unwrap_or(0);
+    let children = user.window(dialog.0).map(|window| window.children.clone()).absent_default(Absent::NotFound);
+    let first = children.iter().position(|child| *child == from).absent(Absent::NotFound, 0);
     let mut steps = Vec::new();
     for child in children.iter().skip(first).chain(children.iter().take(first)) {
         steps.push(ask(*child, WM_GETDLGCODE, 0, 0));
@@ -448,7 +449,7 @@ fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
         return Err(unsupported(API, User32Case::DisabledDialogCommand));
     }
-    Ok(vec![Step::tell(dialog, WM_COMMAND, id, child.map_or(0, |child| child.0))])
+    Ok(vec![Step::tell(dialog, WM_COMMAND, id, child.map(|child| child.0).absent(Absent::NotFound, 0))])
 }
 
 /// 前の段の答え `answer` を見て、続きの段を決める。
@@ -577,12 +578,12 @@ fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<
             let thread = ctx.at().thread;
             let back = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.down(VK_SHIFT));
             let (children, stops, at) = stops(ctx.dll(), dialog, focus)?;
-            let to = children.get(next_tab(&stops, at, if back { Way::Previous } else { Way::Next })).copied().unwrap_or(focus);
+            let to = children.get(next_tab(&stops, at, if back { Way::Previous } else { Way::Next })).copied().absent(Absent::NotFound, focus);
             Ok(vec![ask(to, WM_GETDLGCODE, 0, 0), follow(Act::Tabbed(Shift { dialog, from: focus, to }))])
         }
         Key::Arrow(way) => {
             let (children, stops, at) = stops(ctx.dll(), dialog, focus)?;
-            let to = children.get(next_in_group(&stops, at, way)).copied().unwrap_or(focus);
+            let to = children.get(next_in_group(&stops, at, way)).copied().absent(Absent::NotFound, focus);
             if to == focus {
                 return Ok(Vec::new());
             }

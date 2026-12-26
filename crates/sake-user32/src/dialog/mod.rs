@@ -21,6 +21,7 @@
 pub mod template;
 pub(crate) mod checks;
 mod defdlg;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Hinstance, Param};
@@ -195,7 +196,7 @@ pub enum DialogStep {
 
 /// 追加のバイトの `offset` の語。
 fn extra_word(extra: &[u8], offset: usize) -> u32 {
-    extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes)
+    extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0)
 }
 
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
@@ -668,7 +669,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
-        family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
+        family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
     let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
@@ -777,12 +778,12 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             } else {
                 0
             };
-            let param = modal(ctx.dll(), hwnd).map_or(0, |modal| modal.param);
+            let param = modal(ctx.dll(), hwnd).map(|modal| modal.param).absent(Absent::NotFound, 0);
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
             control::send_dialog(ctx, own, WM_INITDIALOG, first, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
         }
         DialogStep::Init => {
-            let mode = modal(ctx.dll(), hwnd).map_or(Mode::Modal, |modal| modal.mode);
+            let mode = modal(ctx.dll(), hwnd).map(|modal| modal.mode).absent(Absent::NotFound, Mode::Modal);
             // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
             if result != 0 && mode == Mode::Modal {
                 let focus = first_tab_stop(ctx.dll(), hwnd);

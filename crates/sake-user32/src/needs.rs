@@ -1,6 +1,7 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_geom::{Point, Size};
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -77,7 +78,7 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
     let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
     for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
-        let covered = Region::rect(super::grow::area(child.window)).offset(x.wrapping_neg(), y.wrapping_neg());
+        let covered = Region::rect(super::grow::area(child.window)).offset(Point { x: x.wrapping_neg(), y: y.wrapping_neg() });
         left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
     }
     left
@@ -118,7 +119,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
         let (width, height) = rect.size();
         let left = i64::from(rect.left).saturating_sub(i64::from(outer.client().left));
         let top = i64::from(rect.top).saturating_sub(i64::from(outer.client().top));
-        Area::at(left, top, i64::from(width), i64::from(height))
+        Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })
     };
     for child in outer.children.iter().filter(|child| **child != hwnd) {
         if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {
@@ -758,6 +759,31 @@ pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
     ctx.under_mut().control_font(dc, font);
 }
 
+/// DC `dc` にフォント `font` を選び、前のフォントを返す ([`sake_gdi32::Gdi::lend_font`])。
+///
+/// # 契約
+/// - 拒む: DC でなければ `None`
+/// - 後: [`sake_gdi32::Gdi::lend_font`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32) -> Option<sake_gdi32::text::smooth::ChosenFont>)]
+pub(super) fn lend_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) -> Option<sake_gdi32::text::smooth::ChosenFont> {
+    ctx.under_mut().lend_font(dc, font)
+}
+
+/// [`lend_font`] の返したフォントを戻す。
+///
+/// # 契約
+/// - 後: [`sake_gdi32::Gdi::restore_font`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, sake_gdi32::text::smooth::ChosenFont))]
+pub(super) fn restore_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, before: sake_gdi32::text::smooth::ChosenFont) {
+    ctx.under_mut().restore_font(dc, before);
+}
+
 /// DC `dc` の文字の色と背景の色 (COLORREF)。
 ///
 /// # 契約
@@ -815,6 +841,18 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: sake_gd
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<sake_gdi32::look::TextSize, End> {
     sake_gdi32::look::text_size(ctx.under(), dc.0, text)
+}
+
+/// DC `dc` の論理の矩形の、描く面の矩形 ([`sake_gdi32::look::device`])。
+///
+/// # 契約
+/// - 拒む: [`sake_gdi32::look::device`] の拒むもの
+/// - 後: [`sake_gdi32::look::device`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, [i32; 4]) -> Result<sake_gdi32::surface::Area, End>)]
+pub(super) fn logical_area(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<sake_gdi32::surface::Area, End> {
+    sake_gdi32::look::device(&ctx.on::<Gdi>(), api, dc, rect)
 }
 
 /// DC `dc` にコントロールの絵 `ops` を描く ([`sake_gdi32::look::draw`])。

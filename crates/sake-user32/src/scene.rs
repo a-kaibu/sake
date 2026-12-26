@@ -4,6 +4,7 @@
 //! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
 //! ウィンドウなら隠れている。
 
+use sake_num::{Absent, OrAbsent};
 use sake_scene::{Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
 
 use super::control::{Control, Kind};
@@ -52,7 +53,7 @@ fn element(user: &User, locals: &[&Local], hwnd: Hwnd, stopped: bool) -> Option<
         Role::Dialog(_) | Role::Screen => false,
     };
     let focused = user.desktop.activation.foreground().is_some() && user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
-    let menu = window.menu.as_ref().map_or_else(Vec::new, |menu| entries(&user.menus, menu.handle, MENU_DEPTH));
+    let menu = window.menu.as_ref().map(|menu| entries(&user.menus, menu.handle, MENU_DEPTH)).absent_default(Absent::Unset);
     // コンボボックスの中の Edit は、コンボボックスの値として載る。
     let inside = if matches!(kind, Part::ComboBox { .. }) { &[][..] } else { &window.children[..] };
     let children = elements(user, locals, inside, stopped);
@@ -78,7 +79,7 @@ fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Tex
             }
             Kind::ComboBox { .. } => {
                 let inner = window.children.first().and_then(|edit| user.window(edit.0));
-                let value = inner.map_or_else(Text::default, |edit| Text::new(edit.text.units()));
+                let value = inner.map(|edit| Text::new(edit.text.units())).absent_default(Absent::NotFound);
                 (Part::ComboBox { value }, Text::default())
             }
             Kind::Progress { low, high, pos } => (Part::Progress { low: *low, high: *high, position: *pos }, Text::default()),
@@ -137,7 +138,7 @@ fn descends(user: &User, hwnd: Hwnd, above: Hwnd) -> bool {
 /// メニュー `handle` の項目。
 fn entries(menus: &Menus, handle: u32, depth: u32) -> Vec<MenuEntry> {
     let Some(depth) = depth.checked_sub(1) else { return Vec::new() };
-    menus.get(handle).map_or_else(Vec::new, |menu| menu.items.iter().map(|item| entry(menus, item, depth)).collect())
+    menus.get(handle).map(|menu| menu.items.iter().map(|item| entry(menus, item, depth)).collect()).absent_default(Absent::NotFound)
 }
 
 /// メニューの項目一つ。
@@ -145,7 +146,7 @@ fn entry(menus: &Menus, item: &Item, depth: u32) -> MenuEntry {
     if item.kind.has(MF_SEPARATOR) {
         return MenuEntry::Separator;
     }
-    let text = item.text.as_deref().map_or_else(Text::default, Text::new);
+    let text = item.text.as_deref().map(Text::new).absent_default(Absent::Unset);
     let (name, shortcut) = text.split_tab();
     MenuEntry::Item {
         name: name.without_mnemonic(),
@@ -153,6 +154,6 @@ fn entry(menus: &Menus, item: &Item, depth: u32) -> MenuEntry {
         command: item.sub.is_none().then_some(item.id),
         checked: item.state.has(MFS_CHECKED),
         disabled: item.state.has(MFS_GRAYED | MFS_DISABLED),
-        items: item.sub.map_or_else(Vec::new, |sub| entries(menus, sub, depth)),
+        items: item.sub.map(|sub| entries(menus, sub, depth)).absent_default(Absent::Unset),
     }
 }

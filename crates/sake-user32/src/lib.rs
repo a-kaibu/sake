@@ -85,6 +85,7 @@ pub(crate) mod atoms;
 pub(crate) mod enumerate;
 mod ancestry;
 mod childpoint;
+mod hook;
 mod hung;
 pub mod threadinfo;
 mod wininfo;
@@ -393,6 +394,9 @@ pub struct Local {
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     #[save(13)]
     message_filter: filter::MessageFilter,
+    /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
+    #[save(14, absent = hook::Hooks::default())]
+    pub(crate) hooks: hook::Hooks,
 }
 
 /// user32 の状態。
@@ -718,6 +722,7 @@ impl User {
         }
         self.openings.remove(&thread);
         self.ime.exited(thread);
+        self.local.hooks.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
         self.carets.remove(&thread);
@@ -770,6 +775,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
+    &hook::APIS,
     &hung::APIS,
     &iconic::APIS,
     &threadinfo::APIS,

@@ -5,6 +5,7 @@
 //!   DEFAULT でない置き場所はどの旗も受ける。
 //! - 自分の中身を持つ面と立体の段: 面の外か空の矩形、Lock している面の Lock は行の幅と番地に 0 を書く。Lock していない面の Unlock は拒む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::object::{Kind, Level};
 use super::texture::Layout;
@@ -328,7 +329,7 @@ impl Span {
     ///
     /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     pub(super) fn fits(&self, shape: Shape) -> bool {
-        let side = packing(shape.format).map_or(1, |packing| packing.side);
+        let side = packing(shape.format).map(|packing| packing.side).absent(Absent::NotFound, 1);
         let along = |from: i32, to: i32, end: u32| match (u32::try_from(from), u32::try_from(to)) {
             (Ok(from), Ok(to)) => from < to && to <= end && from.is_multiple_of(side) && (to.is_multiple_of(side) || to == end),
             _ => false,

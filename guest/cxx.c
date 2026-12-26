@@ -16,8 +16,16 @@ extern "C" {
 }
 #include "cxxlink.h"
 
-extern "C" __declspec(dllimport) void __thiscall type_info_destroy(void *self) __asm__("??1type_info@@UAE@XZ");
-typedef void *(__thiscall *TypeInfoDelete)(void *self, unsigned int flags);
+/* 型の名札の関数の呼び方と飾りつきの名前は、x86 と x64 で違う。 */
+#ifdef _WIN64
+#define METHOD
+#define TYPE_INFO_DESTROY "??1type_info@@UEAA@XZ"
+#else
+#define METHOD __thiscall
+#define TYPE_INFO_DESTROY "??1type_info@@UAE@XZ"
+#endif
+extern "C" __declspec(dllimport) void METHOD type_info_destroy(void *self) __asm__(TYPE_INFO_DESTROY);
+typedef void *(METHOD *TypeInfoDelete)(void *self, unsigned int flags);
 
 /* 浮動小数点数を使うオブジェクトが参照する印。 */
 extern "C" int _fltused = 0;
@@ -328,11 +336,14 @@ static void type_names(void) {
 }
 
 static int cxx_code(DWORD code, void *pointers) {
+    /* EXCEPTION_RECORD の引数の数と最初の引数の位置は、番地の幅で決まる。 */
     const DWORD *record = *static_cast<const DWORD *const *>(pointers);
+    const unsigned int count = (8 + 2 * sizeof(void *)) / sizeof(DWORD);
+    const unsigned int first = sizeof(void *) == 8 ? 8 : count + 1;
     say("filter.code", code == 0xE06D7363u);
     say("filter.flags", static_cast<int>(record[1]));
-    say("filter.params", static_cast<int>(record[4]));
-    say("filter.magic", static_cast<int>(record[5]));
+    say("filter.params", static_cast<int>(record[count]));
+    say("filter.magic", static_cast<int>(record[first]));
     return 1;
 }
 

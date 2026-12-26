@@ -13,11 +13,11 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::api::{Api, FALSE, TRUE};
 use sake::win::args::{Flags, Param};
-use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
@@ -158,7 +158,7 @@ const fn climb(family: Family, parent: u32) -> Climb {
 ///
 /// 篩型で絞らない: 並びはどの長さでも (最初を読むだけ)
 fn top_child(children: &[Hwnd]) -> u32 {
-    children.first().map_or(0, |child| child.0)
+    children.first().map(|child| child.0).absent(Absent::Empty, 0)
 }
 
 /// EnumChildWindows の親 `parent` が最上位のウィンドウの列挙になるなら、その範囲。
@@ -205,8 +205,8 @@ fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (Hwnd, Hwnd)) -> Result
 }
 
 /// # 契約
-/// - 拒む: NULL とデスクトップ (他のアプリのウィンドウも並ぶ最上位の Z 順) は `Unsupported`
-/// - 後: 最初の子 (無ければ 0)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintree::the_default_host_matches_windows)
+/// - 拒む: なし
+/// - 後: NULL とデスクトップはこのプログラムの最上位のウィンドウの重なりの順の先頭 (guest/zorder.golden)。他は最初の子 (無ければ 0)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintree::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -214,7 +214,7 @@ fn is_child(ctx: &mut Ctx<'_, '_, User>, (parent, hwnd): (Hwnd, Hwnd)) -> Result
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_top_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if hwnd.0 == 0 || hwnd.0 == desktop::DESKTOP {
-        return Err(unsupported("GetTopWindow", User32Case::TopLevelSibling));
+        return Ok(Reply::Return(ctx.dll().listing().first().map(|front| front.0).absent(Absent::Empty, 0)));
     }
     match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => Ok(Reply::Return(top_child(&window.children))),

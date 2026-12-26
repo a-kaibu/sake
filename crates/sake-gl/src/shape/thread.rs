@@ -1,6 +1,7 @@
 //! 滑らかな線の画素 (GL_LINE_SMOOTH。kikizake の opengl の raster-mode-*・raster-open-*・line-aa-wide-*・line-smooth-blend-*、
 //! Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, octet, truncated};
 use crate::shape::corner::{Corner, zip};
 use crate::shape::fill::low;
@@ -127,8 +128,8 @@ impl Dashes {
     pub fn after(&self, from: Place, to: Place) -> Phase {
         let steps = cut(length(from, to).ceil());
         let factor = i64::from(self.factor);
-        let position = i64::from(self.phase.position).saturating_add(steps.checked_div(factor).unwrap_or(0)) & 15;
-        let count = i64::from(self.phase.count).saturating_add(steps).checked_rem(factor).unwrap_or(0);
+        let position = i64::from(self.phase.position).saturating_add(steps.checked_div(factor).absent(Absent::DividedByZero, 0)) & 15;
+        let count = i64::from(self.phase.count).saturating_add(steps).checked_rem(factor).absent(Absent::DividedByZero, 0);
         Phase { position: octet(low(position)), count: octet(low(count)) }
     }
 }

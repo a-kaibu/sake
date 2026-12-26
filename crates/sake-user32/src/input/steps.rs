@@ -99,6 +99,19 @@ pub(crate) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [St
     ]
 }
 
+/// 同じスレッドの別のウィンドウを活性にする前に、活性のウィンドウ `previous` を非活性にする段。
+///
+/// # 契約
+/// - 後: WM_NCACTIVATE (0。扱わなければ終わる)・WM_ACTIVATE (非活性) の段 @test(sake::guests zorder::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+pub(crate) const fn handed_over(previous: Hwnd) -> [Step; 2] {
+    [
+        Step::Send(Send { hwnd: previous, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd: previous, message: WM_ACTIVATE, wparam: Param::Inactive(previous), lparam: Param::Value(0), check: Check::Nothing }),
+    ]
+}
+
 /// `hwnd` を非活性にする段 (他のアプリか別のスレッド `next_thread` へ移る)。
 ///
 /// # 契約

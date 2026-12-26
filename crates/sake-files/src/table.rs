@@ -9,7 +9,7 @@ use crate::descriptors::Unnamed;
 use crate::tree::Held;
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
-use crate::shown::Shown;
+use crate::shown::{Shown, SocketKind};
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
@@ -130,11 +130,26 @@ pub struct Ready {
     pub read: bool,
     /// 書ける。
     pub write: bool,
-    /// 書く側が全て閉じたパイプを読む側。
+    /// 書く側が全て閉じたパイプを読む側か、繋がっていない流れのソケット。
     pub ended: bool,
     /// 読む側が全て閉じたパイプへ書く側。
     pub unread: bool,
+    /// 優先の帯にも書けるソケット。
+    pub banded: bool,
 }
+
+/// ソケットのファイルとしての状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Socket {
+    pub(crate) kind: SocketKind,
+    /// 権限。
+    pub(crate) mode: u16,
+    /// 時刻。作った時刻は残らない (Linux の sockfs はどれも 0 で始まる)。
+    pub(crate) times: Times,
+}
+
+/// 作ったソケットの権限。
+const SOCKET_MODE: u16 = 0o777;
 
 /// 開いたものの指す先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,6 +162,8 @@ pub(crate) enum Target {
     PipeWrite(u64),
     /// 端末などの外の口。番号は OS の層が付ける。
     Outside(u32),
+    /// 相手の無いソケット。
+    Socket(u64),
     /// 開いた名前つきパイプ。向きは開き方が持つ。
     Fifo {
         /// 名前の指すもの。
@@ -176,14 +193,38 @@ struct Descriptor {
     close_on_exec: bool,
 }
 
+/// 記述子の表の、始めの大きさ。
+const FIRST_SIZE: u32 = 64;
+/// 表を広げる単位 (1 KiB に入るファイルの指し先の数)。
+const SIZE_UNIT: u32 = 128;
+
+/// 番号 `fd` の入る、広げた表の大きさ (Linux の `alloc_fdtable`)。
+const fn grown(fd: u32) -> u32 {
+    (fd / SIZE_UNIT).saturating_add(1).next_power_of_two().saturating_mul(SIZE_UNIT)
+}
+
 /// 一つのプロセスの記述子の全て。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>);
+pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>, u32);
 
 impl Descriptors {
     /// 記述子の数。
     pub(crate) fn count(&self) -> usize {
         self.0.len()
+    }
+
+    /// 表の大きさ (Linux の `max_fds`)。大きくなるだけで、縮まない。
+    pub(crate) const fn size(&self) -> u32 {
+        if self.1 < FIRST_SIZE { FIRST_SIZE } else { self.1 }
+    }
+
+    /// 番号 `fd` の入る大きさにする。
+    fn hold(&mut self, fd: i32) {
+        if let Ok(fd) = u32::try_from(fd)
+            && fd >= self.size()
+        {
+            self.1 = grown(fd);
+        }
     }
 }
 
@@ -196,6 +237,7 @@ pub(crate) struct Table {
     /// 今のプロセスの記述子。
     descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
+    sockets: BTreeMap<u64, Socket>,
     /// 開いている名前つきパイプの、内容を持つパイプ。
     fifos: BTreeMap<NodeId, u64>,
     next: u64,
@@ -210,7 +252,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -231,11 +273,44 @@ impl Table {
         Ok(id)
     }
 
+    /// 空いている記述子に、`kind` の相手の無いソケットを開く。
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<i32, Failure>)]
+    pub(crate) fn socket(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<i32> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
+        Ok(fd)
+    }
+
+    /// ソケット `id`。
+    pub(crate) fn socket_state(&self, id: u64) -> Answer<Socket> {
+        self.sockets.get(&id).copied().ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// ソケット `id` を変えるために借りる。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<&mut Socket, Failure>)]
+    pub(crate) fn socket_mut(&mut self, id: u64) -> Answer<&mut Socket> {
+        self.sockets.get_mut(&id).ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// ソケット `id` の `stat`。
+    pub(crate) fn socket_shown(&self, id: u64) -> Answer<Shown> {
+        let socket = self.socket_state(id)?;
+        Ok(Shown::Socket { number: id, mode: socket.mode, times: socket.times })
+    }
+
+    /// 今のプロセスの記述子の表の大きさ。
+    pub(crate) const fn held_size(&self) -> u32 {
+        self.descriptors.size()
+    }
+
     /// 空いている記述子 `fd` に `target` を開く。
     #[flux_rs::spec(fn(&mut Self, i32, Target, Opened, bool) -> Result<u64, Failure>)]
     pub(crate) fn open(&mut self, fd: i32, target: Target, opened: Opened, close_on_exec: bool) -> Answer<u64> {
         let description = self.fresh()?;
         self.descriptions.insert(description, Description { target, offset: 0, opened, holders: 1 });
+        self.descriptors.hold(fd);
         self.descriptors.0.insert(fd, Descriptor { description, close_on_exec });
         self.changes = self.changes.saturating_add(1);
         Ok(description)
@@ -272,6 +347,7 @@ impl Table {
                 Target::Node(node) | Target::Fifo { node, .. } => Held::Node { node, description: id },
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
+                Target::Socket(id) => Held::Unnamed(Unnamed::Socket(id)),
             };
             list.push((*fd, held, access));
         }
@@ -344,6 +420,10 @@ impl Table {
     fn leave(&mut self, target: Target) {
         let id = match target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
+            Target::Socket(id) => {
+                self.sockets.remove(&id);
+                return;
+            }
             Target::Node(_) | Target::Outside(_) => return,
         };
         let (read, write) = self.sides(id);
@@ -366,7 +446,7 @@ impl Table {
                     sides.0 |= description.opened.access.reads();
                     sides.1 |= description.opened.access.writes();
                 }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) => {}
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) => {}
             }
         }
         sides
@@ -419,7 +499,7 @@ impl Table {
     pub(crate) fn queued(&self, fd: i32) -> Option<usize> {
         match self.description(fd).ok()?.target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => self.pipes.get(&id).map(Pipe::waiting),
-            Target::Node(_) | Target::Outside(_) => None,
+            Target::Node(_) | Target::Outside(_) | Target::Socket(_) => None,
         }
     }
 
@@ -430,7 +510,7 @@ impl Table {
         let ended = access.reads() && !pipe.write && pipe.writers != quiet;
         let write = access.writes() && pipe.free(rules.pipe)? > 0;
         let unread = access.writes() && !pipe.read;
-        Ok(Ready { read, write, ended, unread })
+        Ok(Ready { read, write, ended, unread, banded: false })
     }
 
     /// 空いている番号 `to` で、`fd` の開いたものを分け合う。
@@ -439,6 +519,7 @@ impl Table {
         let id = self.descriptor(fd)?.description;
         let description = self.description_mut(fd)?;
         description.holders = description.holders.saturating_add(1);
+        self.descriptors.hold(to);
         self.descriptors.0.insert(to, Descriptor { description: id, close_on_exec });
         self.changes = self.changes.saturating_add(1);
         Ok(())
@@ -523,7 +604,7 @@ impl Table {
     /// パイプの読む側の様子。
     pub(crate) fn readable(&self, id: u64) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false })
+        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false, banded: false })
     }
 
     /// パイプの書く側の様子。
@@ -535,7 +616,7 @@ impl Table {
     /// 篩型で絞らない: 番号はどの値でも
     pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read })
+        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false })
     }
 
     /// パイプから読む。
@@ -607,7 +688,15 @@ impl Table {
             let description = self.descriptions.get_mut(&descriptor.description).ok_or(Failure::Broken("記述子の指すものが無い"))?;
             description.holders = description.holders.checked_add(1).ok_or(Failure::Broken("記述子の数が多すぎる"))?;
         }
-        Ok(self.descriptors.clone())
+        let mut copy = self.descriptors.clone();
+        // (写す表の大きさは、開いている最も大きい番号から決め直す)
+        copy.1 = 0;
+        let last = copy.0.keys().next_back().copied();
+        if let Some(last) = last {
+            let needed = u32::try_from(last).map_err(|_| Failure::Broken("負の記述子"))?.saturating_add(1).next_multiple_of(FIRST_SIZE);
+            copy.hold(needed.saturating_sub(1).cast_signed());
+        }
+        Ok(copy)
     }
 
     /// 今のプロセスの記述子を `descriptors` にし、前のものを返す。

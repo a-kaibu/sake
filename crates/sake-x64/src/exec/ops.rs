@@ -1,5 +1,6 @@
 //! ビット検査、二つ組の比べて交換、文字列の命令。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
 
@@ -44,7 +45,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         if len == 16 && addr.get() & 15 != 0 {
             return Err(Exit::Trap(Trap::Protection));
         }
-        self.load_bytes(addr, bytes.get_mut(..usize::from(len)).unwrap_or_default())?;
+        self.load_bytes(addr, bytes.get_mut(..usize::from(len)).absent_default(Absent::PastEnd))?;
         let pair = alu::split(u128::from_le_bytes(bytes));
         let found = if half == Width::W64 {
             (pair.low, pair.high)

@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::ThreadNumber;
 use sake_ordered::BTreeMap;
@@ -90,7 +91,7 @@ impl Popups {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn last(&self, root: Hwnd) -> Hwnd {
-        self.0.get(&root).copied().unwrap_or(root)
+        self.0.get(&root).copied().absent(Absent::Unset, root)
     }
 
     /// 持ち主 `owner` に持たれる (持ち主が無ければ `None`) ウィンドウ `hwnd` が無くなった。
@@ -104,7 +105,7 @@ impl Popups {
     pub fn forget(&mut self, hwnd: Hwnd, owner: Option<Hwnd>) {
         self.0.retain(|root, last| {
             let left = left(*root, *last, (hwnd, owner));
-            *last = left.unwrap_or(*last);
+            *last = left.absent(Absent::NotFound, *last);
             left.is_some()
         });
     }
@@ -136,6 +137,7 @@ impl User {
         while let Some(Family::Owned { owner }) = self.windows.get(&root).map(|window| window.family) {
             root = owner;
         }
+        self.desktop.ime_host = Some(hwnd);
         let noted = self.desktop.popups.activated(root, hwnd);
         if behind {
             self.desktop.activation.activate_behind(noted);
@@ -152,7 +154,7 @@ impl User {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn owned_by(user: &User, thread: ThreadId, hwnd: Option<Hwnd>) -> u32 {
-    hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map_or(0, |hwnd| hwnd.0)
+    hwnd.filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.thread == thread)).map(|hwnd| hwnd.0).absent(Absent::Unset, 0)
 }
 
 /// このプロセスの番号 `id` のスレッド。
@@ -208,8 +210,8 @@ fn get_gui_thread_info(ctx: &mut Ctx<'_, '_, User>, (id, info): (ThreadNumber, V
     let user = ctx.dll();
     let active = owned_by(user, thread, user.desktop.activation.active());
     let capture = owned_by(user, thread, user.desktop.capture);
-    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).map_or(0, |hwnd| hwnd.0);
-    let (caret, [left, top, right, bottom]) = super::caret::own(user, thread, API)?.bounds().map_err(|case| unsupported(API, case))?.map_or((0, [0; 4]), |(owner, rect)| (owner.0, rect));
+    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
+    let (caret, [left, top, right, bottom]) = super::caret::own(user, thread, API)?.bounds().map_err(|case| unsupported(API, case))?.map(|(owner, rect)| (owner.0, rect)).absent(Absent::Unset, (0, [0; 4]));
     let fields = le_bytes(&[0, active, focus, capture, 0, 0, caret, left, top, right, bottom]);
     match ctx.write_or_raise(info.wrapping_add(4), &fields)? {
         Ok(()) => Ok(Reply::Return(TRUE)),

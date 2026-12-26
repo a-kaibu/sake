@@ -1,5 +1,6 @@
 //! 画素の値の表 (glPixelMap、kikizake の opengl の transfer-maps-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::component::Component;
 use crate::error::GlError;
@@ -382,7 +383,7 @@ impl Maps {
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
-    table.get(index(index_word(value)) & table.len().saturating_sub(1)).copied().unwrap_or_default()
+    table.get(index(index_word(value)) & table.len().saturating_sub(1)).copied().absent_default(Absent::Empty)
 }
 
 /// 表 `table` の、成分 `value` の所の値。
@@ -394,7 +395,7 @@ fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
 fn level(table: &[f32], value: f64) -> f64 {
     let size = u32::try_from(table.len()).ok();
     let held = size.and_then(|size| table.get(index(index_word(value.clamp(0.0, 1.0) * f64::from(size)))).or(table.last()));
-    f64::from(held.copied().unwrap_or(0.0))
+    f64::from(held.copied().absent(Absent::PastEnd, 0.0))
 }
 
 #[cfg(kani)]

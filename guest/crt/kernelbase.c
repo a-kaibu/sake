@@ -771,6 +771,52 @@ BOOL WINAPI InitOnceExecuteOnce(volatile UINT_PTR *once, ONCE_FUNCTION function,
     return made;
 }
 
+/* 一方向のリストの項目 (先頭の語が次の項目)。 */
+typedef struct SListEntry {
+    struct SListEntry *next;
+} SListEntry;
+
+#ifndef _WIN64
+/* 32 ビットの SLIST_HEADER は 8 バイト: 先頭の項目、深さ (16 ビット)、数 (16 ビット)。並び `first` から `last` (`count` 個) を
+ * 先頭へ入れ、前の先頭を返す (guest/numaspin.golden の push)。 */
+static SListEntry *push_list(volatile unsigned long long *header, SListEntry *first, SListEntry *last, DWORD count) {
+    unsigned long long old;
+    unsigned long long made;
+    DWORD depth;
+    do {
+        old = __sync_val_compare_and_swap(header, 0, 0);
+        depth = (DWORD)(old >> 32) & 0xFFFFu;
+        if (count > 0xFFFFu - depth) {
+            CrtUnsupported("InterlockedPushListSList", "深さが 16 ビットを超える");
+        }
+        last->next = (SListEntry *)(DWORD)old;
+        made = (old & 0xFFFF000000000000ull) | ((unsigned long long)(depth + count) << 32) | (DWORD)first;
+    } while (!__sync_bool_compare_and_swap(header, old, made));
+    return (SListEntry *)(DWORD)old;
+}
+
+/* x86 の InterlockedPushListSList は __fastcall (ntoskrnl の名残)。 */
+SListEntry *__fastcall InterlockedPushListSList(volatile unsigned long long *header, SListEntry *first, SListEntry *last, DWORD count) {
+    return push_list(header, first, last, count);
+}
+
+SListEntry *WINAPI InterlockedPushListSListEx(volatile unsigned long long *header, SListEntry *first, SListEntry *last, DWORD count) {
+    return push_list(header, first, last, count);
+}
+#else
+SListEntry *WINAPI InterlockedPushListSList(void *header, SListEntry *first, SListEntry *last, DWORD count) {
+    (void)header, (void)first, (void)last, (void)count;
+    CrtUnsupported("InterlockedPushListSList", "x64 のリスト");
+    return 0;
+}
+
+SListEntry *WINAPI InterlockedPushListSListEx(void *header, SListEntry *first, SListEntry *last, DWORD count) {
+    (void)header, (void)first, (void)last, (void)count;
+    CrtUnsupported("InterlockedPushListSListEx", "x64 のリスト");
+    return 0;
+}
+#endif
+
 #ifdef _WIN64
 /* x64 の SLIST_HEADER は 16 バイトで、32 ビットの版 (8 バイト) と形が違う。 */
 void WINAPI InitializeSListHead(unsigned long long header[2]) {

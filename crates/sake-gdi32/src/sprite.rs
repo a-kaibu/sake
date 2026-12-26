@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_raster::geom::{Point, Size};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;
@@ -188,7 +189,7 @@ const fn component(source: u8, ground: u8, alpha: u8) -> u8 {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, (i64, i64), Picture) -> Result<(), End>)]
 pub(super) fn lay(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, (left, top): (i64, i64), picture: Picture) -> Result<(), End> {
     let (width, height) = picture.size().ok_or_else(|| sake::win::state("幅の無い絵"))?;
-    cover(ctx, api, target, Area::at(left, top, width, height), |x, y| picture.at(x, y))
+    cover(ctx, api, target, Area::at(Point { x: left, y: top }, Size { width, height }), |x, y| picture.at(x, y))
 }
 
 /// 絵 `sliced` を、描く面 `target` の装置の矩形 `area` に、縁を残して幅を合わせ、薄めて重ねる。

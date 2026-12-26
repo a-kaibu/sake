@@ -7,6 +7,12 @@ use crate::calls::Call;
 /// 名前と記述子へのシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileCall {
+    /// socket。
+    Socket,
+    /// connect。
+    Connect,
+    /// socketcall (i386 の、ソケットの呼び出しをまとめた一つ)。
+    SocketCall,
     /// open。
     Open,
     /// statfs (i386 は 32 ビットの欄)。
@@ -176,6 +182,9 @@ impl FileCall {
             10 => FileCall::Unlink,
             12 => FileCall::Enter,
             14 => FileCall::MakeNode,
+            102 => FileCall::SocketCall,
+            359 => FileCall::Socket,
+            362 => FileCall::Connect,
             15 => FileCall::Mode,
             19 => FileCall::Seek,
             30 => FileCall::Touch,
@@ -262,6 +271,8 @@ impl FileCall {
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
             33 => FileCall::MakeNodeAt,
+            198 => FileCall::Socket,
+            203 => FileCall::Connect,
             34 => FileCall::MakeDirectoryAt,
             35 => FileCall::UnlinkAt,
             36 => FileCall::MakeLinkAt,
@@ -307,11 +318,11 @@ impl FileCall {
     /// - 後: 名前をたどるか、内容か状態を読み書きするなら真 @test(times_match_linux)
     pub(super) const fn keeps_time(self) -> bool {
         match self {
-            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
+            FileCall::Socket | FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
-            | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
+            | FileCall::Connect | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
         }
     }

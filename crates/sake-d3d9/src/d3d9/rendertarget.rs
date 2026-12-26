@@ -95,7 +95,7 @@ const MOST_MEMORY: u64 = 0xFFF0_0000;
 /// 篩型で絞らない: 量はどの値でも (装置のメモリより多ければ 0)
 fn texture_memory_left(used: u64) -> u32 {
     let left = TEXTURE_MEMORY.saturating_sub(used).saturating_add(MEMORY_STEP / 2);
-    let steps = left.checked_div(MEMORY_STEP).unwrap_or(0).saturating_mul(MEMORY_STEP);
+    let steps = (left / MEMORY_STEP).saturating_mul(MEMORY_STEP);
     let [first, second, third, fourth, ..] = steps.min(MOST_MEMORY).to_le_bytes();
     u32::from_le_bytes([first, second, third, fourth])
 }

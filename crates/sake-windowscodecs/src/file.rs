@@ -39,6 +39,9 @@ pub(super) enum Purpose {
     /// デコーダーを作り、番地へ書く (IWICImagingFactory::CreateDecoderFromFilename)。
     #[save(2)]
     Decoder(#[save(1)] Va),
+    /// [`Purpose::Decoder`] を WICDecodeMetadataCacheOnLoad で。
+    #[save(3)]
+    Loaded(#[save(1)] Va),
 }
 
 impl Purpose {
@@ -46,7 +49,7 @@ impl Purpose {
     const fn api(self) -> &'static str {
         match self {
             Purpose::Stream(_) => "IWICStream::InitializeFromFilename",
-            Purpose::Decoder(_) => "IWICImagingFactory::CreateDecoderFromFilename",
+            Purpose::Decoder(_) | Purpose::Loaded(_) => "IWICImagingFactory::CreateDecoderFromFilename",
         }
     }
 }
@@ -110,7 +113,11 @@ pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, 
         }
         Purpose::Decoder(out) => {
             let number = decoder::file_flow(ctx.dll_mut(), Held { key: file, bytes })?;
-            Ok(Answered { value: decoder::from_file(ctx, api, number, out)?, error: WinError::SUCCESS })
+            Ok(Answered { value: decoder::from_file(ctx, api, number, out, false)?, error: WinError::SUCCESS })
+        }
+        Purpose::Loaded(out) => {
+            let number = decoder::file_flow(ctx.dll_mut(), Held { key: file, bytes })?;
+            Ok(Answered { value: decoder::from_file(ctx, api, number, out, true)?, error: WinError::SUCCESS })
         }
     }
 }

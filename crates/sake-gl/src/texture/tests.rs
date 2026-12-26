@@ -38,6 +38,22 @@ impl Loom {
         self
     }
 
+    /// 名前 1 の見つけ方を変えた文脈と、まだ初めの値を見ている他の文脈。
+    pub(super) fn watched() -> (Loom, Context) {
+        let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 1), Command::TexParameter(TWO, 0x2800, Given::One(9728.0))]);
+        let mut other = Context::new(Number::new(1).unwrap().format(), 8, 8);
+        assert_eq!(loom.seen(&mut other), Params::START);
+        (loom, other)
+    }
+
+    /// 他の文脈 `other` から見た、名前 1 の見つけ方。
+    pub(super) fn seen(&mut self, other: &mut Context) -> Params {
+        other.textures.bind(&mut self.shared, Target::Plane, 1).unwrap();
+        let params = other.textures.held.get(Target::Plane).params;
+        other.textures.bind(&mut self.shared, Target::Plane, 0).unwrap();
+        params
+    }
+
     fn bound(&self) -> [u32; 2] {
         [Target::Line, Target::Plane].map(|target| self.context.textures.held.get(target).name)
     }
@@ -170,16 +186,9 @@ fn deleted_textures_stay_while_they_are_bound() {
 
 #[test]
 fn values_reach_other_contexts_when_another_name_is_bound() {
-    let (mut loom, mut other) = (Loom::new().with(&[Command::BindTexture(TWO, 1), Command::TexParameter(TWO, 0x2800, Given::One(9728.0))]), Context::new(Number::new(1).unwrap().format(), 8, 8));
-    let seen = |loom: &mut Loom, other: &mut Context| {
-        other.textures.bind(&mut loom.shared, Target::Plane, 1).unwrap();
-        let params = other.textures.held.get(Target::Plane).params;
-        other.textures.bind(&mut loom.shared, Target::Plane, 0).unwrap();
-        params
-    };
-    assert_eq!(seen(&mut loom, &mut other), Params::START);
+    let (mut loom, mut other) = Loom::watched();
     loom.apply(&Command::BindTexture(TWO, 0)).unwrap();
-    assert_eq!(seen(&mut loom, &mut other), Params { grow: Grow::Nearest, ..Params::START });
+    assert_eq!(loom.seen(&mut other), Params { grow: Grow::Nearest, ..Params::START });
 }
 
 #[test]

@@ -19,6 +19,7 @@ typedef struct {
 } ATTRIBUTES;
 
 IMPORT BOOL WINAPI GetFileAttributesExW(WSTR name, DWORD level, LPVOID data);
+IMPORT BOOL WINAPI GetFileAttributesExA(LPCSTR name, DWORD level, LPVOID data);
 IMPORT BOOL WINAPI GetFileTime(HANDLE file, DWORD *creation, DWORD *access, DWORD *write);
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 IMPORT DWORD WINAPI GetFileAttributesW(WSTR name);
@@ -78,6 +79,41 @@ static void look(const char *text, DWORD level) {
     put("\r\n");
 }
 
+/* ANSI の名前の答え。 */
+static void look_ansi(const char *text, DWORD level) {
+    ATTRIBUTES data;
+    DWORD i, error, touched = 0;
+    BOOL result;
+    for (i = 0; i < sizeof data / 4; i++) {
+        ((DWORD *)&data)[i] = FILL;
+    }
+    SetLastError(MARK);
+    result = GetFileAttributesExA(text, level, &data);
+    error = GetLastError();
+    put("exa[");
+    put(text == NULL ? "(null)" : text);
+    put("] level=");
+    put_hex(level);
+    put(" result=");
+    put_hex((DWORD)result);
+    put(" error=");
+    put_hex(error);
+    for (i = 0; i < sizeof data / 4; i++) {
+        touched |= (DWORD)(((DWORD *)&data)[i] != FILL) << i;
+    }
+    put(" touched=");
+    put_hex(touched);
+    if (result) {
+        put(" attributes=");
+        put_hex(data.attributes);
+        put(" size=");
+        put_hex(data.size_high);
+        put(":");
+        put_hex(data.size_low);
+    }
+    put("\r\n");
+}
+
 void entry(void) {
     HANDLE file;
     DWORD written, times[6], i, same = 1;
@@ -113,6 +149,17 @@ void entry(void) {
     look("attrex.tmp", 1);
     look("attrex.none", 1);
     look("attrex.tmp", 0xFFFFFFFFu);
+    look_ansi("attrex.tmp", 0);
+    look_ansi("attrex.dir", 0);
+    look_ansi("attrex.dir\\", 0);
+    look_ansi("attrex.tmp\\", 0);
+    look_ansi("attrex.none", 0);
+    look_ansi("attrex.none\\inside", 0);
+    look_ansi("attrex.*", 0);
+    look_ansi("", 0);
+    look_ansi(NULL, 0);
+    look_ansi("attrex.tmp", 1);
+    look_ansi(NULL, 1);
     SetFileAttributesA("attrex.tmp", 3);
     look("attrex.tmp", 0);
     SetFileAttributesA("attrex.tmp", 0x80);

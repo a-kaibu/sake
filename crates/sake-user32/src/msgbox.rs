@@ -89,7 +89,13 @@ fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>,
 }
 
 /// フォント `font` を選んだ DC で `measure` する。
-fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi) -> Result<T, End>) -> Result<T, End> {
+///
+/// # 契約
+/// - 拒む: `measure` の拒むもの、DC を作れなければ `Limit(Objects)`
+/// - 後: `measure` の答え。DC は残さない @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `measure` の失敗
+pub(super) fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi) -> Result<T, End>) -> Result<T, End> {
     let dc = needs::buffer(ctx, (1, 1))?;
     needs::select_font(ctx, dc, font.0);
     let found = measure(ctx, dc);
@@ -277,8 +283,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
     let behind = ctx.dll().desktop.activation.behind();
     let tell = |hwnd, message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     if let Some(previous) = previous {
-        steps.push(tell(previous, WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::ZeroUnsupported));
-        steps.push(tell(previous, WM_ACTIVATE, Param::Inactive(previous), Param::Value(0), Check::Nothing));
+        steps.extend(crate::input::handed_over(previous));
     }
     let children: Vec<Hwnd> = buttons.iter().copied().chain([text]).collect();
     steps.push(Step::Effect(Effect::ShowFamily(hwnd)));

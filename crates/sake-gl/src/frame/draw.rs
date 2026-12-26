@@ -2,6 +2,7 @@
 
 use core::ops::Range;
 
+use crate::enable::Cap;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, indexed};
 use crate::image::{Image, Packing, Part, PixelFormat, words};
@@ -10,6 +11,7 @@ use crate::number::{index_word, narrow, wide, word};
 use crate::pixel::Store;
 use crate::raster::Raster;
 use crate::state::Groups;
+use crate::texture::cloth::{Cloth, Coords, Worn};
 use crate::transfer::Change;
 
 /// 画像の一つの向き (横か縦) の、画素から窓の列や行への当て方。
@@ -201,15 +203,15 @@ pub struct Brush<'a> {
 }
 
 impl<'a> Brush<'a> {
-    /// 状態 `groups` で面 `frame` へ描くもの。
+    /// 状態 `groups` で面 `frame` へ、`cloth` を貼って描くもの。
     ///
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
     /// - 変える: frame
     #[must_use]
-    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups) -> Brush<'a> {
+    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Brush<'a> {
         let indexed = indexed(frame.format());
-        Brush { pen: Pen::new(frame, groups), raster: groups.current.raster, indexed }
+        Brush { pen: Pen::new(frame, groups, cloth), raster: groups.current.raster, indexed }
     }
 
     /// 画像の画素 `paint` を、窓の列 `columns` と行 `rows` の全ての画素に描く。
@@ -235,10 +237,13 @@ impl<'a> Brush<'a> {
                 return;
             }
         };
-        let color = self.raster.fogged(groups, color, self.indexed);
+        let fogged = groups.enables.has(Cap::Fog);
+        // GDI Generic は、テクスチャの無い色の画像に霧を掛けない。
+        let color = if self.pen.cloth().is_none() && self.indexed { self.raster.fogged(groups, color, true) } else { color };
+        let worn = Worn { coords: Coords::still(self.raster.coords), left: fogged.then(|| groups.fog.factor(self.raster.eye)) };
         for y in rows {
             for x in columns.clone() {
-                self.pen.put(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Area });
+                self.pen.put_on(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Image }, Some(&worn));
             }
         }
     }
@@ -266,9 +271,11 @@ impl<'a> Brush<'a> {
     /// 篩型で絞らない: どの行でも (面の外は書かない)
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
+        // 番号の面の霧は [`Brush::put`] が掛ける。
+        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.color };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
-                self.put(Paint::Color(self.raster.color), stamp.across.cells(x), rows.clone());
+                self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());
             }
         }
     }
@@ -338,15 +345,19 @@ mod tests {
         let (mut frame, mut groups) = (Frame::new(format, 4, 2), Groups::new(format, 4, 2));
         groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
         let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
-        let mut brush = Brush::new(&mut frame, &groups);
+        let mut brush = Brush::new(&mut frame, &groups, None);
         brush.row(&stamp, 0, &[Paint::Color([1.0, 0.0, 0.0, 1.0]), Paint::Depth(5), Paint::Stencil(9)], 0..1);
         brush.put(Paint::Stencil(9), 0..1, 1..2);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_0000, 0x00ff_0000, 0x0000_00ff]);
         assert_eq!((frame.stencil_at(4), frame.stencil_at(0)), (9, 0));
         groups.enables.switch(Cap::Fog, true);
         groups.current.raster.eye = 1000.0;
-        Brush::new(&mut frame, &groups).put(Paint::Color([1.0; 4]), 1..2, 0..1);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff]);
+        Brush::new(&mut frame, &groups, None).put(Paint::Color([1.0; 4]), 1..2, 0..1);
+        assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
+        let mut brush = Brush::new(&mut frame, &groups, None);
+        brush.raster.color = [1.0; 4];
+        brush.bits(&Stamp::plain([1, 0], Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
+        assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
     }
 
     #[test]
@@ -354,7 +365,7 @@ mod tests {
         let format = Number::new(1).unwrap().format();
         let (mut frame, groups) = (Frame::new(format, 4, 1), Groups::new(format, 4, 1));
         let stamp = Stamp::plain([-1, 0], frame.bounds());
-        Brush::new(&mut frame, &groups).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
+        Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
     }
 }

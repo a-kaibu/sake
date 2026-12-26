@@ -235,3 +235,36 @@ fn a_mac_command_runs_with_its_arguments() {
     exits(&["mac".as_ref()], 2).unwrap();
     exits(&["mac".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
 }
+
+/// 標準出力の読み手が先に閉じたら、Linux と Mac のコマンドは SIGPIPE (終わりの値 141) で終わる。Windows のプログラムは
+/// WriteFile が失敗を返すだけで、終わりまで動く。
+#[test]
+fn a_command_whose_reader_left_ends_like_the_system() {
+    let dir = sake_harness::Scratch::new("unread").unwrap();
+    let guest = GUESTS.iter().find(|guest| guest.name == "stdinpipe").unwrap();
+    let place = |name: &str, contents: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, contents).unwrap();
+        path.into_os_string()
+    };
+    // 標準出力の読み手を閉じてから標準入力を渡すので、コマンドは必ず閉じた後に書く。
+    let closed = |args: &[&std::ffi::OsStr]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sake")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        drop(child.stdout.take());
+        child.stdin.take().unwrap().write_all(b"input").unwrap();
+        let output = child.wait_with_output().unwrap();
+        (output.status.code(), String::from_utf8_lossy(&output.stderr).into_owned())
+    };
+    let linux = place("cat", sake_testkit::linux::CAT);
+    assert_eq!(closed(&["linux".as_ref(), &linux]), (Some(141), "sake: Signal(13)\n".to_owned()));
+    // read(0, rsp-64, 16); write(1, rsp-64, 3); exit(0)
+    let mac = place("write", &sake_testkit::mac::program(&[
+        0xBF, 0, 0, 0, 0, 0x48, 0x8D, 0x74, 0x24, 0xC0, 0xBA, 16, 0, 0, 0, 0xB8, 3, 0, 0, 2, 0x0F, 5, //
+        0xBF, 1, 0, 0, 0, 0x48, 0x8D, 0x74, 0x24, 0xC0, 0xBA, 3, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, //
+        0x31, 0xFF, 0xB8, 1, 0, 0, 2, 0x0F, 5,
+    ], &[]).unwrap());
+    let (status, said) = closed(&["mac".as_ref(), &mac]);
+    assert_eq!(status, Some(141), "{said}");
+    let windows = place(guest.file, guest.exe);
+    assert_eq!(closed(&["run".as_ref(), &windows, "--stdin".as_ref(), "-".as_ref()]), (Some(i32::try_from(guest.exit).unwrap()), String::new()));
+}
