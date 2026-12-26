@@ -667,7 +667,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
             units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
             base: Size { width: units.0, height: units.1 },
             outer: Size { width: outer_width, height: outer_height },
-            work: sake_geom::Rect { left: work.left, top: work.top, right: work.right, bottom: work.bottom },
+            work,
         };
         let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (corner.x, corner.y)

@@ -36,19 +36,15 @@ impl Placing {
     /// 篩型で絞らない: 値はどれでも (64 ビットで計算する)
     #[must_use]
     pub fn corner(&self) -> Option<Point<i32>> {
-        let x = along(self.origin.x, scaled(self.units.x, self.base.width, 4), self.work.left, i64::from(self.work.right), self.outer.width)?;
-        let y = along(self.origin.y, scaled(self.units.y, self.base.height, 8), self.work.top, i64::from(self.work.bottom).saturating_sub(BOTTOM_GAP), self.outer.height)?;
+        let x = along(self.origin.x, rounded(self.units.x, self.base.width, 2) / 4, self.work.left, i64::from(self.work.right), self.outer.width)?;
+        let y = along(self.origin.y, rounded(self.units.y, self.base.height, 4) / 8, self.work.top, i64::from(self.work.bottom).saturating_sub(BOTTOM_GAP), self.outer.height)?;
         Some(Point { x, y })
     }
 }
 
-/// `value` × `base` ÷ `parts` (割る前に `parts` の半分を足し、0 へ向けて切り捨てる)。
-fn scaled(value: i32, base: i32, parts: i64) -> i64 {
-    let sum = i64::from(value).saturating_mul(i64::from(base)).saturating_add(parts / 2);
-    match sum.checked_div(parts) {
-        Some(quotient) => quotient,
-        None => 0,
-    }
+/// `value` × `base` + `half` (割る数の半分)。
+fn rounded(value: i32, base: i32, half: i64) -> i64 {
+    i64::from(value).saturating_mul(i64::from(base)).saturating_add(half)
 }
 
 /// 一つの向きの左上: `origin` + `offset` を `low` から `high` - `size` に収める。
