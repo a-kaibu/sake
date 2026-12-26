@@ -11,7 +11,7 @@ use sake::win::kernel32::file::{Started, Unstarted, Writers, answer_whole, read_
 use sake::win::kernel32::folders::{Chars, Named};
 use sake::win::leaf::{Finished, called};
 use sake::win::{Answered, Pending, Reply, Whole, state};
-use sake_crypt32_core::msg::{self, Refused};
+use sake_crypt32_core::msg::{self, Refused, Request};
 use sake_crypt32_core::query::{self, Found};
 use sake_save::Save;
 
@@ -174,7 +174,7 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Crypt32>, finished: Finished<'_>) ->
 fn msg_get_param(ctx: &mut Ctx<'_, '_, Crypt32>, (handle, kind, index, data, size): (Va, Flags, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CryptMsgGetParam";
     let message = ctx.dll().opened.messages.get(&handle.get()).ok_or(unsupported(API, Crypt32Case::UnknownHandle))?;
-    let value = match msg::param(message, kind.0, index.0, data.get()) {
+    let value = match msg::param(message, Request { kind: kind.0, index: index.0, base: data.get() }) {
         Ok(value) => value,
         Err(Refused::Index) => return ctx.fail(WinError::CRYPT_INVALID_INDEX, 0),
         Err(Refused::Kind) => return ctx.fail(WinError::CRYPT_INVALID_MSG_TYPE, 0),

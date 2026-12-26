@@ -30,6 +30,17 @@ const SIGNER_HEADER: usize = 68;
 /// 後ろに続ける値の境。
 const ALIGNMENT: usize = 8;
 
+/// 読むもの。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Request {
+    /// CryptMsgGetParam の種類。
+    pub kind: u32,
+    /// 署名者などの番号。
+    pub index: u32,
+    /// 値を書く入れ物の番地。
+    pub base: u32,
+}
+
 /// 返せない理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
@@ -124,7 +135,7 @@ fn signer_info(signer: &Signer<'_>, base: u32) -> Option<Vec<u8>> {
     Some(layout.bytes)
 }
 
-fn from_data(data: &SignedData<'_>, kind: u32, index: u32, base: u32) -> Result<Vec<u8>, Refused> {
+fn from_data(data: &SignedData<'_>, Request { kind, index, base }: Request) -> Result<Vec<u8>, Refused> {
     let count = |length: usize| u32::try_from(length).map(u32::to_le_bytes).map(Vec::from).map_err(|_| Refused::Unread);
     match kind {
         TYPE => Ok(SIGNED_MESSAGE.to_le_bytes().to_vec()),
@@ -145,8 +156,8 @@ fn from_data(data: &SignedData<'_>, kind: u32, index: u32, base: u32) -> Result<
     }
 }
 
-/// メッセージ `message` (PKCS#7) の、種類 `kind`・番号 `index` の値。`base` は値を書く入れ物の番地。
-pub fn param(message: &[u8], kind: u32, index: u32, base: u32) -> Result<Vec<u8>, Refused> {
+/// メッセージ `message` (PKCS#7) の、`request` の値。
+pub fn param(message: &[u8], request: Request) -> Result<Vec<u8>, Refused> {
     let data = signed_data(message).ok_or(Refused::Unread)?;
-    from_data(&data, kind, index, base)
+    from_data(&data, request)
 }
