@@ -11852,6 +11852,11 @@ name = "agentmenu"
 about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "agentlist"
+about = "`sake agent` が欄の一覧の中身を読むゲスト (`guest/agentlist.c`)。"
+exit = 42
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
