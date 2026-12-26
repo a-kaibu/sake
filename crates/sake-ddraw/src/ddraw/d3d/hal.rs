@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d7halcopy.golden): 同じ大きさのテクスチャを、頂点を半画素ずらした四角で写すと、線形の標本化でも最近傍の標本化でも
 //! 描画先はテクセルの色そのものになり、使わない上の 8 ビットは 0 になる。GPU の補間の細かさが見える描き方は受けない。
 
+use sake_raster::geom::Point;
 use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::{Format, Rect};
@@ -150,7 +151,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
     let (from, to) = quad(&corners, width, height).ok_or_else(refused)?;
     let Some(seen) = to.overlap(bounds).filter(|_| !culled) else { return Ok(Reply::Return(DD_OK)) };
     let shift = |a: i32, b: i32| a.checked_sub(b).ok_or(state("四角の矩形のずれ"));
-    let from = seen.moved(shift(from.left, to.left)?, shift(from.top, to.top)?).ok_or(state("四角のテクセルの矩形"))?;
+    let from = seen.moved(Point { x: shift(from.left, to.left)?, y: shift(from.top, to.top)? }).ok_or(state("四角のテクセルの矩形"))?;
     let texels = read_surface_band(ctx, api, texture, from)?;
     let mut band = read_surface_band(ctx, api, target, seen)?;
     blit::copy_units(&mut band.bytes, band.plane, band.rect, &texels.bytes, texels.plane, texels.rect).ok_or(state("四角の写し"))?;

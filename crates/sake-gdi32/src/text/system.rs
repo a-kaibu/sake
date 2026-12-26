@@ -235,8 +235,8 @@ pub(super) const fn dialog_charset(code_page: CodePage) -> u8 {
 /// ANSI コードページ `code_page` の文字集合。
 ///
 /// # 契約
-/// - 拒む: ANSI_CHARSET・SHIFTJIS_CHARSET・932 の DEFAULT_CHARSET の他は測っていないので `None`
-/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、932 の DEFAULT_CHARSET は SHIFTJIS_CHARSET @kani(gdi_system_charset) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 拒む: ANSI_CHARSET・SHIFTJIS_CHARSET・DEFAULT_CHARSET の他は測っていないので `None`
+/// - 後: ANSI_CHARSET と SHIFTJIS_CHARSET はそのまま、DEFAULT_CHARSET は 932 なら SHIFTJIS_CHARSET、1252 なら ANSI_CHARSET @kani(gdi_system_charset) @test(sake::guests fontsubst_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
 pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {

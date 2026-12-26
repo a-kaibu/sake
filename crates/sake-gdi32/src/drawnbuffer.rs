@@ -1,6 +1,7 @@
 //! 画面へ一度に写すために描きためるメモリ DC (Common-Controls 6 の BUTTON の WM_PAINT。guest/wizpaint.ja-golden: 親と自分に渡す
 //! DC の切り取りの箱はボタンの大きさで、測るときに GetObjectType は OBJ_MEMDC、WindowFromDC は NULL だった)。
 
+use sake_raster::geom::{Point, Size};
 use super::device::BLACK;
 use super::draw::bit_blt;
 use super::surface::{Area, Region, Rgb};
@@ -70,7 +71,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi, (u32, u32), Area))]
     pub fn hollow(&mut self, dc: Hgdi, (width, height): (u32, u32), hole: Area) {
         if let Some(state) = self.dc_state_mut(dc) {
-            state.clip = Some(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))).without(hole).into());
+            state.clip = Some(Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })).without(hole).into());
         }
     }
 

@@ -60,12 +60,12 @@ proptest! {
     #[test]
     fn pieces_go_clockwise_from_their_base(places in [place(), place(), place()]) {
         let [base, here, next] = places.map(spot);
-        let turn = edge(base.at, here.at, next.at);
+        let turn = edge(base.at.into(), here.at.into(), next.at.into());
         let made = Piece::new(base, here, next).map(|piece| piece.spots.map(|spot| spot.at));
         prop_assert_eq!(made.is_none(), turn == 0);
         if let Some([first, second, third]) = made {
             prop_assert_eq!(first, base.at);
-            prop_assert_eq!(edge(first, second, third), turn.abs());
+            prop_assert_eq!(edge(first.into(), second.into(), third.into()), turn.abs());
             prop_assert!([second, third] == [here.at, next.at] || [second, third] == [next.at, here.at]);
         }
     }
@@ -91,7 +91,7 @@ proptest! {
             prop_assert!(count <= 1, "({x}, {y}) を {count} 度描く");
             // 切った点の丸めは辺を 1/256 画素より小さくずらす。
             let at = [x, y].map(|at| at.saturating_mul(GRID));
-            let near = [(a, b), (b, c), (c, a)].into_iter().any(|(from, to)| edge(from.at, to.at, at).abs() < 24_000);
+            let near = [(a, b), (b, c), (c, a)].into_iter().any(|(from, to)| edge(from.at.into(), to.at.into(), at.into()).abs() < 24_000);
             prop_assert!(near || banded || (count == 1) == whole.is_some_and(|piece| covers(&piece, x, y)), "({x}, {y})");
         }
     }

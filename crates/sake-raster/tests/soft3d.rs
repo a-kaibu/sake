@@ -2,6 +2,7 @@
 //!
 //! 絶対の値が Windows と同じかは `guest/d3d7*.golden` と `sake-ci kikizake` の d3d7 の組が確かめる。
 
+use sake_raster::geom::{Point, Size};
 use proptest::prelude::*;
 use sake_raster::fixed3d::Compare;
 use sake_raster::soft3d::light::{Bare, Camera, Light, Material, Rig, Source, Sources};
@@ -24,12 +25,12 @@ mod soft3d {
 
     /// 2×2 の 16 ビットの面の画素 (1, 1) に点を描いた後の生の値。
     fn painted(old: u32, color: u32, blend: Option<Blend>, alpha_test: Option<AlphaTest>) -> Option<u32> {
-        let plane = Plane::surface(2, 2, Format::Rgb565)?;
+        let plane = Plane::surface(Size { width: 2, height: 2 }, Format::Rgb565)?;
         let mut bytes = vec![0; usize::try_from(plane.bytes()).ok()?];
-        plane.put(&mut bytes, 1, 1, old)?;
+        plane.put(&mut bytes, Point { x: 1, y: 1 }, old)?;
         let mut pipe = Pipe { texture: None, blend, alpha_test, depth: None, fog: None };
         rasterize_point(&mut bytes, plane, (&vertex(color), SHADING), Rect { left: 0, top: 0, right: 2, bottom: 2 }, &mut pipe).ok()?;
-        plane.get(&bytes, 1, 1)
+        plane.get(&bytes, Point { x: 1, y: 1 })
     }
 
     fn compare() -> impl Strategy<Value = Compare> {
@@ -63,17 +64,18 @@ mod soft3d {
 
         #[test]
         fn a_depth_test_writes_only_when_it_holds(stored in 0u32..0x1_0000, compare in compare(), write: bool) {
-            let target = Plane::surface(2, 2, Format::Rgb565);
+            let target = Plane::surface(Size { width: 2, height: 2 }, Format::Rgb565);
             prop_assert!(target.is_some());
             let Some(plane) = target else { return Ok(()) };
             let (mut pixels, mut depths) = (vec![0; 16], vec![0; 16]);
-            prop_assert!(plane.put(&mut depths, 1, 1, stored).is_some());
+            let holds = plane.put(&mut depths, Point { x: 1, y: 1 }, stored).is_some();
+            prop_assert!(holds);
             let mut depth = Depth { format: Deep::Sixteen, bytes: &mut depths, plane, write, compare };
             let mut pipe = Pipe { texture: None, blend: None, alpha_test: None, depth: Some(&mut depth), fog: None };
             let view = Rect { left: 0, top: 0, right: 2, bottom: 2 };
             prop_assert!(rasterize_point(&mut pixels, plane, (&vertex(0x00ff_ffff), SHADING), view, &mut pipe).is_ok());
-            let drawn = plane.get(&pixels, 1, 1) != Some(0);
-            let after = plane.get(&depths, 1, 1);
+            let drawn = plane.get(&pixels, Point { x: 1, y: 1 }) != Some(0);
+            let after = plane.get(&depths, Point { x: 1, y: 1 });
             // 書くのは、描いて書き込みが有効なときだけ。書いた深度は、元の深度との比較を通る値。
             prop_assert!(drawn && write || after == Some(stored));
             if drawn && write {
@@ -90,14 +92,14 @@ mod soft3d {
     fn numbered(bytes: &mut [u8], plane: Plane) -> Option<()> {
         for y in 0..4 {
             for x in 0..4 {
-                plane.put(bytes, x, y, y.wrapping_mul(4).wrapping_add(x))?;
+                plane.put(bytes, Point { x, y }, y.wrapping_mul(4).wrapping_add(x))?;
             }
         }
         Some(())
     }
 
     fn sampled(address: Address, at: [i64; 2]) -> Option<[u32; 4]> {
-        let plane = Plane::surface(4, 4, Format::Rgb32)?;
+        let plane = Plane::surface(Size { width: 4, height: 4 }, Format::Rgb32)?;
         let mut bytes = vec![0; usize::try_from(plane.bytes()).ok()?];
         numbered(&mut bytes, plane)?;
         let stage = Stage { color: step(2, 2, 0), alpha: step(2, 2, 0), factor: 0 };
