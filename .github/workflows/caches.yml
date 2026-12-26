@@ -30,7 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --jq '.actions_caches[]' > caches.json
-          jq -rs 'map(select(.ref == "refs/heads/main") | .group = (.key | capture("^(?<name>target-[a-z0-9-]+|maps)-[0-9]+$|^(?<rust>v0-rust-.+)-[0-9a-f]+$") | .name // .rust))
+          jq -rs 'map(select(.ref == "refs/heads/main") | .group = (.key | capture("^(?<name>target-[a-z0-9-]+)-[0-9]+$|^(?<rust>v0-rust-.+)-[0-9a-f]+$") | .name // .rust))
             | group_by([.group, .version])[] | sort_by([.created_at, .id])[:-1][] | [.id, .size_in_bytes, .key] | @tsv' caches.json > old.tsv
           cat old.tsv
           while read -r id _; do

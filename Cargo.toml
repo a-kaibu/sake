@@ -366,6 +366,9 @@ opt-level = 2
 # 絵のファイルの読み方の試験は、何千ものファイルを読む。
 [profile.test.package.sake-image]
 opt-level = 2
+# 順序つきの表の試験は、数千歩の操作の一歩ごとに表を写して比べる (最適化しないと CI で 90 秒を超えた)。
+[profile.test.package.sake-ordered]
+opt-level = 2
 # 64 ビットの実行ファイルの試験は、1 GiB のセグメントや 8 MiB のスタックを 0 で埋めて置く (最適化しないと一バイトずつ)。
 [profile.test.package.sake-guestmem]
 opt-level = 2

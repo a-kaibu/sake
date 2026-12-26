@@ -25,6 +25,7 @@ use super::{Answered, Env, Reply, TlsReason, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
 use crate::svc::files::FileKey;
+use super::handles::SocketKey;
 
 /// 葉の DLL と画面の DLL の状態を持つもの (実行を組み立てる側)。
 pub trait Leaves {
@@ -51,6 +52,9 @@ pub trait Lender {
 
     /// 終わったプロセス `process` の、プロセスごとの状態を捨てる。
     fn forget(&mut self, process: ProcessId);
+
+    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。
+    fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey);
 }
 
 /// 借りたものも、同じものを貸す。実行を作る crate は、葉の DLL の型を知らずに `&mut dyn Leaves` で実行を作れる。
@@ -101,6 +105,11 @@ impl<'a> Loans<'a> {
     pub(in crate::win) fn forget(&mut self, process: ProcessId) {
         self.leaves.forget(process);
         self.gui.forget(process);
+    }
+
+    /// プロセス `process` が、ソケット `socket` の最後のハンドルを閉じた。
+    pub(in crate::win) fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) {
+        self.leaves.socket_dropped(process, socket);
     }
 }
 
