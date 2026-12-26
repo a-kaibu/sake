@@ -1,0 +1,204 @@
+nojfif load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r770 s0:0 r770
+  decoder=0x00000000 refs=2 at=770
+  calls:
+  frame=0x00000000 refs=2 at=770
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=770
+ -jfif load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r788 s0:0 r788 s1:0 s1:0 s1:0 s0:4 r2 s0:788n s1:0 s0:2n r18 s0:788n s1:0 s0:6n r5 s0:788n s1:0 s0:11n r9 s0:788n s1:0 s0:788n s0:788n
+  decoder=0x00000000 refs=2 at=788
+  calls:
+  frame=0x00000000 refs=2 at=788
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=788
+ -thumb load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r794 s0:0 r794 s1:0 s1:0 s1:0 s0:4 r2 s0:794n s1:0 s0:2n r24 s0:794n s1:0 s0:6n r5 s0:794n s1:0 s0:11n r9 s0:794n s1:0 s0:20n r6 s0:794n s0:794n
+  decoder=0x00000000 refs=2 at=794
+  calls:
+  frame=0x00000000 refs=2 at=794
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=794
+ -com load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+  calls:
+  frame=0x00000000 refs=2 at=797
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=797
+ -com2 load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r807 s0:0 r807 s1:0 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:807n s1:0 s0:2n r18 s0:807n s1:0 s0:6n r5 s0:807n s1:0 s0:11n r9 s0:807n s1:0 s0:807n s0:807n s1:0 s1:0 s0:22 r2 s0:807n s1:0 s0:20n r9 s0:807n s1:0 s0:22n r2 s0:807n s1:0 s0:24n r5 s0:807n s0:807n s1:0 s1:0 s0:31 r2 s0:807n s1:0 s0:29n r10 s0:807n s1:0 s0:31n r2 s0:807n s1:0 s0:33n r6 s0:807n s0:807n
+  decoder=0x00000000 refs=2 at=807
+  calls:
+  frame=0x00000000 refs=2 at=807
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=807
+ -comonly load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r779 s0:0 r779 s1:0 s1:0 s1:0 s0:4 r2 s0:779n s1:0 s0:2n r9 s0:779n s1:0 s0:4n r2 s0:779n s1:0 s0:6n r5 s0:779n s0:779n
+  decoder=0x00000000 refs=2 at=779
+  calls:
+  frame=0x00000000 refs=2 at=779
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=779
+ -com fail read 2
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797! s0:0n -
+  decoder=0x88982f61 refs=1 at=0
+com fail read 3
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797! s0:0n -
+  decoder=0x88982f60 refs=1 at=0
+com fail read 4
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 5
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 6
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 7
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 8
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 9
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 10
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 11
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail read 12
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail read 13
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail read 14
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail read 15
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail read 16
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail seek 20
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 21
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 22
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0! s1:0 s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail seek 23
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0! s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail seek 24
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 25
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 26
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 27
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 28
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 29
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 30
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 31
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 32
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 33
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 34
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 35
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 36
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 37
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 38
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 39
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 40
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 41
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 42
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 43
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 44
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 45
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 46
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 47
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 48
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 49
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 50
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 51
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n! s0:797n s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 52
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n! s0:797n s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 53
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+com fail seek 54
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail seek 55
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com fail seek 56
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r797 s0:0 r797 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:797n s1:0 s0:2n r18 s0:797n s1:0 s0:6n r5 s0:797n s1:0 s0:11n r9 s0:797n s1:0 s0:797n s0:797n s1:0 s1:0 s0:22 r2 s0:797n s1:0 s0:20n r9 s0:797n s1:0 s0:22n r2 s0:797n s1:0 s0:24n r5 s0:797n s0:797n
+  decoder=0x00000000 refs=2 at=797
+ -com ondemand fail seek 20
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+jfif after 7
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s1:0 s0:7n s1:0 stat1 s1:0 r795 s0:0 r795 s0:7n -
+  decoder=0x88982f60 refs=1 at=7
