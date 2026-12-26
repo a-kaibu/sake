@@ -166,3 +166,22 @@ mod tests {
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [1.0, 1.0, 1.0, 0.5]);
     }
 }
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Raster;
+
+    proptest! {
+        /// 右と上へ動かした分だけ、左からは増え、上からは減る。
+        #[test]
+        fn positions_move_by_the_given_steps(x in -500i16..500, y in -500i16..500, right in -500i16..500, up in -500i16..500) {
+            let mut raster = Raster::at([f64::from(x), f64::from(y), 0.0], 1.0, 8);
+            let [left, down, depth] = raster.place;
+            raster.advance([f32::from(right), f32::from(up)]);
+            prop_assert_eq!(raster.place, [left + f64::from(right), down - f64::from(up), depth]);
+        }
+    }
+}

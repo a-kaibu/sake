@@ -14,6 +14,8 @@ use super::decoder::faulted;
 use super::objects::{Halt, Object, add_ref, given, hand_out, object, object_mut, query_interface, release, retain, settled, write};
 use super::reader::{Source, Stir, asked, placed, stirred};
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::Grid;
+use sake_windowscodecs_core::seek::skipped;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -161,7 +163,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
         return Err(Refusal::InvalidArgument.into());
     }
     for at in 0..wanted {
-        write(ctx, Va::new(out.get().wrapping_add(at.wrapping_mul(4))), &[0; 4])?;
+        write(ctx, Va::new(Grid { at: out.get(), stride: 4 }.row(at)), &[0; 4])?;
     }
     let mut done = 0_u32;
     while done < wanted {
@@ -189,7 +191,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
         // 1252 の表によらず、一バイトを同じ値の一文字にする (0x80 は € でない、guest/wicwide.golden)。
         let bytes: Vec<u8> = name.iter().chain([&0]).flat_map(|byte| [*byte, 0]).collect();
         let addr = placed(ctx, &bytes)?;
-        write(ctx, Va::new(out.get().wrapping_add(done.wrapping_mul(4))), &addr.to_le_bytes())?;
+        write(ctx, Va::new(Grid { at: out.get(), stride: 4 }.row(done)), &addr.to_le_bytes())?;
         listing.at = listing.at.saturating_add(1);
         moved(ctx, API, this, listing.at)?;
         done = done.saturating_add(1);
@@ -225,7 +227,7 @@ fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, D
     const API: &str = "IEnumString::Skip";
     let listing = listing_at(ctx, API, this.0)?;
     let source = &listing.source;
-    let to = usize::try_from(count.0).ok().and_then(|count| listing.at.checked_add(count)).ok_or(unsupported(API, WindowscodecsCase::SkippedPast))?;
+    let to = skipped(listing.at, count.0).ok_or(unsupported(API, WindowscodecsCase::SkippedPast))?;
     let len = match source.meta.block(source.place) {
         Some(block) => block.items.len(),
         None => source.meta.entries.len(),

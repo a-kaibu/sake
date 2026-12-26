@@ -22,6 +22,8 @@ use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_m
 use super::reader;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::grid::{column, lines};
+use sake_windowscodecs_core::seek::Stretch;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::{Va, len32, len64};
@@ -81,7 +83,7 @@ impl Progress {
         };
         let mut reading = self.reading;
         let mut rows = Vec::new();
-        for y in rect.y..rect.y.saturating_add(rect.size.height) {
+        for y in lines(rect) {
             let (row, next) = match groups {
                 Some(groups) => groups.read(reading, y),
                 None => (y, Reading::after(y)),
@@ -204,7 +206,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     let small = if shrink == Shrink::Whole { None } else { Some(shrunk(ctx, api, this, shrink)?) };
     let whole = shot(ctx, api, this)?;
     let shown = small.as_deref().absent(Absent::Omitted, whole);
-    let (reads, below) = (shown.reads, rect.y.saturating_add(rect.size.height) == shown.size.height);
+    let (reads, below) = (shown.reads, lines(rect).end == shown.size.height);
     let seen = caught_up(ctx, api, this, (rect, shrink), (reads, below))?;
     drawn(match &small {
         Some(small) => small,
@@ -247,10 +249,10 @@ pub(super) fn drawn(shot: &Picture, rect: Rect, seen: &[u32]) -> Result<Rows, Ha
     let mut bytes = Vec::new();
     for &y in seen {
         let start = bytes.len();
-        bytes.resize(start.saturating_add(row), 0);
+        bytes.extend(std::iter::repeat_n(0, row));
         bytes.get_mut(start..).and_then(|target| sake_image::copy_row(format, held.row(y), sake_image::Columns { x: rect.x, width: rect.size.width }, target)).ok_or(state("絵の行"))?;
     }
-    Ok(Rows { bytes, whole: u64::from(rect.x).wrapping_mul(u64::from(format.bits())) % 8 == 0 })
+    Ok(Rows { bytes, whole: column(format, rect.x).aligned })
 }
 
 /// 絵の矩形を写す前に、Windows の読み手が流れを読むところを読む。
@@ -276,7 +278,7 @@ fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32,
     }
     match reads {
         Reads::Lines { .. } => {
-            for y in rect.y..rect.y.saturating_add(rect.size.height) {
+            for y in lines(rect) {
                 let (start, end) = reads.line(y).ok_or(state("絵の行の場所"))?;
                 again(ctx, api, this, start, end)?;
             }
@@ -464,7 +466,7 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, thi
         Err(core::num::TryFromIntError { .. }) => data.len(),
     };
     let known = data.get(within(start)..within(end)).absent_default(Absent::PastEnd);
-    flow::placed_at(ctx, api, tap, base.saturating_add(start))?;
+    flow::placed_at(ctx, api, tap, Stretch { start: base, size: u64::MAX }.position(start))?;
     let bytes = flow::pull(ctx, api, tap, len32(known.len()).ok_or(state("流れから読み直す長さ"))?)?;
     if bytes == known { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::ChangedFile).into()) }
 }

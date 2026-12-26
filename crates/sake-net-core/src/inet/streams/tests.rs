@@ -37,11 +37,14 @@ proptest! {
     #[test]
     fn a_closed_peer_takes_one_more_send(data in prop::collection::vec(any::<u8>(), 1..50)) {
         let mut streams = joined();
+        prop_assert_eq!(streams.refused_by(1), None);
         streams.close(2);
+        prop_assert_eq!(streams.refused_by(1), None);
         prop_assert_eq!(streams.ready(1).map(|ready| (ready.read, ready.write, ready.ended, ready.unread, ready.shut)), Ok((true, true, false, false, true)));
         prop_assert!(streams.named(1));
         prop_assert_eq!(streams.send(1, &data), Ok(data.len()));
         prop_assert!(!streams.named(1));
+        prop_assert_eq!(streams.refused_by(1), Some(2));
         prop_assert_eq!(streams.ready(1).map(|ready| (ready.ended, ready.unread)), Ok((true, true)));
         prop_assert_eq!(streams.take(1, &mut [0]), Ok(0));
         prop_assert_eq!(streams.send(1, &data), Err(Trouble::NoReader));
@@ -132,8 +135,23 @@ proptest! {
             prop_assert_eq!(streams.shutdown(1, Shut { read: false, write: true }), Ok(()));
         }
         let told = if unread { Arrived::Reset } else { Arrived::End };
-        prop_assert_eq!(streams.close(1), Some(Parting { lingers: !unread, told: (2, told) }));
+        prop_assert_eq!(streams.close(1), Some(Parting { lingers: !unread, finished: false, told: (2, told) }));
         let again = streams.close(2);
         prop_assert_eq!(again.map(|parting| parting.lingers), Some(false));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_connection_is_listed_until_both_ends_finish(length in 0usize..100) {
+        let mut streams = joined();
+        prop_assert_eq!(streams.send(1, &vec![0; length]), Ok(length));
+        prop_assert_eq!(streams.listed(2), Some((Phase::Established, length)));
+        prop_assert_eq!(streams.shutdown(1, Shut { read: false, write: true }), Ok(()));
+        prop_assert_eq!(streams.listed(1), Some((Phase::FinWait2, 0)));
+        prop_assert_eq!(streams.listed(2), Some((Phase::CloseWait, length.wrapping_add(1))));
+        prop_assert_eq!(streams.shutdown(2, Shut { read: false, write: true }), Ok(()));
+        prop_assert_eq!((streams.listed(1), streams.listed(2)), (None, None));
+        prop_assert_eq!((streams.waited_out(1), streams.waited_out(2)), (true, false));
     }
 }

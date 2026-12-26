@@ -1,0 +1,149 @@
+//! bcrypt と ncrypt が、ゲストの鍵の引数を読み、答えを書くもの。
+
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::unsupported;
+use sake::win::cases::Case;
+use sake::win::args::Capacity;
+use sake::win::ctx::{Ctx, DllState};
+use sake_cng_core::{Hash, InfoForm, Output, Padding};
+
+/// 読むバイト列の上限 (これより長いものは測っていない)。
+const BYTES_LIMIT: usize = 1 << 16;
+/// 読む名前の単位の上限 (これより長い名前は測っていない)。
+const NAME_LIMIT: usize = 256;
+
+/// 扱わない使い方の止まり方: 呼んだ API と、その理由。
+#[derive(Clone, Copy)]
+pub(crate) struct Refusal {
+    /// API の名前。
+    pub(crate) api: &'static str,
+    /// 理由。
+    pub(crate) case: Case,
+}
+
+impl Refusal {
+    /// 扱わない使い方での終わり。
+    pub(crate) fn end(self) -> End {
+        unsupported(self.api, self.case)
+    }
+}
+
+/// `at` から `len` バイトを読む。
+///
+/// # 契約
+/// - 拒む: 読めないか長すぎれば `Unsupported`
+/// - 後: 読んだバイト列。長さ 0 なら番地を読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
+pub(crate) fn bytes_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, len: Capacity) -> Result<Vec<u8>, End> {
+    let len = host_len(len.0);
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    if len > BYTES_LIMIT {
+        return Err(refusal.end());
+    }
+    match abi::read_vec(ctx.process(), ctx.env(), at, len).or_fault()? {
+        Ok(bytes) => Ok(bytes),
+        Err(_) => Err(refusal.end()),
+    }
+}
+
+/// `at` の語を読む。
+pub(crate) fn word_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<u32, End> {
+    let bytes = bytes_at(ctx, refusal, at, Capacity(4))?;
+    let Some(word) = bytes.first_chunk::<4>() else { return Err(refusal.end()) };
+    Ok(u32::from_le_bytes(*word))
+}
+
+/// `at` へ書く。書けなければ `Unsupported`。
+pub(crate) fn write<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, bytes: &[u8]) -> Result<(), End> {
+    match abi::write_bytes(ctx.process(), ctx.env(), at, bytes).or_fault()? {
+        Ok(()) => Ok(()),
+        Err(_) => Err(refusal.end()),
+    }
+}
+
+/// NULL なら `None`、他は名前の単位を読む。
+///
+/// # 契約
+/// - 拒む: 読めないか 256 単位より長い名前は `Unsupported`
+/// - 後: 終わりの 0 を除く単位 @test(sake::guests bcryptrng::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+pub(crate) fn name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<Option<Vec<u16>>, End> {
+    if at.get() == 0 {
+        return Ok(None);
+    }
+    match abi::read_wide(ctx.process(), ctx.env(), at, NAME_LIMIT).or_fault()? {
+        Ok(Some(text)) => Ok(Some(text.units().to_vec())),
+        Ok(None) | Err(_) => Err(refusal.end()),
+    }
+}
+
+/// padding info `at` を、形 `form` で読む。
+///
+/// # 契約
+/// - 拒む: 読めないもの、測っていないハッシュの名前、名前が NULL の PSS は `Unsupported`
+/// - 後: NULL なら無し。PKCS1 か PSS の形で読み、形を言わない旗では読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地と形はどの値でも (ゲストのメモリを読むだけ)
+fn padding_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, form: InfoForm) -> Result<Padding, End> {
+    if at.get() == 0 {
+        return Ok(Padding::None);
+    }
+    if form == InfoForm::Unread {
+        return Ok(Padding::Unread);
+    }
+    let name = Va::new(word_at(ctx, refusal, at)?);
+    let hash = match name_at(ctx, refusal, name)? {
+        Some(name) => Some(Hash::named(&name).ok_or(refusal.end())?),
+        None => None,
+    };
+    if form == InfoForm::Pkcs1 {
+        return Ok(Padding::Pkcs1(hash));
+    }
+    let hash = hash.ok_or(refusal.end())?;
+    let salt = host_len(word_at(ctx, refusal, Va::new(at.get().wrapping_add(4)))?);
+    Ok(Padding::Pss { hash, salt })
+}
+
+/// 署名と確かめの引数: 形 `form` で読んだ padding info と、ハッシュ。
+pub(crate) fn signed_input<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, form: InfoForm, (padding, hash, length): (Va, Va, Capacity)) -> Result<(Padding, Vec<u8>), End> {
+    let padding = padding_at(ctx, refusal, padding, form)?;
+    Ok((padding, bytes_at(ctx, refusal, hash, length)?))
+}
+
+/// `output` を `result` と `out` へ書いて状態を返す。
+pub(crate) fn give<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, output: Output, (out, result): (Va, Va)) -> Result<Reply, End> {
+    if let Some(length) = output.length {
+        let Ok(length) = u32::try_from(length) else { return Err(refusal.end()) };
+        write(ctx, refusal, result, &length.to_le_bytes())?;
+    }
+    if let Some(bytes) = output.bytes {
+        write(ctx, refusal, out, &bytes)?;
+    }
+    Ok(Reply::Return(output.status))
+}
+
+/// 出力先 `out` の大きさ。NULL なら `None`。
+pub(crate) fn room(out: Va, length: Capacity) -> Option<usize> {
+    if out.get() == 0 { None } else { Some(host_len(length.0)) }
+}
+
+/// 番号 `first` から `taken` 個使った乱数の列の、次の 32 バイトの種と、使った後の個数。
+pub(crate) fn seed(refusal: Refusal, first: u64, taken: &mut u64) -> Result<[u8; 32], End> {
+    let (bytes, more) = crate::crypt::random_bytes(32, first.wrapping_add(*taken));
+    let Ok(seed) = <[u8; 32]>::try_from(bytes) else { return Err(refusal.end()) };
+    *taken = taken.wrapping_add(more);
+    Ok(seed)
+}

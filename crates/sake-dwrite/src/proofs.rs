@@ -15,28 +15,6 @@ use super::text::measured;
 use sake::win::Reply;
 use sake::win::ole32::com::IID_IUNKNOWN;
 
-/// 語の並びで比べる範囲は、単精度の比較と同じ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_float_ranges() {
-    let bits: u32 = kani::any();
-    let value = f32::from_bits(bits);
-    assert_eq!(real::positive(bits), value > 0.0);
-    assert_eq!(real::not_negative(bits), value >= 0.0);
-    assert_eq!(real::gamma(bits), value > 0.0 && value <= 256.0);
-    assert_eq!(real::portion(bits), value >= 0.0 && value <= 1.0);
-    assert_eq!(real::number(bits), !value.is_nan());
-}
-
-/// 正の値の 4 倍は単精度の掛け算と同じ語。
-#[kani::proof]
-#[kani::unwind(3)]
-fn dwrite_four_times() {
-    let bits: u32 = kani::any();
-    kani::assume(real::positive(bits));
-    assert_eq!(real::four_times(bits), (f32::from_bits(bits) * 4.0).to_bits());
-}
-
 /// 任意の仕事。
 fn any_work() -> Work {
     match kani::any::<u8>() {

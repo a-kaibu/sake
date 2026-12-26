@@ -39,10 +39,7 @@ const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
 /// タブのコントロールのクラス。
 const TAB_CLASS: &[u8] = b"SysTabControl32\0";
 
-pub static APIS: [Api; 2] = [
-    api!(Comctl32, "PropertySheetA", property_sheet_a),
-    api!(Comctl32, "PropSheetDlgProc", sheet_dialog_proc),
-];
+pub static APIS: [Api; 1] = [api!(Comctl32, "PropertySheetA", property_sheet_a)];
 
 /// PROPSHEETHEADERA の、後で使う欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -190,7 +187,7 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, _wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, _wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if message.0 != WM_INITDIALOG {
         return Ok(Reply::Return(0));
     }
@@ -218,7 +215,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             let dialog = template::without_tab(&found).ok_or(unsupported(API, Comctl32Case::SheetChangedItems))?;
             sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &dialog), API, Comctl32Case::OutOfHeap)?;
             let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback].map(u32::to_le_bytes).concat())?;
-            let proc = ctx.whole().0.api_gate(Dll::Comctl32, "PropSheetDlgProc")?;
+            let proc = ctx.whole().0.api_gate(Dll::Sakecomctl32, "PropSheetDlgProc")?;
             user32(ctx, "DialogBoxIndirectParamA", vec![sheet.instance, block, 0, proc, cookie], Stage::Closed { block, cookie })
         }
         Stage::Closed { block, cookie } => {

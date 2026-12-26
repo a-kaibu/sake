@@ -2,6 +2,7 @@
 //!
 //! 読むのは BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ物 (guest/d3dxtexfile.golden で測った物)。
 
+use crate::dxt::Codec;
 use crate::image::{FileFormat, Info};
 use crate::load::Format;
 
@@ -28,6 +29,8 @@ pub struct Bitmap {
     pub bytes: Vec<u8>,
     /// パレットの画像の索引とパレット。`bytes` はそのパレットで引いた色。
     pub indexed: Option<Indexed>,
+    /// `bytes` が塊の並びならその形式 (このとき `format` は展開した色の形式)。
+    pub blocks: Option<Codec>,
 }
 
 /// 画素を読めない訳。
@@ -96,7 +99,7 @@ fn windows_bitmap(data: &[u8], info: Info) -> Option<Bitmap> {
             }
         }
     }
-    Some(Bitmap { format, bytes, indexed: None })
+    Some(Bitmap { format, bytes, indexed: None, blocks: None })
 }
 
 /// `side` 以上の最も小さい 2 の冪。2^31 を超えれば `None`。

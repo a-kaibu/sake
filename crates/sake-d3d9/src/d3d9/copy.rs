@@ -21,6 +21,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
+use sake_d3d9_core::d3d9::copy::{Copying, Corner, Strip, extent, lay_rows, placed};
 use sake_raster::geom::Rect;
 use sake::win::{Env, state};
 
@@ -35,49 +36,35 @@ pub(super) struct Source {
     pub(super) part: Rect<u32>,
 }
 
-/// 矩形の写しを続きの帯に分けたもの。帯は同じ長さで、上から順に並ぶ。
+/// ゲストのメモリの面の矩形の写しの帯。
 #[derive(Debug)]
-pub(super) struct Strip {
+pub(super) struct Guests {
     /// 帯ごとの、写す元の番地と、写した先の面の先頭からのバイト数。
     bands: Vec<(Va, u32)>,
     /// 帯一つのバイト数。
     line: u32,
 }
 
-impl Strip {
+impl Guests {
     /// 元 `source` の矩形を、形 `to` の面の `corner` (左と上) へ写す帯。
     ///
     /// # 契約
     /// - 拒む: 位置が 32 ビットに収まらなければ `End`
-    /// - 後: どちらの面でも幅いっぱいの矩形なら一つの帯、他は行ごと @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
+    /// - 後: [`Strip::of`] の帯の、元の番地を足したもの @test(sake::guests d3d9copy::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 矩形はどの値でも (収まらなければ拒む)
     pub(super) fn of(source: Source, to: Shape, corner: [u32; 2]) -> Result<Self, End> {
         let Source { shape, base, part } = source;
-        let [width, height] = extent(part);
-        let (pitch, into_pitch, line) = (shape.pitch()?, to.pitch()?, shape.line(width)?);
-        let (side, _) = shape.cell();
-        let lines = height.div_ceil(side);
-        let (rows, line) = if line == pitch && line == into_pitch { (1, line.checked_mul(lines).ok_or(state("写すバイト数"))?) } else { (lines, line) };
-        let [left, top] = corner;
-        let mut bands = Vec::new();
-        for row in 0..rows {
-            let spot = |left: u32, top: u32, pitch: u32| {
-                let top = top.checked_add(row.checked_mul(side)?)?;
-                shape.offset(Rect { left, top, right: left, bottom: top }, pitch)
-            };
-            let offset = spot(part.left, part.top, pitch).ok_or(state("写す行の位置"))?;
-            let into = spot(left, top, into_pitch).ok_or(state("写す先の行の位置"))?;
-            bands.push((Va::new(base.get().checked_add(offset).ok_or(state("写す行の番地"))?), into));
-        }
-        Ok(Strip { bands, line })
+        let strip = Strip::of(Copying { from: shape, part, to, corner }).ok_or(state("写す帯の位置"))?;
+        let bands = strip.bands.into_iter().map(|band| Ok((Va::new(base.get().checked_add(band.from).ok_or(state("写す行の番地"))?), band.into))).collect::<Result<Vec<_>, End>>()?;
+        Ok(Guests { bands, line: strip.line })
     }
 
     /// 帯をゲストのメモリから、写した先の面の画素 `pixels` へ読む。
     ///
     /// # 契約
-    /// - 前: `pixels` は [`Strip::of`] に渡した形の全ての画素 @caller
+    /// - 前: `pixels` は [`Guests::of`] に渡した形の全ての画素 @caller
     /// - 拒む: 読めない画素なら `api` の `End`
     /// - 後: `pixels` の帯の画素は元の画素 @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows)
     /// - 変える: env, pixels
@@ -111,7 +98,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
     let (d3d, _, env) = ctx.parts();
     let image = to.image_mut(d3d, api)?;
     let shape = image.shape;
-    let strip = Strip::of(source, shape, corner)?;
+    let strip = Guests::of(source, shape, corner)?;
     match &mut image.pixels {
         Pixels::Host(drawing) => match shape.converted() {
             None => drawing.write(|pixels| strip.read(process, env, api, pixels)),
@@ -207,45 +194,6 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
     Ok(())
 }
 
-/// `rows` の各行の始めの `line` バイトを、`pitch` バイトごとに行の始まる `into` の行に上から書く。
-///
-/// # 契約
-/// - 後: 両方の在る行だけ書く @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9format::the_default_host_matches_windows)
-/// - 変える: into
-///
-/// 篩型で絞らない: バイトはどの値でも (そのまま書くだけ)
-fn lay_rows<'a>(into: &mut [u8], pitch: u32, rows: impl Iterator<Item = &'a [u8]>, line: usize) {
-    for (into, row) in into.chunks_mut(host_len(pitch).max(1)).zip(rows) {
-        if let (Some(into), Some(row)) = (into.get_mut(..line), row.get(..line)) {
-            into.copy_from_slice(row);
-        }
-    }
-}
-
-/// 矩形 `part` の幅と高さ。
-///
-/// # 契約
-/// - 後: 右と左、下と上の差 (裏返しなら 0) @kani(d3d9_copies_stay_inside)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-pub(super) const fn extent(part: Rect<u32>) -> [u32; 2] {
-    [part.right.saturating_sub(part.left), part.bottom.saturating_sub(part.top)]
-}
-
-/// 大きさ `size` の矩形を置く左上 `corner` の、形 `shape` の面の中の位置。
-///
-/// # 契約
-/// - 拒む: 左上が負か、右か下が面の外なら `None` @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 後: 同じ左上 @kani(d3d9_copies_stay_inside)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-pub(super) fn placed(corner: [i32; 2], size: [u32; 2], shape: Shape) -> Option<[u32; 2]> {
-    let ([left, top], [width, height]) = (corner, size);
-    let (left, top) = (u32::try_from(left).ok()?, u32::try_from(top).ok()?);
-    let inside = left.checked_add(width)? <= shape.width && top.checked_add(height)? <= shape.height;
-    inside.then_some([left, top])
-}
-
 /// IDirect3DDevice9::UpdateSurface — SYSTEMMEM の面の矩形を DEFAULT の面へ写す。
 ///
 /// # 契約
@@ -267,11 +215,10 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
         return Ok(Reply::Return(INVALIDCALL));
     };
     let corner = if point.get() == 0 { [0, 0] } else { get_words::<2>(ctx, API, point.get())?.map(u32::cast_signed) };
-    let Some(corner) = placed(corner, extent(part), into) else {
+    let [left, top] = corner;
+    let Some(placing) = placed(Corner { left, top }, part, into) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let ([left, top], [width, height]) = (corner, extent(part));
-    let placing = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
     if !shape.whole_blocks(part) || !into.whole_blocks(placing) {
         return Ok(Reply::Return(INVALIDCALL));
     }
@@ -279,7 +226,7 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
         return Err(unsupported(API, D3d9Case::CopyHeld));
     }
     let base = base.ok_or(state("SYSTEMMEM の面の画素がゲストのメモリに無い"))?;
-    copy_part(ctx, API, Source { shape, base, part }, Spot::Surface(to.0), corner)?;
+    copy_part(ctx, API, Source { shape, base, part }, Spot::Surface(to.0), [placing.left, placing.top])?;
     Ok(Reply::Return(D3D_OK))
 }
 

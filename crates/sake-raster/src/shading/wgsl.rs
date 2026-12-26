@@ -33,7 +33,7 @@ const COMMON: &str = include_str!("wgsl/common.wgsl");
 /// # 契約
 /// - 後: 頂点は 0、画素は 1 @test(every_step_becomes_valid_wgsl)
 #[must_use]
-pub const fn group(stage: Stage) -> u32 {
+pub(super) const fn group(stage: Stage) -> u32 {
     match stage {
         Stage::Vertex => 0,
         Stage::Pixel => 1,

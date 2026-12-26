@@ -98,6 +98,13 @@ guests!(
 Arm64 のゲストは `translated_guests!` にも足せる。同じ世界で翻訳した実行 (全てのブロックを翻訳する) と参照実行器を動かし、終わり方・命令の数・
 時刻・出力・ファイルが同じことを確かめる (`sake_dst_unix::agree`)。世界が決める順番の区切りで、翻訳したブロックの途中でも実行が区切られる。
 
+GUI アプリは、`sake agent` の命令の列で操作する一続き (ゲスト、X サーバー、命令の受け口) を同じ世界で確かめる
+(`crates/sake-cli/src/agent/linux/dst.rs`)。エージェントの答える画面の木の並びを、終わり方として比べる。
+
+```sh
+cargo test -p sake-cli dst
+```
+
 Mac は `sake_testkit::mac::dynamic_files()` (kikizake の組 dynamic) の実行ファイルを全て動かすので、組に足せばここでも動く。
 
 ```sh

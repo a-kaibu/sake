@@ -22,7 +22,7 @@ struct Many {
 }
 
 /// 符号位置の一つ分。対にならないサロゲートは、その値の符号位置。
-fn points(units: &[u16]) -> Vec<u32> {
+pub(super) fn points(units: &[u16]) -> Vec<u32> {
     let mut points = Vec::new();
     let mut high = None;
     for unit in units.iter().map(|unit| u32::from(*unit)) {

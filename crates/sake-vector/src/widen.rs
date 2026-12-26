@@ -240,3 +240,6 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
     let pieces = cap.iter().chain(&[Stretch::Line(right)]).map(Stretch::piece).collect();
     Some(vec![body, Contour { start: right.point(), pieces, marks: Vec::new(), closed: false, filled: true }])
 }
+
+#[cfg(test)]
+mod tests;

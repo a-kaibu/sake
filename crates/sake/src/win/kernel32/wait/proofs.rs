@@ -1,5 +1,6 @@
 //! 待てないハンドルの答えの性質。Windows 実機との照合は guest/waittimer.c の縦断試験。
 
+use sake_advapi32_core::token::{Kind, Rights};
 use super::{STATUS_ACCESS_DENIED, STATUS_INVALID_HANDLE, Unwaitable, Waitable, refusal, refused, unwaitable};
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
@@ -10,7 +11,7 @@ use crate::win::handles::{Object, ThreadRef};
 #[kani::unwind(1)]
 fn wait_refused_handles() {
     let access: u32 = kani::any();
-    assert!(matches!(refused(&Object::Token(access)), Some(Kernel32Case::WaitToken)));
+    assert!(matches!(refused(&Object::Token(Rights::granted(access), Kind::Primary)), Some(Kernel32Case::WaitToken)));
     assert!(refused(&Object::Process(access)).is_none());
     assert!(matches!(refused(&Object::Null), Some(Kernel32Case::WaitFileOrConsole)));
     let id: u32 = kani::any();

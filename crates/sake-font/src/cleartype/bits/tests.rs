@@ -1,7 +1,8 @@
 //! 標本の像の合成と濃さ。
 
 use super::Smear;
-use super::{Samples, Six};
+use super::{Samples, Six, folded};
+use proptest::prelude::*;
 
 /// 絵 (左が最初の標本) の標本。
 fn six(picture: &str) -> Six {
@@ -88,5 +89,32 @@ fn every_level_goes_to_the_nearest_shade() {
         let nearest = shades.iter().min_by_key(|shade| (distance(shade), **shade)).unwrap();
         assert_eq!(super::folded(levels), *nearest);
         assert_eq!(super::listed(levels), shades.contains(&levels));
+    }
+}
+
+proptest! {
+    /// 範囲の標本が無いのは、0 から 6 へ切った範囲が空のときだけ。
+    #[test]
+    fn a_span_is_empty_only_outside_the_pixel(start in -10..16_i64, end in -10..16_i64) {
+        prop_assert_eq!(Six::span(start..end).is_empty(), start.max(0) >= end.min(6));
+    }
+
+    /// 写した濃さの組は、もう一度写しても変わらない。
+    #[test]
+    fn folding_twice_changes_nothing(levels in [0..=6_u8, 0..=6_u8, 0..=6_u8]) {
+        let once = folded(levels);
+        prop_assert_eq!(folded(once), once);
+    }
+
+    /// 灯りの無い像は全ての濃さが 0、全て灯る像の中の画素は 255。
+    #[test]
+    fn the_alphas_run_from_dark_to_full(width in 3..6_usize, rows in 1..4_usize) {
+        let filled = |cell: Six| Samples { left: 0, right: i64::try_from(width).unwrap(), top: 0, width, cells: vec![cell; width.strict_mul(rows).strict_mul(5)] };
+        let dark = filled(Six::default()).alphas();
+        prop_assert!(dark.levels.iter().all(|levels| *levels == [0, 0, 0]));
+        let full = filled(Six::ALL).alphas();
+        for row in full.levels.chunks(width) {
+            prop_assert!(row[1..width.strict_sub(1)].iter().all(|levels| *levels == [255, 255, 255]));
+        }
     }
 }

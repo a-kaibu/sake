@@ -13,6 +13,7 @@ extern crate flux_core;
 
 pub mod cases;
 mod flat;
+pub mod host;
 mod imagelist;
 mod init;
 mod mouse;

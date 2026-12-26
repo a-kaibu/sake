@@ -1,5 +1,6 @@
 //! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
+use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 use std::rc::Rc;
@@ -188,7 +189,7 @@ fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Re
         let resource = dxgi.resource_of(view.resource)?;
         let texels = texels(view.format).filter(|_| view.dimension == Dimension::Plane && slices == 1 && resource.samples == 1).ok_or_else(refused)?;
         let mut levels = Vec::new();
-        for mip in first..first.saturating_add(count) {
+        for mip in (Slots { start: first, count }).range() {
             levels.push(surface(resource, mip, slice).ok_or_else(refused)?);
         }
         let memory = store::contents(ctx, view.resource)?;
@@ -220,7 +221,7 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
     let pipeline = ctx.dll().pipeline(context)?;
     let topology = pipeline.topology;
     let (listed, indexed) = match order {
-        Order::Run(first) => ((0..count).map(|at| first.wrapping_add(at)).collect(), false),
+        Order::Run(first) => (Slots { start: first, count }.wrapped(), false),
         Order::Listed(first, more) => {
             let [format, offset] = pipeline.index;
             let id = pipeline.at(Slot::Index).ok_or_else(refused)?;

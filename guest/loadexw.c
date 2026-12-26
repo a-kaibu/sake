@@ -34,6 +34,8 @@ static const char *const names[] = {
     "api-ms-win-core-datetime-l1-1-1",
     "uxtheme",
     "uxtheme.dll",
+    "comctl32",
+    "comctl32.dll",
     "api-ms-win-core-fibers-l1-1-0",
     "api-ms-win-core-fibers-l1-1-1",
     "api-ms-win-core-file-l1-2-2",

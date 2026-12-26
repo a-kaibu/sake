@@ -30,29 +30,42 @@ pub const fn wide_enough(row: u64, stride: u32) -> Result<(), Refusal> {
     if u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0]) < row { Err(Refusal::InvalidArgument) } else { Ok(()) }
 }
 
-/// `height` 行を `stride` おきに置いたときのバイト数 (最後の行は一行のバイト数だけ)。
-///
-/// # 契約
-/// - 後: 行が無ければ 0 @kani(wic_buffers_hold_the_rows)
-///
-/// 篩型で絞らない: 大きさはどの値でも
-#[must_use]
-pub fn span(row: u64, stride: u32, height: u32) -> u64 {
-    match height.checked_sub(1) {
-        None => 0,
-        Some(before) => u64::from(stride).wrapping_mul(u64::from(before)).saturating_add(row),
-    }
+/// 置き場に一定の幅で並べる行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lines {
+    /// 一行のバイト数。
+    pub row: u64,
+    /// 行の間隔 (バイト)。
+    pub stride: u32,
+    /// 行の数。
+    pub height: u32,
 }
 
-/// `size` バイトの置き場に、`stride` おきの `height` 行が入るか。
-///
-/// # 契約
-/// - 拒む: 入らなければ `InsufficientBuffer`
-/// - 後: 全ての行の終わりが `size` までにある @kani(wic_buffers_hold_the_rows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
-pub fn long_enough(row: u64, stride: u32, height: u32, size: u32) -> Result<(), Refusal> {
-    if u64::from(size) < span(row, stride, height) { Err(Refusal::InsufficientBuffer) } else { Ok(()) }
+impl Lines {
+    /// 占めるバイト数 (最後の行は一行のバイト数だけ)。
+    ///
+    /// # 契約
+    /// - 後: 行が無ければ 0 @kani(wic_buffers_hold_the_rows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[must_use]
+    pub fn span(self) -> u64 {
+        match self.height.checked_sub(1) {
+            None => 0,
+            Some(before) => u64::from(self.stride).wrapping_mul(u64::from(before)).saturating_add(self.row),
+        }
+    }
+
+    /// `size` バイトの置き場に全ての行が入るか。
+    ///
+    /// # 契約
+    /// - 拒む: 入らなければ `InsufficientBuffer`
+    /// - 後: 全ての行の終わりが `size` までにある @kani(wic_buffers_hold_the_rows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (拒む)
+    pub fn long_enough(self, size: u32) -> Result<(), Refusal> {
+        if u64::from(size) < self.span() { Err(Refusal::InsufficientBuffer) } else { Ok(()) }
+    }
 }
 
 /// 大きさの変換の、源の形式 (1 画素 `bits` ビット) で数えた絵の大きさが 32 ビットの計算に収まるか。

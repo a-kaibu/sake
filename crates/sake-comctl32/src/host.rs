@@ -1,0 +1,14 @@
+//! comctl32 が作るウィンドウの手続きの入口。Windows の comctl32 は export しないので、sake の DLL (sakecomctl32) の表に置く。
+//! 状態は comctl32 のもの。
+
+use sake::win::api::{Api, api};
+
+use crate::propsheet::sheet_dialog_proc;
+
+sake::win::leaf::leaf!(Sakecomctl32);
+
+/// 関数の表。
+static TABLES: &[&[Api]] = &[&APIS];
+
+/// プロパティシートのダイアログの手続き。
+static APIS: [Api; 1] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc)];

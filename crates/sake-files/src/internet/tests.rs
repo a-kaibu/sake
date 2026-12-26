@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::Time;
+use crate::{InternetState, Time};
 use crate::tests::files;
 
 proptest! {
@@ -84,6 +84,9 @@ fn a_closed_server_port_stays_for_a_minute() {
     for fd in [accepted, client, server] {
         assert_eq!(files.close(fd), Ok(()));
     }
+    let rows = files.internet_rows(Transport::Stream);
+    assert_eq!(rows.iter().map(|row| (row.state, row.local.port)).collect::<Vec<_>>(), [(InternetState::TimeWait, port)]);
+    assert_eq!(files.internet_rows(Transport::Datagram), []);
     let again = files.internet_socket(Status::NONE, false).unwrap();
     let wanted = Endpoint { address: ANY, port };
     assert_eq!(files.internet_bind(again, wanted), Err(Refusal::AddressInUse.into()));

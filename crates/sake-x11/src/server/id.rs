@@ -21,3 +21,7 @@ pub(super) struct FontId(pub(super) u32);
 /// GC の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct ContextId(pub(super) u32);
+
+/// pixmap の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct PixmapId(pub(super) u32);

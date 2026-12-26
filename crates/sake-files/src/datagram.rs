@@ -1,0 +1,150 @@
+//! `AF_INET` の伝文のソケット (UDP) の操作。受け口の規則は `sake_net_core::inet::datagrams` が持つ。
+
+use sake_net_core::inet::datagrams::{Datagram, LARGEST};
+use sake_net_core::inet::{ANY, Endpoint};
+use sake_net_core::local::Shut;
+
+use crate::store::Store;
+use crate::{Answer, Files, Reception, Refusal};
+
+/// 届いた伝文の、写した長さと元の長さと送り手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arrival {
+    /// 写した長さ。
+    pub copied: usize,
+    /// 伝文の長さ。
+    pub length: usize,
+    /// 送り手。向きを閉じた後の終わりには無い。
+    pub from: Option<Endpoint>,
+}
+
+/// ループバックの番地。
+const LOOPBACK: [u8; 4] = [127, 0, 0, 1];
+
+/// 送り先の番地。0.0.0.0 は 127.0.0.1、同報は許しが要り、ループバックの外へは届かない。
+fn destination(to: Endpoint) -> Answer<Endpoint> {
+    if to.address == ANY {
+        return Ok(Endpoint { address: LOOPBACK, ..to });
+    }
+    if to.address == [255; 4] {
+        return Err(Refusal::Denied.into());
+    }
+    let [first, ..] = to.address;
+    if first == 127 { Ok(to) } else { Err(Refusal::NetworkUnreachable.into()) }
+}
+
+impl<S: Store> Files<S> {
+    /// 相手を決める (`connect`)。`None` は外す (`AF_UNSPEC`)。
+    ///
+    /// # 契約
+    /// - 拒む: 同報は `Refusal::Denied`、ループバックの外は `Refusal::NetworkUnreachable`
+    /// - 後: 番地が無ければ空いた port を持つ。外すと、頼まれずに選んだ port は放す
+    ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
+    /// - 変える: self.table
+    /// - 失敗: 変えうる self.table — port が尽きた時だけ
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    pub fn datagram_connect(&mut self, fd: i32, to: Option<Endpoint>) -> Answer<()> {
+        let id = self.internet_number(fd)?;
+        let Some(to) = to else {
+            self.table.datagrams_mut().connect(id, None);
+            if self.table.datagrams().chosen(id) {
+                self.table.ports_mut().release(id);
+            }
+            return Ok(());
+        };
+        let to = destination(to)?;
+        self.internet_settle(id)?;
+        self.table.datagrams_mut().connect(id, Some(to));
+        Ok(())
+    }
+
+    /// 伝文を一つ送る。`to` が無ければ決めた相手へ。
+    ///
+    /// # 契約
+    /// - 拒む: 長すぎれば `Refusal::MessageTooLong`、知らせていない失敗があれば `Refusal::ConnectionRefused`、
+    ///   送り先が無ければ `Refusal::NoDestination`、port 0 へは `Refusal::Invalid`、送る向きを閉じていれば `Refusal::NoReader`、
+    ///   届かない番地は [`Files::datagram_connect`] と同じ
+    /// - 後: 受けるソケットがあれば積み、無くて決めた相手なら失敗を覚える
+    ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
+    /// - 変える: self.table
+    /// - 失敗: 変えうる self.table — 知らせた失敗を忘れるか、空いた port を持ったまま断る
+    ///
+    /// 篩型で絞らない: どの値でも (ゲストが決める)
+    pub fn datagram_send(&mut self, fd: i32, to: Option<Endpoint>, data: &[u8]) -> Answer<()> {
+        let id = self.internet_number(fd)?;
+        if data.len() > LARGEST {
+            return Err(Refusal::MessageTooLong.into());
+        }
+        if self.table.datagrams_mut().fault(id) {
+            return Err(Refusal::ConnectionRefused.into());
+        }
+        let peer = self.table.datagrams().peer(id);
+        let to = match to {
+            Some(to) if to.port == 0 => return Err(Refusal::Invalid.into()),
+            Some(to) => destination(to)?,
+            None => peer.ok_or(crate::Failure::Refused(Refusal::NoDestination))?,
+        };
+        self.internet_settle(id)?;
+        if self.table.datagrams().shut(id).write {
+            return Err(Refusal::NoReader.into());
+        }
+        let mine = self.table.ports().endpoint(id);
+        let from = if mine.address == ANY { Endpoint { address: LOOPBACK, ..mine } } else { mine };
+        let holders = self.table.ports().datagram_holders(to.port);
+        match self.table.datagrams().receiver(&holders, to.address, from) {
+            Some(receiver) => self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() }),
+            None if peer == Some(to) => self.table.datagrams_mut().refuse(id),
+            None => {}
+        }
+        Ok(())
+    }
+
+    /// 伝文を一つ受ける。`out` に入らない分は捨てる。
+    ///
+    /// # 契約
+    /// - 拒む: 知らせていない失敗があれば `Refusal::ConnectionRefused`、何も無ければ `Refusal::WouldBlock`
+    /// - 後: 覗くだけでなければ取り除く。受ける向きを閉じていて待つなら、長さ 0
+    ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
+    /// - 変える: self.table, out
+    ///
+    /// 篩型で絞らない: 長さはどの値でも
+    pub fn datagram_receive(&mut self, fd: i32, out: &mut [u8], how: Reception) -> Answer<Arrival> {
+        let id = self.internet_number(fd)?;
+        if self.table.datagrams_mut().fault(id) {
+            return Err(Refusal::ConnectionRefused.into());
+        }
+        let Some(datagram) = self.table.datagrams().front(id) else {
+            // (待たない読みは、閉じた後も EAGAIN)
+            return if self.table.datagrams().shut(id).read && !how.dontwait { Ok(Arrival { copied: 0, length: 0, from: None }) } else { Err(Refusal::WouldBlock.into()) };
+        };
+        let mut copied = 0usize;
+        for (to, from) in out.iter_mut().zip(&datagram.data) {
+            *to = *from;
+            copied = copied.saturating_add(1);
+        }
+        let arrival = Arrival { copied, length: datagram.data.len(), from: Some(datagram.from) };
+        if !how.keep {
+            self.table.datagrams_mut().consume(id);
+        }
+        Ok(arrival)
+    }
+
+    /// 向きを閉じる (`shutdown`)。
+    ///
+    /// # 契約
+    /// - 拒む: 相手を決めていなければ `Refusal::NotConnected` (向きは閉じる)
+    /// - 後: 閉じた向き @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
+    /// - 変える: self.table
+    /// - 失敗: 変えうる self.table — 閉じた上で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn datagram_shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
+        let id = self.internet_number(fd)?;
+        self.table.datagrams_mut().shutdown(id, shut);
+        if self.table.datagrams().peer(id).is_some() { Ok(()) } else { Err(Refusal::NotConnected.into()) }
+    }
+}
+
+#[cfg(test)]
+mod tests;

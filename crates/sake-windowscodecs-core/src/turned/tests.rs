@@ -2,7 +2,7 @@
 
 use sake_image::{Format, Rect, Size, Turn};
 
-use super::{Piece, Plan, Way, holds};
+use super::{Piece, Plan, Slab, Space, Way, bounded, holds};
 use crate::refusal::Refusal;
 
 /// 13×19 の源。
@@ -40,21 +40,25 @@ fn rectangles_outside_the_picture_wrap() {
     assert_eq!(reads(empty), [(17, 2, 0, 0)]);
 }
 
+/// 始めの 8 行と、19 行目の 1 行を置く所。
+fn landed(option: u32) -> (u32, u32) {
+    let plan = Plan::new(Turn::of_options(option), Format::Gray8, [0, 0, 19, 13], UNDER);
+    (plan.lands(Slab { done: 0, rows: 8 }), plan.lands(Slab { done: 18, rows: 1 }))
+}
+
 #[test]
 fn turned_pieces_land_from_the_far_side() {
-    let clockwise = Plan::new(Turn::of_options(1), Format::Gray8, [0, 0, 19, 13], UNDER);
-    assert_eq!((clockwise.lands(0, 8), clockwise.lands(18, 1)), (11, 0));
-    let counter = Plan::new(Turn::of_options(3), Format::Gray8, [0, 0, 19, 13], UNDER);
-    assert_eq!((counter.lands(0, 8), counter.lands(18, 1)), (0, 18));
+    // 時計回りと反時計回り。
+    assert_eq!((landed(1), landed(3)), ((11, 0), (0, 18)));
 }
 
 #[test]
 fn a_caller_buffer_is_checked_before_reading() {
     let two = Size { width: 2, height: 3 };
-    assert_eq!(holds(Format::Gray8, two, 100, 202), Ok(()));
-    assert_eq!(holds(Format::Gray8, two, 100, 201), Err(Refusal::InsufficientBuffer));
-    assert_eq!(holds(Format::Gray8, two, 0x7FFF_FFFF, u32::MAX), Err(Refusal::ValueOverflow));
-    assert_eq!(holds(Format::Gray8, Size { width: 0x7FFF_FFFF, height: 1 }, 100, 1024), Err(Refusal::ValueOverflow));
+    assert_eq!(holds(Format::Gray8, two, Space { stride: 100, size: 202 }), Ok(()));
+    assert_eq!(holds(Format::Gray8, two, Space { stride: 100, size: 201 }), Err(Refusal::InsufficientBuffer));
+    assert_eq!(holds(Format::Gray8, two, Space { stride: 0x7FFF_FFFF, size: u32::MAX }), Err(Refusal::ValueOverflow));
+    assert_eq!(holds(Format::Gray8, Size { width: 0x7FFF_FFFF, height: 1 }, Space { stride: 100, size: 1024 }), Err(Refusal::ValueOverflow));
 }
 
 #[test]
@@ -78,6 +82,19 @@ fn any_plan() -> impl Strategy<Value = Plan> {
 }
 
 proptest! {
+    /// 受ける大きさは一行のバイト数を返し、ビット数が 32 ビットを超える幅は断る。
+    #[test]
+    fn a_bounded_size_has_its_row(format in any_format(), width in any::<u32>(), height in 0..4_u32, stride in any::<u32>()) {
+        let extent = Size { width, height };
+        match bounded(format, extent, stride) {
+            Ok(row) => prop_assert_eq!(row, format.row_bytes(width)),
+            Err(refusal) => prop_assert_eq!(refusal, Refusal::ValueOverflow),
+        }
+        if u64::from(width).saturating_mul(u64::from(format.bits())) > u64::from(u32::MAX) {
+            prop_assert!(bounded(format, extent, stride).is_err());
+        }
+    }
+
     #[test]
     fn reads_cover_the_source_rows_once_from_the_top(plan in any_plan()) {
         let mut done = 0;
@@ -100,7 +117,7 @@ proptest! {
         let mut taken = vec![false; usize::try_from(plan.from.size.height).map_err(|error| TestCaseError::fail(error.to_string()))?];
         while let Ok(Some(piece)) = plan.piece(done) {
             let rows = piece.rect.size.height;
-            let at = plan.lands(done, rows);
+            let at = plan.lands(Slab { done, rows });
             for row in at..at.saturating_add(rows) {
                 let cell = usize::try_from(row).ok().and_then(|row| taken.get_mut(row));
                 let cell = cell.ok_or_else(|| TestCaseError::fail("outside"))?;
@@ -114,7 +131,7 @@ proptest! {
 
     #[test]
     fn an_accepted_buffer_holds_every_row(format in any_format(), width in any::<u32>(), height in any::<u32>(), stride in any::<u32>(), size in any::<u32>()) {
-        if holds(format, Size { width, height }, stride, size).is_ok() && height > 0 {
+        if holds(format, Size { width, height }, Space { stride, size }).is_ok() && height > 0 {
             let row = format.row_bytes(width);
             prop_assert!(u64::from(stride).saturating_mul(u64::from(height).saturating_sub(1)).saturating_add(row) <= u64::from(size));
         }

@@ -31,6 +31,8 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod datagram;
+mod remote;
 mod hosted;
 mod internet;
 mod owner;
@@ -50,6 +52,10 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use datagram::Arrival;
+pub use remote::{Dial, Dialer, RemoteSocket, Wire};
+pub use sake_net_core::inet::attempts::Unreached;
+pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
@@ -64,7 +70,7 @@ pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
 pub use crate::bound::{Datagram, Reception};
 pub use crate::hosted::{HostListener, HostSocket};
-pub use sake_net_core::inet::Endpoint;
+pub use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
 pub use sake_net_core::local::{Ready, Shut, SocketLink};
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
@@ -103,12 +109,18 @@ pub enum Refusal {
     AddressNotAvailable,
     /// ネットワークに届かない (`ENETUNREACH`)。
     NetworkUnreachable,
+    /// 相手の機械に届かない (`EHOSTUNREACH`)。
+    HostUnreachable,
+    /// 返事が無いまま時間が過ぎた (`ETIMEDOUT`)。
+    TimedOut,
     /// 待たない接続を始めた (`EINPROGRESS`)。
     InProgress,
     /// 前の接続の途中 (`EALREADY`)。
     AlreadyInProgress,
     /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
     ConnectionAborted,
+    /// 送り先が無い (`EDESTADDRREQ`)。
+    NoDestination,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。

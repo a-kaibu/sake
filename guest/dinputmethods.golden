@@ -1,0 +1,672 @@
+class=0x00000001
+window=0x00000001
+create8=0x00000000
+version=0x00000800
+status.mouse 0x00000000
+status.keyboard 0x00000000
+status.nothing 0x80040154
+init.same 0x00000000
+init.0500 0x80070481
+init.0700 0x80070481
+init.0800 0x00000000
+init.0900 0x8007047e
+init.0 0x80070015
+init.no_instance 0x80070057
+init.bad_instance 0x80070057
+find.mouse_class 0x80040154
+find.nothing 0x80040154
+find.untouched=0x00000001
+status.null 0x80004003
+find.null_name 0x80070057
+find.null_out 0x80004003
+== keyboard
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x80070481
+device.init.0700 0x80070481
+device.init.0800 0x00000000
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000413
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x8007000c
+send.none.count=0x00000000
+send.one 0x8007000c
+send.one.count=0x00000001
+send.size16 0x00000000
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x80004001
+send.none.count=0x00000000
+send.one 0x80004001
+send.one.count=0x00000000
+send.size16 0x00000000
+send.size16.count=0x00000001
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+== mouse
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x80070481
+device.init.0700 0x80070481
+device.init.0800 0x00000000
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000112
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x8007000c
+send.none.count=0x00000000
+send.one 0x8007000c
+send.one.count=0x00000001
+send.size16 0x00000000
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x80004001
+send.none.count=0x00000000
+send.one 0x80004001
+send.one.count=0x00000000
+send.size16 0x00000000
+send.size16.count=0x00000001
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+create8w=0x00000000
+version=0x00000800
+status.mouse 0x00000000
+status.keyboard 0x00000000
+status.nothing 0x80040154
+init.same 0x00000000
+init.0500 0x80070481
+init.0700 0x80070481
+init.0800 0x00000000
+init.0900 0x8007047e
+init.0 0x80070015
+init.no_instance 0x80070057
+init.bad_instance 0x80070057
+find.mouse_class 0x80040154
+find.nothing 0x80040154
+find.untouched=0x00000001
+status.null 0x80004003
+find.null_name 0x80070057
+find.null_out 0x80004003
+== keyboard
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x80070481
+device.init.0700 0x80070481
+device.init.0800 0x00000000
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000413
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x8007000c
+send.none.count=0x00000000
+send.one 0x8007000c
+send.one.count=0x00000001
+send.size16 0x00000000
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x80004001
+send.none.count=0x00000000
+send.one 0x80004001
+send.one.count=0x00000000
+send.size16 0x00000000
+send.size16.count=0x00000001
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+== mouse
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x80070481
+device.init.0700 0x80070481
+device.init.0800 0x00000000
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000112
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x8007000c
+send.none.count=0x00000000
+send.one 0x8007000c
+send.one.count=0x00000001
+send.size16 0x00000000
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x80004001
+send.none.count=0x00000000
+send.one 0x80004001
+send.one.count=0x00000000
+send.size16 0x00000000
+send.size16.count=0x00000001
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+create7=0x00000000
+version=0x00000700
+status.mouse 0x00000000
+status.keyboard 0x00000000
+status.nothing 0x80040154
+init.same 0x00000000
+init.0500 0x00000000
+init.0700 0x00000000
+init.0800 0x8007047e
+init.0900 0x8007047e
+init.0 0x80070015
+init.no_instance 0x80070057
+init.bad_instance 0x80070057
+find.mouse_class 0x80040154
+find.nothing 0x80040154
+find.untouched=0x00000001
+status.null 0x80004003
+find.null_name 0x80070057
+find.null_out 0x80004003
+== keyboard
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x00000000
+device.init.0700 0x00000000
+device.init.0800 0x8007047e
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000403
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x00000000
+send.none.count=0x00000000
+send.one 0x00000000
+send.one.count=0x00000001
+send.size16 0x8007000c
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x00000000
+send.none.count=0x00000000
+send.one 0x00000000
+send.one.count=0x00000001
+send.size16 0x80004001
+send.size16.count=0x00000000
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+== mouse
+device.create 0x00000000
+device.init.same 0x00000000
+device.init.other 0x00000000
+device.init.nothing 0x80040154
+device.init.bad_version 0x8007047e
+device.init.0500 0x00000000
+device.init.0700 0x00000000
+device.init.0800 0x8007047e
+device.init.0 0x80070015
+device.init.no_instance 0x80070057
+device.init.bad_instance 0x80070057
+device.init.null_guid 0x80004003
+device.caps 0x00000000
+device.type=0x00000102
+-- fresh
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x00000000
+send.none.count=0x00000000
+send.one 0x00000000
+send.one.count=0x00000001
+send.size16 0x8007000c
+send.size16.count=0x00000001
+format 0x00000000
+coop.background 0x00000000
+acquire 0x00000000
+-- background
+effects.all 0x00000000 called 0x00000000
+effects.constant 0x00000000 called 0x00000000
+effects.bad_type 0x00000000 called 0x00000000
+effects.null_callback 0x80070057 called 0x00000000
+effect_info.constant 0x80040154
+effect_info.nothing 0x80040154
+effect_info.other_size 0x80070057
+effect_info.null 0x80004003
+effect_info.bad_size 0x80070057
+effect_info.untouched=0x00000001
+create_effect 0x80004001
+create_effect.out=0x00000000
+create_effect.nothing 0x80004001
+create_effect.nothing.out=0x00000000
+ff_state 0x80004001
+ff_state.value=0x00000000
+ff_state.null 0x80004003
+command 0x00000000 0x80070057
+command 0x00000001 0x80004001
+command 0x00000002 0x80004001
+command 0x00000004 0x80004001
+command 0x00000008 0x80004001
+command 0x00000010 0x80004001
+command 0x00000020 0x80004001
+command 0x00000003 0x80070057
+command 0x00000040 0x80070057
+created 0x00000000 called 0x00000000
+created.bad_flags 0x80070057 called 0x00000000
+created.null_callback 0x80070057 called 0x00000000
+escape 0x80004001
+escape.null 0x80004003
+escape.bad_size 0x80070057
+create_effect.null_out 0x80004003
+create_effect.null_guid 0x80004001
+send.none 0x00000000
+send.none.count=0x00000000
+send.one 0x00000000
+send.one.count=0x00000001
+send.size16 0x80004001
+send.size16.count=0x00000000
+device.init.acquired 0x800700aa
+unacquire 0x00000000
+dinputmethods: end

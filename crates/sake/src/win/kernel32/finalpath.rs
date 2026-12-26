@@ -76,7 +76,7 @@ fn stored_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handl
         Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => return Ok(Err(WinError::BAD_PATHNAME)),
         Some(Object::Null) => return Err(unsupported(api, Kernel32Case::FinalPathNullDevice)),
         Some(
-            Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Port(_) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Snapshot(_),
+            Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Port(_) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Snapshot(_),
         )
         | None => return Ok(Err(WinError::INVALID_HANDLE)),
     };
