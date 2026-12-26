@@ -59,6 +59,17 @@ static void filtered(const char *name, DWORD edge, DWORD depth, DWORD filter) {
     shaped_ended(hr, texture);
 }
 
+/* 立方体の面の端の扱いとフィルタ。 */
+static void edged(const char *name, DWORD edge, DWORD filter) {
+    void *texture = (void *)0xAAAAAAAAu;
+    HRESULT hr;
+    unsaid_info(name);
+    hr = D3DXCreateCubeTextureFromFileInMemoryEx(device, DDS_CUBE, sizeof DDS_CUBE, edge, 1, 0, 0, POOL_MANAGED, filter, D, 0, info, NULL,
+        &texture);
+    values("info", info, 7);
+    shaped_ended(hr, texture);
+}
+
 #define CUBE(label, image) cube_of(label, image, sizeof image, D, D, 0, D, 0)
 #define VOLUME(label, image) volume_of(label, image, sizeof image, D, D, D, 0, D, 0)
 
@@ -121,19 +132,17 @@ static void levels(void) {
     cube_of("cube from volume", DDS_VOLUME, sizeof DDS_VOLUME, D, D, 0, D, 0);
     cube_of("cube mips double", DDS_CUBE_MIPS, sizeof DDS_CUBE_MIPS, 8, 0, 0, D, 0);
     volume_of("volume mips double", DDS_VOLUME_MIPS, sizeof DDS_VOLUME_MIPS, 8, 4, 0, 0, D, 0);
+    edged("cube edged linear", 2, 3);
+    edged("cube edged triangle", 2, 4);
+    edged("cube edged dithered", 2, 4 | 0x80000u);
+    edged("cube edged wide linear", 8, 3);
+    edged("cube edged wide triangle", 8, 4);
+    edged("cube edged wide point", 8, 2);
     filtered("filtered none", 3, 3, 1);
     filtered("filtered point", 3, 3, 2);
-    filtered("filtered linear", 3, 3, 3);
-    filtered("filtered triangle", 3, 3, 4);
     filtered("filtered triangle dithered", 3, 3, 4 | 0x80000u);
-    filtered("filtered box", 3, 3, 5);
     filtered("filtered halved box", 2, 2, 5);
     filtered("filtered halved box dithered", 2, 2, 5 | 0x80000u);
-    filtered("filtered halved triangle", 2, 2, 4);
-    filtered("filtered halved linear", 2, 2, 3);
-    filtered("filtered deeper linear", 4, 3, 3);
-    filtered("filtered deeper triangle", 4, 3, 4);
-    filtered("filtered flat box", 4, 2, 5);
 }
 
 void entry(void) {

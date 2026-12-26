@@ -15,7 +15,7 @@ mod rle;
 mod tga;
 mod windows;
 
-pub use dds::{MipFilter, below};
+pub use dds::{MipFilter, Place, below};
 pub use indexed::Indexed;
 mod part;
 pub use part::Part;
@@ -83,6 +83,17 @@ pub fn loaded_info(info: Info, picture: &Bitmap) -> Info {
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn decode_level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
     if info.file == FileFormat::Dds { dds::level(data, info, level) } else { decode(data, info) }
+}
+
+/// `info` の読んだ `data` の面と段 `at` の画素。立体は奥行きの面を順に詰める。DDS でない画像はどの面も段も同じ一枚。
+///
+/// # 契約
+/// - 拒む: [`decode`] と同じ。DDS の無い面と段は `Broken` @test(faces_follow_each_other)
+/// - 後: DDS はファイルのその面と段 @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub fn decode_place(data: &[u8], info: Info, at: Place) -> Result<Bitmap, Unread> {
+    if info.file == FileFormat::Dds { dds::place(data, info, at) } else { decode(data, info) }
 }
 
 /// `side` 以上の最も小さい 2 の冪。2^31 を超えれば `None`。
