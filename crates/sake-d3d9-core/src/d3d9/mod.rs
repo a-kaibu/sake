@@ -3,7 +3,9 @@
 pub mod bits;
 pub mod block;
 pub mod draw;
+pub mod form;
 pub mod indices;
+pub mod present;
 #[cfg(kani)]
 mod proofs;
 pub mod reset;
