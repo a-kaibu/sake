@@ -318,7 +318,7 @@ impl Tree {
         }
         let network = name(b"net")?;
         let listed = self.directory(own)?.entry(&network).ok_or(absent)?;
-        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?] {
+        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?] {
             self.unname(listed, file, rules.reading)?;
         }
         self.unname(own, &network, rules.reading)?;
