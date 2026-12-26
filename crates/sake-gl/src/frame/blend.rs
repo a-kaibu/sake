@@ -1,6 +1,7 @@
 //! 混ぜ方・ビットの演算・ディザ (glBlendFunc・glLogicOp・GL_DITHER、kikizake の opengl の blend-*・logicop-*・dither-*、
 //! Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::frame::pen::Figure;
 use crate::frame::cells::largest;
 use crate::names::{Compare, DestFactor, LogicOp, SourceFactor};
@@ -124,10 +125,10 @@ pub(super) fn byte(value: f32) -> u8 {
 pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: Figure) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| channel * 255.0);
     let [held_red, held_green, held_blue] = pair.held;
-    let held_alpha = pair.held_alpha.unwrap_or(u8::MAX);
+    let held_alpha = pair.held_alpha.absent(Absent::NotFound, u8::MAX);
     // 整数の道が色の積の前に色から引く値 (通らなければ `None`)。
     let less = match (source, dest, pair.held_alpha, figure) {
-        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None, Figure::Area) => Some(1i32),
+        (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha, None, Figure::Area | Figure::Image) => Some(1i32),
         (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha | DestFactor::One, None, Figure::Line) => Some(0),
         _ => None,
     };
@@ -169,7 +170,7 @@ pub fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: F
         let held = f32::from(held);
         byte(term(held, dest, drawn, held, is_alpha) + term(drawn, source, drawn, held, is_alpha))
     };
-    [mix(red, held_red, false), mix(green, held_green, false), mix(blue, held_blue, false), pair.held_alpha.map_or(0, |held| mix(alpha, held, true))]
+    [mix(red, held_red, false), mix(green, held_green, false), mix(blue, held_blue, false), pair.held_alpha.map(|held| mix(alpha, held, true)).absent(Absent::NotFound, 0)]
 }
 
 /// 8 ビットより少ない成分の面で混ぜた色。`bits` は成分のビット数、`add` は切り捨てる前に足す値 (ディザの値か半分)。
@@ -183,7 +184,7 @@ pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bit
     let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(rounded(channel)) / 255.0);
     let [red_bits, green_bits, blue_bits] = bits;
     let [held_red, held_green, held_blue] = pair.held;
-    let held_alpha = pair.held_alpha.map_or(1.0, |held| f64::from(held) / 255.0);
+    let held_alpha = pair.held_alpha.map(|held| f64::from(held) / 255.0).absent(Absent::NotFound, 1.0);
     let (source, dest) = (Factor::from(source), Factor::from(dest));
     let mix = |drawn: f64, held: u8, bits: u8, is_alpha: bool| {
         let most = f64::from(largest(bits));
@@ -205,7 +206,7 @@ pub fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bit
         let sum = drawn * factor(source) + held * factor(dest);
         octet(word(wide(sum.clamp(0.0, 1.0) * most + f64::from(add))))
     };
-    [mix(red, held_red, red_bits, false), mix(green, held_green, green_bits, false), mix(blue, held_blue, blue_bits, false), pair.held_alpha.map_or(0, |held| mix(alpha, held, 8, true))]
+    [mix(red, held_red, red_bits, false), mix(green, held_green, green_bits, false), mix(blue, held_blue, blue_bits, false), pair.held_alpha.map(|held| mix(alpha, held, 8, true)).absent(Absent::NotFound, 0)]
 }
 
 /// ビットの演算 `operation` の結果。

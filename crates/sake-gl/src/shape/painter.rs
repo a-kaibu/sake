@@ -44,7 +44,7 @@ impl<'a> Painter<'a> {
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        Painter { pen: Pen::new(frame, groups), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
+        Painter { pen: Pen::new(frame, groups, None), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
     }
 
     /// 機能 `cap` が入っているか。

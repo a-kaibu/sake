@@ -41,6 +41,15 @@ impl<S: Store> Files<S> {
                 self.table.touch_pipe(id, touch, self.tree.now())
             }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) => {
+                if self.rules.manner == Manner::Xnu {
+                    return Err(Failure::Unmeasured(Case::Outside));
+                }
+                self.touchable()?;
+                let now = self.tree.now();
+                self.table.socket_mut(id)?.times.touch(touch, now);
+                Ok(())
+            }
         }
     }
 
@@ -77,7 +86,7 @@ impl<S: Store> Files<S> {
             }
             Target::PipeRead(id) => self.table.pipe_times(id, true),
             Target::PipeWrite(id) => self.table.pipe_times(id, false),
-            Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Outside(_) | Target::Socket(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
 }

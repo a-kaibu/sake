@@ -194,9 +194,9 @@ fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) 
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End>)]
 fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height), GlEnum(source)): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
     if let Some(copy) = checked(ctx, |_| Copy::new([x, y, width, height], source)) {
-        on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, frame, .. }| {
-            context.settle_transfer();
-            copy.run(frame, &context.groups, &context.maps);
+        on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, shared, frame }| {
+            context.settle(shared);
+            copy.run(frame, &context.groups, &context.maps, context.cloth(shared).as_ref());
         })?;
     }
     Ok(Reply::Return(0))

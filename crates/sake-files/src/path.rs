@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.description(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -156,6 +156,7 @@ impl<S: Store> Files<S> {
             Ok(stat) => Ok(Shown::Node(stat)),
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
             Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
+            Err(Failure::Unnamed(Unnamed::Socket(id))) => self.table.socket_shown(id),
             Err(other) => Err(other),
         }
     }
@@ -209,6 +210,18 @@ impl<S: Store> Files<S> {
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) => {
+                let now = self.tree.now();
+                match self.rules.manner {
+                    Manner::Linux if self.own.identity.user != 0 => {
+                        let socket = self.table.socket_mut(id)?;
+                        (socket.mode, socket.times.changed) = (mode & 0o7777, now);
+                        Ok(())
+                    }
+                    Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
+                    Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
+                }
+            }
         }
     }
 

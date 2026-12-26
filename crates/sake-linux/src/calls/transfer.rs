@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 
 use sake_mem::guest::{host_len, len64};
-use sake_core::host::{Clock, Console, Control, Stream};
+use sake_core::host::{Clock, Console, Control, Stream, Written};
 use sake_cpu::alu::low32;
 use sake_files::{Process, Told};
 use sake_files::store::Store;
@@ -582,8 +582,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
-                self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))?;
-                data.len()
+                match self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))? {
+                    Written::All => data.len(),
+                    Written::Unread => return Err(self.unread()),
+                }
             }
             Sink::File => {
                 let data = self.fitting(fd, None, data)?;
@@ -812,6 +814,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
             },
             Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
+            // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
+            Shown::Socket { .. } => {
+                return match self.disk.files.read(source, &mut [0]) {
+                    Ok(_) => Err(state("繋がっていないソケットから読めた").into()),
+                    Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(source, 0)?),
+                    Err(other) => Err(failure(other)),
+                };
+            }
         }
         let mut at = match given {
             Some(at) => at,

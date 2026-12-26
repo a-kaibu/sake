@@ -14,6 +14,7 @@ use crate::stack::Stack;
 use crate::shared::Shared;
 use crate::state::Groups;
 use crate::texture::{Held, Pair, Textures};
+use crate::texture::cloth::Cloth;
 use crate::transfer::Change;
 
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
@@ -257,6 +258,28 @@ impl Context {
             self.textures.give_back(shared, &held)?;
         }
         Ok(())
+    }
+
+    /// 今の状態で描く画素に貼るテクスチャ。
+    ///
+    /// # 契約
+    /// - 拒む: [`Cloth::new`] の拒む状態では `None`
+    /// - 後: 今の名前のテクスチャ @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
+        Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
+    }
+
+    /// 描く前に状態を確かめる。
+    ///
+    /// # 契約
+    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gldecal::the_default_host_matches_windows)
+    /// - 変える: self, shared
+    pub fn settle(&mut self, shared: &mut Shared) {
+        self.settle_transfer();
+        if self.cloth(shared).is_some() {
+            self.textures.settle(shared, Cloth::target(&self.groups));
+        }
     }
 }
 

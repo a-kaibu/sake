@@ -21,9 +21,9 @@ pub(crate) const E_HANDLE: u32 = 0x8007_0006;
 /// 前面でないので取得できない (E_ACCESSDENIED)。
 const DIERR_OTHERAPPHASPRIO: u32 = 0x8007_0005;
 /// 取得していない。
-const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
+pub(crate) const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
 /// 取得していたが失った。
-const DIERR_INPUTLOST: u32 = 0x8007_001E;
+pub(crate) const DIERR_INPUTLOST: u32 = 0x8007_001E;
 /// 取得している間は変えられない。
 pub(crate) const DIERR_ACQUIRED: u32 = 0x8007_00AA;
 
@@ -104,6 +104,15 @@ pub(crate) struct Device {
     /// 取得している間のマウスの動きの合計 (絶対の軸の量)。
     #[save(4, absent = STILL)]
     carried: Travel,
+    /// 出来事の行き先の番号 (まだ取得していなければ 0)。
+    #[save(5, absent = 0)]
+    feed: u32,
+    /// DIPROP_BUFFERSIZE (0 は緩衝しない)。
+    #[save(6, absent = 0)]
+    buffer: u32,
+    /// DIPROP_AXISMODE で据えた、軸の量が合計か。据えていなければ形式のまま。
+    #[save(7, absent = None)]
+    absolute: Option<bool>,
 }
 
 /// 動きの無い合計。
@@ -197,7 +206,7 @@ pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL };
+    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None };
 
     /// 前面に結び付いた協調レベルのウィンドウ。
     ///
@@ -225,6 +234,74 @@ impl Device {
         }
     }
 
+    /// 据えた形式 (据えていなければ `None`)。
+    pub(crate) const fn format(&self) -> Option<Layout> {
+        self.format
+    }
+
+    /// 出来事の行き先の番号 (まだ取得していなければ 0)。
+    pub(crate) const fn feed(&self) -> u32 {
+        self.feed
+    }
+
+    /// 出来事の行き先の番号を覚える。
+    pub(crate) const fn listen(&mut self, feed: u32) {
+        self.feed = feed;
+    }
+
+    /// DIPROP_BUFFERSIZE。
+    pub(crate) const fn buffer(&self) -> u32 {
+        self.buffer
+    }
+
+    /// DIPROP_AXISMODE で据えた軸の形式。
+    pub(crate) const fn absolute(&self) -> Option<bool> {
+        self.absolute
+    }
+
+    /// 取得している間の動きの合計。
+    pub(crate) const fn carried(&self) -> Travel {
+        self.carried
+    }
+
+    /// 前面に結び付いた取得の、ウィンドウと、取得したときまでに活性でなくなった回数。
+    pub(crate) const fn watched(&self) -> Option<(Hwnd, u32)> {
+        match (self.level, self.hold) {
+            (Level::Foreground(hwnd), Hold::Held { losses: Some(losses), .. }) => Some((hwnd, losses)),
+            (Level::Foreground(_) | Level::Unset | Level::Background, _) => None,
+        }
+    }
+
+    /// バッファの大きさを据える。
+    ///
+    /// # 契約
+    /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて DI_OK @test(sake::guests dinputdata::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも
+    pub(crate) const fn set_buffer(&mut self, front: Front, size: u32) -> u32 {
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return DIERR_ACQUIRED;
+        }
+        self.buffer = size;
+        DI_OK
+    }
+
+    /// 軸の形式を据える。キーボードは成功も S_FALSE。
+    ///
+    /// # 契約
+    /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED、他は据えて `done` @test(sake::guests dinputdata::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    pub(crate) const fn set_absolute(&mut self, front: Front, absolute: bool, done: u32) -> u32 {
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return DIERR_ACQUIRED;
+        }
+        self.absolute = Some(absolute);
+        done
+    }
+
     /// 据えた形式を忘れる。オブジェクトの割り当てに失敗した SetDataFormat は前の形式も残さない
     /// (guest/dinputformat.golden の n.bad と n.kept)。
     pub(crate) const fn forget_format(&mut self) {
@@ -250,6 +327,7 @@ impl Device {
             return DIERR_ACQUIRED;
         }
         self.format = Some(layout);
+        self.absolute = None;
         DI_OK
     }
 

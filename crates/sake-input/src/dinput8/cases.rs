@@ -13,6 +13,8 @@ sake::cases! {
         OtherDataFormat = "c_dfDIKeyboard・c_dfDIMouse でも、マウスの軸を一つだけ読む形式でもないデータの形式",
         OtherDevice = "システムのキーボードの他の装置",
         OtherEnumeration = "ゲームコントローラーのつながったものの他の EnumDevices",
+        OtherProperty = "DIPROP_BUFFERSIZE と DIPROP_AXISMODE の他のプロパティ",
+        OtherPropertyTarget = "測っていない dwHow",
         OtherInstance = "読み込んだイメージの基底でないモジュールのハンドル",
     }
 }

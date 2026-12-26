@@ -1,6 +1,6 @@
 //! 二つの実行の間のパイプ: 書いた順のバイトと、両側が閉じたか。
 
-use sake::host::StorageError;
+use sake::host::{StorageError, Written};
 use sake_mac::input::{Arrival, Input, Span};
 
 /// パイプ。書く側は [`Channel::push`]、読む側は [`Input`]。
@@ -26,15 +26,15 @@ impl Channel {
         self.len() == 0 && !self.closed
     }
 
-    /// 後ろへ書く。読む側が居なければ書けない。
-    pub(crate) fn push(&mut self, data: &[u8]) -> Result<(), StorageError> {
+    /// 後ろへ書く。読む側が居なければ [`Written::Unread`]。
+    pub(crate) fn push(&mut self, data: &[u8]) -> Written {
         if self.abandoned {
-            return Err(StorageError::Failed);
+            return Written::Unread;
         }
         self.bytes.drain(..self.done.min(self.bytes.len()));
         self.done = 0;
         self.bytes.extend_from_slice(data);
-        Ok(())
+        Written::All
     }
 
     /// 書く側を閉じる。
@@ -86,10 +86,10 @@ mod tests {
         let mut channel = Channel::default();
         assert_eq!(channel.wait(Some(Span::from_nanos(0))), Ok(Arrival::Nothing));
         assert!(channel.arrived().is_err());
-        channel.push(b"abc").unwrap();
+        assert_eq!(channel.push(b"abc"), Written::All);
         assert_eq!(channel.arrived(), Ok(&b"abc"[..]));
         channel.consume(2);
-        channel.push(b"de").unwrap();
+        assert_eq!(channel.push(b"de"), Written::All);
         assert_eq!(channel.arrived(), Ok(&b"cde"[..]));
         channel.consume(3);
         channel.close();
@@ -98,9 +98,9 @@ mod tests {
     }
 
     #[test]
-    fn writing_without_a_reader_fails() {
+    fn writing_without_a_reader_is_unread() {
         let mut channel = Channel::default();
         channel.abandon();
-        assert_eq!(channel.push(b"a"), Err(StorageError::Failed));
+        assert_eq!(channel.push(b"a"), Written::Unread);
     }
 }

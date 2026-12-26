@@ -88,3 +88,11 @@
   ビットのあるバイトだけを先に読む
 - glPixelMap は後ろの値から読む (NULL へ 4 個の単精度なら、落ちる番地は 0xc)
 - opengl32 の中で落ちた例外をアプリが捕まえても、次の GL の関数がプロセスを 0x80000003 で終わらせる
+
+## テクスチャを貼った画像 (guest/gldecal.golden)
+
+- テクスチャは glDrawPixels・glBitmap・glCopyPixels の画素にも、ラスタの位置の座標で貼る
+- 霧は、テクスチャの無い glDrawPixels と glCopyPixels の画素には掛からない。glBitmap の画素と形には掛かる
+- Alpha・Luminance・LuminanceAlpha・Intensity のテクスチャを GL_DECAL で合わせる (色が変わらない) ときも、画像と写しには霧が掛からない
+- 色の番号の面に、番号・ステンシル・奥行き以外の画像を描くと GL_INVALID_OPERATION
+- テクスチャを貼った点・線・多角形・矩形は、sake は `Opengl32Case::TexturedShapes` で止める

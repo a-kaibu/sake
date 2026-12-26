@@ -56,9 +56,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Shown::Node(_) => return Err(Errno::NotTerminal.into()),
                     Shown::Pipe { waiting, .. } => i64::try_from(waiting).map_err(|_| state("パイプの長さ"))?,
                     Shown::Outside(_) => return Err(state("外の口").into()),
+                    // (繋がっていなければ、待っている内容は無い)
+                    Shown::Socket { .. } => 0,
                 };
                 let [b0, b1, b2, b3, ..] = waiting.to_le_bytes();
                 if self.memory.copy_out(at, &[b0, b1, b2, b3])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
+            }
+            // TIOCOUTQ: ソケットは、送り終えていない長さを答える。
+            0x5411 if matches!(self.disk.files.stat_open(fd).map_err(failure)?, Shown::Socket { .. }) => {
+                if self.memory.copy_out(at, &[0; 4])? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // FIONBIO。
             0x5421 if !outside => {
@@ -119,7 +125,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let value = self.abi.open_flags(value);
                 let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) => (false, stat.owner.user != self.thread.identity().user),
-                    Shown::Pipe { .. } | Shown::Outside(_) => (true, false),
+                    Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => (true, false),
                 };
                 let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));
                 let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (outside && value & (NONBLOCK | NOATIME) != 0);
@@ -137,7 +143,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // F_GETPIPE_SZ。
             1032 => match self.disk.files.stat_open(fd).map_err(failure)? {
                 Shown::Node(stat) if stat.kind == Kind::Fifo => Ok(PIPE_SIZE.into()),
-                Shown::Node(_) => Err(Errno::BadDescriptor.into()),
+                Shown::Node(_) | Shown::Socket { .. } => Err(Errno::BadDescriptor.into()),
                 Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE.into()),
             },
             other if known(self.abi, other) => Err(Failure::Unsupported(Case::DescriptorControl)),

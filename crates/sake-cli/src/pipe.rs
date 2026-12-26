@@ -7,7 +7,7 @@ use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
-use sake::host::{Clock, Console, Control, StorageError, Stream, WallClock, Work};
+use sake::host::{Clock, Console, Control, StorageError, Stream, Written, WallClock, Work};
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::disk::{Executable, home};
@@ -52,9 +52,9 @@ impl Clock for Writing<'_> {
 }
 
 impl Console for Writing<'_> {
-    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         match stream {
-            Stream::Out => self.channel.push(bytes),
+            Stream::Out => Ok(self.channel.push(bytes)),
             Stream::Err => self.host.write(stream, bytes),
         }
     }

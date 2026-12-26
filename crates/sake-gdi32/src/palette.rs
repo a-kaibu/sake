@@ -45,6 +45,20 @@ impl Gdi {
         }
     }
 
+    /// DC の選んでいるパレット `handle` の項目。
+    ///
+    /// DC の選んでいるパレットは消せないので、引けないのは状態の誤りで、無い色表として先へ進まない。
+    ///
+    /// # 契約
+    /// - 拒む: 論理パレットでなければ `End`
+    /// - 後: [`Gdi::palette`] の項目 @test(sake::guests palrgb::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub(crate) fn selected_palette(&self, handle: Hgdi) -> Result<&[u32], End> {
+        self.palette(handle).ok_or(sake::win::state("DC の選んでいるパレットが無い"))
+    }
+
     /// ハンドルが CreateHalftonePalette で作った中間調のパレットか。
     ///
     /// # 契約
@@ -194,13 +208,12 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPaletteEntries";
-    if ctx.dll().palette(Hgdi(palette.0)).is_none() {
+    let Some(total) = ctx.dll().palette(Hgdi(palette.0)).map(|entries| u32::from(count_of(entries))) else {
         if ctx.dll().get(Hgdi(palette.0)).is_some() || ctx.dll().is_stock(Hgdi(palette.0)) {
             return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject));
         }
         return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let total = u32::from(count_of(ctx.dll().palette(Hgdi(palette.0)).unwrap_or(&[])));
+    };
     let shown = count.0.min(total.saturating_sub(start.0));
     let mut bytes = Vec::new();
     for index in 0..shown {
