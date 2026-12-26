@@ -370,7 +370,8 @@ static void both(const char *name, DWORD forced) {
     put(name);
     put("\r\n");
     XAudio2Create((void **)&engine, 0, 1);
-    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, (DWORD)list(&one, NULL, 1), 6);
+    /* 主の声の初めの拍が、混ぜる声を作る前に済むようにする。 */
+    code("master.create", (DWORD)CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, (DWORD)list(&one, NULL, 1), 6));
     code("submix.create", (DWORD)CALL(engine, 6, F7)(engine, (DWORD)&submix, 2, 48000, 0, 0, 0, (DWORD)list(&two, NULL, 1)));
     send.voice = submix;
     code("source.create", (DWORD)CALL(engine, 5, F7)(engine, (DWORD)&source, (DWORD)&wave, 0, bits_of(2.0f), 0, (DWORD)&sends, 0));
