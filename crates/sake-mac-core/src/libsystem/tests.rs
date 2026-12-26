@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(24).saturating_add(15));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6).saturating_add(31).saturating_add(15));
     let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
