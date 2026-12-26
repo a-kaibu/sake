@@ -12,11 +12,12 @@ use sake_guestmem::region::Region;
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
 use crate::calls::stat::NO_FOLLOW;
 use crate::calls::{Address, Outcome, Service};
-use crate::elf::{self, ElfError, Image, Malformed};
+use crate::elf::{ElfError, Feature, Malformed, Program};
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
+use crate::program::{self, Unreadable};
 use crate::stack::{Room, STRING_LIMIT};
 
 /// カーネルが種類を見分けるために読む、ファイルの始めの長さ (BINPRM_BUF_SIZE)。
@@ -27,8 +28,8 @@ const READERS: u32 = 5;
 /// 入れ替わる実行ファイルと、それに渡すもの。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loaded {
-    /// 置くイメージ。
-    pub(crate) image: Image,
+    /// 置くプログラム。
+    pub(crate) program: Program,
     /// 呼ばれた名前 (AT_EXECFN)。
     pub(crate) path: CString,
     /// 引数。
@@ -202,17 +203,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::TooManyLinks.into());
             }
         };
-        let image = match elf::parse(&code, self.abi) {
-            Ok(image) => image,
-            Err(ElfError::Unsupported(feature)) => return Err(Failure::End(End::Unsupported(Unsupported::Image(feature)))),
-            Err(ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders)) => return Err(Errno::NotExecutable.into()),
-            Err(ElfError::Malformed(Malformed::Segment)) => return Ok(Outcome::Killed(Signal::SEGMENTATION)),
-            Err(ElfError::Malformed(Malformed::Overlap)) => return Err(Failure::End(End::BadImage(Malformed::Overlap))),
+        let loaded = match program::read(&mut self.disk.files, &code, self.abi) {
+            Ok(loaded) => loaded,
+            Err(Unreadable::Program(ElfError::Unsupported(feature)) | Unreadable::Interpreter(ElfError::Unsupported(feature @ Feature::PastEndOfFile))) => {
+                return Err(Failure::End(End::Unsupported(Unsupported::Image(feature))));
+            }
+            Err(Unreadable::Program(ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders | Malformed::Interpreter))) => return Err(Errno::NotExecutable.into()),
+            Err(Unreadable::Open(error)) => return Err(failure(error)),
+            // (x86-64 の動的リンカは、動かす CPU のものではない)
+            Err(Unreadable::Interpreter(ElfError::Unsupported(Feature::X64) | ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders | Malformed::Interpreter))) => {
+                return Err(Errno::BadLibrary.into());
+            }
+            Err(Unreadable::Program(ElfError::Malformed(Malformed::Segment)) | Unreadable::Interpreter(ElfError::Malformed(Malformed::Segment))) => return Ok(Outcome::Killed(Signal::SEGMENTATION)),
+            Err(Unreadable::Program(ElfError::Malformed(Malformed::Overlap)) | Unreadable::Interpreter(ElfError::Malformed(Malformed::Overlap))) => return Err(Failure::End(End::BadImage(Malformed::Overlap))),
         };
         self.disk.files.run(program).map_err(failure)?;
         self.signals.execute();
         self.thread.execute(&path);
-        Ok(Outcome::Execute(Box::new(Loaded { image, path, arguments, environment })))
+        Ok(Outcome::Execute(Box::new(Loaded { program: loaded, path, arguments, environment })))
     }
 }
 

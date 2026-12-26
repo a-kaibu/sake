@@ -1,6 +1,7 @@
 //! グリフの輪郭の読み方。
 
-use super::{Reader, instructions, outline, segments};
+use super::{Part, Reader, Ttf, composite, glyph_of, glyph_offset, instructions, outline, parse, segments, tables_at};
+use proptest::prelude::*;
 
 /// 一つの輪郭で四つの点のグリフ。座標の差の四つの書き方 (前と同じ・16 ビット・負の 1 バイト・正の 1 バイト) を全て使い、
 /// 二つ目の点は曲線の外の制御点。命令は一つ (0x20)。
@@ -73,4 +74,136 @@ fn the_composite_parts_keep_their_places() {
     assert_eq!(super::composite(&words(&[0xFFFF, 0, 0, 0, 0, 0x0000, 1, 0])), None);
     assert_eq!(super::composite(&words(&[1, 0, 0, 0, 0])), None);
     assert_eq!(super::composite(&bytes[..bytes.len() - 1]), None);
+}
+
+/// ビッグエンディアンの語の並び。
+fn words(values: &[u16]) -> Vec<u8> {
+    values.iter().flat_map(|value| value.to_be_bytes()).collect()
+}
+
+/// 輪郭 `contours` と命令 `code` の単純なグリフ。座標の差は全て 16 ビットで書く。
+fn simple(contours: &[Vec<(i16, i16, bool)>], code: &[u8]) -> Vec<u8> {
+    let mut bytes = words(&[u16::try_from(contours.len()).unwrap(), 0, 0, 0, 0]);
+    let mut end = 0_usize;
+    for contour in contours {
+        end = end.strict_add(contour.len());
+        bytes.extend(u16::try_from(end.strict_sub(1)).unwrap().to_be_bytes());
+    }
+    bytes.extend(u16::try_from(code.len()).unwrap().to_be_bytes());
+    bytes.extend(code);
+    let points: Vec<(i16, i16, bool)> = contours.concat();
+    bytes.extend(points.iter().map(|point| u8::from(point.2)));
+    for along in [|point: &(i16, i16, bool)| point.0, |point: &(i16, i16, bool)| point.1] {
+        let mut before = 0_i16;
+        for point in &points {
+            bytes.extend(along(point).wrapping_sub(before).to_be_bytes());
+            before = along(point);
+        }
+    }
+    bytes
+}
+
+/// 位置と倍率を語で書く部品の複合のグリフ。`code` は全体の命令。
+fn joined(left: i16, parts: &[Part], code: &[u8]) -> Vec<u8> {
+    let mut bytes = words(&[0xFFFF, left.cast_unsigned(), 0, 0, 0]);
+    for (index, part) in parts.iter().enumerate() {
+        let last = index.strict_add(1) == parts.len();
+        let mut flags = 0x0001 | 0x0002 | 0x0040;
+        flags |= if part.round { 0x0004 } else { 0 };
+        flags |= if part.own_metrics { 0x0200 } else { 0 };
+        flags |= if last { 0x0100 } else { 0x0020 };
+        let [x, y] = part.offset.map(i16::cast_unsigned);
+        let [across, up] = part.scale.map(i16::cast_unsigned);
+        bytes.extend(words(&[flags, part.glyph, x, y, across, up]));
+    }
+    bytes.extend(u16::try_from(code.len()).unwrap().to_be_bytes());
+    bytes.extend(code);
+    bytes
+}
+
+fn part() -> impl Strategy<Value = Part> {
+    (any::<u16>(), any::<[i16; 2]>(), any::<[i16; 2]>(), any::<bool>(), any::<bool>()).prop_map(|(glyph, offset, scale, round, own_metrics)| Part { glyph, offset, scale, round, own_metrics })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    #[test]
+    fn words_are_read_big_endian(bytes in proptest::collection::vec(any::<u8>(), 0..16), at in prop_oneof![0_usize..20, Just(usize::MAX)]) {
+        let window = at.checked_add(2).and_then(|end| bytes.get(at..end));
+        prop_assert_eq!(Reader { bytes: &bytes }.u16(at), window.map(|pair| u16::from_be_bytes([pair[0], pair[1]])));
+    }
+
+    #[test]
+    fn a_table_directory_gives_back_its_tables(tables in proptest::collection::vec((any::<[u8; 4]>(), proptest::collection::vec(any::<u8>(), 0..12)), 0..6), lead in 0_usize..8) {
+        let mut offset = lead.strict_add(12).strict_add(tables.len().strict_mul(16));
+        let mut bytes = vec![0; lead];
+        bytes.extend(0x0001_0000_u32.to_be_bytes());
+        bytes.extend(words(&[u16::try_from(tables.len()).unwrap(), 0, 0, 0]));
+        let mut places = Vec::new();
+        for (tag, data) in &tables {
+            bytes.extend(tag);
+            bytes.extend([0; 4]);
+            bytes.extend(u32::try_from(offset).unwrap().to_be_bytes());
+            bytes.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+            places.push(offset);
+            offset = offset.strict_add(data.len());
+        }
+        bytes.extend(tables.iter().flat_map(|table| table.1.clone()));
+        let read = tables_at(&bytes, lead).unwrap();
+        for (tag, _) in &tables {
+            let first = tables.iter().position(|table| table.0 == *tag).unwrap();
+            prop_assert_eq!(read.position(*tag), places.get(first).copied());
+            prop_assert_eq!(read.get(*tag).map(|table| table.bytes), tables.get(first).map(|table| table.1.as_slice()));
+        }
+    }
+
+    #[test]
+    fn a_simple_glyph_is_read_as_written(contours in proptest::collection::vec(proptest::collection::vec(any::<(i16, i16, bool)>(), 1..8), 1..4), code in proptest::collection::vec(any::<u8>(), 0..16)) {
+        let bytes = simple(&contours, &code);
+        let (_, read) = outline(&bytes).unwrap();
+        let read: Vec<Vec<(i16, i16, bool)>> = read.iter().map(|contour| contour.iter().map(|point| (point.x, point.y, point.on)).collect()).collect();
+        prop_assert_eq!(read, contours);
+        prop_assert_eq!(instructions(&bytes), Some(code.as_slice()));
+    }
+
+    #[test]
+    fn a_composite_glyph_is_read_as_written(left in any::<i16>(), parts in proptest::collection::vec(part(), 1..5), code in proptest::collection::vec(any::<u8>(), 0..16)) {
+        let bytes = joined(left, &parts, &code);
+        let read = composite(&bytes).unwrap();
+        prop_assert_eq!((read.left, read.parts, read.code), (left, parts, code.as_slice()));
+    }
+
+    #[test]
+    fn glyph_offsets_follow_the_form(offsets in proptest::collection::vec(any::<u16>(), 1..8), at in 0_usize..8) {
+        let short = words(&offsets);
+        let long: Vec<u8> = offsets.iter().flat_map(|offset| u32::from(*offset).to_be_bytes()).collect();
+        prop_assert_eq!(glyph_offset(&Reader { bytes: &short }, at, false), offsets.get(at).map(|offset| usize::from(*offset).strict_mul(2)));
+        prop_assert_eq!(glyph_offset(&Reader { bytes: &long }, at, true), offsets.get(at).map(|offset| usize::from(*offset)));
+    }
+
+    #[test]
+    fn disjoint_ranges_are_the_segments(steps in proptest::collection::vec((1_u16..100, 0_u16..20), 1..8)) {
+        let mut next = 0_u16;
+        let parts: Vec<(u16, u16)> = steps.iter().map(|&(gap, more)| {
+            let start = next.strict_add(gap);
+            next = start.strict_add(more);
+            (start, next)
+        }).collect();
+        let mut written: Vec<(u16, u16, u16)> = parts.iter().map(|&(start, end)| (start, end, 1)).collect();
+        written.push((0xFFFF, 0xFFFF, 1));
+        let expected: Vec<(u16, u16)> = parts.iter().map(|&(start, end)| (start, end.strict_sub(start).strict_add(1))).collect();
+        prop_assert_eq!(segments(Reader { bytes: &table(&written) }), Some(expected));
+    }
+
+    #[test]
+    fn a_code_point_has_its_first_glyph_or_zero(cmap in proptest::collection::vec((0_u32..16, any::<u16>()), 0..16), point in 0_u32..16) {
+        let font = Ttf { cmap: cmap.clone(), ..Ttf::default() };
+        prop_assert_eq!(glyph_of(&font, point), cmap.iter().find(|pair| pair.0 == point).map_or(0, |pair| pair.1));
+    }
+
+    #[test]
+    fn bytes_that_are_not_a_font_are_refused(bytes in proptest::collection::vec(any::<u8>(), 0..64)) {
+        prop_assert!(parse(&bytes).is_none());
+    }
 }

@@ -1,0 +1,23 @@
+query result=0x00000001 error=0x000004d2 cb=0x0000002c words=0x0000000b
+vmread result=0x00000000 error=0x00000005 cb=0xcccccccc words=0x00000000
+terminate result=0x00000000 error=0x00000005 cb=0xcccccccc words=0x00000000
+now.working=0x00000001
+now.pagefile=0x00000001
+now.private=0x00000001
+now.faults=0x00000001
+now.private.working=0x00000001
+now.shared.commit.high=0x00000000
+now.quota=0x00000001
+reserve.pagefile=0x00000001
+commit.pagefile=0x00000001
+touch.working=0x00000001
+touch.faults=0x00000001
+free.working=0x00000001
+free.pagefile=0x00000001
+free.peak.working=0x00000001
+free.peak.pagefile=0x00000001
+free.faults=0x00000001
+k32=0x00000001
+k32.error=0x000004d2
+k32.working=0x00000001
+procmem: end

@@ -87,6 +87,8 @@ const ROOT_MODE: u16 = 0o755;
 /// 根のディレクトリと実行ファイルの持ち主。
 const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 
+/// ホストの渡すプログラムの権限。
+const PROGRAM_MODE: u16 = 0o755;
 /// 利用者の名前の並びの権限。
 const ACCOUNTS_MODE: u16 = 0o644;
 
@@ -134,6 +136,18 @@ impl<S: Store> Disk<S> {
     /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn host_directory(&mut self, path: &[u8]) -> Answer<()> {
         self.files.furnish(path, SYSTEM, TEMPORARY_MODE)
+    }
+
+    /// ホストの渡すプログラム (動的リンカと共有ライブラリ) を、根からの名前 `path` に置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::supply`] と同じ
+    /// - 後: `path` は誰でも読めて実行できる、内容 `contents` のファイル @test(dynamic_programs_start_like_linux)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 名前と内容はどのバイト列でも
+    pub fn host_program(&mut self, path: &[u8], contents: &[u8]) -> Answer<()> {
+        self.files.supply(path, SYSTEM, PROGRAM_MODE, contents)
     }
 
     /// `name` で流れの接続を待ち受ける ([`Files::host_listen`])。

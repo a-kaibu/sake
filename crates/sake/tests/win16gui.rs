@@ -760,6 +760,53 @@ fn a_module_is_found_by_its_name() {
     passes(program);
 }
 
+/// DialogBox は NE の雛形のダイアログを出し、手続きの BOOL (AX) を読んで EndDialog の値を返す。
+#[test]
+fn a_dialog_box_runs_its_procedure() {
+    let mut program = Program::task();
+    // 雛形: WS_POPUP・WS_CAPTION・WS_SYSMENU・DS_MODALFRAME・DS_SETFONT、ボタン一つ、位置と大きさ、メニューとクラスは無し、題名。
+    let mut template = 0x80C8_00C0_u32.to_le_bytes().to_vec();
+    template.push(1);
+    for value in [0_u16, 0, 100, 50] {
+        template.extend(value.to_le_bytes());
+    }
+    template.extend(b"\0\0D\0\x08\0Microsoft Sans Serif\0");
+    for value in [30_u16, 30, 40, 14, 1] {
+        template.extend(value.to_le_bytes());
+    }
+    template.extend(0x5001_0001_u32.to_le_bytes());
+    template.extend(b"\x80OK\0\0");
+    program.resource(5, Err("DLG"), &template);
+    let (procedure, start) = (program.label(), program.label());
+    program.jump(start);
+    program.place(procedure);
+    program.enter_procedure();
+    // WM_INITDIALOG で EndDialog(7)。上位の語は答えに入らない (MOV DX, 0xFFFF)。
+    on(&mut program, 0x0110, |program| {
+        program.push_argument(HWND);
+        program.push(7);
+        program.call("USER", "ENDDIALOG");
+        program.raw(&[0xB8, 1, 0, 0xBA, 0xFF, 0xFF]);
+        program.leave_procedure();
+    });
+    // XOR AX, AX
+    program.raw(&[0x33, 0xC0]);
+    program.leave_procedure();
+    program.place(start);
+    let name = program.data(b"Dlg\0");
+    let [address] = program.rooms([4]);
+    program.put_label(address, procedure);
+    // PUSH DS (実体)
+    program.raw(&[0x1E]);
+    program.push_far(name);
+    program.push(0);
+    program.push_far_at(address);
+    program.call("USER", "DIALOGBOX");
+    program.expect(Word::Ax, 7);
+    program.exit(0);
+    assert_eq!(on_machine_fonts(program, FakeHost::new(Behavior::default())).expect("機械のフォントで走る"), End::Exited { code: 0, exception: None });
+}
+
 /// 資源は大域ヒープの塊に読み込む。同じ資源は返すまで同じ塊で、文字列の表もファイルのままの中身になる。
 #[test]
 fn resources_are_loaded_into_global_blocks() {
@@ -865,13 +912,17 @@ fn a_message_box_of_a_16_bit_program_answers_the_button_of_the_key() {
     program.call("USER", "MESSAGEBOX");
     program.expect(Word::Ax, 2);
     program.exit(0);
-    let exe = program.build().expect("組めるプログラム");
     let mut host = FakeHost::new(Behavior::default());
     let at = Instant::from_nanos(2_000_000_000);
     host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: true });
     host.add_input(at, InputEvent::Key { vk: Vk(0x1B), scan: Scan { code: 0x01, extended: false }, down: false });
-    let end = machine_fonts::with_machine_fonts(|fonts| Ok(host.run(sake::run::Program::exe(&exe).with_fonts(fonts), Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end)).expect("機械のフォント");
-    assert_eq!(end, End::Exited { code: 0, exception: None });
+    assert_eq!(on_machine_fonts(program, host).expect("機械のフォントで走る"), End::Exited { code: 0, exception: None });
+}
+
+/// 機械のフォントを持つホストで `program` を走らせた終わり方。
+fn on_machine_fonts(program: Program, mut host: FakeHost) -> Result<End, String> {
+    let exe = program.build().ok_or_else(|| "組めないプログラム".to_owned())?;
+    machine_fonts::with_machine_fonts(|fonts| Ok(host.run(sake::run::Program::exe(&exe).with_fonts(fonts), Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end))
 }
 
 #[test]
