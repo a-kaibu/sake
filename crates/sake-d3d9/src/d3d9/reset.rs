@@ -20,7 +20,7 @@ use super::chain::{build_backs, settle};
 use super::depth::automatic_depth;
 use super::image::{get_or_raise, put_words};
 use super::object::counts::{pin, unpin};
-use super::settle::{FLIP, Present};
+use sake_d3d9_core::d3d9::present::{FLIP, Present};
 use super::state::State;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 

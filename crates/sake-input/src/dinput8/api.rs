@@ -23,9 +23,11 @@ use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header
 use sake_input_core::dinput::layout::{Layout, Place};
 use sake_input_core::dinput::custom::{self, Assignment, Part, Value};
 use sake_input_core::dinput::{caps, keyboard, mouse, property};
-use sake_input_core::dinput::property::Check;
+use sake_input_core::dinput::property::{Answer, Change, Header as PropertyHeader};
 use sake_input_core::dinput::queue::{Buffer, DI_BUFFEROVERFLOW, Feed, Shape};
 use sake_user32::input::feeds::{Alarm, Listener, Watch};
+use super::appdata::Slot;
+use sake::win::ole32::shared::BodyId;
 use sake::win::handles::{Handle, Object};
 use sake_num::{Absent, OrAbsent};
 use super::object::{Edition, Face, Gear, Kind};
@@ -248,12 +250,16 @@ pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let body = ctx.dll().objects.identity(this.0);
     let (dropped, kind) = ctx.dll_mut().objects.release_kind(this.0).ok_or(unsupported("IDirectInput8::Release", Dinput8Case::NotObject))?;
     match dropped {
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
             if let Some(Kind::Device(_, _, device)) = kind {
                 needs::close(ctx, device.feed());
+                if let Some(body) = body {
+                    ctx.dll_mut().app.forget(body);
+                }
                 if let Some(event) = device.event() {
                     let process = ctx.core().process;
                     ctx.env().kernel.release_object(process, event)?;
@@ -454,7 +460,29 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (C
         },
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Return(device(ctx, API, this.0)?.set_format(front, layout)))
+    let result = device(ctx, API, this.0)?.set_format(front, layout);
+    if result == DI_OK {
+        forget_app_data(ctx, API, this.0)?;
+    }
+    Ok(Reply::Return(result))
+}
+
+/// 装置の番号。
+fn identity(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<BodyId, End> {
+    ctx.dll().objects.identity(this).ok_or(unsupported(api, Dinput8Case::NotDevice))
+}
+
+/// 装置の応用の値を忘れる。
+fn forget_app_data(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<(), End> {
+    let body = identity(ctx, api, this)?;
+    ctx.dll_mut().app.forget(body);
+    Ok(())
+}
+
+/// 装置の形式と、その形式の中の位置で据えた応用の値を忘れる。
+fn forget_format(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<(), End> {
+    device(ctx, api, this)?.forget_format();
+    forget_app_data(ctx, api, this)
 }
 
 /// 頭 `words` の形式が、装置 `gear` の決まった形式 (`c_dfDIKeyboard`・`c_dfDIMouse`) そのものなら、その形。
@@ -510,7 +538,7 @@ fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear
         return Err(unsupported(API, Dinput8Case::OtherDataFormat));
     }
     if data_size >= OVERFLOWING_STATE {
-        device(ctx, API, this)?.forget_format();
+        forget_format(ctx, API, this)?;
         return Ok(Err(Reply::Return(ARITHMETIC_OVERFLOW)));
     }
     if objects == 0 && count != 0 {
@@ -527,7 +555,7 @@ fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear
             Err(reply) => return Ok(Err(reply)),
         };
         let Some(next) = assignment.take(part) else {
-            device(ctx, API, this)?.forget_format();
+            forget_format(ctx, API, this)?;
             return Ok(Err(Reply::Return(DIERR_INVALIDPARAM)));
         };
         assignment = next;
@@ -896,8 +924,10 @@ pub(crate) fn get_device_data(ctx: &mut Ctx<'_, '_, Dinput8>, (this, object, dat
     let taken = u32::try_from(read.items.len()).map_err(|_| state("DirectInput のバッファが 32 ビットを超えた"))?;
     if data.get() != 0 {
         let mut at = data;
+        let body = identity(ctx, API, this.0)?;
         for item in &read.items {
-            let words = [item.offset, item.data, item.stamp.time, item.stamp.sequence, u32::MAX];
+            let app = ctx.dll().app.get(Slot { device: body, offset: item.offset });
+            let words = [item.offset, item.data, item.stamp.time, item.stamp.sequence, app];
             if let Err(reply) = ctx.write_or_raise(at, words.map(u32::to_le_bytes).as_flattened())? {
                 return Ok(reply);
             }
@@ -920,21 +950,24 @@ pub(super) fn shape(ctx: &Ctx<'_, '_, Dinput8>, held: Device) -> Result<Option<S
     Ok(Some(Shape::new(layout, custom)))
 }
 
-/// プロパティの引数の確かめ。
+/// プロパティの引数を読んだもの。
+struct Asked {
+    held: Device,
+    id: u32,
+    gear: custom::Kind,
+    header: PropertyHeader,
+}
+
+/// プロパティの引数を読む。
 ///
 /// # 契約
-/// - 拒む: 装置でないポインタ、DIPROP_BUFFERSIZE と DIPROP_AXISMODE の他のプロパティ、Windows で測っていない dwHow なら `End`。読めない番地なら access violation
-/// - 後: 装置全体を指す引数なら、装置とプロパティ。他は返す値 @test(sake::guests dinputdata::the_default_host_matches_windows)
+/// - 拒む: 装置でないポインタなら `End`。読めない番地なら access violation
+/// - 後: 装置・プロパティの番号・DIPROPHEADER の四つの語 @test(sake::guests dinputproperty::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
+/// - 失敗: 何も変えない
 ///
-/// 篩型で絞らない: ゲストの構造体はどの値でも (比べるだけ)
-fn property_target(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, property: Va, header: Va) -> Result<Result<(Device, Property), Reply>, End> {
-    let which = match property.get() {
-        1 => Property::BufferSize,
-        2 => Property::AxisMode,
-        _ => return Err(unsupported(api, Dinput8Case::OtherProperty)),
-    };
+/// 篩型で絞らない: ゲストの構造体はどの値でも (読むだけ)
+fn asked(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32, property: Va, header: Va) -> Result<Result<Asked, Reply>, End> {
     let held = *device(ctx, api, this)?;
     let [size, header_size, object, how] = match ctx.read_or_raise::<[u32; 4]>(header)? {
         Ok(words) => words,
@@ -944,18 +977,17 @@ fn property_target(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32,
         Gear::Keyboard => custom::Kind::Keyboard,
         Gear::Mouse(_) => custom::Kind::Mouse,
     };
-    match property::check(gear, shape(ctx, held)?, property::Header { size, header_size, object, how }) {
-        Check::Device => Ok(Ok((held, which))),
-        Check::Fail(result) => Ok(Err(Reply::Return(result))),
-        Check::Unmeasured => Err(unsupported(api, Dinput8Case::OtherPropertyTarget)),
-    }
+    Ok(Ok(Asked { held, id: property.get(), gear, header: PropertyHeader { size, header_size, object, how } }))
 }
 
-/// IDirectInputDevice8::GetProperty — バッファの大きさと軸の形式を答える。
+/// 名前の欄の長さ (WCHAR)。
+const NAME_FIELD: usize = 260;
+
+/// IDirectInputDevice8::GetProperty。
 ///
 /// # 契約
-/// - 拒む: [`property_target`] の拒むもの
-/// - 後: 引数の誤りは [`property::check`] の値。他は dwData に大きさか軸の形式 (絶対は 0、相対は 1) を書いて DI_OK @test(sake::guests dinputdata::the_default_host_matches_windows)
+/// - 拒む: [`asked`] の拒むものと、Windows で測っていない引数は `End`
+/// - 後: 引数の誤りは [`property::get`] の値。他は dwData か範囲か名前を書いて返す値 @test(sake::guests dinputproperty::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -963,28 +995,42 @@ fn property_target(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32,
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, header): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetProperty";
-    let (held, which) = match property_target(ctx, API, this.0, property, header)? {
-        Ok(target) => target,
+    let Asked { held, id, gear, header: words } = match asked(ctx, API, this.0, property, header)? {
+        Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
-    let value = match which {
-        Property::BufferSize => held.buffer(),
-        Property::AxisMode => {
+    let data = header.wrapping_add(16);
+    let answer = property::get(gear, shape(ctx, held)?, id, words);
+    let (result, bytes) = match answer {
+        Answer::Fail(result) => return Ok(Reply::Return(result)),
+        Answer::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherPropertyTarget)),
+        Answer::Buffer => (DI_OK, held.buffer().to_le_bytes().to_vec()),
+        Answer::AxisMode => {
             let absolute = held.absolute().absent(Absent::Unset, shape(ctx, held)?.is_some_and(|shape| shape.is_absolute()));
-            u32::from(!absolute)
+            (DI_OK, u32::from(!absolute).to_le_bytes().to_vec())
+        }
+        Answer::Gain => (DI_OK, held.gain().to_le_bytes().to_vec()),
+        Answer::UserName => (S_FALSE, 0_u16.to_le_bytes().to_vec()),
+        Answer::Granularity(value) | Answer::Scancode(value) => (DI_OK, value.to_le_bytes().to_vec()),
+        Answer::Range => (DI_OK, [i32::MIN.to_le_bytes(), i32::MAX.to_le_bytes()].concat()),
+        Answer::AppData(offset) => (DI_OK, ctx.dll().app.get(Slot { device: identity(ctx, API, this.0)?, offset }).to_le_bytes().to_vec()),
+        Answer::KeyName(name) => {
+            let mut field: Vec<u16> = name.encode_utf16().collect();
+            field.resize(NAME_FIELD, 0);
+            (DI_OK, field.into_iter().flat_map(u16::to_le_bytes).collect())
         }
     };
-    Ok(match ctx.write_or_raise(header.wrapping_add(16), &value.to_le_bytes())? {
-        Ok(()) => Reply::Return(DI_OK),
+    Ok(match ctx.write_or_raise(data, &bytes)? {
+        Ok(()) => Reply::Return(result),
         Err(reply) => reply,
     })
 }
 
-/// IDirectInputDevice8::SetProperty — バッファの大きさと軸の形式を据える。
+/// IDirectInputDevice8::SetProperty。
 ///
 /// # 契約
-/// - 拒む: [`property_target`] の拒むもの
-/// - 後: 引数の誤りは [`property::check`] の値、軸の形式が 0 と 1 の他は DIERR_INVALIDPARAM、取得していれば DIERR_ACQUIRED。バッファの大きさは据えるたびに中身を捨てる。軸の形式はキーボードだと成功も S_FALSE @test(sake::guests dinputdata::the_default_host_matches_windows)
+/// - 拒む: [`asked`] の拒むものと、Windows で測っていない引数や値は `End`
+/// - 後: 引数の誤りは [`property::set`] の値、軸の形式が 0 と 1 の他は DIERR_INVALIDPARAM、取得していれば DIERR_ACQUIRED。バッファの大きさは据えるたびに中身を捨てる。軸の形式はキーボードだと成功も S_FALSE @test(sake::guests dinputdata::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
@@ -992,17 +1038,22 @@ pub(crate) fn get_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn set_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, header): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetProperty";
-    let (held, which) = match property_target(ctx, API, this.0, property, header)? {
-        Ok(target) => target,
+    let Asked { held, id, gear: kind, header: words } = match asked(ctx, API, this.0, property, header)? {
+        Ok(asked) => asked,
         Err(reply) => return Ok(reply),
+    };
+    let change = match property::set(kind, shape(ctx, held)?, id, words) {
+        Change::Fail(result) => return Ok(Reply::Return(result)),
+        Change::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherPropertyTarget)),
+        change @ (Change::Buffer | Change::AxisMode | Change::Accept | Change::Gain | Change::Calibration | Change::AppData(_)) => change,
     };
     let value = match ctx.read_or_raise::<u32>(header.wrapping_add(16))? {
         Ok(value) => value,
         Err(reply) => return Ok(reply),
     };
     let front = front(ctx, API, this.0)?;
-    let result = match which {
-        Property::BufferSize => {
+    let result = match change {
+        Change::Buffer => {
             let result = device(ctx, API, this.0)?.set_buffer(front, value);
             if result == DI_OK {
                 needs::close(ctx, held.feed());
@@ -1010,19 +1061,43 @@ pub(crate) fn set_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
             }
             result
         }
-        Property::AxisMode => {
+        Change::AxisMode => {
             if value > 1 {
                 return Ok(Reply::Return(DIERR_INVALIDPARAM));
             }
-            let done = match gear(ctx, API, this.0)? {
-                Gear::Keyboard => S_FALSE,
-                Gear::Mouse(_) => DI_OK,
+            let done = match kind {
+                custom::Kind::Keyboard => S_FALSE,
+                custom::Kind::Mouse => DI_OK,
             };
             device(ctx, API, this.0)?.set_absolute(front, value == 0, done)
         }
+        Change::AppData(offset) => {
+            if device(ctx, API, this.0)?.holds(front) {
+                return Ok(Reply::Return(DIERR_ACQUIRED));
+            }
+            let slot = Slot { device: identity(ctx, API, this.0)?, offset };
+            ctx.dll_mut().app.set(slot, value);
+            DI_OK
+        }
+        Change::Calibration if value > 1 => return Ok(Reply::Return(DIERR_INVALIDPARAM)),
+        Change::Calibration => return Err(unsupported(API, Dinput8Case::OtherPropertyValue)),
+        Change::Accept | Change::Gain => {
+            if value > FFGAIN_MAX || device(ctx, API, this.0)?.holds(front) {
+                return Err(unsupported(API, Dinput8Case::OtherPropertyValue));
+            }
+            if change == Change::Gain {
+                device(ctx, API, this.0)?.set_gain(value);
+            }
+            DI_OK
+        }
+        Change::Fail(result) => result,
+        Change::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherPropertyTarget)),
     };
     Ok(Reply::Return(result))
 }
+
+/// 力の強さ・死角・飽和の最大。
+const FFGAIN_MAX: u32 = 10_000;
 
 /// IDirectInputDevice8::SetEventNotification — 状態が変わったときと取得を失ったときに立てるイベントを据える。
 ///
@@ -1061,13 +1136,6 @@ pub(crate) fn set_event_notification(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hand
         }
     }
     Ok(Reply::Return(result))
-}
-
-/// 扱うプロパティ。
-#[derive(Clone, Copy)]
-enum Property {
-    BufferSize,
-    AxisMode,
 }
 
 /// 自作の形式 `custom` の今の状態。

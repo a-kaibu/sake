@@ -127,5 +127,5 @@ void entry(void) {
     begin();
     CTX(INSTANCED, 21)(context, 6, 3, 0, 2);
     end("zero");
-    ExitProcess(0);
+    ExitProcess(42);
 }
