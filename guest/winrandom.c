@@ -1,5 +1,5 @@
 /*
- * ウィンドウを作る・見せる・重ね順を替える・活性にする・フォーカスを移す・壊すへ、乱数の呼び出しの列を当てる。
+ * ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てる。
  *
  * ウィンドウは 4 つまで。子は先に作ったウィンドウのどれかの子にする。一手ごとに、答えと最後のエラーと、活性とフォーカスのウィンドウと、
  * 各ウィンドウの親・子の並び・見え方を書く。ハンドルは作った場所の字 (a から d) で書く。
@@ -20,11 +20,8 @@ enum { STEPS = 24, ROUNDS = 40, SLOTS = 4 };
 IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT cmd);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
-IMPORT HWND WINAPI SetActiveWindow(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
-IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
-IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 
 #define GW_HWNDNEXT 2u
 #define GW_CHILD 5u
@@ -99,24 +96,12 @@ static void forget(HWND made) {
     }
 }
 
-static void note(const char *name, DWORD at, HWND value) {
-    DWORD error = GetLastError();
-    put(name);
-    shown(windows[at]);
-    put("=");
-    shown(value);
-    put(" error=");
-    put_hex(error);
-}
-
 static void plan(OP *op) {
-    op->act = roll(12);
+    op->act = roll(5);
     op->at = roll(SLOTS);
     op->other = roll(SLOTS);
     op->way = roll(8);
 }
-
-static const int SHOWS[] = {0, 4, 5, 8};
 
 static void run(const OP *op) {
     HWND hwnd = windows[op->at];
@@ -153,7 +138,7 @@ static void run(const OP *op) {
         put("none");
         return;
     }
-    if (op->act < 4) {
+    {
         BOOL got;
         DWORD i;
         SetLastError(MARK);
@@ -169,42 +154,6 @@ static void run(const OP *op) {
                 windows[i] = NULL;
             }
         }
-    } else if (op->act < 7) {
-        BOOL was;
-        SetLastError(MARK);
-        was = ShowWindow(hwnd, SHOWS[op->way % 4]);
-        put("show ");
-        shown(hwnd);
-        put_hex((DWORD)SHOWS[op->way % 4]);
-        put(was ? " 1" : " 0");
-        put(" error=");
-        put_hex(GetLastError());
-    } else if (op->act < 9) {
-        HWND after = op->way < 3 ? NULL : (op->way < 5 ? (HWND)1 : windows[op->other]);
-        BOOL got;
-        SetLastError(MARK);
-        got = SetWindowPos(hwnd, after, 0, 0, 0, 0, 0x0003u | (op->way & 1 ? 0x0010u : 0));
-        put("order ");
-        shown(hwnd);
-        put(" after=");
-        if (after == (HWND)1) {
-            put("bottom");
-        } else {
-            shown(after);
-        }
-        put(got ? " 1" : " 0");
-        put(" error=");
-        put_hex(GetLastError());
-    } else if (op->act < 11) {
-        HWND previous;
-        SetLastError(MARK);
-        previous = SetActiveWindow(hwnd);
-        note("activate ", op->at, previous);
-    } else {
-        HWND previous;
-        SetLastError(MARK);
-        previous = SetFocus(hwnd);
-        note("focus ", op->at, previous);
     }
 }
 

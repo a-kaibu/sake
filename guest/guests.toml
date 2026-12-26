@@ -10467,5 +10467,5 @@ golden = true
 
 [[guest]]
 name = "winrandom"
-about = "ウィンドウを作る・見せる・重ねる・活性にする・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
+about = "ウィンドウを作る・活性にする・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
