@@ -11,14 +11,15 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::compose::{Composed, JUSTIFIED, Placed};
+use sake_dwrite_core::ink::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
 use sake_dwrite_core::trim::inked;
 use super::format::Choice;
 use super::fonts::Look;
-use sake_dwrite_core::scripts::{Script, script_of};
+use sake_dwrite_core::scripts::Script;
 use super::layout::shelf::{Place, Shelf, Word};
 use super::layout::state::{Layout, Style};
 use super::text::measured;
-use super::typeset::{Piece, is_bare};
+use super::typeset::Piece;
 
 /// 引数の中身が 32 ビットの番地に収まらない。
 const FULL: End = End::Limit(kome::Resource::BackingBytes);
@@ -123,80 +124,6 @@ struct Mark<'a> {
     at: [f32; 2],
     /// 並びの境を決めるもの。
     seam: Seam,
-}
-
-/// まとまりの幅と、右から並ぶか。
-#[derive(Clone, Copy, Debug)]
-struct Width {
-    /// 幅。
-    width: f32,
-    /// 右から並ぶか。
-    turned: bool,
-}
-
-/// 行の中のまとまりの置き場所。`left` は行の左の端、`backward` は右から読むか。
-fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
-    let mut spots = Vec::with_capacity(widths.len());
-    let mut across: f32 = if backward { widths.iter().map(|one| one.width).sum() } else { 0.0 };
-    let mut rest = widths;
-    while let Some(head) = rest.first() {
-        let length = rest.iter().position(|one| one.turned != head.turned).absent(Absent::NotFound, rest.len());
-        let (run, after) = rest.split_at_checked(length).absent(Absent::PastEnd, (rest, &[]));
-        rest = after;
-        let forward = !backward || !head.turned;
-        if backward && forward {
-            across -= run.iter().map(|one| one.width).sum::<f32>();
-        }
-        let begun = across;
-        for Width { width, .. } in run {
-            spots.push(left + across);
-            across = if forward { across + width } else { across - width };
-        }
-        if backward && forward {
-            across = begun;
-        }
-    }
-    spots
-}
-
-/// 用字系を引き継がせない文字か: 制御文字と、字を描かない文字。
-const fn is_control(point: u32) -> bool {
-    matches!(point, 0x00..=0x1F | 0x7F..=0x9F) || is_bare(point)
-}
-
-/// 文字の並びの、それぞれの用字系。用字系の決まらない文字は前の文字に、初めなら後の文字に従う。改行・タブなどの制御文字の続きの後は
-/// 初めからやり直し、制御文字は前の文字に従う (guest/dwseams.golden)。
-///
-/// # 契約
-/// - 後: 長さは `points` と同じ @test(neutrals_do_not_reach_across_controls)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-fn settled_scripts(points: &[u32]) -> Vec<Option<Script>> {
-    let mut scripts = Vec::with_capacity(points.len());
-    let mut rest = points;
-    while !rest.is_empty() {
-        let (mut length, mut broke) = (0_usize, false);
-        for point in rest {
-            if broke && !is_control(*point) {
-                break;
-            }
-            broke |= is_control(*point);
-            length = length.saturating_add(1);
-        }
-        let (segment, after) = rest.split_at_checked(length).absent(Absent::PastEnd, (rest, &[]));
-        rest = after;
-        let mut script = None;
-        for point in segment {
-            if script.is_none() {
-                script = script_of(*point);
-            }
-        }
-        for point in segment {
-            script = script_of(*point).or(script);
-            scripts.push(script);
-        }
-    }
-    scripts
 }
 
 /// 行の中で描くまとまりの一つ。
@@ -361,22 +288,16 @@ impl<'a> Lined<'a> {
         (width != 0.0).then_some(Lined { head, left: if head.seam.turned { at - width } else { at }, width })
     }
 
-    /// 書体の設計の寸法 `units` を字の大きさに合わせた長さ。
-    fn scaled(&self, units: i16) -> f32 {
-        let [unit, ..] = self.head.piece.look.row.metrics;
-        f32::from(units) * self.head.piece.size / f32::from(unit)
-    }
-
-    /// 書体の下線の、太さと、基線からの下向きのずれと、大文字の高さ。
-    fn under(&self) -> [f32; 3] {
-        let [_, _, _, _, tall, _, place, thick, _, _] = self.head.piece.look.row.metrics.map(u16::cast_signed);
-        [self.scaled(thick), -self.scaled(place), self.scaled(tall)]
+    /// 下線の部分。
+    fn part(&self) -> Part {
+        let (rule, height) = underline(&self.head.piece.look.row.metrics, self.head.piece.size);
+        Part { width: self.width, rule, height }
     }
 
     /// 取り消し線。
     fn strike(&self) -> Line {
-        let [_, _, _, _, _, _, _, _, place, thick] = self.head.piece.look.row.metrics.map(u16::cast_signed);
-        Line { width: self.width, thickness: self.scaled(thick), offset: -self.scaled(place), turned: self.head.seam.turned }
+        let Rule { thickness, offset } = strikethrough(&self.head.piece.look.row.metrics, self.head.piece.size);
+        Line { width: self.width, thickness, offset, turned: self.head.seam.turned }
     }
 
     /// 一つにつながる下線のしるし。
@@ -384,19 +305,6 @@ impl<'a> Lined<'a> {
         let Mark { style, seam, .. } = self.head;
         (style.effect, seam.turned, &style.locale)
     }
-}
-
-/// 行の左から並ぶ、下線の途切れない `row` の、幅で重みを付けた太さと位置の平均と、最も高い字の高さ。
-fn averaged(row: &[Lined<'_>]) -> [f32; 3] {
-    let (mut width, mut thickness, mut offset, mut tallest) = (0.0, 0.0, 0.0, 0.0_f32);
-    for lined in row {
-        let [thick, below, height] = lined.under();
-        width += lined.width;
-        thickness += thick * lined.width;
-        offset += below * lined.width;
-        tallest = tallest.max(height);
-    }
-    [thickness / width, offset / width, tallest]
 }
 
 /// 置いたレイアウト `composed` に現れる書体。
@@ -459,7 +367,8 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
             if joined.iter().any(|lined| !lined.head.style.underline) {
                 continue;
             }
-            let [thickness, offset, height] = averaged(joined);
+            let parts: Vec<Part> = joined.iter().map(Lined::part).collect();
+            let (Rule { thickness, offset }, height) = averaged(&parts);
             for group in parted_runs(joined, |before, after| before.joint() == after.joint()) {
                 let Some(Lined { head, left, .. }) = group.first() else { continue };
                 let line = Line { width: group.iter().map(|lined| lined.width).sum(), thickness, offset, turned: head.seam.turned };
@@ -474,29 +383,4 @@ pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2]
         ink.paints.push(Paint { stroke: Stroke::Strike(run.strike()), at: [run.left, y], effect: run.head.style.effect });
     }
     Ok(ink)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Width, script_of, settled_scripts, spots};
-
-    /// 数字は、改行やタブの後では後の字の用字系になり、前の字の用字系を引き継がない (guest/dwseams.golden の a#000a1#3042)。
-    #[test]
-    fn neutrals_do_not_reach_across_controls() {
-        let (latin, kana) = (script_of(0x61), script_of(0x3042));
-        assert_eq!(settled_scripts(&[0x61, 0x31, 0x3042]), [latin, latin, kana]);
-        assert_eq!(settled_scripts(&[0x61, 0x0A, 0x31, 0x3042]), [latin, latin, kana, kana]);
-        assert_eq!(settled_scripts(&[0x61, 0x0D, 0x0A, 0x0A]), [latin; 4]);
-        assert_eq!(settled_scripts(&[0x31, 0x09, 0x61]), [None, None, latin]);
-        assert_eq!(settled_scripts(&[]), []);
-    }
-
-    /// 右から並ぶまとまりは右の端、左から並ぶ一続きは左の端から並ぶ (guest/dwdrawn.golden の aligned 4: 箱の左 4、字の幅 40、後ろの空白 8)。
-    #[test]
-    fn turned_clusters_start_at_their_right() {
-        assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 32.0, turned: false }, Width { width: 8.0, turned: true }], 4.0, true), [12.0, 20.0, 12.0]);
-        assert_eq!(spots(&[Width { width: 8.0, turned: true }, Width { width: 8.0, turned: true }, Width { width: 16.0, turned: false }], 0.0, true), [32.0, 24.0, 0.0]);
-        assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 16.0, turned: false }, Width { width: 8.0, turned: false }], 4.0, false), [4.0, 12.0, 28.0]);
-        assert_eq!(spots(&[], 4.0, true), [0.0_f32; 0]);
-    }
 }

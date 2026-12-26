@@ -1178,6 +1178,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
@@ -1592,6 +1593,7 @@ dependencies = [
 name = "sake-geom"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-num",
  "sake-save",
 ]
@@ -1622,6 +1624,7 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
  "sake-isa",
  "sake-num",
 ]
@@ -2362,6 +2365,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",

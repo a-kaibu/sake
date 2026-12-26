@@ -11,6 +11,7 @@ pub mod breaks;
 pub mod compositions;
 pub mod gdi;
 pub mod grains;
+pub mod ink;
 pub mod levels;
 pub mod marks;
 pub mod place;
