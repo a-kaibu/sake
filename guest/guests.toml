@@ -6271,6 +6271,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinput5data"
+about = "DINPUT.dll の装置の GetProperty・SetProperty・GetDeviceData・SetEventNotification のゲスト (`guest/dinput5data.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinput7"
 about = "DINPUT.dll の DirectInputCreateEx と CreateDeviceEx (版と IID の行列・照会・DISCL_NOWINKEY の協調レベル) のゲスト (`guest/dinput7.c`、体験版 4025)。"
 golden = true
