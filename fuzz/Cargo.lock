@@ -696,6 +696,9 @@ dependencies = [
 [[package]]
 name = "sake-comdlg32-core"
 version = "0.1.0"
+dependencies = [
+ "sake-num",
+]
 
 [[package]]
 name = "sake-core"
@@ -853,6 +856,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1447,6 +1451,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-shlwapi-core",
@@ -1459,6 +1464,7 @@ name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
 ]
 
 [[package]]

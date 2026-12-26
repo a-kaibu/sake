@@ -39,6 +39,20 @@ pub const MOST_ENTRIES: u32 = 65536;
 /// glPixelMapuiv・glGetPixelMapuiv の成分の倍率 (2^32 より単精度の 9 段小さい)。
 const WORD_SCALE: f32 = f32::from_bits(0x4f7f_fff7);
 
+/// 渡された表の値。
+#[derive(Clone, Debug, PartialEq, Save)]
+pub enum Table {
+    /// 単精度 (glPixelMapfv)。
+    #[save(1)]
+    Reals(#[save(1)] Vec<f32>),
+    /// 32 ビット (glPixelMapuiv)。
+    #[save(2)]
+    Words(#[save(1)] Vec<u32>),
+    /// 16 ビット (glPixelMapusv)。
+    #[save(3)]
+    Shorts(#[save(1)] Vec<u16>),
+}
+
 /// ゲストの渡す表の値の型 (単精度・32 ビット・16 ビット)。
 pub trait Entry: Component {
     /// 一つの値のバイトの数。
@@ -51,6 +65,12 @@ pub trait Entry: Component {
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<Self>;
+
+    /// 並んだバイトの表。
+    ///
+    /// # 契約
+    /// - 後: [`Entry::list`] の値の表 @test(tables_are_read_back)
+    fn table(bytes: &[u8]) -> Table;
 
     /// 値のバイトを `out` の後ろに足す。
     ///
@@ -106,6 +126,10 @@ impl Entry for f32 {
         bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect()
     }
 
+    fn table(bytes: &[u8]) -> Table {
+        Table::Reals(Self::list(bytes))
+    }
+
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
@@ -147,6 +171,10 @@ impl Entry for u32 {
         bytes.as_chunks().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect()
     }
 
+    fn table(bytes: &[u8]) -> Table {
+        Table::Words(Self::list(bytes))
+    }
+
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
@@ -180,6 +208,10 @@ impl Entry for u16 {
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<u16> {
         bytes.as_chunks().0.iter().map(|bytes| u16::from_le_bytes(*bytes)).collect()
+    }
+
+    fn table(bytes: &[u8]) -> Table {
+        Table::Shorts(Self::list(bytes))
     }
 
     ///
@@ -287,13 +319,22 @@ impl Maps {
         }
     }
 
-    /// 表 `name` を `values` にする (glPixelMap)。
+    /// 表 `name` を `table` の値にする (glPixelMap)。
+    ///
+    /// # 契約
+    /// - 後: 型ごとに [`Maps::set`] の通り @test(tables_are_read_back)
+    pub fn fill(&mut self, name: MapName, table: &Table) {
+        match table {
+            Table::Reals(values) => self.set(name, values),
+            Table::Words(values) => self.set(name, values),
+            Table::Shorts(values) => self.set(name, values),
+        }
+    }
+
+    /// 表 `name` を `values` にする。
     ///
     /// # 契約
     /// - 後: 値の並びの表。空なら 0 一つ @test(tables_are_read_back)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn<T>(&mut Self, MapName, &[T]))]
     pub fn set<T: Entry>(&mut self, name: MapName, values: &[T]) {
         let ([index, stencil], [index_red, index_green, index_blue, index_alpha], [red, green, blue, alpha]) = (&mut self.indexes, &mut self.colors, &mut self.levels);
@@ -443,6 +484,11 @@ mod tests {
             maps.set(*name, &value);
             assert_eq!(maps.get::<f32>(*name), value);
             assert_eq!(maps.size(*name), 4);
+        }
+        let bytes = [1, 0, 2, 0];
+        for (table, value) in [(u16::table(&bytes), vec![1, 2]), (u32::table(&bytes), vec![0x2_0001]), (f32::table(&5.0f32.to_le_bytes()), vec![5])] {
+            maps.fill(MapName::IndexToIndex, &table);
+            assert_eq!(maps.get::<u32>(MapName::IndexToIndex), value);
         }
         maps.set::<u16>(MapName::RedToRed, &[]);
         maps.set::<u32>(MapName::IndexToIndex, &[]);

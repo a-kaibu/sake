@@ -351,6 +351,8 @@ cases! {
         UnservedSystemDll = "Windows 実機のシステムのディレクトリにあるが互換層が作らない DLL の読み込み",
         UnusablePatternChar = "型紙の使えない文字",
         UnwritableOut = "書けない出力先",
+        TerminateWithoutRight = "THREAD_TERMINATE の無いハンドルの TerminateThread",
+        TerminateLastThread = "最後のスレッドの TerminateThread",
         OtherProcessModules = "他のプロセスのモジュールの一覧",
         ModulePathUnmeasured = "Windows が覚えているパスを測っていないモジュールの一覧",
         WideWow64Machine = "x64 の IsWow64Process2",

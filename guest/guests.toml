@@ -94,6 +94,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d7vfog"
+about = "Direct3D 7 の頂点の霧 (FOGVERTEXMODE) のゲスト (`guest/d3d7vfog.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -1607,6 +1613,11 @@ golden = true
 [[guest]]
 name = "glindex"
 about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
+name = "gllist"
+about = "表示リストの名前・作り方・呼び方と、呼び出しを取っておく時と値を読む時を確かめるゲスト (`guest/gllist.c`)。"
 golden = true
 
 [[guest]]
@@ -4380,6 +4391,12 @@ codepage = 1252
 [[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputobjects"
+about = "DirectInput 8 のキーボードとマウスの EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo のゲスト (`guest/dinputobjects.c`)。"
 golden = true
 codepage = 1252
 
@@ -10116,6 +10133,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicloadmeta"
+about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -11131,6 +11154,11 @@ about = "最上位のウィンドウの表示と非表示を ShowWindow で替�
 golden = true
 
 [[guest]]
+name = "d3d10mt"
+about = "ID3D10Multithread の守りの旗と Enter・Leave のゲスト (`guest/d3d10mt.c`)。"
+golden = true
+
+[[guest]]
 name = "gdipdc"
 about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
 golden = true
@@ -11145,4 +11173,9 @@ golden = true
 [[guest]]
 name = "d3d6fog"
 about = "Direct3D 5・6 の光の状態の霧 (FOGMODE・FOGSTART・FOGEND・FOGDENSITY) で描く画素を確かめるゲスト (`guest/d3d6fog.c`)。"
+golden = true
+
+[[guest]]
+name = "termthread"
+about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true
