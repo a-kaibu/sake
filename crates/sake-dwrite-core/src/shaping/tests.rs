@@ -1,4 +1,6 @@
-use super::{Em, drawn_units, follow, grains_within, rise, spread, text_points, units_in};
+use crate::grains::Grain;
+use crate::wrap::Role;
+use super::{Em, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
 use crate::grains::grains;
 use crate::ink::is_bare;
 use proptest::prelude::*;
@@ -82,5 +84,38 @@ proptest! {
         let covered = usize::from(units_in(all.get(..count).unwrap_or_default()));
         prop_assert!(covered >= end);
         prop_assert!(count == 0 || usize::from(units_in(all.get(..count.strict_sub(1)).unwrap_or_default())) < end);
+    }
+
+    #[test]
+    fn the_character_ahead_stays_in_the_range(text in proptest::collection::vec(any::<u16>(), 0..12), first in 0_usize..14, end in 0_usize..14) {
+        let Some(found) = ahead(&text, first..end) else {
+            prop_assert!(first >= end || end > text.len());
+            return Ok(());
+        };
+        prop_assert!(found.first == first && found.next > first && found.stop >= found.next && found.stop <= end);
+        prop_assert_eq!(found.reached(found.next.strict_sub(first)), found.next);
+    }
+
+    #[test]
+    fn gathered_runs_meet_at_the_grain_edges(sizes in proptest::collection::vec(1_usize..4, 0..8), cuts in proptest::collection::vec(0_usize..4, 0..24)) {
+        let grains: Vec<Grain> = sizes.iter().map(|size| Grain { points: vec![0x61; *size], length: 1, role: Role::Plain, wraps: false, settled: true }).collect();
+        let total: usize = sizes.iter().sum();
+        let mut left = total;
+        let mut counts = Vec::new();
+        for cut in cuts {
+            let taken = cut.min(left);
+            left = left.strict_sub(taken);
+            counts.push(taken);
+        }
+        counts.push(left);
+        let made = gathered(&grains, &counts);
+        prop_assert!(made.first().is_none_or(|first| first.grains.start == 0 && first.glyphs.start == 0));
+        prop_assert!(made.windows(2).all(|pair| pair.first().map(|one| (one.grains.end, one.glyphs.end)) == pair.last().map(|one| (one.grains.start, one.glyphs.start))));
+        prop_assert!(made.last().is_none_or(|last| last.grains.end == grains.len() && last.glyphs.end == counts.len()));
+        for one in &made {
+            let points: usize = sizes.get(one.grains.clone()).map_or(0, |held| held.iter().sum());
+            let glyphs: usize = counts.get(one.glyphs.clone()).map_or(0, |held| held.iter().sum());
+            prop_assert_eq!(points, glyphs);
+        }
     }
 }
