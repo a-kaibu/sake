@@ -15,6 +15,18 @@ pub enum FileCall {
     SocketPair,
     /// bind。
     Bind,
+    /// sendto。
+    SendTo,
+    /// recvfrom。
+    ReceiveFrom,
+    /// shutdown。
+    Shutdown,
+    /// listen。
+    Listen,
+    /// accept4。
+    Accept,
+    /// accept (旗の引数の無いもの)。
+    AcceptPlain,
     /// getsockname。
     SocketName,
     /// getpeername。
@@ -194,9 +206,14 @@ impl FileCall {
             359 => FileCall::Socket,
             360 => FileCall::SocketPair,
             361 => FileCall::Bind,
+            363 => FileCall::Listen,
+            364 => FileCall::Accept,
             362 => FileCall::Connect,
             367 => FileCall::SocketName,
             368 => FileCall::PeerName,
+            369 => FileCall::SendTo,
+            371 => FileCall::ReceiveFrom,
+            373 => FileCall::Shutdown,
             15 => FileCall::Mode,
             19 => FileCall::Seek,
             30 => FileCall::Touch,
@@ -286,9 +303,15 @@ impl FileCall {
             198 => FileCall::Socket,
             199 => FileCall::SocketPair,
             200 => FileCall::Bind,
+            201 => FileCall::Listen,
+            202 => FileCall::AcceptPlain,
+            242 => FileCall::Accept,
             203 => FileCall::Connect,
             204 => FileCall::SocketName,
             205 => FileCall::PeerName,
+            206 => FileCall::SendTo,
+            207 => FileCall::ReceiveFrom,
+            210 => FileCall::Shutdown,
             34 => FileCall::MakeDirectoryAt,
             35 => FileCall::UnlinkAt,
             36 => FileCall::MakeLinkAt,
@@ -338,7 +361,7 @@ impl FileCall {
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
-            | FileCall::Connect | FileCall::Bind | FileCall::SocketName | FileCall::PeerName | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
+            | FileCall::Connect | FileCall::Bind | FileCall::SendTo | FileCall::ReceiveFrom | FileCall::Shutdown | FileCall::Listen | FileCall::Accept | FileCall::AcceptPlain | FileCall::SocketName | FileCall::PeerName | FileCall::SocketPair | FileCall::SocketCall | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,
         }
     }

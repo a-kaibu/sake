@@ -213,9 +213,11 @@ GetModuleFileNameW@12
 GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
+GetNamedPipeClientProcessId@8
 GetNamedPipeHandleStateA@28
 GetNamedPipeHandleStateW@28
 GetNamedPipeInfo@20
+GetNamedPipeServerProcessId@8
 GetNativeSystemInfo@4
 GetNumaHighestNodeNumber@4
 GetNumaNodeProcessorMask@8
@@ -502,6 +504,7 @@ TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+Toolhelp32ReadProcessMemory@20
 TransactNamedPipe@28
 TryAcquireSRWLockExclusive@4
 TryAcquireSRWLockShared@4
@@ -570,3 +573,11 @@ RtlRestoreContext@8
 RtlVirtualUnwind@32
 RtlUnwindEx@24
 __C_specific_handler
+EnumResourceTypesA@12
+EnumResourceTypesW@12
+EnumResourceNamesA@16
+EnumResourceNamesW@16
+EnumResourceLanguagesA@20
+EnumResourceLanguagesW@20
+FindResourceExA@16
+FindResourceExW@16

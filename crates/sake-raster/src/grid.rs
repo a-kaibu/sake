@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::geom::Rect;
+use crate::geom::{Rect, Size};
 
 /// 横と縦の升の数。
 const CELLS_X: u32 = 32;
@@ -52,9 +52,9 @@ impl Part {
         Self(vec![true; COLORS / 3])
     }
 
-    /// `width` x `height` の画面の升のうち、全ての画素が `visible` (画面の左上から数える) の中にあるもの。
+    /// 画面の升のうち、全ての画素が `visible` (画面の左上から数える) の中にあるもの。
     #[must_use]
-    pub fn inside(width: u32, height: u32, visible: Rect<i64>) -> Self {
+    pub fn inside(Size { width, height }: Size<u32>, visible: Rect<i64>) -> Self {
         let (columns, rows) = (within(CELLS_X, width, (visible.left, visible.right)), within(CELLS_Y, height, (visible.top, visible.bottom)));
         Self(rows.iter().flat_map(|row| columns.iter().map(move |column| *row && *column)).collect())
     }
@@ -68,7 +68,7 @@ impl Part {
 impl Grid {
     /// 画素 (一つ 4 バイトの青・緑・赤・残り、上の行から) を升に分ける。升より小さいか、画素の数が大きさと合わなければ `None`。
     #[must_use]
-    pub fn of(width: u32, height: u32, pixels: &[u8]) -> Option<Self> {
+    pub fn of(Size { width, height }: Size<u32>, pixels: &[u8]) -> Option<Self> {
         let stride = usize::try_from(width.checked_mul(4)?).ok()?;
         if width < CELLS_X || height < CELLS_Y || pixels.len() != stride.checked_mul(usize::try_from(height).ok()?)? {
             return None;
@@ -151,7 +151,7 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::{Difference, Grid, Part, Same};
-    use crate::geom::Rect;
+    use crate::geom::{Rect, Size};
 
     fn plain(value: u8) -> Vec<u8> {
         vec![value; 64 * 48 * 4]
@@ -166,17 +166,17 @@ mod tests {
     #[test]
     fn cells_are_floored_means() {
         let pixels: Vec<u8> = (0..50_u32).flat_map(|y| (0..70_u32).flat_map(move |x| [x * 3 + y, x * y, y * 5 + 7, 0].map(low))).collect();
-        let grid = Grid::of(70, 50, &pixels).unwrap();
+        let grid = Grid::of(Size { width: 70, height: 50 }, &pixels).unwrap();
         // 升 (1, 1) は x 2..4・y 2..4。
         let mean = |color: fn(u32, u32) -> u32| low((2..4).flat_map(|y| (2..4).map(move |x| color(x, y))).sum::<u32>() / 4);
         assert_eq!(grid.0[33 * 3..34 * 3], [mean(|x, y| x * 3 + y), mean(|x, y| x * y), mean(|_, y| y * 5 + 7)]);
-        assert_eq!(Grid::of(20, 50, &[0; 20 * 50 * 4]), None);
-        assert_eq!(Grid::of(70, 50, &pixels[1..]), None);
+        assert_eq!(Grid::of(Size { width: 20, height: 50 }, &[0; 20 * 50 * 4]), None);
+        assert_eq!(Grid::of(Size { width: 70, height: 50 }, &pixels[1..]), None);
     }
 
     #[test]
     fn a_grid_is_read_back_from_its_text() {
-        let grid = Grid::of(64, 48, &plain(0xA7)).unwrap();
+        let grid = Grid::of(Size { width: 64, height: 48 }, &plain(0xA7)).unwrap();
         assert_eq!(Grid::read(&grid.hex()), Ok(grid));
         assert!(Grid::read("0909").unwrap_err().contains("数が違う: 2"));
         assert!(Grid::read("zz").unwrap_err().contains("16 進でない"));
@@ -188,7 +188,7 @@ mod tests {
         for byte in &mut other[..4] {
             *byte = 90;
         }
-        let (base, other) = (Grid::of(64, 48, &base).unwrap(), Grid::of(64, 48, &other).unwrap());
+        let (base, other) = (Grid::of(Size { width: 64, height: 48 }, &base).unwrap(), Grid::of(Size { width: 64, height: 48 }, &other).unwrap());
         // 升は 2x2 画素なので、一つの画素の差 80 は升の差 20。
         assert_eq!(base.difference(&other, &Part::whole(), 19), Difference { cells: 1, total: 60 });
         assert_eq!(base.difference(&other, &Part::whole(), 20), Difference { cells: 0, total: 60 });
@@ -201,24 +201,24 @@ mod tests {
     #[test]
     fn only_the_visible_cells_are_compared() {
         // 64x48 の画面の右の 3 画素が見えない: 升は 2 画素なので、右の 2 列 (31 列目と、一部だけ見える 30 列目) を比べない。
-        let part = Part::inside(64, 48, Rect { left: -5, top: 0, right: 61, bottom: 48 });
+        let part = Part::inside(Size { width: 64, height: 48 }, Rect { left: -5, top: 0, right: 61, bottom: 48 });
         assert_eq!(part.count(), 30 * 24);
-        let recorded = Grid::of(64, 48, &plain(10)).unwrap();
+        let recorded = Grid::of(Size { width: 64, height: 48 }, &plain(10)).unwrap();
         let drawn = |from: usize| {
             let row: Vec<u8> = (0..64).flat_map(|x| [if x < from { 10 } else { 90 }; 4]).collect();
-            Grid::of(64, 48, &row.repeat(48)).unwrap()
+            Grid::of(Size { width: 64, height: 48 }, &row.repeat(48)).unwrap()
         };
         let same = Same { gap: 0, cells: 0, total: 0 };
         for (from, all, visible) in [(64, true, true), (60, false, true), (58, false, false)] {
             assert_eq!((drawn(from).is(&recorded, &Part::whole(), same), drawn(from).is(&recorded, &part, same)), (all, visible), "{from}");
         }
         // 境も比べる升の割合に縮む: 半分の升なら半分の数まで。
-        let half = Part::inside(64, 48, Rect { left: 32, top: 0, right: 64, bottom: 48 });
+        let half = Part::inside(Size { width: 64, height: 48 }, Rect { left: 32, top: 0, right: 64, bottom: 48 });
         for (cells, wanted) in [(48, true), (47, false)] {
             assert_eq!(drawn(62).is(&recorded, &half, Same { gap: 0, cells, total: 100_000 }), wanted, "{cells}");
         }
         // 何も見えていなければ、何とも同じでない。
-        let hidden = Part::inside(64, 48, Rect { left: 64, top: 0, right: 90, bottom: 48 });
+        let hidden = Part::inside(Size { width: 64, height: 48 }, Rect { left: 64, top: 0, right: 90, bottom: 48 });
         assert!(!recorded.is(&recorded, &hidden, same));
     }
 }

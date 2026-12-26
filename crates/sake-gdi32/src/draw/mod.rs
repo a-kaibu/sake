@@ -21,6 +21,7 @@ mod rows;
 mod shape;
 mod sink;
 mod strip;
+pub(crate) mod texts;
 mod trace;
 
 #[cfg(kani)]
@@ -273,7 +274,7 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, 
     let Some(bitmap) = dc.bitmap() else { return Ok(None) };
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Ok(None) };
     let bounds = Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(device.width), height: i64::from(device.height) });
-    let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
+    let Point { x: left, y: top } = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     if !clipped(ctx.dll(), dc, bounds).contains(Point { x: left, y: top }) {
         return Ok(Some((bitmap, None)));
     }
@@ -290,7 +291,7 @@ const fn rop_code(rop: u32) -> u8 {
 /// 論理の点と大きさの装置の矩形。負の幅・高さは、点の反対の側に同じ大きさの矩形を取る (guest/patworld.golden)。
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
+    let Point { x: left, y: top } = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     Ok(Area::at(Point { x: left.saturating_add(width.min(0)), y: top.saturating_add(height.min(0)) }, Size { width: width.saturating_abs(), height: height.saturating_abs() }))
 }
 
@@ -327,8 +328,8 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
 }
 
 /// PatBlt が塗る画素のうち、`target` の clip に入るもの ([`Patch`])。
-fn patch(target: &Target, bits: Bits, rect: [i32; 4]) -> Region {
-    match Patch::of(target.dc.place().map(), bits, rect) {
+fn patch(target: &Target, bits: Bits, at: Point<i32>, size: Size<i32>) -> Region {
+    match Patch::of(target.dc.place().map(), bits, at, size) {
         Patch::Upright(area) => target.clip.intersect(area),
         Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height())))),
     }
@@ -709,7 +710,7 @@ fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, plane: &Plane, poi
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Plane, u32, u32) -> Result<Option<Vec<Spot>>, End>)]
 fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, plane: &Plane, points: u32, count: u32) -> Result<Option<Vec<Spot>>, End> {
     let logical = logical_points(ctx, points, count)?;
-    Ok(logical.map(|points| points.into_iter().map(|at| plane.spot(at)).collect()))
+    Ok(logical.map(|points| points.into_iter().map(|(x, y)| plane.spot(Point { x, y })).collect()))
 }
 
 /// 点の列を論理の座標のまま読む。読めない点があれば `None`。

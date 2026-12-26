@@ -60,6 +60,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
+pub use crate::pair::Shut;
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
 pub use crate::owner::{Ownership, owned};
@@ -92,6 +93,8 @@ pub enum Refusal {
     Exists,
     /// 名前は使われている (`EADDRINUSE`)。
     AddressInUse,
+    /// もうつながっている (`EISCONN`)。
+    AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
     WrongType,
     /// ディレクトリでない (`ENOTDIR`)。
@@ -157,8 +160,8 @@ pub enum Case {
     FullPipe,
     /// ソケットの送り側が待ち始めるかもしれない量。
     FullSocket,
-    /// 伝文のソケットを相手にする接続。
-    DatagramPeer,
+    /// 伝文や区切りのあるソケットを相手にする接続。
+    MessagePeer,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。

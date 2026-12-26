@@ -37,6 +37,7 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Share};
 use sake_gdi32::surface::Depth;
 use sake_gdi32::packed::{self, Coding, Header};
+use sake::win::geom::Span;
 use sake::win::pixels::read_le;
 use sake::win::state;
 
@@ -158,7 +159,7 @@ pub struct Reading {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
 fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed::Layout>, Comctl32Case> {
-    if read_le(bytes, 0, 4) != Some(INFO_LEN) {
+    if read_le(bytes, Span { start: 0, len: 4 }) != Some(INFO_LEN) {
         return Ok(None);
     }
     let Header::Layout(layout) = packed::header_of(bytes) else { return Err(Comctl32Case::StripShape) };
@@ -170,7 +171,7 @@ fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed:
     let [width, height] = head.size;
     let rows = head.capacity.div_ceil(COLUMNS);
     let fits = layout.width == width.saturating_mul(COLUMNS) && layout.height == height.saturating_mul(rows);
-    if measured && fits && read_le(bytes, 32, 4) == Some(0) { Ok(Some(layout)) } else { Err(Comctl32Case::StripShape) }
+    if measured && fits && read_le(bytes, Span { start: 32, len: 4 }) == Some(0) { Ok(Some(layout)) } else { Err(Comctl32Case::StripShape) }
 }
 
 /// 今の部分を読む IStream::Read の呼び出し。
@@ -278,7 +279,7 @@ pub(crate) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading: Readin
             Opening::Unmeasured => return Err(unsupported(READ, Comctl32Case::OtherListHead)),
         },
         Part::File(_) => {
-            if read_le(bytes, 0, 2) != Some(BITMAP_MAGIC) {
+            if read_le(bytes, Span { start: 0, len: 2 }) != Some(BITMAP_MAGIC) {
                 return abandon(ctx, &reading);
             }
         }

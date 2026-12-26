@@ -93,6 +93,15 @@ const FIVES: &[Channel] = &[lane(Blue, 0, 5), lane(Green, 5, 5), lane(Red, 10, 5
 /// 4・4・4 ビットの青・緑・赤。
 const FOURS: &[Channel] = &[lane(Blue, 0, 4), lane(Green, 4, 4), lane(Red, 8, 4)];
 
+/// 行ごとに並ぶ画素。
+#[derive(Debug)]
+pub struct Rows<T> {
+    /// 全ての行のバイト。
+    pub bytes: T,
+    /// 一行のバイト数。
+    pub pitch: usize,
+}
+
 impl Format {
     /// D3DFORMAT の番号 `code` の形式。
     ///
@@ -246,23 +255,23 @@ impl Format {
         }
     }
 
-    /// `raw` (行の幅 `pitch` バイト) の画素のうち矩形 `part` の中を、青・緑・赤・アルファの 8 ビットにして `into` (行の幅
-    /// `into_pitch` バイト) の同じ位置に書く。塊の形式では `raw` の一行が塊の一段。
+    /// `raw` の画素のうち矩形 `part` の中を、青・緑・赤・アルファの 8 ビットにして `into` の
+    /// 同じ位置に書く。塊の形式では `raw` の一行が塊の一段。
     ///
     /// # 契約
     /// - 後: 矩形の中で両方の領域に収まる画素は、段を 8 ビットに丸めた値で、無い段は [`filled`] の値。他のバイトは変わらない @test(blocks_unpack_to_their_texels) @test(sake::guests d3d9format::the_default_host_matches_windows)
     /// - 変える: into
     ///
     /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
-    #[flux_rs::spec(fn(Self, &[u8], usize, Rect<u32>, &mut [u8], usize))]
-    pub fn unpack_into(self, raw: &[u8], pitch: usize, part: Rect<u32>, into: &mut [u8], into_pitch: usize) {
+    #[flux_rs::spec(fn(Self, Rows<&[u8]>, Rect<u32>, Rows<&mut [u8]>))]
+    pub fn unpack_into(self, raw: Rows<&[u8]>, part: Rect<u32>, into: Rows<&mut [u8]>) {
         let side: u32 = if self.side() == 1 { 1 } else { 4 };
         let index = host_len;
         for y in part.top..part.bottom {
             for x in part.left..part.right {
-                let cell = index(y.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(pitch).saturating_add(index(x.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(self.bytes));
-                let place = index(y).saturating_mul(into_pitch).saturating_add(index(x).saturating_mul(4));
-                let (Some(cell), Some(place)) = (raw.get(cell..cell.saturating_add(self.bytes)), into.get_mut(place..place.saturating_add(4))) else { continue };
+                let cell = index(y.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(raw.pitch).saturating_add(index(x.checked_div(side).absent(Absent::DividedByZero, 0)).saturating_mul(self.bytes));
+                let place = index(y).saturating_mul(into.pitch).saturating_add(index(x).saturating_mul(4));
+                let (Some(cell), Some(place)) = (raw.bytes.get(cell..cell.saturating_add(self.bytes)), into.bytes.get_mut(place..place.saturating_add(4))) else { continue };
                 let at = y.checked_rem(side).absent(Absent::DividedByZero, 0).saturating_mul(side).saturating_add(x.checked_rem(side).absent(Absent::DividedByZero, 0));
                 let [red, green, blue, alpha] = self.real(cell, at, &[]).map(byte);
                 place.copy_from_slice(&[blue, green, red, alpha]);

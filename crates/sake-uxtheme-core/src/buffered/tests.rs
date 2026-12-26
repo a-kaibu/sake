@@ -2,7 +2,7 @@
 
 use super::{Change, Form, dib_size, form, handle, left, entered, pieces, turned};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use sake_raster::geom::{Point, Rect};
+use sake_raster::geom::{Point, Rect, Size};
 
 /// 小さい格子の四角。
 fn small() -> impl Strategy<Value = Rect<i32>> {
@@ -42,7 +42,7 @@ proptest! {
         // 白黒の幅は 32 の倍数へ切り上げる。
         let across = if format == 3 { wide.saturating_add(31).div_euclid(32).saturating_mul(32) } else { wide };
         let fits = wide > 0 && high > 0 && high <= i64::from(i32::MAX) && across <= i64::from(i32::MAX) && (format != 3 || wide.saturating_add(31) <= i64::from(i32::MAX));
-        let expected = fits.then(|| (i32::try_from(across).unwrap_or(0), i32::try_from(if format >= 2 { high.saturating_neg() } else { high }).unwrap_or(0)));
+        let expected = fits.then(|| Size { width: i32::try_from(across).unwrap_or(0), height: i32::try_from(if format >= 2 { high.saturating_neg() } else { high }).unwrap_or(0) });
         prop_assert_eq!(dib_size(form, area), expected);
         prop_assert_eq!(form.mono(), format == 3);
         prop_assert_eq!(form.lends_bits(), format != 0);
@@ -70,6 +70,6 @@ proptest! {
 fn a_monochrome_width_rounds_up_to_32() {
     for (width, across) in [(1, 32), (32, 32), (33, 64)] {
         let area = Rect { left: 0, top: 0, right: width, bottom: 1 };
-        assert_eq!(dib_size(Form::TopDownMono, area), Some((across, -1)), "{width}");
+        assert_eq!(dib_size(Form::TopDownMono, area), Some(Size { width: across, height: -1 }), "{width}");
     }
 }

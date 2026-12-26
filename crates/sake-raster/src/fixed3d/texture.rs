@@ -94,15 +94,26 @@ pub enum Filter {
     Anisotropic(u32),
 }
 
+/// Direct3D 8 の標本の取り方の状態の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FilterCodes {
+    /// D3DTSS_MAGFILTER。
+    pub mag: u32,
+    /// D3DTSS_MINFILTER。
+    pub min: u32,
+    /// D3DTSS_MAXANISOTROPY。
+    pub most: u32,
+}
+
 impl Filter {
-    /// Direct3D 8 の D3DTSS_MAGFILTER `mag` と D3DTSS_MINFILTER `min` の、縮めない画素の取り方。小さい段を読まないなら縮める画素も。
+    /// Direct3D 8 の状態の番号の、縮めない画素の取り方。小さい段を読まないなら縮める画素も。
     ///
     /// # 契約
     /// - 後: `min` が異方性なら異方性、点と線形でなければ点。残りは `mag` で決まり、点・線形・異方性でなければ点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[must_use]
-    pub const fn eight(mag: u32, min: u32, most: u32) -> Self {
+    pub const fn eight(FilterCodes { mag, min, most }: FilterCodes) -> Self {
         match (mag, min) {
             (_, 3) | (3, 1 | 2) => Filter::Anisotropic(most),
             (2, 1 | 2) => Filter::Linear,

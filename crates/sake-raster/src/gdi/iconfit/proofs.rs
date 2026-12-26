@@ -1,13 +1,13 @@
 //! アイコンの伸縮の証明。
 
-use super::{blend, centred};
+use super::{Along, blend, centred};
 
 /// 画素の中央を選ぶ位置は、元の中。
 #[kani::proof]
 fn centred_positions_stay_in_the_source() {
     let (source, to, o): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
     kani::assume(source >= 1 && o < to);
-    assert!(centred(usize::from(o), usize::from(source), usize::from(to)) < usize::from(source));
+    assert!(centred(usize::from(o), Along { source: usize::from(source), to: usize::from(to) }) < usize::from(source));
 }
 
 /// 混ぜた値は、二つの値の大きい方を超えない。

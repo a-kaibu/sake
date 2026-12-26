@@ -157,8 +157,17 @@ impl Seen {
     }
 }
 
+/// 座標の作り方の状態の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoordinateCodes {
+    /// D3DTSS_TEXCOORDINDEX。
+    pub index: u32,
+    /// D3DTSS_TEXTURETRANSFORMFLAGS。
+    pub flags: u32,
+}
+
 impl Coordinates {
-    /// 番号 `index` (D3DTSS_TEXCOORDINDEX)、旗 `flags` (D3DTSS_TEXTURETRANSFORMFLAGS)、行列 `matrix` の作り方。
+    /// 状態の番号と、行列 `matrix` の作り方。
     ///
     /// # 契約
     /// - 拒む: 測っていない作り方か旗なら `None`
@@ -166,7 +175,7 @@ impl Coordinates {
     ///
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     #[must_use]
-    pub const fn of(index: u32, flags: u32, matrix: Matrix) -> Option<Self> {
+    pub const fn of(CoordinateCodes { index, flags }: CoordinateCodes, matrix: Matrix) -> Option<Self> {
         let origin = match index >> 16 {
             // Direct3D 8 に無い球の写し (4) は、頂点の組になる。
             0 | 4 => Origin::Set,

@@ -897,9 +897,13 @@ impl<S: Store> Files<S> {
             Target::PipeWrite(id) => self.table.writable(id, &self.rules),
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false }),
             Target::Socket(id) if self.table.paired(fd).is_some() => self.table.pairs().ready(id),
             // (繋がっていない流れは、書けて、切れている)
-            Target::Socket(id) => Ok(Ready { read: false, write: true, ended: self.table.socket_state(id)?.kind != SocketKind::Datagram, unread: false, banded: true, shut: false }),
+            Target::Socket(id) => {
+                let socket = self.table.socket_state(id)?;
+                Ok(Ready { read: socket.shut.read, write: true, ended: socket.kind != SocketKind::Datagram || (socket.shut.read && socket.shut.write), unread: false, banded: true, shut: socket.shut.read })
+            }
         }
     }
 

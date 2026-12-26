@@ -406,6 +406,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 { 1 text, 2 text, }, },
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
+  18 {},
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -909,6 +910,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 2 packed u32,
   5 bool,
   6 { 1? u32, },
+  7? { 1? u32, },
+  8? { 1? u32, },
 };
 `sake::win::kernel32::pipe::Pipes` = {
   1 list { 1 u32, 2 `sake::win::kernel32::pipe::Open`, },
@@ -1443,6 +1446,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::series::OnZero` = <
   1 {},
   2 {},
+  3 { 1 bool, },
 >;
 `sake::win::tls::TlsReason` = <
   1 {},
@@ -1817,10 +1821,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_cng_core::Algorithm`,
   2 packed u8,
 };
+`sake_cng_core::sign::Unfinished` = {
+  1 `sake_cng_core::Algorithm`,
+  2 u32,
+};
 `sake_cng_core::table::Keys` = {
   1 list { 1 u32, 2 `sake_cng_core::Algorithm`, },
   2 u32,
   3 list { 1 u32, 2 `sake_cng_core::blob::PublicKey`, },
+  4? list { 1 u32, 2 packed u8, },
+  5? list { 1 u32, 2 `sake_cng_core::sign::Unfinished`, },
 };
 `sake_comctl32::Comctl32` = {
   1 list { 1 u32, 2 `sake_comctl32::imagelist::List`, },
@@ -2392,6 +2402,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2? `sake::win::ole32::com::Counted<sake_d3d12::d3dx9::math::api::stack::Stack>`,
   3? u32,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
+  5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_d3d12::d3dx9::file::Reading`, },
 };
 `sake_d3d12::d3dx9::file::Ask` = {
   1 u32,
@@ -2408,6 +2419,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 u32,
   13 u32,
   14 u32,
+  15? `sake_d3d12::d3dx9::file::Source`,
 };
 `sake_d3d12::d3dx9::file::Job` = {
   1 `sake_d3d12::d3dx9::file::Ask`,
@@ -2427,6 +2439,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
 };
+`sake_d3d12::d3dx9::file::Reading` = {
+  1 `sake_d3d12::d3dx9::file::Ask`,
+  2 packed u8,
+};
+`sake_d3d12::d3dx9::file::Source` = <
+  1 {},
+  2 { 1 u32, },
+  3 { 1 u32, },
+>;
 `sake_d3d12::d3dx9::file::Step` = <
   1 {},
   2 {},
@@ -3001,6 +3022,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_ddraw::ddraw::Owner`, },
   2 { 1? u32, },
   3 { 1? `sake_ddraw::ddraw::ClipList`, },
+  4? bool,
 };
 `sake_ddraw::ddraw::Ddraw` = {
   1 list { 1 u32, 2 `sake_ddraw::ddraw::Object`, },
@@ -3015,6 +3037,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_ddraw::ddraw::faces::Maker`,
   7 { 1? u32, },
   8 { 1 u32, 2 u32, 3 u32, },
+  9? bool,
 };
 `sake_ddraw::ddraw::Device7` = {
   1 `sake_ddraw_core::devices::Rasterizer`,
@@ -4074,6 +4097,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gdi32::Local`,
   19? bool,
   20? list u32,
+  21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -8309,6 +8333,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   44 { 1 u32, 2 u32, },
   45 { 1 u32, },
   46 { 1 u32, 2 u32, },
+  47 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
@@ -9126,6 +9151,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 u32,
   9 `sake_windowscodecs::incoming::Waiting`,
+  10? { 1? `sake_windowscodecs_core::incoming::lines::Lines`, },
 };
 `sake_windowscodecs::incoming::copy::Idat` = {
   1 u64,
@@ -9254,6 +9280,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1? u8, },
   10 { 1? { 1 u64, 2 u32, }, },
   11 { 1? { 1 array 8 packed u8, 2 u64, }, },
+  12? bool,
+  13? `sake_windowscodecs_core::incoming::bitmap::Head`,
 };
 `sake_windowscodecs_core::incoming::Stage` = <
   1 {},
@@ -9279,7 +9307,34 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21 {},
   22 {},
   23 { 1 u32, },
+  24 {},
+  25 {},
+  26 {},
+  27 {},
+  28 {},
+  29 { 1 u32, },
 >;
+`sake_windowscodecs_core::incoming::bitmap::Head` = {
+  1 packed u8,
+  2 bool,
+};
+`sake_windowscodecs_core::incoming::lines::Layout` = {
+  1 u64,
+  2 u32,
+  3 bool,
+  4 u64,
+  5 u32,
+};
+`sake_windowscodecs_core::incoming::lines::Lines` = {
+  1 `sake_windowscodecs_core::incoming::lines::Layout`,
+  2 `sake_windowscodecs_core::incoming::lines::Span`,
+  3 bool,
+  4 list packed u8,
+};
+`sake_windowscodecs_core::incoming::lines::Span` = {
+  1 u32,
+  2 u32,
+};
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
   2 u64,

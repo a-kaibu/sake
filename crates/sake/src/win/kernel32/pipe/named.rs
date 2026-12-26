@@ -161,6 +161,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
     let overlapped = open.0 & OVERLAPPED != 0;
     let message = mode.0 & MESSAGE != 0;
     let lamp = super::later::lamp(ctx, overlapped)?;
+    let own = ctx.core().pid;
     let pipes = &mut ctx.dll_mut().pipes;
     let family = match before {
         // 測ったのは、メッセージのパイプの名前にバイトのパイプを足すこと。
@@ -171,6 +172,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
     let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
     let link = Link::new(Built { message: family.message, rooms: [host_len(in_size.0), host_len(out_size.0)], mode: way, serial: !overlapped });
     let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (Rights::served(Ways { inward: ways.0, outward: ways.1 }), Some(lamp)));
+    pipes.claimed(end, own);
     let (dll, _, env) = ctx.parts();
     super::waits::stir(dll, env, &name)?;
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
@@ -317,8 +319,10 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(key) => {
             let lamp = super::later::lamp(ctx, overlapped)?;
             let process = ctx.process();
+            let own = ctx.core().pid;
             let (dll, _, env) = ctx.parts();
             let end = dll.pipes.join(key, rights, Some(lamp)).ok_or(state("待っているパイプが無い"))?;
+            dll.pipes.claimed(end, own);
             super::advance(dll, env, key, (process, None))?;
             given(ctx, end, inherit, error).map(Some)
         }
@@ -347,10 +351,12 @@ pub(in crate::win::kernel32) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(None) | Err(_) => return Ok(None),
     };
     let process = ctx.process();
+    let own = ctx.core().pid;
     let (dll, _, env) = ctx.parts();
     match dll.pipes.free(&name, Rights::READ_ATTRIBUTES) {
         Ok(key) => {
             let end = dll.pipes.join(key, Rights::READ_ATTRIBUTES, None).ok_or(state("待っているパイプが無い"))?;
+            dll.pipes.claimed(end, own);
             super::advance(dll, env, key, (process, None))?;
             super::close(dll, process, env, end)?;
             Ok(Some(Ok(NORMAL)))
