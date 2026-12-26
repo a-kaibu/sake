@@ -281,6 +281,15 @@ impl<S: Store> Disk<S> {
         Ok(Disk { files, started: now })
     }
 
+    /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。
+    ///
+    /// # 契約
+    /// - 拒む: 置けなければ、その理由
+    /// - 後: ゲストが読める @test(sake-linux disk::tests::the_resolver_is_told)
+    pub fn resolve_with(&mut self, contents: &[u8]) -> Answer<()> {
+        self.files.supply(b"/etc/resolv.conf", SYSTEM, ACCOUNTS_MODE, contents)
+    }
+
     /// 今のプロセスを写した、番号 `child` のプロセスのファイルを作り、`/proc` に見せる。
     ///
     /// # 契約
@@ -320,6 +329,20 @@ mod tests {
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
         assert_eq!(disk.files.open_between(0..=i32::MAX), [0, 1, 2]);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn the_resolver_is_told(last in 1u8..) {
+            let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+            let told = format!("nameserver 192.0.2.{last}\n");
+            disk.resolve_with(told.as_bytes()).unwrap();
+            let how = sake_files::Open { access: Access::Read, status: sake_files::Status::NONE, create: sake_files::Create::No, link: sake_files::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
+            let fd = disk.files.open(sake_files::Path::here(b"/etc/resolv.conf"), how).unwrap();
+            let mut read = [0; 64];
+            let count = disk.files.read(fd, &mut read).unwrap();
+            proptest::prop_assert_eq!(read.get(..count), Some(told.as_bytes()));
+        }
     }
 
     #[test]
