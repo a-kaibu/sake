@@ -12004,3 +12004,9 @@ golden = true
 name = "dlgtextw"
 about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true
+
+[[guest]]
+name = "spiw"
+about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
+golden = true
+codepage = 1252
