@@ -20,6 +20,7 @@ mod proofs;
 pub mod rotation;
 pub mod shader;
 pub mod stack;
+pub mod texture;
 #[cfg(test)]
 mod samples;
 pub mod vector;

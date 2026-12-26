@@ -117,6 +117,25 @@ pub fn recipients(members: &[Member], caller: u32, recipient: Recipient) -> Vec<
     chosen
 }
 
+/// グループ `group` が親の居ないグループか。`members` は終わっていないプロセスと、実行の外の親。
+///
+/// # 契約
+/// - 後: 中のどのプロセスの親も、同じセッションの別のグループに居なければ真。番号 1 の子は親を持たない @test(sake-linux-core groups::tests::orphaned_groups_have_no_outside_parent)
+#[must_use]
+pub fn orphaned(members: &[Member], group: u32) -> bool {
+    for member in members {
+        if member.group != group || member.parent == 1 {
+            continue;
+        }
+        for parent in members {
+            if parent.process == member.parent && parent.group != group && parent.session == member.session {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// `setpgid(2)`: `caller` が、番号 `process` のプロセスをグループ `group` に入れる。
 ///
 /// # 契約

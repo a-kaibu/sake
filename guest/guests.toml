@@ -1165,6 +1165,11 @@ about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
 
 [[guest]]
+name = "windc"
+about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測るゲスト (`guest/windc.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -6965,6 +6970,20 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxformat"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャの形式を装置の受けるものから選ぶ規則のゲスト (`guest/d3dxformat.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexture"
+about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -10532,6 +10551,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipclip"
+about = "GDI+ の切り抜きを確かめるゲスト (`guest/gdipclip.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10593,6 +10618,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgtemplatechild"
+about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
+golden = true
+
+[[guest]]
 name = "fdilzx"
 about = "cabinet の FDICopy の LZX のまとまりのゲスト (`guest/fdilzx.c`)。"
 golden = true
@@ -10608,6 +10638,11 @@ name = "fdipartial"
 about = "cabinet の FDICopy の分かれた組の途中の書庫のゲスト (`guest/fdipartial.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6count"
+about = "Direct3D 5・6 の装置のクリップの状態と統計が、描くとどう変わるかを確かめるゲスト (`guest/d3d6count.c`)。"
+golden = true
 
 [[guest]]
 name = "fdinext"

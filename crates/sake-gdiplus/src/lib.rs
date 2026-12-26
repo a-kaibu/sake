@@ -9,6 +9,7 @@ mod cap;
 pub mod cases;
 mod font;
 mod format;
+mod clip;
 mod graphics;
 mod image;
 mod matrix;
@@ -88,6 +89,7 @@ sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &block::APIS,
     &brush::APIS,
+    &clip::APIS,
     &image::codecs::APIS,
     &image::file::APIS,
     &image::load::APIS,
