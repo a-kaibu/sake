@@ -327,7 +327,7 @@ void entry(void) {
     scenario("bar.outside", 0, "o");
     scenario("bar.hover", 0, "hxx");
     scenario("bar.wrap", 0, "ue");
-    scenario("bar.left", 0, "lx");
+    scenario("bar.left", 0, "lxx");
     scenario("bar.letter", 0, "m");
     scenario("bar.badletter", 0, "qxx");
     scenario("bar.gray.keys", 1, "dde");
