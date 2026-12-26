@@ -3109,6 +3109,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_ddraw_core::texels::Texels`,
   10? `sake_ddraw_core::tracking::Counts`,
   11? { 1 bool, 2 bool, },
+  12? `sake_ddraw_core::matrices::Matrices`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -3323,6 +3324,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_ddraw_core::matrices::Matrices` = {
+  1 list { 1 u32, 2 array 16 packed u32, },
+  2 u32,
+};
 `sake_ddraw_core::texels::Texels` = {
   1 list { 1 u32, 2 u32, },
   2 bool,
