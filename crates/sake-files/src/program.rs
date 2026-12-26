@@ -19,6 +19,8 @@ const SETTING_RIGHTS: u16 = 0o644;
 const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
+/// `/dev` に置く、記述子を指すリンクと、その指す先。
+const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (b"/dev/stdin", b"/proc/self/fd/0"), (b"/dev/stdout", b"/proc/self/fd/1"), (b"/dev/stderr", b"/proc/self/fd/2")];
 /// `/dev` の権限。
 const DEVICE_DIRECTORY: u16 = 0o755;
 /// 装置の権限。
@@ -147,17 +149,21 @@ impl<S: Store> Files<S> {
         self.tree.overlook(process);
     }
 
-    /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
+    /// 記憶を持たない装置と、`/proc/self/fd` を指す名前を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
     ///
     /// # 契約
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/dev/null`・`zero`・`full`・`random`・`urandom` は、誰でも読み書きできる装置 @test(devices_match_linux)
+    /// - 後: `/dev/fd`・`stdin`・`stdout`・`stderr` は、`/proc/self/fd` の下へのリンク @test(processes_share_what_was_open)
     /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_devices(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/dev", NewBody::Directory, (system, DEVICE_DIRECTORY), system)?;
         for (name, device) in [(&b"null"[..], Device::Null), (b"zero", Device::Zero), (b"full", Device::Full), (b"random", Device::Random), (b"urandom", Device::Urandom)] {
             self.tree.plant(&self.rules, &[b"/dev/", name].concat(), NewBody::Device(device), system, system, DEVICE_RIGHTS)?;
+        }
+        for (name, to) in DESCRIPTOR_NAMES {
+            self.expose(name, NewBody::Link(to.into()), (system, RIGHTS), system)?;
         }
         Ok(())
     }
@@ -187,6 +193,8 @@ impl<S: Store> Files<S> {
     pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
+        let descriptors = [&inner, b"/fd".as_slice()].concat();
+        self.expose_descriptors(&descriptors, process, system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
@@ -264,6 +272,12 @@ impl<S: Store> Files<S> {
         self.table.kept(fd)
     }
 
+    /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
+    fn expose_descriptors(&mut self, path: &[u8], process: Process, system: Identity) -> Answer<()> {
+        let owner = self.own.identity;
+        self.tree.plant_descriptors(&self.rules, path, process, system, owner)
+    }
+
     /// `/proc` の下に一つ置く。
     fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
@@ -301,7 +315,7 @@ impl<S: Store> Files<S> {
         }
         match found.last {
             Last::Named(name) => Ok(Program { node, parent: found.parent, name, gone: false }),
-            Last::Program(program) => Ok(program),
+            Last::Program(program) | Last::Opened(program) => Ok(program),
             Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
         }
     }

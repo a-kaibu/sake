@@ -1,0 +1,46 @@
+//! ClearType の重みを、CI の Windows の画素 (guest/d2dtextbig.golden) から読んだ値と照らす。
+
+use proptest::prelude::*;
+use sake_vector::real::Real;
+
+use super::Weights;
+
+fn gray(value: f32, opacity: f32) -> Weights {
+    Weights::of([Real::of(value); 3], Real::of(opacity))
+}
+
+/// 下地が逆の色の画素の値は、重みそのもの (白は n、黒は 255 - n)。
+#[test]
+fn the_measured_weights() {
+    let white = [(5, 9), (14, 28), (32, 61), (50, 89), (100, 151), (170, 206), (227, 238), (250, 251)];
+    let black = [(5, 5), (14, 13), (32, 27), (50, 40), (100, 76), (170, 143), (227, 216), (250, 248)];
+    for (value, measured) in [(1.0, white), (0.0, black)] {
+        let weights = gray(value, 1.0);
+        for (a, n) in measured {
+            assert_eq!(weights.weigh([a; 3]), [n; 3], "{value} {a}");
+        }
+    }
+}
+
+/// 混ぜる色は、ちょうど半分を偶数へ丸める (0.9 × 255 = 229.5、0.3 × 255 = 76.5)。
+#[test]
+fn the_ink_rounds_ties_to_even() {
+    assert_eq!(Weights::of([Real::of(0.9), Real::of(0.3), Real::of(0.1)], Real::ONE).ink(), [230, 76, 26]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn nothing_lit_weighs_nothing(ink in any::<[u8; 3]>(), opacity in 0u8..=8) {
+        let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
+        let weights = Weights::of(color, Real::from_int(i32::from(opacity)) / Real::of(8.0));
+        prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
+    }
+
+    #[test]
+    fn a_full_level_of_an_opaque_ink_weighs_full(ink in any::<[u8; 3]>()) {
+        let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
+        prop_assert_eq!(Weights::of(color, Real::ONE).weigh([255; 3]), [255; 3]);
+    }
+}

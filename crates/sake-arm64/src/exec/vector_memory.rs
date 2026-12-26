@@ -1,5 +1,6 @@
 //! SIMD のレジスタとメモリの間の命令の実行: 番地と値を全て求め、読み、最後に一度だけ書いてから、レジスタを変える。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::memory::{load, resolve, store};
 use super::vector::build;
 use crate::bits::{low32, low64, wide128};
@@ -109,8 +110,8 @@ fn places(layout: Layout) -> impl Iterator<Item = Place> {
         Layout::Replicate { shape, members } => (shape.lane, 0, 1, members, members),
     };
     (0..total).map(move |at| {
-        let (row, member) = (at.checked_div(members).unwrap_or(0), at.checked_rem(members).unwrap_or(0));
-        let (group, index) = (row.checked_div(count).unwrap_or(0), row.checked_rem(count).unwrap_or(0));
+        let (row, member) = (at.checked_div(members).absent(Absent::DividedByZero, 0), at.checked_rem(members).absent(Absent::DividedByZero, 0));
+        let (group, index) = (row.checked_div(count).absent(Absent::DividedByZero, 0), row.checked_rem(count).absent(Absent::DividedByZero, 0));
         Place { at, register: group.wrapping_add(member), index: first.wrapping_add(index), lane }
     })
 }
@@ -134,7 +135,7 @@ impl Bytes {
     #[flux_rs::spec(fn(&mut B, Addr64, u32) -> Result<Self, Exit>)]
     fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, len: u32) -> Result<Bytes, Exit> {
         let mut bytes = [0; MOST];
-        let used = bytes.get_mut(..small(len)).unwrap_or_default();
+        let used = bytes.get_mut(..small(len)).absent_default(Absent::PastEnd);
         load_data(bus, at, used).map_err(Exit::Fault)?;
         Ok(Bytes(bytes))
     }
@@ -142,7 +143,7 @@ impl Bytes {
     /// 始めの `len` バイトを書く。
     #[flux_rs::spec(fn(&Self, &mut B, Addr64, u32) -> Result<(), Exit>)]
     fn store<B: Bus<Addr64>>(&self, bus: &mut B, at: Addr64, len: u32) -> Result<(), Exit> {
-        let used = self.0.get(..small(len)).unwrap_or_default();
+        let used = self.0.get(..small(len)).absent_default(Absent::PastEnd);
         store_data(bus, at, used).map_err(Exit::Fault)
     }
 

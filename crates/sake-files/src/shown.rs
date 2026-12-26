@@ -3,6 +3,28 @@
 use crate::Identity;
 use crate::times::Times;
 
+/// パイプ `id` の inode 番号。
+///
+/// # 契約
+/// - 後: 外の口の番号と重ならない @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 番号はどの値でも
+#[must_use]
+pub const fn pipe_number(id: u64) -> u64 {
+    id.saturating_add(4)
+}
+
+/// 外の口 `number` の inode 番号。
+///
+/// # 契約
+/// - 後: 0 でない @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 番号はどの値でも
+#[must_use]
+pub fn outside_number(number: u32) -> u64 {
+    u64::from(number).saturating_add(1)
+}
+
 /// ものの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

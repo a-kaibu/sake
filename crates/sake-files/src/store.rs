@@ -1,5 +1,7 @@
 //! ファイルの内容の置き場所。ブラウザやホストのファイルが持てるように、口だけを決める。
 
+use crate::at_most;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use sake_num::len64;
@@ -229,7 +231,7 @@ impl Store for InMemory {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
         let rest = content.size.saturating_sub(at);
         let count = if len64(out.len()) <= rest { out.len() } else { usize::try_from(rest).map_err(|_| StoreError::Failed)? };
-        let mut out = out.get_mut(..count).unwrap_or(&mut []);
+        let mut out = out.get_mut(..count).ok_or(StoreError::Failed)?;
         let (mut page, mut from) = split(at);
         while !out.is_empty() {
             let len = PAGE_LEN.saturating_sub(from).min(out.len());
@@ -324,9 +326,9 @@ impl Store for InMemory {
         for page in [at / PAGE, end / PAGE] {
             let start = page.saturating_mul(PAGE);
             if let Some(place) = content.pages.get_mut(&page).and_then(Option::as_mut) {
-                let from = usize::try_from(at.saturating_sub(start)).map_or(PAGE_LEN, |from| from.min(PAGE_LEN));
-                let to = usize::try_from(end.saturating_sub(start)).map_or(PAGE_LEN, |to| to.min(PAGE_LEN));
-                place.0.get_mut(from..to).unwrap_or_default().fill(0);
+                let from = at_most(at.saturating_sub(start), PAGE_LEN);
+                let to = at_most(end.saturating_sub(start), PAGE_LEN);
+                place.0.get_mut(from..to).absent_default(Absent::PastEnd).fill(0);
             }
         }
         Ok(())

@@ -8,6 +8,7 @@
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
 //! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_image::{Format, Palette, Rect, Size};
 
@@ -279,7 +280,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。
     let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
     // 一画素が一バイトより小さければ、バイトの中の位置が残る。
-    let inner = 8_u32.checked_div(u32::from(format.bits())).and_then(|each| rect.x.checked_rem(each)).unwrap_or(0);
+    let inner = 8_u32.checked_div(u32::from(format.bits())).and_then(|each| rect.x.checked_rem(each)).absent(Absent::DividedByZero, 0);
     let long = source::row_len(format, rect.size.width.saturating_add(inner))?;
     let mut bytes = Vec::new();
     for y in rect.y..rect.y.saturating_add(rect.size.height) {

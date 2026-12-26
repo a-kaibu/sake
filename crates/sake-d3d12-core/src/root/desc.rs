@@ -1,5 +1,7 @@
 //! ゲストのメモリの中の根の署名の記述 (D3D12_VERSIONED_ROOT_SIGNATURE_DESC と版ごとの構造体) の並び。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::{Asked, Body, DESCRIPTOR_UNFLAGGED, Descriptor, Parameter, Range, Root, Sampler, Version};
 
 /// 版の欄の大きさ (その後に D3D12_ROOT_SIGNATURE_DESC)。
@@ -96,7 +98,7 @@ pub fn ranges(bytes: &[u8], version: Version) -> Vec<Range> {
 pub fn samplers(bytes: &[u8], version: Version) -> Vec<Sampler> {
     let mut found = Vec::new();
     for row in bytes.chunks_exact(sake_num::host_len(version.sampler_len())) {
-        let [flags] = words(row.get(52..).unwrap_or(&[]));
+        let [flags] = words(row.get(52..).absent(Absent::PastEnd, &[]));
         found.push(Sampler::of(words(row), flags));
     }
     found

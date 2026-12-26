@@ -20,3 +20,25 @@ proptest! {
         prop_assert_eq!(layer.compose(client, &canvas), drawn);
     }
 }
+
+#[test]
+fn a_drawn_frame_is_shown_once_and_again_after_it_moves() {
+    let window = Rect { left: 0, top: 0, right: 2, bottom: 2 };
+    let client = Rect { left: 0, top: 1, right: 2, bottom: 2 };
+    let mut layer = FrameLayer::new(window);
+    let mut canvas = vec![0; 8];
+    // 何も描いていない層は、移しても見せない。
+    layer.place(Rect { left: 1, top: 0, right: 3, bottom: 2 });
+    assert_eq!(layer.take_unshown(), None);
+    layer.place(window);
+    let mut whole = layer.compose(client, &canvas);
+    whole.splice(0..4, [1, 2, 3, 0]);
+    layer.split(client, &mut canvas, &whole);
+    assert_eq!(layer.take_unshown(), Some([[1, 2, 3, 255], [0; 4], [0; 4], [0; 4]].concat()));
+    assert_eq!(layer.take_unshown(), None);
+    // 移せば同じ画素を、大きさを変えれば何も描いていない枠を見せる。
+    layer.place(Rect { left: 1, top: 0, right: 3, bottom: 2 });
+    assert_eq!(layer.take_unshown(), Some([[1, 2, 3, 255], [0; 4], [0; 4], [0; 4]].concat()));
+    layer.place(Rect { left: 1, top: 0, right: 4, bottom: 2 });
+    assert_eq!(layer.take_unshown(), Some(vec![0; 24]));
+}

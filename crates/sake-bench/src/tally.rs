@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{FileIdentity, Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, Border, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
 use sake_num::Clamped;
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
@@ -288,6 +288,12 @@ impl<H: Screen> Screen for Tally<H> {
         bump(&mut self.crossings.frame);
         add(&mut self.crossings.frame_bytes, frame.shown.bytes());
         self.inner.frame(frame);
+    }
+
+    fn border(&mut self, border: Border) {
+        bump(&mut self.crossings.frame);
+        add(&mut self.crossings.frame_bytes, border.shown.bytes());
+        self.inner.border(border);
     }
 }
 

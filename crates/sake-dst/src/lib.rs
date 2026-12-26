@@ -256,7 +256,7 @@ pub fn run<L: Leaves + Save + Default>(subject: &Subject<'_>, plan: &Plan, saves
                 // 開いたときにもう一度伝える出力のうち、画面は渡す (保存の時にまだ見せていなかった画素が入りうる)。音と HTML の部品は
                 // ホストが既に受けている。
                 while let Some(output) = session.output() {
-                    if let Output::Frame(_) = output {
+                    if let Output::Frame(_) | Output::Border(_) = output {
                         deliver(session.host_mut(), output);
                     }
                 }
@@ -273,16 +273,18 @@ fn guarded<L: Leaves + Save + Default>(subject: &Subject<'_>, plan: &Plan, saves
     })
 }
 
-/// ウィンドウごとの、画面に順に現れた様子 (位置、大きさ、画素)。同じ様子が続けば一つにする。時刻は見ない。
-fn screens(outputs: &[Output]) -> BTreeMap<u32, Vec<(i32, i32, u32, u32, &Shown)>> {
-    let mut screens: BTreeMap<u32, Vec<_>> = BTreeMap::new();
+/// ウィンドウごとの、画面 (偽) と枠 (真) に順に現れた様子 (位置、大きさ、画素)。同じ様子が続けば一つにする。時刻は見ない。
+fn screens(outputs: &[Output]) -> BTreeMap<(u32, bool), Vec<(i32, i32, u32, u32, &Shown)>> {
+    let mut screens: BTreeMap<(u32, bool), Vec<_>> = BTreeMap::new();
     for output in outputs {
-        if let Output::Frame(frame) = output {
-            let screen = (frame.left, frame.top, frame.width, frame.height, &frame.shown);
-            let shown = screens.entry(frame.window).or_default();
-            if shown.last() != Some(&screen) {
-                shown.push(screen);
-            }
+        let (key, screen) = match output {
+            Output::Frame(frame) => ((frame.window, false), (frame.left, frame.top, frame.width, frame.height, &frame.shown)),
+            Output::Border(border) => ((border.window, true), (border.left, border.top, border.width, border.height, &border.shown)),
+            Output::Sound(_) | Output::Page(_) => continue,
+        };
+        let shown = screens.entry(key).or_default();
+        if shown.last() != Some(&screen) {
+            shown.push(screen);
         }
     }
     screens
@@ -290,7 +292,7 @@ fn screens(outputs: &[Output]) -> BTreeMap<u32, Vec<(i32, i32, u32, u32, &Shown)
 
 /// 画面の他の出力 (音と HTML の部品)。
 fn others(outputs: &[Output]) -> impl Iterator<Item = &Output> {
-    outputs.iter().filter(|output| !matches!(output, Output::Frame(_)))
+    outputs.iter().filter(|output| !matches!(output, Output::Frame(_) | Output::Border(_)))
 }
 
 /// 開き直した実行の画面が、通しの実行の画面の様子を順に全て含むか。保存の時にまだ見せていなかった画素は開いた時に見せる

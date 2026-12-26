@@ -1,5 +1,7 @@
 //! 命令と署名と資源の表を、容器に組み立てる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::numbers::short;
 use crate::Refusal;
 
@@ -52,14 +54,14 @@ const fn dimensions(class: Class) -> Option<(u32, u32)> {
 #[flux_rs::spec(fn(&Object) -> (u32, u32))]
 fn returned(object: &Object) -> (u32, u32) {
     let number = object.element.as_ref().and_then(Type::as_number);
-    let code = number.map_or(5, |number| match (number.norm, sort(number.scalar)) {
+    let code = number.map(|number| match (number.norm, sort(number.scalar)) {
         (Norm::Unsigned, _) => 1,
         (Norm::Signed, _) => 2,
         (Norm::Plain, Sort::Int) => 3,
         (Norm::Plain, Sort::Uint | Sort::Bool) => 4,
         (Norm::Plain, Sort::Real) => 5,
-    });
-    (code, number.map_or(4, |number| u32::from(number.shape.size())))
+    }).absent(Absent::Omitted, 5);
+    (code, number.map(|number| u32::from(number.shape.size())).absent(Absent::Omitted, 4))
 }
 
 /// 使った物1つ。
@@ -86,10 +88,10 @@ pub(super) fn slotted(asks: &[(Option<u32>, u32)], held: &[(u32, u32)]) -> Vec<u
     let mut taken: Vec<(u32, u32)> = held.iter().copied().chain(asks.iter().filter_map(|&(written, count)| Some((written?, count)))).collect();
     asks.iter()
         .map(|&(written, count)| {
-            written.unwrap_or_else(|| {
+            written.absent_with(Absent::Omitted, || {
                 let end = |own: u32| own.saturating_add(count);
                 let free = (0..=u32::from(u16::MAX)).find(|&at| taken.iter().all(|&(from, length)| end(at) <= from || at >= from.saturating_add(length)));
-                let at = free.unwrap_or(u32::MAX);
+                let at = free.absent(Absent::Omitted, u32::MAX);
                 taken.push((at, count));
                 at
             })
@@ -184,7 +186,7 @@ fn blocks(own: &Lowered<'_>, constants: &Constants) -> Blocks {
         .iter()
         .zip(slots)
         .map(|((&block, reads), slot)| {
-            let end = reads.iter().map(|&(at, _, moved)| if moved { reach(own, block, at) } else { at.saturating_add(1) }).max().unwrap_or(1);
+            let end = reads.iter().map(|&(at, _, moved)| if moved { reach(own, block, at) } else { at.saturating_add(1) }).max().absent(Absent::Empty, 1);
             (block, slot, end, reads.iter().any(|own| own.2))
         })
         .collect()
@@ -203,7 +205,7 @@ fn reach(own: &Lowered<'_>, block: usize, at: u32) -> u32 {
         let end = seat.1.saturating_add(layout::extent(kind, own.ask.row).0);
         (seat.1 >> 4 <= at && at.saturating_mul(16) < end).then(|| end.div_ceil(16))
     });
-    ends.max().unwrap_or_else(|| at.saturating_add(1))
+    ends.max().absent_with(Absent::Empty, || at.saturating_add(1))
 }
 
 /// 資源の区画。
@@ -242,7 +244,7 @@ fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: 
             Some((_, dimension)) => {
                 let (returns, width) = returned(&thing.object);
                 let samples = match thing.object.class {
-                    Class::Texture2Ms | Class::Texture2MsArray => thing.object.count.unwrap_or(0),
+                    Class::Texture2Ms | Class::Texture2MsArray => thing.object.count.absent(Absent::Omitted, 0),
                     Class::Buffer | Class::Bytes | Class::Structured | Class::Append | Class::Consume | Class::RwBuffer | Class::RwBytes | Class::RwStructured | Class::Texture1 | Class::Texture1Array | Class::Texture2 | Class::Texture2Array | Class::Texture3 | Class::Cube | Class::CubeArray | Class::RwTexture1 | Class::RwTexture1Array | Class::RwTexture2 | Class::RwTexture2Array | Class::RwTexture3 | Class::RovBuffer | Class::RovBytes | Class::RovStructured | Class::RovTexture1 | Class::RovTexture1Array | Class::RovTexture2 | Class::RovTexture2Array | Class::RovTexture3 | Class::Texture | Class::Sampler | Class::Comparison | Class::Sampler1 | Class::Sampler2 | Class::Sampler3 | Class::SamplerCube | Class::InputPatch | Class::OutputPatch | Class::Points | Class::Lines | Class::Triangles | Class::Blend | Class::Depth | Class::Raster | Class::Vertex | Class::Pixel | Class::Geometry | Class::Hull | Class::Domain | Class::Compute | Class::Target | Class::DepthView | Class::StateBlock => u32::MAX,
                 };
                 Binding { name, kind: 2, returns, dimension, samples, slot, count, flags: fixed | (width.saturating_sub(1) << 2) }
@@ -253,9 +255,9 @@ fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: 
     let named = |block: usize| match block {
         GLOBALS => (b"$Globals".to_vec(), false, false),
         PARAMETERS => (b"$Params".to_vec(), false, false),
-        _ => block.checked_sub(WRITTEN).and_then(|at| program.blocks.get(at)).map_or((Vec::new(), false, false), |own| {
+        _ => block.checked_sub(WRITTEN).and_then(|at| program.blocks.get(at)).map(|own| {
             (own.name.clone(), own.register.is_some(), own.texture)
-        }),
+        }).absent(Absent::PastEnd, (Vec::new(), false, false)),
     };
     let mut sorted = blocks.clone();
     sorted.sort_by_key(|own| own.1);
@@ -265,7 +267,7 @@ fn definitions(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, constants: 
     }
     let mut buffers = Vec::new();
     for &(block, _, _, _) in blocks {
-        let reads = constants.get(&block).map_or(&[][..], Vec::as_slice);
+        let reads = constants.get(&block).map(Vec::as_slice).absent(Absent::NotFound, &[][..]);
         let mut entries = Vec::new();
         let mut size = 0;
         let mut listed: Vec<(&usize, &(usize, u32))> = own.seats.iter().filter(|(_, seat)| seat.0 == block).collect();
@@ -364,7 +366,7 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
             None => words.extend([0x0300_005a | if thing.object.class == Class::Comparison { 1 << 11 } else { 0 }, 0x0010_6000, thing.slot]),
             Some((dimension, _)) => {
                 let samples = match thing.object.class {
-                    Class::Texture2Ms | Class::Texture2MsArray => thing.object.count.unwrap_or(0),
+                    Class::Texture2Ms | Class::Texture2MsArray => thing.object.count.absent(Absent::Omitted, 0),
                     Class::Buffer | Class::Bytes | Class::Structured | Class::Append | Class::Consume | Class::RwBuffer | Class::RwBytes | Class::RwStructured | Class::Texture1 | Class::Texture1Array | Class::Texture2 | Class::Texture2Array | Class::Texture3 | Class::Cube | Class::CubeArray | Class::RwTexture1 | Class::RwTexture1Array | Class::RwTexture2 | Class::RwTexture2Array | Class::RwTexture3 | Class::RovBuffer | Class::RovBytes | Class::RovStructured | Class::RovTexture1 | Class::RovTexture1Array | Class::RovTexture2 | Class::RovTexture2Array | Class::RovTexture3 | Class::Texture | Class::Sampler | Class::Comparison | Class::Sampler1 | Class::Sampler2 | Class::Sampler3 | Class::SamplerCube | Class::InputPatch | Class::OutputPatch | Class::Points | Class::Lines | Class::Triangles | Class::Blend | Class::Depth | Class::Raster | Class::Vertex | Class::Pixel | Class::Geometry | Class::Hull | Class::Domain | Class::Compute | Class::Target | Class::DepthView | Class::StateBlock => 0,
                 };
                 let (returns, _) = returned(&thing.object);
@@ -375,11 +377,11 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
     let pixel = own.ask.target.stage == Stage::Pixel;
     let ordered = |rows: &[Element]| -> Vec<Element> {
         let mut all = rows.to_vec();
-        all.sort_by_key(|own| (own.register.unwrap_or(u32::MAX), own.first));
+        all.sort_by_key(|own| (own.register.absent(Absent::Omitted, u32::MAX), own.first));
         all
     };
     for row in ordered(&own.inputs).iter().filter(|row| row.used != 0) {
-        let register = row.register.unwrap_or(0);
+        let register = row.register.absent(Absent::Omitted, 0);
         let operand = 0x0010_1002 | (u32::from(row.used) << 4);
         let mode = if pixel { row.mode << 11 } else { 0 };
         match (row.role, pixel) {
@@ -400,7 +402,7 @@ fn declared(own: &Lowered<'_>, things: &[Thing], blocks: &Blocks, temps: u32) ->
     }
     for row in ordered(&own.outputs).iter().filter(|row| row.used != 0) {
         let operand = 0x0010_2002 | (u32::from(row.used) << 4);
-        let register = row.register.unwrap_or(0);
+        let register = row.register.absent(Absent::Omitted, 0);
         match row.role {
             Role::Special(kind) => words.extend([0x0200_0065, (kind << 12) | 1]),
             Role::Plain | Role::Color => words.extend([0x0300_0065, operand, register]),
@@ -498,14 +500,17 @@ pub(super) fn container(mut own: Lowered<'_>) -> Result<Vec<u8>, Failed> {
     let bounds = things
         .iter()
         .map(|own| {
-            let (dimension, _) = dimensions(own.object.class).unwrap_or((0, 0));
+            let (dimension, _) = dimensions(own.object.class).absent(Absent::Omitted, (0, 0));
             (own.key, Bound { slot: own.slot, dimension, returns: returned(&own.object).0.saturating_mul(0x1111) })
         })
         .collect();
     let modern = own.ask.target.major >= 5;
     let mut writer =
-        Writer { words: Vec::new(), seats: &seats, spare: count, spared: false, blocks: slots, things: bounds, modern, count: 0 };
+        Writer { words: Vec::new(), seats: &seats, spare: count, spared: false, blocks: slots, things: bounds, modern, count: 0, lost: false };
     writer.steps(&steps);
+    if writer.lost {
+        return Err(Failed::Refused(Refusal::LostValue));
+    }
     let temps = count.saturating_add(u32::from(writer.spared));
     let mut words = declared(&own, &things, &blocks, temps);
     words.extend(&writer.words);

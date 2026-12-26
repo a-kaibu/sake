@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 use sake_num::low_half;
@@ -130,7 +131,7 @@ fn unmultiplied(value: u8, alpha: u8) -> u8 {
 /// 篩型で絞らない: 表を引くだけ
 #[must_use]
 pub fn widened(value: u8) -> u16 {
-    WIDE.get(usize::from(value)).map_or(0, |wide| *wide)
+    WIDE.get(usize::from(value)).copied().absent(Absent::PastEnd, 0)
 }
 
 /// 16 ビットの値を、符号つきとみなして 0 から 8192 に収める。
@@ -193,7 +194,7 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
     match alpha {
         1..=8193 => {
             let scaled = i32::from(word.cast_signed()).wrapping_mul(i32::from(FULL));
-            scaled.checked_div(i32::from(alpha)).map_or(word, |value| low_half(value.cast_unsigned()))
+            scaled.checked_div(i32::from(alpha)).map(|value| low_half(value.cast_unsigned())).absent(Absent::DividedByZero, word)
         }
         0 | 8194.. => word,
     }

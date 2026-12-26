@@ -194,10 +194,14 @@ pub struct Delivery {
 #[must_use]
 pub fn delivery(unit: Unit, value: Stored, room: Option<u32>) -> Delivery {
     let Stored { bytes: mut stored, under, sizes: Sizes { small, threshold, full }, expanded } = value;
-    let grown = expanded.as_ref().map(|expanded| full.max(expanded.needed));
-    let Some(room) = room else { return Delivery { size: grown.unwrap_or(small), answer: Ok(()), fill: None } };
+    // 入れ物が足りないときに答える大きさ。展開するなら展開に要る大きさも入る。
+    let told = match &expanded {
+        Some(expanded) => full.max(expanded.needed),
+        None => small,
+    };
+    let Some(room) = room else { return Delivery { size: told, answer: Ok(()), fill: None } };
     if room < threshold {
-        return Delivery { size: grown.unwrap_or(small), answer: Err(MORE_DATA), fill: None };
+        return Delivery { size: told, answer: Err(MORE_DATA), fill: None };
     }
     // 入れ物に入る終わりの 0 は、中身に足して書く。
     if let Ok(full) = usize::try_from(full)

@@ -1,5 +1,9 @@
 //! 開いたものへの操作。
 
+use sake_num::{Absent, OrAbsent as _};
+use crate::program::Program;
+use crate::tree::{Last, Magic, Origin};
+use sake_num::len64;
 use crate::path::Path;
 use crate::pipe::Room;
 use crate::shown::{Kind, Shown, Stat};
@@ -153,6 +157,9 @@ pub(crate) fn sought(from: i64, size: i64, hole: Option<i64>, offset: i64, whenc
     if to < 0 { Err(Refusal::Invalid) } else { Ok(to) }
 }
 
+/// `/proc/<番号>/fd` のリンクの `stat` の大きさ (Linux)。
+const DESCRIPTOR_LINK: u64 = 64;
+
 impl<S: Store> Files<S> {
     /// 外の口 (端末など) を、空いている記述子 `fd` に開く。
     ///
@@ -168,7 +175,7 @@ impl<S: Store> Files<S> {
         if !self.table.is_number(fd) || self.table.is_open(fd) {
             return Err(Refusal::BadDescriptor.into());
         }
-        self.table.open(fd, Target::Outside(outside), Opened { access, status: Status::NONE, written: false, kept: 0 }, false)
+        self.table.open(fd, Target::Outside(outside), Opened { access, status: Status::NONE, written: false, kept: 0 }, false).map(|_| ())
     }
 
     /// 名前のものを開く。
@@ -204,7 +211,13 @@ impl<S: Store> Files<S> {
             (Manner::Linux, Create::Missing(_) | Create::New(_)) => End::New,
             (Manner::Xnu, Create::New(_)) => End::Keep,
         };
-        let found = self.find(path, end)?;
+        let found = match self.find(path, end) {
+            Err(Failure::Unnamed(what)) => {
+                return if matches!(how.create, Create::New(_)) { Err(Refusal::Exists.into()) } else { self.reopen(what, how) };
+            }
+            found => found?,
+        };
+        let (parent, last) = (found.parent, found.last.clone());
         let (id, written) = match (found.node, how.create) {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
             (Some(id), Create::No | Create::Missing(_)) => {
@@ -236,7 +249,16 @@ impl<S: Store> Files<S> {
             Target::Node(id)
         };
         self.tree.hold(id);
-        self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
+        let description = self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
+        // (`/proc/<番号>/fd` は Linux だけにある)
+        if self.rules.manner == Manner::Linux && !self.tree.is_directory(id)? {
+            let reference = match last {
+                Last::Named(name) => Program { node: id, parent, name, gone: false },
+                Last::Program(program) | Last::Opened(program) => program,
+                Last::Here | Last::Up | Last::Root | Last::Long(_) => return Err(Failure::Broken("名前の無い所にファイルがある")),
+            };
+            self.tree.opened(description, reference);
+        }
         Ok(fd)
     }
 
@@ -294,7 +316,10 @@ impl<S: Store> Files<S> {
 
     /// 使われなくなったファイルの内容を捨てる。
     pub(crate) fn discard(&mut self, freed: Option<NodeId>) -> Answer<()> {
-        freed.map_or(Ok(()), |id| self.store.remove(id.get()).map_err(stored))
+        match freed {
+            Some(id) => self.store.remove(id.get()).map_err(stored),
+            None => Ok(()),
+        }
     }
 
     /// 記述子を閉じる。
@@ -308,7 +333,11 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
-        if let Some(Target::Node(id) | Target::Fifo { node: id, .. }) = self.table.close(fd)? {
+        let Some((description, target)) = self.table.close(fd)? else { return Ok(()) };
+        for freed in self.tree.closed(description)? {
+            self.discard(Some(freed))?;
+        }
+        if let Target::Node(id) | Target::Fifo { node: id, .. } = target {
             self.tree.look(id)?;
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
@@ -617,7 +646,15 @@ impl<S: Store> Files<S> {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
             Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => (0, 0),
         };
-        self.tree.stat(&self.rules, id, size, held)
+        let mut stat = self.tree.stat(&self.rules, id, size, held)?;
+        // (記述子のリンクの大きさはいつも 64、`fd` のディレクトリの大きさは記述子の数)
+        let node = self.tree.node(id)?;
+        if matches!(node.body, Body::Magic(Magic::Descriptor(_))) {
+            stat.size = DESCRIPTOR_LINK;
+        } else if let Origin::Descriptors(process) = node.origin {
+            stat.size = len64(self.descriptor_count(process));
+        }
+        Ok(stat)
     }
 
     /// 木の中のものの終わりの位置。
@@ -673,7 +710,7 @@ impl<S: Store> Files<S> {
         let found = self.store.next(id.get(), place(offset)?, side).map_err(stored)?.and_then(|at| i64::try_from(at).ok());
         Ok(match side {
             Side::Data => found,
-            Side::Gap => Some(found.unwrap_or(size)),
+            Side::Gap => Some(found.absent(Absent::PastEnd, size)),
         })
     }
 

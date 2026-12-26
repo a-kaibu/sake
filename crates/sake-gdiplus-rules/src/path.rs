@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Point;
 use sake_vector::real::Real;
@@ -174,7 +175,7 @@ impl Path {
             return Status::InvalidParameter;
         }
         let around = points.len() > 3 && last.x.equals(first.x) && last.y.equals(first.y);
-        let kept = if around { points.split_last().map_or(points, |(_, kept)| kept) } else { points };
+        let kept = if around { points.split_last().map(|(_, kept)| kept).absent(Absent::Empty, points) } else { points };
         self.add_figure(kept, LINE);
         Status::Ok
     }

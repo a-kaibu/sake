@@ -45,7 +45,7 @@ const E_FAIL: u32 = 0x8000_4005;
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, Va, Va) -> Result<Option<(u32, u16)>, End>)]
-fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control: Va, state: Va) -> Result<Option<(u32, u16)>, End> {
+pub(super) fn settings(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, control: Va, state: Va) -> Result<Option<(u32, u16)>, End> {
     if control.get() == 0 || state.get() == 0 {
         return Ok(None);
     }
