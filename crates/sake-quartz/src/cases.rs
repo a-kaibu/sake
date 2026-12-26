@@ -3,6 +3,9 @@
 sake::cases! {
     /// quartz の、扱わない使い方。
     QuartzCase {
+        WaitWithoutNotices = "通知を止めた (AM_MEDIAEVENT_NONOTIFY) グラフの WaitForCompletion",
+        NoticesDropped = "出来事の残る列がある時の AM_MEDIAEVENT_NONOTIFY",
+        NotAnEvent = "出来事のイベントでないハンドル、またはイベントの無いグラフの GetEvent",
         NotGraph = "フィルタグラフでないポインタ",
         NullInterfaceOut = "照会の出力先か IID が NULL",
         NotMidi = "MIDI でないファイルの RenderFile (他の種類のファイルのフィルタは持たない)",

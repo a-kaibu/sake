@@ -11,6 +11,8 @@ pub mod graph;
 pub mod host;
 mod movie;
 mod music;
+mod notices;
+mod events;
 mod needs;
 mod playback;
 mod score;
@@ -18,6 +20,7 @@ mod score;
 use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
+use sake::host::SoundStream;
 
 use kome::{ProcessId, ThreadId};
 
@@ -42,6 +45,9 @@ pub struct Quartz {
     /// 開いた動画。
     #[save(4)]
     movies: movie::Movies,
+    /// フィルタグラフの出来事の列 (音楽の流れごと)。
+    #[save(5, absent = BTreeMap::new())]
+    notices: BTreeMap<SoundStream, notices::Notices>,
 }
 
 sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });

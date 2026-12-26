@@ -6039,6 +6039,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "graphevent"
+about = "DirectShow の MIDI のグラフの終わりの知らせ (IMediaEventEx) のゲスト (`guest/graphevent.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childwarm"
 about = "一度だけの準備がプロセスごとであることを、自分を子として起こして確かめるゲスト (`guest/childwarm.c`)。"
 golden = true

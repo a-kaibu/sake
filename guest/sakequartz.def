@@ -1,6 +1,7 @@
 LIBRARY sakequartz.dll
 EXPORTS
 MusicGraph@0
+MusicGraphOn@4
 MpegOpen@0
 MpegClose@4
 MpegFeed@12
