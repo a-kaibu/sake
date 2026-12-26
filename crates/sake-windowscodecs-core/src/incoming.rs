@@ -116,7 +116,8 @@ impl Opened {
     pub fn file(&self) -> Option<Vec<u8>> {
         let mut file = SIGNATURE.to_vec();
         for chunk in &self.chunks {
-            let [a, b, c, d, kind @ ..] = chunk.header;
+            let [a, b, c, d, e, f, g, h] = chunk.header;
+            let kind = [e, f, g, h];
             let data = usize::try_from(u32::from_be_bytes([a, b, c, d])).ok()?;
             // 索引でない色の PLTE は読まないので、並べない。
             if kind == *b"PLTE" && chunk.body.is_empty() {
