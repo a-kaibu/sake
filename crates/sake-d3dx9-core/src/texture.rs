@@ -378,12 +378,10 @@ pub fn adjusted(kind: Kind, asked: Extent, usage: u32, format: u32, fit: Fit) ->
         ),
         Fit::Scratch => (false, false),
     };
-    let mips = if uneven {
+    let mips = if uneven || flat {
         1
     } else if usage & AUTOGENMIPMAP != 0 {
         u32::from(asked.mips == 1)
-    } else if flat {
-        1
     } else if asked.mips == 0 || asked.mips > full {
         full
     } else {

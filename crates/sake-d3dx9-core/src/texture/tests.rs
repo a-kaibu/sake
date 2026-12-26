@@ -104,4 +104,15 @@ proptest! {
             prop_assert!(result.mips <= 1);
         }
     }
+
+    /// 条件つきで 2 の冪でなくてよい装置では、2 の冪でない辺があれば段は 1。
+    #[test]
+    fn uneven_sides_have_one_level(kind in kinds(), asked in extent(), limits in limits(), format in formats(), usage in any::<u32>()) {
+        let limits = Limits { texture: limits.texture | 0x100, ..limits };
+        let result = adjusted(kind, asked, usage, format, Fit::Device(limits));
+        if ![result.width, result.height, result.depth].iter().all(|side| side.is_power_of_two()) {
+            prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
+            prop_assert_eq!(result.mips, 1);
+        }
+    }
 }
