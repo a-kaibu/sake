@@ -387,7 +387,7 @@ pub(crate) fn answered(block: &[u8]) -> Option<u32> {
 }
 
 /// LVITEMA を読む。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; 9], Reply>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; _], Reply>, End>)]
 fn read_item(ctx: &mut Ctx<'_, '_, User>, addr: u32) -> Result<Result<[u32; ITEM_WORDS], Reply>, End> {
     ctx.read_or_raise::<[u32; ITEM_WORDS]>(Va::new(addr))
 }

@@ -238,21 +238,35 @@ pub fn set_state(states: &[u32], target: Target, wanted: Wanted, single: bool) -
                 if single {
                     return Some(Vec::new());
                 }
-                return Some((0u32..).zip(states).map(|(item, _)| plain(change(item))).collect());
+                let mut plans = Vec::new();
+                for (item, _) in (0u32..).zip(states) {
+                    plans.push(plain(change(item)));
+                }
+                return Some(plans);
             }
-            if mask & FOCUSED != 0 {
-                return (mask == FOCUSED).then(|| (0u32..).zip(states).map(|(item, _)| plain(change(item))).collect());
+            if mask & FOCUSED != 0 && mask != FOCUSED {
+                return None;
             }
-            Some((0u32..).zip(states).filter(|&(_, &state)| state & mask != 0).map(|(item, _)| plain(change(item))).collect())
+            let every = mask == FOCUSED;
+            let mut plans = Vec::new();
+            for (item, &state) in (0u32..).zip(states) {
+                if every || state & mask != 0 {
+                    plans.push(plain(change(item)));
+                }
+            }
+            Some(plans)
         }
         Target::One(item) => {
             let at = usize::try_from(item).ok()?;
             let &state = states.get(at)?;
-            let mut plans: Vec<Plan> = if single && bits & SELECTED != 0 {
-                (0u32..).zip(states).filter(|&(other, &held)| other != item && held & (SELECTED | FOCUSED) != 0).map(|(other, _)| plain(Change { item: other, mask: SELECTED, bits: 0 })).collect()
-            } else {
-                Vec::new()
-            };
+            let mut plans = Vec::new();
+            if single && bits & SELECTED != 0 {
+                for (other, &held) in (0u32..).zip(states) {
+                    if other != item && held & (SELECTED | FOCUSED) != 0 {
+                        plans.push(plain(Change { item: other, mask: SELECTED, bits: 0 }));
+                    }
+                }
+            }
             let release = (bits & FOCUSED != 0 && state & FOCUSED == 0).then(|| focused(states)).flatten().map(|held| Change { item: held, mask: FOCUSED, bits: 0 });
             plans.push(Plan { target: change(item), release });
             Some(plans)
