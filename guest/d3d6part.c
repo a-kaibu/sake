@@ -138,19 +138,21 @@ static void swaps(void *depth, void *first, void *second) {
     DWORD i;
     put("    swaps");
     both(first, second);
-    for (i = 0; i < 2; i++) {
-        say("2set", ((CALL2)SLOT(view, 18))(view, first));
+    if (at->number == 3) {
+        for (i = 0; i < 2; i++) {
+            say("2set", ((CALL2)SLOT(view, 18))(view, first));
+            both(first, second);
+        }
+        say("2set", ((CALL2)SLOT(view, 18))(view, second));
+        both(first, second);
+        say("2get", ((CALL3)SLOT(view, 19))(view, &seen, &valid));
+        both(first, second);
+        if (seen != NULL) {
+            word("left", release(seen));
+        }
+        say("2set", ((CALL2)SLOT(view, 18))(view, NULL));
         both(first, second);
     }
-    say("2set", ((CALL2)SLOT(view, 18))(view, second));
-    both(first, second);
-    say("2get", ((CALL3)SLOT(view, 19))(view, &seen, &valid));
-    both(first, second);
-    if (seen != NULL) {
-        word("left", release(seen));
-    }
-    say("2set", ((CALL2)SLOT(view, 18))(view, NULL));
-    both(first, second);
     for (i = 0; i < 2; i++) {
         say("1set", ((CALL2)SLOT(view, 10))(view, first));
         both(first, second);
