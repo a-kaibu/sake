@@ -151,7 +151,7 @@ fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
     steps.extend(children.iter().map(|child| Step::Effect(Effect::Expose(*child))));
     let moved = send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()) }, Check::Nothing);
     steps.extend(painted(hwnd, &children, Some(moved)));
-    seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
+    steps
 }
 
 /// 出した箱の最初の描画の段: 非クライアント、背景、(動いた知らせ `moved`)、箱と子の WM_PAINT、ホストへ見せる。
