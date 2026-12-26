@@ -1623,6 +1623,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "glumatrix"
+about = "glu32 の行列・投影・文字列の関数を確かめるゲスト (`guest/glumatrix.c`)。"
+golden = true
+
+[[guest]]
 name = "glarray"
 about = "頂点の配列の覚え方・要素の読み方・配列で描く呼び出しを確かめるゲスト (`guest/glarray.c`)。"
 golden = true
@@ -2657,6 +2662,12 @@ codepage = 1252
 [[guest]]
 name = "popdefault"
 about = "CW_USEDEFAULT のポップアップ (CreateWindowExA) を確かめるゲスト (`guest/popdefault.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cwdefault"
+about = "CW_USEDEFAULT の重なるウィンドウの位置と大きさ (CreateWindowExA) を確かめるゲスト (`guest/cwdefault.c`)。"
 golden = true
 codepage = 1252
 
@@ -7056,6 +7067,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptrsa"
+about = "暗号のサービスの RSA の公開鍵 (CryptImportKey・CryptVerifySignatureA など) を確かめるゲスト (`guest/cryptrsa.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
@@ -7328,6 +7345,11 @@ golden = true
 [[guest]]
 name = "loadgl"
 about = "opengl32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadgl.c`)。"
+golden = true
+
+[[guest]]
+name = "loadglu"
+about = "glu32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadglu.c`)。"
 golden = true
 
 [[guest]]
@@ -11307,6 +11329,11 @@ about = "見える最上位のウィンドウの重なりの順と活性とフ�
 golden = true
 
 [[guest]]
+name = "d3d11deferred"
+about = "Direct3D 11 の遅延コンテキストとコマンドリストの答えを確かめるゲスト (`guest/d3d11deferred.c`)。"
+golden = true
+
+[[guest]]
 name = "finalpath"
 about = "GetFinalPathNameByHandle のゲスト (`guest/finalpath.c`、rg.exe)。"
 golden = true
@@ -11314,6 +11341,11 @@ golden = true
 [[guest]]
 name = "procw"
 about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d1dev"
+about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true
 
 [[guest]]

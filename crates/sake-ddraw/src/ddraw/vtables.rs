@@ -18,6 +18,7 @@ use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_m
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::d3d::matrix::{create_matrix, delete_matrix, get_matrix, initialize_device_first, set_matrix};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
@@ -654,7 +655,7 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::QueryInterface", query_interface_device)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Release", release)),
-        Slot::Missing("IDirect3DDevice::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::Initialize", initialize_device_first)),
         Slot::Missing("IDirect3DDevice::GetCaps"),
         Slot::Missing("IDirect3DDevice::SwapTextureHandles"),
         Slot::Missing("IDirect3DDevice::CreateExecuteBuffer"),
@@ -666,13 +667,13 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Missing("IDirect3DDevice::Pick"),
         Slot::Missing("IDirect3DDevice::GetPickRecords"),
         Slot::Missing("IDirect3DDevice::EnumTextureFormats"),
-        Slot::Missing("IDirect3DDevice::CreateMatrix"),
-        Slot::Missing("IDirect3DDevice::SetMatrix"),
-        Slot::Missing("IDirect3DDevice::GetMatrix"),
-        Slot::Missing("IDirect3DDevice::DeleteMatrix"),
-        Slot::Missing("IDirect3DDevice::BeginScene"),
-        Slot::Missing("IDirect3DDevice::EndScene"),
-        Slot::Missing("IDirect3DDevice::GetDirect3D"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateMatrix", create_matrix)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::SetMatrix", set_matrix)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetMatrix", get_matrix)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteMatrix", delete_matrix)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::BeginScene", begin_scene)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::EndScene", end_scene)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::GetDirect3D", get_direct3d_early)),
     ],
 };
 
