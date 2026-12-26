@@ -1,4 +1,4 @@
-use super::{OutlinePoint, Spot, Stroke, figure};
+use super::{Facing, OutlinePoint, Spot, Stroke, figure};
 
 /// 直線で戻る輪郭は戻る線を渡さず、制御点から始まる輪郭は終わりの点から始まる。二つ続く制御点は中点を通る。
 #[test]
@@ -58,5 +58,12 @@ proptest! {
         prop_assert_eq!(pen.at.to_bits(), (if leftward { 0.0 - step } else { 0.0 + step }).to_bits());
         prop_assert_eq!(left.to_bits(), (if leftward { 0.0 - natural } else { 0.0_f32 }).to_bits());
         prop_assert_eq!(spot.turned.is_some(), sideways);
+    }
+
+    #[test]
+    fn a_new_pen_scales_units_to_the_size(size in 0_u16..1000, unit in 1_u16..4096, sideways: bool, leftward: bool) {
+        let pen = Pen::new(f32::from(size), unit, Facing { sideways, leftward });
+        prop_assert_eq!(pen.scale.to_bits(), (f32::from(size) / f32::from(unit)).to_bits());
+        prop_assert_eq!((pen.at.to_bits(), pen.sideways, pen.leftward), (0, sideways, leftward));
     }
 }

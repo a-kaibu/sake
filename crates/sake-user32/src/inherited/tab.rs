@@ -31,7 +31,7 @@ use super::super::child::WM_PARENTNOTIFY;
 use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
-use super::super::input::WM_WINDOWPOSCHANGING;
+use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::derived::restyle;
@@ -196,7 +196,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(_) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
             Err(reply) => Ok(reply),
         },
-        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_MOVE | WM_WINDOWPOSCHANGING | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY | WM_GETTEXT => {
+        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW | WM_DESTROY | WM_GETTEXT => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
         }
         WM_NCDESTROY => {

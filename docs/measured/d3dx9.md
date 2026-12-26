@@ -198,3 +198,11 @@
 - 展開は呼んだスレッドの x87 の精度で式を計算し、変数に置くたびに単精度へ丸める。端は c * (1/31)・c * (1/63)、どの形式でも c0 <= c1 なら 3 色、DXT2・4 は色に 1/a を掛けて 1 で止める (a が 0 なら 0)。
 - 圧縮は呼んだスレッドの x87 の精度のまま、0 の方向へ丸める。色の誤差を配る重みの透明度は DXT1 の他では 1。
 - DXT4・5 の 8 段のアルファの端を当てはめる表は、終わりの端の重みの最後が 1 でなく 8/7。2 値の塊では大きい方の端が値より大きくなる (100 と 160 で 176 と 99)。6 段の表は本来の値。2 値の塊 256 個で確かめた (d3dx9_35.dll の表を読み、実機の答えで合わせた)。
+
+## リソースからのテクスチャと画像の情報 (guest/d3dxtexres.golden)
+
+- D3DXCreateTextureFromResource{,Ex} と D3DXGetImageInfoFromResource は、RT_BITMAP を引き、無ければ RT_RCDATA を引く。中身はメモリの画像として読む。RT_BITMAP は見出し (BITMAPFILEHEADER) の無い DIB (D3DXIFF_DIB)。RT_RCDATA の DIB も読める。
+- 引けなければ D3DXERR_INVALIDDATA で、最後のエラーは引いた順に FindResource が残すもの。RT_BITMAP に無く RT_RCDATA に在る資源でも、失敗するときは RT_BITMAP の 1814 が残る。
+- 装置が NULL なら引かずに D3DERR_INVALIDCALL。出力先が NULL かは資源を引いた後に見る。
+- 色の欄の無い 40 バイトの見出しの BI_BITFIELDS は D3DXERR_INVALIDDATA。
+- 8 ビットの BMP と DIB の情報の形式は P8。パレットの予備のバイトは見ず、透明度は全て不透明。形式の指定が無いテクスチャは、段が一つなら P8、二つ以上なら X8R8G8B8。

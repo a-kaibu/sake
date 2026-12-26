@@ -1,5 +1,8 @@
 //! 色の表の関数 (GL_EXT_paletted_texture)。wglGetProcAddress が番地を返す。測ったことは guest/glcoltab.golden と guest/glpalidx.golden。
 
+use sake_gl::texture::level::At;
+use sake_gl::texture::palette::Run;
+use sake_gl::texture::palette::Shaped;
 use sake_gl::query::Ask;
 use sake::end::End;
 use sake::guest::Va;
@@ -40,7 +43,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewTable { word, internal, w
     let whole = ask(ctx, |context| {
         context.outside()?;
         context.settle_transfer();
-        context.given_table(word, internal, width, Elements::from(kind))
+        context.given_table(word, Shaped { internal, width }, Elements::from(kind))
     });
     let Some(whole) = whole else { return done };
     match whole.place {
@@ -65,7 +68,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewTable { word, internal, w
                 let mut colors = whole.shape.blank();
                 let given = context.offered(Some(&whole.image));
                 for (row, line) in (0..).zip(colors_of(context, &whole.image, &store, &lines)) {
-                    colors.put(0, row, &line, given);
+                    colors.put(At { column: 0, row }, &line, given);
                 }
                 context.load_table(shared, target, Palette::new(whole.shape.word, colors));
                 Ok(())
@@ -87,7 +90,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldTable { word, start, c
     let done = Ok(Reply::Return(0));
     let part = ask_both(ctx, |context, shared| {
         context.settle_transfer();
-        context.table_part(shared, word, start, count, Elements::from(kind))
+        context.table_part(shared, word, Run { start, count }, Elements::from(kind))
     });
     let (target, start, image) = match part {
         None | Some(Rewrite::Nothing) => return done,

@@ -9,12 +9,15 @@ use super::api::{E_INVALIDARG, made, works};
 use super::cases::DwriteCase;
 use super::collection::{families, family_made, font_made, system_collection, usual_families};
 use super::factory::{begun, string};
-use super::fallback::{Bond, Fallbacks, Halt, JAPANESE_FALLBACK, Link, Stand, Tongue, WESTERN_FALLBACK, Walk, tongue, within};
+use sake_dwrite_core::groups::within;
+use sake_dwrite_core::units::Origin;
+use super::fallback::{Bond, Fallbacks, Halt, JAPANESE_FALLBACK, Link, Stand, Tongue, WESTERN_FALLBACK, Walk, tongue};
 use super::first::Work;
 use super::fonts::{FamilyRow, FontRow, Look, family_named};
 use super::format::Design;
 use super::held::{dropped, kind_at, referenced};
-use super::locale::{lower, tagged};
+use sake_dwrite_core::tags::lower;
+use super::locale::{tagged};
 use super::matching::{Shape, Undecided, first_held, first_of};
 use super::object::{Asked, Home, Kind};
 use super::text::{measured, read_items};
@@ -319,7 +322,7 @@ impl Mapping {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn position(&self, at: usize) -> Result<u32, End> {
-        Ok(self.start.wrapping_add(measured(at)?))
+        Ok(Origin(self.start).at(measured(at)?))
     }
 }
 

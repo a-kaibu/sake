@@ -11,7 +11,7 @@ use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, O
 use super::{DEF, Fault, instructions};
 
 /// 読んだ値で次を読む命令の番号と、その版の下の数の下限。
-const DEPENDENTS: [(u32, Minor); 13] = [
+const DEPENDENTS: [(u32, Minor); 14] = [
     (67, Minor::One),
     (68, Minor::One),
     (69, Minor::One),
@@ -24,6 +24,7 @@ const DEPENDENTS: [(u32, Minor); 13] = [
     (77, Minor::One),
     (82, Minor::Two),
     (83, Minor::Two),
+    (TEXM3X2DEPTH, Minor::Three),
     (85, Minor::Two),
 ];
 /// texm3x3 の命令の番号。
@@ -36,6 +37,8 @@ const TEXCOORD: u32 = 64;
 const TEXKILL: u32 = 65;
 /// tex と texld の命令の番号。
 const TEX: u32 = 66;
+/// texm3x2depth の命令の番号。ps_1_3 だけ。
+const TEXM3X2DEPTH: u32 = 84;
 /// bem の命令の番号。
 const BEM: u32 = 89;
 /// 前の命令と並べて実行する印 (D3DSI_COISSUE)。
@@ -219,7 +222,7 @@ impl Reader {
         // ps_1_3 までの t# の命令は、番号の順に一度ずつ。
         let stage = match fetch {
             Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Dependent { stage, .. } | Fetch::Kill { stage } | Fetch::Load { stage, .. } => stage,
-            Fetch::KillTemp(_) | Fetch::Copy { .. } => return Err(Fault::Invalid),
+            Fetch::KillTemp(_) | Fetch::Copy { .. } | Fetch::DepthRows { .. } | Fetch::DepthRatio(_) => return Err(Fault::Invalid),
         };
         self.order(stage)?;
         if let Some((to, lanes)) = written {
@@ -254,7 +257,7 @@ impl Reader {
         let modifier = match from >> 24 & 0xF {
             0 => Modifier::Plain,
             // ps_1_1 は texm3x* だけが _bx2 を受ける。
-            4 if minor > Minor::One || matches!(code, 71..=77 | TEXM3X3) => Modifier::Signed,
+            4 if minor > Minor::One || matches!(code, 71..=77 | TEXM3X2DEPTH | TEXM3X3) => Modifier::Signed,
             4 => return Err(Fault::Invalid),
             _ => return Err(Fault::Unmeasured),
         };
@@ -272,6 +275,16 @@ impl Reader {
             };
             self.pad = Some((source, count, code));
             return Ok(());
+        }
+        // texm3x2depth はレジスターに書かない。pad の後にだけ続き、段の t# は読めないまま。
+        if code == TEXM3X2DEPTH {
+            return match waiting {
+                Some((held, 1, 71)) if held == source && rest.is_empty() => {
+                    self.program.fetches.push(Fetch::DepthRows { stage, source });
+                    Ok(())
+                }
+                _ => Err(Fault::Invalid),
+            };
         }
         let lookup = match code {
             67 => Lookup::Bump { lit: false },
@@ -491,7 +504,7 @@ pub fn parse(words: &[u32]) -> Result<PixelProgram, Fault> {
         match token {
             DEF => reader.define(operands)?,
             TEX | TEXCOORD | TEXKILL => reader.fetch(minor, token, operands)?,
-            67..=74 | 76 | 77 | 82 | 83 | 85 | TEXM3X3 => reader.dependent(minor, token, operands)?,
+            67..=74 | 76 | 77 | 82 | 83 | TEXM3X2DEPTH | 85 | TEXM3X3 => reader.dependent(minor, token, operands)?,
             // テクスチャの命令と def は並べられない。
             _ if matches!(token & !COISSUE, DEF | TEXCOORD | TEXKILL | TEX) => return Err(Fault::Invalid),
             // phase と、他の印は測っていない。
