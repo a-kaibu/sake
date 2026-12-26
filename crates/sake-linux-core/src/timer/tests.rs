@@ -1,3 +1,6 @@
+// (値の範囲は、足しても掛けても溢れない大きさに絞ってある)
+#![allow(clippy::arithmetic_side_effects)]
+
 use proptest::prelude::*;
 
 use super::*;
