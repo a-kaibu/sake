@@ -29,7 +29,7 @@ sake::cases! {
         TextureAttributes = "NULL でない絵の属性を通した絵の筆",
         ReturnOutside = "絵の外まで広げた大きさの、GdipBitmapUnlockBits での返却 (Windows は画素の外へ書く)",
         PaintedDevice = "GDI の DC かウィンドウを描く先にした塗り",
-        TransformedDrawing = "回転や傾きのある変換の下の塗り、移動でない変換の下の線、単色でない筆の塗り、移動でない変換の下の文字、移動もある変換の下の字の範囲と領域の問い合わせ",
+        TransformedDrawing = "回転や傾きのある変換の下の塗り、移動でない変換の下の線、単色でない筆の塗り、移動でないか画素の整数でない移動の下の文字、移動もある変換の下の字の範囲と領域の問い合わせ",
         PathGradientFill = "道のグラデーションの筆での塗り",
         TurnedTexture = "整数の平行移動の他の行列か、一画素でない長さの単位での、絵の筆の塗り",
         UnlistedFont = "測った機械の書体の一覧からは有無の決まらない、ASCII でない書体の名前",

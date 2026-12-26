@@ -731,8 +731,11 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    // 移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)
+    // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some(shift) = graphics.world.shift() {
+        if ![shift.x, shift.y].iter().all(|moved| { let pixels = *moved * order.dots; Real::from_int(pixels.floored()).equals(pixels) }) {
+            return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+        }
         let [x, y, width, height] = order.rect;
         order.rect = [x + shift.x, y + shift.y, width, height];
     }

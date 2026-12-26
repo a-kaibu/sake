@@ -1,6 +1,6 @@
 /*
- * 移動だけのワールド変換の下の GdipDrawString の描く画素を測る。移動の量の端数、書体、文字の滑らかさ、
- * 長さの単位と倍率ごとに、長方形の左上を動かした描画と同じかを見る。
+ * 画素で整数になる移動だけのワールド変換の下の GdipDrawString の描く画素と GdipMeasureString の答えを測る。
+ * 書体、文字の滑らかさ、長さの単位と倍率の組を通す。
  */
 #include "gdiplus.h"
 #include "gdipshow.h"
@@ -42,24 +42,27 @@ static void shifted(const char *name, DWORD n, int x, int y, GPOBJ font, GPOBJ f
     one(name, n, (DWORD)x, u"Ag\u6f22", font, AT, format, hint);
 }
 
-static void moves(GPOBJ gothic, GPOBJ proportional) {
+static void moves(GPOBJ gothic, GPOBJ proportional, const int (*at)[2], DWORD count) {
     GPOBJ font = new_font(gothic, part(16, 0));
     GPOBJ wide = new_font(proportional, part(23, 0));
-    static const int AT[][2] = {{0, 0}, {32, 64}, {16, 16}, {1, 3}, {7, 9}, {15, 17}, {31, 33}, {-48, -80}, {320, 160}};
     DWORD i;
     int hint;
-    for (i = 0; i < sizeof AT / sizeof AT[0]; i++) {
+    for (i = 0; i < count; i++) {
         for (hint = 1; hint < HINTS; hint++) {
-            shifted("mono", i, AT[i][0], AT[i][1], font, plain, hint);
-            shifted("prop", i, AT[i][0], AT[i][1], wide, typographic, hint);
+            shifted("mono", i, at[i][0], at[i][1], font, plain, hint);
+            shifted("prop", i, at[i][0], at[i][1], wide, typographic, hint);
         }
     }
-    for (i = 0; i < sizeof AT / sizeof AT[0]; i++) {
-        measured(AT[i][0], AT[i][1], font);
+    for (i = 0; i < count; i++) {
+        measured(at[i][0], at[i][1], font);
     }
     GdipDeleteFont(font);
     GdipDeleteFont(wide);
 }
+
+/* 1/32 単位の移動。画素の単位では整数、倍率 2 のポイントでは 3 の倍数で画素の整数になる。 */
+static const int PIXEL_MOVES[][2] = {{0, 0}, {32, 64}, {-64, -96}, {320, 160}};
+static const int POINT_MOVES[][2] = {{0, 0}, {96, 192}, {-96, -288}, {384, 96}};
 
 void entry(void) {
     DWORD token;
@@ -71,12 +74,12 @@ void entry(void) {
     typographic = new_format(TRUE, NO_CLIP | NO_WRAP);
     plain = new_format(FALSE, 0);
     view(112, 64);
-    moves(gothic, proportional);
+    moves(gothic, proportional, PIXEL_MOVES, sizeof PIXEL_MOVES / sizeof PIXEL_MOVES[0]);
     /* 単位がポイントで倍率が 2 なら、移動の量も同じ単位と倍率で画素になる */
     GdipSetPageUnit(graphics, 3);
     GdipSetPageScale(graphics, 0x40000000);
     view(WIDTH, HEIGHT);
-    moves(gothic, proportional);
+    moves(gothic, proportional, POINT_MOVES, sizeof POINT_MOVES / sizeof POINT_MOVES[0]);
     GdiplusShutdown(token);
     gp_flush();
     ExitProcess(42);
