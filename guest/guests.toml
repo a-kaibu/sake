@@ -747,6 +747,11 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halftaps"
+about = "HALFTONE の縦横2〜8倍拡大で重みと丸め順を調べる (`guest/halftaps.c`)。"
+golden = true
+
+[[guest]]
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
