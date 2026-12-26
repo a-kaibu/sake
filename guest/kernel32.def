@@ -205,6 +205,7 @@ GetLogicalDriveStringsA@8
 GetLogicalDriveStringsW@8
 GetLogicalDrives@0
 GetLogicalProcessorInformation@8
+GetLogicalProcessorInformationEx@12
 GetLongPathNameA@12
 GetLongPathNameW@12
 GetMaximumProcessorCount@4

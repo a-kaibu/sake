@@ -11583,3 +11583,8 @@ golden = true
 name = "smallwin"
 about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
 golden = true
+
+[[guest]]
+name = "lpix"
+about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
+golden = true
