@@ -173,7 +173,7 @@ impl<S: Store> Files<S> {
         match self.stat_open(fd)? {
             Shown::Node(stat) => Ok(match stat.kind {
                 Kind::Device(device) => Some(device),
-                Kind::File | Kind::Directory | Kind::Link => None,
+                Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => None,
             }),
             Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
         }
@@ -275,7 +275,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Told(..) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;
