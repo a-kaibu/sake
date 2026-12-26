@@ -301,29 +301,14 @@ pub struct Depths<'a> {
 }
 
 impl Grain {
-    /// 奥行 `z` の整数。
+    /// 奥行 `z` の整数。掛けた答えは単精度で丸まる (頂点の奥行もシェーダーの書いた奥行も同じ)。
     ///
     /// # 契約
-    /// - 後: 0 から 1 で止めて一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値。NaN は 0 @kani(fixed3d_depths)
+    /// - 後: 0 から 1 で止めて単精度で一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値。NaN は 0 @kani(fixed3d_depths) @test(sake::guests d3d8psz::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲で止める)
     #[must_use]
     pub fn depth(self, z: f32) -> u32 {
-        let most = match self {
-            Grain::Sixteen => 65_535.0,
-            Grain::TwentyFour => 16_777_215.0,
-        };
-        floor_i32((f64::from(bounded(z)) * most).round_ties_even()).unsigned_abs()
-    }
-
-    /// 画素シェーダーの書いた奥行 `z` の整数。補間した奥行と違い、掛けた答えは単精度で丸まる。
-    ///
-    /// # 契約
-    /// - 後: 0 から 1 で止めて単精度で一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値 @test(sake::guests d3d8psz::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (範囲で止める)
-    #[must_use]
-    pub fn written(self, z: f32) -> u32 {
         let most = match self {
             Grain::Sixteen => 65_535.0_f32,
             Grain::TwentyFour => 16_777_215.0_f32,
@@ -395,10 +380,7 @@ impl Output {
         let mut tested = |written: Option<f32>| {
             let Some(depths) = target.depths.as_mut() else { return true };
             let stored = depths.pixels.get_mut(row.saturating_mul(depths.pitch).saturating_add(column));
-            let new = match written {
-                Some(z) => depths.grain.written(z.max(near).min(far)),
-                None => depths.grain.depth(input.depth().max(near).min(far)),
-            };
+            let new = depths.grain.depth(written.absent(Absent::Omitted, input.depth()).max(near).min(far));
             stored.is_some_and(|stored| self.passes(stored, new))
         };
         // アルファの試験と捨てる画素と奥行の書き込みが無ければ、隠れた画素の色は求めない。

@@ -148,7 +148,7 @@ impl Reader {
     }
 
     /// texdepth を受ける形は、後の段で、前の段の書いた r5 だけ。そのあと r5 は読めない。
-    fn depth_four(&mut self, stage: &mut Stage, operands: &[u32]) -> Result<(), Fault> {
+    fn depth_four(&mut self, stage: &Stage, operands: &[u32]) -> Result<(), Fault> {
         let &[to] = operands else { return Err(Fault::Invalid) };
         let number = temp(to)?;
         let written = stage.part == Part::Last && stage.earlier.get(number).is_some_and(|lanes| lanes & RGB == RGB);
