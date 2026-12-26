@@ -1,0 +1,1928 @@
+dsoundrandom: start
+create 0 coop 0
+early
+w.entire.zero 0 at 0+100+0 unlock 0
+f.entire 80070057
+f.cursor 80070057 error 36b7
+f.cursor_again 80070057 error 36b7
+f.both 80070057 error 36b7
+f.plain 80070057
+w.entire.zero 0 at 0+100+0 unlock 0
+f.hold 0 at 0+20+0
+f.entire 80070057
+f.cursor 80070057 error 36b7
+f.cursor_again 80070057 error 36b7
+f.both 80070057 error 36b7
+f.plain 80070057
+w.entire.zero 0 at 0+fa0+0 unlock 0
+f.entire 80070057
+f.cursor 80070057 error 36b7
+f.cursor_again 80070057 error 36b7
+f.both 80070057 error 36b7
+f.plain 80070057
+w.entire.zero 0 at 0+fa0+0 unlock 0
+f.hold 0 at 0+20+0
+f.entire 80070057
+f.cursor 80070057 error 36b7
+f.cursor_again 80070057 error 36b7
+f.both 80070057 error 36b7
+f.plain 80070057
+create 2 a 5 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | -
+play 2 9 4 =0 | - | - | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | -
+play 3 b 1 - | - | - | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | -
+stop 2 2 9 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+restore 3 0 1 - | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+stop 0 5 3 - | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+volume 0 b 3 - | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+lock 1 7 2 - | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+create 0 1 0 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | -
+duplicate 0 6 7 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4
+format 0 7 0 =88780032 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4
+setpos 3 9 8 =80070057 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4
+release 0 0 b =0 | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4
+duplicate 0 1 1 - | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4
+play 3 0 0 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e w5622 c89/8000 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/4
+release 2 5 1 =0 | - | - | - | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/4
+play 2 8 9 - | - | - | - | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/4
+duplicate 1 7 5 - | - | - | - | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/4
+create 3 5 1 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+format 3 8 2 =88780032 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+restore 1 5 3 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+initialize 0 3 6 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+play 0 5 2 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+release 0 0 0 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+create 0 6 8 =80070057 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+stop 3 7 2 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+create 1 6 2 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8
+create 3 9 2 =80070057 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+frequency 3 3 0 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+initialize 3 4 9 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+stop 2 b 7 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+frequency 0 0 4 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+create 0 1 8 =80070057 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | -
+release 1 9 3 =0 | - | - | - | -
+lock 2 5 0 - | - | - | - | -
+setpos 1 3 7 - | - | - | - | -
+restore 1 6 5 - | - | - | - | -
+release 3 a 6 - | - | - | - | -
+duplicate 1 2 4 - | - | - | - | -
+create 0 6 a =80070057 | - | - | - | -
+initialize 2 2 6 - | - | - | - | -
+format 1 a 1 - | - | - | - | -
+play 2 a 0 - | - | - | - | -
+create 0 8 3 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | - | -
+create 3 b 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+play 3 a 5 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+pan 1 8 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+setpos 0 1 3 =0 | r1/2 s0 v8878001e p8878001e f8878001e at4/4 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+play 3 7 b =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at4/4 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+addref 1 3 2 - | r1/2 s0 v8878001e p8878001e f8878001e at4/4 w1f40 c10008/fa0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+release 0 8 8 =0 | - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+restore 1 b a - | - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+stop 3 0 b =0 | - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+format 0 1 b - | - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+format 2 5 0 - | - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+duplicate 3 3 7 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+volume 0 b 6 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0
+release 3 1 9 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+stop 1 9 1 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+frequency 2 6 6 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+duplicate 3 5 8 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+format 3 0 6 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+lock 1 b 6 flags 2 =0 first f9e second 2 wraps 1 holds 0 unlock 0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | - | -
+duplicate 1 0 b =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+create 3 2 1 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+play 3 a 7 =80070057 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+format 0 0 4 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+addref 3 7 7 =2 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+play 0 3 7 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+duplicate 3 7 a =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+restore 3 1 9 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+initialize 0 3 1 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+addref 2 4 8 =2 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+setpos 2 7 2 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+play 1 0 4 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+stop 3 9 7 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8
+play 3 2 0 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s5 v8878001e p0 f8878001e w5622 c48/3e8
+format 2 b 8 =88780032 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s5 v8878001e p0 f8878001e w5622 c48/3e8
+frequency 3 a 1 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s5 v8878001e p0 f8878001e w5622 c48/3e8
+lock 2 6 1 flags 8 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/3e8 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/fa0 | r2/3 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r2/3 s5 v8878001e p0 f8878001e w5622 c48/3e8
+create 2 6 a =80070057 | - | - | - | -
+play 3 2 0 - | - | - | - | -
+stop 0 5 4 - | - | - | - | -
+play 1 6 1 - | - | - | - | -
+create 0 5 8 =80070057 | - | - | - | -
+play 3 6 0 - | - | - | - | -
+stop 2 9 3 - | - | - | - | -
+play 3 4 4 - | - | - | - | -
+initialize 3 1 9 - | - | - | - | -
+create 1 4 3 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0 | - | -
+setpos 1 0 8 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0 | - | -
+release 2 9 4 - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0 | - | -
+pan 1 8 7 =0 | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+release 3 a 9 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+addref 3 0 4 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+stop 2 7 2 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+duplicate 3 8 9 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+pan 1 a 5 =80070057 | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+create 0 4 7 =80070057 | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+addref 3 b 3 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+duplicate 2 b 9 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+pan 2 a 7 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+play 3 4 0 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | -
+create 3 3 6 =0 | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+pan 2 0 2 - | - | r1/2 s0 v0 pfffffda8 f5622 at0/0 w5622 ce8/fa0 | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+release 1 a b =0 | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+release 1 2 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+format 2 b 0 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+release 1 6 4 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+pan 1 2 2 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+release 0 6 1 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+frequency 3 3 b =0 | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+lock 1 0 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+stop 2 2 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/10000
+release 3 6 b =0 | - | - | - | -
+addref 0 0 b - | - | - | - | -
+release 2 1 6 - | - | - | - | -
+format 0 5 a - | - | - | - | -
+setpos 0 1 3 - | - | - | - | -
+lock 1 4 a - | - | - | - | -
+pan 2 8 9 - | - | - | - | -
+format 3 9 1 - | - | - | - | -
+create 2 1 6 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/10000 | -
+stop 2 0 a =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/10000 | -
+create 1 3 2 =0 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/10000 | -
+stop 3 0 7 - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/10000 | -
+pan 1 0 5 =8878001e | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/10000 | -
+play 2 3 1 =0 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+create 0 8 7 =80070057 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+setpos 1 7 1 =80070057 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+duplicate 3 1 7 - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+release 3 6 9 - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+create 1 5 2 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+frequency 0 4 0 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+pan 0 0 b - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | -
+create 3 8 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+create 1 1 8 =80070057 | - | - | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+lock 2 7 4 flags 5 =80070057 | - | - | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+create 1 a b =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+play 2 3 6 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+release 1 7 7 =0 | - | - | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+create 1 5 6 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | r1/2 s5 v0 p8878001e f8878001e w5622 c88/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+duplicate 1 8 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+create 1 0 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+pan 1 5 5 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e9
+release 3 1 9 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | -
+volume 0 5 7 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/10000 | -
+create 2 6 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+lock 3 7 a - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+play 0 0 0 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+setpos 3 2 0 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/3ea | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+create 1 a 3 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+pan 3 6 4 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+create 3 4 7 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+setpos 3 2 5 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+duplicate 0 9 a - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+initialize 0 7 0 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+create 0 a b =0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+format 2 2 1 =88780032 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+format 2 0 0 =88780032 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/fa0 | -
+create 2 1 4 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+create 1 b a =80070057 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+duplicate 0 8 a - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+duplicate 1 8 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+stop 3 6 3 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+create 3 8 6 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+duplicate 0 7 3 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+create 1 1 5 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+lock 3 4 7 flags 5 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+format 3 2 8 =88780032 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+duplicate 1 5 7 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+release 3 b 9 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+release 0 4 a - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+stop 1 a 9 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+duplicate 1 4 6 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+format 2 a 7 =88780032 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+release 3 2 7 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+play 0 4 0 =0 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+create 3 5 5 =0 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/3e9
+play 3 6 4 =0 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/3e9
+setpos 1 4 7 =0 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/3e9
+addref 1 9 7 =2 | r1/2 s5 v0 p8878001e f8878001e wbb80 c88/3e9 | r2/3 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/3e9
+release 0 2 9 =0 | - | r2/3 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/3e9
+create 3 b 6 =0 | - | r2/3 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+volume 0 1 4 - | - | r2/3 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+stop 1 5 8 =0 | - | r2/3 s0 v0 p8878001e f8878001e at3e7/3e7 wbb80 c88/3e9 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+create 1 2 3 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+restore 2 0 7 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+duplicate 0 4 1 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+stop 1 a 6 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+addref 3 3 4 =2 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000
+duplicate 2 8 0 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0
+play 1 9 6 =0 | - | r1/2 s5 v8878001e p0 f8878001e w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0
+lock 1 7 0 flags 80000000 =80070057 | - | r1/2 s5 v8878001e p0 f8878001e w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0
+volume 0 3 a - | - | r1/2 s5 v8878001e p0 f8878001e w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0
+setpos 3 5 b =0 | - | r1/2 s5 v8878001e p0 f8878001e w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+setpos 2 5 a =0 | - | r1/2 s5 v8878001e p0 f8878001e w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+duplicate 1 8 8 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+restore 0 a 4 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+play 0 b 0 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+create 0 1 2 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+restore 2 3 8 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0
+play 3 3 6 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0
+release 0 9 1 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0
+create 0 6 8 =80070057 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0
+create 1 3 6 =0 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0
+initialize 1 2 3 =80070057 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0
+release 3 3 5 =0 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | -
+stop 2 3 0 =0 | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | -
+pan 0 a 1 - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | -
+release 1 6 9 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | -
+release 3 3 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at3e8/3e8 wac44 c88/fa0 | -
+duplicate 2 0 2 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+lock 1 5 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+volume 3 2 4 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+release 3 1 b - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+release 0 5 4 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+duplicate 3 3 0 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+initialize 0 9 5 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+stop 1 7 4 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+play 2 5 1 =0 | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+lock 3 a b - | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+create 0 1 5 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+release 2 9 3 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+pan 1 0 7 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+stop 3 2 9 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+play 2 b 0 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+release 3 6 7 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+initialize 1 b 6 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+duplicate 1 a b - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+play 2 a 2 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+duplicate 2 4 5 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+play 0 3 9 =80070057 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | - | -
+create 2 9 0 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+format 1 1 1 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+create 3 1 b =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/ac44
+duplicate 2 8 9 =88780032 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/ac44
+duplicate 2 8 2 =88780032 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/ac44
+addref 0 6 b =2 | r2/3 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/ac44
+setpos 0 6 4 =80070057 | r2/3 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/ac44
+create 1 7 3 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c108/fa0 | - | -
+lock 3 9 7 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c108/fa0 | - | -
+release 2 7 3 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c108/fa0 | - | -
+release 1 2 a =0 | - | - | - | -
+release 0 2 1 - | - | - | - | -
+duplicate 0 4 b - | - | - | - | -
+duplicate 3 7 3 - | - | - | - | -
+restore 0 2 a - | - | - | - | -
+play 2 7 5 - | - | - | - | -
+pan 3 4 9 - | - | - | - | -
+duplicate 3 b 7 - | - | - | - | -
+format 1 0 3 - | - | - | - | -
+setpos 3 6 1 - | - | - | - | -
+format 0 8 b - | - | - | - | -
+setpos 0 9 9 - | - | - | - | -
+duplicate 2 7 6 - | - | - | - | -
+setpos 2 7 b - | - | - | - | -
+create 1 6 a =80070057 | - | - | - | -
+addref 3 1 3 - | - | - | - | -
+create 1 a 2 =80070057 | - | - | - | -
+addref 0 0 7 - | - | - | - | -
+pan 0 8 6 - | - | - | - | -
+setpos 2 5 5 - | - | - | - | -
+restore 1 3 1 - | - | - | - | -
+setpos 0 3 5 - | - | - | - | -
+format 0 9 2 - | - | - | - | -
+format 3 5 0 - | - | - | - | -
+release 2 5 5 - | - | - | - | -
+play 3 b 9 - | - | - | - | -
+pan 2 3 8 - | - | - | - | -
+lock 3 8 2 - | - | - | - | -
+release 0 0 a - | - | - | - | -
+stop 2 b 9 - | - | - | - | -
+pan 1 3 a - | - | - | - | -
+volume 1 6 b - | - | - | - | -
+release 2 5 b - | - | - | - | -
+create 2 3 6 =0 | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+format 0 1 4 - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+volume 0 7 b - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+release 0 a 7 - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+restore 0 2 6 - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+format 0 2 4 - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+setpos 3 7 5 - | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/10000 | -
+release 2 7 3 =0 | - | - | - | -
+release 1 0 8 - | - | - | - | -
+initialize 2 6 6 - | - | - | - | -
+restore 0 3 8 - | - | - | - | -
+release 1 0 6 - | - | - | - | -
+initialize 0 a 8 - | - | - | - | -
+create 2 9 a =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+lock 3 3 5 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+format 3 5 8 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+release 2 7 2 =0 | - | - | - | -
+release 1 8 a - | - | - | - | -
+create 3 1 8 =80070057 | - | - | - | -
+play 2 1 a - | - | - | - | -
+play 2 4 5 - | - | - | - | -
+create 3 b 5 =0 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+duplicate 2 9 b - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+format 2 3 0 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+format 2 2 5 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+play 0 6 9 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+stop 1 5 7 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+release 0 7 4 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+lock 0 7 9 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+lock 3 2 0 flags 3 =0 total 3e9 unlock 0 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+duplicate 3 a 8 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+create 2 3 7 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+format 0 6 9 =88780032 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+play 3 a 9 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+restore 3 4 4 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+release 1 b 3 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+addref 1 3 b - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9
+create 3 a 8 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+lock 3 b 3 flags 2 =88780046 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 3 a 8 =88780032 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 2 3 3 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 1 8 b - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+setpos 3 0 2 =88780032 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+volume 1 6 5 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e9 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+play 0 0 0 - | - | - | - | -
+release 3 4 b - | - | - | - | -
+create 1 7 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | -
+initialize 0 8 5 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | -
+initialize 1 0 6 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | -
+create 0 6 7 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | -
+format 2 8 8 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | -
+play 1 0 5 =0 | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+setpos 3 7 5 - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+play 3 b b - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+lock 1 3 5 flags 6 =80070057 | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+addref 3 a 1 - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+frequency 2 6 8 - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c108/fa0 | - | -
+create 1 7 8 =80070057 | - | - | - | -
+create 3 b 3 =0 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+release 1 6 b - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+frequency 3 a b =80070057 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+duplicate 1 8 a - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+stop 0 7 3 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+duplicate 1 4 7 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+release 2 8 0 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+create 1 5 7 =80070057 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+volume 0 9 9 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+restore 0 b 8 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+release 1 a 8 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+setpos 2 3 a - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+volume 0 b 8 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+format 1 3 6 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+play 1 6 0 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+duplicate 3 8 7 =0 | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+stop 2 6 2 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+format 0 1 9 - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+lock 0 2 b - | - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+frequency 3 7 9 =0 | - | - | - | r1/2 s0 v0 p0 f30d40 at0/0 w5622 ce8/fa0
+release 2 b 9 - | - | - | - | r1/2 s0 v0 p0 f30d40 at0/0 w5622 ce8/fa0
+play 3 a 5 =80070057 | - | - | - | r1/2 s0 v0 p0 f30d40 at0/0 w5622 ce8/fa0
+lock 0 1 7 - | - | - | - | r1/2 s0 v0 p0 f30d40 at0/0 w5622 ce8/fa0
+play 1 4 8 - | - | - | - | r1/2 s0 v0 p0 f30d40 at0/0 w5622 ce8/fa0
+release 3 8 5 =0 | - | - | - | -
+lock 2 a a - | - | - | - | -
+lock 0 3 2 - | - | - | - | -
+restore 0 9 5 - | - | - | - | -
+play 1 1 7 - | - | - | - | -
+play 1 b 6 - | - | - | - | -
+create 1 3 6 =0 | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | -
+release 3 4 6 - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | -
+create 1 b 2 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0 | - | -
+create 1 5 1 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/3e8 | - | -
+lock 3 0 b - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/3e8 | - | -
+play 1 6 3 =0 | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+setpos 3 2 8 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+play 3 1 5 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+pan 0 5 1 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+addref 0 b 1 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+setpos 2 1 8 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+stop 0 5 b - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+create 0 a 2 =80070057 | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+lock 0 b 1 - | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+format 1 9 5 =88780032 | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/3e8 | - | -
+create 1 9 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+release 2 6 1 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+format 2 9 1 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+release 0 6 6 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+play 3 7 0 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+restore 1 b 7 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+lock 2 6 1 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+format 1 1 0 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | -
+create 1 3 0 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/4 | - | -
+volume 3 3 2 - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/4 | - | -
+release 1 8 a =0 | - | - | - | -
+play 1 0 b - | - | - | - | -
+duplicate 1 7 2 - | - | - | - | -
+initialize 3 1 3 - | - | - | - | -
+create 3 0 6 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+lock 2 1 1 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+duplicate 3 9 1 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+format 2 4 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+duplicate 1 6 b - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+release 2 a 0 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+duplicate 0 5 4 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/10000
+create 0 6 6 =0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | - | -
+release 1 7 4 - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | - | -
+create 0 1 b =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | -
+frequency 3 1 3 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | -
+release 2 0 7 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | -
+lock 2 0 8 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | -
+setpos 2 a b - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | -
+create 3 6 0 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/4
+lock 2 8 8 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/4
+format 2 0 3 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/4
+create 3 a 6 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+volume 0 5 5 =80070057 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+lock 0 7 a flags 3 =0 total ac44 unlock 0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+setpos 2 2 6 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+initialize 2 1 8 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+stop 1 2 0 - | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/ac44 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 0 0 2 =0 | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+play 1 1 7 - | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+initialize 3 8 9 =80070057 | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 2 0 a - | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+addref 2 5 1 - | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+stop 3 8 0 =0 | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 0 3 2 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 1 a 3 - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+volume 2 1 8 - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+setpos 3 6 7 =88780032 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+volume 3 5 7 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 3 4 8 =88780032 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 1 9 1 - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 3 8 6 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+lock 3 6 5 flags 8 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+setpos 0 9 3 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+create 2 4 7 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+setpos 0 1 8 =0 | r1/2 s0 v8878001e p8878001e f5622 at4/4 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+pan 0 9 4 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at4/4 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+volume 3 8 7 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at4/4 w5622 c28/fa0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+create 0 1 b =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+stop 3 b 4 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/10000
+release 3 b 3 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | -
+addref 3 9 4 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | -
+setpos 3 b 7 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | -
+create 2 b 8 =80070057 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | - | -
+create 2 2 b =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+play 1 6 a - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+volume 1 7 1 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+play 1 0 a - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+restore 3 6 1 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+pan 0 9 4 =80070057 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 0 5 b =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+addref 2 3 2 =2 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+volume 3 4 b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+addref 1 8 b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+play 1 8 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+frequency 0 2 3 =8878001e | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+setpos 1 3 9 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 0 3 6 =0 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+frequency 3 2 6 - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+release 1 9 7 - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+pan 1 4 5 - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+duplicate 3 4 9 - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+stop 1 8 9 - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+restore 2 8 4 =0 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 3 9 8 =0 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/10000 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000
+create 0 1 1 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/3e8 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000
+stop 1 9 a - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/3e8 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000
+create 3 6 5 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/3e8 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+duplicate 3 a 2 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+create 1 6 3 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+lock 2 5 8 flags 6 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+create 1 6 0 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+stop 2 0 0 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+restore 1 6 9 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+create 3 4 9 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+addref 3 8 2 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+format 1 6 4 =88780032 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 3 4 0 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/4
+stop 0 9 0 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/4
+duplicate 1 3 0 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4 | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4
+create 1 0 5 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3ea | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4
+volume 2 5 3 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3ea | r2/3 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/4
+setpos 0 9 b - | - | - | - | -
+duplicate 0 1 7 - | - | - | - | -
+setpos 2 8 0 - | - | - | - | -
+stop 0 3 7 - | - | - | - | -
+lock 1 b 5 - | - | - | - | -
+setpos 2 2 2 - | - | - | - | -
+create 0 b a =80070057 | - | - | - | -
+create 0 a 8 =0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | -
+restore 0 5 4 =0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | -
+create 3 2 b =0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+volume 3 a 7 =80070057 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+lock 0 a 3 flags 6 =80070057 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+addref 0 6 9 =2 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+play 1 4 0 - | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+lock 3 a 6 flags 0 =80070057 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/ac44
+create 3 a 0 =0 | r3/4 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r3/4 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 1 6 4 - | r3/4 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r3/4 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 0 b 7 =2 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 0 5 3 =1 | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+setpos 2 0 a - | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 0 0 a =80070057 | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 2 7 1 - | - | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 3 5 2 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+pan 1 5 5 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+create 2 3 8 =80070057 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+release 1 7 6 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+format 0 8 0 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+release 1 b 3 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+addref 1 b a - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+play 1 b 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+create 1 1 3 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+addref 0 8 b - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+lock 2 8 5 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+lock 0 b 1 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+volume 0 6 a - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+lock 1 9 6 flags 8 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+addref 0 0 1 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+initialize 3 a a =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+duplicate 0 7 b - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+create 1 4 0 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+restore 0 9 2 - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+stop 3 4 6 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+release 2 3 0 - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+create 2 1 9 =80070057 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+duplicate 1 6 0 =0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+release 1 5 3 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+lock 2 1 b - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+stop 2 b b - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+duplicate 2 6 4 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+addref 2 0 8 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+restore 0 8 5 - | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+create 1 5 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+lock 3 1 1 flags 4 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+frequency 1 b 6 =8878001e | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+play 1 2 0 =0 | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0
+release 3 3 7 =0 | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/fa0 | - | -
+release 0 7 0 - | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8008/fa0 | - | -
+create 1 4 a =80070057 | - | - | - | -
+lock 0 9 5 - | - | - | - | -
+create 0 4 8 =80070057 | - | - | - | -
+stop 0 a 4 - | - | - | - | -
+create 2 3 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+lock 1 8 9 - | - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+duplicate 2 9 b =0 | - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0
+stop 1 b 9 - | - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0
+create 0 9 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0
+play 0 1 2 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0
+create 1 7 5 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0
+release 3 b 6 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+stop 3 9 b - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+pan 2 3 5 =8878001e | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+lock 1 3 5 flags 6 =80070057 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+stop 2 3 4 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/3ec | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+release 1 9 1 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+stop 2 7 1 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+setpos 0 a 5 =88780032 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+create 1 a 2 =80070057 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+play 0 3 4 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+create 1 1 3 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/fa0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+release 1 4 6 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c9/8000 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/fa0 | -
+lock 0 a a - | - | - | - | -
+setpos 2 9 5 - | - | - | - | -
+setpos 2 1 9 - | - | - | - | -
+addref 0 6 1 - | - | - | - | -
+setpos 1 9 2 - | - | - | - | -
+release 3 2 8 - | - | - | - | -
+volume 0 7 7 - | - | - | - | -
+frequency 3 7 2 - | - | - | - | -
+stop 1 4 7 - | - | - | - | -
+create 2 2 a =80070057 | - | - | - | -
+format 1 2 9 - | - | - | - | -
+frequency 0 a 5 - | - | - | - | -
+duplicate 1 1 9 - | - | - | - | -
+volume 3 8 1 - | - | - | - | -
+create 1 1 1 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+duplicate 0 5 b - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+release 0 a b - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+play 3 3 3 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+format 2 5 0 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+pan 0 8 2 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+create 3 1 9 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+create 0 a 4 =0 | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+addref 2 7 3 - | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+duplicate 3 2 9 - | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+stop 0 a b =0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+play 3 3 8 - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+restore 2 2 a - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+create 0 8 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+stop 2 2 4 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+stop 0 6 8 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+initialize 0 8 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | -
+create 3 a 9 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 0 a 7 =0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | - | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 2 5 4 =0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 3 a 6 =88780032 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+initialize 1 2 0 =80070057 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 3 3 0 =1 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | -
+lock 3 8 6 - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | -
+release 1 0 8 =0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | -
+play 0 6 4 =0 | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8008/fa0 | -
+play 2 b 3 =0 | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+duplicate 0 2 6 =88780032 | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r1/2 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+addref 2 2 5 =2 | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r2/3 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+release 1 5 0 - | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r2/3 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+lock 1 5 9 - | r1/2 s5 v0 p8878001e f8878001e w5622 c89/8000 | - | r2/3 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+create 0 b 1 =0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/3e8 | - | r2/3 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+play 0 b 0 =0 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/3e8 | - | r2/3 s5 v8878001e p8878001e f8878001e w5622 c8008/fa0 | -
+create 2 2 b =0 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/3e8 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 1 0 8 =80070057 | r1/2 s5 v0 p0 fbb80 wbb80 ce8/3e8 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+restore 1 0 6 - | r1/2 s5 v0 p0 fbb80 wbb80 ce8/3e8 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+release 0 2 7 =0 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+frequency 2 1 b =80070057 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 2 6 0 =0 | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+play 0 2 a - | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+format 3 8 7 - | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+format 2 2 3 =88780032 | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+setpos 1 3 a - | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+stop 3 7 6 - | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+addref 2 4 3 =2 | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+release 0 b 0 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+stop 1 b 8 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+addref 1 5 3 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+play 2 1 b =80070057 | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+stop 2 8 8 =0 | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+stop 0 9 6 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+play 1 a 5 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+play 3 5 6 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+format 2 9 7 =88780032 | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+pan 2 0 8 =0 | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+restore 1 8 9 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+release 0 1 8 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+release 3 a 8 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+initialize 1 8 8 - | - | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+create 0 5 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/3e8 | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+create 0 8 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+volume 3 6 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | - | r2/3 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+release 2 9 1 =1 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+create 1 6 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+format 3 8 6 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+stop 3 b 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 c180e8/4 | -
+play 3 2 3 - | - | - | - | -
+duplicate 3 5 6 - | - | - | - | -
+initialize 3 9 1 - | - | - | - | -
+format 3 1 6 - | - | - | - | -
+create 2 9 5 =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+addref 3 1 8 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+lock 1 8 3 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+play 3 1 7 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+stop 1 6 a - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+release 1 5 8 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+addref 3 5 4 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+create 1 b 7 =80070057 | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+format 2 5 1 =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+release 1 2 0 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+addref 0 8 4 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+play 0 a 3 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 w5622 c9/8000 | -
+create 2 8 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+play 3 a 8 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+create 1 1 7 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+play 1 7 2 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+release 0 8 0 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+release 1 b 5 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+addref 0 a 6 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+duplicate 0 a 2 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+stop 0 6 4 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+setpos 1 8 b - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+create 3 2 0 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+addref 1 8 0 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+release 1 6 7 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+addref 3 5 1 =2 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+format 2 b 3 =88780032 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+release 0 4 7 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+release 2 4 5 =0 | - | - | - | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+lock 0 2 0 - | - | - | - | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+release 2 0 8 - | - | - | - | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+volume 2 8 9 - | - | - | - | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+volume 1 b 4 - | - | - | - | r2/3 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+addref 3 3 3 =3 | - | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+release 1 8 8 - | - | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+lock 2 6 0 - | - | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+create 0 a 6 =0 | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+stop 3 9 5 =0 | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+lock 1 9 8 - | r1/2 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r3/4 s0 v8878001e p0 f8878001e at0/0 w5622 c48/4
+create 3 9 b =0 | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+lock 2 3 8 - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+pan 2 b 4 - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 1 9 b =0 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+setpos 2 9 6 - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+release 0 2 3 =2 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+lock 1 a 7 flags 0 =88780046 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+initialize 1 9 2 =80070057 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 2 5 b =0 | - | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r2/3 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+addref 3 2 b =3 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+initialize 0 a 9 - | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+restore 2 4 1 =0 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+volume 3 7 6 =80070057 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+duplicate 1 6 5 =88780032 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+play 3 a 9 =80070057 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+lock 2 b 7 flags 0 =0 first fa1 second 0 wraps 0 holds 0 unlock 0 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+create 0 4 9 =80070057 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 w5622 c89/8000
+format 3 b 2 =0 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+setpos 1 a 5 =88780032 | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+duplicate 0 5 6 - | - | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r3/4 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+addref 1 6 3 =4 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+addref 2 5 5 =2 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+restore 0 3 0 - | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+addref 2 4 1 =3 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r3/4 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+create 0 6 a =80070057 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r3/4 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+lock 1 3 8 flags 6 =80070057 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r3/4 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+release 2 7 a =2 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+lock 3 8 6 flags 4 =80070057 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+lock 3 a 0 flags 6 =80070057 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/ac44 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+create 2 7 6 =0 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+initialize 3 7 6 =80070057 | - | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r4/5 s5 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+stop 3 5 8 =0 | - | r4/5 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r4/5 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+create 1 4 9 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+frequency 3 2 3 =8878001e | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+initialize 3 1 6 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+format 2 8 1 =88780032 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+frequency 0 7 2 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/10000 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+duplicate 0 b 5 - | - | - | - | -
+play 2 a 9 - | - | - | - | -
+volume 0 7 3 - | - | - | - | -
+lock 3 a 7 - | - | - | - | -
+create 2 7 a =80070057 | - | - | - | -
+release 1 7 5 - | - | - | - | -
+create 2 9 0 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+stop 0 b 0 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+stop 2 0 2 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+release 3 a 3 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+duplicate 1 7 b - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+frequency 0 0 0 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+addref 2 9 b =2 | - | - | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+pan 0 3 4 - | - | - | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+format 1 4 5 - | - | - | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+create 2 0 4 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/fa0 | -
+duplicate 0 1 3 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/fa0 | -
+initialize 0 0 5 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/fa0 | -
+play 2 6 8 =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8/fa0 | -
+restore 1 0 b - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8/fa0 | -
+release 1 6 5 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8/fa0 | -
+create 0 7 a =80070057 | - | - | r1/2 s5 v8878001e p8878001e f8878001e wbb80 c8/fa0 | -
+release 2 1 5 =0 | - | - | - | -
+create 1 4 6 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | -
+create 3 6 2 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+release 0 a 2 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+duplicate 2 7 9 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+format 1 0 b =88780032 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+create 2 1 9 =80070057 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+lock 1 0 7 flags 3 =0 total 10000 unlock 0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+create 2 2 9 =80070057 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+stop 2 3 5 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+release 0 1 1 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+lock 2 9 4 - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+create 2 a a =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+initialize 2 7 a =80070057 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+play 0 a b - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/10000 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+release 1 6 2 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0
+play 3 b 0 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+setpos 2 5 8 =88780032 | - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+release 2 6 4 =0 | - | - | - | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+duplicate 3 3 4 =0 | - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+restore 1 9 2 - | - | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+create 1 2 4 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/fa0
+stop 3 0 0 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/fa0
+release 2 2 5 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/fa0
+addref 2 1 a - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/fa0
+release 3 6 4 =0 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+format 2 5 b - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+frequency 3 0 4 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+volume 0 0 9 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+frequency 1 9 3 =80070057 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+lock 0 8 7 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+release 3 1 a - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+release 3 1 5 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+release 2 4 7 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+lock 0 7 3 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+release 3 7 a - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+setpos 2 9 8 - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | - | -
+create 1 a a =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+play 0 1 2 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+duplicate 3 3 6 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+play 2 5 5 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+lock 0 6 0 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+stop 2 a 7 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+create 2 5 9 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+format 2 2 b - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+create 1 6 8 =80070057 | - | - | - | -
+duplicate 3 3 5 - | - | - | - | -
+lock 2 1 8 - | - | - | - | -
+restore 1 0 1 - | - | - | - | -
+stop 2 9 a - | - | - | - | -
+play 0 7 6 - | - | - | - | -
+play 2 a 1 - | - | - | - | -
+pan 2 b 8 - | - | - | - | -
+volume 3 9 5 - | - | - | - | -
+release 3 7 4 - | - | - | - | -
+addref 1 1 1 - | - | - | - | -
+play 3 4 a - | - | - | - | -
+create 3 1 8 =80070057 | - | - | - | -
+format 1 9 a - | - | - | - | -
+create 1 9 0 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+volume 0 7 3 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+release 0 1 2 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+create 0 4 3 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+lock 1 2 3 flags 0 =88780046 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+lock 1 2 1 flags 5 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+release 0 2 1 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+addref 3 9 8 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+restore 3 a 6 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+play 2 5 4 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+stop 2 5 6 - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+restore 0 1 b - | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+pan 1 4 0 =8878001e | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+create 1 a 3 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+release 1 a 0 =0 | - | - | - | -
+play 1 2 4 - | - | - | - | -
+play 0 4 7 - | - | - | - | -
+pan 1 3 9 - | - | - | - | -
+pan 2 9 2 - | - | - | - | -
+create 2 4 4 =0 | - | - | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/fa0 | -
+release 2 6 6 =0 | - | - | - | -
+create 1 6 b =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/ac44 | - | -
+duplicate 1 b 6 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/ac44 | -
+play 2 9 8 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 1 7 1 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+release 3 4 3 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+play 2 6 6 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+stop 1 b b =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+addref 1 8 b =2 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+duplicate 3 a 8 - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+restore 0 0 9 - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+restore 1 0 7 =0 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+setpos 3 1 6 - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+duplicate 0 8 b - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+setpos 1 9 8 =80070057 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+lock 0 2 4 - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+addref 1 a 5 =3 | - | r3/4 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+release 1 7 a =2 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 0 3 9 =80070057 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/3e8 | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 1 1 9 =80070057 | - | - | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+volume 0 b 9 - | - | - | r1/2 s5 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+stop 2 5 4 =0 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 0 5 8 =80070057 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 1 2 7 =80070057 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 0 1 8 =80070057 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+play 0 6 8 - | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+lock 2 2 b flags 0 =0 first 3 second 0 wraps 0 unlock 0 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 1 a 7 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | -
+create 3 b 2 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/fa0
+play 3 9 5 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f5622 w5622 ce8/fa0
+lock 2 0 a flags 3 =0 total ac44 unlock 0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f5622 w5622 ce8/fa0
+lock 1 b 1 flags 2 =88780046 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f5622 w5622 ce8/fa0
+pan 1 a 5 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f5622 w5622 ce8/fa0
+frequency 3 7 2 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f30d40 w5622 ce8/fa0
+duplicate 0 0 4 - | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s5 v0 p0 f30d40 w5622 ce8/fa0
+addref 3 5 6 =2 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+lock 2 a 9 flags 1 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+stop 1 9 1 =0 | - | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+create 1 8 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+lock 0 b a - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+create 0 1 8 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r2/3 s5 v0 p0 f30d40 w5622 ce8/fa0
+create 3 1 2 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/fa0
+stop 0 3 5 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p8878001e f8878001e at0/0 w5622 c88/fa0
+create 3 b 6 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+duplicate 0 5 6 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ec | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+create 1 2 9 =80070057 | - | - | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+create 1 8 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+lock 0 8 a - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+play 0 4 3 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+lock 2 3 8 flags 6 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+lock 2 2 b flags 5 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+create 3 3 3 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | r1/2 s0 v0 p0 f1f40 w1f40 c180e8/ac44 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+release 2 a 0 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+setpos 3 7 3 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+addref 3 2 6 =2 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/3ea | - | r2/3 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+setpos 1 4 7 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at3e6/3e6 w5622 c10008/3ea | - | r2/3 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+duplicate 2 b b - | - | r1/2 s0 v8878001e p8878001e f8878001e at3e6/3e6 w5622 c10008/3ea | - | r2/3 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0
+play 3 3 0 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at3e6/3e6 w5622 c10008/3ea | - | r2/3 s5 v8878001e p8878001e fbb80 wbb80 c28/fa0
+create 3 6 b =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at3e6/3e6 w5622 c10008/3ea | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/ac44
+lock 2 6 9 - | - | - | - | -
+setpos 0 6 0 - | - | - | - | -
+initialize 3 4 7 - | - | - | - | -
+duplicate 0 9 6 - | - | - | - | -
+release 0 4 6 - | - | - | - | -
+pan 1 6 9 - | - | - | - | -
+setpos 2 1 5 - | - | - | - | -
+release 2 8 5 - | - | - | - | -
+play 3 6 1 - | - | - | - | -
+play 0 2 4 - | - | - | - | -
+create 3 8 8 =80070057 | - | - | - | -
+release 1 3 9 - | - | - | - | -
+restore 2 8 8 - | - | - | - | -
+play 0 3 3 - | - | - | - | -
+frequency 2 a 6 - | - | - | - | -
+format 0 7 6 - | - | - | - | -
+pan 1 1 4 - | - | - | - | -
+setpos 0 5 7 - | - | - | - | -
+format 2 4 5 - | - | - | - | -
+frequency 1 2 9 - | - | - | - | -
+lock 0 b 9 - | - | - | - | -
+duplicate 0 a a - | - | - | - | -
+lock 1 0 7 - | - | - | - | -
+format 1 4 4 - | - | - | - | -
+format 3 a 9 - | - | - | - | -
+frequency 2 6 2 - | - | - | - | -
+release 1 1 2 - | - | - | - | -
+create 2 1 2 =0 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+release 3 6 5 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+format 2 6 1 =88780032 | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+pan 1 6 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+lock 0 3 a - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+volume 0 5 9 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+format 1 4 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+lock 1 0 7 - | - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+play 2 2 4 =0 | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+create 3 0 a =80070057 | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+create 0 7 9 =80070057 | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+play 3 3 1 - | - | - | r1/2 s5 v0 p8878001e f8878001e wac44 c88/fa0 | -
+release 2 9 7 =0 | - | - | - | -
+create 2 5 4 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | -
+setpos 3 9 7 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | -
+format 2 2 6 =88780032 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/fa0 | -
+create 2 0 7 =80070057 | - | - | - | -
+stop 2 1 5 - | - | - | - | -
+create 1 5 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+duplicate 1 6 6 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+release 3 6 7 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+lock 1 b 7 flags 0 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+play 3 4 6 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+release 0 0 b - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+create 2 0 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+volume 0 6 2 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+create 0 6 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+addref 2 5 7 =2 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+play 3 3 6 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+create 3 a 7 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+setpos 3 8 0 =88780032 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+stop 3 a 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+create 3 1 2 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0
+create 3 5 7 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+play 1 a 5 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+create 3 0 9 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+frequency 1 4 2 =8878001e | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+release 3 3 7 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+addref 1 7 7 =2 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+lock 2 2 9 flags 0 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+release 2 a a =1 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/fa0 | -
+create 2 7 a =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/3ea | - | -
+play 1 4 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | r2/3 s5 v8878001e p8878001e f8878001e w1f40 c8008/3ea | - | -
+create 1 5 7 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | - | - | -
+duplicate 3 9 b - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/3e8 | - | - | -
+release 0 1 0 =0 | - | - | - | -
+create 0 9 a =0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | - | -
+duplicate 2 3 b - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | - | -
+lock 0 1 5 flags 2 =88780046 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | - | -
+stop 0 b 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | - | -
+format 1 0 9 - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | - | -
+create 0 0 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/4 | - | - | -
+create 3 3 b =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/4 | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/ac44
+duplicate 1 1 2 - | - | - | - | -
+setpos 2 3 6 - | - | - | - | -
+play 2 5 3 - | - | - | - | -
+create 3 5 a =80070057 | - | - | - | -
+initialize 0 6 9 - | - | - | - | -
+create 1 1 9 =80070057 | - | - | - | -
+lock 0 6 b - | - | - | - | -
+pan 2 1 a - | - | - | - | -
+lock 1 8 5 - | - | - | - | -
+setpos 2 0 5 - | - | - | - | -
+create 2 5 0 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+create 0 7 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+play 1 4 0 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+create 1 6 8 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+create 0 4 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+setpos 1 9 2 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+play 3 a 3 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+create 1 9 9 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+frequency 2 0 0 =8878001e | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+lock 1 2 7 flags 5 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+restore 1 4 0 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+lock 1 7 6 flags 3 =88780046 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+addref 1 7 4 =2 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8008/4 | -
+release 2 3 a =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+setpos 1 7 b =88780032 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+volume 2 3 8 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+addref 2 3 5 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+play 2 5 4 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+stop 0 a a =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+addref 2 8 8 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+create 2 3 0 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+stop 2 7 8 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 3 a 2 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+lock 0 b 4 flags 0 =0 first 64 second 0 wraps 0 holds 0 unlock 0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+lock 2 7 4 flags 0 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 3 1 7 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+play 0 2 0 =0 | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+pan 1 3 1 =8878001e | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+duplicate 0 3 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+duplicate 3 a 5 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+pan 3 4 0 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+volume 1 2 6 =8878001e | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r2/3 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 1 0 a =1 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+lock 2 2 3 flags 3 =0 total 4 unlock 0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 0 0 1 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 1 4 5 =0 | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+format 1 5 8 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+duplicate 1 b 2 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+initialize 0 3 2 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+stop 0 7 1 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+addref 0 b 1 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 3 5 2 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+release 1 3 b - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+frequency 3 6 0 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+setpos 3 1 7 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+setpos 3 8 7 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+addref 1 6 3 - | - | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/4 | -
+create 2 b 6 =0 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/10000 | -
+pan 2 3 3 =0 | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+format 2 1 4 =88780032 | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+play 2 9 9 =80070057 | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+release 3 5 a - | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+create 0 1 0 =0 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+pan 1 0 5 - | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+addref 2 a 1 =2 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+format 2 a 7 =88780032 | r1/2 s0 v0 p8878001e f8878001e at0/0 wbb80 c88/4 | - | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+release 0 a 7 =0 | - | - | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+frequency 1 1 b - | - | - | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+create 1 8 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+lock 3 b 2 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+addref 1 8 b =2 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+format 2 0 6 =88780032 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+release 0 1 b - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r2/3 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+release 2 a 6 =1 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+play 1 2 5 =0 | - | r2/3 s5 v8878001e p8878001e f8878001e w1f40 c10008/3ec | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+create 1 2 7 =80070057 | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+release 3 8 1 - | - | - | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+create 1 6 5 =0 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+format 1 9 2 =88780032 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+addref 1 5 9 =2 | - | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pffffd8f0 f5622 at0/0 w5622 ce8/10000 | -
+play 2 1 3 - | - | - | - | -
+format 2 1 6 - | - | - | - | -
+addref 1 0 8 - | - | - | - | -
+create 0 7 9 =80070057 | - | - | - | -
+duplicate 0 2 4 - | - | - | - | -
+create 3 7 6 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+create 2 7 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+lock 2 6 9 flags 0 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+create 1 3 8 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+create 2 0 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+duplicate 0 5 4 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+play 2 b 1 =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+lock 2 0 4 flags 80000000 =80070057 | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+volume 1 a 6 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+format 1 5 3 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+duplicate 0 9 6 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+setpos 1 2 a - | - | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+duplicate 2 5 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+play 1 a 0 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+lock 2 b 3 flags 0 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+release 1 4 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+duplicate 3 7 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+setpos 0 5 2 =0 | r1/2 s0 v8878001e p8878001e f8878001e at3e8/3e8 wac44 c108/10000 | - | r1/2 s5 v8878001e p8878001e f8878001e w1f40 c8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+create 2 1 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at3e8/3e8 wac44 c108/10000 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+volume 3 8 3 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at3e8/3e8 wac44 c108/10000 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+stop 1 0 6 - | r1/2 s0 v8878001e p8878001e f8878001e at3e8/3e8 wac44 c108/10000 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+create 1 3 b =0 | r1/2 s0 v8878001e p8878001e f8878001e at3e8/3e8 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+setpos 0 3 8 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000
+release 3 9 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p8878001e f8878001e at0/0 wac44 c88/fa0 | -
+create 2 1 7 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+lock 1 7 7 flags 80000000 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+stop 1 b 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+format 2 2 2 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+release 3 7 8 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/10000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+release 0 1 9 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+duplicate 3 1 7 - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+duplicate 3 b 2 - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+release 2 7 9 - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | -
+create 2 5 3 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | -
+frequency 2 4 6 =8878001e | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | -
+create 3 a 8 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+release 0 8 0 - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+play 1 7 9 =80070057 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+addref 3 6 4 =2 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+setpos 0 1 a - | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r2/3 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000
+create 3 0 1 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+lock 1 7 4 flags 3 =0 total ac44 unlock 0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+frequency 3 7 b =8878001e | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+create 2 6 6 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+restore 3 7 2 =0 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+duplicate 1 b b =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+setpos 2 2 5 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at2/2 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+duplicate 1 3 a =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at2/2 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+setpos 2 1 a =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+duplicate 0 a 9 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+initialize 1 5 1 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+addref 2 8 b =2 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+restore 0 7 2 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+lock 2 b 5 flags 2 =0 first fffe second 2 wraps 1 holds 80808080 unlock 0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+create 1 6 9 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | - | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+create 1 a b =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+lock 3 0 8 flags 80000000 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+volume 1 3 b =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+lock 1 a 9 flags 80000000 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v0 p0 f5622 at4/4 w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+setpos 2 6 4 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r2/3 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+duplicate 0 4 1 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r2/3 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+release 2 4 8 =1 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+lock 2 9 0 flags 0 =0 first 1 second 3 wraps 1 unlock 0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/3e8
+create 3 2 1 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+pan 2 5 8 =80070057 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+pan 1 3 4 =8878001e | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+create 1 3 1 =0 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+setpos 0 6 5 =0 | r1/2 s0 v8878001e p8878001e f5622 atf9c/f9c w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+frequency 0 5 4 =0 | r1/2 s0 v8878001e p8878001e f186a0 atf9c/f9c w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+play 0 7 6 =0 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+initialize 1 2 b =80070057 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+play 0 1 b =80070057 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r1/2 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+addref 1 0 6 =2 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r2/3 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f5622 atf9e/f9e w5622 c180e8/10000 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+create 2 7 0 =0 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r2/3 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+create 2 4 0 =0 | r1/2 s5 v8878001e p8878001e f186a0 w5622 c28/ac44 | r2/3 s0 v8878001e p8878001e f1f40 at0/0 w1f40 c28/3e8 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/4 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8
+play 0 9 0 - | - | - | - | -
+volume 2 2 2 - | - | - | - | -
+duplicate 3 1 8 - | - | - | - | -
+volume 1 b a - | - | - | - | -
+release 2 5 3 - | - | - | - | -
+pan 3 2 0 - | - | - | - | -
+stop 2 7 2 - | - | - | - | -
+create 1 a 0 =0 | - | r1/2 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+create 0 2 3 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r1/2 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+addref 1 0 9 =2 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r2/3 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+setpos 0 a b =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r2/3 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+release 2 2 0 - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r2/3 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+addref 1 1 9 =3 | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/fa0 | r3/4 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+release 0 5 0 =0 | - | r3/4 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+create 0 9 5 =0 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+lock 1 9 5 flags 5 =80070057 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+frequency 3 2 8 - | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+lock 0 a 2 flags 0 =88780046 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | -
+create 3 4 1 =0 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 ce8/3e8
+frequency 3 6 0 =0 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+stop 2 4 5 - | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+stop 2 b 8 - | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+stop 0 9 2 =0 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s0 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+play 1 1 1 =0 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+volume 1 8 7 =80070057 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+initialize 0 0 4 =80070057 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v0 p0 f186a1 at0/0 w1f40 ce8/3e8
+pan 3 7 3 =0 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v0 p258 f186a1 at0/0 w1f40 ce8/3e8
+duplicate 3 0 8 =0 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v0 p258 f186a1 at0/0 w1f40 ce8/3e8
+create 2 3 b =0 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | r1/2 s0 v0 p258 f186a1 at0/0 w1f40 ce8/3e8
+create 3 3 a =80070057 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/ac44 | -
+release 2 9 3 =0 | r4/5 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | r4/5 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | -
+create 0 6 5 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r3/4 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | -
+stop 3 4 0 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r3/4 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | -
+duplicate 1 4 8 =88780032 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r3/4 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | -
+duplicate 0 0 a =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+format 2 8 b - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+release 2 1 9 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+addref 2 6 b - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+stop 2 0 7 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+addref 3 2 5 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+setpos 1 a b =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+addref 3 b 4 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+create 2 1 8 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | -
+duplicate 0 b 4 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+setpos 3 7 6 =80070057 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+duplicate 2 6 6 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+format 2 5 7 - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+addref 0 8 5 =2 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+restore 2 2 a - | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+create 3 3 6 =0 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/10000
+create 2 0 7 =80070057 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/10000
+play 3 9 3 =0 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+play 2 8 b - | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+format 3 b 9 =88780032 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+release 2 7 9 - | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+format 3 5 0 =88780032 | r2/3 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+create 0 7 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+frequency 2 1 7 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | - | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+create 2 2 b =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+restore 3 b 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | r1/2 s5 v8878001e p8878001e f5622 w5622 c28/10000
+release 3 1 7 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/ac44 | -
+create 2 4 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | -
+duplicate 1 5 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+play 2 9 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9
+create 3 7 2 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/fa0
+duplicate 3 6 3 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c108/fa0
+create 3 4 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/10000
+pan 3 8 7 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+addref 3 0 1 =2 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/fa0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+create 0 9 b =0 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+lock 3 9 1 flags 5 =80070057 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s5 v0 p0 f5622 w5622 ce8/4 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+duplicate 3 0 0 =0 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+lock 1 3 0 flags 1 =0 total 4 unlock 0 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+format 3 4 2 =88780032 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/3e9 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+create 1 6 a =80070057 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+duplicate 3 6 6 =0 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+restore 0 6 a =0 | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+release 0 4 b =0 | - | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+stop 1 3 7 - | - | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+initialize 3 0 a =80070057 | - | - | r1/2 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000 | r2/3 s0 v0 pfffffda8 fbb80 at0/0 wbb80 ce8/10000
+lock 1 5 b - | - | - | - | -
+lock 2 8 b - | - | - | - | -
+release 3 2 b - | - | - | - | -
+create 2 4 1 =0 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+play 1 7 2 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+duplicate 3 2 a - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+initialize 0 6 8 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+format 3 3 9 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+addref 3 0 2 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+lock 1 b 2 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+duplicate 2 8 b =0 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+frequency 3 b 0 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+lock 1 3 6 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+create 1 a 1 =80070057 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+stop 0 7 5 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+restore 0 7 7 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+setpos 0 5 b - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+play 0 8 8 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+release 1 9 8 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | -
+duplicate 2 3 1 =0 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+volume 0 5 5 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+restore 0 2 8 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+release 1 b 8 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+frequency 1 9 9 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+release 0 1 5 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+play 0 a 4 - | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+create 0 6 3 =0 | r1/2 s0 v0 p0 f1f40 at0/0 w1f40 c180e8/fa0 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+duplicate 2 2 8 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+lock 2 6 a flags 4 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+release 2 3 a =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+create 2 3 2 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+setpos 2 7 a =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | r1/2 s0 v8878001e p8878001e fbb80 at0/0 wbb80 c28/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+release 2 8 6 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+volume 0 5 1 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8
+play 3 1 5 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+restore 3 6 6 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+release 1 9 2 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+release 1 4 b - | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | - | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+create 1 8 5 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+duplicate 1 4 8 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+addref 0 6 8 =2 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | - | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+create 2 4 5 =0 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s5 v0 p0 f5622 w5622 ce8/3e8
+create 3 8 0 =0 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/4
+release 0 9 4 =1 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/4
+play 2 a 1 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/3ec | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/4
+create 1 0 0 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/4
+create 3 7 0 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+duplicate 2 6 1 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+duplicate 2 a 2 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+lock 1 5 2 flags 80000000 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+initialize 1 4 4 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+create 0 2 7 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+addref 0 9 7 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+play 2 b 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s5 v0 p0 f5622 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+frequency 2 8 8 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s5 v0 p0 f5622 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+play 1 8 8 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s5 v0 p0 f5622 w5622 ce8/3ea | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+create 2 5 b =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/ac44 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+create 2 7 1 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+duplicate 0 a 4 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c108/4
+create 3 3 7 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+release 3 2 9 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 1 b 0 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+duplicate 0 9 0 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/4 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 1 8 2 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+duplicate 0 a 3 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+release 1 1 5 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+duplicate 2 1 9 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 0 7 a =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+initialize 1 9 4 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+duplicate 1 9 6 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+release 3 6 2 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+format 0 b 1 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+format 1 2 b - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 0 2 7 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 0 8 4 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+frequency 2 0 8 =8878001e | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+initialize 0 a 2 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+play 0 3 a =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+play 1 1 2 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+create 0 a a =0 | r1/2 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/3e8 | -
+release 1 b 7 - | - | - | - | -
+lock 1 3 a - | - | - | - | -
+stop 0 7 a - | - | - | - | -
+lock 1 4 4 - | - | - | - | -
+restore 1 8 b - | - | - | - | -
+play 2 2 6 - | - | - | - | -
+frequency 3 2 5 - | - | - | - | -
+addref 2 9 1 - | - | - | - | -
+stop 0 7 8 - | - | - | - | -
+play 2 9 2 - | - | - | - | -
+create 0 8 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | - | - | -
+addref 0 2 3 =2 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | - | - | -
+create 1 b 0 =0 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+duplicate 3 4 8 - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+volume 1 5 8 =80070057 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+lock 3 8 b - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+create 2 4 a =80070057 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+format 2 6 3 - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+release 3 6 a - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+create 3 8 a =80070057 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+lock 1 0 3 flags 0 =80070057 | r2/3 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+release 0 9 4 =1 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+volume 2 1 0 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r1/2 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+addref 1 4 8 =2 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+play 1 8 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+frequency 3 2 5 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r2/3 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+addref 1 7 3 =3 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3e8 | r3/4 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+release 0 0 6 =0 | - | r3/4 s0 v0 p0 f5622 at0/0 w5622 ce8/4 | - | -
+create 1 6 8 =80070057 | - | - | - | -
+duplicate 0 8 b - | - | - | - | -
+setpos 2 1 3 - | - | - | - | -
+release 1 1 b - | - | - | - | -
+create 2 0 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | -
+play 0 8 b - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8/fa0 | -
+create 2 8 5 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ea | -
+play 0 6 8 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/3ea | -
+release 2 5 7 =0 | - | - | - | -
+format 1 8 8 - | - | - | - | -
+create 3 7 a =80070057 | - | - | - | -
+lock 1 4 0 - | - | - | - | -
+setpos 0 6 2 - | - | - | - | -
+addref 3 5 7 - | - | - | - | -
+addref 1 9 a - | - | - | - | -
+lock 2 a 1 - | - | - | - | -
+stop 2 5 1 - | - | - | - | -
+play 3 9 7 - | - | - | - | -
+duplicate 1 4 b - | - | - | - | -
+lock 2 1 7 - | - | - | - | -
+setpos 2 9 0 - | - | - | - | -
+play 2 6 a - | - | - | - | -
+pan 3 8 a - | - | - | - | -
+lock 1 4 8 - | - | - | - | -
+restore 0 1 7 - | - | - | - | -
+volume 1 3 8 - | - | - | - | -
+frequency 3 4 b - | - | - | - | -
+release 0 4 6 - | - | - | - | -
+duplicate 0 3 9 - | - | - | - | -
+volume 3 8 2 - | - | - | - | -
+release 0 5 b - | - | - | - | -
+duplicate 0 2 5 - | - | - | - | -
+release 3 7 0 - | - | - | - | -
+initialize 1 0 a - | - | - | - | -
+duplicate 0 4 3 - | - | - | - | -
+volume 3 9 1 - | - | - | - | -
+lock 3 8 5 - | - | - | - | -
+release 2 5 2 - | - | - | - | -
+lock 2 1 3 - | - | - | - | -
+format 3 6 2 - | - | - | - | -
+duplicate 3 8 5 - | - | - | - | -
+create 2 5 3 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | -
+play 0 5 8 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c8008/fa0 | -
+create 2 2 1 =0 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+create 3 b 9 =80070057 | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+release 1 7 7 - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+format 3 6 2 - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+release 1 b 3 - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+lock 0 3 6 - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+volume 2 0 4 =8878001e | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+play 1 0 6 - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+restore 0 6 b - | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w1f40 c48/3e8 | -
+lock 3 a 0 - | - | - | - | -
+release 1 a b - | - | - | - | -
+restore 2 b 7 - | - | - | - | -
+create 2 7 a =80070057 | - | - | - | -
+lock 0 9 9 - | - | - | - | -
+lock 0 0 4 - | - | - | - | -
+addref 2 2 2 - | - | - | - | -
+initialize 1 a 9 - | - | - | - | -
+stop 1 7 8 - | - | - | - | -
+pan 1 8 7 - | - | - | - | -
+initialize 2 6 2 - | - | - | - | -
+restore 0 1 9 - | - | - | - | -
+frequency 0 0 0 - | - | - | - | -
+stop 1 6 8 - | - | - | - | -
+lock 0 8 6 - | - | - | - | -
+lock 0 2 a - | - | - | - | -
+setpos 1 0 5 - | - | - | - | -
+duplicate 0 6 7 - | - | - | - | -
+create 1 0 a =80070057 | - | - | - | -
+release 0 6 8 - | - | - | - | -
+release 0 b 9 - | - | - | - | -
+create 2 0 6 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+lock 2 b 7 flags 0 =0 first fa1 second 0 wraps 0 holds 80808080 unlock 0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+release 1 2 4 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+volume 2 a b =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+addref 0 3 6 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+duplicate 1 2 7 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+setpos 1 6 2 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+stop 1 9 7 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+stop 2 3 0 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+release 1 3 3 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+volume 2 7 8 =80070057 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+addref 1 7 b - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+duplicate 3 a 9 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+format 3 b a - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+release 1 6 6 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+play 0 4 8 - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+stop 2 4 8 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wbb80 c8/10000 | -
+create 2 9 b =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+volume 0 a a - | - | - | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+play 2 5 0 =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+stop 0 2 4 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+restore 2 b a =0 | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+duplicate 1 9 a - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+initialize 3 a 7 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+volume 2 4 8 =8878001e | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+stop 1 b b - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+setpos 1 2 0 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+create 1 7 8 =80070057 | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+lock 1 7 1 - | - | - | r1/2 s5 v8878001e p8878001e f8878001e wac44 c9/8000 | -
+release 2 b 3 =0 | - | - | - | -
+initialize 0 9 1 - | - | - | - | -
+stop 1 3 5 - | - | - | - | -
+play 0 7 1 - | - | - | - | -
+format 2 4 7 - | - | - | - | -
+lock 2 8 6 - | - | - | - | -
+create 3 6 a =80070057 | - | - | - | -
+initialize 1 8 a - | - | - | - | -
+release 0 8 3 - | - | - | - | -
+release 1 a b - | - | - | - | -
+play 0 0 2 - | - | - | - | -
+lock 2 3 b - | - | - | - | -
+play 0 7 2 - | - | - | - | -
+lock 0 9 5 - | - | - | - | -
+format 0 7 3 - | - | - | - | -
+volume 1 1 9 - | - | - | - | -
+create 2 4 3 =0 | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+pan 0 4 a - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+release 0 1 4 - | - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+pan 2 b 9 =0 | - | - | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+lock 0 8 8 - | - | - | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+addref 1 8 6 - | - | - | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+setpos 2 9 0 =80070057 | - | - | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+create 1 1 0 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+initialize 2 2 5 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+restore 3 7 8 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+format 3 0 9 - | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+create 0 0 7 =80070057 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+restore 1 b 3 =0 | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+frequency 1 7 1 =8878001e | - | r1/2 s0 v0 p8878001e f8878001e at0/0 w1f40 c88/4 | r1/2 s0 v0 p1388 fbb80 at0/0 wbb80 ce8/fa0 | -
+format 1 6 1 - | - | - | - | -
+create 2 8 4 =0 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | -
+release 2 0 5 =0 | - | - | - | -
+release 3 4 a - | - | - | - | -
+stop 2 b 7 - | - | - | - | -
+duplicate 0 0 6 - | - | - | - | -
+create 0 2 4 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/fa0 | - | - | -
+create 0 1 9 =80070057 | - | - | - | -
+create 0 b 5 =0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | -
+create 3 3 0 =0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | r1/2 s0 v8878001e p8878001e fac44 at0/0 wac44 c28/4
+create 3 2 b =0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | r1/2 s0 v8878001e p0 f8878001e at0/0 w5622 c48/ac44
+play 3 b 1 =0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | r1/2 s5 v8878001e p0 f8878001e w5622 c48/ac44
+release 1 8 1 - | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | r1/2 s5 v8878001e p0 f8878001e w5622 c48/ac44
+release 3 7 8 =0 | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | -
+pan 3 a 5 - | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | -
+release 1 b 1 - | r1/2 s0 v0 p0 fac44 at0/0 wac44 ce8/3ec | - | - | -
+create 0 7 b =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+play 2 5 6 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+play 0 2 9 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+pan 1 5 4 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+play 1 8 2 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+initialize 0 9 a =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+release 3 b 6 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+stop 3 9 b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+frequency 1 b 1 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+format 3 a b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+lock 2 0 8 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+frequency 2 5 b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+lock 2 7 3 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+stop 1 8 1 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+pan 0 a 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+restore 2 0 7 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+format 3 8 0 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+play 2 0 5 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+lock 0 a 6 flags 0 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+release 1 2 5 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | -
+create 3 8 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+lock 2 0 2 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+stop 3 0 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+lock 0 0 3 flags 0 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+play 3 a 1 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+release 2 0 b - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+lock 3 3 2 flags 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+play 1 9 7 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+restore 0 0 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+frequency 3 1 4 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+frequency 1 6 a - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+frequency 3 9 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+restore 1 6 0 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+play 3 8 5 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+format 1 6 6 - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+create 1 a a =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | r1/2 s5 vffffda58 p8878001e f8878001e at88780046/0 wac44 c89/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+play 1 2 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | r1/2 s5 vffffda58 p8878001e f8878001e wac44 c89/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+create 1 9 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+play 0 1 1 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+duplicate 3 4 3 =0 | r1/2 s5 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+stop 0 5 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+setpos 2 9 6 - | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/10000
+release 3 1 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+play 2 2 0 - | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | -
+create 3 2 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+lock 3 1 9 flags 4 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+setpos 3 6 4 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | - | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+create 2 2 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+setpos 2 2 5 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+restore 1 0 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+setpos 1 9 4 =88780032 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+pan 1 3 7 =8878001e | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+pan 0 9 3 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | r1/2 s0 v8878001e p0 f8878001e at0/0 wac44 c48/4
+release 3 7 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | -
+lock 3 a 4 - | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | -
+lock 2 5 2 flags 6 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p0 f8878001e at2/2 wbb80 c48/3e8 | -
+create 2 3 1 =0 | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+frequency 3 3 1 - | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+setpos 3 7 a - | r1/2 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+addref 0 1 b =2 | r2/3 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+initialize 1 5 5 =80070057 | r2/3 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+lock 0 b 6 flags 8 =80070057 | r2/3 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+addref 3 9 3 - | r2/3 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+lock 0 0 b flags 80000000 =80070057 | r2/3 s0 v8878001e p8878001e f8878001e w5622 c108/ac44 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | r1/2 s0 v8878001e p8878001e f5622 at0/0 w5622 c28/3e8 | -
+create 3 5 0 =0 | - | - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/4
+release 3 7 2 =0 | - | - | - | -
+format 0 6 0 - | - | - | - | -
+format 0 6 3 - | - | - | - | -
+create 1 7 9 =80070057 | - | - | - | -
+format 0 8 3 - | - | - | - | -
+frequency 3 0 5 - | - | - | - | -
+create 1 2 8 =80070057 | - | - | - | -
+lock 1 a a - | - | - | - | -
+addref 2 6 9 - | - | - | - | -
+create 1 6 5 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | - | -
+format 2 b 9 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | - | -
+create 2 b 4 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+volume 1 6 3 =80070057 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+stop 2 5 5 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+setpos 3 4 3 - | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | -
+duplicate 1 4 9 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec
+create 3 0 1 =0 | - | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+play 1 1 1 =0 | - | r1/2 s5 v0 p0 fbb80 wbb80 c180e8/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+create 1 8 4 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 ce8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+release 2 4 9 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+addref 2 1 2 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+format 2 0 b - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+initialize 2 5 8 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+release 0 9 5 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+frequency 1 4 a =8878001e | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+create 0 2 5 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+stop 0 a 0 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+duplicate 0 6 a =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+release 2 2 b - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w1f40 c10008/fa0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+duplicate 0 6 2 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+play 1 3 0 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s5 v8878001e p0 f8878001e wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+duplicate 2 b a - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s5 v8878001e p0 f8878001e wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+lock 2 6 4 - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s5 v8878001e p0 f8878001e wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+create 2 8 8 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s5 v8878001e p0 f8878001e wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+release 2 5 7 - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s5 v8878001e p0 f8878001e wbb80 c48/3ec | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+create 1 6 6 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+lock 1 2 6 flags 5 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c8/3e8
+create 3 3 9 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | -
+format 1 2 4 =88780032 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | r1/2 s0 v0 p0 fbb80 at0/0 wbb80 c180e8/10000 | - | -
+release 1 8 4 =0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+play 0 0 b =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+create 3 5 7 =80070057 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+play 3 a 3 - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+pan 3 b 7 - | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+format 0 5 0 =88780032 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/3ec | - | - | -
+create 0 6 4 =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+setpos 3 6 9 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+duplicate 2 9 4 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+lock 1 8 6 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+create 3 6 7 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+addref 3 0 5 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+lock 3 5 4 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+release 3 5 0 - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | - | - | -
+create 1 6 b =0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/ac44 | - | -
+lock 0 b 3 flags 0 =80070057 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/ac44 | - | -
+addref 0 9 5 =2 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/ac44 | - | -
+duplicate 0 a b =0 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/ac44 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+create 1 8 4 =0 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+create 0 5 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c10008/fa0 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+release 1 0 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+create 3 2 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | - | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+create 1 8 0 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+addref 2 6 9 =2 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+duplicate 3 5 2 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+frequency 0 1 7 =80070057 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r2/3 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+setpos 2 6 6 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r2/3 s0 v0 p0 f5622 atf9c/f9c w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+stop 2 3 9 =0 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r2/3 s0 v0 p0 f5622 atf9c/f9c w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+addref 2 8 9 =3 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 wac44 c8008/10000 | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r3/4 s0 v0 p0 f5622 atf9c/f9c w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+create 0 7 a =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r3/4 s0 v0 p0 f5622 atf9c/f9c w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+create 0 6 a =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r3/4 s0 v0 p0 f5622 atf9c/f9c w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+duplicate 2 0 5 =0 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+initialize 0 7 1 - | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | r1/2 s0 v8878001e p0 f8878001e at0/0 wbb80 c48/10000
+create 3 5 9 =80070057 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+format 2 0 5 =88780032 | - | r1/2 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+addref 1 a 3 =2 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+setpos 2 8 a =80070057 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+initialize 3 8 4 - | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s0 v0 p0 f5622 at0/0 w5622 c180e8/fa0 | -
+create 2 9 7 =0 | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+frequency 2 0 7 =8878001e | - | r2/3 s0 v8878001e p8878001e f8878001e at0/0 w5622 c10008/4 | r1/2 s5 v8878001e p8878001e f8878001e at88780046/0 wac44 c9/8000 | -
+matrix 0 =0
+ priority 0 0 0 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority 1 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority ffffffff 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+matrix 40000 =0
+ priority 0 0 0 88780032 88780032 0 0 0 0 0 0 0 80070057 80070057 80070057
+ priority 1 0 0 88780032 88780032 0 0 0 0 0 0 0 80070057 80070057 80070057
+ priority ffffffff 0 0 88780032 88780032 0 0 0 0 0 0 0 80070057 80070057 80070057
+matrix 8 =0
+ priority 0 0 0 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority 1 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority ffffffff 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+matrix 1 =0
+ priority 0 80070057 0 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority 1 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+ priority ffffffff 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057 80070057
+locks 0 0
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 0 1
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 0 2
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks e0 0
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks e0 1
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks e0 2
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 10000 0
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 10000 1
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 10000 2
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 8000 0
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57 e57 0+4+0 0+fa0+0 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 8000 1
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57 e57 ok ok e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+locks 8000 2
+flags 0 e57 0+4+0 0+fa0+0 e57 e57 8+4+0 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 1 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57 e57 64+4+0 64+f3c+64 e57
+flags 2 0+fa0+0 0+fa0+0 0+fa0+0 0+fa0+0 8+f98+8 8+f98+8 8+f98+8 8+f98+8 e57 e57 e57 e57 e57 e57 e57 e57
+flags 3 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64 64+f3c+64
+flags 4 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+flags 5 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57 e57
+a.hold 0 at 0+64+0
+a.same 80070057
+a.inside 80070057
+a.after 0 at 64+a+0 unlock 0
+a.across 80070057
+a.tail 80070057
+a.entire 80070057
+a.cursor 80070057
+a.wrong_pointer 80070057
+a.short 0
+a.after_short.first 0 at 0+a+0 unlock 0
+a.after_short.rest 0 at 3c+a+0 unlock 0
+a.again 80070057
+a.twice 80070057
+a.free 0 at 0+64+0 unlock 0
+b.hold 80070057
+b.head 0 at 0+a+0 unlock 0
+b.tail 0 at f3c+a+0 unlock 0
+b.unlock 80070057
+b.head_after 0 at 0+a+0 unlock 0
+b.tail_after 0 at f3c+a+0 unlock 0
+b.entire 80070057
+c.hold1 0 at 0+a+0
+c.hold2 0 at 14+a+0
+c.between 0 at a+a+0 unlock 0
+c.both 80070057
+wrapped 100 8
+w.entire.zero 0 at 0+100+0 unlock 0
+w.lock 0 40
+w.second 80070057
+w.first 80070057
+w.unlock 0
+w.second_after 80070057
+w.first_after 0 at c0+4+0 unlock 0
+w.entire 80070057
+w.rest 0
+w.second_last 0 at 0+4+0 unlock 0
+wrapped fa0 10
+w.entire.zero 0 at 0+fa0+0 unlock 0
+w.lock 0 40
+w.second 80070057
+w.first 80070057
+w.unlock 0
+w.second_after 80070057
+w.first_after 0 at f60+4+0 unlock 0
+w.entire 80070057
+w.rest 0
+w.second_last 0 at 0+4+0 unlock 0
+wrapped fa0 8
+w.entire.zero 0 at 0+fa0+0 unlock 0
+w.lock 0 40
+w.second 80070057
+w.first 80070057
+w.unlock 0
+w.second_after 80070057
+w.first_after 0 at f60+4+0 unlock 0
+w.entire 80070057
+w.rest 0
+w.second_last 0 at 0+4+0 unlock 0
+wrapped 100 10
+w.entire.zero 0 at 0+100+0 unlock 0
+w.lock 0 40
+w.second 80070057
+w.first 80070057
+w.unlock 0
+w.second_after 80070057
+w.first_after 0 at c0+4+0 unlock 0
+w.entire 80070057
+w.rest 0
+w.second_last 0 at 0+4+0 unlock 0
+device 0 0 0
+w.entire.zero 0 at 0+fa0+0 unlock 0
+e.success 0 at 0+4+0 unlock 0
+e.success_again 0 at 0+4+0 unlock 0
+e.hold 0 at 0+64+0
+e.overlap 80070057
+e.overlap_again 80070057
+e.unlock 0
+e.duplicate 0
+d.original 0 at 0+64+0
+d.twin_same 80070057
+d.twin_unlock 80070057
+d.after 80070057
+d.both_null 0
+d.pair 80070057
+d.second_only 0
+d.head_free 80070057
+d.tail_held 80070057
+d.wrong_second 80070057
+d.tail_after 80070057
+d.head_after_wrong 0 at 0+4+0 unlock 0
+d.first_again 80070057
+device 1 0 0
+w.entire.zero 0 at 0+fa0+0 unlock 0
+e.hold 0 at 0+64+0
+e.overlap 80070057
+e.overlap_again 80070057
+e.unlock 0
+e.duplicate 0
+d.original 0 at 0+64+0
+d.twin_same 80070057
+d.twin_unlock 80070057
+d.after 80070057
+d.both_null 0
+d.pair 80070057
+d.second_only 0
+d.head_free 80070057
+d.tail_held 80070057
+d.wrong_second 80070057
+d.tail_after 80070057
+d.head_after_wrong 0 at 0+4+0 unlock 0
+d.first_again 80070057
+device 2 0 0
+w.entire.zero 0 at 0+fa0+0 unlock 0
+e.hold 0 at 0+64+0
+e.zero 80070057
+e.plain 80070057
+e.overlap 80070057
+e.overlap_again 80070057
+e.unlock 0
+e.duplicate 0
+d.original 0 at 0+64+0
+d.twin_same 80070057
+d.twin_unlock 80070057
+d.after 80070057
+d.both_null 0
+d.pair 80070057
+d.second_only 0
+d.head_free 80070057
+d.tail_held 80070057
+d.wrong_second 80070057
+d.tail_after 80070057
+d.head_after_wrong 0 at 0+4+0 unlock 0
+d.first_again 80070057
+late
+w.entire.zero 0 at 0+100+0 unlock 0
+f.entire 80070057
+f.cursor 80070057
+f.cursor_again 80070057
+f.both 80070057
+f.plain 80070057
+w.entire.zero 0 at 0+100+0 unlock 0
+f.hold 0 at 0+20+0
+f.entire 80070057
+f.cursor 80070057
+f.cursor_again 80070057
+f.both 80070057
+f.plain 80070057
+w.entire.zero 0 at 0+fa0+0 unlock 0
+f.entire 80070057
+f.cursor 80070057
+f.cursor_again 80070057
+f.both 80070057
+f.plain 80070057
+w.entire.zero 0 at 0+fa0+0 unlock 0
+f.hold 0 at 0+20+0
+f.entire 80070057
+f.cursor 80070057
+f.cursor_again 80070057
+f.both 80070057
+f.plain 80070057
+levels 0
+volume 0 0 0
+volume ffffffff 0 fffffff6
+volume fffffffb 0 fffffff6
+volume fffffff6 0 fffffff6
+volume ffffffce 0 ffffffd8
+volume ffffff9d 0 ffffffa6
+volume ffffff9c 0 ffffffa6
+volume ffffff9b 0 ffffffa6
+volume fffffda8 0 fffffdb2
+volume fffffc18 0 fffffc22
+volume fffff830 0 fffff83a
+volume fffff448 0 fffff452
+volume fffff060 0 fffff06a
+volume ffffec78 0 ffffec82
+volume ffffe890 0 ffffe89a
+volume ffffe4a8 0 ffffe48a
+volume ffffe0c0 0 ffffe07a
+volume ffffdcd8 0 ffffdcba
+volume ffffdae4 0 ffffda62
+volume ffffda80 0 ffffda62
+volume ffffda58 0 ffffda62
+volume ffffda1c 0 ffffda58
+volume ffffd8f1 0 ffffda58
+volume ffffd8f0 0 ffffda58
+pan 0 0 0 0
+pan 1 0 1 0
+pan ffffffff 0 ffffffff 0
+pan 64 0 64 0
+pan ffffff9c 0 ffffff9c 0
+pan 258 0 258 0
+pan 7d0 0 7d0 0
+pan ffffec78 0 ffffec78 0
+pan 2328 0 2328 0
+pan 270f 0 270f 0
+pan ffffd8f0 0 ffffd8f0 0
+pan 2710 0 2710 0
+dsoundrandom: end

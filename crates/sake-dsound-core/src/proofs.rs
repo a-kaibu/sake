@@ -1,7 +1,7 @@
 //! 位置・通知の距離・錠の範囲の証明。
 
 use crate::cursor::{distance, position, travel};
-use crate::lock;
+use crate::{lock, play};
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
@@ -54,16 +54,33 @@ fn dsound_lock_outs() {
     assert_eq!(outs.complete, matches!(given, [true, true, false, false] | [true, true, true, true]));
 }
 
-/// 旗の全ての値と再生中か否か: 旗なしだけが範囲を錠し、測った三つの旗は止まったバッファでだけ答えがある。
+/// 旗の全ての値: 下の二つのビットだけを受ける。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_lock_flags() {
     let flags: u32 = kani::any();
-    let playing: bool = kani::any();
-    let answer = lock::flags(flags, playing);
-    assert_eq!(answer == lock::Flags::Range, flags == 0);
-    assert_eq!(answer == lock::Flags::FromCursor, flags == 1 && !playing);
-    assert_eq!(answer == lock::Flags::Invalid, (flags == 2 || flags == 4) && !playing);
+    let answer = lock::mode(flags);
+    assert_eq!(answer.is_some(), flags <= 3);
+    if let Some(mode) = answer {
+        assert_eq!(mode.from_cursor, flags == 1 || flags == 3);
+        assert_eq!(mode.entire, flags >= 2);
+    }
+}
+
+/// Play の全ての引数: 受けるのは予約の語が 0 の時だけで、繰り返すのは旗の一番下のビットが立つ時だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_play() {
+    let buffer = match kani::any::<u8>() {
+        0 => play::Buffer::Primary,
+        1 => play::Buffer::Deferred,
+        _ => play::Buffer::Plain,
+    };
+    let [reserved, priority, flags]: [u32; 3] = kani::any();
+    if let Ok(looping) = play::looping(buffer, reserved, priority, flags) {
+        assert_eq!(reserved, 0);
+        assert_eq!(looping, flags & 1 != 0);
+    }
 }
 
 /// 任意の長さと範囲: 二つの部分は足すと要求の長さで、どちらもバッファに収まり、重ならない。

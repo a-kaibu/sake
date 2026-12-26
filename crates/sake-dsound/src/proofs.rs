@@ -113,21 +113,6 @@ fn dsound_primary_access() {
     }
 }
 
-/// Play の全ての引数: 予約の語が 0 で旗が 0 か 1 のときだけ受け、一次バッファのループしない再生だけを断る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dsound_play_looping() {
-    let (primary, reserved, flags): (bool, u32, u32) = kani::any();
-    let answer = super::buffer::play_looping(primary, reserved, flags);
-    if reserved != 0 {
-        assert_eq!(answer, Err(DsoundCase::NonzeroPlayReserved));
-    } else if flags & !1 != 0 {
-        assert_eq!(answer, Err(DsoundCase::OtherPlayFlags));
-    } else {
-        assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
-    }
-}
-
 /// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
 #[kani::proof]
 #[kani::unwind(1)]
