@@ -73,13 +73,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
-      - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: target/maps
-          key: maps-${{ github.run_id }}
-          restore-keys: maps-
       - uses: ./.github/actions/tools
+      - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sake-ci fetch-maps
       - id: jobs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -180,11 +178,9 @@ jobs:
           name: test
           base: ${{ needs.scope.outputs.base }}
       - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: target/maps
-          key: maps-${{ github.run_id }}
-          restore-keys: maps-
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sake-ci fetch-maps
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: ビルドと試験

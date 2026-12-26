@@ -57,3 +57,14 @@ proptest! {
         prop_assert_eq!(found, vec![end]);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_traced_rectangle_is_one_polygon(width in 1..40_i32, height in 1..40_i32, smooth in any::<bool>()) {
+        let outline = super::Outline::rectangle([0, 0, width, height].map(crate::real::Real::from_int));
+        let found = super::Figure::traced(outline.contours, smooth, [64, 64]);
+        let found = found.map_err(|_| TestCaseError::fail("refused"))?;
+        prop_assert_eq!(found.len(), 1);
+        prop_assert!(found.iter().all(|polygon| polygon.len() >= 4));
+    }
+}
