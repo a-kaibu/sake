@@ -99,6 +99,17 @@ pub const fn token_level(token: u32) -> Level {
     }
 }
 
+/// 機能レベルを決める、プログラムの三つの語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Claims {
+    /// 版の語。
+    pub version: u32,
+    /// Direct3D 9 の部品の版の語。無ければ `None`。
+    pub nine: Option<u32>,
+    /// 使う機能の旗。
+    pub features: u32,
+}
+
 /// 版の語 `version`、あれば 9 の代の本体の先頭の語 `nine`、使う機能 `features` (SFI0) からの機能レベル。
 ///
 /// # 契約
@@ -106,7 +117,7 @@ pub const fn token_level(token: u32) -> Level {
 ///
 /// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
-pub const fn level(version: u32, nine: Option<u32>, features: u32) -> Level {
+pub const fn level(Claims { version, nine, features }: Claims) -> Level {
     let found = match nine {
         Some(0) | None => program_level(version),
         Some(token) => token_level(token),
@@ -151,7 +162,7 @@ pub fn read_program(body: &Body<'_>) -> Option<Program> {
     let Some(end) = body.word(4) else { return Some(program) };
     let mut next = 2;
     while next < end {
-        let Some(token) = Body::entry(0, 4, next).and_then(|at| body.word(at)) else { break };
+        let Some(token) = Body::entry(crate::body::Table { at: 0, stride: 4 }, next).and_then(|at| body.word(at)) else { break };
         let opcode = token & 0x7FF;
         if opcode >= OPCODES {
             return None;
@@ -159,7 +170,7 @@ pub fn read_program(body: &Body<'_>) -> Option<Program> {
         if !declares(opcode) {
             break;
         }
-        let operands = Body::entry(4, 4, next)?;
+        let operands = Body::entry(crate::body::Table { at: 4, stride: 4 }, next)?;
         let length = if opcode == CUSTOM_DATA { body.word(operands)? } else { token >> 24 & 0x7F };
         if length == 0 {
             return None;

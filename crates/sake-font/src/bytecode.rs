@@ -448,7 +448,7 @@ impl<'a> Machine<'a> {
                 }
                 Op::ReadControl => {
                     let index = self.index()?;
-                    let value = nearest(self.controls.get(index)?.checked_mul(self.ratio.along(self.axis))?, ONE);
+                    let value = nearest(self.controls.get(index)?.checked_mul(self.ratio.along(self.axis))?, crate::cleartype::Over(ONE));
                     self.stack.push(value);
                 }
                 Op::WriteControl => {
@@ -550,7 +550,7 @@ impl<'a> Machine<'a> {
         let whole = units_two.checked_sub(units)?;
         let apart = match whole {
             0 => self.length(distance)?,
-            _ => nearest(distance.checked_mul(now_two.checked_sub(now)?)?, whole),
+            _ => nearest(distance.checked_mul(now_two.checked_sub(now)?)?, crate::cleartype::Over(whole)),
         };
         self.place(point, now.checked_add(apart)?)
     }

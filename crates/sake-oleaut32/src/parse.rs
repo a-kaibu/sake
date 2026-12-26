@@ -61,7 +61,7 @@ fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, text: u32, lcid: u32, numbers: u32, dig
     let Some(units) = units else { return Err(unsupported(API, Oleaut32Case::BstrUnreadable).into()) };
     let units = units.into_units();
     let locale = locale(ctx, API, lcid)?;
-    let Parsed { verdict, digits: written, count, flags, used, shift, power, radix } = parse(&units, locale, allowed, room);
+    let Parsed { verdict, digits: written, count, flags, used, shift, power, radix } = parse(&units, locale, sake_variant::parse::Limits { allowed, room });
     if !radix {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
