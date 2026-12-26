@@ -638,6 +638,7 @@ name = "sake-advapi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -658,6 +659,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "num-bigint-dig",
+ "num-integer",
+ "num-traits",
  "p256",
  "p384",
  "p521",
@@ -714,6 +717,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-save",
+ "sake-x64",
 ]
 
 [[package]]
@@ -827,9 +831,11 @@ name = "sake-d3dx9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-image",
  "sake-mem",
  "sake-num",
  "sake-raster",

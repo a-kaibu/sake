@@ -1022,6 +1022,7 @@ impl<M: Machine> Processes<M> {
                         SocketLink::Alone => net::Link::Alone,
                         SocketLink::Joined => net::Link::Joined,
                         SocketLink::Cut => net::Link::Cut,
+                        SocketLink::Message { referrers, established } => net::Link::Message { referrers, established },
                     };
                     sockets.push(net::Row { kind: calls::socket_kind(row.kind), inode: row.inode, link, listening: row.listening, name: &row.name });
                 }

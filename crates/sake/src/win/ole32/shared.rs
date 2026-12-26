@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dinput8.golden の *.query.*、guest/comgraph.golden の cross.*): 同じ面の照会は同じポインタ、違う面は
 //! 互いに別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
+use crate::win::args::ComObject;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -151,8 +152,8 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, F, u32) -> Result<(), End>)]
-    pub fn add_face(&mut self, addr: u32, face: F, made: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, ComObject, F, u32) -> Result<(), End>)]
+    pub fn add_face(&mut self, ComObject(addr): ComObject, face: F, made: u32) -> Result<(), End> {
         let id = *self.owners.get(&addr).ok_or(state("面を足す COM のオブジェクトが無い"))?;
         let body = self.bodies.get_mut(&id).ok_or(state("COM のオブジェクトの表"))?;
         body.faces.insert(face, made);
@@ -245,7 +246,7 @@ mod tests {
         objects.insert(0, 0x200, 'b');
         assert_eq!(objects.kinds(), ['a', 'b']);
         assert_eq!(objects.face(0x100, 1), None);
-        assert!(objects.add_face(0x100, 1, 0x110).is_ok());
+        assert!(objects.add_face(crate::win::args::ComObject(0x100), 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));
         assert_eq!((objects.face_at(0x100), objects.face_at(0x110), objects.face_at(0x300)), (Some(0), Some(1), None));
         assert!(matches!(objects.add_ref(0x110, state("無い")), Ok(2)));
@@ -262,6 +263,6 @@ mod tests {
         assert_eq!(objects.release_kind(0x200), Some((Dropped::Left(1), None)));
         assert_eq!(objects.release_kind(0x200), Some((Dropped::Last(vec![0x200]), Some('b'))));
         assert!(objects.add_ref(0x100, state("無い")).is_err());
-        assert!(objects.add_face(0x100, 2, 0x120).is_err());
+        assert!(objects.add_face(crate::win::args::ComObject(0x100), 2, 0x120).is_err());
     }
 }

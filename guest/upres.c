@@ -22,7 +22,7 @@ IMPORT BOOL WINAPI EndUpdateResourceW(HANDLE update, BOOL discard);
 #define MARK 1234u
 #define ID(n) ((const void *)(DWORD)(n))
 #define COUNT(list) (sizeof(list) / sizeof((list)[0]))
-#define ROOM 0x20000u
+#define ROOM 0x8000u
 
 static unsigned char before[ROOM];
 static unsigned char after[ROOM];
@@ -42,12 +42,12 @@ static DWORD read_all(const char *name, unsigned char *into) {
     if (file == (HANDLE)(long)-1) {
         return 0;
     }
-    for (i = 0; i < ROOM; i++) {
-        into[i] = 0;
-    }
     size = GetFileSize(file, NULL);
     ReadFile(file, into, size < ROOM ? size : ROOM, &got, NULL);
     CloseHandle(file);
+    for (i = got; i < got + 0x40u && i < ROOM; i++) {
+        into[i] = 0;
+    }
     return got;
 }
 
@@ -223,7 +223,7 @@ static void make_image(void) {
     static const DWORD RSRC[] = {0x110, 0x4000, 0x200, 0x800};
     static const DWORD RELOC[] = {12, 0x5000, 0x200, 0xa00};
     DWORD i, r = 0x800;
-    for (i = 0; i < ROOM; i++) {
+    for (i = 0; i < 0xc00u; i++) {
         before[i] = 0;
     }
     write_text(0, "MZ");

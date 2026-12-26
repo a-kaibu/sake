@@ -169,6 +169,15 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
     if leads.is_none() { ctx.fail(WinError::INVALID_PARAMETER, next) } else { Ok(Reply::Return(next)) }
 }
 
+/// 呼び出したスレッドの渡したコードページの番号の指す番号 ([`sake::win::Windows::thread_page`])。
+///
+/// # 契約
+/// - 拒む: Unicode だけの地域の CP_THREAD_ACP は `Unsupported`
+/// - 後: CP_THREAD_ACP は設定した地域の ANSI コードページ、他は渡した番号 @test(sake::guests thrlocale::the_default_host_matches_windows)
+fn named(ctx: &Ctx<'_, '_, User>, api: &'static str, page: u32) -> Result<u32, End> {
+    ctx.core().thread_page(ctx.thread(), page).ok_or(unsupported(api, User32Case::UnicodeOnlyThreadLocale))
+}
+
 /// CharPrevA と CharPrevExA。
 ///
 /// # 契約
@@ -220,7 +229,8 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Flags)) -> Result<Reply, End>)]
 fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (CodePageNumber, Va, Flags)) -> Result<Reply, End> {
-    next_byte_char("CharNextExA", ctx, page.0, text.get())
+    let page = named(ctx, "CharNextExA", page.0)?;
+    next_byte_char("CharNextExA", ctx, page, text.get())
 }
 
 /// # 契約
@@ -244,7 +254,8 @@ fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End>)]
 fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End> {
-    prev_byte_char("CharPrevExA", ctx, page.0, (start, current))
+    let page = named(ctx, "CharPrevExA", page.0)?;
+    prev_byte_char("CharPrevExA", ctx, page, (start, current))
 }
 
 /// # 契約

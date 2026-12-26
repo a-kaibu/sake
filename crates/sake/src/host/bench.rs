@@ -114,7 +114,7 @@ impl Driver {
         let delay = if what == b"idle" { IDLE } else { BEFORE };
         let y = if what == b"choice" { CHOICE_Y } else { CLICK.1 };
         let (Some(press), Some(release)) = (now.checked_add(millis(delay)), now.checked_add(millis(delay.saturating_add(HOLD)))) else { return };
-        self.pending.click((self.left.saturating_add(CLICK.0), self.top.saturating_add(y)), press, release);
+        self.pending.click(sake_geom::Point { x: self.left.saturating_add(CLICK.0), y: self.top.saturating_add(y) }, press, release);
     }
 
     /// 時刻 `now` までに届くクリックの出来事を一つ。

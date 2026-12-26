@@ -102,12 +102,12 @@ pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, DrawVersion) -> Result<u32, End>)]
 pub(super) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: DrawVersion) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
-    if let Some(known) = super::api::device(ctx.dll(), api, core)?.faces.find(core, version) {
+    if let Some(known) = super::api::body(ctx.dll(), api, core)?.faces.find(core, version) {
         return Ok(known);
     }
     let face = new_object(ctx, version.interface(), Kind::DrawFace { core, version })?;
     set_refs(ctx.dll_mut(), face, 0);
-    super::api::device_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
+    super::api::body_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
     Ok(face)
 }
 
@@ -403,15 +403,15 @@ pub(super) fn disown(ctx: &mut Ctx<'_, '_, Ddraw>, owner: Owner) -> Result<(), E
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Direct3dVersion) -> Result<u32, End>)]
 pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: Direct3dVersion) -> Result<u32, End> {
-    if let Some(known) = super::api::device(ctx.dll(), api, this)?.d3d.find(version) {
+    if let Some(known) = super::api::body(ctx.dll(), api, this)?.d3d.find(version) {
         return Ok(known);
     }
     // 実機: どの版の IDirect3D も一つの物で、初めに作らせた DirectDraw のインターフェイスがまとめて数える (guest/d3d6make.golden)。
-    let [first, ..] = super::api::device(ctx.dll(), api, this)?.d3d.all();
+    let [first, ..] = super::api::body(ctx.dll(), api, this)?.d3d.all();
     let owner = first.map(|known| counted(ctx.dll(), known)).absent(Absent::Unset, this);
     let made = new_object(ctx, version.interface(), Kind::Direct3d { owner, version })?;
     set_refs(ctx.dll_mut(), made, 0);
-    super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;
+    super::api::body_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;
     ctx.set_last_error(sake::win::WinError::SUCCESS)?;
     Ok(made)
 }

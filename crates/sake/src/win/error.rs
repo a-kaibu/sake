@@ -179,6 +179,12 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden。PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
     pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
+    /// NTE_BAD_LEN (大きさ 0 の最後の塊の CryptDecrypt、guest/cryptrc4.golden)
+    pub const BAD_LEN: WinError = WinError(0x8009_0004);
+    /// NTE_BAD_ALGID (鍵のアルゴリズムでない番号、guest/cryptrc4.golden)
+    pub const BAD_ALGID: WinError = WinError(0x8009_0008);
+    /// NTE_BAD_TYPE (知らない鍵の項目、guest/cryptrc4.golden)
+    pub const BAD_TYPE: WinError = WinError(0x8009_000A);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)

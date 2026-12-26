@@ -321,7 +321,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             if let Some(screen) = screen {
                 options.screen = screen;
             }
-            match agent::serve(host, program, options, std::io::stdin().lock(), std::io::stdout().lock()) {
+            match agent::serve(agent::windows::start(host, program, options), std::io::stdin().lock(), std::io::stdout().lock()) {
                 Ok(None) => Ok(ExitCode::SUCCESS),
                 Ok(Some(ended)) => Ok(finish(&ended.outcome)),
                 Err(error) => {

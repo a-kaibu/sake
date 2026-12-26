@@ -4,6 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::end::End;
@@ -62,8 +63,8 @@ const fn string_of(block: u32) -> u32 {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリへ書くだけ)
-#[flux_rs::spec(fn<D>(&mut Ctx<D>, u32, u32, Option<Vec<u8>>) -> Result<Option<u32>, End>)]
-pub fn fill<D: DllState>(ctx: &mut Ctx<'_, '_, D>, block: u32, bytes: u32, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
+#[flux_rs::spec(fn<D>(&mut Ctx<D>, Span<u32>, Option<Vec<u8>>) -> Result<Option<u32>, End>)]
+pub fn fill<D: DllState>(ctx: &mut Ctx<'_, '_, D>, Span { start: block, len: bytes }: Span<u32>, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
     let string = string_of(block);
     let end = string.wrapping_add(bytes);
     let parts = [(block, bytes.to_le_bytes().to_vec()), (string, contents.absent_default(Absent::Omitted)), (end, vec![0; 2])];

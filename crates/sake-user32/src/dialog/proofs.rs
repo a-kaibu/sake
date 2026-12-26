@@ -2,7 +2,7 @@
 
 use super::defdlg::direct_result;
 use super::{centered, shell_face, to_pixels};
-use sake::win::kernel32::muldiv::mul_div;
+use sake::win::kernel32::muldiv::{Ratio, mul_div};
 use sake::run::CodePage;
 use crate::cases::User32Case;
 
@@ -16,7 +16,7 @@ fn user_dialog_units_to_pixels() {
     let got = to_pixels(units, (across, down));
     for side in 0..4 {
         let (scale, base) = if side % 2 == 0 { (across, 4) } else { (down, 8) };
-        assert_eq!(got[side], mul_div(units[side], scale, base));
+        assert_eq!(got[side], mul_div(units[side], Ratio { num: scale, den: base }));
     }
 }
 

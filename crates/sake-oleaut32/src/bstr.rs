@@ -126,7 +126,7 @@ const CHUNK: u32 = 0x1_0000;
 /// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, Option<Vec<u8>>) -> Result<u32, End>)]
 fn filled(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, block: u32, bytes: u32, contents: Option<Vec<u8>>) -> Result<u32, End> {
-    fill(ctx, block, bytes, contents)?.ok_or(unsupported(api, Oleaut32Case::BstrUnreadable))
+    fill(ctx, sake::win::geom::Span { start: block, len: bytes }, contents)?.ok_or(unsupported(api, Oleaut32Case::BstrUnreadable))
 }
 
 /// 中身が `bytes` バイトの新しい BSTR。
@@ -380,7 +380,7 @@ fn sys_re_alloc_string_len(ctx: &mut Ctx<'_, '_, Oleaut32>, (place, text, length
     let contents = source(ctx, API, text.get(), bytes)?;
     let block = match block_of(old) {
         None => ctx.heap_alloc(size)?,
-        Some(old) if ctx.heap_size(old).is_some() => ctx.heap_resize(old, size)?,
+        Some(old) if ctx.heap_size(old).is_some() => ctx.heap_resize(sake::win::geom::Span { start: old, len: size })?,
         Some(_) => return Err(unsupported(API, Oleaut32Case::BstrNotAllocated)),
     };
     let block = block.ok_or(unsupported(API, Oleaut32Case::BstrResizeFailed))?;

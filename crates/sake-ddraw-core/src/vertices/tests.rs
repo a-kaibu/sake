@@ -1,4 +1,5 @@
-use super::{TL_BYTES, fixed, picked, twice_area, vertex, vertices};
+use super::{TL_BYTES, Unplaced, fixed, picked, screen, twice_area, unplaced, vertex, vertices};
+use sake_raster::fixed3d::fvf_stride;
 use proptest::prelude::*;
 
 #[test]
@@ -64,5 +65,41 @@ proptest! {
         let forward = twice_area(&[a, b, c]);
         prop_assert_eq!(forward.and_then(i128::checked_neg), twice_area(&[a, c, b]));
         prop_assert_eq!(forward, twice_area(&[b, c, a]));
+    }
+
+    #[test]
+    fn a_placed_vertex_of_any_form_reads_what_was_written(at in any::<[u32; 4]>(), normal in any::<[u32; 3]>(), colors in any::<[u32; 2]>(), texture in any::<[u32; 2]>(), bits in any::<[bool; 4]>()) {
+        let [has_normal, has_color, has_specular, has_texture] = bits;
+        let fvf = 0x02 | if has_normal { 0x10 } else { 0 } | if has_color { 0x40 } else { 0 } | if has_specular { 0x80 } else { 0 } | if has_texture { 0x100 } else { 0 };
+        let [x, y, z, _] = at;
+        let mut words = vec![x, y, z];
+        words.extend(has_normal.then_some(normal).into_iter().flatten());
+        words.extend(has_color.then_some(colors[0]));
+        words.extend(has_specular.then_some(colors[1]));
+        words.extend(has_texture.then_some(texture).into_iter().flatten());
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        prop_assert_eq!(bytes.len(), usize::try_from(fvf_stride(fvf)).unwrap_or(0));
+        let expected = Unplaced {
+            at: [x, y, z],
+            normal: if has_normal { normal } else { [0; 3] },
+            color: if has_color { colors[0] } else { 0xffff_ffff },
+            specular: if has_specular { colors[1] } else { 0 },
+            texture: if has_texture { texture } else { [0; 2] },
+        };
+        prop_assert_eq!(unplaced(&[bytes.clone(), bytes.clone()].concat(), fvf), Some(vec![expected; 2]));
+        let short = &bytes[..bytes.len().saturating_sub(4)];
+        prop_assert_eq!(unplaced(short, fvf), None);
+    }
+
+    #[test]
+    fn a_screen_vertex_of_the_full_form_is_the_transformed_lit_vertex(words in prop::array::uniform8(any::<u32>())) {
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let read = screen(&bytes, 0x1c4).map(|read| read.iter().map(|v| [v.at[0].to_bits(), v.at[1].to_bits(), v.z.to_bits(), v.rhw.to_bits(), v.color, v.specular, v.texture[0].to_bits(), v.texture[1].to_bits()]).collect::<Vec<_>>());
+        prop_assert_eq!(read, Some(vec![words]));
+    }
+
+    #[test]
+    fn any_bytes_of_any_form_do_not_panic(bytes in prop::collection::vec(any::<u8>(), 0..200), fvf in 0u32..0x1000) {
+        let _ = (unplaced(&bytes, fvf), screen(&bytes, fvf));
     }
 }

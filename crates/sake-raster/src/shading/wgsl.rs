@@ -16,6 +16,7 @@ use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Sta
 use super::run::{MOST_ROUNDS, inner, word};
 
 pub mod bindings;
+pub mod draw;
 pub mod merging;
 
 /// 標本の関数 `sample` と、それが読むバッファの宣言。`translate` の後ろに足す。

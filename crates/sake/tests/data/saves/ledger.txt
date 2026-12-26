@@ -307,6 +307,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::Rights` = {
   1 bool,
 };
+`sake::win::ThreadLocale` = {
+  1 u32,
+  2 u16,
+};
 `sake::win::ThreadState` = {
   1 `sake_cpu::state::Cpu`,
   2 u32,
@@ -319,6 +323,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, 2 nonzero u32, 3 u64, },
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
+  12? { 1? `sake::win::ThreadLocale`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
@@ -1479,6 +1484,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 list { 1 u8, 2 u32, },
   7 u16,
   8 list { 1 u16, 2 `sake::win::win16::heap::Piece`, },
+  9? `sake::win::win16::resload::Loadable`,
 };
 `sake::win::win16::Task` = {
   1 `sake_cpu::segmented::SegCpu`,
@@ -1529,6 +1535,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 bool,
   4 u8,
+};
+`sake::win::win16::resload::Loadable` = {
+  1 list { 1 u32, 2 `sake::win::win16::resload::Stored`, },
+  2 list { 1 u32, 2 `sake::win::win16::resload::Loaded`, },
+};
+`sake::win::win16::resload::Loaded` = {
+  1 u32,
+  2 u32,
+};
+`sake::win::win16::resload::Stored` = {
+  1 u32,
+  2 u32,
 };
 `sake::win::win64::WideTask` = {
   1 `sake_x64::state::Cpu`,
@@ -1590,6 +1608,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::crypt::Held` = <
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
+  3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1651,6 +1670,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32_core::bcrypt::Providers` = {
   1 u32,
   2 packed u32,
+};
+`sake_advapi32_core::key::Rc4Key` = {
+  1 packed u8,
+  2 u8,
+  3 bool,
+  4 `sake_advapi32_core::key::Stream`,
+};
+`sake_advapi32_core::key::Stream` = {
+  1 array 256 packed u8,
+  2 u8,
+  3 u8,
 };
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
@@ -2436,6 +2466,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 u32,
   15? `sake_d3d12::d3dx9::file::Source`,
+  16? u32,
 };
 `sake_d3d12::d3dx9::file::Job` = {
   1 `sake_d3d12::d3dx9::file::Ask`,
@@ -3038,6 +3069,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_ddraw::ddraw::Owner`, },
   2 { 1? u32, },
   3 { 1? `sake_ddraw::ddraw::ClipList`, },
+  4? bool,
 };
 `sake_ddraw::ddraw::Ddraw` = {
   1 list { 1 u32, 2 `sake_ddraw::ddraw::Object`, },
@@ -3052,6 +3084,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_ddraw::ddraw::faces::Maker`,
   7 { 1? u32, },
   8 { 1 u32, 2 u32, 3 u32, },
+  9? bool,
 };
 `sake_ddraw::ddraw::Device7` = {
   1 `sake_ddraw_core::devices::Rasterizer`,
@@ -3976,6 +4009,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 packed u32,
   3? bool,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_dxgi::dxgi::Entering`, },
+  5? { 1? u32, },
 };
 `sake_dxgi::dxgi::Entering` = {
   1 u32,
@@ -4111,6 +4145,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gdi32::Local`,
   19? bool,
   20? list u32,
+  21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -4713,6 +4748,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_gl::array::Arrays` = {
+  1 `sake_gl::array::Track`,
+  2 `sake_gl::array::Track`,
+  3 `sake_gl::array::Track`,
+  4 `sake_gl::array::Track`,
+  5 `sake_gl::array::Track`,
+  6 `sake_gl::array::Track`,
+};
+`sake_gl::array::Saved` = {
+  1 u32,
+  2 `sake_gl::array::Arrays`,
+  3 `sake_gl::pixel::Store`,
+  4 `sake_gl::pixel::Store`,
+};
+`sake_gl::array::Track` = {
+  1 i32,
+  2 u32,
+  3 i32,
+  4 u32,
+  5 bool,
+};
 `sake_gl::command::Command` = <
   1 { 1 u32, },
   2 { 1 array 4 list f32, },
@@ -4801,6 +4857,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17? u32,
   18? bool,
   19? u32,
+  20? `sake_gl::array::Arrays`,
+  21? list `sake_gl::array::Saved`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -4981,6 +5039,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 u32, },
   19 { 1 < 1 { 1 packed u32, }, 2 { 1 `sake_gl::error::GlError`, }, >, },
   20 { 1 `sake_gl::error::GlError`, },
+  21 { 1 u32, 2 list `sake_gl::command::Command`, },
   99 { 1 `sake_gl::error::GlError`, },
 >;
 `sake_gl::order::Picture` = {
@@ -5428,6 +5487,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
+`sake_image::file::jpeg::consume::Bits` = {
+  1 u64,
+  2 u64,
+  3 u32,
+  4 bool,
+};
+`sake_image::file::jpeg::consume::Consumed` = {
+  1 `sake_image::file::jpeg::consume::Bits`,
+  2 u32,
+};
 `sake_image::file::jpeg::groups::Groups` = {
   1 u32,
   2 u32,
@@ -8326,6 +8395,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45 { 1 u32, },
   46 { 1 u32, 2 u32, },
   47 { 1 u32, },
+  48 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
@@ -8805,6 +8875,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 bool,
   13 `sake_windowscodecs::frame::Scanned`,
   14? { 1? `sake_windowscodecs::incoming::copy::Idat`, },
+  15? { 1? `sake_windowscodecs_core::incoming::scan::Stream`, },
 };
 `sake_windowscodecs::decoder::Rooms` = {
   1 u32,
@@ -9274,6 +9345,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1? { 1 array 8 packed u8, 2 u64, }, },
   12? bool,
   13? `sake_windowscodecs_core::incoming::bitmap::Head`,
+  14? bool,
 };
 `sake_windowscodecs_core::incoming::Stage` = <
   1 {},
@@ -9305,6 +9377,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   27 {},
   28 {},
   29 { 1 u32, },
+  30 {},
+  31 {},
+  32 {},
 >;
 `sake_windowscodecs_core::incoming::bitmap::Head` = {
   1 packed u8,
@@ -9387,6 +9462,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 u32, },
   7 {},
 >;
+`sake_windowscodecs_core::incoming::scan::Stream` = {
+  1 packed u8,
+  2 `sake_image::file::jpeg::consume::Consumed`,
+  3 u32,
+  4 bool,
+  5 bool,
+  6 bool,
+  7 u64,
+  8 u32,
+};
 `sake_windowscodecs_core::incoming::sniffing::Sniffing` = <
   1 {},
   2 {},

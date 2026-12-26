@@ -1,6 +1,7 @@
 //! 呼び出しの一つの道: 今の文脈への呼び出し ([`Order`]) は、全てここを通って、リストに取っておかれるか、行われる。
 
 use sake_num::{Absent, OrAbsent};
+use sake_gl::command::Command;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::order::Order;
@@ -68,6 +69,16 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::RasterAt(place) => return Ok(raster_at(ctx, *place)),
         Order::Rectangle(corners) => return draw_rectangle(ctx, *corners),
         Order::End => return end_shape(ctx),
+        Order::Batch(primitive, commands) => {
+            let thread = ctx.thread();
+            if checked(ctx, |_| Ok(())).is_some() && let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.run(shared, &Command::Begin(*primitive));
+                for command in commands {
+                    context.run(shared, command);
+                }
+                return end_shape(ctx);
+            }
+        }
         Order::Clear(bits) => return clear(ctx, *bits),
         Order::Accum(operation, value) => return accumulate(ctx, *operation, *value),
         Order::CopyPixels(area, source) => return copy_pixels(ctx, *area, *source),

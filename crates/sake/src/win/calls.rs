@@ -351,7 +351,7 @@ impl Windows {
                 && error.is_none()
             {
                 let now = self.core.file_time(env);
-                let written = self.core.files.resize(key, len, now);
+                let written = self.core.files.resize(key, crate::svc::files::Length { len, now });
                 super::kernel32::notify::written(&mut self.core, env, written)?;
             }
             let wrote = matches!(direction, Direction::Write).then(|| self.core.file_time(env));

@@ -349,7 +349,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
         let kome::IoOutcome::Done { transferred } = outcome else { return Err(unsupported("EndUpdateResourceA", Kernel32Case::UpdateWriteFailed)) };
         let now = file_time(ctx);
         let (_, core, env) = ctx.parts();
-        core.files.finish_writing(file, transferred, now, env.host);
+        core.files.finish_writing(file, crate::svc::files::Length { len: transferred, now }, env.host);
         return Ok(Answered { value: TRUE, error: WinError::SUCCESS });
     }
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる書き換えのファイルが表に無い"))?;

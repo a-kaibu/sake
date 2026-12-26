@@ -9,10 +9,11 @@ use std::collections::VecDeque;
 
 use crate::descriptors::Unnamed;
 use crate::tree::Held;
-use crate::pair::Pairs;
+use crate::mail::Mail;
+use crate::pair::{Pairs, Shut};
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
-use crate::shown::{Shown, SocketKind, SocketRow, pipe_number};
+use crate::shown::{Shown, SocketKind, SocketLink, SocketRow, pipe_number};
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
@@ -151,6 +152,8 @@ pub(crate) struct Socket {
     pub(crate) mode: u16,
     /// 時刻。作った時刻は残らない (Linux の sockfs はどれも 0 で始まる)。
     pub(crate) times: Times,
+    /// つながる前に閉じた向き。
+    pub(crate) shut: Shut,
 }
 
 /// ソケットの名前。
@@ -289,6 +292,7 @@ pub(crate) struct Table {
     pipes: BTreeMap<u64, Pipe>,
     sockets: BTreeMap<u64, Socket>,
     pairs: Pairs,
+    mail: Mail,
     /// 名前の付いたソケット。
     bound: BTreeMap<u64, Bound>,
     /// 名前の節のうち、放すもの。
@@ -310,7 +314,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, listeners: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -337,20 +341,28 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
+        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
+        if kind == SocketKind::Datagram {
+            self.mail.open(id);
+        }
         Ok(fd)
     }
 
-    /// つながった流れのソケットの組を、空いている二つの記述子に開く。
-    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<(i32, i32), Failure>)]
-    pub(crate) fn socket_pair(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+    /// つながった流れか伝文のソケットの組を、空いている二つの記述子に開く。
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<(i32, i32), Failure>)]
+    pub(crate) fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
         let (first, second) = self.free_pair()?;
-        self.socket(SocketKind::Stream, status, close_on_exec)?;
-        self.socket(SocketKind::Stream, status, close_on_exec)?;
+        self.socket(kind, status, close_on_exec)?;
+        self.socket(kind, status, close_on_exec)?;
         let (Target::Socket(one), Target::Socket(other)) = (self.description(first)?.target, self.description(second)?.target) else {
             return Err(Failure::Broken("作った組がソケットでない"));
         };
-        self.pairs.join([one, other]);
+        if kind == SocketKind::Datagram {
+            self.mail.connect(one, other)?;
+            self.mail.connect(other, one)?;
+        } else {
+            self.pairs.join([one, other], Shut::default());
+        }
         Ok((first, second))
     }
 
@@ -410,7 +422,12 @@ impl Table {
 
     /// ソケット `id` の相手の名前。つながったことが無ければ `None`。
     pub(crate) fn peer_name(&self, id: u64) -> Option<Vec<u8>> {
-        self.pairs.peer_name(id, |peer| self.bound.get(&peer).map(|bound| bound.path.clone()))
+        let live = |peer| self.bound.get(&peer).map(|bound| bound.path.clone());
+        if !self.mail.holds(id) {
+            return self.pairs.peer_name(id, live);
+        }
+        let peer = self.mail.peer(id)?;
+        if self.sockets.contains_key(&peer) { Some(live(peer).absent(Absent::NotFound, Vec::new())) } else { self.mail.gone(id) }
     }
 
     /// 放す節を取り出す。
@@ -442,10 +459,11 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
+        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default() });
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
-        self.pairs.join([client, end]);
+        let shut = self.socket_state(client)?.shut;
+        self.pairs.join([client, end], shut);
         self.listeners.get_mut(&server).ok_or(Failure::Broken("待ち受けが無い"))?.pending.push_back(end);
         self.touch();
         Ok(true)
@@ -465,6 +483,22 @@ impl Table {
     }
 
     /// つながった組。
+    pub(crate) const fn mail(&self) -> &Mail {
+        &self.mail
+    }
+
+    pub(crate) const fn mail_mut(&mut self) -> &mut Mail {
+        &mut self.mail
+    }
+
+    /// `/proc/net/unix` のつながり。
+    fn link(&self, id: u64) -> SocketLink {
+        match self.mail.referred(id) {
+            Some((referrers, established)) => SocketLink::Message { referrers, established },
+            None => self.pairs.link(id),
+        }
+    }
+
     pub(crate) const fn pairs(&self) -> &Pairs {
         &self.pairs
     }
@@ -480,7 +514,7 @@ impl Table {
         for (id, socket) in &self.sockets {
             // (受け付けを待つ側には、まだ inode が無い)
             let inode = if self.listeners.values().any(|listener| listener.pending.contains(id)) { 0 } else { pipe_number(*id) };
-            list.push(SocketRow { kind: socket.kind, inode, listening: self.listeners.contains_key(id), link: self.pairs.link(*id), name: self.bound.get(id).map(|bound| bound.path.clone()).absent(Absent::Unset, Vec::new()) });
+            list.push(SocketRow { kind: socket.kind, inode, listening: self.listeners.contains_key(id), link: self.link(*id), name: self.bound.get(id).map(|bound| bound.path.clone()).absent(Absent::Unset, Vec::new()) });
         }
         list
     }
@@ -628,7 +662,9 @@ impl Table {
                 if let Some(node) = bound.as_ref().and_then(Bound::node) {
                     self.released.push(node);
                 }
-                self.pairs.leave(id, bound.map(|bound| bound.path));
+                let name = bound.map(|bound| bound.path);
+                self.mail.close(id, name.clone());
+                self.pairs.leave(id, name);
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.remove(&id).map(|listener| listener.pending).absent(Absent::NotFound, VecDeque::new()) {
                     self.sockets.remove(&waiting);
@@ -712,7 +748,7 @@ impl Table {
     pub(crate) fn queued(&self, fd: i32) -> Option<usize> {
         match self.description(fd).ok()?.target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => self.pipes.get(&id).map(Pipe::waiting),
-            Target::Socket(id) => self.pairs.waiting(id),
+            Target::Socket(id) => self.mail.waiting(id).or_else(|| self.pairs.waiting(id)),
             Target::Node(_) | Target::Outside(_) => None,
         }
     }

@@ -37,6 +37,8 @@ pub enum Behind<W> {
     Unset,
     /// ゲストの窓でないもの (他のアプリか IME のウィンドウ)。
     Foreign,
+    /// HWND_BOTTOM。
+    Bottom,
     /// 自分のウィンドウ。
     Window(W),
 }

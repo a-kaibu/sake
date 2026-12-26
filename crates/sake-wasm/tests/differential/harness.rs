@@ -354,7 +354,7 @@ impl sake_meter::Meter for Links {
         None
     }
 
-    fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
+    fn module(&mut self, _name: &str, _at: core::ops::Range<u32>) {}
 
     fn symbol(&mut self, _addr: u32, _name: &str) {}
 

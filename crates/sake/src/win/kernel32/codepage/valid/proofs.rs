@@ -1,5 +1,6 @@
 //! IsValidCodePage の Kani ハーネス。
 
+use crate::win::args::{Flags, LocaleNumber};
 use super::{MEASURED, MEASURED_LOCALES, measured_locale_validity, measured_validity};
 
 /// 表は番号の小さい順で重ならず、測った番号はその答えを、測っていない番号は `None` を返す。
@@ -29,7 +30,7 @@ fn valid_locale_table() {
         (Some(_), 3) => Some(false),
         _ => None,
     };
-    assert_eq!(measured_locale_validity(locale, flags), expected);
+    assert_eq!(measured_locale_validity(LocaleNumber(locale), Flags(flags)), expected);
     assert!(MEASURED_LOCALES.windows(2).all(|pair| matches!(pair, [(a, _), (b, _)] if a < b)));
-    assert_eq!(measured_locale_validity(0x411, 1), Some(true));
+    assert_eq!(measured_locale_validity(LocaleNumber(0x411), Flags(1)), Some(true));
 }

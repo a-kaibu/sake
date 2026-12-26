@@ -1,5 +1,7 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+use sake_files::SocketKind;
+use sake_linux_core::socket::Message;
 use std::collections::VecDeque;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -55,10 +57,10 @@ enum Sink {
 }
 
 /// 集めたゲストの内容。
-struct Gathered {
-    data: Vec<u8>,
+pub(super) struct Gathered {
+    pub(super) data: Vec<u8>,
     /// 途中で触れられない番地に当たらなかったか。
-    whole: bool,
+    pub(super) whole: bool,
 }
 
 /// 頼まれた長さの合計。
@@ -256,7 +258,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (長さが 0 でも、読める記述子かは確かめる)
         self.disk.files.read(fd, &mut []).map_err(failure)?;
         if self.disk.files.queued(fd).is_some() {
-            return self.read_pipe(fd, pieces);
+            // (何も頼まない読みは、伝文を受けない)
+            if self.datagrams(fd) {
+                if asked(pieces) == 0 {
+                    return Ok(0);
+                }
+                return Ok(self.receive_datagram(fd, pieces, Message::default())?.length);
+            }
+            return self.read_pipe(fd, pieces, false);
         }
         let mut done = 0u64;
         let mut room = vec![0; pieces.iter().map(|(_, len)| transfer(*len)).max().absent(Absent::Empty, 0).min(FILE_PIECE)];
@@ -348,14 +357,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// パイプから、ページごとに読む。ページの途中で写せない番地に当たれば、そのページは読まなかったことになる。
     ///
     /// # 契約
-    /// - 拒む: 始めのページを写せなければ EFAULT、待たない印のある空のパイプなら EAGAIN。待っても届かなければ扱わない使い方
+    /// - 拒む: 始めのページを写せなければ EFAULT、待たない印のある空のパイプか `nonblocking` なら EAGAIN。待っても届かなければ扱わない使い方
     /// - 後: 写し終えたページの長さの合計 @test(pipes_match_linux)
     /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
-    fn read_pipe(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, i32, &[Piece], bool) -> Result<u64, Failure>)]
+    pub(super) fn read_pipe(&mut self, fd: i32, pieces: &[Piece], nonblocking: bool) -> Result<u64, Failure> {
         // (ソケットは塊ごと、パイプはページごと)
         let mut page = vec![0u8; self.disk.files.socket_piece(fd).absent(Absent::NotFound, PIPE_PIECE)];
         let mut done = 0u64;
@@ -366,6 +375,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 // (始めのページの後では待たない)
                 // (読めた後の ECONNRESET は、次の読みに残る)
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock | Refusal::ConnectionReset)) if done > 0 => return Ok(done),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if nonblocking => return Err(Errno::Again.into()),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
                 Err(sake_files::Failure::Refused(Refusal::ConnectionReset)) => {
                     self.disk.files.read(fd, &mut page).map_err(failure)?;
@@ -415,7 +425,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// 篩型で絞らない: 範囲はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[Piece]) -> Result<Gathered, Failure>)]
-    fn gather(&mut self, pieces: &[Piece]) -> Result<Gathered, Failure> {
+    pub(super) fn gather(&mut self, pieces: &[Piece]) -> Result<Gathered, Failure> {
         let mut left = transfer(u64::MAX);
         let mut data = Vec::new();
         for &(start, len) in pieces {
@@ -436,6 +446,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         Ok(Gathered { data, whole: true })
+    }
+
+    /// 伝文のソケットの記述子か。
+    fn datagrams(&self, fd: i32) -> bool {
+        self.disk.files.socket_kind(fd).is_ok_and(|kind| kind == SocketKind::Datagram)
     }
 
     /// 書ける記述子の指すもの。
@@ -514,6 +529,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.write_name(process, pieces);
         }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
+        if sink == Sink::File && self.datagrams(descriptor.cast_signed()) {
+            return self.send_datagram(descriptor.cast_signed(), pieces, None, false);
+        }
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)
@@ -643,7 +661,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
-    fn unread(&mut self) -> Failure {
+    pub(super) fn unread(&mut self) -> Failure {
         let identity = self.thread.identity();
         match self.signals.send(Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
             Sent::Ends => Failure::Killed(Signal::PIPE),
