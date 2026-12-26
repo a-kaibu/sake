@@ -225,4 +225,9 @@ FindResourceExW.kernel.1 result=0x00000000 error=0x00000057 kept
 FindResourceExW.guarded.1 result=0x00000000 error=0x00000057 kept
 FindResourceExW.kernel.2 result=0x00000000 error=0x00000057 kept
 FindResourceExW.guarded.2 result=0x00000000 error=0x00000057 kept
+BeginUpdateResourceA.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+BeginUpdateResourceA.guarded raised=0x80000001 write=0x00000000 at=guarded kept
+BeginUpdateResourceW.kernel raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+BeginUpdateResourceW.guarded raised=0x80000001 write=0x00000000 at=guarded kept
+UpdateResourceA.handle result=0x00000000 error=0x00000057 kept
 rawptrk: end

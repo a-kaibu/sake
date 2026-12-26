@@ -63,6 +63,9 @@ IMPORT DWORD WINAPI FindResourceExW(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI EnumResourceTypesA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI FindResourceW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI BeginUpdateResourceA(DWORD, DWORD);
+IMPORT DWORD WINAPI BeginUpdateResourceW(DWORD, DWORD);
+IMPORT DWORD WINAPI UpdateResourceA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -327,6 +330,11 @@ static const Case CASES[] = {
     {"FindResourceExW.guarded.1", FindResourceExW, 4, TRUE, {0, GUARDED, WTEXT, 0}},
     {"FindResourceExW.kernel.2", FindResourceExW, 4, TRUE, {0, WTEXT, KERNEL, 0}},
     {"FindResourceExW.guarded.2", FindResourceExW, 4, TRUE, {0, WTEXT, GUARDED, 0}},
+    {"BeginUpdateResourceA.kernel", BeginUpdateResourceA, 2, TRUE, {KERNEL, 0}},
+    {"BeginUpdateResourceA.guarded", BeginUpdateResourceA, 2, TRUE, {GUARDED, 0}},
+    {"BeginUpdateResourceW.kernel", BeginUpdateResourceW, 2, TRUE, {KERNEL, 0}},
+    {"BeginUpdateResourceW.guarded", BeginUpdateResourceW, 2, TRUE, {GUARDED, 0}},
+    {"UpdateResourceA.handle", UpdateResourceA, 6, TRUE, {KERNEL, KERNEL, KERNEL, 0, KERNEL, 4}},
 };
 
 static const Case *now;
