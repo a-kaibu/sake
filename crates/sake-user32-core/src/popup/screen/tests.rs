@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
-use super::{mnemonic, on_screen, press_point, request, select_state, window};
+use super::{Framed, mnemonic, on_screen, press_point, request, select_state, window};
 use crate::popup::{Across, Down, Layout};
 
 fn any_point() -> impl Strategy<Value = Point<i32>> {
@@ -58,5 +58,16 @@ proptest! {
         prop_assert_eq!(mnemonic(&units), expected.first().copied());
         let plain: Vec<u16> = format!("{before}&&{before}").encode_utf16().collect();
         prop_assert_eq!(mnemonic(&plain), None);
+    }
+
+    /// メニューの行は枠の内側で、下の端はクライアントの上の端である。
+    #[test]
+    fn the_menu_row_lies_between_the_caption_and_the_client(origin in (0i32..5000, 0i32..5000).prop_map(|(x, y)| Point { x, y }), width in 40i32..800, border in 0i32..10, top in 10i32..60, bar in 1i32..60) {
+        let frame = window(origin, Size { width, height: 400 });
+        let client = Rect { top: frame.top.saturating_add(top).saturating_add(bar), ..frame };
+        let row = Framed { frame, client, border, top }.menu_row();
+        prop_assert_eq!(row.bottom, client.top);
+        prop_assert_eq!(row.bottom.saturating_sub(row.top), bar);
+        prop_assert_eq!((row.left.saturating_sub(frame.left), frame.right.saturating_sub(row.right)), (border, border));
     }
 }

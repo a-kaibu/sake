@@ -67,6 +67,27 @@ pub const fn press_point(origin: Point<i32>, row: Rect<i32>) -> Point<i32> {
     Point { x: item.left.midpoint(item.right), y: item.top.midpoint(item.bottom) }
 }
 
+/// メニューの行のあるウィンドウの形。
+#[derive(Clone, Copy, Debug)]
+pub struct Framed {
+    /// ウィンドウの長方形 (画面の座標)。
+    pub frame: Rect<i32>,
+    /// クライアントの長方形 (画面の座標)。
+    pub client: Rect<i32>,
+    /// 枠の左右の太さ。
+    pub border: i32,
+    /// 上の枠 (題名の欄を含む) の高さ。
+    pub top: i32,
+}
+
+impl Framed {
+    /// メニューの行: 枠の左右の内側で、上の枠の下からクライアントの上まで (画面の座標)。
+    #[must_use]
+    pub const fn menu_row(self) -> Rect<i32> {
+        Rect { left: self.frame.left.saturating_add(self.border), top: self.frame.top.saturating_add(self.top), right: self.frame.right.saturating_sub(self.border), bottom: self.client.top }
+    }
+}
+
 impl Layout {
     /// 見せたウィンドウの長方形 `window` と項目の長方形 `rows` からの並び。
     #[must_use]
