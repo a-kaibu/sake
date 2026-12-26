@@ -229,4 +229,54 @@ proptest! {
             prop_assert!(bus.memory.0 == bytes, "メモリが変わった");
         }
     }
+
+    /// 一歩は、読んで解読した命令を実行したのと同じ。読めるのは 4 の倍数の番地の、命令になる語だけ。
+    #[test]
+    fn a_step_is_one_decoded_instruction(word in prop_oneof![touching_words(), any::<u32>()], pc in prop_oneof![4 => Just(0u64), 1 => 0u64..12, 1 => Just(4096u64)], registers in proptest::collection::vec(register_values(), 31)) {
+        let mut cpu = Cpu::new(pc);
+        for (number, value) in (0..31).zip(&registers) {
+            cpu.set(x(number), Size::X, *value);
+        }
+        let (mut whole, mut apart) = (cpu, cpu);
+        let (mut one, mut two) = (Flat::new(&[word, word]), Flat::new(&[word, word]));
+        let fetched = fetch_decode(&mut two, pc);
+        match fetched {
+            Ok(inst) => {
+                prop_assert!(pc.is_multiple_of(4) && pc < 4096);
+                let stepped = step_inst(&mut apart, &mut two, inst);
+                if stepped.is_ok() && !matches!(inst, Inst::Branch(_)) {
+                    prop_assert_eq!(apart.pc, pc.saturating_add(4));
+                }
+                prop_assert_eq!(step(&mut whole, &mut one), stepped);
+            }
+            Err(exit) => {
+                let wanted = match exit {
+                    Exit::Trap(Trap::PcAlignment) => !pc.is_multiple_of(4),
+                    Exit::Trap(Trap::Undefined(seen)) => pc.is_multiple_of(4) && decode(seen).is_none(),
+                    Exit::Fault(fault) => pc == 4096 && fault == MemFault { addr: Addr64::new(pc), access: Access::Execute, cause: Cause::NotPresent },
+                    Exit::Trap(_) | Exit::Budget | Exit::Gate(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => false,
+                };
+                prop_assert!(wanted, "{:?}", exit);
+                prop_assert_eq!(step(&mut whole, &mut one), Err(exit));
+            }
+        }
+        prop_assert_eq!(whole, apart);
+        prop_assert!(one.0 == two.0, "メモリが違う");
+    }
+
+    /// 時計の答えは、行き先だけを変えて次の命令へ進む (行き先が XZR なら何も変えない)。
+    #[test]
+    fn an_answered_counter_writes_only_its_register(number in 0u8..31, zero: bool, count: u64, pc: u64) {
+        let rt = if zero { Gpr::Zero } else { x(number) };
+        let mut cpu = Cpu::new(pc);
+        let mut wanted = cpu;
+        cpu.answer_counter(rt, count);
+        prop_assert_eq!(cpu.pc, pc.wrapping_add(4));
+        prop_assert_eq!(cpu.get(rt), if zero { 0 } else { count });
+        wanted.pc = cpu.pc;
+        if !zero {
+            wanted.set(rt, Size::X, count);
+        }
+        prop_assert_eq!(cpu, wanted);
+    }
 }

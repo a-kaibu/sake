@@ -516,6 +516,17 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
+name = "gdipmodeb"
+about = "GDI+ の合成モードと GdipGraphicsClear を、色の並び・筆・線・文字・状態の保存・DC の描く先で比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -2961,6 +2972,24 @@ codepage = 1252
 [[guest]]
 name = "ncactcap"
 about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
 golden = true
 codepage = 1252
 
@@ -7494,6 +7523,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxloadfile"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromFile{InMemory,A,W} と D3DXLoadSurfaceFromResource{A,W} が画像を読んで面に呼ぶ方法と書く画素のゲスト (`guest/d3dxloadfile.c`、資源は `guest/d3dxloadfile.rc`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dximage"
 about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
@@ -7818,6 +7854,12 @@ exit = 42
 [[guest]]
 name = "d2dlevel"
 about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmode"
+about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true
 exit = 42
 
@@ -10725,6 +10767,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstconv"
+about = "ゲームの作った流れの PNG と BMP の絵を、変換器・ビットマップ・拡大縮小・切り抜き・回転の源にするときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -11716,6 +11764,10 @@ codepage = 1252
 [[guest]]
 name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
+name = "agentmenu"
+about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
 name = "winrandom"

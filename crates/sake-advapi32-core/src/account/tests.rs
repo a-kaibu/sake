@@ -29,7 +29,17 @@ fn the_machine_qualified_with_itself_is_the_user_of_the_same_name() {
     assert_eq!(Account::by_name(&qualified).map(|account| account.kind), Some(Kind::User));
 }
 
+/// 番号と種類の組 (winnt.h の SID_NAME_USE の番号)。
+const USES: [(u32, Kind); 6] = [(1, Kind::User), (2, Kind::Group), (3, Kind::Domain), (4, Kind::Alias), (5, Kind::WellKnownGroup), (10, Kind::Label)];
+
 proptest! {
+    /// 種類の番号は SID_NAME_USE の番号で、違う種類は違う番号になる。
+    #[test]
+    fn codes_are_the_numbers_of_the_kinds(use_ in prop::sample::select(USES.to_vec()), other in prop::sample::select(USES.to_vec())) {
+        prop_assert_eq!(use_.1.code(), use_.0);
+        prop_assert_eq!(use_.1.code() == other.1.code(), use_.1 == other.1);
+    }
+
     #[test]
     fn a_found_name_is_an_account_of_its_sid(name in "\\PC{0,40}") {
         if let Some(account) = Account::by_name(&name) {

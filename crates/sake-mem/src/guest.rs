@@ -105,6 +105,38 @@ impl Va {
     }
 }
 
+/// ポインタの幅のゲストの番地。32 ビットの呼び出しの番地も 64 ビットの呼び出しの番地も同じ型で受ける。
+///
+/// 4 GiB より下に在る番地だけが [`Va`] になる。取り出す口は [`Ptr::near`] だけなので、64 ビットの番地を黙って切り詰めた値は作れない。
+///
+/// ```compile_fail
+/// let _: u32 = sake_mem::guest::Ptr::new(1).get();
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Ptr(u64);
+
+impl Ptr {
+    /// 数値から作る。
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[must_use]
+    pub const fn new(value: u64) -> Ptr {
+        Ptr(value)
+    }
+
+    /// 4 GiB より下の番地なら、その番地。
+    ///
+    /// # 契約
+    /// - 拒む: 4 GiB から先なら `None`
+    /// - 後: 同じ数値の番地 @test(a_pointer_is_near_exactly_below_four_gib)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
+    #[must_use]
+    pub fn near(self) -> Option<Va> {
+        u32::try_from(self.0).ok().map(Va)
+    }
+}
+
 /// そろえる単位 (2 の冪)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct To(pub u32);

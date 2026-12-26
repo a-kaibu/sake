@@ -1,4 +1,4 @@
-use super::{Blend, Lay, Mixer, Tones, lay_row};
+use super::{Blend, Compose, Lay, Mixer, Tones, lay_row, replace_row};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 use proptest::prelude::*;
@@ -39,5 +39,22 @@ proptest! {
         prop_assert_eq!(laid, Some(()));
         let past = usize::try_from(count.wrapping_mul(4)).unwrap_or(usize::MAX);
         prop_assert_eq!(row.get(past..), before.get(past..));
+    }
+}
+
+proptest! {
+    #[test]
+    fn replacing_keeps_what_is_not_painted(under in any::<[u32; 4]>(), colors in any::<[u32; 4]>(), counts in [0u32..3, 0u32..3, 0u32..3, 0u32..3], mode in any::<u32>()) {
+        let palette = Palette::default();
+        let mut mixer = Mixer::new(PixelFormat::Pargb32, false, &palette).composing(Compose::Copy);
+        let mut row: Vec<u8> = under.iter().flat_map(|value| value.to_le_bytes()).collect();
+        let laid = replace_row(&mut mixer, &mut row, Lay { format: PixelFormat::Pargb32, count: 4, colors: &colors, first: 0 }, &counts);
+        prop_assert_eq!(laid, Some(()));
+        let (cells, _) = row.as_chunks::<4>();
+        for (((cell, under), color), count) in cells.iter().zip(under).zip(colors).zip(counts) {
+            let painted = if color >> 24 == 0 { 0 } else { color };
+            prop_assert_eq!(u32::from_le_bytes(*cell), if count > 0 { painted } else { under });
+        }
+        prop_assert_eq!(Compose::of(mode) == Compose::Copy, mode == 1);
     }
 }

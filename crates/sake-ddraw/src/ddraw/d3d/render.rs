@@ -1,5 +1,6 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_ddraw_core::buffers::Run;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::{Point, Size};
 use sake_ddraw_core::texels::texstate_default;
@@ -45,7 +46,7 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
     let Some((indices, index_count)) = indices else {
         return Ok((verts, Vec::new()));
     };
-    let idx_bytes = super::super::api::read_in(ctx, api, indices, index_count.checked_mul(2).ok_or(state("索引の大きさ"))?)?;
+    let idx_bytes = super::super::api::read_in(ctx, api, indices, Run { count: index_count, stride: 2 }.bytes().ok_or(state("索引の大きさ"))?)?;
     let ordered = picked(&verts, &idx_bytes).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?;
     Ok((ordered, unpicked(&verts, &idx_bytes)))
 }

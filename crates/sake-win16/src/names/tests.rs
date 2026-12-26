@@ -1,5 +1,8 @@
 //! 番号の試験。
 
+use proptest::prelude::*;
+use sake_ordered::BTreeMap;
+
 use super::{Handles, Names};
 
 #[test]
@@ -55,4 +58,64 @@ fn a_retired_number_is_reused_last() {
     assert_eq!(names.narrow(second), Some(two));
     assert_eq!((names.narrow(0x7777_0000), names.wide(one)), (Some(one), 0x7777_0000));
     assert_eq!(names.narrow(0x6666_0000), None);
+}
+
+/// 番号と、ハンドルと、無くなったか。
+type Given = BTreeMap<u16, (u32, bool)>;
+
+/// 4 の倍数の番号を全て付け終えた表。
+fn filled() -> (Handles, Given) {
+    let (mut names, mut given) = (Handles::default(), Given::new());
+    for value in (0x1_0000..0x8_0000).step_by(4) {
+        let Some(number) = names.narrow(value) else { break };
+        given.insert(number, (value, false));
+    }
+    (names, given)
+}
+
+/// 特別な値 (絶対値が 0x100 より小さい) でない、`value` に近い 4 の倍数から順に探した番号。
+fn numbered(given: &Given, value: u32) -> Option<u16> {
+    let near = u16::try_from(value & 0xFFFC).unwrap();
+    let candidates = || (0..=u16::MAX).step_by(4).map(|step| near.wrapping_add(step)).filter(|number| (0x100..=0xFF00).contains(number));
+    candidates().find(|number| !given.contains_key(number)).or_else(|| candidates().find(|number| given.get(number).is_some_and(|(_, retired)| *retired)))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// 番号は、近い空きから、無ければ無くなったハンドルのものから付き、忘れるまで同じハンドルを指す。
+    #[test]
+    fn numbers_match_a_table(full: bool, steps in prop::collection::vec((0..4_u8, prop_oneof![(0..3_u32, 0..0x400_u32).prop_map(|(high, low)| high << 16 | low), any::<u32>()], any::<u16>()), 0..40)) {
+        let (mut names, mut given) = if full { filled() } else { Default::default() };
+        for (kind, value, number) in steps {
+            // 半分は、付けた番号から選ぶ。
+            let number = if number & 1 == 0 { given.range(number..).next().map_or(number, |(number, _)| *number) } else { number };
+            match kind {
+                0 => {
+                    names.forget(number);
+                    given.remove(&number);
+                }
+                1 => {
+                    names.retire(number);
+                    if let Some((_, retired)) = given.get_mut(&number) {
+                        *retired = true;
+                    }
+                }
+                _ => {
+                    let signed = value.cast_signed();
+                    let known = given.iter().find(|(_, (wide, _))| *wide == value).map(|(number, _)| *number);
+                    let expected = if (-0xFF..=0xFF).contains(&signed) {
+                        Some(u16::try_from(value & 0xFFFF).unwrap())
+                    } else {
+                        let number = known.or_else(|| numbered(&given, value));
+                        given.extend(number.map(|number| (number, (value, false))));
+                        number
+                    };
+                    prop_assert_eq!(names.narrow(value), expected);
+                    prop_assert!(expected.is_none_or(|number| names.wide(number) == value));
+                }
+            }
+            prop_assert_eq!(names.wide(number), given.get(&number).map_or_else(|| if number > 0xFF00 { u32::from(number) | 0xFFFF_0000 } else { number.into() }, |(wide, _)| *wide));
+        }
+    }
 }

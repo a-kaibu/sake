@@ -1,5 +1,7 @@
-use super::{Bitmap, decode, decode_level, power_of_two};
-use crate::image::info;
+use proptest::prelude::*;
+
+use super::{Bitmap, decode, decode_level, loaded_info, power_of_two};
+use crate::image::{FileFormat, Info, Resource, info};
 use crate::load::Format;
 
 /// `bits` の 2x2 の BMP。画素は下の行の左から 1, 2, 3, ...
@@ -66,6 +68,20 @@ proptest::proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(crate::samples::config())]
+
+    /// 直した辺は 2 の冪で、元の辺より小さくなく、半分にすると足りない。
+    #[test]
+    fn sides_round_up_to_the_nearest_power(shift in 0u32..32, side in any::<u32>()) {
+        let side = side >> shift;
+        match power_of_two(side) {
+            Some(power) => prop_assert!(power.is_power_of_two() && power >= side && (power == 1 || power >> 1 < side)),
+            None => prop_assert!(side > 0x8000_0000),
+        }
+    }
+}
+
 proptest::proptest! {
     /// 8 ビットの画像は、索引の指すパレットの色を上の行から並べ、色の無い番号は白。見出し (BITMAPFILEHEADER) を外した DIB も同じ画素。
     #[test]
@@ -104,5 +120,19 @@ proptest::proptest! {
             })
             .collect();
         proptest::prop_assert_eq!(found.map(|bitmap| (bitmap.format, bitmap.bytes)), Some((Format::X8R8G8B8, expected)));
+    }
+}
+
+proptest::proptest! {
+    /// 画素が X1R5G5B5 の TGA だけ、情報の形式を X1R5G5B5 にする。
+    #[test]
+    fn a_tga_without_alpha_bits_is_shown_as_x1r5g5b5(tga in proptest::prelude::any::<bool>(), bare in proptest::prelude::any::<bool>()) {
+        let file = if tga { FileFormat::Tga } else { FileFormat::Bmp };
+        let found = Info { width: 1, height: 1, depth: 1, mips: 1, format: Format::A1R5G5B5.code(), resource: Resource::Texture, file };
+        let format = if bare { Format::X1R5G5B5 } else { Format::A1R5G5B5 };
+        let picture = Bitmap { format, bytes: vec![0, 0], indexed: None, blocks: None };
+        let shown = loaded_info(found, &picture);
+        proptest::prop_assert_eq!(shown.format, if tga && bare { Format::X1R5G5B5.code() } else { found.format });
+        proptest::prop_assert_eq!(Info { format: found.format, ..shown }, found);
     }
 }

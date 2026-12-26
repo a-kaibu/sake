@@ -14,6 +14,8 @@ mod tga;
 
 pub use dds::{MipFilter, below};
 pub use indexed::Indexed;
+mod part;
+pub use part::Part;
 #[cfg(test)]
 mod tests;
 
@@ -61,6 +63,17 @@ pub fn decode(data: &[u8], info: Info) -> Result<Bitmap, Unread> {
         FileFormat::Dds => dds::level(data, info, 0),
         FileFormat::Ppm | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
     }
+}
+
+/// 画素まで読んで分かる画像の情報: TGA は、透明度の桁の無い 16 ビットの形式を画素で決める。
+///
+/// # 契約
+/// - 後: TGA の画素が X1R5G5B5 なら形式は X1R5G5B5、他は `info` のまま @test(a_tga_without_alpha_bits_is_shown_as_x1r5g5b5)
+///
+/// 篩型で絞らない: どの値でも (形式を選ぶだけ)
+#[must_use]
+pub fn loaded_info(info: Info, picture: &Bitmap) -> Info {
+    if info.file == FileFormat::Tga && picture.format == Format::X1R5G5B5 { Info { format: picture.format.code(), ..info } } else { info }
 }
 
 /// `info` の読んだ `data` の上から `level` 段目の画素。DDS でない画像はどの段も同じ一枚。
@@ -115,7 +128,8 @@ fn windows_bitmap(data: &[u8], info: Info) -> Option<Bitmap> {
         let palette = header.get(DIB_HEADER..DIB_HEADER.checked_add(entries)?)?;
         return Some(paletted(palette, rows));
     }
-    let format = if step == 3 { Format::X8R8G8B8 } else { Format::A8R8G8B8 };
+    // 32 ビットは、透明度が全て 0 なら X8R8G8B8 として読む (読んだ情報の形式と同じ)。
+    let format = if step == 3 || info.format == Format::X8R8G8B8.code() { Format::X8R8G8B8 } else { Format::A8R8G8B8 };
     let mut bytes = Vec::new();
     for pixel in rows.chunks_exact(step) {
         bytes.extend_from_slice(pixel);

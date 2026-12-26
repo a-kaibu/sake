@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
+use super::{BarEntry, Element, Id, Kind, MenuEntry, Miss, Point, Reach, Scene, Selector, Text, Unreadable};
 
 fn part(id: u32, kind: Kind, name: &str, children: Vec<Element>) -> Element {
     Element { id: Id(id), kind, name: name.into(), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
@@ -158,7 +158,9 @@ fn the_text_form_shows_state_and_menu() {
     window.children[0].reach = Reach::At(Point { x: 1, y: 2 });
     window.children[0].focused = true;
     window.children[1].reach = Reach::Disabled;
-    window.menu = vec![MenuEntry::Item {
+    window.menu = vec![BarEntry {
+        reach: Reach::Inert,
+        entry: MenuEntry::Item {
         name: "File".into(),
         shortcut: None,
         command: None,
@@ -168,6 +170,7 @@ fn the_text_form_shows_state_and_menu() {
             MenuEntry::Item { name: "Save".into(), shortcut: Some("Ctrl+S".into()), command: Some(7), checked: false, disabled: true, items: Vec::new() },
             MenuEntry::Separator,
         ],
+    },
     }];
     assert_eq!(
         Scene::new(vec![window]).to_string(),

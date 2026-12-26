@@ -4,7 +4,7 @@ use std::process::Command;
 
 use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
-use sake_ci::jobs::{CI, Selected, plan};
+use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
 use sake_ci::{proof, suite};
 use sake_guestbuild::tool::{output, read, tell};
@@ -25,6 +25,35 @@ pub fn keeps() -> bool {
 fn api(path: &str, query: &str) -> Result<String, String> {
     let bytes = output(Command::new("gh").args(["api", &format!("repos/{}/{path}", from("GITHUB_REPOSITORY")), "--jq", query]))?;
     Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
+}
+
+/// 予定の実行を走らせるかを `GITHUB_OUTPUT` の `run` に書く。順番を待つ PR の CI の run が [`BUSY`] 本以上あれば飛ばす。
+/// `workflow` の過去の run のうち、最後に全件を走らせたものと通ったものの日時を要約に出す (飛ばした run は report のジョブも飛ぶ)。
+pub fn quiet(workflow: &str) -> Result<bool, String> {
+    let waiting = api("actions/workflows/ci.yml/runs?event=pull_request&status=queued&per_page=1", ".total_count")?;
+    let waiting: u64 = waiting.parse().map_err(|error| format!("待っている run の数 {waiting}: {error}"))?;
+    let run = from("GITHUB_EVENT_NAME") != "schedule" || waiting < BUSY;
+    let past = api(&format!("actions/workflows/{workflow}/runs?status=completed&per_page=30"), ".workflow_runs[] | \"\\(.id) \\(.created_at) \\(.conclusion)\"")?;
+    let (mut ran, mut passed) = (None, None);
+    for line in past.lines() {
+        let mut words = line.split(' ');
+        let (Some(id), Some(at), Some(result)) = (words.next(), words.next(), words.next()) else { return Err(format!("run の一覧を読めない: {line}")) };
+        let full = api(&format!("actions/runs/{id}/jobs?per_page=100"), ".jobs[] | select(.name == \"report\" and (.conclusion == \"success\" or .conclusion == \"failure\")) | .id")?;
+        if full.is_empty() {
+            continue;
+        }
+        ran = ran.or_else(|| Some(format!("{at} ({result})")));
+        if result == "success" {
+            passed = Some(at.to_owned());
+            break;
+        }
+    }
+    let none = || "直近 30 回に無い".to_owned();
+    let said = format!("順番を待つ PR の run {waiting} 本: {}。最後に全件を走らせた日時 {}、通った日時 {}", if run { "全件を走らせる" } else { "飛ばす" }, ran.unwrap_or_else(none), passed.unwrap_or_else(none));
+    println!("::warning::{said}");
+    tell("GITHUB_STEP_SUMMARY", &format!("{said}\n"))?;
+    tell("GITHUB_OUTPUT", &format!("run={run}\n"))?;
+    Ok(true)
 }
 
 /// 変更を数え始めるコミット。無ければ、全ての検査を走らせる。

@@ -106,4 +106,27 @@ proptest! {
         let low = part.strict_mul(2).strict_add(i64::from(half)).strict_mul(width);
         prop_assert!(low <= inside && inside < low.strict_add(width), "{inside} {low} {width}");
     }
+
+    /// 左から右の並びの位置は、負の進みで戻っていても、どれかの塊の始まりから終わりの前までか、並びの終わり。
+    #[test]
+    fn a_covered_place_is_in_a_cluster(parts in clusters(), back in proptest::collection::vec(any::<bool>(), 6), x in -40i32..200) {
+        let mut parts = parts;
+        for (part, back) in parts.iter_mut().zip(back) {
+            if back {
+                part.1.iter_mut().for_each(|step| *step = step.strict_neg());
+            }
+        }
+        let (firsts, steps) = built(&parts, false);
+        let line = Line::new(&firsts, &steps, false, Stops::Every).expect("組んだ並び");
+        let mut edges = vec![0i32];
+        for (_, advances) in &parts {
+            edges.push(advances.iter().fold(*edges.last().expect("始まり"), |at, step| at.strict_add(*step)));
+        }
+        let total = line.total();
+        prop_assert_eq!(edges.last(), Some(&total));
+        for x in edges.iter().copied().chain([x]) {
+            let inside = edges.iter().zip(edges.iter().skip(1)).any(|(from, to)| (*from..*to).contains(&x));
+            prop_assert_eq!(line.covers(x), inside || x == total, "{}", x);
+        }
+    }
 }

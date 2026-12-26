@@ -206,3 +206,17 @@
 - 装置が NULL なら引かずに D3DERR_INVALIDCALL。出力先が NULL かは資源を引いた後に見る。
 - 色の欄の無い 40 バイトの見出しの BI_BITFIELDS は D3DXERR_INVALIDDATA。
 - 8 ビットの BMP と DIB の情報の形式は P8。パレットの予備のバイトは見ず、透明度は全て不透明。形式の指定が無いテクスチャは、段が一つなら P8、二つ以上なら X8R8G8B8。
+
+## 画像から面に読み込む (guest/d3dxloadfile.golden)
+
+`D3DXLoadSurfaceFromFile{InMemory,A,W}` と `D3DXLoadSurfaceFromResource{A,W}` は次の順に進む。
+
+1. 面かデータが NULL か大きさ 0 は D3DERR_INVALIDCALL。ファイル名が NULL も同じ。
+2. 画像を読めなければ D3DXERR_INVALIDDATA で、情報は書かず面も呼ばない (GIF を含む)。
+3. 情報を書く。
+4. 読む矩形が画像の外か裏返しなら D3DERR_INVALIDCALL。面は呼ばない。空の矩形は受け、書く矩形の全体が 0 になる。
+5. `D3DXLoadSurfaceFromMemory` と同じく面を呼ぶ。
+
+- ファイルは先に開いて読むので、無いファイルは面が NULL でも D3DXERR_INVALIDDATA (最後のエラー 2)、在るファイルで面が NULL なら D3DERR_INVALIDCALL。資源も先に引く。空のファイルは D3DERR_INVALIDCALL で最後のエラー 6。
+- 面をロックできると、最後のエラーは 126 (ERROR_MOD_NOT_FOUND)。`D3DXLoadSurfaceFromMemory` も同じ。
+- 透明度がどの画素も 0 の 32 bit の BMP は X8R8G8B8、透明度の桁がどの画素も 0 の 16 bit の TGA は X1R5G5B5 として読み、情報の形式もそうなる (画素を読まない `D3DXGetImageInfoFromFile*` の TGA は A1R5G5B5)。32 bit の TGA は A8R8G8B8 のまま。
