@@ -17,6 +17,8 @@ use sake_gdi32::surface::Depth;
 use sake_gdi32::{Hgdi, Surface, draw};
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
+use sake::win::api::unsupported;
+use crate::cases::Opengl32Case;
 use sake_user32::desk::Desk;
 
 use super::Opengl32;
@@ -24,28 +26,45 @@ use sake_gl::surface::{DcHandle, WindowHandle};
 
 use super::answers::{Aim, Target};
 
+/// 枠を含むウィンドウの全体の DC (GetWindowDC)。OpenGL がこの DC に描くときの原点と大きさは実機で測っていない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct WholeWindow;
+
 /// ハンドル `dc` が何か。
 ///
 /// # 契約
+/// - 拒む: ウィンドウの全体の DC は [`WholeWindow`]
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests wglctx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
-pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
+pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, WholeWindow> {
     let desk = ctx.under();
     let Some(held) = desk.gdi.dc_ref(dc) else {
-        return if desk.gdi.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
+        return Ok(if desk.gdi.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc });
     };
-    match held.surface() {
+    Ok(match held.surface() {
         Surface::Window(hwnd) => match desk.user.window(hwnd.0) {
             Some(window) => Aim::Live { target: Target::Window(WindowHandle(hwnd.0)), depth: 32, size: window.client().size() },
             None => Aim::Ended,
         },
+        Surface::Frame(_) => return Err(WholeWindow),
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
             let depth = desk.gdi.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
             Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake_gdi32::Bitmap::size) }
         }
-    }
+    })
+}
+
+/// 関数 `api` に渡った DC `dc` が何か。
+///
+/// # 契約
+/// - 拒む: ウィンドウの全体の DC は [`Opengl32Case::WholeWindowDc`]
+/// - 後: [`target`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
+pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi) -> Result<Aim, End> {
+    target(ctx, dc).map_err(|WholeWindow| unsupported(api, Opengl32Case::WholeWindowDc))
 }
 
 /// 形式 `format` の面の画素を、DC `dc` の描く先に置くときの値 (gdi32)。

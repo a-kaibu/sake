@@ -97,13 +97,7 @@ fn ask(ctx: &mut Ctx<'_, '_, D3d12>, opening: Opening) -> Result<Reply, End> {
         Method::Release => (2, Vec::new()),
         Method::Describe => (8, vec![Arg::Block(vec![0; DESCRIPTION_LEN])]),
     };
-    let target = match ctx.method_at(object, slot)? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
-    };
-    let mut args = vec![Arg::Value(object)];
-    args.extend(rest);
-    Ok(leaf::call(ctx, target, args, &opening))
+    leaf::call_method(ctx, object, slot, rest, &opening)
 }
 
 /// 方法 `method` の結果 `result` と、読み戻した中身 `contents` の読み方。

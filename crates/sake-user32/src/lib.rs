@@ -223,7 +223,7 @@ pub struct Class {
 
 pub use self::family::{Family, Role};
 pub use self::destroy::{Destruction, Life};
-pub use self::input::pointer::Travel;
+pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
 /// 長方形 (left, top, right, bottom)。
@@ -294,6 +294,10 @@ pub struct Window {
     /// メッセージが届くまでは失わない。
     #[save(22)]
     pub deactivations: u32,
+    /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、
+    /// ここまでの動きを数える。
+    #[save(33, absent = Moves::default())]
+    pub left: Moves,
     /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
     #[save(23)]
     pub cues_hidden: bool,

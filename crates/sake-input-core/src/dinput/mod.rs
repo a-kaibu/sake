@@ -1,5 +1,6 @@
 //! DirectInput の装置の、ゲストに依らない部分: データの形式 (`c_dfDIKeyboard`・`c_dfDIMouse`・軸を一つだけの形) と状態の並べ方。
 
+pub mod custom;
 mod format;
 pub mod guids;
 pub mod keyboard;
