@@ -5,7 +5,7 @@
 //! 初めて活性になる WM_ACTIVATE はフォーカスを動かさず 0。活性でなくなる WM_ACTIVATE は、フォーカスのある子から一周して既定の押しボタンを
 //! 既定でなくし、0 (guest/dlgspy.golden)。WM_CTLCOLOR* は DC の色を置き、システムの色のブラシを返す (最後のエラーは変えない)。
 
-use crate::rescursor::dword;
+use sake_user32_core::le::dword;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};

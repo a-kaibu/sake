@@ -301,19 +301,19 @@ pub struct Depths<'a> {
 }
 
 impl Grain {
-    /// 奥行 `z` の整数。
+    /// 奥行 `z` の整数。掛けた答えは単精度で丸まる (頂点の奥行もシェーダーの書いた奥行も同じ)。
     ///
     /// # 契約
-    /// - 後: 0 から 1 で止めて一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値。NaN は 0 @kani(fixed3d_depths)
+    /// - 後: 0 から 1 で止めて単精度で一番大きい整数を掛け、最も近い整数 (半分は偶数) へ丸めた値。NaN は 0 @kani(fixed3d_depths) @test(sake::guests d3d8psz::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (範囲で止める)
     #[must_use]
     pub fn depth(self, z: f32) -> u32 {
         let most = match self {
-            Grain::Sixteen => 65_535.0,
-            Grain::TwentyFour => 16_777_215.0,
+            Grain::Sixteen => 65_535.0_f32,
+            Grain::TwentyFour => 16_777_215.0_f32,
         };
-        floor_i32((f64::from(bounded(z)) * most).round_ties_even()).unsigned_abs()
+        floor_i32(f64::from((bounded(z) * most).round_ties_even())).unsigned_abs()
     }
 }
 
@@ -376,26 +376,29 @@ impl Output {
         let start = row.saturating_mul(target.pitch).saturating_add(column.saturating_mul(bytes));
         let Some(pixel) = target.pixels.get_mut(start..start.saturating_add(bytes)) else { return };
         let [near, far] = self.range;
-        let mut tested = || {
+        // `written` はシェーダーの書いた奥行。無ければ補間した奥行で、どちらも描く範囲に止める。
+        let mut tested = |written: Option<f32>| {
             let Some(depths) = target.depths.as_mut() else { return true };
             let stored = depths.pixels.get_mut(row.saturating_mul(depths.pitch).saturating_add(column));
-            stored.is_some_and(|stored| self.passes(stored, depths.grain.depth(input.depth().max(near).min(far))))
+            let new = depths.grain.depth(written.absent(Absent::Omitted, input.depth()).max(near).min(far));
+            stored.is_some_and(|stored| self.passes(stored, new))
         };
-        // アルファの試験が無ければ、隠れた画素の色は求めない。
-        let made = if self.alpha.is_some() || chain.kills() {
+        // アルファの試験と捨てる画素と奥行の書き込みが無ければ、隠れた画素の色は求めない。
+        let made = if self.alpha.is_some() || chain.kills() || chain.deepens() {
             // 捨てる画素は、深度とステンシルを書かない。
-            let Some(made) = chain.color(input).map(|made| self.finished(made, input)) else { return };
+            let Some(shade) = chain.color(input) else { return };
+            let made = self.finished(shade.color, input);
             let [_, _, _, alpha] = made;
-            if self.alpha.is_some_and(|test| !test.compare.holds(alpha, share(test.reference))) || !tested() {
+            if self.alpha.is_some_and(|test| !test.compare.holds(alpha, share(test.reference))) || !tested(shade.depth) {
                 return;
             }
             made
         } else {
-            if !tested() {
+            if !tested(None) {
                 return;
             }
-            let Some(made) = chain.color(input) else { return };
-            self.finished(made, input)
+            let Some(shade) = chain.color(input) else { return };
+            self.finished(shade.color, input)
         };
         let all = self.lanes & 0xF == 0xF;
         if self.blend.is_none() && all {

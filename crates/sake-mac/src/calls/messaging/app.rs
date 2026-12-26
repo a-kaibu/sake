@@ -1,10 +1,15 @@
-//! `NSApplication` のメソッド。次に知らせることは `sake_mac_core::appkit` が決め、デリゲートが受けるものだけを送らせる。
+//! AppKit のメソッド。知らせる順番と窓と部品の状態は `sake_mac_core::appkit` が持ち、ここはゲストの引数を読んで答える。
+//!
+//! どのメソッドも、作り方を測ったクラスそのもののオブジェクトだけが受ける (下のクラスは名前を付けて止まる)。
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::appkit::library::{AppKit, Application};
+use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
+use sake_mac_core::appkit::views::{self, Action, Child, Kind, Opening, Screen, Target};
 use sake_mac_core::appkit::{Lifecycle, Notice};
+use sake_num::len64;
+use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -12,25 +17,119 @@ use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
 
+/// 押しボタンの `stringValue` (押すと戻る型のボタンの状態 0)。
+const RELEASED: &[u16] = &[0x30];
+
 /// アプリの状態。
 #[derive(Debug)]
 pub(super) struct App {
-    /// 一つだけのアプリのオブジェクトと、知らせのオブジェクト。
-    shared: u64,
-    note: u64,
-    /// `NSApplication` のメタクラス。
-    meta: u64,
-    selectors: [(Notice, &'static [u8], u64); 3],
+    page: AppKit,
     /// デリゲート (無ければ 0)。
     delegate: u64,
     lifecycle: Lifecycle,
+    screen: Screen,
+    /// `NSArray` の番地から、中のオブジェクト。
+    arrays: BTreeMap<u64, Vec<u64>>,
+}
+
+const fn receiver() -> Stop {
+    unhandled(end::Messaging::Receiver)
+}
+
+const fn argument() -> Stop {
+    unhandled(end::Messaging::Argument)
 }
 
 impl App {
-    pub(super) const fn new(page: &AppKit) -> Self {
-        let [application, _] = &page.classes;
-        Self { shared: page.shared, note: page.note, meta: application.meta, selectors: page.selectors, delegate: 0, lifecycle: Lifecycle::new() }
+    pub(super) fn new(page: &AppKit) -> Self {
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new() }
     }
+
+    /// `class` のクラスの番地。
+    fn class(&self, class: Class) -> Result<u64, Stop> {
+        let [at, _] = self.page.class(class).ok_or_else(|| Stop::End(crate::end::state("AppKit のクラスが表に無い")))?;
+        Ok(at)
+    }
+
+    /// 解放するオブジェクト `at` の状態を捨てる。
+    ///
+    /// # 契約
+    /// - 拒む: 窓と、下の部品を持つ部品の解放は `Unsupported` @test(sake-mac::messaging a_view_with_subviews_is_not_deallocated)
+    /// - 後: `at` の状態は無い
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(super) fn forget(&mut self, at: u64) -> Result<(), Stop> {
+        if self.screen.windows.contains_key(&at) || self.screen.views.get(&at).is_some_and(|view| !view.subviews.is_empty()) {
+            return Err(receiver());
+        }
+        self.screen.views.remove(&at);
+        self.arrays.remove(&at);
+        Ok(())
+    }
+}
+
+/// 送るメッセージ。
+struct Message {
+    receiver: u64,
+    selector: u64,
+    argument: u64,
+}
+
+const fn send(cpu: &mut Cpu, message: Option<Message>) {
+    if let Some(Message { receiver, selector, argument }) = message {
+        cpu.set_reg(Reg::Rdi, receiver);
+        cpu.set_reg(Reg::Rsi, selector);
+        cpu.set_reg(Reg::Rdx, argument);
+        cpu.set_reg(Reg::Rax, 1);
+    } else {
+        cpu.set_reg(Reg::Rax, 0);
+    }
+}
+
+/// 次に送るものを聞くメソッド。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Next {
+    Run,
+    Terminate,
+}
+
+/// `NSApplication` のメソッドの答え。
+fn application(state: &mut App, this: u64, method: Application, value: u64) -> Result<u64, Stop> {
+    if method == Application::Shared {
+        // (クラスへ送るメソッドは、`NSApplication` そのものだけが受ける。下のクラスの一つだけのアプリは作り方が違う)
+        if this != state.class(Class::Application)? {
+            return Err(receiver());
+        }
+        return Ok(state.page.shared);
+    }
+    if this != state.page.shared {
+        return Err(receiver());
+    }
+    if method == Application::SetDelegate {
+        state.delegate = value;
+        return Ok(0);
+    }
+    // (測ったのは普通のアプリ (0) だけ)
+    if value != 0 {
+        return Err(argument());
+    }
+    Ok(1)
+}
+
+/// 部品 `kind` の `flag`。測った組の他は `Unsupported`。
+const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
+    match (flag, kind) {
+        (Flag::Enabled, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. }) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Field { .. }) => Ok(true),
+        // (`isFlipped` を測ったのは素の部品だけ)
+        (Flag::Flipped, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::Label { .. }) => Ok(false),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Label { .. } | Kind::Button { .. })
+        | (Flag::Enabled, Kind::View)
+        | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) => Err(receiver()),
+    }
+}
+
+fn app(messaging: &mut Messaging) -> Result<&mut App, Stop> {
+    messaging.app.as_mut().ok_or_else(receiver)
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -43,62 +142,227 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(messaging.runtime.lookup(isa, selector).is_some())
     }
 
+    /// `receiver` が `class` そのもののオブジェクトであることを確かめる。
+    fn exact(&mut self, messaging: &mut Messaging, at: u64, class: Class) -> Result<(), Stop> {
+        let wanted = app(messaging)?.class(class)?;
+        if self.pointer(at)? == wanted { Ok(()) } else { Err(receiver()) }
+    }
+
+    /// `class` のオブジェクトを作る。`owned` でなければ自動解放する。
+    fn instance(&mut self, messaging: &mut Messaging, class: Class) -> Result<u64, Stop> {
+        let isa = app(messaging)?.class(class)?;
+        self.autoreleased(messaging, isa, &[])
+    }
+
+    /// 部品 `at` の種類。
+    fn kind(messaging: &mut Messaging, at: u64) -> Result<&mut Kind, Stop> {
+        app(messaging)?.screen.views.get_mut(&at).map(|view| &mut view.kind).ok_or_else(receiver)
+    }
+
     /// `method` を行う。
     ///
     /// # 契約
     /// - 拒む: 測っていない使い方と、来ることの無いイベントを待つ `run` は `Unsupported` @test(sake-mac::messaging an_application_waiting_for_events_stops)
-    /// - 後: デリゲートが受ける知らせを macOS の順に送らせる @test(sake-mac::messaging an_application_launches_and_terminates_as_on_macos)
+    /// - 後: macOS と同じ答えと知らせの順 @test(sake-mac::messaging a_window_with_a_button_answers_as_on_macos)
     /// - 変える: cpu, messaging, self
     /// - 失敗: 変えうる cpu, messaging, self — 処理の途中で止まる
-    pub(super) fn app_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Application) -> Result<(), Stop> {
-        let (receiver, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
-        let app = messaging.app.as_mut().ok_or_else(|| unhandled(end::Messaging::Receiver))?;
-        let expected = if method == Application::Shared { app.meta } else { app.shared };
-        // (クラスへ送るメソッドは、`NSApplication` そのものだけが受ける。下のクラスの一つだけのアプリは作り方が違う)
-        let received = if method == Application::Shared { self.pointer(receiver)? } else { receiver };
-        if received != expected {
-            return Err(unhandled(end::Messaging::Receiver));
-        }
-        match method {
-            Application::Shared => cpu.set_reg(Reg::Rax, app.shared),
-            Application::SetActivationPolicy => {
-                // (測ったのは普通のアプリ (0) だけ)
-                if value != 0 {
-                    return Err(unhandled(end::Messaging::Argument));
-                }
-                cpu.set_reg(Reg::Rax, 1);
+    pub(super) fn app_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Method) -> Result<(), Stop> {
+        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
+        let answer = match method {
+            Method::Application(method) => application(app(messaging)?, this, method, value)?,
+            Method::Sending(Sending::PerformClick) => {
+                let message = match Self::kind(messaging, this)? {
+                    Kind::Button { target: Target(target), action: Action(action), .. } => Message { receiver: *target, selector: *action, argument: this },
+                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                };
+                send(cpu, Some(message));
+                return Ok(());
             }
-            Application::SetDelegate => app.delegate = value,
-            Application::Run | Application::Terminate => self.next_notice(messaging, cpu, method)?,
-        }
+            Method::Sending(Sending::Run) => return self.next_message(messaging, cpu, Next::Run),
+            Method::Sending(Sending::Terminate) => return self.next_message(messaging, cpu, Next::Terminate),
+            Method::Window(method) => self.window(messaging, this, method, value)?,
+            Method::View(method) => self.view(messaging, this, method, value)?,
+            Method::Array(method) => {
+                let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
+                match method {
+                    Array::Count => len64(array.len()),
+                    Array::ObjectAt => {
+                        let found = usize::try_from(value).ok().and_then(|index| array.get(index));
+                        found.copied().ok_or_else(argument)?
+                    }
+                }
+            }
+            Method::Factory(Factory::Button) => self.button(messaging, cpu)?,
+            Method::Factory(Factory::Label) => {
+                if this != app(messaging)?.class(Class::TextField)? {
+                    return Err(receiver());
+                }
+                let value = self.units(messaging, value)?;
+                let at = self.instance(messaging, Class::TextField)?;
+                app(messaging)?.screen.place(at, Kind::Label { value });
+                at
+            }
+        };
+        cpu.set_reg(Reg::Rax, answer);
         Ok(())
     }
 
-    /// 次に送るメッセージをレジスタに置き、RAX に 1 を返す。送るものが無ければ RAX に 0 を返す。
-    fn next_notice(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Application) -> Result<(), Stop> {
+    /// `NSWindow` のメソッド。
+    fn window(&mut self, messaging: &mut Messaging, this: u64, method: Window, value: u64) -> Result<u64, Stop> {
+        match method {
+            Window::Init => {
+                self.exact(messaging, this, Class::Window)?;
+                // (中身の部品は窓が持つので、自動解放しない)
+                let content = self.instance(messaging, Class::View)?;
+                messaging.objects.retain(content);
+                app(messaging)?.screen.open(Opening { window: this, content });
+                Ok(this)
+            }
+            Window::ContentView => Ok(Self::shown(messaging, this)?.content),
+            Window::Title => {
+                let title = Self::shown(messaging, this)?.title.clone();
+                self.made(messaging, title)
+            }
+            Window::SetTitle => {
+                let title = self.units(messaging, value)?;
+                Self::shown(messaging, this)?.title = title;
+                Ok(0)
+            }
+            Window::OrderFront => {
+                Self::shown(messaging, this)?.visible = true;
+                Ok(0)
+            }
+            Window::IsVisible => Ok(u64::from(Self::shown(messaging, this)?.visible)),
+            Window::Close => {
+                Self::shown(messaging, this)?;
+                let state = app(messaging)?;
+                if state.screen.close(this) {
+                    state.lifecycle.closed_last_window();
+                }
+                Ok(0)
+            }
+        }
+    }
+
+    /// 窓 `at`。
+    fn shown(messaging: &mut Messaging, at: u64) -> Result<&mut views::Window, Stop> {
+        app(messaging)?.screen.windows.get_mut(&at).ok_or_else(receiver)
+    }
+
+    /// `+[NSButton buttonWithTitle:target:action:]`。
+    fn button(&mut self, messaging: &mut Messaging, cpu: &Cpu) -> Result<u64, Stop> {
+        let (this, title, target, action) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx), cpu.reg(Reg::R10), cpu.reg(Reg::R8));
+        if this != app(messaging)?.class(Class::Button)? {
+            return Err(receiver());
+        }
+        // (相手の無い動作は応答の連なりを辿る。測っていない)
+        if target == 0 {
+            return Err(argument());
+        }
+        let title = self.units(messaging, title)?;
+        let at = self.instance(messaging, Class::Button)?;
+        app(messaging)?.screen.place(at, Kind::Button { title, target: Target(target), action: Action(action) });
+        Ok(at)
+    }
+
+    /// `NSView` と下のクラスのメソッド。
+    fn view(&mut self, messaging: &mut Messaging, this: u64, method: View, value: u64) -> Result<u64, Stop> {
+        match method {
+            View::Init => {
+                let isa = self.pointer(this)?;
+                let kind = if isa == app(messaging)?.class(Class::View)? {
+                    Kind::View
+                } else if isa == app(messaging)?.class(Class::TextField)? {
+                    Kind::Field { value: Vec::new() }
+                } else {
+                    return Err(receiver());
+                };
+                app(messaging)?.screen.place(this, kind);
+                Ok(this)
+            }
+            View::AddSubview => {
+                let screen = &mut app(messaging)?.screen;
+                let loose = screen.views.get(&value).is_some_and(|view| view.parent.is_none());
+                if !screen.add(Child { parent: this, child: value }) {
+                    return Err(argument());
+                }
+                // (上の部品が下の部品を持つ。移すだけなら持ち主の数は変わらない)
+                if loose {
+                    messaging.objects.retain(value);
+                }
+                Ok(0)
+            }
+            View::Subviews => {
+                let below = app(messaging)?.screen.views.get(&this).map(|view| view.subviews.clone()).ok_or_else(receiver)?;
+                let at = self.instance(messaging, Class::Array)?;
+                app(messaging)?.arrays.insert(at, below);
+                Ok(at)
+            }
+            View::SetStringValue => {
+                let units = self.units(messaging, value)?;
+                match Self::kind(messaging, this)? {
+                    Kind::Field { value } | Kind::Label { value } => *value = units,
+                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                }
+                Ok(0)
+            }
+            View::StringValue => {
+                let units = match Self::kind(messaging, this)? {
+                    Kind::Field { value } | Kind::Label { value } => value.clone(),
+                    Kind::Button { .. } => RELEASED.to_vec(),
+                    Kind::View => return Err(receiver()),
+                };
+                self.made(messaging, units)
+            }
+            View::ButtonTitle => {
+                let units = match Self::kind(messaging, this)? {
+                    Kind::Button { title, .. } => title.clone(),
+                    Kind::View | Kind::Field { .. } | Kind::Label { .. } => return Err(receiver()),
+                };
+                self.made(messaging, units)
+            }
+            View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
+        }
+    }
+
+    /// 次に送るメッセージをレジスタに置く。
+    fn next_message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, next: Next) -> Result<(), Stop> {
+        if cpu.reg(Reg::Rdi) != app(messaging)?.page.shared {
+            return Err(receiver());
+        }
+        // (直前に送ったものの答え。BOOL は下の 8 ビット)
+        let mut yes = cpu.reg(Reg::Rdx) & 0xFF != 0;
         loop {
-            let app = messaging.app.as_mut().ok_or_else(|| unhandled(end::Messaging::Receiver))?;
-            let (delegate, note, selectors) = (app.delegate, app.note, app.selectors);
-            let notice = if method == Application::Terminate { app.lifecycle.terminate() } else { app.lifecycle.launch() };
+            let state = app(messaging)?;
+            let (delegate, shared, note) = (state.delegate, state.page.shared, state.page.note);
+            let selectors = state.page.selectors;
+            let notice = match next {
+                Next::Terminate => state.lifecycle.terminate(),
+                Next::Run => state.lifecycle.run(yes),
+            };
+            yes = false;
             let Some(notice) = notice else {
                 // (`run` は起動の後はイベントを待つ。コマンドには送ってくるものが無い)
-                if method == Application::Run {
+                if next == Next::Run {
                     return Err(unhandled(end::Messaging::Events));
                 }
-                cpu.set_reg(Reg::Rax, 0);
+                send(cpu, None);
                 return Ok(());
             };
             // (`applicationShouldTerminate:` の答えに従う動きは測っていない)
-            if method == Application::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {
+            if next == Next::Terminate && self.responds(messaging, delegate, b"applicationShouldTerminate:")? {
                 return Err(unhandled(end::Messaging::Framework(end::Name::new(b"applicationShouldTerminate:"))));
             }
             let found = selectors.iter().find(|(known, _, _)| *known == notice);
             let Some((_, name, selector)) = found else { return Err(Stop::End(crate::end::state("知らせのセレクタが表に無い"))) };
-            if self.responds(messaging, delegate, name)? {
-                cpu.set_reg(Reg::Rdi, delegate);
-                cpu.set_reg(Reg::Rsi, *selector);
-                cpu.set_reg(Reg::Rdx, note);
-                cpu.set_reg(Reg::Rax, 1);
+            let selector = *selector;
+            let (target, argument) = match notice {
+                Notice::Terminate => (shared, 0),
+                Notice::AskAfterLastWindow => (delegate, shared),
+                Notice::WillFinishLaunching | Notice::DidFinishLaunching | Notice::WillTerminate => (delegate, note),
+            };
+            if notice == Notice::Terminate || self.responds(messaging, delegate, name)? {
+                send(cpu, Some(Message { receiver: target, selector, argument }));
                 return Ok(());
             }
         }

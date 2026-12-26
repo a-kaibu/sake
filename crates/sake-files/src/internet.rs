@@ -6,7 +6,7 @@ use sake_net_core::local::Shut;
 
 use crate::store::Store;
 use crate::table::{Status, Target};
-use crate::{Answer, Case, Failure, Files, Refusal, SocketKind};
+use crate::{Answer, Case, Failure, Files, Refusal, SocketKind, Manner};
 
 /// 届かなかったわけに当たる断り方。
 pub(crate) const fn unreached(why: Unreached) -> Refusal {
@@ -186,9 +186,19 @@ impl<S: Store> Files<S> {
             if matches!(attempt, Attempt::Waiting { .. } | Attempt::Dialing { .. }) {
                 return Err(if nonblocking { Refusal::AlreadyInProgress } else { Refusal::WouldBlock }.into());
             }
+            // (XNU は、断られた後の二度目の connect にも、後の呼び出しにも、つながっていると答える)
+            if self.rules.manner == Manner::Xnu && matches!(attempt, Attempt::Failed { told: true, .. }) {
+                return Err(Refusal::AlreadyConnected.into());
+            }
             self.table.attempts_mut().forget(id);
             return match attempt {
-                Attempt::Failed { why, told: false } => Err(unreached(why).into()),
+                Attempt::Failed { why, told: false } => {
+                    // (待つ connect は外の失敗をここで知らせる。XNU は知らせた後も覚えている)
+                    if !nonblocking && self.rules.manner == Manner::Xnu {
+                        self.table.attempts_mut().set(id, Attempt::Failed { why, told: true });
+                    }
+                    Err(unreached(why).into())
+                }
                 Attempt::Failed { told: true, .. } => Err(Refusal::ConnectionAborted.into()),
                 Attempt::Connected | Attempt::Waiting { .. } | Attempt::Dialing { .. } => Ok(()),
             };
@@ -218,9 +228,30 @@ impl<S: Store> Files<S> {
         }
         match attempt {
             Attempt::Connected => Ok(()),
-            Attempt::Failed { why, .. } => Err(unreached(why).into()),
+            Attempt::Failed { why, .. } => {
+                if self.rules.manner == Manner::Xnu {
+                    self.table.attempts_mut().set(id, Attempt::Failed { why, told: true });
+                }
+                Err(unreached(why).into())
+            }
             Attempt::Waiting { .. } | Attempt::Dialing { .. } => Err(Refusal::WouldBlock.into()),
         }
+    }
+
+    /// この流れのソケットの相手が機械の外にあり (返事を待つつなぎも)、呼ぶ側の働きで進みうるか。
+    ///
+    /// # 契約
+    /// - 拒む: 流れのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
+    /// - 後: 外の相手なら真、ループバックと未接続は偽 @test(sake-files remote::tests::a_dial_is_answered_and_carries_bytes)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn internet_outside(&self, fd: i32) -> Answer<bool> {
+        let id = self.internet_number(fd)?;
+        let linked = self.table.internet_remote(id).is_some_and(|to| {
+            let [first, ..] = to.address;
+            first != 127
+        });
+        Ok(linked || matches!(self.table.attempts().of(id), Some(Attempt::Dialing { .. })))
     }
 
     /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。
@@ -323,7 +354,12 @@ impl<S: Store> Files<S> {
         let id = self.internet_number(fd)?;
         if !self.table.streams().holds(id) {
             self.internet_unjoined(id)?;
-            return Err(Refusal::NoReader.into());
+            // (XNU はつながっていない TCP の送りを ENOTCONN で断り、SIGPIPE を送らない)
+            return Err(match self.rules.manner {
+                Manner::Xnu => Refusal::NotConnected,
+                Manner::Linux => Refusal::NoReader,
+            }
+            .into());
         }
         let sent = self.table.streams_mut().send(id, data)?;
         // (切れた相手は切断を返すので、相手の残りは消える)

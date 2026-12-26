@@ -50,6 +50,8 @@ pub enum Arrangement<W> {
     Conceal,
     /// 渡した位置と大きさに置く。
     Place,
+    /// 渡した位置と大きさに置き、並びの上に出して活性にする。
+    PlaceRaised,
     /// 渡した大きさにする。
     Size,
 }
@@ -57,7 +59,7 @@ pub enum Arrangement<W> {
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` の形。`window` は後ろの窓の語から名前を作る。
 ///
 /// # 契約
-/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
+/// - 拒む: 後ろの窓が NULL で旗が 0 か、旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
 /// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
@@ -72,6 +74,7 @@ pub fn arrangement<W>(after: u32, flags: u32, window: impl FnOnce(u32) -> W) -> 
         (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
         (0, CONCEAL_FLAGS) => Some(Arrangement::Conceal),
         (_, PLACE_FLAGS) => Some(Arrangement::Place),
+        (0, 0) => Some(Arrangement::PlaceRaised),
         (0, SIZE_FLAGS) => Some(Arrangement::Size),
         _ => None,
     }
