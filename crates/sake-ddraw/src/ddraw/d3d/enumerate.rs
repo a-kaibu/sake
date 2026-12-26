@@ -9,7 +9,7 @@ use sake_ddraw_core::listing::{Root, described, guid_of};
 
 use super::super::api::{DD_OK, DDERR_NOTFOUND, kind, read_in, write_out};
 use super::super::faces::Direct3dVersion;
-use super::super::tables::{DEVICES, FORMATS, HAL_DEVICE_CAPS};
+use super::super::tables::{DEVICES, FORMATS};
 use super::super::Kind;
 use super::{E_INVALIDARG, device7};
 use sake::end::End;
@@ -47,7 +47,7 @@ pub(in crate::ddraw) fn enum_devices_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     let root = root_of(ctx.dll(), "IDirect3D3::EnumDevices", this.0)?;
     let devices = root.listed().iter().map(|&rasterizer| {
         let [about, name] = described(rasterizer);
-        let [hal, hel] = root.records(rasterizer, &HAL_DEVICE_CAPS);
+        let [hal, hel] = root.records(rasterizer);
         vec![Arg::Block(guid_of(rasterizer).to_vec()), Arg::Block(about.to_vec()), Arg::Block(name.to_vec()), Arg::Block(hal), Arg::Block(hel), Arg::Value(context.0)]
     });
     Ok(series::each(target, devices.collect(), OnZero::Stop, DD_OK))
@@ -67,7 +67,7 @@ pub(in crate::ddraw) fn find_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, search,
         _ => return Err(unsupported(API, DdrawCase::OtherDeviceSearch)),
     };
     let Some(rasterizer) = root.find(wanted) else { return Ok(Reply::Return(DDERR_NOTFOUND)) };
-    let [hal, hel] = root.records(rasterizer, &HAL_DEVICE_CAPS);
+    let [hal, hel] = root.records(rasterizer);
     let found = [guid_of(rasterizer), &hal, &hel].concat();
     write_out(ctx, API, out.get().wrapping_add(4), &found)?;
     Ok(Reply::Return(DD_OK))

@@ -40,14 +40,14 @@ impl Root {
         }
     }
 
-    /// 装置 `rasterizer` のハードウェアとソフトウェアの能力の記述 (D3DDEVICEDESC)。`hal` は HAL の D3DDEVICEDESC7。
+    /// 装置 `rasterizer` のハードウェアとソフトウェアの能力の記述 (D3DDEVICEDESC)。
     #[must_use]
-    pub fn records(self, rasterizer: Rasterizer, hal: &[u8]) -> [Vec<u8>; 2] {
+    pub fn records(self, rasterizer: Rasterizer) -> [Vec<u8>; 2] {
         let edition = match self {
             Self::First | Self::Second => Edition::Second,
             Self::Third => Edition::Third,
         };
-        [record_of(&hardware(rasterizer, hal), self.words()), record_of(software(rasterizer, edition), self.words())]
+        [record_of(hardware(rasterizer), self.words()), record_of(software(rasterizer, edition), self.words())]
     }
 }
 
