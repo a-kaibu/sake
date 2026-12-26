@@ -19,6 +19,7 @@ sake::cases! {
         ControlCharacter = "制御文字",
         CurveBeyondFlattener = "32 ビットの平坦化器を越える大きい曲線",
         TooManyDashes = "太いペンの破線の帯が多すぎる輪郭",
+        UndecidedDash = "太いペンの破線を切る点の丸めが定まらない輪郭",
         DcHandle = "DC のハンドル",
         DcWithoutBitmap = "ビットマップの無い DC",
         DeletedFont = "消したフォント",

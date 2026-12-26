@@ -11,7 +11,7 @@ mod broken;
 mod pen;
 mod track;
 
-pub use broken::Broken;
+pub use broken::{Broken, Uncut};
 
 use pen::{Hand, Ring, add, cross, extension, half_pixel, mul, opposite, plus, round_ratio, sub};
 use track::{Track, bend};
@@ -73,14 +73,14 @@ impl Nib {
     /// 輪郭 `figure` をなぞった跡の輪。開いた輪郭は一つの輪、閉じた輪郭は右の側と左の側の二つの輪になる。
     ///
     /// # 契約
-    /// - 後: Windows の WidenPath の輪。破線のペンは点灯の区間ごとの輪で、帯が多すぎれば `None` @test(sake::guests widenpath::the_default_host_matches_windows)
+    /// - 後: Windows の WidenPath の輪。破線のペンは点灯の区間ごとの輪で、切れなければ [`Uncut`] @test(sake::guests widenpath::the_default_host_matches_windows)
     #[must_use]
-    pub fn trace(&self, figure: &Figure) -> Option<Vec<Vec<Spot>>> {
+    pub fn trace(&self, figure: &Figure) -> Result<Vec<Vec<Spot>>, Uncut> {
         let track = Track::new(figure);
         match self.broken {
             // 長さの無い輪郭は、破線でも実線の点になる。
-            Some(broken) if track.len() > 1 => Some(broken::cut(&track, &broken.cycle(self.width, self.cap))?.iter().flat_map(|dash| self.outline(&dash.track, dash.seam)).collect()),
-            Some(_) | None => Some(self.outline(&track, None)),
+            Some(broken) if track.len() > 1 => Ok(broken::cut(&track, &broken.cycle(self.width, self.cap))?.iter().flat_map(|dash| self.outline(&dash.track, dash.seam)).collect()),
+            Some(_) | None => Ok(self.outline(&track, None)),
         }
     }
 

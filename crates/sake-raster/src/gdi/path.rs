@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use super::figure::{Figure, Segment, Sixteenths, Spot, whole};
 use super::region::Held;
-use super::wide::Nib;
+use super::wide::{Nib, Uncut};
 use super::{Rows, polygon, scan};
 use crate::division::floor_div;
 use crate::geom::Point;
@@ -120,10 +120,10 @@ impl Path {
     ///
     /// # 契約
     /// - 後: [`Nib::trace`] の輪の並び @test(widening_closes_every_loop)
-    pub fn widen(&mut self, nib: &Nib) -> Option<()> {
-        let loops: Vec<Vec<Vec<Spot>>> = self.figures.iter().map(|figure| nib.trace(figure)).collect::<Option<_>>()?;
+    pub fn widen(&mut self, nib: &Nib) -> Result<(), Uncut> {
+        let loops: Vec<Vec<Vec<Spot>>> = self.figures.iter().map(|figure| nib.trace(figure)).collect::<Result<_, _>>()?;
         self.figures = loops.into_iter().flatten().filter_map(|spots| Figure::polyline(&spots, true)).collect();
-        Some(())
+        Ok(())
     }
 }
 

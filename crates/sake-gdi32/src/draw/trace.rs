@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use sake_raster::gdi::figure::{Figure, Segment, Spot};
 use sake_raster::gdi::styled::UserRuns;
-use sake_raster::gdi::wide::{Broken, Cap, Join, Nib};
+use sake_raster::gdi::wide::{Broken, Cap, Join, Nib, Uncut};
 
 use super::shape::Mixing;
 use super::*;
@@ -126,10 +126,21 @@ pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canv
     Ok(())
 }
 
+/// 破線に切れない訳の、断りの名前。
+pub(crate) fn uncut_case(why: Uncut) -> Gdi32Case {
+    match why {
+        Uncut::TooMany => Gdi32Case::TooManyDashes,
+        Uncut::Undecided => Gdi32Case::UndecidedDash,
+    }
+}
+
 /// 太いペン `nib` が輪郭 `figures` をなぞった跡の行ごとの区間。
 fn trail(api: &'static str, nib: &Nib, target: &Target, figures: &[Figure]) -> Result<Rows, End> {
-    let traced: Option<Vec<Vec<Vec<Spot>>>> = figures.iter().map(|figure| nib.trace(figure)).collect();
-    let Some(traced) = traced else { return Err(unsupported(api, Gdi32Case::TooManyDashes)) };
+    let traced: Result<Vec<Vec<Vec<Spot>>>, Uncut> = figures.iter().map(|figure| nib.trace(figure)).collect();
+    let traced = match traced {
+        Ok(traced) => traced,
+        Err(why) => return Err(unsupported(api, uncut_case(why))),
+    };
     let loops: Vec<Vec<Spot>> = traced.into_iter().flatten().collect();
     Ok(scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height())))
 }
@@ -224,7 +235,10 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     let height = i64::from(target.pixels.layout().height());
     let rows = match line {
         Some((line, cap, join)) => {
-            let Some(loops) = Nib::new(pen.width, cap, join).trace(&line) else { return Err(unsupported(api, Gdi32Case::TooManyDashes)) };
+            let loops = match Nib::new(pen.width, cap, join).trace(&line) {
+                Ok(loops) => loops,
+                Err(why) => return Err(unsupported(api, uncut_case(why))),
+            };
             scan::polygon_rows(&loops, true, 0..height)
         }
         None => inside_frame_rows(area, pen_width, 0..height),

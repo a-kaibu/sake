@@ -41,6 +41,15 @@ impl Broken {
     }
 }
 
+/// 破線に切れない訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Uncut {
+    /// 帯の数が [`MOST_RUNS`] を越える。
+    TooMany,
+    /// 長さの刻みを細かくすると、切る点が変わる。Windows がどちらへ丸めるかは、長さの測り方の細部で決まる。
+    Undecided,
+}
+
 /// 一つの点灯の区間をなぞる通り道。
 pub(super) struct Dash {
     /// 区間の通り道。
@@ -60,10 +69,15 @@ struct Piece {
 /// 長さの刻み: 画素の 1/65536 (28.4 の 1 単位の 1/4096)。
 const FINE: i128 = 1 << 12;
 
-/// 通り道の上の長さの測り。長さは [`FINE`] の刻み。
+/// [`FINE`] の切り捨てに依らない点かを確かめる、細かい刻み: 画素の 1/4294967296。
+const FINER: i128 = 1 << 28;
+
+/// 通り道の上の長さの測り。長さは `fine` の刻み。
 struct Ruler<'a> {
     /// 測る通り道。
     track: &'a Track,
+    /// 28.4 の 1 単位を分ける数。
+    fine: i128,
     /// 各線の始まりまでの長さと、その線の長さ。
     spans: Vec<(i128, i128)>,
     /// 全体の長さ。
@@ -71,26 +85,26 @@ struct Ruler<'a> {
 }
 
 /// 線の長さ。差の各成分を画素へ切り下げてから測り、刻みへ切り捨てる。
-fn measure(chord: (i128, i128)) -> i128 {
-    let whole = |delta: i128| delta.div_euclid(16).saturating_mul(16).saturating_mul(FINE);
+fn measure(chord: (i128, i128), fine: i128) -> i128 {
+    let whole = |delta: i128| delta.div_euclid(16).saturating_mul(16).saturating_mul(fine);
     let (x, y) = (whole(chord.0), whole(chord.1));
     x.saturating_mul(x).saturating_add(y.saturating_mul(y)).isqrt()
 }
 
 impl<'a> Ruler<'a> {
-    /// `track` の測り。
-    fn new(track: &'a Track) -> Ruler<'a> {
+    /// `track` の、刻み `fine` の測り。
+    fn new(track: &'a Track, fine: i128) -> Ruler<'a> {
         let mut spans = Vec::with_capacity(track.ways.len());
         let mut length = 0i128;
         for way in &track.ways {
-            let span = measure(way.chord);
+            let span = measure(way.chord, fine);
             spans.push((length, span));
             length = length.saturating_add(span);
         }
-        Ruler { track, spans, length }
+        Ruler { track, fine, spans, length }
     }
 
-    /// 線 `index` の始まりの点から長さ `at` の所までの点。点は実際の線の上に、測った長さの比で置く。
+    /// 線 `index` の始まりの点から長さ `at` の所までの点。点は実際の線の上に、測った長さの比で置く。線が無ければ `None`。
     fn point(&self, index: usize, at: i128) -> Option<Stop> {
         let (from, way) = (self.track.stops.get(index)?, self.track.ways.get(index)?);
         let &(start, span) = self.spans.get(index)?;
@@ -122,6 +136,26 @@ impl<'a> Ruler<'a> {
         stops.push(self.point(index, end)?);
         Some(Piece { track: Track { stops, ways }, cut: to > self.length })
     }
+
+    /// 一周の長さ `cycle` の点灯の帯ごとの通り道。帯の数が [`MOST_RUNS`] を越えれば `None`。
+    fn pieces(&self, cycle: &[u64]) -> Option<Vec<Piece>> {
+        let mut pieces = Vec::new();
+        let mut from = 0u64;
+        let mut runs = (0u64..).zip(cycle.iter().cycle());
+        let period = cycle.iter().fold(0u64, |sum, &run| sum.saturating_add(run));
+        while period > 0 && i128::from(from).saturating_mul(self.fine) < self.length {
+            let Some((index, &run)) = runs.next() else { break };
+            if index >= MOST_RUNS {
+                return None;
+            }
+            let to = from.saturating_add(run);
+            if index % 2 == 0 {
+                pieces.extend(self.piece(i128::from(from).saturating_mul(self.fine), i128::from(to).saturating_mul(self.fine)));
+            }
+            from = to;
+        }
+        Some(pieces)
+    }
 }
 
 /// 一つの輪郭を切る点灯と消灯の帯の数の限り。
@@ -130,28 +164,17 @@ pub(super) const MOST_RUNS: u64 = 1 << 17;
 /// 通り道 `track` を一周の長さ `cycle` の点灯の区間に切る。
 ///
 /// 閉じた通り道で終わりの区間が切れたときは始まりの区間とつなぎ、最初に置く。全体が一つの点灯に入れば閉じたまま返す。帯の数が [`MOST_RUNS`] を
-/// 越えれば `None`。
-pub(super) fn cut(track: &Track, cycle: &[u64]) -> Option<Vec<Dash>> {
-    let ruler = Ruler::new(track);
-    let mut pieces = Vec::new();
-    let mut from = 0u64;
-    let mut runs = (0u64..).zip(cycle.iter().cycle());
-    let period = cycle.iter().fold(0u64, |sum, &run| sum.saturating_add(run));
-    while period > 0 && i128::from(from).saturating_mul(FINE) < ruler.length {
-        let Some((index, &run)) = runs.next() else { break };
-        if index >= MOST_RUNS {
-            return None;
-        }
-        let to = from.saturating_add(run);
-        if index % 2 == 0 {
-            pieces.extend(ruler.piece(i128::from(from).saturating_mul(FINE), i128::from(to).saturating_mul(FINE)));
-        }
-        from = to;
+/// 越えるか、長さの刻みを [`FINER`] にすると切る点が変われば [`Uncut`]。
+pub(super) fn cut(track: &Track, cycle: &[u64]) -> Result<Vec<Dash>, Uncut> {
+    let Some(mut pieces) = Ruler::new(track, FINE).pieces(cycle) else { return Err(Uncut::TooMany) };
+    let Some(finer) = Ruler::new(track, FINER).pieces(cycle) else { return Err(Uncut::TooMany) };
+    if !pieces.iter().map(|piece| (&piece.track.stops, piece.cut)).eq(finer.iter().map(|piece| (&piece.track.stops, piece.cut))) {
+        return Err(Uncut::Undecided);
     }
     let mut seam = None;
     if track.round() && pieces.last().is_some_and(|piece| piece.cut) {
         if pieces.len() == 1 {
-            return Some(vec![Dash { track: track.clone(), seam: None }]);
+            return Ok(vec![Dash { track: track.clone(), seam: None }]);
         }
         if let (Some(mut last), Some(first), Some(&start)) = (pieces.pop(), pieces.first_mut(), track.stops.first()) {
             last.track.stops.pop();
@@ -166,7 +189,7 @@ pub(super) fn cut(track: &Track, cycle: &[u64]) -> Option<Vec<Dash>> {
     if let Some(first) = dashes.first_mut() {
         first.seam = seam;
     }
-    Some(dashes)
+    Ok(dashes)
 }
 
 #[cfg(test)]

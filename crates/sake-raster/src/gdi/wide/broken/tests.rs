@@ -1,7 +1,7 @@
 //! 破線の切り方の性質。
 
 use sake_geom::Point;
-use super::{Broken, FINE, Ruler, cut, measure};
+use super::{Broken, FINE, Ruler, Uncut, cut, measure};
 use crate::gdi::figure::{Figure, Spot, whole};
 use crate::gdi::wide::Cap;
 use crate::gdi::wide::track::Track;
@@ -18,7 +18,7 @@ fn track(corners: &[(i64, i64)], closed: bool) -> Option<Track> {
 
 /// 通り道の長さ。
 fn length(track: &Track) -> i128 {
-    track.ways.iter().map(|way| measure(way.chord)).fold(0, i128::saturating_add)
+    track.ways.iter().map(|way| measure(way.chord, FINE)).fold(0, i128::saturating_add)
 }
 
 proptest! {
@@ -28,7 +28,7 @@ proptest! {
     #[test]
     fn an_open_track_is_cut_once_per_lit_run(corners in corners(), runs in proptest::collection::vec(1u64..300, 2..=6)) {
         let Some(track) = track(&corners, false) else { return Ok(()) };
-        let total = Ruler::new(&track).length;
+        let total = Ruler::new(&track, FINE).length;
         prop_assert_eq!(total, length(&track));
         let (mut from, mut lit) = (0i128, 0usize);
         for (index, &run) in runs.iter().cycle().enumerate() {
@@ -38,7 +38,8 @@ proptest! {
             lit = lit.saturating_add(usize::from(index % 2 == 0));
             from = from.saturating_add(i128::from(run).saturating_mul(FINE));
         }
-        prop_assert_eq!(cut(&track, &runs).map(|dashes| dashes.len()), Some(lit));
+        let pieces = cut(&track, &runs).map(|dashes| dashes.len());
+        prop_assert!(pieces == Ok(lit) || pieces == Err(Uncut::Undecided));
     }
 
     /// 全体が最初の点灯の帯より短い閉じた通り道は、閉じたまま返る。
@@ -49,7 +50,24 @@ proptest! {
             return Ok(());
         }
         let dashes = cut(&track, &[1_000_000, 16]);
-        prop_assert_eq!(dashes.map(|dashes| dashes.into_iter().map(|dash| (dash.track, dash.seam)).collect::<Vec<_>>()), Some(vec![(track.clone(), None)]));
+        prop_assert_eq!(dashes.map(|dashes| dashes.into_iter().map(|dash| (dash.track, dash.seam)).collect::<Vec<_>>()), Ok(vec![(track.clone(), None)]));
+    }
+
+    /// 軸に沿う線は長さを切り捨てないので、切る点はいつも定まる。
+    #[test]
+    fn a_track_along_the_axes_is_always_decided(steps in proptest::collection::vec(1i64..60, 2..7), runs in proptest::collection::vec(1u64..300, 2..=6)) {
+        let (mut x, mut y) = (0i64, 0i64);
+        let mut corners = vec![(x, y)];
+        for (index, &step) in steps.iter().enumerate() {
+            if index % 2 == 0 {
+                x = x.saturating_add(step);
+            } else {
+                y = y.saturating_add(step);
+            }
+            corners.push((x, y));
+        }
+        let track = track(&corners, false).unwrap();
+        prop_assert!(cut(&track, &runs).is_ok());
     }
 
     /// 決まった模様の一周は、端の形によらず同じ長さ。
@@ -67,5 +85,12 @@ proptest! {
 #[test]
 fn too_many_runs_are_refused() {
     let long = track(&[(0, 0), (10_000_000, 0)], false).unwrap();
-    assert!(cut(&long, &[16, 16]).is_none());
+    assert!(matches!(cut(&long, &[16, 16]), Err(Uncut::TooMany)));
+}
+
+/// 長さの刻みで切る点の丸めが変わる斜めの線は切らない。
+#[test]
+fn a_cut_beside_a_rounding_half_is_refused() {
+    let slant = track(&[(0, 0), (13, 198)], false).unwrap();
+    assert!(matches!(cut(&slant, &[256, 256]), Err(Uncut::Undecided)));
 }
