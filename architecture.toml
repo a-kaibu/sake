@@ -1190,8 +1190,8 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 37
-calculations = 766
+swappable = 36
+calculations = 752
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1205,7 +1205,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 8
-unproven = 5
+unproven = 4
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
