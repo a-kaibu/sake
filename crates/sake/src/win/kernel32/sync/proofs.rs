@@ -3,7 +3,7 @@
 //! 構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
 use super::shape::{RECORDS, Shape};
-use super::{DEFAULT_SPIN, ExInit, SPIN_MASK, contended_spin, ex_request, given_spin, handed, unwaited, waiters};
+use super::{DEFAULT_SPIN, ExInit, SPIN_MASK, contended_spin, ex_request, given_spin, handed, set_spin, unwaited, waiters};
 use crate::win::word::Word;
 use kome::WaitOutcome;
 
