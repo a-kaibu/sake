@@ -519,7 +519,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
