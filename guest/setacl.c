@@ -485,6 +485,160 @@ static void orders(void) {
     call("order.not-used.bad", 1, 1, made, 0);
 }
 
+/* TRUSTEE_IS_OBJECTS_AND_SID の指す形。 */
+typedef struct {
+    DWORD present;
+    DWORD type[4];
+    DWORD inherited[4];
+    const void *sid;
+} OBJECTS_;
+
+typedef struct {
+    DWORD present;
+    DWORD type;
+    const void *type_name;
+    const void *inherited_name;
+    const void *name;
+} NAMED_OBJECTS_;
+
+static DWORD object_room[64];
+
+/* 型の GUID を持たない旗の語 (ObjectsPresent) と、その後の GUID と SID の項目を一つ持つ一覧。 */
+static void build_object(BYTE8 type, BYTE8 flags, DWORD mask, DWORD present) {
+    BYTE8 *acl = (BYTE8 *)object_room;
+    const BYTE8 *sid = (const BYTE8 *)users_sid;
+    DWORD guids = ((present & 1) ? 16u : 0u) + ((present & 2) ? 16u : 0u);
+    DWORD sid_size = 8u + 4u * sid[1];
+    DWORD size = 12 + guids + sid_size;
+    DWORD i;
+    for (i = 0; i < 64; i++) {
+        object_room[i] = 0;
+    }
+    acl[0] = 4;
+    *(WORD16 *)(acl + 2) = (WORD16)sizeof object_room;
+    *(WORD16 *)(acl + 4) = 1;
+    acl[8] = type;
+    acl[9] = flags;
+    *(WORD16 *)(acl + 10) = (WORD16)size;
+    *(DWORD *)(acl + 12) = mask;
+    *(DWORD *)(acl + 16) = present;
+    for (i = 0; i < guids; i++) {
+        acl[20 + i] = (BYTE8)(0xA0 + i);
+    }
+    for (i = 0; i < sid_size; i++) {
+        acl[20 + guids + i] = sid[i];
+    }
+}
+
+static void put_object_acl(const char *label, DWORD count, const ENTRY_ *entries, const void *old) {
+    void *out = (void *)UNSET;
+    DWORD result = SetEntriesInAclW(count, entries, old, &out);
+    put(label);
+    put(" result=");
+    put_hex(result);
+    if (result == 0 && out != 0) {
+        put(" bytes=");
+        put_bytes(out, *(const WORD16 *)((const BYTE8 *)out + 2) < 96 ? *(const WORD16 *)((const BYTE8 *)out + 2) : 96);
+        put(" size=");
+        put_hex(*(const WORD16 *)((const BYTE8 *)out + 2));
+        LocalFree(out);
+    }
+    put("\r\n");
+}
+
+static void objects(void) {
+    static OBJECTS_ with;
+    static NAMED_OBJECTS_ named_objects;
+    static const unsigned short EVERYONE[] = {'E', 'v', 'e', 'r', 'y', 'o', 'n', 'e', 0};
+    ENTRY_ made;
+    DWORD present;
+    DWORD mode;
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        with.type[i] = 0x11111111u * (i + 1);
+        with.inherited[i] = 0x01010101u * (i + 5);
+    }
+    with.sid = users_sid;
+    for (present = 0; present <= 3; present++) {
+        with.present = present;
+        made = make_entry(0x1, 1, 0, &with);
+        made.trustee.form = 3;
+        put_hex(present);
+        put_object_acl(" objects.grant", 1, &made, 0);
+        made.mode = 3;
+        put_hex(present);
+        put_object_acl(" objects.deny", 1, &made, 0);
+        made.mode = 5;
+        put_hex(present);
+        put_object_acl(" objects.audit", 1, &made, 0);
+    }
+    named_objects.name = EVERYONE;
+    made = make_entry(0x1, 1, 0, &named_objects);
+    made.trustee.form = 4;
+    put_object_acl("objects.name", 1, &made, 0);
+    for (present = 0; present <= 1; present++) {
+        for (mode = 1; mode <= 4; mode++) {
+            build_object(5, 0, 4, present);
+            made = make_entry(0x1, mode, 0, users_sid);
+            put_hex(present);
+            put(" ");
+            put(MODE_LABELS[mode]);
+            put_object_acl(" old.object.allow", 1, &made, object_room);
+            build_object(6, 0, 4, present);
+            put_hex(present);
+            put(" ");
+            put(MODE_LABELS[mode]);
+            put_object_acl(" old.object.deny", 1, &made, object_room);
+            with.present = present;
+            made = make_entry(0x2, mode, 0, &with);
+            made.trustee.form = 3;
+            build_object(5, 0, 4, present);
+            put_hex(present);
+            put(" ");
+            put(MODE_LABELS[mode]);
+            put_object_acl(" same.object.allow", 1, &made, object_room);
+        }
+    }
+    build_object(7, 0x40, 4, 0);
+    made = make_entry(0x1, 4, 0, users_sid);
+    put_object_acl("old.object.audit.revoke", 1, &made, object_room);
+    made.mode = 5;
+    put_object_acl("old.object.audit.success", 1, &made, object_room);
+}
+
+static DWORD large_room[16384];
+
+static void edges(void) {
+    static const SHAPE_ EMPTY_DENY = {"deny.zero", 2, 2, {{1, 0, 0, 0}, {0, 0, 0, 0}}};
+    static const SHAPE_ CALLBACK_DENY = {"callback.deny", 2, 2, {{0, 0, 4, 0}, {10, 0, 8, 0}}};
+    static const SHAPE_ CALLBACK_ALLOW = {"callback.allow", 2, 2, {{9, 0, 4, 0}, {1, 0, 8, 0}}};
+    ENTRY_ made;
+    DWORD i;
+    DWORD mode;
+    for (mode = 1; mode <= 4; mode++) {
+        build(&EMPTY_DENY);
+        put("deny.zero ");
+        one("", mode, 0, shape_room);
+        build(&CALLBACK_DENY);
+        put("callback.deny ");
+        one("", mode, 0, shape_room);
+        build(&CALLBACK_ALLOW);
+        put("callback.allow ");
+        one("", mode, 0, shape_room);
+    }
+    build(&SHAPES[0]);
+    for (i = 0; i < 64; i++) {
+        large_room[i] = shape_room[i];
+    }
+    made = make_entry(0x1, 1, 0, everyone_sid);
+    *(WORD16 *)((BYTE8 *)large_room + 2) = 0xFFE8;
+    call("size.fits", 1, 1, &made, large_room);
+    *(WORD16 *)((BYTE8 *)large_room + 2) = 0xFFF0;
+    call("size.past", 1, 1, &made, large_room);
+    made.trustee.multiple = &made;
+    call("multiple.pointer", 1, 1, &made, 0);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("setacl: start\r\n");
@@ -497,6 +651,8 @@ void entry(void) {
     audits();
     more();
     orders();
+    objects();
+    edges();
     put("setacl: end\r\n");
     ExitProcess(42);
 }
