@@ -58,6 +58,9 @@ fn user_control_mouse() {
     let takes = if disabled { super::Mouse::Stopped } else { super::Mouse::Takes };
     assert_eq!(Kind::PushButton { default: kani::any() }.mouse(style), takes);
     assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any() }.mouse(style), takes);
+    let edit = Kind::Edit { multiline: false, in_combo: false, selection: super::edit::Selection::default() }.mouse(style);
+    let plain = style & 0xFFFF & !super::ES_AUTOHSCROLL == 0;
+    assert_eq!(edit, if disabled { super::Mouse::Stopped } else if plain { super::Mouse::Takes } else { super::Mouse::Unmeasured });
     let text = Kind::TextStatic.mouse(style);
     assert_eq!(text, if disabled { super::Mouse::Stopped } else if style & 0x0100 != 0 { super::Mouse::Unmeasured } else { super::Mouse::Through });
     assert_eq!(Kind::FrameStatic.mouse(style), if disabled { super::Mouse::Stopped } else { super::Mouse::Unmeasured });

@@ -263,7 +263,7 @@ impl Kind {
     /// 止めたものは stopping.up・over.stopped)。
     ///
     /// # 契約
-    /// - 後: 止めたものは飛ばされ、使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 後: 止めたものは飛ばされ、使えるボタンと縁の無い一行の Edit は受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
