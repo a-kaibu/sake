@@ -5,6 +5,7 @@
 //! - 記述と同じブロックのデータは、番地と FADF_CREATEVECTOR を消すだけ。
 //! - SafeArrayDestroyDescriptor は、旗もデータも見ずに記述を放す。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -69,7 +70,7 @@ pub(crate) fn locked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<bool
 pub(crate) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, whole: bool) -> Result<(), Stop> {
     let Some(array) = unlocked(ctx, array)? else { return Ok(()) };
     let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
-    let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).unwrap_or(u32::MAX) };
+    let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).absent(Absent::OutOfRange, u32::MAX) };
     work.next(&[Op::Finish { array, bytes, whole }]);
     if bytes != 0 && let Some(owned) = array.owned(work.api())? {
         work.next(&[Op::Elements(Elements::new(owned, array, 0, bytes, Job::Drop))]);

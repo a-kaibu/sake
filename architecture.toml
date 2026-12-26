@@ -84,10 +84,9 @@ process_globals = []
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "zlib-rs"]
+dependencies = ["flux-rs", "sake-save", "zlib-rs", "sake-num"]
 optional = ["proptest", "sake-ordered"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -833,7 +832,6 @@ about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も�
 dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []
@@ -843,9 +841,8 @@ swappable = 4
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32", "sake-num"]
 unsafe = false
-unexplained = 30
 host_io = []
 io_paths = []
 real_time = []
@@ -854,10 +851,9 @@ process_globals = []
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save"]
+dependencies = ["flux-rs", "sake-save", "sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 10
 host_io = []
 io_paths = []
 real_time = []
