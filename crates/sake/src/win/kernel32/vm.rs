@@ -666,7 +666,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
     pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
         let end = first.checked_add(len).ok_or(state("確定の範囲の終わり"))?;
         self.commit_pages(env, Pages { first, end }, Prot::READ_WRITE)
@@ -711,7 +711,7 @@ impl Windows {
     }
 
     /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
-    #[flux_rs::spec(fn(&Self, &mut Env, Va, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(), End>)]
     fn unmap(&mut self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
