@@ -1,0 +1,67 @@
+use proptest::prelude::*;
+
+use super::{Draw, items, paint};
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn items_touch_and_keep_the_narrowest_width(widths in prop::collection::vec(0i32..200, 1..8), height in 1i32..40) {
+        let found = items(&widths, height).unwrap();
+        let mut left = 2;
+        for (item, width) in found.iter().zip(&widths) {
+            let [l, t, r, b] = *item;
+            prop_assert_eq!((l, t, b - t), (left, 2, height + 5));
+            prop_assert_eq!(r - l, (width + 12).max(48));
+            left = r;
+        }
+        prop_assert_eq!(found.len(), widths.len());
+    }
+
+    // 画素を一つずつ塗って比べる: 本体より上の画素は、どれかの見出し (選んだものは広げた形) の中だけに塗られ、選んだ見出しの中は全て塗られる。
+    #[test]
+    fn every_fill_of_a_tab_stays_near_it(widths in prop::collection::vec(0i32..60, 1..5), height in 8i32..16, pick in any::<prop::sample::Index>()) {
+        let found = items(&widths, height).unwrap();
+        let selected = pick.index(found.len());
+        let bottom = found[0][3];
+        let (width, tall) = (found.last().unwrap()[2] + 4, bottom + 6);
+        let draws = paint((width, tall), &found, selected).unwrap();
+        let mut painted = vec![false; usize::try_from(width * tall).unwrap()];
+        for draw in &draws {
+            if let Draw::Fill([l, t, r, b], _) = *draw {
+                prop_assert!(l >= 0 && t >= 0 && r <= width && b <= tall, "{:?}", draw);
+                for y in t..b {
+                    for x in l..r {
+                        painted[usize::try_from(y * width + x).unwrap()] = true;
+                    }
+                }
+            }
+        }
+        let [l, _, r, _] = found[selected];
+        for y in 0..bottom {
+            for x in 0..width {
+                let grown = x >= l - 2 && x < r + 2;
+                let listed = found.iter().any(|&[from, top, to, _]| x >= from && x < to && y >= top);
+                let hit = painted[usize::try_from(y * width + x).unwrap()];
+                if hit {
+                    prop_assert!(grown || listed, "({x}, {y})");
+                }
+                // 選んだ見出しは、上の角の他を全て塗る。
+                if grown && y >= 2 {
+                    prop_assert!(hit, "({x}, {y})");
+                }
+            }
+        }
+        let labels: Vec<usize> = draws.iter().filter_map(|draw| match draw { Draw::Label { index, .. } => Some(*index), Draw::Fill(..) => None }).collect();
+        prop_assert_eq!(labels.len(), found.len());
+        prop_assert_eq!(labels.last(), Some(&selected));
+    }
+}
+
+#[test]
+fn a_tab_wider_than_the_control_is_refused() {
+    let found = items(&[44, 14, 57], 13).unwrap();
+    assert_eq!(found, [[2, 2, 58, 20], [58, 2, 106, 20], [106, 2, 175, 20]]);
+    assert!(paint((128, 40), &found, 0).is_none());
+    assert!(paint((192, 40), &found, 3).is_none());
+}
