@@ -10521,3 +10521,8 @@ codepage = 1252
 name = "qlieconf6"
 about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "dlgtemplatechild"
+about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
+golden = false
