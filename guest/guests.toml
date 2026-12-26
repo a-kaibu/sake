@@ -11770,3 +11770,8 @@ golden = true
 name = "crthread"
 about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
 golden = true
+
+[[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
+golden = true
