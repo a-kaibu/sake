@@ -4987,6 +4987,31 @@ about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8
 golden = true
 
 [[guest]]
+name = "d3d8edges"
+about = "Direct3D 8 の切り取り・段の境・異方性の画素を測るゲスト (`guest/d3d8edges.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mipstep"
+about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mipstep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8magfilter"
+about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miphalf"
+about = "Direct3D 8 の段間の補間が整数の中点になる色を前後の色と比べるゲスト (`guest/d3d8miphalf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miporder"
+about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
