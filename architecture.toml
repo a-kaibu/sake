@@ -316,7 +316,6 @@ about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモ�
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 30
 host_io = []
 io_paths = []
 real_time = []

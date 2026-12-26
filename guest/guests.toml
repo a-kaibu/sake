@@ -11079,3 +11079,8 @@ behaviors = "none"
 name = "d3d6part"
 about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
 golden = true
+
+[[guest]]
+name = "showhide"
+about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
