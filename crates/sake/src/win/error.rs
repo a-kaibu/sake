@@ -200,6 +200,9 @@ impl WinError {
     /// CRYPT_E_NO_MATCH (guest/sigquery.golden)
     pub const CRYPT_NO_MATCH: WinError = WinError(0x8009_2009);
     /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
+    /// CRYPT_E_NOT_FOUND (guest/sigcert.golden)
+    pub const CRYPT_NOT_FOUND: WinError = WinError(0x8009_2004);
+    /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
     pub const CRYPT_INVALID_INDEX: WinError = WinError(0x8009_1008);
     /// CRYPT_E_INVALID_MSG_TYPE (guest/sigmsg.golden)
     pub const CRYPT_INVALID_MSG_TYPE: WinError = WinError(0x8009_1004);
@@ -425,6 +428,8 @@ impl WinError {
     pub const WSA_SHUTDOWN: WinError = WinError(10058);
     /// WSAECONNREFUSED (10061)。
     pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
+    /// ソケットの行き先への道が無い (guest/winoutside.golden)。
+    pub const WSA_NETWORK_UNREACHABLE: WinError = WinError(10051);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);
     /// WSAENOTSOCK (guest/sockend.golden の closed)

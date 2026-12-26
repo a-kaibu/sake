@@ -1,5 +1,6 @@
 //! 塗りつぶす面と、塗る値。
 
+use super::resource::Subresource;
 use super::resource::Resource;
 use super::unit::unit;
 use super::view::{Dimension, Role, View};
@@ -113,7 +114,7 @@ pub fn planes<M, R: Copy + PartialEq>(resource: &Resource<M>, view: &View<R>) ->
     let mut found = Vec::new();
     for at in first..first.saturating_add(count) {
         let (slice, z) = if view.dimension == Dimension::Volume { (0, at) } else { (at, 0) };
-        let part = resource.at(mip, slice)?;
+        let part = resource.at(Subresource { level: mip, slice })?;
         let start = part.level.slice.checked_mul(z).and_then(|z| part.offset.checked_add(z))?;
         let [width, height, _] = part.level.size;
         found.push(Sheet { start, pitch: part.level.row, height, width });

@@ -47,6 +47,19 @@ impl Pass {
         self.start.saturating_add(self.height.saturating_mul(self.line))
     }
 
+    /// 絵の上から `rows` 行に使う段の行の終わりの、画素の流れの中の位置。使う行が無ければ 0。
+    ///
+    /// # 契約
+    /// - 拒む: 番地の幅に収まらない行の数は `Pixels`
+    /// - 後: `rows` 行目より上の、段の最後の行の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
+    ///
+    /// 篩型で絞らない: 行はどの値でも
+    fn reach(&self, rows: u32) -> Result<usize, Fault> {
+        let (_, top, _, down) = self.grid;
+        let count = usize::try_from(rows.saturating_sub(top).div_ceil(down)).map_err(|_| Fault::Pixels)?.min(self.height);
+        Ok(if count == 0 { 0 } else { self.start.saturating_add(count.saturating_mul(self.line)) })
+    }
+
     /// 段の行 `lines` を絵に置く。
     ///
     /// # 契約
@@ -114,15 +127,10 @@ pub(super) fn lines(size: Size, bits: u32) -> Result<Vec<(usize, usize)>, Fault>
 /// - 後: 段ごとの、`rows` 行目より上の行の終わりのうち最も後。全ての行なら 7 段目の終わり @test(a_partial_woven_stream_gives_the_rows_it_reaches)
 ///
 /// 篩型で絞らない: 大きさと行はどの値でも (拒む)
-#[flux_rs::trusted(reason = "Flux がこの関数の型の確かめで落ちる")]
 pub(super) fn length(size: Size, bits: u32, rows: u32) -> Result<usize, Fault> {
     let mut length = 0_usize;
     for pass in passes(size, bits)? {
-        let (_, top, _, down) = pass.grid;
-        let count = usize::try_from(rows.saturating_sub(top).div_ceil(down)).map_err(|_| Fault::Pixels)?.min(pass.height);
-        if count > 0 {
-            length = length.max(pass.start.saturating_add(count.saturating_mul(pass.line)));
-        }
+        length = length.max(pass.reach(rows)?);
     }
     Ok(length)
 }

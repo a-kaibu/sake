@@ -224,8 +224,6 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, usize, Option<usize>) -> Result<(), Halt>)]
     fn filled(&mut self, number: usize, this: Option<usize>) -> Result<(), Halt> {
         if let Some(own) = self.program.functions.get_mut(number) {
@@ -313,8 +311,6 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self, (Rc<Struct>, Vec<u8>), &Head, Token, Vec<Attribute>) -> Result<(), Halt>)]
     pub(super) fn outside(&mut self, class: (Rc<Struct>, Vec<u8>), head: &Head, token: Token, attributes: Vec<Attribute>) -> Result<(), Halt> {
         let (owner, name) = class;

@@ -527,6 +527,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmodet"
+about = "GDI+ の SourceCopy の下の文字の画素を、文字列・位置・文字の滑らかさを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodeu"
+about = "GDI+ の SourceCopy の下の文字の画素を、書体・大きさ・太字と斜体・位置・切り抜きを変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipmodew"
+about = "GDI+ の SourceCopy の下の白黒の字の、覆いの読み違えを字の幅を変えて比べる"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -3994,7 +4012,13 @@ codepage = 1252
 
 [[guest]]
 name = "namedsec"
-about = "名前とハンドルで引くセキュリティ (Get/SetNamedSecurityInfo・Get/SetSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+about = "名前で引くセキュリティ (Get/SetNamedSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "handlesec"
+about = "ハンドルで引くセキュリティ (Get/SetSecurityInfo) のゲスト (`guest/handlesec.c`)。"
 golden = true
 codepage = 1252
 
@@ -6546,6 +6570,11 @@ about = "select が読める・書ける・例外と答える場面と、残す�
 golden = true
 
 [[guest]]
+name = "winoutside"
+about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
@@ -7267,9 +7296,20 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgnext"
+about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgspy"
 about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
 golden = true
+
+[[guest]]
+name = "dlgnc"
+about = "IsDialogMessageA がクライアントの外のマウスのメッセージを手続きへ配るかを問うゲスト (`guest/dlgnc.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "shownormal"
@@ -10773,6 +10813,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstjc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcb"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (同じ形式の変換器とビットマップ)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcc"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (切り抜き、上下の反転、重ねた物)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjcd"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の途中の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstjce"
+about = "ゲームの作った流れの JPEG の絵を源にするときの呼び順と画素 (変換器の三つ目の読みの失敗)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -11988,6 +12058,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ctlframe"
+about = "矩形と枠の固定文 (SS_BLACKRECT から SS_WHITEFRAME) の絵と色の問いのゲスト (`guest/ctlframe.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctlwrap"
 about = "幅に入らない文字の固定文の折り返しと切り取りの絵を問うゲスト (`guest/ctlwrap.c`)。"
 golden = true
@@ -12112,6 +12188,11 @@ about = "署名の情報を読む CryptMsgGetParam を確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "sigcert"
+about = "署名者の証明書を探して名前と指紋を読む関数を確かめるゲスト (`guest/sigcert.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
@@ -12131,3 +12212,21 @@ golden = true
 name = "d3d11logic"
 about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true
+
+[[guest]]
+name = "spiw"
+about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spifirstw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spiworkw"
+about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spiworkw.c`)。"
+golden = true
+codepage = 1252

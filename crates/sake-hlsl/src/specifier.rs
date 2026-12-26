@@ -368,12 +368,11 @@ impl Compiler {
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
     ///
     /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
-    // Flux の内部エラーでこの関数の中身は読めないので、署名だけを与える。
-    #[flux_rs::trusted]
     #[flux_rs::spec(fn(&mut Self) -> Result<Type, Halt>)]
     fn matrix(&mut self) -> Result<Type, Halt> {
         let Some((inner, counts, place)) = self.generic(2)? else { return Ok(Type::number(Scalar::Float, Shape::Matrix(4, 4))) };
-        let shape = if let [Some(rows), Some(columns)] = *counts { Some(Shape::Matrix(rows, columns)) } else { None };
+        let mut counts = counts.into_iter().flatten();
+        let shape = counts.next().zip(counts.next()).map(|(rows, columns)| Shape::Matrix(rows, columns));
         Ok(self.sized(inner, shape, place, [("X3123", b"matrix element type must be a scalar type"), ("X3053", b"matrix dimensions must be between 1 and 4")]))
     }
 

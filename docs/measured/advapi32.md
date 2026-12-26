@@ -173,3 +173,11 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - DACL を渡さずに PROTECTED・UNPROTECTED だけを指定すると ERROR_ACCESS_DENIED。
 - GetNamedSecurityInfo の成功は最後のエラーを 87 にする。SetNamedSecurityInfo は DACL を渡したときと失敗 (1307・1314・1336) のときだけ最後のエラーを変える。上げていないトークンが置ける持ち主は利用者だけ (ほかは 1307) で、SACL は 1314。
 - 開くときの断り: 空の DACL のファイルはどの権利でも開けない (SYNCHRONIZE が要る)。読みだけを許した DACL では読みは通り、書きは ERROR_ACCESS_DENIED、削除は親の権利で通る。
+
+## ハンドルで引くセキュリティ (guest/handlesec.golden、CI の windows-2025)
+
+- 触れてよいかはハンドルを開いた権利で決まる。引くには READ_CONTROL (GENERIC_READ・WRITE・ALL も持つ)、DACL を置くには WRITE_DAC と READ_CONTROL の両方、所有者と組を置くには WRITE_OWNER だけが要る。部分を指定しない呼び出しはどのハンドルでも成功する。足りなければ ERROR_ACCESS_DENIED。
+- NULL のハンドルは ERROR_INVALID_HANDLE で、受け取り先に触れない。閉じたハンドルは引く部分の受け取り先を NULL にしてから ERROR_INVALID_HANDLE。
+- イベントは、DACL を引くと中身の無い記述子が返って最後のエラーが ERROR_INVALID_HANDLE になり、置くと ERROR_NO_SECURITY_ON_OBJECT。
+- フォルダーのハンドルで置いた DACL は下に受け継がれる。開いた後に名前を変えたファイルには、そのハンドルで置ける。
+- 成功と失敗の最後のエラーは名前で引く関数と同じで、引く成功は 87、DACL を置く成功は 1008、所有者と組だけを置く成功は変えない。

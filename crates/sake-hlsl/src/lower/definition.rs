@@ -163,25 +163,15 @@ impl Section {
         None
     }
 
-    /// 型の記録の位置。並びの型は使い回さない。構造体の中 (`inner`) の型の記録は、変数の型の記録と分ける。
+    /// 並びでない型 `element` の、記録の種類・要素の番号・行の数・列の数・名前。
     ///
     /// # 契約
-    /// - 後: 型の記録の位置。並びの型は使い回さない。構造体の中 (`inner`) の型の記録は、変数の型の記録と分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
+    /// - 後: 型 `element` の、記録の種類・要素の番号・行の数・列の数・名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
-    // Flux (incompatible types の内部エラー) はこの関数の中身を読めないので、署名だけを与える。
-    #[flux_rs::trusted]
-    #[flux_rs::spec(fn(&mut Self, &Type, bool) -> u32)]
-    fn kind(&mut self, kind: &Type, inner: bool) -> u32 {
-        if let Some(at) = self.known(kind, inner) {
-            return at;
-        }
-        let (element, count) = match kind.as_array() {
-            Some((element, count)) => (&**element, count),
-            None => (kind, 0),
-        };
-        let (class, code, rows, columns, name) = match &element.kind {
+    #[flux_rs::spec(fn(&Self, &Type) -> (u32, u32, u32, u32, Vec<u8>))]
+    fn outline(&self, element: &Type) -> (u32, u32, u32, u32, Vec<u8>) {
+        match &element.kind {
             Kind::Struct(own) => {
                 let scalars = short(layout::count(element));
                 let scalar = own.word != "interface";
@@ -199,7 +189,47 @@ impl Section {
                 (class, code(number.scalar), rows, columns, if single { b"dword".to_vec() } else { element_name(element) })
             }
             Kind::Void | Kind::Null | Kind::Text | Kind::Object(_) | Kind::Array(..) => (0, 0, 0, 0, Vec::new()),
+        }
+    }
+
+    /// 成員の表 `parts` の位置。同じ表があれば使い回す。
+    ///
+    /// # 契約
+    /// - 後: 成員の表 `parts` の位置。同じ表があれば使い回す @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&mut Self, &[[u32; 3]]) -> u32)]
+    fn tabled(&mut self, parts: &[[u32; 3]]) -> u32 {
+        if let Some((_, at)) = self.tables.iter().find(|own| own.0 == parts) {
+            return *at;
+        }
+        self.rounded_up();
+        let at = self.at();
+        for part in parts {
+            self.words(part);
+        }
+        self.tables.push((parts.to_vec(), at));
+        at
+    }
+
+    /// 型の記録の位置。並びの型は使い回さない。構造体の中 (`inner`) の型の記録は、変数の型の記録と分ける。
+    ///
+    /// # 契約
+    /// - 後: 型の記録の位置。並びの型は使い回さない。構造体の中 (`inner`) の型の記録は、変数の型の記録と分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 型の確かめを通ったどの式でも
+    #[flux_rs::spec(fn(&mut Self, &Type, bool) -> u32)]
+    fn kind(&mut self, kind: &Type, inner: bool) -> u32 {
+        if let Some(at) = self.known(kind, inner) {
+            return at;
+        }
+        let (element, count) = match kind.as_array() {
+            Some((element, count)) => (&**element, count),
+            None => (kind, 0),
         };
+        let (class, code, rows, columns, name) = self.outline(element);
         let name = match &element.label {
             Label::Own => name,
             Label::Generic => b"<anonymous>".to_vec(),
@@ -241,19 +271,7 @@ impl Section {
                 parts.push([name, kind, start]);
             }
         }
-        let members = match self.tables.iter().find(|own| own.0 == parts) {
-            _ if !matches!(element.kind, Kind::Struct(_)) => 0,
-            Some((_, at)) => *at,
-            None => {
-                self.rounded_up();
-                let at = self.at();
-                for part in &parts {
-                    self.words(part);
-                }
-                self.tables.push((parts.clone(), at));
-                at
-            }
-        };
+        let members = if matches!(element.kind, Kind::Struct(_)) { self.tabled(&parts) } else { 0 };
         let held = short(parts.len());
         let mut record = vec![class | (code << 16), rows | (columns << 16), count | (held << 16), members];
         if self.modern {

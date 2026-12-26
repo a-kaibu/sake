@@ -60,14 +60,13 @@ pub fn node() -> Result<bool, String> {
 /// 偽のホストで動かした試験のゲストの数 (crates/sake-bench)。
 pub fn counts() -> Result<bool, String> {
     before()?;
-    built(&["-p", "sake-cli"])?;
+    built(&["-p", "sake-bench"])?;
     let counts = std::path::absolute(COUNTS).map_err(|error| error.to_string())?;
     remove(&counts)?;
-    let sake = std::path::absolute("target/release/sake").map_err(|error| error.to_string())?;
-    let kept = Command::new(Path::new(BEFORE).canonicalize().map_err(|error| error.to_string())?.join("target/release/sake")).args(["bench", "--update", "--table"]).arg(&counts).current_dir(BEFORE).status();
-    let mut gate = Command::new(sake);
-    gate.arg("bench");
-    match kept.map_err(|error| format!("変更前の sake: {error}"))?.code() {
+    let tool = std::path::absolute("target/release/sake-bench").map_err(|error| error.to_string())?;
+    let kept = Command::new(Path::new(BEFORE).canonicalize().map_err(|error| error.to_string())?.join("target/release/sake-bench")).args(["--update", "--table"]).arg(&counts).current_dir(BEFORE).status();
+    let mut gate = Command::new(tool);
+    match kept.map_err(|error| format!("変更前の sake-bench: {error}"))?.code() {
         Some(0) => {
             gate.arg("--table").arg(&counts).args(allowed()?);
             if let Some(summary) = std::env::var_os("GITHUB_STEP_SUMMARY") {
@@ -78,5 +77,5 @@ pub fn counts() -> Result<bool, String> {
         Some(1) => println!("変更前が性能の契約を破っているので、変更後は契約だけを確かめる"),
         code => return Err(format!("変更前の数を測れない ({code:?})")),
     }
-    Ok(gate.status().map_err(|error| format!("sake bench: {error}"))?.success())
+    Ok(gate.status().map_err(|error| format!("sake-bench: {error}"))?.success())
 }
