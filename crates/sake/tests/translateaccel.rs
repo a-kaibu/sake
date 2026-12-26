@@ -4,7 +4,8 @@
 
 #[cfg(test)]
 mod translateaccel {
-    use sake::end::End;
+    use sake::end::{End, Unsupported};
+    use sake_user32::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program};
@@ -22,11 +23,10 @@ mod translateaccel {
         (end, String::from_utf8_lossy(host.stdout()).into_owned())
     }
 
-    /// MF_GRAYED だけの最上段の項目があるメニューの行を描いても止まらず終わる (状態の語は guest/menugray.golden で測った)。
+    /// 前面でないウィンドウの DrawMenuBar は形を変え直す手順を測っていないので止まる。
     #[test]
-    fn a_gray_top_item_is_drawn() {
-        let (end, text) = local("d", false);
-        assert_eq!(end, End::Exited { code: 43, exception: None }, "{text}");
+    fn unmeasured_cases_stop() {
+        assert_eq!(local("d", false).0, End::Unsupported(Unsupported::Api { api: "DrawMenuBar", case: User32Case::ReshapeInactive.into() }));
     }
 
     /// 入力の列から届いた Shift を押していれば、修飾の無い F5 の行は合わず、答えは 0 で最後のエラーは変わらない
