@@ -619,12 +619,20 @@ impl Markers {
     ///
     /// 篩型で絞らない: 塊はどれでも
     fn group(&mut self) {
-        let later: Vec<Later> = self.segments.iter().filter(|segment| segment.profile).skip(1).map(|segment| Later { at: segment.at, len: segment.len }).collect();
-        let mut seen = false;
-        self.segments.retain(|segment| !segment.profile || !core::mem::replace(&mut seen, true));
-        if let Some(first) = self.segments.iter_mut().find(|segment| segment.profile) {
-            first.later = later;
+        let mut kept: Vec<Segment> = Vec::new();
+        let mut first = None;
+        for segment in core::mem::take(&mut self.segments) {
+            match first.and_then(|at: usize| kept.get_mut(at)) {
+                Some(reader) if segment.profile => reader.later.push(Later { at: segment.at, len: segment.len }),
+                Some(_) | None => {
+                    if segment.profile {
+                        first = Some(kept.len());
+                    }
+                    kept.push(segment);
+                }
+            }
         }
+        self.segments = kept;
     }
 
     /// 今の番目の塊の読み手を作らない。
