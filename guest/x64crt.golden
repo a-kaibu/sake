@@ -1,0 +1,18 @@
+x64crt: start 8
+block=abcdef length=6 aligned=1
+-5 4000000000 ff A str 00042 7   | 3.142 1234567890123 0000000000001234
+sprintf=13 [-9000000000/4]
+1 3 5 7 9 
+atoi=-123 strcmp=-1
+mkdir=0
+write=5
+read=5 data=abcde
+found=a.txt size=5 next=-1
+full=a.txt
+stat=0 size=5 mode=81b6 positive=1
+time=1 positive=1
+year=2100
+putenv=0 getenv=value
+remove=0
+x64crt: end
+atexit

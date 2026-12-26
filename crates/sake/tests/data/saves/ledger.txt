@@ -1135,6 +1135,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 u32,
   13 list text,
   14 list text,
+  15? bool,
 };
 `sake::win::modules::Plug` = {
   1 text,
@@ -4160,6 +4161,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 3 list { 1 u8, 2 u8, },
   2 bool,
 };
+`sake_gl::held::Held` = {
+  1 u32,
+  2 bool,
+  3 u32,
+  4 { 1? `sake_gl::context::Context`, },
+  5? bool,
+};
 `sake_gl::light::Light` = {
   1 array 4 list f32,
   2 array 4 list f32,
@@ -5456,7 +5464,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::Opengl32` = {
   1 list { 1 `sake_gl::surface::Target`, 2 u32, },
   2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
-  3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
+  3 list { 1 u32, 2 `sake_gl::held::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
   6 bool,
@@ -5468,13 +5476,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_gl::surface::Target`,
-};
-`sake_opengl32::contexts::Held` = {
-  1 u32,
-  2 bool,
-  3 u32,
-  4 { 1? `sake_gl::context::Context`, },
-  5? bool,
 };
 `sake_pe::StackSizes` = {
   1 u32,

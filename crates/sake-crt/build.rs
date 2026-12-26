@@ -1,7 +1,7 @@
 //! guest/crt/ の C のランタイムを Windows の DLL としてビルドする。生成物は `OUT_DIR` に
 //! 置き、リポジトリには入れない。道具 (clang・lld-link・llvm-dlltool) が無ければビルドを失敗させる。
 
-use sake_guestbuild::guests::wide_library;
+use sake_guestbuild::guests::{plain, wide_library};
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Language, Library, Machine};
 
 /// ビルドする DLL。guest/crt/<名前>.def が export を決める。
@@ -45,6 +45,29 @@ fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Strin
     }
 }
 
+/// msvcrt.def のうち、x86 の例外の枠と飛び越し、x86 の呼び方の計算の名前。x64 の msvcrt.dll は持たない。
+const X86_ONLY: [&str; 11] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter", "_CxxThrowException", "__CxxFrameHandler", "??1type_info@@UAE@XZ", "?terminate@@YAXXZ", "_purecall"];
+
+/// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除いたもの。
+/// [`wide_check`] が作ったオブジェクトを使う。
+fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
+    let source = crt.join("msvcrt.def");
+    let text = std::fs::read_to_string(&source).map_err(|error| format!("{}: {error}", source.display()))?;
+    let kept: String = text.lines().filter(|line| !X86_ONLY.contains(&line.split([' ', '@']).next().unwrap_or_default()) && !line.starts_with("??1") && !line.starts_with("?terminate")).map(|line| plain(line) + "\n").collect();
+    let def = wide.join("msvcrt-wide.def");
+    std::fs::write(&def, kept).map_err(|error| format!("{}: {error}", def.display()))?;
+    let guest = crt.parent().ok_or("guest が無い")?;
+    let mut libs = Vec::new();
+    for import in ["kernel32", "sake"] {
+        let lib = wide.join(format!("{import}.lib"));
+        wide_library(&guest.join(format!("{import}.def")), &lib)?;
+        libs.push(lib);
+    }
+    let objects = [wide.join("msvcrt.obj")];
+    let library = Library { machine: Machine::X64, def: &def, dll: &wide.join("msvcrt.dll"), implib: &wide.join("msvcrt-own.lib"), entry: DllEntry::DllMain };
+    link_dll(library, &objects, &libs, &["/base:0x76D00000"])
+}
+
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
     let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "user32.def", "ole32.def", "dsound.def", "sake.def", "sakequartz.def", "sakeuser32.def"])?;
@@ -74,6 +97,7 @@ fn build() -> Result<(), String> {
         link_dll(Library { machine, def: &crt.join(format!("{name}.def")), dll: &dll, implib: &implib, entry }, &objects, &libs, &[base])?;
     }
     wide_check(&crt, &wide)?;
+    wide_msvcrt(&crt, &wide)?;
     Ok(())
 }
 
