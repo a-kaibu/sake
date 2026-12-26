@@ -1,0 +1,89 @@
+//! ウィンドウ全体の面 (GetWindowDC) の、枠の層。
+//!
+//! クライアントの中の画素はクライアントの面にあり、外 (枠) の画素はこの層にある。描くときは二つを一枚に合わせ、描いた後で分け戻す。
+//! 層の描いていない画素は [`BLANK`]: GDI は 32 ビットの画素の四つ目のバイトに 0 を書くので、描いた画素はこれと違う。
+
+use sake::win::geom::Rect;
+use sake_save::Save;
+
+use super::PIXEL;
+
+/// 描いていない画素。
+pub(super) const BLANK: [u8; PIXEL] = [0, 0, 0, 0xFF];
+
+/// 一つのウィンドウの枠の層。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub(super) struct FrameLayer {
+    /// 画面の座標のウィンドウの長方形。
+    #[save(1)]
+    pub(super) rect: Rect<i32>,
+    /// ウィンドウの大きさの画素 (上から下への 32 ビットの行)。クライアントの中の画素は使わない。
+    #[save(2)]
+    pixels: Vec<u8>,
+}
+
+/// 大きさ `(width, height)` の面の画素の数。
+fn count((width, height): (u32, u32)) -> usize {
+    sake::guest::host_len(width).saturating_mul(sake::guest::host_len(height))
+}
+
+/// 面 `(width, _)` の `at` 番目の画素が、左上 `offset`・大きさ `size` の長方形の中なら、その長方形の中の番号。
+fn inside(at: usize, width: u32, offset: (i64, i64), size: (u32, u32)) -> Option<usize> {
+    let width = sake::guest::host_len(width).max(1);
+    let x = i64::try_from(at.checked_rem(width)?).ok()?.checked_sub(offset.0)?;
+    let y = i64::try_from(at.checked_div(width)?).ok()?.checked_sub(offset.1)?;
+    let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
+    (x < size.0 && y < size.1).then(|| sake::guest::host_len(y).saturating_mul(sake::guest::host_len(size.0)).saturating_add(sake::guest::host_len(x)))
+}
+
+impl FrameLayer {
+    /// ウィンドウの長方形 `rect` の、何も描いていない層。
+    pub(super) fn new(rect: Rect<i32>) -> FrameLayer {
+        FrameLayer { rect, pixels: BLANK.repeat(count(rect.size())) }
+    }
+
+    /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。
+    pub(super) fn place(&mut self, rect: Rect<i32>) {
+        if rect.size() == self.rect.size() {
+            self.rect = rect;
+        } else {
+            *self = FrameLayer::new(rect);
+        }
+    }
+
+    /// クライアント (長方形 `client`、画素 `canvas`) と枠の層を合わせた、ウィンドウの大きさの一枚。
+    pub(super) fn compose(&self, client: Rect<i32>, canvas: &[u8]) -> Vec<u8> {
+        let (offset, size) = (self.offset(client), client.size());
+        let mut whole = self.pixels.clone();
+        for (at, pixel) in whole.as_chunks_mut::<PIXEL>().0.iter_mut().enumerate() {
+            if let Some(inner) = inside(at, self.rect.size().0, offset, size) {
+                *pixel = canvas.as_chunks::<PIXEL>().0.get(inner).copied().unwrap_or_default();
+            }
+        }
+        whole
+    }
+
+    /// 合わせた一枚 `whole` を、クライアントの画素 `canvas` と枠の層に分け戻す。
+    pub(super) fn split(&mut self, client: Rect<i32>, canvas: &mut [u8], whole: &[u8]) {
+        let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
+        let pairs = self.pixels.as_chunks_mut::<PIXEL>().0.iter_mut().zip(whole.as_chunks::<PIXEL>().0);
+        for (at, (frame, pixel)) in pairs.enumerate() {
+            match inside(at, width, offset, size) {
+                Some(inner) => {
+                    if let Some(to) = canvas.as_chunks_mut::<PIXEL>().0.get_mut(inner) {
+                        *to = *pixel;
+                    }
+                }
+                None => *frame = *pixel,
+            }
+        }
+    }
+
+    /// ウィンドウの左上からクライアントの左上まで (横、縦)。
+    fn offset(&self, client: Rect<i32>) -> (i64, i64) {
+        (i64::from(client.left).saturating_sub(i64::from(self.rect.left)), i64::from(client.top).saturating_sub(i64::from(self.rect.top)))
+    }
+}
+
+#[cfg(test)]
+mod tests;

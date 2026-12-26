@@ -252,6 +252,9 @@ pub enum Surface {
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
     #[save(2)]
     Window(#[save(1)] Hwnd),
+    /// 枠を含むウィンドウの全体 (GetWindowDC の DC)。
+    #[save(4)]
+    Frame(#[save(1)] Hwnd),
     /// 画面 (GetDC(NULL) の DC)。
     #[save(3)]
     Screen,
@@ -416,7 +419,7 @@ impl DcState {
     pub const fn bitmap(&self) -> Option<Hgdi> {
         match self.surface {
             Surface::Bitmap(bitmap) => Some(bitmap),
-            Surface::Window(_) | Surface::Screen => None,
+            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => None,
         }
     }
 
@@ -787,6 +790,18 @@ impl Gdi {
         self.insert(Object::Dc(dc))
     }
 
+    /// ウィンドウの全体へ描く DC を作る。前に [`windowed::WindowSurfaces::frame`] で枠の層を持たせる。
+    ///
+    /// # 契約
+    /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
+    /// - 後: ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows)
+    /// - 変える: self.handles, self.objects
+    /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
+    pub fn whole_dc(&mut self, hwnd: Hwnd) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Frame(hwnd), None);
+        self.insert(Object::Dc(dc))
+    }
+
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
     ///
     /// # 契約
@@ -854,7 +869,7 @@ impl Gdi {
     #[must_use]
     pub fn window_of(&self, handle: Hgdi) -> Option<Hwnd> {
         match self.dc_ref(handle)?.surface {
-            Surface::Window(hwnd) => Some(hwnd),
+            Surface::Window(hwnd) | Surface::Frame(hwnd) => Some(hwnd),
             Surface::Bitmap(_) | Surface::Screen => None,
         }
     }

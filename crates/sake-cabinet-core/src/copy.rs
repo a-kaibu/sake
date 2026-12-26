@@ -14,6 +14,7 @@ mod entries;
 mod folder;
 mod opening;
 mod reserve;
+mod spanning;
 
 pub use opening::{OPEN_FLAGS, OPEN_MODE};
 
@@ -70,6 +71,9 @@ pub enum Fault {
     /// 前の書庫と予備の場所が違う。
     #[save(9)]
     Reserve,
+    /// 次の書庫の組か順が違う。
+    #[save(10)]
+    WrongCabinet,
     /// 呼び出し側が止めた。
     #[save(11)]
     Abort,
@@ -249,8 +253,6 @@ pub enum Call {
 pub enum Refusal {
     /// Quantum のまとまり。
     Quantum,
-    /// 書庫をまたぐファイル。
-    Spanned,
 }
 
 /// 次の一手。
@@ -324,6 +326,9 @@ pub struct Order {
     /// 復号の関数が渡された。
     #[save(5)]
     pub decrypt: bool,
+    /// 書庫のパス (次の書庫を開くとき)。
+    #[save(6, absent = Vec::new())]
+    pub folder_path: Vec<u8>,
 }
 
 /// 手順の今の所。
@@ -415,6 +420,24 @@ enum Phase {
     /// 前の書庫から続くファイルを知らせた。
     #[save(42)]
     PartialTold,
+    /// 次の書庫へ移るために書庫を閉じた。
+    #[save(43)]
+    Leaving,
+    /// 次の書庫を知らせた。
+    #[save(44)]
+    NextTold,
+    /// 次の書庫のまとまりの見出しへ動いた。
+    #[save(45)]
+    NextFolderSought,
+    /// その見出しを読んだ。
+    #[save(46)]
+    NextFolderRead,
+    /// 中身の位置へ動いた。
+    #[save(47)]
+    NextDataSought,
+    /// 切れたブロックの後の見出しを読もうとした。
+    #[save(48)]
+    PastPiece,
 }
 
 /// 見出しのうち、手順が使うもの。
@@ -541,13 +564,32 @@ pub struct Job {
     /// LZX のまとまりの展開の状態。
     #[save(13, absent = None)]
     lzx: Option<Lzx>,
+    /// 移る途中の次の書庫。
+    #[save(14, absent = None)]
+    next: Option<spanning::Next>,
+    /// 入力の置き場に持つ、切れたブロックの前の部分のバイト数。
+    #[save(15, absent = 0)]
+    held: u32,
+    /// 持っている部分の数。
+    #[save(16, absent = 0)]
+    pieces: u8,
+    /// ファイルの表は後の書庫のもの。
+    #[save(17, absent = false)]
+    continued: bool,
+    /// 次に閉じるファイルは書庫を移ったもので、知らせの psz2 を書かない。
+    #[save(18, absent = false)]
+    quiet: bool,
+    /// 次の書庫を開くパス。呼び出し側が書き換える。
+    #[save(19, absent = Vec::new())]
+    path: Vec<u8>,
 }
 
 impl Job {
     /// 新しい呼び出し。
     #[must_use]
     pub fn new(order: Order) -> Self {
-        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0, lzx: None }
+        let path = order.folder_path.clone();
+        Self { order, phase: Phase::Start, open: Vec::new(), cabinet: Cabinet::default(), position: 0, names: 0, files: 0, entry: Entry::default(), folder: None, block: Vec::new(), fault: None, version: 0, lzx: None, next: None, held: 0, pieces: 0, continued: false, quiet: false, path }
     }
 
     /// 前の一手の答えを受けて、次の一手を答える。初めの呼び出しの答えは読まない。
@@ -581,7 +623,7 @@ impl Job {
             Phase::EntryRead => self.entry_read(reply),
             Phase::EntryTold => self.entry_told(reply),
             Phase::EntryName => self.entry_name(reply),
-            Phase::EntrySought => self.entry_sought(reply),
+            Phase::EntrySought => self.entry_sought(buffers, reply),
             Phase::Asked => self.asked(buffers, reply),
             Phase::FolderSought => self.folder_sought(buffers, reply),
             Phase::FolderRead => self.folder_read(reply),
@@ -597,6 +639,12 @@ impl Job {
             Phase::Written => self.written(buffers, reply),
             Phase::TargetClosed => self.target_closed(reply),
             Phase::Closed => self.closed(),
+            Phase::Leaving => self.leaving(reply),
+            Phase::NextTold => self.next_told(reply),
+            Phase::NextFolderSought => self.folder_header(buffers, reply, Phase::NextFolderRead),
+            Phase::NextFolderRead => self.next_folder_read(reply),
+            Phase::NextDataSought => self.next_data_sought(reply),
+            Phase::PastPiece => self.leave(),
             Phase::EndTold => self.end_told(reply),
             Phase::Ended => self.ended(reply),
             Phase::Closing => self.closing(),
@@ -642,6 +690,10 @@ impl Job {
 
     /// 版を添えた失敗。
     fn fail_with(&mut self, fault: Fault, version: u32) -> Act {
+        // 次の書庫を開けないときは、中止せずに呼び出し側へ知らせ直す。
+        if self.opening_next() && matches!(fault, Fault::NotFound | Fault::NotCabinet | Fault::Version | Fault::Corrupt | Fault::WrongCabinet | Fault::Reserve) {
+            return self.retry(fault);
+        }
         self.fault = Some(fault);
         self.version = version;
         if self.entry.target != 0 {
@@ -676,6 +728,7 @@ impl Fault {
             Self::Decompress => 7,
             Self::Target => 8,
             Self::Reserve => 9,
+            Self::WrongCabinet => 10,
             Self::Abort => 11,
         }
     }

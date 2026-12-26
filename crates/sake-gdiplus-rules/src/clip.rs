@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::Point;
 use crate::matrix::Matrix;
 use sake_save::Save;
 use sake_vector::real::Real;
@@ -92,17 +93,17 @@ pub fn placed(rect: [Real; 4], world: &Matrix, dots: Real) -> Option<Block> {
     sized.then(|| Block::covering([x * dots, y * dots, (x + width) * dots, (y + height) * dots]))
 }
 
-/// 装置の画素の長方形 `block` を含む、長さの単位の長方形 (x, y, 幅, 高さ)。無い (空の) 領域は全て 0。
+/// 装置の画素の長方形 `block` を含む、長さの単位の長方形 (x, y, 幅, 高さ)。無い (空の) 領域は原点の大きさ 0 の長方形を同じく戻す。
 /// 限りの無い正方形も同じく戻すので、移動の下では左上が移った単精度の数になる。
 ///
 /// # 契約
-/// - 拒む: 回転か傾きのある変換は `None`
+/// - 拒む: 回転か傾きのある変換と、逆にできない変換は `None`
 /// - 後: [`placed`] の逆向き @test(sake::guests gdipclip::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 変換はゲストの値でどの値でも
 #[must_use]
 pub fn bounds_of(block: Option<Block>, world: &Matrix, dots: Real) -> Option<[Real; 4]> {
-    let Some(block) = block else { return Some([Real::ZERO; 4]) };
+    let block = block.unwrap_or(Block { left: 0, top: 0, right: 0, bottom: 0 });
     let number = |value: i32| Real::from_int(value);
     let size = |from: i32, to: i32| number(to.saturating_sub(from));
     let device = [number(block.left), number(block.top), size(block.left, block.right), size(block.top, block.bottom)];
@@ -110,12 +111,15 @@ pub fn bounds_of(block: Option<Block>, world: &Matrix, dots: Real) -> Option<[Re
     if !(m12.equals(Real::ZERO) && m21.equals(Real::ZERO)) {
         return None;
     }
-    let side = |at: Real, length: Real, scale: Real, moved: Real| {
-        let (at, length) = ((at / dots - moved) / scale, length / dots / scale);
-        if length.below(Real::ZERO) { (at + length, -length) } else { (at, length) }
-    };
+    // 画素の座標へ移す行列の逆で戻す (割り算を先にすると単精度の丸めが違う。guest/gdiprandom.golden)
+    let back = Matrix::of([m11 * dots, Real::ZERO, Real::ZERO, m22 * dots, dx * dots, dy * dots]).inverted()?;
     let [x, y, width, height] = device;
-    let ((left, across), (top, down)) = (side(x, width, m11, dx), side(y, height, m22, dy));
+    let at = back.point(Point { x, y });
+    // 大きさは両端を戻した差 (大きさを戻すと単精度の丸めが違う)
+    let end = back.point(Point { x: x + width, y: y + height });
+    let size = Point { x: end.x - at.x, y: end.y - at.y };
+    let side = |at: Real, length: Real| if length.below(Real::ZERO) { (at + length, -length) } else { (at, length) };
+    let ((left, across), (top, down)) = (side(at.x, size.x), side(at.y, size.y));
     Some([left, top, across, down])
 }
 

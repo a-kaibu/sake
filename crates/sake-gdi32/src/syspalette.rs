@@ -154,7 +154,7 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> R
         return Ok(Reply::Return(CLR_INVALID));
     };
     let depths = match current.surface {
-        Surface::Screen | Surface::Window(_) => Depths::True,
+        Surface::Screen | Surface::Window(_) | Surface::Frame(_) => Depths::True,
         Surface::Bitmap(bitmap) => match gdi.bitmap(bitmap) {
             Some(Bitmap::Dib(dib)) => match dib.layout.depth() {
                 Depth::Rgb24 | Depth::Rgb32 => Depths::True,

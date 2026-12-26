@@ -179,7 +179,7 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, 
         return Err(unsupported(API, Gdi32Case::NotPalette));
     }
     let state = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
-    if let Surface::Window(_) = state.surface {
+    if let Surface::Window(_) | Surface::Frame(_) = state.surface {
         return Err(unsupported(API, Gdi32Case::WindowDc));
     }
     let old = state.palette;
@@ -235,7 +235,7 @@ fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, E
         Some(Surface::Screen) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == ctx.dll().default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, Gdi32Case::MemoryDcWithBitmap)),
-        Some(Surface::Window(_)) => Err(unsupported(API, Gdi32Case::WindowDc)),
+        Some(Surface::Window(_) | Surface::Frame(_)) => Err(unsupported(API, Gdi32Case::WindowDc)),
         None => Err(unsupported(API, Gdi32Case::NotDc)),
     }
 }
