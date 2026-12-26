@@ -156,6 +156,7 @@ void entry(void) {
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "Order";
+    put("zorder: start\r\n");
     RegisterClassA(&wc);
     take_last_input();
     for (i = 0; i < 3; i++) {
@@ -190,5 +191,6 @@ void entry(void) {
     order("behind the gone", 0, (HWND)windows[2], 0x13);
     DestroyWindow(windows[2]);
     order("behind a gone window", 0, windows[2], 0x13);
-    ExitProcess(0);
+    put("zorder: end\r\n");
+    ExitProcess(42);
 }
