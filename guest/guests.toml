@@ -1540,6 +1540,11 @@ about = "レジストリのキーを開く・作る・消すゲスト (`guest/re
 golden = true
 
 [[guest]]
+name = "regrandom"
+about = "レジストリの既定値と名前付きの値を乱数列で書く・読む・消すゲスト (`guest/regrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
