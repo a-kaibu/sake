@@ -79,6 +79,7 @@ IMPORT DWORD WINAPI OpenThreadToken(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI ImpersonateSelf(DWORD);
 IMPORT DWORD WINAPI DuplicateToken(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI DuplicateTokenEx(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI MapGenericMask(DWORD, DWORD);
 IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
 
@@ -450,6 +451,9 @@ static const Case CASES[] = {
     {"DuplicateTokenEx.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 2, BAD}},
     {"DuplicateTokenEx.attributes", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, BAD, 2, 2, ROOM}},
     {"DuplicateTokenEx.kind.out", DuplicateTokenEx, 6, TRUE, {TOKEN, 0, 0, 2, 3, BAD}},
+    {"MapGenericMask.mask.null", MapGenericMask, 2, FALSE, {0, ROOM}},
+    {"MapGenericMask.generic.mapping.null", MapGenericMask, 2, FALSE, {ROOM, 0}},
+    {"MapGenericMask.plain.mapping.null", MapGenericMask, 2, FALSE, {LARGE, 0}},
     {"OpenProcessToken.out.null", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, 0}},
     {"OpenProcessToken.out", OpenProcessToken, 3, TRUE, {0xFFFFFFFFu, 8, BAD}},
     {"OpenProcessToken.process.out", OpenProcessToken, 3, TRUE, {0, 8, BAD}},

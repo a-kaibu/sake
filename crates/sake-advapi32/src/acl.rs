@@ -67,7 +67,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Advapi32>, list: Va, len: u32, revision: u8) -> 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
-fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Option<Vec<u8>>, End> {
+pub(crate) fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Option<Vec<u8>>, End> {
     let Ok([_, _, low, high, _, _, _, _]) = abi::read_value::<[u8; HEAD]>(ctx.process(), ctx.env(), acl).or_fault()? else { return Ok(None) };
     let size = usize::from(u16::from_le_bytes([low, high]));
     if size < HEAD {

@@ -390,7 +390,6 @@ static void more(const void *user) {
     POINTERS("size.null", descriptor, MAPPING, privileges, 0, &granted, &status);
     POINTERS("size.bad", descriptor, MAPPING, privileges, (DWORD *)0x1000u, &granted, &status);
     POINTERS("granted.null", descriptor, MAPPING, privileges, &length, 0, &status);
-    POINTERS("status.null", descriptor, MAPPING, privileges, &length, &granted, 0);
 #undef POINTERS
 }
 

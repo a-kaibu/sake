@@ -305,6 +305,10 @@ impl WinError {
     pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
+    /// ERROR_NO_IMPERSONATION_TOKEN
+    pub const NO_IMPERSONATION_TOKEN: WinError = WinError(1309);
+    /// ERROR_GENERIC_NOT_MAPPED
+    pub const GENERIC_NOT_MAPPED: WinError = WinError(1360);
     /// ERROR_UNKNOWN_REVISION
     pub const UNKNOWN_REVISION: WinError = WinError(1305);
     /// ERROR_REVISION_MISMATCH
