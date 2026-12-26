@@ -1,5 +1,6 @@
 //! 段の画像から、座標の色を見つける (kikizake の opengl の tex-open-filter-*・tex-open-wrap-*・tex-draw-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, real, whole};
 use crate::shape::corner::zip;
 use crate::texture::Target;
@@ -131,7 +132,7 @@ impl<'a> Weave<'a> {
         let border = i64::from(level.looks().border);
         let row = if self.line { 0 } else { row.saturating_add(border) };
         let (Ok(column), Ok(row)) = (u32::try_from(column.saturating_add(border)), u32::try_from(row)) else { return self.params.border };
-        level.texel(column, row).unwrap_or(self.params.border)
+        level.texel(column, row).absent(Absent::PastEnd, self.params.border)
     }
 
     /// 段 `level` の座標 `s`・`t` の色。`mixed` なら周りの四つを混ぜる。

@@ -1,6 +1,7 @@
 //! 画素の一つずつの検査と書き込み (はさみ・アルファ・ステンシル・奥行き・混ぜ方・ディザ・ビットの演算・書く成分、kikizake の
 //! opengl の draw-*・stencil-*・depth-*・dither-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
 use crate::frame::thick::{Thick, blended_thick, stored_thick, weighted};
@@ -292,7 +293,7 @@ impl<'a> Pen<'a> {
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
         let held_alpha = self.frame.alpha_at(at);
-        let bits = [red_bits, green_bits, blue_bits, held_alpha.map_or(0, |_| 8)];
+        let bits = [red_bits, green_bits, blue_bits, held_alpha.map(|_| 8).absent(Absent::NotFound, 0)];
         let state = &self.groups.color;
         let small = red_bits < 8;
         let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, self.frame.down(fragment.y)));
@@ -303,15 +304,15 @@ impl<'a> Pen<'a> {
         for plane in self.planes {
             let Some(held) = self.frame.pixels_mut(*plane).get_mut(at) else { continue };
             let [red, green, blue] = self.channels.unpack(*held);
-            let old = [red, green, blue, held_alpha.unwrap_or(0)];
-            let mut new = drawn.unwrap_or_else(|| {
+            let old = [red, green, blue, held_alpha.absent(Absent::NotFound, 0)];
+            let mut new = drawn.absent_with(Absent::Declined, || {
                 match fragment.rounding {
-                    Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.unwrap_or(0.5) } else { 0.0 }),
+                    Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
                     Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
                     Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
                 let pair = Pair { source: color, held: [red, green, blue], held_alpha };
-                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair, fragment.figure) }
+                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.absent(Absent::Omitted, 0.5)) } else { blended(state.blend, pair, fragment.figure) }
             });
             if self.groups.enables.has(Cap::ColorLogicOp) {
                 new.iter_mut().zip(old).zip(bits).for_each(|((new, old), bits)| {

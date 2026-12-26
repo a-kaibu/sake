@@ -1,6 +1,7 @@
 //! 滑らかな形の、成分の倍率を掛けてある色の書き方 (kikizake の opengl の raster-mode-*・raster-open-*・line-smooth-blend-*、
 //! Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::frame::blend::{byte, factors};
 use crate::frame::cells::largest;
 use crate::names::{DestFactor, SourceFactor};
@@ -25,7 +26,7 @@ fn low_bits(value: f32, bits: u8) -> u8 {
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
 pub fn stored_thick([red, green, blue, alpha]: [f32; 4], [red_bits, green_bits, blue_bits, alpha_bits]: [u8; 4], threshold: Option<f32>) -> [u8; 4] {
-    let one = |value: f32, bits: u8| low_bits(value + threshold.unwrap_or(if bits < 8 { 0.5 } else { 0.0 }), bits);
+    let one = |value: f32, bits: u8| low_bits(value + threshold.absent(Absent::Omitted, if bits < 8 { 0.5 } else { 0.0 }), bits);
     [one(red, red_bits), one(green, green_bits), one(blue, blue_bits), one(alpha, alpha_bits)]
 }
 
