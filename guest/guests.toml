@@ -4366,6 +4366,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputnotify"
+about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -10975,4 +10981,9 @@ codepage = 1252
 [[guest]]
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6part"
+about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
 golden = true

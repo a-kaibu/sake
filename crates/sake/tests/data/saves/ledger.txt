@@ -2947,6 +2947,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 { 1 `sake_ddraw::ddraw::d3d::view::Viewport`, },
   14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
   15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
+  16 { 1 u32, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -3014,6 +3015,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_ddraw::ddraw::d3d::backdrop::Backdrop` = {
+  1 u32,
+};
 `sake_ddraw::ddraw::d3d::early_draw::Batch` = {
   1 u32,
   2 u32,
@@ -3030,6 +3034,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_ddraw::ddraw::d3d::matter::Material` = {
   1 `sake_ddraw::ddraw::Owner`,
   2 array 20 packed u32,
+  3? `sake_ddraw_core::view::MaterialVersion`,
+  4? array 4 list { 1? { 1 `sake_ddraw_core::view::MaterialVersion`, 2 u32, }, },
 };
 `sake_ddraw::ddraw::d3d::view::Viewport` = {
   1 `sake_ddraw::ddraw::Owner`,
@@ -3037,6 +3043,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1? `sake_ddraw_core::view::Window`, },
   4 { 1? u32, },
   5 packed u32,
+  6? { 1? `sake_ddraw::ddraw::d3d::backdrop::Backdrop`, },
 };
 `sake_ddraw::ddraw::desc::wire::Caps2` = {
   1 u32,
@@ -3139,6 +3146,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_ddraw_core::view::MaterialVersion` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_ddraw_core::view::Window` = {
   1 array 4 packed u32,
   2 array 6 packed u32,
@@ -5268,6 +5280,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5? u32,
   6? u32,
   7? { 1? bool, },
+  8? { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
 };
 `sake_input::dinput8::device::Hold` = <
   1 {},
@@ -7559,6 +7572,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 { 1? u32, },
 };
+`sake_user32::input::feeds::Alarm` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1 u32, 2 nonzero u32, 3 u64, },
+};
 `sake_user32::input::feeds::Feeds` = {
   1 list { 1 u32, 2 `sake_user32::input::feeds::Watch`, },
   2 u32,
@@ -7574,6 +7591,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_user32::input::feeds::Listener`,
   3 { 1? { 1 u32, 2 u32, }, },
   4 bool,
+  5? { 1? `sake_user32::input::feeds::Alarm`, },
 };
 `sake_user32::input::late::Moved` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
