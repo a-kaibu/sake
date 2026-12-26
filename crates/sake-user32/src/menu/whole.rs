@@ -204,7 +204,8 @@ impl Menus {
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
     pub(super) fn state_written(&self, handle: u32, index: usize, state: ItemState) -> (ItemState, bool) {
-        let items = self.get(handle).map(|menu| menu.items.as_slice()).unwrap_or_default();
+        let Some(menu) = self.get(handle) else { return (state, false) };
+        let items = &menu.items;
         let held = items.get(index).is_some_and(|item| item.state.has(MFS_DEFAULT));
         let again = state.has(MFS_DEFAULT) && items.iter().any(|item| item.state.has(MFS_DEFAULT));
         (if held { state.replaced(MFS_DEFAULT, MFS_DEFAULT) } else { state }, again)
