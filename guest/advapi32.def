@@ -27,6 +27,10 @@ CryptExportKey@24
 CryptImportKey@24
 CryptVerifySignatureA@24
 CryptVerifySignatureW@24
+CryptGenKey@16
+CryptGetUserKey@12
+CryptSignHashA@24
+CryptSignHashW@24
 CryptGenRandom@12
 SystemFunction036@8
 CryptGetHashParam@20

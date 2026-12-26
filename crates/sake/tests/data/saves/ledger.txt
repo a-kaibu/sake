@@ -1610,17 +1610,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::bcryptprimitives::Bcryptprimitives` = {
   1 u64,
 };
+`sake_advapi32::crypt::Container` = {
+  1 { 1? `sake_advapi32_core::private_key::RsaPrivate`, },
+  2 { 1? `sake_advapi32_core::private_key::RsaPrivate`, },
+};
 `sake_advapi32::crypt::Crypt` = {
   1 list { 1 u32, 2 `sake_advapi32::crypt::Held`, },
   2 u32,
   3 bool,
   4 u64,
+  5? list { 1 u32, 2 `sake_advapi32::crypt::Container`, },
 };
 `sake_advapi32::crypt::Held` = <
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
   3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
   4 { 1 u32, 2 `sake_advapi32_core::public_key::RsaPublic`, },
+  5 { 1 u32, 2 `sake_advapi32_core::private_key::RsaPrivate`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1694,6 +1700,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u8,
   3 u8,
 };
+`sake_advapi32_core::private_key::RsaPrivate` = {
+  1 `sake_advapi32_core::private_key::Spec`,
+  2 bool,
+  3 packed u8,
+};
+`sake_advapi32_core::private_key::Spec` = <
+  1 {},
+  2 {},
+>;
 `sake_advapi32_core::public_key::RsaPublic` = {
   1 u32,
   2 u32,
