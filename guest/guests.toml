@@ -11657,6 +11657,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgnofont"
+about = "書体の無い (DS_SETFONT の無い) テンプレートのダイアログの大きさ・基準の単位・フォントを問うゲスト (`guest/dlgnofont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
