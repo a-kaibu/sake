@@ -15,7 +15,7 @@ use sake::win::state;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, needs};
+use super::{D3dx9, needs, texture};
 
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
@@ -29,7 +29,7 @@ const GET_DEVICE_CAPS: u32 = 7;
 /// 名前一つの置き場のバイト数 (6 文字と 0 と詰め物)。
 const NAME_STRIDE: u32 = 8;
 
-/// GetDeviceCaps を呼んだ後の続き: どちらの名前を問われたか。
+/// 装置の方法を呼んだ後の続き: どの頼みの途中か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Asked {
     /// 頂点シェーダー。
@@ -38,6 +38,9 @@ pub enum Asked {
     /// 画素シェーダー。
     #[save(2)]
     Pixel,
+    /// テクスチャの要件を調べるか、作る頼み。
+    #[save(3)]
+    Texture(#[save(1)] texture::Job),
 }
 
 /// D3DXCheckVersion。
@@ -125,6 +128,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
     let kind = match asked {
         Asked::Vertex => Kind::Vertex,
         Asked::Pixel => Kind::Pixel,
+        Asked::Texture(_) => return Err(state("テクスチャの続きが名前の続きに来た")),
     };
     match rules::profile(&words, kind) {
         Some(name) => Ok(Reply::Return(name_address(ctx, name)?.get())),
