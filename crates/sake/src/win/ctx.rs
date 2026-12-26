@@ -11,6 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use sake_ordered::BTreeSet;
 use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
@@ -459,6 +460,11 @@ pub trait Args: Sized {
 
     /// スタックから読んだ語の並びを組にする。
     fn from_words(words: &[u32]) -> Option<Self>;
+
+    /// 組の中の描く先の DC ([`FromArg::drawing_dc`]) に、`recording` に入るものがあるか。
+    fn any_drawing_dc(&self, _recording: &BTreeSet<u32>) -> bool {
+        false
+    }
 }
 
 impl Args for () {
@@ -507,6 +513,10 @@ impl<A: Args, B: Args> Args for Then<A, B> {
         let (first, second) = words.split_at_checked(A::COUNT)?;
         Some(Then(A::from_words(first)?, B::from_words(second)?))
     }
+
+    fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {
+        self.0.any_drawing_dc(recording) || self.1.any_drawing_dc(recording)
+    }
 }
 
 /// 長さ 1 から [`MAX_ARGS`] の組の [`Args`]。
@@ -520,6 +530,18 @@ macro_rules! tuple_args {
             fn from_words(words: &[u32]) -> Option<Self> {
                 let [$($word),+]: [u32; $count] = words.try_into().ok()?;
                 Some(($($name::from_arg($word),)+))
+            }
+
+            fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {
+                let ($($word,)+) = self;
+                $(
+                    if let Some(dc) = $word.drawing_dc()
+                        && recording.contains(&dc)
+                    {
+                        return true;
+                    }
+                )+
+                false
             }
         }
     };
@@ -570,6 +592,20 @@ pub trait Handle<M>: Copy {
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End>;
 }
 
+/// 描く先の DC を受け取る関数 `name` に、メタファイルの DC を渡した。
+///
+/// # 契約
+/// - 拒む: 引数にメタファイルの DC があれば `Unsupported`
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+fn refuse_recording(core: &super::Core, args: &impl Args, name: &'static str) -> Result<(), End> {
+    if args.any_drawing_dc(&core.recording_dcs) {
+        return Err(super::api::unsupported(name, super::cases::CoreCase::MetafileDc));
+    }
+    Ok(())
+}
+
 /// 表と違う数の引数。
 const WRONG_COUNT: End = End::Broken(Broken::State("引数の数が表と違う"));
 
@@ -582,6 +618,7 @@ where
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
         let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
+        refuse_recording(ctx.core(), &args, call.name)?;
         let reply = self(&mut ctx, args)?;
         match D::SETTLE {
             Some(settle) => settle(&mut ctx, reply),
@@ -601,6 +638,7 @@ where
 
     fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
+        refuse_recording(&win.core, &args, call.name)?;
         self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
     }
 }

@@ -33,6 +33,8 @@ pub struct Call<'a> {
     pub eip: u32,
     /// スタックから読んだ引数。
     pub args: &'a [u32],
+    /// 呼んだ関数の名前 (断るときに言う)。
+    pub name: &'static str,
 }
 
 /// 処理の関数。生の関数の型 (`for<'a> fn(..)`) を欄に持つと、表の一行の名前を読むだけで Flux が

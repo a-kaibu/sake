@@ -161,6 +161,9 @@ fn native(dir: &Path, guest: &Guest) -> Result<Ran, String> {
 fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     let mut command = Command::new("target/release/sake");
     command.arg("run").arg(placed(dir, guest)?).args(["--fonts", "target/fonts", "--measured-font-list", "--codepage", &guest.codepage.to_string()]);
+    if guest.undrawn_menus {
+        command.arg("--undrawn-menus");
+    }
     if let Some(text) = &guest.stdin {
         let path = dir.join(format!("{}.stdin", guest.name));
         fs::write(&path, text).map_err(at(&path))?;
