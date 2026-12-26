@@ -2137,23 +2137,6 @@ static void datagrams(void) {
     bound("by path", stream, "sake_datagrams", 17);
     number("datagram to stream", six(CALL_SENDTO, (word)d, (word) "x", 1, 0, (word) "\1\0sake_datagrams", 17));
     number("unlink", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_datagrams", 0));
-    // 列は、互いを相手にしていなければ 11 個まで。
-    word sent = 0;
-    while (sent_to(d, "x", 1, 0x40, &server, 4) == 1) sent++;
-    number("queue", sent);
-    number("full", sent_to(d, "x", 1, 0x40, &server, 4));
-    number("connected while full", sent_to(c, "x", 1, 0x40, 0, 0));
-    number("polled full", polled(c));
-    // 子が読むまで、送るのを待つ。
-    sword child = fork_process();
-    if (child == 0) {
-        pause_for(50);
-        static char one[9];
-        // (待っていた親と順番を争わないように、子は何も書かない)
-        leave(call3(CALL_READ, (word)s, (word)one, 9) != 1);
-    }
-    number("after the read", sent_to(c, "y", 1, 0, 0, 0));
-    reap(child);
     // 相手を替えると、届いていた伝文は捨てる。
     call4(CALL_SOCKETPAIR, 1, 2, 0, (word)ends);
     sent_to(ends[1], "q", 1, 0, 0, 0);
@@ -2170,6 +2153,32 @@ static void datagrams(void) {
     number("send to closed", sent_to(c, "x", 1, 0, 0, 0));
     number("send again", sent_to(c, "x", 1, 0, 0, 0));
     number("closed by name", sent_to(d, "x", 1, 0, &server, 4));
+    number("done", 0);
+}
+
+// 互いを相手にしていない伝文の列の上限。上限は Linux の設定 (net.unix.max_dgram_qlen) で変わるので、本物とは比べず、
+// 既定の 10 で本物が答えたものと比べる。
+static void queues(void) {
+    static struct local_name server = {1, {0, 's'}};
+    sword s = call3(CALL_SOCKET, 1, 2, 0), c = call3(CALL_SOCKET, 1, 2, 0), d = call3(CALL_SOCKET, 1, 2, 0);
+    number("bind", call3(CALL_BIND, (word)s, (word)&server, 4));
+    number("connect", call3(CALL_CONNECT, (word)c, (word)&server, 4));
+    word sent = 0;
+    while (sent_to(d, "x", 1, 0x40, &server, 4) == 1) sent++;
+    number("queue", sent);
+    number("full", sent_to(d, "x", 1, 0x40, &server, 4));
+    number("connected while full", sent_to(c, "x", 1, 0x40, 0, 0));
+    number("polled full", polled(c));
+    // 子が読むまで、送るのを待つ。
+    sword child = fork_process();
+    if (child == 0) {
+        pause_for(50);
+        static char one[9];
+        // (待っていた親と順番を争わないように、子は何も書かない)
+        leave(call3(CALL_READ, (word)s, (word)one, 9) != 1);
+    }
+    number("after the read", sent_to(c, "y", 1, 0, 0, 0));
+    reap(child);
     number("done", 0);
 }
 
@@ -2692,6 +2701,7 @@ int start(word *stack) {
     else if (same(scene, "listening")) listening();
     else if (same(scene, "messages")) messages();
     else if (same(scene, "datagrams")) datagrams();
+    else if (same(scene, "queues")) queues();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
