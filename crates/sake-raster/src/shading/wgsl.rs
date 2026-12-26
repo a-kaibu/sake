@@ -13,7 +13,7 @@ use core::fmt::Write as _;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write};
-use super::run::{MOST_ROUNDS, inner, word};
+use super::run::{MOST_ROUNDS, inner, word, operands};
 
 pub mod bindings;
 pub mod draw;
@@ -215,10 +215,22 @@ impl Writer<'_> {
     fn step(&mut self, step: &Step) {
         match step {
             Step::One(op, to, a) => self.parts(to, |made, part| unary(*op, &made.read(a, part))),
-            Step::Two(op, to, a, b) => self.parts(to, |made, part| binary(*op, &made.read(a, part), &made.read(b, part))),
+            Step::Two(op, to, a, b) => self.two(*op, to, [a, b]),
             Step::Mad(to, a, b, c) => self.parts(to, |made, part| {
                 let product = binary(Binary::Mul, &made.read(a, part), &made.read(b, part));
                 binary(Binary::Add, &product, &made.read(c, part))
+            }),
+            Step::IntMad(to, a, b, c) => self.parts(to, |made, part| format!("(({}) * ({}) + ({}))", made.integer(a, part), made.integer(b, part), made.integer(c, part))),
+            Step::Product(signed, high, low, a, b) => {
+                let upper = if *signed { "signed_high" } else { "unsigned_high" };
+                self.both([high, low], |made, part| {
+                    let (a, b) = (made.integer(a, part), made.integer(b, part));
+                    [format!("{upper}({a}, {b})"), format!("(({a}) * ({b}))")]
+                });
+            }
+            Step::Quotient(quotient, rest, a, b) => self.both([quotient, rest], |made, part| {
+                let (a, b) = (made.integer(a, part), made.integer(b, part));
+                [format!("quotient({a}, {b})"), format!("remainder({a}, {b})")]
             }),
             Step::Choose(to, test, a, b) => self.parts(to, |made, part| format!("choose(truth({} != vec4<u32>()), {}, {})", made.read(test, part), made.read(a, part), made.read(b, part))),
             Step::Dot(width, to, a, b) => {
@@ -340,6 +352,45 @@ impl Writer<'_> {
             (true, false) => format!("magnitude({value})"),
             (true, true) => format!("negative_magnitude({value})"),
         }
+    }
+
+    /// 引数二つの命令。
+    ///
+    /// # 契約
+    /// - 後: `run.rs` の同じ命令と同じ引数の読み方の文 @test(every_step_becomes_valid_wgsl)
+    /// - 変える: self
+    fn two(&mut self, op: Binary, to: &Write, reads: [&Read; 2]) {
+        self.parts(to, |made, part| {
+            let [a, b] = operands(op, reads, |read| made.read(read, part), |read| made.integer(read, part));
+            binary(op, &a, &b)
+        });
+    }
+
+    /// 整数として読む引数 `read` の要素 `part` の式。
+    ///
+    /// # 契約
+    /// - 後: `run.rs` の `integer` と同じ値の式 @test(every_step_becomes_valid_wgsl)
+    fn integer(&self, read: &Read, part: usize) -> String {
+        let value = self.read(&Read { negative: false, ..*read }, part);
+        if read.negative { unary(Unary::Negate, &value) } else { value }
+    }
+
+    /// 二つの書く先の命令。両方の値を求めてから書く。
+    ///
+    /// # 契約
+    /// - 後: `run.rs` の `both` と同じ順の文 @test(every_step_becomes_valid_wgsl)
+    /// - 変える: self
+    fn both<F: Fn(&Self, usize) -> [String; 2]>(&mut self, to: [&Write; 2], act: F) {
+        self.line(format_args!("{{"));
+        for part in 0..PARTS {
+            let [first, second] = act(self, part);
+            self.line(format_args!("let pair0_{part} = {first};"));
+            self.line(format_args!("let pair1_{part} = {second};"));
+        }
+        for (at, to) in to.into_iter().enumerate() {
+            self.write(to, &core::array::from_fn(|part| format!("pair{at}_{part}")));
+        }
+        self.line(format_args!("}}"));
     }
 
     /// 条件 `test` の、真偽が `wanted` の並びの式。
@@ -470,6 +521,8 @@ fn binary(op: Binary, a: &str, b: &str) -> String {
         Binary::EqualInt => return format!("truth(({a}) == ({b}))"),
         Binary::UnequalInt => return format!("truth(({a}) != ({b}))"),
         Binary::LessUint => return format!("truth(({a}) < ({b}))"),
+        Binary::MinUint => return format!("min({a}, {b})"),
+        Binary::MaxUint => return format!("max({a}, {b})"),
         Binary::AtLeastUint => return format!("truth(({a}) >= ({b}))"),
         Binary::Left => return format!("(({a}) << (({b}) & vec4<u32>(31u)))"),
         Binary::RightUint => return format!("(({a}) >> (({b}) & vec4<u32>(31u)))"),

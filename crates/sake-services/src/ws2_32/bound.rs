@@ -15,7 +15,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::SocketKey;
 use sake::win::state;
-use sake_net_core::inet::Transport;
+use sake_net_core::inet::{Endpoint, Transport};
 use sake_net_core::socket::{Family, Kind};
 use sake_net_core::winsock::{Denied, NAME, read, written};
 
@@ -31,22 +31,29 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// AF_INET。
-const AF_INET: u16 = 2;
+pub(super) const AF_INET: u16 = 2;
 /// sockaddr_in6 の大きさ。
 const NAME6: i32 = 28;
 
 /// 拒む理由 `denied` の Windows のエラー。
-const fn error_of(denied: Denied) -> WinError {
+pub(super) const fn error_of(denied: Denied) -> WinError {
     match denied {
         Denied::Invalid => WinError::WSA_INVALID,
         Denied::AddressInUse => WinError::WSA_ADDRESS_IN_USE,
         Denied::AddressNotAvailable => WinError::WSA_ADDRESS_NOT_AVAILABLE,
         Denied::OperationNotSupported => WinError::WSA_OPERATION_NOT_SUPPORTED,
+        Denied::WouldBlock => WinError::WSA_WOULD_BLOCK,
+        Denied::AlreadyConnecting => WinError::WSA_ALREADY,
+        Denied::AlreadyConnected => WinError::WSA_IS_CONNECTED,
+        Denied::NotConnected => WinError::WSA_NOT_CONNECTED,
+        Denied::Shutdown => WinError::WSA_SHUTDOWN,
+        Denied::Aborted => WinError::WSA_CONNECTION_ABORTED,
+        Denied::Reset => WinError::WSA_CONNECTION_RESET,
     }
 }
 
 /// ソケット `key` の種類と家族。
-fn traits(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<(Transport, Family), End> {
+pub(super) fn traits(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<(Transport, Family), End> {
     let socket = ctx.dll_mut().sockets.get_mut(key).ok_or(state("確かめたソケットの覚えが無い"))?;
     let transport = match socket.kind {
         Kind::Stream { .. } => Transport::Stream,
@@ -56,12 +63,12 @@ fn traits(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<(Transport, F
 }
 
 /// 呼び出したプロセスのソケット `key` の、通信の表での名前。
-const fn owner(ctx: &Ctx<'_, '_, Ws2_32>, key: SocketKey) -> (ProcessId, SocketKey) {
+pub(super) const fn owner(ctx: &Ctx<'_, '_, Ws2_32>, key: SocketKey) -> (ProcessId, SocketKey) {
     (ctx.core().process, key)
 }
 
 /// 表の答え `answer` の返事。
-fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, answer: Result<(), Denied>) -> Result<Reply, End> {
+pub(super) fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, answer: Result<(), Denied>) -> Result<Reply, End> {
     match answer {
         Ok(()) => {
             ctx.set_last_error(WinError::SUCCESS)?;
@@ -122,14 +129,14 @@ fn bind(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Number)) -> Result<Reply, End>)]
-fn listen(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, _): (SocketHandle, Number)) -> Result<Reply, End> {
+fn listen(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, backlog): (SocketHandle, Number)) -> Result<Reply, End> {
     let key = match find(ctx, "listen", socket.0)? {
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
     let (transport, _) = traits(ctx, key)?;
     let owner = owner(ctx, key);
-    let answer = ctx.beside().dll_mut().machine.listen(owner, transport);
+    let answer = ctx.beside().dll_mut().machine.listen(owner, transport, backlog.0.cast_signed());
     answered(ctx, answer)
 }
 
@@ -151,16 +158,33 @@ fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, out, length): (SocketHand
     };
     let owner = owner(ctx, key);
     let Some(name) = ctx.beside().dll().machine.name(owner) else { return ctx.fail(WinError::WSA_INVALID, SOCKET_ERROR) };
+    write_name(ctx, API, (out, length), name)
+}
+
+/// 番地と長さの入れ物 `(out, length)` へ `name` を書いて 0。NULL か 16 に足りない長さは WSAEFAULT で何も書かない。
+pub(super) fn write_name(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, (out, length): (Va, Va), name: Endpoint) -> Result<Reply, End> {
     if out.get() == 0 || length.get() == 0 {
         return ctx.fail(WinError::WSA_FAULT, SOCKET_ERROR);
     }
-    let process = ctx.core().process;
-    let room = abi::read_value::<u32>(process, ctx.env(), length).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
-    if room.cast_signed() < 16 {
+    if too_short(ctx, api, length)? {
         return ctx.fail(WinError::WSA_FAULT, SOCKET_ERROR);
     }
-    abi::write_bytes(process, ctx.env(), out, &written(name)).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
-    abi::write_bytes(process, ctx.env(), length, &16u32.to_le_bytes()).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
+    put_name(ctx, api, (out, length), name)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(0))
+}
+
+/// 長さの入れ物 `length` の値が sockaddr_in の 16 に足りないか。
+pub(super) fn too_short(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, length: Va) -> Result<bool, End> {
+    let process = ctx.core().process;
+    let room = abi::read_value::<u32>(process, ctx.env(), length).or_unsupported(api, Ws2_32Case::SocketBadPointer)?;
+    Ok(room.cast_signed() < 16)
+}
+
+/// `out` へ sockaddr_in の `name` を、`length` へ 16 を書く。
+pub(super) fn put_name(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, (out, length): (Va, Va), name: Endpoint) -> Result<(), End> {
+    let process = ctx.core().process;
+    abi::write_bytes(process, ctx.env(), out, &written(name)).or_unsupported(api, Ws2_32Case::SocketBadPointer)?;
+    abi::write_bytes(process, ctx.env(), length, &16u32.to_le_bytes()).or_unsupported(api, Ws2_32Case::SocketBadPointer)?;
+    Ok(())
 }

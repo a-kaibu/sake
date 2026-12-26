@@ -6270,6 +6270,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_media::xaudio2_9::Next` = <
   1 { 1 u32, },
 >;
+`sake_media::xaudio2_9::state::Generation` = <
+  1 {},
+  2 { 1 bool, },
+>;
 `sake_media::xaudio2_9::state::Heard` = {
   1 { 1? `sake::host::SoundFormat`, },
   2 `sake::host::SoundSpeed`,
@@ -6282,6 +6286,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6 u64,
   7 list { 1 u32, 2 `sake_media::xaudio2_9::state::Heard`, },
+  8? `sake_media::xaudio2_9::state::Generation`,
 };
 `sake_media::xaudio2_9::state::Resting` = <
   1 { 1 u32, },
@@ -6652,6 +6657,26 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_net_core::inet::streams::End` = {
+  1 u64,
+  2 packed u8,
+  3 `sake_net_core::local::Shut`,
+  4 bool,
+  5 bool,
+  6 bool,
+  7 `sake_net_core::inet::streams::Fate`,
+};
+`sake_net_core::inet::streams::Fate` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+>;
+`sake_net_core::local::Shut` = {
+  1 bool,
+  2 bool,
+};
 `sake_net_core::socket::Family` = <
   1 {},
   2 {},
@@ -6674,6 +6699,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_net_core::inet::Ports`,
   2 list { 1 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, }, 2 u64, },
   3 u64,
+  4? list { 1 u64, 2 `sake_net_core::inet::streams::End`, },
+  5? list { 1 u64, 2 `sake_net_core::winsock::stream::Side`, },
+  6? list { 1 u64, 2 `sake_net_core::winsock::stream::Queue`, },
+  7? list { 1 u64, 2 u64, },
+};
+`sake_net_core::winsock::stream::Break` = <
+  1 {},
+  2 {},
+>;
+`sake_net_core::winsock::stream::Filling` = {
+  1 u32,
+  2 u32,
+  3 bool,
+};
+`sake_net_core::winsock::stream::Queue` = {
+  1 u32,
+  2 packed u64,
+};
+`sake_net_core::winsock::stream::Side` = {
+  1 `sake_net_core::inet::Endpoint`,
+  2 `sake_net_core::inet::Endpoint`,
+  3 bool,
+  4 bool,
+  5 { 1? `sake_net_core::winsock::stream::Break`, },
 };
 `sake_ole32_core::classes::Entry` = {
   1 array 16 packed u8,
@@ -7223,6 +7272,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   23 {},
   24 {},
   25 {},
+  26 {},
+  27 {},
 >;
 `sake_raster::shading::program::Lod` = <
   1 {},
@@ -7291,6 +7342,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 bool, 2 `sake_raster::shading::program::Read`, },
   13 { 1 usize, },
   14 {},
+  15 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Read`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
+  16 { 1 bool, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Write`, 4 `sake_raster::shading::program::Read`, 5 `sake_raster::shading::program::Read`, },
+  17 { 1 `sake_raster::shading::program::Write`, 2 `sake_raster::shading::program::Write`, 3 `sake_raster::shading::program::Read`, 4 `sake_raster::shading::program::Read`, },
 >;
 `sake_raster::shading::program::System` = <
   1 {},
@@ -7458,6 +7512,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_services::sakenet::Sakenet` = {
   1 `sake_net_core::winsock::Machine<(kome::id::Id<kome::id::kind::Process>, sake::win::handles::SocketKey)>`,
+  2? list { 1 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
 };
 `sake_services::sfc::Sfc` = {};
 `sake_services::shell32::Shell32` = {
@@ -7480,6 +7535,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_net_core::socket::Sockets<sake::win::handles::Handle, sake::win::handles::SocketKey>`,
   3 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
+  4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::ws2_32::waits::Waiting`, },
+  5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
+};
+`sake_services::ws2_32::waits::Call` = <
+  1 { 1 u64, },
+  2 { 1 u32, 2 u32, },
+  3 { 1 u32, 2 u32, },
+  4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },
+>;
+`sake_services::ws2_32::waits::Waiting` = {
+  1 u32,
+  2 u32,
+  3 `sake_services::ws2_32::waits::Call`,
 };
 `sake_services::wtsapi32::Wtsapi32` = {
   1 list { 1 u32, 2 `sake_services::wtsapi32::session::Registration`, },

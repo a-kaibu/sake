@@ -33,6 +33,15 @@ pub struct Rise {
 }
 
 impl Rise {
+    /// 寸法 `metrics` (幅・高さ・基線・使わない値) の行の中のオブジェクトの上と下。
+    ///
+    /// # 契約
+    /// - 後: 上は基線、下は残りの高さ @test(an_object_stands_on_its_baseline) @test(sake::guests dwinline::the_default_host_matches_windows)
+    #[must_use]
+    pub fn standing([_, height, baseline, _]: [f32; 4]) -> Self {
+        Self { ascent: baseline, descent: height - baseline }
+    }
+
     /// 二つの書体の並ぶ行の上と下。
     ///
     /// # 契約
