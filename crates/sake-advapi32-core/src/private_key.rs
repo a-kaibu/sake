@@ -287,7 +287,7 @@ impl RsaPrivate {
     /// - 後: 旗 0 は DigestInfo の付いた、CRYPT_NOHASHOID は付かない署名 @test(a_made_key_signs_what_it_verifies)
     pub fn sign(&self, Signing { named, digest, flags }: Signing<'_>) -> Result<Vec<u8>, Refused> {
         let named = sign_flags(flags)?.then_some(named);
-        let signed = self.size().zip(self.key()).and_then(|(size, key)| key.sign(Padding::Pkcs1(named), PAD_PKCS1, digest, Some(size), [0; 32]));
+        let signed = self.size().zip(self.key()).and_then(|(size, key)| key.sign(Padding::Pkcs1(named), key.public().pad_flags(PAD_PKCS1), digest, Some(size), [0; 32]));
         let mut bytes = signed.and_then(|output| output.bytes).ok_or(Refused::Unmeasured)?;
         bytes.reverse();
         Ok(bytes)

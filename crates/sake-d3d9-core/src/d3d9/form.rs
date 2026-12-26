@@ -3,10 +3,10 @@
 //! 実機 (guest/d3d9own.golden): SetFVF は同じ並びの宣言を据え、SetVertexDeclaration は宣言と同じ FVF (無ければ 0) を GetFVF に見せる。
 
 /// D3DVERTEXELEMENT9 の二語 (流れと始まり、型と方法と使い道と番号)。
-pub(super) type Element = [u32; 2];
+pub type Element = [u32; 2];
 
 /// D3DDECL_END。
-pub(super) const END: Element = [0xFF, 0x11];
+pub const END: Element = [0xFF, 0x11];
 
 /// 位置の形のビット (D3DFVF_POSITION_MASK)。
 const POSITION: u32 = 0x400E;
@@ -163,7 +163,8 @@ const fn coordinates(fvf: u32, index: u32) -> u32 {
 /// - 後: 位置・重み・行列の番号・法線・点の大きさ・色・テクスチャの座標の順の、流れ 0 のすき間の無い要素 @test(sake::guests d3d9own::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 形はどの値でも (全ての語で定まる)
-pub(super) fn elements_of(fvf: u32) -> Option<Vec<Element>> {
+#[must_use]
+pub fn elements_of(fvf: u32) -> Option<Vec<Element>> {
     let mut layout = Layout::default();
     let place = fvf & POSITION;
     let last = match fvf & (LAST_BYTES | LAST_COLOR) {
@@ -224,7 +225,8 @@ pub(super) fn elements_of(fvf: u32) -> Option<Vec<Element>> {
 /// - 後: [`elements_of`] が同じ並びになる形。無ければ 0 @test(sake::guests d3d9own::the_default_host_matches_windows) @test(a_form_and_its_elements_agree)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) fn form_of(elements: &[Element]) -> u32 {
+#[must_use]
+pub fn form_of(elements: &[Element]) -> u32 {
     let (mut place, mut betas, mut rest, mut textures) = (0u32, 0u32, 0u32, 0u32);
     let mut weight = None;
     for [_, form] in elements {

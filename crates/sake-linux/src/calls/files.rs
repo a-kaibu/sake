@@ -99,6 +99,7 @@ const fn refused(refusal: Refusal) -> Errno {
         Refusal::ConnectionRefused => Errno::ConnectionRefused,
         Refusal::ConnectionReset => Errno::ConnectionReset,
         Refusal::AddressInUse => Errno::AddressInUse,
+        Refusal::AddressNotAvailable => Errno::AddressNotAvailable,
         Refusal::AlreadyConnected => Errno::AlreadyConnected,
         Refusal::WrongType => Errno::WrongType,
         Refusal::FileTooLarge => Errno::TooLarge,
