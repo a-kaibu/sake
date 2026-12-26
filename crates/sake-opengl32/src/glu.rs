@@ -4,7 +4,7 @@ use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
 use sake_gl::image::{Element, Image, Packing, PixelFormat};
-use sake_gl::glu::scale::{Extent as Size2, LEVEL_TYPE, Refusal, Sheet, image_of, row_piece};
+use sake_gl::glu::scale::{Extent as Size2, LEVEL_TYPE, Refusal, Sheet, Words, image_of, row_piece};
 use sake_gl::order::{Kept, NewLevel, Order, Row};
 use sake_gl::pixel::Store;
 use sake_gl::texture::{LARGEST, Target};
@@ -241,11 +241,14 @@ fn stores(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<[Store; 2]> {
 /// 番地 `from` の画像 `image` を、並び `store` で読む。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
+/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え、持てない大きさの画像は [`Refusal::Memory`] の答え
 /// - 後: 画像の成分 @test(sake::guests gluimage::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 fn sheet_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: Va) -> Result<Result<Sheet, Reply>, End> {
+    if (Size2 { width: image.width, height: image.height }).values(image.format.parts().len()).is_none() {
+        return Ok(Err(Reply::Return(Refusal::Memory.code())));
+    }
     let mut rows = Vec::new();
     for row in 0..image.height {
         let piece = row_piece(image, &store, row);
@@ -270,16 +273,12 @@ fn scale_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(format), GlInt(wide), Gl
         return Ok(Reply::Return(0));
     }
     let (Some(source), Some(target)) = (extent(wide, high), extent(width, height)) else { return refused(Refusal::Value) };
-    let (source, target) = match (image_of([format, given], source), image_of([format, made], target)) {
+    let (source, target) = match (image_of(Words { format, kind: given }, source), image_of(Words { format, kind: made }, target)) {
         (Ok(source), Ok(target)) => (source, target),
         (Err(refusal), _) | (_, Err(refusal)) => return refused(refusal),
     };
     let Some([unpack, pack]) = stores(ctx) else { return refused(Refusal::Unready) };
     let size = Size2 { width: target.width, height: target.height };
-    let whole = Size2 { width: source.width, height: source.height };
-    if whole.values(source.format.parts().len()).is_none() {
-        return refused(Refusal::Memory);
-    }
     let read = match sheet_at(ctx, &source, unpack, from)? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
@@ -331,22 +330,24 @@ struct Build {
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Build) -> Result<Reply, End>)]
 fn build(ctx: &mut Ctx<'_, '_, Opengl32>, Build { target, word, internal, size: [wide, high], kind, from }: Build) -> Result<Reply, End> {
-    let [format, _] = kind;
+    let [format, given] = kind;
     let refused = |refusal: Refusal| Ok(Reply::Return(refusal.code()));
     let source = match extent(wide, high) {
         Some(size) if size.width > 0 && size.height > 0 => size,
         Some(_) | None => return refused(Refusal::Value),
     };
-    let source = match image_of(kind, source) {
-        Ok(image) if image.format != PixelFormat::DepthComponent => image,
+    let source = match image_of(Words { format, kind: given }, source) {
+        Ok(image) if !matches!(image.format, PixelFormat::DepthComponent | PixelFormat::StencilIndex) => image,
         Ok(_) => return refused(Refusal::Enum),
         Err(refusal) => return refused(refusal),
     };
     let Some([unpack, _]) = stores(ctx) else { return refused(Refusal::Unready) };
+    // 覚えていた誤りは、ここで取り出されて無くなる。
+    ask(ctx, |context| {
+        context.ask_error();
+        Ok(())
+    });
     let whole = Size2 { width: source.width, height: source.height };
-    if whole.values(source.format.parts().len()).is_none() {
-        return refused(Refusal::Memory);
-    }
     let read = match sheet_at(ctx, &source, unpack, from)? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),

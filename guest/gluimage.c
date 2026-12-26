@@ -283,6 +283,20 @@ static void edges(void) {
     word(glGetError());
     hex(result, 16);
     put("\r\n");
+    /* 前の誤りが残るか。 */
+    glEnable(0x1234);
+    gluScaleImage(GL_RGB, 3, 3, GL_UNSIGNED_BYTE, source, 2, 2, GL_UNSIGNED_BYTE, result);
+    put("pending.scale");
+    word(glGetError());
+    glEnable(0x1234);
+    gluBuild2DMipmaps(GL_TEXTURE_2D, 3, 0, 4, GL_RGB, GL_UNSIGNED_BYTE, source);
+    put("\r\npending.refused");
+    word(glGetError());
+    glEnable(0x1234);
+    gluBuild2DMipmaps(GL_TEXTURE_2D, 3, 4, 4, GL_RGB, GL_UNSIGNED_BYTE, source);
+    put("\r\npending.built");
+    word(glGetError());
+    put("\r\n");
     wglMakeCurrent(0, 0);
     clear_result();
     put("scale.alone");

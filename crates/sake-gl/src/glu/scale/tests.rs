@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Extent, Refusal, Sheet, image_of, indexed, narrowed, row_piece, widen};
+use super::{Extent, Refusal, Sheet, Words, image_of, indexed, narrowed, row_piece, widen};
 use crate::image::{Element, Image, Packing, PixelFormat};
 use crate::pixel::{Alignment, Store};
 
@@ -9,14 +9,14 @@ fn sheet(width: u32, height: u32, values: &[u16]) -> Sheet {
 }
 
 fn scaled(from: &Sheet, width: u32, height: u32) -> Vec<u16> {
-    from.scaled(Extent { width, height }).map(|to| to.values).unwrap_or_default()
+    from.scaled(Extent { width, height }).map_or_else(Vec::new, |to| to.values)
 }
 
 #[test]
 fn refusals_have_the_measured_values() {
     let size = Extent { width: 1, height: 1 };
-    assert_eq!(image_of([0x8000, 0x1401], size), Err(Refusal::Enum));
-    assert_eq!(image_of([0x1907, 0x140a], size), Err(Refusal::Enum));
+    assert_eq!(image_of(Words { format: 0x8000, kind: 0x1401 }, size), Err(Refusal::Enum));
+    assert_eq!(image_of(Words { format: 0x1907, kind: 0x140a }, size), Err(Refusal::Enum));
     assert_eq!([Refusal::Enum, Refusal::Value, Refusal::Memory, Refusal::Unready].map(Refusal::code), [0x18a24, 0x18a25, 0x18a26, 0x505]);
 }
 
@@ -85,9 +85,10 @@ fn bitmaps_hold_a_bit_for_each_part() {
 proptest! {
     #[test]
     fn a_flat_image_stays_flat(value: u16, from in (1_u32..9, 1_u32..9), to in (1_u32..9, 1_u32..9)) {
-        let flat = sheet(from.0, from.1, &vec![value; (from.0 * from.1) as usize]);
+        let count = |(width, height): (u32, u32)| usize::try_from(width.saturating_mul(height));
+        let flat = sheet(from.0, from.1, &vec![value; count(from)?]);
         let result = scaled(&flat, to.0, to.1);
-        prop_assert_eq!(result.len(), (to.0 * to.1) as usize);
+        prop_assert_eq!(result.len(), count(to)?);
         prop_assert!(result.iter().all(|&got| value.abs_diff(got) <= 1));
     }
 

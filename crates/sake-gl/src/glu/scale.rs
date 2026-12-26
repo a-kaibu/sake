@@ -64,12 +64,21 @@ impl Refusal {
     }
 }
 
+/// 画像の形式と型の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    /// 形式 (GL_RGB など)。
+    pub format: u32,
+    /// 型 (GL_FLOAT など)。
+    pub kind: u32,
+}
+
 /// 形式と型の語 `words` の、大きさ `size` の画像。
 ///
 /// # 契約
 /// - 拒む: 知らない形式か型は [`Refusal::Enum`] @test(refusals_have_the_measured_values)
 /// - 後: 大きさ `size` の画像
-pub fn image_of([format, kind]: [u32; 2], size: Extent) -> Result<Image, Refusal> {
+pub fn image_of(Words { format, kind }: Words, size: Extent) -> Result<Image, Refusal> {
     let (Some(format), Some(name)) = (PixelFormat::new(format), TypeName::new(kind)) else { return Err(Refusal::Enum) };
     Ok(Image { width: size.width, height: size.height, format, packing: Packing::from(name) })
 }
@@ -152,7 +161,9 @@ fn low(value: f64) -> u16 {
 #[must_use]
 pub fn widen(element: Element, number: f64, indexed: bool) -> u16 {
     if indexed {
-        return low(number);
+        // 小数の番号は 32 ビットの整数への変換で、範囲の外は 0。
+        let outside = element == Element::Float && number.abs() >= 2_147_483_648.0;
+        return if outside { 0 } else { low(number) };
     }
     match element {
         Element::UnsignedByte => low(number * 257.0),
@@ -207,7 +218,7 @@ impl Sheet {
     /// - 後: 幅と成分の数の積 @test(levels_halve_down_to_one)
     ///
     /// 篩型で絞らない: どの大きさでも
-    fn row(&self) -> usize {
+    const fn row(&self) -> usize {
         index(self.size.width).saturating_mul(self.parts)
     }
 
@@ -250,7 +261,7 @@ impl Sheet {
         Some(Sheet { size, parts: self.parts, values })
     }
 
-    /// 入力の区間 `columns`・`rows` を覆う画素の、成分 `part` の平均。
+    /// 入力の区間 `columns`・`rows` を覆う画素の、成分 `part` の平均。和も商も単精度。
     ///
     /// # 契約
     /// - 後: 覆う面積で重みを付けた平均の切り捨て @test(halving_rounds_and_boxes_truncate)
@@ -258,12 +269,12 @@ impl Sheet {
         let (mut total, mut area) = (0.0_f32, 0.0_f32);
         for (line, height) in rows.pixels() {
             for (column, width) in columns.pixels() {
-                let weight = narrow(width * height);
+                let weight = width * height;
                 total += f32::from(self.at([column, line], part)) * weight;
                 area += weight;
             }
         }
-        low(f64::from(total) / f64::from(area))
+        low(f64::from(total / area))
     }
 
     /// 縦と横を半分にした画像 (大きさは `size`)。
@@ -393,9 +404,9 @@ fn ratio(from: u32, to: u32) -> f32 {
 #[derive(Clone, Copy)]
 struct Span {
     /// 下の端。
-    low: f64,
+    low: f32,
     /// 上の端。
-    high: f64,
+    high: f32,
 }
 
 impl Span {
@@ -403,10 +414,10 @@ impl Span {
     ///
     /// # 契約
     /// - 後: 下から順 @test(enlarging_wraps_around_the_edges)
-    fn pixels(self) -> impl Iterator<Item = (i64, f64)> {
-        let (first, last) = (whole(self.low.floor()), whole(self.high.ceil()));
+    fn pixels(self) -> impl Iterator<Item = (i64, f32)> {
+        let (first, last) = (whole(f64::from(self.low).floor()), whole(f64::from(self.high).ceil()));
         (first..last).map(move |pixel| {
-            let start = crate::number::real(pixel);
+            let start = narrow(crate::number::real(pixel));
             (pixel, self.high.min(start + 1.0) - self.low.max(start))
         })
     }
@@ -415,19 +426,17 @@ impl Span {
 /// 比が `step` の軸の、出力の画素 `at` が覆う区間。
 ///
 /// # 契約
-/// - 後: 縮める軸は `step` の幅、広げる軸は中心を合わせた幅 1 @test(enlarging_wraps_around_the_edges)
+/// - 後: 画素の中心を合わせた、幅が `step` の区間。広げる軸 (`step` が 1 未満) は幅 1 @test(enlarging_wraps_around_the_edges)
 ///
 /// 篩型で絞らない: どの画素でも
 fn covered(step: f32, at: u32) -> Span {
-    let at = f64::from(at);
-    let edge = |at: f64| f64::from(narrow(f64::from(step) * at));
-    if step >= 1.0 {
-        Span { low: edge(at), high: edge(at + 1.0) }
-    } else {
-        let middle = edge(at + 0.5);
-        Span { low: middle - 0.5, high: middle + 0.5 }
-    }
+    let middle = step * narrow(f64::from(at) + 0.5);
+    let half = step.max(1.0) / 2.0;
+    Span { low: middle - half, high: middle + half }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests;
