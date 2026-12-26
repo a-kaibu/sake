@@ -96,11 +96,49 @@ pub enum Function {
     Getchar,
     /// `ungetc`。
     Ungetc,
+    /// `clearerr`。
+    Clearerr,
+    /// `__assert_rtn`。
+    Assert,
+}
+
+/// 外れた `assert` の中身。
+#[derive(Clone, Copy, Debug)]
+pub struct Assertion<'a> {
+    /// 式。
+    pub expression: &'a [u8],
+    /// 関数の名前。コンパイラが渡さなければ無い。
+    pub function: Option<&'a [u8]>,
+    /// ファイルの名前。
+    pub file: &'a [u8],
+    /// 行。
+    pub line: i32,
+}
+
+/// `__assert_rtn` が標準エラー出力に書く行。
+///
+/// # 契約
+/// - 後: 式・関数 (あれば)・ファイル・行を順に並べた一行 @test(an_assertion_names_its_place)
+#[must_use]
+pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
+    let Assertion { expression, function, file, line } = failed;
+    let mut message = b"Assertion failed: (".to_vec();
+    message.extend_from_slice(expression);
+    message.extend_from_slice(b"), ");
+    if let Some(function) = function {
+        message.extend_from_slice(b"function ");
+        message.extend_from_slice(function);
+        message.extend_from_slice(b", ");
+    }
+    message.extend_from_slice(b"file ");
+    message.extend_from_slice(file);
+    message.extend_from_slice(format!(", line {line}.\n").as_bytes());
+    message
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 39] = [
+    pub const ALL: [Function; 41] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -140,6 +178,8 @@ impl Function {
         Function::Sorted,
         Function::Getchar,
         Function::Ungetc,
+        Function::Clearerr,
+        Function::Assert,
     ];
 
     /// RAX に置く値。

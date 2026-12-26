@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{BUFFER, Buffer, CLASS, Function};
+use super::{Assertion, assertion, BUFFER, Buffer, CLASS, Function};
 
 #[test]
 fn numbers_and_functions_match() {
@@ -8,7 +8,8 @@ fn numbers_and_functions_match() {
         assert_eq!(function.number(), CLASS + at);
         assert_eq!(Function::from_number(function.number()), Some(function));
     }
-    for other in [0, CLASS - 1, CLASS + 39, 0x200_0000] {
+    let past = CLASS + u32::try_from(Function::ALL.len()).unwrap();
+    for other in [0, CLASS - 1, past, 0x200_0000] {
         assert_eq!(Function::from_number(other), None);
     }
 }
@@ -66,5 +67,12 @@ proptest! {
     fn a_number_names_one_function(offset in prop_oneof![0..64_u32, any::<u32>()]) {
         let listed = usize::try_from(offset).ok().and_then(|at| Function::ALL.get(at)).copied();
         prop_assert_eq!(Function::from_number(CLASS.wrapping_add(offset)), listed);
+    }
+
+    #[test]
+    fn an_assertion_names_its_place(expression in "[a-z]{0,8}", function in prop::option::of("[a-z]{0,8}"), line: i32) {
+        let message = assertion(Assertion { expression: expression.as_bytes(), function: function.as_deref().map(str::as_bytes), file: b"a.c", line });
+        let named = function.as_deref().map_or_else(String::new, |function| format!("function {function}, "));
+        prop_assert_eq!(message, format!("Assertion failed: ({expression}), {named}file a.c, line {line}.\n").into_bytes());
     }
 }
