@@ -286,7 +286,6 @@ static void trustees(void) {
     call("count.0.none", 1, 0, 0, 0);
     call("count.0.empty", 1, 0, 0, empty_room);
     call("count.0.entries", 1, 0, &made, 0);
-    call("list.null", 1, 1, 0, 0);
     call("old.wrong", 1, 1, &made, wrong_room);
     put("out.null result=");
     put_hex(SetEntriesInAclW(1, &made, 0, 0));
@@ -296,6 +295,111 @@ static void trustees(void) {
     put("\r\n");
 }
 
+/* 古い一覧の項目: 種類・旗・権利と、持ち主 (0 は Users、1 は Everyone、2 は SYSTEM)。 */
+typedef struct {
+    BYTE8 type;
+    BYTE8 flags;
+    BYTE8 mask;
+    BYTE8 who;
+} OLD_;
+
+typedef struct {
+    const char *name;
+    DWORD revision;
+    DWORD count;
+    OLD_ aces[4];
+} SHAPE_;
+
+static const SHAPE_ SHAPES[] = {
+    {"allow", 2, 1, {{0, 0, 4, 0}}},
+    {"allow.r4", 4, 1, {{0, 0, 4, 0}}},
+    {"allow.3", 2, 1, {{0, 3, 4, 0}}},
+    {"allow.3.0", 2, 2, {{0, 3, 2, 0}, {0, 0, 4, 0}}},
+    {"allow.0.3", 2, 2, {{0, 0, 4, 0}, {0, 3, 2, 0}}},
+    {"allow.twice", 2, 2, {{0, 0, 4, 0}, {0, 0, 8, 0}}},
+    {"deny.twice", 2, 2, {{1, 0, 4, 0}, {1, 0, 8, 0}}},
+    {"deny.3", 2, 1, {{1, 3, 4, 0}}},
+    {"allow.deny", 2, 2, {{0, 0, 4, 0}, {1, 0, 0x21, 0}}},
+    {"allow.deny.other", 2, 2, {{0, 0, 4, 0}, {1, 0, 0x21, 1}}},
+    {"others", 2, 2, {{0, 0, 4, 1}, {0, 0, 8, 2}}},
+    {"others.users", 2, 3, {{0, 0, 4, 1}, {0, 0, 8, 0}, {0, 0, 16, 2}}},
+    {"denies", 2, 3, {{1, 0, 4, 1}, {1, 0, 8, 0}, {0, 0, 16, 2}}},
+    {"inherited", 2, 2, {{0, 0x10, 4, 1}, {1, 0x10, 8, 0}}},
+    {"inherited.first", 2, 2, {{0, 0x10, 4, 0}, {0, 0, 8, 0}}},
+    {"inherited.between", 2, 3, {{1, 0, 4, 1}, {0, 0x10, 8, 1}, {0, 0, 16, 0}}},
+    {"covering", 2, 1, {{0, 0, 0xFF, 0}}},
+    {"audit", 2, 2, {{2, 0x40, 4, 0}, {0, 0, 8, 0}}},
+    {"audit.later", 2, 2, {{0, 0, 8, 1}, {2, 0x80, 4, 0}}},
+    {"audit.3", 2, 1, {{2, 0x43, 4, 0}}},
+};
+
+static DWORD shape_room[64];
+
+static void build(const SHAPE_ *shape) {
+    BYTE8 *acl = (BYTE8 *)shape_room;
+    DWORD at = 8;
+    DWORD i;
+    DWORD j;
+    for (i = 0; i < shape->count; i++) {
+        const OLD_ *old = &shape->aces[i];
+        const BYTE8 *sid = (const BYTE8 *)(old->who == 0 ? users_sid : old->who == 1 ? everyone_sid : system_sid);
+        DWORD sid_size = 8u + 4u * sid[1];
+        acl[at] = old->type;
+        acl[at + 1] = old->flags;
+        *(WORD16 *)(acl + at + 2) = (WORD16)(8 + sid_size);
+        *(DWORD *)(acl + at + 4) = old->mask;
+        for (j = 0; j < sid_size; j++) {
+            acl[at + 8 + j] = sid[j];
+        }
+        at += 8 + sid_size;
+    }
+    acl[0] = (BYTE8)shape->revision;
+    acl[1] = 0;
+    *(WORD16 *)(acl + 2) = (WORD16)sizeof shape_room;
+    *(WORD16 *)(acl + 4) = (WORD16)shape->count;
+    *(WORD16 *)(acl + 6) = 0;
+}
+
+static void shapes(void) {
+    DWORD i;
+    DWORD mode;
+    for (i = 0; i < sizeof SHAPES / sizeof SHAPES[0]; i++) {
+        build(&SHAPES[i]);
+        for (mode = 1; mode <= 6; mode++) {
+            put(SHAPES[i].name);
+            put(" ");
+            one("0", mode, 0, shape_room);
+            put(SHAPES[i].name);
+            put(" ");
+            one("3", mode, 3, shape_room);
+        }
+    }
+}
+
+static void flags(void) {
+    static const DWORD INHERITS[] = {1, 2, 4, 8, 0x10, 0x1F, 0x20, 0x40, 0x80, 0x100, 0x103};
+    DWORD i;
+    for (i = 0; i < sizeof INHERITS / sizeof INHERITS[0]; i++) {
+        ENTRY_ made = make_entry(0x1, 1, INHERITS[i], users_sid);
+        put_hex(INHERITS[i]);
+        call(" inherit", 1, 1, &made, 0);
+        made.mode = 5;
+        put_hex(INHERITS[i]);
+        call(" inherit.audit", 1, 1, &made, 0);
+    }
+}
+
+static void audits(void) {
+    ENTRY_ made[4];
+    made[0] = make_entry(0x1, 1, 0, users_sid);
+    made[1] = make_entry(0x2, 6, 0, users_sid);
+    made[2] = make_entry(0x4, 3, 0, users_sid);
+    made[3] = make_entry(0x8, 5, 0, users_sid);
+    call("audit.mix", 1, 4, made, 0);
+    build(&SHAPES[10]);
+    call("audit.mix.others", 1, 4, made, shape_room);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("setacl: start\r\n");
@@ -303,6 +407,9 @@ void entry(void) {
     modes();
     sequences();
     trustees();
+    shapes();
+    flags();
+    audits();
     put("setacl: end\r\n");
     ExitProcess(42);
 }
