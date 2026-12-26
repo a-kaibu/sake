@@ -571,7 +571,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(Errno::BadAddress.into());
             }
         }
-        self.pour(descriptor, sink, &data)
+        match self.pour(descriptor, sink, &data) {
+            // (繋がっていない TCP への書き込みは、パイプと同じく SIGPIPE も送る)
+            Err(Failure::Errno(Errno::NoReader)) if sink == Sink::File => Err(self.unread()),
+            other => other,
+        }
     }
 
     /// `asked` バイトのうち触れられた `data` を、空きが `room` のパイプへ書く。
