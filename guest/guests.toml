@@ -4686,6 +4686,11 @@ about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8ps"
+about = "画素シェーダー (ps_1_x) を測る Direct3D 8 のゲスト (`guest/d3d8ps.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8vsdraw"
 about = "頂点シェーダーと宣言だけのシェーダーでの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsdraw.c`)。"
 golden = true
