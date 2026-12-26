@@ -26,6 +26,14 @@ pub const NAME_LEN: usize = 260;
 #[save(transparent)]
 pub struct SnapshotKey(u32);
 
+#[cfg(kani)]
+impl SnapshotKey {
+    /// 証明で使う任意の鍵。
+    pub const fn proof(key: u32) -> SnapshotKey {
+        SnapshotKey(key)
+    }
+}
+
 /// 一覧の一つのプロセス。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Running {

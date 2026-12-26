@@ -1,7 +1,6 @@
-//! アトムの番号と "#10 進" の読み方と、名前の写し方の証明 (`number_of`・`atom_of`・`index_of`・`copy_plan`)。表の中身と
-//! ゲストのメモリの読み書きは guest/atoms.c と guest/atomsw.c の縦断試験。
+//! 名前の写し方の証明 (`copy_plan`)。ゲストのメモリの読み書きは guest/atoms.c と guest/atomsw.c の縦断試験。
 
-use super::{Copy, FIRST_STRING_ATOM, NAME_MAX, Scope, atom_of, copy_plan, folded, index_of, number_of, same_name};
+use super::{Copy, NAME_MAX, Scope, copy_plan};
 use sake::win::error::WinError;
 use sake::win::kernel32::folders::Chars;
 

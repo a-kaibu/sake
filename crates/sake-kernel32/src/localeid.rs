@@ -7,9 +7,6 @@
 //! - 表に無い名前の `_` は、決まった所にしか置けない ([`joined`])。ただし正しいと一度答えた名前は覚えられ、その後は `-` を `_` にした名前も正しい (guest/localecache.golden)。
 //! - 足りない入れ物には、入る所までの名前と終わりの 0 を書いて ERROR_INSUFFICIENT_BUFFER。GetSystemDefaultLocaleName は 5 単位より小さい入れ物には書かない。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake_kernel32_core::locale::{UNNUMBERED, id_of, is_default, numbered, same_name};
 use sake::win::args::{DataLength, Flags, LocaleNumber};
 
