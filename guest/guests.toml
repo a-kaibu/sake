@@ -9017,6 +9017,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64draw"
+about = "x64 のアプリがメモリの DC へ呼ぶ GDI の描画と文字のゲスト (`guest/x64draw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64system"
 about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
 golden = true
