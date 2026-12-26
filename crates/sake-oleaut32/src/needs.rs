@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
 use sake::win::kernel32::compare;
-use sake::win::ole32::{errinfo, flow};
+use sake_ole32::{errinfo, flow};
 
 use super::Oleaut32;
 

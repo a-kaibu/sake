@@ -16,13 +16,12 @@ pub mod directory;
 pub mod hold;
 mod linked;
 mod security;
-pub mod opening;
 pub mod span;
 use self::linked::{Left, Linked, Subject};
 use self::security::Securities;
 pub use self::directory::OpenDirectory;
 pub use self::hold::{Hold, Usage};
-pub use self::opening::{Access, Obstacle, Opening, SecurityRights, Share};
+pub use sake_kernel32_core::files::opening::{Access, Obstacle, Opening, SecurityRights, Share};
 pub use self::span::Span;
 
 /// 掛かっている錠。
@@ -47,7 +46,7 @@ pub struct FileKey(u32);
 #[cfg(kani)]
 impl FileKey {
     /// 証明で使う番号 `number` のファイルの識別。
-    pub(crate) const fn proof(number: u32) -> FileKey {
+    pub const fn proof(number: u32) -> FileKey {
         FileKey(number)
     }
 }
@@ -138,7 +137,7 @@ impl From<&OpenFile> for SavedFile {
 impl From<SavedFile> for OpenFile {
     fn from(saved: SavedFile) -> Self {
         let SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes, vanishes, security } = saved;
-        let security = security.absent(Absent::Omitted, SecurityRights::older(read, write));
+        let security = security.absent(Absent::Omitted, SecurityRights::older(read || write));
         let access = Access { read, write, delete, attributes: attributes.absent(Absent::Omitted, write), security };
         OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned }
     }

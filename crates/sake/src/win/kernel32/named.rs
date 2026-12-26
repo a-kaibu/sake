@@ -22,7 +22,7 @@ use crate::win::kernel32::{mutex, waitable};
 
 /// 新しく作るオブジェクトの種類と初めの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Recipe {
+pub enum Recipe {
     /// イベント。
     Event {
         /// 待ちで印が下りるか。
@@ -86,7 +86,8 @@ impl Recipe {
 /// - 後: 手動なら `Keep` (待ちで減らない)、自動なら `Consume` @kani(waitable_signal_mode) @test(sake::guests waittimer::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽はどちらでも
-pub(super) const fn mode(manual: bool) -> SignalMode {
+#[must_use]
+pub const fn mode(manual: bool) -> SignalMode {
     if manual { SignalMode::Keep } else { SignalMode::Consume }
 }
 
@@ -197,7 +198,7 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (Va, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
+pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (Va, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
     let process = ctx.process();
     let inherited = security.get() != 0 && crate::win::security::attributes(process, ctx.env(), api, security.get())?;
     let name = objects::read(ctx, api, name)?;
@@ -240,7 +241,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (securi
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe) -> Result<Reply, End>)]
-pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe) -> Result<Reply, End> {
+pub fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe) -> Result<Reply, End> {
     create(ctx, api, place, recipe, AccessMask(recipe.kind().all()))
 }
 
@@ -254,7 +255,7 @@ pub(super) fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, p
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Kind, (AccessMask, Bool32, NameIn)) -> Result<Reply, End>)]
-pub(super) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kind, (asked, inherit, name): (AccessMask, Bool32, NameIn)) -> Result<Reply, End> {
+pub fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, kind: Kind, (asked, inherit, name): (AccessMask, Bool32, NameIn)) -> Result<Reply, End> {
     let name = match objects::read(ctx, api, name)?.into_opening() {
         Ok(name) => name,
         Err(error) => return ctx.fail(error, 0),

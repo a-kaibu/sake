@@ -2,7 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake::win::args::ComObject;
-use sake::win::ole32::flow::Seek;
+use sake_ole32::flow::Seek;
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -18,7 +18,8 @@ use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::kernel32::mapping;
-use sake::win::ole32::flow::{self, Spot};
+use sake::win::ole32::flow::Spot;
+use sake_ole32::flow;
 use sake::win::state;
 
 use super::Windowscodecs;

@@ -1,6 +1,6 @@
 //! 頂点の形と宣言の要素の行き来の試験。
 
-use super::{elements_of, form_of};
+use super::{element_count, elements_of, form_of};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
 /// 並びの決まる全ての形は、その要素から同じ並びの形に戻る。
@@ -40,5 +40,13 @@ proptest! {
     fn a_returned_form_makes_its_elements(elements in proptest::collection::vec(any::<[u32; 2]>(), 0..6)) {
         let fvf = form_of(&elements);
         prop_assert!(fvf == 0 || elements_of(fvf) == Some(elements));
+    }
+}
+
+proptest! {
+    #[test]
+    fn two_words_make_an_element(elements in 0usize..100_000, odd in 0usize..2) {
+        let words = elements.saturating_mul(2).saturating_add(odd);
+        prop_assert_eq!(element_count(words).map(u64::from), u64::try_from(elements).ok());
     }
 }

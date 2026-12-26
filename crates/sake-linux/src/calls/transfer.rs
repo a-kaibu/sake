@@ -738,7 +738,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
     pub(super) fn unread(&mut self) -> Failure {
         let identity = self.thread.identity();
-        match self.signals.send(Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
+        match self.signals.send(self.handlers, Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
             Sent::Ends => Failure::Killed(Signal::PIPE),
             Sent::Passed | Sent::Full => Errno::NoReader.into(),
         }

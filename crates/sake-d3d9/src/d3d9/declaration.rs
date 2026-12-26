@@ -7,7 +7,7 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags};
 use super::object::counts::{pin, retain};
-use sake_d3d9_core::d3d9::form::{END, Element, elements_of, form_of};
+use sake_d3d9_core::d3d9::form::{END, Element, element_count, elements_of, form_of};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child, new_object};
 use super::state::{Key, Layout, layout, set_value};
@@ -88,7 +88,7 @@ pub(super) fn get_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, count): (
     const API: &str = "IDirect3DVertexDeclaration9::GetDeclaration";
     let mut words = ctx.dll().declaration(API, this.0)?.elements.as_flattened().to_vec();
     words.extend(END);
-    let found = u32::try_from(words.len() / 2).map_err(|_| state("頂点の宣言の要素の数"))?;
+    let found = element_count(words.len()).ok_or(state("頂点の宣言の要素の数"))?;
     if out.get() != 0 {
         put_words(ctx, API, out.get(), &words)?;
     }

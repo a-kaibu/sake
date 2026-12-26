@@ -1,6 +1,6 @@
 //! ダイアログの単位と書体の高さの換え方。
 
-use sake::win::kernel32::muldiv::{Ratio, mul_div};
+use sake_num::{Ratio, mul_div};
 
 /// 画面の縦の論理の点の数 (LOGPIXELSY)。
 const LOGPIXELSY: i32 = 96;

@@ -5,6 +5,7 @@
 
 pub mod fonts;
 pub mod guests;
+pub mod mac;
 pub mod native;
 pub mod record;
 pub mod tool;

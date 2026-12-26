@@ -1059,6 +1059,7 @@ dependencies = [
  "sake-gdiplus-rules",
  "sake-geom",
  "sake-num",
+ "sake-ole32",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -1194,6 +1195,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-kernel32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-variant",
+]
+
+[[package]]
 name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
@@ -1302,6 +1319,20 @@ name = "sake-num"
 version = "0.1.0"
 
 [[package]]
+name = "sake-ole32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-geom",
+ "sake-num",
+ "sake-ole32-core",
+ "sake-ordered",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-ole32-core"
 version = "0.1.0"
 dependencies = [
@@ -1322,6 +1353,7 @@ dependencies = [
  "sake-gdi32",
  "sake-image",
  "sake-num",
+ "sake-ole32",
  "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
@@ -1447,6 +1479,7 @@ dependencies = [
  "sake-imagehlp-core",
  "sake-net-core",
  "sake-num",
+ "sake-ole32",
  "sake-ole32-core",
  "sake-ordered",
  "sake-save",
@@ -1545,6 +1578,7 @@ dependencies = [
  "sake-input-core",
  "sake-mpeg1",
  "sake-num",
+ "sake-ole32",
  "sake-ordered",
  "sake-save",
  "sake-scene",
@@ -1658,8 +1692,10 @@ dependencies = [
  "sake-gdi32",
  "sake-gdiplus",
  "sake-input",
+ "sake-kernel32",
  "sake-media",
  "sake-msacm32",
+ "sake-ole32",
  "sake-oleaut32",
  "sake-opengl32",
  "sake-ordered",
@@ -1682,6 +1718,7 @@ dependencies = [
  "sake",
  "sake-image",
  "sake-num",
+ "sake-ole32",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",

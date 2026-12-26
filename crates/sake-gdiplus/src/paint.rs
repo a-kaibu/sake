@@ -4,6 +4,7 @@ mod ink;
 pub(super) mod print;
 
 use sake_geom::Size;
+use sake_gdiplus_rules::clip;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -11,7 +12,6 @@ use std::ops::Range;
 use sake_cpu::exec::{Access, Cause, MemFault};
 use sake::win::args::Hwnd;
 use sake_gdi32::draw::Sheet;
-use sake_gdi32::surface::Area;
 use sake_gdi32::Hgdi;
 use sake_gdiplus_rules::paint::lent::Copy32;
 
@@ -76,9 +76,9 @@ impl Canvas {
     /// 範囲 `area` を、借りた面の塗ってよい矩形で分けたもの。
     fn cut(&self, area: [Range<u32>; 2]) -> Vec<[Range<u32>; 2]> {
         let Some(rects) = &self.within else { return vec![area] };
-        let part = |range: &Range<u32>, from: i64, to: i64| {
+        let part = |range: &Range<u32>, from: i32, to: i32| {
             // 範囲の中に寄せた値は 32 ビットに入る。
-            let edge = |at: i64| match u32::try_from(at.clamp(i64::from(range.start), i64::from(range.end))) {
+            let edge = |at: i32| match u32::try_from(i64::from(at).clamp(i64::from(range.start), i64::from(range.end))) {
                 Ok(at) => at,
                 Err(std::num::TryFromIntError { .. }) => range.end,
             };
@@ -194,7 +194,7 @@ struct Canvas {
     /// 描く画素の [列, 行] の範囲。
     clip: Clip,
     /// 借りた面の塗ってよい矩形。絵なら無い。
-    within: Option<Vec<Area>>,
+    within: Option<Vec<clip::Block>>,
     /// 不透明な一色の、縁を滑らかにしない長方形の塗り。Windows は装置の面ではこれを GDI で塗り、画素の上位のバイトは 0 になる。
     gdi_fill: bool,
 }
@@ -284,7 +284,27 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics)
     };
     let lent = needs::lent(ctx, api, sheet)?;
     let size = lent.size();
-    Ok(Ok(canvas(Onto::Lent(sheet), (size.width, size.height), Some(lent.clip().to_vec()))))
+    Ok(Ok(canvas(Onto::Lent(sheet), (size.width, size.height), Some(needs::covering(lent.clip()).met(&held.device).blocks().to_vec()))))
+}
+
+/// 描く先 `held` の、描いてよい面の画素の領域。
+///
+/// # 契約
+/// - 拒む: [`canvas_of`] の拒むもの
+/// - 後: 面の全体と、描く先を作ったときの DC の切り抜きの重なり。ウィンドウはクライアント域で、隠れた所も入る @test(sake::guests gdipvis::the_default_host_matches_windows) @test(sake::guests gdipclip::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 借りる途中で止まる
+pub(super) fn surface_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<clip::Area, Status>, End> {
+    let canvas = match canvas_of(ctx, api, held)? {
+        Ok(canvas) => canvas,
+        Err(status) => return Ok(Err(status)),
+    };
+    let (width, height) = canvas.size;
+    let window = match canvas.onto {
+        Onto::Lent(sheet) => sake_gdi32::draw::client_extent(&ctx.under().gdi, sheet),
+        Onto::Image(_) => None,
+    };
+    Ok(Ok(clip::surface(window.absent(Absent::NotFound, Size { width, height })).met(&held.device)))
 }
 
 /// ポインタ `graphics` の描く先の絵。

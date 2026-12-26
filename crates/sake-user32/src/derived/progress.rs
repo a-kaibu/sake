@@ -23,7 +23,7 @@ use sake_user32_core::progress::{Flow, Limits, MOVE, Portion, REST, Redraw, ligh
 pub use sake_user32_core::progress::Bar;
 use crate::User;
 use sake_gdi32::progress::{self, Part};
-use sake::win::kernel32::muldiv::{Ratio, mul_div};
+use sake_num::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
 use super::super::caption::GWL_EXSTYLE;

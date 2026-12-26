@@ -144,7 +144,7 @@ fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (Handle
     if asked.0 != BACKGROUND_BEGIN && asked.0 != BACKGROUND_END && Class::of(asked.0).is_none() {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    if let Err(error) = own_process(ctx, "SetPriorityClass", process.0, SET_INFORMATION)? {
+    if let Err(error) = own_process(ctx, "SetPriorityClass", process, SET_INFORMATION)? {
         return ctx.fail(error, FALSE);
     }
     match ctx.dll_mut().settings.classify(asked.0, elevated) {
@@ -164,7 +164,7 @@ fn set_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process, asked): (Handle
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn get_priority_class(ctx: &mut Ctx<'_, '_, Kernel32>, (process,): (Handle,)) -> Result<Reply, End> {
-    match own_process(ctx, "GetPriorityClass", process.0, QUERY_ANY)? {
+    match own_process(ctx, "GetPriorityClass", process, QUERY_ANY)? {
         Ok(()) => Ok(Reply::Return(ctx.dll().settings.class.bit())),
         Err(error) => ctx.fail(error, 0),
     }

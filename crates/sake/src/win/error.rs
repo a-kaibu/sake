@@ -430,6 +430,10 @@ impl WinError {
     pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
     /// ソケットの行き先への道が無い (guest/winoutside.golden)。
     pub const WSA_NETWORK_UNREACHABLE: WinError = WinError(10051);
+    /// WSAEMSGSIZE (guest/winudp.golden の short)
+    pub const WSA_MESSAGE_SIZE: WinError = WinError(10040);
+    /// WSAEACCES (guest/winudp.golden の broadcast)
+    pub const WSA_ACCESS: WinError = WinError(10013);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)
     pub const WSA_INVALID: WinError = WinError(10022);
     /// WSAENOTSOCK (guest/sockend.golden の closed)

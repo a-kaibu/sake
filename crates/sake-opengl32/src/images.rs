@@ -1,5 +1,9 @@
 //! ゲストのメモリの画像を出し入れする関数 (glReadPixels・glDrawPixels・glBitmap)。
 
+use sake_gl::frame::read::Stretch;
+use sake_geom::Size;
+use sake_gl::texture::upload::Elements;
+use sake_geom::Span;
 use sake_gl::memory::{Bits, Places, Twice, group_size, span_length};
 use sake_num::{Absent, OrAbsent};
 use sake_cpu::exec::MemFault;
@@ -75,7 +79,7 @@ impl Pixels<'_> {
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: Va) -> Result<Result<Kept, Reply>, End> {
     let mut rows = Vec::new();
     for row in 0..if image.width == 0 { 0 } else { image.height } {
-        let piece = image.piece(&store, row, 0, image.width);
+        let piece = image.piece(&store, row, Span { start: 0, len: image.width });
         let (bytes, stopped) = bytes_of(ctx, &Pixels::Guest(store, from), &piece, 1)?;
         if let Some(reply) = stopped {
             return Ok(Err(reply));
@@ -195,15 +199,15 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
-    let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width.0, height.0], format.0, kind.0, Direction::Read, context.format.kind)?, context.pack))) else { return done };
+    let Some((image, store)) = checked(ctx, |context| Ok((Image::new(Size { width: width.0, height: height.0 }, Elements { format: format.0, kind: kind.0 }, Direction::Read, context.format.kind)?, context.pack))) else { return done };
     let made = on_surface(ctx, "glReadPixels", Touch::Read, |Stage { context, frame, .. }| {
         let (wide, high) = frame.size();
-        let (columns, rows) = (Overlap::new(x.0, image.width, wide), Overlap::new(y.0, image.height, high));
+        let (columns, rows) = (Overlap::new(Stretch { origin: x.0, size: image.width }, wide), Overlap::new(Stretch { origin: y.0, size: image.height }, high));
         let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
         let window = columns.windows();
         (0..if columns.count == 0 { 0 } else { rows.count })
             .map(|row| {
-                let piece = image.piece(&store, rows.image_at(row), columns.image, columns.count);
+                let piece = image.piece(&store, rows.image_at(row), Span { start: columns.image, len: columns.count });
                 // 一画素が一ビットの画像は、同じバイトの他のビットを残すので、書いてよい所と値の二つを作る。
                 let fill = |byte: u8| {
                     let mut bytes = vec![byte; index(word(piece.len))];
@@ -275,7 +279,7 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, stamp: &Stamp, fro
         return Ok((rows, None));
     }
     for row in stamp.up.reach(image.height).filter(|row| !stamp.up.cells(*row).is_empty()) {
-        let piece = image.piece(&store, row, columns.start, span_length(&columns));
+        let piece = image.piece(&store, row, Span { start: columns.start, len: span_length(&columns) });
         let (bytes, reply) = bytes_of(ctx, from, &piece, image.unit(true))?;
         rows.push((row, bytes, piece.bit));
         if reply.is_some() {
@@ -337,7 +341,7 @@ fn bits_of(size: [i32; 2]) -> Result<Image, GlError> {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), GlEnum(format), GlEnum(kind), from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let picture = Picture { size: [width, height], format, kind };
-    match drafted(ctx, from, |context| Image::new(picture.size, format, kind, Direction::Draw, context.format.kind))? {
+    match drafted(ctx, from, |context| Image::new(picture.size.into(), Elements { format, kind }, Direction::Draw, context.format.kind))? {
         Ok(Some(kept)) => submit(ctx, Order::DrawPixels(picture, kept)),
         Ok(None) => match pixels_at(ctx, from) {
             Some(from) => draw_pixels(ctx, picture, &from),
@@ -375,7 +379,7 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), le
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Picture, &Pixels) -> Result<Reply, End>)]
 pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, format, kind }: Picture, from: &Pixels<'_>) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
-    let Some(image) = checked(ctx, |context| Image::new(size, format, kind, Direction::Draw, context.format.kind)) else { return done };
+    let Some(image) = checked(ctx, |context| Image::new(size.into(), Elements { format, kind }, Direction::Draw, context.format.kind)) else { return done };
     let store = from.store();
     let Some(Spot { window: [_, y, _], shown: [x, ..], zoom, bounds }) = brushed(ctx) else { return done };
     let stamp = Stamp::new([f64::from(x), y], zoom, image.format == PixelFormat::DepthComponent, bounds);

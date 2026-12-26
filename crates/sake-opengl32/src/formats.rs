@@ -131,7 +131,7 @@ fn wgl_describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, args: (Hgdi, Index
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, index, size, out): (Hgdi, Index, DataLength, Va)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, api, dc)?;
-    let (answer, bytes) = surface::describe(&mut ctx.dll_mut().listed, &aim, index.0, size.0, out.get() != 0);
+    let (answer, bytes) = surface::describe(&mut ctx.dll_mut().listed, &aim, surface::Described { index: index.0, size: size.0 }, out.get() != 0);
     if let Some(bytes) = bytes
         && let Err(reply) = ctx.write_or_raise(out, &bytes)?
     {

@@ -1,5 +1,7 @@
 //! 面に描く関数の道 (今の文脈と面を引き、前の面の画素を描く先と出し入れする) と、ゲストのメモリの画像の要らない関数。
 
+use sake_geom::Size;
+use sake_geom::Point;
 use core::ops::Range;
 
 use sake_gl::context::Context;
@@ -221,7 +223,10 @@ pub(super) fn accumulate(ctx: &mut Ctx<'_, '_, Opengl32>, operation: u32, value:
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [i32; 4], u32) -> Result<Reply, End>)]
 pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, area: [i32; 4], source: u32) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| Copy::new(area, source)) {
+    if let Some(copy) = checked(ctx, |_| {
+        let [x, y, width, height] = area;
+        Copy::new(Point { x, y }, Size { width, height }, source)
+    }) {
         on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, shared, frame }| {
             context.settle(shared);
             copy.run(frame, &context.groups, &context.maps, context.cloth(shared).as_ref());

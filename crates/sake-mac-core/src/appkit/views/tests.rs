@@ -54,6 +54,19 @@ proptest! {
     }
 
     #[test]
+    fn setting_replaces_the_value(first in proptest::collection::vec(any::<u16>(), 0..8), second in proptest::collection::vec(any::<u16>(), 0..8)) {
+        let mut screen = Screen::default();
+        screen.place(3, Kind::Field { value: first, caret: Caret::End });
+        screen.place(4, Kind::Label { value: Vec::new() });
+        let (field, label) = (screen.views.get(&3).unwrap().serial, screen.views.get(&4).unwrap().serial);
+        prop_assert_eq!(screen.put(field, &second), Ok(()));
+        let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second) };
+        prop_assert_eq!(&screen.views.get(&3).unwrap().kind, &kind);
+        prop_assert_eq!(screen.put(label, &second), Err(Refused::NotEditable));
+        prop_assert_eq!(screen.put(0, &second), Err(Refused::NotEditable));
+    }
+
+    #[test]
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
         screen.open(Opening { window: 1, content: 2 });

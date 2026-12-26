@@ -65,6 +65,7 @@ sake-input = { path = "crates/sake-input" }
 sake-input-core = { path = "crates/sake-input-core" }
 sake-isa = { path = "crates/sake-isa" }
 sake-jit = { path = "crates/sake-jit" }
+sake-kernel32 = { path = "crates/sake-kernel32" }
 sake-kernel32-core = { path = "crates/sake-kernel32-core" }
 sake-linux = { path = "crates/sake-linux" }
 sake-linux-core = { path = "crates/sake-linux-core" }
@@ -80,6 +81,7 @@ sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }
 sake-num = { path = "crates/sake-num" }
+sake-ole32 = { path = "crates/sake-ole32" }
 sake-ole32-core = { path = "crates/sake-ole32-core" }
 sake-oleaut32 = { path = "crates/sake-oleaut32" }
 sake-oleaut32-core = { path = "crates/sake-oleaut32-core" }

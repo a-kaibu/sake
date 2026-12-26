@@ -1,6 +1,6 @@
 //! 呼び出し ([`Context::apply`]) の Kani の証明: ゲストの渡すどの語と数でも、受け付ける範囲と残る値が決めた通りで、誤りなら状態が変わらない。
 
-use crate::frame::Dims;
+use sake_geom::Size;
 use crate::query::Ask;
 use crate::shared::Shared;
 use super::layout::Shape;
@@ -23,7 +23,7 @@ const DOUBLE: u32 = 3;
 /// 形式 `number` で作ったばかりの文脈。
 fn made(number: u32) -> Context {
     let Some(number) = Number::new(number) else { unreachable!() };
-    Context::new(number.format(), Dims { width: 16, height: 16 })
+    Context::new(number.format(), Size { width: 16, height: 16 })
 }
 
 /// 作ったばかりの文脈。

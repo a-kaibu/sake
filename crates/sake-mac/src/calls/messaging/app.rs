@@ -77,6 +77,11 @@ impl App {
         Ok(())
     }
 
+    /// 番号 `serial` の欄の中身を置き換える。
+    pub(super) fn set_value(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
+        self.screen.put(serial, units)
+    }
+
     /// 入力先の欄に打つ。
     pub(super) fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         self.screen.type_text(units)

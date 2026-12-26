@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::signals::Action;
+use crate::signals::{Action, Handlers};
 
 const DEFAULT: u64 = 0;
 
@@ -44,16 +44,16 @@ proptest! {
     #[test]
     fn refused_signals_change_nothing(number in 1_u32..=64, handler in prop_oneof![Just(DEFAULT), Just(1_u64), Just(0x1000_u64)], suspended in any::<bool>(), directed in any::<bool>()) {
         let signal = Signal::numbered(number).unwrap();
-        let mut signals = Signals::default();
+        let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
         if handler != DEFAULT {
             // (SIGKILL と SIGSTOP の動作は変えられない)
-            prop_assert_eq!(signals.action(number, Some(Action { handler, flags: 0, restorer: 0, mask: 0 })).is_err(), number == 9 || number == 19);
+            prop_assert_eq!(handlers.action(number, Some(Action { handler, flags: 0, restorer: 0, mask: 0 })).is_err(), number == 9 || number == 19);
         }
         let before = signals.clone();
         let queue = if directed { Queue::Thread } else { Queue::Process };
-        let answer = post(&mut signals, suspended, signal, Cause::Sent { process: 2, user: 3 }, queue);
+        let answer = post(&handlers, &mut signals, suspended, signal, Cause::Sent { process: 2, user: 3 }, queue);
         let action = signal.default_action();
-        let by_default = before.defaults(signal);
+        let by_default = handlers.defaults(signal);
         if by_default && suspended && action == DefaultAction::Ends {
             prop_assert_eq!(answer, Err(Refused::KillWaiter));
             prop_assert_eq!(signals.pending(), before.pending());
@@ -78,12 +78,12 @@ proptest! {
 fn a_full_thread_queue_is_told() {
     let number = 40;
     let signal = Signal::numbered(number).unwrap();
-    let mut signals = Signals::default();
-    signals.action(number, Some(Action { handler: 0x1000, flags: 0, restorer: 0, mask: 0 })).unwrap();
+    let (mut handlers, mut signals) = (Handlers::default(), Signals::default());
+    assert!(handlers.action(number, Some(Action { handler: 0x1000, flags: 0, restorer: 0, mask: 0 })).is_ok_and(|replaced| replaced.ignored.is_none()));
     signals.block(crate::signals::Change::Block, u64::MAX);
     let mut answers = Vec::new();
     for _ in 0..=crate::signals::PENDING_LIMIT {
-        answers.push(post(&mut signals, false, signal, Cause::Sent { process: 2, user: 3 }, Queue::Thread));
+        answers.push(post(&handlers, &mut signals, false, signal, Cause::Sent { process: 2, user: 3 }, Queue::Thread));
     }
     assert_eq!(answers.first(), Some(&Ok(0)));
     assert_eq!(answers.last(), Some(&Ok(u64::from(Errno::Again.number()).wrapping_neg())));
