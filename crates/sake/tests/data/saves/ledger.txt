@@ -510,6 +510,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
   49? bool,
   50? { 1? `sake::win::kernel32::process::Started`, },
+  51? `sake::win::kernel32::resupdate::Updates`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -1012,6 +1013,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u16,
 };
+`sake::win::kernel32::resupdate::Stage` = <
+  1 { 1 list packed u8, 2 bool, },
+  2 { 1 list packed u8, 2 `sake_pe::update::tree::Tree`, 3 packed u8, },
+  3 {},
+>;
+`sake::win::kernel32::resupdate::Update` = {
+  1 list packed u8,
+  2 `sake_pe::update::tree::Tree`,
+  3 bool,
+};
+`sake::win::kernel32::resupdate::Updates` = {
+  1 list { 1 u32, 2 `sake::win::kernel32::resupdate::Update`, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::resupdate::Stage`, },
+};
 `sake::win::kernel32::seh::vectored::Numbers` = {
   1 u32,
   2 u32,
@@ -1388,6 +1403,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 text, },
   6 {},
   7 {},
+  8 {},
 >;
 `sake::win::procs::Ended` = {
   1 u32,
@@ -6538,6 +6554,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 packed u32, },
 >;
+`sake_pe::update::tree::Tree` = {
+  1 list { 1 `sake_pe::resources::Key`, 2 list { 1 `sake_pe::resources::Key`, 2 list { 1 u16, 2 packed u8, }, }, },
+};
 `sake_quartz::Quartz` = {
   1 `sake::win::ole32::shared::SharedObjects<sake_quartz::graph::Face, sake_quartz::music::Graph>`,
   2 `sake_quartz::music::Songs`,

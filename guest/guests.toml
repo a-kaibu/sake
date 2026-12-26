@@ -2164,6 +2164,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "upres"
+about = "実行ファイルの資源を書き換える縦断シナリオのゲスト (`guest/upres.c`)。"
+safeseh = false
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dcstate"
 about = "DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。"
 golden = true
