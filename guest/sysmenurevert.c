@@ -71,7 +71,7 @@ static void one(const char *class_name, HINSTANCE module, DWORD style) {
 }
 
 void entry(void) {
-    static const DWORD styles[] = {0x02CF0000u, 0x06C80000u, 0x06C00000u};
+    static const DWORD styles[] = {0x02CF0000u, 0x06C80000u, 0x06C00000u, 0x10CF0000u};
     WNDCLASSA wc;
     HINSTANCE module = GetModuleHandleA(NULL);
     unsigned i;
