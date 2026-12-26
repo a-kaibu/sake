@@ -959,6 +959,15 @@ impl<M: Machine> Processes<M> {
         let recipient = if directed { Recipient::Process(target) } else { Recipient::numbered(target) };
         let recipients = match recipient {
             Recipient::Process(process) => {
+                // (番号 1 は root のものなので、他の利用者は、番号を確かめた後で断られる)
+                if process == 1 && sender.user != 0 {
+                    // (番号 1 のプロセスのスレッドは、番号 1 の一つだけ)
+                    if group.is_some_and(|group| group != target) {
+                        return Ok(failure(Errno::NoProcess));
+                    }
+                    let known = signal == 0 || Signal::numbered(signal).is_some();
+                    return Ok(failure(if known { Errno::NotPermitted } else { Errno::Invalid }));
+                }
                 if process == 1 || process == self.outer.process {
                     return Err(Case::OtherProcess);
                 }

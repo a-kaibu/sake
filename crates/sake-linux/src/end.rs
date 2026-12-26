@@ -105,6 +105,8 @@ pub enum Case {
     CpuTimer,
     /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
     Futex,
+    /// 特権のある利用者の管理の呼び出しか、利用者の名前空間を作る `unshare`。
+    Administration,
 }
 
 /// 実行の終わり方。

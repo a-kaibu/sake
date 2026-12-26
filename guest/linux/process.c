@@ -2909,6 +2909,59 @@ static void listed_addresses(int fd, unsigned int port) {
     }
 }
 
+// 特権の要る呼び出し。arm64 の番号、続きは i386 の番号。
+#ifdef __aarch64__
+enum { CALL_CHROOT = 51, CALL_MOUNT = 40, CALL_UMOUNT2 = 39, CALL_PIVOT_ROOT = 41, CALL_SWAPON = 224, CALL_SWAPOFF = 225, CALL_REBOOT = 142, CALL_SETHOSTNAME = 161, CALL_SETDOMAINNAME = 162, CALL_UNSHARE = 97, CALL_SIGNAL = 129, CALL_SIGNAL_THREAD = 131 };
+#else
+enum { CALL_CHROOT = 61, CALL_MOUNT = 21, CALL_UMOUNT2 = 52, CALL_PIVOT_ROOT = 217, CALL_SWAPON = 87, CALL_SWAPOFF = 115, CALL_REBOOT = 88, CALL_SETHOSTNAME = 74, CALL_SETDOMAINNAME = 121, CALL_UNSHARE = 310, CALL_SIGNAL = 37, CALL_SIGNAL_THREAD = 270 };
+#endif
+
+// 同じ置き場所の引数で、断り方を並べる。
+static void privileged_on(const char *title, word path) {
+    text(title);
+    text("\n");
+    number("chroot", call3(CALL_CHROOT, path, 0, 0));
+    number("umount", call3(CALL_UMOUNT2, path, 0, 0));
+    number("umount link", call3(CALL_UMOUNT2, path, 8, 0));
+    number("umount flag", call3(CALL_UMOUNT2, path, 0x40, 0));
+    number("mount", call5(CALL_MOUNT, (word)"none", path, (word)"tmpfs", 0, 0));
+    number("swapon", call3(CALL_SWAPON, path, 0, 0));
+    number("swapon flag", call3(CALL_SWAPON, path, (word)-1, 0));
+    number("swapoff", call3(CALL_SWAPOFF, path, 0, 0));
+    number("pivot", call3(CALL_PIVOT_ROOT, path, path, 0));
+}
+
+static void privileged(void) {
+    static char long_name[5000];
+    for (word at = 0; at + 1 < sizeof long_name; at++) long_name[at] = 'x';
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"privileged-file", 0101, 0600), 0, 0);
+    privileged_on("unmapped", 1);
+    privileged_on("directory", (word)".");
+    privileged_on("file", (word)"privileged-file");
+    privileged_on("missing", (word)"/nonexistent");
+    privileged_on("long", (word)long_name);
+    privileged_on("empty", (word)"");
+    number("bad type", call5(CALL_MOUNT, (word)"none", (word)".", 1, 0, 0));
+    number("bad source", call5(CALL_MOUNT, 1, (word)".", (word)"tmpfs", 0, 0));
+    number("long type", call5(CALL_MOUNT, (word)"none", (word)".", (word)long_name, 0, 0));
+    number("long source", call5(CALL_MOUNT, (word)long_name, (word)".", (word)"tmpfs", 0, 0));
+    number("bad data", call5(CALL_MOUNT, (word)"none", (word)".", (word)"tmpfs", 0, 1));
+    number("no strings", call5(CALL_MOUNT, 0, (word)".", 0, 0, 0));
+    number("no target", call5(CALL_MOUNT, 0, 0, 0, 0, 0));
+    number("reboot", call4(CALL_REBOOT, 0, 0, 0, 0));
+    number("hostname", call3(CALL_SETHOSTNAME, (word)"x", 1, 0));
+    number("hostname long", call3(CALL_SETHOSTNAME, 1, 65, 0));
+    number("domain", call3(CALL_SETDOMAINNAME, (word)"x", 1, 0));
+    // (利用者の名前空間を作る旗は、識別が変わるので含めない)
+    static const unsigned int flags[] = {0, 0x80, 0x100, 0x200, 0x400, 0x800, 0x10000, 0x20000, 0x40000, 0x02000000, 0x04000000, 0x08000000, 0x20000000, 0x40000000, 1, 0x80000000u};
+    for (word at = 0; at < sizeof flags / sizeof flags[0]; at++) number("unshare", call3(CALL_UNSHARE, flags[at], 0, 0));
+    number("kill first", call3(CALL_SIGNAL, 1, 15, 0));
+    number("ask first", call3(CALL_SIGNAL, 1, 0, 0));
+    number("kill first badly", call3(CALL_SIGNAL, 1, 65, 0));
+    number("kill first thread", call3(CALL_SIGNAL_THREAD, 1, 1, 15));
+    number("kill first of another", call3(CALL_SIGNAL_THREAD, 2, 1, 15));
+}
+
 static void internet_names(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), one = 1;
@@ -3702,6 +3755,7 @@ int start(word *stack) {
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
+    else if (same(scene, "privileged")) privileged();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();

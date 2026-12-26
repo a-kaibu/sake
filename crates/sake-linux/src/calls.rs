@@ -34,6 +34,7 @@ mod listing;
 mod netlink;
 pub mod numbers;
 mod poll;
+mod privileged;
 mod runtime;
 mod signal;
 mod usage;
@@ -139,6 +140,8 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// 特権の要る呼び出し。
+    Privileged(sake_linux_core::privileged::Privileged),
     /// sysinfo。
     System,
     /// getpriority。
@@ -763,6 +766,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SignalPending => self.signal_pending(first, second),
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
+            Call::Privileged(wanted) => self.privileged(wanted, request),
             Call::Kill => return Ok(kill(first32, second32)),
             Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
