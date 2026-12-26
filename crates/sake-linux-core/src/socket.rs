@@ -1,0 +1,165 @@
+//! ソケットの呼び出しの引数の判断 (Linux の `__sys_socket`・`unix_create`・`unix_mkname`)。
+
+use crate::errno::Errno;
+
+/// AF_UNIX。
+pub const LOCAL: u32 = 1;
+/// SOCK_STREAM。
+const STREAM: u32 = 1;
+/// SOCK_DGRAM。
+const DATAGRAM: u32 = 2;
+/// SOCK_RAW (AF_UNIX では SOCK_DGRAM になる)。
+const RAW: u32 = 3;
+/// SOCK_SEQPACKET。
+const PACKET: u32 = 5;
+/// `AF_UNSPEC`。
+const UNSPECIFIED: u32 = 0;
+/// 知られている家族の数 (`NPROTO`)。
+const FAMILIES: u32 = 46;
+/// 知られている種類の数 (`SOCK_MAX`)。
+const KINDS: u32 = 11;
+/// 種類の下の、旗でない所。
+const KIND: u32 = 0xF;
+/// SOCK_NONBLOCK。
+const NONBLOCK: u32 = 0o4000;
+/// SOCK_CLOEXEC。
+const CLOSE_ON_EXEC: u32 = 0o2_000_000;
+/// `sockaddr_un` の長さ (種類の 2 バイトと、名前の 108 バイト)。
+pub const ADDRESS_LIMIT: u32 = 110;
+
+/// AF_UNIX のソケットの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// SOCK_STREAM。
+    Stream,
+    /// SOCK_DGRAM。
+    Datagram,
+    /// SOCK_SEQPACKET。
+    Packet,
+}
+
+/// 作るソケット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Made {
+    /// 種類。
+    pub kind: Kind,
+    /// SOCK_CLOEXEC。
+    pub close_on_exec: bool,
+    /// SOCK_NONBLOCK。
+    pub nonblocking: bool,
+}
+
+/// `socket` の引数の行き先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    /// AF_UNIX。
+    Local,
+    /// Linux にはあるほかの家族。
+    Other,
+}
+
+/// `socket` の家族と旗を確かめる (家族の中の確かめより先)。
+///
+/// # 契約
+/// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族なら EAFNOSUPPORT
+/// - 後: AF_UNIX かほかか @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+pub const fn family(domain: u32, kind: u32) -> Result<Family, Errno> {
+    if kind & !KIND & !(NONBLOCK | CLOSE_ON_EXEC) != 0 {
+        return Err(Errno::Invalid);
+    }
+    if domain >= FAMILIES {
+        return Err(Errno::FamilyNotSupported);
+    }
+    if kind & KIND >= KINDS {
+        return Err(Errno::Invalid);
+    }
+    Ok(if domain == LOCAL { Family::Local } else { Family::Other })
+}
+
+/// AF_UNIX の `socket` の引数を決める。[`family`] の後に使う。
+///
+/// # 契約
+/// - 拒む: プロトコルが 0 と AF_UNIX の他なら EPROTONOSUPPORT、知らない種類なら ESOCKTNOSUPPORT
+/// - 後: 種類と旗 @test(sake-linux-core socket::tests::the_type_carries_the_flags) @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+pub const fn local(kind: u32, protocol: u32) -> Result<Made, Errno> {
+    let flags = kind & !KIND;
+    if protocol != 0 && protocol != LOCAL {
+        return Err(Errno::ProtocolNotSupported);
+    }
+    let kind = match kind & KIND {
+        STREAM => Kind::Stream,
+        DATAGRAM | RAW => Kind::Datagram,
+        PACKET => Kind::Packet,
+        _ => return Err(Errno::KindNotSupported),
+    };
+    Ok(Made { kind, close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 })
+}
+
+/// 相手の名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Name<'a> {
+    /// ファイルの名前 (終わりの 0 より前)。
+    Path(&'a [u8]),
+    /// ファイルの無い名前 (先頭が 0)。
+    Abstract(&'a [u8]),
+}
+
+/// `connect` の行き先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Peer<'a> {
+    /// 相手を外す (伝文のソケットに `AF_UNSPEC`)。
+    Nobody,
+    /// 名前の指す相手。
+    Named(Name<'a>),
+}
+
+/// `kind` のソケットに渡した `connect` の番地のバイト列 `address` の行き先。
+///
+/// # 契約
+/// - 拒む: 伝文のソケットで種類の 2 バイトも無ければ EINVAL、他は [`name`] と同じ
+/// - 後: 伝文のソケットの `AF_UNSPEC` は相手を外す @test(sake-linux-core socket::tests::only_a_datagram_socket_forgets_its_peer)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (確かめてから読む)
+pub fn peer(kind: Kind, address: &[u8]) -> Result<Peer<'_>, Errno> {
+    let Some((family, _)) = address.split_first_chunk::<2>() else { return Err(Errno::Invalid) };
+    if kind == Kind::Datagram && u32::from(u16::from_le_bytes(*family)) == UNSPECIFIED {
+        return Ok(Peer::Nobody);
+    }
+    name(address).map(Peer::Named)
+}
+
+/// `sockaddr_un` のバイト列 `address` の指す名前。
+///
+/// # 契約
+/// - 拒む: 種類の後に何も無いか、長さが `sockaddr_un` を超えるか、種類が AF_UNIX でなければ EINVAL
+/// - 後: 先頭が 0 ならその後ろの全部、他は最初の 0 の前まで @test(sake-linux-core socket::tests::a_name_ends_at_the_first_nul)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (確かめてから読む)
+pub fn name(address: &[u8]) -> Result<Name<'_>, Errno> {
+    let limit = usize::try_from(ADDRESS_LIMIT).map_err(|_| Errno::Invalid)?;
+    let Some((family, rest)) = address.split_first_chunk::<2>() else { return Err(Errno::Invalid) };
+    if address.len() > limit || u32::from(u16::from_le_bytes(*family)) != LOCAL {
+        return Err(Errno::Invalid);
+    }
+    match rest.split_first() {
+        None => Err(Errno::Invalid),
+        Some((0, abstracted)) => Ok(Name::Abstract(abstracted)),
+        Some(_) => {
+            let mut length = 0_usize;
+            for byte in rest {
+                if *byte == 0 {
+                    break;
+                }
+                length = length.saturating_add(1);
+            }
+            Ok(Name::Path(rest.split_at(length).0))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

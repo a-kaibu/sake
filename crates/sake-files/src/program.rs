@@ -181,7 +181,7 @@ impl<S: Store> Files<S> {
                 Kind::Device(device) => Some(device),
                 Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => None,
             }),
-            Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Ok(None),
         }
     }
 

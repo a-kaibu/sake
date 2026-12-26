@@ -17,6 +17,7 @@
 //!
 //! 最後のエラーは、使えないコードページの他は変えない。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
@@ -161,7 +162,7 @@ fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, tex
     }
     let leads = page_leads(sake::guest::low_half(page), ctx.core().code_page);
     let first = byte_at(ctx, api, text)?;
-    let lead = is_lead(leads.unwrap_or(&[]), first);
+    let lead = is_lead(leads.absent(Absent::NotFound, &[]), first);
     // 次のバイトは先頭のバイトのときだけ読む (終わりの 0 の後ろは読まない)。
     let second = if lead { byte_at(ctx, api, text.wrapping_add(1))? } else { 0 };
     let next = text.wrapping_add(next_width(first, lead, second));
@@ -187,7 +188,7 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
     }
     let before = current.get().wrapping_sub(start.get()).wrapping_sub(1);
     let found = page_leads(sake::guest::low_half(page), ctx.core().code_page);
-    let leads = found.unwrap_or(&[]);
+    let leads = found.absent(Absent::NotFound, &[]);
     let mut run = 0u32;
     if !leads.is_empty() {
         while run < before && is_lead(leads, byte_at(ctx, api, current.get().wrapping_sub(2).wrapping_sub(run))?) {

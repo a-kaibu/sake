@@ -9,6 +9,7 @@ description = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generi
 
 # 依存は篩型の注釈 (flux-rs、属性だけ) と、どの目標でも同じビットを返す超越関数だけ (architecture.toml)。
 [dependencies]
+sake-num.workspace = true
 sake-ordered.workspace = true
 flux-rs.workspace = true
 # 正弦と余弦 (どの目標でも同じビット)。

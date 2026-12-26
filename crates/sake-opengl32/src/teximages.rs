@@ -1,5 +1,6 @@
 //! テクスチャの画像の関数 (glTexImage・glTexSubImage・glCopyTexImage・glCopyTexSubImage・glGetTexImage)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_gl::frame::copy::window_colors;
 use sake_gl::image::{Image, Packing};
 use sake_gl::number::{index, word};
@@ -325,7 +326,7 @@ fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(leve
         });
         Ok(rows.collect())
     });
-    for (piece, bytes, unit) in made.unwrap_or_default() {
+    for (piece, bytes, unit) in made.absent_default(Absent::Unset) {
         if let Some(reply) = write_part(ctx, place(out, &piece), &bytes, unit)? {
             return Ok(reply);
         }

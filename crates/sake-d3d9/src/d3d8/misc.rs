@@ -1,5 +1,6 @@
 //! 装置の、描く状態に関わらない方法: ガンマの表、GetInfo、ValidateDevice、残りの資源。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, DataLength, Flags, Number, ValueType};
 use super::screen::display_mode;
 use super::image::put_words;
@@ -102,7 +103,7 @@ pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, _flags, ramp): 
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetGammaRamp";
-    let bytes = ctx.dll().device(API, this.0)?.gamma.clone().unwrap_or_else(plain_ramp);
+    let bytes = ctx.dll().device(API, this.0)?.gamma.clone().absent_with(Absent::Unset, plain_ramp);
     abi::write_bytes(ctx.process(), ctx.env(), out, &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(0))
 }

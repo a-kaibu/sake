@@ -2,6 +2,7 @@
 //!
 //! 逆行列は要るときに作り、積み場の行列ごとに覚える。逆の無い行列では、その場所で前に作った逆行列がそのまま使われる。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::error::GlError;
 use crate::matrix::Matrix;
@@ -89,7 +90,7 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     /// - 変える: self
     pub fn inverse_transposed(&mut self) -> Matrix {
         if self.top.changed {
-            self.top.inverse = self.top.matrix.inverse_transposed().unwrap_or(self.top.inverse);
+            self.top.inverse = self.top.matrix.inverse_transposed().absent(Absent::DividedByZero, self.top.inverse);
             self.top.changed = false;
         }
         self.top.inverse

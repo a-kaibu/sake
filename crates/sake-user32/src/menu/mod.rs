@@ -30,6 +30,7 @@ pub(crate) mod rect;
 pub(crate) mod resource;
 pub(crate) mod whole;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
 use sake::win::args::{Hmenu, MenuItem};
@@ -480,7 +481,7 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuItem)
     if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, 0);
     }
-    Ok(Reply::Return(menus.item(menu.0, sake::guest::host_len(position.0)).and_then(|item| item.sub).unwrap_or(0)))
+    Ok(Reply::Return(menus.item(menu.0, sake::guest::host_len(position.0)).and_then(|item| item.sub).absent(Absent::NotFound, 0)))
 }
 
 /// # 契約
@@ -705,7 +706,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let flags = menu.bar.flags();
     let measuring = if captioned { menu.items.as_slice() } else { &[] };
     for (position, (item, &(text, _))) in measuring.iter().zip(&widths).enumerate().filter(|(_, (item, _))| !item.measured) {
-        let item = item.sub.unwrap_or(item.id);
+        let item = item.sub.absent(Absent::Unset, item.id);
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
         steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, height_before, flags }), check: Check::Nothing }));
     }
@@ -813,7 +814,7 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     };
     let mut words = [0u32; DRAW_ITEM_WORDS];
     words[0] = ODT_MENU;
-    words[2] = item.sub.unwrap_or(item.id);
+    words[2] = item.sub.absent(Absent::Unset, item.id);
     words[3] = ODA_DRAWENTIRE;
     let grayed = if item.state.has(MFS_GRAYED) { ODS_GRAYED | ODS_DISABLED } else { 0 };
     words[4] = ODS_NOACCEL | grayed | if menu.bar.inactive { ODS_INACTIVE } else { 0 };

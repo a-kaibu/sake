@@ -12,6 +12,7 @@ mod draw;
 mod note;
 
 pub(crate) use self::note::{Note, bytes as note_bytes, measured};
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use self::note::items;
 
@@ -206,8 +207,8 @@ pub(super) const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32
 fn asked(items: &Items, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
     match (message, wparam, lparam) {
         (LB_GETCOUNT, 0, 0) => u32::try_from(items.entries.len()).ok(),
-        (LB_GETCURSEL, 0, 0) => Some(items.selected.unwrap_or(LB_ERR)),
-        (LB_GETTEXTLEN, index, 0) => items.entry(index).map_or(Some(LB_ERR), |entry| u32::try_from(entry.text.len()).ok()),
+        (LB_GETCURSEL, 0, 0) => Some(items.selected.absent(Absent::Unset, LB_ERR)),
+        (LB_GETTEXTLEN, index, 0) => items.entry(index).map(|entry| u32::try_from(entry.text.len()).ok()).absent(Absent::NotFound, Some(LB_ERR)),
         (LB_GETITEMDATA, index, 0) => items.entry(index).map(|_| 0),
         (LB_GETITEMHEIGHT, 0, 0) if items.entries.is_empty() => Some(EMPTY_HEIGHT),
         (LB_GETITEMHEIGHT, index, 0) => items.entry(index).map(|entry| entry.height),
@@ -261,7 +262,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
             def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }
         WM_SIZE => {
-            let style = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
+            let style = ctx.dll().window(hwnd.0).map(|window| window.style).absent(Absent::NotFound, 0);
             let Some(style) = without_bar(style).filter(|_| list.entries.is_empty()) else {
                 return if fits(ctx.dll(), hwnd)? { Ok(Reply::Return(0)) } else { Err(unmeasured()) };
             };

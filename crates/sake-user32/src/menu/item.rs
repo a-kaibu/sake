@@ -5,6 +5,7 @@
 //! - 名前もビットマップも無く、区切りでも持ち主が描くものでもない項目は、種類が区切りだけになる (改段などの他の種類は消える)。
 //! - 区切りの状態にはいつも MFS_GRAYED と MFS_DISABLED が付く (種類が区切りでなくなっても、状態は残る)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 /// 項目の種類 (MFT_*) の、ビットマップ。
@@ -230,7 +231,7 @@ impl Label {
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn of(text: Option<Vec<u16>>) -> Label {
-        text.map_or(Label::Null, Label::Units)
+        text.map(Label::Units).absent(Absent::Omitted, Label::Null)
     }
 }
 
@@ -267,7 +268,7 @@ impl Item {
     #[flux_rs::spec(fn(&mut Self, Fields) -> Option<u32>)]
     pub fn apply(&mut self, fields: Fields) -> Option<u32> {
         let before = self.sub;
-        self.id = fields.id.unwrap_or(self.id);
+        self.id = fields.id.absent(Absent::Omitted, self.id);
         if let Some(sub) = fields.sub {
             self.sub = (sub != 0).then_some(sub);
         }
@@ -276,11 +277,11 @@ impl Item {
             Some(Label::Null) => self.text = None,
             None => {}
         }
-        self.bitmap = fields.bitmap.unwrap_or(self.bitmap);
-        self.marks = fields.marks.unwrap_or(self.marks);
-        self.data = fields.data.unwrap_or(self.data);
+        self.bitmap = fields.bitmap.absent(Absent::Omitted, self.bitmap);
+        self.marks = fields.marks.absent(Absent::Omitted, self.marks);
+        self.data = fields.data.absent(Absent::Omitted, self.data);
         let shown = self.text.is_some() || self.bitmap != 0;
-        (self.kind, self.state) = settled(fields.kind.unwrap_or(self.kind), fields.state.unwrap_or(self.state), shown);
+        (self.kind, self.state) = settled(fields.kind.absent(Absent::Omitted, self.kind), fields.state.absent(Absent::Omitted, self.state), shown);
         self.measured = false;
         dropped(before, self.sub)
     }
@@ -317,7 +318,7 @@ impl Item {
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn name(&self) -> &[u16] {
-        self.text.as_deref().unwrap_or_default()
+        self.text.as_deref().absent_default(Absent::Unset)
     }
 
     /// 名前を sake が知らない項目 (システムメニューの、Windows の言語ごとの名前の項目) か。

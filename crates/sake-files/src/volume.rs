@@ -17,6 +17,8 @@ pub enum Mounted {
     Devices,
     /// パイプ。
     Pipes,
+    /// ソケット。
+    Sockets,
 }
 
 /// 一つの所の大きさ。塊は 4096 バイト。
@@ -58,6 +60,7 @@ impl<S: Store> Files<S> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.counted(id),
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
+            Target::Socket(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
@@ -85,7 +88,7 @@ impl<S: Store> Files<S> {
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
         };
         let (blocks, free) = match mounted {
-            Mounted::Processes | Mounted::Pipes => (0, 0),
+            Mounted::Processes | Mounted::Pipes | Mounted::Sockets => (0, 0),
             Mounted::Root | Mounted::Devices => {
                 let space = self.store.space();
                 (space.total / PAGE, space.free / PAGE)
@@ -93,7 +96,7 @@ impl<S: Store> Files<S> {
         };
         // (tmpfs の既定と同じく、持てるものの数は塊の数)
         let used = match mounted {
-            Mounted::Processes | Mounted::Pipes => 0,
+            Mounted::Processes | Mounted::Pipes | Mounted::Sockets => 0,
             Mounted::Root | Mounted::Devices => self.tree.count(),
         };
         Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })

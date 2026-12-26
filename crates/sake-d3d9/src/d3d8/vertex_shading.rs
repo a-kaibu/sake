@@ -96,8 +96,12 @@ fn feeds(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, declaration:
         };
         let size = vertex_end(&declaration.elements, element.stream);
         let skip = from.checked_mul(stream.stride).ok_or_else(outside)?;
-        let len = count.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stream.stride)?.checked_add(size)).ok_or_else(outside)?;
-        if skip.checked_add(len).is_none_or(|end| end > stream.length.unwrap_or(u32::MAX)) {
+        let len = match count.checked_sub(1) {
+            Some(more) => more.checked_mul(stream.stride).and_then(|bytes| bytes.checked_add(size)).ok_or_else(outside)?,
+            None => 0,
+        };
+        let end = skip.checked_add(len).ok_or_else(outside)?;
+        if stream.length.is_some_and(|length| end > length) {
             return Err(outside());
         }
         let bytes = read(ctx, api, stream.base.wrapping_add(skip), len)?;
