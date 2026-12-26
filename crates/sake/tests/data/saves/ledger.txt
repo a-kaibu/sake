@@ -71,16 +71,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 i32, 2 i32, },
   2 { 1 `sake::host::input::Button`, 2 bool, },
   3 { 1 i16, },
-  4 { 1 u8, 2 `sake::host::input::Scan`, 3 bool, },
+  4 { 1 u8, 2 `sake_input_core::key::Scan`, 3 bool, },
   5 { 1 u16, 2 bool, },
   6 { 1 bool, },
   7 { 1 `sake::host::input::Ime`, },
   8 {},
 >;
-`sake::host::input::Scan` = {
-  1 u8,
-  2 bool,
-};
 `sake::host::page::PagePlace` = {
   1 i32,
   2 i32,
@@ -5898,6 +5894,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_input_core::key::Scan` = {
+  1 u8,
+  2 bool,
+};
 `sake_kernel32_core::memory::heap::Block` = {
   1 u32,
   2 u32,
@@ -8118,7 +8118,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_user32::input::raw::Raw` = <
   1 { 1 `sake_user32::input::raw::Origin`, 2 u32, 3 i32, 4 i32, },
-  2 { 1 `sake_user32::input::raw::Origin`, 2 u8, 3 `sake::host::input::Scan`, 4 bool, },
+  2 { 1 `sake_user32::input::raw::Origin`, 2 u8, 3 `sake_input_core::key::Scan`, 4 bool, },
 >;
 `sake_user32::input::raw::Registration` = {
   1 u32,

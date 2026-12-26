@@ -961,6 +961,7 @@ dependencies = [
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
+ "sake-input-core",
  "sake-isa",
  "sake-jit",
  "sake-kernel32-core",
@@ -2341,10 +2342,12 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-geom",
+ "sake-input-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]

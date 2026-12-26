@@ -46,7 +46,6 @@ pub mod desk;
 mod needs;
 pub mod frame;
 pub mod input;
-mod layout;
 mod longs;
 pub mod msg;
 mod msgw;

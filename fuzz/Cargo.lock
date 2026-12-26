@@ -595,6 +595,7 @@ dependencies = [
  "sake-font",
  "sake-geom",
  "sake-guestmem",
+ "sake-input-core",
  "sake-isa",
  "sake-kernel32-core",
  "sake-mem",
@@ -1525,10 +1526,12 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-geom",
+ "sake-input-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]

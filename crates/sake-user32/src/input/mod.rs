@@ -16,7 +16,6 @@ pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub(crate) mod focus;
 pub(crate) mod keynames;
-pub mod keys;
 pub(super) mod late;
 /// カーソルの位置と囲い。
 pub(crate) mod cursor;
@@ -42,6 +41,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::run::Screen;
 use sake_user32_core::cascade::Cascade;
+use sake_user32_core::keys::{self, Press};
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
 use kome::{SignalOp, ThreadId};
@@ -53,7 +53,7 @@ pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
-use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
+use sake_user32_core::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
 use super::{Family, Hwnd, Message, Point, Role, TickCount, Window};
 use sake::end::End;
@@ -781,7 +781,7 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
     }
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
-    let lparam = keys::key_lparam(scan, false, was_down && down, down);
+    let lparam = keys::key_lparam(scan, Press { alt: false, was_down: was_down && down, down });
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet }, extra)
 }
 
