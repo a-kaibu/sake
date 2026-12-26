@@ -260,7 +260,11 @@ static void version_of(DWORD version) {
     {
         void *other = z_surface();
         void *third = z_surface();
+        /* はじめの置き換えは、backgrounds で据えた filled を手放す。 */
+        ((CALL1)SLOT(filled, 1))(filled);
+        word("filled", refs(filled));
         swaps(depth, third, other);
+        word("filled", refs(filled));
         word("end", release(third));
         word("end", release(other));
         put("\r\n");
