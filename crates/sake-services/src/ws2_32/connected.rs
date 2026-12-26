@@ -18,7 +18,7 @@ use sake::win::handles::{Handle, Object, SocketKey};
 use sake::win::state;
 use sake_net_core::inet::Transport;
 use sake_net_core::socket::Family;
-use sake_net_core::winsock::stream::{Connected, Dial, Filling, How, LARGEST};
+use sake_net_core::winsock::stream::{Connected, Dial, Failure, Filling, How, LARGEST};
 use sake_net_core::winsock::{Denied, NAME, read};
 
 use crate::ws2_32::Ws2_32;
@@ -74,13 +74,22 @@ fn succeeded(ctx: &mut Ctx<'_, '_, Ws2_32>, value: u32) -> Result<Step, End> {
     Ok(Step::Done(Reply::Return(value)))
 }
 
+/// つながらなかった理由 `failure` の Windows のエラー。
+pub(super) const fn told(failure: Failure) -> WinError {
+    match failure {
+        Failure::Refused => WinError::WSA_CONNECTION_REFUSED,
+        Failure::Unreachable => WinError::WSA_NETWORK_UNREACHABLE,
+        Failure::NoAddress => WinError::WSA_ADDRESS_NOT_AVAILABLE,
+    }
+}
+
 /// 呼び出し `waiting` を一度試す。
 pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result<Step, End> {
     let Waiting { socket: _, key, call } = waiting;
     match call {
-        Call::Connect { at } => {
+        Call::Connect { at, failure } => {
             if ctx.now().nanos() >= at {
-                failed(ctx, WinError::WSA_CONNECTION_REFUSED)
+                failed(ctx, told(failure))
             } else {
                 Ok(Step::Wait(call))
             }
@@ -95,8 +104,8 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
 /// `connect(ソケット, 番地, 長さ)`。
 ///
 /// # 契約
-/// - 拒む: UDP のソケット、AF_INET6 のソケット、127.0.0.0/8 の外は `Unsupported`。最後のエラーを書けなければ End
-/// - 後: 待ち受けにつながれば 0 (待たないソケットは WSAEWOULDBLOCK)。いなければ約 2 秒後に WSAECONNREFUSED @test(sake::guests winstream::the_default_host_matches_windows)
+/// - 拒む: UDP のソケット、AF_INET6 のソケットは `Unsupported`。最後のエラーを書けなければ End
+/// - 後: 待ち受けにつながれば 0 (待たないソケットは WSAEWOULDBLOCK)。いなければ約 2 秒後に WSAECONNREFUSED。127.0.0.0/8 の外は WSAENETUNREACH、多重の宛先と 255.255.255.255 は WSAEADDRNOTAVAIL @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests winoutside::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — つないだ後で最後のエラーを書く途中で止まる
 ///
@@ -121,10 +130,6 @@ fn connect(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHand
     if named != AF_INET {
         return ctx.fail(WinError::WSA_FAMILY_NOT_SUPPORTED, SOCKET_ERROR);
     }
-    let [first, ..] = to.address;
-    if to.address != [0; 4] && to.port != 0 && first != 127 {
-        return Err(unsupported(API, Ws2_32Case::OutsideConnection));
-    }
     let nonblocking = nonblocking(ctx, key)?;
     let now = ctx.now().nanos();
     let owner = owner(ctx, key);
@@ -138,11 +143,11 @@ fn connect(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHand
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(0))
         }
-        Ok(Connected::RefusedAt(at)) if nonblocking => {
-            ctx.beside().dll_mut().machine.refuse_later(owner, at);
+        Ok(Connected::FailedAt { at, failure }) if nonblocking => {
+            ctx.beside().dll_mut().machine.fail_later(owner, at, failure);
             ctx.fail(WinError::WSA_WOULD_BLOCK, SOCKET_ERROR)
         }
-        Ok(Connected::RefusedAt(at)) => waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Connect { at } }),
+        Ok(Connected::FailedAt { at, failure }) => waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Connect { at, failure } }),
     }
 }
 

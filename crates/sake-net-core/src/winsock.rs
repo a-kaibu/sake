@@ -104,6 +104,9 @@ pub struct Machine<O: Ord> {
     /// 断られる途中か断られた、待たない接続が、断られる時刻 (ナノ秒)。
     #[save(7, absent = BTreeMap::new())]
     refusals: BTreeMap<u64, u64>,
+    /// 失敗する理由。無ければ断られる。
+    #[save(8, absent = BTreeMap::new())]
+    reasons: BTreeMap<u64, stream::Failure>,
     /// 表に載せたソケットの番号。
     #[save(2)]
     numbers: BTreeMap<O, u64>,
@@ -120,6 +123,7 @@ impl<O: Ord> Default for Machine<O> {
             sides: BTreeMap::new(),
             queues: BTreeMap::new(),
             refusals: BTreeMap::new(),
+            reasons: BTreeMap::new(),
             numbers: BTreeMap::new(),
             next: 0,
         }
@@ -196,6 +200,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.streams.close(number);
         self.sides.remove(&number);
         self.refusals.remove(&number);
+        self.reasons.remove(&number);
         self.ports.release(number);
     }
 

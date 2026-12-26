@@ -6570,6 +6570,11 @@ about = "select が読める・書ける・例外と答える場面と、残す�
 golden = true
 
 [[guest]]
+name = "winoutside"
+about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true
