@@ -1,5 +1,7 @@
 //! 描く範囲と切り抜きの語の確かめ方。
 
+use sake_raster::single::{nearest_f32, trunc_i32};
+
 /// 測った位置と寸法の大きさの上限 (float の 32769)。
 const FARTHEST: f32 = 32769.0;
 
@@ -31,6 +33,31 @@ pub fn viewport(words: [u32; 6]) -> Option<bool> {
 #[must_use]
 pub const fn scissor([left, top, right, bottom]: [u32; 4]) -> bool {
     left.cast_signed() <= right.cast_signed() && top.cast_signed() <= bottom.cast_signed()
+}
+
+/// D3D10_VIEWPORT (左・上の符号付き整数、幅・高さの整数、深さの float) を、D3D11 の float の並びにする。
+///
+/// # 契約
+/// - 後: 整数は最も近い float。32769 以下の大きさは同じ値 @test(tests::a_ten_viewport_survives_the_round_trip)
+///
+/// 篩型で絞らない: 語はどの値でも (写すだけ)
+#[must_use]
+pub fn from_ten([left, top, width, height, near, far]: [u32; 6]) -> [u32; 6] {
+    let signed = |word: u32| nearest_f32(i64::from(word.cast_signed())).to_bits();
+    let unsigned = |word: u32| nearest_f32(i64::from(word)).to_bits();
+    [signed(left), signed(top), unsigned(width), unsigned(height), near, far]
+}
+
+/// D3D11 の float の並びを D3D10_VIEWPORT にする。
+///
+/// # 契約
+/// - 後: 左・上・幅・高さは 0 へ向かって切り捨てた整数 @test(tests::a_ten_viewport_survives_the_round_trip)
+///
+/// 篩型で絞らない: 語はどの値でも (写すだけ)
+#[must_use]
+pub fn to_ten([left, top, width, height, near, far]: [u32; 6]) -> [u32; 6] {
+    let whole = |word: u32| trunc_i32(f32::from_bits(word)).cast_unsigned();
+    [whole(left), whole(top), whole(width), whole(height), near, far]
 }
 
 #[cfg(test)]

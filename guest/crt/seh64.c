@@ -27,6 +27,7 @@ typedef int LONG;
 #define EXCEPTION_UNWIND 0x66
 
 #define STATUS_UNWIND 0xC0000027u
+#define STATUS_UNWIND_CONSOLIDATE 0x80000029u
 #define STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025u
 #define STATUS_INVALID_DISPOSITION 0xC0000026u
 #define STATUS_BAD_STACK 0xC0000028u
@@ -75,7 +76,8 @@ typedef struct DISPATCHER {
 } DISPATCHER;
 
 IMPORT void RtlCaptureContext(CONTEXT *context);
-IMPORT void RtlRestoreContext(CONTEXT *context, RECORD *record);
+/* 互換層の口 (guest/sake.def): CONTEXT の状態へ移る。 */
+IMPORT void SakeRestoreContext(CONTEXT *context, RECORD *record);
 IMPORT FUNCTION *RtlLookupFunctionEntry(QWORD pc, QWORD *base, void *history);
 IMPORT void *RtlVirtualUnwind(DWORD type, QWORD base, QWORD pc, FUNCTION *function, CONTEXT *context, BYTE **data, QWORD *frame, void *pointers);
 IMPORT void RaiseException(DWORD code, DWORD flags, DWORD count, const QWORD *arguments);
@@ -199,6 +201,61 @@ static int next_step(CONTEXT *context, STEP *step) {
         step->leaf = 1;
     }
     return 1;
+}
+
+/*
+ * STATUS_UNWIND_CONSOLIDATE の記録の関数 (1 番目の引数) を、行き先の枠の上で呼び、返した番地から続ける (C++ の catch の
+ * 本体は、投げた物の残るスタックの上で動く)。関数を呼ぶ間は機械の枠を積み、巻き戻しが行き先の枠へ続くようにする。
+ * 枠の不揮発のレジスタは、行き先の CONTEXT の値にしておく。
+ */
+void consolidate_frames(CONTEXT *context, RECORD *record);
+__asm__(".text\n"
+        ".def consolidate_frames; .scl 2; .type 32; .endef\n"
+        ".seh_proc consolidate_frames\n"
+        "consolidate_frames:\n"
+        "andq $-16, %rsp\n"
+        "pushq $0x2b\n"
+        "pushq 0x98(%rcx)\n"
+        "movl 0x44(%rcx), %eax\n"
+        "pushq %rax\n"
+        "pushq $0x33\n"
+        "pushq 0xf8(%rcx)\n"
+        ".seh_pushframe\n"
+        "subq $0x28, %rsp\n.seh_stackalloc 0x28\n"
+        ".seh_endprologue\n"
+        "movq %rcx, 0x20(%rsp)\n"
+        "movq 0x90(%rcx), %rbx\n"
+        "movq 0xa0(%rcx), %rbp\n"
+        "movq 0xa8(%rcx), %rsi\n"
+        "movq 0xb0(%rcx), %rdi\n"
+        "movq 0xd8(%rcx), %r12\n"
+        "movq 0xe0(%rcx), %r13\n"
+        "movq 0xe8(%rcx), %r14\n"
+        "movq 0xf0(%rcx), %r15\n"
+        "movups 0x200(%rcx), %xmm6\n"
+        "movups 0x210(%rcx), %xmm7\n"
+        "movups 0x220(%rcx), %xmm8\n"
+        "movups 0x230(%rcx), %xmm9\n"
+        "movups 0x240(%rcx), %xmm10\n"
+        "movups 0x250(%rcx), %xmm11\n"
+        "movups 0x260(%rcx), %xmm12\n"
+        "movups 0x270(%rcx), %xmm13\n"
+        "movups 0x280(%rcx), %xmm14\n"
+        "movups 0x290(%rcx), %xmm15\n"
+        "movq %rdx, %rcx\n"
+        "callq *0x20(%rdx)\n"
+        "movq 0x20(%rsp), %rcx\n"
+        "movq %rax, 0xf8(%rcx)\n"
+        "xorl %edx, %edx\n"
+        "callq *__imp_SakeRestoreContext(%rip)\n"
+        "int3\n"
+        ".seh_endproc\n");
+
+__declspec(dllexport) void RtlRestoreContext(CONTEXT *context, RECORD *record) {
+    if (record && record->code == STATUS_UNWIND_CONSOLIDATE && record->count) {
+        consolidate_frames(context, record);
+    }
+    SakeRestoreContext(context, record);
 }
 
 static void raise_status(DWORD status) {

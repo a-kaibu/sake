@@ -31,7 +31,7 @@ use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
 use crate::end::End;
-use crate::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Transfer};
+use crate::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Written, Transfer};
 use crate::win::leaf::Leaves;
 use crate::run::{CodePage, Executor, Options, Outcome, Program, Screen, Speakers, run_program};
 
@@ -220,7 +220,7 @@ pub enum Event {
         /// 内容。
         bytes: Vec<u8>,
         /// 応答。
-        result: Result<(), StorageError>,
+        result: Result<Written, StorageError>,
     },
     /// [`crate::host::Screen::frame`]。
     Frame(FrameKey),
@@ -564,7 +564,7 @@ impl Keep {
                 [Stream::Out, Stream::Err].into_iter().any(|stream| {
                     let mut output = Vec::new();
                     for event in &candidate.events {
-                        if let Event::Write { stream: to, bytes, result: Ok(()) } = event
+                        if let Event::Write { stream: to, bytes, result: Ok(Written::All) } = event
                             && *to == stream
                         {
                             output.extend_from_slice(bytes);

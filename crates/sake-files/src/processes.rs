@@ -47,6 +47,19 @@ impl<S: Store> Files<S> {
         self.tree.run(child, program).map(|_| ())
     }
 
+    /// プロセス `process` の、作るものから外す権限と、記述子の表の大きさ。居ないか終わっていれば `None`。
+    ///
+    /// # 契約
+    /// - 後: 今のプロセスか、生きている他のプロセスのもの @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (居なければ無い)
+    pub fn holdings(&self, process: Process) -> Option<(u16, u32)> {
+        if process == self.tree.process() {
+            return Some((self.own.mask, self.table.held_size()));
+        }
+        self.others.get(&process).map(|(own, descriptors)| (own.mask, descriptors.size()))
+    }
+
     /// この後の操作を、プロセス `process` のものにする。
     ///
     /// # 契約

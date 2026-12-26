@@ -9,6 +9,7 @@
 //! - CRYPT_STRING_HASHDATA は、データの代わりにその SHA-1 を書く。
 //! - CRYPT_STRING_PERCENTESCAPE は BASE64 と見出しの書式の `+`・`/`・`=` を `%2B`・`%2F`・`%3D` にし、BASE64_ANY などでは何も変えない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{DataLength, Flags};
 use sha1::{Digest, Sha1};
 
@@ -157,7 +158,7 @@ impl Pieces {
                 }
             }
         }
-        let mut bytes = self.text.get(..placed).unwrap_or_default().to_vec();
+        let mut bytes = self.text.get(..placed).absent_default(Absent::PastEnd).to_vec();
         if ended {
             bytes.push(0);
         }

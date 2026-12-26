@@ -33,7 +33,7 @@ int _fltused = 0;
 #include "msvcrt/convert.c"
 #include "msvcrt/sscanf.c"
 #include "msvcrt/output.c"
-/* 例外の枠と飛び越し (jump.c・except.c・cxx.c) は x86 の FS の鎖の形。 */
+/* 飛び越しと SEH の枠 (jump.c・except.c) は x86 の FS の鎖の形。C++ の例外は x86 (cxx.c) と x64 (cxx64.c) で形が違う。 */
 #ifdef _M_IX86
 #include "msvcrt/jump.c"
 #endif
@@ -41,7 +41,12 @@ int _fltused = 0;
 #include "msvcrt/signal.c"
 #ifdef _M_IX86
 #include "msvcrt/except.c"
+#endif
+#include "msvcrt/cxxshared.c"
+#ifdef _M_IX86
 #include "msvcrt/cxx.c"
+#else
+#include "msvcrt/cxx64.c"
 #endif
 #include "msvcrt/control.c"
 #include "msvcrt/time.c"

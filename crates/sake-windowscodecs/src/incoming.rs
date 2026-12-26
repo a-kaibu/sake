@@ -1,0 +1,224 @@
+//! ゲームの作った流れ (IStream) からのデコーダー作り。
+//!
+//! 次に呼ぶ方法は [`sake_windowscodecs_core::incoming`] が決め、ここは流れを呼んで答えを渡す。呼び出しを待つ間の状態は番号で
+//! DLL の状態に持つので、どこで保存しても続きから動く。
+
+use std::rc::Rc;
+
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::unsupported;
+use sake::win::callback::Arg;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::com::S_OK;
+use sake::win::state;
+use sake_image::{File, Unread};
+use sake_save::Save;
+use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
+
+use super::Windowscodecs;
+use super::cases::WindowscodecsCase;
+use super::decoder::{self, faulted};
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
+use super::objects::{Halt, Object, hand_out};
+
+/// 呼ばれた関数。
+const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
+/// IStream の仮想関数の表の番号。
+const QUERY_INTERFACE: u32 = 0;
+/// IUnknown の AddRef。
+const ADD_REF: u32 = 1;
+/// IUnknown の Release。
+const RELEASE: u32 = 2;
+/// ISequentialStream の Read。
+const READ: u32 = 3;
+/// IStream の Seek。
+const SEEK: u32 = 5;
+/// IStream の Stat。
+const STAT: u32 = 12;
+/// STATSTG の大きさ。
+const STATSTG: usize = 72;
+/// STATFLAG_NONAME。
+const NO_NAME: u32 = 1;
+
+/// 呼んだ方法の答えの受け取り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Waiting {
+    /// HRESULT だけ。
+    #[save(1)]
+    Plain,
+    /// Seek の書いた位置。
+    #[save(2)]
+    Here,
+    /// Stat の書いた STATSTG。
+    #[save(3)]
+    Stat,
+    /// Read の書いたブロックと読んだ数。
+    #[save(4)]
+    Read {
+        /// ヒープのブロック。
+        #[save(1)]
+        block: u32,
+        /// 頼んだ大きさ。
+        #[save(2)]
+        len: u32,
+    },
+}
+
+/// デコーダーを作る途中。
+#[derive(Clone, Debug, Save)]
+pub(super) struct Making {
+    /// 呼び順の状態。
+    #[save(1)]
+    opening: Opening,
+    /// 流れ。
+    #[save(2)]
+    stream: u32,
+    /// 出力先。
+    #[save(3)]
+    out: Va,
+    /// 待っている答えの形。
+    #[save(4)]
+    waiting: Waiting,
+}
+
+/// ゲームの流れ `stream` のデコーダーを作り始め、出力先 `out` へ書く。
+///
+/// # 契約
+/// - 拒む: 名乗りの大きさが測っていない場合は `UnmeasuredSniff`、流れの表を読めなければ access violation の答え
+/// - 後: 流れの方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va) -> Result<Reply, Halt> {
+    let sniff = ctx.dll().sniffing.sniffed().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredSniff))?;
+    let (opening, ask) = Opening::new(sniff);
+    let ticket = ctx.dll().next_opening;
+    ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
+    asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain }, ask)
+}
+
+/// 流れの次の方法 `ask` を呼ぶ。
+///
+/// # 契約
+/// - 拒む: 流れの表を読めなければ access violation の答え、置き場が取れなければ E_OUTOFMEMORY
+/// - 後: 方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置き場を取った後で断る
+///
+/// 篩型で絞らない: 番地はどの値でも
+fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, ask: Ask) -> Result<Reply, Halt> {
+    let (slot, args, waiting) = match ask {
+        Ask::Query { iid } => (QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], Waiting::Plain),
+        Ask::AddRef => (ADD_REF, Vec::new(), Waiting::Plain),
+        Ask::Release => (RELEASE, Vec::new(), Waiting::Plain),
+        Ask::Here => (SEEK, vec![Arg::Value(0), Arg::Value(0), Arg::Value(1), Arg::Block(vec![0; 8])], Waiting::Here),
+        Ask::Back { at } => (SEEK, sought(at, Arg::Value(0))?, Waiting::Plain),
+        Ask::Go { at } => (SEEK, sought(at, Arg::Block(vec![0; 8]))?, Waiting::Plain),
+        Ask::Read { len } => {
+            let block = ctx.heap_alloc_zeroed(len)?.ok_or(Refusal::OutOfMemory)?;
+            (READ, vec![Arg::Value(block), Arg::Value(len), Arg::Block(vec![0; 4])], Waiting::Read { block, len })
+        }
+        Ask::Stat => (STAT, vec![Arg::Block(vec![0; STATSTG]), Arg::Value(NO_NAME)], Waiting::Stat),
+    };
+    let target = ctx.method_at(making.stream, slot)?.map_err(Halt::Answer)?;
+    let args = core::iter::once(Arg::Value(making.stream)).chain(args).collect();
+    making.waiting = waiting;
+    ctx.dll_mut().openings.insert(ticket, making);
+    Ok(sake::win::leaf::call(ctx, target, args, &super::Next::Opening(ticket)))
+}
+
+/// Seek(`at`, STREAM_SEEK_SET, `out`) の引数。
+///
+/// # 契約
+/// - 拒む: 無い (`Result` は語に分ける失敗だけ)
+/// - 後: 下の語、上の語、起点、受け取り先 @test(sake::guests wicincoming::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも
+fn sought(at: u64, out: Arg) -> Result<Vec<Arg>, End> {
+    let [a, b, c, d, e, f, g, h] = at.to_le_bytes();
+    Ok(vec![Arg::Value(u32::from_le_bytes([a, b, c, d])), Arg::Value(u32::from_le_bytes([e, f, g, h])), Arg::Value(0), out])
+}
+
+/// 流れの方法が `result` を返した後。
+///
+/// # 契約
+/// - 拒む: 知らない番号は `End`。流れが知らないインターフェイスに答えれば `AcceptedInterface`
+/// - 後: 次の呼び出しか、作ったデコーダーを書いた答え @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
+///
+/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
+pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
+    let mut making = ctx.dll_mut().openings.remove(&ticket).ok_or(state("作り途中のデコーダー"))?;
+    let answer = answered(ctx, making.waiting, result, contents)?;
+    match making.opening.step(&answer) {
+        Next::Ask(ask) => asked(ctx, ticket, making, ask),
+        Next::Opened(opened) => finished(ctx, ticket, making, &opened),
+        Next::Refused(refused) => {
+            decoder::searched(ctx)?;
+            Ok(Reply::Return(refused))
+        }
+        Next::Accepted => Err(unsupported(API, WindowscodecsCase::AcceptedInterface).into()),
+        Next::Unmeasured => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    }
+}
+
+/// 方法の答え。
+///
+/// # 契約
+/// - 拒む: 渡した場所が無ければ `End`、置き場を読めなければ access violation の答え
+/// - 後: 読みは読んだ数だけのバイトで、置き場は返す @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読んだ後で置き場を返せずに止まる
+///
+/// 篩型で絞らない: バイト列はどれでも (拒む)
+fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, waiting: Waiting, result: u32, contents: &[Vec<u8>]) -> Result<Answer, Halt> {
+    let first = || contents.first().ok_or(state("流れに渡した場所"));
+    let quad = |bytes: &[u8], at: usize| bytes.get(at..).and_then(<[u8]>::first_chunk).map(|word| u64::from_le_bytes(*word)).ok_or(state("流れに渡した場所"));
+    let mut answer = Answer { result, value: 0, bytes: Vec::new() };
+    match waiting {
+        Waiting::Plain => {}
+        Waiting::Here => answer.value = quad(first()?, 0)?,
+        Waiting::Stat => answer.value = quad(first()?, 8)?,
+        Waiting::Read { block, len } => {
+            let done = first()?.first_chunk().map(|word| u32::from_le_bytes(*word)).ok_or(state("流れに渡した場所"))?;
+            let count = usize::try_from(done.min(len)).map_err(|_| state("流れから読んだ数"))?;
+            answer.bytes = ctx.read_vec_or_raise(Va::new(block), count)?.map_err(Halt::Answer)?;
+            if !ctx.heap_free(block) {
+                return Err(state("流れの読みの置き場").into());
+            }
+        }
+    }
+    Ok(answer)
+}
+
+/// 見出しを読み終えた後。読めるファイルならデコーダーを書き、読めなければ流れを返して断る。
+///
+/// # 契約
+/// - 拒む: 途中までの塊しか無いファイルと、読み方を測っていない作りは `UnmeasuredFile`
+/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 塊はどのバイト列でも (拒む)
+fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, opened: &Opened) -> Result<Reply, Halt> {
+    let data = opened.file().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
+    let file = match File::head_of_png(&data) {
+        Ok(file) => file,
+        Err(Unread::Fault(fault)) => {
+            return match making.opening.give_up(code(faulted(fault))) {
+                Next::Ask(ask) => asked(ctx, ticket, making, ask),
+                Next::Opened(_) | Next::Refused(_) | Next::Accepted | Next::Unmeasured => Err(state("断りの呼び順").into()),
+            };
+        }
+        Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+    };
+    decoder::searched(ctx)?;
+    let decoding = decoder::of_stream(ctx, making.stream, opened.base, Rc::from(data), file)?;
+    hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
+    Ok(Reply::Return(S_OK))
+}

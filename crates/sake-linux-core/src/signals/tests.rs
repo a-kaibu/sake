@@ -184,4 +184,18 @@ proptest! {
         }
         prop_assert_eq!(blocked, signals.blocked);
     }
+
+    #[test]
+    fn the_queues_are_told_apart(operations in prop::collection::vec(operation(), 0..40)) {
+        let mut signals = Signals::default();
+        for operation in operations {
+            apply(&mut signals, operation);
+        }
+        prop_assert_eq!(signals.queued(), signals.pending.len());
+        for number in 1..=64 {
+            let bit = Signal::numbered(number).unwrap().bit();
+            let waits = signals.pending.iter().any(|waiting| waiting.signal.bit() == bit && waiting.queue == Queue::Process);
+            prop_assert_eq!(signals.queued_to_process() & bit != 0, waits);
+        }
+    }
 }

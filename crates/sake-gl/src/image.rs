@@ -339,7 +339,7 @@ impl Image {
     /// glReadPixels と glDrawPixels の引数を確かめる。
     ///
     /// # 契約
-    /// - 拒む: 知らない語は [`GlError::InvalidEnum`]、負の大きさは [`GlError::InvalidValue`]、番号の無い面から番号を読むのと、色を一ビットずつ読むのは [`GlError::InvalidOperation`]、色を一ビットずつ描くのは [`GlError::InvalidEnum`]
+    /// - 拒む: 知らない語は [`GlError::InvalidEnum`]、負の大きさは [`GlError::InvalidValue`]、番号の無い面から番号を読むのと、番号の面に色を描くのと、色を一ビットずつ読むのは [`GlError::InvalidOperation`]、色を一ビットずつ描くのは [`GlError::InvalidEnum`]
     /// - 後: 引数の画像 @test(images_are_checked_in_the_measured_order)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
@@ -349,6 +349,9 @@ impl Image {
         let size = |side: i32| u32::try_from(side).map_err(|_| GlError::InvalidValue);
         let (width, height) = (size(width)?, size(height)?);
         if direction == Direction::Read && format == PixelFormat::ColorIndex && colors != Kind::Index {
+            return Err(GlError::InvalidOperation);
+        }
+        if direction == Direction::Draw && colors == Kind::Index && !format.indexed() && format != PixelFormat::DepthComponent {
             return Err(GlError::InvalidOperation);
         }
         if packing == Packing::Bits && !format.indexed() {
@@ -521,6 +524,10 @@ mod tests {
         assert_eq!(read([1, 1], 0x1908, 0x1a00), Some(GlError::InvalidOperation));
         assert_eq!(read([1, 1], 0x1901, 0x1a00), None);
         assert_eq!(Image::new([1, 1], 0x1908, 0x1a00, Direction::Draw, Kind::Rgb), Err(GlError::InvalidEnum));
+        let numbered = |format, kind| Image::new([1, 1], format, kind, Direction::Draw, Kind::Index).err();
+        assert_eq!(numbered(0x1908, 0x1401), Some(GlError::InvalidOperation));
+        assert_eq!(numbered(0x1908, 0x1a00), Some(GlError::InvalidOperation));
+        assert_eq!([numbered(0x1900, 0x1401), numbered(0x1901, 0x1401), numbered(0x1902, 0x1406)], [None; 3]);
         assert_eq!(Image::new([1, 1], 0x1900, 0x1401, Direction::Draw, Kind::Rgb).map(|image| image.packing), Ok(Packing::Elements(Element::UnsignedByte)));
         assert_eq!(TypeName::ALL.iter().filter(|name| Packing::from(**name) == Packing::Bits).count(), 1);
     }

@@ -2,6 +2,7 @@
 //!
 //! 土台は、どの DLL の続きかだけを知っていて、中身は user32 だけが読む ([`sake::win::leaf`])。
 
+use crate::hook::HookAfter;
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
 use sake_save::shape::{Shape, Shapes};
@@ -161,6 +162,9 @@ pub enum UserThen {
         #[save(2)]
         signed: bool,
     },
+    /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
+    #[save(14)]
+    Hook(#[save(1)] HookAfter),
 }
 
 impl UserThen {
@@ -186,6 +190,7 @@ impl Continues for User {
             UserThen::Retrieve(retrieve) => super::retrieve::returned(ctx, thread, retrieve, result),
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
             UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
+            UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map_or(&[], Vec::as_slice)),

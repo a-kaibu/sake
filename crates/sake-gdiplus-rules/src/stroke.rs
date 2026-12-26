@@ -36,6 +36,19 @@ pub struct Nib {
     pub widens: bool,
 }
 
+impl Nib {
+    /// ワールドの単位の太さなら、拡大率 `scale` を掛けたペン。他の単位の太さは拡大を受けない。
+    ///
+    /// # 契約
+    /// - 後: 上のペン @test(sake::guests gdipline::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 倍率はゲストの値でどの値でも
+    #[must_use]
+    pub fn magnified(self, scale: Real) -> Nib {
+        if self.scales { Nib { thickness: self.thickness * scale, width: self.width * scale, ..self } } else { self }
+    }
+}
+
 /// 点 `point` の、装置の 1/16 画素の位置。
 ///
 /// # 契約

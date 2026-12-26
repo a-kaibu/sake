@@ -1,5 +1,6 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use crate::text::smooth::ChosenFont;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::state;
@@ -37,6 +38,36 @@ impl Gdi {
     pub fn control_font(&mut self, dc: Hgdi, font: u32) {
         if font != 0 && let Some(state) = self.dc_state_mut(dc) {
             state.font = state.font.chosen(Hgdi(font));
+        }
+    }
+
+    /// DC `dc` にフォント `font` を選び、前に選んでいたフォントを返す ([`Gdi::restore_font`] で戻す)。
+    ///
+    /// # 契約
+    /// - 拒む: DC でなければ `None`
+    /// - 後: 選んでいるフォントが `font` で、答えは前のもの @test(sake::guests tabpaint::the_default_host_matches_windows)
+    /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi, u32) -> Option<ChosenFont>)]
+    pub fn lend_font(&mut self, dc: Hgdi, font: u32) -> Option<ChosenFont> {
+        let state = self.dc_state_mut(dc)?;
+        let before = state.font;
+        state.font = before.chosen(Hgdi(font));
+        Some(before)
+    }
+
+    /// [`Gdi::lend_font`] の返したフォントを DC `dc` に戻す。
+    ///
+    /// # 契約
+    /// - 後: DC があれば、選んでいるフォントが `before` @test(sake::guests tabpaint::the_default_host_matches_windows)
+    /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi, ChosenFont))]
+    pub fn restore_font(&mut self, dc: Hgdi, before: ChosenFont) {
+        if let Some(state) = self.dc_state_mut(dc) {
+            state.font = before;
         }
     }
 

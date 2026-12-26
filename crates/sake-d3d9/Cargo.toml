@@ -14,6 +14,7 @@ flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-gdi32.workspace = true
+sake-num.workspace = true
 sake-user32.workspace = true
 sake-d3d9-core.workspace = true
 sake-raster.workspace = true

@@ -1,6 +1,6 @@
 //! 描く範囲と切り抜きの境。
 
-use super::{scissor, viewport};
+use super::{scissor, viewport, from_ten, to_ten};
 
 /// 範囲の一つの語を境の外へ動かすと、範囲を受けないか、測っていない大きさになる。
 #[test]
@@ -30,4 +30,15 @@ fn a_scissor_may_be_empty_but_not_reversed() {
     let taken = |words: [i32; 4]| scissor(words.map(i32::cast_unsigned));
     assert!(taken([0, 0, 0, 0]) && taken([-5, -6, -5, 7]) && taken([i32::MIN, 0, i32::MAX, 1]));
     assert!(!taken([1, 0, 0, 5]) && !taken([0, 5, 9, 4]) && !taken([0, 0, -1, 1]));
+}
+
+/// 測っている大きさの整数の D3D10 の範囲は、D3D11 の float にして戻しても変わらない。
+#[test]
+fn a_ten_viewport_survives_the_round_trip() {
+    let words = [(-3i32).cast_unsigned(), 2, 640, 480, 0.25f32.to_bits(), 0.75f32.to_bits()];
+    assert_eq!(from_ten(words).map(f32::from_bits), [-3.0, 2.0, 640.0, 480.0, 0.25, 0.75]);
+    proptest::proptest!(|(left in -32769i32..=32769, top in -32769i32..=32769, width in 0u32..=32769, height in 0u32..=32769, near: u32, far: u32)| {
+        let ten = [left.cast_unsigned(), top.cast_unsigned(), width, height, near, far];
+        proptest::prop_assert_eq!(to_ten(from_ten(ten)), ten);
+    });
 }

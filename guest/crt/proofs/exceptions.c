@@ -1,5 +1,5 @@
 /*
- * guest/crt/msvcrt の except.c と cxx.c の証明 (CBMC)。ビルドする DLL と同じ関数を取り込み、アセンブリの部品 (枠の中で呼ぶ・
+ * guest/crt/msvcrt の except.c と x86 の C++ の例外 (cxxshared.c・cxx.c) の証明 (CBMC)。ビルドする DLL と同じ関数を取り込み、アセンブリの部品 (枠の中で呼ぶ・
  * 巻き戻す・飛ぶ) と kernel32 の関数だけを、呼ばれ方を記録するものに置き換える。例外の起きない道筋を確かめるので、__try は本体だけを
  * 通る。起きる道筋は guest/crtexcept.c と guest/cxx.c の実測と比べる。
  */
@@ -17,6 +17,7 @@
 #include "../msvcrt/signal.c"
 #undef abort
 #include "../msvcrt/except.c"
+#include "../msvcrt/cxxshared.c"
 #include "../msvcrt/cxx.c"
 
 DWORD nondet_dword(void);
@@ -335,8 +336,8 @@ void crt_cxx_destroys_thrown(void) {
     record.code = nondet_dword();
     record.params = nondet_dword();
     record.info[0] = nondet_dword();
-    record.info[1] = (DWORD)&object;
-    record.info[2] = nondet_flag() ? 0 : (DWORD)&thrown;
+    record.info[1] = (__UINTPTR_TYPE__)&object;
+    record.info[2] = nondet_flag() ? 0 : (__UINTPTR_TYPE__)&thrown;
     known = record.code == 0xE06D7363u && record.params == 3 &&
             (record.info[0] == 0x19930520u || record.info[0] == 0x19930521u || record.info[0] == 0x19930522u || record.info[0] == 0x01994000u);
     destroy_thrown(&record);
@@ -449,8 +450,8 @@ void crt_cxx_selects_the_first_catch(void) {
         record.code = CXX_EXCEPTION;
         record.params = 3;
         record.info[0] = CXX_MAGIC;
-        record.info[1] = (DWORD)&object;
-        record.info[2] = (DWORD)&thrown;
+        record.info[1] = (__UINTPTR_TYPE__)&object;
+        record.info[2] = (__UINTPTR_TYPE__)&thrown;
     } else {
         record.code = nondet_dword();
         __CPROVER_assume(record.code != CXX_EXCEPTION && record.code != BREAKPOINT_EXCEPTION);

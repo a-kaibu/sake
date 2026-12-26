@@ -13,3 +13,4 @@ ReportFailure@8
 WaitRefusal@4
 SakeTopFilter@0
 SakeUnhandled@4
+SakeRestoreContext@8

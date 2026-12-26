@@ -11,6 +11,7 @@
 //!   (100 ナノ秒) 増える。sake の仮想の機械は網の番地を持たないので、Windows の網の装置の無い機械と同じに、乱数の番地 (RFC 4122 の
 //!   組の印を立てる) を使い、答えは RPC_S_UUID_LOCAL_ONLY。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -285,13 +286,9 @@ fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply
 fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
     start(ctx)?;
     let now = ctx.env().host.wall().utc;
-    let node = if let Some(node) = ctx.dll().node {
-        node
-    } else {
-        let node = needs::next_guid(ctx);
-        ctx.dll_mut().node = Some(node);
-        node
-    };
+    // ノードは、最初の呼び出しで決めて使い続ける。
+    let node = ctx.dll().node.absent_with(Absent::Unset, || needs::next_guid(ctx));
+    ctx.dll_mut().node = Some(node);
     let ticks = ctx.dll_mut().ticks.take(now);
     answer(ctx, out.get(), &sequential(ticks, node), RPC_S_UUID_LOCAL_ONLY)
 }
