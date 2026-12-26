@@ -216,6 +216,9 @@ void entry(void) {
     find_one("missing_dir", L"nodir\\x.txt");
     find_one("trailing", L"ffwdir\\");
     find_one("empty_pattern", L"");
+    find_one("dots.here", L"ffwdir\\sub\\.");
+    find_one("dots.up", L"ffwdir\\sub\\..");
+    find_one("dots.root", L"C:\\.");
 
     list("all", L"ffwdir\\*");
     list("txt", L"ffwdir\\*.txt");

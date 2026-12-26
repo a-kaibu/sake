@@ -27,6 +27,15 @@ missing found=0 error=0x00000002 written=0x00000000
 missing_dir found=0 error=0x00000003 written=0x00000000
 trailing found=0 error=0x00000057 written=0x00000000
 empty_pattern found=0 error=0x00000003 written=0x00000000
+dots.here found=1 error=0x000004d2
+dots.here name=sub alternate= attributes=0x00000010 size=0x00000000,0x00000000 reserved0.written=0x00000000 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+dots.up found=1 error=0x000004d2
+dots.up name=ffwdir alternate= attributes=0x00000010 size=0x00000000,0x00000000 reserved0.written=0x00000000 times_near=0x00000007 order=0x00000003
+close=0x00000001
+close.error=0x000004d2
+dots.root found=0 error=0x00000002 written=0x00000000
 all first=0x00000001 error=0x000004d2
 all.entry . attributes=0x00000010 size=0x00000000
 all.entry .. attributes=0x00000010 size=0x00000000
