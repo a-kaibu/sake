@@ -30,6 +30,7 @@ pub mod dirent;
 #[cfg(test)]
 mod little;
 pub mod errno;
+pub mod futex;
 pub mod groups;
 pub mod inode;
 pub mod priority;

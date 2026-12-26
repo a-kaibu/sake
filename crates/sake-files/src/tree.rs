@@ -85,6 +85,8 @@ pub enum Fixed {
     Filesystems,
     /// カーネルの汚れの印 (`/proc/sys/kernel/tainted`)。
     Tainted,
+    /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
+    LogRestriction,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。

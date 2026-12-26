@@ -11,7 +11,7 @@ enum { GET_DEVICE10 = 3, GET_TYPE10 = 7, SET_PRIORITY10, GET_PRIORITY10, MAP10, 
 typedef DWORD(WINAPI *CREATE10)(void *device, const DWORD *desc, const INITIAL *data, void **out);
 typedef void(WINAPI *OUT1)(void *object, void *out);
 typedef void(WINAPI *WORD1)(void *object, DWORD value);
-typedef DWORD(WINAPI *CONSTANT)(void *object);
+typedef DWORD(WINAPI *SOLID_PIXEL)(void *object);
 typedef DWORD(WINAPI *MAP_BUFFER)(void *object, DWORD type, DWORD flags, void *out);
 typedef DWORD(WINAPI *MAP_TEXTURE)(void *object, DWORD sub, DWORD type, DWORD flags, void *out);
 typedef void(WINAPI *UNMAP_BUFFER)(void *object);
@@ -57,7 +57,7 @@ static const DWORD PIXEL[] = {
     0x00000000, 0x00000000, 0x00000001, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
     0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
 };
-static const DWORD CONSTANT[] = {
+static const DWORD SOLID_PIXEL[] = {
     0x43425844, 0x58520009, 0x0e53be8d, 0x815d7959, 0x794e365d, 0x00000001, 0x00000180, 0x00000005, 0x00000034, 0x00000080, 0x00000090, 0x000000c4,
     0x00000104, 0x46454452, 0x00000044, 0x00000000, 0x00000000, 0x00000000, 0x0000001c, 0xffff0400, 0x00000100, 0x0000001c, 0x7263694d, 0x666f736f,
     0x52282074, 0x4c482029, 0x53204c53, 0x65646168, 0x6f432072, 0x6c69706d, 0x31207265, 0x00312e30, 0x4e475349, 0x00000008, 0x00000000, 0x00000008,
@@ -178,8 +178,8 @@ static void shaders(void) {
     put_value("vsnullout", SLOT(SHADER10, device10, CREATE_VS10)(device10, VERTEX, sizeof VERTEX, NULL));
     put_value("psbadnullout", SLOT(SHADER10, device10, CREATE_PS10)(device10, VERTEX, sizeof VERTEX, NULL));
     done();
-    SLOT(SHADER10, device10, CREATE_PS10)(device10, CONSTANT, sizeof CONSTANT, &made);
-    SLOT(SHADER10, device10, CREATE_PS10)(device10, CONSTANT, sizeof CONSTANT, &again);
+    SLOT(SHADER10, device10, CREATE_PS10)(device10, SOLID_PIXEL, sizeof SOLID_PIXEL, &made);
+    SLOT(SHADER10, device10, CREATE_PS10)(device10, SOLID_PIXEL, sizeof SOLID_PIXEL, &again);
     put_value("plainshared", made == again);
     put_value("count", SLOT(COUNT, again, RELEASE)(again));
     if (made != again) {

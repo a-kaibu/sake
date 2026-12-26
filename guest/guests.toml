@@ -8260,6 +8260,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64load"
+about = "x64 のプロセスが実行中に x64 の DLL を読み込んで呼ぶ (`guest/x64load.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shell"
+about = "7z.exe の x64 版が呼ぶ Windows の関数 (`guest/x64shell.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64crt"
 about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
 golden = true
@@ -10459,3 +10471,8 @@ name = "fdireserve"
 about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "qlieconf6"
+about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
+golden = true

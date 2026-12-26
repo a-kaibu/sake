@@ -95,6 +95,8 @@ pub enum Case {
     ActiveSection,
     /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
     OtherClock,
+    /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
+    Futex,
 }
 
 /// 実行の終わり方。
