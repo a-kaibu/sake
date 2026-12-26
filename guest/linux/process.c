@@ -1099,7 +1099,10 @@ static void fifos(void) {
     if (child == 0) {
         pause_for(100);
         int fd = (int)open_path("fifo", READ);
-        number("child got", call3(SYS_read, (word)fd, (word)buffer, sizeof buffer));
+        sword got = call3(SYS_read, (word)fd, (word)buffer, sizeof buffer);
+        // (書いた側とどちらが先に進むかは決まらないので、書く側が書き終えた後に書く)
+        pause_for(100);
+        number("child got", got);
         leave(0);
     }
     out = (int)open_path("fifo", WRITE);
@@ -1160,6 +1163,8 @@ static sword reader(int *write_end) {
         char byte = 0;
         call3(CALL_CLOSE, (word)ends[1], 0, 0);
         call3(SYS_read, (word)ends[0], (word)&byte, 1);
+        // (続いた子が、親の続いた知らせを受け取る前に終わらないようにする)
+        pause_for(100);
         leave(byte);
     }
     call3(CALL_CLOSE, (word)ends[0], 0, 0);
