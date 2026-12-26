@@ -766,8 +766,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(at) => at,
             None => place.map_err(failure)?,
         };
-        // (同じファイルの後ろへ写すと、先に書いた内容が後で読まれる)
-        let shared = !piped && sink == Sink::File && {
+        // (同じファイルの後ろへ写すと、x86 のカーネルでは先に書いた内容が後で読まれる。重なる写しの結果は CPU の写し方で決まる)
+        let shared = self.abi == Abi::I386 && !piped && sink == Sink::File && {
             let number = |shown| match shown {
                 Shown::Node(stat) => Some(stat.number),
                 Shown::Pipe { .. } | Shown::Outside(_) => None,
