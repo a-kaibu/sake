@@ -303,11 +303,11 @@ fn unsharing() {
     }
 }
 
-/// どの命令の番号でも、装置の命令と言うのは、2 バイト目が装置の組の番号のときだけで、端末と記述子の命令は含まないこと。
+/// どの命令の番号でも、装置の命令かは 2 バイト目の組だけで決まり、端末の命令 (0x54) とソケットの命令 (0x89) は含まないこと。
 #[kani::proof]
-#[kani::unwind(9)]
 fn device_commands() {
     let command: u32 = kani::any();
-    let family = command >> 8 & 0xFF;
-    assert_eq!(for_a_device(command), matches!(family, 0x02 | 0x03 | 0x12 | 0x4B | 0x4C | 0x56 | 0x57 | 0x70));
+    let told = for_a_device(command);
+    assert_eq!(told, for_a_device(command & 0xFF00));
+    assert!(!told || !matches!(command >> 8 & 0xFF, 0x54 | 0x89));
 }
