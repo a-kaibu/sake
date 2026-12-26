@@ -19,13 +19,16 @@ const ANTIALIASED: u8 = 4;
 const NONANTIALIASED: u8 = 3;
 
 /// 字の画素の作り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Smooth {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Smooth {
     /// 白黒。
+    #[save(1)]
     Bilevel,
     /// 灰色 (画素の横と縦を 4 つに分けて数える)。
+    #[save(2)]
     Gray,
     /// ClearType (画素の横を 6 つに分けて数える)。
+    #[save(3)]
     Clear,
 }
 

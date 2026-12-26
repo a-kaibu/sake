@@ -4582,6 +4582,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspshape"
+about = "ScriptShape と ScriptPlace の答えと、断る引数のゲスト (`guest/uspshape.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspmarks"
+about = "ScriptPlace が、グリフの印と文字の種類の番号で置けるかどうかのゲスト (`guest/uspmarks.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsdesc"
 about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
 golden = true

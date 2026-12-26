@@ -3002,6 +3002,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_display::usp10::Usp10` = {
   1 { 1? u32, },
   2 list { 1 u32, 2 { 1 { 1? `sake::run::options::CodePage`, }, 2 array 7 packed u32, 3 packed u8, }, },
+  3? list { 1 u32, 2 `sake_display::usp10::cache::Cache`, },
+};
+`sake_display::usp10::cache::Cache` = {
+  1 `sake_gdi32::text::font::Font`,
+  2 u32,
+  4 list { 1 u16, 2 `sake_display::usp10::cache::Measure`, },
+  5 list { 1 u16, 2 array 3 packed i32, },
+};
+`sake_display::usp10::cache::Measure` = {
+  1 `sake_gdi32::text::font::Font`,
+  2 `sake_gdi32::text::smooth::Smooth`,
 };
 `sake_display::uxtheme::Uxtheme` = {
   1 bool,
@@ -3903,6 +3914,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_gdi32::text::smooth::Trace`,
 };
+`sake_gdi32::text::smooth::Smooth` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_gdi32::text::smooth::Trace` = <
   1 {},
   2 {},

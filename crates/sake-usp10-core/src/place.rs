@@ -1,13 +1,13 @@
 //! グリフを置くときの、進みと並び全体の余白 (ScriptPlace)。
 //!
-//! 答えは Windows 実機 (guest/uspshape.golden と guest/uspkeep.golden) で測った。
+//! 答えは Windows 実機 (guest/uspshape.golden と guest/uspmarks.golden) で測った。
 
 use crate::shape::{SHAPED, ZERO_WIDTH};
 
 /// 端の余白を覚える細かさ。行の高さをこの数に分けた一つが単位。
 const MARGIN_UNITS: i32 = 128;
 
-/// ScriptShape の印のあるグリフが一つも無い列を、ScriptPlace が断る文字の種類 (guest/uspkeep.golden の「unmarked」に無い番号)。
+/// ScriptShape の印のあるグリフが一つも無い列を、ScriptPlace が断る文字の種類 (guest/uspmarks.golden の「unmarked」に無い番号)。
 const MARKS_WANTED: [u16; 66] = [
     1, 2, 3, 4, 5, 6, 11, 14, 15, 16, 17, 22, 24, 26, 27, 28, 29, 30, 31, 32, 34, 35,
     36, 37, 38, 39, 41, 42, 43, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 61,
@@ -17,7 +17,7 @@ const MARKS_WANTED: [u16; 66] = [
 /// ScriptPlace が、文字の種類 `script` の、印 `visible` のグリフを置けるか。
 ///
 /// # 契約
-/// - 後: どれかのグリフに ScriptShape の印があるか、印を求めない文字の種類 @test(unmarked_runs_need_a_script_that_allows_them) @test(sake::guests uspkeep::the_default_host_matches_windows)
+/// - 後: どれかのグリフに ScriptShape の印があるか、印を求めない文字の種類 @test(unmarked_runs_need_a_script_that_allows_them) @test(sake::guests uspmarks::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と印はどの値でも (表を引くだけ)
 #[must_use]
@@ -32,7 +32,7 @@ pub fn placeable(script: u16, visible: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 拒む: 行の高さが 0 か、途中で溢れるなら `None`
-/// - 後: 直して戻した余白。違いは二度の丸めの分まで @kani(usp10_edges_stay_beside_zero) @test(sake::guests uspshape::the_default_host_matches_windows) @test(sake::guests uspkeep::the_default_host_matches_windows)
+/// - 後: 直して戻した余白。違いは二度の丸めの分まで @kani(usp10_edges_stay_beside_zero) @test(sake::guests uspshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅はどの値でも (溢れれば `None`)
 #[must_use]
@@ -71,7 +71,7 @@ impl Placed {
     ///
     /// # 契約
     /// - 拒む: 溢れる幅なら `false` で何も変えない
-    /// - 後: 進みは三つの和で、幅の無い印なら 0。前の余白は最初のグリフの、後ろの余白は最後のグリフのもの @test(the_three_widths_add_up_to_the_advances) @test(sake::guests uspshape::the_default_host_matches_windows) @test(sake::guests uspkeep::the_default_host_matches_windows)
+    /// - 後: 進みは三つの和で、幅の無い印なら 0。前の余白は最初のグリフの、後ろの余白は最後のグリフのもの @test(the_three_widths_add_up_to_the_advances) @test(sake::guests uspshape::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れれば断る)
     #[must_use]

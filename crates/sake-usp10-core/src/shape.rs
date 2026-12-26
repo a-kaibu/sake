@@ -67,7 +67,7 @@ pub const fn wants_digits(script: u16) -> bool {
 /// 文字 `unit` (種類 `kind`) の、文字の種類 `script` の部分でのグリフと SCRIPT_VISATTR。`own` は書体の番号、`blank` は空白の番号。
 ///
 /// # 契約
-/// - 後: 制御文字の種類の部分では、[`is_hidden`] の制御文字・書体の持たない復帰・制御文字でない字 (改ページを除く) は空白の番号の幅の無い印、残りは書体の番号 (無ければ 0) の空白の印。他の種類の部分では書体の番号で、空白と改ページだけが空白の印、どれも [`SHAPED`] @test(controls_are_hidden_or_blank) @test(sake::guests uspshape::the_default_host_matches_windows) @test(sake::guests uspstr::the_default_host_matches_windows)
+/// - 後: 制御文字の種類の部分では、[`is_hidden`] の制御文字・書体の持たない復帰・制御文字でない字 (改ページを除く) は空白の番号の幅の無い印、残りは書体の番号 (無ければ 0) の空白の印。他の種類の部分では書体の番号で、空白と改ページだけが空白の印、どれも [`SHAPED`] @test(controls_are_hidden_or_blank) @test(sake::guests uspshape::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字と番号はどの値でも (表を引くだけ)
 #[must_use]

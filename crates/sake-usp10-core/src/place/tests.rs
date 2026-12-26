@@ -22,7 +22,7 @@ proptest! {
         for &(left, middle, right, hidden) in &glyphs {
             let mark = if hidden { ZERO_WIDTH } else { 0 };
             prop_assert!(placed.push([left, middle, right], mark));
-            expected.push(if hidden { 0 } else { left + middle + right });
+            expected.push(if hidden { 0 } else { left.strict_add(middle).strict_add(right) });
         }
         prop_assert_eq!(placed.steps(), expected.as_slice());
         let [total, before, after] = placed.sides();
