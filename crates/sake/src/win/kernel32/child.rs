@@ -23,6 +23,7 @@ mod proofs;
 pub mod shell;
 
 use sake_save::Save;
+use sake_num::{OrAbsent as _, Absent};
 use crate::win::args::{Bool32, Flags};
 use kome::{IoId, ObjectId, ProcessId};
 
@@ -212,7 +213,7 @@ const fn blank(byte: u8) -> bool {
 /// 他は空白かタブの前までを短い順に、最後に先頭の語の全体。
 pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
     if command.first() == Some(&b'"') {
-        return quoted_end(command).map_or_else(Vec::new, |end| vec![(1, end)]);
+        return quoted_end(command).map(|end| vec![(1, end)]).absent_with(Absent::NotFound, Vec::new);
     }
     let mut names = Vec::new();
     for end in 1..=command.len() {
@@ -231,7 +232,7 @@ pub(in crate::win) fn exe_names(command: &[u8]) -> Vec<(usize, usize)> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (位置を数えるだけ)
 pub(in crate::win) fn quoted_end(command: &[u8]) -> Option<usize> {
-    let end = command.iter().skip(1).position(|&byte| byte == b'"').map_or(command.len(), |at| at.saturating_add(1));
+    let end = command.iter().skip(1).position(|&byte| byte == b'"').map(|at| at.saturating_add(1)).absent(Absent::NotFound, command.len());
     (end > 1).then_some(end)
 }
 
@@ -251,9 +252,9 @@ pub(in crate::win) fn name_ends_at(command: &[u8], end: usize) -> bool {
 
 /// 実行ファイルの名前 `name` の最後の部分に拡張子が無ければ `.exe` を足す。
 pub(in crate::win) fn with_extension(name: &[u8]) -> Vec<u8> {
-    let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map_or(0, |at| at.saturating_add(1));
+    let last = name.iter().rposition(|&byte| byte == b'\\' || byte == b'/').map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
     let mut out = name.to_vec();
-    if !name.get(last..).unwrap_or_default().contains(&b'.') {
+    if !name.get(last..).absent_default(Absent::PastEnd).contains(&b'.') {
         out.extend_from_slice(EXE);
     }
     out
@@ -282,7 +283,7 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
         PathError::Unsupported(case) => unsupported(api, case),
     };
     let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &root).map_err(refused)?;
-    let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
+    let exe_dir = HostPath::new(exe.parts().split_last().map(|(_, parents)| parents.to_vec()).absent_with(Absent::Empty, Vec::new));
     let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
     let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
     if let Some(path) = ctx.dll().environment.value(b"PATH", ctx.core().code_page)? {
@@ -353,7 +354,7 @@ fn create_process_a(
         return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
     }
     for (start, end) in exe_names(&line) {
-        let name = with_extension(line.get(start..end).unwrap_or_default());
+        let name = with_extension(line.get(start..end).absent_default(Absent::PastEnd));
         for dir in search_dirs(ctx, &name)? {
             let path = match resolve(&name, name_page(ctx), &dir) {
                 Ok(path) => path,
@@ -459,9 +460,6 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (H
 /// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
 ///
 /// 篩型で絞らない: 終了コードはどの値でも (そのまま返す)
-pub(in crate::win) const fn reported_exit_code(code: Option<u32>) -> u32 {
-    match code {
-        Some(code) => code,
-        None => STILL_ACTIVE,
-    }
+pub(in crate::win) fn reported_exit_code(code: Option<u32>) -> u32 {
+    code.absent(Absent::Unset, STILL_ACTIVE)
 }

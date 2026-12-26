@@ -2,6 +2,8 @@
 //!
 //! 全て Windows 実機 (guest/vardate.golden・guest/varday.golden・guest/varjapan.golden) で測った。
 
+use sake_num::Clamped as _;
+
 use crate::Unmeasured;
 use crate::calendar::{DAY_SECONDS, civil, month_length};
 
@@ -130,7 +132,7 @@ pub fn show(value: f64, locale: Locale) -> Result<String, Refused> {
 /// 篩型で絞らない: 整数を受け取らない
 fn split(value: f64) -> (i64, u64) {
     let days = whole(value);
-    let days_real = i32::try_from(days).map_or(0.0, f64::from);
+    let days_real = f64::from(i32::clamped(days));
     let part = value - days_real;
     let part = if part < 0.0 { -part } else { part };
     let seconds = whole(part * DAY + 0.5).unsigned_abs();

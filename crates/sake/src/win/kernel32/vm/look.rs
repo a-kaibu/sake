@@ -1,5 +1,6 @@
 //! 他のプロセスのメモリの関数 ([`crate::win::kernel32::othermem`]) が触れる前に見る、ページの見え方と、留めること。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{HIGH_END, HIGH_FIRST, PAGE_GUARD, PageProtect, Pages, USER_LIMIT};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_down};
@@ -45,7 +46,7 @@ impl Windows {
             }
             None => self.mapping_run(env, page, USER_LIMIT.wrapping_add(1))?,
         };
-        Ok(protect.map_or(Look::Empty, |protect| Look::Page { protect, end }))
+        Ok(protect.map(|protect| Look::Page { protect, end }).absent(Absent::Omitted, Look::Empty))
     }
 
     /// `addr` から `size` バイトが、全て確定した、見張りの無い、読めるページにあるか (触れないので見張りは外れない)。

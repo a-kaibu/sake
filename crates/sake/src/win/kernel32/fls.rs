@@ -14,6 +14,7 @@
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::win::leaf::Loans;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -108,7 +109,7 @@ fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Repl
 fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<u64, End> {
     let found = peek(ctx, api, raw)?;
     ctx.set_last_error(if found.is_some() { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
-    Ok(found.unwrap_or(0))
+    Ok(found.absent(Absent::Omitted, 0))
 }
 
 /// 呼んだスレッドの番号 `raw` の値。番号が範囲の外か、呼んだスレッドに欄が無ければ `None`。最後のエラーは変えない。
@@ -154,13 +155,13 @@ fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) 
 
 /// 最後のエラーを変えない [`fls_get_value`]。
 fn fls_get_value2(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    let (low, _) = crate::win::calls::return_words_64(peek(ctx, "FlsGetValue2", raw)?.unwrap_or(0));
+    let (low, _) = crate::win::calls::return_words_64(peek(ctx, "FlsGetValue2", raw)?.absent(Absent::NotFound, 0));
     Ok(Reply::Return(low))
 }
 
 /// `FlsPeek(index)`: x64 のプログラムの FlsGetValue2。
 pub(in crate::win) fn fls_peek(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
-    Ok(Reply::Return64(peek(ctx, "FlsGetValue2", raw)?.unwrap_or(0)))
+    Ok(Reply::Return64(peek(ctx, "FlsGetValue2", raw)?.absent(Absent::NotFound, 0)))
 }
 
 /// `FlsLoad(index)`: x64 のプログラムの FlsGetValue。
@@ -195,7 +196,7 @@ pub(in crate::win) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), Wide
 fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
     let Some(index) = named("FlsFree", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let Some(values) = ctx.dll_mut().fls.free(index) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    Ok(cleanups(listed(values), FlsDone::Return(TRUE)).unwrap_or(Reply::Return(TRUE)))
+    Ok(cleanups(listed(values), FlsDone::Return(TRUE)).absent(Absent::Declined, Reply::Return(TRUE)))
 }
 
 /// 後始末の関数が戻った。残りを呼び、呼び終えたら `done` へ進む。

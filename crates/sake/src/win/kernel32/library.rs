@@ -5,6 +5,8 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -139,7 +141,7 @@ pub(in crate::win::kernel32) fn with_extension(text: &str) -> String {
     if let Some(bare) = text.strip_suffix('.') {
         return bare.to_owned();
     }
-    let last = text.rsplit(['\\', '/']).next().unwrap_or(text);
+    let last = text.rsplit(['\\', '/']).next().absent(Absent::Empty, text);
     if last.contains('.') { text.to_owned() } else { format!("{text}.DLL") }
 }
 
@@ -152,7 +154,7 @@ pub(in crate::win::kernel32) fn with_extension(text: &str) -> String {
 /// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
 fn settled_path(name: &str) -> bool {
     let mut parts = name.split('\\');
-    let drive = parts.next().unwrap_or_default();
+    let drive = parts.next().absent_default(Absent::Empty);
     let rest: Vec<&str> = parts.collect();
     let Some((file, dirs)) = rest.split_last() else { return false };
     drive.eq_ignore_ascii_case("C:")
@@ -196,7 +198,7 @@ pub(in crate::win) fn served(module: &str) -> bool {
 /// # 契約
 /// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn module_stem(name: &str) -> &str {
-    name.strip_suffix(".dll").unwrap_or(name)
+    name.strip_suffix(".dll").absent(Absent::NotFound, name)
 }
 
 /// [`module_stem`] の逆: 表の DLL の名前 `stem` のファイルの名前。拡張子が .dll でない DLL ([`super::dynamic::NAMED_DLLS`] の
@@ -388,12 +390,15 @@ fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, name, output)
             base.map(|base| (base, counting)).ok_or(WinError::MOD_NOT_FOUND)
         }
     };
-    let value = found.map_or(0, |(base, _)| base);
+    let value = match &found {
+        Ok((base, _)) => *base,
+        Err(WinError { .. }) => 0,
+    };
     if let Err(reply) = ctx.write_or_raise(output, &value.to_le_bytes())? {
         return Ok(reply);
     }
     match found {
-        Ok((base, counting)) => Ok(count_found(ctx, API, base, counting)?.unwrap_or(Reply::Return(TRUE))),
+        Ok((base, counting)) => Ok(count_found(ctx, API, base, counting)?.absent(Absent::Declined, Reply::Return(TRUE))),
         Err(error) => ctx.fail(error, FALSE),
     }
 }

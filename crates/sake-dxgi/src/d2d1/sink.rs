@@ -121,7 +121,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) ->
         return refuse(ctx, API, out, WRONG_STATE);
     }
     let sink = create(ctx, API, Object::Sink(this.0))?;
-    Ok(ctx.write_or_raise(out, &sink.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, &sink.to_le_bytes())?, Reply::Return(S_OK)))
 }
 
 /// 道 `this` の数から選んだ一つを出力先 `out` に書く。

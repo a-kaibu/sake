@@ -4,6 +4,7 @@
 //! ((3, 10)・(3, 1)・(3, 0) の順で拾う。形式 4)。OpenType の仕様 (Microsoft Learn) に従う。
 //! バイト列は全てビッグエンディアン。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 /// OS/2 表の読む欄。
@@ -451,7 +452,7 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
             avg: os2.i16(2)?,
             win_ascent: os2.u16(74)?,
             win_descent: os2.u16(76)?,
-            cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0,
+            cp932: os2.u32(78).absent(Absent::PastEnd, 0) & 0x0002_0000 != 0,
             weight: os2.u16(4)?,
             panose: super::sysface::Panose { family: *os2.bytes.get(32)?, serif: *os2.bytes.get(33)?, proportion: *os2.bytes.get(35)? },
             char_range: super::sysface::CharRange { first: os2.u16(64)?, last: os2.u16(66)? },
@@ -546,7 +547,7 @@ pub fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
-    font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
+    font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).absent(Absent::NotFound, 0)
 }
 
 #[cfg(test)]

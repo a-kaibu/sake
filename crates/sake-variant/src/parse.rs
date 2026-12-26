@@ -335,14 +335,14 @@ pub fn parse(units: &[u16], locale: Locale, allowed: u32, room: u32) -> Parsed {
         return reader.nothing(white, 0, false);
     }
     let exponent = reader.exponent();
-    let open = match exponent {
-        Ok(_) => reader.suffix(),
-        Err(_) => reader.flags & PARENS != 0,
+    let (open, raised) = match exponent {
+        Ok(raised) => (reader.suffix(), raised),
+        Err(_) => (reader.flags & PARENS != 0, 0),
     };
     let verdict = if open || reader.leftover() { Err(Refused::Mismatch) } else { exponent.map(|_| ()) };
     let inexact = if store.inexact { INEXACT } else { 0 };
     let flags = reader.flags | inexact | if white { LEADING_WHITE } else { 0 };
     let (digits, count, power) = store.finish();
-    let power = power.saturating_add(exponent.unwrap_or(0));
+    let power = power.saturating_add(raised);
     Parsed { verdict, digits, count, flags, used: reader.cursor.read(), shift: 0, power, radix: false }
 }

@@ -1,6 +1,7 @@
 //! 整数の頂点の多角形の走査。辺の x は、交点を毎行求めるのではなく、X11 と同じ整数の増分で進む
 //! (kikizake の GDI.RGN.POLYSCAN)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::ops::Range;
 
@@ -29,7 +30,7 @@ impl Edge {
         let width = bottom.0.saturating_sub(top.0);
         let twice = |value: i64| value.saturating_mul(2);
         // Rust の `/` は C と同じく 0 へ切り捨てる。
-        let m = width.checked_div(height).unwrap_or(0);
+        let m = width.checked_div(height).absent(Absent::DividedByZero, 0);
         let across = |by: i64| twice(height).saturating_mul(by);
         let (m1, incr1, incr2, d) = if width < 0 {
             let m1 = m.saturating_sub(1);
@@ -54,7 +55,7 @@ impl Edge {
 
 /// x の順に入れる。同じ x では後から来た辺を先にする。
 fn insert(edges: &mut Vec<Edge>, edge: Edge) {
-    let at = edges.iter().position(|other| other.x >= edge.x).unwrap_or(edges.len());
+    let at = edges.iter().position(|other| other.x >= edge.x).absent(Absent::NotFound, edges.len());
     edges.insert(at, edge);
 }
 
@@ -178,7 +179,7 @@ fn lowest<P: AsRef<[(i64, i64)]>>(loops: &[P]) -> i64 {
         let ys = || corners.as_ref().iter().map(|corner| corner.1);
         ys().min().zip(ys().max()).filter(|(top, bottom)| top < bottom).map(|(_, bottom)| bottom)
     };
-    loops.iter().filter_map(ends).max().unwrap_or(0)
+    loops.iter().filter_map(ends).max().absent(Absent::Empty, 0)
 }
 
 /// CreatePolygonRgn の領域。

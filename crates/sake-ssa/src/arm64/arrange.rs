@@ -5,6 +5,7 @@ use sake_arm64::inst::{Arrange, Lane, Permute};
 use sake_arm64::Size;
 use sake_cpu::inst::sse::Lane as Width;
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::build::Breadth;
 use crate::exact::Floats;
 use crate::ir::vector::{Half, Packed, VectorBin};
@@ -32,7 +33,7 @@ impl ArmExec<'_> {
             Arrange::Reverse { within, shape, rd, rn } => {
                 let n = self.v(rn);
                 // 塊の要素の数は 2 の冪なので、番号の下位のビットの反転になる。
-                let last = size(within).checked_div(size(shape.lane)).unwrap_or(1).wrapping_sub(1);
+                let last = size(within).checked_div(size(shape.lane)).absent(Absent::DividedByZero, 1).wrapping_sub(1);
                 let value = self.arranged(shape.lane, [n; 2], |at| at ^ last);
                 self.finish(shape, rd, value);
             }

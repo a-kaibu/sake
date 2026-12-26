@@ -4,6 +4,8 @@
 //! - 和と積は正確な答えを、96 ビットと小数点の下 28 桁に入るまで桁を減らし、一度だけ一番近い値 (真ん中なら偶数) へ丸める。
 //! - 商は、割り切れるまで [`reach`] の桁ずつ増やし、増やせなければ余りから丸める。割り切れなかった商だけ、終わりの 0 を除く。
 
+use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
+
 use super::super::decimal::{Decimal, PLACES, nearest, ten, word};
 use crate::Refused;
 
@@ -194,8 +196,8 @@ fn reach(value: u128, scale: i32) -> u32 {
     let room = PLACES.cast_signed().saturating_sub(scale);
     (1..=9u32)
         .rev()
-        .find(|more| more.cast_signed() <= room && value >> 32 < LIMIT.saturating_sub(1).checked_div(ten(*more)).unwrap_or(0) >> 32)
-        .unwrap_or(0)
+        .find(|more| more.cast_signed() <= room && value >> 32 < (LIMIT.saturating_sub(1) / ten(*more).at_least_one()) >> 32)
+        .absent(Absent::Omitted, 0)
 }
 
 /// `left / right`。`right` は 0 でない。
@@ -206,8 +208,8 @@ fn reach(value: u128, scale: i32) -> u32 {
 ///
 /// 篩型で絞らない: 除算は 0 を確かめるもので、桁の数は飽和の計算
 pub fn quotient(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
-    let by = right.value;
-    let divided = |value: u128| (value.checked_div(by).unwrap_or(0), value.checked_rem(by).unwrap_or(0));
+    let by = right.value.at_least_one();
+    let divided = |value: u128| (value / by, value % by);
     let negative = left.negative != right.negative;
     let mut scale = left.scale.cast_signed().saturating_sub(right.scale.cast_signed());
     let (mut value, mut rest) = divided(left.value);
@@ -237,7 +239,7 @@ pub fn quotient(left: Decimal, right: Decimal) -> Result<Decimal, Refused> {
     if exact {
         return Decimal::of(negative, places, value).ok_or(Refused::Overflow);
     }
-    let half = by.saturating_sub(rest);
+    let half = by.get().saturating_sub(rest);
     let up = rest > half || (rest == half && !value.is_multiple_of(2));
     if up && value == LIMIT.saturating_sub(1) {
         // 一番大きい値の切り上げは、2 の 96 乗を 10 で割って丸めた値。

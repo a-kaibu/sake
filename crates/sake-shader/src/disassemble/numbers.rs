@@ -1,5 +1,7 @@
 //! 逆アセンブルの文の中の数。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::opcodes::Numbers;
 
 /// 無限大と非数の、`%f` の形の字。`fraction` は仮数を上に詰めた 64 ビット。
@@ -75,7 +77,7 @@ pub fn number(numbers: Numbers, hex: bool, value: u32) -> String {
         Numbers::Int => small(value),
         Numbers::Guess => if edge || value == 0 { small(value) } else { Some(single(value)) },
     };
-    found.filter(|_| !hex).unwrap_or_else(|| format!("0x{value:08x}"))
+    found.filter(|_| !hex).absent_with(Absent::Declined, || format!("0x{value:08x}"))
 }
 
 /// 1 語をそのままの整数で書いた字 (`%d`)。

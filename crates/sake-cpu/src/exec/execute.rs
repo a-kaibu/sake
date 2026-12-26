@@ -1,5 +1,7 @@
 //! 一つの命令の作用。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::alu::{self, Update};
 use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
 use crate::segment::SegmentLoad;
@@ -86,7 +88,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Imul { width, dst, a, b } => {
                 let a = self.read(width, a)?;
-                let b = b.unwrap_or_else(|| self.old.part(dst));
+                let b = b.absent_with(Absent::Omitted, || self.old.part(dst));
                 let (result, update) = alu::imul_truncating(width, a, b);
                 self.next.set_part(dst, result);
                 self.flags(update);

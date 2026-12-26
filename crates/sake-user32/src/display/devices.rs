@@ -249,5 +249,5 @@ fn enum_display_devices(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding
     let image = image(encoding, device);
     let length = usize::try_from(filled(encoding, size).saturating_sub(4)).map_err(|_| sake::win::state("構造体の大きさ"))?;
     let bytes = image.get(..length).ok_or(sake::win::state("構造体より長い欄"))?;
-    Ok(ctx.write_or_raise(info.wrapping_add(4), bytes)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(info.wrapping_add(4), bytes)?, Reply::Return(TRUE)))
 }

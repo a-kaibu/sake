@@ -1,5 +1,7 @@
 //! 見出しの表の、番号の名前。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::signature::Parameter;
 use super::names;
 
@@ -173,7 +175,7 @@ fn place(name: &[u8], system: u32) -> &'static str {
         (b"SV_StencilRef", "   oStencilRef"),
     ];
     let other = if system == 7 { "primID" } else { "special" };
-    PLACES.iter().find(|(known, _)| name.eq_ignore_ascii_case(known)).map_or(other, |&(_, place)| place)
+    PLACES.iter().find(|(known, _)| name.eq_ignore_ascii_case(known)).map(|&(_, place)| place).absent(Absent::NotFound, other)
 }
 
 /// 要素の字の並び `mask`。

@@ -4,6 +4,7 @@
 //! - 名前は `/` ごとの区切りの並びで、初めの区切りから一つずつ読んで探す。後の区切りの誤りは、前の区切りが見つかるまで答えにならない。
 //! - 区切りは、番目 `[n]` か `[*]` (前か後ろに一つ)・言葉か `{型=値}`・空の `{}` (幾つでも)・使わない余り。`\` は次の文字をそのままにする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::rc::Rc;
@@ -208,7 +209,7 @@ impl Meta {
                 None if step.star => return self.starred(&step, (opened, ansi), answer),
                 None => {
                     answer.named |= matches!(step.word, Word::Wide(_));
-                    let (at, reached) = self.entry(&step, step.index.unwrap_or(0));
+                    let (at, reached) = self.entry(&step, step.index.absent(Absent::Omitted, 0));
                     answer.reached = reached.or(answer.reached);
                     let at = at?;
                     if step.junk {
@@ -273,7 +274,7 @@ impl Meta {
             }
             missed = Some(miss);
         }
-        Err(missed.unwrap_or(Miss::Absent))
+        Err(missed.absent(Absent::Empty, Miss::Absent))
     }
 
     /// `/` で始まらない名前の答え。
@@ -447,7 +448,7 @@ fn index(path: &[u16]) -> Result<(u16, &[u16]), Miss> {
     let mut path = path;
     while let Some((&unit, rest)) = path.split_first() {
         match (unit, value) {
-            (0x30..=0x39, _) => value = Some(value.unwrap_or(0_u32).saturating_mul(10).saturating_add(u32::from(unit.wrapping_sub(0x30)))),
+            (0x30..=0x39, _) => value = Some(value.absent(Absent::Unset, 0_u32).saturating_mul(10).saturating_add(u32::from(unit.wrapping_sub(0x30)))),
             (CLOSE, Some(value)) => return u16::try_from(value).map(|value| (value, rest)).map_err(|_| Miss::Far),
             _ => return Err(Miss::Index),
         }

@@ -4,6 +4,7 @@
 //! (guest/envset.golden)。既定の ANSI コードページのバイトと往復する変数はそのバイトで持ち、往復しない変数
 //! (SetEnvironmentVariableW が入れた字) は UTF-16 と ANSI の写しの両方を持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use sake_save::Save;
@@ -156,7 +157,7 @@ impl Environment {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (表を変えるだけ)
     pub(in crate::win::kernel32) fn set(&mut self, name: Text, value: Option<Text>, code_page: CodePage) -> Result<(), End> {
-        let spelled = self.remove(&name.units, code_page)?.unwrap_or(name);
+        let spelled = self.remove(&name.units, code_page)?.absent(Absent::NotFound, name);
         let Some(value) = value else {
             return Ok(());
         };

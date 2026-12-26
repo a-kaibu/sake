@@ -192,7 +192,7 @@ fn get_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, types, count): (Hdc, Va, Va
         return Ok(Reply::Return(NO_PATH));
     }
     if ctx.write_or_raise(types, &kinds)?.is_err() {
-        return Ok(ctx.write_or_raise(points, &before)?.err().unwrap_or(Reply::Return(NO_PATH)));
+        return Ok(Reply::after(ctx.write_or_raise(points, &before)?, Reply::Return(NO_PATH)));
     }
     Ok(Reply::Return(have))
 }

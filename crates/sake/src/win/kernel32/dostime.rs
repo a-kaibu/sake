@@ -43,7 +43,7 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
     if let Err(reply) = ctx.write_or_raise(date, &dos_date.to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(time, &dos_time.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(time, &dos_time.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// DOS の日付と時刻を FILETIME にする。
@@ -60,7 +60,7 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
     let Some(ticks) = from_dos(date.0 & 0xFFFF, time.0 & 0xFFFF) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(ctx.write_or_raise(out, &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &ticks.to_le_bytes())?, Reply::Return(TRUE)))
 }
 
 /// 暦の時刻 (SYSTEMTIME) を FILETIME にする。曜日の欄は使わない。
@@ -78,5 +78,5 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
     let Some(ticks) = from_fields(&fields) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(ctx.write_or_raise(out, &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &ticks.to_le_bytes())?, Reply::Return(TRUE)))
 }

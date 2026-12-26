@@ -5,6 +5,7 @@
 //! 細くて標本の真ん中に当たらない所は、[`Dropout`] があれば標本を一つ補う。そのために列の交わりも行と同じように持つ。
 //! 規則の出どころは project の測定の覚え (曲線の走査変換) で、CI の Windows の画素 (guest/textsys.golden) と合う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::division::{ceil_div, floor_div};
 use sake_ordered::BTreeMap;
 use std::num::Wrapping;
@@ -68,7 +69,7 @@ impl Lines {
 
     /// 番号 `line` の行か列の、番号 `at` の交わりの数。
     fn count(&self, line: i64, at: i64) -> usize {
-        self.0.get(&line).map_or(0, |crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count())
+        self.0.get(&line).map(|crossings| crossings.on.iter().chain(&crossings.off).filter(|found| **found == at).count()).absent(Absent::NotFound, 0)
     }
 
     /// 直線の辺が横切る真ん中ごとの交わり (両端の真ん中は除く)。点は (進む軸, 交わる軸) の組。

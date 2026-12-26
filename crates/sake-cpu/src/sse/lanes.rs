@@ -111,7 +111,7 @@ const fn unsigned(width: Lane, x: i64) -> u64 {
 /// 篩型で絞らない: 欄の取り出しはずらしとビットの切り詰め (結果は欄の幅に収まるが、ビット演算の値は篩型に載らない)。`index` は外なら 0 と決めているので全ての値を受け付ける
 #[must_use]
 pub fn lane(value: u128, width: Lane, index: u32) -> u64 {
-    let shifted = value.checked_shr(width.bits().saturating_mul(index)).unwrap_or(0);
+    let shifted = value.unbounded_shr(width.bits().saturating_mul(index));
     u64::clamped(shifted & u128::from(mask(width)))
 }
 
@@ -124,8 +124,8 @@ pub fn lane(value: u128, width: Lane, index: u32) -> u64 {
 #[must_use]
 pub fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
     let shift = width.bits().saturating_mul(index);
-    let place = u128::from(mask(width)).checked_shl(shift).unwrap_or(0);
-    let bits = u128::from(lane & mask(width)).checked_shl(shift).unwrap_or(0);
+    let place = u128::from(mask(width)).unbounded_shl(shift);
+    let bits = u128::from(lane & mask(width)).unbounded_shl(shift);
     (value & !place) | bits
 }
 
@@ -185,7 +185,7 @@ pub fn move_mask(width: Lane, value: u128) -> u32 {
     let mut gathered = 0u32;
     for index in 0..count(width) {
         if lane(value, width, index) & top != 0 {
-            gathered |= 1u32.checked_shl(index).unwrap_or(0);
+            gathered |= 1u32.unbounded_shl(index);
         }
     }
     gathered
@@ -200,7 +200,7 @@ pub fn move_mask(width: Lane, value: u128) -> u32 {
 #[must_use]
 pub fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     let by = u32::from(count).saturating_mul(8);
-    if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
+    if left { a.unbounded_shl(by) } else { a.unbounded_shr(by) }
 }
 
 /// 欄ごとの整数の二項演算。
@@ -248,11 +248,11 @@ pub fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
     let m = mask(width);
     let within = u32::try_from(count).ok().filter(|by| *by < width.bits());
     match (op, within) {
-        (Shift::Left, Some(by)) => a.checked_shl(by).unwrap_or(0) & m,
-        (Shift::Right, Some(by)) => (a & m).checked_shr(by).unwrap_or(0),
+        (Shift::Left, Some(by)) => a.unbounded_shl(by) & m,
+        (Shift::Right, Some(by)) => (a & m).unbounded_shr(by),
         (Shift::Left | Shift::Right, None) => 0,
         // 符号で広げた 64 ビットの値は、63 までずらせば欄の幅以上ずらしたのと同じ。
-        (Shift::Arithmetic, _) => unsigned(width, signed(width, a).checked_shr(u32::clamped(count.min(63))).unwrap_or(0)),
+        (Shift::Arithmetic, _) => unsigned(width, signed(width, a).unbounded_shr(u32::clamped(count.min(63)))),
     }
 }
 
