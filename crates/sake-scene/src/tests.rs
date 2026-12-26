@@ -8,7 +8,7 @@ fn part(id: u32, kind: Kind, name: &str, children: Vec<Element>) -> Element {
 
 /// サロゲートと引用符を含む、どんな単位の並びも。
 fn text() -> impl Strategy<Value = Text> {
-    proptest::collection::vec(prop_oneof![any::<u16>(), 0xD800u16..0xE000, Just(0x22), Just(0x5C), Just(0x26)], 0..8).prop_map(|units| Text::new(&units))
+    proptest::collection::vec(prop_oneof![any::<u16>(), 0xD800u16..0xE000, Just(0x22), Just(0x5C), Just(0x26), Just(0x0A)], 0..8).prop_map(|units| Text::new(&units))
 }
 
 fn kind() -> impl Strategy<Value = Kind> {
