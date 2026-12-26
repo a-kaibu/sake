@@ -4179,6 +4179,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "setacl"
+about = "明示の項目の並びを一覧に入れる SetEntriesInAclA・W の、仕方・継承の旗・古い一覧の中身・持ち主の形ごとの答えのゲスト (`guest/setacl.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "volinfo"
 about = "ボリュームとドライブと Windows のディレクトリ (GetVolumeInformationA/W・GetDriveTypeW・GetLogicalDrives・GetDiskFreeSpaceW/ExW・GetWindowsDirectoryW など) の、名前の形と入れ物の大きさごとの答えのゲスト (`guest/volinfo.c`)。"
 golden = true

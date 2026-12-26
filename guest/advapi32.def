@@ -34,6 +34,8 @@ CryptSignHashW@24
 CryptGenRandom@12
 GetUserNameW@8
 LookupAccountNameA@28
+SetEntriesInAclA@16
+SetEntriesInAclW@16
 LookupAccountNameW@28
 LookupAccountSidA@28
 LookupAccountSidW@28
