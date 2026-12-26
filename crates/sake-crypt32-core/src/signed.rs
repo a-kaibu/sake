@@ -93,6 +93,8 @@ pub struct Signer<'a> {
     pub hash: Algorithm<'a>,
     /// 署名した属性。
     pub signed_attributes: Vec<Attribute<'a>>,
+    /// 署名した属性の DER の全体 (`[0]` のタグのまま。署名と要約はタグを SET にした列にかかる)。無ければ空。
+    pub attribute_bytes: &'a [u8],
     /// 署名の暗号の方式。
     pub encryption: Algorithm<'a>,
     /// 署名の値。
@@ -126,6 +128,10 @@ pub struct Certificate<'a> {
     pub key: Bits<'a>,
     /// 拡張。
     pub extensions: Vec<Extension<'a>>,
+    /// 署名の対象 (TBSCertificate) の DER の全体。
+    pub tbs: &'a [u8],
+    /// 発行者の署名の値。
+    pub signature: Bits<'a>,
 }
 
 /// BIT STRING。
@@ -198,9 +204,9 @@ fn signer(body: &[u8]) -> Option<Signer<'_>> {
     let issuer = named.expect(SEQUENCE)?.all;
     let serial = named.expect(INTEGER)?.body;
     let hash = algorithm(&mut reader)?;
-    let signed_attributes = match reader.expect(CONTEXT_0) {
-        Some(set) => attributes(set.body)?,
-        None => Vec::new(),
+    let (signed_attributes, attribute_bytes) = match reader.expect(CONTEXT_0) {
+        Some(set) => (attributes(set.body)?, set.all),
+        None => (Vec::new(), &[][..]),
     };
     let encryption = algorithm(&mut reader)?;
     let signature = reader.expect(OCTET_STRING)?.body;
@@ -208,14 +214,15 @@ fn signer(body: &[u8]) -> Option<Signer<'_>> {
         Some(set) => attributes(set.body)?,
         None => Vec::new(),
     };
-    Some(Signer { version, issuer, serial, hash, signed_attributes, encryption, signature, unsigned_attributes })
+    Some(Signer { version, issuer, serial, hash, signed_attributes, attribute_bytes, encryption, signature, unsigned_attributes })
 }
 
 /// 証明書一つ (DER の全体) を分ける。
 #[must_use]
 pub fn certificate(encoded: &[u8]) -> Option<Certificate<'_>> {
     let mut outer = Reader::new(Reader::new(encoded).expect(SEQUENCE)?.body);
-    let mut tbs = Reader::new(outer.expect(SEQUENCE)?.body);
+    let signed_part = outer.expect(SEQUENCE)?;
+    let mut tbs = Reader::new(signed_part.body);
     let version = match tbs.expect(CONTEXT_0) {
         Some(tagged) => one_byte(Reader::new(tagged.body).expect(INTEGER)?)?,
         None => 0,
@@ -237,7 +244,24 @@ pub fn certificate(encoded: &[u8]) -> Option<Certificate<'_>> {
         None => Vec::new(),
     };
     let key = Bits { unused, bytes };
-    Some(Certificate { encoded, version, serial, signature_algorithm, issuer, not_before, not_after, subject, key_algorithm, key, extensions })
+    algorithm(&mut outer)?;
+    let (&spare, signature) = outer.expect(BIT_STRING)?.body.split_first()?;
+    let (tbs, signature) = (signed_part.all, Bits { unused: spare, bytes: signature });
+    Some(Certificate {
+        encoded,
+        version,
+        serial,
+        signature_algorithm,
+        issuer,
+        not_before,
+        not_after,
+        subject,
+        key_algorithm,
+        key,
+        extensions,
+        tbs,
+        signature,
+    })
 }
 
 fn extensions(body: &[u8]) -> Option<Vec<Extension<'_>>> {

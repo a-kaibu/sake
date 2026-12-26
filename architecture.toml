@@ -35,7 +35,7 @@
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-advapi32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
+dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-advapi32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered", "sake-text"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -43,7 +43,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 626
+calculations = 603
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -216,7 +216,7 @@ process_globals = []
 
 [component.sake-crypt32-core]
 about = "crypt32 の文字列と署名の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["md-5", "sake-num", "sha1", "sha2", "flux-rs"]
+dependencies = ["md-5", "sake-cng-core", "sake-num", "sha1", "sha2", "flux-rs"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -259,7 +259,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 13
 
 [component.sake-d3d12-core]
 about = "Direct3D 12 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -666,6 +665,17 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+
+[component.sake-kernel32]
+about = "kernel32 の関数のうち、実行の土台が使わないもの。状態は sake の持つ kernel32 の状態を借りる"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+calculations = 41
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1132,6 +1142,17 @@ process_globals = []
 executable = true
 test_only = true
 
+[component.sake-text]
+about = "ゲストの UTF-16 の文字列と、ホストへ渡す WTF-8 の名前"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-trials]
 about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
 dependencies = ["ruzstd", "sake-guestbuild", "sake-raster", "serde_json", "sha2", "tar"]
@@ -1173,7 +1194,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 36
-calculations = 598
+calculations = 582
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1290,7 +1311,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-kernel32", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

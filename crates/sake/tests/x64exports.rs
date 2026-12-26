@@ -39,7 +39,7 @@ fn every_wide_function_is_exported_by_the_x64_dlls() {
 fn every_function_an_x64_program_calls_directly_is_exported_by_the_x64_dlls() {
     let dlls = listed().unwrap();
     for &dll in Dll::ALL {
-        for api in sake_windows::SHELF.tables(dll).iter().copied().flatten().filter(|api| api.widths != Widths::Narrow) {
+        for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Narrow) {
             assert!(dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
         }
     }

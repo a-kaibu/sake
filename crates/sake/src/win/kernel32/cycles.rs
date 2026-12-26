@@ -37,7 +37,7 @@ pub(in crate::win) struct Cycle {
 
 /// タイマの期限を合わせる時計。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) enum Grid {
+pub enum Grid {
     /// プロセスの分解能の要求で決まる間隔の、時計の割り込み。
     #[save(1)]
     Interrupts,

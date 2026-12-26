@@ -126,6 +126,7 @@ impl User {
             documents: BTreeMap::new(),
             tracking: BTreeMap::new(),
             popup_menus: sake::run::PopupMenus::Unsupported,
+            code_page: sake::run::CodePage::Japanese,
             sending: BTreeMap::new(),
             timers: Vec::new(),
             creating: BTreeMap::new(),

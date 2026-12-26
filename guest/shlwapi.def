@@ -45,6 +45,7 @@ PathIsUNCServerA@4
 PathIsUNCServerShareA@4
 PathIsUNCServerShareW@4
 PathIsUNCServerW@4
+PathMatchSpecW@8
 PathIsUNCW@4
 PathQuoteSpacesA@4
 PathQuoteSpacesW@4

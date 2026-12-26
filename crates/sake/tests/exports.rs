@@ -74,14 +74,12 @@ fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     }
     for &dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
-        for table in sake_windows::SHELF.tables(dll) {
-            // x64 の DLL だけの関数は、x64 の export と突き合わせる (tests/x64exports.rs)。
-            for api in table.iter().filter(|api| api.widths != Widths::Wide) {
-                // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
-                let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);
-                if names.contains(api.name) == nameless {
-                    return Err(format!("{}.dll の {} は Windows の export に無い", dll.name(), api.name));
-                }
+        // x64 の DLL だけの関数は、x64 の export と突き合わせる (tests/x64exports.rs)。
+        for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Wide) {
+            // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
+            let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);
+            if names.contains(api.name) == nameless {
+                return Err(format!("{}.dll の {} は Windows の export に無い", dll.name(), api.name));
             }
         }
     }

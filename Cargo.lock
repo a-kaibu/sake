@@ -980,6 +980,7 @@ dependencies = [
  "sake-services",
  "sake-tablegen",
  "sake-testkit",
+ "sake-text",
  "sake-unit-macros",
  "sake-user32",
  "sake-variant",
@@ -1225,6 +1226,7 @@ dependencies = [
  "flux-rs",
  "md-5",
  "proptest",
+ "sake-cng-core",
  "sake-num",
  "sha1",
  "sha2",
@@ -1776,6 +1778,22 @@ dependencies = [
  "sake-wasmi",
  "sake-windows",
  "sake-x64",
+]
+
+[[package]]
+name = "sake-kernel32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -2334,6 +2352,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-text"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-trials"
 version = "0.1.0"
 dependencies = [
@@ -2538,6 +2565,7 @@ dependencies = [
  "sake-gdi32",
  "sake-gdiplus",
  "sake-input",
+ "sake-kernel32",
  "sake-media",
  "sake-msacm32",
  "sake-oleaut32",

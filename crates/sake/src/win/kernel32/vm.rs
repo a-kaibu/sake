@@ -142,7 +142,7 @@ const PAGE_GUARD: u32 = 0x100;
 const PAGE_NOCACHE: u32 = 0x200;
 /// 32 ビットのプロセス (大きなアドレスを使わない実行ファイル) の利用者の範囲の最後のアドレス。
 /// その上の 64 KiB は VirtualQuery が ERROR_INVALID_PARAMETER で断る (guest/vquery.golden の outside.top)。
-pub(super) const USER_LIMIT: u32 = 0x7FFE_FFFF;
+pub const USER_LIMIT: u32 = 0x7FFE_FFFF;
 /// 64 ビットの Windows (WOW64) が大きなアドレスを使わない 32 ビットのプロセスのために予約する上の半分の
 /// 確保の先頭。VirtualQuery は [`HIGH_FIRST`] から [`HIGH_END`] の前までを、この先頭の予約だけの確保
 /// (確保の時の権限 PAGE_READONLY、MEM_PRIVATE) と答える (guest/vquery.golden の outside.kernel)。
@@ -1173,7 +1173,7 @@ const fn free(page: u32, end: u32) -> BasicInfo {
 mod proofs;
 // core の計算は番地の定数を自分で持つので、互換層の定数と同じことをここで確かめる。
 const _: () = assert!(PAGE == pages::PAGE && GRANULE == alloc::GRANULE);
-pub(in crate::win) mod look;
+pub mod look;
 mod fixed;
 use self::fixed::{Fixed, next_fixed};
 mod view;
