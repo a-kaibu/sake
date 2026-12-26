@@ -74,3 +74,12 @@
 
 - MIDI の出力は音量を持たない。読み込む前の四つの方法は 0x80004001 で何も書かない。読み込んだ後の put_Volume は、-10000 から 0 なら値を覚えて
   0x80004005、外なら 0x80070057。get_Volume は覚えた値を書いて 0x80004005。釣り合いは 0x80040253 で何も書かない。
+
+## IMediaEvent の出来事 (guest/graphevent.golden、MIDI のグラフ)
+
+- GetEventHandle のイベントは、列に出来事がある間だけ立つ。描画 (RenderFile) の前から同じハンドル。
+- 止まった所から Run か Pause すると、初めの一度だけ EC_CLOCK_CHANGED (0x0D)、続けて EC_PAUSED (0x0E) が並ぶ。走っている間の Pause も EC_PAUSED。一時停止からの Run と Stop は何も並べず、Stop は列を捨てない。
+- 終わりに着くと EC_COMPLETE (1、値は 0) が一度の再生に一つ並ぶ。
+- GetEvent は一番古いものを取る。無ければ期限まで待ち、来なければ E_ABORT で 3 つの値に 0 を書く。
+- WaitForCompletion は走っていなければ VFW_E_WRONG_STATE で列に触れない。0 ミリ秒なら一つだけ取り出し、待つなら終わりの知らせまで全て取り出して捨てる。
+- SetNotifyFlags は 0 と 1 (通知しない) だけを受ける。通知しない間は何も並ばない。

@@ -162,8 +162,6 @@ pub enum Messaging {
     Classes(sake_mac_core::objc::Unloadable),
     /// 始める前に `+load` を呼ぶクラス。
     Load,
-    /// 受け手に無いセレクタ (macOS は例外で終わる)。
-    Selector(Name),
     /// クラスでもオブジェクトでもない受け手。
     Receiver,
 }

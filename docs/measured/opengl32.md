@@ -114,3 +114,14 @@
 - glBegin と glEnd の間では、gl*Pointer・glEnableClientState・glDisableClientState・glInterleavedArrays・glPushClientAttrib・glPopClientAttrib・glGetPointerv は GL_INVALID_OPERATION で、何も変えない。
 - glDrawArrays と glDrawElements は、数が 0 なら何も行わず (今の色も変わらない)、glDrawElements の番号の型も確かめない。つなぎ方の語は確かめる。
 - glInterleavedArrays は GL_V2F より小さい語を GL_INVALID_ENUM で拒むが、GL_T4F_C4F_N4F_V4F より大きい語は拒まない。表の後のメモリを形として読み、覚える配列は語ごとに決まらないので、sake はそこで止める (`Opengl32Case::WeavePastTable`)。
+
+## glu32 の行列と投影と文字列 (guest/glumatrix.golden・guest/loadglu.golden)
+
+- gluPerspective の余接は x87 の FSIN・FCOS (66 ビットの π) で求める。手前と奥が同じ、比が 0、正弦が 0 なら何もしない。
+- gluLookAt は単精度で向きを作り、長さ 0 の向きはそのまま (NaN にしない)。行列を掛けた後、glTranslated と同じく目の位置の逆へ動かす。
+- gluPickMatrix は幅か高さが 0 以下なら窓も読まずに何もしない。移動 (glTranslatef) の後に倍率 (glScalef) を掛ける。
+- gluUnProject の逆行列は部分の軸を入れ替える掃き出し法。窓の幅が 0 でも失敗せず、数でない答え (0xfff8000000000000) を書いて 1 を返す。
+- 行列の関数は、glBegin と glEnd の間では中の呼び出しが GL_INVALID_OPERATION で何も掛けない。表示リストにも取り込める。
+- gluErrorUnicodeStringEXT は GL_TESS_ERROR7・8 (100157・100158) で、100151・100152 の狭い文字の文の番地を返す (gluErrorString は空の文)。
+- gluGetString は版が "1.2.2.0 Microsoft Corporation"、拡張が "GL_EXT_bgra"、他の名前は NULL。
+- glu32 を読み込むと opengl32 も読み込まれ、最後のエラーは opengl32 を読み込んだときと同じ。

@@ -11,6 +11,7 @@ mod borrowed;
 pub mod cases;
 mod commands;
 mod contexts;
+pub mod glu;
 mod formats;
 mod fragment;
 mod layers;
@@ -47,6 +48,8 @@ use sake::win::state;
 
 use sake_gl::held::{ContextHandle, Held};
 
+use sake_gl::glu::GluString;
+
 use self::contexts::{Current, FIRST_CONTEXT};
 use self::answers::Target;
 
@@ -80,6 +83,9 @@ pub struct Opengl32 {
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     #[save(8)]
     texts: Vec<(GlString, Va)>,
+    /// glu32 の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
+    #[save(10, absent = Vec::new())]
+    glu_texts: Vec<(GluString, Va)>,
 }
 
 impl Opengl32 {
@@ -90,13 +96,14 @@ impl Opengl32 {
     /// - 変える: self
     pub(crate) fn unload(&mut self) {
         let texts = core::mem::take(&mut self.texts);
-        *self = Opengl32 { asked: self.asked, texts, ..Opengl32::default() };
+        let glu_texts = core::mem::take(&mut self.glu_texts);
+        *self = Opengl32 { asked: self.asked, texts, glu_texts, ..Opengl32::default() };
     }
 }
 
 impl Default for Opengl32 {
     fn default() -> Opengl32 {
-        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
+        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new(), glu_texts: Vec::new() }
     }
 }
 
