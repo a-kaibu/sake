@@ -15,7 +15,7 @@ mod verify;
 pub use blob::{BlobType, Imported, Key, PublicKey, blob_type, word};
 pub use sign::{Output, Request, Unfinished};
 pub use table::{Held, Keys};
-pub use verify::{Hash, Padding, Pkcs1Signature};
+pub use verify::{Hash, InfoForm, PadFlags, Padding, Pkcs1Signature};
 
 /// STATUS_SUCCESS。
 pub const SUCCESS: u32 = 0;
