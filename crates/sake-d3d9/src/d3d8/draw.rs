@@ -9,6 +9,7 @@ use sake_d3d9_core::common::indices;
 use sake_raster::shading::indices::Width;
 use sake_d3d9_core::d3d8::draw::{Held, Plan, Reach, Refusal, Scene, bound, index_range, is_skipped};
 use super::{D3D_OK, D3d8, INVALIDCALL};
+use super::vertex_shading::{self, Form};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -16,7 +17,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_raster::fixed3d::{Depths, Format, Grain, Level, Target};
+use sake_raster::fixed3d::{Depths, Format, Grain, Level, Shaded, Target};
 use sake::win::state;
 
 /// 頂点の並び: ゲストのメモリの先頭と、頂点の間のバイト数と、読める頂点の数 (分からなければ `None`)。
@@ -236,7 +237,11 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
     let textures = held(d3d, api, this)?;
     let palette: Option<Vec<[u8; 4]>> = device.palettes.get(&device.state.word(Key::Palette, 0)).map(|words| words.iter().map(|word| word.to_le_bytes()).collect());
     let scene = Scene { state: &device.state, textures: &textures, palette: palette.as_deref(), depth };
-    let drawn = mesh.plan.paint(&scene, target, mesh.vertices, mesh.reach).map_err(|refusal| refused(api, refusal))?;
+    let drawn = match mesh.vertices {
+        Vertices::Read(bytes, reach) => mesh.plan.paint(&scene, target, bytes, reach),
+        Vertices::Shaded(made, order) => mesh.plan.paint_shaded(&scene, target, made, order),
+    }
+    .map_err(|refusal| refused(api, refusal))?;
     Ok(if drawn { D3D_OK } else { INVALIDCALL })
 }
 
@@ -244,10 +249,17 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
 struct Mesh<'a> {
     /// 描き方。
     plan: Plan,
-    /// 読んだ頂点のバイト。
-    vertices: &'a [u8],
-    /// 読んだ範囲と、その中の番号の並び。
-    reach: &'a Reach,
+    /// 頂点。
+    vertices: Vertices<'a>,
+}
+
+/// 描く頂点。
+#[derive(Clone, Copy)]
+enum Vertices<'a> {
+    /// 読んだバイトと、読んだ範囲。
+    Read(&'a [u8], &'a Reach),
+    /// 頂点シェーダーの出力と、番号の並び。
+    Shaded(&'a [Shaded], &'a [usize]),
 }
 
 /// 装置 `this` の描く先に `mesh` を描く。
@@ -292,33 +304,72 @@ fn draw(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, mesh: &Mesh<'
     done
 }
 
-/// 頂点の並び `stream` の番号 `order` を、描き方 `plan` で描く。
+/// 描画の頂点の読み先。
+#[derive(Clone, Copy)]
+enum Streams {
+    /// 据えた流れ。
+    Bound,
+    /// UP の描画の、ゲストのメモリの流れ 0。
+    User(Stream),
+}
+
+/// 番号 `order` の頂点を、描き方 `plan` と頂点の作り方 `form` で描く。
 ///
 /// # 契約
 /// - 拒む: 頂点が並びの外か、読めないか、[`draw`] の拒む描画なら `api` の `End`
-/// - 後: [`draw`] の答え @test(sake::guests d3d8draw::the_default_host_matches_windows)
+/// - 後: [`draw`] の答え @test(sake::guests d3d8draw::the_default_host_matches_windows) @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描いた画素を書く途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (外なら拒む)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Plan, Stream, &[u32]) -> Result<u32, End>)]
-fn draw_stream(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, plan: Plan, stream: Stream, order: &[u32]) -> Result<u32, End> {
-    let Some(reach) = plan.reach(order, stream.stride, stream.length).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
-    let from = stream.base.checked_add(reach.skip).ok_or(unsupported(api, D3d8Case::DrawVertex))?;
-    let vertices = read(ctx, api, from, reach.len)?;
-    draw(ctx, api, this, &Mesh { plan, vertices: &vertices, reach: &reach })
+fn draw_stream(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, (plan, form): (Plan, Form), streams: Streams, order: &[u32]) -> Result<u32, End> {
+    let user = match streams {
+        Streams::User(stream) => Some(stream),
+        Streams::Bound => None,
+    };
+    let outside = || unsupported(api, D3d8Case::DrawVertex);
+    match form {
+        Form::Fixed(_) => {
+            let stream = match user {
+                Some(stream) => stream,
+                None => stream(ctx.dll(), api, this)?,
+            };
+            let Some(reach) = plan.reach(order, stream.stride, stream.length).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
+            let from = stream.base.checked_add(reach.skip).ok_or_else(outside)?;
+            let vertices = read(ctx, api, from, reach.len)?;
+            draw(ctx, api, this, &Mesh { plan, vertices: Vertices::Read(&vertices, &reach) })
+        }
+        Form::Declared { elements, .. } => {
+            let Some(span) = Plan::span(order).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
+            let (bytes, stride) = vertex_shading::gathered(ctx, api, this, elements, (span.least, span.count), user)?;
+            let reach = Reach::packed(stride, u32::try_from(bytes.len()).or(Err(outside()))?, span.order);
+            draw(ctx, api, this, &Mesh { plan, vertices: Vertices::Read(&bytes, &reach) })
+        }
+        Form::Program(program) => {
+            let Some(span) = Plan::span(order).map_err(|refusal| refused(api, refusal))? else { return Ok(D3D_OK) };
+            let made = vertex_shading::run(ctx, api, this, &program, (span.least, span.count), user)?;
+            draw(ctx, api, this, &Mesh { plan, vertices: Vertices::Shaded(&made, &span.order) })
+        }
+    }
 }
 
-/// 装置 `this` で `kind` を `count` 個描く描き方。
+/// 装置 `this` で `kind` を `count` 個描く描き方と、頂点の作り方。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、[`Plan::new`] の拒む描画なら `api` の `End`
+/// - 拒む: 装置でないか、[`vertex_shading::form`] か [`Plan::new`] の拒む描画なら `api` の `End`
 /// - 後: 描き方。描くものが無ければ `None` @test(sake::guests d3d8draw::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) -> Result<Option<Plan>, End> {
-    Plan::new(&d3d.device(api, this)?.state, kind, count).map_err(|refusal| refused(api, refusal))
+fn planned(d3d: &D3d8, api: &'static str, this: u32, (kind, count): (u32, u32)) -> Result<Option<(Plan, Form)>, End> {
+    if kind == 0 || count == 0 {
+        // 描くものが無ければ、頂点の形は見ない。
+        if Plan::new(kind, count, None).map_err(|refusal| refused(api, refusal))?.is_none() {
+            return Ok(None);
+        }
+    }
+    let form = vertex_shading::form(d3d, api, this)?;
+    Ok(Plan::new(kind, count, form.fvf()).map_err(|refusal| refused(api, refusal))?.map(|plan| (plan, form)))
 }
 
 /// 装置 `this` の流れ 0。
@@ -363,12 +414,11 @@ pub(super) fn numbered_stream(d3d: &D3d8, api: &'static str, this: u32, number: 
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, count): (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawPrimitive";
-    let Some(plan) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
+    let Some(planned) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
         return Ok(Reply::Return(D3D_OK));
     };
-    let stream = stream(ctx.dll(), API, this.0)?;
-    let order = plan.run(start.0).map_err(|refusal| refused(API, refusal))?;
-    Ok(Reply::Return(draw_stream(ctx, API, this.0, plan, stream, &order)?))
+    let order = planned.0.run(start.0).map_err(|refusal| refused(API, refusal))?;
+    Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
 }
 
 /// IDirect3DDevice8::DrawIndexedPrimitive。
@@ -383,7 +433,7 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, co
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, start, count): (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DrawIndexedPrimitive";
-    let Some(plan) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
+    let Some(planned) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
         return Ok(Reply::Return(D3D_OK));
     };
     let state = &ctx.dll().device(API, this.0)?.state;
@@ -395,16 +445,15 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     if indices == 0 {
         return Err(outside());
     }
-    let stream = stream(ctx.dll(), API, this.0)?;
     let buffer = ctx.dll().buffer(API, indices)?;
     let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
     let width = indices::width(format).ok_or_else(outside)?;
-    let (skip, len) = index_range(width, (start.0, plan.vertices()), length).map_err(|refusal| refused(API, refusal))?;
+    let (skip, len) = index_range(width, (start.0, planned.0.vertices()), length).map_err(|refusal| refused(API, refusal))?;
     let mut order = read_indices(ctx, API, from.checked_add(skip).ok_or_else(outside)?, len, width)?;
     for index in &mut order {
         *index = index.wrapping_add(base);
     }
-    Ok(Reply::Return(draw_stream(ctx, API, this.0, plan, stream, &order)?))
+    Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
 }
 
 /// IDirect3DDevice8::DrawPrimitiveUP。
@@ -421,9 +470,9 @@ pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, count,
     const API: &str = "IDirect3DDevice8::DrawPrimitiveUP";
     let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))? {
         Some(_) if from.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
-        Some(plan) => {
-            let order: Vec<u32> = (0..plan.vertices()).collect();
-            draw_stream(ctx, API, this.0, plan, Stream { base: from.get(), stride: stride.0, length: None }, &order)?
+        Some(planned) => {
+            let order: Vec<u32> = (0..planned.0.vertices()).collect();
+            draw_stream(ctx, API, this.0, planned, Streams::User(Stream { base: from.get(), stride: stride.0, length: None }), &order)?
         }
         None => D3D_OK,
     };
@@ -446,11 +495,11 @@ pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind
     let skipped = is_skipped(&ctx.dll().device(API, this.0)?.state, used.0);
     let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))?.filter(|_| !skipped) {
         Some(_) if from.get() == 0 || indices.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
-        Some(plan) => {
+        Some(planned) => {
             let width = indices::width(format.0).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
-            let (_, len) = index_range(width, (0, plan.vertices()), u32::MAX).map_err(|refusal| refused(API, refusal))?;
+            let (_, len) = index_range(width, (0, planned.0.vertices()), u32::MAX).map_err(|refusal| refused(API, refusal))?;
             let order = read_indices(ctx, API, indices.get(), len, width)?;
-            draw_stream(ctx, API, this.0, plan, Stream { base: from.get(), stride: stride.0, length: None }, &order)?
+            draw_stream(ctx, API, this.0, planned, Streams::User(Stream { base: from.get(), stride: stride.0, length: None }), &order)?
         }
         None => D3D_OK,
     };

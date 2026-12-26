@@ -4,7 +4,8 @@
 //! D3D9.DRAW.POINTSIZE、D3D9.DRAW.STRIDE (形の後ろのバイトは読まない)。
 
 use super::clip::{Corner, DEPTHS, SIDES, Side};
-use super::color::{Rgba, byte, color, share};
+use super::color::{Rgba, bounded, byte, color, share};
+use super::process::Shaded;
 use super::layout::{Layout, Raw};
 use super::space::{Frames, Seat, Space};
 use super::stage::{STAGES, Stage};
@@ -253,6 +254,22 @@ impl Vertex {
         let [_, _, z, w] = place;
         let rhw = 1.0 / w;
         Vertex { place: view.screen(place, rhw, shift), values: values.set_at(view.depth(z, rhw), rhw), clip: Some(place), size: PointSize { raw: 1.0, drawn: 1.0 }, cut: false, edge }
+    }
+
+    /// 頂点シェーダーの出力 `made` の頂点。位置は切り取りの空間の値で、固定の計算の変換は掛けない。
+    ///
+    /// # 契約
+    /// - 後: 色は 0 から 1 で止めて 8 ビットへ丸めた値で、書いていない色は白、反射の色は 0、霧の割合は 1。段の座標は段の読む組の出力 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの値でも
+    pub(super) fn shaded(made: &Shaded, view: &View, points: &PointRule, stages: &[Stage<'_>; STAGES]) -> Self {
+        let Shaded { position, size, diffuse, specular, fog, coordinates } = made;
+        let [_, _, z, w] = *position;
+        let rhw = 1.0 / w;
+        let held = |given: Option<Rgba>, unwritten: Rgba| given.map_or(unwritten, |given| given.map(|value| share(byte(value))));
+        let sets = stages.each_ref().map(|stage| stage.coordinates.shaded(coordinates));
+        let values = Values::new((view.depth(z, rhw), rhw), fog.map_or(1.0, bounded), (held(*diffuse, [1.0; 4]), held(*specular, [0.0; 4])), sets);
+        Vertex { place: view.screen(*position, rhw, 0.0), values, clip: Some(*position), size: points.size(*size, None), cut: false, edge: true }
     }
 
     /// ビューポート `view` の外か。
