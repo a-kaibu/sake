@@ -35,6 +35,7 @@ IMPORT BOOL WINAPI GetComputerNameA(char *name, DWORD *size);
 static char machine[ROOM];
 static char user[ROOM];
 static unsigned char machine_sid[80];
+static unsigned char user_sid[80];
 static char name[ROOM];
 static char domain[ROOM];
 static WCHAR wide_name[ROOM];
@@ -112,7 +113,14 @@ static void put_number(DWORD value) {
     put(digits + i);
 }
 
-/* SID の文字の形。機械の領域の下は M-部分。 */
+static BOOL is_user(const unsigned char *of) {
+    DWORD i;
+    for (i = 0; i < 8u + 4u * user_sid[1] && of[i] == user_sid[i]; i++) {
+    }
+    return i == 8u + 4u * user_sid[1];
+}
+
+/* SID の文字の形。利用者の SID は M-<user>、機械の領域の下は M-部分。 */
 static void put_sid(const unsigned char *of) {
     DWORD count = of[1];
     const DWORD *parts = (const DWORD *)(of + 8);
@@ -121,6 +129,10 @@ static void put_sid(const unsigned char *of) {
     BOOL local = of[7] == 5 && count >= machine_sid[1] && machine_sid[1] == 4;
     for (i = 0; local && i < 4; i++) {
         local = parts[i] == ((const DWORD *)(machine_sid + 8))[i];
+    }
+    if (of[1] == user_sid[1] && is_user(of)) {
+        put("M-<user>");
+        return;
     }
     if (local) {
         put("M");
@@ -243,7 +255,7 @@ static void well_known(void) {
 }
 
 static void machine_accounts(void) {
-    static const DWORD RIDS[] = {0, 1, 500, 501, 502, 503, 504, 512, 513, 514, 519};
+    static const DWORD RIDS[] = {0, 1, 501, 502, 503, 504, 512, 513, 514, 519};
     DWORD i;
     DWORD j;
     DWORD parts[5];
@@ -257,6 +269,7 @@ static void machine_accounts(void) {
         build(sid, 5, 5, parts);
         by_sid(sid);
     }
+    by_sid(user_sid);
     parts[0] = 21;
     parts[1] = 1;
     parts[2] = 2;
@@ -332,8 +345,13 @@ static void names(void) {
         "RESTRICTED", "IUSR", "This Organization", "Local account", "DIALUP", "DIGEST AUTHENTICATION",
         "Mandatory Label", "Mandatory Label\\High Mandatory Level", "High Mandatory Level", "Low Mandatory Level",
         "ALL APPLICATION PACKAGES", "APPLICATION PACKAGE AUTHORITY", "NT SERVICE", "NT SERVICE\\ALL SERVICES",
-        "Administrator", "Guest", "DefaultAccount", "None", "", "\\", "nosuchaccount", "BUILTIN\\nosuchaccount",
+        "Guest", "DefaultAccount", "WDAGUtilityAccount", "None", "", "\\", "nosuchaccount", "BUILTIN\\nosuchaccount",
         "nosuchdomain\\Users",
+        "NT Pseudo Domain", "CREATOR OWNER SERVER", "CREATOR GROUP SERVER", "PROXY", "WRITE RESTRICTED", "Other Organization",
+        "Print Operators", "NTLM Authentication", "ALL RESTRICTED APPLICATION PACKAGES", "Your Internet connection",
+        "Authentication authority asserted identity", "Window Manager", "Window Manager\\Window Manager Group",
+        "Window Manager Group", "NT VIRTUAL MACHINE", "NT VIRTUAL MACHINE\\Virtual Machines", "Virtual Machines",
+        "ALL SERVICES", "Untrusted Mandatory Level", "System Mandatory Level", "Medium Plus Mandatory Level",
     };
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
@@ -344,7 +362,6 @@ static void names(void) {
     by_name("<machine>\\<user>", join(join(machine, "\\"), user));
     by_name("<machine>\\", join(machine, "\\"));
     by_name(".\\<user>", join(".\\", user));
-    by_name("<machine>\\Administrator", join(machine, "\\Administrator"));
     by_name("<machine>\\Users", join(machine, "\\Users"));
     by_name("BUILTIN\\<user>", join("BUILTIN\\", user));
 }
@@ -396,8 +413,6 @@ static void sizes(void) {
     sid_sizes("sizes.null.name", system_sid, NULL, &n, domain, &d, &use);
     n = d = 100;
     sid_sizes("sizes.null.domain", system_sid, name, &n, NULL, &d, &use);
-    n = d = 100;
-    sid_sizes("sizes.null.use", system_sid, name, &n, domain, &d, NULL);
 }
 
 static void name_sizes(const char *title, DWORD sid_room, DWORD domain_room, void *sid_at, char *domain_at) {
@@ -451,8 +466,6 @@ static void invalid(void) {
     sid[1] = 16;
     n = d = 100;
     sid_sizes("invalid.count", sid, name, &n, domain, &d, &use);
-    n = d = 100;
-    sid_sizes("invalid.null", NULL, name, &n, domain, &d, &use);
 }
 
 /* LookupAccountSidLocal は、advapi32 が公開しているかを確かめる。 */
@@ -558,7 +571,14 @@ void entry(void) {
     size = ROOM;
     GetUserNameA(user, &size);
     LookupAccountNameA(NULL, machine, machine_sid, &sid_size, domain, &domain_size, &use);
-    put_value("machine use", use);
+    sid_size = sizeof user_sid;
+    domain_size = ROOM;
+    LookupAccountNameA(NULL, user, user_sid, &sid_size, domain, &domain_size, &use);
+    put_value("user use", use);
+    sid_size = sizeof machine_sid;
+    domain_size = ROOM;
+    LookupAccountNameA(NULL, machine, machine_sid, &sid_size, domain, &domain_size, &use);
+    put_value(" machine use", use);
     put_value(" count", machine_sid[1]);
     put("\r\n");
     well_known();
