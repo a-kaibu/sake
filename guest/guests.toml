@@ -7292,6 +7292,11 @@ about = "opengl32.dll を名前で読み込んだ後の最後のエラーと、�
 golden = true
 
 [[guest]]
+name = "loadglu"
+about = "glu32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadglu.c`)。"
+golden = true
+
+[[guest]]
 name = "loaddx"
 about = "d3d8.dll と d3dx9_35.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddx.c`、体験版 35b2 の読み込みの規則)。"
 golden = true
