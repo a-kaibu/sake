@@ -5,7 +5,6 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::time::Duration;
 
 use sake::end::End;
 use sake::host::{Clock, StorageError, Written};
@@ -118,7 +117,7 @@ pub(super) enum Step {
     /// 入力が届くまで進めない。
     Starved,
     /// この時間が過ぎるまで進めない。
-    Sleeping(Duration),
+    Sleeping(Span),
     /// 終わった。値はシェルと同じ終了コード。
     Over(u8),
 }
@@ -130,17 +129,14 @@ pub(super) trait Stage {
 }
 
 /// 全ての段が進めないときに、`sleeping` の時間か、`outer` が真なら外の標準入力が届くまで待つ。
-pub(super) fn wait(input: &mut StandardInput, sleeping: Option<Duration>, outer: bool) -> Result<(), String> {
+pub(super) fn wait(input: &mut StandardInput, sleeping: Option<Span>, outer: bool) -> Result<(), String> {
     match (sleeping, outer) {
         (None, false) => Err("パイプのどの段も進めない".to_owned()),
         (Some(time), false) => {
-            std::thread::sleep(time);
+            crate::input::sleep(time);
             Ok(())
         }
-        (time, true) => {
-            let limit = time.map(|time| Span::from_nanos(u64::try_from(time.as_nanos()).unwrap_or(u64::MAX)));
-            input.wait(limit).map(|_| ()).map_err(|error| format!("標準入力: {error:?}"))
-        }
+        (limit, true) => input.wait(limit).map(|_| ()).map_err(|error| format!("標準入力: {error:?}")),
     }
 }
 
@@ -357,7 +353,7 @@ impl Stage for Windows {
                 let step = match pause {
                     Pause::Budget | Pause::Backlog => Step::Ran,
                     Pause::Idle { .. } if fed => Step::Ran,
-                    Pause::Idle { until: Some(until), .. } => Step::Sleeping(Duration::from_nanos(until.nanos().saturating_sub(session.status().time.nanos()))),
+                    Pause::Idle { until: Some(until), .. } => Step::Sleeping(Span::from_nanos(until.nanos().saturating_sub(session.status().time.nanos()))),
                     Pause::Idle { until: None, .. } => Step::Starved,
                 };
                 self.session = Some(Box::new(session));

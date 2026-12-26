@@ -9,9 +9,9 @@ use std::cell::RefCell;
 use std::io;
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::time::Duration;
 
 use sake::run::Reference;
+use sake_mac::input::Span;
 
 use crate::input::StandardInput;
 use crate::{NOT_EXITED, USAGE};
@@ -91,7 +91,7 @@ fn run(commands: &[&[String]]) -> Result<u8, ExitCode> {
                         input.borrow_mut().abandon();
                     }
                 }
-                Some(Step::Sleeping(until)) => wakes = Some(wakes.map_or(until, |other: Duration| other.min(until))),
+                Some(Step::Sleeping(until)) => wakes = Some(wakes.map_or(until, |other: Span| other.min(until))),
                 Some(Step::Starved) => waits_for_outer |= at == 0,
                 None => {}
             }
