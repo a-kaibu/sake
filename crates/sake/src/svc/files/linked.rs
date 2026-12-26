@@ -54,7 +54,12 @@ impl Linked {
     /// `name` を組から抜く。代表が抜けたら残りの初めの名前を代表にして、鍵の移り変わりを返す。一つだけになった組は解く。
     pub(super) fn leave(&mut self, name: &FoldedPath) -> Option<Moved> {
         let head = self.0.remove(name)?;
-        let rest: Vec<FoldedPath> = self.0.iter().filter(|(_, other)| **other == head).map(|(member, _)| member.clone()).collect();
+        let mut rest = Vec::new();
+        for (member, other) in &self.0 {
+            if *other == head {
+                rest.push(member.clone());
+            }
+        }
         let next = if head == *name { rest.first()?.clone() } else { head.clone() };
         for member in &rest {
             if rest.len() > 1 {

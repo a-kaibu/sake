@@ -395,6 +395,16 @@ impl Files {
         self.listed.insert(path.clone(), listed);
     }
 
+    /// 属性を変えた組の名前 `path` の一覧の情報を今のものにする (長さは開いていなければ一覧のもの)。
+    fn relisted(&mut self, path: &FoldedPath, subject: &Subject) {
+        let Some(listed) = self.listed.get(path) else { return };
+        let mut len = listed.len;
+        if let Some(open) = self.lengths.get(subject) {
+            len = *open;
+        }
+        self.refresh(path, len);
+    }
+
     /// 名前 `path` を組から抜き、代表が替わるなら中身の状態を新しい鍵へ移す。
     fn detach(&mut self, path: &FoldedPath) {
         self.listed.remove(path);
@@ -430,9 +440,7 @@ impl Files {
         } else {
             self.marks.insert(subject.clone(), marks);
         }
-        if let Some(len) = self.listed.get(&path).map(|listed| listed.len) {
-            self.refresh(&path, self.lengths.get(&subject).copied().unwrap_or(len));
-        }
+        self.relisted(&path, &subject);
     }
 
     /// 道筋 `path` の `entry` を時刻 `now` に消した。属性と時刻と番号を忘れる。
