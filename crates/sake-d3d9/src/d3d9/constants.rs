@@ -91,7 +91,7 @@ fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
     };
     let mut words = Vec::with_capacity(host_len(count.0.saturating_mul(bank.width)));
     for index in first.0..end {
-        words.extend_from_slice(state.value((bank.key)(index)).unwrap_or(&[]));
+        words.extend_from_slice(state.value((bank.key)(index)).ok_or(sake::win::state("初めの値の無い定数の番号"))?);
     }
     put_words(ctx, api, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))

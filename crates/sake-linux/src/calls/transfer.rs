@@ -2,8 +2,9 @@
 
 use std::collections::VecDeque;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, len64};
-use sake_core::host::{Clock, Console, Control, Stream};
+use sake_core::host::{Clock, Console, Control, Stream, Written};
 use sake_cpu::alu::low32;
 use sake_files::{Process, Told};
 use sake_files::store::Store;
@@ -213,11 +214,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None }));
         }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
-        let data = arrived.get(..wanted).unwrap_or(arrived);
+        let data = arrived.get(..wanted).absent(Absent::PastEnd, arrived);
         let mut done = 0usize;
         for &(start, len) in pieces {
-            let rest = data.get(done..).unwrap_or(&[]);
-            let piece = rest.get(..transfer(len)).unwrap_or(rest);
+            let rest = data.get(done..).absent(Absent::PastEnd, &[]);
+            let piece = rest.get(..transfer(len)).absent(Absent::PastEnd, rest);
             let copied = self.memory.copy_out(start, piece)?;
             done = done.saturating_add(copied);
             if copied < piece.len() {
@@ -258,15 +259,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.read_pipe(fd, pieces);
         }
         let mut done = 0u64;
-        let mut room = vec![0; pieces.iter().map(|(_, len)| transfer(*len)).max().unwrap_or(0).min(FILE_PIECE)];
+        let mut room = vec![0; pieces.iter().map(|(_, len)| transfer(*len)).max().absent(Absent::Empty, 0).min(FILE_PIECE)];
         for &(start, len) in pieces {
             let mut at = start;
             let mut rest = transfer(len);
             while rest > 0 {
                 let wanted = room.len().min(rest);
-                let piece = room.get_mut(..wanted).unwrap_or(&mut []);
+                let piece = room.get_mut(..wanted).ok_or_else(|| state("読む塊の長さ"))?;
                 let got = self.disk.files.read(fd, piece).map_err(failure)?;
-                let copied = self.memory.copy_out(at, piece.get(..got).unwrap_or(&[]))?;
+                let copied = self.memory.copy_out(at, piece.get(..got).ok_or_else(|| state("読めた長さ"))?)?;
                 done = done.saturating_add(len64(copied));
                 if copied < got {
                     let back = i64::try_from(got.saturating_sub(copied)).map_err(|_| state("塊の長さ"))?;
@@ -307,7 +308,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             left = left.saturating_sub(rest);
             while rest > 0 {
                 let mut piece = [0u8; PIPE_PIECE];
-                let room = piece.get_mut(..rest.min(PIPE_PIECE)).unwrap_or(&mut []);
+                let room = piece.get_mut(..rest.min(PIPE_PIECE)).ok_or_else(|| state("パイプの塊の長さ"))?;
                 if random {
                     self.input.random(room).map_err(|error| Failure::End(End::Host(error)))?;
                 }
@@ -360,7 +361,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut rest: VecDeque<Piece> = pieces.iter().copied().filter(|(_, len)| *len > 0).collect();
         loop {
             let wanted = rest.iter().fold(0usize, |sum, (_, len)| sum.saturating_add(transfer(*len))).min(PIPE_PIECE);
-            let got = match self.disk.files.look(fd, page.get_mut(..wanted).unwrap_or(&mut [])) {
+            let got = match self.disk.files.look(fd, page.get_mut(..wanted).ok_or_else(|| state("パイプのページの長さ"))?) {
                 // (始めのページの後では待たない)
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if done > 0 => return Ok(done),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
@@ -369,7 +370,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if got == 0 {
                 return Ok(done);
             }
-            let mut left = page.get(..got).unwrap_or(&[]);
+            let mut left = page.get(..got).ok_or_else(|| state("見たパイプの長さ"))?;
             while let Some((at, len)) = rest.pop_front() {
                 let (part, after) = left.split_at(left.len().min(transfer(len)));
                 if self.memory.copy_out(at, part)? < part.len() {
@@ -384,7 +385,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     break;
                 }
             }
-            self.disk.files.read(fd, page.get_mut(..got).unwrap_or(&mut [])).map_err(failure)?;
+            self.disk.files.read(fd, page.get_mut(..got).ok_or_else(|| state("読むパイプの長さ"))?).map_err(failure)?;
             done = done.saturating_add(len64(got));
         }
     }
@@ -418,7 +419,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             while rest > 0 {
                 let mut piece = [0u8; PIPE_PIECE];
                 let len = rest.min(PIPE_PIECE);
-                let room = piece.get_mut(..len).unwrap_or(&mut []);
+                let room = piece.get_mut(..len).ok_or_else(|| state("集める塊の長さ"))?;
                 let copied = self.memory.copy_in(at, room)?;
                 data.extend(piece.iter().take(copied));
                 if copied < len {
@@ -445,8 +446,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 match self.disk.files.told(fd) {
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
-                        Ok(self.disk.files.device(fd).map_err(failure)?.map_or(Sink::File, Sink::Device))
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_)) | None => {
+                        Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }
             }
@@ -473,14 +474,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         for &(at, len) in pieces {
             let mut text = [0_u8; 15];
             let wanted = transfer(len).min(text.len());
-            let room = text.get_mut(..wanted).unwrap_or(&mut []);
+            let room = text.get_mut(..wanted).ok_or_else(|| state("名前の長さ"))?;
             if self.memory.copy_in(at, room)? < wanted {
                 if total > 0 {
                     break;
                 }
                 return Err(Errno::BadAddress.into());
             }
-            self.thread.rename(text.get(..wanted).unwrap_or_default());
+            self.thread.rename(text.get(..wanted).ok_or_else(|| state("名前の長さ"))?);
             total = total.saturating_add(len64(transfer(len)));
         }
         // (Linux の `comm` への書き込みは、位置を進めない)
@@ -559,7 +560,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let done = self.done().saturating_add(len64(len));
         let short = len == room.total && len < asked;
         if len > 0 {
-            self.disk.files.write_part(fd, data.get(..len).unwrap_or(data), asked).map_err(failure)?;
+            self.disk.files.write_part(fd, data.get(..len).absent(Absent::PastEnd, data), asked).map_err(failure)?;
         }
         if short {
             match self.blocked(fd, done)? {
@@ -582,8 +583,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
-                self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))?;
-                data.len()
+                match self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))? {
+                    Written::All => data.len(),
+                    Written::Unread => return Err(self.unread()),
+                }
             }
             Sink::File => {
                 let data = self.fitting(fd, None, data)?;
@@ -604,7 +607,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn within(&self, fd: i32, at: Option<i64>, count: u64, allowed: impl Fn(Access) -> bool) -> Result<(), Failure> {
         let Ok(now) = self.disk.files.position(fd) else { return Ok(()) };
         let usable = allowed(self.disk.files.opened(fd).map_err(failure)?.access);
-        if usable && !fits(at.unwrap_or(now), count) { Err(Errno::Invalid.into()) } else { Ok(()) }
+        if usable && !fits(at.absent(Absent::Omitted, now), count) { Err(Errno::Invalid.into()) } else { Ok(()) }
     }
 
     /// 読む側の無いパイプへ書いたことの答え (SIGPIPE を送る)。
@@ -631,14 +634,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let sake_files::Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Ok(data) };
             i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?
         } else {
-            at.unwrap_or(now)
+            at.absent(Absent::Omitted, now)
         };
         let room = SMALL_END.saturating_sub(from);
         if room <= 0 {
             return Err(Errno::TooLarge.into());
         }
         let room = host_len(u32::try_from(room).map_err(|_| state("書ける長さ"))?);
-        Ok(data.get(..room).unwrap_or(data))
+        Ok(data.get(..room).absent(Absent::PastEnd, data))
     }
 
     /// 位置を指す読み書きの先が装置なら、その装置。装置はどの位置も同じ。
@@ -682,9 +685,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut room = vec![0; rest.min(FILE_PIECE)];
         loop {
             let wanted = room.len().min(rest);
-            let piece = room.get_mut(..wanted).unwrap_or(&mut []);
+            let piece = room.get_mut(..wanted).ok_or_else(|| state("読む塊の長さ"))?;
             let got = self.disk.files.read_at(fd, piece, from).map_err(failure)?;
-            let copied = self.memory.copy_out(at, piece.get(..got).unwrap_or(&[]))?;
+            let copied = self.memory.copy_out(at, piece.get(..got).ok_or_else(|| state("読めた長さ"))?)?;
             let step = i64::try_from(copied).map_err(|_| state("塊の長さ"))?;
             (at, from) = (at.wrapping_add(len64(copied)), from.saturating_add(step));
             (rest, done) = (rest.saturating_sub(copied), done.saturating_add(len64(copied)));
@@ -753,7 +756,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             place.map_err(failure)?;
         }
         // (今の位置も、終わりが 64 ビットの位置を超えるかを、写す先より先に確かめる)
-        let from = given.or(place.ok()).unwrap_or(0);
+        let from = match (given, place) {
+            (Some(at), _) | (None, Ok(at)) => at,
+            // (位置の無いもの。和は長さだけで確かめる)
+            (None, Err(sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) | sake_files::Failure::Broken(_))) => 0,
+        };
         if from < 0 || !fits(from, count) {
             return Err(Errno::Invalid.into());
         }
@@ -795,7 +802,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Kind::File => {
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
-                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_), _)) => return Err(Errno::Invalid.into()),
                         Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
                         None => {}
                     }
@@ -812,6 +819,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
             },
             Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::Invalid.into()),
+            // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
+            Shown::Socket { .. } => {
+                return match self.disk.files.read(source, &mut [0]) {
+                    Ok(_) => Err(state("繋がっていないソケットから読めた").into()),
+                    Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(source, 0)?),
+                    Err(other) => Err(failure(other)),
+                };
+            }
         }
         let mut at = match given {
             Some(at) => at,
@@ -820,7 +835,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (mut rest, mut done) = (transfer(count), 0u64);
         let mut room = vec![0; rest.min(FILE_PIECE)];
         while rest > 0 {
-            let piece = room.get_mut(..rest.min(FILE_PIECE)).unwrap_or(&mut []);
+            let piece = room.get_mut(..rest.min(FILE_PIECE)).ok_or_else(|| state("写す塊の長さ"))?;
             let got = match &source_of {
                 Source::Device(Device::Null | Device::Zero | Device::Full) => {
                     piece.fill(0);
@@ -831,7 +846,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     piece.len()
                 }
                 Source::Told(text) => {
-                    let mut rest = usize::try_from(at).ok().and_then(|at| text.get(at..)).unwrap_or_default();
+                    let mut rest = usize::try_from(at).ok().and_then(|at| text.get(at..)).absent(Absent::PastEnd, &[]);
                     std::io::Read::read(&mut rest, piece).map_err(|_| state("写しを読む"))?
                 }
                 Source::Kept => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
@@ -839,7 +854,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if got == 0 {
                 break;
             }
-            let piece = piece.get(..got).unwrap_or(&[]);
+            let piece = piece.get(..got).ok_or_else(|| state("写せた長さ"))?;
             let step = if piped {
                 let from = u64::try_from(at).map_err(|_| state("ファイルの位置"))?;
                 len64(self.disk.files.lay(to.cast_signed(), piece, from).map_err(failure)?)
@@ -864,7 +879,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if given.is_some() {
             let bytes = at.to_le_bytes();
-            let bytes = bytes.get(..if wide { 8 } else { 4 }).unwrap_or(&bytes);
+            let bytes = bytes.get(..if wide { 8 } else { 4 }).ok_or_else(|| state("位置の欄の長さ"))?;
             if self.memory.copy_out(offset, bytes)? < bytes.len() {
                 return Err(Errno::BadAddress.into());
             }

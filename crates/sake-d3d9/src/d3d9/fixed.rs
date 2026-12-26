@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9param.golden): 値は確かめずに覚える。据えていない光を読むと D3DERR_INVALIDCALL で、点けるか消すだけで既定の平行光が
 //! 据わる。点いている印は 0x80。SetClipStatus だけはブロックの記録中も装置の値を変える (guest/d3d9block.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index, SingleBits};
 use super::image::{get_or_raise, get_words, put_words};
@@ -377,7 +378,7 @@ pub(super) fn set_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, segments): (C
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_n_patch_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     let device = ctx.dll().device("IDirect3DDevice9::GetNPatchMode", this.0)?;
-    Ok(Reply::ReturnSingle(device.state.word(Key::Patch).unwrap_or(0)))
+    Ok(Reply::ReturnSingle(device.state.word(Key::Patch).absent(Absent::Unset, 0)))
 }
 
 /// IDirect3DDevice9::SetSoftwareVertexProcessing。装置はいつも頂点をハードウェアで処理する振る舞いで作る。

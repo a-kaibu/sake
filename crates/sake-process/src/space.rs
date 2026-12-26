@@ -293,18 +293,33 @@ impl<R: Region> Space<'_, R> {
     ///
     /// 篩型で絞らない: 番地はどの値でも
     pub fn resident_between(&self, start: u64, end: u64) -> Result<u64, Abort> {
-        let (mut from, mut total) = (start, 0_u64);
+        let mut total = 0_u64;
+        for (first, last) in self.placed_between(start, end)? {
+            total = total.saturating_add(last.saturating_sub(first));
+        }
+        Ok(total)
+    }
+
+    /// `start` から `end` (含まない) までの、内容を置いてある所を、番地の順に (先頭と、含まない終わり)。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `Abort`
+    /// - 後: 範囲で切った、置いてある所 @test(filling_places_only_the_holes)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    pub fn placed_between(&self, start: u64, end: u64) -> Result<Vec<(u64, u64)>, Abort> {
+        let (mut from, mut found) = (start, Vec::new());
         while let Some((first, last)) = self.placed_from(from)? {
             if first >= end {
                 break;
             }
-            total = total.saturating_add(last.min(end).saturating_sub(first.max(start)));
+            found.push((first.max(start), last.min(end)));
             if last <= from {
                 break;
             }
             from = last;
         }
-        Ok(total)
+        Ok(found)
     }
 
     /// `from` を含むか、その上の、内容を置いてある最初の所 (先頭と、含まない終わり)。

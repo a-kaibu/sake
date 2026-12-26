@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub const IN_GUEST: [(Dll, &str); 80] = [
+pub const IN_GUEST: [(Dll, &str); 82] = [
     (Dll::Kernel32, "CallNamedPipeA"),
     (Dll::Kernel32, "CallNamedPipeW"),
     (Dll::Kernel32, "EnterCriticalSection"),
@@ -115,11 +115,13 @@ pub const IN_GUEST: [(Dll, &str); 80] = [
     (Dll::Kernel32, "CreateThreadpoolWait"),
     (Dll::Kernel32, "CreateThreadpool"),
     (Dll::Kernel32, "CreateThreadpoolCleanupGroup"),
+    (Dll::Kernel32, "InterlockedPushListSList"),
+    (Dll::Kernel32, "InterlockedPushListSListEx"),
 ];
 
 /// x64 のプログラムだけがゲストの中で呼ぶ関数。構造体の形が 32 ビットの版と違い、引数の幅を変えるだけでは呼べない。
-pub(super) const IN_GUEST_WIDE: [(Dll, &str); 4] =
-    [(Dll::Kernel32, "InitializeSListHead"), (Dll::Kernel32, "RtlUnwind"), (Dll::Kernel32, "RtlUnwindEx"), (Dll::Kernel32, "__C_specific_handler")];
+pub(super) const IN_GUEST_WIDE: [(Dll, &str); 5] =
+    [(Dll::Kernel32, "InitializeSListHead"), (Dll::Kernel32, "RtlRestoreContext"), (Dll::Kernel32, "RtlUnwind"), (Dll::Kernel32, "RtlUnwindEx"), (Dll::Kernel32, "__C_specific_handler")];
 
 /// モジュール `module` の `symbol` が、x64 のプログラムが置く kernelbase.dll の関数か。
 pub(super) fn in_guest_wide(module: &str, symbol: &Symbol) -> bool {

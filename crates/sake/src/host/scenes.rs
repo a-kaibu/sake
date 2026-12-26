@@ -21,7 +21,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
 
 use kome::{Duration, Instant};
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Point, Rect, Size};
 use sake_raster::grid::{Difference, Grid, Part, Same};
 
 use super::{Frame, Border, InputEvent, Pending, Scan, Vk};
@@ -244,7 +244,7 @@ impl Scenes {
     /// - 後: ウィンドウの位置から、画面に全体が入る升 @test(the_part_outside_the_desktop_is_not_compared)
     fn seen(desktop: Option<(u32, u32)>, frame: &Frame) -> Part {
         desktop.map(|(width, height)| {
-            let visible = Rect::<i64>::at(0, 0, i64::from(width), i64::from(height)).shift(i64::from(frame.left).saturating_neg(), i64::from(frame.top).saturating_neg());
+            let visible = Rect::<i64>::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }).shift(Point { x: i64::from(frame.left).saturating_neg(), y: i64::from(frame.top).saturating_neg() });
             Part::inside(frame.width, frame.height, visible)
         }).absent_with(Absent::Omitted, Part::whole)
     }

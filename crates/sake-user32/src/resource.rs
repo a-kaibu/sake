@@ -5,6 +5,7 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
 use crate::cases::User32Case;
@@ -134,13 +135,13 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
             _ => Err(unsupported(API, User32Case::ZeroLengthMissingString)),
         };
     }
-    let units = text.as_deref().unwrap_or_default();
+    let units = text.as_deref().absent_default(Absent::Unset);
     let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi))?;
     let keep = usize::clamped(room.saturating_sub(1)).min(bytes.len());
     if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
         return Err(unsupported(API, User32Case::TruncateNonAscii932));
     }
-    let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
+    let mut written = bytes.get(..keep).absent_default(Absent::PastEnd).to_vec();
     written.push(0);
     if abi::write_bytes(ctx.core().process, ctx.env(), buffer, &written).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableReceiver));
@@ -167,7 +168,7 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (Hinsta
     let room = u32::try_from(size.0.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
     let room = NonZeroU32::new(room).ok_or(unsupported(API, User32Case::ZeroLengthPointerReturn))?;
     let text = string_resource(StringApi::Wide, ctx, hinst.0, id.0)?;
-    let units = text.as_deref().unwrap_or_default();
+    let units = text.as_deref().absent_default(Absent::Unset);
     let (bytes, count) = wide_bytes(units, room);
     abi::write_bytes(ctx.core().process, ctx.env(), buffer, &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
     match text {

@@ -1,5 +1,6 @@
 //! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -8,8 +9,8 @@ use sake_linux_core::time::SECOND;
 use sake_guestmem::region::Region;
 
 use crate::calls::time::Shape;
-use crate::calls::{Outcome, Service, TRANSFER_LIMIT, transfer};
-use crate::end::{Case, End, Signal};
+use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
+use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
@@ -48,7 +49,7 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
         // コア。
         4 => Some((0, UNLIMITED)),
         // プロセスの数、待っているシグナルの数。
-        6 | 11 => Some((16_384, 16_384)),
+        6 | 11 => Some((SIGNAL_QUEUE, SIGNAL_QUEUE)),
         // 記述子の数。
         7 => Some((1024, 4096)),
         // 留めるメモリ。
@@ -84,7 +85,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut done = 0usize;
         while done < wanted {
             let mut piece = [0; RANDOM_PIECE];
-            let piece = piece.get_mut(..wanted.saturating_sub(done).min(RANDOM_PIECE)).unwrap_or(&mut []);
+            let piece = piece.get_mut(..wanted.saturating_sub(done).min(RANDOM_PIECE)).ok_or_else(|| state("乱数の塊の長さ"))?;
             self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
             let copied = self.memory.copy_out(at.saturating_add(len64(done)), piece)?;
             done = done.saturating_add(copied);
@@ -199,8 +200,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             15 => {
                 let mut text = [0; NAME - 1];
                 let copied = self.memory.copy_in(at, &mut text)?;
-                let read = text.get(..copied).unwrap_or(&text);
-                let name = read.split(|byte| *byte == 0).next().unwrap_or(&[]);
+                let read = text.get(..copied).ok_or_else(|| state("読めた名前の長さ"))?;
+                let name = read.split(|byte| *byte == 0).next().absent(Absent::Empty, &[]);
                 // 終わりの 0 か 15 バイト目より先に、触れられない番地に当たった。
                 if name.len() == copied && copied < text.len() {
                     return Err(Errno::BadAddress.into());

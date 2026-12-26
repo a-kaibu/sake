@@ -22,6 +22,8 @@ pub enum Mount {
     Devices,
     /// パイプ。
     Pipes,
+    /// ソケット (sockfs)。
+    Sockets,
 }
 
 impl Mount {
@@ -31,6 +33,7 @@ impl Mount {
             Mount::Root | Mount::Devices => 0x0102_1994,
             Mount::Processes => 0x9fa0,
             Mount::Pipes => 0x5049_5045,
+            Mount::Sockets => 0x534F_434B,
         }
     }
 
@@ -41,6 +44,7 @@ impl Mount {
             Mount::Processes => 21,
             Mount::Devices => 6,
             Mount::Pipes => 14,
+            Mount::Sockets => 9,
         }
     }
 
@@ -48,7 +52,7 @@ impl Mount {
     const fn flags(self) -> u64 {
         match self {
             Mount::Root | Mount::Processes | Mount::Devices => VALID | RELATIME,
-            Mount::Pipes => VALID,
+            Mount::Pipes | Mount::Sockets => VALID,
         }
     }
 }

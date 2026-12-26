@@ -1,6 +1,7 @@
 //! 画素の一つずつの検査と書き込み (はさみ・アルファ・ステンシル・奥行き・混ぜ方・ディザ・ビットの演算・書く成分、kikizake の
 //! opengl の draw-*・stencil-*・depth-*・dither-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
 use crate::frame::thick::{Thick, blended_thick, stored_thick, weighted};
@@ -9,7 +10,9 @@ use crate::frame::cells::{Channels, largest};
 use crate::frame::{Bounds, Frame, Plane, fixed_depth, indexed, planes};
 use crate::light::Scales;
 use crate::number::index_word;
+use crate::shape::corner::zip;
 use crate::state::Groups;
+use crate::texture::cloth::{Cloth, Worn};
 
 /// 描く画素の奥行き。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,8 +51,10 @@ pub enum Figure {
     Point,
     /// 線。
     Line,
-    /// 多角形と画像。
+    /// 多角形。
     Area,
+    /// 画像 (glDrawPixels・glCopyPixels・glBitmap)。
+    Image,
 }
 
 /// 描く画素。
@@ -84,19 +89,21 @@ pub struct Pen<'a> {
     planes: &'static [Plane],
     /// 描く画素の色の、成分の倍率。
     scales: [f32; 4],
+    /// 貼るテクスチャ。
+    cloth: Option<Cloth<'a>>,
 }
 
 impl<'a> Pen<'a> {
-    /// 状態 `groups` で面 `frame` へ書くもの。
+    /// 状態 `groups` で面 `frame` へ、`cloth` を貼って書くもの。
     ///
     /// # 契約
     /// - 後: はさみの検査が入っていれば、その範囲だけへ書く @test(fragments_pass_every_test)
     /// - 変える: frame
     #[must_use]
-    pub fn new(frame: &'a mut Frame, groups: &'a Groups) -> Pen<'a> {
+    pub fn new(frame: &'a mut Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
         let channels = frame.channels();
-        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get() }
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth }
     }
 
     /// 書いてよい範囲。
@@ -175,6 +182,30 @@ impl<'a> Pen<'a> {
         } else {
             self.write_color(at, fragment, keeps);
         }
+    }
+
+    /// 貼るテクスチャ。
+    ///
+    /// # 契約
+    /// - 拒む: 貼るテクスチャが無ければ `None`
+    /// - 後: 作ったときのもの @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub const fn cloth(&self) -> Option<&Cloth<'a>> {
+        self.cloth.as_ref()
+    }
+
+    /// 画素 `fragment` に、`worn` の所のテクスチャを貼って書く。
+    ///
+    /// # 契約
+    /// - 後: 貼るものか所が無ければ [`Pen::put`]。倍率を掛けていない色は 0 から 1 に止めてから掛ける @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    pub fn put_on(&mut self, fragment: &Fragment, worn: Option<&Worn>) {
+        let (Some(cloth), Some(worn)) = (&self.cloth, worn) else {
+            self.put(fragment);
+            return;
+        };
+        let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
+        let color = cloth.dressed(color, worn, fragment.figure);
+        self.put(&Fragment { color, rounding: Rounding::Scaled, ..*fragment });
     }
 
     /// アルファの検査を通るか。
@@ -262,7 +293,7 @@ impl<'a> Pen<'a> {
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
         let held_alpha = self.frame.alpha_at(at);
-        let bits = [red_bits, green_bits, blue_bits, held_alpha.map_or(0, |_| 8)];
+        let bits = [red_bits, green_bits, blue_bits, held_alpha.map(|_| 8).absent(Absent::NotFound, 0)];
         let state = &self.groups.color;
         let small = red_bits < 8;
         let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, self.frame.down(fragment.y)));
@@ -273,15 +304,15 @@ impl<'a> Pen<'a> {
         for plane in self.planes {
             let Some(held) = self.frame.pixels_mut(*plane).get_mut(at) else { continue };
             let [red, green, blue] = self.channels.unpack(*held);
-            let old = [red, green, blue, held_alpha.unwrap_or(0)];
-            let mut new = drawn.unwrap_or_else(|| {
+            let old = [red, green, blue, held_alpha.absent(Absent::NotFound, 0)];
+            let mut new = drawn.absent_with(Absent::Declined, || {
                 match fragment.rounding {
-                    Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.unwrap_or(0.5) } else { 0.0 }),
+                    Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
                     Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
                     Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
                 let pair = Pair { source: color, held: [red, green, blue], held_alpha };
-                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair, fragment.figure) }
+                if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.absent(Absent::Omitted, 0.5)) } else { blended(state.blend, pair, fragment.figure) }
             });
             if self.groups.enables.has(Cap::ColorLogicOp) {
                 new.iter_mut().zip(old).zip(bits).for_each(|((new, old), bits)| {
@@ -398,7 +429,7 @@ mod tests {
         groups.stencil.operations = [StencilOp::Invert, StencilOp::Incr, StencilOp::Decr];
         groups.enables.switch(Cap::DepthTest, true);
         frame.depth.fill(1 << 31);
-        let mut pen = Pen::new(&mut frame, &groups);
+        let mut pen = Pen::new(&mut frame, &groups, None);
         assert_eq!((pen.bounds().left, pen.bounds().right, pen.groups().scissor.x), (1, 2, 1));
         // はさみの外、薄すぎるアルファ、奥 (ステンシルが 1 になる)、ステンシルが違う (反転する)。
         pen.put(&dot(0, 0, WHITE));
@@ -411,18 +442,18 @@ mod tests {
         assert!(frame.pixels(Plane::Front).iter().all(|raw| *raw == 0));
         frame.stencil.fill(0);
         groups.stencil.operations = [StencilOp::Keep; 3];
-        Pen::new(&mut frame, &groups).put(&Fragment { distance: Distance::Window(0.25), ..dot(1, 1, WHITE) });
+        Pen::new(&mut frame, &groups, None).put(&Fragment { distance: Distance::Window(0.25), ..dot(1, 1, WHITE) });
         assert_eq!((frame.pixels(Plane::Front).iter().filter(|raw| **raw == 0x00ff_ffff).count(), frame.depth_at(5)), (1, 1 << 30));
         groups.color.draw = Side::None;
-        assert!(Pen::new(&mut frame, &groups).bounds().is_empty());
+        assert!(Pen::new(&mut frame, &groups, None).bounds().is_empty());
     }
 
     #[test]
     fn stencil_images_write_only_stencil() {
         let (mut frame, mut groups) = start(1);
         groups.stencil.write = 0xf0;
-        Pen::new(&mut frame, &groups).put_stencil(3, 0, 0xab);
-        Pen::new(&mut frame, &groups).put_stencil(4, 0, 0xab);
+        Pen::new(&mut frame, &groups, None).put_stencil(3, 0, 0xab);
+        Pen::new(&mut frame, &groups, None).put_stencil(4, 0, 0xab);
         assert_eq!((frame.stencil_at(3), frame.stencil.iter().filter(|value| **value != 0).count()), (0xa0, 1));
     }
 
@@ -430,20 +461,20 @@ mod tests {
     fn indexes_are_written_through_the_mask() {
         let (mut frame, mut groups) = start(29);
         groups.color.index_mask = 0x3c;
-        Pen::new(&mut frame, &groups).put(&dot(0, 0, [255.9, 0.0, 0.0, 0.0]));
+        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [255.9, 0.0, 0.0, 0.0]));
         assert_eq!(frame.line(Plane::Front, 0).first(), Some(&0x3c));
         groups.enables.switch(Cap::IndexLogicOp, true);
         groups.color.logic = LogicOp::Xor;
-        Pen::new(&mut frame, &groups).put(&dot(0, 0, [4.0, 0.0, 0.0, 0.0]));
+        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [4.0, 0.0, 0.0, 0.0]));
         assert_eq!(frame.line(Plane::Front, 0).first(), Some(&0x38));
     }
 
     #[test]
     fn kept_alpha_is_not_written() {
         let (mut frame, groups) = start(5);
-        Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.0, 0.0, 0.0, 0.25]));
+        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.0, 0.0, 0.0, 0.25]));
         let written = frame.alpha_at(0);
-        Pen::new(&mut frame, &groups).put_keeping_alpha(&dot(0, 0, [1.0, 1.0, 1.0, 1.0]));
+        Pen::new(&mut frame, &groups, None).put_keeping_alpha(&dot(0, 0, [1.0, 1.0, 1.0, 1.0]));
         assert_eq!((frame.alpha_at(0), frame.line(Plane::Front, 0).first()), (written, Some(&0x00ff_ffff)));
     }
 
@@ -462,12 +493,12 @@ mod tests {
         groups.color.blend = (SourceFactor::One, DestFactor::One);
         groups.color.mask = [1, 0, 1, 1];
         for _ in 0..2 {
-            Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.25, 1.0, 0.0, 0.25]));
+            Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.25, 1.0, 0.0, 0.25]));
         }
         assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x007e_0000), Some(126)));
         groups.enables.switch(Cap::ColorLogicOp, true);
         groups.color.logic = LogicOp::Set;
-        Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.0; 4]));
+        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.0; 4]));
         assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x00ff_00ff), Some(255)));
     }
 }

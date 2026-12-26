@@ -52,7 +52,7 @@ impl Cover {
     /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn new(corners: [Point<i32>; 3]) -> Option<Self> {
         let [a, b, c] = corners.map(|corner| [i64::from(corner.x), i64::from(corner.y)]);
-        match edge(a, b, c) {
+        match edge(a.into(), b.into(), c.into()) {
             0 => None,
             1.. => Some(Cover { corners: [a, b, c] }),
             _ => Some(Cover { corners: [a, c, b] }),
@@ -86,7 +86,7 @@ impl Cover {
             let owned = ty < fy || (ty == fy && tx > fx);
             // 右へ 1 画素で値は step だけ変わる。値が least 以上の画素を覆う。
             let least = i64::from(!owned);
-            let need = least.saturating_sub(edge(from, to, [0, y]));
+            let need = least.saturating_sub(edge(from.into(), to.into(), Point { x: 0, y }));
             let step = fy.saturating_sub(ty).saturating_mul(GRID);
             if step > 0 {
                 start = start.max(ceil_div(need, step));

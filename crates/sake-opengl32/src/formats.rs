@@ -203,7 +203,7 @@ fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (D
         if let Some(error) = answer.error {
             ctx.set_last_error(win_error(error))?;
         }
-        done |= answer.value.checked_shl(index).unwrap_or(0);
+        done |= answer.value.unbounded_shl(index);
     }
     Ok(Reply::Return(done))
 }

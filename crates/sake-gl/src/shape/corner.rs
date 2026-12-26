@@ -1,5 +1,6 @@
 //! 頂点と、切り取り (glClipPlane と見える範囲の六つの面。kikizake の opengl の clip-*・clip-nc-*・persp-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::enable::{Cap, Enables};
 
@@ -138,7 +139,7 @@ impl Wall {
         match self {
             Wall::Low(axis) => w + along(axis),
             Wall::High(axis) => w - along(axis),
-            Wall::Plane(plane) => corner.inner.get(plane).copied().unwrap_or(0.0),
+            Wall::Plane(plane) => corner.inner.get(plane).copied().absent(Absent::PastEnd, 0.0),
         }
     }
 }

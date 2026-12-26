@@ -1,5 +1,7 @@
 //! GDI 実装の Kani ハーネス。API 全体でなく、対象の関数だけを確かめる。
 
+use sake_raster::geom::Point;
+
 /// kikizake GDI.ROP3.TRUTH。任意のビット位置に他のビットが影響しないことも調べる。
 #[kani::proof]
 #[kani::unwind(10)]
@@ -33,7 +35,7 @@ fn gdi_rect_membership() {
     let rect = super::regions::ordered_box([l, t, r, b]);
     let horizontal = (l <= x && x < r) || (r <= x && x < l);
     let vertical = (t <= y && y < b) || (b <= y && y < t);
-    assert_eq!(rect.contains(i64::from(x), i64::from(y)), horizontal && vertical);
+    assert_eq!(rect.contains(Point { x: i64::from(x), y: i64::from(y) }), horizontal && vertical);
     assert_eq!(rect.is_empty(), l == r || t == b);
 }
 
@@ -226,8 +228,8 @@ fn gdi_region_remove() {
     let (whole, cut) = (area(kani::any()), area(kani::any()));
     let (x, y): (i32, i32) = (kani::any(), kani::any());
     let (x, y) = (i64::from(x), i64::from(y));
-    let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(x, y)));
-    assert_eq!(above + below + left + right, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
+    let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(Point { x, y })));
+    assert_eq!(above + below + left + right, u32::from(whole.contains(Point { x, y }) && !cut.contains(Point { x, y })));
 }
 
 /// ハンドルから読む種類は、登録のときに番号へ入れた種類で、違う登録の番号は種類によらず重ならない。

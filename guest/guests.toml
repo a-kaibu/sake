@@ -1170,6 +1170,16 @@ about = "ウィンドウ全体の DC の範囲、原点、描いた画素を測�
 golden = true
 
 [[guest]]
+name = "winpal"
+about = "ウィンドウの DC の論理パレットと PALETTEINDEX の色を測るゲスト (`guest/winpal.c`)。"
+golden = true
+
+[[guest]]
+name = "oembmp"
+about = "系のビットマップ (閉じる・最小化・最大化・元に戻すのボタン) の形と画素を測るゲスト (`guest/oembmp.c`)。"
+golden = true
+
+[[guest]]
 name = "keptdc"
 about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
 golden = true
@@ -1985,6 +1995,18 @@ codepage = 1252
 [[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dirhandle"
+about = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリのハンドルのゲスト (`guest/dirhandle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ntbasic"
+about = "NtSetInformationFile (FileBasicInformation) で時刻と属性を変えるゲスト (`guest/ntbasic.c`)。"
 golden = true
 codepage = 1252
 
@@ -3042,6 +3064,11 @@ name = "formatlang"
 about = "言語の資源が無い言語を FormatMessageA・FormatMessageW に渡したときの最後のエラーが版で決まるか呼んだ順で決まるかのゲスト (`guest/formatlang.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "fmthresult"
+about = "FormatMessageW で Win32 の番号を包んだ HRESULT を引くゲスト (`guest/fmthresult.c`)。"
+golden = true
 
 [[guest]]
 name = "formatmsg"
@@ -4328,6 +4355,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputdata"
+about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -4668,6 +4701,11 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsdraw"
+about = "頂点シェーダーと宣言だけのシェーダーでの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsdraw.c`)。"
 golden = true
 
 [[guest]]
@@ -6163,6 +6201,11 @@ about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 �
 golden = true
 
 [[guest]]
+name = "d3d10pipe"
+about = "Direct3D 10 の装置の描画の段の結び付けと取り出し、描く範囲、口の上限、装置の問い合わせ、消す・写す・描くのゲスト (`guest/d3d10pipe.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d10objects"
 about = "Direct3D 10 のシェーダ・入力の並び・問い合わせ・数え上げの作成と QueryInterface、問い合わせの答えのゲスト (`guest/d3d10objects.c`)。"
 golden = true
@@ -7265,6 +7308,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dparams"
+about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
@@ -7480,6 +7529,16 @@ name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "numaspin"
+about = "kernel32 の小さい関数のゲスト (`guest/numaspin.c`): プロセッサの番号と NUMA、IsWow64Process2、SetCriticalSectionSpinCount、InterlockedPushListSList(Ex)。"
+golden = true
+
+[[guest]]
+name = "hookown"
+about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
+golden = true
 
 [[guest]]
 name = "tpioedge"
@@ -8461,6 +8520,14 @@ name = "x64tls"
 about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "x64cxx"
+about = "x64 の C++ の例外の縦断シナリオのゲスト (`guest/x64cxx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+language = "c++"
 
 [[guest]]
 name = "x64seh"
@@ -9922,6 +9989,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicincoming"
+about = "ゲームの作った流れ (IStream) の PNG からのデコーダー作りの測定: 流れへの呼び出しの順と大きさ、答え、参照の数と位置、絵の中身、離す順、読みと移動の失敗、メタデータを読んだ後の名乗りの大きさを書くゲスト (`guest/wicincoming.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10444,6 +10517,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptkey"
+about = "bcrypt の公開鍵の読み込み・署名の確かめ・書き出しのゲスト (`guest/bcryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bcryptrng"
 about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
 golden = true
@@ -10637,6 +10716,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "gldecal"
+about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -10704,6 +10788,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipzoom"
+about = "GDI+ の拡大と移動の下の線を確かめるゲスト (`guest/gdipzoom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomb"
+about = "GDI+ の拡大と移動の下の線のうち、倍率 1.5 と 0.5 と、ミリメートルの描く先を確かめるゲスト (`guest/gdipzoomb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipworld"
 about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
 golden = true
@@ -10712,6 +10808,42 @@ codepage = 1252
 [[guest]]
 name = "gdipshift"
 about = "GDI+ の移動だけのワールド変換の下の GdipDrawString と GdipMeasureString を測るゲスト (`guest/gdipshift.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtext"
+about = "GDI+ の拡大と移動の下の文字の画素と寸法を確かめるゲスト (`guest/gdipzoomtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextb"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 3の組を確かめるゲスト (`guest/gdipzoomtextb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextc"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 1.5の組を確かめるゲスト (`guest/gdipzoomtextc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextd"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 0.5の組を確かめるゲスト (`guest/gdipzoomtextd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtexte"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 2 と 3 の組を確かめるゲスト (`guest/gdipzoomtexte.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextf"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 1.5 と 0.5 の組を確かめるゲスト (`guest/gdipzoomtextf.c`)。"
 golden = true
 codepage = 1252
 
@@ -10827,3 +10959,8 @@ name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "zorder"
+about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true

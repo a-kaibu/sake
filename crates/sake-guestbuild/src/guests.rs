@@ -303,6 +303,18 @@ pub fn plain(line: &str) -> String {
     }
 }
 
+/// x64 で名前が変わる C++ の行 (型の名札の片付けは、呼び方の飾りが違う)。
+const WIDE_NAMES: [(&str, &str); 1] = [("??1type_info@@UAE@XZ", "??1type_info@@UEAA@XZ")];
+
+/// i686 の .def の行 `line` の、x64 の .def の行。
+#[must_use]
+pub fn wide_line(line: &str) -> String {
+    match WIDE_NAMES.iter().find(|(narrow, _)| *narrow == line) {
+        Some((_, wide)) => (*wide).to_owned(),
+        None => plain(line),
+    }
+}
+
 /// i686 の `def` から、x64 の import ライブラリ `lib` を作る。
 ///
 /// # Errors
@@ -310,7 +322,7 @@ pub fn plain(line: &str) -> String {
 /// `def` を読めないか、道具が失敗した。
 pub fn wide_library(def: &Path, lib: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(def).map_err(|error| format!("{}: {error}", def.display()))?;
-    let wide: String = text.lines().flat_map(|line| [plain(line), "\n".to_owned()]).collect();
+    let wide: String = text.lines().flat_map(|line| [wide_line(line), "\n".to_owned()]).collect();
     let made = lib.with_extension("def");
     // 変わらなければ書かず、ライブラリも作り直さない。
     if std::fs::read_to_string(&made).ok().as_deref() != Some(wide.as_str()) {

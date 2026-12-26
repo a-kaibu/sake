@@ -429,6 +429,9 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
     }))
 }
 
+/// WICDecodeMetadataCacheOnLoad。
+const ON_LOAD: u32 = 1;
+
 /// IWICImagingFactory::CreateDecoderFromStream。
 ///
 /// # 契約
@@ -439,9 +442,12 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, _, out): (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End> {
+fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, cache, out): (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
-    settled(factory(ctx, API, this.0).and_then(|()| decoder::from_stream(ctx, API, stream.0, out)))
+    match factory(ctx, API, this.0).and_then(|()| decoder::from_stream(ctx, API, stream.0, out, cache.0 == ON_LOAD)) {
+        Ok(reply) => Ok(reply),
+        refused => settled(refused.map(|_| ())),
+    }
 }
 
 /// IWICImagingFactory::CreateDecoderFromFilename。
@@ -454,10 +460,10 @@ fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, strea
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End>)]
-fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, _, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
+fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, cache, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";
     match factory(ctx, API, this.0).and(given(name)).and(given(out)) {
-        Ok(()) => file::opened(ctx, name, access.0, Purpose::Decoder(out)),
+        Ok(()) => file::opened(ctx, name, access.0, if cache.0 == ON_LOAD { Purpose::Loaded(out) } else { Purpose::Decoder(out) }),
         refused => settled(refused),
     }
 }

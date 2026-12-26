@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden) の検査は二段: 形式 0・旗 2・窓での間隔と更新の速さは何も変えずに拒む。他の拒み方は裏の面の
 //! 数を書き戻し、最後のエラーを ERROR_ACCESS_DENIED にする (成功しても同じ)。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::adapter::{mode_sizes, samples};
 use sake::run::Screen;
 use sake_save::Save;
@@ -118,7 +119,7 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     let Some(count) = settled_count(asked, swap) else {
         return Ok(Verdict::Corrected(asked));
     };
-    let format = replaced_format(words).unwrap_or(format);
+    let format = replaced_format(words).absent(Absent::Declined, format);
     let moded = if full { moded((width, height), format, refresh, interval)? } else { true };
     if !moded {
         return Ok(Verdict::Unmoded);

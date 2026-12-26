@@ -205,7 +205,6 @@ sake::cases! {
         UserStyle = "利用者の模様の指定",
         WideNameNotInAnsi = "既定の ANSI コードページにできない文字のある UTF-16 の名前",
         WideNameOver32AnsiBytes = "既定の ANSI コードページで 32 バイトを超える UTF-16 の名前",
-        WindowDc = "ウィンドウの DC",
         WindowDcReleasable = "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
         ZeroHeightForm = "高さが 0 の形",
         ZeroSize = "0 の大きさ",

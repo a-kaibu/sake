@@ -139,7 +139,7 @@ pub(super) fn build_backs(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, chain: u32, 
 pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetSwapChain";
     let chain = ctx.dll().device(API, this.0)?.chain;
-    if index.0 == 0 { lend(ctx, API, chain, out.get()) } else { Ok(put_or_raise(ctx, out.get(), &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))) }
+    if index.0 == 0 { lend(ctx, API, chain, out.get()) } else { Ok(Reply::after(put_or_raise(ctx, out.get(), &[0])?, Reply::Return(INVALIDCALL))) }
 }
 
 /// オブジェクト `object` を `out` に書き、参照を一つ増やす。
@@ -249,7 +249,7 @@ pub(super) fn get_chain_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObj
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_present_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let words = ctx.dll().chain("IDirect3DSwapChain9::GetPresentParameters", this.0)?.settled.words();
-    Ok(put_or_raise(ctx, out.get(), &words)?.map_or_else(|raised| raised, |()| Reply::Return(D3D_OK)))
+    Ok(Reply::after(put_or_raise(ctx, out.get(), &words)?, Reply::Return(D3D_OK)))
 }
 
 /// IDirect3DSwapChain9::GetDisplayMode。
@@ -319,6 +319,6 @@ pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, 
     let back = chosen_back(ctx.dll(), API, own, index.0, kind.0)?;
     match back {
         Some(back) if chain.0 == 0 => lend(ctx, API, back, out.get()),
-        Some(_) | None => Ok(put_or_raise(ctx, out.get(), &[0])?.map_or_else(|raised| raised, |()| Reply::Return(INVALIDCALL))),
+        Some(_) | None => Ok(Reply::after(put_or_raise(ctx, out.get(), &[0])?, Reply::Return(INVALIDCALL))),
     }
 }

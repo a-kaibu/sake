@@ -3,7 +3,9 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::stat::{Memory as Measures, Span};
+use sake_linux_core::status::{Mapped, Sizes, tables};
 use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
@@ -173,6 +175,9 @@ pub struct Layout {
     code: Span,
     data: Span,
     stack: u64,
+    /// これまでの対応づけた量と置いた量の最大 (減らす前に残す)。
+    largest: u64,
+    most: u64,
     /// brk の初めの値と今の値。
     break_start: u64,
     break_now: u64,
@@ -237,6 +242,11 @@ impl Growth for Stretch {
 }
 
 impl Layout {
+    /// 写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
+    pub(crate) fn copied(&self) -> Layout {
+        Layout { largest: 0, most: 0, ..self.clone() }
+    }
+
     /// イメージ `image` のプロセスの、何も置いていない番地。`lowest` は置ける最も低い番地。
     pub(crate) fn new(abi: Abi, image: &Image, lowest: u64) -> Layout {
         let start = page_up(image.end);
@@ -251,6 +261,8 @@ impl Layout {
             code: image.code,
             data: image.data,
             stack: 0,
+            largest: 0,
+            most: 0,
             break_start: start,
             break_now: start,
             read_executes: read_executes(abi, image.stack),
@@ -406,6 +418,49 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(self.space.resident()?)
     }
 
+    /// 対応づけた量。
+    fn mapped_bytes(&self) -> u64 {
+        let mut size = 0u64;
+        for area in self.layout.areas.as_slice() {
+            size = size.saturating_add(area.end.saturating_sub(area.start));
+        }
+        size
+    }
+
+    /// `/proc/<番号>/status` に出るメモリの量と、命令の区画をページの境まで広げた長さ。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 対応づけた量を権限で分けた量と、置いた量と、これまでの最大と、置いた所を引くページ表の量 @test(processes_behave_like_linux)
+    pub(crate) fn sizes(&self) -> Result<(Sizes, u64), End> {
+        let mut sizes = Sizes { largest: self.layout.largest, most: self.layout.most, ..Sizes::default() };
+        let mut ranges = Vec::new();
+        for area in self.layout.areas.as_slice() {
+            let shared = matches!(area.kind, Kind::Shared(_));
+            sizes.add(Mapped {
+                length: area.end.saturating_sub(area.start),
+                writable: area.prot.allows(Access::Write),
+                executable: area.prot.allows(Access::Execute),
+                stack: area.kind == Kind::Stack,
+                shared,
+            });
+            for (first, last) in self.space.placed_between(area.start, area.end)? {
+                let held = last.saturating_sub(first);
+                if shared {
+                    sizes.shared = sizes.shared.saturating_add(held);
+                } else {
+                    sizes.own = sizes.own.saturating_add(held);
+                }
+                ranges.push((first, last));
+            }
+        }
+        sizes.tables = tables(&ranges);
+        let code = self.layout.code;
+        let text = page_up(code.end).saturating_sub(page_down(code.start));
+        Ok((sizes, text))
+    }
+
+    /// 範囲 `from` から `to` を引く `reach` ずつの表のうち、番号 `next` より前に数えていないもの: ページを置いた数と、次に数える番号。
     /// `/proc/<番号>/stat` に出るメモリの様子。
     ///
     /// # 契約
@@ -487,6 +542,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         if hole && self.layout.areas.count() >= self.layout.area_limit {
             return Err(Errno::NoMemory.into());
         }
+        self.layout.largest = self.layout.largest.max(self.mapped_bytes());
+        self.layout.most = self.layout.most.max(self.resident()?);
         self.space.unmap(start, end)?.map_err(no_memory)?;
         self.layout.areas.remove(start, end);
         Ok(())
@@ -552,7 +609,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             let part = area.end.min(end).saturating_sub(area.start.max(start));
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
-        let reach = too_large.map_or(end, |area| area.start.max(start));
+        let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
         let covered = self.layout.areas.protect(start, reach, prot);
         if covered > start {
             self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;

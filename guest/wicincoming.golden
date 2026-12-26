@@ -1,0 +1,514 @@
+plain made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+dense made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:41 r13 s0:54 r8 s0:62 r13 s0:75 r8
+  decoder=0x00000000 refs=2 at=83
+  frame:
+  frame=0x00000000 refs=2 at=83
+  wide=5 high=4
+  size=0x00000000 refs=2 at=83
+  format=0x0000000c
+  format=0x00000000 refs=2 at=83
+ 0x80000000 0x4072bffd 0x80000000 0x4062bf95
+  resolution=0x00000000 refs=2 at=83
+
+  palette=0x88982f45 refs=2 at=83
+  release frame: left=1
+  released=0x00000000 refs=2 at=83
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=83
+indexed made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:93 r8 s0:101 r7 s0:108 r8 s0:33 r60
+  decoder=0x00000000 refs=2 at=93
+  frame:
+  frame=0x00000000 refs=2 at=93
+  wide=5 high=4
+  size=0x00000000 refs=2 at=93
+  format=0x00000004
+  format=0x00000000 refs=2 at=93
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=93
+ 0x00000102 0x80030405 0xff060708 0xff090a0b
+  palette=0x00000000 refs=2 at=93
+  release frame: left=1
+  released=0x00000000 refs=2 at=93
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=93
+after made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:72 r8 s0:72 r60
+  decoder=0x00000000 refs=2 at=132
+  frame:
+  frame=0x00000000 refs=2 at=132
+  wide=5 high=4
+  size=0x00000000 refs=2 at=132
+  format=0x00000004
+  format=0x00000000 refs=2 at=132
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=132
+ 0xff000102 0xff030405 0xff060708 0xff090a0b
+  palette=0x00000000 refs=2 at=132
+  release frame: left=1
+  released=0x00000000 refs=2 at=132
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=132
+between made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:72 r8 s0:80 r13 s0:93 r8 s0:93 r60
+  decoder=0x00000000 refs=2 at=153
+  frame:
+  frame=0x00000000 refs=2 at=153
+  wide=5 high=4
+  size=0x00000000 refs=2 at=153
+  format=0x00000004
+  format=0x00000000 refs=2 at=153
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=153
+ 0xff000102 0xff030405 0xff060708 0xff090a0b
+  palette=0x00000000 refs=2 at=153
+  release frame: left=1
+  released=0x00000000 refs=2 at=153
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=153
+split made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:50 r8 s0:84 r8 s0:84 r60
+  decoder=0x00000000 refs=2 at=144
+  frame:
+  frame=0x00000000 refs=2 at=144
+  wide=5 high=4
+  size=0x00000000 refs=2 at=144
+  format=0x00000004
+  format=0x00000000 refs=2 at=144
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=144
+ 0xff000102 0xff030405 0xff060708 0xff090a0b
+  palette=0x00000000 refs=2 at=144
+  release frame: left=1
+  released=0x00000000 refs=2 at=144
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=144
+missing made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:72 r8 s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+nodata made0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8 s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain early0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release decoder: left=1
+  released=0x00000000 refs=2 at=41
+  release frame: left= -0
+  released=0x00000000 refs=1 at=41
+plain from7
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s0:7n s1:0 -
+  decoder=0x88982f50 refs=1 at=7
+plain failread1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24! -
+  decoder=0x80041234 refs=1 at=0
+plain failread2
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+plain failread3
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failread4
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failread5
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failread6
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failread7
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failread8
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0! -
+  decoder=0x80041234 refs=1 at=0
+plain failseek2
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek3
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek4
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek5
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek6
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek7
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 -
+  decoder=0x88982f50 refs=1 at=0
+plain failseek8
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek9
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek10
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek11
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek12
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek13
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek14
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek15
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek16
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n! -
+  decoder=0x80041234 refs=1 at=0
+plain failseek17
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0! -
+  decoder=0x80041234 refs=1 at=0
+plain failseek18
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n! -
+  decoder=0x80041234 refs=1 at=0
+plain failseek19
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0! -
+  decoder=0x80041234 refs=1 at=0
+plain failseek20
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0! s0:0n -
+  decoder=0x80041234 refs=1 at=0
+plain failseek21
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failseek22
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failseek23
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33! s0:0n -
+  decoder=0x88982f07 refs=1 at=0
+plain failseek24
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek25
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+plain failseek26
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41
+name=0x00000000
+plain described0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s0:0 r8 s0:8 r8 s0:16 r17 s0:33 r8
+  decoder=0x00000000 refs=2 at=41
+  frame:
+  frame=0x00000000 refs=2 at=41
+  wide=5 high=4
+  size=0x00000000 refs=2 at=41
+  format=0x0000000c
+  format=0x00000000 refs=2 at=41
+ 0x00000000 0x40580000 0x00000000 0x40580000
+  resolution=0x00000000 refs=2 at=41
+
+  palette=0x88982f45 refs=2 at=41
+  release frame: left=1
+  released=0x00000000 refs=2 at=41
+  release decoder: left= -0
+  released=0x00000000 refs=1 at=41

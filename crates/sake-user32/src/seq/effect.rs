@@ -254,8 +254,18 @@ pub enum Effect {
         #[save(2)]
         old: crate::Rect,
     },
-    /// 見せてすぐ描く子の下を、親の更新の領域から除く (UpdateWindow と同じ。[`crate::Window::release`])。
+    /// 隠れた最上位のウィンドウの重なりの順を、SetWindowPos の後ろの窓 `after` の通りに替える。
     #[save(44)]
+    Restack {
+        /// 動かすウィンドウ。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// 後ろの窓の語。
+        #[save(2)]
+        after: u32,
+    },
+    /// 見せてすぐ描く子の下を、親の更新の領域から除く (UpdateWindow と同じ。[`crate::Window::release`])。
+    #[save(45)]
     ReleaseUnder(#[save(1)] Hwnd),
 }
 

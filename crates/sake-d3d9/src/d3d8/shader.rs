@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 頂点シェーダーの番号は 3 からの奇数、画素シェーダーは 1 からの数で、どちらも空いている最も小さい物。
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
 use super::block::lowest_free;
@@ -149,7 +150,7 @@ pub(super) fn set_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (Co
     if !device.shader_exists(Key::VertexShader, handle.0) {
         return Err(unsupported(API, D3d8Case::ShaderHandle));
     }
-    let constants = device.vertex_shaders.get(&handle.0).map_or_else(Vec::new, |shader| shader.constants.clone());
+    let constants = device.vertex_shaders.get(&handle.0).map(|shader| shader.constants.clone()).absent_default(Absent::NotFound);
     set_value(ctx, API, this.0, Key::VertexShader, vec![handle.0])?;
     for (register, value) in constants {
         set_value(ctx, API, this.0, Key::VertexConstant(register), value.to_vec())?;

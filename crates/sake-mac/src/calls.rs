@@ -1,7 +1,7 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_core::host::{Clock, Console, WallClock};
+use sake_core::host::{Clock, Console, WallClock, Written};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -15,7 +15,7 @@ use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
 use crate::dynamic::LIBRARY;
-use crate::end::{Case, End, Unsupported, state};
+use crate::end::{Signal, Case, End, Unsupported, state};
 use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
 use crate::stat;
@@ -87,6 +87,9 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoSpace => 28,
         Refusal::NotSeekable => 29,
         Refusal::NoReader => 32,
+        Refusal::NotConnected => 57,
+        Refusal::NotSocket => 38,
+        Refusal::ConnectionRefused => 61,
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
@@ -363,8 +366,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             // ioctl(2): どの記述子も端末ではない
             54 => match (self.files.stat_open(int(a))?, b) {
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), _) => Err(Stop::Unmeasured(Case::Command)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. }, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. }, _) => Err(Stop::Unmeasured(Case::Command)),
             },
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
@@ -385,7 +388,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
                 // (外の口はどれもパイプ)
-                Shown::Pipe { .. } | Shown::Outside(_) => Err(Refusal::Invalid.into()),
+                Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Err(Refusal::Invalid.into()),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
@@ -502,6 +505,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let data = match shown {
             Shown::Node(seen) => stat::node(seen),
             Shown::Pipe { .. } | Shown::Outside(_) => stat::pipe(shown, times, (identity.user, identity.group)),
+            // (macOS の側は、ソケットを作らない)
+            Shown::Socket { .. } => return Err(Stop::Unmeasured(Case::Command)),
         };
         self.put(at, data)
     }
@@ -587,7 +592,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn outside(&self, fd: i32) -> Result<Option<u32>, Stop> {
         Ok(match self.files.stat_open(fd)? {
             Shown::Outside(outside) => Some(outside),
-            Shown::Node(_) | Shown::Pipe { .. } => None,
+            Shown::Node(_) | Shown::Pipe { .. } | Shown::Socket { .. } => None,
         })
     }
 
@@ -603,7 +608,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
             Shown::Pipe { waiting, .. } => sake_mem::guest::len64(waiting),
-            Shown::Outside(_) => 0,
+            Shown::Outside(_) | Shown::Socket { .. } => 0,
         };
         let mut out = Vec::new();
         room(&mut out, length(count.min(ready.max(1)))?)?;
@@ -662,7 +667,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match transfer::sink(outside, offset, writes, cut)? {
             Sink::Host(stream) => {
                 self.pipe.send(stamp(self.host.wall()));
-                self.host.write(stream, &data).map_err(End::Host)?;
+                if self.host.write(stream, &data).map_err(End::Host)? == Written::Unread {
+                    return Err(Stop::End(End::Signaled(Signal::Pipe)));
+                }
             }
             Sink::Here => self.files.write(fd, &data)?,
             Sink::At(offset) => self.files.write_at(fd, &data, offset)?,
@@ -696,7 +703,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),
-                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) => Err(Stop::Unmeasured(Case::Command)),
+                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Err(Stop::Unmeasured(Case::Command)),
             },
         }
     }

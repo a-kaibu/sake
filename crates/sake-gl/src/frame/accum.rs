@@ -1,5 +1,6 @@
 //! 累積の面 (glAccum・glClearAccum、kikizake の opengl の accum-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::error::GlError;
 use crate::format::Color;
 use crate::frame::blend::byte;
@@ -62,7 +63,7 @@ impl Channel {
     /// 篩型で絞らない: どの整数でも (回す)
     pub(super) fn wrapped(self, value: i32) -> i16 {
         let unused = 32u32.saturating_sub(u32::from(self.bits));
-        let [low, high, ..] = (value.checked_shl(unused).unwrap_or(0) >> unused.min(31)).to_le_bytes();
+        let [low, high, ..] = (value.unbounded_shl(unused) >> unused.min(31)).to_le_bytes();
         i16::from_le_bytes([low, high])
     }
 
@@ -83,7 +84,7 @@ impl Channel {
     ///
     /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
     fn scaled(self, color: Option<u8>, most: u8, scale: f32) -> i32 {
-        truncated(color.map_or(scale * self.most(), |color| scale * (f32::from(color) * (self.most() / f32::from(most)))))
+        truncated(color.map(|color| scale * (f32::from(color) * (self.most() / f32::from(most)))).absent(Absent::NotFound, scale * self.most()))
     }
 }
 

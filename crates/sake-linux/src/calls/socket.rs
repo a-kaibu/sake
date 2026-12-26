@@ -1,0 +1,103 @@
+//! ソケットの呼び出し。判断は `sake_linux_core::socket`、状態は `sake_files` が持つ。
+
+use sake_files::{Path, SocketKind, Status};
+use sake_linux_core::errno::Errno;
+use sake_linux_core::socket::{self, Family, Kind, Name, Peer};
+
+use super::files::{done, failure, shown};
+use super::*;
+
+/// `connect` の番地の長さの上限 (`sockaddr_storage`。超えると EINVAL)。
+const STORAGE: usize = 128;
+/// `socketcall` の番号の上限 (`SYS_SENDMMSG`)。
+const LAST_OPERATION: u32 = 20;
+/// `socketcall` の `socket`。
+const MAKE: u32 = 1;
+/// `socketcall` の `connect`。
+const CONNECT: u32 = 3;
+
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+    /// socket(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 引数が合わなければその理由、AF_UNIX の他の家族は扱わない使い方、記述子が空いていなければ EMFILE
+    /// - 後: 繋がっていないソケットの記述子 @test(processes_behave_like_linux)
+    /// - 変える: self.disk
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u32) -> Result<u64, Failure>)]
+    pub(super) fn socket(&mut self, domain: u32, kind: u32, protocol: u32) -> Result<u64, Failure> {
+        match socket::family(domain, kind)? {
+            Family::Local => {}
+            Family::Other => return Err(Failure::Unsupported(Case::SocketFamily)),
+        }
+        let made = socket::local(kind, protocol)?;
+        let family = match made.kind {
+            Kind::Stream => SocketKind::Stream,
+            Kind::Datagram => SocketKind::Datagram,
+            Kind::Packet => SocketKind::Packet,
+        };
+        let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
+        self.disk.files.socket(family, status, made.close_on_exec).map(shown).map_err(failure)
+    }
+
+    /// connect(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ EBADF、番地が長すぎれば EINVAL、読めなければ EFAULT、ソケットでなければ ENOTSOCK、
+    ///   番地が合わなければ EINVAL、名前が無ければ ENOENT、待っている相手が居なければ ECONNREFUSED
+    /// - 後: 伝文のソケットが相手を外せば 0 @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばすか、たどったリンクの読んだ時刻を残した後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
+    pub(super) fn connect(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
+        self.disk.files.opened(fd).map_err(failure)?;
+        let mut address = [0; STORAGE];
+        let Ok(length) = usize::try_from(length) else { return Err(Errno::Invalid.into()) };
+        let Some(given) = address.get_mut(..length) else { return Err(Errno::Invalid.into()) };
+        if self.memory.copy_in(at, given)? < length {
+            return Err(Errno::BadAddress.into());
+        }
+        let kind = match self.disk.files.socket_kind(fd).map_err(failure)? {
+            SocketKind::Stream => Kind::Stream,
+            SocketKind::Datagram => Kind::Datagram,
+            SocketKind::Packet => Kind::Packet,
+        };
+        let Some(given) = address.get(..length) else { return Err(Errno::Invalid.into()) };
+        match socket::peer(kind, given)? {
+            Peer::Nobody => Ok(0),
+            // (ファイルの無い名前を持つソケットは、まだ作れないので、待っている相手は居ない)
+            Peer::Named(Name::Abstract(_)) => Err(Errno::ConnectionRefused.into()),
+            Peer::Named(Name::Path(name)) => done(self.disk.files.connect(Path::here(name))),
+        }
+    }
+
+    /// socketcall(2): 呼び出し `operation` の引数は `at` に 32 ビットずつ並ぶ。
+    ///
+    /// # 契約
+    /// - 拒む: 無い呼び出しなら EINVAL、`socket` と `connect` の他は扱わない使い方、引数を読めなければ EFAULT、他は呼び出しの理由
+    /// - 後: 呼び出しの答え @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.disk, self.memory — 呼び出しの失敗と同じ
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, Address) -> Result<u64, Failure>)]
+    pub(super) fn socket_call(&mut self, operation: u32, at: Address) -> Result<u64, Failure> {
+        if operation == 0 || operation > LAST_OPERATION {
+            return Err(Errno::Invalid.into());
+        }
+        if operation != MAKE && operation != CONNECT {
+            return Err(Failure::Unsupported(Case::SocketOperation));
+        }
+        let mut words = [0; 12];
+        if self.memory.copy_in(at, &mut words)? < words.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3] = words;
+        let [first, second, third] = [[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]].map(u32::from_le_bytes);
+        if operation == MAKE { self.socket(first, second, third) } else { self.connect(first.cast_signed(), second.into(), third) }
+    }
+}

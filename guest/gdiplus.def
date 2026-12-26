@@ -297,3 +297,7 @@ GdipIsClipEmpty@8
 GdipIsVisibleClipEmpty@8
 GdipBeginContainer@20
 GdipBeginContainerI@20
+GdipCreateBitmapFromFile@8
+GdipCreateBitmapFromFileICM@8
+GdipLoadImageFromFile@8
+GdipLoadImageFromFileICM@8

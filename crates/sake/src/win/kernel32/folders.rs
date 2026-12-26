@@ -410,6 +410,15 @@ pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pa
             return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
         }
     }
+    if matches!(change, Change::RemoveDirectory) {
+        let folded = path.folded();
+        if let Some(obstacle) = ctx.core().files.name_obstacle(&folded, NAME_ONLY) {
+            return ctx.fail(obstacle_error(obstacle), FALSE);
+        }
+        if ctx.core().files.directory_held(&folded) {
+            return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
+        }
+    }
     // 読み取り専用のファイルとディレクトリは消さない (guest/fileattr.golden の attr.readonly.delete・rodir.remove)。
     if read_only(marks_of_name(ctx, &path.folded()), change) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);

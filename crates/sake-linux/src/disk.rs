@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_core::host::{Stream, WallClock};
@@ -88,6 +89,9 @@ const SYSTEM: sake_files::Identity = sake_files::Identity { user: 0, group: 0 };
 /// 利用者の名前の並びの権限。
 const ACCOUNTS_MODE: u16 = 0o644;
 
+/// `/etc/hosts` の内容: 自分の機械の名前 (`uname` の `sake`) は、Debian の置き方で 127.0.1.1。
+const HOSTS: &[u8] = b"127.0.0.1\tlocalhost\n127.0.1.1\tsake\n";
+
 /// `/etc/passwd` の内容: 特権の利用者と、`identity` の利用者 (名前は [`HOME`] の `sake`)。
 ///
 /// # 契約
@@ -134,6 +138,7 @@ impl<S: Store> Disk<S> {
         files.furnish(TEMPORARY, SYSTEM, TEMPORARY_MODE)?;
         files.supply(b"/etc/passwd", SYSTEM, ACCOUNTS_MODE, users(identity).as_bytes())?;
         files.supply(b"/etc/group", SYSTEM, ACCOUNTS_MODE, groups(identity).as_bytes())?;
+        files.supply(b"/etc/hosts", SYSTEM, ACCOUNTS_MODE, HOSTS)?;
         files.show_processes(SYSTEM)?;
         // (番号 1 と始めの親は実行の外に居る)
         files.overlook(Process(1));
@@ -141,7 +146,7 @@ impl<S: Store> Disk<S> {
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
-        let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        let last = name.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         let path = if name.starts_with(b"/") { name } else { &[PROGRAMS.as_bytes(), last].concat() };
         files.install(path, SYSTEM, contents)?;
         files.attach(0, INPUT, Access::Read)?;
@@ -195,13 +200,15 @@ mod tests {
     fn the_users_are_named() {
         let identity = Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 };
         let mut disk = home(identity, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
-        for (path, expected) in [(&b"/etc/passwd"[..], "root:x:0:0:root:/root:/bin/sh\nsake:x:7:8:sake:/home/sake:/bin/sh\n"), (b"/etc/group", "root:x:0:\nsake:x:8:\n")] {
+        for (path, expected) in [(&b"/etc/passwd"[..], "root:x:0:0:root:/root:/bin/sh\nsake:x:7:8:sake:/home/sake:/bin/sh\n"), (b"/etc/group", "root:x:0:\nsake:x:8:\n"), (b"/etc/hosts", "127.0.0.1\tlocalhost\n127.0.1.1\tsake\n")] {
             let how = sake_files::Open { access: Access::Read, status: sake_files::Status::NONE, create: sake_files::Create::No, link: sake_files::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
             let fd = disk.files.open(sake_files::Path::here(path), how).unwrap();
             let mut read = [0; 128];
             let count = disk.files.read(fd, &mut read).unwrap();
             assert_eq!(read.get(..count), Some(expected.as_bytes()));
         }
+        // (syslog は動いていないので、その口は無い)
+        assert_eq!(disk.files.connect(sake_files::Path::here(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
     }
 
     #[test]

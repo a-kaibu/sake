@@ -32,7 +32,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 90] = [
+static CASES: [Case; 93] = [
     Case {
         api: "IWebBrowser2::Navigate",
         case: CrtCase::PageOtherThanBlank,
@@ -40,6 +40,18 @@ static CASES: [Case; 90] = [
     Case {
         api: "IWebBrowser2::Navigate",
         case: CrtCase::NavigateBeforeActiveOrAgain,
+    },
+    Case {
+        api: "InterlockedPushListSList",
+        case: CrtCase::SListDepthOverflow,
+    },
+    Case {
+        api: "InterlockedPushListSList",
+        case: CrtCase::WideSList,
+    },
+    Case {
+        api: "InterlockedPushListSListEx",
+        case: CrtCase::WideSList,
     },
     Case {
         api: "LeaveCriticalSection",

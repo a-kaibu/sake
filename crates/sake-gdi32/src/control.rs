@@ -1,6 +1,7 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
 use crate::text::smooth::ChosenFont;
+use sake_raster::geom::{Point, Size};
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::state;
@@ -146,7 +147,7 @@ pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi
     if !matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
         return Err(unsupported(api, Gdi32Case::IconOnIndexedSurface));
     }
-    for part in target.clip.intersect(Area::at(left, top, i64::from(width), i64::from(height))).areas() {
+    for part in target.clip.intersect(Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })).areas() {
         paint(ctx, &target.pixels, *part, |px, py, old| {
             let inside = |at: u32, from: i64| u32::try_from(i64::from(at).wrapping_sub(from)).ok();
             let place = inside(px, left).zip(inside(py, top));

@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -1391,6 +1391,10 @@ static void linked(const char *name, sword fd) {
         text("pipe\n");
         return;
     }
+    if (got > 8 && to[0] == 's' && to[6] == ':') {
+        text("socket\n");
+        return;
+    }
     put(to, (word)got);
     text("\n");
 }
@@ -1412,6 +1416,152 @@ static void descriptors_listed(void) {
     }
     described("/proc/self/fd", 0);
     call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+#ifdef __aarch64__
+enum { CALL_SOCKET = 198, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+#else
+enum { CALL_SOCKET = 359, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+#endif
+
+// `struct sockaddr_un`。
+struct local_name {
+    unsigned short family;
+    char path[110];
+};
+
+// 待たずに分かることの旗。
+static sword polled(sword fd) {
+    struct { int fd; short events, returned; } one = {(int)fd, -1, 0};
+#ifdef __aarch64__
+    static word none[2];
+    sword got = call5(CALL_PPOLL, (word)&one, 1, (word)none, 0, 8);
+#else
+    sword got = call3(CALL_POLL, (word)&one, 1, 0);
+#endif
+    return got < 0 ? got : (unsigned short)one.returned;
+}
+
+// 長さ `length` の番地で `fd` をつなぐ。
+static void joined(const char *name, sword fd, int family, const char *path, int length) {
+    static struct local_name at;
+    at.family = (unsigned short)family;
+    for (word i = 0; i < sizeof at.path; i++) at.path[i] = 0;
+    for (word i = 0; path[i]; i++) at.path[i] = path[i];
+    number(name, call3(CALL_CONNECT, (word)fd, (word)&at, (word)length));
+}
+
+// 繋がっていないソケットにできることと、できないこと。
+static void unconnected(const char *name, sword type) {
+    static char path[64], buffer[64];
+    static _Alignas(8) unsigned char answer[256];
+    static word times[4] = {5, 0, 6, 0};
+    sword fd = call3(CALL_SOCKET, 1, (word)type, 0);
+    number(name, fd >= 0);
+    number("descriptor flags", call3(CALL_FCNTL, (word)fd, 1, 0));
+    number("status flags", call3(CALL_FCNTL, (word)fd, 3, 0));
+    linked("link", fd);
+    descriptor_path(path, fd);
+    described(path, 0x100);
+    described(path, 0);
+    number("statx", call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)answer));
+    number("mode", *(unsigned short *)(answer + 28));
+    number("block", *(unsigned *)(answer + 4));
+    number("links", *(unsigned *)(answer + 16));
+    number("reopened", open_path(path, 0));
+    number("polled", polled(fd));
+    number("nonblocking", call3(CALL_FCNTL, (word)fd, 4, 04000));
+    number("read", call3(CALL_READ, (word)fd, (word)buffer, 1));
+    number("read nothing", call3(CALL_READ, (word)fd, (word)buffer, 0));
+    number("write", call3(SYS_write, (word)fd, (word) "x", 1));
+    number("write nothing", call3(SYS_write, (word)fd, (word) "x", 0));
+    number("seek", call3(CALL_LSEEK, (word)fd, 0, 1));
+    number("read at", call5(CALL_PREAD, (word)fd, (word)buffer, 1, 0, 0));
+    number("flushed", call3(CALL_FSYNC, (word)fd, 0, 0));
+    number("cut", call3(CALL_FTRUNCATE, (word)fd, 0, 0));
+    number("listed", call3(CALL_GETDENTS, (word)fd, (word)buffer, sizeof buffer));
+    static int waiting = 7;
+    number("waiting", call3(SYS_ioctl, (word)fd, 0x541b, (word)&waiting));
+    number("bytes", waiting);
+    waiting = 7;
+    number("unsent", call3(SYS_ioctl, (word)fd, 0x5411, (word)&waiting));
+    number("bytes", waiting);
+    number("terminal", call3(SYS_ioctl, (word)fd, 0x5401, (word)buffer));
+    number("pipe size", call3(CALL_FCNTL, (word)fd, 1032, 0));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("sent from", call4(CALL_SENDFILE, (word)ends[1], (word)fd, 0, 1));
+    sword words = open_path("/proc/self/cmdline", 0);
+    number("sent to", call4(CALL_SENDFILE, (word)fd, (word)words, 0, 1));
+    call3(CALL_CLOSE, (word)words, 0, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    volume_of("volume", 0, (int)fd, 1);
+    number("mode set", call3(CALL_FCHMOD, (word)fd, 0600, 0));
+    number("owner kept", call3(CALL_FCHOWN, (word)fd, (word)-1, (word)-1));
+    number("timed", call4(CALL_UTIMENS, (word)fd, 0, (word)times, 0));
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)answer);
+    number("mode", *(unsigned short *)(answer + 28));
+    number("accessed", *(unsigned *)(answer + 64));
+    number("modified", *(unsigned *)(answer + 112));
+    // 相手の名前。
+    number("short", call3(CALL_CONNECT, (word)fd, (word) "\1\0", 2));
+    joined("missing", fd, 1, "/tmp/sake_none", 110);
+    joined("file", fd, 1, "/tmp/sake_socket", 110);
+    joined("closed file", fd, 1, "/tmp/sake_closed", 110);
+    joined("under a file", fd, 1, "/tmp/sake_socket/x", 110);
+    joined("relative", fd, 1, "sake_none", 12);
+    joined("abstract", fd, 1, "", 8);
+    joined("too long", fd, 1, "/tmp/sake_none", 111);
+    joined("far too long", fd, 1, "/tmp/sake_none", 129);
+    joined("other family", fd, 2, "/tmp/sake_none", 110);
+    joined("no family", fd, 0, "", 16);
+    number("unreadable", call3(CALL_CONNECT, (word)fd, 16, 110));
+    sword copy = call3(CALL_DUP, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    number("copy polled", polled(copy));
+    call3(CALL_CLOSE, (word)copy, 0, 0);
+    number("closed", polled(copy));
+}
+
+static void sockets(void) {
+    // 実機では、起動した側の開いたものを受け継ぎうるので、標準入出力の他を閉じる。
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_CHDIR, (word) "/tmp", 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_closed", 0);
+    sword made = call4(CALL_OPENAT, (word)-100, (word) "/tmp/sake_socket", 0101, 0600);
+    call3(CALL_CLOSE, (word)made, 0, 0);
+    made = call4(CALL_OPENAT, (word)-100, (word) "/tmp/sake_closed", 0101, 0400);
+    call3(CALL_CLOSE, (word)made, 0, 0);
+    unconnected("stream", 1);
+    unconnected("datagram", 2);
+    unconnected("raw", 3);
+    unconnected("packet", 5);
+    sword flagged = call3(CALL_SOCKET, 1, 1 | 04000 | 02000000, 1);
+    number("flagged", flagged >= 0);
+    number("descriptor flags", call3(CALL_FCNTL, (word)flagged, 1, 0));
+    number("status flags", call3(CALL_FCNTL, (word)flagged, 3, 0));
+    number("unknown kind", call3(CALL_SOCKET, 1, 4, 0));
+    number("kind past", call3(CALL_SOCKET, 1, 11, 0));
+    number("unknown flag", call3(CALL_SOCKET, 1, 1 | 0x10, 0));
+    number("unknown protocol", call3(CALL_SOCKET, 1, 1, 2));
+    number("unknown family", call3(CALL_SOCKET, 46, 1, 0));
+    joined("nothing open", 90, 1, "/tmp/sake_none", 110);
+    joined("not a socket", 1, 1, "/tmp/sake_none", 110);
+    number("not a socket, too long", call3(CALL_CONNECT, 1, (word) "", 129));
+#ifndef __aarch64__
+    static word arguments[3] = {1, 1, 0};
+    sword old = call3(CALL_SOCKETS, 1, (word)arguments, 0);
+    number("through socketcall", old >= 0);
+    static struct local_name at = {1, "/tmp/sake_none"};
+    arguments[0] = (word)old, arguments[1] = (word)&at, arguments[2] = sizeof at;
+    number("joined through socketcall", call3(CALL_SOCKETS, 3, (word)arguments, 0));
+    number("no such call", call3(CALL_SOCKETS, 0, (word)arguments, 0));
+    number("past the calls", call3(CALL_SOCKETS, 21, (word)arguments, 0));
+    number("unreadable arguments", call3(CALL_SOCKETS, 1, 16, 0));
+#endif
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_socket", 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_closed", 0);
 }
 
 static void descriptors(void) {
@@ -1511,6 +1661,122 @@ static void device_links(void) {
     sword output = open_path("/dev/stdout", 1);
     number("standard output", output >= 0);
     call3(SYS_write, (word)output, (word) "through the name\n", 17);
+}
+
+// プロセス `pid` の `/proc/<番号>/status` を読む。
+static const char *report_of(sword pid) {
+    static char path[64], all[4096];
+    proc_path(path, pid, "/status");
+    word used = whole_of(path, all, sizeof all - 1);
+    all[used] = 0;
+    return all;
+}
+
+// `all` の中の、欄 `label` の行の値の所。無ければ 0。
+static const char *field(const char *all, const char *label) {
+    while (*all) {
+        word i = 0;
+        while (label[i] && all[i] == label[i]) i++;
+        if (!label[i] && all[i] == ':') return all + i + 2;
+        while (*all && *all++ != '\n') {}
+    }
+    return 0;
+}
+
+// 欄 `labels` の行をそのまま示す。
+static void fields(const char *all, const char *const *labels, word count) {
+    for (word i = 0; i < count; i++) {
+        const char *value = field(all, labels[i]);
+        word name = 0;
+        while (labels[i][name]) name++;
+        put(labels[i], name);
+        if (!value) {
+            text(" missing\n");
+            continue;
+        }
+        word length = 0;
+        while (value[length] && value[length] != '\n') length++;
+        put(" ", 1);
+        put(value, length);
+        put("\n", 1);
+    }
+}
+
+// 欄 `label` の数。
+static sword count_of(const char *all, const char *label) {
+    const char *value = field(all, label);
+    if (!value) return -1;
+    while (*value == ' ' || *value == '\t') value++;
+    sword found = 0;
+    while (*value >= '0' && *value <= '9') found = found * 10 + (*value++ - '0');
+    return found;
+}
+
+static void reported(void) {
+    static const char *const same[] = {"Name", "Umask", "State", "Ngid", "TracerPid", "FDSize", "Kthread", "Threads", "SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt", "CapInh", "CapPrm", "CapEff", "CapAmb", "NoNewPrivs", "Seccomp", "Seccomp_filters", "VmLck", "VmPin", "VmSwap", "HugetlbPages", "CoreDumping"};
+    static const char *const ended[] = {"Name", "Umask", "State", "FDSize", "VmSize", "Threads", "SigPnd", "SigBlk"};
+    static word action[8];
+    enum { USR1 = 10, USR2 = 12, BYTES = 4 << 20 };
+    sword self = call3(CALL_GETPID, 0, 0, 0);
+    call3(CALL_UMASK, 027, 0, 0);
+    action[0] = 1;
+    call4(CALL_SIGACTION, USR2, (word)action, 0, 8);
+    static word mask[2] = {1u << (USR1 - 1)};
+    call4(CALL_SIGPROCMASK, 0, (word)mask, 0, 8);
+    call3(CALL_KILL, (word)self, USR1, 0);
+    const char *all = report_of(self);
+    fields(all, same, sizeof same / sizeof *same);
+    number("same group", count_of(all, "Tgid") == self && count_of(all, "Pid") == self);
+    number("parent", count_of(all, "PPid") == call3(CALL_GETPPID, 0, 0, 0));
+    number("queued", count_of(all, "SigQ") >= 1);
+    // 置いて外すと、今の量は戻り、最大は残る。
+    sword size = count_of(all, "VmSize"), data = count_of(all, "VmData"), held = count_of(all, "VmRSS");
+    volatile char *room = (char *)map(0, BYTES, 3, 0x22, (word)-1);
+    for (word at = 0; at < BYTES; at += PAGE) room[at] = 1;
+    all = report_of(self);
+    number("size grew", count_of(all, "VmSize") - size);
+    number("data grew", count_of(all, "VmData") - data);
+    number("resident grew", count_of(all, "VmRSS") - held >= 3000);
+    call3(CALL_MUNMAP, (word)room, BYTES, 0);
+    all = report_of(self);
+    number("size back", count_of(all, "VmSize") - size);
+    number("peak kept", count_of(all, "VmPeak") - size >= 4096);
+    number("most kept", count_of(all, "VmHWM") - count_of(all, "VmRSS") >= 3000);
+    number("tables", count_of(all, "VmPTE") > 0);
+    // 記述子の表は広がり、縮まない。
+    call3(CALL_DUP3, 1, 200, 0);
+    call3(CALL_CLOSE, 200, 0, 0);
+    number("table", count_of(report_of(self), "FDSize"));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte;
+        number("child table", count_of(report_of(call3(CALL_GETPID, 0, 0, 0)), "FDSize"));
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        leave(0);
+    }
+    pause_for(200);
+    all = report_of(child);
+    fields(all, same, 3);
+    number("child pending", field(all, "ShdPnd")[15] == '0');
+    number("switched", count_of(all, "voluntary_ctxt_switches") > 0);
+    call3(SYS_write, (word)ends[1], (word) "x", 1);
+    pause_for(200);
+    fields(report_of(child), ended, sizeof ended / sizeof *ended);
+    reap(child);
+    number("gone", report_of(child)[0] == 0);
+}
+
+// 記述子の表の大きさは受け継ぐので、他を閉じて写したプロセスで調べる。
+static void reports_on_processes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        reported();
+        leave(0);
+    }
+    reap(child);
 }
 
 // 居ないプロセスの `/proc` の名前への答え。
@@ -1769,6 +2035,8 @@ int start(word *stack) {
     else if (same(scene, "titles")) titles();
     else if (same(scene, "descriptors")) descriptors();
     else if (same(scene, "devlinks")) device_links();
+    else if (same(scene, "reports_on")) reports_on_processes();
+    else if (same(scene, "sockets")) sockets();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

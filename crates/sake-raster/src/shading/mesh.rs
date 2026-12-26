@@ -190,7 +190,7 @@ impl Face {
     ///
     /// 篩型で絞らない: 値はどの値でも
     fn new([a, b, c]: [&Spot; 3], cull: Cull) -> Option<Self> {
-        let area = edge(a.at(), b.at(), c.at());
+        let area = edge(a.at().into(), b.at().into(), c.at().into());
         let clockwise = area > 0;
         if area == 0 || cull == (if clockwise { Cull::Clockwise } else { Cull::Counter }) {
             return None;

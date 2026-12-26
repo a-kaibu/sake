@@ -4,7 +4,7 @@ cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case {
         AddressInForeignAllocation = "VirtualAlloc で取っていない確保の中のアドレス",
-        UnwindConsolidation = "STATUS_UNWIND_CONSOLIDATE か STATUS_LONGJUMP の記録を渡した RtlRestoreContext",
+        UnwindConsolidation = "STATUS_LONGJUMP の記録を渡した RtlRestoreContext",
         ContextPointers = "保存したレジスタの番地を受け取る RtlVirtualUnwind",
         FunctionOutsideImage = "置いた x64 のイメージの外の基底を渡した RtlVirtualUnwind",
         MalformedUnwindInformation = "壊れた巻き戻しの情報",
@@ -56,7 +56,7 @@ cases! {
         DeleteCurrentDirectory = "現在のディレクトリを消す",
         DeleteWaitedCriticalSection = "スレッドが待っているクリティカルセクションの削除",
         DirectoryAsDatafile = "ディレクトリをデータファイルとして読み込む",
-        DirectoryHandle = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリ",
+        DirectoryHandle = "開いたディレクトリのハンドルでの、測っていない使い方",
         DiscardedMoveableBlock = "捨てた動かせるブロック",
         DebugStringMemory = "ヒープが尽きたときの OutputDebugStringA・OutputDebugStringW の文字列",
         DosDeviceName = "DOS のデバイスの名前",
@@ -351,6 +351,7 @@ cases! {
         UnservedSystemDll = "Windows 実機のシステムのディレクトリにあるが互換層が作らない DLL の読み込み",
         UnusablePatternChar = "型紙の使えない文字",
         UnwritableOut = "書けない出力先",
+        WideWow64Machine = "x64 の IsWow64Process2",
         UnwritableExecuteInfo = "書けない SHELLEXECUTEINFOA",
         UnwritablePlace = "書けない場所",
         UnwritableProcessInformation = "書けない PROCESS_INFORMATION",
