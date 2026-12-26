@@ -4,7 +4,7 @@
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
 //! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
-//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) と glu32 (guest/loadglu.golden) は CI の Windows で同じに測った。
+//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) と glu32 (guest/loadglu.golden)、dwmapi (guest/loaddwm.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
 //! 読み込まれていれば変わらない ([`Windows::load_late`])。
@@ -31,8 +31,8 @@ enum Left {
     Gdiplus,
     /// olepro32 の三通り: oleaut32 が先に無ければ oleaut32 の初期化の値、有って ole32 が無ければ 0、どちらも有れば変えない。
     Olepro,
-    /// opengl32 の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
-    Opengl,
+    /// opengl32・glu32・dwmapi の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
+    ComThenWindow,
     /// comdlg32 の三通り: comctl32 が先に無ければその初期化の値、有って combase が無ければ combase の初期化の値、どちらも有れば変えない。
     Dialog,
     /// 測っていない。
@@ -108,7 +108,7 @@ impl Witness {
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない。sfc も変えない @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない。sfc も変えない @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows) @test(sake::guests loaddwm::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32
@@ -168,7 +168,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
-        Dll::Opengl32 | Dll::Glu32 => Left::Opengl,
+        Dll::Dwmapi | Dll::Opengl32 | Dll::Glu32 => Left::ComThenWindow,
         Dll::Msdmo
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
@@ -219,7 +219,7 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
             (true, false) => Some(WinError::SUCCESS),
             (true, true) => None,
         }),
-        Left::Opengl => Ok(match (known(Witness::Combase)? || known(Witness::Shell32)?, known(Witness::User32)?) {
+        Left::ComThenWindow => Ok(match (known(Witness::Combase)? || known(Witness::Shell32)?, known(Witness::User32)?) {
             (false, _) => Some(WinError::FILE_NOT_FOUND),
             (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
             (true, true) => None,

@@ -177,6 +177,8 @@ dlls! {
         Dnsapi = "dnsapi";
         /// DirectSound。
         Dsound = "dsound";
+        /// デスクトップの合成。
+        Dwmapi = "dwmapi";
         /// DirectWrite。
         Dwrite = "dwrite";
         /// 画面のアダプタと、画面へ出す鎖。
