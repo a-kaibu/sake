@@ -379,8 +379,28 @@ swappable = 5
 unproven = 2
 
 [component.sake-dst]
-about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
-dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
+about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
+dependencies = ["sake-harness"]
+unsafe = false
+host_io = ["src/env.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-unix]
+about = "Linux と Mac のゲストの DST の世界: ホスト・標準入力・ファイルの置き場所の失敗と遅れ、資源の上限。OS を知らない。製品のコードは依存しない"
+dependencies = ["kome", "sake-core", "sake-dst", "sake-files", "sake-num", "sake-process"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-windows]
+about = "Windows のゲストの DST: 偽のホストの世界で動かし、性質を確かめる。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-dst", "sake-host-fake", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

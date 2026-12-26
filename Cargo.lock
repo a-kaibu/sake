@@ -954,6 +954,7 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-dst",
+ "sake-dst-windows",
  "sake-float",
  "sake-font",
  "sake-gdi32",
@@ -1405,9 +1406,28 @@ dependencies = [
 name = "sake-dst"
 version = "0.1.0"
 dependencies = [
+ "sake-harness",
+]
+
+[[package]]
+name = "sake-dst-unix"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake-core",
+ "sake-dst",
+ "sake-files",
+ "sake-num",
+ "sake-process",
+]
+
+[[package]]
+name = "sake-dst-windows"
+version = "0.1.0"
+dependencies = [
  "kome",
  "sake",
- "sake-harness",
+ "sake-dst",
  "sake-host-fake",
  "sake-num",
  "sake-save",
@@ -1774,6 +1794,8 @@ dependencies = [
  "sake-arm64",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestmem",
  "sake-harness",
@@ -1811,6 +1833,8 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestbuild",
  "sake-guestmem",
