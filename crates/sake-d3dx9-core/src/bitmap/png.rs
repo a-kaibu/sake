@@ -156,12 +156,18 @@ fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
     if let Some(table) = correction(data) {
         for color in &mut colors {
             let [blue, green, red, alpha] = color.to_le_bytes();
-            let [blue, green, red] = [blue, green, red].map(|value| table.get(usize::from(value)).copied().absent(Absent::PastEnd, value));
+            // パレットの色には同じ表が二度掛かる (guest/d3dxtexpal.golden の "pal gamma")。
+            let [blue, green, red] = [blue, green, red].map(|value| looked_up(&table, looked_up(&table, value)));
             *color = u32::from_le_bytes([blue, green, red, alpha]);
         }
     }
     let indexed = Indexed::new(&colors, indices);
     Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) })
+}
+
+/// `table` の `value` 番目。
+fn looked_up(table: &[u8; 256], value: u8) -> u8 {
+    table.get(usize::from(value)).copied().absent(Absent::PastEnd, value)
 }
 
 /// 色の成分を `table` で写す。透明度は変えない。
@@ -173,7 +179,7 @@ fn correct(bitmap: &mut Bitmap, table: &[u8; 256]) {
     };
     for pixel in bitmap.bytes.chunks_exact_mut(step) {
         for value in pixel.iter_mut().take(colors) {
-            *value = table.get(usize::from(*value)).copied().absent(Absent::PastEnd, *value);
+            *value = looked_up(table, *value);
         }
     }
 }

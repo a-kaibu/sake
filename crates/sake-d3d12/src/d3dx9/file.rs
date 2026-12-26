@@ -792,6 +792,9 @@ fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Rep
     let filter = if job.ask.mip_filter == DEFAULT { filter_of(BOX)? } else { filter_of(job.ask.mip_filter)? };
     let Some(filter) = filter else { return Ok(Ok(INVALIDCALL)) };
     let upper = job.upper;
+    if matches!(upper.format, P8 | A8P8) {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredPaletteChoice));
+    }
     let format = format_of(upper.format)?;
     let line = upper.width.saturating_mul(format.bytes());
     let length = u64::from(upper.height.saturating_sub(1)).saturating_mul(u64::from(upper.pitch)).saturating_add(u64::from(line));
