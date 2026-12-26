@@ -3,6 +3,7 @@
  * ときの名前も出す。番地は出さない。
  */
 #include "signed.h"
+#include "sigcert_names.h"
 
 typedef struct {
     DWORD encoding;
@@ -198,5 +199,10 @@ void entry(void) {
         CertCloseStore(found.store, 0);
     }
     DeleteFileA("chained.exe");
+    BLOB quoted = {sizeof QUOTED, QUOTED};
+    name_text(&quoted, "quoted_x500", 3u);
+    name_text(&quoted, "quoted_simple", 1u);
+    BLOB keys = {sizeof KEYS, KEYS};
+    name_text(&keys, "keys_x500", 3u);
     ExitProcess(42);
 }

@@ -222,3 +222,18 @@ chain=0x00000003
  small=0x00000004
  small_text=sak
 chain_count=0x00000003
+quoted_x500=0x00000084
+ length=0x00000084
+ text=O="Notepad++", CN="a,b", OU=" lead", L="trail ", S="q""uote", O="x=y", CN="#h", CN="a;b", CN="l<g>", CN="newnline", CN="", CN=plain
+ small=0x00000006
+ small_text=O="No
+quoted_simple=0x00000064
+ length=0x00000064
+ text="Notepad++", "a,b", " lead", "trail ", "q""uote", "x=y", "#h", "a;b", "l<g>", "newnline", "", plain
+ small=0x00000006
+ small_text="Note
+keys_x500=0x000000a6
+ length=0x000000a6
+ text=E=v, STREET=v, SERIALNUMBER=v, T=v, SN=v, G=v, DC=v, PostalCode=v, OID.2.5.4.15=v, OID.1.3.6.1.4.1.311.60.2.1.3=v, I=v, OID.2.5.4.46=v, Description=v, OID.2.5.4.97=v
+ small=0x00000006
+ small_text=E=v, 

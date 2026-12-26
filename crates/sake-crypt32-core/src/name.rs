@@ -122,17 +122,31 @@ fn key(oid: &str) -> Option<&'static str> {
         "2.5.4.10" => Some("O"),
         "2.5.4.11" => Some("OU"),
         "2.5.4.3" => Some("CN"),
+        "1.2.840.113549.1.9.1" => Some("E"),
+        "2.5.4.9" => Some("STREET"),
+        "2.5.4.5" => Some("SERIALNUMBER"),
+        "2.5.4.12" => Some("T"),
+        "2.5.4.4" => Some("SN"),
+        "2.5.4.42" => Some("G"),
+        "0.9.2342.19200300.100.1.25" => Some("DC"),
+        "2.5.4.17" => Some("PostalCode"),
+        "2.5.4.43" => Some("I"),
+        "2.5.4.13" => Some("Description"),
         _ => None,
     }
 }
 
-/// 引用符で囲まずに書ける値か。
-fn plain(value: &str) -> bool {
+/// 値を CertNameToStrW の書き方にする。前後の空白か区切りに使う字のある値と空の値は引用符で囲み、引用符は二つ重ねる。
+fn quoted(value: &str) -> String {
     let edge = value.starts_with(' ') || value.ends_with(' ');
-    !value.is_empty() && !edge && !value.contains([',', '+', '=', '\n', '\r', '"', '<', '>', '#', ';'])
+    if value.is_empty() || edge || value.contains([',', '+', '=', '\n', '"', '<', '>', '#', ';']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_owned()
+    }
 }
 
-/// CertNameToStrW の種類 `kind` の文字列。測っていない種類・見出し・引用符の要る値は `None`。
+/// CertNameToStrW の種類 `kind` の文字列。測っていない種類は `None`。
 #[must_use]
 pub fn text(name: &[u8], kind: u32) -> Option<Written> {
     let mut list = entries(name)?;
@@ -147,21 +161,21 @@ pub fn text(name: &[u8], kind: u32) -> Option<Written> {
     };
     let mut pieces = Vec::new();
     for (at, entry) in list.iter().enumerate() {
-        let value = plain(&entry.value).then_some(entry.value.as_str())?;
+        let value = quoted(&entry.value);
         if at > 0 {
             pieces.push(Piece::Text(separator.to_owned()));
         }
         let heading = match kind & !(SEMICOLON | CRLF | REVERSE) {
             SIMPLE => None,
-            OIDS => Some(entry.oid.as_str()),
-            X500 => Some(key(&entry.oid)?),
+            OIDS => Some(entry.oid.clone()),
+            X500 => Some(key(&entry.oid).map_or_else(|| format!("OID.{}", entry.oid), str::to_owned)),
             _ => return None,
         };
         if let Some(heading) = heading {
-            pieces.push(Piece::Key(heading.to_owned()));
+            pieces.push(Piece::Key(heading));
             pieces.push(Piece::Text("=".to_owned()));
         }
-        pieces.push(Piece::Text(value.to_owned()));
+        pieces.push(Piece::Text(value));
     }
     Some(Written(pieces))
 }
