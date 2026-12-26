@@ -256,12 +256,20 @@ fn blind(pat: &syn::Pat) -> bool {
         || matches!(pat, syn::Pat::TupleStruct(pat) if dropped(pat))
 }
 
-/// 値を作らずにそこから出る式か、失敗を呼び出し元へ伝える式 (`..?`) か。
+/// 値を作らずにそこから出る式か、失敗を呼び出し元へ伝える式 (`..?`、出る腕のある `match`) か。
+///
+/// `panic!` は、clippy が定数の計算の中 (起これば組めない) だけに許す。
 fn leaves(body: &syn::Expr) -> bool {
     let stops = |path: &syn::ExprPath| path.path.segments.last().is_some_and(|last| last.ident == "unreachable" || last.ident == "abort");
     matches!(body, syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_) | syn::Expr::Try(_))
         || matches!(body, syn::Expr::Call(call) if matches!(&*call.func, syn::Expr::Path(path) if stops(path)))
-        || matches!(body, syn::Expr::Block(block) if matches!(block.block.stmts.last(), Some(syn::Stmt::Expr(last, _)) if leaves(last)))
+        || matches!(body, syn::Expr::Macro(stop) if stop.mac.path.is_ident("panic"))
+        || matches!(body, syn::Expr::Match(choice) if choice.arms.iter().any(|arm| leaves(&arm.body)))
+        || matches!(body, syn::Expr::Block(block) if match block.block.stmts.last() {
+            Some(syn::Stmt::Expr(last, _)) => leaves(last),
+            Some(syn::Stmt::Macro(stop)) => stop.mac.path.is_ident("panic"),
+            Some(syn::Stmt::Local(_) | syn::Stmt::Item(_)) | None => false,
+        })
 }
 
 impl<'ast> Visit<'ast> for Collect<'_> {

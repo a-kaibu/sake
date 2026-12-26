@@ -100,7 +100,7 @@ const fn mix(op: Mix) -> Pair {
 fn words(order: u8) -> [u8; 16] {
     let mut bytes = [0u8; 16];
     for (at, pair) in (0u32..).zip(bytes.as_chunks_mut::<2>().0) {
-        let from = order.checked_shr(at.wrapping_rem(4).wrapping_mul(2)).unwrap_or(0) & 3;
+        let from = order.unbounded_shr(at.wrapping_rem(4).wrapping_mul(2)) & 3;
         *pair = [from << 1, from << 1 | 1];
     }
     bytes
