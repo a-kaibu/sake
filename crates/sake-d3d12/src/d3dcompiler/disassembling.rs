@@ -8,6 +8,7 @@ use sake::win::args::{DataLength, Flags};
 use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 
+use sake_d3d12_core::compiler::old_program;
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL, give};
 use super::container::open;
@@ -21,8 +22,6 @@ pub static APIS: [Api; 1] = [
 
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
-/// 9 の代の本体の、頭の語の上の半分 (画素・頂点と、それぞれの関数の断片)。
-const OLD: [u32; 4] = [0xFFFF, 0xFFFE, 0x4C50, 0x4C56];
 
 /// D3DDisassemble — シェーダーの入れ物の本体を、読める文にする。
 ///
@@ -44,7 +43,7 @@ fn d3d_disassemble(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, comme
     }
     if size.0 > 4 {
         match ctx.read_or_raise::<u32>(data)? {
-            Ok(head) if OLD.contains(&(head >> 16)) => return Err(unsupported("D3DDisassemble", D3dcompilerCase::OldProgram)),
+            Ok(head) if old_program(head) => return Err(unsupported("D3DDisassemble", D3dcompilerCase::OldProgram)),
             Ok(_) => {}
             Err(reply) => return Ok(reply),
         }

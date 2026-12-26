@@ -12,7 +12,7 @@ use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 use sake_shader::dxbc::intact;
 
-use sake_d3d12_core::compiler::{HEAD, chunk_end, head, head_fits};
+use sake_d3d12_core::compiler::{HEAD, Placed, chunk_end, head, head_fits};
 
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
@@ -40,7 +40,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
     let Some((count, mut next)) = head(&words, size) else { return Ok(Err(BROKEN)) };
     let mut chunks = Vec::new();
     for entry in 0..count {
-        let place = data.wrapping_add(HEAD).wrapping_add(entry.wrapping_mul(4));
+        let place = Va::new(Placed { data: data.get() }.entry(entry));
         let at = match ctx.read_or_raise::<u32>(place)? {
             Ok(at) => at,
             Err(reply) => return Ok(Err(reply)),
@@ -48,7 +48,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
         if !head_fits(at, size) {
             return Ok(Err(BROKEN));
         }
-        let [tag, length] = match ctx.read_or_raise::<[u32; 2]>(data.wrapping_add(at))? {
+        let [tag, length] = match ctx.read_or_raise::<[u32; 2]>(Va::new(Placed { data: data.get() }.at(at)))? {
             Ok(words) => words,
             Err(reply) => return Ok(Err(reply)),
         };
@@ -81,5 +81,5 @@ pub(super) fn content(container: &Container, ctx: &mut Ctx<'_, '_, D3dcompiler>,
     if chunk.size > container.total {
         return Err(unsupported(api, D3dcompilerCase::WrappedChunk));
     }
-    ctx.read_vec_or_raise(container.data.wrapping_add(chunk.body), host_len(chunk.size))
+    ctx.read_vec_or_raise(Va::new(Placed { data: container.data.get() }.at(chunk.body)), host_len(chunk.size))
 }

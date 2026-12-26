@@ -29,7 +29,7 @@ pub(super) fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'
 
 /// 次の知らせか待ちまで進める。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, ThreadId) -> Result<Reply, End>)]
-fn run(ctx: &mut Ctx<'_, '_, Xaudio2>, thread: ThreadId) -> Result<Reply, End> {
+pub(super) fn run(ctx: &mut Ctx<'_, '_, Xaudio2>, thread: ThreadId) -> Result<Reply, End> {
     let service = *ctx.dll().services.get(&thread).ok_or(state("XAudio2 の鳴らすスレッドの控えが無い"))?;
     let Some(engine) = service.engine else {
         ctx.dll_mut().services.remove(&thread);
@@ -87,12 +87,14 @@ fn step(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result
         let case = match fault {
             sake_xaudio2_core::mix::Fault::DefaultMatrix => Xaudio2Case::DefaultMatrix,
             sake_xaudio2_core::mix::Fault::FilteredSound => Xaudio2Case::FilteredSound,
+            sake_xaudio2_core::mix::Fault::ConvertedEffect => Xaudio2Case::ConvertedEffect,
         };
         unsupported("IXAudio2SourceVoice::Start", case)
     })?;
     match next {
         Step::Tell(tell) => call(ctx, tell, Then::Service).map(Some),
         Step::Read { voice, at, bytes } => read(ctx, engine, voice, Va::new(at.0), bytes),
+        Step::Effect(job) => super::chain::process(ctx, engine, job).map(Some),
         Step::Play(pieces) => {
             output::play(ctx, engine, pieces)?;
             Ok(None)
@@ -169,5 +171,9 @@ pub(super) fn woken(ctx: &mut Ctx<'_, '_, Xaudio2>) -> Result<Reply, End> {
         Resting::Unregister { engine, listener } => super::engine::remove_listener(ctx, engine, listener),
         Resting::Stop { engine } => super::engine::halt(ctx, engine),
         Resting::Destroy { engine, voice } => super::voice::destroy(ctx, engine, voice),
+        Resting::Chain { engine: _ } => {
+            let build = ctx.dll_mut().building.remove(&thread).ok_or(state("覚えていない効果の列"))?;
+            super::chain::advance(ctx, build)
+        }
     }
 }
