@@ -6,7 +6,9 @@ use crate::image::{FileFormat, Info};
 use crate::load::Format;
 
 mod indexed;
+mod jpeg;
 mod png;
+mod tga;
 
 pub use indexed::Indexed;
 #[cfg(test)]
@@ -38,7 +40,7 @@ pub enum Unread {
 /// `info` の読んだ `data` の画素。
 ///
 /// # 契約
-/// - 拒む: BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG でなければ `Unmeasured` @test(only_plain_bottom_up_bitmaps_are_read)
+/// - 拒む: BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP と、深さ 8・16 の PNG と深さ 4・8 のパレットの PNG と、三色か灰色の JPEG と TGA でなければ `Unmeasured` @test(only_plain_bottom_up_bitmaps_are_read)
 /// - 後: 画素の流れが壊れた PNG は `Broken` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 上の行から並ぶ A8R8G8B8 (24 bit は X8R8G8B8 でアルファの桁は 0) @test(rows_come_out_top_down)
 ///
@@ -47,7 +49,9 @@ pub fn decode(data: &[u8], info: Info) -> Result<Bitmap, Unread> {
     match info.file {
         FileFormat::Bmp => windows_bitmap(data, info).ok_or(Unread::Unmeasured),
         FileFormat::Png => png::decode(data),
-        FileFormat::Jpg | FileFormat::Tga | FileFormat::Dds | FileFormat::Ppm | FileFormat::Dib | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
+        FileFormat::Jpg => jpeg::decode(data),
+        FileFormat::Tga => tga::decode(data),
+        FileFormat::Dds | FileFormat::Ppm | FileFormat::Dib | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
     }
 }
 

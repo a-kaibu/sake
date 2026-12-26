@@ -7,6 +7,9 @@ use sake_save::Save;
 
 use crate::component::Component;
 
+pub mod quadric;
+pub mod scale;
+
 #[cfg(test)]
 mod tests;
 

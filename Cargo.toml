@@ -119,6 +119,7 @@ sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # Windows のハードリンクの数を読む (sake-host-native。標準ライブラリの安定版に無い)。

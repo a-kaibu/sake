@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::api::procedure_args;
 use crate::rescursor::dword;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -67,7 +68,7 @@ fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam,
     if dlgproc == 0 {
         return default(ctx, wide, handle, message.0, wparam.0, lparam.0);
     }
-    let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
+    let args = procedure_args(hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0));
     Ok(Reply::Call(Callback { target: dlgproc, args, then: UserThen::DefDlg { hwnd: handle, message: message.0, wparam: wparam.0, lparam: lparam.0, wide }.then() }))
 }
 

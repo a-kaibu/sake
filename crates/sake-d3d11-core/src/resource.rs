@@ -5,6 +5,7 @@
 use super::layout::{Level, layout};
 use super::unit::Unit;
 use sake_save::Save;
+use sake_ordered::BTreeMap;
 
 /// 使い方 (D3D11_USAGE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -131,6 +132,9 @@ pub struct Resource<M> {
     /// 版1の説明のテクスチャの並べ方 (D3D11_TEXTURE_LAYOUT)。版0で作った物とバッファは 0。
     #[save(16, absent = 0)]
     pub layout: u32,
+    /// 番地を渡さない Map で開いている番と、その写し方 (D3D11_MAP)。
+    #[save(17, absent = BTreeMap::new())]
+    pub opened: BTreeMap<u32, u32>,
 }
 
 /// 一つの番 (段と枚)。
@@ -215,8 +219,8 @@ impl<M> Resource<M> {
     /// 中身を `memory` に替えた資源。
     #[must_use]
     pub fn holding<N>(self, memory: N) -> Resource<N> {
-        let Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory: _, layout } = self;
-        Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory, layout }
+        let Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory: _, layout, opened } = self;
+        Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory, layout, opened }
     }
 }
 

@@ -25,6 +25,7 @@ mod resolve;
 pub(crate) mod resource;
 mod shader;
 mod shrink;
+mod subres;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;

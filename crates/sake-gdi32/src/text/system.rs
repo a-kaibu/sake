@@ -80,6 +80,9 @@ pub enum SystemError {
 /// 無いので、実機が Tahoma に無い日本語の字を引く先 (FontLink の SystemLink の初め) の MS UI Gothic を指し、寸法は [`shell::ShellFont`] が決める。
 const SUBSTITUTES_JAPANESE: [(&str, &str, Choice); 2] = [("MS SHELL DLG", "MS UI GOTHIC", Choice::Substituted), ("MS SHELL DLG 2", "MS UI GOTHIC", Choice::Shell)];
 
+/// 欧米の版の機械のレジストリの FontSubstitutes。MS Shell Dlg は CI の Windows Server 2025 の値 (guest/dlghelp.golden の寸法)。
+const SUBSTITUTES_WESTERN: [(&str, &str, Choice); 1] = [("MS SHELL DLG", "MICROSOFT SANS SERIF", Choice::Substituted)];
+
 /// 名前の無いときに面を選ぶ、論理フォントの欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Asked {
@@ -112,7 +115,7 @@ pub(super) fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> 
 /// # 契約
 /// - 拒む: コードページで読めない名前、どの面とも一致しない名前 ([`SUBSTITUTES_JAPANESE`] の別名と、932 で日本語の文字集合と測った
 ///   lfPitchAndFamily を頼んだ、機械に無い名前 ([`super::substitute::installed`]) を除く) なら `None`
-/// - 後: 一致すれば [`named`] の面、932 の別名は指す面、932 で日本語の文字集合 ([`charset`]) を頼んだ機械に無い名前 (空の名前も) は
+/// - 後: 一致すれば [`named`] の面、別名 ([`SUBSTITUTES_WESTERN`]・[`SUBSTITUTES_JAPANESE`]) は指す面 @test(sake::guests dlghelp::the_default_host_matches_windows)、932 で日本語の文字集合 ([`charset`]) を頼んだ機械に無い名前 (空の名前も) は
 ///   [`super::substitute::stand_in`] の面 @test(faces_are_found_by_every_spelling_of_their_name) @test(sake::guests fontsubst_matches_japanese_windows) @test(sake::guests facefall_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
@@ -155,10 +158,11 @@ fn units(name: &str) -> Vec<u16> {
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Option<SystemFace> {
     let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
-    let alias = match code_page {
-        CodePage::Western => None,
-        CodePage::Japanese => SUBSTITUTES_JAPANESE.iter().find(|(alias, _, _)| want.iter().copied().eq(alias.encode_utf16())),
+    let substitutes: &[(&str, &str, Choice)] = match code_page {
+        CodePage::Western => &SUBSTITUTES_WESTERN,
+        CodePage::Japanese => &SUBSTITUTES_JAPANESE,
     };
+    let alias = substitutes.iter().find(|(alias, _, _)| want.iter().copied().eq(alias.encode_utf16()));
     match alias {
         Some((_, to, choice)) => named(files, &units(to)).map(|at| of(at, *choice)),
         None => named(files, want).map(|at| of(at, Choice::Named)),

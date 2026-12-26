@@ -11,6 +11,7 @@ description = "user32 の、ゲストにも実行にも触れない計算と状�
 [dependencies]
 sake-ordered.workspace = true
 flux-rs.workspace = true
+sake-geom.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 
