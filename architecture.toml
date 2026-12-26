@@ -37,7 +37,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 26
+swappable = 27
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
