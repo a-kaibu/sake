@@ -120,13 +120,13 @@ macro_rules! leaves {
                 one.zip(two)
             }
 
-            fn forget(&mut self, process: ProcessId) {
+            fn forget(&mut self, process: ProcessId) -> Vec<sake::win::leaf::Bell> {
                 self.own.remove(&process);
-                self.shared.sakenet.ended(process);
+                self.shared.sakenet.ended(process)
             }
 
-            fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) {
-                self.shared.sakenet.closed((process, socket));
+            fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<sake::win::leaf::Bell> {
+                self.shared.sakenet.closed((process, socket))
             }
         }
     };

@@ -6448,6 +6448,16 @@ about = "ソケットの番地を決めて待ち受けるゲスト (`guest/winbi
 golden = true
 
 [[guest]]
+name = "winstream"
+about = "自分の機械の中で TCP をつなぎ、送り受けと閉じ方を確かめるゲスト (`guest/winstream.c`)。"
+golden = true
+
+[[guest]]
+name = "winwait"
+about = "待つ connect・accept・recv と、待ち受けの列の長さのゲスト (`guest/winwait.c`)。"
+golden = true
+
+[[guest]]
 name = "sockend"
 about = "CloseHandle・下位のビットを立てた番号・WSACleanup でのソケットの終わり方のゲスト (`guest/sockend.c`、体験版 35b2)。"
 golden = true

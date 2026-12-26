@@ -7,11 +7,16 @@
 //! - UDP のソケットは待ち受けられない。
 //! - 持てる番地は 127.0.0.0/8 と 0.0.0.0 だけ。
 //! - 閉じたソケットの番地と port は、すぐ次のソケットが持てる。CloseHandle で閉じても同じ。
+//!
+//! つながった流れの規則は [`stream`] にある。
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
+
+pub mod stream;
 
 #[cfg(test)]
 mod tests;
@@ -27,6 +32,20 @@ pub enum Denied {
     AddressNotAvailable,
     /// WSAEOPNOTSUPP。
     OperationNotSupported,
+    /// WSAEWOULDBLOCK。
+    WouldBlock,
+    /// WSAEALREADY。
+    AlreadyConnecting,
+    /// WSAEISCONN。
+    AlreadyConnected,
+    /// WSAENOTCONN。
+    NotConnected,
+    /// WSAESHUTDOWN。
+    Shutdown,
+    /// WSAECONNABORTED。
+    Aborted,
+    /// WSAECONNRESET。
+    Reset,
 }
 
 /// `bind` を断る理由。
@@ -72,6 +91,18 @@ pub const fn written(name: Endpoint) -> [u8; NAME] {
 pub struct Machine<O: Ord> {
     #[save(1)]
     ports: Ports,
+    /// つながった流れ。
+    #[save(4, absent = Streams::default())]
+    streams: Streams,
+    /// つながった端の番地と閉じ方。
+    #[save(5, absent = BTreeMap::new())]
+    sides: BTreeMap<u64, stream::Side>,
+    /// 待ち受けの列。
+    #[save(6, absent = BTreeMap::new())]
+    queues: BTreeMap<u64, stream::Queue>,
+    /// 断られる途中か断られた、待たない接続が、断られる時刻 (ナノ秒)。
+    #[save(7, absent = BTreeMap::new())]
+    refusals: BTreeMap<u64, u64>,
     /// 表に載せたソケットの番号。
     #[save(2)]
     numbers: BTreeMap<O, u64>,
@@ -82,7 +113,15 @@ pub struct Machine<O: Ord> {
 
 impl<O: Ord> Default for Machine<O> {
     fn default() -> Self {
-        Machine { ports: Ports::of(Stack::Windows), numbers: BTreeMap::new(), next: 0 }
+        Machine {
+            ports: Ports::of(Stack::Windows),
+            streams: Streams::default(),
+            sides: BTreeMap::new(),
+            queues: BTreeMap::new(),
+            refusals: BTreeMap::new(),
+            numbers: BTreeMap::new(),
+            next: 0,
+        }
     }
 }
 
@@ -109,34 +148,54 @@ impl<O: Copy + Ord> Machine<O> {
         Ok(())
     }
 
-    /// ソケット `owner` が待ち受けを始める (`listen`)。
-    ///
-    /// # 契約
-    /// - 拒む: UDP なら `OperationNotSupported`、番地を持たなければ `Invalid`
-    /// - 後: 待ち受ける @test(sake-net-core winsock::tests::the_machine_matches_a_model)
-    /// - 変える: self
-    ///
-    /// # Errors
-    /// [`Denied`] の理由。
-    pub fn listen(&mut self, owner: O, transport: Transport) -> Result<(), Denied> {
-        if transport == Transport::Datagram {
-            return Err(Denied::OperationNotSupported);
+    /// ソケット `owner` の番号。無ければ振る。
+    fn numbered(&mut self, owner: O) -> u64 {
+        if let Some(&number) = self.numbers.get(&owner) {
+            return number;
         }
-        let number = *self.numbers.get(&owner).ok_or(Denied::Invalid)?;
-        self.ports.listening(number).map_err(refused)
+        let number = self.fresh();
+        self.numbers.insert(owner, number);
+        number
+    }
+
+    /// 使っていない番号。
+    const fn fresh(&mut self) -> u64 {
+        let number = self.next;
+        self.next = number.saturating_add(1);
+        number
     }
 
     /// ソケット `owner` の持つ番地と port (`getsockname`)。持っていなければ `None`。
     #[must_use]
     pub fn name(&self, owner: O) -> Option<Endpoint> {
-        self.numbers.get(&owner).map(|&number| self.ports.endpoint(number))
+        let number = *self.numbers.get(&owner)?;
+        let endpoint = match self.sides.get(&number) {
+            Some(side) => side.local,
+            None => self.ports.endpoint(number),
+        };
+        (endpoint.port != 0).then_some(endpoint)
     }
 
-    /// ソケット `owner` を閉じる。
+    /// ソケット `owner` を閉じる。待ち受けなら、列の接続は切断される。
+    ///
+    /// # 契約
+    /// - 後: 番地と port は次のソケットが持てる @test(sake-net-core winsock::stream::tests::a_closed_listener_resets_what_waits)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの持ち主でも
     pub fn close(&mut self, owner: O) {
-        if let Some(number) = self.numbers.remove(&owner) {
-            self.ports.release(number);
+        let Some(number) = self.numbers.remove(&owner) else { return };
+        if let Some(queue) = self.queues.remove(&number) {
+            for end in queue.into_waiting() {
+                self.streams.abort(end);
+                self.sides.remove(&end);
+                self.ports.release(end);
+            }
         }
+        self.streams.close(number);
+        self.sides.remove(&number);
+        self.refusals.remove(&number);
+        self.ports.release(number);
     }
 
     /// `gone` が真の持ち主のソケットを全て閉じる (プロセスの終わりと最後の WSACleanup)。
