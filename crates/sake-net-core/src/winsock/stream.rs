@@ -13,6 +13,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::collections::VecDeque;
 
+use super::select::Interest;
 use super::{Denied, Machine};
 use crate::inet::{ANY, Claim, Endpoint, Transport};
 use crate::local::{Ends, Shut, Trouble};
@@ -409,6 +410,39 @@ impl<O: Copy + Ord> Machine<O> {
             self.streams.shutdown(number, Shut { read: false, write: true }).map_err(trouble)?;
         }
         Ok(())
+    }
+
+    /// ソケット `owner` が時刻 `now` に読める・書ける・例外があるか (`select`)。
+    ///
+    /// # 契約
+    /// - 後: 待ち受けは接続を待たせていれば読める。つながった端は、読むものがあるか終わりか切れていれば読め、相手の読み残しが
+    ///   [`BUFFERED`] より少ないか切れていれば書ける。UDP は書ける。断られた待たない接続は例外
+    ///   @test(sake-net-core winsock::select::tests::the_machine_tells_what_is_ready)
+    ///
+    /// 篩型で絞らない: どの持ち主でも
+    #[must_use]
+    pub fn readiness(&self, owner: O, transport: Transport, now: u64) -> Interest {
+        if transport == Transport::Datagram {
+            return Interest { read: false, write: true, except: false };
+        }
+        let Some(&number) = self.numbers.get(&owner) else { return Interest::default() };
+        if let Some(queue) = self.queues.get(&number) {
+            return Interest { read: !queue.waiting.is_empty(), write: false, except: false };
+        }
+        if self.sides.contains_key(&number) {
+            let cut = self.failed(owner);
+            let full = self.streams.peer(number).is_some_and(|peer| self.streams.waiting(peer) >= BUFFERED);
+            let read = cut || self.streams.waiting(number) != 0 || self.streams.over(number);
+            return Interest { read, write: cut || !full, except: false };
+        }
+        Interest { read: false, write: false, except: self.refused_by_now(owner, now) }
+    }
+
+    /// 待たない接続がまだ断られていなければ、断られる時刻 (ナノ秒)。
+    #[must_use]
+    pub fn refusal_after(&self, owner: O, now: u64) -> Option<u64> {
+        let at = *self.refusals.get(self.numbers.get(&owner)?)?;
+        (now < at).then_some(at)
     }
 
     /// 読んでいない長さ (`FIONREAD`)。

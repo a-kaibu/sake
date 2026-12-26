@@ -5011,6 +5011,31 @@ about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8
 golden = true
 
 [[guest]]
+name = "d3d8edges"
+about = "Direct3D 8 の切り取り・段の境・異方性の画素を測るゲスト (`guest/d3d8edges.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mipstep"
+about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト (`guest/d3d8mipstep.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8magfilter"
+about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miphalf"
+about = "Direct3D 8 の段間の補間が整数の中点になる色を前後の色と比べるゲスト (`guest/d3d8miphalf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8miporder"
+about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色を測るゲスト (`guest/d3d8miporder.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -6484,6 +6509,11 @@ golden = true
 [[guest]]
 name = "winwait"
 about = "待つ connect・accept・recv と、待ち受けの列の長さのゲスト (`guest/winwait.c`)。"
+golden = true
+
+[[guest]]
+name = "winselect"
+about = "select が読める・書ける・例外と答える場面と、残す順のゲスト (`guest/winselect.c`)。"
 golden = true
 
 [[guest]]
@@ -9012,7 +9042,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9182,6 +9212,20 @@ machine = "x64"
 [[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64bcrypt"
+about = "x64 のアプリが使う bcrypt のハッシュと HMAC のゲスト (`guest/x64bcrypt.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64expand"
+about = "x64 のアプリが呼ぶ ExpandEnvironmentStringsW のゲスト (`guest/x64expand.c`)。"
 golden = true
 exit = 42
 machine = "x64"
