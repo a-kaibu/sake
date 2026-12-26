@@ -56,15 +56,17 @@ const SEARCH_APPLICATION_DIR: u32 = 0x200;
 const SEARCH_USER_DIRS: u32 = 0x400;
 /// LOAD_LIBRARY_SEARCH_DEFAULT_DIRS (実行ファイルと同じ所・System32・足した所)
 const SEARCH_DEFAULT_DIRS: u32 = 0x1000;
+/// LOAD_LIBRARY_SAFE_CURRENT_DIRS (Windows 実機は受け付ける。guest/x64shell.golden)。
+const SEARCH_SAFE_CURRENT_DIRS: u32 = 0x2000;
 
 /// 旗 `flags` の SetDefaultDllDirectories の後に、実行ファイルと同じ所を探さないか。受け付けない旗は `None`。
 ///
 /// # 契約
-/// - 後: 0 と、APPLICATION_DIR・USER_DIRS・SYSTEM32・DEFAULT_DIRS の外の旗は `None`。APPLICATION_DIR も DEFAULT_DIRS も無ければ真 @test(sake::guests x64shell::the_default_host_matches_windows) @test(the_default_directories_accept_only_search_flags)
+/// - 後: 0 と、APPLICATION_DIR・USER_DIRS・SYSTEM32・DEFAULT_DIRS・SAFE_CURRENT_DIRS の外の旗は `None`。APPLICATION_DIR も DEFAULT_DIRS も無ければ真 @test(sake::guests x64shell::the_default_host_matches_windows) @test(the_default_directories_accept_only_search_flags)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
 const fn leaves_out_the_exe_dir(flags: u32) -> Option<bool> {
-    let known = SEARCH_APPLICATION_DIR | SEARCH_USER_DIRS | routes::LOAD_LIBRARY_SEARCH_SYSTEM32 | SEARCH_DEFAULT_DIRS;
+    let known = SEARCH_APPLICATION_DIR | SEARCH_USER_DIRS | routes::LOAD_LIBRARY_SEARCH_SYSTEM32 | SEARCH_DEFAULT_DIRS | SEARCH_SAFE_CURRENT_DIRS;
     if flags == 0 || flags & !known != 0 {
         return None;
     }
