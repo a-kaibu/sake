@@ -157,11 +157,13 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 ///
 /// # 契約
 /// - 拒む: [`move_window_case`] の拒む形、[`super::child::placed`] の拒む子の位置と大きさなら `End`
-/// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形 @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形。見えない親の中のコントロールは子と同じに受ける @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (足すだけ)
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
-    move_window_case(window.family, !window.role.guest_class(), window.style).map_err(|case| unsupported(api, case))?;
+    // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
+    let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
+    move_window_case(window.family, !window.role.guest_class() && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),

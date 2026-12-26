@@ -4982,6 +4982,11 @@ about = "整数の重みの標本を切り捨てる条件を画素シェーダ�
 golden = true
 
 [[guest]]
+name = "d3d8psz"
+about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8 のゲスト (`guest/d3d8psz.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -7486,6 +7491,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpal"
 about = "d3dx9_35.dll がパレットの PNG から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtexpal.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexres"
+about = "d3dx9_35.dll の D3DXCreateTextureFromResource{,Ex}{A,W} が引く資源の種類と装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexres.c`、資源は `guest/d3dxtexres.rc` と `guest/d3dxtexres/`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -11889,6 +11901,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpage"
+about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -11928,6 +11946,11 @@ golden = true
 [[guest]]
 name = "sendtimeout"
 about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで呼ぶゲスト (`guest/sendtimeout.c`)。"
+golden = true
+
+[[guest]]
+name = "sigquery"
+about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
 golden = true
 
 [[guest]]

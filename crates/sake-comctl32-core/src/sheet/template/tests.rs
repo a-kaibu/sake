@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{frame, without_tab};
+use super::{PAGE_GIVEN, frame, page_style, without_tab};
 
 fn words(bytes: &[u8]) -> Vec<u16> {
     bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect()
@@ -65,5 +65,13 @@ proptest! {
             *byte ^= flip;
         }
         prop_assert_eq!(without_tab(&changed), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_the_measured_page_is_rewritten(style in any::<u32>()) {
+        prop_assert_eq!(page_style(style), (style == PAGE_GIVEN).then_some(0x4001_0444));
+        prop_assert_eq!(page_style(PAGE_GIVEN), Some(0x4001_0444));
     }
 }
