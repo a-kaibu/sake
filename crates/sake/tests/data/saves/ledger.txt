@@ -4463,6 +4463,32 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 {},
   15 {},
 >;
+`sake_geom::Point<i32>` = {
+  1 i32,
+  2 i32,
+};
+`sake_geom::Point<sake_vector::real::Real>` = {
+  1 u32,
+  2 u32,
+};
+`sake_geom::Rect<i32>` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+};
+`sake_geom::Rect<i64>` = {
+  1 i64,
+  2 i64,
+  3 i64,
+  4 i64,
+};
+`sake_geom::Rect<u32>` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_gl::context::Context` = {
   1 `sake_gl::format::Format`,
   2 `sake_gl::state::Groups`,
@@ -6133,32 +6159,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::gdi::region::Held` = {
   1 list `sake_geom::Rect<i64>`,
   2 { 1? i64, },
-};
-`sake_geom::Point<i32>` = {
-  1 i32,
-  2 i32,
-};
-`sake_geom::Point<sake_vector::real::Real>` = {
-  1 u32,
-  2 u32,
-};
-`sake_geom::Rect<i32>` = {
-  1 i32,
-  2 i32,
-  3 i32,
-  4 i32,
-};
-`sake_geom::Rect<i64>` = {
-  1 i64,
-  2 i64,
-  3 i64,
-  4 i64,
-};
-`sake_geom::Rect<u32>` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
 };
 `sake_raster::shading::contents::Contents` = {
   1 { 1? { 1 `sake_raster::shading::contents::Pass`, 2 usize, }, },
