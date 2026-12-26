@@ -6097,6 +6097,12 @@ about = "comctl32 の CreatePropertySheetPageW と DestroyPropertySheetPage に�
 golden = true
 
 [[guest]]
+name = "sheetone"
+about = "comctl32 の PropertySheetA の、ページが一つのシートを OK で閉じる流れのゲスト (`guest/sheetone.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "proppagen"
 about = "終わりに A も W も付かない CreatePropertySheetPage が、A と同じ働きの別の関数かを問うゲスト (`guest/proppagen.c`)。"
 golden = true
