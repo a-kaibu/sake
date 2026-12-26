@@ -1929,6 +1929,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 `sake_cng_core::ncrypt::Slot`, },
   3? list { 1 u32, 2 `sake_cng_core::ncrypt::properties::Settings`, },
   4? bool,
+  5? list { 1 u32, 2 `sake_cng_core::ncrypt::named::Named`, },
+  6? list { 1 `sake_cng_core::ncrypt::named::Identity`, 2 `sake_cng_core::ncrypt::named::Stored`, },
+  7? list { 1 u32, 2 list `sake_cng_core::ncrypt::named::Identity`, },
+};
+`sake_cng_core::ncrypt::named::Identity` = {
+  1 bool,
+  2 packed u16,
+};
+`sake_cng_core::ncrypt::named::Named` = {
+  1 `sake_cng_core::ncrypt::named::Identity`,
+  2 packed u16,
+  3 u32,
+};
+`sake_cng_core::ncrypt::named::Stored` = {
+  1 `sake_cng_core::ncrypt::named::Named`,
+  2 `sake_cng_core::blob::Key`,
+  3 `sake_cng_core::ncrypt::properties::Settings`,
 };
 `sake_cng_core::ncrypt::properties::Settings` = {
   1 { 1? u32, },
