@@ -92,11 +92,15 @@ pub enum Function {
     Sort,
     /// `qsort` の比較の結果を受けて、次へ。
     Sorted,
+    /// `getchar`。
+    Getchar,
+    /// `ungetc`。
+    Ungetc,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 37] = [
+    pub const ALL: [Function; 39] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -134,6 +138,8 @@ impl Function {
         Function::NextHandler,
         Function::Sort,
         Function::Sorted,
+        Function::Getchar,
+        Function::Ungetc,
     ];
 
     /// RAX に置く値。

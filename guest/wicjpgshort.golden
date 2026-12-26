@@ -1,0 +1,43 @@
+nojfif cut load 0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r650
+  decoder=0x00000000 refs=2 at=650
+  calls:
+  frame=0x00000000 refs=2 at=650
+  copy: r650 sum=0x1b5f1c5e
+  copy=0x00000000 refs=2 at=650
+ -nojfif cut load 0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r705
+  decoder=0x00000000 refs=2 at=705
+  calls:
+  frame=0x00000000 refs=2 at=705
+  copy: r705 sum=0xb7f81870
+  copy=0x00000000 refs=2 at=705
+ -nojfif cut load 0
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r760
+  decoder=0x00000000 refs=2 at=760
+  calls:
+  frame=0x00000000 refs=2 at=760
+  copy: r760 sum=0xf8359b37
+  copy=0x00000000 refs=2 at=760
+ -nojfif cut load 1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r650 s0:0 r650
+  decoder=0x00000000 refs=2 at=650
+  calls:
+  frame=0x00000000 refs=2 at=650
+  copy: r650 sum=0x1b5f1c5e
+  copy=0x00000000 refs=2 at=650
+ -nojfif cut load 1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r705 s0:0 r705
+  decoder=0x00000000 refs=2 at=705
+  calls:
+  frame=0x00000000 refs=2 at=705
+  copy: r705 sum=0xb7f81870
+  copy=0x00000000 refs=2 at=705
+ -nojfif cut load 1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r760 s0:0 r760
+  decoder=0x00000000 refs=2 at=760
+  calls:
+  frame=0x00000000 refs=2 at=760
+  copy: r760 sum=0xf8359b37
+  copy=0x00000000 refs=2 at=760
+ -

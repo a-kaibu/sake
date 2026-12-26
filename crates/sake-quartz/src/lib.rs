@@ -22,7 +22,7 @@ use sake_save::Save;
 use sake_ordered::BTreeMap;
 use sake::host::SoundStream;
 
-use kome::{ProcessId, ThreadId};
+use kome::{ObjectId, ProcessId, ThreadId};
 
 use sake::end::End;
 use sake::win::ctx::DllState as _;
@@ -48,9 +48,12 @@ pub struct Quartz {
     /// フィルタグラフの出来事の列 (音楽の流れごと)。
     #[save(5, absent = BTreeMap::new())]
     notices: BTreeMap<SoundStream, notices::Notices>,
+    /// メッセージを投函するスレッドごとの、フィルタグラフのポインタと起こす印。
+    #[save(6, absent = BTreeMap::new())]
+    services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
+sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), serve: Some(events::service), ..Hooks::NONE });
 
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {

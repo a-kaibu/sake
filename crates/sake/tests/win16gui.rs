@@ -739,6 +739,27 @@ fn rectangles_and_points_are_converted() {
     passes(program);
 }
 
+/// GetModuleHandle は、モジュールの名前 (大文字と小文字を分けない) と実体のハンドルで実行ファイルを引く。
+#[test]
+fn a_module_is_found_by_its_name() {
+    let mut program = Program::task();
+    let [module] = program.rooms([2]);
+    let name = program.data(b"Test\0");
+    let other = program.data(b"Status\0");
+    program.push_far(name);
+    kept(&mut program, "KERNEL", "GETMODULEHANDLE", module);
+    expect_some(&mut program);
+    // 上位の語が 0 の引数は実体のハンドル (PUSH 0; PUSH DS)。
+    program.push(0);
+    program.raw(&[0x1E]);
+    program.call("KERNEL", "GETMODULEHANDLE");
+    program.expect_same(Word::Ax, module);
+    program.push_far(other);
+    program.call("KERNEL", "GETMODULEHANDLE");
+    program.expect(Word::Ax, 0);
+    passes(program);
+}
+
 /// 資源は大域ヒープの塊に読み込む。同じ資源は返すまで同じ塊で、文字列の表もファイルのままの中身になる。
 #[test]
 fn resources_are_loaded_into_global_blocks() {

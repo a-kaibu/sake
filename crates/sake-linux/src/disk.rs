@@ -123,6 +123,19 @@ pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Ans
 }
 
 impl<S: Store> Disk<S> {
+    /// ホストの相手が待ち受ける名前を置くディレクトリを、根からの名前 `path` に作る。誰でも中に名前を作れる
+    /// (`/tmp/.X11-unix` と同じ権限)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::furnish`] と同じ
+    /// - 後: `path` は権限 01777 の空のディレクトリ @test(sake-linux disk::tests::a_directory_for_sockets_is_shared)
+    /// - 変える: self.files
+    ///
+    /// 篩型で絞らない: 名前はどのバイト列でも
+    pub fn host_directory(&mut self, path: &[u8]) -> Answer<()> {
+        self.files.furnish(path, SYSTEM, TEMPORARY_MODE)
+    }
+
     /// `name` で流れの接続を待ち受ける ([`Files::host_listen`])。
     ///
     /// # 契約
@@ -289,6 +302,14 @@ mod tests {
     fn a_shared_temporary_directory_is_there() {
         let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"/tmp/x/guest", contents: b"x" }).unwrap();
         let shown = disk.files.stat(sake_files::Path::here(b"/tmp"), true).unwrap();
+        assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
+    }
+
+    #[test]
+    fn a_directory_for_sockets_is_shared() {
+        let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 }, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }).unwrap();
+        disk.host_directory(b"/tmp/.X11-unix").unwrap();
+        let shown = disk.files.stat(sake_files::Path::here(b"/tmp/.X11-unix"), true).unwrap();
         assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
     }
 

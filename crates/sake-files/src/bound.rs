@@ -2,7 +2,9 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::pair::Shut;
+use sake_net_core::inet::{Endpoint, Right, Taken, Transport};
+use sake_net_core::local::{Peering, Route, Shut, Taking};
+
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
 use crate::table::{Bound, Claim, Status, Target};
@@ -46,6 +48,7 @@ impl<S: crate::store::Store> Files<S> {
     fn socket_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Socket(id) => Ok(id),
+            Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => Err(Refusal::NotSocket.into()),
         }
     }
@@ -151,7 +154,7 @@ impl<S: crate::store::Store> Files<S> {
         let peer = self.named_socket(name, kind)?;
         match kind {
             SocketKind::Stream | SocketKind::Packet if !self.table.listening(peer) => Err(Refusal::ConnectionRefused.into()),
-            SocketKind::Datagram => self.table.mail_mut().connect(id, peer),
+            SocketKind::Datagram => Ok(self.table.mail_mut().connect(Peering { from: id, to: peer })?),
             SocketKind::Packet => Err(Failure::Unmeasured(Case::MessagePeer)),
             SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
             SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
@@ -172,7 +175,7 @@ impl<S: crate::store::Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn disconnect(&mut self, fd: i32) -> Answer<()> {
         let id = self.socket_number(fd)?;
-        self.table.mail_mut().disconnect(id)
+        Ok(self.table.mail_mut().disconnect(id)?)
     }
 
     /// 伝文を一つ送る。`to` が無ければ決めた相手へ。
@@ -190,7 +193,7 @@ impl<S: crate::store::Store> Files<S> {
             Some(name) => Some(self.named_socket(name, SocketKind::Datagram)?),
             None => None,
         };
-        self.table.mail_mut().send(id, to, data)
+        Ok(self.table.mail_mut().send(Route { from: id, to }, data)?)
     }
 
     /// 伝文を一つ受ける。
@@ -208,12 +211,56 @@ impl<S: crate::store::Store> Files<S> {
         let id = self.socket_number(fd)?;
         let waits = !dontwait && !self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
         let gone = self.table.mail().sender_gone(id);
-        let got = self.table.mail_mut().receive(id, out, keep, waits)?;
+        let got = self.table.mail_mut().receive(id, out, Taking { keep, waits })?;
         let from = match got.from {
             None => Vec::new(),
             Some(from) => gone.or_else(|| self.table.bound(from).map(|bound| bound.path.clone())).absent(Absent::Unset, Vec::new()),
         };
         Ok(Datagram { copied: got.copied, full: got.full, from })
+    }
+
+    /// `AF_INET` の流れのソケットを、空いている記述子に開く。
+    ///
+    /// # 契約
+    /// - 拒む: 記述子が空いていなければ `Refusal::TooManyOpen`
+    /// - 後: 番地を持たないソケット @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 引数はどの値でも
+    pub fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
+        self.table.internet_socket(status, close_on_exec)
+    }
+
+    /// 記述子が `AF_INET` のソケットなら、その番地と port (持っていなければ 0.0.0.0:0)。
+    #[must_use]
+    pub fn internet_endpoint(&self, fd: i32) -> Option<Endpoint> {
+        match self.table.description(fd).ok()?.target {
+            Target::Inet(id) => Some(self.table.ports().endpoint(id)),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) => None,
+        }
+    }
+
+    /// `AF_INET` のソケットに番地と port を持たせる (`bind`)。
+    ///
+    /// # 契約
+    /// - 拒む: `AF_INET` のソケットでなければ `Refusal::NotSocket`、機械の番地でなければ `Refusal::AddressNotAvailable`、
+    ///   特権なく 1024 未満なら `Refusal::Denied`、持っていれば `Refusal::Invalid`、使われていれば `Refusal::AddressInUse`
+    /// - 後: port が 0 なら空いた port を持つ @test(processes_behave_like_linux)
+    /// - 変える: self.table
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
+    pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
+        let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
+        let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
+        let claim = sake_net_core::inet::Claim { transport: Transport::Stream, wanted, reuse: false };
+        self.table.ports_mut().bind(id, claim, right).map_err(|taken| {
+            Failure::Refused(match taken {
+                Taken::InUse => Refusal::AddressInUse,
+                Taken::NotHere => Refusal::AddressNotAvailable,
+                Taken::Denied => Refusal::Denied,
+                Taken::Bound => Refusal::Invalid,
+            })
+        })
     }
 
     /// 待ち受けを始める (`listen`)。
@@ -275,9 +322,9 @@ impl<S: crate::store::Store> Files<S> {
             return Err(Failure::Unmeasured(Case::Outside));
         }
         if self.table.mail().holds(id) {
-            self.table.mail_mut().shutdown(id, shut)
+            Ok(self.table.mail_mut().shutdown(id, shut)?)
         } else if self.table.pairs().holds(id) {
-            self.table.pairs_mut().shutdown(id, shut)
+            Ok(self.table.pairs_mut().shutdown(id, shut)?)
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);
@@ -296,7 +343,7 @@ impl<S: crate::store::Store> Files<S> {
     #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn peek(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
         let id = self.table.paired(fd).ok_or(Failure::Refused(Refusal::Invalid))?;
-        self.table.pairs().peek(id, out)
+        Ok(self.table.pairs().peek(id, out)?)
     }
 
     /// 待ち受けているソケットの記述子か。

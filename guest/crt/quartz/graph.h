@@ -30,6 +30,8 @@ typedef struct MEMBER {
 /* FILTER_STATE。 */
 typedef enum { STOPPED, PAUSED, RUNNING } STATE;
 
+/* 音楽のグラフの IMediaEventEx::SetNotifyWindow。 */
+#define SET_WINDOW(event, window, message, data) (((HRESULT(WINAPI *)(void *, HWND, LONG, LONG))SLOT(event, 13))(event, window, message, data))
 /* 音楽のグラフの IMediaEventEx::SetNotifyFlags。 */
 #define SET_FLAGS(event, flags) (((HRESULT(WINAPI *)(void *, DWORD))SLOT(event, 14))(event, flags))
 

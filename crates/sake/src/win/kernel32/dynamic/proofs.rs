@@ -16,7 +16,7 @@ fn short_name(bytes: &[u8; 7]) -> Option<&str> {
     core::str::from_utf8(&bytes[..len]).ok()
 }
 
-/// 旗は 0 と 0x800 だけを受け取り、7 バイトまでの行き先の名前は combase と user32 だけが初めての読み込みで最後のエラーを変える。
+/// 旗は 0 と 0x800 だけを受け取り、7 バイトまでの行き先の名前は combase・user32・uxtheme だけが初めての読み込みで最後のエラーを変える。
 #[kani::proof]
 #[kani::unwind(9)]
 fn load_ex_routes() {
@@ -27,7 +27,8 @@ fn load_ex_routes() {
     let first = first_load(target);
     assert_eq!(first == First::Set(WinError::FILE_NOT_FOUND), target == "combase");
     assert_eq!(first == First::Set(WinError::SXS_KEY_NOT_FOUND), target == "user32");
-    assert!(first == First::Keep || target == "combase" || target == "user32");
+    assert_eq!(first == First::Set(WinError::SUCCESS), target == "uxtheme");
+    assert!(first == First::Keep || target == "combase" || target == "user32" || target == "uxtheme");
 }
 
 /// 範囲: lookup の export の有無 (3 通り) と任意の互換層の関数の有無。

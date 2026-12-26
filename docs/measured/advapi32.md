@@ -96,3 +96,25 @@
 
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
 - 同じ実行ファイルを動詞 NULL で起こした子は普段のトークン (3・0・0)。
+
+## 名前と SID の引き合い (LookupAccountSid・LookupAccountName、guest/accounts.golden・rawptrk.golden)
+
+- LookupAccountSid は、入れ物に収まらなければ名前と領域の両方の大きさに 0 を含めた長さを書いて 122。名前の番地が NULL でも大きさが足りれば成功する。SID が NULL か壊れていれば 87、知らなければ 1332。部分の数を版より先に読み、種類を名前より先に書く。
+- LookupAccountName は、成功すると SID の大きさを変えず、領域の大きさに 0 を除く長さを書く。NULL・空・`\` の名前は BUILTIN。
+- `領域\` で引けるのは BUILTIN・機械・NT SERVICE・NT VIRTUAL MACHINE・Window Manager だけで、後の三つは種類が 5 (決まった組)。領域に領域を付けた形は `Mandatory Label\Mandatory Label` だけ引ける。`NT AUTHORITY\Everyone` のように領域の無い組は NT AUTHORITY を付けても引ける。
+- LocalService・NetworkService は引けるが LocalSystem は引けない。NT SERVICE・NT VIRTUAL MACHINE・Window Manager の下の組は領域を付けないと引けない。
+- 機械の名前を引く機械に指すと、成功しても最後のエラーは 203。
+- LookupPrivilegeName は、LUID が NULL なら 1780、特権でなければ 1313。成功の最後のエラーは 0。
+- GetUserNameW は、収まらなくても入る分の文字を書き、大きさに 0 を含めた長さを書いて 122。
+- advapi32 は LookupAccountSidLocal を公開しない。
+
+## レジストリの値の上書きと削除 (guest/regrandom.golden)
+
+windows-2025 の i686、CP1252 で固定シードの 16 手を 4 列測った。手元の CP932 でも 30 回同じ。各手の後の default と a は
+RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り先を順に示す。初期値は型が 0xaaaaaaaa、受け取り先が 0xcccccccc。
+
+- RegSetValueExA で空の名前に書くと NULL で読める。a と A も同じ値を指し、REG_BINARY と REG_DWORD を上書きすると型と長さが共に変わる。
+- 長さ 0 の REG_BINARY も値として残る。読み出すと成功し、型 3 と長さ 0 を書き、データ先は変えない。RegDeleteValueA で消すと次の照会は 2 を返す。
+- 値が無いと型は 0 になる。データ先が NULL なら長さも 0 になり、データ先があれば渡した長さとデータ先の両方が残る。
+- 4 バイトの REG_BINARY に 3 バイトの領域、または REG_DWORD に 0 バイトの領域を渡すと 234 を返し、型と必要長 4 を書く。データ先は変えない。
+  2 バイトの REG_BINARY を 4 バイトの領域に読むと先頭 2 バイトだけを書き、後ろの 2 バイトは残る。

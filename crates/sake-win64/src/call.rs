@@ -198,6 +198,8 @@ pub enum Written {
     NonZero,
     /// 答えが 0 のとき。
     Zero,
+    /// 答えが -1 でないとき (GetMessage は WM_QUIT の 0 でも書く)。
+    NotMinusOne,
 }
 
 impl Written {
@@ -214,6 +216,7 @@ impl Written {
             Written::Always => true,
             Written::NonZero => eax != 0,
             Written::Zero => eax == 0,
+            Written::NotMinusOne => eax != u32::MAX,
         }
     }
 }

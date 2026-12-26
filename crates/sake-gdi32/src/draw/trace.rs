@@ -127,7 +127,7 @@ pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canv
 }
 
 /// 破線に切れない訳の、断りの名前。
-pub(crate) fn uncut_case(why: Uncut) -> Gdi32Case {
+pub(crate) const fn uncut_case(why: Uncut) -> Gdi32Case {
     match why {
         Uncut::TooMany => Gdi32Case::TooManyDashes,
         Uncut::Undecided => Gdi32Case::UndecidedDash,

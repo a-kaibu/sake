@@ -74,7 +74,6 @@ impl Nib {
     ///
     /// # 契約
     /// - 後: Windows の WidenPath の輪。破線のペンは点灯の区間ごとの輪で、切れなければ [`Uncut`] @test(sake::guests widenpath::the_default_host_matches_windows)
-    #[must_use]
     pub fn trace(&self, figure: &Figure) -> Result<Vec<Vec<Spot>>, Uncut> {
         let track = Track::new(figure);
         match self.broken {
