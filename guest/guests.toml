@@ -1022,6 +1022,11 @@ about = "C のランタイムの広い字の書式つき書き出しのゲスト
 golden = true
 
 [[guest]]
+name = "crtshell"
+about = "C のランタイムの system・_popen・_pclose のゲスト (`guest/crtshell.c`)。"
+golden = true
+
+[[guest]]
 name = "crtwide"
 about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
 golden = true
@@ -4246,6 +4251,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlldirs"
+about = "DLL の探し方を狭める SetDefaultDllDirectories のゲスト (`guest/dlldirs.c`、7-Zip)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "privilege"
+about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
+golden = true
+codepage = 1252
+
+
+[[guest]]
 name = "loadplug"
 about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true
@@ -4546,6 +4564,24 @@ about = "usp10.dll を裸の名前と全路で読み込んだときのエラー�
 golden = true
 
 [[guest]]
+name = "usptable"
+about = "文字の種類 (ScriptItemize) と改行の種類 (ScriptBreak) の表を、コードページ 932 の全ての文字について測るゲスト (`guest/usptable.c`)。sake の表はこの出力から作る。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspitem"
+about = "ScriptItemize・ScriptBreak・ScriptApplyDigitSubstitution の答えと、断る引数のゲスト (`guest/uspitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspmath"
+about = "ScriptJustify・ScriptCPtoX・ScriptXtoCP の答えと、断る引数のゲスト (`guest/uspmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsdesc"
 about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
 golden = true
@@ -4568,6 +4604,16 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsout"
+about = "頂点シェーダーの入力の形式と出力の変換を測る Direct3D 8 のゲスト (`guest/d3d8vsout.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vs"
+about = "頂点シェーダーの命令の答えを測る Direct3D 8 のゲスト (`guest/d3d8vs.c`)。"
 golden = true
 
 [[guest]]
@@ -6045,6 +6091,11 @@ golden = true
 [[guest]]
 name = "d3d10view"
 about = "Direct3D 10 の見え方の作成・説明・資源・QueryInterface と、D3D11 の見え方の D3D10 の面のゲスト (`guest/d3d10view.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10state"
+about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 の状態の D3D10 の面のゲスト (`guest/d3d10state.c`)。"
 golden = true
 
 [[guest]]
@@ -8252,6 +8303,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64load"
+about = "x64 のプロセスが実行中に x64 の DLL を読み込んで呼ぶ (`guest/x64load.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shell"
+about = "7z.exe の x64 版が呼ぶ Windows の関数 (`guest/x64shell.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64crt"
 about = "x64 の msvcrt.dll のゲスト (`guest/x64crt.c`、7z.exe)。"
 golden = true
@@ -10335,6 +10398,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstack"
+about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstackb"
+about = "ゲストの作った源の上の形式の変換器・写したビットマップの上に物を重ねたときの測定 (`guest/wicstackb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstackm"
+about = "ゲストの作った源の上に重ねた物からの、パレット作成と矩形の写しの測定 (`guest/wicstackm.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcut"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の形式・変換の先・しきい値ごとの呼ぶ順と画素 (`guest/wicguestcut.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutcmyk"
+about = "ゲストの作った源の色からパレットを選んで変える測定: CMYK の源と、しきい値と種類の組 (`guest/wicguestcutcmyk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutfail"
+about = "ゲストの作った源の色からパレットを選んで変える測定: 源の呼び出しの失敗 (`guest/wicguestcutfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestcutclear"
+about = "中央値分割のパレットが透明な黒を足す源の形式を、ゲストの源とそのビットマップで問う (`guest/wicguestcutclear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6draw"
 about = "Direct3D 5・6 のソフトウェアの装置の描画: 切り取る箱、材料と光、背景の材料での消去、頂点を一つずつ渡す描画"
 golden = true
@@ -10382,6 +10487,11 @@ about = "色の違う二頂点の平らな線の色と端数を確かめるゲ�
 golden = true
 
 [[guest]]
+name = "glblend"
+about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
+golden = true
+
+[[guest]]
 name = "glrandom"
 about = "GL の状態と wgl の文脈へ乱数の呼び出しの列を当てるゲスト (`guest/glrandom.c`)。"
 golden = true
@@ -10403,6 +10513,11 @@ about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー�
 golden = true
 
 [[guest]]
+name = "d3d6more"
+about = "Direct3D 5・6 の装置の描画先の付け替え、GetTexture と ValidateDevice を確かめるゲスト (`guest/d3d6more.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgshown"
 about = "見えるテンプレートのモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgshown.c`)。"
 golden = true
@@ -10414,11 +10529,62 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipworld"
+about = "GDI+ の描く先のワールド変換の操作と、軸に沿った変換の下の塗りを確かめるゲスト (`guest/gdipworld.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipshift"
+about = "GDI+ の移動だけのワールド変換の下の GdipDrawString と GdipMeasureString を測るゲスト (`guest/gdipshift.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
 golden = true
 
 [[guest]]
+name = "dlgownedless"
+about = "持ち主のあるモードレスのダイアログ (CreateDialogParamA) のメッセージの順を問うゲスト (`guest/dlgownedless.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrandom"
 about = "DirectDraw の面の寿命と版ごとの参照と貼り付けとロックへ、乱数の呼び出しの列を当てるゲスト (`guest/ddrandom.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6ask"
+about = "Direct3D 5・6 のビューポートと光の QueryInterface と、装置の EnumTextureFormats を確かめるゲスト (`guest/d3d6ask.c`)。"
+golden = true
+
+[[guest]]
+name = "fdicopy"
+about = "cabinet の FDICopy (無圧縮と MSZIP) のゲスト (`guest/fdicopy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidamage"
+about = "cabinet の FDICopy の壊れた書庫とブロックのゲスト (`guest/fdidamage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdidecrypt"
+about = "cabinet の FDICopy の復号の関数を渡したときのゲスト (`guest/fdidecrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fdireserve"
+about = "cabinet の FDICopy の予備の場所と置き場を得られないときのゲスト (`guest/fdireserve.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "qlieconf6"
+about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest のあるプロセスでするゲスト (`guest/qlieconf6.c`、体験版 b502)。"
 golden = true

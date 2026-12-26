@@ -43,7 +43,7 @@ pub use self::layout::Layout;
 pub use self::light::{Light, Lighting, Source};
 pub use self::mip::Mips;
 pub use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, Grain, Output, Stencil, StencilOp, Target};
-pub use self::process::Process;
+pub use self::process::{Process, Shaded};
 pub use self::space::{Haze, Space};
 pub use self::stage::Stage;
 pub use self::texgen::{Coordinates, Matrix};

@@ -257,6 +257,8 @@ pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
 
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 9] = ["dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugside", "plugfail", "plugwide", "plughold"];
+/// x64 の DLL のゲスト。x64 の実行ファイルのゲストが資源に持つ。
+const X64_GUEST_DLLS: [&str; 1] = ["x64plug"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
 /// `_`) を転送先に付けてしまうので、コマンド行の /export で渡す。
 const FORWARDS: [(&str, &str); 2] = [
@@ -334,7 +336,7 @@ pub fn libraries(guest: &Path, out: &Path) -> Result<Libraries, String> {
     std::fs::create_dir_all(&wide).map_err(|error| format!("{}: {error}", wide.display()))?;
     let x64: Vec<(&Path, PathBuf)> = imported.iter().filter_map(|(def, lib)| Some((def.as_path(), wide.join(lib.file_name()?)))).collect();
     each(&x64, |(def, lib)| wide_library(def, lib))?;
-    let x64 = x64.into_iter().map(|(_, lib)| lib).collect();
+    let x64: Vec<PathBuf> = x64.into_iter().map(|(_, lib)| lib).collect();
     let mut libs: Vec<PathBuf> = imported.into_iter().map(|(_, lib)| lib).collect();
     for name in GUEST_DLLS {
         let obj = compile(Machine::X86, guest, out, name, Language::C, &[])?;
@@ -348,6 +350,11 @@ pub fn libraries(guest: &Path, out: &Path) -> Result<Libraries, String> {
         let (def, dll) = (guest.join(format!("{name}.def")), out.join(format!("{name}.dll")));
         link_dll(Library { machine: Machine::X86, def: &def, dll: &dll, implib: &lib, entry: DllEntry::DllMain }, &[obj], &libs, &extra)?;
         libs.push(lib);
+    }
+    for name in X64_GUEST_DLLS {
+        let obj = compile(Machine::X64, guest, out, name, Language::C, &[])?;
+        let (def, dll, implib) = (guest.join(format!("{name}.def")), out.join(format!("{name}.dll")), wide.join(format!("{name}.lib")));
+        link_dll(Library { machine: Machine::X64, def: &def, dll: &dll, implib: &implib, entry: DllEntry::DllMain }, &[obj], &x64, &[])?;
     }
     Ok(Libraries { x86: libs, x64 })
 }

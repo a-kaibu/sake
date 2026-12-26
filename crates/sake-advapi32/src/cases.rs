@@ -22,6 +22,8 @@ sake::cases! {
         NonzeroReservedOrOptions = "0 でない reserved・options",
         OddStringBytes = "奇数のバイトの UTF-16 の REG_SZ",
         NotAllocatedSid = "AllocateAndInitializeSid が作っていない SID",
+        OtherSystem = "別の機械の特権の名前",
+        OtherPrivilegeAdjustment = "特権の有効と無効のほかの変え方 (全て無効・前の状態・ほかの属性) か、持つかを測っていない特権",
         NotToken = "トークンでない開いたハンドルか、トークンの疑似ハンドル",
         OtherCryptProvider = "答えを測った名前・種類・旗の組でない提供者",
         OtherHashAlgorithm = "CALG_MD5・CALG_SHA1 でないハッシュと鍵つきのハッシュ",

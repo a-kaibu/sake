@@ -22,7 +22,7 @@ use crate::input::api::{WM_NCPAINT, WM_SHOWWINDOW};
 use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::retrieve::WM_PAINT;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use crate::{Hwnd, Role, family};
+use crate::{Family, Hwnd, Role, family};
 
 use super::DM_GETDEFID;
 use crate::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
@@ -50,7 +50,11 @@ pub(super) const fn shown_flags(behind: bool) -> u32 {
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool, visible: bool) -> Result<Reply, End> {
     if asked {
-        return crate::input::focus::activate_hidden(ctx, hwnd, Done::DialogFocus { hwnd, visible });
+        let owner = match ctx.dll().window(hwnd.0).map(|window| window.family) {
+            Some(Family::Owned { owner }) => Some(owner),
+            Some(Family::Top | Family::Child { .. }) | None => None,
+        };
+        return crate::input::focus::activate_hidden(ctx, hwnd, owner, Done::DialogFocus { hwnd, visible });
     }
     if visible {
         return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));

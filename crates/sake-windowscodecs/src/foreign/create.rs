@@ -26,7 +26,7 @@ use crate::Windowscodecs;
 use crate::bitmap::{self, Bitmap, Held, Pixels};
 use crate::cases::WindowscodecsCase;
 use crate::needs;
-use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at};
+use crate::objects::{Halt, Object, drop_reference, hand_out, made, object_mut, palette_at, retain, write};
 use sake_windowscodecs_core::buffer::aligned;
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::cut;
@@ -229,6 +229,12 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Format(start) => {
             if failed(result) {
                 return Ok(Reply::Return(result));
+            }
+            // 写していないビットマップは、0 の作り方では形式を聞いた後でそのまま返す。
+            if matches!(start.part, Part::Whole(0)) && lazy::source_of(ctx, start.source).is_some() {
+                retain(ctx, API, start.source)?;
+                write(ctx, Va::new(start.out), &start.source.to_le_bytes())?;
+                return Ok(Reply::Return(S_OK));
             }
             if matches!(start.part, Part::Whole(1)) {
                 hand_out(ctx, Object::GuestBitmap(Lazy { source: start.source }), Va::new(start.out))?;
