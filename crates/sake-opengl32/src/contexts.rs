@@ -1,5 +1,6 @@
 //! 描画の文脈 (wglCreateContext など) と、スレッドごとの今の文脈。全て Windows 実機 (guest/wglctx.golden) で測った。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::{Resource, ThreadId};
 use sake_gl::context::Context;
@@ -231,7 +232,7 @@ impl Opengl32 {
         };
         if let Some(held) = held {
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
-            let (across, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
+            let (across, before) = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, (width, height));
             held.make_current(across, before);
         }
         if let Some(number) = chosen {
@@ -329,7 +330,7 @@ fn wgl_delete_context(ctx: &mut Ctx<'_, '_, Opengl32>, (context,): (Hglrc,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn wgl_get_current_context(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map_or(0, |current| current.context.0)))
+    Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map(|current| current.context.0).absent(Absent::Unset, 0)))
 }
 
 /// # 契約
@@ -340,7 +341,7 @@ fn wgl_get_current_context(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, ()) -> Result<Reply, End>)]
 fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map_or(0, |current| current.dc.0)))
+    Ok(Reply::Return(ctx.dll().current.get(&ctx.thread()).map(|current| current.dc.0).absent(Absent::Unset, 0)))
 }
 
 /// # 契約

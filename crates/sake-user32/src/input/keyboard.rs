@@ -8,6 +8,7 @@
 //! 仮想キーは下位のバイトだけ、走査コードは離した印 (0x8000) だけを見る (guest/keypacket.golden)。VK_PACKET だけは仮想キーの
 //! 下位の語が 0xE7 で走査コードの下位のバイトが 0 のときに文字 0 になり、他の走査コードでは文字にならない。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Flags, Hkl, Number, ScanCode, ThreadNumber, ValueType, VirtualKey};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -106,7 +107,7 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (Va, Flags
         return Err(unsupported(API, User32Case::OtherLayoutFlags));
     }
     let text = abi::read_c_string(ctx.core().process, ctx.env(), name, NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, User32Case::UnreadableName))?;
-    let us = NAME_US.strip_suffix(b"\0").unwrap_or(NAME_US);
+    let us = NAME_US.strip_suffix(b"\0").absent(Absent::NotFound, NAME_US);
     if text.as_deref() != Some(us) {
         return Err(unsupported(API, User32Case::NonUsLayoutName));
     }
@@ -124,7 +125,7 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (Va, Flags
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let bytes = ctx.dll().queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
+    let bytes = ctx.dll().queues.get(&at.thread).map(|queue| queue.keys.bytes()).absent_with(Absent::Unset, queueless);
     abi::write_bytes(ctx.core().process, ctx.env(), out, &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
 }
@@ -383,6 +384,6 @@ const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ValueType,)) -> Result<Reply, End>)]
 fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (ValueType,)) -> Result<Reply, End> {
-    let value = usize::try_from(kind.0).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
+    let value = usize::try_from(kind.0).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().absent(Absent::OutOfRange, 0);
     Ok(Reply::Return(value))
 }

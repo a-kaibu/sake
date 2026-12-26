@@ -16,6 +16,7 @@ mod proofs;
 
 use sake_save::Save;
 use super::{Family, Hwnd, User, Window};
+use sake_user32_core::restack::{self, Desk, Place, Plan, Unmeasured};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 
@@ -133,6 +134,55 @@ const fn held_layer(above: bool, kin: Kin) -> u8 {
 }
 
 impl User {
+    /// スレッド `thread` の既定の IME のウィンドウの持ち主 (そのスレッドで最初の最上位のウィンドウ)。
+    ///
+    /// # 契約
+    /// - 拒む: 最上位のウィンドウが無ければ `None`
+    /// - 後: 番号の最も小さい最上位のウィンドウ @test(sake::guests zorder::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(crate) fn ime_owner(&self, thread: kome::ThreadId) -> Option<Hwnd> {
+        self.windows.iter().find(|(_, window)| window.thread == thread && top_level(window)).map(|(first, _)| *first)
+    }
+
+    /// 今の重なりの順で、`target` を `place` へ動かすことの全て。
+    ///
+    /// # Errors
+    /// 測っていない組み合わせ。
+    ///
+    /// # 契約
+    /// - 後: [`restack::plan`] の答え @test(sake::guests zorder::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub(crate) fn restack_plan(&self, target: Hwnd, place: Place<Hwnd>) -> Result<Plan<Hwnd>, Unmeasured> {
+        let thread = self.windows.get(&target).map(|window| window.thread);
+        let desk = Desk {
+            order: self.desktop.stack.front_first(),
+            sunk: &self.desktop.sunk,
+            ime_host: self.desktop.ime_host,
+            ime_owner: thread.and_then(|thread| self.ime_owner(thread)),
+        };
+        restack::plan(desk, target, place, |window| self.windows.get(&window).and_then(|window| super::family::owner(window.family)))
+    }
+
+    /// `target` を `place` へ動かした後の順にする。
+    ///
+    /// # 契約
+    /// - 後: 重なりの順・沈んだもの・IME のウィンドウの下のウィンドウは [`User::restack_plan`] の通り。動かせなければ何も変えない @test(sake::guests zorder::the_default_host_matches_windows)
+    /// - 変える: self.desktop
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub(crate) fn restack(&mut self, target: Hwnd, place: Place<Hwnd>) -> Result<(), Unmeasured> {
+        let plan = self.restack_plan(target, place)?;
+        if self.desktop.front.is_some_and(|front| plan.order.first() != Some(&front)) {
+            self.desktop.front = None;
+        }
+        self.desktop.stack = Stack(plan.order);
+        self.desktop.sunk = plan.sunk;
+        self.desktop.ime_host = plan.ime_host;
+        Ok(())
+    }
+
     /// ウィンドウ `hwnd` の持ち主を辿った先の、持ち主の無いウィンドウ。途中で `through` を通ったかも返す (`hwnd` 自身も数える)。
     ///
     /// # 契約
@@ -255,6 +305,8 @@ impl User {
         stack.sort_by_key(|other| layer(topmost(*other), self.kin(*other, hwnd, lift)));
         let ordinary = !topmost(hwnd);
         self.desktop.stack = Stack(stack);
+        // 前へ出たウィンドウは他のアプリより下ではない。
+        self.desktop.sunk.retain(|sunk| *sunk != hwnd);
         if ordinary {
             self.desktop.front = raised_front(self.standing(hwnd), lift == Lift::Alone).then_some(hwnd);
         }

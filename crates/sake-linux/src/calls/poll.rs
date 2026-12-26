@@ -1,6 +1,7 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
 use kome::Instant;
+use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, le_bytes};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
@@ -26,6 +27,8 @@ const RETURNED: u64 = 6;
 const READABLE: u16 = 0x41;
 /// 書ける (POLLOUT と POLLWRNORM)。
 const WRITABLE: u16 = 0x104;
+/// 優先の帯に書ける (POLLWRBAND)。
+const BANDED: u16 = 0x200;
 /// 相手が閉じた (POLLHUP)。
 const HUNG_UP: u16 = 0x10;
 /// 読む側の無いパイプ (POLLERR)。
@@ -93,7 +96,7 @@ impl Seen {
             },
             Seen::File(ready) => {
                 let read = if ready.read { events & READABLE } else { 0 };
-                let write = if ready.write { events & WRITABLE } else { 0 };
+                let write = if ready.write { events & WRITABLE } else { 0 } | if ready.banded { events & BANDED } else { 0 };
                 read | write | if ready.ended { HUNG_UP } else { 0 } | if ready.unread { FAILED } else { 0 }
             }
         }
@@ -179,7 +182,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if limit == Some(0) {
             return Wait::Not;
         }
-        self.deadline(limit).map_or(Wait::Forever, Wait::Until)
+        self.deadline(limit).map(Wait::Until).absent(Absent::Omitted, Wait::Forever)
     }
 
     /// `at` の `count` 個の pollfd のどれかに何かが起きるか、`wait` の時が過ぎるまで待つ。

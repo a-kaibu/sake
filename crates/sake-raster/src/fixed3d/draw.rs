@@ -9,6 +9,7 @@ use super::pixel::{Output, Target};
 use super::plane::Even;
 use super::stage::{Chain, STAGES, Stage};
 use super::layout::Layout;
+use super::process::Shaded;
 use super::space::Space;
 use sake_mem::guest::host_len;
 use super::vertex::{Placer, PointRule, Vertex, View};
@@ -254,12 +255,42 @@ impl Pipeline<'_> {
         for raw in vertices {
             placed.push(placer.vertex(raw)?);
         }
+        self.assemble(target, shape, (placed, order), (layout.is_placed(), layout.shines()))
+    }
+
+    /// 頂点シェーダーの出力 `made` を、番号の並び `order` の順に `shape` へ組んで描く。
+    ///
+    /// # 契約
+    /// - 拒む: 番号の頂点が無ければ、何も描かず `None`
+    /// - 後: 描く先が、覆った画素だけ変わった。反射の色は、どれかの頂点が書けば段が読める @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+    /// - 変える: target
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&Self, &mut Target, Shape, (&[Shaded], &[usize])) -> Option<bool>)]
+    pub fn draw_shaded(&self, target: &mut Target<'_>, shape: Shape, (made, order): (&[Shaded], &[usize])) -> Option<bool> {
+        let mut placed = Vec::with_capacity(made.len());
+        let mut shines = false;
+        for vertex in made {
+            shines = shines || vertex.specular.is_some();
+            placed.push(Vertex::shaded(vertex, &self.view, &self.points, &self.stages));
+        }
+        self.assemble(target, shape, (placed, order), (false, shines))
+    }
+
+    /// 置いた頂点 `placed` を、番号の並び `order` の順に `shape` へ組んで描く。`is_placed` は変換した頂点の形か、`shines` は反射の色を持つか。
+    ///
+    /// # 契約
+    /// - 拒む: 番号の頂点が無ければ、何も描かず `None`
+    /// - 後: 覆った画素の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&Self, &mut Target, Shape, (Vec<Vertex>, &[usize]), (bool, bool)) -> Option<bool>)]
+    fn assemble(&self, target: &mut Target<'_>, shape: Shape, (mut placed, order): (Vec<Vertex>, &[usize]), (is_placed, shines): (bool, bool)) -> Option<bool> {
         if order.iter().any(|index| *index >= placed.len()) {
             return None;
         }
         let View { x, y, width, height, .. } = self.view;
-        let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines(), self.output.specular), bounds: self.space.bounds(), base, window };
+        let (base, window) = if is_placed { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), shines, self.output.specular), bounds: self.space.bounds(), base, window };
         for vertex in shape.points(order).iter().filter_map(|index| placed.get(*index)) {
             brush.point(target, vertex);
         }

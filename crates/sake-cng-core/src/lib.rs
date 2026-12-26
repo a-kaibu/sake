@@ -1,0 +1,105 @@
+//! CNG の公開鍵: アルゴリズムの名前、鍵の並び (BCRYPT_RSAKEY_BLOB・BCRYPT_ECCKEY_BLOB) の読み書き、署名の確かめ。
+//!
+//! 全て Windows 実機 (guest/bcryptkey.golden) で測った。測っていない使い方は `None` で答え、呼び出し側が拒む。
+
+use sake_save::Save;
+
+mod blob;
+mod table;
+mod verify;
+
+pub use blob::{BlobType, PublicKey, blob_type};
+pub use table::Keys;
+pub use verify::{Hash, Padding};
+
+/// STATUS_SUCCESS。
+pub const SUCCESS: u32 = 0;
+/// STATUS_INVALID_HANDLE。
+pub const INVALID_HANDLE: u32 = 0xC000_0008;
+/// STATUS_INVALID_PARAMETER。
+pub const INVALID_PARAMETER: u32 = 0xC000_000D;
+/// STATUS_BUFFER_TOO_SMALL。
+pub const BUFFER_TOO_SMALL: u32 = 0xC000_0023;
+/// STATUS_NOT_SUPPORTED。
+pub const NOT_SUPPORTED: u32 = 0xC000_00BB;
+/// STATUS_INVALID_SIGNATURE。
+pub const INVALID_SIGNATURE: u32 = 0xC000_A000;
+/// NTE_BAD_DATA (読めない鍵の並び)。
+pub const BAD_DATA: u32 = 0x8009_0005;
+
+/// 楕円曲線。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+pub enum Curve {
+    /// NIST P-256。
+    #[save(1)]
+    P256,
+    /// NIST P-384。
+    #[save(2)]
+    P384,
+    /// NIST P-521。
+    #[save(3)]
+    P521,
+}
+
+impl Curve {
+    /// 座標一つと署名の半分のバイト数。
+    #[must_use]
+    pub const fn size(self) -> usize {
+        match self {
+            Curve::P256 => 32,
+            Curve::P384 => 48,
+            Curve::P521 => 66,
+        }
+    }
+}
+
+/// 公開鍵のアルゴリズム。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+pub enum Algorithm {
+    /// "RSA"。
+    #[save(1)]
+    Rsa,
+    /// "ECDSA_P256"・"ECDSA_P384"・"ECDSA_P521"。
+    #[save(2)]
+    Ecdsa {
+        /// 曲線。
+        #[save(1)]
+        curve: Curve,
+    },
+}
+
+/// 名前の付いたアルゴリズム。
+const NAMES: [(&str, Algorithm); 4] = [
+    ("RSA", Algorithm::Rsa),
+    ("ECDSA_P256", Algorithm::Ecdsa { curve: Curve::P256 }),
+    ("ECDSA_P384", Algorithm::Ecdsa { curve: Curve::P384 }),
+    ("ECDSA_P521", Algorithm::Ecdsa { curve: Curve::P521 }),
+];
+
+/// アルゴリズムの名前の答え。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named {
+    /// 公開鍵のアルゴリズム。
+    Known(Algorithm),
+    /// 大文字と小文字だけが違う名前 (STATUS_NOT_SUPPORTED)。
+    OtherCase,
+}
+
+/// `name` のアルゴリズム。
+///
+/// # 契約
+/// - 拒む: 公開鍵のアルゴリズムの名前でなければ `None`
+/// - 後: 字が同じなら `Known`、ASCII の大文字と小文字だけが違えば `OtherCase` @test(names_are_exact)
+#[must_use]
+pub fn algorithm_named(name: &[u16]) -> Option<Named> {
+    NAMES.iter().find_map(|&(text, algorithm)| {
+        if name.iter().copied().eq(text.encode_utf16()) {
+            return Some(Named::Known(algorithm));
+        }
+        let same = |(&unit, byte): (&u16, u8)| unit == u16::from(byte) || unit == u16::from(byte.to_ascii_lowercase());
+        (name.len() == text.len() && name.iter().zip(text.bytes()).all(same)).then_some(Named::OtherCase)
+    })
+}
+
+#[cfg(test)]
+mod tests;

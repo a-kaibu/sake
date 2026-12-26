@@ -351,6 +351,7 @@ cases! {
         UnservedSystemDll = "Windows 実機のシステムのディレクトリにあるが互換層が作らない DLL の読み込み",
         UnusablePatternChar = "型紙の使えない文字",
         UnwritableOut = "書けない出力先",
+        WideWow64Machine = "x64 の IsWow64Process2",
         UnwritableExecuteInfo = "書けない SHELLEXECUTEINFOA",
         UnwritablePlace = "書けない場所",
         UnwritableProcessInformation = "書けない PROCESS_INFORMATION",

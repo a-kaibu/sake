@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
 use sake::win::args::{Coord, Flags};
@@ -73,7 +74,7 @@ fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> 
         let Some(next) = hits.next() else { break };
         hit = Some(next);
     }
-    Some(hit.unwrap_or(parent))
+    Some(hit.absent(Absent::NotFound, parent))
 }
 
 /// 枠のボタン (BS_GROUPBOX) の扱い。
@@ -116,7 +117,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (parent, (x, y)): (u32
     if let Err(reply) = super::api::window_or_fail(ctx, parent, 0)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(under(ctx.dll(), Hwnd(parent), at, how).map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(under(ctx.dll(), Hwnd(parent), at, how).map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
 }
 
 /// # 契約

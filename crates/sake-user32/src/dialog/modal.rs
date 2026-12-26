@@ -4,6 +4,7 @@
 //! 他ならダイアログへ DM_GETDEFID を送ってから、子へ渡す (DM_GETDEFID の番号は替わらない)。手続きから戻る度に、EndDialog が済んでいればダイアログを壊して
 //! その値を返す。
 
+use sake_num::{Absent, OrAbsent};
 use kome::ThreadId;
 
 use sake::end::End;
@@ -114,7 +115,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
             }
         }
         // 押しボタンの既定を外して回るとき、子ごとに WM_GETDLGCODE を送る (コントロールの手続きの答えは同じなので、ゲストの子だけに見える)。
-        for child in user.window(hwnd.0).map_or(&[][..], |window| &window.children) {
+        for child in user.window(hwnd.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
             if user.window(child.0).is_some_and(|window| window.role == Role::Guest) {
                 steps.push(Step::Send(Send::values(*child, WM_GETDLGCODE, 0, 0)));
             }
@@ -127,7 +128,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     } else if family::has_shown_guest_child(user, hwnd) {
         return Err(User32Case::PushButtonDefaultChange);
     } else {
-        let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
+        let id = modal(user, hwnd).map(|modal| modal.def_id).absent(Absent::NotFound, 0);
         if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
             return Err(User32Case::PushButtonDefaultChange);
         }

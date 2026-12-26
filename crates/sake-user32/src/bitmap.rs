@@ -5,6 +5,8 @@
 //!   ビットマップにして返す (画素の読み方は [`sake_gdi32::packed`])。最後のエラーは変えない。
 //! - 無い番号と名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 //! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。
+//!
+//! 系のビットマップ (hinst が NULL) は、実機の画素を持つもの ([`system_bitmap`]) を呼ぶたびに新しく作る。
 
 use sake::win::args::Hinstance;
 use crate::cases::User32Case;
@@ -33,6 +35,59 @@ const HEAD: u32 = 52;
 const OBM_CHECKBOXES: u32 = 0x7FF7;
 
 include!(concat!(env!("OUT_DIR"), "/checkboxes_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/caption_table.rs"));
+
+/// タイトルバーのボタンの系のビットマップの番号 (OBM_CLOSE・OBM_REDUCE・OBM_ZOOM・OBM_RESTORE)。
+const OBM_CLOSE: u32 = 0x7FF2;
+const OBM_REDUCE: u32 = 0x7FED;
+const OBM_ZOOM: u32 = 0x7FEC;
+const OBM_RESTORE: u32 = 0x7FEB;
+
+/// 系のビットマップの大きさと画素。
+struct SystemBitmap {
+    size: (u32, u32),
+    pixels: Pixels,
+}
+
+/// 番号 `name` の系のビットマップ (画素を測っていない番号は `None`)。
+///
+/// # 契約
+/// - 後: チェックボックスの絵は日本語版、タイトルバーのボタンは英語版の Windows 実機の画素 @test(sake::guests oembmp::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: どの番号でも答える (知らなければ `None`)
+#[flux_rs::spec(fn(u32) -> Option<SystemBitmap>)]
+fn system_bitmap(name: u32) -> Option<SystemBitmap> {
+    let (size, pixels) = match name {
+        OBM_CHECKBOXES => (CHECK_BOXES_SIZE, check_boxes()),
+        OBM_CLOSE => (CLOSE_SIZE, measured(&CLOSE_PIXELS)),
+        OBM_REDUCE => (REDUCE_SIZE, measured(&REDUCE_PIXELS)),
+        OBM_ZOOM => (ZOOM_SIZE, measured(&ZOOM_PIXELS)),
+        OBM_RESTORE => (RESTORE_SIZE, measured(&RESTORE_PIXELS)),
+        _ => return None,
+    };
+    Some(SystemBitmap { size, pixels })
+}
+
+/// 0xSSRRGGBB の表の画素 (上の 8 ビットも持つ)。
+///
+/// # 契約
+/// - 後: 表の画素を順に色と上の 8 ビットに分けたもの @test(sake::guests oembmp::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&[u32]) -> Pixels)]
+fn measured(table: &[u32]) -> Pixels {
+    let color = |value: &u32| {
+        let [blue, green, red, _] = value.to_le_bytes();
+        Rgb { red, green, blue }
+    };
+    let spare = |value: &u32| {
+        let [_, _, _, high] = value.to_le_bytes();
+        high
+    };
+    Pixels { colors: table.iter().map(color).collect(), spare: Some(table.iter().map(spare).collect()) }
+}
 
 /// 系のビットマップ OBM_CHECKBOXES (チェックボックスとラジオボタンの絵) の画素。
 ///
@@ -51,8 +106,8 @@ fn check_boxes() -> Pixels {
 }
 
 /// # 契約
-/// - 拒む: hinst が NULL で OBM_CHECKBOXES でない番号か名前 (他の系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
-/// - 後: hinst が NULL の OBM_CHECKBOXES は、呼ぶたびに新しい 52 × 39 のビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 拒む: hinst が NULL で画素を測っていない番号か名前 (OBM_CHECKBOXES と、タイトルバーのボタンでない系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
+/// - 後: hinst が NULL の OBM_CHECKBOXES とタイトルバーのボタンは、呼ぶたびに新しいビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows) @test(sake::guests oembmp::the_default_host_matches_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・中身を読むか最後のエラーを書く途中で止まる
 ///
@@ -60,12 +115,11 @@ fn check_boxes() -> Pixels {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadBitmapA";
-    if (hinst.0, name.get()) == (0, OBM_CHECKBOXES) {
-        let (width, height) = CHECK_BOXES_SIZE;
-        return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, check_boxes())?));
-    }
     if hinst.0 == 0 {
-        return Err(unsupported(API, User32Case::NullInstanceSystemImage));
+        let Some(SystemBitmap { size: (width, height), pixels }) = system_bitmap(name.get()) else {
+            return Err(unsupported(API, User32Case::NullInstanceSystemImage));
+        };
+        return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, pixels)?));
     }
     let (module, key) = match super::rescursor::resource_key(ctx, API, (hinst, name))? {
         Ok(found) => found,

@@ -1,5 +1,6 @@
 //! スレッドが自分について持つもの: 使う人、名前、やり直せる区間 (rseq) の届け。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_linux_core::priority::{Holder, Niceness};
@@ -81,7 +82,7 @@ impl Thread {
     /// # 契約
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
-        let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true, started: 0, niceness: Niceness::default() }
     }
 

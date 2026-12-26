@@ -1,5 +1,6 @@
 //! 多角形を描く (kikizake の opengl の prim-*・poly-*・polymode-*・raster-mode-*・raster-open-*・render-caps-*、Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::Depth;
 use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
@@ -55,7 +56,7 @@ impl Painter<'_> {
         if hidden && self.has(Cap::CullFace) {
             return None;
         }
-        Some((if front { corners } else { vertices.iter().map(|vertex| Corner { color: vertex.back.unwrap_or(vertex.corner.color), ..vertex.corner }).collect() }, front))
+        Some((if front { corners } else { vertices.iter().map(|vertex| Corner { color: vertex.back.absent(Absent::Unset, vertex.corner.color), ..vertex.corner }).collect() }, front))
     }
 
     /// 四角形を描く。
@@ -183,7 +184,7 @@ impl Painter<'_> {
     /// - 後: GL_POLYGON_STIPPLE が入っていれば、模様のビットの立つ画素だけ @test(sake-gl shape::tests::polygons_show_their_stipple)
     /// - 変える: self
     fn tile(&mut self, fragment: &Fragment) {
-        let row = self.groups.stipple.iter().cycle().nth(crate::number::index(fragment.y & 31)).copied().unwrap_or(0);
+        let row = self.groups.stipple.iter().cycle().nth(crate::number::index(fragment.y & 31)).copied().absent(Absent::Empty, 0);
         if !self.has(Cap::PolygonStipple) || row >> (fragment.x & 31) & 1 != 0 {
             self.pen.put(fragment);
         }
@@ -210,8 +211,8 @@ impl Painter<'_> {
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
             triangle(posts, bounds, slant, |x, y, stored| {
-                let color = sheet.as_ref().map_or(first.color, |sheet| sheet.at(x, y));
-                self.tile(&Fragment { x, y, color, distance: stored.map_or(plain, Distance::Stored), rounding, figure: Figure::Area });
+                let color = sheet.as_ref().map(|sheet| sheet.at(x, y)).absent(Absent::Declined, first.color);
+                self.tile(&Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area });
             });
         }
     }
@@ -338,18 +339,18 @@ impl Painter<'_> {
             let [index, _, _, opaque] = color;
             let faded = fog.map(|fog| fog.at(patch.at));
             let (color, rounding) = if numbered {
-                (([covered_index(faded.map_or(index, |left| index + (1.0 - left) * fog_index), patch.cover), 0.0, 0.0, 0.0]), Rounding::Image)
+                (([covered_index(faded.map(|left| index + (1.0 - left) * fog_index).absent(Absent::Unset, index), patch.cover), 0.0, 0.0, 0.0]), Rounding::Image)
             } else {
-                let [red, green, blue, _] = faded.map_or(color, |left| zip(color, fog_color, |color, fog| left * color + (1.0 - left) * fog));
+                let [red, green, blue, _] = faded.map(|left| zip(color, fog_color, |color, fog| left * color + (1.0 - left) * fog)).absent(Absent::Unset, color);
                 ([red, green, blue, opaque * patch.cover], Rounding::Scaled)
             };
-            let distance = depth.map_or(Distance::Window(0.0), |depth| {
+            let distance = depth.map(|depth| {
                 let value = crate::shape::fill::low(crate::shape::smooth::cut(depth.at(patch.at)));
                 Distance::Stored(match self.format.depth {
                     Depth::Bits32 => u64::from(value),
                     Depth::Bits16 => u64::from(value & 0xffff) << 1,
                 })
-            });
+            }).absent(Absent::Unset, Distance::Window(0.0));
             self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding, figure: Figure::Area });
         });
     }

@@ -21,7 +21,7 @@ impl<S: Store> Files<S> {
     pub fn file(&self, fd: i32) -> Answer<Option<FileId>> {
         match self.table.description(fd)?.target {
             Target::Node(id) => Ok((self.tree.node(id)?.body == Body::File).then_some(FileId(id))),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } => Ok(None),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) => Ok(None),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
