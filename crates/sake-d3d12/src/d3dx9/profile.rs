@@ -12,6 +12,7 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::leaf;
 use sake::win::state;
+use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
@@ -156,7 +157,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Profile) -> Result<Va, End>)]
 fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> {
     let base = if ctx.dll().names == 0 {
-        let size = sake_num::len32(Profile::ALL.len()).and_then(|count| count.checked_mul(NAME_STRIDE)).ok_or(state("名前の置き場の大きさ"))?;
+        let size = sake_num::len32(Profile::ALL.len()).and_then(|count| Stride { base: 0, step: NAME_STRIDE }.checked(count)).ok_or(state("名前の置き場の大きさ"))?;
         let base = ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
         let mut bytes = Vec::new();
         for known in Profile::ALL {
@@ -172,5 +173,5 @@ fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> 
         ctx.dll().names
     };
     let number = Profile::ALL.iter().position(|known| *known == name).and_then(sake_num::len32);
-    number.and_then(|number| number.checked_mul(NAME_STRIDE)).and_then(|at| base.checked_add(at)).map(Va::new).ok_or(state("名前の番地"))
+    number.and_then(|number| Stride { base, step: NAME_STRIDE }.checked(number)).map(Va::new).ok_or(state("名前の番地"))
 }

@@ -1,15 +1,17 @@
 //! 画像の矩形の切り出し。
 
-use sake_geom::Size;
+use sake_geom::{Rect, Size};
+
+use crate::address::extent;
 
 #[cfg(test)]
 mod tests;
 
-/// 幅 `width` の画像の中の矩形 `from` (左・上・右・下)。
+/// 幅 `width` の画像の中の矩形 `from`。
 #[derive(Clone, Copy, Debug)]
 pub struct Part {
     /// 矩形。
-    pub from: [u32; 4],
+    pub from: Rect<u32>,
     /// 画像の幅 (画素)。
     pub width: u32,
 }
@@ -23,8 +25,7 @@ impl Part {
     /// 篩型で絞らない: どの値でも (下回れば 0)
     #[must_use]
     pub const fn size(self) -> Size<u32> {
-        let [left, top, right, bottom] = self.from;
-        Size { width: right.saturating_sub(left), height: bottom.saturating_sub(top) }
+        extent(self.from)
     }
 
     /// 行の間を詰めた画像の画素 `pixels` (一画素は `step` 要素) から矩形を切り出し、行の間を詰めて返す。
@@ -36,7 +37,7 @@ impl Part {
     /// 篩型で絞らない: どの値でも (外へ出れば拒む)
     #[must_use]
     pub fn cut<T: Copy>(self, pixels: &[T], step: usize) -> Option<Vec<T>> {
-        let [left, top, _, _] = self.from;
+        let Rect { left, top, .. } = self.from;
         let Size { width, height } = self.size();
         let stride = usize::try_from(self.width).ok()?.checked_mul(step)?;
         let skip = usize::try_from(left).ok()?.checked_mul(step)?;
