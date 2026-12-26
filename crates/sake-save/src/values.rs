@@ -66,7 +66,40 @@ macro_rules! numbers {
     )*};
 }
 
-numbers!(u8 as u64: Unsigned, u16 as u64: Unsigned, u32 as u64: Unsigned, i8 as i64: Signed, i16 as i64: Signed, i32 as i64: Signed);
+/// バイトは並びをまとめて写す。形は他の幅の数と同じ。
+impl Save for u8 {
+    fn save(&self, out: &mut Writer) {
+        u64::from(*self).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<u8, LoadError> {
+        u8::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
+    }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::Number(Number::Unsigned(u8::BITS))
+    }
+
+    fn shape_all(_: &Shapes) -> Shape {
+        Shape::Packed(Number::Unsigned(u8::BITS))
+    }
+
+    fn save_all<'a>(items: impl Iterator<Item = &'a u8>, out: &mut Writer) {
+        for item in items {
+            out.raw(&[*item]);
+        }
+    }
+
+    fn save_slice(items: &[u8], out: &mut Writer) {
+        out.raw(items);
+    }
+
+    fn load_all(input: Input<'_>) -> Result<Vec<u8>, LoadError> {
+        Ok(input.bytes().to_vec())
+    }
+}
+
+numbers!(u16 as u64: Unsigned, u32 as u64: Unsigned, i8 as i64: Signed, i16 as i64: Signed, i32 as i64: Signed);
 
 /// 符号のある数は、0 に近いほど短くなるように符号を最下位に置く。
 impl Save for i64 {
@@ -261,7 +294,7 @@ holders!(Box, Rc);
 
 impl<T: Save, const N: usize> Save for [T; N] {
     fn save(&self, out: &mut Writer) {
-        T::save_all(self.iter(), out);
+        T::save_slice(self, out);
     }
 
     fn load(input: Input<'_>) -> Result<[T; N], LoadError> {
@@ -273,12 +306,13 @@ impl<T: Save, const N: usize> Save for [T; N] {
     }
 }
 
-/// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
+/// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。`$write` は並びを書く手順。
 macro_rules! lists {
-    ($($type:ty),* $(,)?) => {$(
+    ($write:expr => $($type:ty),* $(,)?) => {$(
         impl<T: Save> Save for $type {
             fn save(&self, out: &mut Writer) {
-                T::save_all(self.iter(), out);
+                let write: fn(&Self, &mut Writer) = $write;
+                write(self, out);
             }
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
@@ -292,7 +326,8 @@ macro_rules! lists {
     )*};
 }
 
-lists!(Vec<T>, VecDeque<T>, Box<[T]>, Rc<[T]>);
+lists!(|items, out| T::save_slice(items, out) => Vec<T>, Box<[T]>, Rc<[T]>);
+lists!(|items, out| T::save_all(items.iter(), out) => VecDeque<T>);
 
 /// 前から厳密に大きくなる並びか。
 fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
