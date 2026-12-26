@@ -41,7 +41,7 @@ struct VBV {
     HRESULT(WINAPI *unlock)(VB *self);
     void *process_vertices;
     HRESULT(WINAPI *get_desc)(VB *self, void *desc);
-    void *optimize;
+    HRESULT(WINAPI *optimize)(VB *self, void *device, DWORD flags);
     void *process_vertices_strided;
 };
 
@@ -470,6 +470,11 @@ void entry(void) {
         line("caps-getdesc", (DWORD)kept->vtbl->get_desc(kept, &asked));
         line("caps-size", asked.size);
         line("caps-caps", asked.caps);
+        line("caps-optimize", (DWORD)kept->vtbl->optimize(kept, dev, 0));
+        {
+            void *bytes = NULL;
+            line("caps-lock", (DWORD)kept->vtbl->lock(kept, 0, &bytes, NULL));
+        }
         line("caps-release", kept->vtbl->release(kept));
     }
     ExitProcess(42);

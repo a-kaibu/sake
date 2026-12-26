@@ -239,6 +239,11 @@ static void balls(void) {
     static const DWORD BOX[11] = {44, 0, 0, SIDE, SIDE, 0xc0000000u, 0x40000000u, 0x40800000u, 0x40800000u, 0x3e800000u, 0x3f400000u};
     visible("balls", BALLS, SIZES, 5);
     visible("none", BALLS, SIZES, 0);
+    {
+        static const float EDGE[6][3] = {{-1.5f, 0.0f, 0.5f}, {1.5f, 0.0f, 0.5f}, {0.0f, 0.0f, -0.5f}, {0.0f, 0.0f, 1.5f}, {0.0f, 0.0f, 0.5f}, {-2.0f, 0.0f, 0.5f}};
+        static const float REACH[6] = {0.5f, 0.5f, 0.5f, 0.5f, -0.25f, -0.25f};
+        visible("edge", EDGE, REACH, 6);
+    }
     swept("x", 0, ACROSS);
     swept("y", 1, ACROSS);
     swept("z", 2, ALONG);
