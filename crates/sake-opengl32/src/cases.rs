@@ -15,7 +15,9 @@ sake::cases! {
         WeavePastTable = "形の表の後の語の glInterleavedArrays (Windows は表の後のメモリを形として読み、決まらない配列を覚える)",
         WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
         OutsideRange = "番号が範囲の外の glDrawRangeElementsWIN (Windows は呼び出しの中で不正なアドレスに触れて落ちる)",
-        PalettedTexture = "色の表のテクスチャ (GL_EXT_paletted_texture)",
+        IndexPastTable = "色の表の外の番号のある番号のテクスチャを、色で読む glGetTexImage (Windows は表の後のメモリを読む)",
+        TableFront = "始まりが負の glColorSubTableEXT (Windows は表の前のメモリに書く)",
+        TableTooWide = "色の数が 2 の 24 乗を超える glColorTableEXT",
         ShareWithItself = "同じ文脈どうしの wglShareLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }
 }

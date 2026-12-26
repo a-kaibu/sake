@@ -122,6 +122,34 @@ pub struct OldLevel {
     pub rect: Rect,
 }
 
+/// 色の表を置く引数 (glColorTableEXT)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct NewTable {
+    /// 先の語。
+    #[save(1)]
+    pub word: u32,
+    /// 中の形式の語。
+    #[save(2)]
+    pub internal: u32,
+    /// 色の数。
+    #[save(3)]
+    pub width: i32,
+}
+
+/// 色の表の一部を替える引数 (glColorSubTableEXT)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct OldTable {
+    /// 先の語。
+    #[save(1)]
+    pub word: u32,
+    /// 始まりの色。
+    #[save(2)]
+    pub start: i32,
+    /// 色の数。
+    #[save(3)]
+    pub count: i32,
+}
+
 /// 今の文脈への一つの呼び出し。
 #[derive(Clone, Debug, PartialEq, Save)]
 pub enum Order {
@@ -167,6 +195,12 @@ pub enum Order {
     /// glTexSubImage (形式と型の語)。
     #[save(13)]
     PutTexture(#[save(1)] OldLevel, #[save(2)] [u32; 2], #[save(3)] Kept),
+    /// glColorTableEXT (形式と型の語)。確かめるだけの先は画像が無い。
+    #[save(22)]
+    ColorTable(#[save(1)] NewTable, #[save(2)] [u32; 2], #[save(3)] Option<Kept>),
+    /// glColorSubTableEXT (形式と型の語)。
+    #[save(23)]
+    ColorSubTable(#[save(1)] OldTable, #[save(2)] [u32; 2], #[save(3)] Kept),
     /// glCopyTexImage。
     #[save(14)]
     CopyTexture(#[save(1)] NewLevel, #[save(2)] [i32; 2]),
@@ -210,7 +244,7 @@ impl Order {
             Order::Set(command) => matches!(command, Command::PixelStore(..) | Command::Flush),
             Order::LoadTexture(new, ..) => matches!(Place::new(new.word), Ok(Place::Proxy(_))),
             Order::RasterAt(_) | Order::Rectangle(_) | Order::End | Order::Batch(..) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..)
-            | Order::PutTexture(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) => false,
+            | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Raise(_) | Order::Refuse(_) => false,
         }
     }
 }

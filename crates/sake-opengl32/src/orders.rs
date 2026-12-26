@@ -10,7 +10,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 
-use super::Opengl32;
+use super::{Opengl32, palette};
 use super::images::{Pixels, draw_bits, draw_pixels};
 use super::paint::{accumulate, checked, clear, copy_pixels};
 use super::query::{ask, ask_both};
@@ -92,6 +92,8 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         }
         Order::LoadTexture(new, kind, kept) => return load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
         Order::PutTexture(old, kind, kept) => return replace(ctx, *old, *kind, &Pixels::Kept(kept)),
+        Order::ColorTable(new, kind, kept) => return palette::load(ctx, *new, *kind, kept.as_ref().map(Pixels::Kept).as_ref()),
+        Order::ColorSubTable(old, kind, kept) => return palette::replace(ctx, *old, *kind, &Pixels::Kept(kept)),
         Order::CopyTexture(new, corner) => return copy_whole(ctx, *new, *corner),
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
         Order::Prioritize(names, priorities) => {

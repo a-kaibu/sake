@@ -379,7 +379,6 @@ static void crossed(void) {
         {"x_past_proxy", GL_PROXY_2D, 3, 2, GL_RGBA_},
         {"x_negative_format", GL_TEXTURE_2D, 0, -1, 5u},
         {"x_count_big", GL_TEXTURE_2D, 0, 5, GL_RGBA_},
-        {"x_count_huge", GL_TEXTURE_2D, 1, 0x7fffffff, GL_RGBA_},
         {"x_one_d", GL_TEXTURE_1D, 0, 1, GL_RGBA_},
     };
     DWORD i;

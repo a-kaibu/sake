@@ -146,6 +146,22 @@ impl Change<'_> {
         self.paints(image, store, Kind::Rgba, bytes, bit, count).into_iter().filter_map(color).collect()
     }
 
+    /// 番号の画像 `image` の一行のバイト `bytes` の、番号のテクスチャへ入れる番号。`bit` と `count` は [`Change::paints`] と同じ。
+    ///
+    /// # 契約
+    /// - 後: ずらして番号の表を引いた番号の語。色の画像は空 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    #[must_use]
+    pub fn indices(&self, image: &Image, store: &Store, bytes: &[u8], bit: u8, count: u32) -> Vec<u32> {
+        match (image.packing, image.format) {
+            (Packing::Elements(element), PixelFormat::ColorIndex) => words(bytes, element, store.swap).into_iter().map(|word| index_word(self.index(f64::from(narrow(element.number(word)))))).collect(),
+            (Packing::Bits, PixelFormat::ColorIndex) => {
+                let bits = (0..count).zip(usize::from(bit)..).map_while(|(_, at)| Some(f64::from(u8::from(bytes.get(at / 8)? & store.bit(at) != 0))));
+                bits.map(|value| index_word(self.index(value))).collect()
+            }
+            (Packing::Elements(_) | Packing::Bits, _) => Vec::new(),
+        }
+    }
+
     /// 画像 `image` の一行の一部のバイト `bytes` の画素。`bit` は一画素が一ビットの画像の、初めの画素の位置、`count` は画素の数、
     /// `kind` は面の色の種類。
     ///
