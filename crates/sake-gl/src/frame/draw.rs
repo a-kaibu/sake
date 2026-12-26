@@ -2,7 +2,7 @@
 
 use core::ops::Range;
 
-use crate::frame::pen::{Distance, Fragment, Pen, Rounding};
+use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, indexed};
 use crate::image::{Image, Packing, Part, PixelFormat, words};
 use crate::format::Kind;
@@ -238,7 +238,7 @@ impl<'a> Brush<'a> {
         let color = self.raster.fogged(groups, color, self.indexed);
         for y in rows {
             for x in columns.clone() {
-                self.pen.put(&Fragment { x, y, color, distance, rounding: Rounding::Image });
+                self.pen.put(&Fragment { x, y, color, distance, rounding: Rounding::Image, figure: Figure::Area });
             }
         }
     }

@@ -22,5 +22,28 @@ pub(crate) fn oem437_unit(byte: u8) -> u16 {
     byte.checked_sub(0x80).and_then(|at| OEM437_HIGH.get(usize::from(at))).map_or(u16::from(byte), |unit| *unit)
 }
 
+/// 437 にある UTF-16 の一文字の、バイト。
+///
+/// # 契約
+/// - 後: [`oem437_unit`] がその文字になるバイト。無ければ `None` @test(every_byte_goes_there_and_back)
+///
+/// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
+pub(crate) fn oem437_byte(unit: u16) -> Option<u8> {
+    (0..=u8::MAX).find(|&byte| oem437_unit(byte) == unit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{oem437_byte, oem437_unit};
+
+    #[test]
+    fn every_byte_goes_there_and_back() {
+        for byte in 0..=u8::MAX {
+            assert_eq!(oem437_byte(oem437_unit(byte)), Some(byte));
+        }
+        assert_eq!(oem437_byte(0x3042), None);
+    }
+}
+
 #[cfg(kani)]
 mod proofs;

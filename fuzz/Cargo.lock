@@ -571,6 +571,7 @@ name = "sake-dsound-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-num",
  "sake-save",
 ]
@@ -904,6 +905,8 @@ name = "sake-net-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-ordered",
+ "sake-save",
 ]
 
 [[package]]

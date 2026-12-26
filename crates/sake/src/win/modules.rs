@@ -301,13 +301,32 @@ impl Windows {
         needed
     }
 
-    /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
+    /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。x64 のプロセスは PE32+ の DLL と、x64 の C のランタイムを読み込む。
+    ///
+    /// # 契約
+    /// - 拒む: 依存が輪になるか、プロセスの幅でない・扱わない DLL か、置けなければ `End`
+    /// - 後: 読み込んでいなければ、依存の後に読み込んだ DLL の一覧に並べる @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests x64load::the_default_host_matches_windows)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる self, env — 途中まで置いて止まる
     pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
         let name = file_name(module);
         if self.core.modules.iter().any(|loaded| loaded.name == name) {
             return Ok(());
         }
         let name = name.into_owned();
+        // x64 のプロセスでも、sake の C のランタイムの他の DLL (kernelbase.dll など) は隠れた 32 ビットの側が使う 32 ビットの版。
+        // msvcrt.dll と実行ファイルと同じ所の DLL は、プログラムの使う x64 の版を読む。
+        if self.is_wide() && name == super::win64::MSVCRT {
+            return self.load_wide_runtime(env, &name, sake_crt::MSVCRT64, Self::bind64);
+        }
+        if self.is_wide() && self.core.libraries.get(&name).is_some_and(|library| matches!(library.bytes, Contents::Beside(_))) {
+            return self.load_library_as::<u64>(env, name, chain, Self::bind64);
+        }
+        self.load_library_as::<u32>(env, name, chain, Self::bind)
+    }
+
+    /// 番地の幅が `A` の DLL `name` を読み込む ([`Windows::load_library`])。
+    fn load_library_as<A: crate::pe::Width>(&mut self, env: &mut Env<'_>, name: String, chain: &mut Vec<String>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(), End> {
         if chain.contains(&name) {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
@@ -315,7 +334,7 @@ impl Windows {
         if matches!(library.bytes, Contents::Runtime(_)) && self.own.kernel32.handed_out(kernel32::library::module_stem(&name)) {
             return Err(api::unsupported("LoadLibraryA", crate::win::cases::Kernel32Case::RuntimeAfterHandle));
         }
-        let image = match crate::pe::parse_dll::<u32>(library.bytes.bytes()) {
+        let image = match crate::pe::parse_dll::<A>(library.bytes.bytes()) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),
@@ -331,7 +350,7 @@ impl Windows {
         }
         chain.pop();
         let before = table_runtime(&name).then(|| self.own.kernel32.imported_tables());
-        let module = self.place_module(env, image, Self::bind, name.clone(), path)?;
+        let module = self.place_module(env, image, bind, name.clone(), path)?;
         if let Some(before) = before {
             // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`super::companions::closure`])。
             let own = self.own.kernel32.release_imports(&before);
@@ -342,7 +361,7 @@ impl Windows {
         Ok(())
     }
 
-    /// `image` を置き、読み込んだ DLL の一覧に並べる形にする (import する DLL は無し、32 ビット)。
+    /// `image` を置き、読み込んだ DLL の一覧に並べる形にする (import する DLL は無し)。x64 かはイメージの番地の幅。
     ///
     /// # 契約
     /// - 拒む: 置けなければ `End`
@@ -356,7 +375,7 @@ impl Windows {
         let (entry, size) = (image.entry, image.size());
         let base = self.place_image(env, image, bind)?.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        Ok(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: Vec::new(), tables: Vec::new(), wide: false })
+        Ok(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: Vec::new(), tables: Vec::new(), wide: A::BYTES == 8 })
     }
 
     /// x64 の C のランタイム `name` (中身は `bytes`) を置いて読み込んだ DLL に並べる。初期化の関数は、ほかの DLL と同じ知らせで呼ぶ。
@@ -369,7 +388,7 @@ impl Windows {
     pub(super) fn load_wide_runtime(&mut self, env: &mut Env<'_>, name: &str, bytes: &[u8], bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(), End> {
         let image = crate::pe::parse_dll::<u64>(bytes).map_err(End::BadImage)?;
         let module = self.place_module(env, image, bind, name.to_owned(), [SYSTEM_DIR, name].concat())?;
-        self.core.modules.push(Module { wide: true, ..module });
+        self.core.modules.push(module);
         Ok(())
     }
 
