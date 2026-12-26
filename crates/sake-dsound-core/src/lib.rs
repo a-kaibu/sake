@@ -11,6 +11,7 @@ pub mod cursor;
 pub mod frame;
 pub mod gain;
 pub mod lock;
+pub mod play;
 
 #[cfg(kani)]
 mod proofs;

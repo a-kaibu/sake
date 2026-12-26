@@ -13,14 +13,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
 use sake::win::leaf::Leaves;
 use sake::text::Wtf8;
 
+mod contents;
 mod namespace;
+use contents::Contents;
 mod script;
 
 pub use self::script::{Call, Fault, Script};
@@ -149,7 +151,7 @@ pub struct FakeHost {
     behavior: Behavior,
     now: Instant,
     /// 大文字と小文字の違いを除いた道筋から内容へ。
-    files: BTreeMap<HostPath, Vec<u8>>,
+    files: Contents,
     /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
     directories: BTreeSet<HostPath>,
     /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
@@ -198,7 +200,7 @@ impl FakeHost {
         FakeHost {
             behavior,
             now: Instant::ZERO,
-            files: BTreeMap::new(),
+            files: Contents::default(),
             directories: BTreeSet::new(),
             spelled: BTreeMap::new(),
             open: BTreeMap::new(),
@@ -229,7 +231,7 @@ impl FakeHost {
         let FakeHost { behavior: _, now, files, directories, spelled: _, open, next_token: _, waiting, detached, acting: _, attaching: _, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _ } = self;
         Seen {
             now: *now,
-            files: files.clone(),
+            files: files.iter().map(|(path, contents)| (path.clone(), contents.to_vec())).collect(),
             directories: directories.clone(),
             open: open.values().map(|path| HostPath::clone(path)).collect(),
             waiting: waiting.len().saturating_add(detached.len()),
@@ -254,7 +256,7 @@ impl FakeHost {
     #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
-        self.files.insert(spelled_path(path).folded().into_path(), contents.to_vec());
+        self.files.put(spelled_path(path).folded().into_path(), contents.to_vec());
     }
 
     /// 記憶域の中身が同じで、他は新しい、`behavior` の振る舞いのホスト (別の機械へ記憶域だけを移した形)。
@@ -393,6 +395,11 @@ impl FakeHost {
         self.cancels
     }
 
+    /// `path` のファイルの長さ (ファイルでなければ 0)。
+    fn length(&self, path: &HostPath) -> u64 {
+        self.files.get(path).map_or(0, |contents| len64(contents.len()))
+    }
+
     /// `path` がディレクトリか (根、作ったディレクトリ、またはどれかのファイルかディレクトリの途中にある)。
     ///
     /// # 契約
@@ -401,7 +408,7 @@ impl FakeHost {
     fn is_directory(&self, path: &HostPath) -> bool {
         let parts = path.parts();
         let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
-        parts.is_empty() || self.directories.contains(path) || self.files.keys().any(inside) || self.directories.iter().any(inside)
+        parts.is_empty() || self.directories.contains(path) || self.files.paths().any(inside) || self.directories.iter().any(inside)
     }
 
     /// `path` かその途中がファイルか。
@@ -410,7 +417,7 @@ impl FakeHost {
     /// - 前: `path` は大文字と小文字の違いを除いた形
     /// - 後: どれかのファイルの道筋が `path` の前の部分か `path` と同じなら真 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn passes_file(&self, path: &HostPath) -> bool {
-        self.files.keys().any(|file| path.parts().starts_with(file.parts()))
+        self.files.paths().any(|file| path.parts().starts_with(file.parts()))
     }
 
     /// `path` の下に何かあるか。
@@ -421,7 +428,7 @@ impl FakeHost {
     fn has_children(&self, path: &HostPath) -> bool {
         let parts = path.parts();
         let inside = |other: &HostPath| other.parts().len() > parts.len() && other.parts().starts_with(parts);
-        self.files.keys().any(inside) || self.directories.iter().any(inside)
+        self.files.paths().any(inside) || self.directories.iter().any(inside)
     }
 
     /// 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0。
