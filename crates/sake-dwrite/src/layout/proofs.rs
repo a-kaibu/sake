@@ -87,24 +87,6 @@ fn dwrite_layout_spans() {
     }
 }
 
-/// 画素に揃える軸は、行の向きが軸に沿う変換だけにあり、下の向きの倍率は 0 でない。
-#[kani::proof]
-fn dwrite_draw_axis() {
-    let matrix: [f32; 6] = kani::any();
-    let [across, up, along, down, right, below] = matrix;
-    let grid = Grid { pixels: kani::any(), matrix: matrix.map(f32::to_bits) };
-    let level = up == 0.0 && down != 0.0;
-    let upright = across == 0.0 && along != 0.0;
-    match grid.axis() {
-        Some((scale, shift)) => {
-            assert!(scale != 0.0 && (level || upright));
-            let (known, own) = if level { (down, below) } else { (along, right) };
-            assert!(scale.to_bits() == known.to_bits() && shift.to_bits() == own.to_bits());
-        }
-        None => assert!(!level && !upright),
-    }
-}
-
 /// 区画に置いた単位の並びは 4 バイトの境から始まり、次の語の並びと重ならず、位置は番地になってもその差を保つ。
 #[kani::proof]
 #[kani::unwind(5)]

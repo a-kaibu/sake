@@ -6,6 +6,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::objc::{Runtime, Unrecognized};
+use sake_mac_core::foundation::library::Framework;
 use sake_mac_core::objc::library::{Call, Library, Named};
 use sake_mac_core::objc::objects::Objects;
 use sake_mac_core::objc::returns;
@@ -15,7 +16,9 @@ use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
 use super::{Outcome, Service, Stop, stamp};
-use crate::end::{self, Case, End, Signal, Unsupported};
+
+mod text;
+use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
 /// セレクタの名前の長さの上限。
 const LONGEST: usize = 1024;
@@ -42,6 +45,12 @@ pub struct Messaging {
     receivers: [u64; 2],
     /// 自動解放せずに手渡している戻り値。
     handed: Option<u64>,
+    /// `NSObject` のクラス。
+    object: u64,
+    /// 作った文字列の、番地から UTF-16。
+    strings: BTreeMap<u64, Vec<u16>>,
+    /// Foundation の `NSString` と定数の文字列のクラス。読み込まなければ `None`。
+    text: Option<text::Classes>,
 }
 
 impl std::fmt::Debug for Messaging {
@@ -52,13 +61,13 @@ impl std::fmt::Debug for Messaging {
 
 impl Messaging {
     /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
-    pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library) -> Messaging {
+    pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library, foundation: Option<&Framework>) -> Messaging {
         let mut selectors = BTreeMap::new();
         for (named, at) in &library.selectors {
             let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
-        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None }
+        Messaging { runtime, objects: Objects::default(), selectors, back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new) }
     }
 }
 
@@ -116,6 +125,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn found(&mut self, messaging: &Messaging, found: Option<u64>, sent: &Unrecognized<'_>) -> Result<u64, Stop> {
         if let Some(imp) = found {
             return Ok(imp);
+        }
+        if messaging.text.is_some_and(|text| text.defines(sent.isa)) {
+            return Err(unhandled(end::Messaging::Framework(Name::new(sent.selector))));
         }
         let line = messaging.runtime.unrecognized(sent).ok_or_else(|| unhandled(end::Messaging::Receiver))?;
         match self.emit(2, &line) {
@@ -248,7 +260,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 cpu.set_reg(Reg::Rax, found.absent(Absent::NotFound, 0));
             }
+            Call::Text(method) => self.text_call(messaging, cpu, method)?,
             Call::Free => {
+                messaging.strings.remove(&first);
                 if messaging.objects.free(first) && !self.libc.heap.release(first) {
                     return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));
                 }

@@ -6,6 +6,7 @@
 #include "d3dxtexfake.h"
 
 enum { A8R8G8B8 = 21, X8R8G8B8 = 22, R5G6B5 = 23, A4R4G4B4 = 26, DXT1 = 0x31545844u };
+enum { DXT2 = 0x32545844u, DXT3 = 0x33545844u, DXT4 = 0x34545844u, DXT5 = 0x35545844u };
 enum { POOL_DEFAULT = 0, POOL_MANAGED = 1, POOL_SYSTEMMEM = 2, POOL_SCRATCH = 3 };
 enum { NONE = 1, POINT = 2, LINEAR = 3, TRIANGLE = 4, BOX = 5 };
 #define D 0xFFFFFFFFu
@@ -45,6 +46,29 @@ static DWORD bytes_of(DWORD format) {
     default:
         return 2u;
     }
+}
+
+/* 4x4 の塊で並ぶ形式の塊のバイト数。画素ごとの形式は 0。 */
+static DWORD block_of(DWORD format) {
+    switch (format) {
+    case DXT1:
+        return 8u;
+    case DXT2:
+    case DXT3:
+    case DXT4:
+    case DXT5:
+        return 16u;
+    default:
+        return 0u;
+    }
+}
+
+static DWORD pitch_of(DWORD format, DWORD width) {
+    return block_of(format) ? (width + 3u) / 4u * block_of(format) : width * bytes_of(format);
+}
+
+static DWORD rows_of(DWORD format, DWORD height) {
+    return block_of(format) ? (height + 3u) / 4u : height;
 }
 
 static DWORD side(DWORD whole, DWORD level) {
@@ -129,10 +153,11 @@ static void lock_said(const char *name, DWORD texture, DWORD level, const long *
 }
 
 static HRESULT lock_level(struct texture *t, DWORD level, long *locked, const long *rect) {
-    DWORD pitch = side(t->width, level) * bytes_of(t->format);
+    DWORD pitch = pitch_of(t->format, side(t->width, level));
     BYTE *at = t->bits[level];
     if (rect) {
-        at += (DWORD)rect[1] * pitch + (DWORD)rect[0] * bytes_of(t->format);
+        DWORD step = block_of(t->format) ? 4u : 1u;
+        at += (DWORD)rect[1] / step * pitch + (DWORD)rect[0] / step * (block_of(t->format) ? block_of(t->format) : bytes_of(t->format));
     }
     locked[0] = (long)pitch;
     locked[1] = (long)at;
@@ -253,7 +278,7 @@ static void contents(void) {
     DWORD t, level, b;
     for (t = 0; t < made; t++) {
         for (level = 0; level < textures[t].levels && level < LEVELS; level++) {
-            DWORD count = side(textures[t].width, level) * side(textures[t].height, level) * bytes_of(textures[t].format);
+            DWORD count = pitch_of(textures[t].format, side(textures[t].width, level)) * rows_of(textures[t].format, side(textures[t].height, level));
             put("bits ");
             put_hex(t * 16u + level);
             put(" ");

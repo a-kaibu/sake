@@ -118,6 +118,12 @@ impl Listeners {
         self.0.values().any(|listener| listener.pending.contains(&end))
     }
 
+    /// 受け付けを待っている数。
+    #[must_use]
+    pub fn queued(&self, id: u64) -> usize {
+        self.0.get(&id).map(|listener| listener.pending.len()).absent(Absent::NotFound, 0)
+    }
+
     /// 待ち受けをやめて、受け付けを待っていた端を返す。
     pub fn close(&mut self, id: u64) -> VecDeque<u64> {
         self.0.remove(&id).map(|listener| listener.pending).absent(Absent::NotFound, VecDeque::new())

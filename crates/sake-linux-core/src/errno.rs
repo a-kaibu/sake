@@ -103,6 +103,8 @@ pub enum Errno {
     ConnectionAborted,
     /// ENOPROTOOPT。
     NoSuchOption,
+    /// EDESTADDRREQ。
+    NoDestination,
     /// EISCONN。
     AlreadyConnected,
     /// ELIBBAD: 動的リンカが ELF でないか、動かせる CPU のものでない。
@@ -154,6 +156,7 @@ impl Errno {
             Errno::AlreadyInProgress => 114,
             Errno::ConnectionAborted => 103,
             Errno::NoSuchOption => 92,
+            Errno::NoDestination => 89,
             Errno::NothingThere => 6,
             Errno::Again => 11,
             Errno::NotDirectory => 20,

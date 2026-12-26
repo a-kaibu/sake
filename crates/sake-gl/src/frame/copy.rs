@@ -11,7 +11,7 @@ use crate::maps::Maps;
 use crate::names::gl_enum;
 use crate::number::{index, narrow, truncated, word};
 use crate::frame::read::Overlap;
-use crate::state::Groups;
+use crate::state::{Area, Groups};
 use crate::texture::cloth::Cloth;
 use crate::transfer::Change;
 
@@ -70,6 +70,15 @@ pub fn window_colors(frame: &Frame, groups: &Groups, maps: &Maps, (x, y): (i32, 
         }
     }
     colors
+}
+
+/// 面 `frame` の範囲 `area` の、下の行からのテクスチャの色。
+///
+/// # 契約
+/// - 後: 行ごとの [`window_colors`] @test(sake-gl frame::copy::random::window_rows_go_from_the_bottom) @test(sake::guests gltexel::the_default_host_matches_windows)
+#[must_use]
+pub fn window_rows(frame: &Frame, groups: &Groups, maps: &Maps, area: Area) -> Vec<Vec<[f32; 4]>> {
+    (0..area.height).map(|row| window_colors(frame, groups, maps, (area.x, area.y.saturating_add_unsigned(row)), area.width)).collect()
 }
 
 impl Copy {
@@ -237,9 +246,24 @@ mod random {
     use crate::format::Number;
     use crate::frame::{Frame, Plane};
     use crate::maps::Maps;
-    use crate::state::Groups;
+    use crate::state::{Area, Groups};
 
     proptest! {
+        #[test]
+        fn window_rows_go_from_the_bottom(pixel in any::<u32>(), x in -6i32..6, y in -6i32..6, width in 0u32..6, height in 0u32..6) {
+            let format = Number::new(1).unwrap().format();
+            let mut frame = Frame::new(format, 4, 4);
+            for plane in [Plane::Front, Plane::Back] {
+                frame.line_mut(plane, 1).fill(pixel);
+            }
+            let (groups, maps) = (Groups::new(format, 4, 4), Maps::default());
+            let rows = super::window_rows(&frame, &groups, &maps, Area { x, y, width, height });
+            prop_assert_eq!(rows.len(), usize::try_from(height).unwrap());
+            for (up, colors) in (y..).zip(rows) {
+                prop_assert_eq!(colors, window_colors(&frame, &groups, &maps, (x, up), width));
+            }
+        }
+
         /// 面の外の画素は 0、内の画素はアルファが 1。
         #[test]
         fn windows_are_zero_outside_the_surface(pixel in any::<u32>(), x in -12i32..12, y in -12i32..12, width in 0u32..12) {

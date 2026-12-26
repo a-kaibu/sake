@@ -473,3 +473,14 @@ fn places_fit_in_the_handle() {
     const { assert!(SCRATCH < NOTE && NOTE.wrapping_add(40) <= DECRYPT && DECRYPT.wrapping_add(30) <= 0x804) };
     assert_eq!(usize::try_from(NOTE).expect("番地") + super::opening::CLEARED.len(), 0x648);
 }
+
+proptest! {
+    /// 返す置き場は、作業の置き場の後に、0 でないまとまり・ブロック・予備の置き場。
+    #[test]
+    fn owned_lists_every_live_block(work in proptest::collection::vec(1u32..100, 0..4), folder_at in 0u32..3, data_at in 0u32..3, header_at in 0u32..3) {
+        let buffers = Buffers { work: work.clone(), folder_at, data_at, header_at, ..Buffers::default() };
+        let mut expected = work;
+        expected.extend([folder_at, data_at, header_at].into_iter().filter(|at| *at != 0));
+        prop_assert_eq!(buffers.owned(), expected);
+    }
+}

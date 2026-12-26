@@ -4,6 +4,7 @@
 //! 呼び出しを待つ間の状態は番号で DLL の状態に持つので、どこで保存しても続きから動く。展開した数と絵は保存せず、読んだ中身から
 //! 作り直す。
 
+use sake_windowscodecs_core::grid::lines;
 use std::rc::Rc;
 
 use sake::guest::Va;
@@ -113,6 +114,13 @@ pub(crate) struct Copying {
     /// BMP の行を読む途中。
     #[save(10, absent = None)]
     pub(super) lines: Option<Lines>,
+}
+
+impl Copying {
+    /// 写す矩形。
+    pub(super) const fn rect(&self) -> Rect {
+        Rect { x: self.x, y: self.y, size: sake_image::Size { width: self.width, height: self.height } }
+    }
 }
 
 /// `this` がゲームの流れのデコーダーの絵なら、CopyPixels を始める。
@@ -245,7 +253,7 @@ fn fetched(fetching: Option<&Fetching>) -> &[u8] {
 fn reached(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying) -> Result<bool, Halt> {
     let (head, idat) = headed(ctx, copying.this)?;
     let pixels = fetched(idat.fetching.as_ref());
-    let below = copying.y.saturating_add(copying.height);
+    let below = lines(copying.rect()).end;
     let needed = Partial { head: &head, pixels }.needed(below).map_err(|_| state("一度読めた PNG の見出し"))?;
     Ok(idat.tally.reach(pixels).is_some_and(|reached| reached >= needed.bytes))
 }
@@ -315,12 +323,11 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool)
         }
     };
     if whole {
-        idat.next = copying.y.saturating_add(copying.height);
+        idat.next = lines(copying.rect()).end;
     } else {
         idat.restart();
     }
-    let rect = Rect { x: copying.x, y: copying.y, size: sake_image::Size { width: copying.width, height: copying.height } };
-    placed(ctx, copying, &picture, rect)?;
+    placed(ctx, copying, &picture, copying.rect())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -334,7 +341,7 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, whole: bool)
 ///
 /// 篩型で絞らない: 矩形はどれでも (拒む)
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, picture: &Picture, rect: Rect) -> Result<(), Halt> {
-    let seen: Vec<u32> = (rect.y..rect.y.saturating_add(rect.size.height)).collect();
+    let seen: Vec<u32> = lines(rect).collect();
     let rows = frame::drawn(picture, rect, &seen)?;
     source::laid(ctx, &rows, (picture.format, rect.size.width), (copying.out, copying.stride))?;
     Ok(())

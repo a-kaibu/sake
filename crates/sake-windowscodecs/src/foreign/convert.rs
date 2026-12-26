@@ -22,7 +22,9 @@ use sake_save::Save;
 use std::rc::Rc;
 
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
-use sake_windowscodecs_core::turned;
+use sake_windowscodecs_core::grid::Grid;
+use sake_windowscodecs_core::pulled::{Pull, Wanted};
+use sake_windowscodecs_core::{turned, words};
 use super::create::dropped;
 use super::sample;
 use super::{Call, alone, asked, failed, format_in, passed, queried, rect_bytes, size_in, sized, told_size};
@@ -126,6 +128,13 @@ pub struct Run {
     /// 源が WIC のビットマップか。そのビットマップは、前の行と頼んだ行をそれぞれ一度の CopyPixels で読む。
     #[save(10, absent = false)]
     at_once: bool,
+}
+
+impl Run {
+    /// 読みの進み。
+    const fn pull(self) -> Pull {
+        Pull { x: self.at.0, y: self.at.1, down: self.down, left: self.left, at_once: self.at_once }
+    }
 }
 
 /// 源を呼んだ後の続き。
@@ -330,7 +339,7 @@ fn sample_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result
     let Format::Index(depth) = resume.to else { return Err(state("パレットを選ぶ変換の形式").into()) };
     let chosen = made(ctx, Object::Palette(Palette::default()))?;
     let resume = Resume { init: Init { chosen, ..resume.init }, ..resume };
-    let start = sample::Start { this: chosen, source: resume.init.source, count: 1_u32.wrapping_shl(u32::from(depth.bits())), transparent: resume.clear, converting: Some(resume) };
+    let start = sample::Start { this: chosen, source: resume.init.source, count: u32::try_from(words::entries(depth)).map_err(|_| Refusal::ValueOverflow)?, transparent: resume.clear, converting: Some(resume) };
     if resume.first == Format::Cmyk32 { sample::inked_from(ctx, start, resume.size) } else { sample::start(ctx, start) }
 }
 
@@ -631,17 +640,16 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
     let lead = if ready.conversion.carries() { ready.conversion.lead(&ready.errors, y).absent(Absent::NotFound, y) } else { y };
     let source = ready.source;
     let at_once = source::locks(ctx, source);
-    let left = y.wrapping_add(extent.height).wrapping_sub(lead);
+    let wanted = Wanted { y, height: extent.height, lead };
     let (row, room) = if at_once {
         let row = aligned(from, extent.width)?;
-        let rows = extent.height.max(y.wrapping_sub(lead));
-        (row, row.checked_mul(rows).ok_or(Refusal::ValueOverflow)?)
+        (row, wanted.room(row).ok_or(Refusal::ValueOverflow)?)
     } else {
         let row = aligned(from, size.width)?;
         (row, row.max(aligned(from, extent.width)?))
     };
     let block = ctx.heap_alloc_zeroed(room)?.ok_or(Refusal::OutOfMemory)?;
-    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left, at_once })
+    next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left: wanted.count(), at_once })
 }
 
 /// 4 バイトに揃えた 1 行のバイト数。
@@ -653,23 +661,6 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
 /// 篩型で絞らない: 幅はどの値でも (拒む)
 fn aligned(format: Format, width: u32) -> Result<u32, Refusal> {
     u32::try_from(format.row_bytes(width).next_multiple_of(4)).map_err(|_| Refusal::ValueOverflow)
-}
-
-/// 次の一回の読みの行の数: 源が WIC のビットマップなら、前の行か頼んだ行の残りの全て。他は 1 行。
-///
-/// # 契約
-/// - 前: `run.left` は 0 でない @caller
-/// - 後: 残りを超えない @test(sake::guests wicstackb::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
-const fn rows_at_once(run: Run) -> u32 {
-    if !run.at_once {
-        1
-    } else if before(run) {
-        run.at.1.wrapping_sub(run.down)
-    } else {
-        run.left
-    }
 }
 
 /// 次の行の読み。読み終えていれば置き場を返して S_OK。
@@ -688,9 +679,11 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
     }
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let source = ready.source;
-    let rows = rows_at_once(run);
-    let rect = rect_bytes([left_of(run), run.down, run.width, rows]);
-    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(run.row.wrapping_mul(rows)), Arg::Value(run.block)];
+    let pull = run.pull();
+    let rows = pull.count();
+    let rect = rect_bytes([pull.start(), run.down, run.width, rows]);
+    let block = Grid { at: run.block, stride: run.row };
+    let args = vec![Arg::Block(rect), Arg::Value(run.row), Arg::Value(block.wrapped_area(rows)), Arg::Value(run.block)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Convert(Step::Row(run)))
 }
 
@@ -707,26 +700,6 @@ fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
     Ok(ctx.heap_return(block, "変換器の置き場")?)
 }
 
-/// 今の行を読む左の端: 頼んだ行より前の行は 0。
-///
-/// # 契約
-/// - 後: 0 か頼んだ矩形の左の端 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
-const fn left_of(run: Run) -> u32 {
-    if before(run) { 0 } else { run.at.0 }
-}
-
-/// 今の行が、頼んだ矩形より前の行か (位置は符号の無い語なので、差の符号で見る)。
-///
-/// # 契約
-/// - 後: 前の行なら真 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
-const fn before(run: Run) -> bool {
-    run.down.wrapping_sub(run.at.1).cast_signed() < 0
-}
-
 /// 源の行を読んで戻った後: 変えて呼んだ側の置き場へ写し、次を読む。
 ///
 /// # 契約
@@ -741,12 +714,13 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
         freed(ctx, run.block)?;
         return Ok(Reply::Return(result));
     }
-    let rows = rows_at_once(run);
-    for index in 0..rows {
-        let block = run.block.wrapping_add(run.row.wrapping_mul(index));
-        converted_row(ctx, Run { block, down: run.down.wrapping_add(index), ..run })?;
+    let pull = run.pull();
+    let block = Grid { at: run.block, stride: run.row };
+    for index in 0..pull.count() {
+        converted_row(ctx, Run { block: block.row(index), down: pull.line(index).down, ..run })?;
     }
-    next(ctx, Run { down: run.down.wrapping_add(rows), left: run.left.wrapping_sub(rows), ..run })
+    let after = pull.advanced();
+    next(ctx, Run { down: after.down, left: after.left, ..run })
 }
 
 /// 置き場の行 `run.block` を、絵の行 `run.down` として変えて写す。
@@ -764,16 +738,17 @@ fn converted_row(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<(), H
     let (from, to) = (conversion.from(), conversion.to());
     let line = crate::objects::read_many(ctx, Va::new(run.block), source::row_len(from, run.width)?)?;
     let mut target = vec![0; source::row_len(to, run.width)?];
-    let early = before(run);
+    let pull = run.pull();
+    let early = pull.before();
     // 前の行は誤差を進めるだけで、書かない。
     let shown: &mut [u8] = if early { &mut [] } else { &mut target };
-    conversion.row(&mut errors, sake_image::Run { x: left_of(run), y: run.down, width: run.width }, &line, shown);
+    conversion.row(&mut errors, sake_image::Run { x: pull.start(), y: run.down, width: run.width }, &line, shown);
     if conversion.carries() {
         let Object::Converter(Converter::Ready(ready)) = object_mut(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
         ready.errors = errors;
     }
     if !early {
-        let at = run.out.wrapping_add(run.stride.wrapping_mul(run.down.wrapping_sub(run.at.1)));
+        let at = pull.written(Grid { at: run.out, stride: run.stride });
         source::pasted(ctx, Va::new(at), &target, (to, run.width), false)?;
     }
     Ok(())

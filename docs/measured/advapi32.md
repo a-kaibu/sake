@@ -143,3 +143,12 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
   ビット 1 か 2 があれば 87 (型の名前を引くディレクトリのサービスが無い)。
 - 新しい一覧の大きさは、古い大きさ (無ければ 8) から除いた項目を引いて足した項目を足したもの。0xFFFF を超えれば 87。
   版は古い版 (無ければ 2) で、型付きの項目があれば 4。
+
+## なりすましのトークン (guest/imperson.golden・guest/rawptrk.golden)
+
+- ImpersonateSelf は呼んだスレッドだけをなりすまさせる (新しく作ったスレッドは継がない)。3 を超える水準は ERROR_BAD_IMPERSONATION_LEVEL で、今のなりすましはそのまま。RevertToSelf はなりすましていなくても TRUE。
+- 匿名と識別の水準の間は、OpenProcessToken・ImpersonateSelf・CreateFile が ERROR_BAD_IMPERSONATION_LEVEL (名前の無い CreateEvent は通る)。OpenThreadToken は匿名なら ERROR_CANT_OPEN_ANONYMOUS、識別で OpenAsSelf が偽なら ERROR_BAD_IMPERSONATION_LEVEL。sake はこの二つの水準の ImpersonateSelf で止まる。
+- OpenThreadToken の調べる順: 受け取り先、スレッドのハンドル、ハンドルの権利 (THREAD_QUERY_INFORMATION か THREAD_QUERY_LIMITED_INFORMATION)、なりすまし、求めた権利 (0 は ERROR_ACCESS_DENIED)。
+- DuplicateToken(Ex) の調べる順: 受け取り先、種類 (ERROR_INVALID_PARAMETER)、水準、ハンドル、TOKEN_DUPLICATE、元の水準。DuplicateToken の作るハンドルは TOKEN_DUPLICATE を持たない。
+- 総称の権利: GENERIC_READ は TOKEN_QUERY と TOKEN_DUPLICATE、GENERIC_WRITE は特権を変える権利、GENERIC_EXECUTE はどれも持たない。
+- 疑似ハンドル -4・-5・-6 は GetTokenInformation だけが受ける (複製は ERROR_INVALID_HANDLE)。

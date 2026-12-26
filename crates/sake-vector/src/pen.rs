@@ -347,3 +347,6 @@ impl Turn {
         ]
     }
 }
+
+#[cfg(test)]
+mod tests;

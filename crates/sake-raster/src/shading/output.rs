@@ -235,7 +235,7 @@ impl Test {
     /// # 契約
     /// - 後: 深さもステンシルも常に通るなら真 @test(blend_words_are_the_measured_ones)
     #[must_use]
-    pub fn always(&self) -> bool {
+    pub(super) fn always(&self) -> bool {
         self.depth.is_none_or(|(compare, _)| compare == Compare::Always) && self.stencil.is_none_or(|stencil| stencil.sides.iter().all(|side| side.compare == Compare::Always))
     }
 
@@ -519,7 +519,7 @@ impl Merge {
     /// # 契約
     /// - 後: 混ぜず、書かない要素も無ければ真 @test(blend_words_are_the_measured_ones)
     #[must_use]
-    pub const fn replaces(&self) -> bool {
+    pub(super) const fn replaces(&self) -> bool {
         self.mixes.is_none() && matches!(self.mask, [true, true, true, true])
     }
 

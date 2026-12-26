@@ -6,7 +6,7 @@ use sake::win::Reply;
 use sake::win::args::{Capacity, Flags};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Signing, Verification};
+use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Opening, Signing, Verification};
 use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
 
 use super::cases::NcryptCase;
@@ -58,6 +58,7 @@ pub(super) fn create_persisted_key(
     }
     match ctx.dll_mut().keys.create(Creation { algorithm: algorithm.as_deref(), flags }).ok_or(refusal(API, NcryptCase::UnmeasuredCreate).end())? {
         Ok(key) => {
+            ctx.dll_mut().keys.opened_by(Opening { key, provider });
             put(ctx, API, out, key)?;
             Ok(Reply::Return(SUCCESS))
         }
@@ -108,6 +109,7 @@ pub(super) fn import_key(
     let request = Import { kind: kind.as_deref(), blob: blob.as_deref(), flags };
     match ctx.dll_mut().keys.import(request).ok_or(unmeasured.end())? {
         Ok(key) => {
+            ctx.dll_mut().keys.opened_by(Opening { key, provider });
             put(ctx, API, out, key)?;
             Ok(Reply::Return(SUCCESS))
         }

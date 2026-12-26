@@ -23,13 +23,14 @@ use crate::paint::print::{Figure, Print, Rule, print};
 use crate::status::{Answer, Status};
 use sake_gdiplus_rules::text::fit::{self, Design, Lengths, Letter, Room, Advances, Side, Strung, clipped, pixel, sampled};
 use sake_gdiplus_rules::text::SPACE;
+use sake_gdiplus_rules::text::place::{Across, Along, Column, Indent, Snapped, Stack, Tail, Under};
 use sake_gdiplus_rules::text::layout::Role;
 use sake_gdiplus_rules::text::measure::{GRID, Size, whole};
 use sake_gdiplus_rules::text::scripts::{Kind, script_of};
 use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
 use sake_vector::real::Real;
-use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped, thickness};
+use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
 /// 文章を描く関数。
@@ -187,23 +188,22 @@ impl Text<'_> {
     ///
     /// 篩型で絞らない: 幅はどの値でも
     fn single(&self, [left, top]: [Real; 2], widths: &[i32], dots: Real) -> Result<Line, GdiplusCase> {
-        let left = left + self.ruler.margin();
-        let across = |units: i32| (left + self.ruler.world(units)) * dots;
-        let mut sum = 0_i32;
+        let scale = Across { left, dots }.moved(self.ruler.margin());
+        let across = |units: Along| scale.at(self.ruler.world(units.0));
+        let mut sum = Along::default();
         let mut spots = Vec::new();
-        let mut ruled = (0, across(0));
+        let mut ruled = (0, across(sum));
         for (at, (sign, width)) in self.signs.iter().zip(widths).enumerate() {
             if let Some(glyph) = self.shape(*sign)? {
                 spots.push(Spot { at, glyph, x: across(sum), width: i64::from(*width), untracked: i64::from(*width) });
             }
-            sum = sum.wrapping_add(*width);
+            sum = sum.past(*width);
             if *sign != Sign::Plain(SPACE) || self.has(TRAILING) {
                 ruled = (spots.len(), across(sum));
             }
         }
-        let above = whole(self.ruler.world(i32::from(self.ruler.cells.ascent)) * dots);
-        // 丸めた上の高さは、描く先の長さに戻して上の辺に足してから倍率を掛ける。ちょうど .5 の位置は、この順の丸めで下がることがある。
-        Ok(Line { row: None, base: (top + Real::from_int(above) / dots) * dots, runs: vec![Run { start: across(0), ruled: Some(ruled), spots, first: true, last: true }] })
+        let base = Snapped { top, dots }.base(self.ruler.world(i32::from(self.ruler.cells.ascent)));
+        Ok(Line { row: None, base, runs: vec![Run { start: across(Along::default()), ruled: Some(ruled), spots, first: true, last: true }] })
     }
 
     /// 字 `sign` の後ろの並びの種類。`open` は前の字の並びの種類。
@@ -226,7 +226,8 @@ impl Text<'_> {
     fn stacked(&self, top: Real, laid: &Laid, dots: Real) -> Result<Vec<Line>, GdiplusCase> {
         let fineness = self.ruler.fineness();
         let [left, ..] = self.place.rect;
-        let above = self.ruler.world(i32::from(self.ruler.cells.ascent));
+        let stack = Stack { top, fineness, dots, above: self.ruler.world(i32::from(self.ruler.cells.ascent)), line: self.ruler.line() };
+        let column = Column { left, fineness, dots, from: 0 };
         let mut down = self.ruler.lowered(laid.lines.len(), self.place).ok_or(GdiplusCase::OversizedText)?;
         let mut lines = Vec::new();
         for shown in &laid.lines {
@@ -234,8 +235,8 @@ impl Text<'_> {
                 return Err(GdiplusCase::DottedLine);
             }
             let shift = self.ruler.shift(shown.width, self.place).ok_or(GdiplusCase::OversizedText)?;
-            let from = i64::from(shift).saturating_add(i64::from(self.ruler.margins().wrapping_div(2)));
-            let across = |x: i64| i32::try_from(from.saturating_add(x)).map(|x| (left + Real::from_int(x) / fineness) * dots).map_err(|_| GdiplusCase::OversizedText);
+            let column = column.indented(Indent { shift, margins: self.ruler.margins() });
+            let across = |x: i64| column.across(x).ok_or(GdiplusCase::OversizedText);
             let mut x = 0_i64;
             let mut runs = vec![Run { start: across(0)?, ruled: None, spots: Vec::new(), first: true, last: false }];
             let mut open = Kind::Latin;
@@ -244,14 +245,14 @@ impl Text<'_> {
             let shown_width = shown.width;
             let shown = shown.start..shown.end;
             let letters = laid.letters.iter().take(shown.end).skip(shown.start);
-            let stop = shown.start.saturating_add(ruled(letters.map(|letter| letter.role == Role::Space)));
+            let ruled = ruled(letters.map(|letter| letter.role == Role::Space));
             // 改行の字は行の終わりの後ろ。
             let breaks = laid.letters.iter().take(shown.end).skip(shown.start).rev().take_while(|letter| matches!(letter.role, Role::Feed | Role::Hidden)).count();
-            let last = shown.end.saturating_sub(breaks);
+            let stops = Tail { ruled, breaks }.stops(&shown);
             let mut edges = Vec::new();
             for (at, (letter, sign)) in laid.letters.iter().zip(self.signs).enumerate().take(shown.end).skip(shown.start) {
                 let after = laid.tabs.step(x, letter);
-                if at < last {
+                if at < stops.printed {
                     edges.push(across(x)?);
                 }
                 match letter.role {
@@ -266,7 +267,7 @@ impl Text<'_> {
                         }
                         if let (Some(glyph), Some(run)) = (self.shape(*sign)?, runs.last_mut()) {
                             run.spots.push(Spot { at, glyph, x: across(x)?, width: letter.advance, untracked: letter.untracked });
-                            if at < stop {
+                            if at < stops.ruled {
                                 run.ruled = Some((run.spots.len(), across(after)?));
                             }
                         }
@@ -284,15 +285,15 @@ impl Text<'_> {
             if let Some(run) = end.and_then(|end| runs.get_mut(end)) {
                 run.last = true;
             }
-            let base = (top + Real::from_int(down) / fineness + above) * dots;
+            let base = stack.base(down);
             // 行の終わりの番号の境は、行の幅の右の端。折り返しや改行の前の行末の空白は幅に無い。
             // 折り返さずに文章の途中で切れた行は、切れ目の空白も境の内。
             let cut = self.has(NO_WRAP) && breaks == 0 && shown.end < laid.letters.len();
             edges.push(across(if cut { x } else { shown_width })?);
-            let upper = top + Real::from_int(down) / fineness;
-            let row = Row { start: shown.start, edges, top: upper * dots, bottom: (upper + Real::from_int(self.ruler.line()) / fineness) * dots };
+            let (upper, lower) = stack.edges(down);
+            let row = Row { start: shown.start, edges, top: upper, bottom: lower };
             lines.push(Line { row: Some(row), base, runs });
-            down = down.checked_add(self.ruler.line()).ok_or(GdiplusCase::OversizedText)?;
+            down = stack.next(down).ok_or(GdiplusCase::OversizedText)?;
         }
         Ok(lines)
     }
@@ -302,8 +303,9 @@ impl Text<'_> {
     fn rules(&self, base: Real, ends: [Real; 2], dots: Real) -> Vec<Rule> {
         let mut rules = Vec::new();
         for Mark { down, width } in self.marks.into_iter().flatten() {
-            let y = base + self.ruler.world(down) * dots;
-            rules.push(Rule { ends: ends.map(|x| Point { x, y }), width: thickness(self.ruler.world(width) * dots) });
+            let under = Under { base, dots };
+            let y = under.level(self.ruler.world(down));
+            rules.push(Rule { ends: ends.map(|x| Point { x, y }), width: under.width(self.ruler.world(width)) });
         }
         rules
     }

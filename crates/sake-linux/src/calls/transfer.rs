@@ -507,7 +507,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 伝文のソケットの記述子か。
-    fn datagrams(&self, fd: i32) -> bool {
+    pub(super) fn datagrams(&self, fd: i32) -> bool {
         self.disk.files.socket_kind(fd).is_ok_and(|kind| kind == SocketKind::Datagram)
     }
 

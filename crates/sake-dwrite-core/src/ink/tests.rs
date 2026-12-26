@@ -92,3 +92,18 @@ proptest! {
         prop_assert!(!is_bare(point) || blank);
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn runs_are_summed_one_by_one(widths in proptest::collection::vec((0..64_i16, proptest::prelude::any::<bool>()), 0..12), origin in -64..64_i16) {
+        let steps: Vec<super::Step> = widths.iter().map(|&(width, starts)| super::Step { width: f32::from(width), starts }).collect();
+        let found = super::stepped(&steps, super::Start { origin: f32::from(origin), left: 0.0 });
+        // 整数の幅は、足す順で変わらない。
+        let mut across = f32::from(origin);
+        for (step, spot) in steps.iter().zip(&found) {
+            proptest::prop_assert_eq!(spot.to_bits(), across.to_bits());
+            across += step.width;
+        }
+        proptest::prop_assert_eq!(found.len(), steps.len());
+    }
+}

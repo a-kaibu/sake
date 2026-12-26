@@ -1,6 +1,6 @@
 //! 行の並ぶ画素のブロックの、番地と長さの計算。
 
-use sake_image::{Format, Rect};
+use sake_image::{Format, Rect, Size};
 use sake_num::{Absent, OrAbsent};
 
 #[cfg(test)]
@@ -56,6 +56,30 @@ impl Grid {
     #[must_use]
     pub fn area(self, height: u32) -> u64 {
         u64::from(self.stride).wrapping_mul(u64::from(height))
+    }
+
+    /// `height` 行の占めるバイト数が 32 ビットに収まれば、その数。
+    ///
+    /// # 契約
+    /// - 拒む: 収まらなければ `None`
+    /// - 後: [`Grid::area`] と同じ数 @test(rows_are_a_stride_apart)
+    ///
+    /// 篩型で絞らない: 行の数はどの値でも (拒む)
+    #[must_use]
+    pub const fn size(self, height: u32) -> Option<u32> {
+        self.stride.checked_mul(height)
+    }
+
+    /// `height` 行と、その後ろの `after` の一行分の占めるバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: [`Grid::size`] に `after` の行の幅を足した数 @test(rows_are_a_stride_apart)
+    ///
+    /// 篩型で絞らない: 行の数はどの値でも (拒む)
+    #[must_use]
+    pub fn size_before(self, height: u32, after: Grid) -> Option<u32> {
+        self.size(height).and_then(|rows| rows.checked_add(after.stride))
     }
 
     /// `height` 行の占めるバイト数の、下の 32 ビット。
@@ -115,6 +139,19 @@ pub struct Column {
     pub aligned: bool,
 }
 
+impl Column {
+    /// そのバイトの初めから数えた、ここからの `width` 画素の終わり。
+    ///
+    /// # 契約
+    /// - 後: 前にある画素の数と `width` の和 (32 ビットに収まる所まで) @test(a_column_starts_after_the_pixels_before_it)
+    ///
+    /// 篩型で絞らない: 数はどの値でも
+    #[must_use]
+    pub const fn span(self, width: u32) -> u32 {
+        self.inner.saturating_add(width)
+    }
+}
+
 /// 形式 `format` の行の、列 `x` の画素の始まる所。
 ///
 /// # 契約
@@ -138,6 +175,17 @@ pub fn column(format: Format, x: u32) -> Column {
 #[must_use]
 pub const fn lines(rect: Rect) -> core::ops::Range<u32> {
     rect.y..rect.y.saturating_add(rect.size.height)
+}
+
+/// 矩形の左の端から、`size` の絵の右の端までの画素の数。
+///
+/// # 契約
+/// - 後: 左の端が絵の外なら 0 @test(a_rectangle_covers_its_rows_and_columns)
+///
+/// 篩型で絞らない: 大きさと矩形はどれでも
+#[must_use]
+pub const fn to_right(size: Size, rect: Rect) -> u32 {
+    size.width.saturating_sub(rect.x)
 }
 
 /// 矩形の右端の次の列。

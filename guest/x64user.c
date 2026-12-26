@@ -1,0 +1,362 @@
+/*
+ * x64 のウィンドウのあるアプリが呼ぶ user32 の関数の縦断シナリオ: フォーカス、キー、キャプチャ、キャレット、スクロール、
+ * クリップボード、アイコン、メニュー、描画、モニター。
+ *
+ * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。出力には、機械や実行で変わる値 (ハンドル、
+ * 位置、画面の大きさ、時刻) を含めない。
+ */
+#include "out.h"
+
+typedef unsigned short WCHAR, ATOM;
+typedef unsigned int UINT;
+typedef unsigned long long QWORD, WPARAM;
+typedef long long LPARAM, LRESULT;
+typedef void *HWND, *HDC, *HMENU, *HBRUSH, *HICON, *HCURSOR, *HACCEL, *HINSTANCE, *HRGN;
+typedef LRESULT(WINAPI *WNDPROC)(HWND, UINT, WPARAM, LPARAM);
+typedef struct { LONG left, top, right, bottom; } RECT;
+typedef struct { LONG x, y; } POINT;
+typedef struct {
+    UINT size, style;
+    WNDPROC proc;
+    int class_extra, window_extra;
+    HINSTANCE instance;
+    void *icon, *cursor;
+    HBRUSH background;
+    const WCHAR *menu_name, *class_name;
+    void *small_icon;
+} WNDCLASSEXW;
+typedef struct { HWND hwnd; UINT message; WPARAM wparam; LPARAM lparam; DWORD time; POINT pt; } MSG;
+typedef struct { UINT size, mask; int min, max; UINT page; int pos, track; } SCROLLINFO;
+typedef struct { DWORD size; RECT monitor, work; DWORD flags; } MONITORINFO;
+typedef struct { UINT length, flags, show; POINT min_at, max_at; RECT normal; } WINDOWPLACEMENT;
+typedef struct { unsigned char virt; unsigned short key, command; } ACCEL;
+IMPORT ATOM WINAPI RegisterClassExW(const WNDCLASSEXW *c);
+IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE instance, void *param);
+IMPORT LRESULT WINAPI DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l);
+IMPORT BOOL WINAPI DestroyWindow(HWND h);
+IMPORT BOOL WINAPI ShowWindow(HWND h, int show);
+IMPORT BOOL WINAPI UpdateWindow(HWND h);
+IMPORT BOOL WINAPI IsWindowVisible(HWND h);
+IMPORT BOOL WINAPI IsWindowEnabled(HWND h);
+IMPORT BOOL WINAPI EnableWindow(HWND h, BOOL enable);
+IMPORT BOOL WINAPI IsIconic(HWND h);
+IMPORT BOOL WINAPI IsZoomed(HWND h);
+IMPORT BOOL WINAPI BringWindowToTop(HWND h);
+IMPORT BOOL WINAPI SetForegroundWindow(HWND h);
+IMPORT HWND WINAPI SetFocus(HWND h);
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT HWND WINAPI GetCapture(void);
+IMPORT HWND WINAPI SetCapture(HWND h);
+IMPORT BOOL WINAPI ReleaseCapture(void);
+IMPORT HWND WINAPI GetAncestor(HWND h, UINT kind);
+IMPORT HWND WINAPI GetWindow(HWND h, UINT kind);
+IMPORT HWND WINAPI GetLastActivePopup(HWND h);
+IMPORT HWND WINAPI FindWindowW(const WCHAR *cls, const WCHAR *title);
+IMPORT int WINAPI GetClassNameA(HWND h, char *name, int size);
+IMPORT int WINAPI GetWindowTextA(HWND h, char *text, int size);
+IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND h, DWORD *process);
+IMPORT BOOL WINAPI GetWindowPlacement(HWND h, WINDOWPLACEMENT *placement);
+IMPORT BOOL WINAPI SetWindowPos(HWND h, HWND after, int x, int y, int w, int height, UINT flags);
+IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *r, DWORD style, BOOL menu, DWORD ex);
+IMPORT BOOL WINAPI InvalidateRect(HWND h, const RECT *r, BOOL erase);
+IMPORT BOOL WINAPI ValidateRect(HWND h, const RECT *r);
+IMPORT BOOL WINAPI RedrawWindow(HWND h, const RECT *r, HRGN region, UINT flags);
+IMPORT int WINAPI GetUpdateRgn(HWND h, HRGN region, BOOL erase);
+IMPORT int WINAPI ScrollWindow(HWND h, int x, int y, const RECT *scroll, const RECT *clip);
+IMPORT int WINAPI SetScrollInfo(HWND h, int bar, const SCROLLINFO *info, BOOL redraw);
+IMPORT BOOL WINAPI GetScrollInfo(HWND h, int bar, SCROLLINFO *info);
+IMPORT int WINAPI SetScrollPos(HWND h, int bar, int pos, BOOL redraw);
+IMPORT int WINAPI GetScrollPos(HWND h, int bar);
+IMPORT BOOL WINAPI SetScrollRange(HWND h, int bar, int min, int max, BOOL redraw);
+IMPORT BOOL WINAPI GetScrollRange(HWND h, int bar, int *min, int *max);
+IMPORT BOOL WINAPI ShowScrollBar(HWND h, int bar, BOOL show);
+IMPORT BOOL WINAPI CreateCaret(HWND h, void *bitmap, int w, int height);
+IMPORT BOOL WINAPI ShowCaret(HWND h);
+IMPORT BOOL WINAPI HideCaret(HWND h);
+IMPORT BOOL WINAPI SetCaretPos(int x, int y);
+IMPORT BOOL WINAPI DestroyCaret(void);
+IMPORT short WINAPI GetKeyState(int key);
+IMPORT BOOL WINAPI GetKeyboardState(unsigned char *state);
+IMPORT void * WINAPI GetKeyboardLayout(DWORD thread);
+IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
+IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
+IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
+IMPORT UINT WINAPI GetDoubleClickTime(void);
+IMPORT LONG WINAPI GetMessageTime(void);
+IMPORT BOOL WINAPI GetMessageW(MSG *m, HWND h, UINT first, UINT last);
+IMPORT BOOL WINAPI PostMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
+IMPORT LRESULT WINAPI DispatchMessageW(const MSG *m);
+IMPORT BOOL WINAPI KillTimer(HWND h, void *id);
+IMPORT BOOL WINAPI GetCursorPos(POINT *p);
+IMPORT HCURSOR WINAPI SetCursor(HCURSOR c);
+IMPORT int WINAPI ShowCursor(BOOL show);
+IMPORT HCURSOR WINAPI LoadCursorW(HINSTANCE i, const void *name);
+IMPORT HICON WINAPI LoadIconW(HINSTANCE i, const void *name);
+IMPORT BOOL WINAPI DestroyIcon(HICON icon);
+IMPORT BOOL WINAPI DestroyCursor(HCURSOR cursor);
+IMPORT BOOL WINAPI DrawIconEx(HDC dc, int x, int y, HICON icon, int w, int h, UINT step, HBRUSH brush, UINT flags);
+IMPORT HMENU WINAPI LoadMenuW(HINSTANCE i, const void *name);
+IMPORT int WINAPI LoadStringA(HINSTANCE i, UINT id, char *text, int size);
+IMPORT int WINAPI LoadStringW(HINSTANCE i, UINT id, WCHAR *text, int size);
+IMPORT HMENU WINAPI CreateMenu(void);
+IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, void *id, const char *text);
+IMPORT BOOL WINAPI SetMenu(HWND h, HMENU menu);
+IMPORT HMENU WINAPI GetMenu(HWND h);
+IMPORT BOOL WINAPI DrawMenuBar(HWND h);
+IMPORT BOOL WINAPI SetMenuItemBitmaps(HMENU menu, UINT item, UINT flags, void *unchecked, void *checked);
+IMPORT BOOL WINAPI DestroyMenu(HMENU menu);
+IMPORT HACCEL WINAPI CreateAcceleratorTableW(ACCEL *entries, int count);
+IMPORT BOOL WINAPI DestroyAcceleratorTable(HACCEL table);
+IMPORT int WINAPI TranslateAcceleratorW(HWND h, HACCEL table, MSG *m);
+IMPORT BOOL WINAPI OpenClipboard(HWND owner);
+IMPORT BOOL WINAPI CloseClipboard(void);
+IMPORT BOOL WINAPI EmptyClipboard(void);
+IMPORT void * WINAPI SetClipboardData(UINT format, void *handle);
+IMPORT void * WINAPI GetClipboardData(UINT format);
+IMPORT BOOL WINAPI IsClipboardFormatAvailable(UINT format);
+IMPORT UINT WINAPI RegisterClipboardFormatW(const WCHAR *name);
+IMPORT BOOL WINAPI AddClipboardFormatListener(HWND h);
+IMPORT BOOL WINAPI RemoveClipboardFormatListener(HWND h);
+IMPORT HWND WINAPI SetClipboardViewer(HWND h);
+IMPORT BOOL WINAPI ChangeClipboardChain(HWND remove, HWND next);
+IMPORT HDC WINAPI GetWindowDC(HWND h);
+IMPORT int WINAPI ReleaseDC(HWND h, HDC dc);
+IMPORT BOOL WINAPI DrawEdge(HDC dc, RECT *r, UINT edge, UINT flags);
+IMPORT BOOL WINAPI DrawFocusRect(HDC dc, const RECT *r);
+IMPORT int WINAPI FrameRect(HDC dc, const RECT *r, HBRUSH brush);
+IMPORT int WINAPI DrawTextW(HDC dc, const WCHAR *text, int length, RECT *r, UINT format);
+IMPORT DWORD WINAPI GetSysColor(int index);
+IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT void * WINAPI MonitorFromWindow(HWND h, DWORD flags);
+IMPORT void * WINAPI MonitorFromRect(const RECT *r, DWORD flags);
+IMPORT BOOL WINAPI GetMonitorInfoW(void *monitor, MONITORINFO *info);
+IMPORT BOOL WINAPI PeekMessageW(MSG *m, HWND h, UINT first, UINT last, UINT remove);
+IMPORT HBRUSH WINAPI CreateSolidBrush(DWORD color);
+IMPORT BOOL WINAPI DeleteObject(void *object);
+IMPORT HDC WINAPI CreateCompatibleDC(HDC dc);
+IMPORT BOOL WINAPI DeleteDC(HDC dc);
+IMPORT HICON WINAPI CreateIcon(HINSTANCE i, int width, int height, unsigned char planes, unsigned char bits, const unsigned char *and_bits, const unsigned char *xor_bits);
+IMPORT void *WINAPI SelectObject(HDC dc, void *object);
+IMPORT void *WINAPI CreateFontW(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline, DWORD strike_out, DWORD charset, DWORD out_precision, DWORD clip_precision, DWORD quality, DWORD pitch_and_family, const WCHAR *face);
+IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
+IMPORT HINSTANCE WINAPI GetModuleHandleW(const WCHAR *name);
+
+static const WCHAR CLASS_NAME[] = {'s', 'a', 'k', 'e', 'x', '6', '4', 'u', 's', 'e', 'r', 0};
+static const WCHAR TITLE[] = {'w', 'i', 'n', 0};
+
+static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcW(h, message, wparam, lparam);
+}
+
+static HWND window;
+
+static void state(void) {
+    char text[32];
+    DWORD process = 0;
+    WINDOWPLACEMENT placement = {0};
+    line("enabled", IsWindowEnabled(window));
+    line("disable", EnableWindow(window, 0));
+    line("enabled_now", IsWindowEnabled(window));
+    EnableWindow(window, 1);
+    line("found", FindWindowW(CLASS_NAME, TITLE) == window);
+    line("redraw", RedrawWindow(window, NULL, NULL, 0x485));
+    line("visible", IsWindowVisible(window));
+    line("show", ShowWindow(window, 5));
+    line("visible_now", IsWindowVisible(window));
+    line("update", UpdateWindow(window));
+    line("iconic", IsIconic(window));
+    line("zoomed", IsZoomed(window));
+    line("top", BringWindowToTop(window));
+    SetForegroundWindow(window);
+    SetFocus(window);
+    line("focus", GetFocus() == window);
+    line("active", GetActiveWindow() == window);
+    line("capture_before", GetCapture() != NULL);
+    SetCapture(window);
+    line("captured", GetCapture() == window);
+    line("release", ReleaseCapture());
+    line("ancestor", GetAncestor(window, 2) == window);
+    line("child", GetWindow(window, 5) != NULL);
+    line("popup", GetLastActivePopup(window) == window);
+    line("class", (DWORD)GetClassNameA(NULL, text, 32));
+    line("title", (DWORD)GetWindowTextA(NULL, text, 32));
+    line("thread", GetWindowThreadProcessId(window, &process) == GetCurrentThreadId());
+    placement.length = 44;
+    line("placement", GetWindowPlacement(window, &placement));
+    line("show_state", placement.show);
+    line("moved", SetWindowPos(window, NULL, 10, 10, 320, 240, 0x14));
+}
+
+static const WCHAR GOTHIC[] = {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
+
+static void painting(void) {
+    RECT r = {0, 0, 100, 80};
+    HRGN region = CreateRectRgn(0, 0, 1, 1);
+    HDC dc, memory;
+    HBRUSH brush = CreateSolidBrush(0x00336699u);
+    static const WCHAR word[] = {'a', 'b', 0};
+    line("adjust", AdjustWindowRectEx(&r, 0x00cf0000u, 0, 0));
+    line("adjusted_width", (DWORD)(r.right - r.left));
+    ValidateRect(window, NULL);
+    line("clean", (DWORD)GetUpdateRgn(window, region, 0));
+    line("invalidate", InvalidateRect(window, NULL, 1));
+    line("dirty", (DWORD)GetUpdateRgn(window, region, 0));
+    line("scroll_window", ScrollWindow(window, 0, 8, NULL, NULL));
+    dc = GetWindowDC(window);
+    r.left = r.top = 4;
+    r.right = r.bottom = 40;
+    line("edge", DrawEdge(dc, &r, 5, 15));
+    line("focus_rect", DrawFocusRect(dc, &r));
+    line("frame", FrameRect(dc, &r, brush) != 0);
+    memory = CreateCompatibleDC(NULL);
+    SelectObject(memory, CreateFontW(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, GOTHIC));
+    line("text_height", DrawTextW(memory, word, 2, &r, 0x540) > 0);
+    DeleteDC(memory);
+    ReleaseDC(window, dc);
+    DeleteObject(brush);
+    DeleteObject(region);
+}
+
+static void scrolling(void) {
+    SCROLLINFO info = {sizeof(SCROLLINFO), 0x17, 0, 100, 10, 20, 0};
+    int low = 0, high = 0;
+    line("set_info", (DWORD)SetScrollInfo(window, 1, &info, 1));
+    info.pos = 0;
+    line("get_info", GetScrollInfo(window, 1, &info));
+    line("info_pos", (DWORD)info.pos);
+    line("set_pos", (DWORD)SetScrollPos(window, 1, 30, 1));
+    line("get_pos", (DWORD)GetScrollPos(window, 1));
+    line("set_range", SetScrollRange(window, 1, 5, 50, 1));
+    line("get_range", GetScrollRange(window, 1, &low, &high));
+    line("range", ((DWORD)low << 8) | (DWORD)high);
+    line("hide_bar", ShowScrollBar(window, 1, 0));
+}
+
+static void keys(void) {
+    unsigned char state_table[256];
+    unsigned short chars[2] = {0, 0};
+    line("caret", CreateCaret(window, NULL, 2, 16));
+    line("caret_show", ShowCaret(window));
+    line("caret_at", SetCaretPos(3, 4));
+    line("caret_hide", HideCaret(window));
+    line("caret_gone", DestroyCaret());
+    line("key_state", (DWORD)(unsigned short)GetKeyState(0x41));
+    line("keyboard", GetKeyboardState(state_table));
+    line("layout", GetKeyboardLayout(0) != NULL);
+    line("scan", MapVirtualKeyW(0x41, 0));
+    line("to_ascii", (DWORD)ToAscii(0x41, 0x1e, state_table, chars, 0));
+    line("char", chars[0]);
+    line("alpha", IsCharAlphaW('a') * 2 + IsCharAlphaW('1'));
+    line("double_click", GetDoubleClickTime());
+}
+
+static void messages(void) {
+    MSG message;
+    ACCEL accel = {1, 'B', 77};
+    HACCEL table = CreateAcceleratorTableW(&accel, 1);
+    while (PeekMessageW(&message, NULL, 0, 0, 1)) {
+        DispatchMessageW(&message);
+    }
+    PostMessageW(window, 0x400, 1, 0);
+    line("got", GetMessageW(&message, window, 0x400, 0x400));
+    line("got_message", message.message);
+    line("got_time", GetMessageTime() == (LONG)message.time);
+    message.message = 0x100;
+    message.wparam = 'B';
+    line("translated", (DWORD)TranslateAcceleratorW(window, table, &message));
+    line("accel_gone", DestroyAcceleratorTable(table));
+    line("timer_gone", KillTimer(window, (void *)7));
+}
+
+static void pictures(void) {
+    static const unsigned char shape[16] = {0};
+    HICON made;
+    POINT at;
+    HICON icon = LoadIconW(NULL, (const void *)32512);
+    HCURSOR arrow = LoadCursorW(NULL, (const void *)32512);
+    HDC dc = GetWindowDC(window);
+    char text[16];
+    WCHAR wide[16];
+    line("icon", icon != NULL);
+    line("cursor", arrow != NULL);
+    line("cursor_pos", GetCursorPos(&at));
+    SetCursor(arrow);
+    {
+        int hidden = ShowCursor(0);
+        /* 最初の数は機械で 0 か -1 と違うので、差で書く (guest/showcursor.c と同じ)。 */
+        line("cursor_shown_again", (DWORD)(ShowCursor(1) - hidden));
+    }
+    made = CreateIcon(GetModuleHandleW(NULL), 8, 8, 1, 1, shape, shape);
+    line("draw_icon", DrawIconEx(dc, 1, 1, made, 8, 8, 0, NULL, 3));
+    line("destroy_icon", DestroyIcon(made));
+    line("destroy_shared_icon", DestroyIcon(icon));
+    line("destroy_shared_cursor", DestroyCursor(arrow));
+    line("menu_resource", LoadMenuW(GetModuleHandleW(NULL), (const void *)1) != NULL);
+    line("string_a", (DWORD)LoadStringA(GetModuleHandleW(NULL), 1, text, 16));
+    line("string_w", (DWORD)LoadStringW(GetModuleHandleW(NULL), 1, wide, 16));
+    ReleaseDC(window, dc);
+}
+
+static void menus(void) {
+    HMENU menu = CreateMenu();
+    line("append", AppendMenuA(menu, 0, (void *)1, "File"));
+    line("item_bitmaps", SetMenuItemBitmaps(menu, 0, 0x400, NULL, NULL));
+    line("set_menu", SetMenu(window, menu));
+    line("menu_back", GetMenu(window) == menu);
+    line("menu_bar", DrawMenuBar(window));
+    SetMenu(window, NULL);
+    DestroyMenu(menu);
+}
+
+static void clipboard(void) {
+    static const WCHAR name[] = {'s', 'a', 'k', 'e', ' ', 'f', 'm', 't', 0};
+    UINT format = RegisterClipboardFormatW(name);
+    HWND next;
+    line("format", format >= 0xc000);
+    line("listen", AddClipboardFormatListener(window));
+    line("unlisten", RemoveClipboardFormatListener(window));
+    next = SetClipboardViewer(window);
+    line("unchain", ChangeClipboardChain(window, next) != 2);
+    line("open", OpenClipboard(window));
+    line("empty", EmptyClipboard());
+    line("set_late", SetClipboardData(format, NULL) != NULL);
+    line("available", IsClipboardFormatAvailable(13));
+    line("data", GetClipboardData(13) != NULL);
+    line("close", CloseClipboard());
+}
+
+static void monitors(void) {
+    MONITORINFO info = {sizeof(MONITORINFO), {0}, {0}, 0};
+    RECT r = {0, 0, 10, 10};
+    void *monitor = MonitorFromWindow(window, 2);
+    line("monitor", monitor != NULL);
+    line("same_monitor", MonitorFromRect(&r, 2) == monitor);
+    line("monitor_info", GetMonitorInfoW(monitor, &info));
+    line("primary", info.flags);
+    line("face", GetSysColor(15));
+    line("caption", GetSystemMetrics(4) > 0);
+}
+
+void entry(void) {
+    WNDCLASSEXW cls = {0};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    cls.size = sizeof(cls);
+    cls.instance = GetModuleHandleW(NULL);
+    cls.proc = procedure;
+    cls.class_name = CLASS_NAME;
+    line("class_atom", RegisterClassExW(&cls) != 0);
+    window = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 10, 10, 320, 240, NULL, NULL, cls.instance, NULL);
+    line("window", window != NULL);
+    painting();
+    scrolling();
+    state();
+    keys();
+    messages();
+    pictures();
+    menus();
+    clipboard();
+    monitors();
+    DestroyWindow(window);
+    ExitProcess(42);
+}

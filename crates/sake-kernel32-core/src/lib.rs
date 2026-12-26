@@ -7,9 +7,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod codepage;
 pub mod dates;
 pub mod files;
 pub mod resources;
+pub mod sortkey;
 pub mod memory;
 pub mod pipe;
 pub mod processor;

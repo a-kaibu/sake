@@ -1,5 +1,6 @@
 //! 呼び出しの一つの道: 今の文脈への呼び出し ([`Order`]) は、全てここを通って、リストに取っておかれるか、行われる。
 
+use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::command::Command;
 use sake_gl::context::Context;
@@ -109,7 +110,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Calls(Ok(names)) => {
             let base = ask(ctx, |context| Ok(context.calling_base())).absent(Absent::Unset, 0);
             for name in names {
-                call(ctx, name.wrapping_add(base))?;
+                call(ctx, Places::bytes(base).at(*name))?;
             }
         }
         Order::Calls(Err(error)) => {

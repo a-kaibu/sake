@@ -76,6 +76,7 @@ mod macos {
             Refusal::InProgress => 36,
             Refusal::AlreadyInProgress => 37,
             Refusal::ConnectionAborted => 53,
+            Refusal::NoDestination => 39,
             Refusal::WrongType => 41,
             Refusal::ConnectionReset => 54,
             Refusal::FileTooLarge => 27,

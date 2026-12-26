@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11slots.golden): 歩幅・ずれ・形・つなぎ方はどの値も持つ。同じバッファを流し出す先と頂点か番号の口の両方には
 //! 結び付けず、流し出す先が勝つ。先に流し出す先なら頂点と番号の口は空になって語だけを持ち、後からなら語も 0 に戻る。
 
+use sake_d3d11_core::address::Slots;
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, DxgiFormat, Index, Offset, ValueType};
@@ -81,7 +82,7 @@ pub(super) fn ia_get_vertex_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, c
     let context = ctx.dll().context(API, this.0)?;
     within(API, VERTICES, (start.0, count.0))?;
     if out.get() != 0 {
-        spread(ctx, API, context, (out.get(), count.0), |at| Slot::Vertex(start.0.saturating_add(at)))?;
+        spread(ctx, API, context, (out.get(), count.0), |at| Slot::Vertex(Slots { start: start.0, count: 0 }.nth(at)))?;
     }
     let known = &ctx.dll().pipeline(context)?.vertices;
     let mut lists = [Vec::new(), Vec::new()];

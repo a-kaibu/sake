@@ -613,6 +613,184 @@ mod compared {
         }
     }
 
+    fn open(talk: &mut Talk<'_>, number: u32, name: &str) {
+        let request = talk.request(45, 0).u32(talk.id(number)).u16(u16::try_from(name.len()).unwrap()).u16(0).padded(name.as_bytes());
+        talk.send(request);
+    }
+
+    /// 名前の型で字形を開き、並べる。Xvfb の入れた字形によって答えが変わらない型だけを使う。
+    fn names(talk: &mut Talk<'_>) {
+        for (number, name) in [(1, "FIXED"), (2, "cur*"), (3, "f?xed"), (4, "-sake-no-such-*"), (5, "-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1")] {
+            open(talk, number, name);
+        }
+        for (most, pattern) in [(10, "fixed"), (10, "6x13"), (10, "c?rsor"), (0, "fixed"), (10, "-sake-*")] {
+            let request = talk.request(49, 0).u16(most).u16(u16::try_from(pattern.len()).unwrap()).padded(pattern.as_bytes());
+            talk.send(request);
+        }
+    }
+
+    fn glyph_cursor(talk: &mut Talk<'_>, number: u32, (source, mask): (u32, u32), (shape, outline): (u16, u16)) {
+        let source = talk.id(source);
+        let mask = if mask == 0 { 0 } else { talk.id(mask) };
+        let request = talk.request(94, 0).u32(talk.id(number)).u32(source).u32(mask).u16(shape).u16(outline);
+        let request = [0, 0, 0, 0xFFFF, 0xFFFF, 0xFFFF].into_iter().fold(request, Request::u16);
+        talk.send(request);
+    }
+
+    fn cursors(talk: &mut Talk<'_>) {
+        open(talk, 1, "cursor");
+        // (番号, (形の字形, 型の字形), (形の字, 型の字))。同じ番号の二度目、無い字形、範囲の外の字を含む。
+        for (number, fonts, characters) in [
+            (2, (1, 1), (68, 69)),
+            (2, (1, 1), (68, 69)),
+            (3, (9, 1), (68, 69)),
+            (3, (1, 9), (68, 69)),
+            (3, (1, 1), (154, 69)),
+            (3, (1, 1), (68, 154)),
+            (3, (1, 0), (153, 9999)),
+        ] {
+            glyph_cursor(talk, number, fonts, characters);
+        }
+        for cursor in [talk.id(2), talk.id(9)] {
+            let request = talk.request(1, 0).u32(talk.id(cursor & 1 | 4)).u32(talk.root).i16(0).i16(0).u16(5).u16(5).u16(0).u16(0).u32(0).u32(0x4000).u32(cursor);
+            talk.send(request);
+        }
+        for number in [2, 2, 1] {
+            on(talk, 95, number);
+        }
+        on(talk, 46, 1);
+        on(talk, 46, 1);
+    }
+
+    fn pixmap(talk: &mut Talk<'_>, number: u32, depth: u8, drawable: u32, (width, height): (u16, u16)) {
+        let request = talk.request(53, depth).u32(talk.id(number)).u32(drawable).u16(width).u16(height);
+        talk.send(request);
+    }
+
+    fn image(talk: &mut Talk<'_>, format: u8, (drawable, context): (u32, u32), (left_pad, depth): (u8, u8), length: usize) {
+        let request = talk.request(72, format).u32(talk.id(drawable)).u32(talk.id(context)).u16(5).u16(3).i16(0).i16(0).u8(left_pad).u8(depth).u16(0);
+        let request = request.padded(&vec![0; length]);
+        talk.send(request);
+    }
+
+    fn pixmaps(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 10, 10, 0, 0));
+        let window = talk.id(1);
+        let missing = talk.id(9);
+        // 同じ番号の二度目、無い深さ、幅 0、無い drawable を含む。
+        for (number, depth, drawable, size) in [(2, 24, window, (5, 3)), (3, 1, window, (5, 3)), (2, 24, window, (5, 3)), (4, 3, window, (5, 3)), (4, 24, window, (0, 3)), (4, 24, missing, (5, 3))] {
+            pixmap(talk, number, depth, drawable, size);
+        }
+        for number in [2, 3, 9] {
+            on(talk, 14, number);
+        }
+        for (context, drawable) in [(5, 2), (6, 3)] {
+            let request = talk.request(55, 0).u32(talk.id(context)).u32(talk.id(drawable)).u32(0);
+            talk.send(request);
+        }
+        // tile は GC と同じ深さ、stipple は深さ 1。
+        for (context, bit, value) in [(5, 10, 2), (5, 10, 3), (5, 11, 3), (5, 11, 2), (5, 10, 9), (6, 10, 3)] {
+            let request = talk.request(56, 0).u32(talk.id(context)).u32(1 << bit).u32(talk.id(value));
+            talk.send(request);
+        }
+        // (形式, (drawable, GC), (左の詰め, 深さ), 長さ)
+        for (format, on, shape, length) in [
+            (2, (2, 5), (0, 24), 60),
+            (2, (2, 5), (0, 24), 56),
+            (2, (2, 5), (1, 24), 60),
+            (2, (2, 5), (0, 1), 12),
+            (2, (3, 6), (0, 1), 12),
+            (0, (2, 5), (0, 1), 12),
+            (0, (2, 5), (30, 1), 24),
+            (0, (3, 6), (0, 24), 12),
+            (3, (2, 5), (0, 24), 60),
+            (2, (2, 6), (0, 24), 60),
+        ] {
+            image(talk, format, on, shape, length);
+        }
+        // 背景の pixmap は窓と同じ深さ。
+        for (number, value) in [(7, 2), (8, 3), (8, 9)] {
+            let request = talk.request(1, 0).u32(talk.id(number)).u32(talk.root).i16(0).i16(0).u16(5).u16(5).u16(0).u16(0).u32(0).u32(1).u32(talk.id(value));
+            talk.send(request);
+        }
+        for number in [2, 2, 3] {
+            on(talk, 54, number);
+        }
+    }
+
+    fn clip(talk: &mut Talk<'_>, ordering: u8, context: u32, rects: &[i16]) {
+        let request = talk.request(59, ordering).u32(talk.id(context)).i16(1).i16(2);
+        let request = rects.iter().fold(request, |request, &value| request.i16(value));
+        talk.send(request);
+    }
+
+    fn clips(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 0, 0, 100, 100, 0, 0));
+        let request = talk.request(55, 0).u32(talk.id(2)).u32(talk.id(1)).u32(0);
+        talk.send(request);
+        for ordering in 0..5 {
+            clip(talk, ordering, 2, &[0, 0, 10, 10, 20, 0, 10, 10, 0, 20, 10, 10]);
+            clip(talk, ordering, 2, &[0, 20, 10, 10, 0, 0, 10, 10]);
+            clip(talk, ordering, 2, &[20, 0, 10, 10, 0, 0, 10, 10]);
+            clip(talk, ordering, 2, &[0, 0, 10, 10, 0, 5, 10, 10]);
+        }
+        clip(talk, 0, 2, &[]);
+        clip(talk, 0, 2, &[1, 2, 3]);
+        clip(talk, 0, 2, &[1, 2]);
+        clip(talk, 0, 9, &[]);
+    }
+
+    /// 子をまとめて見せる時の知らせと `Expose` の順。
+    fn subwindows(talk: &mut Talk<'_>) {
+        create(talk, (1, 0, 10, 10, 200, 100, 0, EXPOSURE | SUBSTRUCTURE));
+        create(talk, (2, 1, 5, 5, 60, 40, 1, EXPOSURE | STRUCTURE));
+        create(talk, (3, 1, 30, 20, 60, 40, 1, EXPOSURE | STRUCTURE));
+        create(talk, (4, 1, 100, 20, 60, 40, 1, EXPOSURE));
+        create(talk, (5, 2, 2, 2, 20, 20, 0, EXPOSURE));
+        on(talk, 8, 3);
+        on(talk, 9, 1);
+        talk.sync();
+        on(talk, 9, 2);
+        on(talk, 8, 1);
+        talk.sync();
+        on(talk, 9, 1);
+        for number in [2, 3, 4] {
+            on(talk, 10, number);
+        }
+        talk.sync();
+        on(talk, 9, 1);
+        on(talk, 9, 9);
+    }
+
+    #[test]
+    fn font_names_match_xvfb() {
+        compare(Order::Little, names);
+        compare(Order::Big, names);
+    }
+
+    #[test]
+    fn cursors_match_xvfb() {
+        compare(Order::Little, cursors);
+    }
+
+    #[test]
+    fn pixmaps_match_xvfb() {
+        compare(Order::Little, pixmaps);
+        compare(Order::Big, pixmaps);
+    }
+
+    #[test]
+    fn clip_rectangles_match_xvfb() {
+        compare(Order::Little, clips);
+        compare(Order::Big, clips);
+    }
+
+    #[test]
+    fn mapping_all_children_matches_xvfb() {
+        compare(Order::Little, subwindows);
+        compare(Order::Big, subwindows);
+    }
+
     #[test]
     fn fonts_match_xvfb() {
         compare(Order::Little, fonts);

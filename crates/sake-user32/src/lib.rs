@@ -412,7 +412,7 @@ pub struct User {
     pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
     /// クリップボード。
     #[save(3)]
-    pub(crate) clipboard: clipboard::board::Board,
+    pub(crate) clipboard: clipboard::Board,
     /// ウィンドウ。
     #[save(4)]
     pub windows: seat::WindowTable,

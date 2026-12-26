@@ -92,7 +92,7 @@ pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
             }
         }
     }
-    Ok(Bitmap { format, bytes, indexed: None })
+    Ok(Bitmap { format, bytes, indexed: None, blocks: None })
 }
 
 #[cfg(test)]

@@ -159,3 +159,39 @@ proptest! {
         prop_assert_eq!(server.take(client).len() % 4, 0);
     }
 }
+
+/// 切り抜きの外に書いた文字は画面の木に出ず、切り抜きを外せば出る。
+#[test]
+fn text_outside_the_clip_is_not_drawn() {
+    let (mut server, client) = running();
+    let halves = |low: i16, high: i16| pair(u16::from_ne_bytes(low.to_ne_bytes()), u16::from_ne_bytes(high.to_ne_bytes()));
+    // 原点 (100, 0) からの 20x20 の長方形だけに切り抜く。
+    let clip = request(59, 0, &words(&[GC, halves(100, 0), halves(0, 0), pair(20, 20)]));
+    let text = |x: u16, letters: &[u8]| {
+        let mut body = words(&[WINDOW, GC, pair(x, 12)]);
+        body.extend_from_slice(letters);
+        request(76, u8::try_from(letters.len()).unwrap(), &body)
+    };
+    for bytes in [clip, text(10, b"Out"), text(105, b"In")] {
+        server.receive(client, &bytes).unwrap().unwrap();
+    }
+    let tree = server.scene().to_string();
+    assert!(tree.contains("\"In\"") && !tree.contains("\"Out\""), "{tree}");
+    for bytes in [request(56, 0, &words(&[GC, 1 << 19, 0])), text(10, b"Out")] {
+        server.receive(client, &bytes).unwrap().unwrap();
+    }
+    assert!(server.scene().to_string().contains("\"Out\""));
+}
+
+/// GXxor の塗りは下の文字を残し、GXcopy の塗りは覆った文字を消す。
+#[test]
+fn an_inverting_fill_keeps_the_text_under_it() {
+    let (mut server, client) = running();
+    let fill = request(70, 0, &words(&[WINDOW, GC, pair(0, 0), pair(200, 30)]));
+    for (function, stays) in [(6, true), (10, true), (3, false)] {
+        for bytes in [request(56, 0, &words(&[GC, 1, function])), fill.clone()] {
+            server.receive(client, &bytes).unwrap().unwrap();
+        }
+        assert_eq!(server.scene().to_string().contains("\"Hello\""), stays, "function {function}");
+    }
+}

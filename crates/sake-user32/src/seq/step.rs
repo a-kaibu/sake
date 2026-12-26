@@ -182,4 +182,7 @@ pub enum Done {
         #[save(2, absent = false)]
         visible: bool,
     },
+    /// 活性を受けたモーダルのダイアログを見せる。
+    #[save(13)]
+    DialogShow(#[save(1)] Hwnd),
 }
