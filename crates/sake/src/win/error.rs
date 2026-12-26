@@ -355,6 +355,8 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// ERROR_RESOURCE_LANG_NOT_FOUND (その言語の資源が無い)。
+    pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
     /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
     pub const WSA_FAULT: WinError = WinError(10014);
     /// WSAEINVAL (guest/sockopen.golden の unspecified)

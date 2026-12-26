@@ -103,6 +103,26 @@ impl Resources {
         found
     }
 
+    /// 資源の有る種類 (ディレクトリの順)。
+    ///
+    /// # 契約
+    /// - 後: PE の決まりの順 (文字列の種類を単位の順、その後に番号の種類を番号の順) で重ならない種類 @test(sake::guests enumres::the_default_host_matches_windows)
+    #[must_use]
+    pub fn kinds(&self) -> Vec<&Key> {
+        let mut kinds: Vec<&Key> = self.entries.keys().map(|(kind, _)| kind).collect();
+        kinds.dedup();
+        in_directory_order(kinds)
+    }
+
+    /// 種類 `kind` の名前 (ディレクトリの順)。
+    ///
+    /// # 契約
+    /// - 後: [`Resources::kinds`] と同じ順の名前。種類が無ければ空 @test(sake::guests enumres::the_default_host_matches_windows)
+    #[must_use]
+    pub fn names(&self, kind: &Key) -> Vec<&Key> {
+        in_directory_order(self.entries.keys().filter(|(each, _)| each == kind).map(|(_, name)| name).collect())
+    }
+
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
     ///
     /// # 契約
@@ -112,6 +132,12 @@ impl Resources {
     pub fn all(&self) -> sake_ordered::Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
+}
+
+/// PE の資源のディレクトリの項目の順 (文字列の項目が先で、番号の項目が後。それぞれは小さい順)。
+fn in_directory_order(mut keys: Vec<&Key>) -> Vec<&Key> {
+    keys.sort_by_key(|key| (matches!(key, Key::Id(_)), *key));
+    keys
 }
 
 /// ディレクトリの一つの項目。

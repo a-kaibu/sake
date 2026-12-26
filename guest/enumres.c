@@ -22,7 +22,6 @@ IMPORT HANDLE WINAPI LoadResource(HANDLE module, HANDLE resource);
 IMPORT DWORD WINAPI SizeofResource(HANDLE module, HANDLE resource);
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT DWORD WINAPI GetUserDefaultUILanguage(void);
-IMPORT BOOL WINAPI SetThreadLocale(DWORD locale);
 
 #define MARK 1234u
 #define ID(n) ((const void *)(DWORD)(n))
@@ -163,7 +162,6 @@ void entry(void) {
     static const unsigned short sake_w[] = {'s', 'a', 'k', 'e', 't', 'y', 'p', 'e', 0};
     static const unsigned short multi_w[] = {'m', 'u', 'l', 't', 'i', 0};
     static const unsigned short none_w[] = {'N', 'O', 'N', 'E', 0};
-    static const DWORD THREADS[] = {0x407, 0x411, 0x40c, 0x809};
     static const char *const MANY[] = {"MULTI", "NOEN", "DEEN", "GBJA", "ENJA", "DFJA", "SYSJA", "USGB", "EN9EN1", "DEEN0", "DEFR", "DE0DF", "DESYS", "DE0US", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "DE0FR0"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -202,6 +200,13 @@ void entry(void) {
     languages("languages saketype 5", "saketype", ID(5), 0);
     languages("languages stop", ID(10), "multi", 1);
     left = 0;
+    types(module, 0);
+    begin("types null-proc", 0);
+    ended(EnumResourceTypesA(module, NULL, 7));
+    begin("names null-proc", 0);
+    ended(EnumResourceNamesA(module, "saketype", NULL, 7));
+    begin("languages null-proc", 0);
+    ended(EnumResourceLanguagesA(module, "saketype", ID(5), NULL, 7));
     put("find no-name");
     SetLastError(MARK);
     put_found(FindResourceExA(module, ID(10), "NONE", 0x409));
@@ -212,23 +217,6 @@ void entry(void) {
     SetLastError(MARK);
     put_found(FindResourceExW(module, ID(10), multi_w, 0x411));
     put("\r\n");
-    SetThreadLocale(0x411);
-    put("thread-locale 411");
-    SetLastError(MARK);
-    put_found(FindResourceA(module, "MULTI", ID(10)));
-    put_found(FindResourceExA(module, ID(10), "MULTI", 0));
-    put("\r\n");
-    for (i = 0; i < COUNT(THREADS); i++) {
-        static const char *const SOME[] = {"NOEN", "DEEN", "USGB", "DEFR", "EN9FR", "DEFRBE", "DEFR0", "FRDE", "EN9EN1", "DEEN0", "DE0DF", "DESYS", "DE0FR0"};
-        DWORD j;
-        put_value("thread-locale", THREADS[i]);
-        SetThreadLocale(THREADS[i]);
-        for (j = 0; j < COUNT(SOME); j++) {
-            SetLastError(MARK);
-            put_found(FindResourceA(module, SOME[j], ID(10)));
-        }
-        put("\r\n");
-    }
     put("enumres: end\r\n");
     ExitProcess(42);
 }

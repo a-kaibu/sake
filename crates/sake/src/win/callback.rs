@@ -361,7 +361,7 @@ impl Windows {
             Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
             Then::CopyProgress(job) => kernel32::copyex::returned(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
-            Then::Calls(calls) => Ok(calls.returned(result)),
+            Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
