@@ -10494,6 +10494,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgadobe"
+about = "APP14 の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgapp"
 about = "中身を知らない APPn の塊を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
 golden = true
