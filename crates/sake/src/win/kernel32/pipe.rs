@@ -8,6 +8,7 @@
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
 use sake_save::Save;
+use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::pipe::info::{self, DEFAULT_ROOM, message_left, room};
 pub(super) use sake_kernel32_core::pipe::rights::Rights;
 use crate::win::args::DataLength;
@@ -359,7 +360,7 @@ impl Pipes {
     /// # 契約
     /// - 後: 置いてある長さ。開いていなければ 0 @test(a_session_reads_input_as_it_is_fed)
     pub(in crate::win) fn input_unread(&self) -> usize {
-        self.input.and_then(|key| self.links.get(&key)).map_or(0, |pipe| pipe.link.unread())
+        self.input.and_then(|key| self.links.get(&key)).map(|pipe| pipe.link.unread()).absent(Absent::Unset, 0)
     }
 
     /// 名前の無いパイプの作り。
