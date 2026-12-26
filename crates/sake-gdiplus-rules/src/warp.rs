@@ -4,6 +4,7 @@
 //! (gdiplus.dll の `DpOutputBilinearSpan_MMX`)。補間の仕方の指定は効かない。
 
 use crate::matrix::Matrix;
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
@@ -71,7 +72,8 @@ impl Warp {
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
-    pub fn spot(&self, (x, y): (u32, u32)) -> Spot {
+    pub fn spot(&self, at: Point<u32>) -> Spot {
+        let Point { x, y } = at;
         let along = |(right, down, origin): (i32, i32, i32)| x.cast_signed().wrapping_mul(right).wrapping_add(y.cast_signed().wrapping_mul(down)).wrapping_add(origin);
         let across = along((self.right.0, self.down.0, self.origin.0));
         let down = along((self.right.1, self.down.1, self.origin.1));

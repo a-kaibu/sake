@@ -1,5 +1,6 @@
 use super::{Quad, Spot, Warp};
 use crate::matrix::Matrix;
+use sake_geom::Point;
 use proptest::prelude::*;
 
 fn spot() -> impl Strategy<Value = Spot> {
@@ -22,7 +23,7 @@ proptest! {
 
     #[test]
     fn the_identity_takes_whole_pixels(x in 0_u32..30000, y in 0_u32..30000) {
-        let spot = Warp::of(&Matrix::IDENTITY).map(|warp| warp.spot((x, y)));
+        let spot = Warp::of(&Matrix::IDENTITY).map(|warp| warp.spot(Point { x, y }));
         prop_assert_eq!(spot, Some(Spot { column: x.cast_signed(), row: y.cast_signed(), across: 0, down: 0 }));
     }
 }

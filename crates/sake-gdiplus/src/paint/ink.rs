@@ -4,6 +4,7 @@
 mod proofs;
 
 use sake_ordered::BTreeMap;
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use std::cmp::Ordering;
 use std::ops::Range;
@@ -327,7 +328,7 @@ impl Turned {
         // 読んだ絵の行。一本の走査線は、同じ行の画素を何度も拾う。
         let mut lines: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         for x in columns {
-            let spot = self.warp.spot((x, y));
+            let spot = self.warp.spot(Point { x, y });
             let mut four = [0_u32; 4];
             for (color, (right, below)) in four.iter_mut().zip([(0, 0), (1, 0), (0, 1), (1, 1)]) {
                 let column = laid_at(i64::from(spot.column).wrapping_add(right), self.plane.width, self.across);
