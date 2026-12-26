@@ -10806,6 +10806,11 @@ about = "Direct3D 5・6 の装置の能力と、レンダーステート・光�
 golden = true
 
 [[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+
+[[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
