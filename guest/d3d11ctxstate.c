@@ -366,5 +366,17 @@ void entry(void) {
     now("end");
     swapped("swap.null", NULL, start, 1);
     now("after.null");
+    {
+        static const DWORD nine[1] = {0x9100};
+        void *small = made("small", 1, nine, 1, 7, &IID_DEVICE, 1);
+        DWORD answer = SLOT(MAKE_STATE, device1, DEVICE_MAKE_STATE)(device1, 1, nine, 1, 7, &IID_DEVICE, NULL, NULL);
+        line("no.chosen.no.out", answer);
+        swapped("swap.small", small, start, 1);
+        line("small.level", SLOT(COUNT, device, 37)(device));
+        paint(5);
+        now("small.painted");
+        swapped("swap.from.small", start, small, 1);
+        now("after.small");
+    }
     ExitProcess(42);
 }
