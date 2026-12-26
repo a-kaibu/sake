@@ -1,0 +1,28 @@
+dlgwide: start
+font.added=0x00000001
+modeless:
+  msg 0x00000030
+  msg 0x00000110
+  unicode=0x00000001 child.unicode=0x00000001
+  msg 0x00000046
+  msg 0x0000001c
+  msg 0x00000086
+  msg 0x00000006
+  msg 0x00000400
+  msg 0x00000127
+modeless.result=0x00000001 error=0x00000006
+  msg 0x0000000c first=0x00000041 second=0x00000062
+  set.wide=0x00000001
+  destroy=0x00000001
+modal:
+  msg 0x00000030
+  msg 0x00000110
+  unicode=0x00000001 child.unicode=0x00000001
+  msg 0x00000046
+  end.inside=0x00000001
+  msg 0x00000127
+  msg 0x00000090
+  msg 0x00000002
+  msg 0x00000082
+modal.result=0x00000005
+dlgwide: end

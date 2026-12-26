@@ -36,6 +36,9 @@ pub struct Opening {
     /// 開き方。
     #[save(6, absent = super::Mode::Modal)]
     pub(super) mode: super::Mode,
+    /// W 版の関数で開いた。
+    #[save(7, absent = false)]
+    pub(super) wide: bool,
 }
 
 /// 持ち主があれば止めてから、ダイアログを作る。

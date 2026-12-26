@@ -251,5 +251,19 @@ pub fn described<M>(resource: &Resource<M>) -> Vec<u32> {
     words.unwrap_or_default().iter().copied().chain(core::iter::once(flags_seen(resource.misc))).collect()
 }
 
+/// 能力の段 `level` の D3D10 の装置が受けるシェーダの版の上限。
+///
+/// # 契約
+/// - 後: 10.0 の装置は 4.0、10.1 の装置は 4.1 @test(sake::guests d3d10objects::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
+#[must_use]
+pub const fn shader_model(level: u32) -> (u32, u32) {
+    match Profile::of(level) {
+        Some(Profile::Ten) => (4, 0),
+        Some(Profile::TenOne) | None => (4, 1),
+    }
+}
+
 #[cfg(test)]
 mod tests;
