@@ -18,13 +18,14 @@ use crate::input::StandardInput;
 use crate::{NOT_EXITED, USAGE};
 
 mod channel;
+mod gui;
 mod stage;
 
 use channel::Reading;
 use stage::{Executors, Source, Stage, Step};
 
 /// 使い方。
-pub(crate) const HELP: &str = "  sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]";
+pub(crate) const HELP: &str = "  sake pipe <段> -- <段> [-- …]  (段は <実行ファイル> [引数…] か gui [--fonts <フォントのフォルダー>] -c <agent の命令> [-c …] <実行ファイル> [引数…])";
 
 /// 書く側を止める、たまった長さ (Linux のパイプの大きさ)。
 const CAPACITY: usize = 65_536;

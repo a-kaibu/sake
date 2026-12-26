@@ -132,6 +132,26 @@ pub const fn listing_error(listed: bool) -> Option<Refused> {
     if listed { None } else { Some(Refused::InvalidParameter) }
 }
 
+/// DescribePixelFormat に渡す番号と入れ物の大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Described {
+    /// 形式の番号。
+    pub index: u32,
+    /// 入れ物のバイト数。
+    pub size: u32,
+}
+
+/// 使わせる相手の様子。
+#[derive(Clone, Copy, Debug)]
+pub struct Sharing {
+    /// 両方が文脈のハンドルか。
+    pub known: bool,
+    /// 同じ文脈か。
+    pub same: bool,
+    /// 写し先がもう他の文脈と組になっているか、名前の付いたテクスチャを持つか。
+    pub joined: bool,
+}
+
 /// 形式の番号 `index` を調べる (DescribePixelFormat)。答えと、入れ物に書くバイト。
 ///
 /// # 契約
@@ -139,9 +159,9 @@ pub const fn listing_error(listed: bool) -> Option<Refused> {
 /// - 変える: listed
 ///
 /// 篩型で絞らない: ゲストの渡すどの値でも (範囲の外は 0 で答える)
-#[flux_rs::spec(fn(&mut bool, &Aim, u32, u32, bool) -> (Answer, Option<[u8; _]>))]
+#[flux_rs::spec(fn(&mut bool, &Aim, Described, bool) -> (Answer, Option<[u8; _]>))]
 #[must_use]
-pub const fn describe(listed: &mut bool, aim: &Aim, index: u32, size: u32, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
+pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size }: Described, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
     match aim {
         Aim::NotDc => return (Answer::fail(Refused::InvalidHandle), None),
         Aim::Ended => return (Answer::fail(Refused::NotSupported), None),
@@ -255,7 +275,7 @@ pub const fn copied(from: Option<Usage>, to: Option<Usage>) -> Result<Answer, Un
 /// # 契約
 /// - 拒む: 同じ文脈どうしは Windows が落ちるので [`Unmeasured`]
 /// - 後: 使わせられるなら 1。文脈でないハンドルは ERROR_INVALID_HANDLE、組になっている写し先は ERROR_INVALID_PARAMETER で 0 @kani(gl_context_ends) @test(sake::guests wglctx::the_default_host_matches_windows)
-pub const fn shared(known: bool, same: bool, joined: bool) -> Result<Answer, Unmeasured> {
+pub const fn shared(Sharing { known, same, joined }: Sharing) -> Result<Answer, Unmeasured> {
     if !known {
         Ok(Answer::fail(Refused::InvalidHandle))
     } else if same {

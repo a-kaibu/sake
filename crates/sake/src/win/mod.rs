@@ -62,7 +62,7 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 mod userland;
 pub use self::userland::IN_GUEST;
-pub mod ticks;
+pub use sake_kernel32_core::ticks;
 pub(crate) mod win16;
 mod win64;
 pub mod word;

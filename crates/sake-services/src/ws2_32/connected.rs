@@ -1,4 +1,5 @@
-//! つながった TCP のソケット (ws2_32 の `connect`・`accept`・`send`・`recv`・`shutdown`・`getpeername`)。
+//! つながるソケット (ws2_32 の `connect`・`accept`・`send`・`recv`・`shutdown`・`getpeername`)。UDP の送受は
+//! [`datagram`] にある。
 //!
 //! 接続の規則は `sake-net-core` の `winsock::stream` で、ここはゲストの引数を読み、答えを書き戻す。Windows 実機
 //! (guest/winstream.golden・winwait.golden) で測った、引数の扱い:
@@ -19,11 +20,12 @@ use sake::win::state;
 use sake_net_core::inet::Transport;
 use sake_net_core::socket::Family;
 use sake_net_core::winsock::stream::{Connected, Dial, Failure, Filling, How, LARGEST};
-use sake_net_core::winsock::{Denied, NAME, read};
+use sake_net_core::winsock::Denied;
 
 use crate::ws2_32::Ws2_32;
-use crate::ws2_32::bound::{AF_INET, error_of, owner, put_name, too_short, traits, write_name};
+use crate::ws2_32::bound::{Opened, answered, destination, error_of, opened, owner, put_name, too_short, traits, write_name};
 use crate::ws2_32::cases::Ws2_32Case;
+use crate::ws2_32::datagram::{self, Receiving, Sending};
 use crate::ws2_32::selected;
 use crate::ws2_32::socket::{SOCKET_ERROR, find};
 use crate::ws2_32::waits::{self, Call, Step, Waiting};
@@ -39,37 +41,24 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// MSG_PEEK。
-const MSG_PEEK: u32 = 2;
+pub(super) const MSG_PEEK: u32 = 2;
 /// MSG_WAITALL。
-const MSG_WAITALL: u32 = 8;
+pub(super) const MSG_WAITALL: u32 = 8;
 /// 実機が WSAEOPNOTSUPP で断った旗。
-const MSG_REFUSED: u32 = 0x1000;
-
-/// ソケット `socket` の番号と通し番号。TCP でなければ `Unsupported`。
-fn stream_socket(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str, socket: u32) -> Result<Result<SocketKey, WinError>, End> {
-    let key = match find(ctx, api, socket)? {
-        Ok(key) => key,
-        Err(error) => return Ok(Err(error)),
-    };
-    let (transport, _) = traits(ctx, key)?;
-    if transport == Transport::Datagram {
-        return Err(unsupported(api, Ws2_32Case::UnmeasuredDatagram));
-    }
-    Ok(Ok(key))
-}
+pub(super) const MSG_REFUSED: u32 = 0x1000;
 
 /// ソケット `key` が待たないソケットか。
-fn nonblocking(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<bool, End> {
+pub(super) fn nonblocking(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<bool, End> {
     Ok(ctx.dll_mut().sockets.get_mut(key).ok_or(state("確かめたソケットの覚えが無い"))?.nonblocking)
 }
 
 /// 失敗 `error` の答え。
-fn failed(ctx: &mut Ctx<'_, '_, Ws2_32>, error: WinError) -> Result<Step, End> {
+pub(super) fn failed(ctx: &mut Ctx<'_, '_, Ws2_32>, error: WinError) -> Result<Step, End> {
     Ok(Step::Done(ctx.fail(error, SOCKET_ERROR)?))
 }
 
 /// 成功して `value` を返す答え。
-fn succeeded(ctx: &mut Ctx<'_, '_, Ws2_32>, value: u32) -> Result<Step, End> {
+pub(super) fn succeeded(ctx: &mut Ctx<'_, '_, Ws2_32>, value: u32) -> Result<Step, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Step::Done(Reply::Return(value)))
 }
@@ -80,6 +69,22 @@ pub(super) const fn told(failure: Failure) -> WinError {
         Failure::Refused => WinError::WSA_CONNECTION_REFUSED,
         Failure::Unreachable => WinError::WSA_NETWORK_UNREACHABLE,
         Failure::NoAddress => WinError::WSA_ADDRESS_NOT_AVAILABLE,
+        Failure::TimedOut => WinError::WSA_TIMED_OUT,
+    }
+}
+
+/// 外へ頼んだ接続の成り行きを一度確かめる。
+fn dialing(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<Step, End> {
+    let now = ctx.now().nanos();
+    let owner = owner(ctx, key);
+    let net = ctx.beside();
+    let machine = &net.dll().machine;
+    if machine.dialing(owner) {
+        return Ok(Step::Wait(Call::Dialing));
+    }
+    match machine.failure_by_now(owner, now) {
+        Some(failure) => failed(ctx, told(failure)),
+        None => succeeded(ctx, 0),
     }
 }
 
@@ -94,9 +99,11 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
                 Ok(Step::Wait(call))
             }
         }
+        Call::Dialing => dialing(ctx, key),
         Call::Accept { name, length } => accepting(ctx, key, (name, length)),
         Call::Send { data, len } => sending(ctx, key, (data, len)),
         Call::Receive { data, filling, keep } => receiving(ctx, key, data, (filling, keep)),
+        Call::ReceiveFrom { data, len, keep, name, name_length } => datagram::receiving(ctx, key, datagram::Attempt { data, len, keep, name: (name, name_length) }),
         Call::Select(selection) => selected::selecting(ctx, selection),
     }
 }
@@ -104,8 +111,8 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
 /// `connect(ソケット, 番地, 長さ)`。
 ///
 /// # 契約
-/// - 拒む: UDP のソケット、AF_INET6 のソケットは `Unsupported`。最後のエラーを書けなければ End
-/// - 後: 待ち受けにつながれば 0 (待たないソケットは WSAEWOULDBLOCK)。いなければ約 2 秒後に WSAECONNREFUSED。127.0.0.0/8 の外は WSAENETUNREACH、多重の宛先と 255.255.255.255 は WSAEADDRNOTAVAIL @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests winoutside::the_default_host_matches_windows)
+/// - 拒む: AF_INET6 のソケットは `Unsupported`。最後のエラーを書けなければ End
+/// - 後: UDP は相手を決めて 0 (断る宛先は `sake-net-core` の `winsock::datagram`) @test(sake::guests winudp::the_default_host_matches_windows)。TCP は待ち受けにつながれば 0 (待たないソケットは WSAEWOULDBLOCK)。いなければ約 2 秒後に WSAECONNREFUSED。127.0.0.0/8 の外は WSAENETUNREACH、多重の宛先と 255.255.255.255 は WSAEADDRNOTAVAIL @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests winoutside::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — つないだ後で最後のエラーを書く途中で止まる
 ///
@@ -113,22 +120,22 @@ pub(super) fn attempt(ctx: &mut Ctx<'_, '_, Ws2_32>, waiting: Waiting) -> Result
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength)) -> Result<Reply, End>)]
 fn connect(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "connect";
-    let key = match stream_socket(ctx, API, socket.0)? {
-        Ok(key) => key,
+    let Opened { key, transport, family } = match opened(ctx, API, socket)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    if traits(ctx, key)?.1 == Family::Inet6 {
+    if family == Family::Inet6 {
         return Err(unsupported(API, Ws2_32Case::UnmeasuredInet6Name));
     }
-    if address.get() == 0 || length.0.cast_signed() < 16 {
-        return ctx.fail(WinError::WSA_FAULT, SOCKET_ERROR);
-    }
-    let mut name = [0u8; NAME];
-    let process = ctx.core().process;
-    abi::read_into(process, ctx.env(), address, &mut name).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
-    let (named, to) = read(name);
-    if named != AF_INET {
-        return ctx.fail(WinError::WSA_FAMILY_NOT_SUPPORTED, SOCKET_ERROR);
+    let to = match destination(ctx, API, (address, length))? {
+        Ok(to) => to,
+        Err(error) => return ctx.fail(error, SOCKET_ERROR),
+    };
+    if transport == Transport::Datagram {
+        let owner = owner(ctx, key);
+        let answer = ctx.beside().dll_mut().machine.datagram_connect(owner, to);
+        waits::changed(ctx)?;
+        return answered(ctx, answer);
     }
     let nonblocking = nonblocking(ctx, key)?;
     let now = ctx.now().nanos();
@@ -142,6 +149,13 @@ fn connect(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHand
             }
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(0))
+        }
+        Ok(Connected::Dialing) => {
+            waits::changed(ctx)?;
+            if nonblocking {
+                return ctx.fail(WinError::WSA_WOULD_BLOCK, SOCKET_ERROR);
+            }
+            waits::run(ctx, Waiting { socket: socket.0, key, call: Call::Dialing })
         }
         Ok(Connected::FailedAt { at, failure }) if nonblocking => {
             ctx.beside().dll_mut().machine.fail_later(owner, at, failure);
@@ -209,19 +223,29 @@ fn accepting(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, (name, length): (Va,
 /// `send(ソケット, 内容, 長さ, 旗)`。
 ///
 /// # 契約
-/// - 拒む: UDP のソケット、0 でない旗、読めない内容、16 MiB を超える長さは `Unsupported`。最後のエラーを書けなければ End
-/// - 後: NULL の内容か負の長さは WSAEFAULT。相手の読み残しが 128 KiB より少なければ丸ごと送って長さを返し、他は待つ (待たないソケットは WSAEWOULDBLOCK) @test(sake::guests winstream::the_default_host_matches_windows)
+/// - 拒む: 測っていない旗、読めない内容、TCP の 16 MiB を超える長さは `Unsupported`。最後のエラーを書けなければ End
+/// - 後: UDP は `connect` の相手へ一つの伝文を送る @test(sake::guests winudp::the_default_host_matches_windows)。TCP は NULL の内容か負の長さが WSAEFAULT で、相手の読み残しが 128 KiB より少なければ丸ごと送って長さを返し、他は待つ (待たないソケットは WSAEWOULDBLOCK) @test(sake::guests winstream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送った後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn send(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, data, length, flags): (SocketHandle, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "send";
-    let key = match stream_socket(ctx, API, socket.0)? {
-        Ok(key) => key,
+    let Opened { key, transport, family: _ } = match opened(ctx, "send", socket)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
+    let sending = Sending { data, length, flags };
+    match transport {
+        Transport::Stream => send_stream(ctx, (socket, key), sending),
+        Transport::Datagram => datagram::send(ctx, key, sending, None),
+    }
+}
+
+/// TCP のソケットの送り。
+pub(super) fn send_stream(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, key): (SocketHandle, SocketKey), sending: Sending) -> Result<Reply, End> {
+    const API: &str = "send";
+    let Sending { data, length, flags } = sending;
     if flags.0 != 0 {
         return Err(unsupported(API, Ws2_32Case::UnmeasuredTransferFlags));
     }
@@ -260,19 +284,29 @@ fn sending(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, (data, len): (Va, u32)
 /// `recv(ソケット, 入れ物, 長さ, 旗)`。
 ///
 /// # 契約
-/// - 拒む: UDP のソケット、測っていない旗、NULL の入れ物、負の長さ、待たないソケットの MSG_WAITALL は `Unsupported`。最後のエラーを書けなければ End
-/// - 後: 届いた内容を返し、相手が終えて読み切れば 0。無ければ待つ (待たないソケットは WSAEWOULDBLOCK) @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests winwait::the_default_host_matches_windows)
+/// - 拒む: 測っていない旗、TCP の NULL の入れ物と負の長さと待たないソケットの MSG_WAITALL は `Unsupported`。最後のエラーを書けなければ End
+/// - 後: UDP は番地を書かない `recvfrom` @test(sake::guests winudprules::the_default_host_matches_windows)。TCP は届いた内容を返し、相手が終えて読み切れば 0。無ければ待つ (待たないソケットは WSAEWOULDBLOCK) @test(sake::guests winstream::the_default_host_matches_windows) @test(sake::guests winwait::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 内容を書いた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn recv(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, data, length, flags): (SocketHandle, Va, DataLength, Flags)) -> Result<Reply, End> {
-    const API: &str = "recv";
-    let key = match stream_socket(ctx, API, socket.0)? {
-        Ok(key) => key,
+    let Opened { key, transport, family: _ } = match opened(ctx, "recv", socket)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
+    let receiving = Receiving { data, length, flags, name: (Va::new(0), Va::new(0)) };
+    match transport {
+        Transport::Stream => receive_stream(ctx, (socket, key), receiving),
+        Transport::Datagram => datagram::receive(ctx, (socket, key), receiving),
+    }
+}
+
+/// TCP のソケットの受け。番地は書かない。
+pub(super) fn receive_stream(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, key): (SocketHandle, SocketKey), receiving: Receiving) -> Result<Reply, End> {
+    const API: &str = "recv";
+    let Receiving { data, length, flags, name: _ } = receiving;
     let (keep, all) = match flags.0 {
         0 => (false, false),
         MSG_PEEK => (true, false),
@@ -321,22 +355,27 @@ fn receiving(ctx: &mut Ctx<'_, '_, Ws2_32>, key: SocketKey, data: Va, (filling, 
 /// `shutdown(ソケット, 向き)`。
 ///
 /// # 契約
-/// - 拒む: UDP のソケットは `Unsupported`。最後のエラーを書けなければ End
-/// - 後: 2 より大きい向きは WSAEINVAL、つながっていなければ WSAENOTCONN。他は向きを閉じて 0 @test(sake::guests winstream::the_default_host_matches_windows)
+/// - 拒む: 最後のエラーを書けなければ End
+/// - 後: 2 より大きい向きは WSAEINVAL。UDP は向きを閉じて 0 @test(sake::guests winudprules::the_default_host_matches_windows)。TCP はつながっていなければ WSAENOTCONN、他は向きを閉じて 0 @test(sake::guests winstream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Number)) -> Result<Reply, End>)]
 fn shutdown(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, how): (SocketHandle, Number)) -> Result<Reply, End> {
-    let key = match stream_socket(ctx, "shutdown", socket.0)? {
-        Ok(key) => key,
+    let Opened { key, transport, family: _ } = match opened(ctx, "shutdown", socket)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
     let Some(how) = How::of(how.0) else { return ctx.fail(WinError::WSA_INVALID, SOCKET_ERROR) };
     let owner = owner(ctx, key);
-    if let Err(denied) = ctx.beside().dll_mut().machine.shutdown(owner, how) {
-        return ctx.fail(error_of(denied), SOCKET_ERROR);
+    match transport {
+        Transport::Datagram => ctx.beside().dll_mut().machine.datagram_shutdown(owner, how),
+        Transport::Stream => {
+            if let Err(denied) = ctx.beside().dll_mut().machine.shutdown(owner, how) {
+                return ctx.fail(error_of(denied), SOCKET_ERROR);
+            }
+        }
     }
     waits::changed(ctx)?;
     ctx.set_last_error(WinError::SUCCESS)?;

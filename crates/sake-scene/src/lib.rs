@@ -209,6 +209,14 @@ pub struct Element {
     pub children: Vec<Element>,
 }
 
+impl Element {
+    /// 値 (値を持つ欄はその中身、他は名前)。
+    #[must_use]
+    pub const fn value(&self) -> &Text {
+        if let Kind::Edit { value: Some(value) } | Kind::ComboBox { value } = &self.kind { value } else { &self.name }
+    }
+}
+
 /// 画面の木。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scene {

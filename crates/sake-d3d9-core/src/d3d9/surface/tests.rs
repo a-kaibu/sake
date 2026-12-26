@@ -146,3 +146,14 @@ fn small_formats_mix_at_the_levels_they_hold() {
         assert_eq!(shape.mixing(), Mixing::Levels([red, green, blue, alpha.max(1)]), "{format}");
     }
 }
+
+proptest! {
+    /// 塊の行は全部の画素の行を覆い、一つ減らすと足りない。
+    #[test]
+    fn rows_cover_every_pixel(format in prop::sample::select(vec![A8R8G8B8, R5G6B5, DXT1, DXT5]), height in any::<u32>()) {
+        let shape = Shape { format, usage: 0, pool: 0, width: 1, height: 1, depth: 1 };
+        let side = u64::from(shape.cell().0);
+        let rows = u64::from(shape.rows(height));
+        prop_assert!(rows.saturating_mul(side) >= u64::from(height) && rows.saturating_sub(1).saturating_mul(side) < u64::from(height).max(1));
+    }
+}

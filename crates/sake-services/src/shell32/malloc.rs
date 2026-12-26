@@ -1,7 +1,7 @@
 //! シェルの割り当て器 (shell32 の `SHGetMalloc`)。
 //!
 //! Windows 実機 (guest/shmalloc.golden) で測った: S_OK で、ole32 の CoGetMalloc(1) と同じ一つの IMalloc を書く。最後の
-//! エラーは変えない。IMalloc の各関数は ole32 の [`sake::win::ole32::malloc`]。
+//! エラーは変えない。IMalloc の各関数は ole32 の [`sake_ole32::malloc`]。
 
 use sake::guest::Va;
 use sake::win::api::{Api, api};

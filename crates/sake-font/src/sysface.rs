@@ -10,7 +10,7 @@ use sake_save::shape::{Shape, Shapes};
 use super::bytecode::{Machine, Ppem, Program, Set};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
-use super::strike::Strikes;
+use super::strike::{StrikeError, Strikes};
 use super::ttf::{OutlinePoint, Reader, Tables, character_map, composite, glyph_offset, instructions, outline, tables_at};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
@@ -788,11 +788,11 @@ impl FontFile {
     /// 表 hdmx の記録、次に表 LTSH がその大きさから比例すると書くグリフは比例、どちらも無ければ命令を実行する (記録は LTSH より先:
     /// 50 画素の Segoe UI の「'」「H」「X」は比例と 1 画素違う記録の値になる)。
     ///
-    /// Windows 実機 (guest/dwgdiseg.golden の Segoe UI の 6 から 64 画素の ASCII)。
+    /// Windows 実機 (guest/dwgdiseg.golden)。ビットマップは MS PGothic の一部のかなで比例の幅と違う。
     ///
     /// # 契約
     /// - 拒む: 表か輪郭を読めないか、命令を実行できなければ `None`
-    /// - 後: hdmx・LTSH・命令の順で決まる送り幅 @test(the_instructed_advances_agree_with_the_device_table) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
+    /// - 後: hdmx・LTSH・埋め込みのビットマップ・命令の順で決まる送り幅 @test(the_instructed_advances_agree_with_the_device_table) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
     #[must_use]
@@ -805,6 +805,13 @@ impl FontFile {
             let advance = u64::from(*face.advances.get(usize::from(glyph)).or_else(|| face.advances.last())?);
             let twice = advance.checked_mul(u64::from(ppem))?.checked_mul(2)?.checked_add(u64::from(face.upm))?;
             return u16::try_from(twice.checked_div(u64::from(face.upm).checked_mul(2)?)?).ok();
+        }
+        if let Some(strikes) = face.bitmaps.and_then(|index| self.strikes.get(index)) {
+            match strikes.dots(u32::from(ppem), glyph) {
+                Ok(dots) => return Some(u16::from(dots.advance)),
+                Err(StrikeError::NoStrike | StrikeError::NoGlyph) => {}
+                Err(StrikeError::Unreadable) => return None,
+            }
         }
         let mut machine = self.machine(face, size, Set::Whole)?;
         self.fitted_glyph(face, &mut machine, glyph, 0)?;
