@@ -596,7 +596,7 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothin
         Smoothing::Gray(color) => (Letters::unrounded(color.map(|value| value * Real::of(255.0))), true),
     };
     for (at, levels) in lit(set, run, gray_scaled)? {
-        letters.add(canvas.area, at, weights.weigh(order.apply(levels)));
+        letters.add(canvas.area, at, weights.weigh(levels, order));
     }
     Ok(letters)
 }

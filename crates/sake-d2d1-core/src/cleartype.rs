@@ -212,15 +212,15 @@ impl Weights {
         self.ink
     }
 
-    /// 三色の濃さ `levels` の重み。
+    /// 三色の濃さ `levels` を `order` の使い方にした重み。
     ///
     /// # 契約
     /// - 後: 色ごとの、上の規則の重み @test(sake-d2d1-core cleartype::tests)
     ///
     /// 篩型で絞らない: 濃さはどの値でも (計算するだけ)
     #[must_use]
-    pub fn weigh(&self, levels: [u8; 3]) -> [u8; 3] {
-        let ([red, green, blue], [first, second, third]) = (levels, self.shades);
+    pub fn weigh(&self, levels: [u8; 3], order: Order) -> [u8; 3] {
+        let ([red, green, blue], [first, second, third]) = (order.apply(levels), self.shades);
         [self.weight(red, first), self.weight(green, second), self.weight(blue, third)]
     }
 
@@ -249,7 +249,7 @@ impl Order {
     /// # 契約
     /// - 後: 並べ方ごとの三色 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevel::the_default_host_matches_windows)
     #[must_use]
-    pub const fn apply(self, [red, green, blue]: [u8; 3]) -> [u8; 3] {
+    const fn apply(self, [red, green, blue]: [u8; 3]) -> [u8; 3] {
         match self {
             Order::Rgb => [red, green, blue],
             Order::Bgr => [blue, green, red],

@@ -19,7 +19,7 @@ fn the_measured_weights() {
     for (value, measured) in [(1.0, white), (0.0, black)] {
         let weights = gray(value, 1.0);
         for (a, n) in measured {
-            assert_eq!(weights.weigh([a; 3]), [n; 3], "{value} {a}");
+            assert_eq!(weights.weigh([a; 3], Order::Rgb), [n; 3], "{value} {a}");
         }
     }
 }
@@ -37,13 +37,13 @@ proptest! {
     fn nothing_lit_weighs_nothing(ink in any::<[u8; 3]>(), opacity in 0u8..=8) {
         let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
         let weights = Weights::of(color, Real::from_int(i32::from(opacity)) / Real::of(8.0), Tuning::MACHINE);
-        prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
+        prop_assert_eq!(weights.weigh([0; 3], Order::Rgb), [0; 3]);
     }
 
     #[test]
     fn a_full_level_of_an_opaque_ink_weighs_full(ink in any::<[u8; 3]>()) {
         let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
-        prop_assert_eq!(Weights::of(color, Real::ONE, Tuning::MACHINE).weigh([255; 3]), [255; 3]);
+        prop_assert_eq!(Weights::of(color, Real::ONE, Tuning::MACHINE).weigh([255; 3], Order::Rgb), [255; 3]);
     }
 }
 
@@ -58,10 +58,10 @@ fn the_gamma_table_covers_every_tenth() {
 #[test]
 fn gray_uses_one_weight_for_the_three_colors() {
     let weights = Weights::gray([Real::of(0.8), Real::of(0.2), Real::of(0.1)], Real::ONE);
-    assert_eq!(weights.weigh([sampled_level(0); 3]), [0; 3]);
-    assert_eq!(weights.weigh([sampled_level(16); 3]), [255; 3]);
+    assert_eq!(weights.weigh([sampled_level(0); 3], Order::Rgb), [0; 3]);
+    assert_eq!(weights.weigh([sampled_level(16); 3], Order::Rgb), [255; 3]);
     // guest/d2dgray.golden の赤い字の 16 標本のうち 4 個が灯る画素の重み。
-    assert_eq!((sampled_level(4), weights.weigh([sampled_level(4); 3])), (64, [90; 3]));
+    assert_eq!((sampled_level(4), weights.weigh([sampled_level(4); 3], Order::Rgb)), (64, [90; 3]));
 }
 
 #[test]
@@ -117,8 +117,8 @@ proptest! {
     #[test]
     fn gray_weights_are_empty_at_no_level_and_full_at_the_top(ink in [0.0..=1.0_f32, 0.0..=1.0_f32, 0.0..=1.0_f32]) {
         let weights = Weights::gray(ink.map(Real::of), Real::ONE);
-        prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
-        prop_assert_eq!(weights.weigh([255; 3]), [255; 3]);
+        prop_assert_eq!(weights.weigh([0; 3], Order::Rgb), [0; 3]);
+        prop_assert_eq!(weights.weigh([255; 3], Order::Rgb), [255; 3]);
     }
 }
 
