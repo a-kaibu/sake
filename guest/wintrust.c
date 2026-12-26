@@ -70,6 +70,21 @@ static void flipped(const char *name, DWORD at) {
     write_file(name, copy, sizeof SIGNED);
 }
 
+/* SIGNED の中で `bytes` が最後に現れる位置。 */
+static DWORD last_of(const unsigned char *bytes, DWORD count) {
+    DWORD found = 0;
+    for (DWORD at = 0; at + count <= sizeof SIGNED; at++) {
+        DWORD same = 0;
+        while (same < count && SIGNED[at + same] == bytes[same]) {
+            same++;
+        }
+        if (same == count) {
+            found = at;
+        }
+    }
+    return found;
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     write_file("plain.exe", PLAIN, sizeof PLAIN);
@@ -83,6 +98,17 @@ void entry(void) {
     DWORD length = word(SIGNED + table);
     flipped("body.exe", 0x10u);
     flipped("signature.exe", table + length - 16u);
+    /* messageDigest の属性 (1.2.840.113549.1.9.4) の値の中。 */
+    static const unsigned char DIGEST_ATTRIBUTE[] = {0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x04};
+    flipped("attribute.exe", last_of(DIGEST_ATTRIBUTE, sizeof DIGEST_ATTRIBUTE) + 20u);
+    /* 署名者の名前は証明書と SignerInfo にある。最後より前の写しは証明書の中で、書き換えると証明書の署名が合わない。 */
+    static const unsigned char NAME[] = {'t', 'e', 's', 't', ' ', 's', 'i', 'g', 'n', 'e', 'r'};
+    flipped("certificate.exe", last_of(NAME, sizeof NAME));
+    for (DWORD i = 0; i < sizeof SIGNED; i++) {
+        copy[i] = SIGNED[i];
+    }
+    copy[sizeof SIGNED] = 0x41u;
+    write_file("appended.exe", copy, sizeof SIGNED + 1u);
     verify("plain", L"plain.exe", 0);
     verify("signed", L"signed.exe", 0);
     verify("signed_state", L"signed.exe", 1u);
@@ -93,6 +119,9 @@ void entry(void) {
     verify("text", L"text.exe", 0);
     verify("empty", L"empty.exe", 0);
     verify("missing", L"missing.exe", 0);
+    verify("attribute", L"attribute.exe", 0);
+    verify("certificate", L"certificate.exe", 0);
+    verify("appended", L"appended.exe", 0);
     DeleteFileA("plain.exe");
     DeleteFileA("signed.exe");
     DeleteFileA("chained.exe");
@@ -100,5 +129,8 @@ void entry(void) {
     DeleteFileA("empty.exe");
     DeleteFileA("body.exe");
     DeleteFileA("signature.exe");
+    DeleteFileA("attribute.exe");
+    DeleteFileA("certificate.exe");
+    DeleteFileA("appended.exe");
     ExitProcess(42);
 }
