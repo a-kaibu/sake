@@ -3,12 +3,12 @@
 //! 記述は版ごとに長さだけが違い、先頭の大きさの語のほかは同じ並びの頭から写す (kikizake の D3D7.ENUM: Windows の記録の enum-1・enum-2・enum-3)。
 //! ソフトウェアの装置の能力はどの機械でも同じ。HAL の能力は D3DDEVICEDESC7 と同じ値を、別の並びに置いたもの (記録の enum-3 と enum-7)。
 
+use sake_num::Clamped;
+
 use crate::devices::{Edition, Rasterizer};
 
 /// D3DDEVICEDESC の語の数 (Direct3D 6 の全部)。
 pub const WORDS: usize = 63;
-/// Direct3D 6 の記述のバイト数。
-const SIZE: u32 = 252;
 
 /// ソフトウェアの装置の、ハードウェアの能力 (何も無い)。先頭は大きさの語。
 #[rustfmt::skip]
@@ -72,8 +72,15 @@ pub const fn software(rasterizer: Rasterizer, edition: Edition) -> &'static [u32
 /// 能力の語 `words` の、Direct3D 6 の記述のバイト列。先頭の語は大きさ (252)。
 #[must_use]
 pub fn record(words: &[u32]) -> Vec<u8> {
-    let mut out = SIZE.to_le_bytes().to_vec();
-    out.extend(words.iter().take(WORDS).skip(1).flat_map(|word| word.to_le_bytes()));
+    record_of(words, WORDS)
+}
+
+/// 能力の語 `words` の、`count` 語の記述のバイト列。先頭の語は大きさ。
+#[must_use]
+pub fn record_of(words: &[u32], count: usize) -> Vec<u8> {
+    let size = u32::clamped(count.saturating_mul(4));
+    let mut out = size.to_le_bytes().to_vec();
+    out.extend(words.iter().take(count).skip(1).flat_map(|word| word.to_le_bytes()));
     out
 }
 

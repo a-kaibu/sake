@@ -10274,3 +10274,8 @@ behaviors = "none"
 name = "glline"
 about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d6lists"
+about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
+golden = true
