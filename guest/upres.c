@@ -323,6 +323,117 @@ static void fresh_compare(void) {
     put("\r\n");
 }
 
+static DWORD debug_case;
+
+/* 節の表の節 `name` の、欄 `field` の値。 */
+static DWORD of_section(const char *name, DWORD field) {
+    return dword(before, section_named(name) + field);
+}
+
+/* IMAGE_DEBUG_DIRECTORY を `at` (ファイルの位置) に書く。 */
+static void debug_entry(DWORD at, DWORD address, DWORD pointer, DWORD size) {
+    DWORD i;
+    for (i = 0; i < 28; i += 4) {
+        poke(at + i, 0);
+    }
+    poke(at + 12, 2);
+    poke(at + 16, size);
+    poke(at + 20, address);
+    poke(at + 24, pointer);
+}
+
+/* 書き直した `after` の中の、番地 `address` の中身の位置。どの節にも無ければ 0。 */
+static DWORD position(DWORD address) {
+    DWORD nt = dword(after, 0x3c), table = nt + 24 + (dword(after, nt + 20) & 0xFFFFu), i;
+    for (i = 0; i < (dword(after, nt + 6) & 0xFFFFu); i++) {
+        DWORD header = table + 40 * i, start = dword(after, header + 12);
+        if (address >= start && address - start < dword(after, header + 16)) {
+            return dword(after, header + 20) + address - start;
+        }
+    }
+    return 0;
+}
+
+static void debug_probe(DWORD which) {
+    HANDLE update;
+    DWORD nt, directory, at, size, count = which == 3 ? 2 : 1, overlay = 0, i, length;
+    DWORD text_end, rdata_va, rdata_raw, reloc_va, reloc_raw;
+    fresh("dbg.exe");
+    nt = dword(before, 0x3c);
+    text_end = of_section(".text", 16);
+    rdata_va = of_section(".rdata", 12);
+    rdata_raw = of_section(".rdata", 20);
+    reloc_va = of_section(".reloc", 12);
+    reloc_raw = of_section(".reloc", 20);
+    poke(section_named(".text") + 8, text_end);
+    at = of_section(".text", 20) + text_end - 0x80;
+    directory = of_section(".text", 12) + text_end - 0x80;
+    size = before_size;
+    if (which == 6) {
+        poke(section_named(".reloc") + 8, of_section(".reloc", 16));
+        at = reloc_raw + of_section(".reloc", 16) - 0x40;
+        directory = reloc_va + of_section(".reloc", 16) - 0x40;
+    }
+    if (which == 0) {
+        debug_entry(at, 0, size + 0x40, 0x40);
+        overlay = 0x100;
+    } else if (which == 1) {
+        debug_entry(at, rdata_va + 0x10, rdata_raw + 0x10, 0x20);
+        overlay = 0x40;
+    } else if (which == 2) {
+        debug_entry(at, reloc_va + 0x10, reloc_raw + 0x10, 0x20);
+    } else if (which == 3) {
+        debug_entry(at, rdata_va + 0x10, rdata_raw + 0x10, 0x20);
+        debug_entry(at + 28, 0, size, 0x40);
+        overlay = 0x40;
+    } else if (which == 4) {
+        debug_entry(at, 0, rdata_raw + 0x10, 0x20);
+        overlay = 0x40;
+    } else if (which == 5) {
+        count = 0;
+        overlay = 0x40;
+    } else {
+        debug_entry(at, 0, size, 0x40);
+        overlay = 0x40;
+    }
+    poke(nt + 24 + 96 + 6 * 8, directory);
+    poke(nt + 24 + 96 + 6 * 8 + 4, 28 * count);
+    for (i = 0; i < overlay; i++) {
+        before[size + i] = (unsigned char)(i + 1);
+    }
+    rewrite("dbg.exe", size + overlay);
+    put("== debug ");
+    put_hex(which);
+    put(" was=");
+    put_hex(size);
+    put("\r\n");
+    update = begin("dbg.exe", 0);
+    set(update, ID(10), "grow", 0x409, before, 0x1001);
+    ended("end", update, 0);
+    length = read_all("dbg.exe", after);
+    put(" size=");
+    put_hex(length);
+    nt = dword(after, 0x3c);
+    put(" reloc=");
+    put_hex(dword(after, nt + 24 + 96 + 5 * 8));
+    put(" debug=");
+    put_hex(dword(after, nt + 24 + 96 + 6 * 8));
+    put(",");
+    put_hex(dword(after, nt + 24 + 96 + 6 * 8 + 4));
+    put("\r\n");
+    directory = position(dword(after, nt + 24 + 96 + 6 * 8));
+    for (i = 0; i < count; i++) {
+        DWORD entry = directory + 28 * i, pointer = dword(after, entry + 24);
+        put(" entry address=");
+        put_hex(dword(after, entry + 20));
+        put(" pointer=");
+        put_hex(pointer);
+        put(" first=");
+        put_hex(pointer < length ? dword(after, pointer) : 0);
+        put("\r\n");
+    }
+}
+
 static void added_to(const char *title, const char *file) {
     HANDLE update;
     rewrite(file, before_size);
@@ -734,39 +845,8 @@ void entry(void) {
         ended("end", update, 0);
         ended("end.again", update, 0);
     }
-    fresh("dbg.exe");
-    {
-        /* .text の後ろの空きに IMAGE_DEBUG_DIRECTORY を一つ置き、その中身を末尾の後ろに足す。 */
-        DWORD nt = dword(before, 0x3c), text = section_named(".text");
-        DWORD raw = dword(before, text + 20), end = dword(before, text + 16);
-        DWORD at = raw + end - 0x40, address = dword(before, text + 12) + end - 0x40;
-        DWORD i, payload = before_size;
-        HANDLE update;
-        poke(text + 8, end);
-        for (i = 0; i < 28; i += 4) {
-            poke(at + i, 0);
-        }
-        poke(at + 12, 2);
-        poke(at + 16, 0x40);
-        poke(at + 24, payload);
-        poke(nt + 24 + 96 + 6 * 8, address);
-        poke(nt + 24 + 96 + 6 * 8 + 4, 28);
-        for (i = 0; i < 0x40; i++) {
-            before[payload + i] = (unsigned char)(i + 1);
-        }
-        rewrite("dbg.exe", payload + 0x40);
-        put("== debug data in the overlay\r\n");
-        update = begin("dbg.exe", 0);
-        set(update, ID(10), "grow", 0x409, before, 0x1001);
-        finish("dbg.exe", update, 0);
-        after_size = read_all("dbg.exe", after);
-        put(" debug.pointer=");
-        put_hex(dword(after, at + 24));
-        put(" was=");
-        put_hex(payload);
-        put(" first=");
-        put_hex(dword(after, dword(after, at + 24)));
-        put("\r\n");
+    for (debug_case = 0; debug_case < 7; debug_case++) {
+        debug_probe(debug_case);
     }
     put("upres: end\r\n");
     ExitProcess(0);
