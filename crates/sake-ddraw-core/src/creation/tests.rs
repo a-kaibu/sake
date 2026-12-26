@@ -46,6 +46,23 @@ proptest! {
         }
     }
 
+    /// 通る大きさは 1 から 65535 で、通るキューブマップは正方形で面を持つ。キューブマップでも深さの指定でもない面は、大きさだけで決まる。
+    #[test]
+    fn sizes_are_words_and_cubes_are_square(request in requests(), sides in (0..0x1_0100u32, 0..0x1_0100u32), square in any::<bool>(), sized in prop::bool::weighted(0.9)) {
+        let flags = if sized { request.flags | SIZED } else { request.flags };
+        let request = Request { flags, width: sides.0, height: if square { sides.0 } else { sides.1 }, ..request };
+        let words = request.has(DDSD_WIDTH) && request.has(DDSD_HEIGHT) && [request.width, request.height].iter().all(|side| (1..=0xFFFF).contains(side));
+        let answer = request.sizes();
+        prop_assert!(words || answer == Err(Refusal::Params));
+        if !request.caps2(DDSCAPS2_CUBEMAP) {
+            prop_assert_eq!(answer.is_ok(), words && (!request.has(DDSD_ZBUFFERBITDEPTH) || !request.long && request.caps(DDSCAPS_ZBUFFER)));
+        } else if answer.is_ok() {
+            prop_assert!(request.width == request.height && request.seventh && request.caps(DDSCAPS_COMPLEX) && request.caps2(DDSCAPS2_FACES));
+            prop_assert!(!request.caps(DDSCAPS_OFFSCREENPLAIN | DDSCAPS_FLIP));
+        }
+        prop_assert!(answer != Err(Refusal::NeedsComplex) || request.caps2(DDSCAPS2_CUBEMAP) && !request.caps(DDSCAPS_COMPLEX));
+    }
+
     #[test]
     fn levels_follow_the_sides(request in requests()) {
         let side = if request.seventh { request.width.max(request.height) } else { request.width.min(request.height) };

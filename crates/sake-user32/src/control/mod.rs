@@ -125,7 +125,7 @@ const ES_AUTOHSCROLL: u32 = 0x0080;
 /// コンボボックスの中の Edit の周りの余白 (Windows 実機 guest/dialog.golden の inner の rect)。
 pub(super) const COMBO_EDIT_MARGIN: i32 = 3;
 /// SM_CXVSCROLL (コンボボックスの開くボタンの幅)。
-pub(super) const SM_CXVSCROLL: i32 = 17;
+pub(super) use sake_user32_core::bar::SM_CXVSCROLL;
 /// コンボボックスの高さの、フォントの tmHeight に足す数。
 pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
 

@@ -186,13 +186,10 @@ impl Kind {
         }
     }
 
-    /// Esc と WM_CLOSE の答え: キャンセルがあればそれ、ボタンが OK だけならそれ、他は閉じない。
+    /// Esc と WM_CLOSE の答え: 番号が 2 (IDCANCEL) のボタン (キャンセルか、OK だけの箱の OK) の答え。無ければ閉じない。
     #[must_use]
     pub fn escape(&self) -> Option<u32> {
-        match self.buttons {
-            [only] => Some(only.answer),
-            buttons => buttons.iter().find(|button| button.id == CANCEL.id).map(|button| button.answer),
-        }
+        self.buttons.iter().find(|button| button.id == CANCEL.id).map(|button| button.answer)
     }
 }
 
@@ -404,6 +401,31 @@ mod tests {
             let found = layout(text, lines, caption, count).unwrap();
             let xs: Vec<i32> = found.buttons.iter().flatten().map(|button| button.x).collect();
             assert_eq!(((found.width, found.height), (found.text.width, found.text.height), xs.as_slice()), (client, body, lefts), "{text} {lines} {caption}");
+        }
+    }
+
+    proptest! {
+        /// 次へ進むと、全てのボタンを一度ずつ通って元へ戻り、前へ戻ると進んだ道を逆に辿る。
+        #[test]
+        fn moving_visits_every_button(at in 0usize..6, count in 1usize..6) {
+            let at = at.checked_rem(count).unwrap_or(0);
+            let walk = |way| std::iter::successors(Some(at), move |at| Some(super::beside(*at, count, way))).take(count).collect::<Vec<_>>();
+            let next = walk(super::Way::Next);
+            let back = walk(super::Way::Previous);
+            prop_assert!(next.iter().zip(next.iter().skip(1)).all(|(one, other)| one.saturating_add(1) == *other || (one.saturating_add(1) == count && *other == 0)));
+            prop_assert_eq!(next.last().map(|last| super::beside(*last, count, super::Way::Next)), Some(at));
+            let back: Vec<usize> = back.iter().take(1).chain(back.iter().skip(1).rev()).copied().collect();
+            prop_assert_eq!(back, next);
+        }
+
+        /// 閉じるボタンと Esc は、一つだけのボタンか、取り消しのボタンの答えになり、どちらも無ければ何も答えない。
+        #[test]
+        fn closing_answers_like_cancel(flags in 0u32..7, place in 0u32..4, topmost: bool) {
+            if let Some(found) = super::kind(flags | place << 8 | if topmost { 0x4_0000 } else { 0 }) {
+                let answers: Vec<u32> = found.buttons.iter().map(|button| button.answer).collect();
+                let expected = if let [only] = answers[..] { Some(only) } else { answers.contains(&2).then_some(2) };
+                prop_assert_eq!(found.escape(), expected);
+            }
         }
     }
 

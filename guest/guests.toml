@@ -2965,6 +2965,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlangids"
+about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verlang"
+about = "VerLanguageNameA・W の短い入れ物の返す長さと終端を確かめるゲスト (guest/verlang.c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "verinfow"
 about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
 golden = true

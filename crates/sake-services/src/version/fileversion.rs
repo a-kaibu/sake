@@ -34,9 +34,12 @@ use sake::host::HostPath;
 use sake::svc::files::FileKey;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::text::Wtf8;
+use sake::win::kernel32::language::{self, Form, language_name};
 
 /// ファイルの版の情報の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
+    api!(Version, "VerLanguageNameA", ver_language_name_a),
+    api!(Version, "VerLanguageNameW", ver_language_name_w),
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
     api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
@@ -44,6 +47,14 @@ pub static APIS: [Api; 6] = [
     api!(Version, "VerQueryValueA", ver_query_value_a),
     api!(Version, "VerQueryValueW", ver_query_value_w),
 ];
+
+fn ver_language_name_a(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
+    language_name(ctx, Form::Ansi("VerLanguageNameA"), args)
+}
+
+fn ver_language_name_w(ctx: &mut Ctx<'_, '_, Version>, args: language::Arguments) -> Result<Reply, End> {
+    language_name(ctx, Form::Wide("VerLanguageNameW"), args)
+}
 
 /// 版の情報の資源の種類 (RT_VERSION)。
 pub(super) const RT_VERSION: u16 = 16;

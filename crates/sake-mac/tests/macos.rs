@@ -15,7 +15,8 @@ mod macos {
     use sake_jit::WideJit;
     use sake_mac::input::Whole;
     use sake_mac::end::{Case, End, Signal, Unsupported};
-    use sake_mac::run::{self, Options, Outcome};
+    use sake_guestmem::region::VecRegion;
+    use sake_mac::run::{self, Options, Outcome, Process};
     use sake_mac::stack::{Contents, Stack, Taken, initial};
     use sake_macho::Refusal;
     use sake_process::abort::Abort;
@@ -256,6 +257,36 @@ mod macos {
         }
         assert_eq!(initial(64, None, CONTENTS), None);
         assert!(initial(1 << 40, None, CONTENTS).is_some());
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(200))]
+
+        /// 壊れた実行ファイルも、始められないならその訳で終わり、始められるなら一つも命令を動かさずに待つ。kome の約束は破らない。
+        #[test]
+        fn a_program_starts_or_says_why(which in any::<prop::sample::Index>(), flips in prop::collection::vec((0usize..0x400, any::<u8>()), 0..4), cut in prop::option::of(0usize..0x2000), slide in prop_oneof![Just(Options::default().slide), (0u64..0x1_0000).prop_map(|pages| pages << 12), any::<u64>()]) {
+            let all = sake_testkit::mac::files().unwrap();
+            let (_, mut file, _) = all[which.index(all.len())].clone();
+            for (at, value) in flips {
+                if let Some(byte) = file.get_mut(at) {
+                    *byte = value;
+                }
+            }
+            file.truncate(cut.unwrap_or(file.len()));
+            let options = Options { step_limit: 0, slide, ..Options::default() };
+            let mut host = FakeHost::new(Behavior::default());
+            let mut spaces = run::spaces(&mut host, VecRegion::default(), options.limits).unwrap();
+            let loaded = Process::load(&mut spaces, &mut files(), &file, CONTENTS, options).map(|process| process.steps());
+            let outcome = run::run(&mut FakeHost::new(Behavior::default()), &mut Whole(&[]), &mut Reference, &mut files(), &file, CONTENTS, options);
+            prop_assert_eq!(outcome.steps, 0);
+            match loaded {
+                Ok(steps) => prop_assert_eq!((steps, outcome.end), (0, End::Aborted(Abort::StepLimit))),
+                Err(end) => {
+                    prop_assert!(!matches!(end, End::Aborted(Abort::Broken(_)) | End::Exited(_)));
+                    prop_assert_eq!(outcome.end, end);
+                }
+            }
+        }
     }
 
     proptest! {
