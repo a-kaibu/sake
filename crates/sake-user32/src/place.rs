@@ -58,6 +58,7 @@ use sake::win::Reply;
 pub(super) use self::asked::{asking, requested};
 
 mod offscreen;
+pub(crate) use offscreen::shifted;
 pub(crate) mod reveal;
 #[cfg(kani)]
 mod proofs;

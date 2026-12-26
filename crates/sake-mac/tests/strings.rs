@@ -157,7 +157,7 @@ mod strings {
     }
 
     fn execute(call: Call, text: &[u8; SIZE]) -> (End, String) {
-        let (end, out) = runs::execute(&program(call, text), b"/private/tmp/a", &[b"a"]);
+        let (end, out) = runs::execute(&program(call, text), b"/private/tmp/a", &[b"a"], &[]);
         (end, hex(&out))
     }
 

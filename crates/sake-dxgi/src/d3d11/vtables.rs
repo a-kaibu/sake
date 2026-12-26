@@ -5,6 +5,7 @@
 
 mod context;
 
+use crate::d3d11::subres::{read_from_subresource, write_to_subresource};
 use crate::d3d11::command::{create_deferred_context, get_list_flags};
 use crate::d3d11::constants::{gs_set_constant_buffers, gs_set_samplers, ps_set_constant_buffers, ps_set_samplers, vs_set_constant_buffers, vs_set_samplers};
 use crate::d3d11::bind::{clear_state, flush, gs_set_shader_resources, om_set_render_targets, ps_set_shader_resources, vs_set_shader_resources};
@@ -115,8 +116,8 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", create_deferred_context)),
-        Slot::Missing("ID3D11Device3::WriteToSubresource"),
-        Slot::Missing("ID3D11Device3::ReadFromSubresource"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::WriteToSubresource", write_to_subresource)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::ReadFromSubresource", read_from_subresource)),
     ],
 };
 

@@ -2,7 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use crate::pair::Shut;
+use sake_net_core::local::{Peering, Route, Shut, Taking};
+
 use crate::path::{Path, Special};
 use crate::shown::SocketKind;
 use crate::table::{Bound, Claim, Status, Target};
@@ -151,7 +152,7 @@ impl<S: crate::store::Store> Files<S> {
         let peer = self.named_socket(name, kind)?;
         match kind {
             SocketKind::Stream | SocketKind::Packet if !self.table.listening(peer) => Err(Refusal::ConnectionRefused.into()),
-            SocketKind::Datagram => self.table.mail_mut().connect(id, peer),
+            SocketKind::Datagram => Ok(self.table.mail_mut().connect(Peering { from: id, to: peer })?),
             SocketKind::Packet => Err(Failure::Unmeasured(Case::MessagePeer)),
             SocketKind::Stream if self.table.pairs().holds(id) => Err(Refusal::AlreadyConnected.into()),
             SocketKind::Stream if self.table.listening(id) => Err(Refusal::Invalid.into()),
@@ -172,7 +173,7 @@ impl<S: crate::store::Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn disconnect(&mut self, fd: i32) -> Answer<()> {
         let id = self.socket_number(fd)?;
-        self.table.mail_mut().disconnect(id)
+        Ok(self.table.mail_mut().disconnect(id)?)
     }
 
     /// 伝文を一つ送る。`to` が無ければ決めた相手へ。
@@ -190,7 +191,7 @@ impl<S: crate::store::Store> Files<S> {
             Some(name) => Some(self.named_socket(name, SocketKind::Datagram)?),
             None => None,
         };
-        self.table.mail_mut().send(id, to, data)
+        Ok(self.table.mail_mut().send(Route { from: id, to }, data)?)
     }
 
     /// 伝文を一つ受ける。
@@ -208,7 +209,7 @@ impl<S: crate::store::Store> Files<S> {
         let id = self.socket_number(fd)?;
         let waits = !dontwait && !self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
         let gone = self.table.mail().sender_gone(id);
-        let got = self.table.mail_mut().receive(id, out, keep, waits)?;
+        let got = self.table.mail_mut().receive(id, out, Taking { keep, waits })?;
         let from = match got.from {
             None => Vec::new(),
             Some(from) => gone.or_else(|| self.table.bound(from).map(|bound| bound.path.clone())).absent(Absent::Unset, Vec::new()),
@@ -275,9 +276,9 @@ impl<S: crate::store::Store> Files<S> {
             return Err(Failure::Unmeasured(Case::Outside));
         }
         if self.table.mail().holds(id) {
-            self.table.mail_mut().shutdown(id, shut)
+            Ok(self.table.mail_mut().shutdown(id, shut)?)
         } else if self.table.pairs().holds(id) {
-            self.table.pairs_mut().shutdown(id, shut)
+            Ok(self.table.pairs_mut().shutdown(id, shut)?)
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);
@@ -296,7 +297,7 @@ impl<S: crate::store::Store> Files<S> {
     #[flux_rs::spec(fn(&Self, i32, &mut [u8]) -> Result<usize, Failure>)]
     pub fn peek(&self, fd: i32, out: &mut [u8]) -> Answer<usize> {
         let id = self.table.paired(fd).ok_or(Failure::Refused(Refusal::Invalid))?;
-        self.table.pairs().peek(id, out)
+        Ok(self.table.pairs().peek(id, out)?)
     }
 
     /// 待ち受けているソケットの記述子か。
