@@ -12,6 +12,7 @@
 //!
 //! ホストのクリップボードとは繋がっていない (ゲストのプロセスの中だけ)。GDI の手を置く形式は `Unsupported`。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{ClipboardFormat, DataLength};
 use sake::win::handles::Handle as KernelHandle;
@@ -146,7 +147,7 @@ const fn named_window(hwnd: u32) -> Option<Hwnd> {
 
 /// 窓を語にする (無ければ 0)。
 fn window_number(hwnd: Option<Hwnd>) -> u32 {
-    hwnd.map_or(0, |hwnd| hwnd.0)
+    hwnd.map(|hwnd| hwnd.0).absent(Absent::Unset, 0)
 }
 
 /// 呼んだスレッドの窓へ送る。

@@ -1,5 +1,7 @@
 //! 画像の並びの帯の中の枠の位置と、持てる数。
 
+use sake_num::{Absent, OrAbsent};
+
 /// 最初の並びのハンドル。
 pub const FIRST_LIST: u32 = 0x00E0_0008;
 
@@ -31,7 +33,7 @@ pub const fn cell(index: u32, [width, height]: [u32; 2]) -> [u32; 4] {
 /// 篩型で絞らない: ハンドルはどの値でも (あふれは断る)
 #[must_use]
 pub fn next_list(last: Option<u32>) -> Option<u32> {
-    last.map_or(Some(FIRST_LIST), |last| last.checked_add(LIST_STEP))
+    last.map(|last| last.checked_add(LIST_STEP)).absent(Absent::Unset, Some(FIRST_LIST))
 }
 
 /// 画像 `index` の枠の左上から写す位置と大きさ。

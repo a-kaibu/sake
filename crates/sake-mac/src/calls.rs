@@ -90,6 +90,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NotConnected => 57,
         Refusal::NotSocket => 38,
         Refusal::ConnectionRefused => 61,
+        Refusal::ConnectionReset => 54,
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
@@ -463,6 +464,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Kind::Link => 10,
         Kind::Device(_) => 2,
         Kind::Fifo => 1,
+        Kind::Socket => 12,
             };
             let start = data.len();
             data.extend_from_slice(&entry.number.to_le_bytes());

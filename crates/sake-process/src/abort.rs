@@ -31,15 +31,24 @@ pub(crate) const fn state(what: &'static str) -> Abort {
     Abort::Broken(Broken::State(what))
 }
 
-/// `steps` 個の命令を実行した後で、上限 `limit` までに実行してよい命令の数。
+/// 実行した命令の数と、その上限。
+#[derive(Clone, Copy, Debug)]
+pub struct Spent {
+    /// 実行した命令の数。
+    pub steps: u64,
+    /// 実行してよい命令の数の上限。
+    pub limit: u64,
+}
+
+/// あと何個の命令を実行してよいか。
 ///
 /// # 契約
 /// - 拒む: ホストが実行を止めていれば `Abort::Halted`、上限に達していれば `Abort::StepLimit` @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
 /// - 後: 上限までの残り (1 以上) @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
 /// - 変える: host
 /// - 失敗: 変えうる host — 止めたかを尋ねた後で断る @test(a_run_goes_on_until_the_host_or_the_limit_stops_it)
-#[flux_rs::spec(fn<H>(&mut H, u64, u64) -> Result<u64{v: v > 0}, Abort>)]
-pub fn remaining<H: Control>(host: &mut H, steps: u64, limit: u64) -> Result<u64, Abort> {
+#[flux_rs::spec(fn<H>(&mut H, Spent) -> Result<u64{v: v > 0}, Abort>)]
+pub fn remaining<H: Control>(host: &mut H, Spent { steps, limit }: Spent) -> Result<u64, Abort> {
     if host.halted() {
         return Err(Abort::Halted);
     }

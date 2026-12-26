@@ -5,7 +5,7 @@
 //! (どちらも渡された値をそのまま暦にする)。FILETIME から DOS へは次の 2 秒の境目へ切り上げてから変える
 //! (guest/dostime.golden の to.odd・to.fraction・to.before)。
 
-use sake_kernel32_core::files::dostime::{from_dos, from_fields, to_dos};
+use sake_kernel32_core::files::dostime::{DosTime, from_dos, from_fields, to_dos};
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::args::Number;
@@ -57,7 +57,7 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Va)) -> Result<Reply, End>)]
 fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (Number, Number, Va)) -> Result<Reply, End> {
-    let Some(ticks) = from_dos(date.0 & 0xFFFF, time.0 & 0xFFFF) else {
+    let Some(ticks) = from_dos(DosTime { date: date.0 & 0xFFFF, time: time.0 & 0xFFFF }) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     Ok(Reply::after(ctx.write_or_raise(out, &ticks.to_le_bytes())?, Reply::Return(TRUE)))

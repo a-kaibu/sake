@@ -1420,9 +1420,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -1592,6 +1592,121 @@ static void networks(void) {
         reap(child);
         call3(CALL_CLOSE, (word)fd, 0, 0);
     }
+}
+
+// 組の片方の、読めるものと旗と量。
+static void looked(const char *name, sword fd) {
+    number(name, polled(fd));
+    int waiting = -1;
+    call3(SYS_ioctl, (word)fd, 0x541b, (word)&waiting);
+    number("waiting", waiting);
+}
+
+// つながった流れのソケットの組。
+static void pairs(void) {
+    static char buffer[80000], source[80000];
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    for (word i = 0; i < sizeof source; i++) source[i] = (char)('a' + i % 26);
+    int ends[2] = {-1, -1};
+    number("unknown flag", call4(CALL_SOCKETPAIR, 1, 1 | 0x10, 0, (word)ends));
+    number("unwritable", call4(CALL_SOCKETPAIR, 1, 1, 0, 16));
+    number("unknown protocol", call4(CALL_SOCKETPAIR, 1, 1, 2, (word)ends));
+    number("numbers", ends[0] * 100 + ends[1]);
+    number("made", call4(CALL_SOCKETPAIR, 1, 1 | 02000000, 0, (word)ends));
+    number("numbers", ends[0] * 100 + ends[1]);
+    number("descriptor flags", call3(CALL_FCNTL, (word)ends[1], 1, 0));
+    linked("link", ends[0]);
+    listed_socket(ends[0]);
+    looked("empty", ends[0]);
+    number("sent", call3(SYS_write, (word)ends[0], (word) "one", 3));
+    number("sent", call3(SYS_write, (word)ends[0], (word) "two!", 4));
+    number("sent", call3(SYS_write, (word)ends[1], (word) "back", 4));
+    looked("filled", ends[1]);
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer, 2));
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer + 2, 100));
+    put(buffer, 7);
+    text("\n");
+    number("seek", call3(CALL_LSEEK, (word)ends[1], 0, 1));
+    number("nonblocking", call3(CALL_FCNTL, (word)ends[1], 4, 04000));
+    number("read", call3(CALL_READ, (word)ends[1], (word)buffer, 1));
+    number("read nothing", call3(CALL_READ, (word)ends[1], (word)buffer, 0));
+    // 子は写しを持ち、片方を閉じれば、読む側は終わりを知る。
+    number("nonblocking off", call3(CALL_FCNTL, (word)ends[1], 4, 2));
+    sword child = fork_process();
+    if (child == 0) {
+        call3(CALL_CLOSE, (word)ends[1], 0, 0);
+        pause_for(50);
+        call3(SYS_write, (word)ends[0], (word) "hello", 5);
+        leave(0);
+    }
+    number("waited", call3(CALL_READ, (word)ends[1], (word)buffer, sizeof buffer));
+    reap(child);
+    // 大きな内容は塊に分かれ、読めない番地に当たった塊は読まれない。
+    number("large", call3(SYS_write, (word)ends[0], (word)source, 40000));
+    number("large unsent", call3(CALL_READ, (word)ends[1], 16, 100));
+    number("large read", call3(CALL_READ, (word)ends[1], (word)buffer, sizeof buffer));
+    number("from nowhere", call3(SYS_write, (word)ends[0], 16, 100));
+    // 読み残して閉じる。
+    number("sent", call3(SYS_write, (word)ends[0], (word) "unread", 6));
+    number("sent", call3(SYS_write, (word)ends[1], (word) "kept", 4));
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    listed_socket(ends[0]);
+    looked("closed", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    looked("drained", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    looked("after reset", ends[0]);
+    number("read", call3(CALL_READ, (word)ends[0], (word)buffer, 100));
+    child = fork_process();
+    if (child == 0) {
+        call3(SYS_write, (word)ends[0], (word) "x", 1);
+        leave(1);
+    }
+    reap(child);
+    child = fork_process();
+    if (child == 0) {
+        call3(SYS_write, (word)ends[0], 16, 0);
+        leave(1);
+    }
+    reap(child);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+#ifndef __aarch64__
+    static word arguments[4] = {1, 1, 0, 0};
+    arguments[3] = (word)ends;
+    number("through socketcall", call3(CALL_SOCKETS, 8, (word)arguments, 0));
+    number("numbers", ends[0] * 100 + ends[1]);
+#endif
+}
+
+// ソケットの節: 作れるが開けず、在る名前として扱う。
+static void nodes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_CHDIR, (word) "/tmp", 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_node", 0);
+    number("umask", call3(CALL_UMASK, 027, 0, 0) >= 0);
+    number("made", call4(CALL_MKNODAT, (word)-100, (word) "/tmp/sake_node", 0140777, 0));
+    number("again", call4(CALL_MKNODAT, (word)-100, (word) "/tmp/sake_node", 0140777, 0));
+    described("/tmp/sake_node", 0x100);
+    number("open", open_path("/tmp/sake_node", 0));
+    number("open to write", open_path("/tmp/sake_node", 01001));
+    number("open as directory", open_path("/tmp/sake_node", 0200000));
+    sword fd = call3(CALL_SOCKET, 1, 1, 0);
+    joined("connect", fd, 1, "/tmp/sake_node", 110);
+    sword directory = open_path("/tmp", 0200000);
+    sword got;
+    int kind = -1;
+    static _Alignas(8) char list[4096];
+    while ((got = call3(CALL_GETDENTS, (word)directory, (word)list, sizeof list)) > 0) {
+        for (sword at = 0; at < got;) {
+            const char *entry = list + at;
+            if (same(entry + 19, "sake_node")) kind = (unsigned char)entry[18];
+            at += *(const unsigned short *)(entry + 16);
+        }
+    }
+    number("listed as", kind);
+    number("removed", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_node", 0));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    call3(CALL_CLOSE, (word)directory, 0, 0);
 }
 
 static void sockets(void) {
@@ -2107,6 +2222,8 @@ int start(word *stack) {
     else if (same(scene, "devlinks")) device_links();
     else if (same(scene, "reports_on")) reports_on_processes();
     else if (same(scene, "sockets")) sockets();
+    else if (same(scene, "pairs")) pairs();
+    else if (same(scene, "nodes")) nodes();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

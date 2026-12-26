@@ -2,6 +2,7 @@
 //!
 //! 番地の数だけの純粋な計算で、内容を置いたか ([`crate::space`]) は知らない。
 
+use std::ops::Range;
 use kome::Prot;
 
 #[cfg(kani)]
@@ -127,20 +128,20 @@ impl Areas {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
-    pub fn overlaps(&self, start: u64, end: u64) -> bool {
-        self.at_or_above(start).is_some_and(|area| area.start < end)
+    pub fn overlaps(&self, range: &Range<u64>) -> bool {
+        self.at_or_above(range.start).is_some_and(|area| area.start < range.end)
     }
 
-    /// `start` から `end` までを空ける。
+    /// `range` を空ける。
     ///
     /// # 契約
     /// - 後: 範囲の中は空きで、外は変わらない @test(sake-process areas::tests::the_table_follows_a_page_map)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, u64, u64))]
-    pub fn remove(&mut self, start: u64, end: u64) {
-        self.rewrite(start, end, |_| None);
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>))]
+    pub fn remove(&mut self, range: &Range<u64>) {
+        self.rewrite(range, |_| None);
     }
 
     /// 空いている範囲 `area` を足す。
@@ -155,49 +156,50 @@ impl Areas {
         self.join(at, at);
     }
 
-    /// `start` から `end` までの使われている所を、権限 `prot` にする。`start` から途切れずに変えた範囲の終わりを返す。
+    /// `range` の使われている所を、権限 `prot` にする。先頭から途切れずに変えた範囲の終わりを返す。
     ///
     /// # 契約
-    /// - 後: `start` から最初の空きか `end` までの権限が `prot` で、他は変わらない。返す値はその終わり @test(sake-process areas::tests::the_table_follows_a_page_map)
+    /// - 後: `range` の先頭から最初の空きか終わりまでの権限が `prot` で、他は変わらない。返す値はその終わり @test(sake-process areas::tests::the_table_follows_a_page_map)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot) -> u64)]
-    pub fn protect(&mut self, start: u64, end: u64, prot: Prot) -> u64 {
-        let mut covered = start;
-        for area in self.list.iter().skip(self.position(start)) {
-            if area.start > covered || covered >= end {
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> u64)]
+    pub fn protect(&mut self, range: &Range<u64>, prot: Prot) -> u64 {
+        let mut covered = range.start;
+        for area in self.list.iter().skip(self.position(range.start)) {
+            if area.start > covered || covered >= range.end {
                 break;
             }
-            covered = area.end.min(end);
+            covered = area.end.min(range.end);
         }
-        self.rewrite(start, covered, |part| Some(Area { prot, ..part }));
+        self.rewrite(&(range.start..covered), |part| Some(Area { prot, ..part }));
         covered
     }
 
-    /// 先頭が `start` の範囲を、下の `to` まで広げる。
+    /// 先頭が `added` の終わりにある範囲を、`added` の始まりまで下に広げる。
     ///
     /// # 契約
-    /// - 前: `to` から `start` までは空いている @caller
-    /// - 後: その範囲の先頭は `to`。下の続きの範囲とまとめた @test(sake-process areas::tests::the_table_follows_a_page_map)
+    /// - 前: `added` は空いている @caller
+    /// - 後: その範囲の先頭は `added` の始まり。下の続きの範囲とまとめた @test(sake-process areas::tests::the_table_follows_a_page_map)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, u64, u64))]
-    pub fn extend_down(&mut self, start: u64, to: u64) {
-        let at = self.position(start);
-        if let Some(area) = self.list.get_mut(at).filter(|area| area.start == start) {
-            area.start = to;
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>))]
+    pub fn extend_down(&mut self, added: &Range<u64>) {
+        let at = self.position(added.end);
+        if let Some(area) = self.list.get_mut(at).filter(|area| area.start == added.end) {
+            area.start = added.start;
             self.join(at, at);
         }
     }
 
-    /// `start` から `end` までにかかる範囲を端で切り、中の部分を `change` の答えに置き換える。
-    #[flux_rs::spec(fn<F>(&mut Self, u64, u64, F))]
-    fn rewrite<F: Fn(Area) -> Option<Area>>(&mut self, start: u64, end: u64, change: F) {
-        if start >= end {
+    /// `range` にかかる範囲を端で切り、中の部分を `change` の答えに置き換える。
+    #[flux_rs::spec(fn<F>(&mut Self, &Range<u64>, F))]
+    fn rewrite<F: Fn(Area) -> Option<Area>>(&mut self, range: &Range<u64>, change: F) {
+        if range.is_empty() {
             return;
         }
+        let (start, end) = (range.start, range.end);
         let first = self.position(start);
         let touched = self.list.iter().skip(first).take_while(|area| area.start < end).count();
         let mut parts = Vec::with_capacity(touched.saturating_add(2));
@@ -234,8 +236,17 @@ impl Areas {
     }
 }
 
-/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も高い空きの、上の端に寄せた先頭。空きのすぐ上が
-/// スタックなら、その下の `gap` は塞がっている。
+/// 探す空き。
+#[derive(Clone, Copy, Debug)]
+pub struct Wanted {
+    /// 要る長さ。
+    pub len: u64,
+    /// スタックの下に空けておく長さ。
+    pub gap: u64,
+}
+
+/// 番地の昇順で重ならない `areas` の間で、`within` の、`wanted.len` バイトが入る最も高い空きの、上の端に寄せた先頭。空きのすぐ上が
+/// スタックなら、その下の `wanted.gap` は塞がっている。
 ///
 /// # 契約
 /// - 前: `areas` は番地の昇順で、重ならない @caller
@@ -244,7 +255,8 @@ impl Areas {
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べて引くだけ)
 #[must_use]
-pub fn highest_gap(areas: &[Area], gap: u64, low: u64, high: u64, len: u64) -> Option<u64> {
+pub fn highest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
+    let (low, high) = (within.start, within.end);
     let mut ceiling = high;
     for area in areas.iter().rev() {
         if let Some(start) = ceiling.checked_sub(len).filter(|start| *start >= area.end.max(low)) {
@@ -256,8 +268,8 @@ pub fn highest_gap(areas: &[Area], gap: u64, low: u64, high: u64, len: u64) -> O
     ceiling.checked_sub(len).filter(|start| *start >= low)
 }
 
-/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も低い空きの先頭。空きのすぐ上がスタックなら、
-/// その下の `gap` は塞がっている。
+/// 番地の昇順で重ならない `areas` の間で、`within` の、`wanted.len` バイトが入る最も低い空きの先頭。空きのすぐ上がスタックなら、
+/// その下の `wanted.gap` は塞がっている。
 ///
 /// # 契約
 /// - 前: `areas` は番地の昇順で、重ならない @caller
@@ -266,7 +278,8 @@ pub fn highest_gap(areas: &[Area], gap: u64, low: u64, high: u64, len: u64) -> O
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べて足すだけ)
 #[must_use]
-pub fn lowest_gap(areas: &[Area], gap: u64, low: u64, high: u64, len: u64) -> Option<u64> {
+pub fn lowest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
+    let (low, high) = (within.start, within.end);
     let mut floor = low;
     for area in areas {
         if floor.checked_add(len).is_some_and(|end| end <= area.guarded_start(gap).min(high)) {

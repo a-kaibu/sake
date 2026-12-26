@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use super::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use super::{Focused, Place, Raise, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver};
 use sake::end::End;
@@ -152,5 +153,5 @@ pub(crate) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Resu
         return Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground));
     }
     // まだ活性のウィンドウが無いか前面でない: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
-    Ok(Reply::Return(activation.foreground().map_or(OTHER_APP_WINDOW, |hwnd| hwnd.0)))
+    Ok(Reply::Return(activation.foreground().map(|hwnd| hwnd.0).absent(Absent::Unset, OTHER_APP_WINDOW)))
 }

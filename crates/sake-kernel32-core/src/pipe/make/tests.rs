@@ -1,6 +1,6 @@
 //! CreateNamedPipe の引数の試験: ビットを一つずつ確かめる数え方と比べる。
 
-use super::{Refused, refused, tells_existing};
+use super::{Asked, Refused, refused, tells_existing};
 use proptest::prelude::*;
 
 /// ビットの番号 `set` が立った値。
@@ -30,7 +30,7 @@ proptest! {
 
     #[test]
     fn arguments_match_the_bitwise_check(open in open(), mode in prop_oneof![4 => 0u32..16, 1 => any::<u32>()], most in prop_oneof![0u32..4, 253u32..259, any::<u32>()]) {
-        prop_assert_eq!(refused(open, mode, most), checked(open, mode, most));
+        prop_assert_eq!(refused(Asked { open, mode, most }), checked(open, mode, most));
     }
 
     #[test]

@@ -38,6 +38,8 @@ pub enum Kind {
     Device(Device),
     /// 名前つきパイプ。
     Fifo,
+    /// ソケットの節。
+    Socket,
 }
 
 /// どの OS にもある、記憶を持たない装置。
@@ -105,6 +107,17 @@ pub enum Shown {
         /// 時刻。
         times: Times,
     },
+}
+
+/// ソケットのつながり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SocketLink {
+    /// つながったことが無い。
+    Alone,
+    /// 相手がいる。
+    Joined,
+    /// 相手が閉じた。
+    Cut,
 }
 
 /// ソケットの種類。

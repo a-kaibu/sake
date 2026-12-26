@@ -17,6 +17,7 @@ use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
+use sake_windowscodecs_core::incoming::onload::{Walk, Walked};
 use sake_windowscodecs_core::incoming::{Answer, Ask, Next, Opened, Opening};
 
 use super::Windowscodecs;
@@ -84,9 +85,46 @@ pub(super) struct Making {
     /// 待っている答えの形。
     #[save(4)]
     waiting: Waiting,
+    /// WICDecodeMetadataCacheOnLoad か。
+    #[save(5, absent = false)]
+    on_load: bool,
+    /// 見出しを読んだ後、塊をたどっているところ。
+    #[save(6, absent = None)]
+    walking: Option<Walking>,
 }
 
-/// ゲームの流れ `stream` のデコーダーを作り始め、出力先 `out` へ書く。
+/// 見出しを読み終えて、塊をたどる途中。
+#[derive(Clone, Debug, Save)]
+struct Walking {
+    /// 呼び順の状態。
+    #[save(1)]
+    walk: Walk,
+    /// 読んだ見出しの終わりの所。
+    #[save(2)]
+    head: Head,
+}
+
+/// 読み終えた見出し。
+#[derive(Clone, Debug, Save)]
+struct Head {
+    /// 呼ばれたときの流れの位置。
+    #[save(1)]
+    base: u64,
+    /// 初めの画素の塊の位置。
+    #[save(2)]
+    at: u64,
+    /// その中身の長さ。
+    #[save(3)]
+    len: u32,
+    /// 画素の塊の名前で終わる、ファイルの頭。
+    #[save(4)]
+    data: Vec<u8>,
+    /// 流れの大きさ。
+    #[save(5)]
+    size: u64,
+}
+
+/// ゲームの流れ `stream` のデコーダーを作り始め、出力先 `out` へ書く。`on_load` は WICDecodeMetadataCacheOnLoad。
 ///
 /// # 契約
 /// - 拒む: 名乗りの大きさが測っていない場合は `UnmeasuredSniff`、流れの表を読めなければ access violation の答え
@@ -95,12 +133,12 @@ pub(super) struct Making {
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va) -> Result<Reply, Halt> {
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
     let sniff = ctx.dll().sniffing.sniffed().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredSniff))?;
     let (opening, ask) = Opening::new(sniff);
     let ticket = ctx.dll().next_opening;
     ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
-    asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain }, ask)
+    asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None }, ask)
 }
 
 /// 流れの次の方法 `ask` を呼ぶ。
@@ -171,6 +209,16 @@ fn sought(at: u64, out: Arg) -> Result<Vec<Arg>, End> {
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut making = ctx.dll_mut().openings.remove(&ticket).ok_or(state("作り途中のデコーダー"))?;
     let answer = answered(ctx, making.waiting, result, contents)?;
+    if let Some(mut walking) = making.walking.take() {
+        return match walking.walk.step(&answer) {
+            Walked::Ask(ask) => {
+                making.walking = Some(walking);
+                asked(ctx, ticket, making, ask)
+            }
+            Walked::Done => made(ctx, &making, walking.head),
+            Walked::Metadata => Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
+        };
+    }
     match making.opening.step(&answer) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
@@ -212,19 +260,20 @@ fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, waiting: Waiting, result: u32,
     Ok(answer)
 }
 
-/// 見出しを読み終えた後。読めるファイルならデコーダーを書き、読めなければ流れを返して断る。
+/// 見出しを読み終えた後。読めるファイルなら、OnLoad は塊をたどってから、ほかはすぐデコーダーを書く。読めなければ流れを返して
+/// 断る。
 ///
 /// # 契約
 /// - 拒む: 途中までの塊しか無いファイルと、読み方を測っていない作りは `UnmeasuredFile`
-/// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 後: 次の呼び出しか、デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicincoming::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
 /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, opened: &Opened) -> Result<Reply, Halt> {
     let data = opened.file().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
-    let file = match File::head_of_png(&data) {
-        Ok(file) => file,
+    match File::head_of_png(&data) {
+        Ok(_) => {}
         Err(Unread::Fault(fault)) => {
             return match making.opening.give_up(code(faulted(fault))) {
                 Next::Ask(ask) => asked(ctx, ticket, making, ask),
@@ -232,11 +281,33 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
             };
         }
         Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
-    };
-    decoder::searched(ctx)?;
+    }
     let [a, b, c, d, ..] = opened.pixels;
-    let idat = copy::Idat::new(opened.at, u32::from_be_bytes([a, b, c, d]));
-    let decoding = decoder::of_stream(ctx, making.stream, (opened.base, idat), Rc::from(data), file)?;
+    let head = Head { base: opened.base, at: opened.at, len: u32::from_be_bytes([a, b, c, d]), size: opened.size, data };
+    if !making.on_load {
+        return made(ctx, &making, head);
+    }
+    let (walk, ask) = Walk::new(opened.base, opened.size);
+    making.walking = Some(Walking { walk, head });
+    asked(ctx, ticket, making, ask)
+}
+
+/// 読み終えた見出しのデコーダーを出力先に書く。
+///
+/// ここまで来る OnLoad のファイルはメタデータの塊を持たず、次の名乗りの大きさを変えない (実機で測った)。
+///
+/// # 契約
+/// - 拒む: 出力先に書けなければ [`hand_out`] と同じ
+/// - 後: 出力先に新しいデコーダーと S_OK @test(sake::guests wicincoming::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
+///
+/// 篩型で絞らない: 見出しはどれでも
+fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Result<Reply, Halt> {
+    let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
+    decoder::searched(ctx)?;
+    let idat = copy::Idat::new(head.at, head.len, head.size);
+    let decoding = decoder::of_stream(ctx, making.stream, (head.base, idat), Rc::from(head.data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }

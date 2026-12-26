@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Alloc, AllocRefused, Block, Family, Moveable, Resize, ResizeRefused};
+use super::{Alloc, AllocRefused, Asked, Block, Family, Moveable, Resize, ResizeRefused};
 
 fn families() -> impl Strategy<Value = Family> {
     prop_oneof![Just(Family::Global), Just(Family::Local)]
@@ -45,7 +45,7 @@ proptest! {
         } else {
             Ok(Alloc::Fixed { size: if family == Family::Global && bytes == 0 { 1 } else { bytes }, zeroed })
         };
-        prop_assert_eq!(family.alloc(flags, bytes), expected);
+        prop_assert_eq!(family.alloc(Asked { flags, bytes }), expected);
     }
 
     #[test]
@@ -66,7 +66,7 @@ proptest! {
             (false, false, true) => Ok(if block.locks > 0 { Resize::Locked } else { Resize::Discard(block) }),
             (false, false, false) => Ok(Resize::Data { block, zeroed, may_move: movable || block.locks == 0 }),
         };
-        prop_assert_eq!(family.resize(target, flags, bytes), expected);
+        prop_assert_eq!(family.resize(target, Asked { flags, bytes }), expected);
     }
 
     #[test]

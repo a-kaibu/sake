@@ -1,6 +1,6 @@
 //! パイプの端の権利の性質。
 
-use super::Rights;
+use super::{Rights, Ways};
 
 /// 権利の和はどちらの権利も持ち、どちらにも無い権利は持たない。
 #[kani::proof]
@@ -19,7 +19,7 @@ fn pipe_rights() {
 #[kani::unwind(1)]
 fn named_pipe_rights() {
     let (inward, outward): (bool, bool) = (kani::any(), kani::any());
-    let server = Rights::served(inward, outward);
+    let server = Rights::served(Ways { inward, outward });
     assert_eq!((server.has(Rights::READ), server.has(Rights::WRITE)), (inward, outward));
     assert_eq!((server.has(Rights::READ_ATTRIBUTES), server.has(Rights::WRITE_ATTRIBUTES)), (inward, outward));
     let access: u32 = kani::any();

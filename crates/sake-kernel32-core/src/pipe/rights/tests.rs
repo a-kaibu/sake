@@ -1,6 +1,6 @@
 //! パイプの端の権利の試験: ビットを一つずつ数える模型と比べる。
 
-use super::Rights;
+use super::{Rights, Ways};
 use proptest::prelude::*;
 
 /// 立っているビットの番号。
@@ -52,6 +52,6 @@ proptest! {
     #[test]
     fn the_server_end_follows_the_directions(inward: bool, outward: bool) {
         let expected: Vec<u32> = [(0, inward), (1, outward), (7, inward), (8, outward)].into_iter().filter(|(_, held)| *held).map(|(bit, _)| bit).collect();
-        prop_assert_eq!(bits(Rights::served(inward, outward).0), expected);
+        prop_assert_eq!(bits(Rights::served(Ways { inward, outward }).0), expected);
     }
 }

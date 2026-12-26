@@ -29,7 +29,7 @@
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-scene", "sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
+dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -140,7 +140,6 @@ process_globals = []
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
 dependencies = ["flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -152,7 +151,6 @@ about = "comctl32 の計算。ゲストのメモリも実行の文脈も知ら�
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -162,10 +160,9 @@ swappable = 15
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = []
+dependencies = ["sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -438,7 +435,7 @@ swappable = 12
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["flux-rs", "kome", "sake", "sake-font", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered"]
 unsafe = false
-unexplained = 136
+unexplained = 82
 host_io = []
 io_paths = []
 real_time = []
@@ -631,7 +628,7 @@ process_globals = []
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
+dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -639,7 +636,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 25
 
 [component.sake-lint]
 about = "設計上の規則の検査"
@@ -742,7 +738,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 6
+swappable = 5
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
@@ -900,7 +896,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 18
 
 [component.sake-prof]
 about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
@@ -1037,9 +1032,8 @@ swappable = 4
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 20
 host_io = []
 io_paths = []
 real_time = []
@@ -1048,10 +1042,9 @@ process_globals = []
 
 [component.sake-shlwapi-core]
 about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 40
 host_io = []
 io_paths = []
 real_time = []
@@ -1126,7 +1119,6 @@ process_globals = []
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
 dependencies = ["sake-geom", "sake-scene", "flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-input-core", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core", "sake-ordered"]
 unsafe = false
-unexplained = 72
 host_io = []
 io_paths = []
 real_time = []
@@ -1181,7 +1173,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 10
+swappable = 9
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
@@ -1247,7 +1239,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 0
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
@@ -1313,7 +1304,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 0
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"

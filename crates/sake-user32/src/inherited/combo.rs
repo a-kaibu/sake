@@ -13,6 +13,7 @@
 //! - WM_NCCREATE は様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送る。開く一覧の知らせは親へも送って TRUE、WM_WINDOWPOSCHANGING は TRUE、高さの変化は SWP_NOCOPYBITS を付ける。
 //! - CB_ADDSTRING と選びの替わる CB_SETCURSEL は最後のエラーを 0 にし、WM_SETTEXT と CB_LIMITTEXT は書かず、WM_SETREDRAW は変えない。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
@@ -188,7 +189,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
         WM_GETTEXTLENGTH => {
             let combo = state_of(ctx.dll_mut(), holder)?;
             let chosen = combo.selected.and_then(|index| combo.items.get(sake::guest::host_len(index)));
-            let length = u32::try_from(chosen.map_or(0, Vec::len)).map_err(|_| sake::win::state("項目の長さが 32 ビットを超えた"))?;
+            let length = u32::try_from(chosen.map(Vec::len).absent(Absent::Unset, 0)).map_err(|_| sake::win::state("項目の長さが 32 ビットを超えた"))?;
             Ok(Reply::Return(length))
         }
         WM_SETREDRAW => {
@@ -212,7 +213,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
             Ok(Reply::Return(at))
         }
         CB_GETCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
-        CB_GETCURSEL => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.selected.unwrap_or(CB_ERR))),
+        CB_GETCURSEL => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.selected.absent(Absent::Unset, CB_ERR))),
         CB_SETCURSEL if wparam.0 != CB_ERR => {
             let combo = state_of(ctx.dll_mut(), holder)?;
             let (answer, selected) = choose(count(combo)?, combo.selected, wparam.0);

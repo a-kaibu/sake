@@ -194,11 +194,6 @@ pub enum DialogStep {
     Notified,
 }
 
-/// 追加のバイトの `offset` の語。
-fn extra_word(extra: &[u8], offset: usize) -> u32 {
-    extra.get(offset..offset.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0)
-}
-
 /// 追加のバイトの `offset` に語 `value` を書く (外なら何もしない)。
 #[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put_word(extra: &mut [u8], offset: usize, value: u32) {

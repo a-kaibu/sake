@@ -9,6 +9,7 @@
 //! (その前に基準の経路で書いている) の他は書き込みの側を空けておくからである。基準の経路は書いたページを
 //! ここから消す。kome の権限は変えないので、書いた後の速い経路の書き込みは遅くならない。
 
+use std::ops::Range;
 use kome::{Access, BackingId, ProcessId, Prot};
 use sake_num::Clamped;
 use sake_save::Save;
@@ -104,15 +105,15 @@ impl Copies {
         }
     }
 
-    /// `at` のページが書いていない写しかと、その答えが同じまま続く終わり (`end` で切る)。
+    /// `range` の先頭のページが書いていない写しかと、その答えが同じまま続く終わり (`range` の終わりで切る)。
     ///
     /// # 契約
-    /// - 前: `at` はページの先頭 @caller
-    /// - 後: `at` が書いていない写しなら、そこから続く書いていない写しのページの終わり。そうでなければ次の書いていない写しのページの先頭。どちらも `end` で切る @test(sake::guests imgwrite::the_default_host_matches_windows)
+    /// - 前: `range` の先頭はページの境 @caller
+    /// - 後: 先頭が書いていない写しなら、そこから続く書いていない写しのページの終わり。そうでなければ次の書いていない写しのページの先頭。どちらも `range` の終わりで切る @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn unwritten_run(&self, process: ProcessId, at: u32, end: u32) -> (bool, u32) {
+    pub fn unwritten_run(&self, process: ProcessId, &Range { start: at, end }: &Range<u32>) -> (bool, u32) {
         let Some(image) = self.images.iter().find(|image| image.process == process && at >= image.base && at.wrapping_sub(image.base) / PAGE < pages(image)) else {
             return (false, end);
         };

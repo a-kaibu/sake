@@ -1312,6 +1312,17 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 後に掛けたフックから呼ぶ。`CallNextHookEx` を呼ばなければ、前に掛けたフックは呼ばれない。
 - `WH_GETMESSAGE`: `PM_NOREMOVE` で見るメッセージでも呼び、code は 0、wParam は取り除くなら 1。スレッドへ投函したメッセージ (hwnd が NULL) でも呼ぶ。関数の書き換えた MSG が取り出しの答えになる。
 
+## コンボボックスの外の、縁の無い一行の Edit (guest/editline.golden、CI の Windows)
+
+- 描くときは WM_CTLCOLOREDIT を二度送る。一度目の DC はシステムのフォント、二度目は WM_SETFONT のフォント。描く前に HideCaret を呼ぶので、
+  キャレットを持たなければ最後のエラーが ERROR_ACCESS_DENIED になる。
+- 左の余白は、文字集合が SHIFTJIS_CHARSET のフォントでは大きさによらず 1、右は 0。WM_SETFONT の無いシステムのフォントは 0。
+- WM_CHAR は、文字が変われば EN_UPDATE、描き直し、EN_CHANGE の順に送って 1 を返す。先頭の Backspace は何も送らない。
+- VK_HOME と VK_END はいつも描き直し、VK_LEFT と VK_RIGHT はキャレットが動くときだけ描き直す。
+- クリックのキャレットは、押した位置に最も近い文字の境目 (ちょうど中ほどなら後ろ)。
+- WM_GETDLGCODE は、どのメッセージを渡しても 0x89 (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)。
+- 選択は、フォーカスのある間だけ反転して見せる。選択を残してフォーカスを失うと、後で描き直す。
+
 ## 活性を替えない ShowWindow の表示と非表示 (guest/showhide.golden、CI の Windows、2026-12-26)
 
 アプリが前面で、活性でないメニューの無い最上位のウィンドウ (ポップアップ・重なるウィンドウ・持ち主のあるポップアップ) に当てた。

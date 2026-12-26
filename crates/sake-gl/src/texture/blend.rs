@@ -92,6 +92,15 @@ impl Env {
         matches!(self.mode, Blend::Decal) && !matches!(base, Base::Rgb | Base::Rgba)
     }
 
+    /// 成分 `base` のテクスチャを形に貼ると、頂点のアルファを残さず 0 にする組か。
+    ///
+    /// # 契約
+    /// - 後: Replace の、アルファの無い色の形式だけが真 @test(sake-gl texture::cloth::tests::environments_follow_the_table)
+    #[must_use]
+    pub const fn drops(&self, base: Base) -> bool {
+        matches!(self.mode, Blend::Replace) && matches!(base, Base::Rgb | Base::Luminance)
+    }
+
     /// 倍率を掛けた色 `color` と、成分 `base` のテクスチャの 0 から 1 の色 `texel` を合わせる。
     ///
     /// # 契約
@@ -113,7 +122,7 @@ impl Env {
             // GDI Generic は、アルファの無い色のテクスチャで置き換えると、頂点のアルファを残さず 0 にする。画像のアルファは残る。
             Blend::Replace => {
                 let [red, green, blue, held] = each(parts, color, scales, |_, texel, scale| scale * texel);
-                [red, green, blue, if matches!(base, Base::Rgb | Base::Luminance) && figure != Figure::Image { 0.0 } else { held }]
+                [red, green, blue, if self.drops(base) && figure != Figure::Image { 0.0 } else { held }]
             }
             Blend::Decal => match base {
                 Base::Rgb => each(parts, color, scales, |_, texel, scale| scale * texel),

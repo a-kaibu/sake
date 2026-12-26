@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -141,7 +142,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
             reordering(siblings, hwnd, Slot::Top).map_err(refuse)?
         }
         Arrangement::Sink => {
-            if !there(siblings, &hwnd, &Slot::Bottom).unwrap_or(false) {
+            if !there(siblings, &hwnd, &Slot::Bottom).absent(Absent::NotFound, false) {
                 return Err(refuse(User32Case::ChildWindowPos));
             }
             steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));

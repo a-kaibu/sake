@@ -6,6 +6,7 @@
 //! - 足した画像の、マスクが白い画素は 0 (背景の色があればその色) になる。マスクの NULL は全て黒と同じ。
 //! - 背景の実の色を決めると、帯の左上の画素に色を置いて戻すので、その画素の上の 8 ビットが 0 になる。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -185,7 +186,7 @@ fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (Image
         return Ok(Reply::Return(NOT_ADDED));
     }
     let (width, _) = needs::strip_size(ctx, API, Hgdi(image.0))?;
-    let more = solid_width(API, &list).map(|each| width.checked_div(each).unwrap_or(0))?;
+    let more = solid_width(API, &list).map(|each| width.checked_div(each).absent(Absent::DividedByZero, 0))?;
     if more == 0 {
         return Ok(Reply::Return(NOT_ADDED));
     }

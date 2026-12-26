@@ -7,6 +7,7 @@
 //! - どちらも MF_BYPOSITION の他の旗を見ない (guest/menuflag.golden)。SetMenuItemBitmaps は区切りにも付く。引数は印の無いときの絵、印のあるときの絵の順。
 //! - IsMenu は NULL も含めてメニューでない値に FALSE と ERROR_INVALID_MENU_HANDLE。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
@@ -77,7 +78,7 @@ fn by_command(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32,
 ///
 /// 篩型で絞らない: 位置はどの値でも (在る項目だけを数える)
 fn by_position(menus: &Menus, menu: u32, first: u32, last: u32) -> Vec<(u32, u32, usize)> {
-    let count = menus.get(menu).map_or(0, |menu| menu.items.len());
+    let count = menus.get(menu).map(|menu| menu.items.len()).absent(Absent::NotFound, 0);
     let mut found = Vec::new();
     for (position, index) in (0u32..).zip(0..count) {
         if (first..=last).contains(&position) && markable(menus, menu, index) {

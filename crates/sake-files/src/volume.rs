@@ -77,7 +77,7 @@ impl<S: Store> Files<S> {
         let node = self.tree.node(id)?;
         Ok(match node.body {
             Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings | Origin::Descriptors(_)),
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(_) => false,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(_) => false,
         })
     }
 

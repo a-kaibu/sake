@@ -76,8 +76,17 @@ pub enum Reasoned {
     Unspecified,
 }
 
+/// REASON_CONTEXT の先頭の二つの欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// 版。
+    pub version: u32,
+    /// 旗。
+    pub flags: u32,
+}
+
 impl Reasoned {
-    /// 版 `version` と旗 `flags` の示し方。
+    /// 先頭の欄の示し方。
     ///
     /// # 契約
     /// - 拒む: 版が 0 でないか、旗が 1・2・0x80000000 のどれでもなければ `None`
@@ -85,7 +94,7 @@ impl Reasoned {
     ///
     /// 篩型で絞らない: 版と旗はゲストの値で、u32 の全ての値をとる
     #[must_use]
-    pub const fn of(version: u32, flags: u32) -> Option<Reasoned> {
+    pub const fn of(Head { version, flags }: Head) -> Option<Reasoned> {
         match (version, flags) {
             (0, 1) => Some(Reasoned::Simple),
             (0, 2) => Some(Reasoned::Detailed),
