@@ -2,7 +2,7 @@
 
 use crate::enable::Cap;
 use crate::format::Depth;
-use crate::frame::pen::{Distance, Fragment, Rounding};
+use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
 use crate::frame::{Bounds, indexed};
 use crate::names::{Face, HintMode, HintTarget, PolygonMode, Winding};
 use crate::number::{wide, word};
@@ -93,7 +93,7 @@ impl Painter<'_> {
         let (distance, color) = (self.lifted(self.window.depth(z)), self.fogged(&d));
         for y in range(bottom, top, y, y + up, (bounds.bottom, bounds.top)) {
             for x in range(left, right, x, x + across, (bounds.left, bounds.right)) {
-                self.tile(&Fragment { x, y, color, distance, rounding: self.span() });
+                self.tile(&Fragment { x, y, color, distance, rounding: self.span(), figure: Figure::Area });
             }
         }
     }
@@ -211,7 +211,7 @@ impl Painter<'_> {
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
             triangle(posts, bounds, slant, |x, y, stored| {
                 let color = sheet.as_ref().map_or(first.color, |sheet| sheet.at(x, y));
-                self.tile(&Fragment { x, y, color, distance: stored.map_or(plain, Distance::Stored), rounding });
+                self.tile(&Fragment { x, y, color, distance: stored.map_or(plain, Distance::Stored), rounding, figure: Figure::Area });
             });
         }
     }
@@ -350,7 +350,7 @@ impl Painter<'_> {
                     Depth::Bits16 => u64::from(value & 0xffff) << 1,
                 })
             });
-            self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding });
+            self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding, figure: Figure::Area });
         });
     }
 }

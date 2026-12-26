@@ -11,7 +11,7 @@ enum { GET_DEVICE10 = 3, GET_TYPE10 = 7, SET_PRIORITY10, GET_PRIORITY10, MAP10, 
 typedef DWORD(WINAPI *CREATE10)(void *device, const DWORD *desc, const INITIAL *data, void **out);
 typedef void(WINAPI *OUT1)(void *object, void *out);
 typedef void(WINAPI *WORD1)(void *object, DWORD value);
-typedef DWORD(WINAPI *SOLID_PIXEL)(void *object);
+typedef DWORD(WINAPI *PLAIN)(void *object);
 typedef DWORD(WINAPI *MAP_BUFFER)(void *object, DWORD type, DWORD flags, void *out);
 typedef DWORD(WINAPI *MAP_TEXTURE)(void *object, DWORD sub, DWORD type, DWORD flags, void *out);
 typedef void(WINAPI *UNMAP_BUFFER)(void *object);
