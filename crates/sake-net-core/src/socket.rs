@@ -67,6 +67,26 @@ pub enum Kind {
     Datagram,
 }
 
+/// ソケットの番地の家族。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Family {
+    /// AF_INET。
+    #[default]
+    #[save(1)]
+    Inet,
+    /// AF_INET6。
+    #[save(2)]
+    Inet6,
+}
+
+impl Family {
+    /// `socket` の家族の番号の家族。番地の家族でなければ AF_INET と数える ([`choose`] が先に断る)。
+    #[must_use]
+    pub const fn of(number: u32) -> Family {
+        if number == AF_INET6 { Family::Inet6 } else { Family::Inet }
+    }
+}
+
 /// `socket` の引数を決めた結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
@@ -171,6 +191,9 @@ pub struct Socket<H> {
     /// 待たない (FIONBIO)。
     #[save(3)]
     pub nonblocking: bool,
+    /// 番地の家族。
+    #[save(4, absent = Family::default())]
+    pub family: Family,
 }
 
 /// ある番号のハンドルがいま指している物。
@@ -244,10 +267,14 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     /// 通し番号 `key` ([`Self::serial`] の番号から作る) の、ハンドル `handle` のソケットを覚える。
     ///
     /// # 契約
-    /// - 後: 覚えが一つ増え、次の通し番号が一つ進む @test(sake_net_core socket::tests::the_table_matches_the_model)
+    /// - 後: 覚えが一つ増え、次の通し番号が一つ進む。同じ番号の前の覚え (CloseHandle で閉じたソケット) は消える (guest/winbind.golden の closed by CloseHandle) @test(sake_net_core socket::tests::the_table_matches_the_model)
     /// - 変える: self
-    pub fn add(&mut self, key: K, handle: H, kind: Kind) {
-        self.entries.insert(key, Socket { handle, kind, nonblocking: false });
+    pub fn add(&mut self, key: K, handle: H, (kind, family): (Kind, Family)) {
+        let stale = self.entries.iter().find(|(_, socket)| socket.handle == handle).map(|(old, _)| *old);
+        if let Some(old) = stale {
+            self.entries.remove(&old);
+        }
+        self.entries.insert(key, Socket { handle, kind, nonblocking: false, family });
         self.next = self.next.saturating_add(1);
     }
 

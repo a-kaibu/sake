@@ -5660,8 +5660,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcmapwest"
+about = "LCMapStringA の英語の地域の一バイトの列の最後のエラーを確かめるゲスト (`guest/lcmapwest.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lcmappair"
 about = "LCMapStringA と GetStringTypeA の、二バイトの文字だけの長い列での最後のエラーを確かめるゲスト (`guest/lcmappair.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmappairshort"
+about = "LCMapStringA の足りない入れ物と GetStringTypeA の、二バイトの列の最後のエラーを確かめるゲスト (`guest/lcmappairshort.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -6417,6 +6429,11 @@ golden = true
 [[guest]]
 name = "sockopen"
 about = "ソケットを作って閉じ、設定と名前を読むゲスト (`guest/sockopen.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "winbind"
+about = "ソケットの番地を決めて待ち受けるゲスト (`guest/winbind.c`)。自分の機械の中だけで話す。"
 golden = true
 
 [[guest]]
