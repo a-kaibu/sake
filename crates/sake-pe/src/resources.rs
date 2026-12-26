@@ -109,8 +109,12 @@ impl Resources {
     /// - 後: PE の決まりの順 (文字列の種類を単位の順、その後に番号の種類を番号の順) で重ならない種類 @test(sake::guests enumres::the_default_host_matches_windows)
     #[must_use]
     pub fn kinds(&self) -> Vec<&Key> {
-        let mut kinds: Vec<&Key> = self.entries.keys().map(|(kind, _)| kind).collect();
-        kinds.dedup();
+        let mut kinds: Vec<&Key> = Vec::new();
+        for (kind, _) in self.entries.keys() {
+            if kinds.last() != Some(&kind) {
+                kinds.push(kind);
+            }
+        }
         in_directory_order(kinds)
     }
 
@@ -120,7 +124,13 @@ impl Resources {
     /// - 後: [`Resources::kinds`] と同じ順の名前。種類が無ければ空 @test(sake::guests enumres::the_default_host_matches_windows)
     #[must_use]
     pub fn names(&self, kind: &Key) -> Vec<&Key> {
-        in_directory_order(self.entries.keys().filter(|(each, _)| each == kind).map(|(_, name)| name).collect())
+        let mut names = Vec::new();
+        for (each, name) in self.entries.keys() {
+            if each == kind {
+                names.push(name);
+            }
+        }
+        in_directory_order(names)
     }
 
     /// 全ての資源 (種類、名前、言語ごとの在りか)。

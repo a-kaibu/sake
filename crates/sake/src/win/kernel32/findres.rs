@@ -17,6 +17,7 @@ use sake_num::Clamped as _;
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::end::End;
+use crate::win::kernel32::folders::Chars;
 use sake_isa::MemFault;
 use crate::pe::Data;
 use crate::win::ctx::Ctx;
@@ -44,16 +45,11 @@ pub static APIS: [Api; 8] = [
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "FindResourceA";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match caught_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+    let (name, kind) = match read_keys(ctx, API, Chars::Ansi, (name, kind))? {
+        Ok(keys) => keys,
+        Err(reply) => return Ok(reply),
     };
-    let kind = match caught_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-    };
-    find(ctx, API, module, (&kind, &name), Wanted(0))
+    find(ctx, API, module.0, (&kind, &name), Wanted(0))
 }
 
 /// 言語を指定して引く。名前より先に種類を読む。
@@ -68,17 +64,12 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "FindResourceExA";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let kind = match caught_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-    };
-    let name = match caught_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+    let (kind, name) = match read_keys(ctx, API, Chars::Ansi, (kind, name))? {
+        Ok(keys) => keys,
+        Err(reply) => return Ok(reply),
     };
     // 言語は WORD。
-    find(ctx, API, module, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
 }
 
 /// `FindResourceExA` の名前と種類を UTF-16 で受ける形。
@@ -93,16 +84,12 @@ fn find_resource_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va, Number)) -> Result<Reply, End>)]
 fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, language): (Hinstance, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "FindResourceExW";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let kind = match caught_wide_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+    let (kind, name) = match read_keys(ctx, API, Chars::Wide, (kind, name))? {
+        Ok(keys) => keys,
+        Err(reply) => return Ok(reply),
     };
-    let name = match caught_wide_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-    };
-    find(ctx, API, module, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
+    // 言語は WORD。
+    find(ctx, API, module.0, (&kind, &name), Wanted(u16::clamped(language.0 & 0xFFFF)))
 }
 
 /// `FindResourceA` と同じく、名前と種類を UTF-16 で受ける。
@@ -117,16 +104,55 @@ fn find_resource_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, kind, name, lang
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "FindResourceW";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match caught_wide_key_of(ctx.process(), ctx.env(), API, name.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+    let (name, kind) = match read_keys(ctx, API, Chars::Wide, (name, kind))? {
+        Ok(keys) => keys,
+        Err(reply) => return Ok(reply),
     };
-    let kind = match caught_wide_key_of(ctx.process(), ctx.env(), API, kind.get(), Hash::Number)? {
-        Ok(key) => key,
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
+    find(ctx, API, module.0, (&kind, &name), Wanted(0))
+}
+
+/// 名前の引数 `given` の鍵。名前を写すのは関数の中で受けるので、読めなければ ERROR_INVALID_PARAMETER で FALSE
+/// (guest/rawptrk.golden の kernel と guarded)。
+///
+/// # 契約
+/// - 拒む: [`caught_key_of`]・[`caught_wide_key_of`] の拒む名前
+/// - 後: 鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Va) -> Result<Result<Key, Reply>, End>)]
+pub(super) fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
+    let read = match chars {
+        Chars::Ansi => caught_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
+        Chars::Wide => caught_wide_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
     };
-    find(ctx, API, module, (&kind, &name), Wanted(0))
+    Ok(match read {
+        Ok(key) => Ok(key),
+        Err(MemFault { .. }) => Err(ctx.fail(WinError::INVALID_PARAMETER, 0)?),
+    })
+}
+
+/// 引数の並びの順に [`read_key`] で二つの鍵を読む。
+///
+/// # 契約
+/// - 拒む: [`read_key`] の拒む名前
+/// - 後: 二つの鍵か、答え @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va)) -> Result<Result<(Key, Key), Reply>, End>)]
+fn read_keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (first, second): (Va, Va)) -> Result<Result<(Key, Key), Reply>, End> {
+    let mut keys = [Key::Id(0), Key::Id(0)];
+    for (slot, given) in keys.iter_mut().zip([first, second]) {
+        *slot = match read_key(ctx, api, chars, given)? {
+            Ok(key) => key,
+            Err(reply) => return Ok(Err(reply)),
+        };
+    }
+    let [first, second] = keys;
+    Ok(Ok((first, second)))
 }
 
 /// モジュール `module` の種類と名前の資源から、言語 `wanted` の葉を引く。
@@ -140,6 +166,7 @@ fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, (&Key, &Key), Wanted) -> Result<Reply, End>)]
 fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, (kind, name): (&Key, &Key), wanted: Wanted) -> Result<Reply, End> {
+    let module = if module == 0 { ctx.core().image_base } else { module };
     let screen = Screen(u16::clamped(default_locale(ctx) & 0xFFFF));
     let resources = match ctx.core().resources_of(module) {
         Ok(Some(resources)) => resources,

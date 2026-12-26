@@ -5,7 +5,6 @@
 //! 引数を読み直した写し (番号はそのまま)、W 版は呼び出し元の番地そのもの。呼び返しが FALSE を返せば FALSE と
 //! ERROR_RESOURCE_ENUM_USER_STOP。呼び尽くせば TRUE で、言語の列挙だけは最後のエラーを 0 にする。
 
-use sake_isa::MemFault;
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
@@ -19,7 +18,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::path::encode_units;
-use crate::win::kernel32::resname::{Hash, caught_key_of, caught_wide_key_of};
+use crate::win::kernel32::findres::read_key;
 use crate::win::series::{self, OnZero};
 
 /// 資源を列挙する関数。
@@ -60,19 +59,14 @@ fn argument(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, key: &
 /// 調べる側の種類か名前の引数 `given` の、鍵と呼び返しに渡す引数。
 ///
 /// # 契約
-/// - 拒む: [`key_of`]・[`wide_key_of`] の拒む名前
+/// - 拒む: [`read_key`] の拒む名前
 /// - 後: A 版は鍵の写し ([`argument`])、W 版は `given` そのもの。読めなければ ERROR_INVALID_PARAMETER で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 fn asked(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<(Key, Arg), Reply>, End> {
-    let key = match chars {
-        Chars::Ansi => caught_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
-        Chars::Wide => caught_wide_key_of(ctx.process(), ctx.env(), api, given.get(), Hash::Number)?,
-    };
-    let key = match key {
+    let key = match read_key(ctx, api, chars, given)? {
         Ok(key) => key,
-        // 名前を写すのは関数の中で受ける (guest/rawptrk.golden の kernel と guarded)。
-        Err(MemFault { .. }) => return ctx.fail(WinError::INVALID_PARAMETER, 0).map(Err),
+        Err(reply) => return Ok(Err(reply)),
     };
     let passed = match chars {
         Chars::Ansi => argument(ctx, api, chars, &key)?,
@@ -142,20 +136,39 @@ fn types(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call) -> Result<Reply, End> {
     Ok(call.each(calls, false))
 }
 
+/// 調べる側の引数 `given` を読んだ、呼んだモジュールの資源と鍵と呼び返しに渡す引数。
+///
+/// # 契約
+/// - 拒む: [`Call::resources`]・[`asked`] の拒むもの
+/// - 後: 資源と、`given` の順の鍵と引数。読めなければ [`asked`] の答え、資源のディレクトリが無ければ ERROR_RESOURCE_DATA_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, given: &[Va]) -> Result<Result<(crate::pe::Resources, Vec<(Key, Arg)>), Reply>, End> {
+    let resources = call.resources(ctx)?;
+    let mut read = Vec::new();
+    for &given in given {
+        match asked(ctx, call.api, call.chars, given)? {
+            Ok(one) => read.push(one),
+            Err(reply) => return Ok(Err(reply)),
+        }
+    }
+    let Some(resources) = resources else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0).map(Err) };
+    Ok(Ok((resources, read)))
+}
+
 /// 名前の列挙。
 ///
 /// # 契約
-/// - 拒む: [`Call::resources`]・[`asked`]・[`argument`] の拒むもの
+/// - 拒む: [`searched`]・[`argument`] の拒むもの
 /// - 後: 名前ごとに呼び返す列。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn names(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, kind: Va) -> Result<Reply, End> {
-    let resources = call.resources(ctx)?;
-    let (kind, passed) = match asked(ctx, call.api, call.chars, kind)? {
-        Ok(asked) => asked,
+    let (resources, read) = match searched(ctx, call, &[kind])? {
+        Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let Some(resources) = resources else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
+    let [(kind, passed)] = <[_; 1]>::try_from(read).map_err(|_| crate::win::state("読んだ鍵の数"))?;
     let mut calls = Vec::new();
     for name in resources.names(&kind) {
         calls.push(vec![passed.clone(), argument(ctx, call.api, call.chars, name)?]);
@@ -169,21 +182,16 @@ fn names(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, kind: Va) -> Result<Reply
 /// 言語の列挙。
 ///
 /// # 契約
-/// - 拒む: [`Call::resources`]・[`asked`] の拒むもの
+/// - 拒む: [`searched`] の拒むもの
 /// - 後: 言語ごとに呼び返す列。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で FALSE @test(sake::guests enumres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn languages(ctx: &mut Ctx<'_, '_, Kernel32>, call: &Call, (kind, name): (Va, Va)) -> Result<Reply, End> {
-    let resources = call.resources(ctx)?;
-    let (kind, passed_kind) = match asked(ctx, call.api, call.chars, kind)? {
-        Ok(asked) => asked,
+    let (resources, read) = match searched(ctx, call, &[kind, name])? {
+        Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let (name, passed_name) = match asked(ctx, call.api, call.chars, name)? {
-        Ok(asked) => asked,
-        Err(reply) => return Ok(reply),
-    };
-    let Some(resources) = resources else { return ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0) };
+    let [(kind, passed_kind), (name, passed_name)] = <[_; 2]>::try_from(read).map_err(|_| crate::win::state("読んだ鍵の数"))?;
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
