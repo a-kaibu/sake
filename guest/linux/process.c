@@ -2909,6 +2909,30 @@ static void listed_addresses(int fd, unsigned int port) {
     }
 }
 
+// 装置だけが知る命令を、装置でない記述子へ。
+static void device_commands(void) {
+    static const unsigned int commands[] = {0x80081272u, 0x1260, 0x1268, 0x1277, 0x1261, 0x125F, 0x125D, 0x5603, 0x5606, 0x5600, 0x4B33, 0x4B44, 0x4B4D, 0x80285700u, 0x80045705u, 0x80045704u, 0x024B, 0x0301, 0x80247009u, 0x4C05, 0x1234};
+    static const char *const names[] = {"/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random", "device-file", "."};
+    static char room[256];
+    int ends[2];
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"device-file", 0101, 0600), 0, 0);
+    for (word at = 0; at < sizeof names / sizeof names[0]; at++) {
+        int fd = (int)call4(SYS_openat, (word)-100, (word)names[at], 0, 0);
+        text(names[at]);
+        text("\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)fd, commands[command], (word)room));
+        call3(SYS_close, (word)fd, 0, 0);
+    }
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    int local = (int)call3(CALL_SOCKET, 1, 1, 0);
+    int internet = (int)call3(CALL_SOCKET, 2, 1, 0);
+    int others[] = {ends[0], local, internet};
+    for (word at = 0; at < 3; at++) {
+        text("other\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)others[at], commands[command], (word)room));
+    }
+}
+
 // 特権の要る呼び出し。arm64 の番号、続きは i386 の番号。
 #ifdef __aarch64__
 enum { CALL_CHROOT = 51, CALL_MOUNT = 40, CALL_UMOUNT2 = 39, CALL_PIVOT_ROOT = 41, CALL_SWAPON = 224, CALL_SWAPOFF = 225, CALL_REBOOT = 142, CALL_SETHOSTNAME = 161, CALL_SETDOMAINNAME = 162, CALL_UNSHARE = 97, CALL_SIGNAL = 129, CALL_SIGNAL_THREAD = 131 };
@@ -3765,6 +3789,7 @@ int start(word *stack) {
     else if (same(scene, "internet_names")) internet_names();
     else if (same(scene, "privileged")) privileged();
     else if (same(scene, "pivot_order")) pivot_order();
+    else if (same(scene, "device_commands")) device_commands();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();

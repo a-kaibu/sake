@@ -1,6 +1,7 @@
 //! ソケットの引数と、シグナルの設定の判断の証明。番号や番地はゲストが決めるので、どの値でも成り立つことを確かめる。
 
 use crate::errno::Errno;
+use crate::ioctl::for_a_device;
 use crate::privileged::{Unshared, swap_flags, unmount_follows, unshared};
 use crate::signal::Signal;
 use crate::signals::{Action, AltStack, Cause, Change, Fate, ProcessSignals, Queue, Signals};
@@ -300,4 +301,13 @@ fn unsharing() {
         Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1000_0000 == 0 && flags & 0x6E02_0080 != 0),
         Unshared::Refused(error) => assert!(error == Errno::Invalid && flags & !known != 0),
     }
+}
+
+/// どの命令の番号でも、装置の命令と言うのは、2 バイト目が装置の組の番号のときだけで、端末と記述子の命令は含まないこと。
+#[kani::proof]
+#[kani::unwind(9)]
+fn device_commands() {
+    let command: u32 = kani::any();
+    let family = command >> 8 & 0xFF;
+    assert_eq!(for_a_device(command), matches!(family, 0x02 | 0x03 | 0x12 | 0x4B | 0x4C | 0x56 | 0x57 | 0x70));
 }
