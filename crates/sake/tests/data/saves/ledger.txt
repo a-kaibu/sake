@@ -7907,6 +7907,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21? list u32,
   22? { 1? u32, },
   23? `sake_user32::input::feeds::Feeds`,
+  24? `sake_user32_core::cascade::Cascade`,
 };
 `sake_user32::input::Kind` = <
   1 { 1 { 1? u8, }, 2 bool, 3 { 1? u16, }, },
@@ -8425,6 +8426,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>` = {
   1 list { 1 u32, 2 list `sake_user32::defer::Deferred`, },
   2 u32,
+};
+`sake_user32_core::cascade::Cascade` = {
+  1 u32,
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},
