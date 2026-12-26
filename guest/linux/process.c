@@ -1420,9 +1420,9 @@ static void descriptors_listed(void) {
 
 
 #ifdef __aarch64__
-enum { CALL_SOCKET = 198, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
 #else
-enum { CALL_SOCKET = 359, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
+enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
 
 // `struct sockaddr_un`。
@@ -1707,6 +1707,101 @@ static void nodes(void) {
     number("removed", call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_node", 0));
     call3(CALL_CLOSE, (word)fd, 0, 0);
     call3(CALL_CLOSE, (word)directory, 0, 0);
+}
+
+// `bind` と名前を聞く呼び出し。
+static void bound(const char *name, sword fd, const char *path, int length) {
+    static struct local_name at;
+    at.family = 1;
+    for (word i = 0; i < sizeof at.path; i++) at.path[i] = 0;
+    for (word i = 0; path[i]; i++) at.path[i] = path[i];
+    number(name, call3(CALL_BIND, (word)fd, (word)&at, (word)length));
+}
+
+// `sockaddr_un` の長さと中身 (0 は `@`)。
+static void asked(const char *name, int call, sword fd, int room) {
+    static struct local_name at;
+    for (word i = 0; i < sizeof at.path; i++) at.path[i] = '#';
+    at.family = 0;
+    static int length;
+    length = room;
+    number(name, call3(call, (word)fd, (word)&at, (word)&length));
+    number("length", length);
+    number("family", at.family);
+    for (word i = 0; i < 16; i++) {
+        char byte = at.path[i] ? at.path[i] : '@';
+        put(&byte, 1);
+    }
+    text("\n");
+}
+
+// ソケットに名前を付ける。
+static void naming(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    call3(CALL_CHDIR, (word) "/tmp", 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_bound", 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_other", 0);
+    call3(CALL_UMASK, 027, 0, 0);
+    sword fd = call3(CALL_SOCKET, 1, 1, 0);
+    asked("unnamed", CALL_GETSOCKNAME, fd, 110);
+    asked("no peer", CALL_GETPEERNAME, fd, 110);
+    number("short", call3(CALL_BIND, (word)fd, (word) "\1\0", 1));
+    bound("too long", fd, "sake_bound", 111);
+    bound("missing directory", fd, "/tmp/sake_none/x", 110);
+    bound("bound", fd, "sake_bound", 12);
+    described("/tmp/sake_bound", 0x100);
+    bound("again", fd, "sake_bound", 12);
+    bound("other name", fd, "sake_other", 12);
+    described("/tmp/sake_other", 0x100);
+    bound("abstract after a name", fd, "", 5);
+    asked("named", CALL_GETSOCKNAME, fd, 110);
+    asked("cut", CALL_GETSOCKNAME, fd, 4);
+    asked("negative", CALL_GETSOCKNAME, fd, -1);
+    number("unreadable length", call3(CALL_GETSOCKNAME, (word)fd, (word)fd, 16));
+    listed_socket(fd);
+    sword other = call3(CALL_SOCKET, 1, 1, 0);
+    bound("taken", other, "sake_bound", 12);
+    joined("stream", other, 1, "sake_bound", 12);
+    sword datagram = call3(CALL_SOCKET, 1, 2, 0);
+    joined("wrong type", datagram, 1, "sake_bound", 12);
+    static struct local_name abstract = {1, {0, 'a', 'b'}};
+    number("abstract", call3(CALL_BIND, (word)other, (word)&abstract, 6));
+    asked("abstract name", CALL_GETSOCKNAME, other, 110);
+    listed_socket(other);
+    sword third = call3(CALL_SOCKET, 1, 1, 0);
+    number("abstract taken", call3(CALL_BIND, (word)third, (word)&abstract, 6));
+    number("same name, other type", call3(CALL_BIND, (word)datagram, (word)&abstract, 6));
+    number("refused", call3(CALL_CONNECT, (word)third, (word)&abstract, 6));
+    number("any", call3(CALL_BIND, (word)third, (word) "\1\0", 2));
+    number("any again", call3(CALL_BIND, (word)third, (word) "\1\0", 2));
+    static struct local_name chosen;
+    static int length = sizeof chosen;
+    call3(CALL_GETSOCKNAME, (word)third, (word)&chosen, (word)&length);
+    number("chosen length", length);
+    number("not a socket", call3(CALL_BIND, 1, (word) "\1\0", 2));
+    int ends[2] = {-1, -1};
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
+    asked("peer", CALL_GETPEERNAME, ends[0], 110);
+    bound("pair bound", ends[1], "sake_other", 12);
+    asked("peer named", CALL_GETPEERNAME, ends[0], 110);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    asked("peer gone", CALL_GETPEERNAME, ends[0], 110);
+#ifndef __aarch64__
+    static word arguments[3];
+    sword fourth = call3(CALL_SOCKET, 1, 1, 0);
+    arguments[0] = (word)fourth, arguments[1] = (word) "\1\0", arguments[2] = 2;
+    number("bound through socketcall", call3(CALL_SOCKETS, 2, (word)arguments, 0));
+    static struct local_name named;
+    static int room = sizeof named;
+    arguments[1] = (word)&named, arguments[2] = (word)&room;
+    number("name through socketcall", call3(CALL_SOCKETS, 6, (word)arguments, 0));
+    number("length", room);
+    number("peer through socketcall", call3(CALL_SOCKETS, 7, (word)arguments, 0));
+#endif
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_bound", 0);
+    number("gone by name", call3(CALL_CONNECT, (word)third, (word) "\1\0none", 110));
+    for (word i = 3; i < 12; i++) call3(CALL_CLOSE, i, 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "/tmp/sake_other", 0);
 }
 
 static void sockets(void) {
@@ -2224,6 +2319,7 @@ int start(word *stack) {
     else if (same(scene, "sockets")) sockets();
     else if (same(scene, "pairs")) pairs();
     else if (same(scene, "nodes")) nodes();
+    else if (same(scene, "naming")) naming();
     else if (same(scene, "networks")) networks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

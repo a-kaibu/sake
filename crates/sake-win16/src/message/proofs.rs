@@ -26,7 +26,7 @@ fn narrow_arguments_survive_both_ways() {
     assert!(pack(lower, upper) == thin.long);
     match widen(&Same, thin) {
         Ok(wide) => {
-            let alone = shape(wide.message, wide.word) == Some(Shape::LongHandle);
+            let alone = shape(wide.head()) == Some(Shape::LongHandle);
             let long = if alone { thin.long % 0x1_0000 } else { thin.long };
             assert!(narrow(&mut Same, wide) == Ok(Thin { long, ..thin }));
         }

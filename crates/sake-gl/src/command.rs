@@ -2,6 +2,7 @@
 //! (リストに記録した呼び出しは、記録したときでなく呼んだときに誤りになるため)。
 //! 規則は kikizake の opengl の goldens (Windows 実機)。
 
+use sake_save::Save;
 use crate::context::Context;
 use crate::enable::{Cap, Mask};
 use crate::error::GlError;
@@ -20,13 +21,17 @@ use crate::state::{Area, Current};
 
 pub mod layout;
 
+use self::layout::Shape;
+
 /// 数の渡し方。値が四つの名前 (色・位置・向き) は、番地で渡す呼び出しだけが受け付ける。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub enum Given {
     /// 一つの数 (glLightf など)。
-    One(f32),
+    #[save(1)]
+    One(#[save(1)] f32),
     /// 番地の先の数 (glLightfv など)。名前の読まない分は 0。
-    Many([f32; 4]),
+    #[save(2)]
+    Many(#[save(1)] [f32; 4]),
 }
 
 impl Given {
@@ -86,135 +91,222 @@ const TWO_SIDE: u32 = 0xb52;
 const SCENE_AMBIENT: u32 = 0xb53;
 
 /// 状態を変える呼び出し。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub enum Command {
     /// glBegin。
-    Begin(u32),
+    #[save(1)]
+    Begin(#[save(1)] u32),
     /// glVertex。
-    Vertex([f32; 4]),
+    #[save(2)]
+    Vertex(#[save(1)] [f32; 4]),
     /// glFlush・glFinish。
+    #[save(3)]
     Flush,
     /// glEnable・glDisable。
-    Enable(u32, bool),
+    #[save(4)]
+    Enable(#[save(1)] u32, #[save(2)] bool),
     /// glHint。
-    Hint(u32, u32),
+    #[save(5)]
+    Hint(#[save(1)] u32, #[save(2)] u32),
     /// glMatrixMode。
-    MatrixMode(u32),
+    #[save(6)]
+    MatrixMode(#[save(1)] u32),
     /// glLoadIdentity。
+    #[save(7)]
     LoadIdentity,
     /// glLoadMatrix・glLoadIdentity。
-    LoadMatrix(Matrix),
+    #[save(8)]
+    LoadMatrix(#[save(1)] Matrix),
     /// glMultMatrix・glTranslate・glRotate。
-    MultMatrix(Matrix),
+    #[save(9)]
+    MultMatrix(#[save(1)] Matrix),
     /// glScale。
-    Scale([f32; 3]),
+    #[save(10)]
+    Scale(#[save(1)] [f32; 3]),
     /// glOrtho。
-    Ortho(Planes),
+    #[save(11)]
+    Ortho(#[save(1)] Planes),
     /// glFrustum。
-    Frustum(Planes),
+    #[save(12)]
+    Frustum(#[save(1)] Planes),
     /// glPushMatrix。
+    #[save(13)]
     PushMatrix,
     /// glPopMatrix。
+    #[save(14)]
     PopMatrix,
     /// glViewport。
-    Viewport([i32; 4]),
+    #[save(15)]
+    Viewport(#[save(1)] [i32; 4]),
     /// glScissor。
-    Scissor([i32; 4]),
+    #[save(16)]
+    Scissor(#[save(1)] [i32; 4]),
     /// glDepthRange。
-    DepthRange([f64; 2]),
+    #[save(17)]
+    DepthRange(#[save(1)] [f64; 2]),
     /// glCullFace。
-    CullFace(u32),
+    #[save(18)]
+    CullFace(#[save(1)] u32),
     /// glFrontFace。
-    FrontFace(u32),
+    #[save(19)]
+    FrontFace(#[save(1)] u32),
     /// glPolygonMode。
-    PolygonMode(u32, u32),
+    #[save(20)]
+    PolygonMode(#[save(1)] u32, #[save(2)] u32),
     /// glPolygonOffset。
-    PolygonOffset([f32; 2]),
+    #[save(21)]
+    PolygonOffset(#[save(1)] [f32; 2]),
     /// glLineWidth。
-    LineWidth(f32),
+    #[save(22)]
+    LineWidth(#[save(1)] f32),
     /// glLineStipple。
-    LineStipple(i32, u16),
+    #[save(23)]
+    LineStipple(#[save(1)] i32, #[save(2)] u16),
     /// glPointSize。
-    PointSize(f32),
+    #[save(24)]
+    PointSize(#[save(1)] f32),
     /// glShadeModel。
-    ShadeModel(u32),
+    #[save(25)]
+    ShadeModel(#[save(1)] u32),
     /// glAlphaFunc。
-    AlphaFunc(u32, f32),
+    #[save(26)]
+    AlphaFunc(#[save(1)] u32, #[save(2)] f32),
     /// glBlendFunc。
-    BlendFunc(u32, u32),
+    #[save(27)]
+    BlendFunc(#[save(1)] u32, #[save(2)] u32),
     /// glLogicOp。
-    LogicOp(u32),
+    #[save(28)]
+    LogicOp(#[save(1)] u32),
     /// glColorMask。
-    ColorMask([u8; 4]),
+    #[save(29)]
+    ColorMask(#[save(1)] [u8; 4]),
     /// glIndexMask。
-    IndexMask(u32),
+    #[save(30)]
+    IndexMask(#[save(1)] u32),
     /// glClearColor。
-    ClearColor([f32; 4]),
+    #[save(31)]
+    ClearColor(#[save(1)] [f32; 4]),
     /// glClearIndex。
-    ClearIndex(f32),
+    #[save(32)]
+    ClearIndex(#[save(1)] f32),
     /// glClearDepth。
-    ClearDepth(f64),
+    #[save(33)]
+    ClearDepth(#[save(1)] f64),
     /// glClearStencil。
-    ClearStencil(i32),
+    #[save(34)]
+    ClearStencil(#[save(1)] i32),
     /// glClearAccum。
-    ClearAccum([f32; 4]),
+    #[save(35)]
+    ClearAccum(#[save(1)] [f32; 4]),
     /// glDepthFunc。
-    DepthFunc(u32),
+    #[save(36)]
+    DepthFunc(#[save(1)] u32),
     /// glDepthMask。
-    DepthMask(u8),
+    #[save(37)]
+    DepthMask(#[save(1)] u8),
     /// glStencilFunc。
-    StencilFunc(u32, i32, u32),
+    #[save(38)]
+    StencilFunc(#[save(1)] u32, #[save(2)] i32, #[save(3)] u32),
     /// glStencilOp。
-    StencilOp([u32; 3]),
+    #[save(39)]
+    StencilOp(#[save(1)] [u32; 3]),
     /// glStencilMask。
-    StencilMask(u32),
+    #[save(40)]
+    StencilMask(#[save(1)] u32),
     /// glColor。
-    Color([f32; 4]),
+    #[save(41)]
+    Color(#[save(1)] [f32; 4]),
     /// glTexCoord。
-    TexCoord([f32; 4]),
+    #[save(42)]
+    TexCoord(#[save(1)] [f32; 4]),
     /// glNormal。
-    Normal([f32; 3]),
+    #[save(43)]
+    Normal(#[save(1)] [f32; 3]),
     /// glIndex。
-    Index(f32),
+    #[save(44)]
+    Index(#[save(1)] f32),
     /// glEdgeFlag。
-    Edge(u8),
+    #[save(45)]
+    Edge(#[save(1)] u8),
     /// glLight (光、名前、値)。
-    Light(u32, u32, Given),
+    #[save(46)]
+    Light(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
     /// glLightModel (名前、値)。
-    LightModel(u32, Given),
+    #[save(47)]
+    LightModel(#[save(1)] u32, #[save(2)] Given),
     /// glMaterial (面、名前、値)。
-    Material(u32, u32, Given),
+    #[save(48)]
+    Material(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
     /// glColorMaterial (面、色)。
-    ColorMaterial(u32, u32),
+    #[save(49)]
+    ColorMaterial(#[save(1)] u32, #[save(2)] u32),
     /// glFog (名前、値)。
-    Fog(u32, Given),
+    #[save(50)]
+    Fog(#[save(1)] u32, #[save(2)] Given),
     /// glPixelStore (名前、整数にした値)。
-    PixelStore(u32, Amount),
+    #[save(51)]
+    PixelStore(#[save(1)] u32, #[save(2)] Amount),
     /// glPixelTransfer (名前、値)。
-    PixelTransfer(u32, f32),
+    #[save(52)]
+    PixelTransfer(#[save(1)] u32, #[save(2)] f32),
     /// glClipPlane (面、式の四つの係数)。
-    ClipPlane(u32, [f64; 4]),
+    #[save(53)]
+    ClipPlane(#[save(1)] u32, #[save(2)] [f64; 4]),
     /// glDrawBuffer。
-    DrawBuffer(u32),
+    #[save(54)]
+    DrawBuffer(#[save(1)] u32),
     /// glReadBuffer。
-    ReadBuffer(u32),
+    #[save(55)]
+    ReadBuffer(#[save(1)] u32),
     /// glPixelZoom。
-    PixelZoom([f32; 2]),
+    #[save(56)]
+    PixelZoom(#[save(1)] [f32; 2]),
     /// glBindTexture (種類、名前)。
-    BindTexture(u32, u32),
+    #[save(57)]
+    BindTexture(#[save(1)] u32, #[save(2)] u32),
     /// glTexParameter (種類、名前、値)。
-    TexParameter(u32, u32, Given),
+    #[save(58)]
+    TexParameter(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
     /// glTexEnv (先、名前、値)。
-    TexEnv(u32, u32, Given),
+    #[save(59)]
+    TexEnv(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
     /// glTexGen (座標、名前、値)。
-    TexGen(u32, u32, Given),
+    #[save(60)]
+    TexGen(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
     /// glPushAttrib。
-    PushAttrib(u32),
+    #[save(61)]
+    PushAttrib(#[save(1)] u32),
     /// glPopAttrib。
+    #[save(62)]
     PopAttrib,
 }
 
 impl Command {
+    /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。
+    #[must_use]
+    pub fn sizing_error(&self) -> Option<GlError> {
+        if let Command::Begin(primitive) = *self {
+            return Primitive::new(primitive).is_none().then_some(GlError::InvalidEnum);
+        }
+        let (shape, given) = if let Command::Light(_, name, value) = *self {
+            (Shape::of_light(name), value)
+        } else if let Command::LightModel(name, value) = *self {
+            (Shape::of_scene(name), value)
+        } else if let Command::Fog(name, value) = *self {
+            (Shape::of_fog(name), value)
+        } else if let Command::TexParameter(_, name, value) = *self {
+            (Shape::of_texture(name), value)
+        } else if let Command::TexEnv(_, name, value) = *self {
+            (Shape::of_env(name), value)
+        } else if let Command::TexGen(_, name, value) = *self {
+            (Shape::of_gen(name), value)
+        } else {
+            return None;
+        };
+        let many = matches!(shape, Shape::Color | Shape::Three | Shape::Four);
+        (shape == Shape::Unknown || many && matches!(given, Given::One(_))).then_some(GlError::InvalidEnum)
+    }
+
     /// glBegin と glEnd の間で呼べるか。
     ///
     /// # 契約

@@ -1,8 +1,10 @@
 //! 文脈の値を読む呼び出し (glGet・glIsEnabled・glGetLight・glGetMaterial)。
 //! 値と型は kikizake の opengl の defaults-*・set-values-* の goldens (Windows 実機) と guest/glstate.golden。
 
+use sake_num::{Absent, OrAbsent};
 use core::ops::RangeInclusive;
 
+use crate::list::{Draft, NESTING};
 use crate::command::LightVector;
 use crate::context::{ATTRIB_DEPTH, Context, MODELVIEW_DEPTH, OTHER_DEPTH};
 use crate::enable::Cap;
@@ -99,7 +101,7 @@ fn limit(name: u32) -> Option<Vec<Value>> {
         0xb12 | 0xb22 => vec![Value::Float(0.5), Value::Float(10.0)],
         0xb13 | 0xb23 => vec![Value::Float(0.125)],
         // GL_MAX_LIST_NESTING
-        0xb31 => vec![Value::Int(64)],
+        0xb31 => vec![word(NESTING)],
         // GL_MAX_EVAL_ORDER
         0xd30 => vec![Value::Int(30)],
         0xd31 => vec![count(LIGHTS)],
@@ -122,20 +124,18 @@ fn limit(name: u32) -> Option<Vec<Value>> {
     })
 }
 
-/// 文脈を作ったときの値のまま変わらない値: リスト、選択と折り返し、評価器の格子、
+/// 文脈を作ったときの値のまま変わらない値: 選択と折り返し、評価器の格子、
 /// テクスチャの名前、頂点の配列。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
 ///
 /// # 契約
 /// - 拒む: この組の名前でなければ `None`
 /// - 後: 測った初めの値 @test(the_first_values_are_the_measured_ones) @test(sake::guests glstate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
 fn at_start(name: u32) -> Option<Vec<Value>> {
     Some(match name {
-        // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
+        // GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
         // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、
         // 頂点の配列の間
-        0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
+        0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
         // GL_RENDER_MODE は GL_RENDER。
         0xc40 => vec![Value::Int(0x1c00)],
         // GL_MAP1_GRID_SEGMENTS
@@ -207,6 +207,22 @@ fn of_store(store: &Store, at: u32) -> Option<Vec<Value>> {
 }
 
 impl Context {
+    /// リストの値。
+    ///
+    /// # 契約
+    /// - 拒む: リストの名前でなければ `None`
+    /// - 後: 作っているリストの作り方と名前 (無ければ 0)、名前の基 @test(changed_values_are_read_back) @test(sake::guests gllist::the_default_host_matches_windows)
+    fn of_lists(&self, name: u32) -> Option<Vec<Value>> {
+        let of_draft = |part: fn(&Draft) -> u32| self.draft.as_ref().map(part).absent(Absent::Unset, 0);
+        Some(vec![word(match name {
+            // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX
+            0xb30 => self.list_mode,
+            0xb32 => self.groups.list_base,
+            0xb33 => of_draft(|draft| draft.name),
+            _ => return None,
+        })])
+    }
+
     /// glGet の値。
     ///
     /// # 契約
@@ -229,6 +245,7 @@ impl Context {
             .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
             .or_else(|| self.of_names(name))
             .or_else(|| self.of_vertices(name))
+            .or_else(|| self.of_lists(name))
             .or_else(|| self.of_raster(name, look.height))
             .or_else(|| self.of_fragments(name))
             .or_else(|| self.of_transfer(name))
@@ -579,6 +596,11 @@ mod tests {
         let start = now.clone();
         now.unpack.set(StoreValue::RowLength, Amount::integer(7)).unwrap();
         now.pack.set(StoreValue::Alignment, Amount::integer(1)).unwrap();
+        now.groups.list_base = 9;
+        now.new_list(crate::list::Asked { name: 6, making: 0x1301 }).unwrap();
+        for (name, value) in [(0xb30, 0x1301), (0xb32, 9), (0xb33, 6)] {
+            assert_eq!(now.get(name, LOOK), Ok(vec![Value::Int(value)]));
+        }
         for command in [
             Command::Scissor([-1, 2, 3, 4]), Command::Hint(0xc54, 0x1102), Command::PolygonOffset([2.0, 3.0]), Command::PixelTransfer(0xd1c, 0.5), Command::PixelZoom([1.0, -1.0]), Command::BlendFunc(0x302, 0x303),
             Command::Enable(0xbe2, true), Command::Fog(0xb66, Given::Many([0.5; 4])), Command::MatrixMode(0x1701), Command::PushMatrix, Command::PushAttrib(1), Command::ColorMask([0, 5, 1, 0]),
@@ -595,7 +617,7 @@ mod tests {
         assert_eq!((now.enabled(0xbe2), start.enabled(0xbe2)), (Ok(true), Ok(false)));
         assert_eq!(now.get(0xba7, LOOK).unwrap().len(), 16);
         let changed = (0xb00..0xe00).filter(|name| now.get(*name, LOOK) != start.get(*name, LOOK)).count();
-        assert_eq!(changed, 14);
+        assert_eq!(changed, 17);
     }
 
     #[test]
