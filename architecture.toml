@@ -458,7 +458,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 50
+unproven = 37
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
