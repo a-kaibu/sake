@@ -104,3 +104,5 @@ folder=C:\dir
 appended=C:\dir\next
 stripped=next
 relative=0x00000001
+network=0x00000001
+local=0x00000000

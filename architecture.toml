@@ -32,7 +32,7 @@
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
+dependencies = ["sake-geom", "sake-scene", "sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float", "sake-ordered"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -51,7 +51,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 57
+calculations = 52
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -125,7 +125,7 @@ executable = true
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
 dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows", "sake-x11", "sake-geom"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/pipe.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
 real_time = ["src/input.rs"]
 thread_locals = []
@@ -181,7 +181,7 @@ unproven = 1
 
 [component.sake-core]
 about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-save", "sake-x64"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem", "sake-meter", "sake-save", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -202,7 +202,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 79
+unproven = 78
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -237,7 +237,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 12
-unproven = 9
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -287,7 +286,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 268
+calculations = 247
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -380,8 +379,28 @@ swappable = 5
 unproven = 2
 
 [component.sake-dst]
-about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
-dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
+about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
+dependencies = ["sake-harness"]
+unsafe = false
+host_io = ["src/env.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-unix]
+about = "Linux と Mac のゲストの DST の世界: ホスト・標準入力・ファイルの置き場所の失敗と遅れ、資源の上限。OS を知らない。製品のコードは依存しない"
+dependencies = ["kome", "sake-core", "sake-dst", "sake-files", "sake-num", "sake-process"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-windows]
+about = "Windows のゲストの DST: 偽のホストの世界で動かし、性質を確かめる。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-dst", "sake-host-fake", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -398,7 +417,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 155
+calculations = 138
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -445,7 +464,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 8
 
 [component.sake-font]
 about = "TrueType の解析、ヒンティング命令の実行、ClearType の描画。フォントのバイト列だけを見る"
@@ -458,7 +476,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 37
+unproven = 24
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -530,7 +548,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 132
+unproven = 31
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -555,7 +573,7 @@ process_globals = []
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
-dependencies = ["sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-x64"]
+dependencies = ["sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-num", "sake-x64"]
 unsafe = false
 host_io = ["src/scratch.rs"]
 io_paths = []
@@ -604,7 +622,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-imagehlp-core]
 about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
@@ -653,11 +670,10 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
-dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-wasm", "sake-x64"]
+dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-ssa", "sake-wasm", "sake-x64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -690,7 +706,7 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-num", "sake-process", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-input-core", "sake-isa", "sake-linux-core", "sake-mem", "sake-num", "sake-process", "sake-ordered"]
 unsafe = false
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []
@@ -776,7 +792,7 @@ unproven = 4
 
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-num", "sake-save", "sake-x64", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -794,7 +810,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 11
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
@@ -846,11 +861,11 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 20
+unproven = 18
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]
@@ -893,7 +908,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
+calculations = 22
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -938,11 +953,10 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 7
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
-dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-isa", "sake-mem"]
+dependencies = ["sake-num", "flux-rs", "kome", "sake-core", "sake-guestmem", "sake-input-core", "sake-isa", "sake-mem"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1019,7 +1033,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 8
 
 [component.sake-save-macros]
 about = "状態の型の欄に番号を付けて、保存の書き方と読み方を作る `#[derive(Save)]`"
@@ -1030,7 +1043,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-scene]
 about = "画面の木の型と、名指しと、文字の形。ゲストもホストも知らない"
@@ -1043,7 +1055,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
@@ -1190,12 +1201,12 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 37
-calculations = 766
+swappable = 36
+calculations = 752
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-geom", "sake-input-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7
@@ -1205,7 +1216,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 8
-unproven = 5
+unproven = 4
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1256,7 +1267,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 21
-unproven = 83
+unproven = 49
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
@@ -1271,7 +1282,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -1283,7 +1294,7 @@ unproven = 21
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
-dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-wasm", "wasmi"]
+dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-num", "sake-wasm", "wasmi"]
 unsafe = false
 host_io = []
 io_paths = []

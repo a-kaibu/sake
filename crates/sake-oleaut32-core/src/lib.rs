@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod change;
+pub mod descriptor;
 pub mod jpeg;
 pub mod layout;
 pub mod render;

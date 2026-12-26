@@ -332,7 +332,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 ## 楕円・弧と kikizake の lines の一致
 
-Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。6.5 画素以上の幾何ペンは実機と照らしていない。
+Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。
 Arc/Chord/Pie/ArcTo は guest/gdiarc.golden の実機測定と三者一致する。径の角度は win32k の float32 の arctan 表、弧は円の象限ベジェを 28.4 固定小数点へ写して HFD で平坦化し、枠は GIQ、中は 28.4 の走査線。ArcDirection の反転と ArcTo の接続線・最終位置も実機掃引と一致する。
 
 ## 楕円領域と枠の無い楕円・丸い角の矩形 (guest/gdiellrgn.golden・roundrgn.golden、CI の Windows、2026-12-22)
@@ -532,6 +532,16 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 回転も傾けも無ければ、二つの角をそれぞれ画素に写した矩形を塗る。
 - PatBlt と BitBlt の負の幅・高さは、点の反対の側の矩形。BitBlt は転送元の矩形も同じだけ動き、画素の並びは裏返らない。
 - 転送元を使わない ROP の BitBlt は PatBlt と同じ画素を塗る。点と幅の和が 32 ビットからあふれて折り返すときも同じ。
+
+## 破線の太いペンと利用者の模様 (guest/gdiwidedash.golden、CI の Windows、2026-12-26)
+
+- ExtCreatePen の幾何のペンの破線は、太さ w を単位に、DASH が点灯 3・消灯 1、DOT が 1・1、DASHDOT が 3・1・1・1、DASHDOTDOT が 3・1・1・1・1・1。丸と四角のキャップでは点灯が 1 単位短く、消灯が 1 単位長い。PS_USERSTYLE の長さは画素で、キャップで縮まない。奇数個の並びは二周目で点灯と消灯が入れ替わる。
+- 点灯の区間ごとに端を持つ一つの輪になる。区間が角をまたげば折れ目でつながる。長さ 0 の区間も端を置く。位相は輪郭ごとに 0 からで、続く LineTo にも持ち越さない。
+- 閉じた輪郭で、終わりの点灯が切れれば始まりの区間とつなぎ、輪はつないだ点の左の側から始まる。全体が最初の点灯に入れば閉じた輪郭のまま。丁度終わる点灯はつながない。
+- 線の長さは、端の差の各成分を画素へ切り下げてから測る (点は実際の線の上に比で置く)。長さは画素の 1/65536 の刻み。曲線は折れ線にした後の線で測る。
+- 化粧のペンの PS_USERSTYLE は長さ 1 が 3 画素で、続く LineTo に位相を持ち越す。0 の長さは置けない (87)。
+- 長さの無い輪郭は、破線のペンでも実線と同じ点になる。
+- 整数の点を 12 本結ぶ乱数の折れ線では、切る点が 1/16 画素の丸めの真ん中のすぐ近くに来ると、Windows の丸めの向きが上の長さの規則と合わないことがある (違いは 1/16 画素)。長さの刻みを 1/65536 画素から 1/4294967296 画素へ細かくすると切る点が変わる輪郭は、描かずに止める (`Gdi32Case::UndecidedDash`)。測った中で違った折れ線は全部この条件に入り、guest/gdiwidedash.golden の形はどれも入らない。
 
 ## 破線のペンの位相 (guest/gdidash.golden、CI の Windows、2026-12-25)
 

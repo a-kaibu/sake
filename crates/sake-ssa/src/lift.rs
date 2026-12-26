@@ -27,6 +27,7 @@ mod x87;
 pub use self::outline::{Ending, Outline, outline};
 pub(crate) use self::outline::outlined;
 pub use self::mmx::lifted as mmx_lifted;
+pub(crate) use self::mmx::carried as mmx_carried;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
 
@@ -60,7 +61,8 @@ impl Extent {
     pub const fn take(&mut self, op: Op) -> Reach {
         // x87 と MMX は同じレジスタを違う形で持つので、逆の方の命令からは次のブロックにする。
         self.x87 |= matches!(op, Op::X87(_));
-        self.mmx |= matches!(op, Op::Mmx(_));
+        // メモリから読む CVTPI2PS・CVTPI2PD は MM レジスタにも x87 の状態にも触れないので、x87 と同じブロックに入る。
+        self.mmx |= matches!(op, Op::Mmx(mmx) if !matches!(mmx, sake_cpu::inst::mmx::Mmx::FromInts { src: sake_cpu::inst::mmx::Mm::Mem(_), .. }));
         if self.x87 && self.mmx {
             return Reach::Before(Stop::Shared);
         }
