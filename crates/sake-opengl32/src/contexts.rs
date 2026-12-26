@@ -1,6 +1,6 @@
 //! 描画の文脈 (wglCreateContext など) と、スレッドごとの今の文脈。全て Windows 実機 (guest/wglctx.golden) で測った。
 
-use sake_gl::frame::Dims;
+use sake_geom::Size;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::{Resource, ThreadId};
@@ -102,10 +102,10 @@ impl Opengl32 {
     pub(super) fn fit(&mut self, target: Target, number: Number, (width, height): (u32, u32)) {
         let format = number.format();
         match self.surfaces.get_mut(&target).filter(|frame| frame.format() == format) {
-            Some(frame) if frame.size() != (width, height) => frame.resize(Dims { width, height }),
+            Some(frame) if frame.size() != (width, height) => frame.resize(Size { width, height }),
             Some(_) => {}
             None => {
-                self.surfaces.insert(target, Frame::new(format, Dims { width, height }));
+                self.surfaces.insert(target, Frame::new(format, Size { width, height }));
             }
         }
     }
@@ -270,7 +270,7 @@ impl Opengl32 {
         if let Some(held) = held {
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
             let (across, before) = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, (width, height));
-            held.make_current(Dims { width: across, height: before });
+            held.make_current(Size { width: across, height: before });
             if let Some((state, _)) = held.state() {
                 state.made_current();
             }

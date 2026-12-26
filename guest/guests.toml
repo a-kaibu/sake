@@ -557,6 +557,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipvis"
+about = "DC とウィンドウの描く先の GdipGetVisibleClipBounds と GdipIsVisibleClipEmpty"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplate"
+about = "GDI+ の描く先を作った後に DC に選ぶ切り抜きは、塗りにも見える範囲にも効かない"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -5101,6 +5113,16 @@ about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色
 golden = true
 
 [[guest]]
+name = "d3d8vshade"
+about = "Direct3D 8 の画面の座標を渡す頂点の色の補間の値を読むゲスト (`guest/d3d8vshade.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psbyte"
+about = "Direct3D 8 の画素シェーダーの定数が 8 ビットになる境を測るゲスト (`guest/d3d8psbyte.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
@@ -6584,6 +6606,16 @@ golden = true
 [[guest]]
 name = "winoutside"
 about = "127.0.0.0/8 の外への connect が失敗する番地と理由のゲスト (`guest/winoutside.c`)。"
+golden = true
+
+[[guest]]
+name = "winudp"
+about = "自分の機械の中の UDP の送受・connect・select・引数の誤りのゲスト (`guest/winudp.c`)。"
+golden = true
+
+[[guest]]
+name = "winudprules"
+about = "UDP の受け口の容量・届かなかった知らせ・shutdown・例外の集合のゲスト (`guest/winudprules.c`)。"
 golden = true
 
 [[guest]]
@@ -11919,6 +11951,12 @@ about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージ�
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "menugray"
+about = "メニューの行の項目の MF_GRAYED と MF_DISABLED の一方だけの状態のゲスト (`guest/menugray.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "menubar"

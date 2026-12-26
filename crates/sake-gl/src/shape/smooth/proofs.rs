@@ -19,7 +19,7 @@ fn gl_shape_sorted() {
 fn gl_shape_biased() {
     let (low, high, at): (u32, u32, i64) = kani::any();
     kani::assume(low < high);
-    let range = biased(low, high);
+    let range = biased(low..high);
     assert!(unbiased(range.start) == Some(low) && unbiased(range.end) == Some(high));
     let inside = unbiased(at).is_some_and(|column| low <= column && column < high);
     assert!(range.contains(&at) == inside);

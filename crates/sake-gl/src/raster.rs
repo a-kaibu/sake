@@ -126,7 +126,7 @@ impl Raster {
 
 #[cfg(test)]
 mod tests {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use super::Raster;
     use crate::enable::Cap;
     use crate::format::Number;
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn images_take_the_fog_of_the_position() {
-        let mut groups = Groups::new(Number::new(1).unwrap().format(), Dims { width: 1, height: 1 });
+        let mut groups = Groups::new(Number::new(1).unwrap().format(), Size { width: 1, height: 1 });
         groups.fog.color = [1.0; 4];
         let raster = Raster { eye: -1000.0, ..Raster::at([0.0; 3], 1.0, 1) };
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [0.5; 4]);

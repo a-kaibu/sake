@@ -1,6 +1,9 @@
 //! 画素の一つずつの検査と書き込み (はさみ・アルファ・ステンシル・奥行き・混ぜ方・ディザ・ビットの演算・書く成分、kikizake の
 //! opengl の draw-*・stencil-*・depth-*・dither-*、Windows 実機)。
 
+use crate::frame::thick::Cell;
+use crate::frame::blend::Words;
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
@@ -132,7 +135,7 @@ impl<'a> Pen<'a> {
     ///
     /// 篩型で絞らない: どの点でも (外は拒む)
     const fn place(&self, x: u32, y: u32) -> Option<usize> {
-        if self.bounds().contains(x, y) { self.frame.spot(x, y) } else { None }
+        if self.bounds().contains(Point { x, y }) { self.frame.spot(x, y) } else { None }
     }
 
     /// ステンシルの値だけを書く (ステンシルの画像)。
@@ -275,7 +278,7 @@ impl<'a> Pen<'a> {
         let index = if fragment.rounding == Rounding::Span && self.groups.enables.has(Cap::Dither) { index + dither(fragment.x, self.frame.down(fragment.y)) } else { index };
         let (value, whole) = (index_word(f64::from(index)), self.frame.format.index_mask());
         for plane in self.planes {
-            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, value, self.frame.index_at(*plane, at)) } else { value };
+            let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, Words { source: value, held: self.frame.index_at(*plane, at) }) } else { value };
             self.frame.write_index_at(*plane, at, value, self.groups.color.index_mask & whole);
         }
     }
@@ -308,7 +311,7 @@ impl<'a> Pen<'a> {
             let mut new = drawn.absent_with(Absent::Declined, || {
                 match fragment.rounding {
                     Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.absent(Absent::Omitted, 0.5) } else { 0.0 }),
-                    Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
+                    Rounding::Weighted(weight) => return weighted(state.blend, color, weight, Cell { held: [red, green, blue], bits: [red_bits, green_bits, blue_bits] }),
                     Rounding::Nearest | Rounding::Half | Rounding::Image | Rounding::Span | Rounding::Floor => {}
                 }
                 let pair = Pair { source: color, held: [red, green, blue], held_alpha };
@@ -316,7 +319,7 @@ impl<'a> Pen<'a> {
             });
             if self.groups.enables.has(Cap::ColorLogicOp) {
                 new.iter_mut().zip(old).zip(bits).for_each(|((new, old), bits)| {
-                    let [low, ..] = logic(state.logic, u32::from(*new), u32::from(old)).to_le_bytes();
+                    let [low, ..] = logic(state.logic, Words { source: u32::from(*new), held: u32::from(old) }).to_le_bytes();
                     *new = low & largest(bits);
                 });
             }
@@ -396,7 +399,7 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 #[cfg(test)]
 mod tests {
     use crate::frame::scene;
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
     use crate::enable::Cap;
     use crate::format::{Color, Format, Number};
@@ -409,7 +412,7 @@ mod tests {
     }
 
     fn start(number: u32) -> (Frame, Groups) {
-        scene(format(number), Dims { width: 4, height: 4 })
+        scene(format(number), Size { width: 4, height: 4 })
     }
 
     fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {
@@ -508,7 +511,7 @@ mod tests {
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
 mod random {
-    use crate::frame::Dims;
+    use sake_geom::Size;
     use proptest::prelude::*;
 
     use super::{Pen, writable};
@@ -522,8 +525,8 @@ mod random {
         #[test]
         fn pens_write_inside_the_scissor(x in -20i32..30, y in -20i32..30, width in 0u32..30, height in 0u32..30, scissored in any::<bool>()) {
             let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, Dims { width: 8, height: 8 });
-            let mut groups = Groups::new(format, Dims { width: 8, height: 8 });
+            let mut frame = Frame::new(format, Size { width: 8, height: 8 });
+            let mut groups = Groups::new(format, Size { width: 8, height: 8 });
             groups.scissor = Area { x, y, width, height };
             groups.enables.switch(Cap::ScissorTest, scissored);
             let bounds = writable(&frame, &groups);

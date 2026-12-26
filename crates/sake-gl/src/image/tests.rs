@@ -1,3 +1,6 @@
+use crate::texture::upload::Elements;
+use sake_geom::Size;
+use sake_geom::Span;
 use proptest::prelude::*;
 
 use super::{Direction, Element, Image, Packing, Part, PixelFormat, TypeName, put_word, words};
@@ -44,18 +47,18 @@ fn depth_elements_become_fixed_points() {
 
 #[test]
 fn images_are_checked_in_the_measured_order() {
-    let read = |size, format, kind| Image::new(size, format, kind, Direction::Read, Kind::Rgb).err();
+    let read = |[width, height]: [i32; 2], format, kind| Image::new(Size { width, height }, Elements { format, kind }, Direction::Read, Kind::Rgb).err();
     assert_eq!(read([-1, 1], 0x1900, 0), Some(GlError::InvalidEnum));
     assert_eq!(read([-1, 1], 0x1900, 0x1401), Some(GlError::InvalidValue));
     assert_eq!(read([1, 1], 0x1900, 0x1a00), Some(GlError::InvalidOperation));
     assert_eq!(read([1, 1], 0x1908, 0x1a00), Some(GlError::InvalidOperation));
     assert_eq!(read([1, 1], 0x1901, 0x1a00), None);
-    assert_eq!(Image::new([1, 1], 0x1908, 0x1a00, Direction::Draw, Kind::Rgb), Err(GlError::InvalidEnum));
-    let numbered = |format, kind| Image::new([1, 1], format, kind, Direction::Draw, Kind::Index).err();
+    assert_eq!(Image::new(Size { width: 1, height: 1 }, Elements { format: 0x1908, kind: 0x1a00 }, Direction::Draw, Kind::Rgb), Err(GlError::InvalidEnum));
+    let numbered = |format, kind| Image::new(Size { width: 1, height: 1 }, Elements { format, kind }, Direction::Draw, Kind::Index).err();
     assert_eq!(numbered(0x1908, 0x1401), Some(GlError::InvalidOperation));
     assert_eq!(numbered(0x1908, 0x1a00), Some(GlError::InvalidOperation));
     assert_eq!([numbered(0x1900, 0x1401), numbered(0x1901, 0x1401), numbered(0x1902, 0x1406)], [None; 3]);
-    assert_eq!(Image::new([1, 1], 0x1900, 0x1401, Direction::Draw, Kind::Rgb).map(|image| image.packing), Ok(Packing::Elements(Element::UnsignedByte)));
+    assert_eq!(Image::new(Size { width: 1, height: 1 }, Elements { format: 0x1900, kind: 0x1401 }, Direction::Draw, Kind::Rgb).map(|image| image.packing), Ok(Packing::Elements(Element::UnsignedByte)));
     assert_eq!(TypeName::ALL.iter().filter(|name| Packing::from(**name) == Packing::Bits).count(), 1);
 }
 
@@ -63,14 +66,14 @@ fn images_are_checked_in_the_measured_order() {
 fn rows_follow_the_store() {
     let image = Image { width: 3, height: 2, format: PixelFormat::Rgb, packing: Packing::Elements(Element::UnsignedByte) };
     let store = Store { skip_rows: 1, skip_pixels: 2, ..Store::START };
-    let piece = image.piece(&store, 1, 1, 2);
+    let piece = image.piece(&store, 1, Span { start: 1, len: 2 });
     assert_eq!((piece.at, piece.len, piece.bit), (2 * 12 + 3 * 3, 6, 0));
     // 要素が境より大きければ、行は境に揃わない。
     let wide = Image { packing: Packing::Elements(Element::Short), ..image };
     assert_eq!([wide.unit(false), wide.unit(true)], [2, 6]);
-    assert_eq!(wide.piece(&Store { alignment: Alignment::One, ..Store::START }, 1, 0, 1).at, 18);
+    assert_eq!(wide.piece(&Store { alignment: Alignment::One, ..Store::START }, 1, Span { start: 0, len: 1 }).at, 18);
     let bits = Image { width: 10, packing: Packing::Bits, format: PixelFormat::StencilIndex, height: 2 };
-    let piece = bits.piece(&store, 0, 7, 3);
+    let piece = bits.piece(&store, 0, Span { start: 7, len: 3 });
     assert_eq!(bits.unit(true), 1);
     assert_eq!((piece.at, piece.len, piece.bit), (4 + 1, 1, 1));
 }
@@ -124,7 +127,7 @@ proptest! {
         let line = stride(group.saturating_mul(length), size, u64::from(store.alignment.bytes()));
         let above: u64 = (0..store.skip_rows.saturating_add(row)).map(|_| line).sum();
         let left: u64 = (0..store.skip_pixels.saturating_add(first)).map(|_| group).sum();
-        let piece = image.piece(&store, row, first, count);
+        let piece = image.piece(&store, row, Span { start: first, len: count });
         prop_assert_eq!((piece.at, piece.len, piece.bit), (above.saturating_add(left), u64::from(count).saturating_mul(group), 0));
     }
 
@@ -138,7 +141,7 @@ proptest! {
         let line = line.next_multiple_of(u64::from(store.alignment.bytes()));
         let start = u64::from(store.skip_pixels.saturating_add(first));
         let used: std::collections::BTreeSet<u64> = (start..start.saturating_add(u64::from(count))).map(|bit| bit / 8).collect();
-        let piece = image.piece(&store, row, first, count);
+        let piece = image.piece(&store, row, Span { start: first, len: count });
         prop_assert_eq!(piece.at, u64::from(store.skip_rows.saturating_add(row)).saturating_mul(line).saturating_add(start / 8));
         prop_assert_eq!(u64::from(piece.bit), start % 8);
         if count > 0 {

@@ -11,7 +11,6 @@
 use sake_d2d1_core::cleartype::{Mode, Order, Rendering, Shading, Weights, sampled_level};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::gdi::{self, Hinting, Letter};
-use sake_gdi32::text::Ppem;
 use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, file_name, origins, pens, placed, runs, same_name};
 use sake_font::cleartype::{Dropout, aliased, coverage, gray};
 use sake_font::sysface::{Face, FontFile};
@@ -494,7 +493,11 @@ fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (G
     let grid = gdi::Grid::new(f32::from_bits(em.bits()), f32::from_bits(scale.bits()), 1.0)?;
     let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
     let ppem = u32::from(grid.ppem());
-    let hinting = if file.table(index, *b"hdmx").is_some() { Hinting::Instructed { classic: file.instructed_advance(face, glyph.number, Ppem { wide: ppem, tall: ppem }), natural: None } } else { Hinting::Scaled };
+    // hdmx の書体の自然な測り方は、Direct2D では測っていないので断る。
+    let hinting = match gdi::Hinting::of(file, face, index, gdi::Cell { glyph: glyph.number, ppem: grid.ppem() }) {
+        Hinting::Instructed { classic, .. } if file.table(index, *b"hdmx").is_some() => Hinting::Instructed { classic, natural: None },
+        hinting @ (Hinting::Scaled | Hinting::Instructed { .. }) => hinting,
+    };
     let letter = Letter { units: glyph.units, upm: face.upm, fixed_average, hinting, strike: face.has_strike(ppem) };
     gdi::advance(letter, grid, natural).map(|pixels| Real::of(grid.dips(pixels)))
 }

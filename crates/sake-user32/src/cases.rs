@@ -167,7 +167,6 @@ sake::cases! {
         FullScreenWindow = "全画面の装置にする、隠れた・メニューのある・子の・他のスレッドの・測っていない様式のウィンドウ",
         DisplaySizeWithWindows = "見えるウィンドウがあるときに画面の大きさを替えるか、ウィンドウがあるときに始めの大きさへ戻す ChangeDisplaySettingsA (測っていない)",
         DrawDestroyedMenuBar = "壊したメニューの行を描く",
-        DrawGrayTopItem = "灰色の最上段の項目を描く",
         DrawItemOutOfRange = "範囲の外の項目を描く",
         DrawTextTooLong = "長すぎるか、-1 でない負の長さか、32 ビットに収まらない大きさの DrawTextW か DrawTextA の文字列",
         DrawTopItemWithMark = "印のある最上段の項目を描く",

@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use sake::end::End;
 use sake::host::{Clock, StorageError, Written};
-use sake::run::{Arguments, FontList, Pause, Reference, Slice, Stdin, Wait};
+use sake::run::{Arguments, FontList, Pause, PopupMenus, Reference, Slice, Stdin, Wait};
 use sake::session::{Advanced, Fed, Feed, Flow, Started};
 use sake_guestmem::region::VecRegion;
 use sake_host_native::{NativeHost, Pipe, read_program};
@@ -18,9 +18,11 @@ use sake_linux::machine::{Arm64, I386, Machine};
 use sake_linux::stack::{Contents, Identity};
 use sake_mac::input::{Arrival, Input, Span};
 use sake_linux::Spaces;
+use sake_files::store::InMemory;
 
 use super::CAPACITY;
 use super::channel::Reading;
+use super::gui::{self, Gui, Output};
 use crate::input::StandardInput;
 use crate::{NOT_EXITED, USAGE, read};
 
@@ -53,7 +55,7 @@ pub(super) enum Source<'a> {
 }
 
 /// 待たずに取り出した入力。
-enum Taken {
+pub(super) enum Taken {
     Bytes(Vec<u8>),
     Nothing,
     Ended,
@@ -61,7 +63,7 @@ enum Taken {
 
 impl Source<'_> {
     /// 届いている分を、待たずに取り出す。
-    fn take(&mut self) -> Result<Taken, StorageError> {
+    pub(super) fn take(&mut self) -> Result<Taken, StorageError> {
         match self {
             Source::Outer(input) => match input.wait(Some(Span::from_nanos(0)))? {
                 Arrival::Nothing => Ok(Taken::Nothing),
@@ -144,6 +146,9 @@ pub(super) enum Stage<'r> {
     LinuxArm64(Box<Linux<Arm64<'r, Reference>>>),
     Mac(Box<Mac<'r>>),
     Windows(Windows),
+    GuiLinux(Box<Gui<crate::agent::linux::Running<'static, NativeHost, InMemory>>>),
+    GuiMac(Box<Gui<crate::agent::mac::Running<NativeHost>>>),
+    GuiWindows(Box<Gui<crate::agent::windows::Running>>),
 }
 
 impl Stage<'_> {
@@ -154,6 +159,9 @@ impl Stage<'_> {
             Stage::LinuxArm64(stage) => stage.step(shared, input),
             Stage::Mac(stage) => stage.step(shared, input),
             Stage::Windows(stage) => stage.step(input),
+            Stage::GuiLinux(stage) => stage.step(input),
+            Stage::GuiMac(stage) => stage.step(input),
+            Stage::GuiWindows(stage) => stage.step(input),
         }
     }
 }
@@ -179,6 +187,9 @@ fn failed(what: &str, why: &dyn std::fmt::Debug) -> ExitCode {
 /// 標準出力は、`output` があればそのパイプへ、無ければこのコマンドの標準出力へ書く。
 pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<Rc<RefCell<Pipe>>>, executor: &'r mut Reference) -> Result<Stage<'r>, ExitCode> {
     let Some((path, arguments)) = command.split_first() else { return Err(ExitCode::from(USAGE)) };
+    if path == "gui" {
+        return gui(arguments, output);
+    }
     let exe = read(Path::new(path))?;
     let host = |root: PathBuf| match &output {
         Some(pipe) => NativeHost::new(root).with_output_to(pipe.clone()),
@@ -198,6 +209,52 @@ pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<R
     let path = Path::new(path);
     let root = path.parent().map_or_default(PathBuf::from);
     windows(host(root), path, arguments).map(Stage::Windows)
+}
+
+/// `gui` の後ろの引数の段。アプリは自分のカーネルで動き、他の段とはパイプのバイトだけでつなぐ。アプリの標準出力は
+/// 標準エラーへ出る。
+fn gui<'r>(words: &[String], output: Option<Rc<RefCell<Pipe>>>) -> Result<Stage<'r>, ExitCode> {
+    let usage = |message: String| {
+        eprintln!("sake: {message}");
+        ExitCode::from(USAGE)
+    };
+    let (fonts, words) = match words.split_first_chunk::<2>() {
+        Some(([flag, dir], rest)) if flag == "--fonts" => (Some(PathBuf::from(dir)), rest),
+        Some(_) | None => (None, words),
+    };
+    let script = gui::script(words).map_err(usage)?;
+    let Some((path, arguments)) = script.command.split_first() else { return Err(ExitCode::from(USAGE)) };
+    let path = PathBuf::from(path);
+    let output = output.map_or(Output::Stdout, Output::Pipe);
+    let screen_host = |root: PathBuf| NativeHost::new(root).with_virtual_clock().with_output_on_stderr();
+    let no_fonts = || if fonts.is_some() { Err(usage("--fonts は Windows の実行ファイルだけで使う".to_owned())) } else { Ok(()) };
+    if crate::agent::linux::is_elf(&path) {
+        no_fonts()?;
+        let contents = read(&path)?;
+        // ホストとファイルの木は、段が終わるまで (このコマンドの終わりまで) 使う。
+        let host = Box::leak(Box::new(screen_host(PathBuf::new())));
+        let words = crate::agent::linux::command_line(&path, arguments).map_err(usage)?;
+        let disk = Box::leak(Box::new(crate::agent::linux::disk(host.wall(), &words, &contents, &[]).map_err(usage)?));
+        let started = crate::agent::linux::start(host, disk, &words, sake_linux::run::Options::default()).map_err(usage)?;
+        return Ok(Stage::GuiLinux(Box::new(Gui::new(started, script, output))));
+    }
+    if crate::agent::mac::is_macho(&path) {
+        no_fonts()?;
+        let contents = read(&path)?;
+        let words: Vec<&[u8]> = script.command.iter().map(String::as_bytes).collect();
+        let Some(name) = words.first().copied() else { return Err(ExitCode::from(USAGE)) };
+        let files = sake_mac::home::files().map_err(|why| failed("標準の記述子", &why))?;
+        let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: name, arguments: &words, environment: &[] } };
+        let started = crate::agent::mac::start(screen_host(PathBuf::new()), files, program, sake_mac::run::Options::default());
+        return Ok(Stage::GuiMac(Box::new(Gui::new(started, script, output))));
+    }
+    let exe = crate::Exe { path: path.clone(), fonts, font_list: FontList::Supplied, stdin: None, arguments: arguments.to_vec() };
+    let root = path.parent().map_or_default(PathBuf::from);
+    crate::with_program(&exe, |program| {
+        // 画面の木で操作するので、絵の描けないポップアップメニューも開く。
+        let options = sake::run::Options { popup_menus: PopupMenus::Undrawn, ..sake::run::Options::default() };
+        Ok(Stage::GuiWindows(Box::new(Gui::new(crate::agent::windows::start(screen_host(root), program, options), script, output))))
+    })
 }
 
 /// Linux の段。

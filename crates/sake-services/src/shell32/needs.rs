@@ -6,7 +6,7 @@ use sake::end::End;
 use sake::pe::Key;
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::malloc;
+use sake_ole32::malloc;
 
 use super::Shell32;
 

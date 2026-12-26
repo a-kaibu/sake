@@ -315,6 +315,17 @@ impl WindowSurfaces {
         self.rect(pane).filter(|_| self.drawable(pane.window())).and_then(layout_of).unwrap_or(Layout::EMPTY)
     }
 
+    /// ウィンドウ `window` のクライアント域の大きさ。見えていないウィンドウでも答える。
+    ///
+    /// # 契約
+    /// - 拒む: 面の無いウィンドウか、大きさが 0 なら `None`
+    /// - 後: クライアント域の幅と高さ @test(sake::guests gdipvis::the_default_host_matches_windows)
+    #[must_use]
+    pub fn client_extent(&self, window: Hwnd) -> Option<Size<u32>> {
+        let layout = self.rect(Pane::Client(window)).and_then(layout_of)?;
+        Some(Size { width: layout.width(), height: layout.height() })
+    }
+
     /// 部分 `pane` の画面の座標の長方形。
     fn rect(&self, pane: Pane) -> Option<Rect<i32>> {
         let surface = self.windows.get(&pane.window())?;
