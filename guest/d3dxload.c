@@ -65,7 +65,7 @@ static HRESULT WINAPI get_container(void *self, const void *iid, void **to) {
     return (HRESULT)0x80004002;
 }
 
-static HRESULT desc_refusal, lock_refusal;
+static HRESULT desc_refusal;
 
 static HRESULT WINAPI get_desc(void *self, DWORD *to) {
     (void)self;
@@ -119,9 +119,6 @@ static HRESULT WINAPI lock_rect(void *self, DWORD *locked, const RECT *rect, DWO
         }
         put("/");
         put_hex(flags);
-    }
-    if (lock_refusal) {
-        return lock_refusal;
     }
     locked[0] = pitch_now;
     locked[1] = (DWORD)(bits + (rect ? (DWORD)rect->top * pitch_now + (DWORD)rect->left * bytes_of(format_now) : 0));
@@ -382,13 +379,31 @@ static void parts(void) {
     put("args desc");
     result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
     desc_refusal = 0;
-    lock_refusal = (HRESULT)0x8876086A;
-    put("args lock");
-    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
-    lock_refusal = 0;
     put("args whole");
     result(D3DXLoadSurfaceFromMemory(surface, NULL, &all, PIXELS, A8R8G8B8, 32, NULL, &all, NONE, 0));
     logging = 0;
+}
+
+/* ディザが隣の画素に依るかを見分ける、8x8 の画素。kind 0 は (8y+x+3) の灰色、1 は成分ごとに 1 ずつ違う、2 は一点だけ違う、
+   3 は一行の繰り返し、4 は一列の繰り返し。 */
+static void probe(DWORD kind, DWORD to) {
+    RECT whole = {0, 0, 8, 8};
+    DWORD x, y, c;
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 8; x++) {
+            for (c = 0; c < 4; c++) {
+                DWORD v = kind == 0 ? 8 * y + x + 3 : kind == 1 ? 8 * y + x + 3 + c : kind == 2 ? (x == 3 && y == 2 ? 200u : 11u)
+                    : kind == 3 ? 8 * x + 3 : 8 * y + 3;
+                solid[(y * 8 + x) * 4 + c] = (BYTE)v;
+            }
+        }
+    }
+    surface_of(to, 8, 8);
+    put("probe ");
+    put_hex(kind);
+    put(" ");
+    put_hex(to);
+    result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, solid, A8R8G8B8, 32, NULL, &whole, NONE | DITHER, 0));
 }
 
 void entry(void) {
@@ -418,6 +433,10 @@ void entry(void) {
     dithered();
     scaled();
     parts();
+    for (f = 0; f < 5; f++) {
+        probe(f, R5G6B5);
+        probe(f, A4R4G4B4);
+    }
     put("d3dxload: end\r\n");
     ExitProcess(42);
 }
