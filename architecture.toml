@@ -37,7 +37,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 27
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -406,7 +405,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 6
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -569,7 +567,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 
 [component.sake-imagehlp-core]
 about = "imagehlp の検査和の計算。ゲストのメモリも実行の文脈も知らない"
@@ -738,7 +735,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
@@ -749,7 +745,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
@@ -808,7 +803,7 @@ io_paths = ["crate::imports"]
 real_time = []
 thread_locals = ["src/engine.rs", "src/exports.rs"]
 process_globals = []
-swappable = 21
+swappable = 12
 
 [component.sake-num]
 about = "整数の幅の変換。値を変えない変換と、範囲の端で止める変換"
@@ -885,7 +880,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 3
 
 [component.sake-process]
 about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
@@ -1227,7 +1221,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 0
 
 [component.sake-win64]
 about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
@@ -1293,6 +1286,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 4
+
+[component.sake-x11]
+about = "X11 のサーバー。接続ごとのバイト列を受けてバイト列を返し、画面を木にする。ゲストもホストも知らない"
+dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-ordered", "sake-scene"]
+optional = ["proptest"]
+unsafe = false
+host_io = ["tests/xvfb.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
 
 [component.sake-x64]
 about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"

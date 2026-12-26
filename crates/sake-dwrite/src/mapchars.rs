@@ -302,7 +302,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, asking: Asking) -> R
         Asking::Text(at) => (3, vec![Arg::Value(mapping.position(at)?), empty(), empty()]),
         Asking::Locale => (6, vec![Arg::Value(mapping.start), empty(), empty()]),
     };
-    let target = match ctx.method_at(mapping.source, slot)? {
+    let target = match ctx.method_at(ComObject(mapping.source), slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

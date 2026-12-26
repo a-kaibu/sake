@@ -341,7 +341,7 @@ pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) 
     if offset == len {
         return Span::Unmeasured;
     }
-    let Some(whole) = align_up(len, PAGE) else { return Span::Unmeasured };
+    let Some(whole) = align_up(len, sake_mem::guest::To(PAGE)) else { return Span::Unmeasured };
     let end = if size == 0 {
         whole
     } else {
@@ -351,7 +351,7 @@ pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) 
             Some(_) | None => return Span::Refused(WinError::ACCESS_DENIED),
         }
     };
-    match align_up(end, PAGE) {
+    match align_up(end, sake_mem::guest::To(PAGE)) {
         Some(end) => Span::Valid(offset, end.wrapping_sub(offset)),
         None => Span::Unmeasured,
     }
@@ -432,7 +432,7 @@ fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, sec
         ctx.set_last_error(answered.error)?;
         return Ok(Reply::Return(answered.value));
     }
-    let Some(whole) = align_up(low, PAGE) else { return Err(unsupported(api, Kernel32Case::MappingOver4GiB)) };
+    let Some(whole) = align_up(low, sake_mem::guest::To(PAGE)) else { return Err(unsupported(api, Kernel32Case::MappingOver4GiB)) };
     let process = ctx.process();
     let Ok(backing) = ctx.env().create_shared(process, u64::from(whole))? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let handle = publish(ctx, backing, low, spec, name, None)?;
@@ -646,8 +646,8 @@ fn viewed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (key, rights, kind
 /// - 失敗: 変えうる ctx — 見え方を置く途中で止まる
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
-pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End>)]
+pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, sake_geom::Span { start: low, len: size }: sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End> {
     let Some(Object::Section(key, rights)) = ctx.core().handles.get(Handle(mapping)) else { return Ok(Err(WinError::INVALID_HANDLE)) };
     if size > i32::MAX.unsigned_abs() {
         return Ok(Err(WinError::code::<87>()));

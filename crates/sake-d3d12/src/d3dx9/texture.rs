@@ -495,7 +495,7 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32, u32, Vec<Arg>, Job) -> Result<Reply, End>)]
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
-    leaf::call_method(ctx, object, slot, rest, &Asked::Texture(job))
+    leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::Texture(job))
 }
 
 /// 装置の QueryInterface(IDirect3DDevice9Ex) を呼ぶ。

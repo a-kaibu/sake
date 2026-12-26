@@ -260,7 +260,7 @@ fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Read";
-    let bytes = flow::read(ctx, API, this.0, count.0)?;
+    let bytes = flow::read(ctx, API, this, count.0)?;
     if !bytes.is_empty() {
         com_out(ctx.process(), ctx.env(), API, buffer.get(), &bytes)?;
     }
@@ -296,7 +296,7 @@ fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, 
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
 fn seek(ctx: &mut Ctx<'_, '_, Ole32>, (this, low, _high, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Seek";
-    let moved = flow::seek(ctx, API, this.0, low.0, origin.0)?;
+    let moved = flow::seek(ctx, API, this, flow::Seek { by: low.0, origin: origin.0 })?;
     let (at, _) = flow::place(ctx.dll(), API, this.0)?;
     tell(ctx, API, out.get(), &u64::from(at).to_le_bytes())?;
     Ok(Reply::Return(if moved.is_some() { S_OK } else { STG_E_SEEKERROR }))

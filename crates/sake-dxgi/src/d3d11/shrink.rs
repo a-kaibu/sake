@@ -32,7 +32,9 @@ use sake::win::state;
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GenerateMips";
-    ctx.dll().context(API, this.0)?;
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     if view.0 == 0 {
         return Ok(Reply::Return(0));
     }
