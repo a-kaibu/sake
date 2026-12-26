@@ -45,7 +45,7 @@ const fn route(name: &'static str, target: &'static str) -> Route {
 }
 
 /// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
-pub(super) const ROUTES: [Route; 29] = [
+pub(super) const ROUTES: [Route; 30] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
@@ -75,6 +75,7 @@ pub(super) const ROUTES: [Route; 29] = [
     route("kernel32", "kernel32"),
     route("kernelbase", "kernelbase"),
     route("user32", "user32"),
+    route("uxtheme", "uxtheme"),
 ];
 
 /// `LoadLibraryExW` の旗 `flags` を測ったか (0 と LOAD_LIBRARY_SEARCH_SYSTEM32。どちらも測った名前の答えは同じ)。
