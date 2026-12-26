@@ -358,8 +358,8 @@ impl<S: Sink> Pen<'_, S> {
     ///
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
-    fn texture(&mut self, at: impl FnOnce() -> [f32; 2]) -> Result<(), S::Stop> {
-        if self.quadric.textured { self.sink.put(Stroke::TexCoord(at())) } else { Ok(()) }
+    fn texture(&mut self, at: [f32; 2]) -> Result<(), S::Stop> {
+        if self.quadric.textured { self.sink.put(Stroke::TexCoord(at)) } else { Ok(()) }
     }
 
     /// glNormal3f。
@@ -517,7 +517,7 @@ impl<S: Sink> Pen<'_, S> {
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn globe_point(&mut self, globe: Globe, at: [i32; 2]) -> Result<(), S::Stop> {
-        self.texture(|| globe.coords(at))?;
+        self.texture(globe.coords(at))?;
         self.vertex(globe.point(at))
     }
 
@@ -724,7 +724,7 @@ impl<S: Sink> Pen<'_, S> {
     /// # 契約
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn tube_point(&mut self, tube: Tube, at: [i32; 2]) -> Result<(), S::Stop> {
-        self.texture(|| tube.coords(at))?;
+        self.texture(tube.coords(at))?;
         self.vertex(tube.point(at))
     }
 
@@ -882,10 +882,8 @@ impl<S: Sink> Pen<'_, S> {
     /// - 拒む: 受け取る側が止めれば `Stop`
     fn plate_point(&mut self, plate: Plate, radius: f32, slice: i32) -> Result<(), S::Stop> {
         let across = plate.corner(slice);
-        self.texture(|| {
-            let half = narrow(f64::from(radius) / plate.disk.outer / 2.0);
-            [narrow(f64::from(half * across.sine) + 0.5), narrow(f64::from(half * across.cosine) + 0.5)]
-        })?;
+        let half = narrow(f64::from(radius) / plate.disk.outer / 2.0);
+        self.texture([narrow(f64::from(half * across.sine) + 0.5), narrow(f64::from(half * across.cosine) + 0.5)])?;
         self.vertex([radius * across.sine, radius * across.cosine, 0.0])
     }
 
@@ -898,7 +896,7 @@ impl<S: Sink> Pen<'_, S> {
         let outside = self.quadric.orientation == Orientation::Outside;
         let strips = if inner == 0.0 {
             self.begin(Outline::Fan)?;
-            self.texture(|| [0.5, 0.5])?;
+            self.texture([0.5, 0.5])?;
             self.vertex([0.0; 3])?;
             let radius = plate.radius(loops.saturating_sub(1));
             for step in 0..=slices {

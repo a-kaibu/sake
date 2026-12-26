@@ -69,8 +69,8 @@ impl Kept {
         let Quadric { normals, textured, orientation, style } = self.quadric;
         let words = [normals.number(), u32::from(textured), orientation.number(), style.number(), self.on_error];
         let mut bytes = [0; 20];
-        for (into, word) in bytes.chunks_exact_mut(4).zip(words) {
-            into.copy_from_slice(&word.to_le_bytes());
+        for (into, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+            *into = word.to_le_bytes();
         }
         bytes
     }
