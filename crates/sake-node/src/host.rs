@@ -350,7 +350,7 @@ impl Console for JsHost {
             Stream::Out => 0,
             Stream::Err => 1,
         };
-        if imports::console(number, bytes) == 0 { Ok(()) } else { Err(StorageError::Failed) }
+        if imports::console(number, bytes) == 0 { Ok(Written::All) } else { Err(StorageError::Failed) }
     }
 }
 
