@@ -10,15 +10,14 @@ proptest::proptest! {
     }
 
     #[test]
-    fn grey_has_equal_channels(hue in proptest::num::u16::ANY, luminance in 0_u16..=240) {
+    fn colourless_needs_the_undefined_hue(hue in proptest::num::u16::ANY, luminance in 0_u16..=240) {
         let [red, green, blue, high] = hls_to_rgb(Hls { hue, luminance, saturation: 0 }).to_le_bytes();
         proptest::prop_assert!(red == green && green == blue && high == 0);
+        proptest::prop_assert!(hue == 160 || red == 0);
     }
 
     #[test]
-    fn no_change_keeps_the_luminance(color in proptest::num::u32::ANY) {
-        for scaled in [false, true] {
-            proptest::prop_assert_eq!(adjust_luma(color, Change { amount: 0, scaled }), hls_to_rgb(rgb_to_hls(color)));
-        }
+    fn no_change_keeps_the_colour(color in proptest::num::u32::ANY, scaled in proptest::bool::ANY) {
+        proptest::prop_assert_eq!(adjust_luma(color, Change { amount: 0, scaled }), color);
     }
 }

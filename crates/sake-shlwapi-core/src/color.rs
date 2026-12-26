@@ -1,6 +1,6 @@
 //! 色の変換 (ColorRGBToHLS・ColorHLSToRGB・ColorAdjustLuma)。色相・明度・彩度は 0 から [`HLS_MAX`]。
 //!
-//! 式は Microsoft の文書 (KB29240) の整数の変換。割り算は 0 の方へ切り捨てる。
+//! 式は Microsoft の文書 (KB29240) の整数の変換で、割り算は 0 の方へ切り捨てる。16 ビットで回り込む所は実機 (guest/colorhls.golden) に合わせる。
 
 #[cfg(test)]
 mod tests;
@@ -74,7 +74,7 @@ pub fn rgb_to_hls(colorref: u32) -> Hls {
     Hls { hue: word(turned(hue)), luminance: word(luminance), saturation: word(saturation) }
 }
 
-/// 色相を一回りの中へ戻す。
+/// RGB から出した色相を一回りの中へ戻す。
 const fn turned(hue: i64) -> i64 {
     if hue < 0 {
         hue.saturating_add(HLS_MAX)
@@ -85,8 +85,15 @@ const fn turned(hue: i64) -> i64 {
     }
 }
 
+/// 値の下の 16 ビット (実機が WORD に入れる所)。
+fn wrapped(value: i64) -> i64 {
+    let [low, high, ..] = value.to_le_bytes();
+    i64::from(u16::from_le_bytes([low, high]))
+}
+
 fn channel(low: i64, high: i64, hue: i64) -> i64 {
-    let hue = turned(hue);
+    let hue = wrapped(hue);
+    let hue = if hue > HLS_MAX { hue.saturating_sub(HLS_MAX) } else { hue };
     let ramp = |at: i64| low.saturating_add(div(high.saturating_sub(low).saturating_mul(at).saturating_add(HLS_MAX / 12), HLS_MAX / 6));
     if hue < HLS_MAX / 6 {
         ramp(hue)
@@ -102,7 +109,7 @@ fn channel(low: i64, high: i64, hue: i64) -> i64 {
 /// 色相・明度・彩度の COLORREF。
 ///
 /// # 契約
-/// - 後: 上のバイトは 0。彩度 0 は灰色 @test(sake-shlwapi-core::color tests::grey_has_equal_channels) @test(sake::guests colorhls::the_default_host_matches_windows)
+/// - 後: 上のバイトは 0。彩度 0 は、色相が 160 なら灰色、他は黒。彩度があるときの下の要素と、0 と 255 に掛けた値は下の 16 ビットだけを使う @test(sake-shlwapi-core::color tests::colourless_needs_the_undefined_hue) @test(sake::guests colorhls::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどれでも (要素は 1 バイトに丸める)
 #[must_use]
@@ -110,6 +117,9 @@ pub fn hls_to_rgb(hls: Hls) -> u32 {
     let (hue, luminance, saturation) = (i64::from(hls.hue), i64::from(hls.luminance), i64::from(hls.saturation));
     let byte = |value: i64| value.to_le_bytes()[0];
     if saturation == 0 {
+        if hls.hue != UNDEFINED_HUE {
+            return 0;
+        }
         let grey = byte(div(luminance.saturating_mul(RGB_MAX), HLS_MAX));
         return u32::from_le_bytes([grey, grey, grey, 0]);
     }
@@ -118,28 +128,31 @@ pub fn hls_to_rgb(hls: Hls) -> u32 {
     } else {
         luminance.saturating_add(saturation).saturating_sub(div(luminance.saturating_mul(saturation).saturating_add(HLS_MAX / 2), HLS_MAX))
     };
-    let lower = luminance.saturating_mul(2).saturating_sub(upper);
-    let scaled = |at: i64| byte(div(channel(lower, upper, at).saturating_mul(RGB_MAX).saturating_add(HLS_MAX / 2), HLS_MAX));
+    let lower = wrapped(luminance.saturating_mul(2).saturating_sub(upper));
+    let scaled = |at: i64| byte(div(wrapped(channel(lower, upper, at).saturating_mul(RGB_MAX).saturating_add(HLS_MAX / 2)), HLS_MAX));
     u32::from_le_bytes([scaled(hue.saturating_add(HLS_MAX / 3)), scaled(hue), scaled(hue.saturating_sub(HLS_MAX / 3)), 0])
 }
 
 /// 色の明るさを変える。色相と彩度は保つ。
 ///
 /// # 契約
-/// - 後: 明度だけを変えた [`hls_to_rgb`]。割合で変えるときは、正なら白へ、負なら黒へ、量 / 1000 だけ寄せる。そうでなければ量 / 1000 × [`HLS_MAX`] を足す @test(sake::guests colorhls::the_default_host_matches_windows) @test(sake-shlwapi-core::color tests::no_change_keeps_the_luminance)
+/// - 後: 量が 0 なら色のまま。他は明度だけを変えた [`hls_to_rgb`]。割合で変えるときは、正なら白の一つ先へ、負なら黒へ、量 / 1000 だけ寄せ、範囲に切り詰めず下の 16 ビットにする。そうでなければ量 / 1000 × [`HLS_MAX`] を足して範囲に切り詰める @test(sake::guests colorhls::the_default_host_matches_windows) @test(sake-shlwapi-core::color tests::no_change_keeps_the_colour)
 ///
-/// 篩型で絞らない: 値はどれでも (明度は範囲に切り詰める)
+/// 篩型で絞らない: 値はどれでも (16 ビットに回り込む)
 #[must_use]
 pub fn adjust_luma(colorref: u32, change: Change) -> u32 {
+    if change.amount == 0 {
+        return colorref;
+    }
     let hls = rgb_to_hls(colorref);
     let luminance = i64::from(hls.luminance);
     let amount = i64::from(change.amount);
     let next = if !change.scaled {
-        luminance.saturating_add(div(amount.saturating_mul(HLS_MAX), 1000))
+        luminance.saturating_add(div(amount.saturating_mul(HLS_MAX), 1000)).clamp(0, HLS_MAX)
     } else if amount > 0 {
-        div(luminance.saturating_mul(1000_i64.saturating_sub(amount)).saturating_add((HLS_MAX + 1).saturating_mul(amount)), 1000)
+        wrapped(div(luminance.saturating_mul(1000_i64.saturating_sub(amount)).saturating_add((HLS_MAX + 1).saturating_mul(amount)), 1000))
     } else {
-        div(luminance.saturating_mul(amount.saturating_add(1000)), 1000)
+        wrapped(div(luminance.saturating_mul(amount.saturating_add(1000)), 1000))
     };
-    hls_to_rgb(Hls { luminance: word(next.clamp(0, HLS_MAX)), ..hls })
+    hls_to_rgb(Hls { luminance: word(next), ..hls })
 }
