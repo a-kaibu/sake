@@ -2,6 +2,7 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake_gdi32::draw::{Lent, Sheet};
+use sake_gdiplus_rules::clip;
 use std::ops::Range;
 use sake::win::args::ComObject;
 use sake::win::ole32::flow::Seek;
@@ -48,11 +49,35 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> Option<bool> {
     ctx.under().gdi.get(Hgdi(dc)).map(|object| matches!(object, Object::Dc(_)))
 }
 
+/// DC `dc` にプログラムが選んでいる切り抜き。選んでいなければ限りが無い。
+///
+/// # 契約
+/// - 後: [`sake_gdi32::draw::program_clip`] の長方形を合わせた領域 @test(sake::guests gdipvis::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ハンドルはゲストの値でどの値でも
+pub(super) fn program_clip(ctx: &Ctx<'_, '_, Gdiplus>, dc: u32) -> clip::Area {
+    match sake_gdi32::draw::program_clip(&ctx.under().gdi, Hgdi(dc)) {
+        Some(rects) => covering(rects),
+        None => clip::Area::everything(),
+    }
+}
+
+/// gdi32 の長方形の並びを合わせた領域。
+///
+/// # 契約
+/// - 後: [`clip::covering`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形はどれでも
+pub(super) fn covering(rects: &[sake_gdi32::surface::Area]) -> clip::Area {
+    clip::covering(&rects.iter().map(|rect| [rect.left, rect.top, rect.right, rect.bottom]).collect::<Vec<_>>())
+}
+
 /// GDI+ の描く先 `sheet` を借りる。
 ///
 /// # 契約
 /// - 拒む: 向きか原点を変えた DC、gdi32 が描けない DC、32 ビットの色でない面なら `PaintedDevice` などの `End`
-/// - 後: [`sake_gdi32::draw::lend`] の答え @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipdc::the_default_host_matches_windows)
+/// - 後: [`sake_gdi32::draw::lend_unclipped`] の答え @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipdc::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: ハンドルはゲストの値でどの値でも
@@ -63,7 +88,7 @@ pub(super) fn lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: She
             return Err(unsupported(api, GdiplusCase::PaintedDevice));
         }
     }
-    let lent = sake_gdi32::draw::lend(&ctx.on::<Gdi>(), api, sheet)?;
+    let lent = sake_gdi32::draw::lend_unclipped(&ctx.on::<Gdi>(), api, sheet)?;
     if lent.colored() { Ok(lent) } else { Err(unsupported(api, GdiplusCase::PaintedDevice)) }
 }
 

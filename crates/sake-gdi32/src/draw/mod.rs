@@ -40,7 +40,7 @@ pub(super) use self::filled::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub use self::raw::{Lent, Sheet, lend, put_raw_rows, raw_rows};
+pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use sake_raster::geom::{Point, Size};
@@ -175,6 +175,19 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
     };
     let clip = clipped(ctx.dll(), current, bounds);
     Ok(Target { dc: current.bare(), pixels, clip })
+}
+
+/// [`draw_target`] の、DC にプログラムが選んでいる切り抜きでは切らないもの。
+///
+/// # 契約
+/// - 拒む: [`draw_target`] の拒む DC なら `End`
+/// - 後: DC の切り抜きを外した [`draw_target`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも
+pub(super) fn unclipped_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
+    let mut current = dc_ref_of(ctx.dll(), api, handle)?.clone();
+    current.clip = None;
+    target_of(ctx, api, &current)
 }
 
 /// 転送元の DC と、その DC から読む画素。
