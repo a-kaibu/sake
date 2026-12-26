@@ -48,7 +48,7 @@ const ITEMS: [Item; 5] = [
     button(0x5001_0000, 58, 2, "Cancel"),
     button(0x5801_0000, 112, 12321, "&Apply"),
     button(0x5003_0000, 166, 9, "Help"),
-    Item { style: 0x5003_0200, place: [4, 4, 212, 114], id: 12320, class: Class::Named("SysTabControl32"), text: "" },
+    Item { style: TAB_STYLE, place: [4, 4, 212, 114], id: 12320, class: Class::Named("SysTabControl32"), text: "" },
 ];
 
 fn word(out: &mut Vec<u8>, value: u16) {
@@ -106,6 +106,42 @@ pub fn frame() -> Vec<u8> {
         word(&mut out, 0);
     }
     out
+}
+
+/// タブのコントロールのひな形の長方形 (左・上・右・下、ダイアログの単位)。
+pub const TAB_UNITS: [u32; 4] = [4, 4, 216, 118];
+/// タブのコントロールの様式と番号。
+pub const TAB_STYLE: u32 = 0x5003_0200;
+/// タブのコントロールの番号。
+pub const TAB_ID: u32 = 12320;
+
+/// 呼び返しの後の枠のひな形 `bytes` から、最後のタブを除いたダイアログのひな形。タブは comctl32 が後から作る。
+///
+/// # 契約
+/// - 拒む: 部品が [`frame`] と違うか、長さが違えば `None`
+/// - 後: 部品の数を一つ減らし、タブの前で切ったもの (@test(sake_comctl32_core::sheet::template::tests::the_tab_is_cut))
+#[must_use]
+pub fn without_tab(bytes: &[u8]) -> Option<Vec<u8>> {
+    let whole = frame();
+    // 部品は見出し (様式・位置・空の 3 語・大きさ・書体) の後。
+    let items = HEAD;
+    let tab = tab_at(&whole)?;
+    if bytes.len() != whole.len() || bytes.get(items..)? != whole.get(items..)? || bytes.get(COUNT_AT)? != whole.get(COUNT_AT)? {
+        return None;
+    }
+    let mut cut = bytes.get(..tab)?.to_vec();
+    *cut.get_mut(COUNT_AT)? = 4;
+    Some(cut)
+}
+
+/// 見出しの長さ (様式 8、部品の数 2、位置と大きさ 8、メニュー・クラス・題名 6、書体の大きさ 2、書体の名前 26)。
+const HEAD: usize = 52;
+/// 部品の数の位置。
+const COUNT_AT: usize = 8;
+
+/// タブの部品の始まり (最後の部品の様式の位置)。
+fn tab_at(whole: &[u8]) -> Option<usize> {
+    whole.windows(4).rposition(|found| found == TAB_STYLE.to_le_bytes())
 }
 
 #[cfg(test)]

@@ -376,3 +376,16 @@ fn a_mounted_directory_supplies_the_dynamic_loader() {
     // 動的リンカが無ければ、始められない。
     assert_eq!(without.status.code(), Some(125));
 }
+
+/// Linux の ELF の `sake agent` にも `--mount` でホストのものを渡せる。
+#[test]
+fn the_agent_mounts_the_dynamic_loader() {
+    let dir = sake_harness::Scratch::new("agent-mount").unwrap();
+    std::fs::write(dir.join("loader"), sake_testkit::linux::LOADER).unwrap();
+    std::fs::write(dir.join("dynamic"), sake_testkit::linux::DYNAMIC).unwrap();
+    let mut mount = std::ffi::OsString::from(format!("{}=", sake_testkit::linux::LOADER_PLACE));
+    mount.push(dir.join("loader"));
+    let output = sake(&["agent".as_ref(), dir.join("dynamic").as_os_str(), "--mount".as_ref(), &mount]).unwrap();
+    drop(dir);
+    assert_eq!(output.status.code(), Some(42), "{}", String::from_utf8_lossy(&output.stderr));
+}

@@ -13,9 +13,9 @@ use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
-use super::elements::{Elements, Job};
 use sake_oleaut32_core::layout::{Owned, copied, size};
-use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, HEAD, HIDDEN, Stop, after, block, bounds_at, bytes_at, failed, free, put, release};
+use sake_oleaut32_core::descriptor::{Elements, HIDDEN, Job, whole_len};
+use super::{Array, E_INVALIDARG, E_OUTOFMEMORY, Stop, after, block, bounds_at, bytes_at, failed, free, put, release};
 
 /// 写す関数。
 pub static APIS: [Api; 2] = [
@@ -90,7 +90,7 @@ fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Resul
     let owned = from.owned(api)?;
     let bounds = bounds_at(ctx, from.bounds(), from.dims)?;
     let bytes = size(from.element, &bounds).ok_or(failed(E_OUTOFMEMORY))?;
-    let room = u32::from(from.dims).saturating_mul(BOUND).saturating_add(HEAD).saturating_add(HIDDEN);
+    let room = whole_len(from.dims);
     let start = block(ctx, room)?.ok_or(failed(E_OUTOFMEMORY))?;
     let Some(data) = block(ctx, bytes)? else {
         free(ctx, api, start)?;
@@ -135,7 +135,7 @@ fn whole(ctx: &mut Ctx<'_, '_, Oleaut32>, twin: Twin) -> Result<(), Stop> {
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Twin) -> Result<(), Stop>)]
 fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, twin: Twin) -> Result<(), Stop> {
     let Some(owned) = twin.owned.filter(|_| twin.bytes != 0) else { return whole(ctx, twin) };
-    work.next(&[Op::Elements(Elements::new(owned, twin.to, 0, twin.bytes, Job::Replace { from: twin.from.data }))]);
+    work.next(&[Op::Elements(Elements::new(owned, twin.to.stored(), 0..twin.bytes, Job::Replace { from: twin.from.data }))]);
     Ok(())
 }
 

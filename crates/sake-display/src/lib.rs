@@ -4,6 +4,7 @@
 extern crate flux_core;
 
 pub mod comdlg32;
+pub mod dwmapi;
 pub mod msimg32;
 pub mod shcore;
 pub mod usp10;
