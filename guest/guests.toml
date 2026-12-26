@@ -11334,6 +11334,11 @@ about = "見える最上位のウィンドウの重なりの順と活性とフ�
 golden = true
 
 [[guest]]
+name = "d3d11deferred"
+about = "Direct3D 11 の遅延コンテキストとコマンドリストの答えを確かめるゲスト (`guest/d3d11deferred.c`)。"
+golden = true
+
+[[guest]]
 name = "finalpath"
 about = "GetFinalPathNameByHandle のゲスト (`guest/finalpath.c`、rg.exe)。"
 golden = true

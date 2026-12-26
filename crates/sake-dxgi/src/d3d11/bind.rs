@@ -26,10 +26,11 @@ const KEEP: u32 = u32::MAX;
 impl Dxgi {
     /// 番号 `id` の文脈の状態。
     pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline<Id>, End> {
-        let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
-            return Err(state("文脈でないオブジェクト"));
-        };
-        Ok(pipeline)
+        match &self.object(id)?.kind {
+            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
+            Kind::Child(Child::Deferred(deferred)) => Ok(&deferred.pipeline),
+            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
+        }
     }
 
     /// [`Dxgi::pipeline`] の書き換えられる形。
@@ -37,10 +38,11 @@ impl Dxgi {
         if self.detached(id)? {
             self.discarded = Some(id);
         }
-        let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
-            return Err(state("文脈でないオブジェクト"));
-        };
-        Ok(pipeline)
+        match &mut self.object_mut(id)?.kind {
+            Kind::Child(Child::Context(pipeline)) => Ok(pipeline),
+            Kind::Child(Child::Deferred(deferred)) => Ok(&mut deferred.pipeline),
+            Kind::Child(_) | Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) => Err(state("文脈でないオブジェクト")),
+        }
     }
 }
 
