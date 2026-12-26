@@ -108,7 +108,7 @@ fn d2d_interfaces() {
     let at: usize = kani::any();
     kani::assume(at < MEASURED.len());
     let iid = MEASURED[at];
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer] {
         let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::Context);
         let own = iid == UNKNOWN || answered(class).contains(&iid);
         let expected = if own {

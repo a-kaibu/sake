@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use sake_raster::soft3d::stage::Operation;
 use sake_raster::soft3d::texture::{Address, Between, Within};
 
 use super::{Sampling, below};
@@ -62,5 +63,22 @@ proptest! {
         let expected = (upper[0] > 1 || upper[1] > 1) && lower == upper.map(half);
         prop_assert_eq!(below(upper, lower), expected);
         prop_assert!(below(upper, upper.map(half)) || upper == [1, 1]);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 古い装置の読み方は、巻き付きを足すだけで、`opaque` のときだけアルファの演算を頂点のままにする。
+    #[test]
+    fn earlier_devices_add_wrapping_and_keep_vertex_alpha(states in prop::collection::vec(0u32..3, 0..132), opaque: bool) {
+        let before = Sampling::of(stage(&[]), &states);
+        let mut after = before;
+        after.earlier(&states, opaque);
+        let set = |index: usize| states.get(index).is_some_and(|value| *value != 0);
+        prop_assert_eq!(after.wound, [before.wound[0] || set(5), before.wound[1] || set(6)]);
+        prop_assert_eq!(after.stage.color, before.stage.color);
+        prop_assert_eq!(after.stage.alpha.operation, if opaque { Operation::Current } else { before.stage.alpha.operation });
+        prop_assert_eq!(after.stage.alpha.arguments, before.stage.alpha.arguments);
     }
 }

@@ -55,6 +55,7 @@ fn com_vtables() {
         &crate::d2d1::vtables::ID2D1DEVICECONTEXT,
         &crate::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
         &crate::d2d1::vtables::ID2D1DEVICE,
+        &crate::d2d1::vtables::IDWRITETEXTRENDERER,
     ]
     .map(Interface::methods);
     for header in [include_str!("../../../guest/dxgi.h"), include_str!("../../../guest/d3d11.h"), include_str!("../../../guest/d2d.h")] {
