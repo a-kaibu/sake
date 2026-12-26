@@ -99,7 +99,7 @@ impl Tree {
         }
         Ok(match &node.body {
             Body::Directory(directory) => directory.parent == Tree::ROOT,
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => false,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(..) => false,
         })
     }
 

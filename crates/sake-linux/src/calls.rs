@@ -583,10 +583,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
         let [first, second, third, fourth, ..] = request.arguments;
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
-        let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false });
+        let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
         let left = waits.until.map_or(0, |until| until.nanos().saturating_sub(self.host.now().nanos()));
         let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
+        // (相手を待っていた `open` は、記述子を閉じて、何も開かなかったことにする)
+        if let Some(fd) = waits.opened {
+            self.disk.files.close(fd).map_err(crate::run::broken)?;
+        }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
         if matches!(call, Call::Sleep) {
