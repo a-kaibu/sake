@@ -1,23 +1,33 @@
-//! クリップボードの状態と規則 (ゲストのメモリにも手続きにも触れない)。関数の処理は [`super`]。
+//! クリップボードの状態と規則 (ゲストのメモリにも手続きにも触れない)。関数の処理は `sake-user32`。
+//!
+//! `T` はスレッドの番号、`H` はウィンドウのハンドル。
 
 use sake_save::Save;
-use kome::ThreadId;
 
-use super::text::{Source, TextFormat};
-use sake::win::args::Hwnd;
+use self::formats::{Source, TextFormat, Texts};
+
+pub mod formats;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// クリップボードの形式の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(transparent)]
-pub struct Format(pub(crate) u32);
+pub struct Format(pub u32);
 
 /// CF_LOCALE。
-pub(super) const CF_LOCALE: Format = Format(16);
+pub const CF_LOCALE: Format = Format(16);
+
+/// プロセスの番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Process(pub u32);
 
 /// 置いた Global のメモリの手と、その手の在るプロセス。クリップボードは全てのプロセスで一つだが、手はプロセスごとのブロックを指す
 /// ので、手は [`PlacedBlock::within`] でしか取り出せない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct PlacedBlock {
+pub struct PlacedBlock {
     #[save(1)]
     pid: u32,
     #[save(2)]
@@ -25,14 +35,15 @@ pub(super) struct PlacedBlock {
 }
 
 impl PlacedBlock {
-    /// プロセス `pid` の手 `handle`。
+    /// プロセス `process` の手 `handle`。
     ///
     /// # 契約
-    /// - 後: [`Self::within`] が `pid` にだけ `handle` を返す @kani(clipboard_handles_stay_in_their_process)
+    /// - 後: [`Self::within`] が `process` にだけ `handle` を返す @kani(clipboard_handles_stay_in_their_process)
     ///
     /// 篩型で絞らない: 番号と手はどの値でも (持つだけ)
-    pub(super) const fn new(pid: u32, handle: u32) -> PlacedBlock {
-        PlacedBlock { pid, handle }
+    #[must_use]
+    pub const fn new(process: Process, handle: u32) -> PlacedBlock {
+        PlacedBlock { pid: process.0, handle }
     }
 
     /// プロセス `pid` の中での手。
@@ -42,14 +53,15 @@ impl PlacedBlock {
     /// - 後: 置いたときの手 @kani(clipboard_handles_stay_in_their_process)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    pub(super) const fn within(self, pid: u32) -> Option<u32> {
-        if self.pid == pid { Some(self.handle) } else { None }
+    #[must_use]
+    pub const fn within(self, process: Process) -> Option<u32> {
+        if self.pid == process.0 { Some(self.handle) } else { None }
     }
 }
 
 /// 一つの形式の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Data {
+pub enum Data {
     /// 置いた Global のメモリの手。
     #[save(1)]
     Placed(#[save(1)] PlacedBlock),
@@ -72,37 +84,37 @@ struct Entry {
 
 /// 開いている者。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Opener {
+struct Opener<T, H> {
     #[save(1)]
-    thread: ThreadId,
+    thread: T,
     #[save(2)]
-    window: Option<Hwnd>,
+    window: Option<H>,
 }
 
 /// 中身が変わったことの知らせ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Notice {
+pub struct Notice<H> {
     /// WM_DRAWCLIPBOARD を送る窓 (鎖の頭)。
     #[save(1)]
-    pub(super) viewer: Option<Hwnd>,
+    pub viewer: Option<H>,
     /// 知らせに付ける持ち主。
     #[save(2)]
-    pub(super) owner: Option<Hwnd>,
+    pub owner: Option<H>,
     /// WM_CLIPBOARDUPDATE を投函する窓 (投函する順)。
     #[save(3)]
-    pub(super) listeners: Vec<Hwnd>,
+    pub listeners: Vec<H>,
     /// WM_CLIPBOARDUPDATE の wParam。
     #[save(4)]
-    pub(super) count: u32,
+    pub count: u32,
 }
 
 /// クリップボード。
-#[derive(Debug, Default, Save)]
-pub(crate) struct Board {
+#[derive(Debug, Save)]
+pub struct Board<T, H> {
     #[save(1)]
-    opener: Option<Opener>,
+    opener: Option<Opener<T, H>>,
     #[save(2)]
-    owner: Option<Hwnd>,
+    owner: Option<H>,
     #[save(3)]
     entries: Vec<Entry>,
     /// 取るときに作った手 (空にするまで持つ)。
@@ -117,19 +129,27 @@ pub(crate) struct Board {
     #[save(7)]
     rendering: Option<Format>,
     #[save(8)]
-    viewer: Option<Hwnd>,
+    viewer: Option<H>,
     /// 足した順。
     #[save(9)]
-    listeners: Vec<Hwnd>,
+    listeners: Vec<H>,
 }
 
-/// 閉じるときに足す文字の形式 (足す順)。`text`・`oem`・`wide` はその形式が在るか。
+impl<T, H> Default for Board<T, H> {
+    fn default() -> Self {
+        Board { opener: None, owner: None, entries: Vec::new(), made: Vec::new(), sequence: 0, changed: false, rendering: None, viewer: None, listeners: Vec::new() }
+    }
+}
+
+/// 閉じるときに足す文字の形式 (足す順)。`present` はその形式が在るか。
 ///
 /// # 契約
 /// - 後: 文字の形式が一つでも在れば、無い文字の形式だけを CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT の順に選ぶ。一つも無ければ何も選ばない @kani(clipboard_adds_the_missing_text_formats)
 ///
 /// 篩型で絞らない: 真偽はどの組でも (選ぶだけ)
-pub(super) const fn missing_texts(text: bool, oem: bool, wide: bool) -> [Option<TextFormat>; 3] {
+#[must_use]
+pub const fn missing_texts(present: Texts) -> [Option<TextFormat>; 3] {
+    let Texts { ansi: text, oem, wide } = present;
     if !(text || oem || wide) {
         return [None, None, None];
     }
@@ -146,20 +166,20 @@ pub(super) const fn missing_texts(text: bool, oem: bool, wide: bool) -> [Option<
 /// - 後: 誰も開いていないか、同じスレッドが同じ窓 (NULL を含む) で開いていれば真 @kani(clipboard_opens_for_one_window)
 ///
 /// 篩型で絞らない: 窓はどの値でも (比べるだけ)
-pub(super) fn may_open(held: Option<(bool, Option<Hwnd>)>, window: Option<Hwnd>) -> bool {
+pub fn may_open<H: PartialEq>(held: Option<(bool, Option<H>)>, window: Option<H>) -> bool {
     match held {
         Some((same_thread, opened)) => same_thread && opened == window,
         None => true,
     }
 }
 
-impl Board {
+impl<T: Copy + PartialEq, H: Copy + PartialEq> Board<T, H> {
     /// 開く。
     ///
     /// # 契約
     /// - 後: 開いていないか、同じスレッドが同じ窓 (NULL を含む) で開いていれば開いて真。他は何も変えずに偽 @test(sake::guests clipboard::the_default_host_matches_windows)
     /// - 変える: self.opener
-    pub(super) fn open(&mut self, thread: ThreadId, window: Option<Hwnd>) -> bool {
+    pub fn open(&mut self, thread: T, window: Option<H>) -> bool {
         let held = self.opener.map(|opener| (opener.thread == thread, opener.window));
         let free = may_open(held, window);
         if free {
@@ -172,7 +192,7 @@ impl Board {
     ///
     /// # 契約
     /// - 後: 開いた者のスレッドが `thread` なら真 @test(sake::guests clipboard::the_default_host_matches_windows)
-    pub(super) fn opened_by(&self, thread: ThreadId) -> bool {
+    pub fn opened_by(&self, thread: T) -> bool {
         self.opener.is_some_and(|opener| opener.thread == thread)
     }
 
@@ -181,7 +201,7 @@ impl Board {
     /// # 契約
     /// - 拒む: 開いていないか NULL で開いたなら `None`
     /// - 後: 開いていて窓を渡していればその窓 @test(sake::guests clipboard::the_default_host_matches_windows)
-    pub(super) fn open_window(&self) -> Option<Hwnd> {
+    pub fn open_window(&self) -> Option<H> {
         self.opener.and_then(|opener| opener.window)
     }
 
@@ -190,7 +210,7 @@ impl Board {
     /// # 契約
     /// - 拒む: 空にしていないか、NULL で開いて空にしたか、その窓が無くなれば `None`
     /// - 後: 最後に空にした窓 @test(sake::guests clipboard::the_default_host_matches_windows)
-    pub(crate) const fn owner(&self) -> Option<Hwnd> {
+    pub const fn owner(&self) -> Option<H> {
         self.owner
     }
 
@@ -199,7 +219,7 @@ impl Board {
     /// # 契約
     /// - 拒む: 見る窓が無ければ `None`
     /// - 後: SetClipboardViewer と ChangeClipboardChain の決めた頭 @test(sake::guests clipboard2::the_default_host_matches_windows)
-    pub(super) const fn viewer(&self) -> Option<Hwnd> {
+    pub const fn viewer(&self) -> Option<H> {
         self.viewer
     }
 
@@ -209,7 +229,7 @@ impl Board {
     /// - 拒む: 前の頭が無ければ `None`
     /// - 後: 頭を `viewer` にし、前の頭を返す @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.viewer
-    pub(super) const fn set_viewer(&mut self, viewer: Option<Hwnd>) -> Option<Hwnd> {
+    pub const fn set_viewer(&mut self, viewer: Option<H>) -> Option<H> {
         std::mem::replace(&mut self.viewer, viewer)
     }
 
@@ -219,7 +239,7 @@ impl Board {
     /// - 後: 空にする・置く・閉じるときに形式を足すたびに一つ進んだ数 @test(sake::guests clipboard2::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 通し番号はどの値でも (一周する)
-    pub(super) const fn sequence(&self) -> u32 {
+    pub const fn sequence(&self) -> u32 {
         self.sequence
     }
 
@@ -229,7 +249,7 @@ impl Board {
     /// - 後: 在る形式の数 @test(sake::guests clipboard::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (数えるだけ)
-    pub(super) fn count(&self) -> u32 {
+    pub fn count(&self) -> u32 {
         let mut count: u32 = 0;
         for _ in &self.entries {
             count = count.wrapping_add(1);
@@ -242,7 +262,7 @@ impl Board {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: `format` の中身 @test(sake::guests clipboard::the_default_host_matches_windows)
-    pub(super) fn data(&self, format: Format) -> Option<Data> {
+    pub fn data(&self, format: Format) -> Option<Data> {
         for entry in &self.entries {
             if entry.format == format {
                 return Some(entry.data);
@@ -256,7 +276,7 @@ impl Board {
     /// # 契約
     /// - 拒む: 最後の形式か無い形式の次なら `None`
     /// - 後: 足した順の次の形式 @test(sake::guests clipboard::the_default_host_matches_windows)
-    pub(super) fn following(&self, after: Format) -> Option<Format> {
+    pub fn following(&self, after: Format) -> Option<Format> {
         let mut found = after == Format(0);
         for entry in &self.entries {
             if found {
@@ -271,9 +291,9 @@ impl Board {
     ///
     /// # 契約
     /// - 拒む: 置いた文字の形式が無ければ `None`
-    /// - 後: [`super::text::source`] の選ぶ元 @test(sake::guests clipboard2::the_default_host_matches_windows)
-    pub(super) fn source(&self, wanted: TextFormat) -> Option<Source> {
-        super::text::source(wanted, self.real(TextFormat::Ansi), self.real(TextFormat::Oem), self.real(TextFormat::Wide))
+    /// - 後: [`formats::source`] の選ぶ元 @test(sake::guests clipboard2::the_default_host_matches_windows)
+    pub fn source(&self, wanted: TextFormat) -> Option<Source> {
+        formats::source(wanted, Texts { ansi: self.real(TextFormat::Ansi), oem: self.real(TextFormat::Oem), wide: self.real(TextFormat::Wide) })
     }
 
     /// 置いたか遅い描画の文字の形式が在るか。
@@ -292,7 +312,7 @@ impl Board {
     ///
     /// 篩型で絞らない: 手はどの値でも (返すだけ)
     #[flux_rs::spec(fn(self: &mut Self) -> Vec<PlacedBlock>)]
-    pub(super) fn empty(&mut self) -> Vec<PlacedBlock> {
+    pub fn empty(&mut self) -> Vec<PlacedBlock> {
         let mut freed = std::mem::take(&mut self.made);
         for entry in std::mem::take(&mut self.entries) {
             if let Data::Placed(handle) = entry.data
@@ -317,7 +337,7 @@ impl Board {
     ///
     /// 篩型で絞らない: 形式と手はどの値でも (持つだけ)
     #[flux_rs::spec(fn(self: &mut Self, Format, Data) -> Option<PlacedBlock>)]
-    pub(super) fn place(&mut self, format: Format, data: Data) -> Option<PlacedBlock> {
+    pub fn place(&mut self, format: Format, data: Data) -> Option<PlacedBlock> {
         let mut old = None;
         let mut replaced = false;
         for entry in &mut self.entries {
@@ -343,7 +363,7 @@ impl Board {
     /// # 契約
     /// - 後: 頼んでいる形式は `format` @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.rendering
-    pub(super) const fn render(&mut self, format: Option<Format>) {
+    pub const fn render(&mut self, format: Option<Format>) {
         self.rendering = format;
     }
 
@@ -355,7 +375,7 @@ impl Board {
     ///
     /// 篩型で絞らない: 手はどの値でも (持つだけ)
     #[flux_rs::spec(fn(self: &mut Self, Format, PlacedBlock))]
-    pub(super) fn keep(&mut self, format: Format, handle: PlacedBlock) {
+    pub fn keep(&mut self, format: Format, handle: PlacedBlock) {
         if format == CF_LOCALE {
             for entry in &mut self.entries {
                 if entry.format == format {
@@ -373,7 +393,7 @@ impl Board {
     /// - 拒む: 中身が変わっていなければ `None` (閉じる)
     /// - 後: 開いた者はいない。変わっていれば [`Self::complete`] した [`Self::notice`] @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.changed, self.entries, self.opener, self.sequence
-    pub(super) fn close(&mut self) -> Option<Notice> {
+    pub fn close(&mut self) -> Option<Notice<H>> {
         self.opener = None;
         if !self.changed {
             return None;
@@ -389,7 +409,7 @@ impl Board {
     /// - 変える: self.entries, self.sequence
     fn complete(&mut self) {
         let has = |format: TextFormat| self.data(format.format()).is_some();
-        let missing = missing_texts(has(TextFormat::Ansi), has(TextFormat::Oem), has(TextFormat::Wide));
+        let missing = missing_texts(Texts { ansi: has(TextFormat::Ansi), oem: has(TextFormat::Oem), wide: has(TextFormat::Wide) });
         let any = has(TextFormat::Ansi) || has(TextFormat::Oem) || has(TextFormat::Wide);
         if any && self.data(CF_LOCALE).is_none() {
             self.add(CF_LOCALE);
@@ -404,7 +424,7 @@ impl Board {
     /// # 契約
     /// - 後: 開いていれば [`Self::complete`]、閉じていれば何も変えない @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.entries, self.sequence
-    pub(super) fn disowned(&mut self) {
+    pub fn disowned(&mut self) {
         if self.opener.is_some() {
             self.complete();
         }
@@ -425,7 +445,7 @@ impl Board {
     /// # 契約
     /// - 後: 見る窓・持ち主・後に足した順の知らせる窓・形式の数。変えた印は無い @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.changed
-    pub(super) fn notice(&mut self) -> Notice {
+    pub fn notice(&mut self) -> Notice<H> {
         self.changed = false;
         let mut listeners = self.listeners.clone();
         listeners.reverse();
@@ -438,7 +458,7 @@ impl Board {
     /// - 拒む: 描いていない形式が無く、変えた印も無ければ `None` (持ち主は外す)
     /// - 後: 持ち主が無い。描いていない形式が在ったなら、それと、置いた文字の形式が残らないときの足した文字の形式 (CF_LOCALE は残る) を外し、通し番号を一つ進める。外したか、開いて変えていれば知らせ (送った後で [`Self::disowned`] を呼ぶ) @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.changed, self.entries, self.owner, self.sequence
-    pub(crate) fn disown(&mut self) -> Option<Notice> {
+    pub fn disown(&mut self) -> Option<Notice<H>> {
         self.owner = None;
         let before = self.entries.len();
         self.entries.retain(|entry| entry.data != Data::Delayed);
@@ -457,7 +477,7 @@ impl Board {
     /// # 契約
     /// - 後: 持ち主・見る窓・知らせる窓・開いた窓に `hwnd` が無い。変えた印は残る @test(sake::guests clipboard2::the_default_host_matches_windows)
     /// - 変える: self.listeners, self.opener, self.owner, self.viewer
-    pub(crate) fn forget(&mut self, hwnd: Hwnd) {
+    pub fn forget(&mut self, hwnd: H) {
         if self.viewer == Some(hwnd) {
             self.viewer = None;
         }
@@ -474,7 +494,7 @@ impl Board {
     ///
     /// # 契約
     /// - 後: 壊すときに知らせることのある窓なら真 @test(sake::guests clipboard2::the_default_host_matches_windows)
-    pub(crate) fn holds(&self, hwnd: Hwnd) -> bool {
+    pub fn holds(&self, hwnd: H) -> bool {
         self.owner == Some(hwnd) || self.open_window() == Some(hwnd)
     }
 
@@ -485,8 +505,8 @@ impl Board {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 窓はいくつでも (一つずつ外すだけ)
-    #[flux_rs::spec(fn(self: &mut Self, ThreadId, &[Hwnd]) -> bool)]
-    pub(crate) fn quit(&mut self, thread: ThreadId, windows: &[Hwnd]) -> bool {
+    #[flux_rs::spec(fn(self: &mut Self, T, &[H]) -> bool)]
+    pub fn quit(&mut self, thread: T, windows: &[H]) -> bool {
         let mut heard = false;
         for window in windows {
             if self.owner == Some(*window)
@@ -508,7 +528,7 @@ impl Board {
     /// # 契約
     /// - 後: 無ければ最後に足して真、在れば何も変えずに偽 @test(sake::guests clipboard::the_default_host_matches_windows)
     /// - 変える: self.listeners
-    pub(super) fn listen(&mut self, hwnd: Hwnd) -> bool {
+    pub fn listen(&mut self, hwnd: H) -> bool {
         if self.listeners.contains(&hwnd) {
             return false;
         }
@@ -521,14 +541,14 @@ impl Board {
     /// # 契約
     /// - 後: 在れば外して真、無ければ偽 @test(sake::guests clipboard::the_default_host_matches_windows)
     /// - 変える: self.listeners
-    pub(super) fn ignore(&mut self, hwnd: Hwnd) -> bool {
+    pub fn ignore(&mut self, hwnd: H) -> bool {
         let before = self.listeners.len();
         self.listeners.retain(|listener| *listener != hwnd);
         self.listeners.len() != before
     }
 }
 
-impl Notice {
+impl<H: Copy> Notice<H> {
     /// 知らせる相手がいるか。
     ///
     /// # 契約
