@@ -11174,6 +11174,11 @@ about = "TerminateThread で止まっている・走っている・待ってい�
 golden = true
 
 [[guest]]
+name = "showactive"
+about = "最上位のウィンドウの表示と非表示を、活性の移る形も含めて ShowWindow で替えるゲスト (`guest/showactive.c`)。"
+golden = true
+
+[[guest]]
 name = "procmisc"
 about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true

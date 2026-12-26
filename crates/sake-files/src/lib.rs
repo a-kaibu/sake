@@ -92,6 +92,8 @@ pub enum Refusal {
     Exists,
     /// 名前は使われている (`EADDRINUSE`)。
     AddressInUse,
+    /// もうつながっている (`EISCONN`)。
+    AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
     WrongType,
     /// ディレクトリでない (`ENOTDIR`)。
@@ -157,8 +159,8 @@ pub enum Case {
     FullPipe,
     /// ソケットの送り側が待ち始めるかもしれない量。
     FullSocket,
-    /// 伝文のソケットを相手にする接続。
-    DatagramPeer,
+    /// 伝文や区切りのあるソケットを相手にする接続。
+    MessagePeer,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
     /// 書き込みの終わりが 64 ビットの位置を超える。

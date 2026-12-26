@@ -1,5 +1,6 @@
 //! フォーカスを移す・外す段。
 
+use super::Effect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::ThreadId;
@@ -63,7 +64,11 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
                 return Err(unsupported(API, User32Case::FocusDetached));
             }
             super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
+            // 同じスレッドの中の移りは入力文脈が同じなので、状態の窓は開いたまま新しいウィンドウへ移り、失う側は閉じる
+            // 知らせを送らない (Windows 実機 guest/showactive.golden)。
+            let windows = &mut ctx.dll_mut().windows;
+            let open = windows.get_mut(current).is_some_and(|window| core::mem::take(&mut window.ime_status_open));
+            if let Some(window) = windows.get_mut(hwnd) {
                 window.ime_status_open = false;
             }
             let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
@@ -75,6 +80,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
                 Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
                 Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
             ];
+            // 開いていた状態の窓は、得る側の WM_IME_SETCONTEXT の後で引き継ぐ (開いた知らせは送らない)。
+            steps.extend(open.then_some(Step::Effect(Effect::StatusOpen(hwnd))));
             steps.extend(crate::derived::asked(ctx.dll(), hwnd));
             steps.push(Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)));
             Ok(steps)

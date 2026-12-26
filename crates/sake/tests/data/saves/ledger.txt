@@ -8287,6 +8287,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   44 { 1 u32, 2 u32, },
   45 { 1 u32, },
   46 { 1 u32, 2 u32, },
+  47 { 1 u32, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
