@@ -1,29 +1,37 @@
-//! D3DXCreateTextureFromFileInMemory と Ex の版。
+//! D3DXCreateTextureFromFileInMemory・FromFileA・FromFileW と Ex の版。
 //!
 //! 画像の情報から大きさと形式を決めて [`super::texture`] の流れでテクスチャを作り、段ごとに面へ画素を書く。呼ぶ方法と順は
-//! guest/d3dxtexfile.golden の通り。画素の直し方は [`sake_d3dx9_core::load`] にある。一つ呼ぶごとに [`Job`] を続きに入れて待つ。
-//! 画像はゲストのメモリから使うたびに読み直す。
+//! guest/d3dxtexfile.golden と guest/d3dxtexpath.golden の通り。画素の直し方は [`sake_d3dx9_core::load`] にある。一つ呼ぶごとに [`Job`] を続きに入れて待つ。
+//! 画像はゲストのメモリから使うたびに読み直す。ファイルの版は、読み終えた中身をゲストのヒープに置いて同じ流れに入り、答えるときに解く。
 
 use sake::end::End;
 use sake::guest::{Va, host_len};
-use sake::win::Reply;
+use sake::win::{Answered, Pending, Reply, Whole};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Color, ComObject, Extent as Side, Flags, D3dFormat, ValueType};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::leaf;
+use kome::IoId;
+use sake::win::kernel32::folders::Chars;
+use sake::win::leaf::{self, Finished};
 use sake::win::state;
+use sake::win::error::WinError;
 use sake_d3dx9_core::bitmap::{self, Bitmap};
 use sake_d3dx9_core::image::{self, Info};
 use sake_d3dx9_core::load::{self as rules, Filter, Format, Image, Refused};
 use sake_geom::Size;
 use sake_save::Save;
 
+use super::image as reading;
 use super::load::write_rows;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::DEVICE9EX};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 6] = [
+    api!(D3dx9, "D3DXCreateTextureFromFileA", from_file_a),
+    api!(D3dx9, "D3DXCreateTextureFromFileExA", from_file_ex_a),
+    api!(D3dx9, "D3DXCreateTextureFromFileExW", from_file_ex_w),
+    api!(D3dx9, "D3DXCreateTextureFromFileW", from_file_w),
     api!(D3dx9, "D3DXCreateTextureFromFileInMemory", from_memory),
     api!(D3dx9, "D3DXCreateTextureFromFileInMemoryEx", from_memory_ex),
 ];
@@ -70,13 +78,38 @@ const UNLOCK_RECT: u32 = 14;
 /// D3DSURFACE_DESC のバイト数。
 const DESC_BYTES: usize = 32;
 
+/// 画像の出所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Source {
+    /// ゲストのメモリ。
+    #[save(1)]
+    Memory,
+    /// ANSI の名前のファイル。
+    #[save(2)]
+    Ansi(#[save(1)] Va),
+    /// UTF-16 の名前のファイル。
+    #[save(3)]
+    Wide(#[save(1)] Va),
+}
+
+/// 読んでいるファイルと、読み終えた中身。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Reading {
+    /// 呼び出し元の頼み。
+    #[save(1)]
+    ask: Ask,
+    /// 読み終えた中身。
+    #[save(2)]
+    bytes: Vec<u8>,
+}
+
 /// 呼び出し元の頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Ask {
     /// 装置。
     #[save(1)]
     device: u32,
-    /// ファイルの中身の番地。
+    /// ファイルの中身の番地 (ファイルの版は読み終えるまで 0)。
     #[save(2)]
     data: Va,
     /// ファイルのバイト数。
@@ -115,6 +148,9 @@ pub struct Ask {
     /// テクスチャのポインタの出力先。
     #[save(14)]
     out: Va,
+    /// 画像の出所。
+    #[save(15, absent = Source::Memory)]
+    source: Source,
 }
 
 /// 作ったテクスチャ。
@@ -138,6 +174,13 @@ pub struct Made {
     /// 形式。
     #[save(6)]
     pub format: u32,
+}
+
+impl Job {
+    /// ファイルを読んで置いたブロック。
+    pub(super) const fn held(&self) -> Option<Va> {
+        self.ask.held()
+    }
 }
 
 impl Made {
@@ -308,27 +351,8 @@ pub struct Job {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Va)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObject, Va, Side, Va)) -> Result<Reply, End> {
-    if device.0 == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let ask = Ask {
-        device: device.0,
-        data,
-        size: size.0.cast_unsigned(),
-        width: DEFAULT,
-        height: DEFAULT,
-        mips: DEFAULT,
-        usage: 0,
-        format: 0,
-        pool: POOL_MANAGED,
-        filter: DEFAULT,
-        mip_filter: DEFAULT,
-        key: 0,
-        info: Va::new(0),
-        out,
-    };
-    let job = Job { ask, made: Made { target: 0, staging: 0, width: 0, height: 0, mips: 0, format: 0 }, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 0, answer: 0, step: Step::Pool };
-    invoke(ctx, ask.device, QUERY_INTERFACE, vec![Arg::Block(DEVICE9EX.to_vec()), Arg::Block(vec![0; 4])], job)
+    let ask = Ask { data, size: size.0.cast_unsigned(), ..Ask::plain(device.0, Source::Memory, out) };
+    asking(ctx, ask)
 }
 
 /// D3DXCreateTextureFromFileInMemoryEx。
@@ -363,8 +387,182 @@ fn from_memory_ex(
         key: key.0,
         info,
         out,
+        source: Source::Memory,
     };
     start(ctx, ask)
+}
+
+/// Ex でない版。装置が NULL でなければ、Ex の装置かを聞いてから画像を読む。
+fn asking(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
+    if ask.device == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let job = Job { ask, made: Made { target: 0, staging: 0, width: 0, height: 0, mips: 0, format: 0 }, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 0, answer: 0, step: Step::Pool };
+    invoke(ctx, ask.device, QUERY_INTERFACE, vec![Arg::Block(DEVICE9EX.to_vec()), Arg::Block(vec![0; 4])], job)
+}
+
+/// D3DXCreateTextureFromFileA。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask::plain(device.0, Source::Ansi(path), out))
+}
+
+/// D3DXCreateTextureFromFileW。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    asking(ctx, Ask::plain(device.0, Source::Wide(path), out))
+}
+
+/// Ex のファイルの版の引数。
+type ExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateTextureFromFileExA と W の共通。
+fn file_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(Va) -> Source, (device, path, width, height, mips, usage, format, pool, filter, mip_filter, key, info, _palette, out): ExArgs) -> Result<Reply, End> {
+    if device.0 == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let ask = Ask {
+        width: width.0.cast_unsigned(),
+        height: height.0.cast_unsigned(),
+        mips: mips.0.cast_unsigned(),
+        usage: usage.0,
+        format: format.0,
+        pool: pool.0,
+        filter: filter.0,
+        mip_filter: mip_filter.0,
+        key: key.0,
+        info,
+        ..Ask::plain(device.0, source(path), out)
+    };
+    begin(ctx, ask)
+}
+
+/// D3DXCreateTextureFromFileExA。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
+fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
+    file_ex(ctx, Source::Ansi, args)
+}
+
+/// D3DXCreateTextureFromFileExW。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation
+/// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
+fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
+    file_ex(ctx, Source::Wide, args)
+}
+
+/// 画像がメモリならそのまま [`start`]。ファイルなら開いて読み込みを出し、読み終えてから [`resumed`] で続ける。
+///
+/// # 契約
+/// - 拒む: 読めない名前は access violation、読み込みを出せなければ `End`
+/// - 後: 名前が NULL なら D3DERR_INVALIDCALL、開けなければ [`reading::open`] の答え @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, Ask) -> Result<Reply, End>)]
+fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
+    let (chars, path) = match ask.source {
+        Source::Memory => return start(ctx, ask),
+        Source::Ansi(path) => (Chars::Ansi, path),
+        Source::Wide(path) => (Chars::Wide, path),
+    };
+    if path.get() == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    match reading::open(ctx, NAME, chars, path)? {
+        Ok((io, file)) => {
+            ctx.dll_mut().texture_reads.insert(io, Reading { ask, bytes: Vec::new() });
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(sake::win::api::Dll::D3dx9), answer: None }))
+        }
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// ファイルを読み終えた。中身を覚える。答えは [`resumed`] が決める。
+///
+/// # 契約
+/// - 拒む: [`reading::contents`] の拒むもの
+/// - 後: 中身を覚える @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを閉じる前で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
+    let io = read.io;
+    let bytes = reading::contents(ctx, NAME, read)?.to_vec();
+    ctx.dll_mut().texture_reads.get_mut(&io).ok_or(state("覚えていない画像のファイルの読み込み"))?.bytes = bytes;
+    Ok(Answered { value: 0, error: WinError::SUCCESS })
+}
+
+/// 読み終えた後の続き。テクスチャの読み込みでなければ `None`。
+///
+/// # 契約
+/// - 拒む: ヒープが尽きれば `End`
+/// - 後: 中身をゲストのヒープに置いて [`start`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (引くだけ)
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<Reply>, End> {
+    let Some(Reading { ask, bytes }) = ctx.dll_mut().texture_reads.remove(&io) else { return Ok(None) };
+    let size = u32::try_from(bytes.len()).map_err(|_| unsupported(NAME, D3dx9Case::UnreadableImage))?;
+    let base = ctx.heap_alloc(size)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+    let ask = Ask { data: Va::new(base), size, ..ask };
+    let reply = match ctx.write_or_raise(ask.data, &bytes)? {
+        Ok(()) => start(ctx, ask)?,
+        Err(raised) => raised,
+    };
+    released(ctx, ask.held(), reply).map(Some)
+}
+
+/// `reply` が呼び出しの終わりなら、ファイルを読んで置いたブロックを解く。
+///
+/// # 契約
+/// - 拒む: 解けないブロックは `End`
+/// - 後: `reply` @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 解く途中で止まる
+///
+/// 篩型で絞らない: 値はどの値でも (選んで解くだけ)
+pub(super) fn released(ctx: &mut Ctx<'_, '_, D3dx9>, held: Option<Va>, reply: Reply) -> Result<Reply, End> {
+    if let Some(block) = held
+        && !matches!(reply, Reply::Call(_))
+        && !ctx.heap_free(block.get())
+    {
+        return Err(state("読んだファイルを置いたブロックが無い"));
+    }
+    Ok(reply)
 }
 
 /// ゲストの画像を読む。読めないか扱わない形なら止める。
@@ -431,6 +629,19 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
 }
 
 impl Ask {
+    /// Ex でない版の頼み。
+    const fn plain(device: u32, source: Source, out: Va) -> Ask {
+        Ask { device, data: Va::new(0), size: 0, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, source }
+    }
+
+    /// ファイルを読んで置いたブロック。
+    pub(super) const fn held(self) -> Option<Va> {
+        match self.source {
+            Source::Ansi(_) | Source::Wide(_) if self.data.get() != 0 => Some(self.data),
+            Source::Memory | Source::Ansi(_) | Source::Wide(_) => None,
+        }
+    }
+
     /// 装置。
     pub(super) const fn device(self) -> u32 {
         self.device
@@ -604,8 +815,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             let found = word(contents, 1, 0)?;
             plain(ctx, found, RELEASE, Step::PoolReleased, job)
         }
-        Step::Pool => start(ctx, job.ask),
-        Step::PoolReleased => start(ctx, Ask { pool: POOL_DEFAULT, ..job.ask }),
+        Step::Pool => begin(ctx, job.ask),
+        Step::PoolReleased => begin(ctx, Ask { pool: POOL_DEFAULT, ..job.ask }),
         Step::Staged => {
             if !succeeded {
                 return Err(unsupported(NAME, D3dx9Case::UnmeasuredStaging));
