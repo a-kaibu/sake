@@ -223,23 +223,31 @@ static void depth(void) {
     line("pop.again.same", same(top(), &one));
     line("identity", (DWORD)SLOT(CALL0, stack, LOAD_IDENTITY)(stack));
     matrix_line("identity", top());
-    /* 深く積む: 番地の並びと、途中で移るかを見る。 */
-    for (i = 0; i < 40; i++) {
+    SLOT(CALL1, stack, LOAD_MATRIX)(stack, &one);
+    /* 深く積んで降ろす: 番地が 64 バイトずつ動かない段を全て書く。 */
+    for (i = 0; i < 80; i++) {
+        const BYTE *before = (const BYTE *)top();
         HRESULT hr = SLOT(CALL0, stack, PUSH)(stack);
-        if (hr != 0 || (const BYTE *)top() - (const BYTE *)first != (int)(64 * (i + 1))) {
-            if (stayed) {
-                field("push.moved level=", i + 1);
-                field(" hr=", (DWORD)hr);
-                put("\r\n");
-            }
-            stayed = 0;
+        if (hr != 0 || (const BYTE *)top() - before != 64) {
+            field("push.moved level=", i + 1);
+            field(" hr=", (DWORD)hr);
+            field(" copied=", same(top(), &one));
+            put("\r\n");
+        }
+        stayed &= (DWORD)(hr == 0);
+    }
+    line("pushed", stayed);
+    for (i = 0; i < 80; i++) {
+        const BYTE *before = (const BYTE *)top();
+        kept &= SLOT(CALL0, stack, POP)(stack) == 0;
+        if (before - (const BYTE *)top() != 64) {
+            field("pop.moved level=", 80 - i - 1);
+            field(" copied=", same(top(), &one));
+            put("\r\n");
         }
     }
-    line("push.stayed", stayed);
-    for (i = 0; i < 40; i++) {
-        kept &= SLOT(CALL0, stack, POP)(stack) == 0;
-    }
     line("popped", kept);
+    line("popped.restores", same(top(), &one));
 }
 
 static void precision(WORD control) {
