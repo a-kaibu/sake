@@ -195,6 +195,66 @@ static void from10(void) {
 typedef DWORD(WINAPI *CREATE11)(void *device, const void *desc, void **out);
 typedef void(WINAPI *TAKE10)(void *object, void **out);
 
+static const IID DEVICE1 = {0xa04bfb29, 0x08ef, 0x43d6, {0xa4, 0x9c, 0xa9, 0xbd, 0xbd, 0xcb, 0xe6, 0x86}};
+
+static void faced(const char *name, void *made) {
+    void *face = NULL;
+    DWORD words[70], answer;
+    answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, &NAMES[3].iid, &face);
+    put(name);
+    put_value("hr", answer);
+    if (answer == 0) {
+        fill(words, sizeof words, 0xCC);
+        SLOT(OUT1, face, STATE_DESC10)(face, words);
+        put_words(words, 18);
+        fill(words, sizeof words, 0xCC);
+        SLOT(OUT1, face, STATE_DESC101)(face, words);
+        put_words(words, 67);
+        SLOT(COUNT, face, RELEASE)(face);
+    }
+    done();
+}
+
+static void second_target(void) {
+    static const DWORD SECOND[66] = {0, 1, 0, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 7};
+    DWORD logic[82];
+    void *made = NULL, *device1 = NULL;
+    DWORD i, answer;
+    if (SLOT(CREATE11, device, 20)(device, SECOND, &made) == 0) {
+        faced("second", made);
+        SLOT(COUNT, made, RELEASE)(made);
+    }
+    fill(logic, sizeof logic, 0);
+    for (i = 0; i < 8; i++) {
+        DWORD *target = logic + 2 + 10 * i;
+        target[1] = 1;
+        target[2] = 2;
+        target[3] = 1;
+        target[4] = 1;
+        target[5] = 2;
+        target[6] = 1;
+        target[7] = 1;
+        target[8] = 6;
+        target[9] = 15;
+    }
+    answer = SLOT(QUERY, device, QUERY_INTERFACE)(device, &DEVICE1, &device1);
+    put("device1");
+    put_value("hr", answer);
+    done();
+    if (answer == 0) {
+        made = NULL;
+        answer = SLOT(CREATE11, device1, 45)(device1, logic, &made);
+        put("logic");
+        put_value("make", answer);
+        done();
+        if (answer == 0) {
+            faced("logic", made);
+            SLOT(COUNT, made, RELEASE)(made);
+        }
+        SLOT(COUNT, device1, RELEASE)(device1);
+    }
+}
+
 static void from11(void) {
     /* D3D11 の装置の状態の D3D10 の面。slot は ID3D11Device の番号。 */
     static const DWORD BLEND11[66] = {0, 1, 1, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 15};
@@ -242,6 +302,7 @@ void entry(void) {
     done();
     from10();
     from11();
+    second_target();
     put("d3d10state: end\r\n");
     ExitProcess(42);
 }
