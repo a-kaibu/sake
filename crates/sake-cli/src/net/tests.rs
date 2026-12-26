@@ -30,8 +30,8 @@ fn a_guest_talks_to_a_server_outside() {
     let contents = Contents { path: c"guest", arguments: &[c"guest", c"outbound"], environment: &[], identity };
     let mut host = FakeHost::new(Behavior::default());
     let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
-    disk.wire().open();
-    let mut network = Network::new(connect);
+    disk.wire().open([10, 0, 0, 2]);
+    let mut network = Network::new(connect, Alias::default());
     let options = Options { yields: true, ..Options::default() };
     let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), match progress {
         sake_linux::run::Progress::Ran => Guest::Ran,

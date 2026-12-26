@@ -332,3 +332,15 @@ fn estimates_of_special_values_raise_their_exceptions() {
     assert_eq!(step_reciprocal(p, bits(f32::INFINITY), 0, &mut now), bits(2.0));
     assert_eq!(step_root(p, bits(f32::INFINITY), 0, &mut now), bits(1.5));
 }
+
+proptest! {
+    /// 制御と状態のレジスタは、決まったビットだけを保つ。状態は起きたものを足していく。
+    #[test]
+    fn registers_keep_their_own_bits(value: u64, other: u64) {
+        prop_assert_eq!(Control::from_register(value).register(), value & 0x07C0_0000);
+        let mut status = Status::from_register(value);
+        prop_assert_eq!(status.register(), value & 0x0800_009F);
+        status.raise(Status::from_register(other));
+        prop_assert_eq!(status.register(), (value | other) & 0x0800_009F);
+    }
+}

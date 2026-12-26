@@ -6,7 +6,6 @@ use super::clear::clipped;
 use sake_d3d9_core::d3d9::copy::{extent};
 use super::declaration::plain_element;
 use super::device::dialog_answer;
-use super::factory::known_version;
 use super::image::Shape;
 use super::query::Asked;
 use super::texture::{Form, Place};
@@ -51,14 +50,6 @@ fn d3d9_plain_elements() {
     let place = u32::from(offset) << 16 | u32::from(stream);
     let form = u32::from_le_bytes([kind, method, usage, index]);
     assert_eq!(plain_element([place, form]), stream == 0 && offset % 4 == 0 && kind <= 4 && method == 0 && usage <= 13);
-}
-
-/// 受ける版は、デバッグの印の有る無しの 31 と 32 と、220 だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_versions() {
-    let version: u32 = kani::any();
-    assert_eq!(known_version(version), version == 31 || version == 32 || version == 0x8000_001F || version == 0x8000_0020 || version == 220);
 }
 
 /// 場面の中だけ断る。

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DEFAULT, Extent, FORMATS, Fit, Kind, Limits, PREFERENCES, Supported, adjusted, choose, next_question};
+use super::{DEFAULT, Extent, FORMATS, Fit, Kind, Limits, PREFERENCES, Supported, adjusted, choose, next_question, refused, scratch_format};
 use crate::samples::config;
 
 /// 表の中の形式と、表に無い値。
@@ -114,5 +114,18 @@ proptest! {
             prop_assume!(kind != Kind::Cube || limits.max_width == limits.max_height);
             prop_assert_eq!(result.mips, 1);
         }
+    }
+
+    /// 断るのは、書くだけの使い方 (8) と、scratch (3) より大きい置き場だけ。
+    #[test]
+    fn write_only_and_unknown_pools_are_refused(usage in any::<u32>(), pool in prop_oneof![0u32..6, any::<u32>()]) {
+        prop_assert_eq!(refused(usage & !8, pool), pool >= 4);
+        prop_assert!(refused(usage | 8, pool));
+    }
+
+    /// scratch の形式は、頼まれていない (0) ときだけ A8R8G8B8 (21) になる。
+    #[test]
+    fn scratch_keeps_every_named_format(requested in formats()) {
+        prop_assert_eq!(scratch_format(requested), if requested == 0 { 21 } else { requested });
     }
 }

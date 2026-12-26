@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_gdiplus_rules::paint::row::Touched;
 use crate::image::sheet::Placed as _;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -183,14 +184,14 @@ impl Print {
         for row in &self.figure.rows {
             let touched = Stretch { from: row.left, count: len64(row.depths.len()) }.within(columns.map(|(from, to)| from..to), plane.width);
             let Some(y) = Stretch { from: row.row, count: 1 }.within(lines.map(|(from, to)| from..to), plane.height).next() else { continue };
-            let skipped = i64::from(touched.start).saturating_sub(row.left);
-            let depths = usize::try_from(skipped).ok().and_then(|skipped| row.depths.get(skipped..)).absent_default(Absent::PastEnd);
+            let span = Touched(touched.clone());
+            let depths = span.past(row.left).and_then(|skipped| row.depths.get(skipped..)).absent_default(Absent::PastEnd);
             let depths = depths.get(..touched.len()).absent(Absent::PastEnd, depths);
             if touched.is_empty() {
                 continue;
             }
             let (at, _) = plane.place(touched.start, y);
-            let mut bytes = vec![0; plane.span(touched.end.wrapping_sub(touched.start))];
+            let mut bytes = vec![0; plane.span(span.count())];
             store.read(memory, at, &mut bytes)?;
             pigment.lay(plane.format, mixer, &mut bytes, depths);
             store.write(memory, at, &bytes)?;

@@ -1,5 +1,6 @@
 //! 頂点の配列の覚え方と、要素の読み方の試験。値の照合は guest/glarray と kikizake (Windows 実機)。
 
+use crate::frame::Dims;
 use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
 use crate::command::Command;
 use crate::context::Context;
@@ -108,7 +109,7 @@ fn elements_become_their_calls() {
 
 #[test]
 fn client_state_comes_back() {
-    let mut context = Context::new(Number::new(1).unwrap().format(), 16, 16);
+    let mut context = Context::new(Number::new(1).unwrap().format(), Dims { width: 16, height: 16 });
     assert_eq!(context.pop_client(), Err(GlError::StackUnderflow));
     for (mask, arrays_come, stores_come) in [(0, false, false), (1, false, true), (2, true, false), (u32::MAX, true, true)] {
         let (arrays, store) = (context.arrays, context.unpack);
@@ -153,7 +154,7 @@ proptest::proptest! {
 
     #[test]
     fn client_state_follows_a_stack(calls in client_calls()) {
-        let mut context = Context::new(Number::new(1).unwrap().format(), 4, 4);
+        let mut context = Context::new(Number::new(1).unwrap().format(), Dims { width: 4, height: 4 });
         let mut model = Vec::new();
         for call in calls {
             match call {

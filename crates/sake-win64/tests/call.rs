@@ -23,6 +23,16 @@ mod tests {
         }
     }
 
+    proptest! {
+        /// 構造体を書くかは答えの 32 ビットだけで決まり、0 でないときと 0 のときはちょうど裏返し、-1 でないときは -1 を裏返して 0 と比べたのと同じ。
+        #[test]
+        fn structures_are_written_when_the_answer_says_so(eax in prop_oneof![Just(0_u32), Just(u32::MAX), any::<u32>()]) {
+            prop_assert_eq!([Written::Nothing, Written::Always, Written::NonZero].map(|written| written.applies(eax)), [false, true, eax != 0]);
+            prop_assert_ne!(Written::Zero.applies(eax), Written::NonZero.applies(eax));
+            prop_assert_eq!(Written::NotMinusOne.applies(eax), Written::NonZero.applies(!eax));
+        }
+    }
+
     #[test]
     fn the_frame_of_a_callback_has_room_for_the_registers() {
         assert_eq!(entry_frame(Entry { rsp: 0x1000, back: 7 }, &[1]), (0xFD8, vec![7, 0, 0, 0, 0]));

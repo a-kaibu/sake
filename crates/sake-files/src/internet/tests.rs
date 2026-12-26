@@ -53,7 +53,7 @@ proptest! {
     fn only_addresses_off_the_machine_are_outside(address: [u8; 4], port in 1u16.., open: bool) {
         let mut files = files();
         if open {
-            files.wire().open();
+            files.wire().open([10, 0, 0, 2]);
         }
         let client = files.internet_socket(Status::NONE, false).unwrap();
         prop_assert_eq!(files.internet_outside(client), Ok(false));
