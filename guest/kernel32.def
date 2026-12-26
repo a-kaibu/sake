@@ -311,10 +311,13 @@ HeapCompact@8
 HeapCreate@12
 HeapDestroy@4
 HeapFree@12
+HeapLock@4
 HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
+HeapUnlock@4
 HeapValidate@12
+HeapWalk@8
 InitAtomTable@4
 InitOnceBeginInitialize@16
 InitOnceComplete@12

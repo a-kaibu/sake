@@ -11284,3 +11284,8 @@ golden = true
 name = "procw"
 about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
 golden = true
+
+[[guest]]
+name = "heaplock"
+about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレッドの呼び出しと、ブロックの並びで確かめるゲスト (`guest/heaplock.c`)。"
+golden = true
