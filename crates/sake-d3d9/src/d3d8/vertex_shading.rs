@@ -5,12 +5,12 @@
 use super::draw::{numbered_stream, read};
 use super::shading::{Declaration, Fault, parse_declaration, parse_vertex_code};
 use super::state::Key;
-use super::{D3D_OK, D3d8, INVALIDCALL};
+use super::process::{store, words};
+use super::{D3d8, INVALIDCALL};
 use crate::d3d8::cases::D3d8Case;
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::host_len;
 use sake::win::Reply;
-use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
@@ -19,7 +19,7 @@ use sake_d3d9_core::common::shader::{self, Value};
 use sake_d3d9_core::d3d8::pipeline::shaded_view;
 use sake_d3d9_core::d3d8::shaded::{counts, partial_colors, shaded};
 use sake_raster::fixed3d::Layout;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 const API: &str = "IDirect3DDevice8::ProcessVertices";
 
@@ -133,13 +133,11 @@ pub(super) fn shaded_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, coun
         return Err(outside());
     }
     let place = base.wrapping_add(skip);
-    let mut out: Vec<u32> = read(ctx, API, place, len)?.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+    let mut out = words(&read(ctx, API, place, len)?);
     for (index, room) in (0..count).zip(out.chunks_mut(host_len(stride / 4))) {
         let inputs = inputs(&declaration, &feeds, index).ok_or_else(outside)?;
         let made = program.run(&inputs, &constants).map_err(unmeasured)?;
         wanted.write_shaded(&shaded(&made, &counts), view, clips, room);
     }
-    let bytes: Vec<u8> = out.into_iter().flat_map(u32::to_le_bytes).collect();
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
-    Ok(Reply::Return(D3D_OK))
+    store(ctx, place, out)
 }

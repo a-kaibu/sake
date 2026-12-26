@@ -111,7 +111,7 @@ impl Layout {
     /// 篩型で絞らない: どの値でも
     pub fn write_shaded(self, made: &Shaded, view: View, clips: bool, room: &mut [u32]) {
         let [x, y, z, w] = made.position;
-        let spot = [(x + w) * 0.5, (y + w) * 0.5, z, w];
+        let spot = [x.midpoint(w), y.midpoint(w), z, w];
         let [across, down, depth, rhw] = placed(view, clips, &[], spot);
         // 画面の位置が保護帯の外 (非数を含む) なら、割らずにそのまま返す。
         let is_guarded = [across, down].iter().all(|at| (-GUARD_BAND..=GUARD_BAND).contains(at));

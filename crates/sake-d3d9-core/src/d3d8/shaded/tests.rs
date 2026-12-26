@@ -27,11 +27,9 @@ proptest! {
     #[test]
     fn unwritten_outputs_are_absent(written in any::<[bool; 5]>(), value in -10.0_f32..10.0) {
         let output = |is_written| Output { value: [value; 4], written: if is_written { 0xF } else { 0 } };
-        let mut outputs = Outputs::default();
-        outputs.colors = [output(written[0]), output(written[1])];
-        outputs.fog = output(written[2]);
-        outputs.point_size = output(written[3]);
-        outputs.coordinates[0] = output(written[4]);
+        let mut coordinates = [Output::default(); 8];
+        coordinates[0] = output(written[4]);
+        let outputs = Outputs { colors: [output(written[0]), output(written[1])], fog: output(written[2]), point_size: output(written[3]), coordinates, ..Outputs::default() };
         let made = shaded(&outputs, &counts(&outputs).unwrap());
         prop_assert_eq!([made.diffuse.is_some(), made.specular.is_some(), made.fog.is_some(), made.size.is_some(), made.coordinates[0].is_some()], written);
     }

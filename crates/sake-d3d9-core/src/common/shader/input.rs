@@ -64,7 +64,7 @@ impl Format {
     ///
     /// # 契約
     /// - 拒む: `bytes` が [`Format::size`] に足りなければ `None`
-    /// - 後: 読んだ成分と、無い成分の (0, 0, 0, 1) @test(sake_d3d9_core::common::shader::input)
+    /// - 後: 読んだ成分と、無い成分の (0, 0, 0, 1) @test(sake_d3d9_core::common::shader::input::floats_read_back)
     ///
     /// 篩型で絞らない: どのバイトでも
     #[must_use]

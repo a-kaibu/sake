@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Fault, Value, lane};
+use super::{DEF, Fault, Value, instructions, lane};
 
 /// 定数のレジスターの数。
 pub const CONSTANTS: usize = 96;
@@ -21,12 +21,6 @@ pub const COORDINATES: usize = 8;
 
 /// 版の語。
 const VERSIONS: [u32; 2] = [0xFFFE_0100, 0xFFFE_0101];
-/// コードの終わり。
-const END: u32 = 0x0000_FFFF;
-/// 注釈の命令。
-const COMMENT: u32 = 0xFFFE;
-/// 定数を置く命令。
-const DEF: u32 = 81;
 /// 引数の語の印。
 const OPERAND: u32 = 0x8000_0000;
 
@@ -50,6 +44,16 @@ impl Lane {
             1 => Lane::Y,
             2 => Lane::Z,
             _ => Lane::W,
+        }
+    }
+
+    /// 成分の組の桁。
+    const fn bit(self) -> u8 {
+        match self {
+            Lane::X => 0b0001,
+            Lane::Y => 0b0010,
+            Lane::Z => 0b0100,
+            Lane::W => 0b1000,
         }
     }
 
@@ -400,42 +404,27 @@ impl Program {
     ///
     /// # 契約
     /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、測っていない語なら [`Fault::Unmeasured`]
-    /// - 後: oPos を書き、宣言した入力だけを読む命令の列 @test(sake_d3d9_core::common::shader::vs)
+    /// - 後: oPos を書き、宣言した入力だけを読む命令の列 @test(sake_d3d9_core::common::shader::vs::rejects_what_windows_rejects)
     ///
     /// 篩型で絞らない: どの語の列でも (受けないものは拒む)
     pub fn parse(words: &[u32], inputs: u32) -> Result<Program, Fault> {
-        let (version, mut rest) = words.split_first().ok_or(Fault::Invalid)?;
+        let (version, body) = words.split_first().ok_or(Fault::Invalid)?;
         if !VERSIONS.contains(version) {
             return Err(Fault::Invalid);
         }
         let mut code = Vec::new();
         let mut written = Written::default();
-        loop {
-            let (&token, after) = rest.split_first().ok_or(Fault::Invalid)?;
-            if token == END {
-                break;
-            }
-            if token & OPERAND != 0 {
-                return Err(Fault::Unmeasured);
-            }
-            if token & 0xFFFF == COMMENT {
-                let tail = usize::try_from((token >> 16) & 0x7FFF).map_err(|_| Fault::Invalid)?;
-                rest = after.get(tail..).ok_or(Fault::Invalid)?;
-                continue;
-            }
+        for (token, operands) in instructions(body)? {
             // def は画素シェーダーだけの命令で、頂点シェーダーに置くと実機は受けない。
             if token == DEF {
                 return Err(Fault::Invalid);
             }
-            if token >> 16 != 0 {
+            if token & (OPERAND | 0xFFFF_0000) != 0 {
                 return Err(Fault::Unmeasured);
             }
-            let count = after.iter().take_while(|word| **word & OPERAND != 0).count();
-            let (operands, next) = after.split_at_checked(count).ok_or(Fault::Invalid)?;
-            let next_one = instruction(token, operands, inputs)?;
-            written.follow(next_one)?;
-            code.push(next_one);
-            rest = next;
+            let next = instruction(token, operands, inputs)?;
+            written.follow(next)?;
+            code.push(next);
         }
         let positioned = code.iter().any(|instruction| instruction.dest().is_some_and(|dest| dest.target == Target::Position));
         if positioned { Ok(Program { code }) } else { Err(Fault::Invalid) }
@@ -444,7 +433,7 @@ impl Program {
     /// どの頂点でも同じになる、出力ごとの書く成分。値は持たない。
     ///
     /// # 契約
-    /// - 後: 命令の書き先の成分の和 @test(sake_d3d9_core::common::shader::vs)
+    /// - 後: 命令の書き先の成分の和 @test(sake::guests d3d8vsout::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
@@ -463,7 +452,7 @@ impl Program {
     ///
     /// # 契約
     /// - 拒む: 定数の外を読むなら [`Fault::Unmeasured`]
-    /// - 後: 命令を順に実行した出力 @test(sake_d3d9_core::common::shader::vs)
+    /// - 後: 命令を順に実行した出力 @test(sake_d3d9_core::common::shader::vs::mov_follows_the_mask_swizzle_and_sign)
     ///
     /// 篩型で絞らない: どの値でも
     pub fn run(&self, inputs: &[Value; INPUTS], constants: &[Value; CONSTANTS]) -> Result<Outputs, Fault> {
@@ -511,7 +500,7 @@ impl Instruction {
         }
     }
 
-    fn dest(&self) -> Option<Dest> {
+    const fn dest(&self) -> Option<Dest> {
         match self {
             Instruction::Unary(_, dest, _) | Instruction::Binary(_, dest, ..) | Instruction::MultiplyAdd(dest, ..) | Instruction::Matrix(_, dest, ..) => Some(*dest),
             Instruction::Nothing | Instruction::Address(_) => None,
@@ -541,15 +530,11 @@ impl Written {
                 Register::Relative(_) | Register::Input(_) | Register::Constant(_) => {}
             }
         }
-        match instruction {
-            Instruction::Address(_) => self.address = true,
-            other => {
-                if let Some(Dest { target: Target::Temp(index), mask }) = other.dest()
-                    && let Some(have) = self.temps.get_mut(index)
-                {
-                    *have |= mask.0;
-                }
-            }
+        self.address |= matches!(instruction, Instruction::Address(_));
+        if let Some(Dest { target: Target::Temp(index), mask }) = instruction.dest()
+            && let Some(have) = self.temps.get_mut(index)
+        {
+            *have |= mask.0;
         }
         Ok(())
     }
@@ -558,7 +543,7 @@ impl Written {
 impl Source {
     /// 並べ替えの前の成分の組 `lanes` を読むときに使う、レジスターの成分の組。
     fn lanes_of(self, lanes: u8) -> u8 {
-        self.swizzle.iter().enumerate().filter(|(index, _)| lanes >> index & 1 != 0).fold(0, |all, (_, lane)| all | 1 << *lane as u8)
+        self.swizzle.iter().enumerate().filter(|(index, _)| lanes >> index & 1 != 0).fold(0, |all, (_, lane)| all | lane.bit())
     }
 }
 

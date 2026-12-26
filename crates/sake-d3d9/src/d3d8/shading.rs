@@ -7,7 +7,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake_d3d9_core::common::shader::input::Format;
 use sake_d3d9_core::common::shader::vs::Program;
 use sake_d3d9_core::common::shader;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 宣言の終わり (D3DVSD_END)。
 pub(super) const DECLARATION_END: u32 = 0xFFFF_FFFF;
@@ -157,43 +157,6 @@ const fn pixel_operands(code: u32, minor: u32) -> Option<usize> {
     }
 }
 
-/// 一つの命令。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Instruction<'a> {
-    /// 命令の番号 (D3DSIO_*)。
-    code: u32,
-    /// 引数の語。
-    operands: &'a [u32],
-}
-
-/// コードの版の語の後ろの命令。注釈と定数を置く命令は除く。
-///
-/// # 契約
-/// - 拒む: 終わりの語が無ければ [`Fault::Invalid`]
-/// - 後: 命令と引数の語の並び @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
-fn instructions(words: &[u32]) -> Result<Vec<Instruction<'_>>, Fault> {
-    let mut found = Vec::new();
-    let mut rest = words;
-    loop {
-        let (token, after) = rest.split_first().ok_or(Fault::Invalid)?;
-        if *token == CODE_END {
-            return Ok(found);
-        }
-        let tail = code_tail(*token);
-        if tail > 0 {
-            rest = after.get(usize::try_from(tail).or(Err(UNKNOWN))?..).ok_or(Fault::Invalid)?;
-            continue;
-        }
-        let count = after.iter().take_while(|word| **word & OPERAND != 0).count();
-        let (operands, next) = after.split_at_checked(count).ok_or(Fault::Invalid)?;
-        found.push(Instruction { code: token & 0xFFFF, operands });
-        rest = next;
-    }
-}
-
 /// 頂点シェーダーのコードを確かめて読む。`inputs` は宣言の入力の集まり。
 ///
 /// # 契約
@@ -220,8 +183,11 @@ pub(super) fn check_pixel_code(words: &[u32]) -> Result<(), Fault> {
     let (version @ 0xFFFF_0100..=0xFFFF_0104, body) = words.split_first().ok_or(Fault::Invalid)? else {
         return Err(Fault::Invalid);
     };
-    for instruction in instructions(body)? {
-        if pixel_operands(instruction.code, version & 0xFF) != Some(instruction.operands.len()) {
+    for (token, operands) in shader::instructions(body).map_err(|_| Fault::Invalid)? {
+        if token == shader::DEF {
+            continue;
+        }
+        if pixel_operands(token & 0xFFFF, version & 0xFF) != Some(operands.len()) {
             return Err(UNKNOWN);
         }
     }

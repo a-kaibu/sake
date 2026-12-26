@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use sake_raster::single::narrow;
+
 /// x86 の既定の非数。
 const DEFAULT_NAN: u32 = 0xFFC0_0000;
 /// 非数を静かにする桁。
@@ -18,7 +20,7 @@ const LIT_POWER: f32 = 127.996_1;
 const PARTIAL: u32 = 0xFFFF_FF00;
 
 /// 計算の結果 `result` を、入力 `a` と `b` の非数の決まりで整える。
-fn settle(result: f32, a: f32, b: f32) -> f32 {
+const fn settle(result: f32, a: f32, b: f32) -> f32 {
     if !result.is_nan() {
         result
     } else if a.is_nan() {
@@ -81,18 +83,18 @@ pub fn reciprocal_root(a: f32) -> f32 {
 /// 2 の累乗。倍精度で求めて単精度に丸める。
 #[must_use]
 pub fn power_of_two(a: f32) -> f32 {
-    settle(libm::pow(2.0, f64::from(a)) as f32, a, a)
+    settle(narrow(libm::pow(2.0, f64::from(a))), a, a)
 }
 
 /// 大きさの 2 を底とする対数。単精度の自然対数に単精度の 1 / ln 2 を掛ける。0 は単精度の最小の値。
 #[must_use]
 pub fn log_two(a: f32) -> f32 {
-    if a == 0.0 { f32::MIN } else { settle(libm::log(f64::from(a.abs())) as f32 * PER_LN2, a, a) }
+    if a == 0.0 { f32::MIN } else { settle(narrow(libm::log(f64::from(a.abs()))) * PER_LN2, a, a) }
 }
 
 /// 整数へ切り下げる。
 #[must_use]
-pub fn floor(a: f32) -> f32 {
+pub const fn floor(a: f32) -> f32 {
     settle(a.floor(), a, a)
 }
 
@@ -104,7 +106,7 @@ pub fn fraction(a: f32) -> f32 {
 
 /// 下の 8 桁を落とした値 (expp と logp の z)。非数はそのまま。
 #[must_use]
-pub fn partial(a: f32) -> f32 {
+pub const fn partial(a: f32) -> f32 {
     if a.is_nan() { a } else { f32::from_bits(a.to_bits() & PARTIAL) }
 }
 
@@ -123,12 +125,6 @@ pub fn split(a: f32) -> (f32, f32) {
 /// lit の z: `y` の `power` 乗。指数は ±127.9961 に切る。
 #[must_use]
 pub fn lit_power(y: f32, power: f32) -> f32 {
-    let power = if power > LIT_POWER {
-        LIT_POWER
-    } else if power < -LIT_POWER {
-        -LIT_POWER
-    } else {
-        power
-    };
-    settle(libm::pow(f64::from(y), f64::from(power)) as f32, y, power)
+    let power = power.clamp(-LIT_POWER, LIT_POWER);
+    settle(narrow(libm::pow(f64::from(y), f64::from(power))), y, power)
 }
