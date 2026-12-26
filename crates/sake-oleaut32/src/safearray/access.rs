@@ -6,6 +6,7 @@
 //!   錠の数を一つ減らす。
 //! - データの無い配列の要素は、添字を見ずに E_INVALIDARG。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -67,7 +68,7 @@ fn edge(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, dim: u32, out: u32, upper: 
         return Err(failed(DISP_E_OVERFLOW));
     }
     let high = bound.upper();
-    put(ctx, Va::new(out), &high.unwrap_or(NO_UPPER).to_le_bytes())?;
+    put(ctx, Va::new(out), &high.absent(Absent::OutOfRange, NO_UPPER).to_le_bytes())?;
     Ok(if high.is_some() { S_OK } else { DISP_E_OVERFLOW })
 }
 

@@ -9,6 +9,7 @@ sake::cases! {
         BstrNotAllocated = "SysAllocStringLen で取った BSTR でない番地",
         BstrResizeFailed = "取り直せない大きさの SysReAllocStringLen",
         BstrUnreadable = "読めない元の文字列か、読み書きできない BSTR の置き場所",
+        QueriedUnread = "QueryInterface の受け取ったポインタを読み戻せない",
         ByteArrayShape = "NULL か一次元でないバイトの配列と文字列の間の VariantChangeType",
         ChangeFlags = "測っていない旗の VariantChangeType",
         ChangeLocale = "米国の英語と日本の日本語の他のロケールの VariantChangeTypeEx と VarParseNumFromStr",
