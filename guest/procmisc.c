@@ -69,6 +69,16 @@ static void pipes(void) {
     CloseHandle(server);
     both("closed", server);
     both("null", 0);
+    server = CreateNamedPipeA("\\\\.\\pipe\\sake-procmisc-closing", PIPE_ACCESS_DUPLEX, 0, 1, 64, 64, 0, 0);
+    client = CreateFileA("\\\\.\\pipe\\sake-procmisc-closing", GENERIC_READ_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+    CloseHandle(client);
+    both("client closed", server);
+    CloseHandle(server);
+    server = CreateNamedPipeA("\\\\.\\pipe\\sake-procmisc-orphan", PIPE_ACCESS_DUPLEX, 0, 1, 64, 64, 0, 0);
+    client = CreateFileA("\\\\.\\pipe\\sake-procmisc-orphan", GENERIC_READ_WRITE, 0, 0, OPEN_EXISTING, 0, 0);
+    CloseHandle(server);
+    both("server closed", client);
+    CloseHandle(client);
     both("standard output", GetStdHandle((DWORD)-11));
     CreatePipe(&read, &write, 0, 0);
     both("anonymous read", read);
