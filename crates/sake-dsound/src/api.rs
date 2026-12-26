@@ -139,7 +139,7 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
         if let Some((base, _)) = buffer.memory
             && !ctx.dll_mut().objects.values().any(|other| matches!(&other.kind, Kind::Buffer(b) if b.memory == buffer.memory))
         {
-            super::needs::release_sound(ctx, Va::new(base))?;
+            ctx.free_pages(Va::new(base))?;
         }
         if let Some(device) = buffer.primary
             && let Some(Object { kind: Kind::Device(device), .. }) = ctx.dll_mut().objects.get_mut(&device)

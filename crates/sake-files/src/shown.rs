@@ -14,6 +14,8 @@ pub enum Kind {
     Link,
     /// 文字の装置。読み書きの意味は OS の層が持つ。
     Device(Device),
+    /// 名前つきパイプ。
+    Fifo,
 }
 
 /// どの OS にもある、記憶を持たない装置。

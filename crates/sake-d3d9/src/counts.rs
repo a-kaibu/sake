@@ -18,7 +18,7 @@ pub(crate) trait Counted: DllState + Objects<Memory = Va> {
 fn clean<D: Counted>(ctx: &mut Ctx<'_, '_, D>, cleanup: Cleanup<Va>) -> Result<(), End> {
     for freed in cleanup.into_order() {
         match freed {
-            Freed::Memory(base) => ctx.free_surface_memory(base)?,
+            Freed::Memory(base) => ctx.free_pages(base)?,
             Freed::Object(addr) => ctx.free_com_object(addr)?,
         }
     }

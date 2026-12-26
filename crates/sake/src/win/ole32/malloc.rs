@@ -165,7 +165,7 @@ fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (DataLength,)) -> Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, u32) -> Result<Reply, End>)]
 fn task_block(ctx: &mut Ctx<'_, '_, Ole32>, size: u32) -> Result<Reply, End> {
-    let block = super::needs::heap_alloc(ctx, size)?;
+    let block = ctx.heap_alloc(size)?;
     answered(ctx, block)
 }
 
@@ -226,10 +226,10 @@ fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32
         Resizing::Fresh => task_block(ctx, size),
         Resizing::Free => free_task_block(ctx, api, block),
         Resizing::Resize => {
-            if super::needs::heap_size(ctx, block).is_none() {
+            if ctx.heap_size(block).is_none() {
                 return Err(unsupported(api, Ole32Case::NotHeapBlock));
             }
-            let moved = super::needs::heap_resize(ctx, block, size)?;
+            let moved = ctx.heap_resize(block, size)?;
             answered(ctx, moved)
         }
     }
@@ -274,7 +274,7 @@ fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Reply, End>)]
 pub(super) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32) -> Result<Reply, End> {
-    let freed = block != 0 && super::needs::heap_free(ctx, block);
+    let freed = block != 0 && ctx.heap_free(block);
     freed_or_null(block, freed).map_err(|case| unsupported(api, case))?;
     Ok(Reply::Return(0))
 }
@@ -408,7 +408,7 @@ fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va))
     if block.get() == 0 {
         return Ok(Reply::Return(NULL_SIZE));
     }
-    let size = super::needs::heap_size(ctx, block.get()).ok_or(unsupported(API, Ole32Case::NotHeapBlock))?;
+    let size = ctx.heap_size(block.get()).ok_or(unsupported(API, Ole32Case::NotHeapBlock))?;
     Ok(Reply::Return(size))
 }
 
@@ -422,7 +422,7 @@ fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va))
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
     check_malloc(ctx.dll(), "IMalloc::DidAlloc", this.0)?;
-    let ours = block.get() != 0 && super::needs::heap_size(ctx, block.get()).is_some();
+    let ours = block.get() != 0 && ctx.heap_size(block.get()).is_some();
     Ok(Reply::Return(did_word(did_of(block.get(), ours))))
 }
 

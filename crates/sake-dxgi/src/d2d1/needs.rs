@@ -22,7 +22,6 @@ use sake::win::api::unsupported;
 use crate::dxgi::private;
 use sake::win::state;
 use sake::win::args::Hwnd;
-use sake::win::kernel32::heap;
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///
@@ -261,36 +260,4 @@ pub(super) fn store_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &Image) -
         store::write(&mut beside, id, row.saturating_mul(y), bytes)?;
     }
     Ok(())
-}
-
-/// `size` バイトの 0 のブロックを取る。
-///
-/// # 契約
-/// - 拒む: 取れなければ `None`
-/// - 後: ブロックの先頭 @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (取れなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn block(ctx: &mut Ctx<'_, '_, D2d1>, size: u32) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, true)
-}
-
-/// [`block`] で取ったブロックを返す。
-///
-/// # 契約
-/// - 前: `start` は [`block`] で取って返していないブロック @caller
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを返して `true` @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> bool)]
-pub(super) fn free_block(ctx: &mut Ctx<'_, '_, D2d1>, start: u32) -> bool {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }

@@ -24,6 +24,7 @@ fn entry(listed: &Listed) -> Entry<'_> {
         Kind::File => dirent::Kind::File,
         Kind::Link => dirent::Kind::Link,
         Kind::Device(_) => dirent::Kind::Device,
+        Kind::Fifo => dirent::Kind::Fifo,
     };
     Entry { number: listed.number.saturating_add(1), kind, place: listed.place, name: &listed.name }
 }

@@ -396,7 +396,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size:
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u64) -> Result<Held, Halt>)]
 pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64) -> Result<Held, Halt> {
     let bytes = u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?;
-    let at = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let at = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     Ok(Held { at, stride })
 }
 
@@ -429,7 +429,7 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> 
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
 fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, at: u32) -> Result<(), End> {
-    if needs::free_block(ctx, at) { Ok(()) } else { Err(state("ビットマップのブロック")) }
+    ctx.heap_return(at, "ビットマップのブロック")
 }
 
 /// 消した据え付けを外す: 書き戻し、別のブロックを返す。

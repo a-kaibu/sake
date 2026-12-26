@@ -56,7 +56,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn volume_open(&self, fd: i32) -> Answer<Counts> {
         match self.table.description(fd)?.target {
-            Target::Node(id) => self.counted(id),
+            Target::Node(id) | Target::Fifo { node: id, .. } => self.counted(id),
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
@@ -74,7 +74,7 @@ impl<S: Store> Files<S> {
         let node = self.tree.node(id)?;
         Ok(match node.body {
             Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings),
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(_) => false,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Told(_) => false,
         })
     }
 

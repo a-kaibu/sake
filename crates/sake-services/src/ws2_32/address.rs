@@ -11,7 +11,7 @@ use kome::ThreadId;
 use sake_net_core::address::{dotted, parsed, swapped_short};
 
 use sake::win::args::{HostLong, HostShort, InAddr};
-use sake::win::args::{ErrorCode};
+use sake::win::args::ErrorCode;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -122,7 +122,7 @@ fn thread_text(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str) -> Result<u32, 
     if let Some(place) = ctx.dll().texts.get(&thread) {
         return Ok(*place);
     }
-    let place = needs::heap_alloc(ctx, DOTTED)?.ok_or(unsupported(api, Ws2_32Case::HeapExhausted))?;
+    let place = ctx.heap_alloc(DOTTED)?.ok_or(unsupported(api, Ws2_32Case::HeapExhausted))?;
     ctx.dll_mut().texts.insert(thread, place);
     Ok(place)
 }

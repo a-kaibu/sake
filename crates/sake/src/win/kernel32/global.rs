@@ -264,7 +264,7 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
     let data = if bytes == 0 {
         None
     } else if let Some(data) = heap::alloc_bytes(ctx, bytes, zeroed)? { Some(data) } else {
-        heap::free_bytes(ctx, entry);
+        heap::return_bytes(ctx, entry, "動かせるブロックの項目")?;
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
     let handle = entry.wrapping_add(4);
@@ -323,7 +323,7 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
             }
             if let Some(data) = block.data {
                 ctx.dll_mut().globals.owners.remove(&data);
-                heap::free_bytes(ctx, data);
+                heap::return_bytes(ctx, data, "動かせるブロックの中身")?;
             }
             store(ctx, handle, Moveable { data: None, size: 0, ..block })?;
             Ok(Reply::Return(handle))
@@ -455,7 +455,7 @@ fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Rep
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 一部を返した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
@@ -465,15 +465,15 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
     }
     match target(ctx, family.name("GlobalFree", "LocalFree"), handle)? {
         Target::Fixed => {
-            heap::free_bytes(ctx, handle);
+            heap::return_bytes(ctx, handle, "固定のブロック")?;
         }
         Target::Moveable(block) => {
             ctx.dll_mut().globals.moveable.remove(&handle);
             if let Some(data) = block.data {
                 ctx.dll_mut().globals.owners.remove(&data);
-                heap::free_bytes(ctx, data);
+                heap::return_bytes(ctx, data, "動かせるブロックの中身")?;
             }
-            heap::free_bytes(ctx, handle.wrapping_sub(4));
+            heap::return_bytes(ctx, handle.wrapping_sub(4), "動かせるブロックの項目")?;
         }
     }
     Ok(Reply::Return(0))

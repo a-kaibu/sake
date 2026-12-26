@@ -30,7 +30,6 @@ use crate::cases::WindowscodecsCase;
 use crate::converter::{self, Asked, Converter, Ready, Shown};
 use crate::factory::format_at;
 use crate::format::guid_of;
-use crate::needs;
 use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
 use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
 use sake_windowscodecs_core::holds::Kind;
@@ -640,7 +639,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
         let row = aligned(from, size.width)?;
         (row, row.max(aligned(from, extent.width)?))
     };
-    let block = needs::block(ctx, room)?.ok_or(Refusal::OutOfMemory)?;
+    let block = ctx.heap_alloc_zeroed(room)?.ok_or(Refusal::OutOfMemory)?;
     next(ctx, Run { this, at: (x, y), width: extent.width, out, stride: buffer.stride, block, row, down: lead, left, at_once })
 }
 
@@ -704,7 +703,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
-    if needs::free_block(ctx, block) { Ok(()) } else { Err(state("変換器の置き場").into()) }
+    Ok(ctx.heap_return(block, "変換器の置き場")?)
 }
 
 /// 今の行を読む左の端: 頼んだ行より前の行は 0。
