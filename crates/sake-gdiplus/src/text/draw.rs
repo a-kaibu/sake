@@ -698,8 +698,8 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Err(reply) => return Ok(reply),
     };
     // SourceCopy の下では、システムの決める字と ClearType は描けない (guest/gdipmodeb.golden)
-    if Compose::of(graphics.mode) == Compose::Copy && matches!(graphics.hint, 0 | 5) {
-        return Ok(Status::InvalidParameter.reply());
+    if Compose::of(graphics.mode) == Compose::Copy {
+        return if matches!(graphics.hint, 0 | 5) { Ok(Status::InvalidParameter.reply()) } else { Err(unsupported(API, GdiplusCase::CopiedText)) };
     }
     // 画素で整数になる移動は長方形の左上に足すのと同じ (guest/gdipshift.golden)。端数のある移動は丸めが違う。
     if let Some((zoom, shift)) = graphics.placing().uniform() {
