@@ -474,7 +474,6 @@ SetThreadDescription@8
 SetThreadErrorMode@8
 SetThreadExecutionState@4
 SetThreadIdealProcessor@8
-SetThreadLocale@4
 SetThreadPriority@8
 SetThreadPriorityBoost@8
 SetThreadStackGuarantee@4

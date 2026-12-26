@@ -11147,5 +11147,5 @@ golden = true
 
 [[guest]]
 name = "procmisc"
-about = "名前付きパイプの両端のプロセスの番号、Toolhelp32ReadProcessMemory、SetThreadLocale の結果を確かめるゲスト (`guest/procmisc.c`)。"
+about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true
