@@ -27,6 +27,20 @@ pub(crate) enum Global {
     Thread,
 }
 
+/// 値が無いときの代わりの値の選び方。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Fallback {
+    /// 理由を書かない標準のメソッド (`unwrap_or` など) の名前。
+    Unexplained(String),
+    /// `Result` の失敗を捨ててから理由を書いた (`.ok().absent(..)`)。
+    Dropped,
+    /// Windows の記録の名前 (`Absent::Windows("NAME")`)。
+    Golden(String),
+}
+
+/// 理由を書かずに代わりの値を選ぶ、標準のメソッド。
+const UNEXPLAINED: [&str; 5] = ["unwrap_or", "unwrap_or_default", "unwrap_or_else", "map_or", "map_or_else"];
+
 /// 一つのファイルの事実。行は 1 始まり。
 #[derive(Debug, Default)]
 pub(crate) struct Facts {
@@ -41,12 +55,15 @@ pub(crate) struct Facts {
     pub(crate) methods: Vec<(usize, String)>,
     /// 外の関数の宣言 (`extern "C" { .. }`) の行。
     pub(crate) foreign: Vec<usize>,
+    /// 値が無いときの代わりの値を選ぶ呼び出し (試験の mod の中は除く)。
+    pub(crate) fallbacks: Vec<(usize, Fallback)>,
 }
 
 impl Facts {
     /// `text` の事実。
     pub(crate) fn read(text: &str) -> Result<Self, Unreadable> {
-        let file = syn::parse_file(text).map_err(|error| Unreadable { line: error.span().start().line, why: error.to_string() })?;
+        let stream = TokenStream::from_str(text).map_err(|error| Unreadable { line: error.span().start().line, why: error.to_string() })?;
+        let file = syn::parse2(stream.clone()).map_err(|error| Unreadable { line: error.span().start().line, why: error.to_string() })?;
         let mut names = Names::default();
         names.visit_file(&file);
         let aliases = names.resolved();
@@ -54,6 +71,7 @@ impl Facts {
         let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Self::default() };
         collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
         collect.visit_file(&file);
+        fallbacks(stream, &mut collect.facts.fallbacks);
         Ok(collect.facts)
     }
 }
@@ -239,6 +257,51 @@ impl<'ast> Visit<'ast> for Collect<'_> {
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
         self.facts.methods.push((node.method.span().start().line, node.method.to_string()));
         syn::visit::visit_expr_method_call(self, node);
+    }
+}
+
+/// 値が無いときの代わりの値を選ぶ呼び出し。マクロの中と、関数として渡したもの (`Option::unwrap_or`) も見る。
+/// `#[cfg(test)]` の付いた mod の中は見ない。
+fn fallbacks(stream: TokenStream, out: &mut Vec<(usize, Fallback)>) {
+    let trees: Vec<TokenTree> = stream.into_iter().collect();
+    let texts: Vec<String> = trees.iter().map(|tree| if matches!(tree, TokenTree::Group(_)) { String::new() } else { tree.to_string() }).collect();
+    let ends = |at: usize, wanted: &[&str]| texts.get(..at).is_some_and(|before| before.ends_with(&wanted.iter().map(|&text| text.to_owned()).collect::<Vec<_>>()));
+    for (at, tree) in trees.iter().enumerate() {
+        match tree {
+            TokenTree::Group(group) => {
+                let line = group.span_open().start().line;
+                match group.stream().into_iter().next() {
+                    Some(TokenTree::Literal(name)) if ends(at, &["Absent", ":", ":", "Windows"]) => {
+                        out.push((line, Fallback::Golden(name.to_string().trim_matches('"').to_owned())));
+                    }
+                    Some(_) | None => {}
+                }
+                if !in_test_mod(&trees, at) {
+                    fallbacks(group.stream(), out);
+                }
+            }
+            TokenTree::Ident(name) => {
+                let line = name.span().start().line;
+                let called = ends(at, &["."]) || ends(at, &[":", ":"]);
+                if called && UNEXPLAINED.iter().any(|method| name == method) {
+                    out.push((line, Fallback::Unexplained(name.to_string())));
+                }
+                if (name == "absent" || name == "absent_with") && ends(at, &[".", "ok", "", "."]) {
+                    out.push((line, Fallback::Dropped));
+                }
+            }
+            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
+}
+
+/// `trees` の `at` 番目の括弧が、`#[cfg(test)] mod NAME { .. }` の中身か。
+fn in_test_mod(trees: &[TokenTree], at: usize) -> bool {
+    match trees.get(at.saturating_sub(4)..at) {
+        Some([TokenTree::Punct(hash), TokenTree::Group(attribute), TokenTree::Ident(keyword), TokenTree::Ident(_)]) => {
+            hash.as_char() == '#' && keyword == "mod" && attribute.stream().to_string().replace(' ', "") == "cfg(test)"
+        }
+        Some(_) | None => false,
     }
 }
 

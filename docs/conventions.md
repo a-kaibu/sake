@@ -21,6 +21,30 @@
 | 範囲の端で止めるのが正しい | `Clamped::clamped` |
 | 収まらなければ呼ぶ側が拒む | `T::try_from(..)?`・`len32` |
 
+## 値が無いとき
+
+`unwrap_or(0)` は、無いのが正しい所でも、起きてはならない所でも同じに見える。代わりの値は、無い理由と一緒に書く。
+
+```rust
+bytes.get(at).copied().absent(Absent::PastEnd, 0)
+```
+
+| 無い理由 (`sake_num::Absent`) | 使う所 |
+| --- | --- |
+| `Omitted` | 呼ぶ側が省いた引数 |
+| `Unset` | まだ誰も設定していない状態。値は最初の状態 |
+| `PastEnd` | 並びの終わりより後ろ。値は、そこにあると決めた値 |
+| `Empty` | 空の並びの最大・最小・先頭・末尾 |
+| `Windows("NAME")` | Windows がその値を返す。NAME は確かめた記録 (`guest/NAME.golden`) |
+
+- 合う理由が無い所は、代わりの値を選んではいけない所である。誤りとして `?` で返すか、無いことが起こらない形 (長さの決まった配列、
+  必ずある欄) に直す。
+- `Result` の失敗を値に替えるときは、どの失敗をどの値にするかを `match` に書く。`.ok()` で捨ててから理由を書かない。
+- 割り算は、割る数を定数か `NonZero` にする。ずらす幅は `unbounded_shl`・`unbounded_shr` で書く。
+- `unwrap_or`・`unwrap_or_default`・`unwrap_or_else`・`map_or`・`map_or_else` は、配る wasm に入る crate では使わない
+  (`sake-lint` の `absent-reasons`)。移し終えていない crate は `architecture.toml` の `unexplained` に残りの数を持ち、増やせない。
+  その行を消して `sake-lint` を動かすと、残りの所が並ぶ。
+
 ## DLL を足す
 
 1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` (長さの無い切れ端) を置き、`leaf!` で定める。

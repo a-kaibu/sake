@@ -8,7 +8,13 @@
 //! | `From`・[`host_len`]・[`len64`] | 値は変わらない |
 //! | [`Clamped::clamped`] | 範囲の外は、近い方の端で止める (経った時間・数え上げ・ずらす幅) |
 //! | `T::try_from(..)?`・[`len32`] | 範囲の外は、呼ぶ側が拒む (ゲストへ返す値) |
+//!
+//! 値が無いときの代わりの値は、無い理由 [`Absent`] と一緒に書く ([`OrAbsent`])。
 #![no_std]
+
+mod absent;
+
+pub use absent::{Absent, OrAbsent};
 
 #[cfg(flux)]
 extern crate flux_core;

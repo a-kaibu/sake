@@ -4,6 +4,8 @@
 //! 変換の失敗を 0 や最大値に読み替えると、ゲストへ書く値や表の添字が黙って変わる。標準の `Result` の書き方なので型では
 //! 禁じられない。値の変わらない変換・端で止める変換は sake-num が持ち、それ以外は `?` で拒む。
 
+use crate::arch;
+use crate::syntax::Fallback;
 use crate::{Repo, Report};
 
 /// 失敗を別の値で読み替えるメソッド。
@@ -47,6 +49,43 @@ pub(crate) fn silent_fallbacks(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 配る wasm に入る crate は、値が無いときの代わりの値を、無い理由 (`sake_num::Absent`) と一緒に書く。
+///
+/// `unwrap_or(0)` は、無いのが正しい所でも、起きてはならない所でも同じに見える。`Option` の標準の書き方なので型では
+/// 禁じられない。まだ移していない crate は、表の `unexplained` に今の数を上限として持ち、増やせない。
+pub(crate) fn absent_reasons(repo: &Repo, report: &mut Report) {
+    const HOW: &str = "代わりの値は sake_num::OrAbsent の absent(無い理由, 値) で書く。起こらないはずの所は、誤りとして `?` で返す";
+    for component in arch::shipped(repo, report) {
+        let mut unexplained = Vec::new();
+        for (relative, path) in arch::sources(repo, &component) {
+            if relative == "build.rs" || relative.ends_with("/tests.rs") || relative.contains("/tests/") || relative.ends_with("/proofs.rs") {
+                continue;
+            }
+            let Some(facts) = repo.facts(path, report) else { continue };
+            for (line, fallback) in &facts.fallbacks {
+                match fallback {
+                    Fallback::Unexplained(name) => unexplained.push((path, *line, name)),
+                    Fallback::Dropped => report.add(path, *line, "`.ok()` で失敗を捨ててから理由を書いている。どの失敗をどの値にするかを `match` に書く"),
+                    Fallback::Golden(name) if !repo.has(&format!("guest/{name}.golden")) => {
+                        report.add(path, *line, format!("Absent::Windows(\"{name}\"): guest/{name}.golden が無い"));
+                    }
+                    Fallback::Golden(_) => {}
+                }
+            }
+        }
+        if component.unexplained == 0 {
+            for (path, line, name) in unexplained {
+                report.add(path, line, format!("`{name}` は無い理由が読めない。{HOW}"));
+            }
+        } else if unexplained.is_empty() {
+            report.add(arch::ARCHITECTURE, component.line, format!("{}: 理由の無い代わりの値はもう無い。unexplained を消す", component.name));
+        } else if unexplained.len() > component.unexplained {
+            let (now, most) = (unexplained.len(), component.unexplained);
+            report.add(arch::ARCHITECTURE, component.line, format!("{}: 理由の無い代わりの値が {now} か所あり、上限の {most} を超えた。{HOW}", component.name));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::tests::found;
@@ -67,5 +106,26 @@ mod tests {
         for (line, count) in expected {
             assert_eq!(with(line), count, "{line}");
         }
+    }
+
+    #[test]
+    fn a_fallback_without_a_reason_is_found_up_to_the_ceiling() {
+        let table = |ceiling: &str| {
+            format!(
+                "[component.sake-node]\nabout = \"a\"\nunsafe = false\n{ceiling}{}",
+                ["dependencies", "host_io", "io_paths", "real_time", "thread_locals", "process_globals"].map(|key| format!("{key} = []\n")).concat()
+            )
+        };
+        let with = |ceiling: &str, text: &str| {
+            let files = [("architecture.toml", &*table(ceiling)), ("crates/sake-node/Cargo.toml", "[package]\n"), ("crates/sake-node/src/a.rs", text), ("guest/known.golden", "")];
+            found("absent-reasons", &files)
+        };
+        let two = "fn f() { a.unwrap_or(0); }\nfn g() { m!(b.map_or(1, h) => c); }\n#[cfg(test)]\nmod tests { fn t() { a.unwrap_or_default(); } }\n";
+        assert_eq!(with("", two), ["crates/sake-node/src/a.rs:1", "crates/sake-node/src/a.rs:2"]);
+        assert_eq!(with("unexplained = 1\n", two), ["architecture.toml:1"]);
+        assert_eq!(with("unexplained = 2\n", two), [""; 0]);
+        assert_eq!(with("unexplained = 1\n", ""), ["architecture.toml:1"]);
+        let explained = "fn f() { a.absent(Absent::PastEnd, 0); }\nfn g() { a.ok()\n.absent(Absent::Empty, 0); }\nfn h() { a.absent(Absent::Windows(\"known\"), 0); }\nfn i() { a.absent(Absent::Windows(\"gone\"), 0); }\nfn j() { x.map(Option::unwrap_or_default); }\n";
+        assert_eq!(with("", explained), ["crates/sake-node/src/a.rs:3", "crates/sake-node/src/a.rs:5", "crates/sake-node/src/a.rs:6"]);
     }
 }
