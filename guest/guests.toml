@@ -6995,6 +6995,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxcube"
+about = "D3DX 9 (d3dx9_35.dll) のキューブと立体のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
 golden = true
