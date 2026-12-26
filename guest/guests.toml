@@ -7523,6 +7523,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxloadfile"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromFile{InMemory,A,W} と D3DXLoadSurfaceFromResource{A,W} が画像を読んで面に呼ぶ方法と書く画素のゲスト (`guest/d3dxloadfile.c`、資源は `guest/d3dxloadfile.rc`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dximage"
 about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
@@ -11757,6 +11764,10 @@ codepage = 1252
 [[guest]]
 name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
+name = "agentmenu"
+about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
 name = "winrandom"

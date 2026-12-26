@@ -93,7 +93,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
-pub(super) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
+pub(crate) fn reveal_unpainted(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
     Ok(())
