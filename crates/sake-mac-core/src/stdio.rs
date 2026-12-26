@@ -88,11 +88,19 @@ pub enum Function {
     Atexit,
     /// `exit` が次に呼ぶ、`atexit` の関数 (無ければ 0)。
     NextHandler,
+    /// `qsort` の始め。
+    Sort,
+    /// `qsort` の比較の結果を受けて、次へ。
+    Sorted,
+    /// `getchar`。
+    Getchar,
+    /// `ungetc`。
+    Ungetc,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 35] = [
+    pub const ALL: [Function; 39] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -128,6 +136,10 @@ impl Function {
         Function::Ferror,
         Function::Atexit,
         Function::NextHandler,
+        Function::Sort,
+        Function::Sorted,
+        Function::Getchar,
+        Function::Ungetc,
     ];
 
     /// RAX に置く値。

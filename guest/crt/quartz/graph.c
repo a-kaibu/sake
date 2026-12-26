@@ -34,11 +34,13 @@ static DWORD WINAPI graph_add(void *self) { return (DWORD)InterlockedIncrement(&
 /* 音楽のグラフの面 `kind`。初めて要るときに互換層から作る。 */
 static void *song_face(GRAPH *graph, SONG_KIND kind) {
     if (graph->song[SONG_BUILDER] == NULL) {
-        void *builder = MusicGraph();
+        void *builder = MusicGraphOn(graph->noticed);
         QUERY(builder, &IID_IMediaControl, &graph->song[SONG_CONTROL]);
         QUERY(builder, &IID_IMediaEvent, &graph->song[SONG_EVENT]);
         QUERY(builder, &IID_IBasicAudio, &graph->song[SONG_AUDIO]);
         graph->song[SONG_BUILDER] = builder;
+        if (graph->notify_flags != 0) { SET_FLAGS(graph->song[SONG_EVENT], graph->notify_flags); }
+        if (graph->window != NULL) { SET_WINDOW(graph->song[SONG_EVENT], graph->window, (LONG)graph->message, graph->message_data); }
     }
     return graph->song[kind];
 }
@@ -139,6 +141,7 @@ static HRESULT WINAPI builder_add(void *self, void *filter, const WCHAR *name) {
     HRESULT hr;
     if (filter == NULL) { return E_POINTER; }
     if (graph->song[SONG_BUILDER] != NULL) { CrtUnsupported("IFilterGraph::AddFilter", "音楽を鳴らすグラフへ足すフィルタ"); }
+    if (graph->notify_flags != 0) { CrtUnsupported("IFilterGraph::AddFilter", "通知を止めたグラフへ足すフィルタ"); }
     EnterCriticalSection(&graph->lock);
     if (graph->state != STOPPED || graph->sorted) { CrtUnsupported("IFilterGraph::AddFilter", "止まっていないか、一度流したグラフへ足すフィルタ"); }
     if (name == NULL) {
@@ -209,7 +212,7 @@ static HRESULT WINAPI builder_render_file(void *self, const WCHAR *name, const W
     DWORD error;
     if (graph->filters == NULL) { return RENDER_FILE(song_face(graph, SONG_BUILDER), name, list); }
     /* フィルタを足したグラフでは、開けないファイルの答えだけを測ってある (BGI.exe が無いファイルの名前を渡す)。 */
-    trial = MusicGraph();
+    trial = MusicGraphOn(graph->noticed);
     hr = RENDER_FILE(trial, name, list);
     if (hr >= 0) { CrtUnsupported("IGraphBuilder::RenderFile", "フィルタを足したグラフの RenderFile"); }
     error = GetLastError();

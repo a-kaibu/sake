@@ -14,13 +14,17 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
 
 use super::{EOF, LONGEST, Target};
-use crate::calls::{OUTPUT, Service, Stop, errno};
+use crate::calls::{INPUT, OUTPUT, Service, Stop, errno};
 use crate::end::Case;
 use crate::flags;
 
 /// `FILE` の大きさと、記述子の番号 (`_file`) の位置。
 const FILE: u64 = 152;
 const DESCRIPTOR: u64 = 18;
+/// パイプの標準入力を一度に読む長さ (`st_blksize`)。
+const INPUT_BLOCK: usize = 16384;
+/// 一度に [`INPUT_BLOCK`] を超えて書かれたパイプは大きくなり、`st_blksize` もこの長さになる。
+const BIG_INPUT_BLOCK: usize = 65536;
 /// 新しいファイルの権限 (umask の前)。
 const PERMISSIONS: u16 = 0o666;
 
@@ -33,9 +37,18 @@ pub(super) struct Stream {
     writes: bool,
     held: Buffer,
     reader: Reader,
+    /// 標準入力を一度に読む長さ (始めの読み込みで決まる。まだなら 0)。
+    block: usize,
     /// 終わりまで読んだ (`feof`) と、失敗した (`ferror`)。
     pub(super) ended: bool,
     pub(super) failed: bool,
+}
+
+impl Stream {
+    /// 標準入力を読むストリーム (`FILE` は libSystem のデータの頁にある)。
+    pub(super) fn input(at: u64) -> Stream {
+        Stream { at, fd: 0, writes: false, held: Buffer::default(), reader: Reader::default(), block: 0, ended: false, failed: false }
+    }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -134,7 +147,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if self.memory.copy_out(self.files, at.wrapping_add(DESCRIPTOR), &[low, high])? < 2 {
             return Err(Stop::Unmeasured(Case::Address));
         }
-        let stream = Some(Stream { at, fd, writes, held, reader: Reader::default(), ended: false, failed: false });
+        let stream = Some(Stream { at, fd, writes, held, reader: Reader::default(), block: 0, ended: false, failed: false });
         match self.libc.opened.iter_mut().find(|slot| slot.is_none()) {
             Some(slot) => *slot = stream,
             None => self.libc.opened.push(stream),
@@ -208,13 +221,37 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(block)
     }
 
+    /// 標準入力のストリームの次のブロックを読む。
+    fn piped(&mut self, slot: usize) -> Result<Vec<u8>, Stop> {
+        let size = match self.opened_at(slot)?.block {
+            0 => {
+                let arrived = self.arrived(BIG_INPUT_BLOCK)?;
+                let size = if arrived.len() > INPUT_BLOCK { BIG_INPUT_BLOCK } else { INPUT_BLOCK };
+                self.opened_at(slot)?.block = size;
+                size
+            }
+            size => size,
+        };
+        let data = self.arrived(size)?;
+        self.drain(data.len())?;
+        Ok(data)
+    }
+
     /// `most` バイトまで読む。何も読めない読み込みは `feof` を立てる。`until` があれば、そのバイトまでで止める。
     fn pull(&mut self, slot: usize, most: usize, until: Option<u8>) -> Result<Vec<u8>, Stop> {
         let mut out = Vec::new();
         while out.len() < most {
             let fd = self.opened_at(slot)?.fd;
             if self.opened_at(slot)?.reader.ahead().is_empty() {
-                let block = self.block(fd)?;
+                let next = if self.outside(fd)? == Some(INPUT) { self.piped(slot) } else { self.block(fd) };
+                let block = match next {
+                    // (待つ前に、ここまでの分をストリームに戻す)
+                    Err(Stop::Wait) => {
+                        self.opened_at(slot)?.reader.filled(out);
+                        return Err(Stop::Wait);
+                    }
+                    block => block?,
+                };
                 if block.is_empty() {
                     self.opened_at(slot)?.ended = true;
                     break;
@@ -239,6 +276,21 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn get(&mut self, value: u64) -> Result<u64, Stop> {
         let Some(slot) = self.reading(value)? else { return Ok(EOF) };
         Ok(self.pull(slot, 1, None)?.first().map(|byte| u64::from(*byte)).absent(Absent::PastEnd, EOF))
+    }
+
+    /// `ungetc(byte, stream)`: 次に読むバイトを戻す。`EOF` は戻せない。
+    pub(super) fn unget(&mut self, byte: u64, value: u64) -> Result<u64, Stop> {
+        let [a, b, c, d, ..] = byte.to_le_bytes();
+        let Target::Opened(slot) = self.stream(value)? else {
+            return Err(Stop::Unmeasured(Case::Stream));
+        };
+        let stream = self.opened_at(slot)?;
+        if i32::from_le_bytes([a, b, c, d]) == -1 || stream.writes {
+            return Ok(EOF);
+        }
+        stream.reader.put_back(a);
+        stream.ended = false;
+        Ok(u64::from(a))
     }
 
     /// `fgets(buffer, size, stream)`: 改行までを `size - 1` バイトまで読み、0 を付ける。
@@ -275,6 +327,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 記述子を `offset` (`whence` から) に動かし、その位置を返す。
     fn moved(&mut self, fd: i32, offset: i64, whence: Whence) -> Result<i64, Stop> {
+        // (パイプは動かせない)
+        if self.outside(fd)? == Some(INPUT) {
+            return Err(Stop::from(Refusal::NotSeekable));
+        }
         Ok(self.files.seek(fd, offset, whence)?)
     }
 
@@ -298,7 +354,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     fn reposition(&mut self, slot: usize, offset: i64, whence: u64) -> Result<(), Stop> {
         let stream = self.opened_at(slot)?;
-        let (fd, writes, ahead) = (stream.fd, stream.writes, len64(stream.reader.ahead().len()));
+        let (fd, writes, ahead) = (stream.fd, stream.writes, len64(stream.reader.waiting()));
         let current = self.moved(fd, 0, Whence::Current)?;
         let base = match whence & u64::from(u32::MAX) {
             0 => 0,
@@ -336,9 +392,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Stream));
         };
         let stream = self.opened_at(slot)?;
-        let (fd, ahead, held) = (stream.fd, len64(stream.reader.ahead().len()), len64(stream.held.len()));
-        let current = self.moved(fd, 0, Whence::Current)?.cast_unsigned();
-        Ok(current.saturating_sub(ahead).saturating_add(held))
+        let (fd, ahead, held) = (stream.fd, len64(stream.reader.waiting()), len64(stream.held.len()));
+        let current = match self.moved(fd, 0, Whence::Current) {
+            Ok(current) => current.cast_unsigned(),
+            // (`ftell` は `long` の -1)
+            Err(Stop::Errno(error)) => return self.set_errno(error).map(|()| u64::MAX),
+            Err(other) => return Err(other),
+        };
+        match current.saturating_add(held).checked_sub(ahead) {
+            Some(at) => Ok(at),
+            // (始まりより前に戻したバイトがあると、位置が無い)
+            None => self.set_errno(errno(Refusal::NotSeekable)).map(|()| u64::MAX),
+        }
     }
 
     /// `feof`・`ferror`。

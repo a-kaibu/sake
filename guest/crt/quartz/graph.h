@@ -30,6 +30,11 @@ typedef struct MEMBER {
 /* FILTER_STATE。 */
 typedef enum { STOPPED, PAUSED, RUNNING } STATE;
 
+/* 音楽のグラフの IMediaEventEx::SetNotifyWindow。 */
+#define SET_WINDOW(event, window, message, data) (((HRESULT(WINAPI *)(void *, HWND, LONG, LONG))SLOT(event, 13))(event, window, message, data))
+/* 音楽のグラフの IMediaEventEx::SetNotifyFlags。 */
+#define SET_FLAGS(event, flags) (((HRESULT(WINAPI *)(void *, DWORD))SLOT(event, 14))(event, flags))
+
 struct GRAPH {
     FACE face[FACES];
     LONG refs;
@@ -59,6 +64,7 @@ struct GRAPH {
     LONG message_data;
     DWORD renderers, done;  /* 描き手の数と、終わりを告げた描き手の数。 */
     BOOL completed;
+    DWORD notify_flags;     /* SetNotifyFlags の旗 (音楽のグラフ)。 */
 };
 
 /* グラフの面と、足されたフィルタへ引く面の IID。 */

@@ -14,6 +14,7 @@ mod compared {
     use std::time::Duration;
 
     use sake_geom::{Point, Size};
+    use sake_x11::keyboard::Stroke;
     use sake_x11::{Client, Server};
 
     const SCREEN: Size<u16> = Size { width: 1024, height: 768 };
@@ -25,6 +26,8 @@ mod compared {
         fn receive(&mut self, length: usize) -> Vec<u8>;
         /// ポインタを `at` に動かして左のボタンを押して離す。
         fn click(&mut self, at: Point<i16>);
+        /// `stroke` のキーを打つ。
+        fn type_stroke(&mut self, stroke: Stroke);
     }
 
     struct Xvfb {
@@ -47,6 +50,10 @@ mod compared {
         stream.read_exact(&mut bytes).expect("X サーバーの返事が足りない");
         bytes
     }
+
+    /// キーの割り当てが変わった知らせ。Xvfb は XTEST のキーボードを初めて使う時に全ての接続へ送る。入力の装置の無い sake には
+    /// 起こらないので、比べない。
+    const MAPPING_NOTIFY: u8 = 34;
 
     /// 返事・誤り・出来事の一つ。
     fn packet(mut read: impl FnMut(usize) -> Vec<u8>, order: Order) -> Vec<u8> {
@@ -98,7 +105,24 @@ mod compared {
         }
 
         fn click(&mut self, at: Point<i16>) {
-            for (kind, detail) in [(6, 0), (4, 1), (5, 1)] {
+            self.fake(&[(6, 0), (4, 1), (5, 1)], at);
+        }
+
+        fn type_stroke(&mut self, stroke: Stroke) {
+            let code = stroke.code();
+            let at = Point { x: 0, y: 0 };
+            if stroke.shifted() {
+                self.fake(&[(2, 50), (2, code), (3, code), (3, 50)], at);
+            } else {
+                self.fake(&[(2, code), (3, code)], at);
+            }
+        }
+    }
+
+    impl Xvfb {
+        /// XTEST で入力を作る。組は出来事の番号と、ボタンかキーの番号。`at` はポインタの移動の行き先。
+        fn fake(&mut self, inputs: &[(u8, u8)], at: Point<i16>) {
+            for &(kind, detail) in inputs {
                 let mut fake = vec![self.xtest, 2, 9, 0, kind, detail, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
                 fake.extend([0; 8]);
                 fake.extend(at.x.to_le_bytes());
@@ -108,7 +132,11 @@ mod compared {
             }
             // 出来事が配り終わるまで、入力の接続で一往復する。
             self.hand.write_all(&Request::new(Order::Little, 43, 0).finish()).unwrap();
-            assert_eq!(read(&mut self.hand, 32)[0], 1, "XTEST の入力が断られた");
+            let mut answer = read(&mut self.hand, 32);
+            while answer[0] == MAPPING_NOTIFY {
+                answer = read(&mut self.hand, 32);
+            }
+            assert_eq!(answer[0], 1, "XTEST の入力が断られた");
         }
     }
 
@@ -143,6 +171,12 @@ mod compared {
         fn click(&mut self, at: Point<i16>) {
             self.time = self.time.wrapping_add(1);
             self.server.click(Point { x: i32::from(at.x), y: i32::from(at.y) }, self.time).unwrap();
+            self.received.extend(self.server.take(self.client));
+        }
+
+        fn type_stroke(&mut self, stroke: Stroke) {
+            self.time = self.time.wrapping_add(1);
+            self.server.type_stroke(stroke, self.time);
             self.received.extend(self.server.take(self.client));
         }
     }
@@ -294,7 +328,9 @@ mod compared {
                 let target = &mut *self.target;
                 let packet = packet(|length| target.receive(length), self.order);
                 let last = packet[0] == 1 && self.order.u16(&packet[2..4]) == self.sent;
-                self.heard.push(packet);
+                if packet[0] != MAPPING_NOTIFY {
+                    self.heard.push(packet);
+                }
                 if last {
                     return;
                 }
@@ -303,6 +339,13 @@ mod compared {
 
         fn click(&mut self, x: i16, y: i16) {
             self.target.click(Point { x, y });
+            self.sync();
+        }
+
+        fn type_text(&mut self, text: &str) {
+            for letter in text.bytes() {
+                self.target.type_stroke(Stroke::typing(letter).unwrap());
+            }
             self.sync();
         }
 
@@ -625,6 +668,38 @@ mod compared {
         on(talk, 4, 2);
         talk.sync();
         on(talk, 4, 1);
+    }
+
+    /// キーの割り当てを聞き、入れ子のウィンドウの上で打つ。
+    fn keys(talk: &mut Talk<'_>) {
+        for (first, count) in [(8, 248), (38, 3), (255, 1), (9, 0), (7, 1), (200, 100)] {
+            let request = talk.request(101, 0).u8(first).u8(count).u16(0);
+            talk.send(request);
+        }
+        let request = talk.request(119, 0);
+        talk.send(request);
+        const KEYS: u32 = 3;
+        create(talk, (1, 0, 400, 300, 300, 200, 2, KEYS));
+        create(talk, (2, 1, 50, 50, 150, 100, 1, 0));
+        create(talk, (3, 2, 10, 10, 50, 40, 0, KEYS & 1));
+        for number in [2, 3, 1] {
+            on(talk, 8, number);
+        }
+        talk.sync();
+        let every: String = (b' '..=b'~').map(char::from).collect();
+        talk.click(520, 420);
+        talk.type_text(&every);
+        // 押下だけを選んだウィンドウの上では、離したことは親が受ける。
+        talk.click(470, 370);
+        talk.type_text("aB");
+        talk.click(900, 700);
+        talk.type_text("z");
+    }
+
+    #[test]
+    fn keyboard_matches_xvfb() {
+        compare(Order::Little, keys);
+        compare(Order::Big, keys);
     }
 
     /// 重なり合うウィンドウを、ポインタのある所 (画面の中央) の近くで出し入れする。

@@ -1,0 +1,14 @@
+LIBRARY glu32.dll
+EXPORTS
+gluErrorString@4
+gluErrorUnicodeStringEXT@4
+gluGetString@4
+gluLookAt@72
+gluOrtho2D@32
+gluPerspective@32
+gluPickMatrix@36
+gluProject@48
+gluUnProject@48
+gluBuild1DMipmaps@24
+gluBuild2DMipmaps@28
+gluScaleImage@36

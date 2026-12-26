@@ -3,17 +3,16 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
+use sake_net_core::local::{Ends, Mail, Pairs, Peering, Ready, Shut, SocketLink};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
 use crate::descriptors::Unnamed;
 use crate::tree::Held;
-use crate::mail::Mail;
-use crate::pair::{Pairs, Shut};
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
-use crate::shown::{Shown, SocketKind, SocketLink, SocketRow, pipe_number};
+use crate::shown::{Shown, SocketKind, SocketRow, pipe_number};
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
@@ -127,22 +126,6 @@ pub struct Opened {
     pub kept: u32,
 }
 
-/// 待たずにできること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ready {
-    /// 読める。
-    pub read: bool,
-    /// 書ける。
-    pub write: bool,
-    /// 書く側が全て閉じたパイプを読む側か、繋がっていない流れのソケット。
-    pub ended: bool,
-    /// 読む側が全て閉じたパイプへ書く側。
-    pub unread: bool,
-    /// 優先の帯にも書けるソケット。
-    pub banded: bool,
-    /// 相手が閉じたソケット (`POLLRDHUP`)。
-    pub shut: bool,
-}
 
 /// ソケットのファイルとしての状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -393,10 +376,10 @@ impl Table {
             return Err(Failure::Broken("作った組がソケットでない"));
         };
         if kind == SocketKind::Datagram {
-            self.mail.connect(one, other)?;
-            self.mail.connect(other, one)?;
+            self.mail.connect(Peering { from: one, to: other })?;
+            self.mail.connect(Peering { from: other, to: one })?;
         } else {
-            self.pairs.join([one, other], Shut::default());
+            self.pairs.join(Ends { first: one, second: other }, Shut::default());
         }
         Ok((first, second))
     }
@@ -498,7 +481,7 @@ impl Table {
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
         let shut = self.socket_state(client)?.shut;
-        self.pairs.join([client, end], shut);
+        self.pairs.join(Ends { first: client, second: end }, shut);
         self.listeners.get_mut(&server).ok_or(Failure::Broken("待ち受けが無い"))?.pending.push_back(end);
         self.touch();
         Ok(true)

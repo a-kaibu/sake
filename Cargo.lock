@@ -1017,6 +1017,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-cng-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -1467,6 +1468,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]
@@ -1536,6 +1538,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1551,6 +1554,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",
@@ -2089,6 +2093,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake",
  "sake-mpeg1",
  "sake-ordered",

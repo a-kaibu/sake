@@ -79,6 +79,8 @@ pub enum Case {
     Buffering,
     /// 確かめていない確保の使い方 (4 GiB を超える長さ、塊の始まりでない番地の `realloc`)。
     Heap,
+    /// 確かめていない `qsort` の形 (大きすぎる要素や個数)。
+    Sort,
 }
 
 /// 記録に残す名前の、長い方を切った写し。
@@ -160,8 +162,6 @@ pub enum Messaging {
     Classes(sake_mac_core::objc::Unloadable),
     /// 始める前に `+load` を呼ぶクラス。
     Load,
-    /// 受け手に無いセレクタ (macOS は例外で終わる)。
-    Selector(Name),
     /// クラスでもオブジェクトでもない受け手。
     Receiver,
 }
