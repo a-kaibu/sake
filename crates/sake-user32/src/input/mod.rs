@@ -10,6 +10,7 @@
 pub mod activation;
 pub(crate) mod api;
 mod apply;
+pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub(crate) mod focus;
@@ -46,7 +47,7 @@ use self::raw::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
-pub(crate) use self::steps::handed_over;
+pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;

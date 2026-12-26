@@ -1311,3 +1311,14 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - `CallNextHookEx`: フックの外で呼ぶと 0 で、最後のエラーは変えない。
 - 後に掛けたフックから呼ぶ。`CallNextHookEx` を呼ばなければ、前に掛けたフックは呼ばれない。
 - `WH_GETMESSAGE`: `PM_NOREMOVE` で見るメッセージでも呼び、code は 0、wParam は取り除くなら 1。スレッドへ投函したメッセージ (hwnd が NULL) でも呼ぶ。関数の書き換えた MSG が取り出しの答えになる。
+
+## 活性を替えない ShowWindow の表示と非表示 (guest/showhide.golden、CI の Windows、2026-12-26)
+
+アプリが前面で、活性でないメニューの無い最上位のウィンドウ (ポップアップ・重なるウィンドウ・持ち主のあるポップアップ) に当てた。
+
+- SW_SHOWNOACTIVATE は重なりの順を変えない。WM_WINDOWPOSCHANGING の旗は 0x57、WM_WINDOWPOSCHANGED は 0x10001857。見えるウィンドウには何も送らない。
+- SW_HIDE は重なりの順を変えない。旗は 0x97 と 0x20001897 (持ち主のあるウィンドウは 0x1897)。持たれるウィンドウは隠れない。
+- SW_SHOWNA は持ち主の組ごと先頭へ動かし、活性のウィンドウも越える。順が変われば組の全てが WM_WINDOWPOSCHANGED を受け、
+  変わらなければ隠れていたウィンドウだけが SWP_NOZORDER 付きで受ける。見えるウィンドウへは WM_SHOWWINDOW と WM_WINDOWPOSCHANGING を
+  送り、順が変われば組の全ての WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED が続く。
+- どれも最後のエラーを変えない。
