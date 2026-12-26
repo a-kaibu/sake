@@ -186,3 +186,22 @@ impl Library {
     }
 }
 
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Library;
+
+    proptest! {
+        /// 渡した名前は使っている名前になるが、テクスチャはまだ無い。
+        #[test]
+        fn handed_out_names_have_no_texture(first in 1u32..1000, count in 0u32..32, asked in 1u32..1100) {
+            let mut library = Library::default();
+            let range = first..first.saturating_add(count);
+            library.hand_out(range.clone());
+            prop_assert_eq!(library.names.contains_key(&asked), range.contains(&asked));
+            prop_assert_eq!(library.find(asked), None);
+        }
+    }
+}

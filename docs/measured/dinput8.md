@@ -35,3 +35,10 @@
 
 - GetDeviceData は dwObjectData が 16 のときだけ読む。他の大きさは、緩衝の有無も取得も見ずに DI_OK で、数も中身も変えず、出来事も残る。
 - dinput8 で足されたプロパティ (キーの名前・走査符号・応用の値・利用者の名前) は E_NOTIMPL。
+
+## 装置の一覧の外の方法 (guest/dinputmethods.golden)
+
+A と W、dinput.dll (版 0x700) と dinput8.dll、キーボードとマウスで同じ。違いは次の二つ。
+
+- Initialize が受ける版は作るときと同じ (DLL の世代ごと)。装置の Initialize は別のシステムの装置の GUID を渡しても装置を変えない。
+- SendDeviceData が扱う記録の大きさは、dinput8.dll が 20、dinput.dll が 16。他の大きさは取得を見ずに DI_OK。

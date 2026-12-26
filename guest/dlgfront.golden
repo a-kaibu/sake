@@ -1,0 +1,93 @@
+dlgfront: start
+peeked_all=0x00000001
+proc=owner msg=0x0000001f wparam=0x00000000 lparam=0x00000000
+ret=owner msg=0x0000001f result=0x00000000
+proc=owner msg=0x00000008 window=0 lparam=0x00000000
+ret=owner msg=0x00000008 result=0x00000000
+proc=owner msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+ret=owner msg=0x00000281 result=0x00000000
+proc=owner msg=0x0000000a wparam=0x00000000 lparam=0x00000000
+ret=owner msg=0x0000000a result=0x00000000
+proc=dialog msg=0x00000030 handle=0x00000001 window=0
+ret=dialog msg=0x00000030 result=0x00000000
+proc=dialog msg=0x00000110 handle=0x00000001 window=0
+ret=dialog msg=0x00000110 result=0x00000001
+proc=owner msg=0x00000086 wparam=0x00000000 lparam=dialog
+ret=owner msg=0x00000086 result=0x00000001
+proc=owner msg=0x00000006 wparam=0x00000000 window=dialog
+ret=owner msg=0x00000006 result=0x00000000
+proc=dialog msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+ret=dialog msg=0x00000046 result=0x00000000
+proc=owner msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+ret=owner msg=0x00000046 result=0x00000000
+proc=dialog msg=0x00000086 wparam=0x00000001 lparam=owner
+ret=dialog msg=0x00000086 result=0x00000000
+proc=dialog msg=0x00000006 wparam=0x00000001 window=owner
+ret=dialog msg=0x00000006 result=0x00000000
+proc=dialog msg=0x00000400 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000400 result=0x00000000
+proc=dialog msg=0x00000127 wparam=0x00000003 lparam=0x00000000
+ret=dialog msg=0x00000127 result=0x00000000
+proc=dialog msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+ret=dialog msg=0x0000031f result=0x00000000
+proc=dialog msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+ret=dialog msg=0x00000018 result=0x00000000
+proc=dialog msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+ret=dialog msg=0x00000046 result=0x00000000
+proc=dialog msg=0x00000085 whole=0x00000001
+ret=dialog msg=0x00000085 result=0x00000000
+proc=dialog msg=0x00000014 dc=0x00000001 lparam=0x00000000
+ret=dialog msg=0x00000014 result=0x00000000
+proc=dialog msg=0x00000136 handle=0x00000001 window=dialog
+ret=dialog msg=0x00000136 result=0x00000000
+proc=dialog msg=0x00000047 wparam=0x00000000 pos=0x0000007b,0x00000061,0x000000c4,0x00000089 flags=0x50001857 after=0x00000000
+ret=dialog msg=0x00000047 result=0x00000000
+proc=dialog msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x0000000f result=0x00000000
+proc=dialog msg=0x00000135 handle=0x00000001 window=other
+ret=dialog msg=0x00000135 result=0x00000000
+proc=owner msg=0x00000121 handle=0x00000000 window=dialog
+ret=owner msg=0x00000121 result=0x00000000
+proc=dialog msg=0x00000113 wparam=0x00000001 lparam=0x00000000
+  proc=owner msg=0x0000000a wparam=0x00000001 lparam=0x00000000
+  ret=owner msg=0x0000000a result=0x00000000
+  proc=dialog msg=0x00000135 handle=0x00000001 window=other
+  ret=dialog msg=0x00000135 result=0x00000000
+  proc=dialog msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  ret=dialog msg=0x00000281 result=0x00000000
+  proc=dialog msg=0x00000007 window=other lparam=0x00000000
+  ret=dialog msg=0x00000007 result=0x00000000
+  proc=dialog msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=dialog msg=0x00000046 result=0x00000000
+  proc=dialog msg=0x00000047 wparam=0x00000000 pos=0x0000007b,0x00000061,0x000000c4,0x00000089 flags=0x00001897 after=0x00000000
+  ret=dialog msg=0x00000047 result=0x00000000
+  proc=dialog msg=0x00000086 wparam=0x00000000 lparam=owner
+  ret=dialog msg=0x00000086 result=0x00000000
+  proc=dialog msg=0x00000006 wparam=0x00000000 window=owner
+  ret=dialog msg=0x00000006 result=0x00000000
+  proc=dialog msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=dialog msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=dialog
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000086 wparam=0x00000001 lparam=dialog
+  ret=owner msg=0x00000086 result=0x00000001
+  proc=owner msg=0x00000006 wparam=0x00000001 window=dialog
+    proc=dialog msg=0x00000008 window=owner lparam=0x00000000
+    ret=dialog msg=0x00000008 result=0x00000000
+    proc=dialog msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=dialog msg=0x00000281 result=0x00000000
+    proc=owner msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=owner msg=0x00000281 result=0x00000000
+    proc=owner msg=0x00000007 window=dialog lparam=0x00000000
+    ret=owner msg=0x00000007 result=0x00000000
+  ret=owner msg=0x00000006 result=0x00000000
+ret=dialog msg=0x00000113 result=0x00000001
+proc=dialog msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000090 result=0x00000000
+proc=dialog msg=0x00000002 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000002 result=0x00000000
+proc=dialog msg=0x00000082 wparam=0x00000000 lparam=0x00000000
+ret=dialog msg=0x00000082 result=0x00000000
+result=0x00000007 active=owner focus=owner enabled=0x00000001
+peeked_all=0x00000001
+dlgfront: end

@@ -30,7 +30,7 @@ use crate::objects::Point;
 use sake_gdiplus_rules::paint::area::ROUGH;
 use sake_gdiplus_rules::stroke::stroke;
 use sake_gdiplus_rules::paint::brush::Stretch;
-use crate::paint::{Canvas, Clip, canvas_of, cover_with, open};
+use crate::paint::{Canvas, Clip, Store, canvas_of, close, cover_with, open};
 use crate::pen::{PIXEL, Pen};
 use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
 use crate::status::{Answer, Status};
@@ -196,8 +196,7 @@ impl Print {
     /// - 後: 範囲と絵の中の画素に、行の順に重ねる @test(sake::guests gdipstr::the_default_host_matches_windows)
     /// - 変える: memory、mixer
     /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
-    #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer, &[Range<u32>; 2]) -> Result<(), MemFault>)]
-    fn run(&self, memory: &mut Batch<'_, '_>, plane: &Plane, pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
+    fn run(&self, memory: &mut Batch<'_, '_>, (plane, store): (&Plane, &mut Store), pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));
         for row in &self.figure.rows {
@@ -211,9 +210,9 @@ impl Print {
             }
             let (at, _) = plane.place(touched.start, y);
             let mut bytes = vec![0; plane.span(touched.end.wrapping_sub(touched.start))];
-            memory.read(at, &mut bytes)?;
+            store.read(memory, at, &mut bytes)?;
             pigment.lay(plane.format, mixer, &mut bytes, depths);
-            memory.write(at, &bytes)?;
+            store.write(memory, at, &bytes)?;
         }
         Ok(())
     }
@@ -232,7 +231,7 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
         Ok(canvas) => Canvas { clip: letters.clip, ..canvas },
         Err(status) => return Ok(status.reply()),
     };
-    let (plane, palette) = match open(ctx, api, canvas.onto)? {
+    let (plane, palette, mut store) = match open(ctx, api, &canvas)? {
         Ok(open) => open,
         Err(reply) => return Ok(reply),
     };
@@ -244,13 +243,14 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Gr
     let areas = canvas.areas();
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for area in &areas {
-            letters.run(memory, &plane, &pigment, &mut mixer, area)?;
+            letters.run(memory, (&plane, &mut store), &pigment, &mut mixer, area)?;
         }
         Ok(())
     })?;
     if let Err(raised) = ctx.or_raise(painted) {
         return Ok(raised);
     }
+    close(ctx, api, store)?;
     let smoothing = if letters.figure.smooth { SMOOTH } else { ROUGH };
     for rule in &letters.figure.rules {
         let Some(pen) = Pen::of(letters.color, rule.width, PIXEL) else { return Ok(Status::InvalidParameter.reply()) };

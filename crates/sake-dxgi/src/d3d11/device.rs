@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use sake_d3d11_core::address::Table;
 use kome::ThreadId;
 use sake_d3d11_core::gate::Gate;
 use sake_num::{Absent, OrAbsent as _};
@@ -167,7 +168,7 @@ fn requested_level(ctx: &mut Ctx<'_, '_, Dxgi>, (levels, count): (Va, DataLength
     }
     let mut first = None;
     for at in 0..count.0 {
-        let addr = at.checked_mul(4).and_then(|offset| levels.checked_add(offset)).ok_or(unsupported(API, D3d11Case::BadPointer))?;
+        let addr = Table { base: levels.get(), stride: 4 }.at(at).map(Va::new).ok_or(unsupported(API, D3d11Case::BadPointer))?;
         let level: u32 = abi::read_value(ctx.process(), ctx.env(), addr).or_unsupported(API, D3d11Case::BadPointer)?;
         if !known_level(level) {
             return Err(unsupported(API, D3d11Case::FeatureLevel));

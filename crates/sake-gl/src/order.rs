@@ -1,6 +1,9 @@
 //! 今の文脈への一つの呼び出し ([`Order`])。リストは、これを作った順に取っておいて後で行う。
 //! ゲストのメモリの値は、呼び出しを作るときに読んである。引数は渡されたまま持ち、確かめるのは行うとき。
 
+use crate::frame::Bounds;
+use crate::frame::draw::Stamp;
+use crate::number::truncated;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::command::Command;
@@ -83,6 +86,18 @@ pub struct Bitmap {
     /// 描いた後に動かす量。
     #[save(3)]
     pub step: [f32; 2],
+}
+
+impl Bitmap {
+    /// ラスタの位置が窓の (x, y) のときの置き方。
+    ///
+    /// # 契約
+    /// - 後: 位置から置く所を引いて切り下げた点に、等倍で置く @test(sake-gl order::tests::bitmaps_start_below_the_raster_position)
+    #[must_use]
+    pub fn stamp(&self, [x, y]: [f32; 2], bounds: Bounds) -> Stamp {
+        let [left, bottom] = self.origin;
+        Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds)
+    }
 }
 
 /// 新しい段の引数 (glTexImage・glCopyTexImage)。
@@ -251,6 +266,19 @@ impl Order {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn bitmaps_start_below_the_raster_position(x in -100i16..100, y in -100i16..100, left in -100i16..100, bottom in -100i16..100) {
+            let bitmap = super::Bitmap { size: [1, 1], origin: [f32::from(left), f32::from(bottom)], step: [0.0; 2] };
+            let bounds = crate::frame::Bounds { left: 0, right: 8, bottom: 0, top: 8 };
+            let placed = bitmap.stamp([f32::from(x), f32::from(y)], bounds);
+            let at = [i32::from(x).saturating_sub(i32::from(left)), i32::from(y).saturating_sub(i32::from(bottom))];
+            prop_assert_eq!(placed, crate::frame::draw::Stamp::plain(at, bounds));
+        }
+    }
+
     use super::*;
     use crate::pixel::Amount;
 

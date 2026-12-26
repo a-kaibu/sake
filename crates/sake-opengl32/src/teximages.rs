@@ -2,7 +2,8 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
-use sake_gl::frame::copy::window_colors;
+use sake_gl::frame::copy::window_rows;
+use sake_gl::state::Area;
 use sake_gl::image::{Image, Packing};
 use sake_gl::context::Context;
 use sake_gl::number::{index, word};
@@ -23,7 +24,6 @@ use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::Do;
-use super::contexts::Stage;
 use super::images::{Pixels, bytes_of, drafted, hurried_bytes, pixels_at, place, write_part};
 use super::orders::submit;
 use super::paint::{Touch, checked, on_surface};
@@ -216,19 +216,11 @@ pub(super) fn copy_whole(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, wor
         colored(ctx, api, None, (whole.looks.width, whole.looks.height))?;
         on_surface(ctx, api, Touch::Read, |stage| {
             stage.context.settle_transfer();
-            let rows = window_rows(&stage, corner, (whole.looks.width, whole.looks.height));
+            let rows = window_rows(stage.frame, &stage.context.groups, &stage.context.maps, Area { x: corner[0], y: corner[1], width: whole.looks.width, height: whole.looks.height });
             stage.context.load_texture(stage.shared, target, &whole, filled(&whole, &rows, stage.context.offered(None)));
         })?;
     }
     Ok(Reply::Return(0))
-}
-
-/// 面の `corner` からの、幅と高さが `size` の画素の色。
-///
-/// # 契約
-/// - 後: 下の行からの色 @test(sake::guests gltexel::the_default_host_matches_windows)
-fn window_rows(Stage { context, frame, .. }: &Stage<'_>, [x, y]: [i32; 2], (width, height): (u32, u32)) -> Texels {
-    (0..height).map(|row| window_colors(frame, &context.groups, &context.maps, (x, y.saturating_add_unsigned(row)), width)).collect()
 }
 
 /// 面の `corner` からの画素で、段の一部を替える (glCopyTexSubImage)。
@@ -251,7 +243,7 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word
             let Part { width, height, .. } = part;
             stage.context.settle_transfer();
             let given = stage.context.offered(None);
-            for (row, colors) in (0..).zip(window_rows(&stage, corner, (width, height))) {
+            for (row, colors) in (0..).zip(window_rows(stage.frame, &stage.context.groups, &stage.context.maps, Area { x: corner[0], y: corner[1], width, height })) {
                 stage.context.put_texture(stage.shared, &part, row, &colors, given);
             }
         })?;

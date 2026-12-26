@@ -666,6 +666,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipddb"
+about = "GDI+ の塗り・線・文字を、装置のビットマップのメモリ DC とウィンドウの DC に切り抜きと共に描くゲスト (`guest/gdipddb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
@@ -3918,6 +3924,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imperson"
+about = "なりすましのトークン (ImpersonateSelf・OpenThreadToken・RevertToSelf・DuplicateToken・DuplicateTokenEx) のゲスト (`guest/imperson.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "othershow"
 about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
 golden = true
@@ -4500,6 +4512,12 @@ codepage = 1252
 [[guest]]
 name = "dinputproperty"
 about = "DirectInput 8 のキーボードとマウスの GetProperty・SetProperty のゲスト (`guest/dinputproperty.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputmethods"
+about = "DirectInput の GetDeviceStatus・Initialize・FindDevice と、装置の力の返りの方法のゲスト (`guest/dinputmethods.c`)。"
 golden = true
 codepage = 1252
 
@@ -7673,6 +7691,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstateparams"
+about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgditext"
 about = "Direct2D が GDI の測り方で描く字の画素のゲスト (`guest/d2dgditext.c`)。"
 golden = true
@@ -9012,6 +9036,20 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64draw"
+about = "x64 のアプリがメモリの DC へ呼ぶ GDI の描画と文字のゲスト (`guest/x64draw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64system"
+about = "x64 のアプリが呼ぶ kernel32・ole32・advapi32 などの縦断シナリオのゲスト (`guest/x64system.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64window"
 about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
 golden = true
@@ -9927,6 +9965,14 @@ safeseh = false
 [[guest]]
 name = "dwgdilay"
 about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwgdidraw"
+about = "DirectWrite の GDI に合わせたレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwgdidraw.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -11013,6 +11059,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptprop"
+about = "ncrypt のプロパティと提供者の列挙のゲスト (`guest/ncryptprop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadncrypt"
 about = "ncrypt を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadncrypt.c`)。"
 golden = true
@@ -11626,6 +11678,18 @@ about = "HeapLock・HeapUnlock・HeapWalk を、錠を持つ間の他のスレ�
 golden = true
 
 [[guest]]
+name = "dlgfront"
+about = "前面の見えるウィンドウを持ち主にするモーダルのダイアログが、持ち主とダイアログへ送るメッセージの順を問うゲスト (`guest/dlgfront.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgplace"
+about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
@@ -11657,6 +11721,11 @@ about = "インスタンス描画と間接の描画、SV_VertexID と SV_Instanc
 golden = true
 
 [[guest]]
+name = "uxdark"
+about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
+golden = true
+
+[[guest]]
 name = "sheetinit"
 about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
 golden = true
@@ -11672,3 +11741,13 @@ name = "lpixwide"
 about = "lpix の x64 (`guest/lpixwide.c`)。"
 golden = true
 machine = "x64"
+
+[[guest]]
+name = "wideclass"
+about = "W のクラスの API (RegisterClassW・GetClassInfoW・CallWindowProcW・SendNotifyMessageW) を呼ぶゲスト (`guest/wideclass.c`)。"
+golden = true
+
+[[guest]]
+name = "crthread"
+about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
+golden = true

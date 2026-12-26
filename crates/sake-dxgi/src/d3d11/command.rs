@@ -449,7 +449,7 @@ pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
         return Ok(Reply::Return(E_INVALIDARG));
     };
     let [_, _, deep] = part.level.size;
-    let len = part.level.slice.checked_mul(deep).ok_or(state("番の大きさ"))?;
+    let len = part.level.bytes(deep).ok_or(state("番の大きさ"))?;
     let at = Sub { resource: id, sub: sub.0 };
     let memory = if kind.0 == NO_OVERWRITE {
         let Some(memory) = reopen(&mut ctx.dll_mut().recording(context)?.maps, at) else {

@@ -1,5 +1,6 @@
 //! 終わる子のプロセスのハンドルの数え方の Kani の検証。
 
+use sake_advapi32_core::token::{Kind, Rights};
 use super::exit_count;
 use crate::win::kernel32::mapping::{SectionKey, SectionRights};
 use crate::win::kernel32::objects::Shared;
@@ -11,7 +12,7 @@ use crate::win::handles::{Object, ThreadRef};
 fn procs_exit_count() {
     let word: u32 = kani::any();
     assert!(matches!(exit_count(&Object::Process(word)), None));
-    assert!(matches!(exit_count(&Object::Token(word)), None));
+    assert!(matches!(exit_count(&Object::Token(Rights::granted(word), Kind::Primary)), None));
     assert!(matches!(exit_count(&Object::Thread(ThreadRef { id: word, access: word })), None));
     assert!(matches!(exit_count(&Object::Null), None));
     let key = SectionKey::proof(word);

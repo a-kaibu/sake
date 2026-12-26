@@ -2,7 +2,7 @@
 
 pub(super) mod measured;
 pub(super) mod shelf;
-pub(super) mod snap;
+pub(super) use sake_dwrite_core::snap;
 pub(super) mod spans;
 pub(super) mod state;
 

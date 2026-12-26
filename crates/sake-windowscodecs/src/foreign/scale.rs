@@ -14,6 +14,7 @@
 //!   大きさなら Q を尋ねて、そのまま写す物 ([`super::direct`]) になる。違えば答えの大きさを源の大きさとして上と同じに確かめ、S の代わりに
 //!   その大きさを使う。写しは行ごとに F を聞いて、そのインターフェイスの CopyPixels で読む。
 
+use sake_windowscodecs_core::grid::{Grid, to_right};
 use std::rc::Rc;
 
 use sake::guest::Va;
@@ -683,8 +684,9 @@ fn row(ctx: &Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Option<Row>
 fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply, Halt> {
     let Some(Row { source, transform, at, len, step, count, .. }) = row(ctx, reading)? else { return finished(ctx, reading, S_OK) };
     let block = if reading.block == 0 {
-        let bytes = u64::from(step).wrapping_mul(u64::try_from(count).map_err(|_| Refusal::ValueOverflow)?);
-        ctx.heap_alloc_zeroed(u32::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?.ok_or(Refusal::OutOfMemory)?
+        let count = u32::try_from(count).map_err(|_| Refusal::ValueOverflow)?;
+        let bytes = Grid { at: 0, stride: step }.size(count).ok_or(Refusal::ValueOverflow)?;
+        ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?
     } else {
         reading.block
     };
@@ -692,7 +694,7 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply,
     if transform != 0 {
         return formatted(ctx, source, Step::Line(reading));
     }
-    let line = block.wrapping_add(step.wrapping_mul(reading.done));
+    let line = Grid { at: block, stride: step }.row(reading.done);
     let args = vec![Arg::Block(rect_bytes([at.x, at.y, at.size.width, at.size.height])), Arg::Value(len), Arg::Value(len), Arg::Value(line)];
     asked(ctx, source, COPY_PIXELS, args, super::Step::Scale(Step::Read(reading)))
 }
@@ -711,7 +713,7 @@ fn span(scaler: &Scaler, at: Rect) -> Result<(u32, u32), Halt> {
     if !native(format) {
         return Ok((step, step));
     }
-    let len = u32::try_from(row_len(format, from.width.saturating_sub(at.x))?).map_err(|_| Refusal::ValueOverflow)?;
+    let len = u32::try_from(row_len(format, to_right(from, at))?).map_err(|_| Refusal::ValueOverflow)?;
     Ok((len, step))
 }
 
@@ -726,7 +728,7 @@ fn span(scaler: &Scaler, at: Rect) -> Result<(u32, u32), Halt> {
 /// 篩型で絞らない: ゲストの答えはどの値でも
 fn turned_line(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let Some(Row { scaler, transform, at, len, step, .. }) = row(ctx, reading)? else { return Err(state("大きさの変換の行").into()) };
-    let line = reading.block.wrapping_add(step.wrapping_mul(reading.done));
+    let line = Grid { at: reading.block, stride: step }.row(reading.done);
     let Some(format) = contents.first() else { return Err(state("GetPixelFormat に渡した場所").into()) };
     let from = scaler.source_size();
     let args = vec![
@@ -774,9 +776,10 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32)
     let format = scaler.source_format();
     let step = aligned(format.row_bytes(scaler.source_size().width))?;
     let mut lines = Vec::new();
+    let held_rows = Grid { at: reading.block, stride: step };
     for (at, y) in part.reads().iter().zip(0..reading.done) {
         let row = row_len(format, at.size.width)?;
-        lines.push(read_many(ctx, Va::new(reading.block.wrapping_add(step.wrapping_mul(y))), row)?);
+        lines.push(read_many(ctx, Va::new(held_rows.row(y)), row)?);
     }
     if reading.block != 0 {
         ctx.heap_return(reading.block, "大きさの変換の置き場")?;
@@ -797,10 +800,9 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32)
     }
     let answered = scaler.format();
     let row = row_len(answered, rect.size.width)?;
-    let mut at = reading.out;
-    for line in bytes.chunks(row.max(1)) {
-        pasted(ctx, Va::new(at), line, (answered, rect.size.width), false)?;
-        at = at.wrapping_add(reading.stride);
+    let shown = Grid { at: reading.out, stride: reading.stride };
+    for (line, y) in bytes.chunks(row.max(1)).zip(0_u32..) {
+        pasted(ctx, Va::new(shown.row(y)), line, (answered, rect.size.width), false)?;
     }
     Ok(Reply::Return(result))
 }

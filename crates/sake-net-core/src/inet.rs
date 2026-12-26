@@ -6,6 +6,7 @@
 use sake_ordered::BTreeMap;
 
 pub mod attempts;
+pub mod datagrams;
 pub mod streams;
 
 /// 選ぶ port の始め (`ip_local_port_range`)。
@@ -90,14 +91,72 @@ pub enum Taken {
 struct Held {
     claim: Claim,
     listening: bool,
+    /// 持った順番。
+    order: u64,
 }
 
 /// 閉じた後に残る番地と port。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Remnant {
     claim: Claim,
+    remote: Endpoint,
+    /// 相手の終わりも届いた (`TIME_WAIT`)。まだなら `FIN_WAIT2`。
+    both: bool,
     /// 消える秒。
     until: u64,
+}
+
+/// 閉じた後に残る接続の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lingering {
+    /// 自分の番地。
+    pub local: Endpoint,
+    /// 相手の番地。
+    pub remote: Endpoint,
+    /// 相手の終わりも届いた。
+    pub both: bool,
+    /// 消えるまでの秒。
+    pub seconds: u64,
+}
+
+/// `/proc/net` の表に並ぶ状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InternetState {
+    /// つながっている。
+    Established,
+    /// 接続の返事を待っている。
+    SynSent,
+    /// 相手の終わりを待っている。
+    FinWait2,
+    /// 双方が終えた後に残っている。
+    TimeWait,
+    /// 相手を決めていない伝文。
+    Closed,
+    /// 相手が終えた。
+    CloseWait,
+    /// 待ち受けている。
+    Listening,
+}
+
+/// `/proc/net/tcp` と `udp` の一行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InternetRow {
+    /// 自分の番地。
+    pub local: Endpoint,
+    /// 相手の番地。
+    pub remote: Endpoint,
+    /// 状態。
+    pub state: InternetState,
+    /// 読んでいない量。待ち受けなら待っている接続の数。
+    pub received: usize,
+    /// 作った利用者。
+    pub user: u32,
+    /// inode 番号。
+    pub inode: u64,
+    /// 入らずに捨てた伝文の数。
+    pub dropped: u32,
+    /// 閉じた後に残る秒。
+    pub remaining: u64,
 }
 
 /// port の表。鍵はソケットの番号。
@@ -110,6 +169,8 @@ pub struct Ports {
     now: u64,
     /// 次に選ぶことを試す port。
     next: u16,
+    /// これまでに持たせた数。
+    taken: u64,
 }
 
 impl Default for Ports {
@@ -122,7 +183,7 @@ impl Ports {
     /// 何も持っていない表。
     #[must_use]
     pub const fn new() -> Ports {
-        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN }
+        Ports { held: BTreeMap::new(), remnants: BTreeMap::new(), now: 0, next: FIRST_CHOSEN, taken: 0 }
     }
 
     /// ソケット `id` の持つ番地と port。持っていなければ 0.0.0.0:0。
@@ -184,7 +245,7 @@ impl Ports {
                 port
             }
         };
-        self.held.insert(id, Held { claim: Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim }, listening: false });
+        self.hold(id, Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim });
         Ok(())
     }
 
@@ -237,18 +298,37 @@ impl Ports {
         }
     }
 
-    /// 先に閉じたソケット `id` の番地と port を、しばらく残す。
-    pub fn linger(&mut self, id: u64) {
+    /// 先に閉じたソケット `id` の番地と port を、しばらく残す。`both` は相手の終わりが先に届いていたか。
+    pub fn linger(&mut self, id: u64, local: Endpoint, remote: Endpoint, both: bool) {
         if let Some(held) = self.held.remove(&id) {
-            self.remnants.insert(id, Remnant { claim: held.claim, until: self.now.saturating_add(LINGERING) });
+            self.remnants.insert(id, Remnant { claim: Claim { wanted: local, ..held.claim }, remote, both, until: self.now.saturating_add(LINGERING) });
         }
     }
 
     /// 相手の終わりが届いたので、`id` の残りはここから数え直す。
     pub fn linger_again(&mut self, id: u64) {
-        if let Some(remnant) = self.remnants.get_mut(&id) {
-            remnant.until = self.now.saturating_add(LINGERING);
+        if let Some(remnant) = self.remnants.get_mut(&id)
+            && !remnant.both
+        {
+            (remnant.both, remnant.until) = (true, self.now.saturating_add(LINGERING));
         }
+    }
+
+    /// 残っている接続の全て。
+    ///
+    /// # 契約
+    /// - 後: 期限の過ぎたものは無い @test(sake-net-core inet::tests::a_closed_connection_keeps_its_port_for_a_while)
+    ///
+    /// 篩型で絞らない: 引数を受け取らない
+    #[must_use]
+    pub fn lingering(&self) -> Vec<Lingering> {
+        let mut all = Vec::new();
+        for remnant in self.remnants.values() {
+            if remnant.until > self.now {
+                all.push(Lingering { local: remnant.claim.wanted, remote: remnant.remote, both: remnant.both, seconds: remnant.until.saturating_sub(self.now) });
+            }
+        }
+        all
     }
 
     /// 相手の切断が届いたので、`id` の残りは消える。
@@ -273,7 +353,25 @@ impl Ports {
 
     /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。使い回しの頼みは待ち受けから引き継ぐ。
     pub fn adopt(&mut self, id: u64, claim: Claim) {
-        self.held.insert(id, Held { claim, listening: false });
+        self.hold(id, claim);
+    }
+
+    fn hold(&mut self, id: u64, claim: Claim) {
+        self.taken = self.taken.saturating_add(1);
+        self.held.insert(id, Held { claim, listening: false, order: self.taken });
+    }
+
+    /// `port` を持つ UDP のソケットと、その番地。後から持ったものが後ろ。
+    #[must_use]
+    pub fn datagram_holders(&self, port: u16) -> Vec<(u64, [u8; 4])> {
+        let mut holders = Vec::new();
+        for (id, held) in &self.held {
+            if held.claim.transport == Transport::Datagram && held.claim.wanted.port == port {
+                holders.push((held.order, *id, held.claim.wanted.address));
+            }
+        }
+        holders.sort_unstable();
+        holders.into_iter().map(|(_, id, address)| (id, address)).collect()
     }
 
     /// ソケット `id` が無くなった。

@@ -58,7 +58,7 @@ impl Dll {
     /// Windows に無く、sake のゲストの DLL だけが呼ぶ DLL か。
     #[must_use]
     pub const fn is_hosted(self) -> bool {
-        matches!(self, Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32)
+        matches!(self, Dll::Sake | Dll::Sakecomctl32 | Dll::Sakequartz | Dll::Sakeuser32)
     }
 }
 
@@ -122,6 +122,11 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Shlwapi, 209, "FDSA_Destroy"),
     (Dll::Shlwapi, 210, "FDSA_InsertItem"),
     (Dll::Shlwapi, 211, "FDSA_DeleteItem"),
+    (Dll::Uxtheme, 104, "RefreshImmersiveColorPolicyState"),
+    (Dll::Uxtheme, 106, "GetIsImmersiveColorUsingHighContrast"),
+    (Dll::Uxtheme, 132, "ShouldAppsUseDarkMode"),
+    (Dll::Uxtheme, 135, "SetPreferredAppMode"),
+    (Dll::Uxtheme, 136, "FlushMenuThemes"),
     (Dll::Xinput1_3, 100, "XInputGetStateEx"),
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
@@ -167,9 +172,10 @@ pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) ->
 pub const TRUE: u32 = 1;
 /// 偽の BOOL。
 pub const FALSE: u32 = 0;
-/// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
+/// 現在のプロセスを表す疑似ハンドル。
 pub const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
-pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+/// 現在のスレッドを表す疑似ハンドル。
+pub const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
