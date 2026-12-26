@@ -11242,6 +11242,11 @@ about = "名前付きパイプの両端のプロセスの番号と Toolhelp32Rea
 golden = true
 
 [[guest]]
+name = "d3d10ghost"
+about = "D3D10 の装置の ID3D11DeviceContext の命令が効くかを確かめるゲスト (`guest/d3d10ghost.c`)。"
+golden = true
+
+[[guest]]
 name = "thrlocale"
 about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
 golden = true

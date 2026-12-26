@@ -110,7 +110,9 @@ fn read_box(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, corners: u32, whole:
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, ComObject, Index, Va), (Va, DataLength, DataLength), u32) -> Result<Reply, End>)]
 fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, corners): (ComObject, ComObject, Index, Va), (data, row, slice): (Va, DataLength, DataLength), flags: u32) -> Result<Reply, End> {
-    ctx.dll().context(api, this.0)?;
+    if ctx.dll().drops(api, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     let (id, found) = ctx.dll().resource(api, resource.0)?;
     if found.usage != Usage::Default || found.samples != 1 {
         return Err(unsupported(api, D3d11Case::UpdateTarget));
@@ -183,6 +185,9 @@ type Copied = (ComObject, Index, [Number; 3], ComObject, Index, Va);
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, ComObject, Copied, u32) -> Result<Reply, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, (to, to_sub, corner, from, from_sub, corners): Copied, flags: u32) -> Result<Reply, End> {
+    if ctx.dll().drops(api, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     let [(to, target), (from, source)] = ends(ctx.dll(), api, (this.0, to.0, from.0))?;
     if target.samples != 1 || source.samples != 1 {
         return Err(unsupported(api, D3d11Case::CopyTarget));
@@ -244,6 +249,9 @@ pub(super) fn copy_subresource_region1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, t
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
+    if ctx.dll().drops(API, this.0)? {
+        return Ok(Reply::Return(0));
+    }
     let [(to, target), (from, source)] = ends(ctx.dll(), API, (this.0, to.0, from.0))?;
     if !twins(target, source) || to == from {
         return Ok(Reply::Return(0));
