@@ -68,6 +68,7 @@ impl Action for Effect {
             Effect::Mxcsr => Effect::Mxcsr,
             Effect::Float(Float::FromInts { dst, values }) => Effect::Float(Float::FromInts { dst, values: values.map(map) }),
             Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
+            Effect::Float(Float::ToIntPair { truncate, values, upper }) => Effect::Float(Float::ToIntPair { truncate, values: values.map(map), upper }),
             Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
             Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => Effect::Float(Float::CompareFlags { size, signaling, a, low: map(low), high: map(high) }),
             Effect::Float(Float::Resize { from, dst, low, high }) => Effect::Float(Float::Resize { from, dst, low: map(low), high: map(high) }),

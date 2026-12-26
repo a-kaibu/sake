@@ -101,5 +101,16 @@ pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     deepest
 }
 
+/// 右から読む文字か、文字の向きを決める印か (Unicode の Bidi_Class の R・AL・AN と、向きの印。割り当ての無い文字も、右から読む文字の範囲に含む)。
+///
+/// # 契約
+/// - 後: 右から読む文字の範囲に入れば真 @kani(dwrite_layout_wrapping)
+///
+/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
+#[must_use]
+pub const fn is_backward(point: u32) -> bool {
+    matches!(point, 0x590..=0x8FF | 0x200E..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFE | 0x1_0800..=0x1_0FFF | 0x1_E800..=0x1_EFFF)
+}
+
 #[cfg(test)]
 mod tests;
