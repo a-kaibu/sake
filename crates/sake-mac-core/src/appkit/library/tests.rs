@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Exit, Imports, Root, Send, appkit};
+use super::{Class, Exit, Imports, Root, Send, appkit};
 use crate::libsystem::PAGE;
 use crate::objc::Runtime;
 
@@ -18,6 +18,10 @@ proptest! {
             prop_assert_eq!(page.find(name), Some(*at));
         }
         prop_assert_eq!(page.find(b"_OBJC_CLASS_$_NSNull"), None);
+        for class in Class::ALL {
+            let [at, meta] = page.class(class).unwrap();
+            prop_assert!(at != meta && page.classes.iter().any(|definition| definition.at == at));
+        }
         let data = base.wrapping_add(sake_num::len64(PAGE));
         let root = crate::objc::Definition { at: object, meta: object.wrapping_add(40), name: b"NSObject".to_vec(), instance_size: 8, ..Default::default() };
         let definitions: Vec<_> = core::iter::once(root).chain(page.classes.iter().cloned()).collect();
@@ -32,6 +36,9 @@ proptest! {
             let isa = u64::from_le_bytes(*page.data.get(start..).unwrap().first_chunk().unwrap());
             prop_assert!(runtime.is_class(isa));
         }
-        prop_assert!(runtime.lookup(data, b"run").is_some());
+        let [application, meta] = page.class(Class::Application).unwrap();
+        prop_assert!(runtime.lookup(application, b"run").is_some() && runtime.lookup(meta, b"sharedApplication").is_some());
+        let [button, _] = page.class(Class::Button).unwrap();
+        prop_assert!([b"performClick:".as_slice(), b"stringValue", b"addSubview:", b"retain"].iter().all(|name| runtime.lookup(button, name).is_some() || *name == b"retain"));
     }
 }

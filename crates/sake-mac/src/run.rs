@@ -67,7 +67,7 @@ const FLAGS_CLEAR: u32 = 0x1_7000;
 pub enum Progress {
     /// 続けられる。
     Ran,
-    /// 標準入力が届くか終わるまで進めない。
+    /// 標準入力か外との通信が届くか終わるまで進めない。
     Waiting,
     /// 終わった。
     Over(End),
@@ -82,6 +82,7 @@ pub struct Process {
     steps: u64,
     pipe: StandardPipe,
     libc: Libc,
+    sending: usize,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -91,6 +92,30 @@ pub struct Process {
 /// - 変える: executor, files, host, input
 #[flux_rs::spec(fn<H, I, X, S>(&mut H, &mut I, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
 pub fn run<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
+    run_between(host, input, executor, files, Program { exe, contents }, options, |input, _, progress| match progress {
+        // (進めるものは他に無いので、ホストで待つ)
+        Progress::Waiting => input.wait(None).map(|_| ()).map_err(End::Host),
+        Progress::Ran | Progress::Over(_) => Ok(()),
+    })
+}
+
+/// 実行する実行ファイルと、その引数と環境。
+pub struct Program<'a> {
+    /// 実行ファイルの中身。
+    pub exe: &'a [u8],
+    /// 引数と環境。
+    pub contents: Contents<'a>,
+}
+
+/// [`run`] と同じく実行し、区切りごとに `between` を呼ぶ (外との通信を運ぶ呼ぶ側のため)。[`Progress::Waiting`] で
+/// 待つのも `between` がする。
+///
+/// # 契約
+/// - 後: 終わるまで実行した結果。`between` が断れば、その終わり方
+/// - 変える: executor, files, host, input
+#[flux_rs::spec(fn<H, I, X, S, F>(&mut H, &mut I, &mut X, &mut Files<S>, Program, Options, F) -> Outcome)]
+pub fn run_between<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = Exit>, S: Store, F: FnMut(&mut I, &mut Files<S>, &Progress) -> Result<(), End>>(host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, program: Program<'_>, options: Options, mut between: F) -> Outcome {
+    let Program { exe, contents } = program;
     let mut spaces = match spaces(host, executor.start(), options.limits) {
         Ok(spaces) => spaces,
         Err(end) => return Outcome { end, steps: 0 },
@@ -100,13 +125,14 @@ pub fn run<H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Exit = E
         Err(end) => return Outcome { end, steps: 0 },
     };
     let end = loop {
-        let waited = match process.step(&mut spaces, host, input, executor, files, options) {
-            Ok(Progress::Ran) => Ok(()),
-            // (進めるものは他に無いので、ホストで待つ)
-            Ok(Progress::Waiting) => input.wait(None).map(|_| ()).map_err(End::Host),
-            Ok(Progress::Over(end)) | Err(end) => Err(end),
+        let progress = match process.step(&mut spaces, host, input, executor, files, options) {
+            Ok(progress) => progress,
+            Err(end) => break end,
         };
-        if let Err(end) = waited {
+        if let Err(end) = between(input, files, &progress) {
+            break end;
+        }
+        if let Progress::Over(end) = progress {
             break end;
         }
     };
@@ -177,7 +203,7 @@ impl Process {
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, sending: 0 })
     }
 
     /// 実行した命令の数。
@@ -219,7 +245,7 @@ impl Process {
         let end = match exit {
             Exit::Budget => return Ok(Progress::Ran),
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc };
+                let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, sending: &mut self.sending };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(spaces),
                     Called::Wait => {

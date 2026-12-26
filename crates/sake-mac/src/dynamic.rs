@@ -90,7 +90,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let linking = sake_macho::linking(exe).map_err(|refused| outside(Linkage::Table(refused)))?;
     let library = libsystem::library(LIBRARY);
     let runtime = linking.libraries.iter().any(|library| library.name == bind::LIBOBJC).then(|| objc::library::library(OBJC));
-    let frameworks = linking.libraries.iter().any(|library| [FOUNDATION, COREFOUNDATION].contains(&library.name));
+    // (AppKit は Foundation の文字列を返すので、Foundation も置く)
+    let frameworks = linking.libraries.iter().any(|library| [FOUNDATION, COREFOUNDATION, APPKIT].contains(&library.name));
     // (Foundation のクラスは `NSObject` の下なので、libobjc も読み込む実行ファイルだけに置く)
     let foundation = runtime.as_ref().filter(|_| frameworks).map(|runtime| foundation::framework(FRAMEWORKS, Root(runtime.object)));
     let asks = linking.libraries.iter().any(|library| library.name == APPKIT);
