@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use sake_ci::flux;
-use sake_ci::map::{Map, Test};
+use sake_ci::map::{ARTIFACT, Map, Test, latest};
 use sake_ci::pick::Choice;
 use sake_ci::proof::{self, CProof, Proof};
 use sake_ci::suite::{self, Batch, NODE, Picked};
@@ -17,6 +17,29 @@ use crate::git;
 
 /// 毎朝の run が作る、試験の通る関数の表。
 pub const MAP: &str = "target/maps/tests.json";
+
+/// 表が無ければ、main の run が残した一番新しいものを取ってくる。どこにも無ければ、警告して全ての試験を選ばせる。
+///
+/// # Errors
+///
+/// GitHub の API か展開が失敗した (黙って全ての試験に変えると、順番待ちが延びるまで誰も気づかない)。
+pub fn fetch_map() -> Result<bool, String> {
+    if Path::new(MAP).is_file() {
+        return Ok(true);
+    }
+    let repo = std::env::var("GITHUB_REPOSITORY").map_err(|error| format!("GITHUB_REPOSITORY: {error}"))?;
+    let api = |path: String| output(Command::new("gh").args(["api", &format!("repos/{repo}/actions/{path}")]));
+    let list = api(format!("artifacts?name={ARTIFACT}&per_page=100"))?;
+    let Some(id) = latest(&String::from_utf8_lossy(&list))? else {
+        println!("::warning::main の run が残した試験の表が無い。全ての試験を走らせる (maps.yml で作り直す)");
+        return Ok(true);
+    };
+    let zip = Path::new("target/maps.zip");
+    fs::create_dir_all("target").map_err(at(Path::new("target")))?;
+    fs::write(zip, api(format!("artifacts/{id}/zip"))?).map_err(at(zip))?;
+    run(Command::new("unzip").args(["-o", "-q", "target/maps.zip", "-d", "target/maps"]))?;
+    Ok(true)
+}
 
 /// 組: 全体を `count` 個に分けたうちの `at` 番目 (1 から)。
 #[derive(Clone, Copy)]
