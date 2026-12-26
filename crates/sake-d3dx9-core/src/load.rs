@@ -149,6 +149,17 @@ impl Format {
         Format::ALL.into_iter().find(|format| format.code() == code)
     }
 
+    /// 幅 `width` 画素の一行のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 幅掛ける [`Format::bytes`] (収まらなければ最大で止まる) @test(rows_hold_every_pixel)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも (掛けるだけ)
+    #[must_use]
+    pub const fn row_bytes(self, width: u32) -> u32 {
+        width.saturating_mul(self.bytes())
+    }
+
     /// 一画素のバイト数。
     ///
     /// # 契約
@@ -535,6 +546,51 @@ pub struct Image<'a> {
     pub bytes: &'a [u8],
 }
 
+/// 色を読める画素の並び。
+trait Texels {
+    /// 大きさ。
+    fn size(&self) -> Size<u32>;
+    /// 色抜きをした `(x, y)` の画素。並びの外なら `None`。
+    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]>;
+}
+
+impl Texels for Image<'_> {
+    fn size(&self) -> Size<u32> {
+        Size { width: self.width, height: self.height }
+    }
+
+    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
+        let color = self.format.decode(self.pixel(x, y)?);
+        Some(keyed(self.format, color, key))
+    }
+}
+
+/// 塊から展開した色の並び (行の順の A・R・G・B)。
+#[derive(Clone, Copy, Debug)]
+pub struct Colors<'a> {
+    /// 大きさ。
+    pub size: Size<u32>,
+    /// 画素。
+    pub colors: &'a [[f32; 4]],
+}
+
+impl Texels for Colors<'_> {
+    fn size(&self) -> Size<u32> {
+        self.size
+    }
+
+    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
+        let at = u64::from(y).checked_mul(u64::from(self.size.width))?.checked_add(u64::from(x))?;
+        let color = *self.colors.get(usize::try_from(at).ok()?)?;
+        Some(keyed(Format::A8R8G8B8, color, key))
+    }
+}
+
+/// 色抜きの色 `key` と同じ色は透明な黒。
+fn keyed(format: Format, color: [f32; 4], key: u32) -> [f32; 4] {
+    if key != 0 && format.matches_key(color, key) { [0.0; 4] } else { color }
+}
+
 impl Image<'_> {
     /// `(x, y)` の画素のバイト。並びの外なら `None`。
     fn pixel(&self, x: u32, y: u32) -> Option<&[u8]> {
@@ -542,15 +598,6 @@ impl Image<'_> {
         let start = u64::from(y).checked_mul(u64::from(self.pitch))?.checked_add(u64::from(x).checked_mul(u64::from(size))?)?;
         let start = usize::try_from(start).ok()?;
         self.bytes.get(start..start.checked_add(usize::try_from(size).ok()?)?)
-    }
-
-    /// 色抜きをした `(x, y)` の画素。
-    fn texel(&self, x: u32, y: u32, key: u32) -> Option<[f32; 4]> {
-        let color = self.format.decode(self.pixel(x, y)?);
-        if key != 0 && self.format.matches_key(color, key) {
-            return Some([0.0; 4]);
-        }
-        Some(color)
     }
 }
 
@@ -605,11 +652,9 @@ fn word_of(pixel: &[u8]) -> u64 {
 #[must_use]
 pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
     let Size { width, height } = size;
-    let stride = usize::try_from(to.bytes()).ok()?;
-    let count = usize::try_from(u64::from(width).checked_mul(u64::from(height))?.checked_mul(u64::from(to.bytes()))?).ok()?;
-    let mut made = Vec::with_capacity(count);
     let empty = source.width == 0 || source.height == 0;
     if !empty && key == 0 && to == source.format && size == (Size { width: source.width, height: source.height }) {
+        let mut made = Vec::new();
         for y in 0..height {
             for x in 0..width {
                 made.extend_from_slice(source.pixel(x, y)?);
@@ -624,8 +669,32 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
     if halved && filter.kind == Kind::Box && !filter.dither && key == 0 && to == source.format && to.narrow() {
         return averaged(source, size);
     }
-    let across = kernel(filter.kind, Axis { from: source.width, to: width, mirror: filter.mirror_u, halved });
-    let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });
+    packed(&source, to, size, filter, key)
+}
+
+/// `source` を [`load`] と同じ規則で `to` の形式の `size` の画素にする。
+///
+/// # 契約
+/// - 拒む: `source` の画素が並びに足りなければ `None`
+/// - 後: `width * height` 画素のバイト @test(colors_load_like_packed_pixels)
+///
+/// 篩型で絞らない: 大きさと形式はどの値でも (足りなければ `None`)
+#[must_use]
+pub fn load_colors(source: Colors<'_>, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
+    let filter = if size == source.size { Filter { kind: Kind::None, ..filter } } else { filter };
+    packed(&source, to, size, filter, key)
+}
+
+fn packed(source: &impl Texels, to: Format, size: Size<u32>, filter: Filter, key: u32) -> Option<Vec<u8>> {
+    let Size { width, height } = size;
+    let stride = usize::try_from(to.bytes()).ok()?;
+    let count = usize::try_from(u64::from(width).checked_mul(u64::from(height))?.checked_mul(u64::from(to.bytes()))?).ok()?;
+    let mut made = Vec::with_capacity(count);
+    let from = source.size();
+    let halved = halved(from, size);
+    let precision = if filter.kind == Kind::Box && halved { Precision::Single } else { Precision::Double };
+    let across = kernel(filter.kind, Axis { from: from.width, to: width, mirror: filter.mirror_u, halved });
+    let down = kernel(filter.kind, Axis { from: from.height, to: height, mirror: filter.mirror_v, halved });
     for (y, rows) in (0..height).zip(&down) {
         for (x, columns) in (0..width).zip(&across) {
             // ちょうど半分の BOX は四つの画素を順に足し、他は横の和を先に取って縦に足す (どちらも実機の丸めと同じ順)。
@@ -648,7 +717,6 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
                     }
                 }
             }
-            let precision = if filter.kind == Kind::Box && halved { Precision::Single } else { Precision::Double };
             made.extend_from_slice(to.encode(color, bias(filter.dither, Point { x, y }, width), precision).get(..stride)?);
         }
     }

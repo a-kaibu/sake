@@ -33,6 +33,8 @@ pub enum SystemClass {
     RichEdit20W,
     /// VideoRenderer (動画を映す quartz のウィンドウ、[`crate::screen`])。
     Screen,
+    /// #32768 (開いたポップアップメニュー、[`crate::menu::tracking`])。
+    PopupMenu,
 }
 
 impl SystemClass {
@@ -56,6 +58,7 @@ impl SystemClass {
             Self::RichEdit20A => b"RichEdit20A",
             Self::RichEdit20W => b"RichEdit20W",
             Self::Screen => b"VideoRenderer",
+            Self::PopupMenu => b"#32768",
         }
     }
 
@@ -77,6 +80,7 @@ impl SystemClass {
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
+            Self::PopupMenu => Some(0x8000),
             Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
@@ -92,7 +96,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen | Self::PopupMenu => 0,
         }
     }
 }
@@ -126,7 +130,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Static => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::STATIC_PROC)?,
         SystemClass::Edit => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::EDIT_PROC)?,
         SystemClass::Tab => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::TAB_PROC)?,
-        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
@@ -135,6 +139,8 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::RichEdit20W => (crate::richedit::CLASS_STYLE, crate::richedit::CLASS_BACKGROUND),
         SystemClass::Tab => (crate::sysclass::TAB_STYLE, crate::sysclass::BTNFACE_BACKGROUND),
+        // CS_DROPSHADOW | CS_SAVEBITS | CS_DBLCLKS (guest/menudraw.golden)。
+        SystemClass::PopupMenu => (0x0002_0808, 0),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {

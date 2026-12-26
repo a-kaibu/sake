@@ -124,6 +124,8 @@ impl User {
             queues: super::Queues::default(),
             waits: BTreeMap::new(),
             documents: BTreeMap::new(),
+            tracking: BTreeMap::new(),
+            popup_menus: sake::run::PopupMenus::Unsupported,
             sending: BTreeMap::new(),
             timers: Vec::new(),
             creating: BTreeMap::new(),

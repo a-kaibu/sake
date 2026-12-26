@@ -66,6 +66,20 @@ pub(super) fn upper_lanes(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<[u32; 4], End>
     Ok([a, b, c, d])
 }
 
+/// 呼んだスレッドの x87 の制御語。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 制御語 @test(sake::guests d3dxtexdxt::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>) -> Result<u16, End>)]
+pub(super) fn x87_control(ctx: &mut Ctx<'_, '_, D3dx9>) -> Result<u16, End> {
+    Ok(thread::cpu(ctx)?.fpu.control())
+}
+
 /// 単精度の値 `bits` を、呼んだスレッドの x87 の登録に積む (float を返す関数の答え)。
 ///
 /// # 契約
