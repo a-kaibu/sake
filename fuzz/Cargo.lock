@@ -1538,6 +1538,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-kernel32",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
