@@ -11515,6 +11515,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procmem"
+about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
+golden = true
+
+[[guest]]
 name = "menupopup"
 about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージと戻り値のゲスト (`guest/menupopup.c`)。"
 golden = true

@@ -1,3 +1,4 @@
 LIBRARY psapi.dll
 EXPORTS
 EnumProcessModules@16
+GetProcessMemoryInfo@12
