@@ -1,6 +1,6 @@
 //! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
 
-use super::{Part, Rule, Width, averaged, settled_scripts, spots, strikethrough, underline};
+use super::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
 use crate::scripts::script_of;
 use proptest::prelude::*;
 
@@ -75,5 +75,20 @@ proptest! {
         prop_assert!(between(rule.thickness, |part| part.rule.thickness));
         prop_assert!(between(rule.offset, |part| part.rule.offset));
         prop_assert_eq!(Some(height), parts.iter().map(|part| part.height).reduce(f32::max));
+    }
+
+    #[test]
+    fn the_rules_grow_with_the_size(metrics in proptest::array::uniform10(1_u16..2000), size in 1_u16..200) {
+        let size = f32::from(size);
+        let ((one, tall), (two, taller)) = (underline(&metrics, size), underline(&metrics, size * 2.0));
+        prop_assert_eq!((two.thickness, two.offset, taller), (one.thickness * 2.0, one.offset * 2.0, tall * 2.0));
+        let (one, two) = (strikethrough(&metrics, size), strikethrough(&metrics, size * 2.0));
+        prop_assert_eq!((two.thickness, two.offset), (one.thickness * 2.0, one.offset * 2.0));
+    }
+
+    #[test]
+    fn bare_characters_are_blank(point in prop_oneof![0_u32..0x3100, any::<u32>()]) {
+        let blank = char::from_u32(point).is_some_and(|one| one.is_whitespace() || one == '\u{AD}' || one == '\u{200B}');
+        prop_assert!(!is_bare(point) || blank);
     }
 }

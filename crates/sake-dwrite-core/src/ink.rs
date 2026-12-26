@@ -49,7 +49,7 @@ pub fn spots(widths: &[Width], left: f32, backward: bool) -> Vec<f32> {
 /// 字を描かない文字か。
 ///
 /// # 契約
-/// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @test(sake::guests dwlines::the_default_host_matches_windows)
+/// - 後: 改行・タブ・折り返せるハイフン・幅の無い空白なら真 @test(bare_characters_are_blank) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
@@ -119,7 +119,7 @@ fn scaled(metrics: &Metrics, units: u16, size: f32) -> f32 {
 /// 書体 `metrics` の、大きさ `size` の下線と、大文字の高さ。
 ///
 /// # 契約
-/// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size)
+/// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size) @test(the_rules_grow_with_the_size)
 ///
 /// 篩型で絞らない: 寸法はどの値でも (計算するだけ)
 #[must_use]
@@ -131,7 +131,7 @@ pub fn underline(metrics: &Metrics, size: f32) -> (Rule, f32) {
 /// 書体 `metrics` の、大きさ `size` の取り消し線。
 ///
 /// # 契約
-/// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size)
+/// - 後: 設計の寸法に比例した値 @test(the_rules_follow_the_size) @test(the_rules_grow_with_the_size)
 ///
 /// 篩型で絞らない: 寸法はどの値でも (計算するだけ)
 #[must_use]
