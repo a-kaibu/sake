@@ -1,12 +1,14 @@
 //! テクスチャの一つの段の画像と、持ち方 (kikizake の opengl の tex-open-format-*・tex-open-source-*・tex-open-more-paletted、
 //! Windows 実機)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::error::GlError;
 use crate::image::{Element, Part, PixelFormat, put_word};
 use crate::light::Scales;
 use crate::names::gl_enum;
-use crate::number::{index, octet, unsigned};
+use crate::number::{index, index_word, octet, unsigned};
+use crate::texture::palette::Palette;
 use crate::texture::{INVERSE, Target};
 use crate::transfer::Change;
 use crate::value::Value;
@@ -32,7 +34,7 @@ pub enum Base {
     /// 三つの色とアルファ。
     #[save(6)]
     Rgba,
-    /// パレットの番号。描く画素はテクスチャを受けない。
+    /// 色の表の番号。色は、テクスチャに置いた表で決まる。
     #[save(7)]
     Index,
 }
@@ -163,9 +165,9 @@ impl Looks {
     /// 描くのに使えるか。
     ///
     /// # 契約
-    /// - 後: 空の段と番号の段は偽 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
+    /// - 後: 空の段は偽 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
     pub(super) fn is_drawn(&self) -> bool {
-        self.internal.base != Base::Index && !self.inner().contains(&0)
+        !self.inner().contains(&0)
     }
 
     /// 次の段に要る大きさと形式。
@@ -234,6 +236,9 @@ enum Texels {
     /// 単精度の数。持たない成分は 0。
     #[save(2)]
     Floats(#[save(1)] Vec<[f32; 4]>),
+    /// 色の表の番号。
+    #[save(3)]
+    Indices(#[save(1)] Vec<u16>),
 }
 
 impl Base {
@@ -271,6 +276,8 @@ pub struct Reading<'a> {
     pub scales: Scales,
     /// 色を変えるときの、持たない成分の値。変えなければ `None`。
     pub absent: Option<[f32; 4]>,
+    /// 番号の段の色の表。置いていなければ白が一つ。
+    pub palette: Option<&'a Palette>,
 }
 
 /// 成分ごとに、`own` なら `kept`、違えば `absent` の値。
@@ -309,11 +316,24 @@ impl Level {
     #[must_use]
     pub fn new(looks: Looks) -> Level {
         let count = index(looks.width).saturating_mul(index(looks.height));
-        let texels = match looks.internal.keep {
-            Keep::Bytes => Texels::Bytes(vec![[0; 4]; count]),
-            Keep::Floats => Texels::Floats(vec![[0.0; 4]; count]),
+        let texels = match (looks.internal.base, looks.internal.keep) {
+            (Base::Index, Keep::Bytes | Keep::Floats) => Texels::Indices(vec![0; count]),
+            (Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Rgb | Base::Rgba, Keep::Bytes) => Texels::Bytes(vec![[0; 4]; count]),
+            (Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Rgb | Base::Rgba, Keep::Floats) => Texels::Floats(vec![[0.0; 4]; count]),
         };
         Level { looks, texels }
+    }
+
+    /// 全ての画素を白にしたもの。
+    ///
+    /// # 契約
+    /// - 後: バイトの画像の全ての成分が 255。他は変えない @test(sake-gl texture::palette::tests::unset_tables_are_one_white_entry)
+    #[must_use]
+    pub(super) fn whitened(mut self) -> Level {
+        if let Texels::Bytes(texels) = &mut self.texels {
+            texels.fill([u8::MAX; 4]);
+        }
+        self
     }
 
     /// 大きさと形式。
@@ -362,6 +382,65 @@ impl Level {
                     };
                 }
             }
+            // 番号の段は色を受けない ([`Level::put_indices`])。
+            Texels::Indices(_) => {}
+        }
+    }
+
+    /// 下から `row` 行目の、左から `column` 番目からの番号を `indices` にする (縁も数える)。
+    ///
+    /// # 契約
+    /// - 後: 番号の段だけが変わる。GL_COLOR_INDEX12_EXT と 16 は下の 16 ビット、他は下の 8 ビットを持つ。画像の外の番号は捨てる @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
+    pub fn put_indices(&mut self, column: u32, row: u32, indices: &[u32]) {
+        let Some(start) = self.at(column, row) else { return };
+        let count = index(self.looks.width.saturating_sub(column)).min(indices.len());
+        let held = if matches!(self.looks.internal.word, 0x80e6 | 0x80e7) { u32::from(u16::MAX) } else { u32::from(u8::MAX) };
+        if let Texels::Indices(texels) = &mut self.texels {
+            for (texel, given) in texels.iter_mut().skip(start).take(count).zip(indices) {
+                let [low, high, ..] = (given & held).to_le_bytes();
+                *texel = u16::from_le_bytes([low, high]);
+            }
+        }
+    }
+
+    /// 左から `column` 番目、下から `row` 行目の番号 (縁も数える)。
+    ///
+    /// # 契約
+    /// - 拒む: 画像の外と、番号でない段は `None`
+    /// - 後: 持つ番号 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits)
+    #[must_use]
+    pub fn index_at(&self, column: u32, row: u32) -> Option<u16> {
+        match &self.texels {
+            Texels::Indices(texels) => texels.get(self.at(column, row)?).copied(),
+            Texels::Bytes(_) | Texels::Floats(_) => None,
+        }
+    }
+
+    /// 持つ番号が全て `width` より小さいか。番号でない段は真。
+    ///
+    /// # 契約
+    /// - 後: 表の外を指す番号が無ければ真 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits)
+    #[must_use]
+    pub(super) fn is_within(&self, width: u32) -> bool {
+        match &self.texels {
+            Texels::Indices(texels) => texels.iter().all(|held| u32::from(*held) < width),
+            Texels::Bytes(_) | Texels::Floats(_) => true,
+        }
+    }
+
+    /// 左から `column` 番目、下から `row` 行目の、描くときの色。番号の段は表 `palette` の色。
+    ///
+    /// # 契約
+    /// - 拒む: 画像の外は `None`
+    /// - 後: 表を置いていない番号の段は白 @test(sake-gl texture::palette::tests::unset_tables_are_one_white_entry)
+    #[must_use]
+    pub(super) fn drawn(&self, palette: Option<&Palette>, column: u32, row: u32) -> Option<[f32; 4]> {
+        match &self.texels {
+            Texels::Indices(_) => {
+                let held = self.index_at(column, row)?;
+                palette.map(|palette| palette.color(held)).absent(Absent::NotFound, Some([1.0; 4]))
+            }
+            Texels::Bytes(_) | Texels::Floats(_) => self.texel(column, row),
         }
     }
 
@@ -380,11 +459,12 @@ impl Level {
     /// # 契約
     /// - 拒む: 画像の外は `None`
     /// - 後: 単精度の数はそのまま @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
-    fn texel_by(&self, column: u32, row: u32, unit: fn(u8) -> f32) -> Option<[f32; 4]> {
+    pub(super) fn texel_by(&self, column: u32, row: u32, unit: fn(u8) -> f32) -> Option<[f32; 4]> {
         let at = self.at(column, row)?;
         match &self.texels {
             Texels::Bytes(texels) => texels.get(at).map(|texel| texel.map(unit)),
             Texels::Floats(texels) => texels.get(at).copied(),
+            Texels::Indices(_) => None,
         }
     }
 
@@ -396,7 +476,10 @@ impl Level {
     fn spread(&self, reading: &Reading<'_>, is_plain: bool, column: u32, row: u32) -> Option<[f32; 4]> {
         let Internal { base, keep, .. } = self.looks.internal;
         let pair = (keep, base) == (Keep::Floats, Base::LuminanceAlpha);
-        let texel = self.texel_by(if pair && reading.absent.is_some() { column / 2 } else { column }, row, |part| f32::from(part) / 255.0)?;
+        let texel = match self.index_at(column, row) {
+            Some(held) => reading.palette.map(|palette| palette.color_by(held, |part| f32::from(part) / 255.0)).absent(Absent::NotFound, Some([1.0; 4]))?,
+            None => self.texel_by(if pair && reading.absent.is_some() { column / 2 } else { column }, row, |part| f32::from(part) / 255.0)?,
+        };
         let [red, _, _, alpha] = texel;
         let texel = match reading.absent {
             Some(_) if pair && column.is_multiple_of(2) => [red; 4],
@@ -437,7 +520,7 @@ impl Level {
         self.looks.internal.keep == Keep::Floats && (self.looks.internal.base.laid_as(format) || matches!((self.looks.internal.base, format), (Base::Luminance | Base::Intensity, PixelFormat::Red)))
     }
 
-    /// 下から `row` 行目を、画像 `image` の並びで `out` へ書く (glGetTexImage)。
+    /// 下から `row` 行目を、画像 `image` の並びで `out` へ書く (glGetTexImage)。番号の段の色は `reading` の色の表の色。
     ///
     /// # 契約
     /// - 後: 色の変え方 `reading` を通した値。足りない所は書かない @test(sake-gl texture::upload::tests::images_are_read_back)
@@ -445,7 +528,13 @@ impl Level {
     #[flux_rs::spec(fn(&Self, &Reading, &PixelFormat, Element, bool, u32, &mut [u8]))]
     pub fn read(&self, reading: &Reading<'_>, format: &PixelFormat, element: Element, swap: bool, row: u32, out: &mut [u8]) {
         let mut slots = out.chunks_exact_mut(element.bytes());
-        let is_plain = self.is_plain(*format) || (*format == PixelFormat::Bgra && element == Element::Float && self.looks.internal.keep == Keep::Bytes);
+        if *format == PixelFormat::ColorIndex {
+            for (held, slot) in (0..self.looks.width).map_while(|column| self.index_at(column, row)).zip(&mut slots) {
+                put_word(slot, element.from_index(index_word(reading.change.index(f64::from(held)))), swap);
+            }
+            return;
+        }
+        let is_plain = self.is_plain(*format) || (*format == PixelFormat::Bgra && matches!(element, Element::Float | Element::Int | Element::UnsignedInt) && self.looks.internal.keep == Keep::Bytes);
         for color in (0..self.looks.width).map_while(|column| self.spread(reading, is_plain, column, row)) {
             let [red, green, blue, alpha] = color;
             for (part, slot) in format.parts().iter().zip(&mut slots) {

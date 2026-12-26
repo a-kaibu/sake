@@ -14,7 +14,11 @@ use sake_save::Save;
 
 pub mod cases;
 
+pub mod keys;
+
+use crate::cng_guest::{Refusal, name_at};
 use cases::NcryptCase;
+use sake_cng_core::ncrypt::{Flagged, NcryptKeys};
 
 word_args! {
     u32, std::convert::identity;
@@ -28,6 +32,12 @@ pub struct Ncrypt {
     /// 開いた提供者。
     #[save(1)]
     providers: StorageProviders,
+    /// 渡した鍵。
+    #[save(2, absent = NcryptKeys::default())]
+    keys: NcryptKeys,
+    /// 使った乱数の数。
+    #[save(3, absent = 0)]
+    randoms: u64,
 }
 
 sake::win::leaf::leaf!(Ncrypt, Ncrypt);
@@ -35,38 +45,23 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 6] = [
+static APIS: [Api; 13] = [
+    api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
+    api!(Ncrypt, "NCryptDeleteKey", delete_key),
     api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
+    api!(Ncrypt, "NCryptExportKey", keys::export_key),
+    api!(Ncrypt, "NCryptFinalizeKey", keys::finalize_key),
     api!(Ncrypt, "NCryptFreeBuffer", free_buffer),
     api!(Ncrypt, "NCryptFreeObject", free_object),
+    api!(Ncrypt, "NCryptImportKey", keys::import_key),
     api!(Ncrypt, "NCryptIsAlgSupported", is_alg_supported),
     api!(Ncrypt, "NCryptIsKeyHandle", is_key_handle),
     api!(Ncrypt, "NCryptOpenStorageProvider", open_storage_provider),
+    api!(Ncrypt, "NCryptSignHash", keys::sign_hash),
+    api!(Ncrypt, "NCryptVerifySignature", keys::verify_signature),
 ];
 
 impl sake::win::ctx::SetsLastError for Ncrypt {}
-
-/// 読む名前の単位の上限 (これより長い名前は測っていない)。
-const NAME_LIMIT: usize = 256;
-
-/// NULL なら `None`、他は名前の単位を読む。
-///
-/// # 契約
-/// - 拒む: 読めないか 256 単位より長い名前は `Unsupported`
-/// - 後: 終わりの 0 を除く単位 @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-fn name_at(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, at: Va) -> Result<Option<Vec<u16>>, End> {
-    if at.get() == 0 {
-        return Ok(None);
-    }
-    match abi::read_wide(ctx.process(), ctx.env(), at, NAME_LIMIT).or_fault()? {
-        Ok(Some(text)) => Ok(Some(text.units().to_vec())),
-        Ok(None) | Err(_) => Err(unsupported(api, NcryptCase::UnreadableName)),
-    }
-}
 
 /// `at` に語 `word` を書く。
 ///
@@ -100,7 +95,7 @@ fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
-    let name = name_at(ctx, API, name)?;
+    let name = name_at(ctx, Refusal { api: API, case: NcryptCase::UnreadableName.into() }, name)?;
     let status = storage::open_status(name.as_deref(), flags);
     let handle = if status == SUCCESS { ctx.dll_mut().providers.open().ok_or(unsupported(API, NcryptCase::HandlesExhausted))? } else { 0 };
     put(ctx, API, out, handle)?;
@@ -113,26 +108,41 @@ fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)
 /// `NCryptFreeObject(ハンドル)`。
 ///
 /// # 契約
-/// - 拒む: [`StorageProviders::free`] の拒むもの
-/// - 後: [`StorageProviders::free`] @test(sake::guests ncrypt::the_default_host_matches_windows)
+/// - 拒む: 鍵でなければ [`StorageProviders::free`] の拒むもの
+/// - 後: 鍵は放して SUCCESS、他は [`StorageProviders::free`] @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn free_object(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHandle,)) -> Result<Reply, End> {
     const API: &str = "NCryptFreeObject";
+    if ctx.dll_mut().keys.free(handle) {
+        return Ok(Reply::Return(SUCCESS));
+    }
     let status = ctx.dll_mut().providers.free(handle).ok_or(unsupported(API, NcryptCase::UnknownHandle))?;
     Ok(Reply::Return(status))
+}
+
+/// `NCryptDeleteKey(鍵, 旗)`。
+///
+/// # 契約
+/// - 後: [`NcryptKeys::delete`] @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn delete_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll_mut().keys.delete(Flagged { handle, flags })))
 }
 
 /// `NCryptIsKeyHandle(ハンドル)`。
 ///
 /// # 契約
-/// - 後: 鍵を渡す関数はこの DLL に無いので、どのハンドルも鍵でない @test(sake::guests ncrypt::the_default_host_matches_windows)
+/// - 後: 放していない鍵なら 1、他は 0 @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-const fn is_key_handle(_ctx: &mut Ctx<'_, '_, Ncrypt>, _handle: (ObjectHandle,)) -> Result<Reply, End> {
-    Ok(Reply::Return(0))
+fn is_key_handle(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHandle,)) -> Result<Reply, End> {
+    Ok(Reply::Return(u32::from(ctx.dll().keys.holds(handle))))
 }
 
 /// `NCryptIsAlgSupported(提供者, アルゴリズム, 旗)`。
@@ -149,7 +159,7 @@ fn is_alg_supported(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), name
     if let Some(refused) = refused_provider(ctx, API, provider)? {
         return Ok(refused);
     }
-    let Some(name) = name_at(ctx, API, name)? else { return Ok(Reply::Return(NULL_REF)) };
+    let Some(name) = name_at(ctx, Refusal { api: API, case: NcryptCase::UnreadableName.into() }, name)? else { return Ok(Reply::Return(NULL_REF)) };
     Ok(Reply::Return(storage::supported_status(&name, flags)))
 }
 

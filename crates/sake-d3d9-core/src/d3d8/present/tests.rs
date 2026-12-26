@@ -105,3 +105,13 @@ fn only_copies_and_one_discarded_back_take_rects() {
     assert_eq!([1, 2, 3, 4].map(|swap| takes_rects(swap, 1)), [true, false, true, true]);
     assert_eq!([1, 2].map(|swap| takes_rects(swap, 2)), [false, false]);
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 矩形を使えるのは、写す出し方と、裏の面が一つの DISCARD だけ。
+    #[test]
+    fn rectangles_need_a_copy_or_one_back_buffer(swap in 1..5u32, backs in 0..4usize) {
+        prop_assert_eq!(takes_rects(swap, backs), swap >= 3 || (swap == 1 && backs == 1));
+    }
+}

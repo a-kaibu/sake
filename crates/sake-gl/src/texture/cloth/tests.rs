@@ -122,7 +122,7 @@ fn only_whole_chains_are_drawn() {
     let (weave, looks) = (Weave::new(&object, whole).unwrap(), level(4, [6, 4], 1).looks());
     assert_eq!((weave.first().looks().inner(), weave.params()), ([4, 2], whole));
     assert_eq!((looks.inner(), looks.halved().map(|half| (half.width, half.height)), looks.is_drawn()), ([4, 2], Some((4, 3)), true));
-    assert!(!Looks { internal: Internal::new(0x80e5, true).unwrap(), ..looks }.is_drawn());
+    assert!(Looks { internal: Internal::new(0x80e5, true).unwrap(), ..looks }.is_drawn());
 }
 
 #[test]

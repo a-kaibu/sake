@@ -1723,6 +1723,16 @@ about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRec
 golden = true
 
 [[guest]]
+name = "glcoltab"
+about = "色の表 (GL_EXT_paletted_texture) を置いて読み戻すゲスト (`guest/glcoltab.c`)。"
+golden = true
+
+[[guest]]
+name = "glpalidx"
+about = "番号のテクスチャ (GL_EXT_paletted_texture) を入れて、色の表を通して描くゲスト (`guest/glpalidx.c`)。"
+golden = true
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true
@@ -4141,6 +4151,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "colorhls"
+about = "shlwapi の色の変換 3 個の格子のゲスト (`guest/colorhls.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+
+[[guest]]
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -6304,6 +6321,12 @@ codepage = 1252
 [[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput5data"
+about = "DINPUT.dll の装置の GetProperty・SetProperty・GetDeviceData・SetEventNotification のゲスト (`guest/dinput5data.c`)。"
 golden = true
 codepage = 1252
 
@@ -10979,6 +11002,12 @@ codepage = 1252
 [[guest]]
 name = "ncrypt"
 about = "ncrypt の鍵の保管の提供者と対応アルゴリズムのゲスト (`guest/ncrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncryptkey"
+about = "ncrypt の名前の無い鍵と署名のゲスト (`guest/ncryptkey.c`)。"
 golden = true
 codepage = 1252
 
