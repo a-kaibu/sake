@@ -86,6 +86,7 @@ mod ancestry;
 mod childpoint;
 mod hook;
 mod hung;
+pub mod hotkey;
 mod reparent;
 pub mod threadinfo;
 mod wininfo;
@@ -670,6 +671,8 @@ impl User {
             self.ime_windows.windowless(window.thread);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        // 壊したウィンドウのホットキーは消える。
+        self.desktop.hot_keys.forget(|target| target.window == Some(hwnd));
         self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.desktop.popups.forget(hwnd, match window.family {
@@ -800,6 +803,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &dialog::items::APIS,
     &dialog::message::APIS,
     &family::APIS,
+    &hotkey::APIS,
     &frompoint::APIS,
     &cursor::APIS,
     &iconinfo::APIS,

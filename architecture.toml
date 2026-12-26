@@ -326,7 +326,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 125
+calculations = 93
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -415,7 +415,7 @@ unproven = 8
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-dwrite-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -458,7 +458,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 50
+unproven = 37
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -1356,12 +1356,12 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-calculations = 138
+swappable = 1
+calculations = 119
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

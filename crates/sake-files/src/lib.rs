@@ -32,6 +32,7 @@ mod listing;
 mod name;
 mod open;
 mod hosted;
+mod internet;
 mod owner;
 mod path;
 #[cfg(kani)]
@@ -99,6 +100,8 @@ pub enum Refusal {
     AddressInUse,
     /// この機械の番地でない (`EADDRNOTAVAIL`)。
     AddressNotAvailable,
+    /// ネットワークに届かない (`ENETUNREACH`)。
+    NetworkUnreachable,
     /// もうつながっている (`EISCONN`)。
     AlreadyConnected,
     /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
@@ -460,8 +463,16 @@ pub(crate) fn at_most(value: u64, most: usize) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::at_most;
+    use crate::store::InMemory;
+    use crate::{Files, Identity, Process, Rules, Start, Time};
+
+    /// 試験で使う、空の Linux のファイル系。
+    pub(crate) fn files() -> Files<InMemory> {
+        let identity = Identity { user: 1000, group: 1000 };
+        Files::new(Rules::LINUX, Start { process: Process(2), identity, root: identity, mode: 0o755, mask: 0, descriptors: 16, now: Time::default() }, InMemory::new(1 << 16))
+    }
 
     #[test]
     fn capped_lengths() {

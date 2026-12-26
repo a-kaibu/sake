@@ -376,3 +376,36 @@ fn rotates_match_the_reference_for_every_count() {
         }
     }
 }
+
+/// LOCK CMPXCHG8B (宛先は ESI の番地。データの端・頁の境・メモリの外を含み、半分は EDX:EAX が宛先と等しい) を持ち上げた
+/// ブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
+#[test]
+fn cmpxchg8b_blocks_match_the_reference() {
+    let (mut equal, mut unequal, mut faults) = (0usize, 0usize, 0usize);
+    for seed in 0..3000u64 {
+        let mut rng = sake_harness::Rng::new(seed);
+        let mut case = case(seed, 1);
+        case.ram.code_mut().fill(0xF4);
+        // lock cmpxchg8b [esi]
+        case.ram.bytes[..4].copy_from_slice(&[0xF0, 0x0F, 0xC7, 0x0E]);
+        let size = u32::try_from(case.ram.bytes.len()).unwrap();
+        let offset = if rng.below(4) == 0 { size.wrapping_sub(u32::from(rng.byte() & 15)) } else { size / 2 + u32::from(rng.half() & 0x1FFF) };
+        case.cpu.set_reg(Reg::Esi, CODE.wrapping_add(offset));
+        if let Some(found) = usize::try_from(offset).ok().and_then(|at| case.ram.bytes.get(at..at + 8))
+            && rng.chance()
+        {
+            let found = u64::from_le_bytes(found.try_into().unwrap());
+            case.cpu.set_reg(Reg::Eax, sake_cpu::alu::low32(found));
+            case.cpu.set_reg(Reg::Edx, sake_cpu::alu::low32(found >> 32));
+        }
+        let block = rewrites_match(seed, &case);
+        assert_eq!(block.steps.len(), 1, "種 {seed}");
+        let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();
+        match ran.fault {
+            Some(_) => faults += 1,
+            None if ran.cpu.flags.any(sake_cpu::Flags::ZF) => equal += 1,
+            None => unequal += 1,
+        }
+    }
+    assert!(equal > 500 && unequal > 500 && faults > 200, "等しい {equal}、違う {unequal}、失敗 {faults}");
+}

@@ -288,6 +288,7 @@ RegisterClassExW@4
 RegisterClipboardFormatA@4
 RegisterClipboardFormatW@4
 RegisterDeviceNotificationW@12
+RegisterHotKey@16
 RegisterRawInputDevices@12
 RegisterTouchWindow@8
 RegisterWindowMessageA@4
@@ -367,6 +368,7 @@ UnionRect@12
 UnregisterClassA@8
 UnregisterClassW@8
 UnregisterDeviceNotification@4
+UnregisterHotKey@8
 UnregisterTouchWindow@4
 UpdateWindow@4
 ValidateRect@8

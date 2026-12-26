@@ -94,3 +94,12 @@ fn a_full_queue_stops_the_sender() {
     assert_eq!(streams.send(1, &[1; 200]), Ok(100));
     assert!(streams.holds(1) && !streams.holds(3));
 }
+
+#[test]
+fn an_abandoned_end_resets_even_without_data() {
+    let mut streams = joined();
+    streams.abort(2);
+    assert!(!streams.holds(2));
+    assert_eq!(streams.take(1, &mut [0]), Err(Trouble::ConnectionReset));
+    assert_eq!(streams.take(1, &mut [0]), Ok(0));
+}
