@@ -315,6 +315,36 @@ impl Matrix {
         inverse.elements().iter().all(|element| element.is_finite()).then_some(inverse)
     }
 
+    /// 移動だけの変換の移動 (dx, dy)。
+    ///
+    /// # 契約
+    /// - 拒む: 拡大や回転や傾きのある変換は `None` @test(sake_gdiplus_rules::matrix::tests::only_a_translation_is_a_shift)
+    #[must_use]
+    pub fn shift(&self) -> Option<Point> {
+        let [m11, m12, m21, m22, dx, dy] = self.elements();
+        let straight = m11.equals(Real::ONE) && m22.equals(Real::ONE) && m12.equals(Real::ZERO) && m21.equals(Real::ZERO);
+        straight.then_some(Point { x: dx, y: dy })
+    }
+
+    /// 長方形 (x, y, 幅, 高さ) を移した長方形。
+    ///
+    /// # 契約
+    /// - 拒む: 回転か傾きのある変換は `None`
+    /// - 後: 向きを返す拡大では左上と幅か高さの符号を入れ替える。元の幅と高さが正なら結果も負にならない @test(sake_gdiplus_rules::matrix::tests::a_mirrored_rectangle_keeps_its_size_positive)
+    ///
+    /// 篩型で絞らない: 要素は Real のどの値でも (計算するだけ)
+    #[must_use]
+    pub fn placed([x, y, width, height]: [Real; 4], by: &Matrix) -> Option<[Real; 4]> {
+        let side = |at: Real, size: Real, scale: Real, moved: Real| {
+            let (at, size) = (at * scale + moved, size * scale);
+            if scale.below(Real::ZERO) { (at + size, -size) } else { (at, size) }
+        };
+        let straight = by.m12.equals(Real::ZERO) && by.m21.equals(Real::ZERO);
+        let (left, across) = side(x, width, by.m11, by.dx);
+        let (top, down) = side(y, height, by.m22, by.dy);
+        straight.then_some([left, top, across, down])
+    }
+
     /// 長方形 (x, y, 幅, 高さ) の左上・右上・左下を `places` の三点へ移す行列 (GdipCreateMatrix3)。
     ///
     /// # 契約

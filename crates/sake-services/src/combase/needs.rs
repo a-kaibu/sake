@@ -27,7 +27,5 @@ pub(super) fn initialized(ctx: &Ctx<'_, '_, Combase>) -> bool {
 /// 篩型で絞らない: 答えは HRESULT (ゲストへ返す語)
 #[flux_rs::sig(fn(&mut Ctx<Combase>, &str, Apartment) -> Result<u32, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Combase>, api: &'static str, wanted: Apartment) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    coinit::initialize(&mut Ctx::new(win, env, at), api, wanted)
+    coinit::initialize(&mut ctx.base(), api, wanted)
 }

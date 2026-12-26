@@ -251,7 +251,7 @@ process_globals = []
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -345,7 +345,7 @@ process_globals = []
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -720,7 +720,7 @@ process_globals = []
 
 [component.sake-net-core]
 about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1044,7 +1044,7 @@ process_globals = []
 
 [component.sake-usp10-core]
 about = "usp10 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-raster", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

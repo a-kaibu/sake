@@ -18,7 +18,7 @@ use super::api::E_FAIL;
 use super::reflect::{Held, S_FALSE, describe, named, read_label};
 use super::reflection::address;
 use super::resources::{Buffer, Resources, Type, Variable, interface_slot};
-use super::{D3dcompiler, needs, vtables};
+use super::{D3dcompiler, vtables};
 
 /// 反映 `owner` の中の `index` 番目のもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -112,7 +112,7 @@ impl Nothing {
         if let Some(nothing) = ctx.dll().reflections.nothing {
             return Ok(nothing);
         }
-        let label = needs::heap_alloc(ctx, 9)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
+        let label = ctx.heap_alloc(9)?.ok_or(End::Limit(kome::Resource::BackingBytes))?;
         if ctx.write_or_raise(Va::new(label), LABEL)?.is_err() {
             return Err(state("取ったばかりのブロックに書けない"));
         }

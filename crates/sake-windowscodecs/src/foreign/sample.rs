@@ -20,6 +20,7 @@ use sake::win::state;
 use sake_image::{Format, Palette, Size};
 use sake_save::Save;
 
+use super::convert;
 use super::create::dropped;
 use sake_windowscodecs_core::turned;
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
@@ -27,7 +28,6 @@ use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::loads::{self, inked};
-use crate::needs;
 use crate::objects::{Halt, Object, made, palette_at, read_many, set_palette_at};
 use crate::palette::picked;
 use sake_windowscodecs_core::buffer::aligned;
@@ -51,6 +51,9 @@ pub struct Start {
     /// 透明な黒を含めるか。
     #[save(4)]
     pub(crate) transparent: bool,
+    /// 形式の変換器の初期化のための読みなら、読み終えた後で続けるもの。
+    #[save(5, absent = None)]
+    pub(crate) converting: Option<convert::Resume>,
 }
 
 /// 写しの道。
@@ -187,6 +190,20 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Resul
     formatted(ctx, start.source, Step::First(start))
 }
 
+/// 大きさ `size` の CMYK の源を、形式・大きさ・インターフェイスを聞き終えた所から読む。
+///
+/// # 契約
+/// - 拒む: 源の表を読めなければ access violation
+/// - 後: GetResolution の呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 大きさはどの値でも
+pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, size: Size) -> Result<Reply, Halt> {
+    let asking = Asking { start, path: Path::Inked, size, wide: size.width, high: size.height, format: Format::Cmyk32, palette: 0, indexed: false };
+    resolved(ctx, asking)
+}
+
 /// 続き `step` を付けて呼ぶ。
 ///
 /// # 契約
@@ -284,6 +301,40 @@ fn declined(result: u32, contents: &[Vec<u8>]) -> Result<(), Halt> {
 ///
 /// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
+    let Some(resume) = step.start().converting else { return advanced(ctx, step, result, contents) };
+    match advanced(ctx, step, result, contents) {
+        Ok(Reply::Return(code)) | Err(Halt::Answer(Reply::Return(code))) => convert::colors_read(ctx, resume, code),
+        other => other,
+    }
+}
+
+impl Step {
+    /// 呼び出しの引数。
+    ///
+    /// # 契約
+    /// - 後: どの続きも持つ引数 @test(sake::guests wicguestcut::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (写すだけ)
+    const fn start(&self) -> Start {
+        match self {
+            Step::First(start) | Step::Asked(start, _) | Step::Second(start, _) => *start,
+            Step::Early(asking) | Step::Size(asking) | Step::Converting(asking) | Step::Resized(asking) | Step::Third(asking) | Step::Palette(asking) | Step::Passed(asking) | Step::Fourth(asking) | Step::Again(asking) | Step::Resolution(asking) => asking.start,
+            Step::Copied(reading) => reading.asking.start,
+        }
+    }
+}
+
+/// [`returned`] の、読みの一歩。
+///
+/// # 契約
+/// - 前: [`returned`] のもの @caller
+/// - 拒む: [`returned`] の拒むもの
+/// - 後: 次の呼び出しか、読みの答え @test(sake::guests wicguestpal::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる。源に渡したパレットと写しのブロックは返す
+///
+/// 篩型で絞らない: ゲストの答えはどの値でも
+fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::Asked(start, direct) => {
             declined(result, contents)?;
@@ -484,7 +535,7 @@ fn whole(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, 
     let Size { width, height } = asking.size;
     let step = aligned(asking.format.row_bytes(width))?;
     let bytes = step.checked_mul(height).ok_or(Refusal::ValueOverflow)?;
-    let block = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     let args = vec![Arg::Block(rect_bytes([0, 0, width, height])), Arg::Value(step), Arg::Value(bytes), Arg::Value(block)];
     let reading = Reading { asking, block, step, row: 0 };
     asked(ctx, asking.start.source, COPY_PIXELS, args, super::Step::Sample(Step::Copied(reading)))
@@ -504,7 +555,7 @@ fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, H
     // 源が渡した行の幅の全てに書いても収まるように、最後の行の後ろにその分を空ける。
     let asked_stride = aligned(asking.format.row_bytes(asking.wide))?;
     let bytes = step.checked_mul(asking.size.height).and_then(|rows| rows.checked_add(asked_stride)).ok_or(Refusal::ValueOverflow)?;
-    let block = needs::block(ctx, bytes)?.ok_or(Refusal::OutOfMemory)?;
+    let block = ctx.heap_alloc_zeroed(bytes)?.ok_or(Refusal::OutOfMemory)?;
     row(ctx, Reading { asking, block, step, row: 0 })
 }
 
@@ -543,9 +594,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32) -
     }
     let chosen = if failed(result) { Ok(Reply::Return(result)) } else { built(ctx, reading).map(|()| Reply::Return(S_OK)) };
     dropped(ctx, asking.palette)?;
-    if !needs::free_block(ctx, block) {
-        return Err(state("パレットの源の置き場").into());
-    }
+    ctx.heap_return(block, "パレットの源の置き場")?;
     chosen
 }
 

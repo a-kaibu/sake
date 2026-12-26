@@ -1,0 +1,84 @@
+cmyk fixed query:0x3b16811b format size format size query:0x3b16811b -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=16 sum=3485300924
+  copy:1,2,5,1,52,52,temp copy:1,3,5,1,52,52,temp copy:1,4,5,1,52,52,temp -> copy 0x00000000 0xf7e26b53
+ freed refs=1
+cmyk bgr24 query:0x3b16811b format size format size query:0x3b16811b -> in 0x00000000 refs=4
+ -> palette 0x88982f45 got=0 sum=0
+  copy:1,2,5,1,52,52,temp copy:1,3,5,1,52,52,temp copy:1,4,5,1,52,52,temp -> copy 0x00000000 0x0a13ac7b
+ freed refs=1
+cmyk clear query:0x3b16811b format size format size query:0x3b16811b resolution copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=216 sum=3794584965
+  copy:1,2,5,1,52,52,temp copy:1,3,5,1,52,52,temp copy:1,4,5,1,52,52,temp -> copy 0x00000000 0xe1700992
+ freed refs=1
+cmyk resolution fails query:0x3b16811b format size format size query:0x3b16811b resolution -> in 0x80041234 refs=4
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+bgr24 clear query:0x3b16811b format size format format query:0x7543696a format size size format resolution copy:0,0,13,19,40,760,temp query:0x7543696a format size -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=184 sum=286703992
+  copy:1,2,5,1,40,40,temp copy:1,3,5,1,40,40,temp copy:1,4,5,1,40,40,temp -> copy 0x00000000 0x5c5e146f
+ freed refs=1
+idx4 clear query:0x3b16811b format size format format query:0x3b16811b format size query:0x7543696a format size palette resolution copy:0,0,13,1,8,8,temp copy:0,1,13,1,8,8,temp copy:0,2,13,1,8,8,temp copy:0,3,13,1,8,8,temp copy:0,4,13,1,8,8,temp copy:0,5,13,1,8,8,temp copy:0,6,13,1,8,8,temp copy:0,7,13,1,8,8,temp copy:0,8,13,1,8,8,temp copy:0,9,13,1,8,8,temp copy:0,10,13,1,8,8,temp copy:0,11,13,1,8,8,temp copy:0,12,13,1,8,8,temp copy:0,13,13,1,8,8,temp copy:0,14,13,1,8,8,temp copy:0,15,13,1,8,8,temp copy:0,16,13,1,8,8,temp copy:0,17,13,1,8,8,temp copy:0,18,13,1,8,8,temp query:0x7543696a format size palette -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=6 sum=2863840849
+  copy:1,2,5,1,8,8,temp copy:1,3,5,1,8,8,temp copy:1,4,5,1,8,8,temp -> copy 0x00000000 0x02c57e3d
+ freed refs=1
+bgr24 resolution fails query:0x3b16811b format size format query:0x7543696a format size size format resolution -> in 0x80041234 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+kind9 query:0x3b16811b format size query:0x7543696a -> in 0x80070057 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+bad dither query:0x3b16811b format size format query:0x3b16811b format size query:0x7543696a format size resolution copy:0,0,13,1,16,16,temp copy:0,1,13,1,16,16,temp copy:0,2,13,1,16,16,temp copy:0,3,13,1,16,16,temp copy:0,4,13,1,16,16,temp copy:0,5,13,1,16,16,temp copy:0,6,13,1,16,16,temp copy:0,7,13,1,16,16,temp copy:0,8,13,1,16,16,temp copy:0,9,13,1,16,16,temp copy:0,10,13,1,16,16,temp copy:0,11,13,1,16,16,temp copy:0,12,13,1,16,16,temp copy:0,13,13,1,16,16,temp copy:0,14,13,1,16,16,temp copy:0,15,13,1,16,16,temp copy:0,16,13,1,16,16,temp copy:0,17,13,1,16,16,temp copy:0,18,13,1,16,16,temp query:0x7543696a -> in 0x80070057 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+fixed clear query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=16 sum=3485300924
+  copy:1,2,5,1,16,16,temp copy:1,3,5,1,16,16,temp copy:1,4,5,1,16,16,temp -> copy 0x00000000 0xd518900b
+ freed refs=1
+bgr clear query:0x3b16811b format size query:0x7543696a format size -> in 0x00000000 refs=4
+ -> palette 0x88982f45 got=0 sum=0
+  copy:1,2,5,1,16,16,temp copy:1,3,5,1,16,16,temp copy:1,4,5,1,16,16,temp -> copy 0x00000000 0xf9394f6a
+ freed refs=1
+bgr kind9 query:0x3b16811b format size query:0x7543696a -> in 0x80070057 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+cmyk kind9 query:0x3b16811b format size format size query:0x3b16811b -> in 0x80070057 refs=4
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+cmyk dither query:0x3b16811b format size format size query:0x3b16811b resolution copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> in 0x80070057 refs=4
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+ cmyk format fails=1 query:0x3b16811b format size format -> in 0x80041234 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+ cmyk format fails=2 query:0x3b16811b format size format size query:0x3b16811b resolution copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=215 sum=538047963
+  copy:1,2,5,1,52,52,temp copy:1,3,5,1,52,52,temp copy:1,4,5,1,52,52,temp -> copy 0x00000000 0xe1700992
+ freed refs=1
+cmyk size fails query:0x3b16811b format size format size -> in 0x80041234 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+cmyk query fails query:0x3b16811b format size format size query:0x3b16811b resolution copy:0,0,13,1,52,52,temp copy:0,1,13,1,52,52,temp copy:0,2,13,1,52,52,temp copy:0,3,13,1,52,52,temp copy:0,4,13,1,52,52,temp copy:0,5,13,1,52,52,temp copy:0,6,13,1,52,52,temp copy:0,7,13,1,52,52,temp copy:0,8,13,1,52,52,temp copy:0,9,13,1,52,52,temp copy:0,10,13,1,52,52,temp copy:0,11,13,1,52,52,temp copy:0,12,13,1,52,52,temp copy:0,13,13,1,52,52,temp copy:0,14,13,1,52,52,temp copy:0,15,13,1,52,52,temp copy:0,16,13,1,52,52,temp copy:0,17,13,1,52,52,temp copy:0,18,13,1,52,52,temp -> in 0x00000000 refs=4
+ -> palette 0x00000000 got=215 sum=538047963
+  copy:1,2,5,1,52,52,temp copy:1,3,5,1,52,52,temp copy:1,4,5,1,52,52,temp -> copy 0x00000000 0xe1700992
+ freed refs=1
+cmyk copy fails query:0x3b16811b format size format size query:0x3b16811b resolution copy:0,0,13,1,52,52,temp -> in 0x80041234 refs=4
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+clear extra format fails query:0x3b16811b format size format -> in 0x80041234 refs=3
+ -> palette 0x88982f04 got=0 sum=0
+  -> copy 0x88982f04 0x40cb9dc5
+ freed refs=1
+cmyk to cmyk query:0x3b16811b format size -> in 0x00000000 refs=4
+ palette -> palette 0x00000000 got=4 sum=3054606959
+  copy:1,2,5,3,100,4096,+0 -> copy 0x00000000 0xf9a658f1
+ freed refs=1

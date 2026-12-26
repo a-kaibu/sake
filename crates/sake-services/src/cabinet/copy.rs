@@ -151,7 +151,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Cabinet>, mut copying: Box<Copying>, value: u32
             report(ctx, API, fdi.erf, [fault.code(), version, 1])?;
             Ok(Reply::Return(0))
         }
-        Act::Refused(Refusal::Packed) => Err(unsupported(API, CabinetCase::Packed)),
+        Act::Refused(Refusal::Quantum) => Err(unsupported(API, CabinetCase::Quantum)),
         Act::Refused(Refusal::Spanned) => Err(unsupported(API, CabinetCase::Spanned)),
     }
 }

@@ -391,7 +391,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
                 return Ok(leaf::call(ctx, whom.procedure, args, &Next::Own(Box::new(job))));
             }
             Err(Stop::Want(Want::Place(size))) => {
-                let at = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Msacm32Case::OwnMemory))?;
+                let at = ctx.heap_alloc(size)?.ok_or(unsupported(api, Msacm32Case::OwnMemory))?;
                 job.memory.push(at);
                 at
             }
@@ -453,11 +453,11 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
     let api = operation.api();
     let kept = if let Done::Started(Start::Made(begun)) = &done { begun.at } else { 0 };
     for at in memory.into_iter().filter(|at| *at != kept) {
-        needs::heap_free(ctx, at);
+        ctx.heap_return(at, "変換の手順のブロック")?;
     }
     let answer = match done {
         Done::Answer(answer) => {
-            settle(ctx, &operation, answer);
+            settle(ctx, &operation, answer)?;
             answer
         }
         Done::Added(added) => {
@@ -521,14 +521,16 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
 ///
 /// # 契約
 /// - 後: 断られていなければ、外した・閉じた駆動部と閉じた流れを表から除き、用意した頭を覚える。下ろした頭は、元と先が変わっていても忘れる @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 拒む: 流れの置き場が使っているブロックでなければ内部の不変条件の違反
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表から除いた後で止まる
 ///
 /// 篩型で絞らない: 値はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &Operation, u32))]
-fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &Operation, u32) -> Result<(), End>)]
+fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) -> Result<(), End> {
     let dropped = matches!(operation, Operation::Unprepare { head, before, .. } if answer == INVALPARAM && head.buffers != *before);
     if answer != NOERROR && !dropped {
-        return;
+        return Ok(());
     }
     match operation {
         Operation::Remove { serial, .. } => {
@@ -549,8 +551,9 @@ fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) {
         }
         Operation::End { handle, begun } => {
             ctx.dll_mut().flows.remove(handle);
-            needs::heap_free(ctx, begun.at);
+            ctx.heap_return(begun.at, "変換の流れのブロック")?;
         }
         Operation::Add { .. } | Operation::Refresh { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
     }
+    Ok(())
 }

@@ -885,6 +885,7 @@ name = "sake-d3d9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-num",
  "sake-ordered",
@@ -1492,6 +1493,8 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
+ "sake-save",
 ]
 
 [[package]]
@@ -1867,6 +1870,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-raster",
  "sake-tablegen",
 ]
 

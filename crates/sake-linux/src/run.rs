@@ -1445,6 +1445,6 @@ fn failure(errno: Errno) -> u64 {
 }
 
 /// ファイルの内部の失敗。
-const fn broken(_: sake_files::Failure) -> End {
+pub(crate) const fn broken(_: sake_files::Failure) -> End {
     state("プロセスのファイル")
 }

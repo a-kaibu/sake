@@ -41,6 +41,20 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u3
     Ok(read_values::<2>(ctx, api, at, count)?.into_iter().map(u16::from_le_bytes).collect())
 }
 
+/// `at` からの `count` 個の、符号の付いた 32 ビットの値。
+///
+/// # 契約
+/// - 拒む: [`read_values`] の拒むもの
+/// - 後: 番地の順の値 @test(sake::guests uspmath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地と数はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32) -> Result<Vec<i32>, End>)]
+pub(super) fn read_steps(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, at: u32, count: u32) -> Result<Vec<i32>, End> {
+    Ok(read_values::<4>(ctx, api, at, count)?.into_iter().map(i32::from_le_bytes).collect())
+}
+
 /// `at` の 32 ビットの語。
 ///
 /// # 契約
@@ -99,4 +113,19 @@ pub(super) fn write_units(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: 
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, &[u32]) -> Result<(), End>)]
 pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: u32, words: &[u32]) -> Result<(), End> {
     store_bytes(ctx, api, out, &sake::guest::le_bytes(words))
+}
+
+/// 符号の付いた 32 ビットの値の並びを `out` へ書く。
+///
+/// # 契約
+/// - 拒む: [`store_bytes`] の拒むもの
+/// - 後: `out` からの値が `steps` @test(sake::guests uspmath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, &[i32]) -> Result<(), End>)]
+pub(super) fn write_steps(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, out: u32, steps: &[i32]) -> Result<(), End> {
+    let words: Vec<u32> = steps.iter().map(|step| step.cast_unsigned()).collect();
+    write_words(ctx, api, out, &words)
 }

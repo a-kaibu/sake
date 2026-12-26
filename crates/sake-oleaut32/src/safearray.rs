@@ -22,7 +22,7 @@ use sake::win::api::unsupported;
 use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::{Oleaut32, needs};
+use crate::Oleaut32;
 
 use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
 
@@ -185,7 +185,7 @@ impl Array {
 /// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
 fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
-    let start = needs::heap_alloc(ctx, size, true)?;
+    let start = ctx.heap_alloc_zeroed(size)?;
     ctx.set_last_error(if start.is_some() { WinError::SUCCESS } else { WinError::NOT_ENOUGH_MEMORY })?;
     Ok(start)
 }
@@ -201,7 +201,7 @@ fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End>
 /// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
 fn free(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, start: u32) -> Result<(), End> {
-    if !needs::heap_free(ctx, start) {
+    if !ctx.heap_free(start) {
         return Err(unsupported(api, Oleaut32Case::ArrayNotAllocated));
     }
     ctx.set_last_error(WinError::SUCCESS)
