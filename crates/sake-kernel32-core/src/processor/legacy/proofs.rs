@@ -1,6 +1,6 @@
 //! CPU の並びの項目 (`entry`・`laid`) の性質。Windows 実機との照合は guest/machinfo.c の縦断試験。
 
-use super::{ENTRIES, PROCESSORS, Relation, entry, laid};
+use super::{ENTRIES, MASK, Relation, entry, laid};
 
 /// 最初の項目はコアで、コアのマスクは重ならずに全ての CPU を覆う。どの項目のマスクも空でなく、CPU の外を含まない。
 /// 使わない欄は 0。
@@ -11,13 +11,13 @@ fn logical_processor_entries() {
     let mut cores = 0;
     for at in 0..ENTRIES {
         let (mask, relation) = entry(at);
-        assert!(mask != 0 && mask & !PROCESSORS == 0);
+        assert!(mask != 0 && mask & !MASK == 0);
         if matches!(relation, Relation::Core) {
             assert!(cores & mask == 0 && mask.count_ones() == 1);
             cores |= mask;
         }
     }
-    assert_eq!(cores, PROCESSORS);
+    assert_eq!(cores, MASK);
     let at: usize = kani::any_where(|at| *at < ENTRIES);
     let (mask, relation) = entry(at);
     let bytes = laid((mask, relation));

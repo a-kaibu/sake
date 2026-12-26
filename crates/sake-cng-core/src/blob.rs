@@ -86,11 +86,13 @@ pub struct PublicKey {
 }
 
 /// 読み込んだか作った鍵。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Key {
     /// 公開の部分。
+    #[save(1)]
     pub(crate) public: PublicKey,
     /// 秘密鍵の並び (RSA は BCRYPT_RSAKEY_BLOB の RSA2 の形、楕円曲線は秘密の BCRYPT_ECCKEY_BLOB)。
+    #[save(2)]
     pub(crate) secret: Option<Vec<u8>>,
 }
 

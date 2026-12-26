@@ -1,0 +1,195 @@
+//! ncrypt の鍵の関数。ゲストから値を読み、[`sake_cng_core::ncrypt`] に答えを出させて書き戻す。
+
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::args::{Capacity, Flags};
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake_cng_core::ncrypt::{Answer, Creation, Export, Flagged, Import, Signing, Verification};
+use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, SUCCESS};
+
+use super::cases::NcryptCase;
+use super::{Ncrypt, ObjectHandle, put, refused_provider};
+use crate::cng_guest::{Refusal, bytes_at, give, name_at, room, seed, signed_input};
+
+/// 乱数の番号の始まり (bcrypt と `CryptGenRandom` の番号と重ならない)。
+const FIRST_RANDOM: u64 = 1 << 61;
+
+/// API `api` の、扱わない使い方 `case`。
+fn refusal(api: &'static str, case: NcryptCase) -> Refusal {
+    Refusal { api, case: case.into() }
+}
+
+/// 鍵の答え `answer` を書いて状態を返す。鍵を指していたら最後のエラーは 0。
+fn answered(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, answer: Answer, out: (Va, Va)) -> Result<Reply, End> {
+    if answer.on_key {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    give(ctx, refusal, answer.output, out)
+}
+
+/// `NCryptCreatePersistedKey(提供者, 鍵の出力先, アルゴリズム, 鍵の名前, 旧い鍵の種類, 旗)`。
+///
+/// # 契約
+/// - 拒む: 開いていない提供者、名前の有る鍵、[`sake_cng_core::ncrypt::NcryptKeys::create`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、他は create の答えで、成功ならだけ鍵を書く。NULL のアルゴリズムは最後のエラーを 0 にする @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn create_persisted_key(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(provider), out, algorithm, name, _spec, Flags(flags)): (ObjectHandle, Va, Va, Va, Flags, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptCreatePersistedKey";
+    if let Some(refused) = refused_provider(ctx, API, provider)? {
+        return Ok(refused);
+    }
+    if out.get() == 0 {
+        return Ok(Reply::Return(INVALID_PARAMETER));
+    }
+    if name.get() != 0 {
+        return Err(refusal(API, NcryptCase::NamedKey).end());
+    }
+    let algorithm = name_at(ctx, refusal(API, NcryptCase::UnreadableName), algorithm)?;
+    if algorithm.is_none() {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    match ctx.dll_mut().keys.create(Creation { algorithm: algorithm.as_deref(), flags }).ok_or(refusal(API, NcryptCase::UnmeasuredCreate).end())? {
+        Ok(key) => {
+            put(ctx, API, out, key)?;
+            Ok(Reply::Return(SUCCESS))
+        }
+        Err(status) => Ok(Reply::Return(status)),
+    }
+}
+
+/// `NCryptFinalizeKey(鍵, 旗)`。
+///
+/// # 契約
+/// - 拒む: 作れない鍵は `Unsupported`
+/// - 後: [`sake_cng_core::ncrypt::NcryptKeys::finalize`] の答え。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 乱数の番号を進めた後で作れずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
+    const API: &str = "NCryptFinalizeKey";
+    let refusal = refusal(API, NcryptCase::UnmeasuredCreate);
+    let seed = if ctx.dll().keys.pending(handle) { seed(refusal, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let answer = ctx.dll_mut().keys.finalize(Flagged { handle, flags }, seed).ok_or(refusal.end())?;
+    answered(ctx, refusal, answer, (Va::new(0), Va::new(0)))
+}
+
+/// `NCryptImportKey(提供者, 包む鍵, 並びの種類, 追加の引数, 鍵の出力先, 並び, 大きさ, 旗)`。
+///
+/// # 契約
+/// - 拒む: 開いていない提供者、包む鍵と追加の引数、NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::import`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: NULL の提供者は INVALID_HANDLE、他は import の答えで、成功ならだけ鍵を書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn import_key(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(provider), wrap, kind, parameters, out, input, length, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Va, Capacity, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptImportKey";
+    let unmeasured = refusal(API, NcryptCase::UnmeasuredImport);
+    if let Some(refused) = refused_provider(ctx, API, provider)? {
+        return Ok(refused);
+    }
+    if wrap.get() != 0 || parameters.get() != 0 || out.get() == 0 {
+        return Err(unmeasured.end());
+    }
+    let kind = name_at(ctx, refusal(API, NcryptCase::UnreadableName), kind)?;
+    let blob = if input.get() == 0 { None } else { Some(bytes_at(ctx, unmeasured, input, length)?) };
+    let request = Import { kind: kind.as_deref(), blob: blob.as_deref(), flags };
+    match ctx.dll_mut().keys.import(request).ok_or(unmeasured.end())? {
+        Ok(key) => {
+            put(ctx, API, out, key)?;
+            Ok(Reply::Return(SUCCESS))
+        }
+        Err(status) => Ok(Reply::Return(status)),
+    }
+}
+
+/// `NCryptExportKey(鍵, 包む鍵, 並びの種類, 追加の引数, 出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: 包む鍵と追加の引数、NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::export`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: export の答えを書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn export_key(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(handle), wrap, kind, parameters, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Capacity, Va, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptExportKey";
+    let unmeasured = refusal(API, NcryptCase::UnmeasuredExport);
+    if wrap.get() != 0 || parameters.get() != 0 || result.get() == 0 {
+        return Err(unmeasured.end());
+    }
+    let kind = name_at(ctx, refusal(API, NcryptCase::UnreadableName), kind)?;
+    let request = Export { kind: kind.as_deref(), room: room(out, length), flags };
+    let output = ctx.dll().keys.export(handle, request).ok_or(unmeasured.end())?;
+    give(ctx, unmeasured, output, (out, result))
+}
+
+/// `NCryptSignHash(鍵, padding info, ハッシュ, 大きさ, 署名の出力先, 大きさ, 要る大きさの出力先, 旗)`。
+///
+/// # 契約
+/// - 拒む: NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::sign`] の拒むもの、書けない出力先は `Unsupported`
+/// - 後: sign の答えを書く。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn sign_hash(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Va, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptSignHash";
+    let unmeasured = refusal(API, NcryptCase::UnmeasuredSign);
+    if !ctx.dll().keys.holds(handle) {
+        return Ok(Reply::Return(INVALID_HANDLE));
+    }
+    if result.get() == 0 {
+        return Err(unmeasured.end());
+    }
+    let form = ctx.dll().keys.info_form(Flagged { handle, flags });
+    let (padding, hash) = signed_input(ctx, unmeasured, form, (padding, hash, hash_length))?;
+    let seed = if ctx.dll().keys.signs(handle) { seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let request = Signing { padding, flags, hash: &hash, room: room(out, length) };
+    let answer = ctx.dll().keys.sign(handle, request, seed).ok_or(unmeasured.end())?;
+    answered(ctx, unmeasured, answer, (out, result))
+}
+
+/// `NCryptVerifySignature(鍵, padding info, ハッシュ, 大きさ, 署名, 大きさ, 旗)`。
+///
+/// # 契約
+/// - 拒む: [`sake_cng_core::ncrypt::NcryptKeys::verify`] の拒むものは `Unsupported`
+/// - 後: verify の答え @test(sake::guests ncryptkey::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(super) fn verify_signature(
+    ctx: &mut Ctx<'_, '_, Ncrypt>,
+    (ObjectHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Flags),
+) -> Result<Reply, End> {
+    const API: &str = "NCryptVerifySignature";
+    let unmeasured = refusal(API, NcryptCase::UnmeasuredVerify);
+    if !ctx.dll().keys.holds(handle) {
+        return Ok(Reply::Return(INVALID_HANDLE));
+    }
+    let form = ctx.dll().keys.info_form(Flagged { handle, flags });
+    let (padding, hash) = signed_input(ctx, unmeasured, form, (padding, hash, hash_length))?;
+    let signature = bytes_at(ctx, unmeasured, signature, signature_length)?;
+    let request = Verification { padding, flags, hash: &hash, signature: &signature };
+    let status = ctx.dll().keys.verify(handle, request).ok_or(unmeasured.end())?;
+    Ok(Reply::Return(status))
+}
