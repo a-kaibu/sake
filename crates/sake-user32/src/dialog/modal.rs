@@ -11,9 +11,9 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::User;
 use crate::input::WM_LBUTTONDOWN;
 use crate::control::{Control, Kind, WM_GETDLGCODE};
+use crate::User;
 use crate::defproc::WM_DWMNCRENDERINGCHANGED;
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -28,7 +28,17 @@ const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "DialogBoxParamA";
 
-/// 見せ終えたダイアログの輪を始める: DWM の WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
+/// DWM が枠を描く (WM_DWMNCRENDERINGCHANGED を受ける) 題名の欄のあるダイアログか。
+///
+/// # 契約
+/// - 後: 題名の欄のあるウィンドウなら真 (Windows 実機 guest/dlgsplash.golden の枠だけのダイアログは受けない) @test(sake::guests dlgsplash::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| crate::frame::captioned(window.style))
+}
+
+/// 見せ終えたダイアログの輪を始める: DWM が枠を描くダイアログ ([`framed_by_dwm`]) へは WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
 ///
 /// # 契約
 /// - 拒む: 投函か取り出しの拒むもの
@@ -36,9 +46,11 @@ const API: &str = "DialogBoxParamA";
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で止まる
 pub(crate) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
-    let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
-    let (user, _, env) = ctx.parts();
-    crate::msg::post(user, env, thread, message)?;
+    if framed_by_dwm(ctx.dll(), hwnd) {
+        let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
+        let (user, _, env) = ctx.parts();
+        crate::msg::post(user, env, thread, message)?;
+    }
     next(ctx, thread, hwnd)
 }
 

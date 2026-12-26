@@ -101,6 +101,8 @@ pub enum Case {
     ActiveSection,
     /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
     OtherClock,
+    /// CPU の時間で進むタイマー (`ITIMER_VIRTUAL`・`ITIMER_PROF`)。
+    CpuTimer,
     /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
     Futex,
 }

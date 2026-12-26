@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{CONSTANTS, Fetch, Inputs, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Place, Register, Scale, Step};
+use super::{CONSTANTS, Fetch, Inputs, Issue, Lookup, Modifier, Operand, Operation, PixelProgram, Place, Register, SAMPLERS, Scale, Step};
 use crate::fixed3d::color::Rgba;
 
 /// どの段も同じ座標で、テクスチャの色は 0。
@@ -11,7 +11,12 @@ impl Inputs for Flat {
         self.0
     }
 
-    fn sample(&self, _stage: usize, _place: Place) -> Rgba {
+    fn raw(&self, _set: usize) -> [f32; 4] {
+        let [u, v, w] = self.0;
+        [u, v, w, 1.0]
+    }
+
+    fn sample(&self, _phase: usize, _stage: usize, _place: Place) -> Rgba {
         [0.0; 4]
     }
 
@@ -64,16 +69,57 @@ proptest! {
     }
 }
 
+/// t#/r# の `from` の成分を `mask` に `operation` で書く一つの命令。
+fn issue(operation: Operation, to: usize, mask: u8) -> Issue {
+    Issue { first: Step { operation, to: Register::Temp(to), mask, saturate: false, scale: Scale::One }, second: None }
+}
+
+fn whole(register: Register) -> Operand {
+    Operand { register, replicate: None, modifier: Modifier::Plain }
+}
+
 #[test]
 fn a_color_that_is_read_again_is_not_floored() {
-    let moved = Operation::Move(Operand { register: Register::Texture(1), replicate: None, modifier: Modifier::Plain });
-    let copy = Issue { first: Step { operation: moved, to: Register::Temp(0), mask: 15, saturate: false, scale: Scale::One }, second: None };
+    let copy = issue(Operation::Move(whole(Register::Texture(1))), 0, 15);
     let sample = Fetch::Sample { to: Register::Texture(0), stage: 0 };
-    let source = Operand { register: Register::Texture(0), replicate: None, modifier: Modifier::Plain };
+    let source = whole(Register::Texture(0));
     let read = Fetch::Dependent { to: Register::Texture(1), stage: 1, source, lookup: Lookup::Bump { lit: false } };
     let program = PixelProgram { fetches: vec![sample, read], steps: vec![copy], ..PixelProgram::default() };
-    assert_eq!((program.selects(0), program.selects(1)), (false, true));
+    assert_eq!(program.kept()[0][..2], [15, 0]);
     let lit = Fetch::Dependent { to: Register::Texture(1), stage: 1, source, lookup: Lookup::Bump { lit: true } };
     let program = PixelProgram { fetches: vec![sample, lit], ..program };
-    assert!(!program.selects(1));
+    assert_eq!(program.kept()[0][1], 15);
+}
+
+#[test]
+fn only_the_lanes_that_arithmetic_reads_through_moves_are_kept() {
+    let fetches = vec![Fetch::Sample { to: Register::Texture(0), stage: 0 }];
+    let copy = issue(Operation::Move(whole(Register::Texture(0))), 0, 15);
+    let alpha = issue(Operation::Multiply(whole(Register::Temp(0)), constant(0)), 0, 8);
+    let unread = issue(Operation::Add(whole(Register::Texture(0)), constant(0)), 1, 15);
+    let program = |steps| PixelProgram { fetches: fetches.clone(), steps, ..PixelProgram::default() };
+    assert_eq!(program(vec![copy]).kept()[0][0], 0);
+    assert_eq!(program(vec![copy, alpha]).kept()[0][0], 8);
+    assert_eq!(program(vec![copy, unread]).kept()[0][0], 0);
+}
+
+proptest! {
+    #[test]
+    fn moves_alone_keep_nothing_and_arithmetic_keeps_only_what_is_written(mask in 0..16_u8, lane in 0..4_usize) {
+        let fetches = vec![Fetch::Sample { to: Register::Texture(0), stage: 0 }];
+        let read = Operand { replicate: Some(lane), ..whole(Register::Texture(0)) };
+        let moved = PixelProgram { fetches: fetches.clone(), steps: vec![issue(Operation::Move(read), 0, mask)], ..PixelProgram::default() };
+        prop_assert_eq!(moved.kept(), [[0; SAMPLERS]; 2]);
+        let added = PixelProgram { fetches, steps: vec![issue(Operation::Add(read, constant(0)), 0, mask)], ..PixelProgram::default() };
+        let expected = if mask == 0 { 0 } else { 1 << lane };
+        prop_assert_eq!(added.kept()[0][0], expected);
+    }
+}
+
+#[test]
+fn only_temporaries_and_textures_have_a_slot() {
+    let (mut temps, mut textures) = ([1, 2], [3]);
+    for (register, expected) in [(Register::Temp(1), Some(2)), (Register::Texture(0), Some(3)), (Register::Texture(1), None), (Register::Color(0), None), (Register::Constant(0), None)] {
+        assert_eq!(register.slot(&mut temps, &mut textures).copied(), expected);
+    }
 }

@@ -1,5 +1,6 @@
 //! 頂点のテクスチャの座標の作り方 (glTexGen。kikizake の opengl の tex-open-gen-*、Windows 実機)。
 
+use crate::query::Ask;
 use crate::number::narrow;
 use sake_save::Save;
 use crate::command::Given;
@@ -97,7 +98,7 @@ impl GenChange {
     /// # 契約
     /// - 拒む: 知らない語と、R と Q の球の写像と、一つの数で渡した面は [`GlError::InvalidEnum`]
     /// - 後: 渡された値のままの変え方 @test(sake-gl texture::tests::coordinates_are_generated)
-    pub fn new(axis: u32, name: u32, value: Given) -> Result<GenChange, GlError> {
+    pub fn new(Ask { of: axis, name }: Ask, value: Given) -> Result<GenChange, GlError> {
         let axis = Axis::new(axis).ok_or(GlError::InvalidEnum)?;
         let part = match GenName::new(name).ok_or(GlError::InvalidEnum)? {
             GenName::Mode => match (Mode::new(chosen(value.first())).ok_or(GlError::InvalidEnum)?, axis) {
@@ -203,7 +204,7 @@ impl Gens {
     /// # 契約
     /// - 拒む: 知らない語は [`GlError::InvalidEnum`]
     /// - 後: 作り方は語、面は四つの係数 @test(sake-gl texture::tests::coordinates_are_generated)
-    pub fn get(mut self, axis: u32, name: u32) -> Result<Vec<Value>, GlError> {
+    pub fn get(mut self, Ask { of: axis, name }: Ask) -> Result<Vec<Value>, GlError> {
         let one = *self.get_mut(Axis::new(axis).ok_or(GlError::InvalidEnum)?);
         Ok(match GenName::new(name).ok_or(GlError::InvalidEnum)? {
             GenName::Mode => vec![Value::Int(one.mode.word().cast_signed())],

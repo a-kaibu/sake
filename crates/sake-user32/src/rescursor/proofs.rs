@@ -5,6 +5,7 @@
 #[kani::unwind(1)]
 fn cursor_image_parts() {
     use super::{INFO_LEN, image_parts};
+    use sake::win::geom::Size;
     use sake_gdi32::surface::{Depth, Layout};
     let (width, height): (u8, u8) = (kani::any(), kani::any());
     let depths = [Depth::Indexed1, Depth::Indexed4, Depth::Indexed8];
@@ -12,7 +13,7 @@ fn cursor_image_parts() {
     kani::assume(which < depths.len());
     let depth = depths[which];
     let (width, height) = (i32::from(width), i32::from(height));
-    let (Some(xor), Some(mask)) = (Layout::new(width, height, depth), Layout::new(width, height, Depth::Indexed1)) else {
+    let (Some(xor), Some(mask)) = (Layout::new(Size { width, height }, depth), Layout::new(Size { width, height }, Depth::Indexed1)) else {
         assert!(width == 0 || height == 0);
         return;
     };

@@ -112,16 +112,19 @@ impl Stray {
     /// - 後: 読み方の座標 @test(sake::guests d3d8rules::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ位置)
-    pub(super) fn read(&self, place: &[u32], sets: &[&[u32]], seen: &Seen) -> [f32; 4] {
+    pub(super) fn read(&self, place: &[u32], sets: &[&[u32]], seen: &Seen) -> Read {
         let first = Coordinates { set: 0, origin: Origin::Set, transform: None };
         match self {
-            Stray::Zero => [0.0, 0.0, 1.0, 0.0],
+            Stray::Zero => [0.0, 0.0, 1.0, 0.0, 0.0],
             Stray::First if sets.is_empty() => first.passed(&[place]),
             Stray::First => first.passed(sets),
             Stray::Made(coordinates) => coordinates.made(sets, seen),
         }
     }
 }
+
+/// 段の座標の一揃い: 横、縦、割る値、三つ目、四つ目。
+pub(super) type Read = [f32; 5];
 
 /// 頂点の座標の元になる値。
 #[derive(Clone, Copy, Debug)]
@@ -198,9 +201,9 @@ impl Coordinates {
     /// - 後: 組の初めの二つ。行列は通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    fn passed(&self, sets: &[&[u32]]) -> [f32; 4] {
-        let [u, v, _, _] = row(sets, self.set);
-        [u, v, 1.0, third(sets, self.set)]
+    fn passed(&self, sets: &[&[u32]]) -> Read {
+        let [u, v, _, fourth] = row(sets, self.set);
+        [u, v, 1.0, third(sets, self.set), fourth]
     }
 
     /// 変換した頂点の、段の座標 (横、縦、割る値、三つ目)。`sets` は頂点の組、`is_own` は段と同じ番号の組が頂点にあるか。
@@ -209,7 +212,7 @@ impl Coordinates {
     /// - 後: 座標を作る段は、段と同じ番号の組が無ければ 0。他は組の初めの二つ (D3D8.TCI.PLACED) @test(sake::guests d3d8placed::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    pub(super) fn placed(&self, is_own: bool, sets: &[&[u32]]) -> [f32; 4] {
+    pub(super) fn placed(&self, is_own: bool, sets: &[&[u32]]) -> Read {
         match self.origin {
             Origin::Set => self.passed(sets),
             Origin::Normal | Origin::Position | Origin::Reflection => self.passed(if is_own { sets } else { &[] }),
@@ -222,13 +225,13 @@ impl Coordinates {
     /// - 後: 段の読む番号の出力 (無い出力は 0)。割る値は、投影するなら数によらず四つ目、しないなら 1 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの値でも
-    pub(super) fn shaded(&self, coordinates: &[Option<(u32, [f32; 4])>; 8]) -> [f32; 4] {
+    pub(super) fn shaded(&self, coordinates: &[Option<(u32, [f32; 4])>; 8]) -> Read {
         let (count, [u, v, w, q]) = coordinates.get(sake_mem::guest::host_len(self.set)).copied().flatten().absent(Absent::Windows("d3d8vsdraw"), (0, [0.0; 4]));
         let third = if count >= 3 { w } else { 0.0 };
         match self.transform {
-            Some(Transform { count: 1, projected, .. }) => [u, 0.0, if projected { q } else { 1.0 }, 0.0],
-            Some(Transform { projected: true, .. }) => [u, v, q, third],
-            Some(Transform { .. }) | None => [u, v, 1.0, third],
+            Some(Transform { count: 1, projected, .. }) => [u, 0.0, if projected { q } else { 1.0 }, 0.0, q],
+            Some(Transform { projected: true, .. }) => [u, v, q, third, q],
+            Some(Transform { .. }) | None => [u, v, 1.0, third, q],
         }
     }
 
@@ -248,20 +251,20 @@ impl Coordinates {
     /// - 後: 作った行のベクトルを行列に通した、初めの二つと割る値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組はどれでも (無ければ 0)
-    pub(super) fn made(&self, sets: &[&[u32]], seen: &Seen) -> [f32; 4] {
+    pub(super) fn made(&self, sets: &[&[u32]], seen: &Seen) -> Read {
         let made = if self.origin == Origin::Set { row(sets, self.set) } else { seen.toward(self.origin) };
         let Some(Transform { count, projected, matrix }) = &self.transform else {
-            let [u, v, w, _] = made;
+            let [u, v, w, q] = made;
             let third = if self.origin == Origin::Set { third(sets, self.set) } else { w };
-            return [u, v, 1.0, third];
+            return [u, v, 1.0, third, q];
         };
         let [u, v, w, q] = through(made, matrix);
         match (count, projected) {
-            (1, _) => [u, 0.0, 1.0, 0.0],
-            (2, _) => [u, v, 1.0, 0.0],
-            (3, true) => [u, v, w, w],
-            (4, true) => [u, v, q, w],
-            _ => [u, v, 1.0, w],
+            (1, _) => [u, 0.0, 1.0, 0.0, q],
+            (2, _) => [u, v, 1.0, 0.0, q],
+            (3, true) => [u, v, w, w, q],
+            (4, true) => [u, v, q, w, q],
+            _ => [u, v, 1.0, w, q],
         }
     }
 }
