@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use super::{Interest, Listed, SETS, Set, Timeval, deadline};
 use crate::inet::{Endpoint, Transport};
 use crate::winsock::Machine;
-use crate::winsock::stream::{Connected, Dial, REFUSAL};
+use crate::winsock::stream::{Connected, Dial, Failure, REFUSAL};
 
 fn listed() -> impl Strategy<Value = Listed> {
     let set = || proptest::collection::vec(0..6u32, 0..8);
@@ -37,7 +37,7 @@ proptest! {
         prop_assert_eq!(ready(&machine, 2), both);
         prop_assert_eq!(machine.readiness(9, Transport::Datagram, now), writable);
         let at = now.saturating_add(REFUSAL);
-        machine.refuse_later(3, at);
+        machine.fail_later(3, at, Failure::Refused);
         prop_assert_eq!(machine.refusal_after(3, now), Some(at));
         prop_assert_eq!(ready(&machine, 3), nothing);
         prop_assert_eq!(machine.readiness(3, Transport::Stream, at), Interest { except: true, ..nothing });
