@@ -127,7 +127,7 @@ mod dynamic {
     #[test]
     fn every_dynamic_file_ends_as_on_macos() {
         let recorded = sake_testkit::mac::dynamic_files().unwrap();
-        assert_eq!(recorded.len(), 191);
+        assert_eq!(recorded.len(), 209);
         let inputs = sake_testkit::mac::dynamic_inputs().unwrap();
         for (number, (name, file, expected)) in recorded.into_iter().enumerate() {
             let path = format!("/private/tmp/kikizake-loads/{number}");

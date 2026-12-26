@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{Path, Refusal, Whence};
 use sake_guestmem::region::Region;
-use sake_mac_core::mode::{self, Mode, Parsed};
+use sake_mac_core::mode::{self, Kind, Mode, Parsed};
 use sake_mac_core::reader::{Plan, Reader};
 use sake_mac_core::stdio::{BLOCK, Buffer};
 use sake_mem::guest::len64;
@@ -35,6 +35,7 @@ pub(super) struct Stream {
     at: u64,
     fd: i32,
     writes: bool,
+    reads: bool,
     held: Buffer,
     reader: Reader,
     /// 標準入力を一度に読む長さ (始めの読み込みで決まる。まだなら 0)。
@@ -47,7 +48,7 @@ pub(super) struct Stream {
 impl Stream {
     /// 標準入力を読むストリーム (`FILE` は libSystem のデータの頁にある)。
     pub(super) fn input(at: u64) -> Stream {
-        Stream { at, fd: 0, writes: false, held: Buffer::default(), reader: Reader::default(), block: 0, ended: false, failed: false }
+        Stream { at, fd: 0, writes: false, reads: true, held: Buffer::default(), reader: Reader::default(), block: 0, ended: false, failed: false }
     }
 }
 
@@ -86,6 +87,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Target::Opened(slot) => slot,
         };
         let stream = self.opened_at(slot)?;
+        // (読み書きのストリームは、書くときに読み過ぎた分を捨てる。記述子はその後ろのまま)
+        if stream.reads {
+            stream.reader.clear();
+            stream.ended = false;
+        }
         let (fd, out) = (stream.fd, stream.held.push(data));
         if out.is_empty() { Ok(()) } else { self.emit(fd, &out) }
     }
@@ -137,7 +143,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 記述子 `fd` の新しいストリームを作り、`FILE` の番地を返す。
-    fn add_stream(&mut self, fd: i32, writes: bool, held: Buffer) -> Result<u64, Stop> {
+    fn add_stream(&mut self, fd: i32, mode: Mode, held: Buffer) -> Result<u64, Stop> {
         let at = self.allocate(FILE)?;
         if at == 0 {
             return Ok(0);
@@ -147,7 +153,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if self.memory.copy_out(self.files, at.wrapping_add(DESCRIPTOR), &[low, high])? < 2 {
             return Err(Stop::Unmeasured(Case::Address));
         }
-        let stream = Some(Stream { at, fd, writes, held, reader: Reader::default(), block: 0, ended: false, failed: false });
+        let stream = Some(Stream { at, fd, writes: mode.writes(), reads: mode.reads(), held, reader: Reader::default(), block: 0, ended: false, failed: false });
         match self.libc.opened.iter_mut().find(|slot| slot.is_none()) {
             Some(slot) => *slot = stream,
             None => self.libc.opened.push(stream),
@@ -162,10 +168,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match self.files.open(Path::here(&path), how).map_err(Stop::from) {
             Ok(fd) => {
                 // (追記のストリームは、初めから終わりにある)
-                if mode == Mode::Append {
+                if mode.kind == Kind::Append {
                     self.moved(fd, 0, Whence::End)?;
                 }
-                self.add_stream(fd, mode.writes(), Buffer::file())
+                self.add_stream(fd, mode, Buffer::file())
             }
             Err(Stop::Errno(error)) => self.set_errno(error).map(|()| 0),
             Err(other) => Err(other),
@@ -177,10 +183,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let fd = i32::from_le_bytes([a, b, c, d]);
         let Some(mode) = self.mode(how)? else { return Ok(0) };
         // (確かめたのは、パイプの標準出力に書くストリームを作る形)
-        if !mode.writes() || self.outside(fd)? != Some(OUTPUT) {
+        if mode.reads() || self.outside(fd)? != Some(OUTPUT) {
             return Err(Stop::Unmeasured(Case::Stream));
         }
-        self.add_stream(fd, true, Buffer::default())
+        self.add_stream(fd, mode, Buffer::default())
     }
 
     pub(super) fn close_stream(&mut self, value: u64) -> Result<u64, Stop> {
@@ -206,7 +212,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Stream));
         };
         let stream = self.opened_at(slot)?;
-        if stream.writes {
+        if !stream.reads {
             stream.failed = true;
             return self.set_errno(errno(Refusal::BadDescriptor)).map(|()| None);
         }
@@ -239,6 +245,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `most` バイトまで読む。何も読めない読み込みは `feof` を立てる。`until` があれば、そのバイトまでで止める。
     fn pull(&mut self, slot: usize, most: usize, until: Option<u8>) -> Result<Vec<u8>, Stop> {
+        // (読み書きのストリームは、読む前に溜めた分を書く)
+        self.flush_opened(slot)?;
         let mut out = Vec::new();
         while out.len() < most {
             let fd = self.opened_at(slot)?.fd;
@@ -285,9 +293,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Stream));
         };
         let stream = self.opened_at(slot)?;
-        if i32::from_le_bytes([a, b, c, d]) == -1 || stream.writes {
+        if i32::from_le_bytes([a, b, c, d]) == -1 || !stream.reads {
             return Ok(EOF);
         }
+        self.flush_opened(slot)?;
+        let stream = self.opened_at(slot)?;
         stream.reader.put_back(a);
         stream.ended = false;
         Ok(u64::from(a))
@@ -368,7 +378,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         let target = base.checked_add(offset).and_then(|target| u64::try_from(target).ok()).ok_or(Stop::from(Refusal::Invalid))?;
         let at = |position: u64| i64::try_from(position).map_err(|_| Stop::from(Refusal::Invalid));
-        // (書くストリームは、記述子を動かすだけ)
+        // (書けるストリームは、読み過ぎた分を捨てて記述子を動かすだけ)
+        if writes {
+            self.opened_at(slot)?.reader.clear();
+        }
         let plan = if writes { Plan::Move(target) } else { self.opened_at(slot)?.reader.seek(target, current.cast_unsigned()) };
         match plan {
             Plan::Within => {}
