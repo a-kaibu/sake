@@ -49,6 +49,24 @@ pub(super) struct Instance {
     /// ソース声の流れ。
     #[save(7)]
     pub(super) heard: BTreeMap<u32, Heard>,
+    /// どの版の IXAudio2 か。
+    #[save(8, absent = Generation::Current)]
+    pub(super) generation: Generation,
+}
+
+/// IXAudio2 の版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(super) enum Generation {
+    /// 2.8 と 2.9 (XAudio2Create で作る)。
+    #[save(1)]
+    Current,
+    /// 2.7 (CoCreateInstance で作り、Initialize を呼んでから使う)。
+    #[save(2)]
+    Legacy {
+        /// Initialize を呼んだか。
+        #[save(1)]
+        initialized: bool,
+    },
 }
 
 /// 鳴らすスレッドの控え。
@@ -146,8 +164,18 @@ impl Xaudio2 {
     }
 }
 
-/// `this` のエンジンの IXAudio2 の番地 (IUnknown ならその持ち主)。
+/// `this` のエンジンの IXAudio2 の番地 (IUnknown ならその持ち主)。2.7 の Initialize 前のエンジンは、実機が落ちるので止める
+/// (呼べる方法は [`any_owner`] を使う)。
 pub(super) fn owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
+    let engine = any_owner(ctx, api, this)?;
+    if ctx.dll().instance(engine)?.generation == (Generation::Legacy { initialized: false }) {
+        return Err(unsupported(api, Xaudio2Case::Uninitialized));
+    }
+    Ok(engine)
+}
+
+/// Initialize の前でも呼べる方法の `this` のエンジン。
+pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
     let audio = ctx.dll();
     let engine = audio.unknowns.get(&this).copied().unwrap_or(this);
     if audio.engines.contains_key(&engine) { Ok(engine) } else { Err(unsupported(api, Xaudio2Case::NotEngine)) }

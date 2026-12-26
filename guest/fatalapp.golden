@@ -1,0 +1,14 @@
+fatalapp: start
+ansi
+ created=0x00000001
+ box=0x00000001
+ click=0x00000001
+ wait=0x00000000
+ code=0x00000000
+wide
+ created=0x00000001
+ box=0x00000001
+ click=0x00000001
+ wait=0x00000000
+ code=0x00000000
+fatalapp: end

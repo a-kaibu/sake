@@ -154,6 +154,10 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("wsock32", &["msvcrt", "rpcrt4", "ucrtbase", "ws2_32"]),
     ("wtsapi32", &["combase", "crypt32", "msvcrt", "rpcrt4", "sspicli", "ucrtbase"]),
     ("x3daudio1_7", &["gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ucrtbase", "user32", "win32u"]),
+    ("xaudio2_7", &[
+        "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "rpcrt4", "sechost", "ucrtbase", "user32",
+        "win32u", "winmm",
+    ]),
     ("xaudio2_8", &[]),
     ("xaudio2_9", &["avrt", "combase", "mmdevapi", "msvcp_win", "rpcrt4", "sechost", "shcore", "ucrtbase"]),
     ("xinput1_3", &["advapi32", "msvcrt", "rpcrt4", "sechost", "setupapi"]),
@@ -247,26 +251,28 @@ pub enum Deed {
     ImagingBitmap,
     /// bcrypt の乱数の提供者を開いたか、既定の乱数を引いた (guest/bcryptrng.golden)。
     RandomProvider,
+    /// COM のクラスで XAudio2 2.7 を作った (guest/loadx27.golden の読み込む集まりと同じ)。
+    XaudioClass,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 42] = [
+    const ALL: [Deed; 43] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
         Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::RandomProvider, Deed::Unmeasured,
+        Deed::ImagingBitmap, Deed::RandomProvider, Deed::XaudioClass, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x20000000000})]
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x40000000000})]
     const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
@@ -311,6 +317,7 @@ impl Deed {
             Deed::ImagingInk => 0x80_0000_0000,
             Deed::ImagingBitmap => 0x100_0000_0000,
             Deed::RandomProvider => 0x200_0000_0000,
+            Deed::XaudioClass => 0x400_0000_0000,
         }
     }
 
@@ -382,6 +389,10 @@ impl Deed {
             Deed::ImagingPhoto => &["combase", "msvcp_win", "photometadatahandler", "propsys", "rpcrt4", "shcore", "ucrtbase", "windowscodecs"],
             Deed::ImagingInk => &[
                 "combase", "icm32", "mscms", "msvcp_win", "msvcrt", "oleaut32", "rpcrt4", "ucrtbase", "windowscodecs", "windowscodecsext",
+            ],
+            Deed::XaudioClass => &[
+                "advapi32", "combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ole32", "rpcrt4", "sechost", "ucrtbase", "user32",
+                "win32u", "winmm", "xaudio2_7",
             ],
             Deed::Unmeasured => &[],
         }

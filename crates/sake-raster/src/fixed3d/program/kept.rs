@@ -136,6 +136,14 @@ impl Uses {
                 self.add(Register::Temp(index), COLOR, 0);
                 None
             }
+            Fetch::DepthRows { source, stage: _ } => {
+                self.computed(source, COLOR);
+                None
+            }
+            Fetch::DepthRatio(index) => {
+                self.add(Register::Temp(index), COLOR, COLOR);
+                None
+            }
             Fetch::Kill { stage: _ } => None,
         }
     }
