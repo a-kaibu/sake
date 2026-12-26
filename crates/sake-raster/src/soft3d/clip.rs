@@ -80,8 +80,12 @@ impl Corner for ClipVertex {
 }
 
 /// 小さい正の整数を正確に浮動小数点へ — u16 に収まらなければ 0。
+#[must_use]
 pub fn small_f32(value: u32) -> f32 {
-    u16::try_from(value).map_or(0.0, f32::from)
+    match u16::try_from(value) {
+        Ok(value) => f32::from(value),
+        Err(_) => 0.0,
+    }
 }
 
 /// ビューポート (D3DVIEWPORT7 の左上・幅・高さ) から画面の座標への写し。

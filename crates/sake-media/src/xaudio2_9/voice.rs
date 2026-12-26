@@ -39,7 +39,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, this: u32, set
 /// `bytes` を `out` へ書いて戻る。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va, &[u8]) -> Result<Reply, End>)]
 pub(super) fn put(ctx: &mut Ctx<'_, '_, Xaudio2>, out: Va, bytes: &[u8]) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(out, bytes)?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, Reply::Return(S_OK)))
 }
 
 /// 番地からの `count` 個の単精度の数。

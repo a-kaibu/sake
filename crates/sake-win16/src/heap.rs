@@ -6,6 +6,7 @@
 //! 塊は 4 の倍数の位置に置き、ハンドルは 4 で割って 2 余る位置にする。固定の塊のハンドルは塊の位置そのものなので、二つは
 //! 値だけで分かれる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -140,7 +141,7 @@ impl Local {
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (比べるだけ)
     fn fits(&self, at: u16, size: u16) -> bool {
-        let next = self.pieces.keys().find(|start| **start > at).map_or(self.end, |start| u32::from(*start));
+        let next = self.pieces.keys().find(|start| **start > at).map(|start| u32::from(*start)).absent(Absent::NotFound, self.end);
         u32::from(at).saturating_add(room(size)) <= next
     }
 
@@ -254,7 +255,11 @@ impl Local {
         if let Some(movable) = self.handles.get_mut(&handle) {
             movable.at = to;
         }
-        Ok(Ok(Resized { handle: if locks.is_some() { handle } else { to.unwrap_or(handle) }, from, to: Found { at: to, size } }))
+        let handle = match (locks, to) {
+            (None, Some(at)) => at,
+            (Some(_), _) | (None, None) => handle,
+        };
+        Ok(Ok(Resized { handle, from, to: Found { at: to, size } }))
     }
 
     /// 塊 `handle` に錠を掛ける。固定の塊と捨てた塊は数えない。

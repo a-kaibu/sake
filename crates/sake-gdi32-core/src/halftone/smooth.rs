@@ -4,6 +4,8 @@
 //! 240 個 (乱数と、一部を反した市松) を 256 か所のしきい値の全てに置いて、白い画素の数が全ての画素で一致した
 //! (測り方は docs/measured/gdi32.md)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 #[cfg(kani)]
 mod proofs;
 
@@ -69,7 +71,7 @@ impl Weave<'_> {
 
     /// 位置 (`x`, `y`) の画素が明るい方か。
     fn at(&self, x: usize, y: usize) -> bool {
-        self.lit.get(self.index(x, y)).copied().unwrap_or(false)
+        self.lit.get(self.index(x, y)).copied().absent(Absent::PastEnd, false)
     }
 }
 
@@ -146,7 +148,7 @@ fn smooth_square(weave: &Weave<'_>, tones: Tones, corner: (usize, usize), levels
         let across = if column == x { after } else { before };
         let down = if row == y { under } else { above };
         let at = weave.index(column, row);
-        let now = levels.get(at).copied().unwrap_or(tones.dark);
+        let now = levels.get(at).copied().absent(Absent::PastEnd, tones.dark);
         put(levels, at, tones.eased(now, [weave.at(across, row), weave.at(column, down)]));
     }
 }

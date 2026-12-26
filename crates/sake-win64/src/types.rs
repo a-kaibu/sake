@@ -4,6 +4,7 @@
 //! 32 ビットの関数が受け取る形へ、その答えを 64 ビットの形へ写す。写すと値が変わるもの (32 ビットに収まらない番地など) は
 //! [`Lost`] で断り、切り詰めた値は渡さない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 use core::str::Split;
@@ -154,7 +155,7 @@ fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char
     let (mut low, mut high) = (0, table.len());
     while low < high {
         let middle = table.floor_char_boundary(low.midpoint(high));
-        let start = table.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
+        let start = table.get(..middle)?.rfind('\n').map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
         let line = table.get(start..)?.split('\n').next()?;
         if let Some(rest) = line.strip_prefix(wanted.as_str()) {
             return Some(rest.split('\t'));
@@ -258,7 +259,7 @@ impl Kind {
     /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
     #[must_use]
     pub fn pointed(code: &'static str) -> Self {
-        Self::parse(code).unwrap_or(Self::Struct(code))
+        Self::parse(code).absent(Absent::NotFound, Self::Struct(code))
     }
 
     /// 32 ビットと 64 ビットの大きさ。

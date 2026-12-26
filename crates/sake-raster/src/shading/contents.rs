@@ -4,6 +4,7 @@
 //! 誰かがバイトを読むときに初めて塗る。命令が標本する資源も、その時の中身の写し (分け持つだけ) を持つので、後で変わらない。
 //! 描く先の全てを塗り替える命令は前の中身を手放すので、見えなくなった画面は塗らずに消える。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
 
@@ -78,7 +79,7 @@ impl Contents {
     pub fn size(&self) -> usize {
         match &self.pending {
             None => self.ready.len(),
-            Some((pass, at)) => pass.under.get(*at).map_or(0, Under::len),
+            Some((pass, at)) => pass.under.get(*at).map(Under::len).absent(Absent::PastEnd, 0),
         }
     }
 
@@ -89,7 +90,7 @@ impl Contents {
     ///
     /// 篩型で絞らない: 深さはどの値でも
     pub(super) fn depth(&self) -> usize {
-        self.pending.as_ref().map_or(0, |(pass, _)| pass.depth)
+        self.pending.as_ref().map(|(pass, _)| pass.depth).absent(Absent::Unset, 0)
     }
 
     /// 今のバイト。溜めた命令は塗る。

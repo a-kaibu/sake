@@ -4,6 +4,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -64,7 +66,7 @@ const fn string_of(block: u32) -> u32 {
 pub fn fill<D: DllState>(ctx: &mut Ctx<'_, '_, D>, block: u32, bytes: u32, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
     let string = string_of(block);
     let end = string.wrapping_add(bytes);
-    let parts = [(block, bytes.to_le_bytes().to_vec()), (string, contents.unwrap_or_default()), (end, vec![0; 2])];
+    let parts = [(block, bytes.to_le_bytes().to_vec()), (string, contents.absent_default(Absent::Omitted)), (end, vec![0; 2])];
     for (at, part) in parts {
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &part).or_fault()?.is_err() {
             return Ok(None);

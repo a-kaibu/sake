@@ -152,7 +152,10 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 ///
 /// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
 pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
-    transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)).map_or(-1, |(_, number)| number)
+    match transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)) {
+        Some((_, number)) => number,
+        None => -1,
+    }
 }
 
 /// 64 ビットのブロックの `env.compute` の答え。
@@ -174,15 +177,17 @@ pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub fn load_word(addr: u32, len: u32) -> i64 {
-    if !matches!(len, 1 | 2 | 4) {
-        return -1;
-    }
+    let kept = match len {
+        1 => 0xFF,
+        2 => 0xFFFF,
+        4 => u32::MAX,
+        _ => return -1,
+    };
     match memory(true, addr, len, 0) {
         0 => SCRATCH.with(|scratch| {
             let Ok(scratch) = scratch.try_borrow() else { return -1 };
             let [b0, b1, b2, b3, ..] = *scratch;
             let word = u32::from_le_bytes([b0, b1, b2, b3]);
-            let kept = 1u32.checked_shl(len.saturating_mul(8)).map_or(u32::MAX, |top| top.wrapping_sub(1));
             i64::from(word & kept)
         }),
         1 => 1 << 32,

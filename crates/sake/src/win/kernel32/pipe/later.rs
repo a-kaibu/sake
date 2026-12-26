@@ -4,6 +4,7 @@
 //! 答え ([`Done`]) は、後で頼んだプロセスのバッファと OVERLAPPED へ書いて、イベントを (無ければ端を) シグナルにする。
 //! 端の合図は、同期の端にもある (Windows 実機 guest/npasync.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalMode, SignalOp, SignalSpec, ThreadId};
 
@@ -373,7 +374,7 @@ impl Pipes {
     /// # 契約
     /// - 後: 開いていなければどちらも無し @test(sake::guests npport::the_default_host_matches_windows)
     pub(super) fn noticed(&self, end: EndKey) -> (Option<Binding>, Quiet) {
-        self.ends.get(&end).map_or_else(Default::default, |open| (open.bound, open.quiet))
+        self.ends.get(&end).map(|open| (open.bound, open.quiet)).absent_with(Absent::NotFound, Default::default)
     }
 
     /// 端 `end` の、`process` の済んでいない要求のうち `which` のものを外して返す。

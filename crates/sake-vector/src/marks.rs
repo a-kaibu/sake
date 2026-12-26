@@ -1,5 +1,6 @@
 //! 線の旗 (D2D1_PATH_SEGMENT): 縁を引かない線と、前の線との角を丸める線 (guest/d2ddash.golden の flag.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::figure::{Contour, Piece, same};
 use super::pen::Cap;
@@ -112,7 +113,7 @@ impl Contour {
     /// 篩型で絞らない: 番号はどの値でも (無い番号は旗が無い)
     #[must_use]
     pub fn mark(&self, index: usize) -> Flags {
-        self.marks.get(index).copied().unwrap_or(Flags::PLAIN)
+        self.marks.get(index).copied().absent(Absent::PastEnd, Flags::PLAIN)
     }
 
     /// 縁を引かない線で切った、続けて引く線の並び。
@@ -121,7 +122,7 @@ impl Contour {
     /// - 後: 引かない線が無ければ元の輪郭が一つ。あれば、続けて引く線ごとの開いた輪郭を、輪郭の始めから順に @test(sake::guests d2ddash::the_default_host_matches_windows)
     pub fn runs(&self) -> Vec<Run> {
         let mut pieces = self.pieces.clone();
-        let end = pieces.last().map_or(self.start, Piece::last);
+        let end = pieces.last().map(Piece::last).absent(Absent::Empty, self.start);
         if self.closed && !same(end, self.start) {
             pieces.push(Piece::Line(self.start));
         }
@@ -138,11 +139,11 @@ impl Contour {
         let mut runs = Vec::new();
         let mut next = stretch(&marks, 0);
         while let Some([from, to]) = next {
-            let start = from.checked_sub(1).and_then(|index| pieces.get(index)).map_or(self.start, Piece::last);
+            let start = from.checked_sub(1).and_then(|index| pieces.get(index)).map(Piece::last).absent(Absent::PastEnd, self.start);
             let contour = Contour {
                 start,
-                pieces: pieces.get(from..to).unwrap_or_default().to_vec(),
-                marks: marks.get(from..to).unwrap_or_default().to_vec(),
+                pieces: pieces.get(from..to).absent_default(Absent::PastEnd).to_vec(),
+                marks: marks.get(from..to).absent_default(Absent::PastEnd).to_vec(),
                 closed: false,
                 filled: self.filled,
             };

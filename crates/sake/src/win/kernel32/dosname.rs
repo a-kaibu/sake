@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::win::args::DataLength;
 use crate::end::End;
 use crate::guest::Va;
@@ -115,7 +117,7 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
     }
     let code_page = ctx.core().code_page;
     let name = match read_units(ctx, api, chars, NamePage::ansi(code_page), name.get())? {
-        Ok(name) => name.unwrap_or_default(),
+        Ok(name) => name.absent_default(Absent::Omitted),
         Err(reply) => return Ok(reply),
     };
     let found = oem_name(&name, code_page).map_err(|case| unsupported(api, case))?;
@@ -133,7 +135,7 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
         }
     }
     let answer = u32::from(found.is_some()).to_le_bytes();
-    Ok(ctx.write_or_raise(legal, &answer)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(legal, &answer)?, Reply::Return(TRUE)))
 }
 
 /// `CheckNameLegalDOS8Dot3A(名前, OEM の入れ物, 大きさ, 空白を含むか, 使えるか)`。

@@ -5,6 +5,7 @@
 //! 記録は、スレッドが終わっていてハンドルも無くなったときに一度だけ消え、そのとき終了の資源を返す
 //! ([`Records::finish`] と [`Records::close`] のどちらが最後でも同じ)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -346,7 +347,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
     pub(super) fn return_priority(&mut self, id: u32) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
-        record.priority = record.lent.take().unwrap_or(record.priority);
+        record.priority = record.lent.take().absent(Absent::Omitted, record.priority);
         Some(())
     }
 
@@ -396,7 +397,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
         (record.thread, record.code) = (None, Some(code));
         record.life.exited = now;
-        record.priority = record.lent.take().unwrap_or(record.priority);
+        record.priority = record.lent.take().absent(Absent::Omitted, record.priority);
         Ok(self.sweep(id))
     }
 

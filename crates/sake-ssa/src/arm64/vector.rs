@@ -9,6 +9,7 @@ use sake_arm64::fp::Status;
 use sake_arm64::inst::{Lane, Shape};
 use sake_cpu::inst::sse::{Lane as Width, Shift};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::vector::{Packed, Short, Sign, Tiny, VectorBin, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
@@ -83,7 +84,7 @@ pub(super) const fn small(value: u32) -> u8 {
 fn order<F: Fn(u8) -> u8>(lane: Lane, from: F) -> [u8; 16] {
     let (bytes, mask) = (size(lane), full(lane).wrapping_mul(2).wrapping_sub(1));
     [0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(|at| {
-        let (index, byte) = (at.checked_div(bytes).unwrap_or(0), at.checked_rem(bytes).unwrap_or(0));
+        let (index, byte) = (at.checked_div(bytes).absent(Absent::DividedByZero, 0), at.checked_rem(bytes).absent(Absent::DividedByZero, 0));
         (from(index) & mask).wrapping_mul(bytes).wrapping_add(byte)
     })
 }
@@ -171,7 +172,7 @@ impl ArmExec<'_> {
 
     /// V レジスタの値。
     pub(super) fn v(&self, reg: Vreg) -> V128 {
-        self.now.v.get(reg.get()).copied().unwrap_or(V128(Value(u32::MAX)))
+        self.now.v.get(reg.get()).copied().absent(Absent::PastEnd, V128(Value(u32::MAX)))
     }
 
     /// V レジスタを全て置き換える。

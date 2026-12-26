@@ -13,6 +13,7 @@ use sake::host::Clock as _;
 use sake::host::scenes::Scenes;
 use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Pause, Program, Reference, Screen, Slice, Speakers, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
+use sake_num::{Absent, OrAbsent as _};
 use sake_windows::{All, Session, run_program, run_with};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
@@ -104,7 +105,10 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
 /// - 後: 16 ビットに収まれば `fold_unit` の写し、他は `unit` そのまま @test(node_names_are_matched_with_the_measured_upper_table)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_fold_unit(unit: u32) -> u32 {
-    u16::try_from(unit).map_or(unit, |unit| u32::from(sake::host::fold_unit(unit)))
+    match u16::try_from(unit) {
+        Ok(unit) => u32::from(sake::host::fold_unit(unit)),
+        Err(_) => unit,
+    }
 }
 
 /// 出力の領域の先頭。
@@ -300,7 +304,10 @@ pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: 
 /// 篩型で絞らない: 引数はどの値でも (知らない番号は trap する)
 pub extern "C" fn sake_jit_wide_compute(code: u32, a: u64, b: u64, c: u64) -> u64 {
     HELPER_CALLS.with(count);
-    wide_compute(code, a, b, c).unwrap_or_else(|| core::arch::wasm32::unreachable())
+    match wide_compute(code, a, b, c) {
+        Some(answer) => answer,
+        None => core::arch::wasm32::unreachable(),
+    }
 }
 
 /// 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告。
@@ -572,9 +579,10 @@ impl Beside {
 /// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
 pub extern "C" fn sake_beside(font: u32, name: usize, len: usize) -> *mut u8 {
     BESIDE.with(|beside| {
-        let mut beside = beside.borrow_mut();
-        beside.push(Beside { font: font != 0, name, bytes: vec![0; name.saturating_add(len)] });
-        beside.last_mut().map_or(core::ptr::null_mut(), |added| added.bytes.as_mut_ptr())
+        let mut bytes = vec![0; name.saturating_add(len)];
+        let at = bytes.as_mut_ptr();
+        beside.borrow_mut().push(Beside { font: font != 0, name, bytes });
+        at
     })
 }
 
@@ -730,7 +738,7 @@ pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
     for word in words.split(|byte| *byte == 0) {
         arguments.push(word);
     }
-    let contents = Contents { path: arguments.first().copied().unwrap_or_default(), arguments: &arguments, environment: &[] };
+    let contents = Contents { path: arguments.first().copied().absent_default(Absent::Empty), arguments: &arguments, environment: &[] };
     let options = mac::Options { step_limit, ..mac::Options::default() };
     let mut host = JsHost::default();
     let mut input = JsInput::new(STANDARD_INPUT.with(taken));
@@ -803,7 +811,7 @@ pub extern "C" fn sake_run_linux(translate: u32, step_limit: u64) -> u32 {
     for word in &owned {
         arguments.push(word.as_c_str());
     }
-    let contents = linux::Contents { path: arguments.first().copied().unwrap_or_default(), arguments: &arguments, environment: &[], identity: LINUX_IDENTITY };
+    let contents = linux::Contents { path: arguments.first().copied().absent_default(Absent::Empty), arguments: &arguments, environment: &[], identity: LINUX_IDENTITY };
     let options = LinuxOptions { step_limit, ..LinuxOptions::default() };
     let ran = sake_linux::elf::machine(&exe).ok_or_else(|| "error 動かせる CPU の ELF でない\n".to_owned()).and_then(|abi| run_linux(translate, abi, &exe, &mut input, contents, options));
     let Some((outcome, stats)) = settled(ran) else { return u32::MAX };

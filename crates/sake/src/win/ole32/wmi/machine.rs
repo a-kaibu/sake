@@ -4,6 +4,7 @@
 //! 測った機械の値は写さない。どの項目も空でない文字列で、これは
 //! 実機 (guest/wmi.golden) と同じ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::text::Wide;
 
@@ -50,7 +51,7 @@ const NAMESPACE: &str = r"root\cimv2";
 /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
 pub(super) fn is_namespace(path: &Wide) -> bool {
     path.ascii().is_some_and(|path| {
-        let name = path.strip_prefix(THIS_MACHINE.as_bytes()).unwrap_or(&path);
+        let name = path.strip_prefix(THIS_MACHINE.as_bytes()).absent(Absent::NotFound, &path);
         name.eq_ignore_ascii_case(NAMESPACE.as_bytes())
     })
 }

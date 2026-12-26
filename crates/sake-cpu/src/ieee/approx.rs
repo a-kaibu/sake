@@ -6,7 +6,7 @@
 //! Intel の SDM の相対誤差 1.5 × 2^-12 の範囲で比べる)。表がその範囲に入ることは tests/ieee.rs が全ての仮数で確かめる。例外は起こさず、
 //! MXCSR の丸め・FTZ・DAZ によらない。非正規化数の入力は 0 として扱い、非正規化数になる結果は 0 にする。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 単精度の符号。
 const SIGN: u32 = 0x8000_0000;
@@ -38,7 +38,7 @@ pub fn reciprocal(bits: u32) -> u32 {
             if field >= 253 {
                 return sign;
             }
-            let entry = RECIPROCAL.get(usize::clamped(mantissa >> 12)).copied().unwrap_or(0);
+            let entry = RECIPROCAL.get(usize::clamped(mantissa >> 12)).copied().absent(Absent::PastEnd, 0);
             sign | (result << 23) | (u32::from(entry) << 11)
         }
     }
@@ -67,7 +67,7 @@ pub fn reciprocal_root(bits: u32) -> u32 {
             let table = if unbiased & 1 == 0 { &ROOT_EVEN } else { &ROOT_ODD };
             let half = unbiased.div_euclid(2);
             let result = u32::clamped(126i32.wrapping_sub(half));
-            let entry = table.get(usize::clamped(mantissa >> 13)).copied().unwrap_or(0);
+            let entry = table.get(usize::clamped(mantissa >> 13)).copied().absent(Absent::PastEnd, 0);
             (result << 23) | (u32::from(entry) << 11)
         }
     }

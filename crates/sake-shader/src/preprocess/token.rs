@@ -1,5 +1,6 @@
 //! 前処理の字句: 文字の置き場と、位置と、字句の種類。
 
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
@@ -127,7 +128,7 @@ impl Sources {
     /// 0 で終わる文字の並びを置く。
     #[flux_rs::spec(fn(&mut Self, Rc<[u8]>) -> u32)]
     pub fn add(&mut self, text: Rc<[u8]>) -> u32 {
-        let number = sake_mem::guest::len32(self.texts.len()).unwrap_or(u32::MAX);
+        let number = u32::clamped(self.texts.len());
         self.texts.push(text);
         number
     }
@@ -141,7 +142,7 @@ impl Sources {
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Name)]
     pub fn enrolled(&mut self, name: &[u8]) -> Name {
-        let number = sake_mem::guest::len32(self.names.len()).unwrap_or(u32::MAX);
+        let number = u32::clamped(self.names.len());
         self.names.push(name.to_vec());
         Name(number)
     }
@@ -165,12 +166,12 @@ impl Sources {
 
     /// 番号 `name` の名前。
     pub fn named(&self, name: Name) -> &[u8] {
-        self.names.get(sake_mem::guest::host_len(name.0)).map_or(&[], Vec::as_slice)
+        self.names.get(sake_mem::guest::host_len(name.0)).map(Vec::as_slice).absent(Absent::PastEnd, &[])
     }
 
     /// 置き場 `source` の、数えない 0 を除いた長さ。
     pub fn size(&self, source: u32) -> u32 {
-        self.texts.get(sake_mem::guest::host_len(source)).and_then(|text| sake_mem::guest::len32(text.len())).map_or(0, |size| size.saturating_sub(1))
+        self.texts.get(sake_mem::guest::host_len(source)).and_then(|text| sake_mem::guest::len32(text.len())).map(|size| size.saturating_sub(1)).absent(Absent::PastEnd, 0)
     }
 
     /// 置き場 `source` の `at` からの残り。
@@ -181,7 +182,7 @@ impl Sources {
     /// 範囲 `text` の文字。
     pub fn bytes(&self, text: Text) -> &[u8] {
         let range = sake_mem::guest::host_len(text.start)..sake_mem::guest::host_len(text.end);
-        self.texts.get(sake_mem::guest::host_len(text.source)).and_then(|bytes| bytes.get(range)).unwrap_or_default()
+        self.texts.get(sake_mem::guest::host_len(text.source)).and_then(|bytes| bytes.get(range)).absent_default(Absent::PastEnd)
     }
 
     /// 答えに写す範囲 `text` の文字。

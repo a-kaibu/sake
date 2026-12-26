@@ -21,6 +21,8 @@ mod table;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::guest::Va;
 use crate::win::args::{LocaleNumber, Number};
 use crate::win::series::{self, OnZero};
@@ -66,7 +68,7 @@ pub(in crate::win) struct CalendarTexts {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn texts(region: Region, calendar: u32, kind: usize) -> &'static [&'static str] {
     let row = table::TEXTS.iter().find(|row| row.region == region && row.calendar == calendar);
-    row.and_then(|row| row.texts.get(kind.wrapping_sub(1)).copied()).unwrap_or_default()
+    row.and_then(|row| row.texts.get(kind.wrapping_sub(1)).copied()).absent_default(Absent::PastEnd)
 }
 
 /// 種類の数 (1 から CAL_SABBREVDAYNAME7 0x37)。

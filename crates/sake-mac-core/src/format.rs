@@ -3,6 +3,8 @@
 //! 規則は C の標準 (C17 7.21.6.1) と、macOS の libc の決め方 (`%p` は `0x` を付けた十六進、`%s` の NULL は
 //! `(null)`)。小数は二進の値の正確な十進の展開を、偶数への丸めで切る。
 
+use sake_num::{Absent, OrAbsent as _};
+
 mod float;
 
 /// 書く長さの上限。これより長い欄は扱わない。
@@ -51,11 +53,11 @@ impl Formatted {
         let mut pieces = Vec::new();
         let mut at = 0;
         for &(start, end) in &self.strings {
-            pieces.extend(self.bytes.get(at..start).unwrap_or_default().chunks(PIECE));
+            pieces.extend(self.bytes.get(at..start).absent_default(Absent::PastEnd).chunks(PIECE));
             pieces.extend(self.bytes.get(start..end).filter(|text| !text.is_empty()));
             at = end;
         }
-        pieces.extend(self.bytes.get(at..).unwrap_or_default().chunks(PIECE));
+        pieces.extend(self.bytes.get(at..).absent_default(Absent::PastEnd).chunks(PIECE));
         pieces
     }
 }
@@ -252,7 +254,7 @@ fn integer(out: &mut Vec<u8>, spec: &Spec, prefix: &[u8], value: u64, radix: u64
         rest = rest.checked_div(radix).ok_or(Unformatted::Directive)?;
     }
     // 精度は桁の数の下限で、無ければ 1 (0 は精度 0 なら一桁も書かない)
-    let least = spec.precision.unwrap_or(1);
+    let least = spec.precision.absent(Absent::Omitted, 1);
     body.resize(body.len().max(least), b'0');
     // (八進の `#` は、先頭が 0 になるまで桁を足す)
     if radix == 8 && spec.flags.alternate && body.last() != Some(&b'0') {
@@ -289,7 +291,7 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
         }
         b's' if !matches!(spec.length, Length::Long) => {
             let at = next(arguments)?;
-            let most = spec.precision.unwrap_or(LIMIT);
+            let most = spec.precision.absent(Absent::Omitted, LIMIT);
             let mut text = if at == 0 { b"(null)".to_vec() } else { arguments.string(at, most).ok_or(Unformatted::Argument)? };
             text.truncate(most);
             // (詰め物が左か右かで、文字列の始まりが決まる)
@@ -305,7 +307,7 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
             let negative = value.is_sign_negative() && !value.is_nan();
             let prefix = sign(spec.flags, negative);
             if value.is_finite() {
-                let precision = spec.precision.unwrap_or(6);
+                let precision = spec.precision.absent(Absent::Omitted, 6);
                 let body = float::finite(value.abs(), conversion.to_ascii_lowercase(), precision, spec.flags.alternate, upper).ok_or(Unformatted::Long)?;
                 field(out, spec, prefix, &body, spec.flags.zero)
             } else {

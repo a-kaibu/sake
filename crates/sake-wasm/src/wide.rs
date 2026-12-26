@@ -16,6 +16,7 @@
 //! `env.compute` ([`Far`])・`env.chain` ([`crate::chain::wide_module`]) を import し、`run(budget: i64) -> i32` を export する。
 //! 返り値は [`Code`] の番号。ブロックを選んで動かすのは [`dispatch`]。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::vector::Packed;
 use sake_ssa::ir::{Bin, Block, Kind, Node, Step, V128, Value, Wide};
@@ -181,7 +182,7 @@ impl Far {
         match self {
             Far::MulHigh => 0,
             Far::MulHighU => 1,
-            Far::Wide(op) => (WIDE..).zip(Wide::ALL).find(|(_, other)| *other == op).map_or(u32::MAX, |(code, _)| code),
+            Far::Wide(op) => (WIDE..).zip(Wide::ALL).find(|(_, other)| *other == op).map(|(code, _)| code).absent(Absent::NotFound, u32::MAX),
             Far::Flags(op) => op.saturating_add(FLAGS),
         }
     }

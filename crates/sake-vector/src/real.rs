@@ -4,6 +4,7 @@
 //! ビットのままの型 [`Real`] に包み、NaN になった答えを SSE の規則で決め直す。NaN でない答えは IEEE で一つに決まる。
 //! 数はこの型でだけ計算する (`f32` のまま四則をしない) ことで、どのホストでも Windows と同じビットになる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -207,7 +208,7 @@ impl Real {
         if self.is_zero() {
             return Real::ZERO;
         }
-        self.unsettled().unwrap_or_else(|| Real::of(libm::fmodf(f32::from_bits(self.0), f32::from_bits(by.0))))
+        self.unsettled().absent_with(Absent::Declined, || Real::of(libm::fmodf(f32::from_bits(self.0), f32::from_bits(by.0))))
     }
 
     /// 有限でない数を割った余り。

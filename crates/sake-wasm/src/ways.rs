@@ -16,7 +16,7 @@
 //! 出口 (状態を記憶へ書き、次のブロックへつなぐ)
 //! ```
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write};
 use sake_ssa::ir::{Block, Node, Value};
 use sake_ssa::isa::{Isa, Statepoint, Word};
@@ -248,7 +248,7 @@ fn constant<W: Word>(word: W) -> Instruction<'static> {
 /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
 pub(crate) fn go<W: Word, S: Stack>(stack: &mut S, way: Way<W>, branches: Branches, exit: Exit<W>) {
     let to = |stack: &mut S, target: W, level: Option<u32>| {
-        let level = level.unwrap_or_else(|| {
+        let level = level.absent_with(Absent::Omitted, || {
             stack.op(constant(target));
             stack.op(Instruction::LocalSet(exit.next));
             OUT

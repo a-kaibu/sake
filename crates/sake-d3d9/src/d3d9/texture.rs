@@ -505,7 +505,7 @@ pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (C
             put_or_raise(ctx, out.get(), &desc)?
         }
     };
-    Ok(written.err().unwrap_or(Reply::Return(D3D_OK)))
+    Ok(Reply::after(written, Reply::Return(D3D_OK)))
 }
 
 /// 場所 `place` の段の面を `out` に書く。同じ段はいつも同じ面で、面の参照はテクスチャの参照。
