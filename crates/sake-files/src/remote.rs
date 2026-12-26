@@ -5,7 +5,8 @@
 
 use sake_net_core::inet::Endpoint;
 use sake_net_core::inet::attempts::Unreached;
-use sake_net_core::inet::outbound::{Outbound, Stalled};
+use sake_net_core::inet::datagrams::Datagram;
+use sake_net_core::inet::outbound::{Letter, Outbound, Stalled};
 use sake_net_core::local::Shut;
 
 use crate::store::Store;
@@ -22,6 +23,10 @@ pub struct Dialer(u64);
 #[derive(Debug, PartialEq, Eq)]
 pub struct RemoteSocket(u64);
 
+/// 外へ伝文を送ったゲストの `AF_INET` のソケット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Sender(u64);
+
 impl<S: Store> Files<S> {
     /// 外との通信の口。
     pub const fn wire(&mut self) -> Wire<'_, S> {
@@ -36,9 +41,9 @@ impl<S: Store> Files<S> {
 }
 
 impl<S: Store> Wire<'_, S> {
-    /// 外へのつなぎを引き受ける。
-    pub const fn open(&mut self) {
-        self.0.table.open_network();
+    /// 外へのつなぎを引き受ける。`source` はこの機械が外へ出るときの番地。
+    pub const fn open(&mut self, source: [u8; 4]) {
+        self.0.table.open_network(source);
     }
 }
 
@@ -57,6 +62,7 @@ const fn stalled(failure: Failure) -> Stalled {
 impl<S: Store> Outbound for Wire<'_, S> {
     type Dialer = Dialer;
     type Socket = RemoteSocket;
+    type Sender = Sender;
 
     fn networking(&self) -> bool {
         self.0.networking()
@@ -100,6 +106,22 @@ impl<S: Store> Outbound for Wire<'_, S> {
 
     fn reset(&mut self, socket: RemoteSocket) {
         self.0.table.remote_abort(socket.0);
+    }
+
+    fn letters(&mut self) -> Vec<Letter<Sender>> {
+        self.0.table.datagrams_mut().collect().into_iter().map(|letter| Letter { sender: Sender(letter.id), to: letter.to, connected: letter.connected, data: letter.data }).collect()
+    }
+
+    fn deliver(&mut self, sender: Sender, from: Endpoint, data: &[u8]) {
+        self.0.table.datagram_arrived(sender.0, Datagram { from, data: data.to_vec() });
+    }
+
+    fn bounce(&mut self, sender: Sender, why: Unreached) {
+        self.0.table.datagram_bounced(sender.0, why);
+    }
+
+    fn listening(&self, sender: Sender) -> bool {
+        self.0.table.datagrams().open_still(sender.0)
     }
 }
 

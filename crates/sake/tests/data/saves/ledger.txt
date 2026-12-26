@@ -8566,6 +8566,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 list `sake_user32_core::track::Effect`,
   8 `sake_user32::menu::tracking::Finishing`,
   9 bool,
+  10? bool,
 };
 `sake_user32::menu::whole::Whole` = {
   1 u32,

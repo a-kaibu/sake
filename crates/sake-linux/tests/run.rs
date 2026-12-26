@@ -287,7 +287,7 @@ proptest::proptest! {
         let mut host = FakeHost::new(Behavior::default());
         let contents = Contents { path: c"guest", arguments: &[c"guest", c"outbound"], environment: &[], identity: IDENTITY };
         let mut disk = home(IDENTITY, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
-        disk.wire().open();
+        disk.wire().open([192, 0, 2, 2]);
         let here = Endpoint { address: [198, 51, 100, 2], port: 40000 };
         let mut remote = None;
         let mut received = Vec::new();

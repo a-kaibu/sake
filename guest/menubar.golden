@@ -1,0 +1,314 @@
+menubar: start
+== shown
+== hit
+hit=0x00000005
+hit=0x00000005
+hit=0x00000005
+hit=0x00000005
+== bar.keys item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=down
+msg=0x0000011f wparam=0x00800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=return
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x00000065 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== bar.mouse item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=click2 file item=0x00000001 left=0x0000000b top=0x0000004b right=0x00000084 bottom=0x00000061
+msg=0x0000011f wparam=0x80800066 menu=file
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x00000066 capture=0x00000001
+== bar.escape item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=down
+msg=0x0000011f wparam=0x00800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.other item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=right
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+msg=0x0000011f wparam=0x00900001 menu=bar
+msg=0x00000117 menu=help lparam=0x00000001
+msg=0x0000011f wparam=0x00800067 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=down
+msg=0x0000011f wparam=0x00810068 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=return
+msg=0x00000125 menu=help lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== bar.hover item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=hover file0
+msg=0x0000011f wparam=0x80800065 menu=file
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.letter item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=letter x
+msg=0x0000011f wparam=0x00800066 menu=file
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x00000066 capture=0x00000001
+msg=0x00000101 wparam=0x00000058 capture=0x00000001
+== bar.badletter item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=letter q
+msg=0x00000120 wparam=0x00100071 capture=0x00000001
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.gray.keys item=0x00000001 left=0x00000028 top=0x0000001f right=0x0000004f bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900001 menu=bar
+msg=0x00000117 menu=help lparam=0x00000001
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=down
+msg=0x0000011f wparam=0x00800067 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=down
+msg=0x0000011f wparam=0x00810068 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=return
+msg=0x00000125 menu=help lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== bar.gray.click item=0x00000001 left=0x00000028 top=0x0000001f right=0x0000004f bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900001 menu=bar
+msg=0x00000117 menu=help lparam=0x00000001
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=click gray item=0x00000001 left=0x0000002b top=0x0000004b right=0x000000ad bottom=0x00000061
+msg=0x0000011f wparam=0x80810068 menu=help
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=escape
+msg=0x00000125 menu=help lparam=0x00000000
+msg=0x0000011f wparam=0x00900001 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.enter.none item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=return
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== bar.reclick item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=click bar0 item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=escape
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x00900000 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.across item=0x00000001 left=0x00000008 top=0x0000001f right=0x00000028 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x00000117 menu=file lparam=0x00000000
+idle class=#32768 left=0x00000008 top=0x00000032 right=0x00000087 bottom=0x00000064 do=hover bar1
+msg=0x00000125 menu=file lparam=0x00000000
+msg=0x0000011f wparam=0x80900000 menu=bar
+msg=0x0000011f wparam=0x80900001 menu=bar
+msg=0x00000117 menu=help lparam=0x00000001
+idle class=#32768 left=0x00000028 top=0x00000032 right=0x000000b0 bottom=0x00000064 do=escape
+msg=0x00000125 menu=help lparam=0x00000000
+msg=0x0000011f wparam=0x00900001 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== sub.keys item=0x00000001 left=0x0000004f top=0x0000001f right=0x00000079 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900002 menu=bar
+msg=0x00000117 menu=more lparam=0x00000002
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x008000cb menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=right
+msg=0x00000117 menu=nested lparam=0x00000001
+msg=0x0000011f wparam=0x008000c9 menu=nested
+idle class=#32768 left=0x000000c1 top=0x00000048 right=0x00000139 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x008000ca menu=nested
+idle class=#32768 left=0x000000c1 top=0x00000048 right=0x00000139 bottom=0x0000007a do=return
+msg=0x00000125 menu=nested lparam=0x00000000
+msg=0x00000125 menu=more lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x000000ca capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== sub.enter item=0x00000001 left=0x0000004f top=0x0000001f right=0x00000079 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900002 menu=bar
+msg=0x00000117 menu=more lparam=0x00000002
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x008000cb menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=return
+msg=0x00000117 menu=nested lparam=0x00000001
+msg=0x0000011f wparam=0x008000c9 menu=nested
+idle class=#32768 left=0x000000c1 top=0x00000048 right=0x00000139 bottom=0x0000007a do=return
+msg=0x00000125 menu=nested lparam=0x00000000
+msg=0x00000125 menu=more lparam=0x00000000
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x000000c9 capture=0x00000001
+msg=0x00000101 wparam=0x0000000d capture=0x00000001
+== sub.left item=0x00000001 left=0x0000004f top=0x0000001f right=0x00000079 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900002 menu=bar
+msg=0x00000117 menu=more lparam=0x00000002
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x008000cb menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=right
+msg=0x00000117 menu=nested lparam=0x00000001
+msg=0x0000011f wparam=0x008000c9 menu=nested
+idle class=#32768 left=0x000000c1 top=0x00000048 right=0x00000139 bottom=0x0000007a do=left
+msg=0x00000125 menu=nested lparam=0x00000000
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=escape
+msg=0x00000125 menu=more lparam=0x00000000
+msg=0x0000011f wparam=0x00900002 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== sub.escape item=0x00000001 left=0x0000004f top=0x0000001f right=0x00000079 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x80900002 menu=bar
+msg=0x00000117 menu=more lparam=0x00000002
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x008000cb menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=down
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=right
+msg=0x00000117 menu=nested lparam=0x00000001
+msg=0x0000011f wparam=0x008000c9 menu=nested
+idle class=#32768 left=0x000000c1 top=0x00000048 right=0x00000139 bottom=0x0000007a do=escape
+msg=0x00000125 menu=nested lparam=0x00000000
+msg=0x0000011f wparam=0x00900001 menu=more
+idle class=#32768 left=0x0000004f top=0x00000032 right=0x000000c7 bottom=0x0000007a do=escape
+msg=0x00000125 menu=more lparam=0x00000000
+msg=0x0000011f wparam=0x00900002 menu=bar
+idle bar do=escape
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000101 wparam=0x0000001b capture=0x00000001
+== bar.command item=0x00000001 left=0x00000079 top=0x0000001f right=0x00000096 bottom=0x00000032
+msg=0x000000a1 wparam=0x00000005 capture=0x00000001
+msg=0x00000112 wparam=0x0000f095 capture=0x00000001
+msg=0x00000211 wparam=0x00000000 capture=0x00000001
+msg=0x00000116 menu=bar lparam=0x00000000
+msg=0x0000011f wparam=0x808000cd menu=bar
+msg=0x00000215 wparam=0x00000000 capture=0x00000001
+msg=0x0000011f wparam=0xffff0000 menu=null
+msg=0x00000212 wparam=0x00000000 capture=0x00000001
+msg=0x00000111 wparam=0x000000cd capture=0x00000001
+menubar: end

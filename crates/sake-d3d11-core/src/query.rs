@@ -1,5 +1,6 @@
 //! 問い合わせの種類・進み方・答え。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 /// 問い合わせ。
@@ -176,7 +177,7 @@ impl Query {
             0 => 1u32.to_le_bytes().to_vec(),
             2 => ended.to_le_bytes().to_vec(),
             3 => frequency.to_le_bytes().into_iter().chain([0; 4]).collect(),
-            _ => (0..size.unwrap_or(0)).map(|_| 0).collect(),
+            _ => (0..size.absent(Absent::Omitted, 0)).map(|_| 0).collect(),
         })
     }
 }

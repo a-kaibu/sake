@@ -632,6 +632,15 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
@@ -753,8 +762,23 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halftaps"
+about = "HALFTONE の縦横2〜8倍拡大で重みと丸め順を調べる (`guest/halftaps.c`)。"
+golden = true
+
+[[guest]]
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
+name = "halfrows"
+about = "HALFTONE の拡大で新しい色を置く行の数による分岐を調べる (`guest/halfrows.c`)。"
+golden = true
+
+[[guest]]
+name = "halfposition"
+about = "HALFTONE で追加の一色を置く行と色の値による拡大の切り替えを測る (`guest/halfposition.c`)。"
 golden = true
 
 [[guest]]
@@ -8528,6 +8552,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menurandom"
+about = "表示しないメニューの既定項目と無効状態を乱数列で変え、照会結果を確かめるゲスト (`guest/menurandom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
@@ -11272,6 +11302,14 @@ about = "Direct3D 5・6 の装置の能力と、レンダーステート・光�
 golden = true
 
 [[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+
+[[guest]]
 name = "gdipsynth"
 about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
@@ -11704,6 +11742,14 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11986,6 +12032,12 @@ golden = true
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
+
+[[guest]]
+name = "halfsweep"
+about = "HALFTONE の大きな元の拡大を、元の大きさ・色の置き方・倍率を変えて確かめるゲスト (`guest/halfsweep.c`)。大きな面を何度も伸縮するので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "dlgtextw"

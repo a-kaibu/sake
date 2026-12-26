@@ -1,5 +1,6 @@
 //! 頂点の並び: 要素の並びを、頂点シェーダの入力と照らして写す。
 
+use sake_num::{Absent, OrAbsent as _};
 use core::num::NonZeroU32;
 use super::describe::{Refused, Unmeasured};
 use super::dxbc::Input;
@@ -216,7 +217,7 @@ impl Element {
     /// # 契約
     /// - 後: 頂点バッファの形で、口が 32 未満、位置が 4 と形の大きさの小さい方の倍数、頂点ごとなら進み方が 0 なら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
     fn sound(&self) -> bool {
-        let step = unit(self.format).map_or(4, |unit| unit.bytes.min(4));
+        let step = unit(self.format).map(|unit| unit.bytes.min(4)).absent(Absent::NotFound, 4);
         support(self.format) & VERTEX != 0
             && self.slot < SLOTS
             && (self.offset == APPEND || self.offset.is_multiple_of(step))
@@ -314,7 +315,7 @@ fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
     let mut ends = BTreeMap::new();
     let mut found = Vec::new();
     for element in elements {
-        let size = unit(element.format).map_or(4, |unit| unit.bytes);
+        let size = unit(element.format).map(|unit| unit.bytes).absent(Absent::NotFound, 4);
         let end = ends.entry(element.slot).or_insert(0u32);
         let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
         *end = offset.saturating_add(size);
