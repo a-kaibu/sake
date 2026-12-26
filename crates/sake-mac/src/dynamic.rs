@@ -7,6 +7,7 @@ use sake_files::Files;
 use sake_guestmem::region::Region;
 use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
+use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Root};
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers};
 use sake_mem::guest::len64;
@@ -21,6 +22,8 @@ use crate::stack::Contents;
 pub(crate) const LIBRARY: u64 = 0x7FF8_0000_0000;
 /// 自前の libobjc を置く番地。
 pub(crate) const OBJC: u64 = 0x7FF9_0000_0000;
+/// 自前の Foundation を置く番地。
+pub(crate) const FRAMEWORKS: u64 = 0x7FFA_0000_0000;
 /// 読むだけの権限 (`PROT_READ`)。
 const READ: u32 = 1;
 
@@ -34,6 +37,8 @@ pub(crate) struct Linked {
 /// libobjc を読み込む実行ファイルの、ランタイム。
 struct Prepared {
     library: objc::library::Library,
+    /// 読み込む実行ファイルの Foundation。
+    foundation: Option<Framework>,
     runtime: Runtime,
     /// 決め直したインスタンス変数の位置。
     slides: Vec<Slide>,
@@ -57,7 +62,7 @@ impl Linked {
         let prepared = self.objc.as_mut()?;
         let selectors = core::mem::take(&mut prepared.selectors);
         let runtime = core::mem::replace(&mut prepared.runtime, Runtime::empty());
-        Some(Messaging::new(runtime, selectors, &prepared.library))
+        Some(Messaging::new(runtime, selectors, &prepared.library, prepared.foundation.as_ref()))
     }
 }
 
@@ -80,8 +85,17 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let linking = sake_macho::linking(exe).map_err(|refused| outside(Linkage::Table(refused)))?;
     let library = libsystem::library(LIBRARY);
     let runtime = linking.libraries.iter().any(|library| library.name == bind::LIBOBJC).then(|| objc::library::library(OBJC));
+    let frameworks = linking.libraries.iter().any(|library| [FOUNDATION, COREFOUNDATION].contains(&library.name));
+    // (Foundation のクラスは `NSObject` の下なので、libobjc も読み込む実行ファイルだけに置く)
+    let foundation = runtime.as_ref().filter(|_| frameworks).map(|runtime| foundation::framework(FRAMEWORKS, Root(runtime.object)));
     let symbol = |from: &[u8], name: &[u8]| {
-        if from == bind::LIBOBJC { runtime.as_ref()?.find(name) } else { library.find(name).map(|at| LIBRARY.saturating_add(len64(at))) }
+        if from == bind::LIBOBJC {
+            runtime.as_ref()?.find(name)
+        } else if from == bind::LIBSYSTEM {
+            library.find(name).map(|at| LIBRARY.saturating_add(len64(at)))
+        } else {
+            foundation.as_ref()?.find(name)
+        }
     };
     let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {
         outside(match unbound {
@@ -92,7 +106,7 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     })?;
     let objc = match runtime {
         None => None,
-        Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime)?),
+        Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime, foundation)?),
     };
     Ok(Linked { writes, library, objc })
 }
@@ -102,20 +116,24 @@ const fn unhandled(messaging: end::Messaging) -> End {
 }
 
 /// 実行ファイルのクラスを、`NSObject` と一緒に登録する。
-fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library::Library) -> Result<Prepared, End> {
+fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library::Library, foundation: Option<Framework>) -> Result<Prepared, End> {
     let table = sake_macho::objc(exe).map_err(|refused| unhandled(end::Messaging::Table(refused)))?;
     if !table.loads.is_empty() {
         return Err(unhandled(end::Messaging::Load));
     }
     // (libobjc を読み込む実行ファイルの取り込みは、上の書き換えで全て解けている)
-    let import = |number: usize| library.find(linking.imports.get(number)?.name);
+    let import = |number: usize| {
+        let name = linking.imports.get(number)?.name;
+        library.find(name).or_else(|| foundation.as_ref()?.find(name))
+    };
     let (classes, extensions) = objc::image::definitions(&table, slide, import).map_err(|number| outside(Linkage::Symbol(Name::new(linking.imports.get(number).map(|import| import.name).absent_default(Absent::PastEnd)))))?;
     let owned = |methods: &[(&[u8], u64)]| methods.iter().map(|(name, at)| (name.to_vec(), *at)).collect();
     let object = Definition { at: library.object, meta: library.meta, name: b"NSObject".to_vec(), instance_size: 8, methods: owned(&library.methods), class_methods: owned(&library.class_methods), ..Definition::default() };
-    let definitions: Vec<Definition> = core::iter::once(object).chain(classes).collect();
+    let framework = foundation.iter().flat_map(|foundation| foundation.classes.iter().cloned());
+    let definitions: Vec<Definition> = core::iter::once(object).chain(framework).chain(classes).collect();
     let (runtime, slides) = Runtime::new(&definitions, &extensions).map_err(|refused| unhandled(end::Messaging::Classes(refused)))?;
     let selectors = table.selectors.iter().map(|selector| (selector.name.to_vec(), selector.at.wrapping_add(slide))).collect();
-    Ok(Prepared { library, runtime, slides, selectors })
+    Ok(Prepared { library, foundation, runtime, slides, selectors })
 }
 
 impl Linked {
@@ -144,6 +162,12 @@ impl Linked {
             memory.library(OBJC, &prepared.library.code)?;
             if memory.copy_out(files, OBJC.saturating_add(len64(libsystem::PAGE)), &prepared.library.data)? < prepared.library.data.len() {
                 return Err(outside(Linkage::Unwritable));
+            }
+            if let Some(foundation) = &prepared.foundation {
+                memory.library(FRAMEWORKS, &foundation.code)?;
+                if memory.copy_out(files, FRAMEWORKS.saturating_add(len64(libsystem::PAGE)), &foundation.data)? < foundation.data.len() {
+                    return Err(outside(Linkage::Unwritable));
+                }
             }
             for slide in &prepared.slides {
                 if memory.copy_out(files, slide.slot, &slide.offset.to_le_bytes())? < 4 {
