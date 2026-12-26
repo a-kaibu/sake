@@ -87,7 +87,7 @@ struct WindowSurface {
     seen: Option<Region>,
     /// GetWindowDC を得たウィンドウの、枠の層。
     #[save(7, absent = None)]
-    frame: Option<FrameLayer>,
+    frame: Option<Box<FrameLayer>>,
 }
 
 impl WindowSurface {
@@ -183,7 +183,7 @@ impl WindowSurfaces {
     /// - 変える: self.windows
     pub fn frame(&mut self, hwnd: Hwnd, window: Rect<i32>) -> bool {
         let Some(surface) = self.windows.get_mut(&hwnd).filter(|surface| surface.parent.is_none()) else { return false };
-        surface.frame.get_or_insert_with(|| FrameLayer::new(window)).place(window);
+        surface.frame.get_or_insert_with(|| Box::new(FrameLayer::new(window))).place(window);
         true
     }
 
@@ -565,7 +565,7 @@ impl WindowSurfaces {
         if let Some(layer) = self.windows.get_mut(&root).and_then(|window| window.frame.as_mut()) {
             let (rect, shown) = (layer.rect, layer.take_unshown());
             if let (Some(pixels), (width, height)) = (shown, rect.size()) {
-                env.outputs.push(Output::Border(Border { window: root.0, left: rect.left, top: rect.top, width, height, at: env.kernel.now(), shown: Shown::Pixels(pixels) }));
+                env.outputs.push(Output::Border(Box::new(Border { window: root.0, left: rect.left, top: rect.top, width, height, at: env.kernel.now(), shown: Shown::Pixels(pixels) })));
             }
         }
     }
@@ -579,7 +579,7 @@ impl WindowSurfaces {
         let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
         for hwnd in windows {
             let unshown = self.windows.get(&hwnd).is_some_and(|window| window.drawn);
-            let border = self.windows.get(&hwnd).and_then(|window| window.frame.as_ref()).is_some_and(FrameLayer::unshown);
+            let border = self.windows.get(&hwnd).and_then(|window| window.frame.as_ref()).is_some_and(|layer| layer.unshown());
             self.redraw_same(hwnd);
             self.present(env, hwnd);
             if let Some(window) = self.windows.get_mut(&hwnd) {

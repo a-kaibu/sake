@@ -818,8 +818,8 @@ pub enum Output {
     Sound(Sound),
     /// 画面。
     Frame(Frame),
-    /// ウィンドウの枠。
-    Border(Border),
+    /// ウィンドウの枠 (GetWindowDC を使うプログラムだけなので、出力の大きさを増やさないように置き場を分ける)。
+    Border(Box<Border>),
     /// HTML の部品。
     Page(Page),
 }
@@ -833,7 +833,7 @@ pub fn deliver<H: Speaker + Screen + Browser + ?Sized>(host: &mut H, output: Out
     match output {
         Output::Sound(sound) => host.sound(sound),
         Output::Frame(frame) => host.frame(frame),
-        Output::Border(border) => host.border(border),
+        Output::Border(border) => host.border(*border),
         Output::Page(page) => host.page(page),
     }
 }

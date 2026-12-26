@@ -669,7 +669,7 @@ impl FakeHost {
         let mut borders = Vec::new();
         for output in &self.outputs {
             if let Output::Border(border) = output {
-                borders.push(border.clone());
+                borders.push(Border::clone(border));
             }
         }
         borders
@@ -749,7 +749,7 @@ impl Screen for FakeHost {
     /// - 後: 枠を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
     /// - 変える: self.outputs
     fn border(&mut self, border: Border) {
-        self.outputs.push(Output::Border(border));
+        self.outputs.push(Output::Border(Box::new(border)));
     }
 }
 
