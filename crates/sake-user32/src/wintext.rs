@@ -134,7 +134,7 @@ pub(super) fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, Da
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, DataLength)) -> Result<Reply, End>)]
-fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
+pub(super) fn get_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -> Result<Reply, End> {
     get_window_text(ctx, "GetWindowTextW", Encoding::Wide, args)
 }
 
@@ -232,7 +232,7 @@ pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
-fn set_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
+pub(super) fn set_window_text_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
     set_window_text(ctx, "SetWindowTextW", Encoding::Wide, args)
 }
 

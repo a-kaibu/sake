@@ -632,6 +632,15 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdiptri"
+about = "GdipDrawString の灰色と三色の合成太字を、三角形の頂点を動かした普通の字と比べるゲスト (`guest/gdiptri.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
+codepage = 1252
+
+[[guest]]
 name = "gdiplin"
 about = "GdipDrawString の描く行と、長方形の中の置き方を測るゲスト (`guest/gdiplin.c`)。"
 golden = true
@@ -7762,6 +7771,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dlevel"
+about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstateparams"
 about = "Direct2D の描画の状態が持つ文字の描き方の参照の数え方のゲスト (`guest/d2dstateparams.c`)。"
 golden = true
@@ -10639,6 +10654,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgiccm"
+about = "ICC の色の情報が二つ以上の塊に分かれた、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -10935,6 +10956,11 @@ golden = true
 [[guest]]
 name = "conshare"
 about = "親と子が一つのコンソールのコードページを使うゲスト (`guest/conshare.c`)。"
+golden = true
+
+[[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
 golden = true
 
 [[guest]]
@@ -11235,6 +11261,14 @@ golden = true
 name = "d3d6state"
 about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true
+
+[[guest]]
+name = "gdipbold"
+about = "GDI+ の自作書体の四角・斜辺・丸・細線を灰色と三色で描き、普通の太さと合成太字の画素を比べる"
+golden = true
+own = true
+measured_only = true
+tests = "gdipbold"
 
 [[guest]]
 name = "gdipsynth"
@@ -11669,6 +11703,14 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "menubar"
+about = "上の帯のメニューをマウスとキーで開く間に持ち主が受けるメッセージのゲスト (`guest/menubar.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -11950,4 +11992,9 @@ golden = true
 [[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgtextw"
+about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true

@@ -6,6 +6,7 @@
 //! UnlockBox も D3DERR_INVALIDCALL。書き換えた所は一番大きい段の直方体を面の矩形と同じ数え方で覚え、UpdateTexture は下の段に
 //! 縮めて写す。
 
+use sake_d3d9_core::d3d9::sizes::Array;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 
 use sake_d3d9_core::d3d9::surface::{Cuboid, Shape};
@@ -101,8 +102,8 @@ fn lock_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32, level:
         chosen
     };
     let (pitch, slice) = (shape.pitch()?, shape.slice_bytes().ok_or(state("立体の一枚のバイト数"))?);
-    let corner = chosen.front.checked_mul(slice).zip(shape.offset(chosen.area, pitch)).and_then(|(slices, rows)| slices.checked_add(rows));
-    let bits = corner.and_then(|corner| base.get().checked_add(corner)).ok_or(state("Lock の角の番地"))?;
+    let corner = shape.offset(chosen.area, pitch).and_then(|rows| Array { base: rows, stride: slice }.at(chosen.front));
+    let bits = corner.and_then(|corner| Array { base: base.get(), stride: 1 }.at(corner)).ok_or(state("Lock の角の番地"))?;
     if let Err(raised) = put_or_raise(ctx, out, &[pitch, slice, bits])? {
         return Ok(raised);
     }
@@ -264,8 +265,8 @@ fn copy_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, part: 
     let outside = || state("写す直方体の位置");
     let (rows, line) = shape.box_rows(part).ok_or_else(outside)?;
     for at in rows {
-        let source = Va::new(from.get().checked_add(at).ok_or_else(outside)?);
-        let target = Va::new(to.get().checked_add(at).ok_or_else(outside)?);
+        let source = Va::new(Array { base: from.get(), stride: 1 }.at(at).ok_or_else(outside)?);
+        let target = Va::new(Array { base: to.get(), stride: 1 }.at(at).ok_or_else(outside)?);
         let bytes = abi::read_vec(ctx.process(), ctx.env(), source, host_len(line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
         abi::write_bytes(ctx.process(), ctx.env(), target, &bytes).or_unsupported(api, D3d9Case::UnwritableOut)?;
     }

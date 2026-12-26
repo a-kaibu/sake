@@ -2,11 +2,13 @@
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::text::Wide;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use super::super::Encoding;
 use sake::win::{Reply, state};
 use super::super::{Hwnd, Role};
 use super::{Control, IMAGE_BITMAP, Kind, PBM_SETPOS, SS_CENTERIMAGE, STM_GETIMAGE, TEXT_LIMIT, clamp};
@@ -19,6 +21,26 @@ pub(crate) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr:
     }
     let at = ctx.at();
     abi::read_name(ctx.core().process, ctx.env(), Va::new(addr), TEXT_LIMIT, unsupported(api, User32Case::ControlTextTooLong)).or_raise(at)
+}
+
+/// 文字種 `encoding` の WM_SETTEXT の lParam の文字を、題名の形 (UTF-16) で読む。NULL は空の文字。
+///
+/// # 契約
+/// - 拒む: A 版は [`control_text`]、W 版は [`super::super::wintext::read_title`] の拒むもの
+/// - 後: UTF-16 の題名。読めなければ access violation の答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtextw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<Wide, Reply>, End>)]
+pub(super) fn message_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, addr: u32) -> Result<Result<Wide, Reply>, End> {
+    match encoding {
+        Encoding::Ansi => Ok(match control_text(ctx, api, addr)? {
+            Ok(text) => Ok(super::super::wintext::title(ctx, &text)?),
+            Err(reply) => Err(reply),
+        }),
+        Encoding::Wide => super::super::wintext::read_title(ctx, encoding, addr),
+    }
 }
 
 /// 進み具合の棒のメッセージ (PBM_SETPOS・PBM_GETPOS)。

@@ -98,6 +98,18 @@ mod messaging {
         assert_eq!(execute("launch", false), recorded("launch"));
     }
 
+    /// 窓・欄・ラベル・ボタンの初めの値と、押したときの動作、最後の窓を閉じたときの終わり方。
+    #[test]
+    fn a_window_with_a_button_answers_as_on_macos() {
+        assert_eq!(execute("appkit", false), recorded("appkit"));
+    }
+
+    /// 下の部品を持つ部品の解放は、名前を付けて止まる。
+    #[test]
+    fn a_view_with_subviews_is_not_deallocated() {
+        assert_eq!(execute("nested", false), (End::Unsupported(Unsupported::Messaging(Messaging::Receiver)), hex(&[])));
+    }
+
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。
     #[test]
     fn an_application_waiting_for_events_stops() {

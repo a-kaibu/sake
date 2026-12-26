@@ -1408,6 +1408,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   最後のエラーは番号ごとに違う (ERROR_MESSAGE_SYNC_ONLY、87、487、5、1400、または変えない)。A と W で同じ。
   番号の表は `sake_user32_core::notify` (試験が記録の 1024 番号の全てと照らす)。
 - PostMessage が断る番号の集まり (guest/postsys.golden) とは違う。
+- メニューの行 (guest/menubar.golden): 行の項目の当たりは HTMENU で、押すと (二度押しの WM_NCLBUTTONDBLCLK でも) DefWindowProc が SC_MOUSEMENU (0xF095) を送る。行だけを選んでいる間の WM_ENTERIDLE の lParam は 0。開いたポップアップは項目の下に左をそろえて置き、GetMenuItemRect はウィンドウを指さなければ開いているポップアップの項目を答える。sake は TrackPopupMenu と同じく絵を描かない実行でだけ開き、システムメニューへの移動、サブメニューの項目をマウスで指すこと、メニューの外のクリックは扱わない機能として止まる。
 
 ## SendMessageTimeout と SetProcessDPIAware (guest/sendtimeout.golden、CI の Windows、2026-12-26)
 
@@ -1419,6 +1420,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
 - WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
+
+## W 版の項目の文字と字の種類 (guest/dlgtextw)
+
+- W 版のダイアログの中のコントロールは UTF-16 で文字を読み書きする。WM_GETTEXT の切り詰めは単位の数で、サロゲートの組の間でも切る。
+- SetDlgItemTextW は最後のエラーを変えない (SetDlgItemTextA は 0 にする)。無い番号は ERROR_CONTROL_ID_NOT_FOUND。
+- IsCharAlphaNumericW・IsCharUpperW・IsCharLowerW は CT_CTYPE1 の印の答え (仮名は英字でない)。全単位で一致。
 
 ## 起動直後の隠れた持ち主のモーダルと、矩形の固定文 (guest/dlgsplash.golden・dlgrects.golden、CI の Windows)
 

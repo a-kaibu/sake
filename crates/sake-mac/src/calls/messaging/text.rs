@@ -51,7 +51,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 文字列 `at` の UTF-16。
-    fn units(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
+    pub(super) fn units(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
         if let Some(units) = messaging.strings.get(&at) {
             return Ok(units.clone());
         }
@@ -68,7 +68,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// `isa` のクラスの、中身が `bytes` の自動解放するオブジェクトを作る。
-    fn autoreleased(&mut self, messaging: &mut Messaging, isa: u64, bytes: &[u8]) -> Result<u64, Stop> {
+    pub(super) fn autoreleased(&mut self, messaging: &mut Messaging, isa: u64, bytes: &[u8]) -> Result<u64, Stop> {
         let size = len64(bytes.len()).saturating_add(8);
         let at = self.allocate(size)?;
         if at == 0 {
@@ -82,7 +82,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 中身が `units` の自動解放する文字列。
-    fn made(&mut self, messaging: &mut Messaging, units: Vec<u16>) -> Result<u64, Stop> {
+    pub(super) fn made(&mut self, messaging: &mut Messaging, units: Vec<u16>) -> Result<u64, Stop> {
         let classes = messaging.text.ok_or_else(|| unhandled(end::Messaging::Receiver))?;
         let at = self.autoreleased(messaging, classes.string[0], &[])?;
         messaging.strings.insert(at, units);
