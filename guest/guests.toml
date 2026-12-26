@@ -11943,3 +11943,9 @@ golden = true
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
+
+[[guest]]
+name = "halfsweep"
+about = "HALFTONE の大きな元の拡大を、元の大きさ・色の置き方・倍率を変えて確かめるゲスト (`guest/halfsweep.c`)。大きな面を何度も伸縮するので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
