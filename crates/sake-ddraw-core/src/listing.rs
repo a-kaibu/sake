@@ -28,12 +28,7 @@ impl Root {
     /// FindDevice が GUID `wanted` で見つける装置。挙げる装置のうち MMX は見つからない。
     #[must_use]
     pub fn find(self, wanted: &[u8]) -> Option<Rasterizer> {
-        for &rasterizer in self.listed() {
-            if rasterizer != Rasterizer::Mmx && guid_of(rasterizer) == wanted {
-                return Some(rasterizer);
-            }
-        }
-        None
+        self.listed().iter().find(|&&rasterizer| rasterizer != Rasterizer::Mmx && guid_of(rasterizer) == wanted).copied()
     }
 
     /// 能力の記述の語の数。
