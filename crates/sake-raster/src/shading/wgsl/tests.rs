@@ -5,6 +5,8 @@ use proptest::prelude::*;
 use super::super::program::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
 use super::translate;
 
+mod differential;
+
 /// 呼ぶ側が足す部分。
 const CALLER: &str = "
 fn sample(view: u32, sampler: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }
