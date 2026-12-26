@@ -2,6 +2,7 @@
 //! (リストに記録した呼び出しは、記録したときでなく呼んだときに誤りになるため)。
 //! 規則は kikizake の opengl の goldens (Windows 実機)。
 
+use crate::query::Ask;
 use sake_save::Save;
 use crate::context::Context;
 use crate::enable::{Cap, Mask};
@@ -508,8 +509,8 @@ impl Context {
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
             Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
-            Command::TexEnv(target, name, value) => groups.env.set(target, name, value)?,
-            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(axis, name, value)?),
+            Command::TexEnv(target, name, value) => groups.env.set(Ask { of: target, name }, value)?,
+            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(Ask { of: axis, name }, value)?),
         }
         Ok(())
     }

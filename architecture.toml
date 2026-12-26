@@ -541,7 +541,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 46
+swappable = 37
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
