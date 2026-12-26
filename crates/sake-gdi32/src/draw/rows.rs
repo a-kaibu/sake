@@ -12,6 +12,7 @@ use sake::guest::host_len;
 use sake::win::ctx::Ctx;
 use crate::{Bitmap, Format, Gdi, Hgdi};
 use crate::surface::Depth;
+use sake_geom::Point;
 use crate::windowed::Pane;
 use sake::win::state;
 
@@ -203,7 +204,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
     let whole = pixels.layout().depth() == Depth::Rgb32 && u64::from(band.len) == cells.saturating_mul(4);
     let mut bytes = if whole { vec![0; band_range(band)?.len()] } else { read_target_band(ctx, pixels, band)? };
     for (at, y) in (top..bottom).enumerate() {
-        band.write_row(&mut bytes, y, left, row(at)?).ok_or(state("帯の外の画素"))?;
+        band.write_row(&mut bytes, Point { x: left, y }, row(at)?).ok_or(state("帯の外の画素"))?;
     }
     write_band(ctx, pixels, band, &bytes)
 }
