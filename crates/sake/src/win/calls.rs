@@ -214,6 +214,11 @@ impl Windows {
                     }
                 }
             }
+            Pending::Heap { heap } => {
+                // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
+                self.heap_waited(env, heap)?;
+                Ok(env.kernel.continue_thread(thread)?)
+            }
             Pending::Service => {
                 let reply = self.serve(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)

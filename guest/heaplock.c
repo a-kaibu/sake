@@ -34,6 +34,9 @@ IMPORT LPVOID WINAPI LocalFree(LPVOID block);
 IMPORT LPVOID WINAPI GlobalAlloc(DWORD flags, SIZE_T size);
 IMPORT LPVOID WINAPI GlobalReAlloc(LPVOID block, SIZE_T size, DWORD flags);
 IMPORT LPVOID WINAPI GlobalFree(LPVOID block);
+IMPORT LPVOID WINAPI LocalReAlloc(LPVOID block, SIZE_T size, DWORD flags);
+IMPORT SIZE_T WINAPI LocalSize(LPVOID block);
+IMPORT SIZE_T WINAPI GlobalSize(LPVOID block);
 
 #define MARK 1234u
 #define NO_SERIALIZE 1u
@@ -60,6 +63,7 @@ static HANDLE shared;
 static HANDLE done;
 static LPVOID kept;
 static volatile int operation;
+static LPVOID prepared;
 
 static DWORD WINAPI other(LPVOID unused) {
     ENTRY entry;
@@ -95,10 +99,28 @@ static DWORD WINAPI other(LPVOID unused) {
         HeapReAlloc(shared, 0, kept, 64);
         break;
     case 9:
-        LocalFree(LocalAlloc(0, 16));
+        LocalAlloc(0, 16);
         break;
     case 10:
-        GlobalFree(GlobalAlloc(0, 16));
+        GlobalAlloc(0, 16);
+        break;
+    case 12:
+        LocalFree(prepared);
+        break;
+    case 13:
+        GlobalFree(prepared);
+        break;
+    case 14:
+        LocalReAlloc(prepared, 4000, 2);
+        break;
+    case 15:
+        GlobalReAlloc(prepared, 4000, 2);
+        break;
+    case 16:
+        LocalSize(prepared);
+        break;
+    case 17:
+        GlobalSize(prepared);
         break;
     case 11:
         HeapFree(shared, NO_SERIALIZE, HeapAlloc(shared, NO_SERIALIZE, 16));
@@ -120,6 +142,7 @@ static void blocks(const char *name, HANDLE heap, int what) {
     shared = heap;
     operation = what;
     done = CreateEventA(NULL, TRUE, FALSE, NULL);
+    prepared = what >= 13 && (what & 1) != 0 ? GlobalAlloc(0, 16) : LocalAlloc(0, 16);
     HeapLock(heap);
     thread = CreateThread(NULL, 0, other, NULL, 0, NULL);
     first = WaitForSingleObject(done, 300);
@@ -136,28 +159,45 @@ static void blocks(const char *name, HANDLE heap, int what) {
     put("\r\n");
 }
 
+/* 名前を付けたブロック (b は解放したもの)。 */
+static LPVOID named_a;
+static LPVOID named_b;
+static LPVOID named_c;
+
+/* 見出しと区画の中の詰め方はヒープの作りで違うので書かず、どの実装でも同じになる欄だけを書く: 領域の番地と予約の長さ、
+ * 使っているブロック、解放した b を含む空いた範囲、確定していない範囲の終わり。 */
 static void entry_line(HANDLE heap, const ENTRY *entry) {
-    put("entry flags=");
-    put_hex(entry->flags);
-    put(" size=");
-    put_hex(entry->size);
-    put(" overhead=");
-    put_hex(entry->overhead);
-    put(" region=");
-    put_hex(entry->region);
-    put(" at=");
-    put_hex((DWORD)((SIZE_T)entry->data - (SIZE_T)heap));
+    SIZE_T base = (SIZE_T)heap;
     if (entry->flags & 1) {
-        put(" committed=");
-        put_hex(entry->rest[0]);
-        put(" uncommitted=");
-        put_hex(entry->rest[1]);
-        put(" first=");
-        put_hex(entry->rest[2] - (DWORD)(SIZE_T)heap);
+        put("region flags=");
+        put_hex(entry->flags);
+        put(" index=");
+        put_hex(entry->region);
+        put(" at=");
+        put_hex((DWORD)((SIZE_T)entry->data - base));
+        put(" reserved=");
+        put_hex(entry->rest[0] + entry->rest[1]);
         put(" last=");
-        put_hex(entry->rest[3] - (DWORD)(SIZE_T)heap);
+        put_hex(entry->rest[3] - (DWORD)base);
+        put("\r\n");
+    } else if (entry->flags & 2) {
+        put("uncommitted flags=");
+        put_hex(entry->flags);
+        put(" end=");
+        put_hex((DWORD)((SIZE_T)entry->data - base) + entry->size);
+        put("\r\n");
+    } else if (entry->flags != 0) {
+        put("busy flags=");
+        put_hex(entry->flags);
+        put(" size=");
+        put_hex(entry->size);
+        put(" region=");
+        put_hex(entry->region);
+        put(entry->data == named_a ? " a" : entry->data == named_c ? " c" : " other");
+        put("\r\n");
+    } else if (named_b != NULL && (SIZE_T)entry->data <= (SIZE_T)named_b && (SIZE_T)named_b < (SIZE_T)entry->data + entry->size) {
+        put("free.b\r\n");
     }
-    put("\r\n");
 }
 
 static void walk(const char *name, HANDLE heap) {
@@ -185,9 +225,6 @@ static void walk(const char *name, HANDLE heap) {
 __declspec(noreturn) void entry(void) {
     HANDLE heap;
     HANDLE raw;
-    LPVOID a;
-    LPVOID b;
-    LPVOID c;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("heaplock: start\r\n");
 
@@ -218,6 +255,12 @@ __declspec(noreturn) void entry(void) {
 
     blocks("local", GetProcessHeap(), 9);
     blocks("global", GetProcessHeap(), 10);
+    blocks("local.free", GetProcessHeap(), 12);
+    blocks("global.free", GetProcessHeap(), 13);
+    blocks("local.realloc", GetProcessHeap(), 14);
+    blocks("global.realloc", GetProcessHeap(), 15);
+    blocks("local.size", GetProcessHeap(), 16);
+    blocks("global.size", GetProcessHeap(), 17);
     blocks("flags.raw", heap, 11);
     blocks("made.raw", raw, 0);
 
@@ -244,20 +287,11 @@ __declspec(noreturn) void entry(void) {
 
     heap = HeapCreate(0, 0, 0x10000);
     walk("fresh", heap);
-    a = HeapAlloc(heap, 0, 100);
-    b = HeapAlloc(heap, 0, 200);
-    c = HeapAlloc(heap, 0, 300);
-    HeapFree(heap, 0, b);
-    put("a=");
-    put_hex((DWORD)((SIZE_T)a - (SIZE_T)heap));
-    put(" b=");
-    put_hex((DWORD)((SIZE_T)b - (SIZE_T)heap));
-    put(" c=");
-    put_hex((DWORD)((SIZE_T)c - (SIZE_T)heap));
-    put("\r\n");
+    named_a = HeapAlloc(heap, 0, 100);
+    named_b = HeapAlloc(heap, 0, 200);
+    named_c = HeapAlloc(heap, 0, 300);
+    HeapFree(heap, 0, named_b);
     walk("three", heap);
-    walk("raw", raw);
-
     put("heaplock: end\r\n");
     ExitProcess(0);
 }
