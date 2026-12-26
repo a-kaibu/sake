@@ -71,4 +71,8 @@ userenv.dll functions=0x00000074 names=0x0000003b
  UnregisterGPNotification
  WaitForMachinePolicyForegroundProcessing
  WaitForUserPolicyForegroundProcessing
+uxtheme.dll functions=0x00000003 names=0x00000003
+ CloseThemeData
+ DrawThemeBackground
+ OpenThemeData
 x64exportsrt: end
