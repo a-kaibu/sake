@@ -126,7 +126,8 @@ impl Windows {
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
         for socket in self.core.handles.take_dropped() {
-            loans.socket_dropped(self.core.process, socket);
+            let bells = loans.socket_dropped(self.core.process, socket);
+            ring(env, &bells)?;
         }
         self.reply(env, thread, frame, reply)?;
         self.deliver_stirred(loans, env)
@@ -567,11 +568,20 @@ impl Windows {
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
-        loans.forget(self.core.process);
+        let bells = loans.forget(self.core.process);
+        ring(env, &bells)?;
         self.own.kernel32.profile_reads.clear();
         self.own.kernel32.profile_writes.clear();
         self.own.kernel32.launches.clear();
         self.own.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
+}
+
+/// 鈴 `bells` を鳴らす。
+fn ring(env: &mut Env<'_>, bells: &[crate::win::leaf::Bell]) -> Result<(), End> {
+    for bell in bells {
+        env.kernel.signal(bell.process, bell.object, kome::SignalOp::Set(1))?;
+    }
+    Ok(())
 }
