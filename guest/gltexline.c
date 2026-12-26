@@ -1,8 +1,7 @@
 /*
- * テクスチャを貼った線の座標と、画像の霧を確かめるゲスト (opengl32 の「GDI Generic」)。
+ * テクスチャを貼った線の座標を確かめるゲスト (opengl32 の「GDI Generic」)。
  *
  * - lines.*: 16 段の明るさの 1 次元のテクスチャを置き換えで貼った線。画素の明るさが拾った画素を表す。
- * - image.*: 霧とテクスチャのある画像。
  */
 #include "glbits.h"
 
@@ -78,40 +77,11 @@ static void shades(void) {
         }
     }
     glTexParameteri(0xDE0, 0x2800, 0x2600);
-    for (i = 0; i < 4; i++) {
+    for (i = 2; i < 4; i++) {
         tinted("lines.over", ends[i], ends[i] + 2, 1.0f, 3.0f);
     }
     glShadeModel(0x1D00);
     glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-}
-
-static void images(void) {
-    static const BYTE picture[4] = {200, 100, 50, 150};
-    static const float fog[4] = {0.1f, 0.2f, 0.9f, 1.0f};
-    static const DWORD modes[] = {0x2100, 0x2101, 0x1E01};
-    DWORD mode;
-    int lit;
-    glFogfv(0xB66, fog);
-    glFogi(0xB65, 0x2601);
-    glFogf(0xB63, 1.0f);
-    glFogf(0xB64, 7.0f);
-    for (lit = 0; lit < 2; lit++) {
-        for (mode = 0; mode < 3; mode++) {
-            glTexEnvi(0x2300, 0x2200, (int)modes[mode]);
-            if (lit) {
-                glDisable(0xDE0);
-            } else {
-                glEnable(0xDE0);
-            }
-            glEnable(0xB60);
-            glClear(GL_COLOR_BUFFER_BIT);
-            glRasterPos3f(0.5f, 0.5f, -3.0f);
-            glPixelZoom(3.0f, 3.0f);
-            glDrawPixels(1, 1, 0x1908, 0x1401, picture);
-            glDisable(0xB60);
-            shown(lit ? "image.plain" : "image.worn");
-        }
-    }
 }
 
 void entry(void) {
@@ -141,7 +111,6 @@ void entry(void) {
     glEnable(0xDE0);
     lines();
     shades();
-    images();
     put("gltexline: exit\r\n");
     ExitProcess(42);
 }

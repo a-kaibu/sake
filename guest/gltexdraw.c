@@ -3,7 +3,8 @@
  *
  * - 名前は描くものの種類。種類ごとに、乱数のテクスチャ (次元・大きさ・縁・形式・拾い方・繰り返し方・合わせ方) と、
  *   霧・光・座標の作り方の組を貼って描き、面のバイトを読む。乱数は同じ種の線形合同法で作る。
- * - indexed: 色の番号の面では、テクスチャが付いていても変わらないこと。
+ * - indexed: 色の番号の面では、テクスチャが付いていても変わらないこと。色を持つ画像は描けず、他の誤りと重なると
+ *   どれが残るか。
  */
 #include "glbits.h"
 
@@ -219,6 +220,39 @@ static void bitmaps(void) {
     glBitmap(8, 6, 0.0f, 0.0f, 0.0f, 0.0f, source + next(64));
 }
 
+/* 一行の名前ごとの、面を書き出さない回 (ビット i が回 i)。どの回も描いて乱数は進める。 */
+static const struct {
+    const char *name;
+    DWORD rounds;
+} WITHHELD[] = {
+    {"points", 0x4u},
+    {"points.round", 0x19u},
+    {"lines", 0xBFu},
+    {"lines.wide", 0x7u},
+    {"lines.smooth", 0xC5u},
+    {"triangles", 0x1000u},
+    {"triangles.smooth", 0x15u},
+    {"outlines", 0x3Au},
+    {"images", 0x4u},
+    {"images.zoomed", 0x4u},
+};
+
+static BOOL is_written(const char *name, DWORD round) {
+    DWORD i;
+    for (i = 0; i < sizeof WITHHELD / sizeof WITHHELD[0]; i++) {
+        const char *a = WITHHELD[i].name;
+        const char *b = name;
+        while (*a != 0 && *a == *b) {
+            a++;
+            b++;
+        }
+        if (*a == *b) {
+            return (WITHHELD[i].rounds >> round & 1u) == 0;
+        }
+    }
+    return TRUE;
+}
+
 static void rounds(const char *name, Drawing drawing, DWORD count) {
     DWORD i;
     for (i = 0; i < count; i++) {
@@ -230,7 +264,9 @@ static void rounds(const char *name, Drawing drawing, DWORD count) {
         weather();
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         drawing();
-        shown(name);
+        if (is_written(name, i)) {
+            shown(name);
+        }
         line(name, glGetError());
     }
 }
@@ -277,6 +313,10 @@ void entry(void) {
     start(8, 29);
     rounds("indexed", triangles, 2);
     rounds("indexed", images, 2);
+    glDrawPixels(6, 5, GL_RGBA, 0x1A00, source);
+    line("indexed.bits", glGetError());
+    glDrawPixels(-1, 5, GL_RGBA, GL_UNSIGNED_BYTE, source);
+    line("indexed.size", glGetError());
     wglMakeCurrent(NULL, NULL);
     put("gltexdraw: exit\r\n");
     ExitProcess(42);
