@@ -105,6 +105,69 @@ static void edges(void) {
     }
 }
 
+/* 変換の要る頂点の、縁の上と奥行き、画面を覆う三角形、狭いビューポート。 */
+static void borders(void) {
+    static const float AT[][3] = {{1.0f, 0.0f, 0.5f}, {-1.0f, 0.0f, 0.5f}, {0.0f, 1.0f, 0.5f}, {0.0f, -1.0f, 0.5f}, {0.9375f, -0.9375f, 0.5f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 1.25f}, {0.0f, 0.0f, -0.25f}, {1.25f, 0.0f, 0.5f}};
+    static const float COVER[3][3] = {{-3.0f, -3.0f, 0.5f}, {3.0f, -3.0f, 0.5f}, {0.0f, 4.0f, 0.5f}};
+    static const float DEEP[3][3] = {{-0.5f, -0.5f, 0.5f}, {0.5f, -0.25f, 1.5f}, {-0.25f, 0.5f, 0.5f}};
+    static const DWORD NARROW[11] = {44, 2, 1, 8, 6, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
+    static const DWORD WHOLE[11] = {44, 0, 0, SIDE, SIDE, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
+    struct colored turned[3];
+    struct placed one[3];
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof AT / sizeof AT[0]; i++) {
+        turned[0] = MOVED[0];
+        turned[0].at[0] = AT[i][0];
+        turned[0].at[1] = AT[i][1];
+        turned[0].at[2] = AT[i][2];
+        word("border", i);
+        forget();
+        drawn("point", 1, moved_form, turned, 1, 0);
+    }
+    for (k = 0; k < 3; k++) {
+        turned[k] = MOVED[0];
+        turned[k].at[0] = COVER[k][0];
+        turned[k].at[1] = COVER[k][1];
+        turned[k].at[2] = COVER[k][2];
+    }
+    forget();
+    drawn("cover", 4, moved_form, turned, 3, 0);
+    for (k = 0; k < 3; k++) {
+        turned[k].at[0] = DEEP[k][0];
+        turned[k].at[1] = DEEP[k][1];
+        turned[k].at[2] = DEEP[k][2];
+    }
+    forget();
+    drawn("deep", 4, moved_form, turned, 3, 0);
+    forget();
+    drawn("line", 2, moved_form, MOVED + 3, 2, 0);
+    forget();
+    drawn("cutline", 2, moved_form, MOVED, 2, 0);
+    VIEW(view, set_viewport2)(view, NARROW);
+    forget();
+    drawn("narrow cover", 4, moved_form, turned, 3, 0);
+    for (k = 0; k < 3; k++) {
+        turned[k].at[0] = COVER[k][0];
+        turned[k].at[1] = COVER[k][1];
+        turned[k].at[2] = COVER[k][2];
+    }
+    forget();
+    drawn("narrow big", 4, moved_form, turned, 3, 0);
+    for (i = 0; i < 6; i++) {
+        static const float SPOT[6][2] = {{1.0f, 1.0f}, {2.0f, 2.0f}, {9.75f, 3.0f}, {10.0f, 3.0f}, {3.0f, 7.0f}, {3.0f, 6.75f}};
+        for (k = 0; k < 3; k++) {
+            one[k] = INSIDE[0];
+            one[k].at[0] = SPOT[i][0];
+            one[k].at[1] = SPOT[i][1];
+        }
+        word("spot", i);
+        forget();
+        drawn("narrow", 1, placed_form, one, 1, 0);
+    }
+    VIEW(view, set_viewport2)(view, WHOLE);
+}
+
 static void all(void) {
     static const WORD INDICES[6] = {0, 1, 2, 2, 1, 3};
     DWORD i;
@@ -169,6 +232,7 @@ static void all(void) {
     put("\r\n");
     counted();
     edges();
+    borders();
 }
 
 static void version_of(DWORD version) {
