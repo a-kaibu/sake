@@ -4510,6 +4510,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputmethods"
+about = "DirectInput の GetDeviceStatus・Initialize・FindDevice と、装置の力の返りの方法のゲスト (`guest/dinputmethods.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
 golden = true
