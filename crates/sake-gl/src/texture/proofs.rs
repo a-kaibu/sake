@@ -1,5 +1,6 @@
 //! テクスチャの値の Kani の証明: ゲストの渡すどの語と数でも、受け付けるものと残る値が決めた通りで、誤りなら変わらない。
 
+use crate::query::Ask;
 use super::blend::Env;
 use super::coords::{GenChange, Gens};
 use super::library::run;
@@ -20,15 +21,15 @@ fn gl_texture_environment() {
     let (target, name, value): (u32, u32, f32) = kani::any();
     let mut env = Env::START;
     let is_mode = target == 0x2300 && name == 0x2200 && among(value, &[0xbe2, 0x1e01, 0x2100, 0x2101]);
-    assert!(env.set(target, name, Given::One(value)) == if is_mode { Ok(()) } else { Err(GlError::InvalidEnum) });
+    assert!(env.set(Ask { of: target, name }, Given::One(value)) == if is_mode { Ok(()) } else { Err(GlError::InvalidEnum) });
     if is_mode {
-        assert!(env.get(target, name) == Ok(vec![Value::Int(value as i32)]));
+        assert!(env.get(Ask { of: target, name }) == Ok(vec![Value::Int(value as i32)]));
     } else {
         assert!(env == Env::START);
     }
     kani::assume(!value.is_nan());
-    assert!(env.set(0x2300, 0x2201, Given::Many([value; 4])) == Ok(()));
-    let read = env.get(0x2300, 0x2201);
+    assert!(env.set(Ask { of: 0x2300, name: 0x2201 }, Given::Many([value; 4])) == Ok(()));
+    let read = env.get(Ask { of: 0x2300, name: 0x2201 });
     assert!(matches!(read.as_deref(), Ok([Value::Color(red), _, _, _]) if (0.0..=1.0).contains(red)));
 }
 
@@ -40,17 +41,17 @@ fn gl_texture_generation() {
     let mut gens = Gens::START;
     let sphere = among(value, &[0x2402]) && axis < 0x2002;
     let is_mode = 0x2000 <= axis && axis < 0x2004 && name == 0x2500 && (among(value, &[0x2400, 0x2401]) || sphere);
-    let change = GenChange::new(axis, name, Given::One(value));
+    let change = GenChange::new(Ask { of: axis, name }, Given::One(value));
     assert!(change.is_ok() == is_mode && (is_mode || change == Err(GlError::InvalidEnum)));
     if let Ok(change) = change {
         gens.set(change);
-        assert!(gens.get(axis, name) == Ok(vec![Value::Int(value as i32)]));
+        assert!(gens.get(Ask { of: axis, name }) == Ok(vec![Value::Int(value as i32)]));
     }
     let axis = axis & 3 | 0x2000;
     kani::assume(!value.is_nan());
-    let Ok(change) = GenChange::new(axis, 0x2501, Given::Many([value; 4])) else { panic!("四つの数の面は受ける") };
+    let Ok(change) = GenChange::new(Ask { of: axis, name: 0x2501 }, Given::Many([value; 4])) else { panic!("四つの数の面は受ける") };
     gens.set(change);
-    assert!(gens.get(axis, 0x2501) == Ok(vec![Value::Float(value); 4]));
+    assert!(gens.get(Ask { of: axis, name: 0x2501 }) == Ok(vec![Value::Float(value); 4]));
 }
 
 /// 空きの並びはどれも使われておらず、より小さい所には無い。
