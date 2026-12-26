@@ -177,7 +177,7 @@ fn rect_at(ctx: &mut Ctx<'_, '_, D3dx9>, at: Va) -> Result<Result<[u32; 4], Repl
 }
 
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
-    leaf::call_method(ctx, object, slot, rest, &Asked::Load(job))
+    leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::Load(job))
 }
 
 fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {

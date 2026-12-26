@@ -159,7 +159,7 @@ pub fn close(token: u64) {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読んで埋めるだけ)
 #[flux_rs::spec(fn(u64, u64, &mut [u8]) -> i64)]
-pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
+pub(crate) fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
     let len = u32::clamped(out.len());
     // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
     unsafe { host_read(token, offset, len, out.as_mut_ptr()) }
@@ -171,7 +171,7 @@ pub fn read(token: u64, offset: u64, out: &mut [u8]) -> i64 {
 /// - 後: `offset` へ `data` を書いたバイト数、または負の失敗の番号 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
+pub(crate) fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
     let len = u32::clamped(data.len());
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
     unsafe { host_write(token, offset, data.as_ptr(), len) }
@@ -185,7 +185,7 @@ pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
 /// - 失敗: 何も変えない @test(the_setend_scenario_on_node_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (ホストへ渡すだけ)
-pub fn resize(token: u64, len: u64) -> Result<(), i32> {
+pub(crate) fn resize(token: u64, len: u64) -> Result<(), i32> {
     // SAFETY: 指し先を渡さない。
     let status = unsafe { host_resize(token, len) };
     if status == 0 { Ok(()) } else { Err(status) }
@@ -296,7 +296,7 @@ pub fn call(module: i32, state: &mut [u8], budget: u64) -> i32 {
 /// - 後: ブロック `module` の run をつなぎの表の欄 `slot` に置き、印を `start` にして 0。module が無いか欄が表の外なら負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-pub fn link(module: i32, slot: u32, start: (u32, u32)) -> i32 {
+pub(crate) fn link(module: i32, slot: u32, start: (u32, u32)) -> i32 {
     // SAFETY: 指し先を渡さない。
     unsafe { jit_link(module, slot, start.0, start.1) }
 }

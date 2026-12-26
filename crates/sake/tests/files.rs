@@ -422,7 +422,7 @@ mod files {
     /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
     fn locks_follow(files: &Files, model: &BTreeMap<FileKey, Model>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         for asked in [(0, 2), (1, 1), (2, 0), (3, 9), (u64::MAX, 1)] {
-            let span = Span::new(asked.0, asked.1).unwrap();
+            let span = Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap();
             for usage in [Usage::Read, Usage::Write] {
                 for at in 0..PATHS.len() {
                     prop_assert_eq!(files.locked(&path(at), span, usage), barred(model, at, None, asked, usage));
@@ -548,7 +548,7 @@ mod files {
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
                         let now = tick(now);
-                        prop_assert_eq!(files.resize(key, len, now), resized((&mut model, &mut lengths, &mut stamped), key, len, now));
+                        prop_assert_eq!(files.resize(key, sake::svc::files::Length { len, now }), resized((&mut model, &mut lengths, &mut stamped), key, len, now));
                     },
                     Op::SetTimes(at, wishes, now) => if let Some(&key) = keys.get(at) {
                         set_times(&mut files, (&mut model, &mut stamped), key, wishes, tick(now));
@@ -562,10 +562,10 @@ mod files {
                     }
                     Op::Lock(at, asked, exclusive) => if let Some(&key) = keys.get(at) {
                         let hold = if exclusive { Hold::Exclusive } else { Hold::Shared };
-                        prop_assert_eq!(files.lock(key, Span::new(asked.0, asked.1).unwrap(), hold), lock(&mut model, key, asked, exclusive));
+                        prop_assert_eq!(files.lock(key, Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap(), hold), lock(&mut model, key, asked, exclusive));
                     },
                     Op::Unlock(at, asked) => if let Some(&key) = keys.get(at) {
-                        prop_assert_eq!(files.unlock(key, Span::new(asked.0, asked.1).unwrap()), unlock(&mut model, key, asked));
+                        prop_assert_eq!(files.unlock(key, Span::new(sake::win::geom::Span { start: asked.0, len: asked.1 }).unwrap()), unlock(&mut model, key, asked));
                     },
                 }
                 prop_assert_eq!(&storage.0, &closes);
@@ -579,7 +579,7 @@ mod files {
             let mut files = Files::default();
             let opening = Opening { access: Access { read: true, ..Access::WRITE }, share: Share { read: true, write: true, delete: false }, vanishes: false };
             let key = files.insert(FileToken(1), path(0), opening, 0);
-            if let Some(span) = Span::new(start, len) {
+            if let Some(span) = Span::new(sake::win::geom::Span { start, len }) {
                 prop_assert!(files.lock(key, span, Hold::Exclusive));
                 files.close_all(&mut Closes::default());
                 prop_assert!(!files.unlock(key, span));
@@ -651,13 +651,13 @@ mod files {
             }
             Shared::Locked(at, start, len, exclusive) => {
                 if let Some(key) = key(at) {
-                    files.lock(key, Span::new(start, len).unwrap(), if exclusive { Hold::Exclusive } else { Hold::Shared });
+                    files.lock(key, Span::new(sake::win::geom::Span { start, len }).unwrap(), if exclusive { Hold::Exclusive } else { Hold::Shared });
                 }
             }
             Shared::Written(at, done, now) => {
                 if let Some(key) = key(at) {
                     files.begin(key);
-                    files.end_at(key, 0, done, Some(now), true, &mut Closes::default());
+                    files.end_at(key, sake::win::geom::Span { start: 0, len: done }, Some(now), true, &mut Closes::default());
                 }
             }
             Shared::Timed(at, written, now) => {
@@ -678,7 +678,7 @@ mod files {
         prop_assert_eq!(files.marks(name, &mut Closes::default()), alone.marks(lone, &mut Closes::default()));
         prop_assert_eq!(files.known_length(name), alone.known_length(lone));
         for start in 0..16 {
-            let span = Span::new(start, 1).unwrap();
+            let span = Span::new(sake::win::geom::Span { start, len: 1 }).unwrap();
             for usage in [Usage::Read, Usage::Write] {
                 prop_assert_eq!(files.locked(name, span, usage), alone.locked(lone, span, usage));
             }
@@ -696,7 +696,7 @@ mod files {
             let mut files = Files::default();
             let mut alone = Files::default();
             alone.stamp(&one, 0);
-            files.link(&one, two.clone(), 0, 0);
+            files.link(&one, two.clone(), sake::svc::files::Length { len: 0, now: 0 });
             let (mut keys, mut lone_keys) = (Vec::new(), Vec::new());
             for op in &ops {
                 shared_step(&mut files, &mut keys, (&one, &two), op);

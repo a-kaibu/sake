@@ -364,7 +364,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
-            41 => Ok(signed(self.files.duplicate(int(a), 0, false)?.into())),
+            41 => Ok(signed(self.files.duplicate(int(a), 0.., false)?.into())),
             42 => {
                 let (read, write) = self.files.pipe()?;
                 Ok((signed(read.into()).0, signed(write.into()).0))
@@ -387,7 +387,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             65 => Ok(self.memory.sync(a, b, low32(c)).map(|()| DONE)?),
             73 => Ok(self.memory.unmap(a, b).map(|()| DONE)?),
             74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
-            90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
+            90 => Ok(self.files.duplicate_to(int(a), sake_files::Onto(int(b))).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
             // fsync(2): 内容は書いたときに置き場所へ渡してある
             95 => match self.files.stat_open(int(a))? {
@@ -701,7 +701,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, i32, i32, u64) -> Result<(u64, u64), Stop>)]
     fn fcntl(&mut self, fd: i32, command: i32, value: u64) -> Answer {
         match command {
-            0 | 67 => Ok(signed(self.files.duplicate(fd, int(value), command == 67)?.into())),
+            0 | 67 => Ok(signed(self.files.duplicate(fd, int(value).., command == 67)?.into())),
             1 => Ok((self.files.closes_on_exec(fd)?.into(), 0)),
             2 => Ok(self.files.set_close_on_exec(fd, value & 1 != 0).map(|()| DONE)?),
             3 => Ok((flags::shown(self.files.opened(fd)?).into(), 0)),

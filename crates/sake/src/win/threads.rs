@@ -106,12 +106,12 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<(ThreadId, ObjectId), End>)]
-    pub fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(ThreadId, ObjectId), End>)]
+    pub fn start_service(&mut self, env: &mut Env<'_>, gate: Va, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
         const SERVICE_STACK: PageLen = PageLen::GRANULE;
         let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-        let id = self.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
+        let id = self.spawn(env, gate, parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
         let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
         Ok((thread, wake))
     }
@@ -233,7 +233,7 @@ impl Windows {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let data = abi::read_vec(self.core.process, env, Va::new(dir.start), template).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, word.len()).ok_or(state("TLS の内容の長さ"))?;
+        let table_at = align_up(content, sake_mem::guest::To(word.len())).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(word.len()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,

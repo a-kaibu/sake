@@ -149,8 +149,8 @@ fn frame_names_are_distinct_and_read_back() {
 #[test]
 fn guest_frames_are_named_by_module_and_symbol() {
     let mut names = Names::default();
-    names.module("game.exe", 0x40_0000, 0x1_0000);
-    names.module("msvcrt.dll", 0x1000_0000, 0x2_0000);
+    names.module("game.exe", 0x40_0000..0x41_0000);
+    names.module("msvcrt.dll", 0x1000_0000..0x1002_0000);
     names.symbol(0x1000_1230, "memcpy");
     names.symbol(0x1000_1230, "memmove");
     assert_eq!(names.label(Frame::Guest(Guest::Entry(0x40_1a30))), "[ゲスト] game.exe+0x1a30");
@@ -159,7 +159,7 @@ fn guest_frames_are_named_by_module_and_symbol() {
     assert_eq!(names.label(Frame::Guest(Guest::Page(0x50_0000))), "[ゲスト] 頁 0x00500000");
     assert_eq!(names.place(0x41_0000), "0x00410000");
     let mut recorder = Recorder::new(Ticks(0), NoAllocs, None);
-    recorder.module("a;b.dll", 0x2000_0000, 0x1000);
+    recorder.module("a;b.dll", 0x2000_0000..0x2000_1000);
     recorder.symbol(0x2000_0010, "f\tg");
     let open = recorder.enter(Frame::Guest(Guest::Entry(0x2000_0010)));
     recorder.leave(open);

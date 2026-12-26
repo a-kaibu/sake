@@ -8,6 +8,7 @@
 //! - 終わりを越える書き込みは、書く分も入れたちょうどの大きさに GlobalReAlloc し、間は 0 になる。0 バイトの書き込みも、位置が
 //!   終わりより先なら位置まで伸ばす。
 
+use crate::win::args::ComObject;
 use sake_save::Save;
 use kome::Resource;
 
@@ -161,10 +162,10 @@ pub fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End>
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<(), End>)]
-pub fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
-    let (view, _) = found(ctx.dll(), api, stream)?;
-    ctx.dll_mut().streams.views.counted_put(stream, View { at: Spot::Adrift(reader), ..view })
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, u32) -> Result<(), End>)]
+pub fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: ComObject, reader: u32) -> Result<(), End> {
+    let (view, _) = found(ctx.dll(), api, stream.0)?;
+    ctx.dll_mut().streams.views.counted_put(stream.0, View { at: Spot::Adrift(reader), ..view })
 }
 
 /// 流れの位置。読み手だけが知る所なら、その読み手。
@@ -349,8 +350,8 @@ fn pass(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, len: usize
 /// - 失敗: 変えうる ctx — [`peek`] と同じ
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Vec<u8>, End>)]
-pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, u32) -> Result<Vec<u8>, End>)]
+pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): ComObject, count: u32) -> Result<Vec<u8>, End> {
     let bytes = peek(ctx, api, stream, count)?;
     pass(ctx, api, stream, bytes.len())?;
     Ok(bytes)
@@ -367,7 +368,7 @@ pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count:
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
 pub fn rest(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
-    if is_stream(ctx.dll(), stream) { read(ctx, api, stream, u32::MAX).map(Some) } else { Ok(None) }
+    if is_stream(ctx.dll(), stream) { read(ctx, api, ComObject(stream), u32::MAX).map(Some) } else { Ok(None) }
 }
 
 /// 流れ `from` の位置から `count` バイトまでを、流れ `to` の位置へ写す。
@@ -452,7 +453,16 @@ pub fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, bytes
     fill(ctx, room, bytes)
 }
 
-/// 流れ `stream` の位置を変える (`by` と `origin` は IStream::Seek の移動量の下の語と起点)。
+/// IStream::Seek の求め。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seek {
+    /// 移動量の下の語。
+    pub by: u32,
+    /// 起点の番号 (0 は始まり、1 は今の位置、2 は終わり)。
+    pub origin: u32,
+}
+
+/// 流れ `stream` の位置を変える。
 ///
 /// # 契約
 /// - 拒む: 流れでなければ `End`
@@ -461,8 +471,8 @@ pub fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, bytes
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
-pub fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, ComObject, Seek) -> Result<Option<u32>, End>)]
+pub fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, ComObject(stream): ComObject, Seek { by, origin }: Seek) -> Result<Option<u32>, End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
     let to = sought(origin, by, if origin == 1 { view.at(api)? } else { 0 }, shared.size);
     if let Some(at) = to {

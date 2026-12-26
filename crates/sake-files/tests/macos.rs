@@ -133,7 +133,7 @@ mod macos {
 
     fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value: i64) -> Answer<i64> {
         match command {
-            0 | 67 => files.duplicate(fd, i32::try_from(value).unwrap(), command == 67).map(i64::from),
+            0 | 67 => files.duplicate(fd, i32::try_from(value).unwrap().., command == 67).map(i64::from),
             1 => files.closes_on_exec(fd).map(i64::from),
             2 => files.set_close_on_exec(fd, value & 1 != 0).map(|()| 0),
             3 => {
@@ -247,8 +247,8 @@ mod macos {
             ["chdir", path] => done(files.enter(here(path))),
             ["chmod", path, mode] => done(files.set_mode(here(path), small(mode))),
             ["access", path, want] => done(files.may(here(path), u16::try_from(number(want) & 7).unwrap())),
-            ["dup", fd] => files.duplicate(small(fd), 0, false).map(|fd| fd.to_string()),
-            ["dup2", fd, to] => files.duplicate_to(small(fd), small(to)).map(|()| to.to_owned()),
+            ["dup", fd] => files.duplicate(small(fd), 0.., false).map(|fd| fd.to_string()),
+            ["dup2", fd, to] => files.duplicate_to(small(fd), sake_files::Onto(small(to))).map(|()| to.to_owned()),
             ["pipe"] => files.pipe().map(|(read, write)| format!("{read} {write}")),
             ["symlink", to, path] => done(files.make_link(name(to), here(path))),
             ["readlink", path, count] => files.link_target(here(path)).map(|to| bytes(&to[..to.len().min(small(count))])),
