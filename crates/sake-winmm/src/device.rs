@@ -6,133 +6,25 @@
 
 use sake_save::Save;
 use sake_num::Clamped;
-use crate::cases::WinmmCase;
 use std::collections::VecDeque;
 
 use kome::Instant;
 
 use sake::host::{SoundFormat, SoundSample};
+pub use sake_winmm_core::wave::pcm::{FormatError, Pcm, Sample, WaveFormat};
 
-/// 一秒のナノ秒。
-const NANOS: u128 = 1_000_000_000;
-
-/// PCM の形式 (作るときに確かめる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Pcm {
-    #[save(1)]
-    rate: u32,
-    #[save(2)]
-    channels: u16,
-    #[save(3)]
-    sample: SoundSample,
-    #[save(4)]
-    block: u16,
-}
-
-/// WAVEFORMATEX の拒み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FormatError {
-    /// Windows が WAVERR_BADFORMAT で拒む形式。
-    Bad,
-    /// sake が扱わない形式。
-    Unsupported(WinmmCase),
-}
-
-/// WAVE_FORMAT_PCM。
-const WAVE_FORMAT_PCM: u16 = 1;
-
-impl Pcm {
-    /// WAVEFORMATEX の値から。
-    ///
-    /// # 契約
-    /// - 拒む: PCM でない、チャンネルか周波数が 0、8・16 以外のビット数、ブロックか平均のバイト数が形式と合わなければ `Bad`。3 チャンネル以上は `Unsupported` @test(formats_are_checked)
-    /// - 後: その形式 @test(formats_are_checked)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
-        if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 {
-            return Err(FormatError::Bad);
-        }
-        let sample = match bits {
-            8 => SoundSample::Unsigned8,
-            16 => SoundSample::Signed16,
-            _ => return Err(FormatError::Bad),
-        };
-        if channels > 2 {
-            return Err(FormatError::Unsupported(WinmmCase::ThreeOrMoreChannels));
-        }
-        let expected = channels.checked_mul(sample.bytes()).ok_or(FormatError::Bad)?;
-        if block != expected || u64::from(avg) != u64::from(rate).saturating_mul(u64::from(block)) {
-            return Err(FormatError::Bad);
-        }
-        Ok(Pcm { rate, channels, sample, block })
-    }
-
-    /// サンプリング周波数。
-    ///
-    /// # 契約
-    /// - 後: サンプリング周波数 @test(playing_position_is_whole_frames_of_elapsed_time)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn rate(self) -> u32 {
-        self.rate
-    }
-
-    /// チャンネル数。
-    ///
-    /// # 契約
-    /// - 後: チャンネル数 @test(the_device_follows_the_clock)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn channels(self) -> u16 {
-        self.channels
-    }
-
-    /// 一サンプルのビット数。
-    ///
-    /// # 契約
-    /// - 後: 一サンプルのビット数 @test(the_device_follows_the_clock)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn bits(self) -> u16 {
-        self.sample.bytes().saturating_mul(8)
-    }
-
-    /// ホストへ渡す形式。
-    ///
-    /// # 契約
-    /// - 後: 周波数・チャンネル数と、ビット数の表し方 @test(sake::gui gui::the_gui_scenario_matches_windows)
-    #[must_use]
-    pub const fn sound(self) -> SoundFormat {
-        SoundFormat { rate: self.rate, channels: self.channels, sample: self.sample }
-    }
-
-    /// 一フレームのバイト数。
-    ///
-    /// # 契約
-    /// - 後: 一フレームのバイト数 (チャンネル数 × ビット数 / 8) @test(playing_position_is_whole_frames_of_elapsed_time)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub const fn block(self) -> u16 {
-        self.block
-    }
-
-    /// `nanos` の間に消費するバイト数 (整数のフレーム)。
-    pub(super) fn bytes_in(self, nanos: u64) -> u64 {
-        let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
-        u64::clamped(frames.saturating_mul(u128::from(self.block)))
-    }
-
-    /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
-    pub(super) fn nanos_for(self, bytes: u64) -> u64 {
-        let frames = u128::from(bytes).div_ceil(u128::from(self.block));
-        let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
-        u64::clamped(nanos)
-    }
+/// ホストへ渡す形式。
+///
+/// # 契約
+/// - 後: 周波数・チャンネル数と、ビット数の表し方 @test(sake::gui gui::the_gui_scenario_matches_windows)
+#[must_use]
+pub const fn sound(pcm: Pcm) -> SoundFormat {
+    let sample = match pcm.sample() {
+        Sample::Unsigned8 => SoundSample::Unsigned8,
+        Sample::Signed16 => SoundSample::Signed16,
+        Sample::Float32 => SoundSample::Float32,
+    };
+    SoundFormat { rate: pcm.rate(), channels: pcm.channels(), sample }
 }
 
 /// 時計の状態。

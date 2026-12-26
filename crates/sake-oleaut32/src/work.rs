@@ -332,7 +332,7 @@ fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, op: Op) -> Result<Op
         Op::Drop(words) => variant::release(ctx, work, words)?,
         Op::Ask { object, kind, to } => {
             work.asked = Some((kind, to));
-            let rest = vec![Arg::Block(variant::change::interface(kind).to_vec()), Arg::Block(vec![0; 4])];
+            let rest = vec![Arg::Block(sake_oleaut32_core::change::interface(kind).to_vec()), Arg::Block(vec![0; 4])];
             return Ok(Some((object, Method::Query, rest)));
         }
         Op::Elements(elements) => elements::step(ctx, work, elements)?,

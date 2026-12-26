@@ -87,6 +87,7 @@ mod ancestry;
 mod childpoint;
 mod hook;
 mod hung;
+pub mod hotkey;
 mod reparent;
 pub mod threadinfo;
 mod wininfo;
@@ -439,7 +440,7 @@ pub struct User {
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     #[save(11)]
-    pub dialogs: BTreeMap<Hwnd, dialog::template::Template>,
+    pub dialogs: BTreeMap<Hwnd, sake_user32_core::template::Template>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
     #[save(12)]
     pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
@@ -671,6 +672,8 @@ impl User {
             self.ime_windows.windowless(window.thread);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
+        // 壊したウィンドウのホットキーは消える。
+        self.desktop.hot_keys.forget(|target| target.window == Some(hwnd));
         self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
         self.desktop.popups.forget(hwnd, match window.family {
@@ -801,6 +804,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &dialog::items::APIS,
     &dialog::message::APIS,
     &family::APIS,
+    &hotkey::APIS,
     &frompoint::APIS,
     &cursor::APIS,
     &iconinfo::APIS,

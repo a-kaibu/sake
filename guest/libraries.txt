@@ -52,4 +52,5 @@ cabinet
 usp10
 api-ms-win-core-synch-l1-2-0
 glu32
+ncrypt
 dwmapi

@@ -122,6 +122,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Usp10
         | Dll::Version
         | Dll::Xaudio2_8
+        | Dll::Ncrypt
         | Dll::Xinput9_1_0 => Left::Kept,
         Dll::Combase
         | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),

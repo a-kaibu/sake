@@ -1,0 +1,94 @@
+//! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
+
+use super::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use crate::scripts::script_of;
+use proptest::prelude::*;
+
+/// 数字は、改行やタブの後では後の字の用字系になり、前の字の用字系を引き継がない (guest/dwseams.golden の a#000a1#3042)。
+#[test]
+fn neutrals_do_not_reach_across_controls() {
+    let (latin, kana) = (script_of(0x61), script_of(0x3042));
+    assert_eq!(settled_scripts(&[0x61, 0x31, 0x3042]), [latin, latin, kana]);
+    assert_eq!(settled_scripts(&[0x61, 0x0A, 0x31, 0x3042]), [latin, latin, kana, kana]);
+    assert_eq!(settled_scripts(&[0x61, 0x0D, 0x0A, 0x0A]), [latin; 4]);
+    assert_eq!(settled_scripts(&[0x31, 0x09, 0x61]), [None, None, latin]);
+    assert_eq!(settled_scripts(&[]), []);
+}
+
+/// 右から並ぶまとまりは右の端、左から並ぶ一続きは左の端から並ぶ (guest/dwdrawn.golden の aligned 4: 箱の左 4、字の幅 40、後ろの空白 8)。
+#[test]
+fn turned_clusters_start_at_their_right() {
+    assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 32.0, turned: false }, Width { width: 8.0, turned: true }], 4.0, true), [12.0, 20.0, 12.0]);
+    assert_eq!(spots(&[Width { width: 8.0, turned: true }, Width { width: 8.0, turned: true }, Width { width: 16.0, turned: false }], 0.0, true), [32.0, 24.0, 0.0]);
+    assert_eq!(spots(&[Width { width: 8.0, turned: false }, Width { width: 16.0, turned: false }, Width { width: 8.0, turned: false }], 4.0, false), [4.0, 12.0, 28.0]);
+    assert_eq!(spots(&[], 4.0, true), [0.0_f32; 0]);
+}
+
+#[test]
+fn the_rules_follow_the_size() {
+    // 単位 256 の書体。下線の位置 -25 (65511) は基線の下。
+    let metrics = [256, 220, 36, 0, 180, 140, 65_511, 12, 70, 12];
+    let (rule, height) = underline(&metrics, 16.0);
+    assert_eq!((rule, height), (Rule { thickness: 0.75, offset: 1.5625 }, 11.25));
+    assert_eq!(strikethrough(&metrics, 16.0), Rule { thickness: 0.75, offset: -4.375 });
+}
+
+fn width() -> impl Strategy<Value = Width> {
+    (0_u8..100, any::<bool>()).prop_map(|(width, turned)| Width { width: f32::from(width), turned })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn the_clusters_tile_the_line(widths in proptest::collection::vec(width(), 0..16), left in 0_u8..100, backward in any::<bool>()) {
+        let left = f32::from(left);
+        let spots = spots(&widths, left, backward);
+        prop_assert_eq!(spots.len(), widths.len());
+        let mut covered: Vec<(f32, f32)> = widths.iter().zip(&spots).filter(|(one, _)| one.width > 0.0)
+            .map(|(one, &at)| if backward && one.turned { (at - one.width, at) } else { (at, at + one.width) }).collect();
+        covered.sort_by(|before, after| before.0.total_cmp(&after.0));
+        let mut edge = left;
+        for (from, to) in covered {
+            prop_assert_eq!(from.to_bits(), edge.to_bits());
+            edge = to;
+        }
+        prop_assert_eq!(edge, left + widths.iter().map(|one| one.width).sum::<f32>());
+    }
+
+    #[test]
+    fn controls_start_the_scripts_again(before in proptest::collection::vec(0_u32..0x3100, 0..8), after in proptest::collection::vec(0x20_u32..0x7F, 0..8)) {
+        let mut before = before;
+        before.push(0x0A);
+        let both: Vec<u32> = before.iter().chain(&after).copied().collect();
+        let apart: Vec<_> = settled_scripts(&before).into_iter().chain(settled_scripts(&after)).collect();
+        prop_assert_eq!(settled_scripts(&both), apart);
+    }
+
+    #[test]
+    fn the_joined_rule_stays_between_its_parts(parts in proptest::collection::vec((1_u8..100, 1_u8..20, -20_i8..20, 0_u8..40), 1..8)) {
+        let parts: Vec<Part> = parts.into_iter()
+            .map(|(width, thickness, offset, height)| Part { width: f32::from(width), rule: Rule { thickness: f32::from(thickness), offset: f32::from(offset) }, height: f32::from(height) })
+            .collect();
+        let (rule, height) = averaged(&parts);
+        let between = |value: f32, each: fn(&Part) -> f32| parts.iter().any(|part| each(part) <= value + 0.001) && parts.iter().any(|part| each(part) >= value - 0.001);
+        prop_assert!(between(rule.thickness, |part| part.rule.thickness));
+        prop_assert!(between(rule.offset, |part| part.rule.offset));
+        prop_assert_eq!(Some(height), parts.iter().map(|part| part.height).reduce(f32::max));
+    }
+
+    #[test]
+    fn the_rules_grow_with_the_size(metrics in proptest::array::uniform10(1_u16..2000), size in 1_u16..200) {
+        let size = f32::from(size);
+        let ((one, tall), (two, taller)) = (underline(&metrics, size), underline(&metrics, size * 2.0));
+        prop_assert_eq!((two.thickness, two.offset, taller), (one.thickness * 2.0, one.offset * 2.0, tall * 2.0));
+        let (one, two) = (strikethrough(&metrics, size), strikethrough(&metrics, size * 2.0));
+        prop_assert_eq!((two.thickness, two.offset), (one.thickness * 2.0, one.offset * 2.0));
+    }
+
+    #[test]
+    fn bare_characters_are_blank(point in prop_oneof![0_u32..0x3100, any::<u32>()]) {
+        let blank = char::from_u32(point).is_some_and(|one| one.is_whitespace() || one == '\u{AD}' || one == '\u{200B}');
+        prop_assert!(!is_bare(point) || blank);
+    }
+}

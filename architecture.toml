@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 751
+calculations = 749
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -188,7 +188,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 4
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
@@ -238,7 +237,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 12
-unproven = 9
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -327,7 +325,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 125
+calculations = 93
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -381,8 +379,28 @@ swappable = 5
 unproven = 2
 
 [component.sake-dst]
-about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
-dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
+about = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする。製品のコードは依存しない"
+dependencies = ["sake-harness"]
+unsafe = false
+host_io = ["src/env.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-unix]
+about = "Linux と Mac のゲストの DST の世界: ホスト・標準入力・ファイルの置き場所の失敗と遅れ、資源の上限。OS を知らない。製品のコードは依存しない"
+dependencies = ["kome", "sake-core", "sake-dst", "sake-files", "sake-num", "sake-process"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst-windows]
+about = "Windows のゲストの DST: 偽のホストの世界で動かし、性質を確かめる。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-dst", "sake-host-fake", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -399,7 +417,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 168
+calculations = 155
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
@@ -416,7 +434,7 @@ unproven = 8
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-dwrite-core", "sake-font", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -459,7 +477,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-unproven = 50
+unproven = 37
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
@@ -496,7 +514,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 252
+calculations = 221
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -519,7 +537,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 20
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
@@ -554,7 +571,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
@@ -787,7 +803,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 11
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
@@ -901,7 +916,7 @@ calculations = 42
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save", "sake-num"]
+dependencies = ["flux-rs", "sake-save", "sake-num", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1194,12 +1209,12 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 38
-calculations = 771
+swappable = 37
+calculations = 766
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-raster", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 7
@@ -1360,12 +1375,12 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 2
-calculations = 138
+swappable = 1
+calculations = 119
 
 [component.sake-winmm-core]
 about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

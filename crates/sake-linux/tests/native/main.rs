@@ -39,6 +39,8 @@ const CPU: &str = "i386";
 struct Placed {
     path: String,
     exe: Cow<'static, [u8]>,
+    /// 実行ファイルの使うもの (名前と内容)。
+    libraries: Vec<(String, Vec<u8>)>,
     _scratch: Scratch,
 }
 
@@ -50,7 +52,7 @@ fn place(exe: &'static [u8]) -> Tried<Placed> {
     std::fs::write(&path, exe)?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
     let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
-    Ok(Placed { path, exe: Cow::Borrowed(exe), _scratch: scratch })
+    Ok(Placed { path, exe: Cow::Borrowed(exe), libraries: Vec::new(), _scratch: scratch })
 }
 
 /// guest/linux/<名前>.rs を、musl と標準ライブラリを静的に結合した i386 の実行ファイルにして置く。
@@ -59,7 +61,7 @@ fn compile(name: &str) -> Tried<Placed> {
     let path = scratch.path().join("guest");
     let exe = Cow::Owned(program::compile("i686-unknown-linux-musl", name, &path)?);
     let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
-    Ok(Placed { path, exe, _scratch: scratch })
+    Ok(Placed { path, exe, libraries: Vec::new(), _scratch: scratch })
 }
 
 impl Placed {
@@ -70,7 +72,8 @@ impl Placed {
 
     /// sake で動かした結果。
     fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
-        on(I386::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input }, reading()?, STEPS)
+        let libraries: Vec<(&str, &[u8])> = self.libraries.iter().map(|(name, contents)| (name.as_str(), contents.as_slice())).collect();
+        on(I386::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
@@ -142,14 +145,14 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
     if !superuser {
-        plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["internet"], &["reports_on"], &["networks"]]);
+        plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["internet", "internet_talk"], &["reports_on"], &["networks"]]);
     }
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     for (arguments, input) in scenes {
         let (wanted, identity) = process.native(arguments, input).unwrap();
         for slice in SLICES {
-            let start = Start { path: &process.path, exe: &process.exe, arguments, environment: &ENVIRONMENT, identity, input };
+            let start = Start { path: &process.path, exe: &process.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] };
             let mut reference = Reference;
             let seen = sliced(I386::new(&mut reference), &start, reading().unwrap(), STEPS, slice).unwrap();
             assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
@@ -171,7 +174,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "networks"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "networks"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
@@ -305,6 +308,15 @@ fn operations() -> impl Strategy<Value = Vec<[u32; 6]>> {
         3 => address.prop_map(|at| [if (IMAGE..IMAGE_END).contains(&at) { 4 } else { 5 }, at, 0, 0, 0, 0]),
     ];
     prop::collection::vec(operation, 1..64)
+}
+
+/// ファイルの mmap (MAP_PRIVATE) の内容と失敗、ファイルの終わりより後に触れた終わり方は、本物と同じ。
+#[test]
+fn file_mappings_match_linux() {
+    let guest = place(linux::MAPPED).unwrap();
+    let (wanted, identity) = guest.native(&[], b"").unwrap();
+    let seen = guest.sake(Reference, identity, &[], b"").unwrap();
+    assert_eq!(seen, wanted);
 }
 
 /// brk で広げた範囲を munmap で丸ごと外した後は、その中へ縮められない。
@@ -491,4 +503,38 @@ fn thread_areas_match_linux() {
         prop_assert_eq!(&seen, &wanted);
         prop_assert_eq!(&guest.sake(jit().unwrap(), identity, &[], &input).unwrap(), &wanted);
     });
+}
+
+#[test]
+fn dynamic_programs_start_like_linux() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let scratch = Scratch::new("linux").unwrap();
+    let name = |file: &str| scratch.path().join(file).to_str().unwrap().to_owned();
+    let mut libraries = Vec::new();
+    let mut put = |file: &str, contents: Vec<u8>, mode: u32| {
+        let path = name(file);
+        std::fs::write(&path, &contents).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        libraries.push((path.clone(), contents));
+        path
+    };
+    let loader = put("loader", linux::LOADER.to_vec(), 0o755);
+    let text = put("text", b"not an ELF file, but long enough to be read as a header of one.......".to_vec(), 0o755);
+    let program = linux::interpreted(linux::DYNAMIC, &loader).unwrap();
+    let good = put("good", program.clone(), 0o755);
+    let missing = put("missing", linux::interpreted(linux::DYNAMIC, &name("nothing")).unwrap(), 0o755);
+    let directory = put("directory", linux::interpreted(linux::DYNAMIC, scratch.path().to_str().unwrap()).unwrap(), 0o755);
+    let unreadable = put("unreadable", linux::interpreted(linux::DYNAMIC, &text).unwrap(), 0o755);
+    let still = put("still", linux::STATIC_PIE.to_vec(), 0o755);
+    let path = put("guest", program.clone(), 0o755);
+    libraries.retain(|(at, _)| *at != path);
+    let placed = Placed { path, exe: Cow::Owned(program), libraries, _scratch: scratch };
+    let seen = placed.compare(&[], b"").unwrap();
+    assert_eq!(seen.end, Finish::Exited(42));
+    assert!(seen.out.contains("image 56555000\n"), "{}", seen.out);
+    // 断られた理由は順に ENOENT、EACCES、ELIBBAD。最後の引数で入れ替わる。
+    for next in [&good, &still] {
+        let seen = placed.compare(&[&missing, &directory, &unreadable, next], b"").unwrap();
+        assert!(seen.out.starts_with("base ") && seen.out.contains("execve fffffffe\nexecve fffffff3\nexecve ffffffb0\n"), "{}", seen.out);
+    }
 }

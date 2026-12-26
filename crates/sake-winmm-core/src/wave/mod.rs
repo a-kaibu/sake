@@ -1,0 +1,9 @@
+//! MCI の WAVE の装置の計算: PCM の形式 ([`pcm`])、ファイルの中身 ([`clip`])、再生の状態の移り方 ([`play`])、状態の答え
+//! ([`status`])。
+
+pub mod clip;
+pub mod pcm;
+pub mod play;
+#[cfg(kani)]
+mod proofs;
+pub mod status;

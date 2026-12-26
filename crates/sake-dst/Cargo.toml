@@ -5,17 +5,12 @@ edition.workspace = true
 license = "PolyForm-Noncommercial-1.0.0"
 rust-version.workspace = true
 repository.workspace = true
-description = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする"
+description = "決定的シミュレーション試験の骨組み: 種から世界を作り、性質を破った世界を小さくする"
 publish = false
 
 # 依存は architecture.toml の表だけ。
 [dependencies]
-kome.workspace = true
-sake.workspace = true
 sake-harness.workspace = true
-sake-host-fake.workspace = true
-sake-num.workspace = true
-sake-save.workspace = true
 
 [lints]
 workspace = true

@@ -36,10 +36,10 @@ use crate::cases::Oleaut32Case;
 use crate::needs;
 
 use super::super::kind::{Together, together};
-use super::amount::{Amount, Kind, Whole};
-use super::decimal::{Decimal, Precise};
-use super::{Asked, Content, DISPATCH, EMPTY, NULL, Stops, Stored, TEXT, TRUTH, amount, spelled, value};
-use super::locale::Locale;
+use sake_variant::amount::{Amount, Kind, Whole};
+use sake_variant::decimal::{Decimal, Precise};
+use super::{Asked, Content, DISPATCH, EMPTY, NULL, Stops, Stored, TEXT, TRUTH, amount, plain, spelled};
+use sake_variant::locale::Locale;
 
 /// 値を比べる関数。
 pub static APIS: [Api; 2] = [
@@ -248,7 +248,7 @@ fn read_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string, dated): (u
     let found = numbering(ctx, locale)?;
     let right = if dated {
         let Some(_) = found else { return Ok(None) };
-        match value(ctx, API, Content::Text(string), DATE, Asked { kind: DATE, flags: 0, locale }) {
+        match plain(ctx, API, Content::Text(Some(string).filter(|at| *at != 0)), TEXT, Asked { kind: DATE, flags: 0, locale }) {
             Ok([_, _, low, high]) => Operand { grade: Grade::Date, amount: amount(Kind::Date, u64::from(high) << 32 | u64::from(low)) },
             // 日時の書き方でない文字列は、数に読む。
             Err(Stop::Answer(_)) => match found.and_then(|lc| number::read(&text, lc).ok()).and_then(|read| Amount::Text(read).double().ok()) {
@@ -320,7 +320,7 @@ fn written_as(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, string: u32, (lo
         None => standard(ctx),
     };
     let shown = operand(number.kind, number.stored)?.amount;
-    let written = spelled(&shown, number.kind, ALPHABOOL, lc).map_err(|refused| refused.stop(API))?;
+    let written = spelled(&shown, number.kind, Asked { kind: TEXT, flags: ALPHABOOL, locale: 0 }, lc).map_err(|refused| refused.stop(API))?;
     let written: Vec<u8> = written.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let order = ordering(ctx, API, (&written, &text), (locale, flags));
     ctx.set_last_error(WinError::SUCCESS)?;

@@ -222,7 +222,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 二つ目のオペランド (下の 64 ビットだけを読む変換のメモリは 8 バイトで、揃っていなくてよい) を読む作用と、変換の作用を足す @test(sse_blocks_match_the_reference)
     /// - 変える: self.b
-    fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) {
+    pub(super) fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) {
         match kind {
             Convert::IntsToDoubles => {
                 let source = self.sse_source(src, Span::Eight, false);
@@ -252,7 +252,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 二つ目のオペランドの四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用と、演算の作用を足す @test(sse_blocks_match_the_reference)
     /// - 変える: self.b
-    fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
+    pub(super) fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
         let src = self.whole_operand(src, span, aligned);
         self.b.effect(Effect::Float(Float::Vector { op, dst, src }));
     }
@@ -302,7 +302,7 @@ impl Exec<'_> {
 
     /// XMM `xmm` の命令の前の欄 `lane`。
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8) -> Value)]
-    fn xmm_load(&mut self, xmm: RegBits, lane: u8) -> Value {
+    pub(super) fn xmm_load(&mut self, xmm: RegBits, lane: u8) -> Value {
         self.b.yielding(Effect::XmmLoad { xmm, lane })
     }
 
@@ -314,7 +314,7 @@ impl Exec<'_> {
 
     /// XMM `xmm` の欄 `first` から順に `lanes` を書く (残りの欄はそのまま。欄 3 の先は書かない)。
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8, &[Value]))]
-    fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
+    pub(super) fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
         for (lane, value) in (first..4).zip(lanes) {
             self.b.effect(Effect::XmmStore { xmm, lane, value: *value });
         }

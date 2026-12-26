@@ -954,6 +954,7 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-dst",
+ "sake-dst-windows",
  "sake-float",
  "sake-font",
  "sake-gdi32",
@@ -1177,6 +1178,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake-cpu",
  "sake-guestmem",
  "sake-isa",
@@ -1404,9 +1406,28 @@ dependencies = [
 name = "sake-dst"
 version = "0.1.0"
 dependencies = [
+ "sake-harness",
+]
+
+[[package]]
+name = "sake-dst-unix"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake-core",
+ "sake-dst",
+ "sake-files",
+ "sake-num",
+ "sake-process",
+]
+
+[[package]]
+name = "sake-dst-windows"
+version = "0.1.0"
+dependencies = [
  "kome",
  "sake",
- "sake-harness",
+ "sake-dst",
  "sake-host-fake",
  "sake-num",
  "sake-save",
@@ -1452,6 +1473,7 @@ dependencies = [
  "sake-cpu",
  "sake-d2d1-core",
  "sake-d3d11-core",
+ "sake-dwrite-core",
  "sake-font",
  "sake-gdi32",
  "sake-geom",
@@ -1572,6 +1594,7 @@ dependencies = [
 name = "sake-geom"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-num",
  "sake-save",
 ]
@@ -1602,6 +1625,7 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
  "sake-isa",
  "sake-num",
 ]
@@ -1770,6 +1794,8 @@ dependencies = [
  "sake-arm64",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestmem",
  "sake-harness",
@@ -1807,6 +1833,8 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-cpu",
+ "sake-dst",
+ "sake-dst-unix",
  "sake-files",
  "sake-guestbuild",
  "sake-guestmem",
@@ -2016,6 +2044,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -2337,6 +2366,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-geom",
+ "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
@@ -2543,6 +2573,7 @@ name = "sake-winmm-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-num",
  "sake-save",

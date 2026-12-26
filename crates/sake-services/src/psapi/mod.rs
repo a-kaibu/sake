@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 pub mod cases;
+mod memory;
 mod modules;
 mod needs;
 
@@ -15,6 +16,7 @@ sake::win::leaf::leaf!(Psapi, Psapi);
 
 /// この DLL の関数の表。src/psapi/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &memory::APIS,
     &modules::APIS,
 ];
 

@@ -131,6 +131,7 @@ leaves! {
         Gdiplus = gdiplus: sake_gdiplus;
         Appcore = appcore: sake_services::appcore;
         Bcrypt = bcrypt: sake_advapi32::bcrypt;
+        Ncrypt = ncrypt: sake_advapi32::ncrypt;
         Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
         Userenv = userenv: sake_advapi32::userenv;
         Avrt = avrt: sake_media::avrt;
