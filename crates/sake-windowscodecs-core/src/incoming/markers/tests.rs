@@ -89,13 +89,31 @@ fn failures_follow_windows() {
 #[test]
 fn other_segments_are_not_measured() {
     for data in [
-        &[0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &[0xff, 0xd8, 0xff, 0xe2, 0, 4, 1, 2, 0xff, 0xda, 0, 2][..],
+        &[0xff, 0xd8, 0xff, 0xe0, 0, 7, b'J', b'F', b'I', b'F', 0, 0xff, 0xda, 0, 2],
+        &[0xff, 0xd8, 0xff, 0xe1, 0, 7, b'E', b'x', b'i', b'f', 0, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0xff, 0xfe, 0, 2, 0xff, 0xda, 0, 2],
         &[0xff, 0xd8, 0x00],
     ] {
         assert!(Markers::new(&found(data, 0)).is_none(), "{data:?}");
     }
     assert!(Markers::new(&found(&[0xff, 0xd8, 0xff, 0xda, 0, 2], 0)).is_some());
+}
+
+#[test]
+fn unknown_segments_are_read_whole() {
+    let mut data = vec![0xff, 0xd8, 0xff, 0xe5, 0, 40];
+    data.resize(data.len().saturating_add(38), 7);
+    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let (trace, done) = run(&data, None);
+    assert!(trace.contains("s0:4 r2 ") && trace.contains("s0:2n r33 ") && trace.contains("s0:2n r42 "), "{trace}");
+    assert_eq!(done, Marked::Done(true));
+}
+
+#[test]
+fn a_segment_that_straddles_a_read_is_passed_at_its_length() {
+    let segment = |unknown| Segment { at: 4088, len: 100, jfif: None, unknown };
+    assert_eq!((segment(true).passed(), segment(false).passed()), (4092, 4190));
 }
 
 #[test]

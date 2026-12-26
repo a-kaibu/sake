@@ -97,6 +97,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::AlreadyConnected => 56,
         Refusal::AddressInUse => 48,
         Refusal::AddressNotAvailable => 49,
+        Refusal::NetworkUnreachable => 51,
         Refusal::WrongType => 41,
         Refusal::ConnectionReset => 54,
         Refusal::WouldBlock => 35,

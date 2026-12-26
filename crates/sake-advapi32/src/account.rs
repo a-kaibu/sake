@@ -41,7 +41,7 @@ const LONGEST_NAME: usize = 1024;
 
 /// 文字の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Chars {
+pub(super) enum Chars {
     /// ANSI。
     Ansi,
     /// UTF-16。
@@ -60,7 +60,7 @@ impl Chars {
 }
 
 /// 番地 `at` の文字列。[`LONGEST_NAME`] より長ければ `None`、読めなければ例外の返し。
-fn text(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, at: Va) -> Result<Result<Option<String>, Reply>, End> {
+pub(super) fn text(ctx: &mut Ctx<'_, '_, Advapi32>, chars: Chars, at: Va) -> Result<Result<Option<String>, Reply>, End> {
     let place = ctx.at();
     Ok(match chars {
         Chars::Ansi => abi::read_c_string(ctx.process(), ctx.env(), at, LONGEST_NAME)

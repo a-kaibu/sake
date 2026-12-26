@@ -144,7 +144,7 @@ fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
     let [_, _, kind, element, alias] = words::<5>(ctx, api, param)?;
     let at = Va::new(param.wrapping_add(4));
     let kind = match (plain & OPEN_TYPE != 0, plain & OPEN_TYPE_ID != 0) {
-        (true, true) if kind == mciwave::DEVTYPE_WAVEFORM_AUDIO => Some(WAVEAUDIO.to_owned()),
+        (true, true) if kind == sake_winmm_core::wave::status::DEVTYPE_WAVEFORM_AUDIO => Some(WAVEAUDIO.to_owned()),
         (true, false) => match needs::command_text(ctx, api, kind, chars)? {
             Ok(text) => Some(text),
             Err(reply) => return Ok(reply),
@@ -296,7 +296,7 @@ fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, fla
     }
     let [_, _, item] = words::<3>(ctx, api, param)?;
     let value = if command == MCI_GETDEVCAPS {
-        Ok(mciwave::capability(item).ok_or(unsupported(api, WinmmCase::UnmeasuredMciFlags))?)
+        Ok(sake_winmm_core::wave::status::capability(item).ok_or(unsupported(api, WinmmCase::UnmeasuredMciFlags))?)
     } else {
         let track = match (flags & TRACK != 0, flags & STATUS_START != 0) {
             (false, false) => Track::Whole,

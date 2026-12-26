@@ -1,0 +1,53 @@
+//! DDS の段の試験。
+
+use super::{MipFilter, below, level};
+use crate::bitmap::Unread;
+use crate::image::{FileFormat, Info, Resource};
+use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
+
+fn dds(width: u32, height: u32, mips: u32) -> Info {
+    Info { width, height, depth: 1, mips, format: 21, resource: Resource::Texture, file: FileFormat::Dds }
+}
+
+proptest! {
+    #[test]
+    fn only_dds_skips_levels(asked in any::<u32>()) {
+        let read = MipFilter::read(dds(4, 4, 3), asked);
+        prop_assert!(read.skip < 32);
+        if asked != u32::MAX {
+            prop_assert_eq!(read.filter | read.skip << 26, asked);
+        }
+        let other = MipFilter::read(Info { file: FileFormat::Png, ..dds(4, 4, 1) }, asked);
+        prop_assert_eq!(other, MipFilter { skip: 0, filter: asked });
+    }
+
+    #[test]
+    fn dropping_levels_halves_the_sides(width in 1u32.., height in 1u32.., mips in 1u32..16, dropped in 0u32..20) {
+        match below(dds(width, height, mips), dropped) {
+            Some(found) => {
+                prop_assert_eq!(found.mips, mips.saturating_sub(dropped));
+                prop_assert_eq!(found.width, (width >> dropped).max(1));
+                prop_assert_eq!(found.height, (height >> dropped).max(1));
+            }
+            None => prop_assert!(dropped >= mips),
+        }
+    }
+
+    #[test]
+    fn levels_follow_each_other(width in 1u32..9, height in 1u32..9, mips in 1u32..5, spare in 0usize..8) {
+        let info = dds(width, height, mips);
+        let sizes: Vec<usize> = (0..mips).map(|at| below(info, at).map_or(0, |found| usize::try_from(found.width.saturating_mul(found.height)).unwrap_or(0).saturating_mul(4))).collect();
+        let total: usize = sizes.iter().sum();
+        let data: Vec<u8> = (0u8..=250).cycle().take(total.saturating_add(128).saturating_add(spare)).collect();
+        let mut from = 128usize;
+        for (at, size) in (0u32..).zip(sizes) {
+            let to = from.saturating_add(size);
+            let read = level(&data, info, at).map(|bitmap| bitmap.bytes).ok();
+            prop_assert_eq!(read.as_deref(), data.get(from..to));
+            from = to;
+        }
+        prop_assert_eq!(level(&data, info, mips).map(|_| ()), Err(Unread::Broken));
+        let short = data.get(..128).unwrap_or_default();
+        prop_assert_eq!(level(short, info, 0).map(|_| ()), Err(Unread::Broken));
+    }
+}
