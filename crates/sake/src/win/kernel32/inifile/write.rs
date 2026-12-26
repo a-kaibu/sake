@@ -236,7 +236,7 @@ pub(super) fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
 /// ファイル `path` の中身を `data` に置き換える。空でなければ書き込みを出してスレッドを止め、空ならすぐ答える。
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
     let folded = path.folded();
-    let opening = Opening { access: Access { read: false, write: true, delete: false, attributes: true }, share: Share { read: true, write: false, delete: false }, vanishes: false };
+    let opening = Opening { access: Access::WRITE, share: Share { read: true, write: false, delete: false }, vanishes: false };
     if obstacle_at(ctx, &folded, opening).is_some() {
         return Err(unsupported(API, Kernel32Case::ProfileFileShared));
     }

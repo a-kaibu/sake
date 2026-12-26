@@ -3994,7 +3994,13 @@ codepage = 1252
 
 [[guest]]
 name = "namedsec"
-about = "名前とハンドルで引くセキュリティ (Get/SetNamedSecurityInfo・Get/SetSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+about = "名前で引くセキュリティ (Get/SetNamedSecurityInfo) のゲスト (`guest/namedsec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "handlesec"
+about = "ハンドルで引くセキュリティ (Get/SetSecurityInfo) のゲスト (`guest/handlesec.c`)。"
 golden = true
 codepage = 1252
 
