@@ -6,7 +6,8 @@ use sake_ordered::BTreeMap;
 use std::ops::Range;
 
 use super::region::{Held, Region};
-use super::{Rows, normalized, scan};
+use sake_geom::bands::joined;
+use super::{Rows, scan};
 use crate::division::ceil_div;
 use crate::geom::Rect;
 
@@ -111,7 +112,7 @@ pub fn rows<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool, rows: Range<i64>
             insert(&mut active, edge);
         }
         if y >= rows.start {
-            let spans = normalized(between(&active, winding));
+            let spans = joined(between(&active, winding));
             if !spans.is_empty() {
                 out.push((y, spans));
             }

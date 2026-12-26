@@ -126,3 +126,17 @@ fn a_view_chooses_its_values() {
     assert_eq!(shade(Role::Target, 28, false, [real(1.0), 0, 0, real(1.0)]), Some((vec![0xFF, 0, 0, 0xFF], vec![0xFF; 4])));
     assert_eq!(shade(Role::Target, 45, false, [0; 4]), None);
 }
+
+proptest! {
+    #[test]
+    fn a_shade_masks_every_byte_it_writes(format in 0u32..0x86, words in any::<bool>(), values in any::<[u32; 4]>(), depth in any::<bool>()) {
+        let role = if depth { Role::Depth } else { Role::Target };
+        if let Some((pixel, mask)) = shade(role, format, words, values) {
+            prop_assert_eq!(pixel.len(), mask.len());
+        }
+        if words && !depth {
+            // 語で塗る面は、どの値でも 4 バイト全てを覆う。
+            prop_assert_eq!(shade(role, format, words, values).map(|(_, mask)| mask), Some(vec![0xFF; 4]));
+        }
+    }
+}

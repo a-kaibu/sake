@@ -1,6 +1,6 @@
 //! シートの置き場の性質。
 
-use super::{Extent, Shown, sheet};
+use super::{Area, Edges, Extent, Shown, area_of, sheet};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
@@ -34,5 +34,13 @@ fn the_measured_sheets_are_placed() {
         let found = sheet(template, Shown { apply, help });
         assert_eq!(found.client, Extent { width, height });
         assert_eq!(found.buttons.map(|button| button.area.x)[..2], [ok, cancel]);
+    }
+}
+
+proptest! {
+    #[test]
+    fn edges_become_a_size(left in -1000i32..1000, top in -1000i32..1000, width in 0i32..1000, height in 0i32..1000) {
+        let edges = Edges { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        prop_assert_eq!(area_of(edges), Area { x: left, y: top, size: Extent { width, height } });
     }
 }

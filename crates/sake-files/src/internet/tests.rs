@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::Time;
 use crate::tests::files;
 
 proptest! {
@@ -69,4 +70,25 @@ fn a_nonblocking_connection_reports_later() {
     assert_eq!(files.internet_connect(late, to), Err(Refusal::ConnectionAborted.into()));
     assert_eq!(files.internet_connect(late, to), Err(Refusal::InProgress.into()));
     assert_eq!(files.socket_facts(late).map(|facts| facts.listening), Ok(false));
+}
+
+#[test]
+fn a_closed_server_port_stays_for_a_minute() {
+    let mut files = files();
+    let server = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_listen(server, 1), Ok(()));
+    let port = files.internet_endpoint(server).unwrap().port;
+    let client = files.internet_socket(Status::NONE, false).unwrap();
+    assert_eq!(files.internet_connect(client, Endpoint { address: ANY, port }), Ok(()));
+    let accepted = files.internet_accept(server, Status::NONE, false).unwrap();
+    for fd in [accepted, client, server] {
+        assert_eq!(files.close(fd), Ok(()));
+    }
+    let again = files.internet_socket(Status::NONE, false).unwrap();
+    let wanted = Endpoint { address: ANY, port };
+    assert_eq!(files.internet_bind(again, wanted), Err(Refusal::AddressInUse.into()));
+    files.set_now(Time { seconds: 60, nanos: 0 });
+    assert_eq!(files.internet_bind(again, wanted), Ok(()));
+    assert_eq!(files.set_reuse(again, true), Ok(()));
+    assert_eq!(files.socket_facts(again).map(|facts| facts.reuse), Ok(true));
 }
