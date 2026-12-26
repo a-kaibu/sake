@@ -27,7 +27,7 @@ impl Seam {
     /// 見える範囲で切る前の端 `ends` の線。初めの画素の列か行が分かっていれば `first`。
     ///
     /// # 契約
-    /// - 後: 端の座標を切り取りの座標の割る数で割り、窓の長さで割った違いで進む @test(seams_step_along_the_line)
+    /// - 後: 端の座標に q / w の重みを掛け、窓の長さで割った違いで進む @test(seams_step_along_the_line)
     #[must_use]
     pub fn new([from, to]: &[Corner; 2], window: &Window, first: Option<i64>, fogged: bool) -> Seam {
         let ([x0, y0], [x1, y1]) = (window.place(from.clip), window.place(to.clip));
@@ -38,10 +38,10 @@ impl Seam {
         let length = pixels(end.past(start));
         let before = pixels(Sub::center(first).past(start)) * if length < 0.0 { -1.0 } else { 1.0 };
         let values = |corner: &Corner| {
-            // 切り取りの座標の割る数で割ってから進むので、拾う所 (s / q) は透視の補正が掛かる。
+            // テクスチャの割る数は切り取りの座標の割る数の逆の重みになる。拾う所は、端では割る数で割らない座標になる。
             let ([s, t, _, q], [.., w]) = (corner.coords, corner.clip);
-            let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
-            [s * inverse, t * inverse, q * inverse, corner.fog]
+            let weight = if w == 0.0 { 0.0 } else { q / w };
+            [s * weight, t * weight, weight, corner.fog]
         };
         let (begun, ended) = (values(from), values(to));
         let step = zip(begun, ended, |from, to| (to - from) / length.abs());
