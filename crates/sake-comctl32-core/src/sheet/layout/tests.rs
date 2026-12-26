@@ -1,6 +1,6 @@
 //! シートの置き場の性質。
 
-use super::{Area, Edges, Extent, Shown, area_of, sheet};
+use super::{Area, Edges, Extent, Shown, area_of, framed, moves, sheet, Act, Target};
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
@@ -42,5 +42,25 @@ proptest! {
     fn edges_become_a_size(left in -1000i32..1000, top in -1000i32..1000, width in 0i32..1000, height in 0i32..1000) {
         let edges = Edges { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         prop_assert_eq!(area_of(edges), Area { x: left, y: top, size: Extent { width, height } });
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_frame_is_kept(width in 0i32..1000, height in 0i32..1000, side in 0i32..40, top in 0i32..60) {
+        let window = Edges { left: 5, top: 7, right: 205i32.saturating_add(side), bottom: 107i32.saturating_add(top) };
+        let inner = Edges { left: 0, top: 0, right: 200, bottom: 100 };
+        let found = framed(window, inner, Extent { width, height });
+        prop_assert_eq!(found, Extent { width: width.saturating_add(side), height: height.saturating_add(top) });
+    }
+
+    #[test]
+    fn the_page_is_placed_last(width in 0i32..2000, height in 0i32..2000, help in any::<bool>()) {
+        let layout = sheet(Extent { width, height }, Shown { apply: true, help });
+        let found = moves(&layout, layout.client);
+        prop_assert_eq!(found.first().map(|one| one.target), Some(Target::Sheet));
+        prop_assert_eq!(found.iter().any(|one| one.act == Act::Hide && one.target == Target::Item(9)), !help);
+        prop_assert_eq!(found.iter().rev().take(2).map(|one| one.target).collect::<Vec<_>>(), vec![Target::Page, Target::Item(12320)]);
+        prop_assert_eq!(found.last().map(|one| one.act), Some(Act::Raise(layout.page)));
     }
 }

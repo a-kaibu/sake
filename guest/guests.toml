@@ -7496,6 +7496,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexres"
+about = "d3dx9_35.dll の D3DXCreateTextureFromResource{,Ex}{A,W} が引く資源の種類と装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexres.c`、資源は `guest/d3dxtexres.rc` と `guest/d3dxtexres/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexwide"
 about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
 golden = true
@@ -10937,6 +10944,11 @@ about = "親と子が一つのコンソールのコードページを使うゲ�
 golden = true
 
 [[guest]]
+name = "fatalapp"
+about = "FatalAppExitA・W で終わる子の終了コード (`guest/fatalapp.c`)。"
+golden = true
+
+[[guest]]
 name = "noconset"
 about = "コンソールを持たないプログラムがコンソールのコードページを変えるゲスト (`guest/noconset.c`)。"
 golden = true
@@ -11894,6 +11906,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpage"
+about = "comctl32 の PropertySheetA が、始めのページを作って PSN_SETACTIVE を送るまでを問うゲスト (`guest/sheetpage.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -11936,6 +11954,16 @@ about = "SendMessageTimeoutA・W、SetProcessDPIAware を同じスレッドで�
 golden = true
 
 [[guest]]
+name = "sigquery"
+about = "署名の付いたファイルを開く CryptQueryObject と閉じる関数を確かめるゲスト (`guest/sigquery.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgtextw"
+about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W 版を呼ぶゲスト (`guest/dlgtextw.c`)。"
 golden = true

@@ -1427,6 +1427,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - DS_SETFONT の無いテンプレートは系の書体の基準の単位 (横 8・縦 16) で置き、WM_SETFONT を送らず、ダイアログと子の WM_GETFONT は 0。
 - WS_POPUP と WS_DLGFRAME だけのテンプレートの窓は、拡張の様式に WS_EX_WINDOWEDGE と WS_EX_CONTROLPARENT が付く。
 
+## W 版の項目の文字と字の種類 (guest/dlgtextw)
+
+- W 版のダイアログの中のコントロールは UTF-16 で文字を読み書きする。WM_GETTEXT の切り詰めは単位の数で、サロゲートの組の間でも切る。
+- SetDlgItemTextW は最後のエラーを変えない (SetDlgItemTextA は 0 にする)。無い番号は ERROR_CONTROL_ID_NOT_FOUND。
+- IsCharAlphaNumericW・IsCharUpperW・IsCharLowerW は CT_CTYPE1 の印の答え (仮名は英字でない)。全単位で一致。
+
 ## 起動直後の隠れた持ち主のモーダルと、矩形の固定文 (guest/dlgsplash.golden・dlgrects.golden、CI の Windows)
 
 - 活性のウィンドウが無く持ち主が隠れていると、ダイアログは隠れたまま活性になってから見せる。テストのプロセスは他のアプリが前面のままで、WM_NCACTIVATE は 0。

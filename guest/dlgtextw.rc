@@ -1,0 +1,15 @@
+// guest/dlgtextw.c の資源: 静的な文字二つ、ボタン、入力欄を持つ隠れたダイアログ。書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+HIDDENDLG DIALOG 5, 6, 100, 80
+STYLE 0x80ca08c0
+CAPTION "Sake hidden"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "one", 5, "Static", 0x50000000, 5, 5, 60, 10
+    CONTROL "two", 6, "Button", 0x50010001, 5, 20, 60, 14
+    CONTROL "two", 7, "Static", 0x50000000, 5, 40, 60, 10
+    CONTROL "", 8, "Edit", 0x50810080, 5, 55, 60, 14
+END

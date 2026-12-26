@@ -1,5 +1,6 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
+use crate::texture::level::At;
 use crate::query::Ask;
 use crate::names::{PolygonMode, Primitive};
 use crate::frame::pen::Figure;
@@ -23,7 +24,7 @@ use crate::texture::Target;
 fn stripes(colors: &[[f32; 4]]) -> Object {
     let mut object = Object::new(Target::Plane);
     let mut image = level(4, [u32::try_from(colors.len()).unwrap(), 1], 0);
-    image.put(0, 0, colors, SCALED);
+    image.put(At { column: 0, row: 0 }, colors, SCALED);
     object.load(0, image);
     object
 }
@@ -72,7 +73,7 @@ fn shrunk_images_come_from_their_levels() {
     for (at, (side, color)) in [(4, RED), (2, BLUE), (1, [0.0, 1.0, 0.0, 1.0])].into_iter().enumerate() {
         let mut image = level(4, [side, side], 0);
         for row in 0..side {
-            image.put(0, row, &[color; 4], SCALED);
+            image.put(At { column: 0, row }, &[color; 4], SCALED);
         }
         object.load(at, image);
     }

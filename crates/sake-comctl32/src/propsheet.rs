@@ -2,7 +2,8 @@
 //!
 //! シートは user32 の `DialogBoxIndirectParamA` で開くモーダルのダイアログで、手続きは comctl32 の `PropSheetDlgProc`。枠のひな形
 //! ([`sake_comctl32_core::sheet::template`]) は PSCB_PRECREATE の呼び返しへ書き換えられる形で渡し、タブのコントロールは
-//! WM_INITDIALOG で作る。順は Windows 実機 (guest/sheetinit.golden) で測った。
+//! WM_INITDIALOG で作る。その後、始めのページを user32 の `CreateDialogIndirectParamA` で作り、ページの大きさに合わせてシートと
+//! 子を置き直して PSN_SETACTIVE を送る。順は Windows 実機 (guest/sheetinit.golden・guest/sheetpage.golden) で測った。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -12,13 +13,14 @@ use sake::win::api::{Api, Dll, api, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::kernel32::codepage::{Length, read_bytes};
 use sake::win::leaf;
 use sake_comctl32_core::sheet::{layout, template};
 use sake_save::Save;
 
 use crate::cases::Comctl32Case;
-use crate::sheet::block_of;
+use crate::sheet::{block_of, copy_of};
 use crate::{Comctl32, Next};
 
 const API: &str = "PropertySheetA";
@@ -36,6 +38,18 @@ const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
+/// PSPCB_CREATE。
+const PSPCB_CREATE: u32 = 2;
+/// 測ったページの旗 (PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK)。
+const PAGE_FLAGS: u32 = 0x0089;
+/// TCM_INSERTITEMA。
+const TCM_INSERTITEMA: u32 = 0x1307;
+/// TCIF_TEXT。
+const TCIF_TEXT: u32 = 0x0001;
+/// WM_NOTIFY。
+const WM_NOTIFY: u32 = 0x004E;
+/// PSN_SETACTIVE。
+const PSN_SETACTIVE: u32 = 0xFFFF_FF38;
 /// タブのコントロールのクラス。
 const TAB_CLASS: &[u8] = b"SysTabControl32\0";
 
@@ -53,6 +67,37 @@ pub struct Sheet {
     /// pfnCallback。
     #[save(3)]
     callback: u32,
+    /// 始めのページの写しの番地。
+    #[save(4, absent = 0)]
+    page: u32,
+}
+
+/// ページを作った後の、置き直すシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Frame {
+    /// ヘッダーの欄。
+    #[save(1)]
+    sheet: Sheet,
+    /// シートのウィンドウ。
+    #[save(2)]
+    hwnd: u32,
+    /// ページのウィンドウ。
+    #[save(3)]
+    page: u32,
+    /// 長方形を受ける 32 バイトのブロック (二つ分)。
+    #[save(4)]
+    scratch: u32,
+    /// ページのウィンドウの大きさ。
+    #[save(5)]
+    template: layout::Extent,
+    /// シートの新しいウィンドウの大きさ。
+    #[save(6)]
+    window: layout::Extent,
+    /// シートの左上 (画面の座標)。
+    #[save(7)]
+    left: i32,
+    #[save(8)]
+    top: i32,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -120,9 +165,92 @@ pub enum Stage {
         #[save(2)]
         hwnd: u32,
     },
-    /// PSCB_INITIALIZED が戻った。
+    /// 始めのページの写しを持たない保存で、PSCB_INITIALIZED が戻った。
     #[save(8)]
-    Initialized,
+    Pageless,
+    /// PSCB_INITIALIZED が戻った。
+    #[save(20)]
+    Initialized {
+        #[save(1)]
+        sheet: Sheet,
+        #[save(2)]
+        hwnd: u32,
+    },
+    /// タブの TCM_INSERTITEMA が戻った。`item` は TCITEMA。
+    #[save(9)]
+    Inserted {
+        #[save(1)]
+        sheet: Sheet,
+        #[save(2)]
+        hwnd: u32,
+        #[save(3)]
+        item: u32,
+    },
+    /// ページの PSPCB_CREATE が戻った。
+    #[save(10)]
+    Allowed {
+        #[save(1)]
+        sheet: Sheet,
+        #[save(2)]
+        hwnd: u32,
+    },
+    /// CreateDialogIndirectParamA がページを作った。
+    #[save(11)]
+    Created {
+        #[save(1)]
+        sheet: Sheet,
+        #[save(2)]
+        hwnd: u32,
+    },
+    /// ページの GetWindowRect が戻った。
+    #[save(12)]
+    PageMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// シートの GetWindowRect が戻った。
+    #[save(13)]
+    SheetMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// シートの GetClientRect が戻った。
+    #[save(14)]
+    ClientMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// 置き直す `step` 番目のコントロールの GetDlgItem が戻った。
+    #[save(15)]
+    Found {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        step: u32,
+    },
+    /// 置き直す `step` 番目の呼び出しが戻った。
+    #[save(16)]
+    Placed {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        step: u32,
+    },
+    /// OK のボタンの GetDlgItem が戻った。
+    #[save(17)]
+    Focusing {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// SetFocus が戻った。
+    #[save(18)]
+    Focused {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// PSN_SETACTIVE の SendMessageA が戻った。
+    #[save(19)]
+    Activated,
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -168,12 +296,17 @@ where
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result<Reply, End> {
-    let [_size, flags, parent, instance, _icon, caption, pages, _start, _list, callback] = words::<10>(ctx, header.get())?;
-    if flags != PSH_USECALLBACK || parent != 0 || pages == 0 || callback == 0 {
+    let [_size, flags, parent, instance, _icon, caption, pages, start, list, callback] = words::<10>(ctx, header.get())?;
+    if flags != PSH_USECALLBACK || parent != 0 || callback == 0 {
         return Err(unsupported(API, Comctl32Case::SheetShape));
     }
+    if pages != 1 || start != 0 {
+        return Err(unsupported(API, Comctl32Case::SheetPages));
+    }
+    let [handle] = words::<1>(ctx, list)?;
+    let page = copy_of(ctx, handle).ok_or(unsupported(API, Comctl32Case::UnknownPage))?;
     let block = block_of(ctx, API, &template::frame())?;
-    let sheet = Sheet { instance, caption, callback };
+    let sheet = Sheet { instance, caption, callback, page };
     Ok(call(callback, vec![0, PSCB_PRECREATE, block], Stage::Precreated { sheet, block }))
 }
 
@@ -191,9 +324,9 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
     if message.0 != WM_INITDIALOG {
         return Ok(Reply::Return(0));
     }
-    let [instance, caption, callback] = words::<3>(ctx, lparam.0)?;
+    let [instance, caption, callback, page] = words::<4>(ctx, lparam.0)?;
     let hwnd = hwnd.0;
-    let sheet = Sheet { instance, caption, callback };
+    let sheet = Sheet { instance, caption, callback, page };
     user32(ctx, "SetWindowTextA", vec![hwnd, caption], Stage::Titled { sheet, hwnd })
 }
 
@@ -214,7 +347,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
                 .ok_or(unsupported(API, Comctl32Case::SheetShape))?;
             let dialog = template::without_tab(&found).ok_or(unsupported(API, Comctl32Case::SheetChangedItems))?;
             sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &dialog), API, Comctl32Case::OutOfHeap)?;
-            let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback].map(u32::to_le_bytes).concat())?;
+            let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback, sheet.page].map(u32::to_le_bytes).concat())?;
             let proc = ctx.whole().0.api_gate(Dll::Sakecomctl32, "PropSheetDlgProc")?;
             user32(ctx, "DialogBoxIndirectParamA", vec![sheet.instance, block, 0, proc, cookie], Stage::Closed { block, cookie })
         }
@@ -246,7 +379,146 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             user32(ctx, "SendMessageA", vec![hwnd, WM_GETFONT, 0, 0], Stage::Fonted { sheet, hwnd, tab: result })
         }
         Stage::Fonted { sheet, hwnd, tab } => user32(ctx, "SendMessageA", vec![tab, WM_SETFONT, result, 0], Stage::Ready { sheet, hwnd }),
-        Stage::Ready { sheet, hwnd } => Ok(call(sheet.callback, vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized)),
-        Stage::Initialized => Err(unsupported(API, Comctl32Case::SheetPages)),
+        Stage::Ready { sheet, hwnd } => {
+            let [_, _, _, _, _, title, ..] = page_fields(ctx, sheet.page)?;
+            let item = block_of(ctx, API, &[TCIF_TEXT, 0, 0, title, 0, 0, 0].map(u32::to_le_bytes).concat())?;
+            user32(ctx, "SendDlgItemMessageA", vec![hwnd, template::TAB_ID, TCM_INSERTITEMA, 0, item], Stage::Inserted { sheet, hwnd, item })
+        }
+        Stage::Inserted { sheet, hwnd, item } => {
+            ctx.heap_return(item, "タブの見出しの TCITEMA")?;
+            Ok(call(sheet.callback, vec![hwnd, PSCB_INITIALIZED, 0], Stage::Initialized { sheet, hwnd }))
+        }
+        // ページの写しが NULL なのは、写しを持たない保存から続けたシート。
+        Stage::Pageless | Stage::Initialized { sheet: Sheet { page: 0, .. }, .. } => Err(unsupported(API, Comctl32Case::SheetPages)),
+        Stage::Initialized { sheet, hwnd } => {
+            let [_, _, _, _, _, _, _, _, callback, _] = page_fields(ctx, sheet.page)?;
+            Ok(call(callback, vec![0, PSPCB_CREATE, sheet.page], Stage::Allowed { sheet, hwnd }))
+        }
+        Stage::Allowed { sheet, hwnd } => {
+            if result == 0 {
+                return Err(unsupported(API, Comctl32Case::SheetRefusedPage));
+            }
+            create_page(ctx, sheet, hwnd)
+        }
+        Stage::Created { sheet, hwnd } => {
+            if result == 0 {
+                return Err(unsupported(API, Comctl32Case::SheetRefusedPage));
+            }
+            let scratch = block_of(ctx, API, &[0; 32])?;
+            let nothing = layout::Extent { width: 0, height: 0 };
+            let frame = Frame { sheet, hwnd, page: result, scratch, template: nothing, window: nothing, left: 0, top: 0 };
+            user32(ctx, "GetWindowRect", vec![result, scratch], Stage::PageMeasured { frame })
+        }
+        Stage::PageMeasured { frame } => {
+            let template = layout::area_of(edges(ctx, frame.scratch)?).size;
+            let frame = Frame { template, ..frame };
+            user32(ctx, "GetWindowRect", vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame })
+        }
+        Stage::SheetMeasured { frame } => {
+            user32(ctx, "GetClientRect", vec![frame.hwnd, frame.scratch.wrapping_add(16)], Stage::ClientMeasured { frame })
+        }
+        Stage::ClientMeasured { frame } => {
+            let window = edges(ctx, frame.scratch)?;
+            let inner = edges(ctx, frame.scratch.wrapping_add(16))?;
+            ctx.heap_return(frame.scratch, "長方形を受けるブロック")?;
+            let client = plan(frame.template).client;
+            place(ctx, Frame { window: layout::framed(window, inner, client), left: window.left, top: window.top, ..frame }, 0)
+        }
+        Stage::Found { frame, step } => move_to(ctx, frame, step, result),
+        Stage::Placed { frame, step } => place(ctx, frame, step.saturating_add(1)),
+        Stage::Focusing { frame } => user32(ctx, "SetFocus", vec![result], Stage::Focused { frame }),
+        Stage::Focused { frame } => {
+            // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
+            ctx.set_last_error(WinError::SUCCESS)?;
+            let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_SETACTIVE, 0].map(u32::to_le_bytes).concat())?;
+            user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Activated)
+        }
+        Stage::Activated => Err(unsupported(API, Comctl32Case::SheetNotify)),
     }
+}
+
+/// ページの写し `page` の初めの 10 語。
+fn page_fields(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<[u32; 10], End> {
+    words::<10>(ctx, page)
+}
+
+/// `address` の RECT。
+fn edges(ctx: &mut Ctx<'_, '_, Comctl32>, address: u32) -> Result<layout::Edges, End> {
+    let [left, top, right, bottom] = words::<4>(ctx, address)?.map(u32::cast_signed);
+    Ok(layout::Edges { left, top, right, bottom })
+}
+
+/// ページの大きさ `template` のシートの置き場。
+fn plan(template: layout::Extent) -> layout::Sheet {
+    layout::sheet(template, layout::Shown { apply: true, help: false })
+}
+
+/// ページのひな形の様式を書き換えて、ページのダイアログを作る。
+///
+/// # 契約
+/// - 拒む: 測った旗と様式の他のページなら `End`
+/// - 後: CreateDialogIndirectParamA の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ひな形を書いた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
+fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32) -> Result<Reply, End> {
+    let [_, flags, instance, pointer, _, _, proc, ..] = page_fields(ctx, sheet.page)?;
+    if flags != PAGE_FLAGS {
+        return Err(unsupported(API, Comctl32Case::SheetPageShape));
+    }
+    let [given] = words::<1>(ctx, pointer)?;
+    let style = template::page_style(given).ok_or(unsupported(API, Comctl32Case::SheetPageShape))?;
+    sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(pointer), &style.to_le_bytes()), API, Comctl32Case::SheetPageShape)?;
+    user32(ctx, "CreateDialogIndirectParamA", vec![instance, pointer, hwnd, proc, sheet.page], Stage::Created { sheet, hwnd })
+}
+
+/// 置き直す `step` 番目のウィンドウを調べる。終わりなら OK のボタンへ焦点を移す。
+///
+/// # 契約
+/// - 後: GetDlgItem か置き直しの呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn place(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame, step: u32) -> Result<Reply, End> {
+    let Some(next) = next_move(frame, step) else {
+        return user32(ctx, "GetDlgItem", vec![frame.hwnd, 1], Stage::Focusing { frame });
+    };
+    match next.target {
+        layout::Target::Sheet => move_to(ctx, frame, step, frame.hwnd),
+        layout::Target::Page => move_to(ctx, frame, step, frame.page),
+        layout::Target::Item(id) => user32(ctx, "GetDlgItem", vec![frame.hwnd, id], Stage::Found { frame, step }),
+    }
+}
+
+/// ウィンドウ `target` を、置き直す `step` 番目の場所へ移す。
+///
+/// # 契約
+/// - 拒む: 置き直す順に無い番号なら `End`
+/// - 後: MoveWindow・ShowWindow・SetWindowPos の呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn move_to(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame, step: u32, target: u32) -> Result<Reply, End> {
+    let next = next_move(frame, step).ok_or(unsupported(API, Comctl32Case::SheetPages))?;
+    let stage = Stage::Placed { frame, step };
+    let words = |area: layout::Area| [area.x, area.y, area.size.width, area.size.height].map(i32::cast_unsigned);
+    match next.act {
+        layout::Act::Put(area) => {
+            let [x, y, width, height] = words(area);
+            // シートは今の左上のまま大きさだけを変える。
+            let (x, y) = if next.target == layout::Target::Sheet { (frame.left.cast_unsigned(), frame.top.cast_unsigned()) } else { (x, y) };
+            user32(ctx, "MoveWindow", vec![target, x, y, width, height, 0], stage)
+        }
+        layout::Act::Hide => user32(ctx, "ShowWindow", vec![target, 0], stage),
+        layout::Act::Raise(area) => {
+            let [x, y, width, height] = words(area);
+            user32(ctx, "SetWindowPos", vec![target, 0, x, y, width, height, 0], stage)
+        }
+    }
+}
+
+/// 置き直す `step` 番目。
+fn next_move(frame: Frame, step: u32) -> Option<layout::Move> {
+    layout::moves(&plan(frame.template), frame.window).get(sake::guest::host_len(step)).copied()
 }
