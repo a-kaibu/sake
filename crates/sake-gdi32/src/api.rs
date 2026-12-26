@@ -106,7 +106,7 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Rep
 
 /// # 契約
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
-/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。もう消した DC は最後のエラーを変えずに FALSE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -121,8 +121,12 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
         }
         None => {}
     }
+    if ctx.dll().is_dead_dc(Hgdi(dc.0)) {
+        return Ok(Reply::Return(FALSE));
+    }
     dc_ref_of(ctx.dll(), "DeleteDC", dc.0)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
     ctx.dll_mut().retire_dc(Hgdi(dc.0));
+    release_orphans(ctx)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -223,22 +227,26 @@ pub const fn no_pixels(width: i32, height: i32) -> bool {
 pub enum Choice {
     /// 最後のエラーを書いて NULL を返す。
     Fail(WinError),
+    /// 消したオブジェクト: 消した DC でも、最後のエラーを変えずに NULL を返す。
+    Gone,
     /// 生きている DC なら、何も選ばず最後のエラーも変えずに NULL を返す。
     Nothing,
     /// オブジェクトを DC に選ぶ。
     Select,
 }
 
-/// DC `dc` (`dead` は DeleteDC で消したもの) へオブジェクト `object` (`font` はフォント) を選ぶときに、先に決まること。
+/// DC `dc` (`dead` は DeleteDC で消したもの) へオブジェクト `object` (`font` はフォント、`gone` は消したもの) を選ぶときに、先に決まること。
 ///
 /// # 契約
-/// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
+/// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、NULL でない DC に消したオブジェクトなら `Gone` (guest/gdirandom.golden)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
 #[must_use]
-pub const fn choice(dc: u32, dead: bool, object: u32, font: bool) -> Choice {
+pub const fn choice(dc: u32, dead: bool, object: u32, font: bool, gone: bool) -> Choice {
     if dc == 0 && font {
         Choice::Fail(WinError::INVALID_HANDLE)
+    } else if dc != 0 && gone {
+        Choice::Gone
     } else if dead {
         Choice::Fail(WinError::INVALID_PARAMETER)
     } else if object == 0 {
@@ -355,8 +363,8 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
 }
 
 /// # 契約
-/// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、選んだまま消したペン、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントと別の DC に選んであるビットマップは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL、NULL のオブジェクトは何も選ばず最後のエラーも変えずに NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
+/// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、ウィンドウの DC へのビットマップなら `End`
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したものと別の DC に選んであるビットマップは選ばずに NULL、選んだまま消したビットマップを外すと作ったときのビットマップ、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL、NULL のオブジェクトは何も選ばず最後のエラーも変えずに NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
@@ -366,9 +374,11 @@ pub fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
     let font = matches!(ctx.dll().get(Hgdi(object.0)), Some(Object::Font(..)));
-    let choice = choice(dc.0, ctx.dll().is_dead_dc(Hgdi(dc.0)), object.0, font);
-    if let Choice::Fail(error) = choice {
-        return ctx.fail(error, 0);
+    let choice = choice(dc.0, ctx.dll().is_dead_dc(Hgdi(dc.0)), object.0, font, ctx.dll().is_deleted(Hgdi(object.0)));
+    match choice {
+        Choice::Fail(error) => return ctx.fail(error, 0),
+        Choice::Gone => return Ok(Reply::Return(0)),
+        Choice::Nothing | Choice::Select => {}
     }
     dc_ref_of(ctx.dll(), API, dc.0)?;
     if choice == Choice::Nothing {
@@ -379,38 +389,40 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (Hdc, Hgdi)) -> Resul
     if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(..))) {
         return ctx.fail(WinError::INVALID_FUNCTION, 0);
     }
-    let choose: fn(&mut DcState, Hgdi) -> Hgdi = match ctx.dll().get(object) {
+    let refused = match ctx.dll().get(object) {
         Some(Object::Bitmap(Bitmap::Artwork(_), _)) => return Err(unsupported(API, Gdi32Case::ArtworkPixels)),
-        Some(Object::Bitmap(_, owner)) => {
-            if owner.is_some_and(|owner| owner != dc) {
-                return Ok(Reply::Return(0));
-            }
-            let old = ctx.dll_mut().select_bitmap(dc, object).ok_or(unsupported(API, Gdi32Case::BitmapIntoWindowDc))?;
-            return Ok(Reply::Return(old.0));
-        }
-        Some(Object::Brush(_)) => |state, brush| std::mem::replace(&mut state.brush, brush),
-        Some(Object::Pen(_, Life::Live)) => |state, pen| {
-            let chosen = state.pen.chosen(pen);
-            std::mem::replace(&mut state.pen, chosen).handle()
-        },
-        Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
-        Some(Object::Font(_, Life::Live)) => |state, font| {
-            let chosen = state.font.chosen(font);
-            std::mem::replace(&mut state.font, chosen).handle()
-        },
+        Some(Object::Bitmap(_, Some(owner))) if *owner != dc => return Ok(Reply::Return(0)),
+        Some(Object::Bitmap(..)) => unsupported(API, Gdi32Case::BitmapIntoWindowDc),
+        Some(Object::Brush(_) | Object::Pen(_) | Object::Font(_, Life::Live)) => state("選んだ DC が無い"),
         // 消したフォントと色空間は選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden と guest/colorsp.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted) | Object::ColorSpace(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(..)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
         Some(Object::ColorSpace(_, Life::Live)) => return super::colorspace::choose(ctx, API, dc.0, object.0),
         Some(Object::Dc(_) | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
-    let current = ctx.dll_mut().dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
-    Ok(Reply::Return(choose(current, object).0))
+    let old = ctx.dll_mut().pick(dc, object).ok_or(refused)?;
+    release_orphans(ctx)?;
+    Ok(Reply::Return(old.0))
+}
+
+/// 選んだまま消したもののうち、選んでいる DC が無くなったものを消し、DIB の画素のメモリを返す。
+///
+/// # 契約
+/// - 後: [`Gdi::orphans`] で消し、そのメモリを解放する @test(sake::guests gdirandom::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
+/// - 順序: オブジェクトを消してからメモリを解放する
+#[flux_rs::spec(fn(&mut Ctx<Gdi>) -> Result<(), End>)]
+pub(super) fn release_orphans(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
+    for bits in ctx.dll_mut().orphans() {
+        super::needs::release_dib_bits(ctx, bits)?;
+    }
+    Ok(())
 }
 
 /// # 契約
-/// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレットか色空間なら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
+/// - 拒む: DC のハンドル、DC に選んであるパレットなら `End`
+/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペン・ブラシ・ビットマップは、選んでいる DC が無くなるまで残して TRUE @test(sake::guests gdirandom::the_default_host_matches_windows)。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
@@ -426,6 +438,10 @@ pub fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<R
         Deletion::Untouched => return Ok(Reply::Return(TRUE)),
         Deletion::Keep => {
             ctx.dll_mut().keep_deleted(object);
+            return Ok(Reply::Return(TRUE));
+        }
+        Deletion::Doom => {
+            ctx.dll_mut().doom(object);
             return Ok(Reply::Return(TRUE));
         }
         Deletion::Remove => {}

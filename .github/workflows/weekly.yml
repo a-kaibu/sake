@@ -84,7 +84,7 @@ jobs:
       - name: 今週の番の変異
         # 全ての変異を 128 個に分け、週ごとに 16 個を当てる。rust-cache の書く CARGO_INCREMENTAL=0 は、ここで上書きする。
         # 変異はこの木に直に当てる: 写した木には target のフォントが無く、変異と関係なく試験が落ちる。
-        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle --shard "$(((10#$(date +%V) * 16 + ${{ matrix.shard }}) % 128))/128"
+        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo run -q --locked -p sake-ci -- mutants --in-place --no-shuffle --timeout 480 --shard "$(((10#$(date +%V) * 16 + ${{ matrix.shard }}) % 128))/128"
 
   arm64:
     name: arm64

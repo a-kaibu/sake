@@ -5,6 +5,7 @@ mod build;
 mod fonts;
 mod git;
 mod kikizake;
+mod mutants;
 mod run;
 mod scope;
 mod ship;
@@ -30,6 +31,7 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   kikizake 置き場      取り出した kikizake の Windows の記録と sake を照らす
   fonts [outlines]     機械のフォントを target/fonts に置く (outlines なら日本語の補助フォントだけ)
   ship                 配る sake_node.wasm を作って確かめる
+  mutants 引数...      cargo-mutants を走らせる。変異の無い木で落ちる試験は外して試し、赤にする
   map 組 置き場        組の試験を計測を入れて走らせ、通った関数を記録する
   maps 置き場...       記録を集めて、試験の通る関数の表を書く";
 
@@ -54,6 +56,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["fonts"] => fonts::placed(false),
         ["fonts", "outlines"] => fonts::placed(true),
         ["ship"] => ship::shipped(),
+        ["mutants", arguments @ ..] => mutants::run(arguments),
         ["map", share, place] => Share::read(share).and_then(|_| trace::record(share, Path::new(place))),
         ["maps", places @ ..] if !places.is_empty() => trace::join(places),
         ["traced", command @ ..] => trace::traced(command),

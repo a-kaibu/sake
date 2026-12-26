@@ -564,6 +564,18 @@ impl Signals {
         Signals { actions: self.actions, blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None }
     }
 
+    /// 無視でない動作を既定にし、旗と戻り先と止めるシグナルを消す (CLONE_CLEAR_SIGHAND)。
+    ///
+    /// # 契約
+    /// - 後: どの番号も、無視か既定で、他の欄は 0 @test(sake-linux-core signals::tests::cleared_handlers_keep_only_ignoring)
+    /// - 変える: self.actions
+    pub fn reset_handlers(&mut self) {
+        for action in &mut self.actions {
+            let handler = if action.handler == IGNORE { IGNORE } else { DEFAULT };
+            *action = Action { handler, ..Action::default() };
+        }
+    }
+
     /// 子が終わったとき、親が待つまで残すか。
     ///
     /// # 契約

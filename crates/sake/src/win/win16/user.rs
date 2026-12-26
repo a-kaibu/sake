@@ -70,6 +70,7 @@ pub(super) static USER: &[Api16] = &[
     thunk("LOADBITMAP", &[Instance, Resource], "LoadBitmapA", Outcome::Handle),
     thunk("LOADSTRING", &[Instance, Word, Far, Int], "LoadStringA", Outcome::Plain),
     thunk("SETWINDOWPOS", &[Handle, Handle, Int, Int, Int, Int, Word], "SetWindowPos", Outcome::Plain),
+    thunk("MESSAGEBOX", &[Handle, Far, Far, Word], "MessageBoxA", Outcome::Plain),
     own!("_WSPRINTF", &[], wsprintf),
 ];
 

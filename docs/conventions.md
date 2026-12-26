@@ -94,6 +94,17 @@ finish(ctx, API, this.0, checked, (data, out))
 最初の切り出しの例: Direct3D 9 は [PR 649](https://github.com/a-kaibu/sake/pull/649)、Direct3D 11 は [PR 693](https://github.com/a-kaibu/sake/pull/693)。
 参照の数と後始末は [PR 667](https://github.com/a-kaibu/sake/pull/667)。
 
+## マージ
+
+PR の CI は、push した時点の main と合わせた所を確かめる。その後で main に入った変更とは合わせていないので、それぞれ緑の PR が重なって main を
+壊すことがある (#778 と #937 はコンパイル、#884 と #894 は lint)。マージの直前に最新の main を手元で合わせ、次の二つを通す。
+
+```sh
+git fetch origin main && git merge --no-edit origin/main
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --locked -p sake-lint
+```
+
 ## 規則 (sake-lint)
 
 `cargo run -q --locked --profile test -p sake-lint` で全てを照らす。規則の一覧は `crates/sake-lint/src/lib.rs` の `RULES` にある。

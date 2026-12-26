@@ -92,6 +92,12 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
+    let flags = ctx.dll().message_boxes.get(&hwnd).copied();
+    if let Some(kind) = flags.and_then(sake_user32_core::msgbox::kind)
+        && let Some(reply) = crate::msgbox::default(ctx, hwnd, kind, message, wparam)?
+    {
+        return Ok(reply);
+    }
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     match message {
         control::WM_SETFONT | WM_INITDIALOG | crate::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),

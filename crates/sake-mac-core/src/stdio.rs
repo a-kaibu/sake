@@ -1,7 +1,7 @@
-//! stdio の関数の番号と、標準出力の溜め方。ゲストのメモリもファイルも知らない計算。
+//! libSystem のホストの呼び出しの番号と、stdio の標準出力の溜め方。ゲストのメモリもファイルも知らない計算。
 //!
-//! libSystem の stdio の関数はホストの呼び出し ([`CLASS`] の番号の `syscall`) で、中身は実行の側が持つ。
-//! 溜め方は macOS の答え: パイプの標準出力は [`BUFFER`] バイトまで溜め、超える分が来たら一杯の分を書く。
+//! libSystem の stdio と確保の関数はホストの呼び出し ([`CLASS`] の番号の `syscall`) で、中身は実行の側が持つ。
+//! 溜め方は macOS の答え: パイプの標準出力の入れ物は [`BUFFER`] バイト ([`Buffer::push`])。
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。XNU のどの種類でもない。libSystem の頁の外の `syscall` では意味を持たない。
 pub const CLASS: u32 = 0x7F00_0000;
@@ -30,11 +30,23 @@ pub enum Function {
     Flush,
     /// `__stack_chk_fail` の前の、溜めた分が無いことの確認。
     Smashed,
+    /// `malloc`
+    Malloc,
+    /// `calloc`
+    Calloc,
+    /// `realloc`
+    Realloc,
+    /// `free`
+    Free,
+    /// `snprintf`
+    Snprintf,
+    /// `sprintf`
+    Sprintf,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 9] = [
+    pub const ALL: [Function; 15] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -44,6 +56,12 @@ impl Function {
         Function::Fflush,
         Function::Flush,
         Function::Smashed,
+        Function::Malloc,
+        Function::Calloc,
+        Function::Realloc,
+        Function::Free,
+        Function::Snprintf,
+        Function::Sprintf,
     ];
 
     /// RAX に置く値。
@@ -73,16 +91,31 @@ impl Function {
 pub struct Buffer(Vec<u8>);
 
 impl Buffer {
-    /// `bytes` を足し、今書く分 ([`BUFFER`] の倍数) を返す。
+    /// stdio の渡す一つ分 `bytes` を足し、今書く分を返す。溜めた分があって入りきらなければ、入れ物を埋めて書く。溜めた分が
+    /// 無く [`BUFFER`] 以上なら、[`BUFFER`] の倍数はそのまま書く。
     ///
     /// # 契約
-    /// - 後: 返した分と残りを続けると、足した順の全て。残りは [`BUFFER`] 以下で、返す分は超えたときだけ @test(what_is_written_and_held_is_what_was_given)
+    /// - 後: 返した分と残りを続けると、足した順の全て。残りは [`BUFFER`] 以下 @test(what_is_written_and_held_is_what_was_given)
     ///
     /// 篩型で絞らない: どのバイト列でも
-    pub fn push(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.0.extend_from_slice(bytes);
-        let over = self.0.len().saturating_sub(1).checked_div(BUFFER).map_or(0, |full| full.saturating_mul(BUFFER));
-        self.0.drain(..over.min(self.0.len())).collect()
+    pub fn push(&mut self, mut bytes: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        while !bytes.is_empty() {
+            let space = BUFFER.saturating_sub(self.0.len());
+            let whole = bytes.len().checked_div(BUFFER).map_or(0, |count| count.saturating_mul(BUFFER));
+            if let Some((filling, rest)) = bytes.split_at_checked(space).filter(|(_, rest)| !self.0.is_empty() && !rest.is_empty()) {
+                self.0.extend_from_slice(filling);
+                out.append(&mut self.0);
+                bytes = rest;
+            } else if let Some((direct, rest)) = bytes.split_at_checked(whole).filter(|(direct, _)| self.0.is_empty() && !direct.is_empty()) {
+                out.extend_from_slice(direct);
+                bytes = rest;
+            } else {
+                self.0.extend_from_slice(bytes);
+                bytes = &[];
+            }
+        }
+        out
     }
 
     /// 溜めた分を全て取り出す。
