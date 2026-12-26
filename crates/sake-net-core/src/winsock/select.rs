@@ -6,6 +6,7 @@
 //!   どの呼び出しでも各集合の入力の順を保つ。
 //! - 期限は秒と百万分の一秒の和で、百万以上の百万分の一秒も足す。負の秒はすぐ戻る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 #[cfg(test)]
@@ -105,13 +106,10 @@ impl Listed {
         let mut members: Vec<(u32, Interest)> = Vec::new();
         for set in SETS {
             for &socket in self.of(set) {
-                let at = match members.iter().position(|&(other, _)| other == socket) {
-                    Some(at) => at,
-                    None => {
-                        members.push((socket, Interest::default()));
-                        members.len().saturating_sub(1)
-                    }
-                };
+                let at = members.iter().position(|&(other, _)| other == socket).absent(Absent::NotFound, members.len());
+                if at == members.len() {
+                    members.push((socket, Interest::default()));
+                }
                 if let Some((_, wanted)) = members.get_mut(at) {
                     match set {
                         Set::Read => wanted.read = true,
