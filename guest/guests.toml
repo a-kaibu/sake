@@ -10947,3 +10947,8 @@ codepage = 1252
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
 golden = true
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
+golden = true
