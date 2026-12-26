@@ -142,6 +142,15 @@ pub(crate) struct Socket {
     pub(crate) shut: Shut,
     /// 番地の使い回しを頼んだ (`SO_REUSEADDR`)。
     pub(crate) reuse: bool,
+    /// 届かなかった知らせを、相手を決めていなくても受ける (`IP_RECVERR`)。
+    pub(crate) reports: bool,
+}
+
+impl Socket {
+    /// 作ったばかりの `kind` のソケット。
+    fn new(kind: SocketKind) -> Socket {
+        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, reports: false }
+    }
 }
 
 /// ソケットの名前。
@@ -345,7 +354,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
+        self.sockets.insert(id, Socket::new(kind));
         if kind == SocketKind::Datagram {
             self.mail.open(id);
         }
@@ -358,7 +367,7 @@ impl Table {
         let fd = self.lowest(0)?;
         let id = self.fresh()?;
         self.open(fd, Target::Inet(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
-        self.internet.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
+        self.internet.insert(id, Socket::new(kind));
         if kind == SocketKind::Datagram {
             self.datagrams.open(id);
         }
@@ -426,6 +435,22 @@ impl Table {
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
         };
         socket.map(|socket| socket.reuse).ok_or(Failure::Broken("ソケットが無い"))
+    }
+
+    /// 届かなかった知らせを、いつも受けるソケットか。
+    pub(crate) fn reports(&self, id: u64) -> bool {
+        self.internet.get(&id).is_some_and(|socket| socket.reports)
+    }
+
+    /// 届かなかった知らせの受け方を変える。`AF_UNIX` のソケットは持たない。
+    pub(crate) fn set_reports(&mut self, fd: i32, reports: bool) -> Answer<()> {
+        match self.description(fd)?.target {
+            Target::Inet(id) => self.internet.get_mut(&id).ok_or(Failure::Broken("ソケットが無い"))?.reports = reports,
+            Target::Socket(_) => return Err(Refusal::NotSupported.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => return Err(Refusal::NotSocket.into()),
+        }
+        self.touch();
+        Ok(())
     }
 
     /// 番地の使い回しの頼みを変える。
@@ -549,7 +574,7 @@ impl Table {
         }
         let end = self.fresh()?;
         let reuse = self.internet.get(&server).is_some_and(|socket| socket.reuse);
-        self.internet.insert(end, Socket { kind: SocketKind::Stream, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse });
+        self.internet.insert(end, Socket { reuse, ..Socket::new(SocketKind::Stream) });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });
@@ -584,7 +609,7 @@ impl Table {
     /// ホストが持つ、相手の無いソケットを置く。
     pub(crate) fn hosted_socket(&mut self, kind: SocketKind) -> Answer<u64> {
         let id = self.fresh()?;
-        self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
+        self.sockets.insert(id, Socket::new(kind));
         self.hosted.push(id);
         Ok(id)
     }
@@ -783,7 +808,7 @@ impl Table {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.sockets.insert(end, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false });
+        self.sockets.insert(end, Socket::new(kind));
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
         let shut = self.socket_state(client)?.shut;
