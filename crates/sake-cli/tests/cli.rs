@@ -267,3 +267,47 @@ fn a_command_whose_reader_left_ends_like_the_system() {
     let windows = place(guest.file, guest.exe);
     assert_eq!(closed(&["run".as_ref(), &windows, "--stdin".as_ref(), "-".as_ref()]), (Some(i32::try_from(guest.exit).unwrap()), String::new()));
 }
+
+/// Linux・Mac・Windows の段は、どの順でも前の段の出力を次の段の入力にする。
+#[test]
+fn a_pipe_joins_linux_mac_and_windows_in_any_order() {
+    let dir = sake_harness::Scratch::new("pipe").unwrap();
+    let guest = GUESTS.iter().find(|guest| guest.name == "stdinpipe").unwrap();
+    let place = |name: &str, contents: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, contents).unwrap();
+        path.into_os_string()
+    };
+    let linux = place("cat", sake_testkit::linux::CAT);
+    // read(0, rsp-64, 16); write(1, rsp-64, 読んだ長さ); exit(0)
+    let mac = place("copy", &sake_testkit::mac::program(&[
+        0xBF, 0, 0, 0, 0, 0x48, 0x8D, 0x74, 0x24, 0xC0, 0xBA, 16, 0, 0, 0, 0xB8, 3, 0, 0, 2, 0x0F, 5, //
+        0x89, 0xC2, 0xBF, 1, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, //
+        0x31, 0xFF, 0xB8, 1, 0, 0, 2, 0x0F, 5,
+    ], &[]).unwrap());
+    let windows = place(guest.file, guest.exe);
+    let piped = |commands: &[&std::ffi::OsStr]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_sake"));
+        command.arg("pipe");
+        for (at, exe) in commands.iter().enumerate() {
+            if at > 0 {
+                command.arg("--");
+            }
+            command.arg(exe);
+        }
+        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(b"input").unwrap();
+        let output = child.wait_with_output().unwrap();
+        (output.status.code(), String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    let exit = Some(i32::try_from(guest.exit).unwrap());
+    let (status, said) = piped(&[&linux, &mac, &windows]);
+    assert!(status == exit && said.contains(" [input]\r\n"), "{status:?} {said}");
+    // Windows の段の出力 (その読み方の記録) を、Linux と Mac の段が受ける。
+    let (status, said) = piped(&[&windows, &linux]);
+    assert!(status == Some(0) && said.contains(" [input]\r\n"), "{status:?} {said}");
+    let (status, said) = piped(&[&windows, &mac]);
+    assert!(status == Some(0) && said.starts_with("arguments="), "{status:?} {said}");
+    exits(&["pipe".as_ref(), &linux], 2).unwrap();
+    exits(&["pipe".as_ref(), &linux, "--".as_ref()], 2).unwrap();
+}

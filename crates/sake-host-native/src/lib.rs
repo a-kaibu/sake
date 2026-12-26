@@ -7,7 +7,9 @@ extern crate flux_core;
 
 use sake_num::Clamped;
 use sake_ordered::BTreeMap;
+use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -44,6 +46,24 @@ pub struct NativeHost {
     device: Device,
     /// ゲストの標準出力の行き先。
     output: Stream,
+    /// ゲストの標準出力をこのプロセスの出力へ書かずに渡す先 ([`NativeHost::with_output_to`])。
+    sink: Option<Sink>,
+}
+
+/// 標準出力を受け取る先 (パイプでつないだ次の段)。
+pub trait Receiver {
+    /// `bytes` を全部受け取る。受け取る者がもう居なければ [`Written::Unread`]。
+    fn receive(&mut self, bytes: &[u8]) -> Written;
+}
+
+/// [`NativeHost`] の持つ、標準出力を受け取る先。
+#[derive(Clone)]
+struct Sink(Rc<RefCell<dyn Receiver>>);
+
+impl std::fmt::Debug for Sink {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Sink")
+    }
 }
 
 /// 時刻の源。
@@ -174,6 +194,7 @@ impl NativeHost {
             runs: Runs::default(),
             device: Device::Absent,
             output: Stream::Out,
+            sink: None,
         }
     }
 
@@ -184,6 +205,16 @@ impl NativeHost {
     #[must_use]
     pub const fn with_output_on_stderr(mut self) -> NativeHost {
         self.output = Stream::Err;
+        self
+    }
+
+    /// ゲストの標準出力を `receiver` へ渡す (パイプでつないだ次の段へ)。標準エラーはこのプロセスのもののまま。
+    ///
+    /// # 契約
+    /// - 後: 標準出力への書き込みは `receiver` が受け取るホスト @test(a_receiver_takes_the_standard_output)
+    #[must_use]
+    pub fn with_output_to(mut self, receiver: Rc<RefCell<dyn Receiver>>) -> NativeHost {
+        self.sink = Some(Sink(receiver));
         self
     }
 
@@ -643,6 +674,11 @@ impl Console for NativeHost {
         {
             bench.write(now, bytes);
         }
+        if matches!(stream, Stream::Out)
+            && let Some(Sink(receiver)) = &self.sink
+        {
+            return Ok(receiver.borrow_mut().receive(bytes));
+        }
         let to = match stream {
             Stream::Out => self.output,
             Stream::Err => Stream::Err,
@@ -811,6 +847,21 @@ mod tests {
     use sake_meter::recorder::Clock as _;
 
     use super::{MeterClock, read_fonts, read_program};
+
+    #[test]
+    fn a_receiver_takes_the_standard_output() {
+        struct Kept(Vec<u8>);
+        impl super::Receiver for Kept {
+            fn receive(&mut self, bytes: &[u8]) -> sake::host::Written {
+                self.0.extend_from_slice(bytes);
+                sake::host::Written::All
+            }
+        }
+        let kept = std::rc::Rc::new(std::cell::RefCell::new(Kept(Vec::new())));
+        let mut host = super::NativeHost::new(std::path::PathBuf::new()).with_output_to(kept.clone());
+        assert_eq!(sake::host::Console::write(&mut host, sake::host::Stream::Out, b"abc"), Ok(sake::host::Written::All));
+        assert_eq!(kept.borrow().0, b"abc");
+    }
 
     #[test]
     fn a_closed_pipe_is_not_a_failure() {

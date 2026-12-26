@@ -1,6 +1,7 @@
 //! 二つの実行の間のパイプ: 書いた順のバイトと、両側が閉じたか。
 
 use sake::host::{StorageError, Written};
+use sake_host_native::Receiver;
 use sake_mac::input::{Arrival, Input, Span};
 
 /// パイプ。書く側は [`Channel::push`]、読む側は [`Input`]。
@@ -16,6 +17,16 @@ pub(crate) struct Channel {
 }
 
 impl Channel {
+    /// 届いていて読んでいないバイト (待たない)。
+    pub(crate) fn pending(&self) -> &[u8] {
+        self.bytes.get(self.done..).unwrap_or(&[])
+    }
+
+    /// 書く側が閉じたか。
+    pub(crate) const fn is_closed(&self) -> bool {
+        self.closed
+    }
+
     /// 読んでいない長さ。
     pub(crate) const fn len(&self) -> usize {
         self.bytes.len().saturating_sub(self.done)
@@ -47,6 +58,12 @@ impl Channel {
         self.abandoned = true;
         self.bytes.clear();
         self.done = 0;
+    }
+}
+
+impl Receiver for Channel {
+    fn receive(&mut self, bytes: &[u8]) -> Written {
+        self.push(bytes)
     }
 }
 
