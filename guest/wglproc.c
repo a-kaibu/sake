@@ -1,5 +1,6 @@
 /*
- * wglGetProcAddress と wglGetDefaultProcAddress の答え: 文脈の無いときと有るときに、名前ごとに番地の有無と最後のエラーを書き出す。
+ * wglGetProcAddress と wglGetDefaultProcAddress の答え: 文脈の無いときと有るときに、名前ごとに番地の有無と最後のエラーを書き出す。名前が NULL の
+ * wglGetProcAddress はその場で access violation になる (Windows の CI で確かめた) ので、呼ばない。
  */
 #include "glbits.h"
 #include "wgl.h"
@@ -495,9 +496,6 @@ void entry(void) {
     context = wglCreateContext(dc);
     line("current", (DWORD)wglMakeCurrent(dc, context));
     asked();
-    SetLastError(0x1234);
-    line("null", wglGetProcAddress(0) != 0);
-    line("null.error", GetLastError());
     line("error", glGetError());
     put("wglproc: exit\r\n");
     ExitProcess(42);

@@ -1713,6 +1713,11 @@ about = "wglGetProcAddress の答えを書き出すゲスト (`guest/wglproc.c`)
 golden = true
 
 [[guest]]
+name = "wglext"
+about = "wglGetProcAddress の返す glDrawRangeElementsWIN と glAddSwapHintRectWIN の答えを書き出すゲスト (`guest/wglext.c`)。"
+golden = true
+
+[[guest]]
 name = "wglctx"
 about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
 golden = true
