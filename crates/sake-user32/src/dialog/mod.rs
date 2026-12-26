@@ -428,9 +428,6 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8]
     if mode == Mode::Modeless && owner.is_some() {
         return Err(unsupported(api, User32Case::DialogOwner));
     }
-    if mode == Mode::Modeless && template.style & WS_VISIBLE != 0 {
-        return Err(unsupported(api, User32Case::ModelessVisible));
-    }
     let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode };
     match mode {
         Mode::Modal => owner::disable_then_create(ctx, opening),
@@ -686,8 +683,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             let state_now = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
             if state_now.mode == Mode::Modeless {
                 let asked = result != 0 && state_now.ended.is_none();
-                ctx.dll_mut().dialogs.remove(&hwnd);
-                return show::modeless(ctx, thread, hwnd, asked);
+                let template = ctx.dll_mut().dialogs.remove(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?;
+                return show::modeless(ctx, thread, hwnd, asked, template.style & WS_VISIBLE != 0);
             }
             if state_now.ended.is_none() {
                 return show::start(ctx, thread, hwnd);

@@ -40,16 +40,20 @@ pub(super) const fn shown_flags(behind: bool) -> u32 {
 }
 
 /// モードレスのダイアログ `hwnd` の WM_INITDIALOG の後: `asked` (答えが 0 でなく EndDialog していない) なら活性にしてから最初の WS_TABSTOP の子へ
-/// フォーカスを移し ([`focused`])、そうでなければ WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送って `hwnd` を返す。
+/// フォーカスを移し、テンプレートに WS_VISIBLE (`visible`) があれば見せ ([`focused`])、そうでなければ WM_CHANGEUISTATE (UIS_INITIALIZE、0) を
+/// 送って `hwnd` を返す。
 ///
 /// # 契約
-/// - 拒む: [`crate::input::focus::activate_hidden`] の拒むもの
+/// - 拒む: [`crate::input::focus::activate_hidden`] の拒むもの、フォーカスを移さない見えるテンプレート (測っていない)
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool) -> Result<Reply, End> {
+pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool, visible: bool) -> Result<Reply, End> {
     if asked {
-        return crate::input::focus::activate_hidden(ctx, hwnd, Done::DialogFocus(hwnd));
+        return crate::input::focus::activate_hidden(ctx, hwnd, Done::DialogFocus { hwnd, visible });
+    }
+    if visible {
+        return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));
     }
     let steps = vec![Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))];
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
@@ -69,22 +73,28 @@ const fn activation_error(code_page: CodePage) -> WinError {
 }
 
 /// 活性にしたモードレスのダイアログ `hwnd` の最初の WS_TABSTOP の子へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送って
-/// `hwnd` を返す。最後のエラーは [`activation_error`]。
+/// `hwnd` を返す。見えないテンプレートの最後のエラーは [`activation_error`]、見えるテンプレート (`visible`) は見せた後で 0
+/// (Windows 実機 guest/dlgshown.golden)。
 ///
 /// # 契約
 /// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
     let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
-    let steps = vec![
+    let mut steps = vec![
         Step::Focus(first),
         Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
         Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
-        Step::Error(activation_error(ctx.core().code_page)),
     ];
+    if visible {
+        steps.extend(showing(ctx.dll(), hwnd));
+        steps.push(Step::Succeed);
+    } else {
+        steps.push(Step::Error(activation_error(ctx.core().code_page)));
+    }
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
@@ -118,16 +128,26 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         }
         Some(Step::Focus(first))
     };
+    let mut steps: Vec<Step> = refocus.into_iter().collect();
+    steps.extend([Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)), Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))]);
+    steps.extend(showing(user, hwnd));
+    seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
+}
+
+/// 見せる段 (WM_SHOWWINDOW からダイアログと子の WM_PAINT まで)。
+///
+/// # 契約
+/// - 後: 見せて描く段の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgshown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どのダイアログでも (表を引くだけ)
+fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
-    let mut steps: Vec<Step> = refocus.into_iter().collect();
-    steps.extend([
-        Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
-        Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
+    let mut steps = vec![
         Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_SHOWING }), Check::Nothing),
         Step::Effect(Effect::ShowFamily(hwnd)),
-    ]);
+    ];
     steps.extend(children.iter().map(|child| Step::Effect(Effect::Expose(*child))));
     let moved = send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: shown_flags(user.desktop.activation.behind()) }, Check::Nothing);
     steps.extend(painted(hwnd, &children, Some(moved)));
