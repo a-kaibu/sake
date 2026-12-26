@@ -601,3 +601,39 @@ void threadpool_io_life(void) {
     CloseThreadpoolIo(io);
     __CPROVER_assert(finals == 1u && !common_lane.users && !locked, "閉じれば放す");
 }
+
+/* 範囲: 取り消して待った後の次の読み書きと、済む前の片付け (CBMC)。二つの完了のうち先の一つだけが関数を呼び、物は最後の完了が届くまで残る。 */
+/* cbmc::proof unwind(4) */
+void threadpool_io_restart(void) {
+    ENVIRON environ = {.version = 1u, .finalize = finalizes};
+    static IOSTATUS first;
+    static IOSTATUS second;
+    Object *io;
+    Group *group;
+    BOOL grouped = nondet_bool() ? TRUE : FALSE;
+    begin();
+    group = CreateThreadpoolCleanupGroup();
+    environ.group = group;
+    io = CreateThreadpoolIo((HANDLE)20u, io_function, 0, &environ);
+    if (!io) {
+        return;
+    }
+    StartThreadpoolIo(io);
+    WaitForThreadpoolIoCallbacks(io, TRUE);
+    StartThreadpoolIo(io);
+    lock_pool();
+    deliver(io, &first, 0u, 1u);
+    unlock_pool();
+    run_next();
+    __CPROVER_assert(io_calls == 1u && io_overlapped == &first && is_quiet(io) && io->discard == 1u, "先に届いた完了が関数を呼ぶ");
+    if (grouped) {
+        CloseThreadpoolCleanupGroupMembers(group, TRUE, 0);
+    } else {
+        CloseThreadpoolIo(io);
+    }
+    __CPROVER_assert(common_lane.users == 1u && !locked, "残りの完了が届くまで放さない");
+    lock_pool();
+    deliver(io, &second, 0u, 1u);
+    unlock_pool();
+    __CPROVER_assert(io_calls == 1u && !common_lane.queued && !common_lane.users && finals == 1u && !locked, "最後の完了は関数を呼ばず、物を放す");
+}

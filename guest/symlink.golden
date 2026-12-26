@@ -1,0 +1,57 @@
+symlink: start
+[sl\new] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [none] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0x00000020
+[sl\dir] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0x00000010
+[sl\none\new] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file\new] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new\] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\n*w] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [sl\n*w] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [Z:\none] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl] [file] flags=0x00000000 result=0x00000000 error=0x00000522 attributes=0x00000010
+[sl\new] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [none] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0x00000020
+[sl\dir] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0x00000010
+[sl\none\new] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file\new] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new\] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\n*w] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [sl\n*w] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [Z:\none] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl] [file] flags=0x00000001 result=0x00000000 error=0x00000522 attributes=0x00000010
+[sl\new] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [none] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0x00000020
+[sl\dir] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0x00000010
+[sl\none\new] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\file\new] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new\] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\n*w] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [sl\n*w] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [Z:\none] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl] [file] flags=0x00000008 result=0x00000000 error=0x00000522 attributes=0x00000010
+[(null)] [file] flags=0x00000000 result=0x00000000 error=0x00000057
+[sl\new] [(null)] flags=0x00000000 result=0x00000000 error=0x00000057 attributes=0xffffffff
+[sl\new] [file] flags=0x00000004 result=0x00000000 error=0x00000522 attributes=0xffffffff
+[sl\new] [file] flags=0xfffffffd result=0x00000000 error=0x00000522 attributes=0xffffffff
+long.name result=0x00000000 error=0x00000522
+long.target result=0x00000000 error=0x00000522
+a.bad_name fault=0xc0000005
+a.bad_target fault=0xc0000005
+a.bad_name.null_target result=0x00000000 error=0x00000057
+a.null_name.bad_target result=0x00000000 error=0x00000057
+w.bad_name result=0x00000000 error=0x00000522
+w.bad_target result=0x00000000 error=0x00000522
+w.bad_name.null_target result=0x00000000 error=0x00000057
+w.null_name.bad_target result=0x00000000 error=0x00000057
+wide result=0x00000000 error=0x00000522
+clean=0x00000001
+symlink: end

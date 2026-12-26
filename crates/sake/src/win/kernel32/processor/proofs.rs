@@ -2,7 +2,7 @@
 //! (`level_and_revision`) の性質。CPU に依るビットの値そのものと Windows 実機との照合は guest/cpufeature.c・
 //! guest/sysmisc.c の縦断試験。
 
-use super::{Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
+use super::{count_in, Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
 
 /// 範囲: present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 #[kani::proof]
@@ -43,6 +43,19 @@ fn processor_view_fields() {
     match view {
         View::Wow => assert!(architecture == 0 && maximum == 0x7FFE_FFFF && processor_type == 586),
         View::Native => assert!(architecture == 9 && maximum == 0xFFFE_FFFF && processor_type == 8664),
+    }
+}
+
+/// CPU の組は 1 つで、組 0 と全ての組だけが 4 つの CPU を持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn processor_group_count_of() {
+    let group: u32 = kani::any();
+    let counted = count_in(group);
+    if group & 0xFFFF == 0 || group & 0xFFFF == 0xFFFF {
+        assert_eq!(counted, Some(4));
+    } else {
+        assert_eq!(counted, None);
     }
 }
 

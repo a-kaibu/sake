@@ -2,6 +2,7 @@
  * Direct3D 10 の装置の描画の段: 結び付ける・取り出す方法、描く範囲、口の上限、D3D11 の文脈から見える物と、装置の問い合わせの答えを確かめる。
  */
 #include "d3d11.h"
+#include "d3d11draw_shaders.h"
 
 IMPORT DWORD WINAPI D3D10CreateDevice1(void *adapter, DWORD type, void *software, DWORD flags, DWORD level, DWORD sdk, void **out_device);
 
@@ -19,6 +20,8 @@ typedef DWORD(WINAPI *F6)(void *self, DWORD a, DWORD b, DWORD c, DWORD d, DWORD 
 #define C4(o, s, a, b, c, d) SLOT(F4, o, s)(o, (DWORD)(a), (DWORD)(b), (DWORD)(c), (DWORD)(d))
 #define C5(o, s, a, b, c, d, e) SLOT(F5, o, s)(o, (DWORD)(a), (DWORD)(b), (DWORD)(c), (DWORD)(d), (DWORD)(e))
 #define C6(o, s, a, b, c, d, e, f) SLOT(F6, o, s)(o, (DWORD)(a), (DWORD)(b), (DWORD)(c), (DWORD)(d), (DWORD)(e), (DWORD)(f))
+typedef DWORD(WINAPI *F8)(void *self, DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, DWORD f, DWORD g, DWORD h);
+#define C8(o, s, a, b, c, d, e, f, g, h) SLOT(F8, o, s)(o, (DWORD)(a), (DWORD)(b), (DWORD)(c), (DWORD)(d), (DWORD)(e), (DWORD)(f), (DWORD)(g), (DWORD)(h))
 
 /* ID3D10Device1 の番号。 */
 enum {
@@ -487,6 +490,96 @@ static void asked(void) {
     done();
 }
 
+typedef DWORD(WINAPI *F9)(void *self, void *a, void *b, void *c, void *d, void *e, void *f, void *g, void *h, void *i);
+
+/* 装置の方法で消す・写す・描く。描いた先は staging へ写して画素を読む。 */
+static void print_target(const char *name, void *staging, void *target) {
+    DWORD mapped[2] = {0, 0}, i;
+    C2(d10, 33, staging, target);
+    put(name);
+    put_value("map", C4(staging, 10, 0, 1, 0, mapped));
+    if (mapped[0] != 0) {
+        for (i = 0; i < 8; i += 3) {
+            const DWORD *row = (const DWORD *)(mapped[0] + i * mapped[1]);
+            put_words(row, 8);
+        }
+        C1(staging, 11, 0);
+    }
+    done();
+}
+
+static void drawn(void) {
+    static const float QUAD[48] = {
+        -1.0f, 1.0f,  0.5f, 1.0f, 0.25f, 0.5f, 0.75f, 1.0f, 0, 0, 0, 0, 0.5f, 1.0f,  0.5f, 1.0f, 0.25f, 0.5f, 0.75f, 1.0f, 0, 0, 0, 0,
+        -1.0f, -1.0f, 0.5f, 1.0f, 1.0f,  0.0f, 0.0f,  1.0f, 0, 0, 0, 0, 0.5f, -1.0f, 0.5f, 1.0f, 1.0f,  0.0f, 0.0f,  1.0f, 0, 0, 0, 0,
+    };
+    static const unsigned short INDICES[8] = {0, 1, 2, 3, 0, 0, 0, 0};
+    static const ELEMENT PASSED[] = {
+        {"POSITION", 0, 2, 0, 0, 0, 0},
+        {"TEXCOORD", 0, 2, 0, 16, 0, 0},
+        {"TEXCOORD", 1, 2, 0, 32, 0, 0},
+    };
+    static const float BLUE[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    static const DWORD PORT[6] = {0, 0, 8, 8, 0, 0x3F800000};
+    static const DWORD PATCH[4] = {0x11111111, 0x22222222, 0x33333333, 0x44444444};
+    static const DWORD BOX[6] = {2, 2, 0, 4, 4, 1};
+    DWORD staging_desc[11] = {8, 8, 1, 1, 28, 1, 0, 3, 0, 0x20000, 0};
+    DWORD vertex_desc[5] = {sizeof QUAD, 0, 1, 0, 0}, index_desc[5] = {sizeof INDICES, 0, 2, 0, 0};
+    INITIAL vertex_data = {QUAD, 0, 0}, index_data = {INDICES, 0, 0};
+    void *staging = NULL, *target = texture(28, 0x20), *rtv = NULL, *vertices = NULL, *indices = NULL, *vs = NULL, *ps = NULL, *layout = NULL;
+    DWORD stride = 48, offset = 0;
+    C0(d10, CLEAR_STATE);
+    C3(d10, MAKE_PLANE, staging_desc, 0, &staging);
+    C3(d10, MAKE_RTV, target, 0, &rtv);
+    C3(d10, MAKE_BUFFER, vertex_desc, &vertex_data, &vertices);
+    C3(d10, MAKE_BUFFER, index_desc, &index_data, &indices);
+    C3(d10, MAKE_VS, VS_PASS, sizeof VS_PASS, &vs);
+    C3(d10, MAKE_PS, PS_PASS, sizeof PS_PASS, &ps);
+    C5(d10, MAKE_LAYOUT, PASSED, 3, VS_PASS, sizeof VS_PASS, &layout);
+    C2(d10, 35, rtv, BLUE);
+    print_target("clear", staging, target);
+    C6(d10, 34, target, 0, BOX, PATCH, 8, 0);
+    print_target("update", staging, target);
+    C3(d10, OM_SET_TARGETS, 1, &rtv, 0);
+    C2(d10, RS_SET_VIEWPORTS, 1, PORT);
+    C1(d10, IA_SET_LAYOUT, layout);
+    C5(d10, IA_SET_VB, 0, 1, &vertices, &stride, &offset);
+    C3(d10, IA_SET_IB, indices, 57, 0);
+    C1(d10, IA_SET_TOPOLOGY, 5);
+    C1(d10, VS_SET_SHADER, vs);
+    C1(d10, PS_SET_SHADER, ps);
+    C2(d10, 9, 4, 0);
+    print_target("draw", staging, target);
+    C2(d10, 35, rtv, BLUE);
+    C3(d10, 8, 4, 0, 0);
+    print_target("indexed", staging, target);
+    {
+        void *copy = texture(28, 8);
+        C8(d10, 32, copy, 0, 1, 1, 0, target, 0, BOX);
+        print_target("copied", staging, copy);
+        C0(copy, RELEASE);
+    }
+    C0(d10, CLEAR_STATE);
+    C0(layout, RELEASE);
+    C0(ps, RELEASE);
+    C0(vs, RELEASE);
+    C0(indices, RELEASE);
+    C0(vertices, RELEASE);
+    C0(rtv, RELEASE);
+    C0(staging, RELEASE);
+    C0(target, RELEASE);
+}
+
+static void counters(void) {
+    DWORD desc[2] = {0x40000000, 0}, type = 77, active = 77, length = 77;
+    put("counter");
+    put_value("hr", SLOT(F9, d10, CHECK_COUNTER)(d10, desc, &type, &active, NULL, &length, NULL, &length, NULL, &length));
+    put_value("type", type);
+    put_value("active", active);
+    put_value("length", length);
+    done();
+}
+
 static void run(const char *name, DWORD level) {
     DWORD answer = D3D10CreateDevice1(NULL, 5, NULL, 0, level, 32, &d10);
     put(name);
@@ -515,6 +608,8 @@ void entry(void) {
     stream_offsets(0);
     stream_offsets(0xFFFFFFFF);
     asked();
+    counters();
+    drawn();
     C0(d10, CLEAR_STATE);
     run("tenone", 0xA100);
     slots("slot15");
