@@ -183,7 +183,7 @@ static void show(const char *label, unsigned char *module) {
     line("  size", item.size);
     line("  module_id", item.module_id);
     line("  own.process", item.process == GetCurrentProcessId());
-    line("  process.zero", item.process == 0);
+    line("  process.kept", item.process == 0xCCCCCCCCu);
     line("  global_usage", item.global_usage);
     line("  process_usage", item.process_usage);
     line("  base", item.base == module);
