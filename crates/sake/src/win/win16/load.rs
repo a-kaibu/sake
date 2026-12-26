@@ -196,7 +196,7 @@ impl Windows {
         for (reg, value) in [(Reg::Ebx, u32::from(image.stack_size)), (Reg::Ecx, u32::from(image.heap)), (Reg::Edi, u32::from(own)), (Reg::Esp, u32::from(word(sp)?))] {
             cpu.cpu.set_reg(reg, value);
         }
-        let task = Task { cpu, levels: vec![Level::Flat { back: AfterFlat::Plain, keep: Vec::new(), scratch: Vec::new(), esp }], data: own, psp: psp.get(), heap: sake_win16::heap::Local::new(word(heap)?, 0xFFFE), stack: (word(sp)?, word(bottom)?) };
+        let task = Task { cpu, levels: vec![Level::Flat { back: AfterFlat::Plain, keep: Vec::new(), scratch: Vec::new(), esp }], data: own, psp: psp.get(), heap: sake_win16::heap::Local::new(word(heap)?..0xFFFE), stack: (word(sp)?, word(bottom)?) };
         self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default() });
         Ok(())
     }

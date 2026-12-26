@@ -26,7 +26,7 @@ typedef DWORD(WINAPI *MAKE_TEXTURE)(void *device, const DWORD *desc, const void 
 typedef DWORD(WINAPI *MAKE_QUERY)(void *device, const DWORD *desc, void **out);
 
 /* ID3D10Device の番号。 */
-enum { D10_SET_TOPOLOGY = 18, D10_COPY_RESOURCE = 33, D10_CLEAR_RTV = 35, D10_CLEAR_DSV = 36, D10_GET_TOPOLOGY = 52 };
+enum { D10_SET_TOPOLOGY = 18, D10_COPY_RESOURCE = 33, D10_CLEAR_RTV = 35, D10_CLEAR_DSV = 36, D10_GET_TOPOLOGY = 50 };
 /* ID3D10Texture2D・ID3D10Buffer・ID3D10Query の番号。 */
 enum { D10_MAP = 10, D10_UNMAP = 11, D10_BEGIN = 7, D10_END = 8, D10_GET_DATA = 9, D10_BUFFER_MAP = 10, D10_BUFFER_UNMAP = 11 };
 
@@ -158,22 +158,36 @@ static void maps(void) {
     done();
 }
 
-static void queries(void) {
-    DWORD desc[2] = {0, 0}, value = 0xCCCCCCCC;
-    void *query = NULL, *ten;
+static void *event(void **ten) {
+    DWORD desc[2] = {0, 0};
+    void *query = NULL;
     put_value("query", SLOT(MAKE_QUERY, d11, DEVICE3_CREATE_QUERY)(d11, desc, &query));
-    ten = as(query, &QUERY10);
-    C1(ghost, CONTEXT2_END, query);
-    put_value("ghost.data", C4(ghost, CONTEXT2_GET_DATA, query, &value, 4, 0));
+    *ten = as(query, &QUERY10);
+    return query;
+}
+
+static void asked(const char *name, void *query, void *ten) {
+    DWORD value = 0xCCCCCCCC;
+    put(name);
+    put_value("ghost", C4(ghost, CONTEXT2_GET_DATA, query, &value, 4, 0));
     put_value("value", value);
     value = 0xCCCCCCCC;
-    put_value("ten.data", C3(ten, D10_GET_DATA, &value, 4, 0));
-    put_value("value", value);
-    C0(ten, D10_END);
-    value = 0xCCCCCCCC;
-    put_value("ghost.after", C4(ghost, CONTEXT2_GET_DATA, query, &value, 4, 0));
+    put_value("ten", C3(ten, D10_GET_DATA, &value, 4, 0));
     put_value("value", value);
     done();
+}
+
+static void queries(void) {
+    void *ten, *query = event(&ten);
+    asked("never", query, ten);
+    query = event(&ten);
+    C1(ghost, CONTEXT2_END, query);
+    asked("ghost.ended", query, ten);
+    query = event(&ten);
+    C0(ten, D10_END);
+    asked("ten.ended", query, ten);
+    C0(ghost, CONTEXT2_FLUSH);
+    asked("ghost.flushed", query, ten);
 }
 
 static void states(void) {

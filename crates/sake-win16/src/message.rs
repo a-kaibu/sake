@@ -20,6 +20,28 @@ pub struct Wide {
     pub long: u32,
 }
 
+/// 引数の形を決める、32 ビットの形のメッセージの番号と wParam。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// メッセージの番号。
+    pub message: u32,
+    /// wParam。
+    pub word: u32,
+}
+
+impl Wide {
+    /// 形を決める番号と wParam。
+    ///
+    /// # 契約
+    /// - 後: 番号と wParam @test(arguments_move_as_the_headers_say)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    pub const fn head(self) -> Head {
+        Head { message: self.message, word: self.word }
+    }
+}
+
 /// 16 ビットの形の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Thin {
@@ -76,7 +98,7 @@ const COLOR_FIRST: u32 = 0x0132;
 /// `WM_CTLCOLOR` の種類の数。
 const COLORS: u32 = 7;
 
-/// 32 ビットの形のメッセージの引数の種類。`word` は wParam。
+/// 32 ビットの形のメッセージの引数の種類。
 ///
 /// # 契約
 /// - 拒む: 表に無ければ `None`
@@ -84,7 +106,7 @@ const COLORS: u32 = 7;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表に無ければ None で返す)
 #[must_use]
-pub const fn shape(message: u32, word: u32) -> Option<Shape> {
+pub const fn shape(Head { message, word }: Head) -> Option<Shape> {
     Some(match message {
         // WM_NCCREATE と WM_CREATE
         0x0081 | 0x0001 => Shape::Create,
@@ -183,7 +205,7 @@ const fn pack(lower: u16, upper: u16) -> u32 {
 /// 篩型で絞らない: 引数は送り手が渡したまま (できなければ Err で返す)
 #[flux_rs::spec(fn(&mut N, Wide) -> Result<Thin, Refused>)]
 pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
-    let kind = shape(from.message, from.word).ok_or(Refused::Unlisted)?;
+    let kind = shape(from.head()).ok_or(Refused::Unlisted)?;
     let mut handle = |value| names.narrow(value).ok_or(Refused::Numbers);
     let (message, (plain, extra)) = (halves(from.message).0, halves(from.word));
     Ok(match kind {
@@ -211,7 +233,7 @@ pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
         return if kind < COLORS { Ok(Wide { message, word: names.wide(from.word), long: names.wide(lower) }) } else { Err(Refused::Unlisted) };
     }
     let (message, plain) = (u32::from(from.message), u32::from(from.word));
-    Ok(match shape(message, plain).ok_or(Refused::Unlisted)? {
+    Ok(match shape(Head { message, word: plain }).ok_or(Refused::Unlisted)? {
         Shape::Plain | Shape::Struct(_) | Shape::Sizes | Shape::Create | Shape::Text | Shape::Fill => Wide { message, word: plain, long: from.long },
         Shape::Signed => Wide { message, word: layout::signed(from.word), long: from.long },
         Shape::WordHandle => Wide { message, word: names.wide(from.word), long: from.long },
