@@ -12226,6 +12226,11 @@ about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く
 golden = true
 
 [[guest]]
+name = "d3d11linkage"
+about = "Direct3D 11 のシェーダのクラスの結び付きとインスタンスのゲスト (`guest/d3d11linkage.c`)。"
+golden = true
+
+[[guest]]
 name = "spiw"
 about = "SystemParametersInfoW の読む操作のゲスト (`guest/spiw.c`)。"
 golden = true

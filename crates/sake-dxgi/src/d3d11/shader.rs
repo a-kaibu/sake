@@ -76,8 +76,9 @@ fn program<T>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (code, size): (Va,
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, shown: Face, (this, code, size, linkage, out): (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     let (device, state) = ctx.dll().device(api, this.0)?;
     let level = state.level();
+    // 同じ装置の結び付きは、インターフェイスの無いシェーダの作成を変えない (guest/d3d11linkage.golden)。
     if linkage.0 != 0 {
-        return Err(unsupported(api, D3d11Case::ClassLinkage));
+        ctx.dll().linkage(api, linkage.0, device)?;
     }
     let Some(found) = program(ctx, api, (code, size), parse)?.filter(|found| found.stage == stage) else {
         return failed(ctx, api, out.get(), Refused::Bad);
