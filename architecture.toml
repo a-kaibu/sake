@@ -889,7 +889,8 @@ about = "画素と 3D の描画の純粋な計算。ゲストの状態もホス�
 dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-host_io = []
+# GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。
+host_io = ["src/shading/wgsl/tests/differential.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
