@@ -33,7 +33,7 @@ mod proofs;
 /// ウィンドウの DC の出どころ (返す関数が違う)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DcKind {
-    /// GetDC (ReleaseDC で返す)。
+    /// GetDC と GetWindowDC (ReleaseDC で返す)。
     #[save(1)]
     Get,
     /// BeginPaint (EndPaint で返す)。
@@ -244,6 +244,39 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
         return Ok(Reply::Return(kept.0));
     }
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
+    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
+    Ok(Reply::Return(dc.0))
+}
+
+/// # 契約
+/// - 拒む: NULL とデスクトップのウィンドウ、無いウィンドウ、別のプロセスのウィンドウ、子のウィンドウ、WS_CLIPCHILDREN のウィンドウ、CS_OWNDC か CS_CLASSDC のクラスのウィンドウ (どれも Windows で測っていない) なら `End`。DC を作れなければ `Limit(Objects)`
+/// - 後: 枠を含むウィンドウの全体へ描く DC を作って覚え、返す。原点はウィンドウの左上で、ReleaseDC で返す (Windows 実機 guest/windc.golden) @test(sake::guests windc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面に枠の層を持たせた後で、DC を作れない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+pub(super) fn get_window_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    const API: &str = "GetWindowDC";
+    if screen_window(hwnd.0) {
+        return Err(unsupported(API, User32Case::WindowDcOfScreen));
+    }
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let (owner, style, whole) = (window.thread, window.style, window.window);
+    if owner != at.thread {
+        super::across::same_process(ctx, API, owner)?;
+    }
+    if style & super::frame::WS_CLIPCHILDREN != 0 {
+        return Err(unsupported(API, User32Case::WindowDcClippingChildren));
+    }
+    if kept_kind(ctx.dll(), hwnd).is_some() {
+        return Err(unsupported(API, User32Case::WindowDcOfKeptDc));
+    }
+    if !super::needs::surfaces(ctx).1.frame(hwnd, whole) {
+        return Err(unsupported(API, User32Case::WindowDcOfChild));
+    }
+    let dc = ctx.under_mut().whole_dc(hwnd).ok_or(End::Limit(kome::Resource::Objects))?;
     ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
 }
