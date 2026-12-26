@@ -223,6 +223,7 @@ static void depth(void) {
     line("pop.again.same", same(top(), &one));
     line("identity", (DWORD)SLOT(CALL0, stack, LOAD_IDENTITY)(stack));
     matrix_line("identity", top());
+    line("align", (DWORD)top() & 15);
     SLOT(CALL1, stack, LOAD_MATRIX)(stack, &one);
     /* 深く積んで降ろす: 番地が 64 バイトずつ動かない段を全て書く。 */
     for (i = 0; i < 80; i++) {
