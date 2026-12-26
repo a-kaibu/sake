@@ -9,6 +9,7 @@
 //! - 時差は秒の数を 32 ビットで回して数える。表せない切り替えか答えは ERROR_INVALID_PARAMETER で、出力に触れない。
 //! - 変換の初めての成功は最後のエラーを 0 にし、その後の成功は変えない。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -96,7 +97,7 @@ impl Zone {
     /// 篩型で絞らない: どのバイトの並びでも (読むだけ)
     fn of(bytes: &[u8; ZONE_INFO_LEN]) -> Zone {
         let (words, _) = bytes.as_chunks::<4>();
-        let word = |at: usize| i32::from_le_bytes(words.get(at).copied().unwrap_or_default());
+        let word = |at: usize| i32::from_le_bytes(words.get(at).copied().absent_default(Absent::PastEnd));
         Zone { bias: word(0), standard: (cut_at(words, 17), word(21)), daylight: (cut_at(words, 38), word(42)) }
     }
 
@@ -115,7 +116,7 @@ impl Zone {
         }
         let (summer_bias, winter_bias) = (self.bias.wrapping_add(daylight_bias), self.bias.wrapping_add(standard_bias));
         let year = match way {
-            Way::ToLocal => shifted(ticks, self.bias, Way::ToLocal).map_or(own_year, year_of),
+            Way::ToLocal => shifted(ticks, self.bias, Way::ToLocal).map(year_of).absent(Absent::OutOfRange, own_year),
             Way::ToUtc => own_year,
         };
         let edge = |cut: &Cut, before: i32| {
@@ -138,7 +139,7 @@ impl Zone {
 /// 篩型で絞らない: 位置はどの値でも (無ければ 0)
 fn cut_at(words: &[[u8; 4]], first: usize) -> Cut {
     let mut fields = [0_u64; 8];
-    for (pair, word) in fields.as_chunks_mut::<2>().0.iter_mut().zip(words.get(first..).unwrap_or_default()) {
+    for (pair, word) in fields.as_chunks_mut::<2>().0.iter_mut().zip(words.get(first..).absent_default(Absent::PastEnd)) {
         let [a, b, c, d] = *word;
         *pair = [u64::from(u16::from_le_bytes([a, b])), u64::from(u16::from_le_bytes([c, d]))];
     }
@@ -327,7 +328,7 @@ fn get_dynamic_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (V
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());
-    Ok(ctx.write_or_raise(out, &info)?.err().unwrap_or(Reply::Return(TIME_ZONE_ID_UNKNOWN)))
+    Ok(Reply::after(ctx.write_or_raise(out, &info)?, Reply::Return(TIME_ZONE_ID_UNKNOWN)))
 }
 
 /// `GetTimeZoneInformationForYear(年, 地域, 出力)`。
@@ -348,7 +349,7 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-        let units = bytes.get(ZONE_INFO_LEN..).unwrap_or_default().as_chunks::<2>().0;
+        let units = bytes.get(ZONE_INFO_LEN..).absent_default(Absent::PastEnd).as_chunks::<2>().0;
         let key: Vec<u16> = units.iter().map(|pair| u16::from_le_bytes(*pair)).take(KEY_UNITS).take_while(|unit| *unit != 0).collect();
         if key.is_empty() {
             return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
@@ -360,7 +361,7 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
         }
         bias
     };
-    Ok(ctx.write_or_raise(out, &plain_info(bias))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(Reply::after(ctx.write_or_raise(out, &plain_info(bias))?, Reply::Return(TRUE)))
 }
 
 /// 鍵の名前 `key` (大文字と小文字を区別しない) の地域の時差。

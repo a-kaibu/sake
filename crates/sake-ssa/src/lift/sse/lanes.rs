@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use sake_cpu::RegBits;
 use sake_cpu::inst::sse::{Half, Lane, Shuffle, Xmm};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::super::Exec;
 use crate::ir::{Bin, Span, Value};
 
@@ -178,7 +179,7 @@ impl Exec<'_> {
         // 欄 `at` から、ずらす元の向きへ `away` だけ離れた欄。
         let source = |at: usize, away: usize| {
             let from = if left { at.checked_sub(away) } else { at.checked_add(away) };
-            from.and_then(|from| lanes.get(from)).copied().unwrap_or(zero)
+            from.and_then(|from| lanes.get(from)).copied().absent(Absent::Omitted, zero)
         };
         let (near_op, far_op) = if left { (Bin::Shl, Bin::Shr) } else { (Bin::Shr, Bin::Shl) };
         (0..lanes.len())

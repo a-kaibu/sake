@@ -16,6 +16,7 @@
 //! 画面は 32x24 の升の平均の色で比べる。記録と同じ画面が見え、違う画面が「動かない間」見えなければ着いたとする。
 //! 位置は最後に着いた画面のウィンドウの左上から数える (着く前は画面の左上から)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
 
@@ -153,7 +154,7 @@ fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
         Some("click") => Ok(Act::Click { x: word(words)?, y: word(words)? }),
         Some("key") => Ok(Act::Key { vk: Vk(word(words)?), scan: Scan { code: word(words)?, extended: false } }),
         Some("restore") => Ok(Act::Restore),
-        other => Err(format!("操作でない: {}", other.unwrap_or_default())),
+        other => Err(format!("操作でない: {}", other.absent_default(Absent::Omitted))),
     }
 }
 
@@ -219,7 +220,7 @@ impl Scenes {
     fn line(&mut self, text: &str) -> Result<(), String> {
         let mut words = text.split(' ');
         let words = &mut words;
-        match words.next().unwrap_or_default() {
+        match words.next().absent_default(Absent::Empty) {
             "same" => self.same = Same { gap: word(words)?, cells: word(words)?, total: word(words)? },
             "desktop" => self.desktop = Some(size(words)?),
             "wait" => self.steps.push_back(Step::Wait(millis(word(words)?))),
@@ -232,7 +233,7 @@ impl Scenes {
             }
             other => return Err(format!("知らない手: {other}")),
         }
-        words.next().map_or(Ok(()), |extra| Err(format!("余分な語: {extra}")))
+        words.next().map(|extra| Err(format!("余分な語: {extra}"))).absent(Absent::Empty, Ok(()))
     }
 
     /// 画面 `frame` のうち比べる升: `desktop` の大きさの画面に全体が入るもの (大きさが無ければ全て)。
@@ -240,10 +241,10 @@ impl Scenes {
     /// # 契約
     /// - 後: ウィンドウの位置から、画面に全体が入る升 @test(the_part_outside_the_desktop_is_not_compared)
     fn seen(desktop: Option<(u32, u32)>, frame: &Frame) -> Part {
-        desktop.map_or_else(Part::whole, |(width, height)| {
+        desktop.map(|(width, height)| {
             let visible = Rect::<i64>::at(0, 0, i64::from(width), i64::from(height)).shift(i64::from(frame.left).saturating_neg(), i64::from(frame.top).saturating_neg());
             Part::inside(frame.width, frame.height, visible)
-        })
+        }).absent_with(Absent::Omitted, Part::whole)
     }
 
     /// 画面 `frame` が `goal` の記録と同じか。
@@ -289,7 +290,7 @@ impl Scenes {
                 (true, Some(_)) | (false, _) => {}
             }
         }
-        begun.look = now.checked_add(POLL).unwrap_or(now);
+        begun.look = now.checked_add(POLL).absent(Absent::OutOfRange, now);
     }
 
     /// 操作を時刻 `now` から入れる。
@@ -328,7 +329,7 @@ impl Scenes {
                 let shown = self.latest.and_then(|window| self.shown.get(&window));
                 begun.held = shown.filter(|frame| Scenes::matches(self.same, self.desktop, goal, frame)).map(|frame| (frame.window, now));
                 if shown.is_some() {
-                    begun.look = now.checked_add(POLL).unwrap_or(now);
+                    begun.look = now.checked_add(POLL).absent(Absent::OutOfRange, now);
                 }
             }
             Some(Step::Wait(_)) | None => {}
@@ -341,7 +342,7 @@ impl Scenes {
     /// # 契約
     /// - 後: 待つ手と操作はその終わり、着く画面は、同じ画面が見えていれば着いたと決める時刻と期限の早い方、見えていなければ次の操作と期限の早い方。比べていない画面があれば、比べる時刻までは着いたと決めない。表せない時刻は最後の時刻 @test(a_program_plays_to_its_end) @test(a_late_screen_stops_the_run)
     fn due(step: &Step, begun: Begun, unseen: bool) -> Instant {
-        let after = |from: Instant, length| from.checked_add(length).unwrap_or(Instant::from_nanos(u64::MAX));
+        let after = |from: Instant, length| from.checked_add(length).absent(Absent::OutOfRange, Instant::from_nanos(u64::MAX));
         match step {
             Step::Wait(length) => after(begun.at, *length),
             Step::Act(_) => after(begun.at, HOLD),
@@ -350,10 +351,10 @@ impl Scenes {
                 let next = match (settled, unseen) {
                     (Some(_), true) => Some(begun.look),
                     (Some(at), false) => Some(at),
-                    (None, true) => Some(begun.press.map_or(begun.look, |press| press.min(begun.look))),
+                    (None, true) => Some(begun.press.map(|press| press.min(begun.look)).absent(Absent::Omitted, begun.look)),
                     (None, false) => begun.press,
                 };
-                after(begun.at, goal.within).min(next.unwrap_or(Instant::from_nanos(u64::MAX)))
+                after(begun.at, goal.within).min(next.absent(Absent::Omitted, Instant::from_nanos(u64::MAX)))
             }
         }
     }
@@ -374,7 +375,7 @@ impl Scenes {
                 }
             };
             self.look(now);
-            let begun = self.begun.unwrap_or(begun);
+            let begun = self.begun.absent(Absent::Omitted, begun);
             let Some(step) = self.steps.front() else { return };
             if Scenes::due(step, begun, !self.unseen.is_empty()) > now {
                 return;
@@ -421,7 +422,7 @@ impl Scenes {
     /// - 後: 次の入力の時刻と、待っている手の次の時刻の早い方 (始めていない手はすぐ) @test(a_program_plays_to_its_end)
     #[must_use]
     pub fn next_input(&self) -> Option<Instant> {
-        let step = self.steps.front().filter(|_| !self.late).map(|step| self.begun.map_or(Instant::ZERO, |begun| Scenes::due(step, begun, !self.unseen.is_empty())));
+        let step = self.steps.front().filter(|_| !self.late).map(|step| self.begun.map(|begun| Scenes::due(step, begun, !self.unseen.is_empty())).absent(Absent::Omitted, Instant::ZERO));
         self.pending.next_due().into_iter().chain(step).min()
     }
 
@@ -466,13 +467,13 @@ impl Scenes {
             Some(Step::Wait(_)) => "wait".to_owned(),
             Some(Step::Act(_)) => "do".to_owned(),
             Some(Step::Arrive(goal)) => {
-                let last = self.last().map_or_else(|| "画面が出ていない".to_owned(), |frame| match cells(frame) {
+                let last = self.last().map(|frame| match cells(frame) {
                     Some(colors) if (frame.width, frame.height) == (goal.width, goal.height) => {
                         let Difference { cells, total } = colors.difference(&goal.cells, &Scenes::seen(self.desktop, frame), self.same.gap);
                         format!("違う升 {cells} 差の和 {total}")
                     }
                     Some(_) | None => format!("大きさが違う {}x{}", frame.width, frame.height),
-                });
+                }).absent_with(Absent::Empty, || "画面が出ていない".to_owned());
                 format!("arrive {} {last}", goal.name)
             }
         };

@@ -4,6 +4,8 @@
 //! 捕まえて戻る (guest/dbgstrw.golden・dbgstra.golden)。sake のプロセスにはデバッガが付かない (`IsDebuggerPresent` は 0) ので、
 //! ゲストに見えるのは、文字列を読むときのアクセス違反と、ベクタ化されたハンドラの見る例外 (guest/dbgstrv.golden・dbgstrb.golden) になる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -75,7 +77,7 @@ fn printed_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, length: u32) -> Resu
     } else {
         None
     };
-    let ansi = Text { at: held.unwrap_or(text), count: length.wrapping_add(1) };
+    let ansi = Text { at: held.absent(Absent::Omitted, text), count: length.wrapping_add(1) };
     Ok(Printed { wide: None, ansi, held, address: ctx.at().eip.wrapping_add(RAISE_SITE) })
 }
 

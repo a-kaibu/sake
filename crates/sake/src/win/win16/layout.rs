@@ -1,5 +1,6 @@
 //! 16 ビットの構造体を、ゲストのメモリから読んで 32 ビットの形にし、32 ビットの形を 16 ビットの形で書く。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_win16::layout::{self, Field, Misfit, Process};
 use sake_win16::names::Names;
 
@@ -31,7 +32,7 @@ impl Names for Windows {
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     fn wide(&self, value: u16) -> u32 {
-        self.win16.system.as_ref().map_or(u32::from(value), |system| system.handles.wide(value))
+        self.win16.system.as_ref().map(|system| system.handles.wide(value)).absent(Absent::Unset, u32::from(value))
     }
 }
 
@@ -43,7 +44,7 @@ impl Process for Windows {
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     fn instance(&self) -> (u16, u32) {
-        (self.win16.system.as_ref().map_or(0, |system| system.instance), self.core.image_base)
+        (self.win16.system.as_ref().map(|system| system.instance).absent(Absent::Unset, 0), self.core.image_base)
     }
 
     /// 番号はそのまま、名前は番地。

@@ -22,6 +22,8 @@ mod space;
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::bytes::word;
 use crate::commands::{Command, Start};
 use crate::fat::Slice;
@@ -244,8 +246,8 @@ const ANYWHERE: u32 = 0x20_0000;
 impl Head {
     /// 頭を読む。ファイルの終わりより後の欄は 0。
     fn read(file: &[u8], slice: &Slice) -> Result<Self, Refusal> {
-        let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).unwrap_or_default();
-        let field = |at: usize| word(program, at).unwrap_or(0);
+        let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).absent_default(Absent::PastEnd);
+        let field = |at: usize| word(program, at).absent(Absent::PastEnd, 0);
         let size = match field(0) {
             0xFEED_FACF => 32,
             // 32 ビットの頭は 4 バイト短い

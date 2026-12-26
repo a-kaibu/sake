@@ -1,5 +1,7 @@
 //! 点線の点が、輪郭のどこからどこまでかを決める計算 (guest/d2dstroke.golden の dash.* の行)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::chord::{Cycle, Edge, SHORTEST, advanced};
 use crate::Refusal;
 use crate::real::{Double, Real};
@@ -173,7 +175,7 @@ struct Mark {
 impl Ruler<'_> {
     /// 輪郭の長さ。
     fn length(&self) -> Double {
-        self.edges.last().map_or(Double::ZERO, |edge| edge.to)
+        self.edges.last().map(|edge| edge.to).absent(Absent::Empty, Double::ZERO)
     }
 
     /// 位置 `at` のすぐ近くの、輪郭の途中の角の位置。
@@ -185,7 +187,7 @@ impl Ruler<'_> {
         let margin = self.edges.iter().map(|edge| NEAR / edge.stride).fold(NEAR, Double::larger);
         let first = self.edges.partition_point(|edge| edge.to.at_most(at - margin));
         let length = self.length();
-        let edges = self.edges.get(first..).unwrap_or_default();
+        let edges = self.edges.get(first..).absent_default(Absent::PastEnd);
         let end = edges.partition_point(|edge| edge.to.below(at + margin) && edge.to.below(length));
         edges.iter().take(end)
             .find(|edge| edge.advances() && edge.turns() && ((edge.to - at).abs() * edge.stride).below(NEAR))
@@ -228,14 +230,16 @@ impl Ruler<'_> {
         let prefix = (mark.prefix * scale).smaller(period);
         let turned = if Double::ZERO.below(mark.turn) { mark.turn * period } else { Double::ZERO };
         let nominal = (prefix - phase * scale) + turned + progress.moved;
-        let to = self.corner(nominal).map_or(nominal, |corner| {
+        let to = if let Some(corner) = self.corner(nominal) {
             progress.moved = progress.moved + (corner - nominal);
             if mark.index & 1 == 0 || (self.closed && corner == nominal) {
                 let next = self.edges.get(self.edges.partition_point(|edge| edge.to.at_most(corner)));
                 progress.anew = next.filter(|edge| edge.curve.is_none() && edge.from == corner).copied();
             }
             corner
-        });
+        } else {
+            nominal
+        };
         let cut = if to == nominal && progress.moved.equals(Double::ZERO) { self.local(to, mark) } else { None };
         let cut = cut.or_else(|| {
             let edge = progress.anew?;
@@ -253,7 +257,7 @@ impl Ruler<'_> {
         if (self.closed && to.equals(length)) || !zero.below(length) {
             return false;
         }
-        let stride = self.edges.iter().rfind(|edge| edge.advances()).map_or(Double::ONE, |edge| edge.stride);
+        let stride = self.edges.iter().rfind(|edge| edge.advances()).map(|edge| edge.stride).absent(Absent::NotFound, Double::ONE);
         let rest = (to - length) * stride;
         rest.abs().below(NEAR) || (rest.below(zero) && cut.is_none() && self.edges.last().is_some_and(|edge| {
             let shortfall = edge.length - (rest + (edge.to - edge.from) * stride);

@@ -1,6 +1,7 @@
 //! 最適化の段の入口: 入口で状態の記憶から読むレジスタを決める。
 
 use sake_cpu::Reg;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write};
 use sake_ssa::ir::{Block, Input, Node, Step, Value};
 
@@ -25,7 +26,7 @@ fn unchanged(block: &Block, step: &Step) -> [bool; 8] {
 /// # 契約
 /// - 後: 欄ごとに、最後の statepoint の値が入口の値そのものか (命令が無ければ全て真) @test(registers_the_loop_keeps_are_not_written_back)
 pub(super) fn kept(block: &Block) -> [bool; 8] {
-    block.steps.last().map_or([true; 8], |last| unchanged(block, last))
+    block.steps.last().map(|last| unchanged(block, last)).absent(Absent::Empty, [true; 8])
 }
 
 /// 領域のどのブロックのどの命令の後も入口の値のまま残る、レジスタ (番号の順) と EFLAGS。領域のただ一つの出口は、どの命令の後の状態で

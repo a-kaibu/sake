@@ -3,6 +3,7 @@
 //! 色の端は 5・6・5 ビットを上の桁の繰り返しで 8 ビットへ広げ、間の色は 256 分の 171 と 85 (DXT1 の三色では半分) で混ぜて切り捨てる。DXT4・DXT5 の
 //! アルファは七等分か五等分の、最も近い値。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::color::Rgba;
 
@@ -81,7 +82,7 @@ pub(super) fn mixed_alpha(index: u32, a: u32, b: u32) -> u32 {
         _ => {
             let far = index.saturating_sub(1);
             let near = parts.saturating_sub(far);
-            near.saturating_mul(a).saturating_add(far.saturating_mul(b)).saturating_add(parts / 2).checked_div(parts).unwrap_or(0)
+            near.saturating_mul(a).saturating_add(far.saturating_mul(b)).saturating_add(parts / 2).checked_div(parts).absent(Absent::DividedByZero, 0)
         }
     }
 }
@@ -97,17 +98,17 @@ pub(crate) fn texel(kind: Block, raw: &[u8], at: u32) -> Option<Rgba<u8>> {
     let (alphas, colors) = if kind == Block::Cut { (None, raw.first_chunk::<8>()?) } else { (Some(raw.first_chunk::<8>()?), raw.get(8..)?.first_chunk::<8>()?) };
     let [a0, a1, b0, b1, i0, i1, i2, i3] = *colors;
     let (first, second) = (u16::from_le_bytes([a0, a1]), u16::from_le_bytes([b0, b1]));
-    let index = u32::from_le_bytes([i0, i1, i2, i3]).checked_shr(at.saturating_mul(2)).unwrap_or(0) & 3;
+    let index = u32::from_le_bytes([i0, i1, i2, i3]).unbounded_shr(at.saturating_mul(2)) & 3;
     let four = kind != Block::Cut || first > second;
     let ([r0, g0, b0], [r1, g1, b1]) = (widened(first), widened(second));
     let alpha = match alphas {
         None if !four && index == 3 => 0,
         None => 255,
-        Some(bytes) if kind == Block::Listed => u64::from_le_bytes(*bytes).checked_shr(at.saturating_mul(4)).unwrap_or(0).to_le_bytes().first().map_or(0, |low| u32::from(low & 15)).saturating_mul(17),
+        Some(bytes) if kind == Block::Listed => u64::from_le_bytes(*bytes).unbounded_shr(at.saturating_mul(4)).to_le_bytes().first().map(|low| u32::from(low & 15)).absent(Absent::Empty, 0).saturating_mul(17),
         Some(bytes) => {
             let [a, b, c0, c1, c2, c3, c4, c5] = *bytes;
-            let codes = u64::from_le_bytes([c0, c1, c2, c3, c4, c5, 0, 0]).checked_shr(at.saturating_mul(3)).unwrap_or(0);
-            mixed_alpha(codes.to_le_bytes().first().map_or(0, |low| u32::from(low & 7)), u32::from(a), u32::from(b))
+            let codes = u64::from_le_bytes([c0, c1, c2, c3, c4, c5, 0, 0]).unbounded_shr(at.saturating_mul(3));
+            mixed_alpha(codes.to_le_bytes().first().map(|low| u32::from(low & 7)).absent(Absent::Empty, 0), u32::from(a), u32::from(b))
         }
     };
     Some([mixed(index, four, r0, r1), mixed(index, four, g0, g1), mixed(index, four, b0, b1), alpha].map(|value| value.to_le_bytes()[0]))

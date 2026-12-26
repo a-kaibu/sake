@@ -5,7 +5,7 @@
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
 use crate::win::leaf::Leaves;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
@@ -157,7 +157,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let now_ns = self.kernel.now().nanos();
         let starved = win.sound_starved(&mut self.lent_env().1);
         for (stream, count) in starved {
-            let seen = self.observed.starved.insert(stream, count).unwrap_or(0);
+            let seen = self.observed.starved.insert(stream, count).absent(Absent::Unset, 0);
             for _ in seen..count {
                 self.observed.starved_total = self.observed.starved_total.saturating_add(1);
                 self.note_at(now_ns, Event::SoundStarved { stream });
@@ -168,7 +168,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
         self.observed.next_gauge_ns = now_ns.saturating_add(GAUGE_EVERY_NS);
         let census = self.kernel.census();
-        let counts = self.executor.counts().unwrap_or_default();
+        let counts = self.executor.counts().absent_default(Absent::Unset);
         let wide = |count: usize| u64::clamped(count);
         let gauges = Gauges::default()
             .with(Gauge::Handles, wide(win.open_handles()))

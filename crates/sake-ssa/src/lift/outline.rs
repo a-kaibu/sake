@@ -4,6 +4,7 @@
 use sake_cpu::exec::{BlockLimit, Bus, Gate, fetch_decode};
 use sake_cpu::inst::{Op, Target};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{Extent, Reach, walk};
 use crate::ir::Stop;
 
@@ -57,7 +58,7 @@ pub(crate) fn outlined<A: Copy + Ord, F: FnMut(A) -> Result<(A, Option<Ending<A>
     let (end, _) = walk(start, gate, limit, |at| {
         let (next, last) = take(at)?;
         insts = insts.saturating_add(1);
-        ending = last.unwrap_or(Ending::Through);
+        ending = last.absent(Absent::Omitted, Ending::Through);
         Ok((next, last.is_some()))
     });
     Outline { start, end, insts, ending }

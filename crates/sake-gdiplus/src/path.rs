@@ -106,7 +106,7 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (path, out, count
     for node in &path.nodes {
         write(node, &mut bytes);
     }
-    Ok(ctx.write_or_raise(out, &bytes)?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &bytes)?, Status::Ok.reply()))
 }
 
 /// 道に、位置と大きさ `place` の図形を `add` で足す。

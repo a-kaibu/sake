@@ -1,5 +1,6 @@
 //! 64 ビットのブロックの本体を書き出す道具 ([`super::module`] が順に呼ぶ)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Bin, Block, Kind, Node, NodeOf, Step, Un, V128, Value, Wide};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
@@ -117,7 +118,7 @@ impl<M: Target> Writer<'_, M> {
     /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, Value) -> u32)]
     fn local(&self, value: Value) -> u32 {
-        self.places.value(value).unwrap_or(u32::MAX)
+        self.places.value(value).absent(Absent::NotFound, u32::MAX)
     }
 
     /// 入口の状態 `input` の局所変数。割り当てに無い番号は、module の検査が拒む。
@@ -128,7 +129,7 @@ impl<M: Target> Writer<'_, M> {
     /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, M::Input) -> u32)]
     pub(super) fn entry_local(&self, input: M::Input) -> u32 {
-        self.places.entry(M::slot(input)).unwrap_or(u32::MAX)
+        self.places.entry(M::slot(input)).absent(Absent::NotFound, u32::MAX)
     }
 
     /// 入口の状態 `input` の欄へ、スタックの上の (番地 0, 値) の値を書く。
@@ -253,7 +254,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 値 `value` を積む命令を足す
     /// - 変える: self
     pub(super) fn value(&mut self, value: Value) {
-        if self.inline.get(value.index()).copied().unwrap_or(false)
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
             && let Some(node) = self.block.node(value)
         {
             self.expression(node, value);
@@ -270,7 +271,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 値が 0 でなければ 0 でない i32 を積む命令を足す
     /// - 変える: self
     pub(super) fn truth(&mut self, value: Value) {
-        if self.inline.get(value.index()).copied().unwrap_or(false)
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
             && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
             && let Some(instruction) = bin(op)
         {
@@ -392,7 +393,7 @@ impl<M: Target> Writer<'_, M> {
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn compute(&mut self, at: usize) {
         let (Some(value), Some(node)) = (Value::at(at), self.block.node_at(at)) else { return };
-        if matches!(node, Node::Load(_) | Node::Input(_)) || self.inline.get(at).copied().unwrap_or(false) {
+        if matches!(node, Node::Load(_) | Node::Input(_)) || self.inline.get(at).copied().absent(Absent::PastEnd, false) {
             return;
         }
         self.expression(node, value);

@@ -58,7 +58,7 @@ fn tell_codecs(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, list: List, (c
     }
     let base = out.get();
     let answer = written(list, base).ok_or_else(|| unsupported(api, GdiplusCase::ManyPoints))?;
-    Ok(ctx.write_or_raise(out, &answer)?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &answer)?, Status::Ok.reply()))
 }
 
 /// `GdipGetImageDecodersSize(数の出力先, バイト数の出力先)`。

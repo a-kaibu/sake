@@ -1,5 +1,7 @@
 //! ビットの並びの読み取り (上のビットから)。終わりを過ぎた読み取りは [`Broken::Cut`] で、0 を補って続けない。
 
+use sake_num::Clamped as _;
+
 use crate::Broken;
 
 /// 一度に覗けるビット数の上限 (どの位置からでも 4 バイトに収まる)。
@@ -33,7 +35,7 @@ impl<'a> Bits<'a> {
     /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     pub(crate) fn left(&self) -> u32 {
         // u32 に収まらない長さは、一度に進む幅よりずっと長い。
-        u32::try_from(self.rest.len()).map_or(u32::MAX, |bytes| bytes.saturating_mul(8)).saturating_sub(self.used)
+        u32::clamped(self.rest.len()).saturating_mul(8).saturating_sub(self.used)
     }
 
     /// 1 ビットも読んでいない残りのバイト数。

@@ -6,6 +6,7 @@
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
 pub use sake_kernel32_core::thread::priority::Priority;
+use sake_num::{Absent, OrAbsent as _};
 use crate::win::args::{Bool32, Millis, PriorityNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
@@ -196,7 +197,7 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
     }
     match thread_object(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(api, case))? {
         Some(thread) if thread.access & right != right => Ok(Aimed::Forbidden),
-        Some(thread) => Ok(ctx.core().records.thread(thread.id).map_or(Aimed::Exited, Aimed::Live)),
+        Some(thread) => Ok(ctx.core().records.thread(thread.id).map(Aimed::Live).absent(Absent::NotFound, Aimed::Exited)),
         None => Ok(Aimed::NotThread),
     }
 }

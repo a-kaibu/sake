@@ -11,7 +11,7 @@
 //! 分布は、数・中央値・95 パーセンタイル・最大 (順位による値、[`Spread::of`])。仮想の時刻の指標は
 //! 同じ記録の再生で同じ値になる (性能のゲートに載せられる)。実時間の指標は走らせた機械で変わる。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::event::{Gauge, Gauges, Mark, Timed};
 use crate::profile::Profile;
 
@@ -42,9 +42,9 @@ impl Spread {
         let rank = |numerator: usize, denominator: usize| -> u64 {
             let n = sorted.len();
             let at = n.saturating_mul(numerator).div_ceil(denominator).max(1).saturating_sub(1);
-            sorted.get(at).copied().unwrap_or(0)
+            sorted.get(at).copied().absent(Absent::Empty, 0)
         };
-        Spread { count: u64::clamped(sorted.len()), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().unwrap_or(0) }
+        Spread { count: u64::clamped(sorted.len()), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().absent(Absent::Empty, 0) }
     }
 }
 

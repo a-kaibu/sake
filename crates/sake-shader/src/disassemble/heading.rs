@@ -2,6 +2,8 @@
 
 use std::mem;
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::body::{Body, Place};
 use super::super::container::Container;
 use super::super::reflection::{PATCHES, Reflection};
@@ -100,11 +102,11 @@ impl Members<'_> {
         let found = types.get(kind).ok_or(Stop::Strange)?;
         let [class, base, rows, columns, elements, _] = found.shape;
         let indent = indent(depth);
-        let place = note.map_or_else(|| format!("{start:>4}"), str::to_owned);
+        let place = note.map(str::to_owned).absent_with(Absent::Omitted, || format!("{start:>4}"));
         if mem::take(&mut self.opened) || class == labels::STRUCT && !first {
             self.notes.line(&indent);
         }
-        let name = found.name.as_ref().map_or_else(Vec::new, |name| [b" ".as_slice(), &name.text].concat());
+        let name = found.name.as_ref().map(|name| [b" ".as_slice(), &name.text].concat()).absent_with(Absent::Omitted, Vec::new);
         if class != labels::STRUCT {
             let base = labels::base(base);
             let head = match class {

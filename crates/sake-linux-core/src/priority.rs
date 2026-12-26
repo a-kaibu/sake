@@ -122,14 +122,13 @@ pub struct Holder {
 /// - 拒む: 指す相手が居なければ ESRCH
 /// - 後: 指す相手の中で一番大きい 20 - nice @test(sake-linux-core priority::tests::the_answer_is_the_strongest)
 pub fn strongest(holders: &[Holder], which: Which) -> Result<u64, Errno> {
-    let mut answer = Err(Errno::NoProcess);
+    let mut best = None;
     for holder in holders {
         if which.covers(holder) {
-            let rank = holder.niceness.rank();
-            answer = Ok(answer.map_or(rank, |best: u64| best.max(rank)));
+            best = best.max(Some(holder.niceness.rank()));
         }
     }
-    answer
+    best.ok_or(Errno::NoProcess)
 }
 
 /// 使う人 `user` が、`holder` の nice 値を `wanted` にしてよいか。ユーザー 0 はいつもよい (RLIMIT_NICE は 0)。

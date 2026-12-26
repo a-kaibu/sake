@@ -1,5 +1,7 @@
 //! 1252 の表: UTF-16 の一文字と 1252 のバイトの対応と、似た文字への置き換えと、付いた記号の分け方。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::cp932::Encoded;
 
 /// 1252 の 0x80 から 0x9F のバイトと、その文字 (Windows の表の、文字のある 27 個)。
@@ -37,7 +39,7 @@ include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
 pub fn western_fit(unit: u16) -> u8 {
     match u8::try_from(unit) {
         Ok(byte) if byte.is_ascii() => byte,
-        _ => WESTERN_BEST_FIT.binary_search_by_key(&unit, |(wide, _)| *wide).ok().and_then(|at| WESTERN_BEST_FIT.get(at)).map_or(b'?', |(_, byte)| *byte),
+        _ => WESTERN_BEST_FIT.binary_search_by_key(&unit, |(wide, _)| *wide).ok().and_then(|at| WESTERN_BEST_FIT.get(at)).map(|(_, byte)| *byte).absent(Absent::PastEnd, b'?'),
     }
 }
 

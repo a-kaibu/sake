@@ -7,7 +7,7 @@
 //!   ちょうど行の上なら横は `(左 × (65536 − f) + 右 × f) >> 16`、他は二つの項を別々に切り捨てて足す。縦は前者の形で混ぜる。
 //! - マスクは、伸びる軸は画素の中央を選び、縮む軸は畳まれる画素のどれかが透けなければ透けない。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 画素 (B・G・R・上の 8 ビット)。
 pub type Pixel = [u8; 4];
@@ -20,11 +20,11 @@ pub type Pixel = [u8; 4];
 /// 篩型で絞らない: どの値でも受ける (先が 0 なら 0)
 #[must_use]
 pub fn centred(o: usize, source: usize, to: usize) -> usize {
-    o.saturating_mul(2).saturating_add(1).saturating_mul(source).checked_div(to.saturating_mul(2)).unwrap_or_default()
+    o.saturating_mul(2).saturating_add(1).saturating_mul(source).checked_div(to.saturating_mul(2)).absent_default(Absent::DividedByZero)
 }
 
 fn at(pixels: &[Pixel], width: usize, x: usize, y: usize) -> Pixel {
-    y.checked_mul(width).and_then(|row| row.checked_add(x)).and_then(|i| pixels.get(i)).copied().unwrap_or_default()
+    y.checked_mul(width).and_then(|row| row.checked_add(x)).and_then(|i| pixels.get(i)).copied().absent_default(Absent::PastEnd)
 }
 
 /// 縮む軸で元の位置 `i` が畳まれる先の位置: (i×先 + (元−1)/2) ÷ 元。
@@ -35,7 +35,7 @@ fn at(pixels: &[Pixel], width: usize, x: usize, y: usize) -> Pixel {
 /// 篩型で絞らない: どの値でも受ける (元が 0 なら 0)
 #[must_use]
 pub fn folded(i: usize, source: usize, to: usize) -> usize {
-    i.saturating_mul(to).saturating_add(source.saturating_sub(1) / 2).checked_div(source).unwrap_or_default()
+    i.saturating_mul(to).saturating_add(source.saturating_sub(1) / 2).checked_div(source).absent_default(Absent::DividedByZero)
 }
 
 /// 軸の先の位置 `o` に写す元の位置。
@@ -57,7 +57,7 @@ fn all_clear(pixels: &[bool], width: usize, rows: &[usize], columns: &[usize]) -
     let mut clear = true;
     for &row in rows {
         for &column in columns {
-            clear &= pixels.get(row.saturating_mul(width).saturating_add(column)).copied().unwrap_or(true);
+            clear &= pixels.get(row.saturating_mul(width).saturating_add(column)).copied().absent(Absent::PastEnd, true);
         }
     }
     clear
@@ -120,7 +120,7 @@ fn blend(a: u8, b: u8, f: u32, apart: bool) -> u8 {
 /// 篩型で絞らない: どの値でも受ける
 fn aligned(o: usize, source: usize, to: usize) -> (usize, usize, u32) {
     let last = source.saturating_sub(1);
-    let step = u64::clamped(last).saturating_mul(65536).checked_div(u64::clamped(to.saturating_sub(1))).unwrap_or_default();
+    let step = u64::clamped(last).saturating_mul(65536).checked_div(u64::clamped(to.saturating_sub(1))).absent_default(Absent::DividedByZero);
     let position = u64::clamped(o).saturating_mul(step);
     let first = usize::clamped(position >> 16).min(last);
     (first, first.saturating_add(1).min(last), u32::clamped(position & 0xffff))
@@ -137,10 +137,10 @@ fn smoothed(pixels: &[Pixel], from: (usize, usize), to: (usize, usize)) -> Vec<P
             let (left, right, across) = aligned(x, from.0, to.0);
             let along = |y: usize| {
                 let (a, b) = (row(left, y), row(right, y));
-                std::array::from_fn::<u8, 4, _>(|c| blend(a.get(c).copied().unwrap_or_default(), b.get(c).copied().unwrap_or_default(), across, down != 0))
+                std::array::from_fn::<u8, 4, _>(|c| blend(a.get(c).copied().absent_default(Absent::PastEnd), b.get(c).copied().absent_default(Absent::PastEnd), across, down != 0))
             };
             let (a, b) = (along(low), along(high));
-            out.push(std::array::from_fn(|c| blend(a.get(c).copied().unwrap_or_default(), b.get(c).copied().unwrap_or_default(), down, false)));
+            out.push(std::array::from_fn(|c| blend(a.get(c).copied().absent_default(Absent::PastEnd), b.get(c).copied().absent_default(Absent::PastEnd), down, false)));
         }
     }
     out
@@ -153,7 +153,7 @@ fn halved(pixels: &[Pixel], width: usize, to: (usize, usize)) -> Vec<Pixel> {
         for x in 0..to.0 {
             let (left, top) = (x.saturating_mul(2), y.saturating_mul(2));
             let four = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| at(pixels, width, left.saturating_add(dx), top.saturating_add(dy)));
-            out.push(std::array::from_fn(|c| u8::clamped(four.iter().map(|p| u32::from(p.get(c).copied().unwrap_or_default())).fold(0u32, u32::saturating_add) >> 2)));
+            out.push(std::array::from_fn(|c| u8::clamped(four.iter().map(|p| u32::from(p.get(c).copied().absent_default(Absent::PastEnd))).fold(0u32, u32::saturating_add) >> 2)));
         }
     }
     out
