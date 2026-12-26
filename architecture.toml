@@ -439,9 +439,8 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-num", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
-unexplained = 60
 host_io = []
 io_paths = []
 real_time = []
@@ -452,7 +451,6 @@ process_globals = []
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
 dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-vector", "sake-ordered"]
 unsafe = false
-unexplained = 60
 host_io = []
 io_paths = []
 real_time = []

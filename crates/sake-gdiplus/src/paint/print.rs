@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
 use sake_cpu::exec::MemFault;
@@ -96,7 +97,7 @@ struct Pigment {
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
 pub(super) fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<u32> {
-    let (first, last) = clip.unwrap_or((0, i64::MAX));
+    let (first, last) = clip.absent(Absent::Omitted, (0, i64::MAX));
     let start = from.max(first).max(0);
     let end = from.saturating_add_unsigned(count).min(last).min(i64::from(limit));
     match (u32::try_from(start), u32::try_from(end)) {
@@ -145,12 +146,12 @@ impl Pigment {
         if level == 0 {
             return under;
         }
-        let line = |value: u8| self.linear.get(usize::from(value)).copied().map_or(0, i32::from);
+        let line = |value: u8| self.linear.get(usize::from(value)).copied().map(i32::from).absent(Absent::PastEnd, 0);
         let share = i32::from(level).wrapping_mul(i32::from(self.alpha));
         let (from, to) = (line(under), line(ink));
         let sum = from.wrapping_mul(WHOLE).wrapping_add(to.wrapping_sub(from).wrapping_mul(share)).wrapping_add(WHOLE / 2);
         let mixed = usize::try_from(sum.wrapping_div(WHOLE)).ok();
-        mixed.and_then(|mixed| self.curved.get(mixed)).copied().unwrap_or(ink)
+        mixed.and_then(|mixed| self.curved.get(mixed)).copied().absent(Absent::OutOfRange, ink)
     }
 
     /// 並び `format` の画素 `value` に、三色の濃さ `levels` (赤・緑・青) で重ねた値。
@@ -218,8 +219,8 @@ impl Print {
             let touched = within(row.left, len64(row.depths.len()), columns, plane.width);
             let Some(y) = within(row.row, 1, lines, plane.height).next() else { continue };
             let skipped = i64::from(touched.start).saturating_sub(row.left);
-            let depths = usize::try_from(skipped).ok().and_then(|skipped| row.depths.get(skipped..)).unwrap_or(&[]);
-            let depths = depths.get(..touched.len()).unwrap_or(depths);
+            let depths = usize::try_from(skipped).ok().and_then(|skipped| row.depths.get(skipped..)).absent_default(Absent::PastEnd);
+            let depths = depths.get(..touched.len()).absent(Absent::PastEnd, depths);
             if touched.is_empty() {
                 continue;
             }
