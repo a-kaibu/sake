@@ -7296,6 +7296,11 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgdefid"
+about = "子のダイアログを含むダイアログの DM_SETDEFID と DM_GETDEFID を問うゲスト (`guest/dlgdefid.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgnext"
 about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
 golden = true
