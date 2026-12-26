@@ -1,6 +1,8 @@
 //! 長方形と、長さと画素の間の換算。長方形は [左, 上, 幅, 高さ]、端の並びは [左, 上, 右, 下]。
 
 use crate::grid::first_pixel;
+use crate::Point;
+use crate::matrix::Matrix;
 use sake_vector::real::Real;
 
 #[cfg(test)]
@@ -39,10 +41,32 @@ impl PerUnit {
         [left / dots, top / dots, (right - left) / dots, (bottom - top) / dots]
     }
 
+    /// 描く先の長さの値の並びを、画素にしたもの。
+    #[must_use]
+    pub fn scaled<const N: usize>(self, values: [Real; N]) -> [Real; N] {
+        values.map(|value| value * self.0)
+    }
+
+    /// 変換 `world` で移した長方形 `rect` の四隅を、画素にしたもの。左上から時計回り。
+    #[must_use]
+    pub fn corners(self, world: &Matrix, [x, y, width, height]: [Real; 4]) -> [Point; 4] {
+        [(x, y), (x + width, y), (x + width, y + height), (x, y + height)].map(|(x, y)| {
+            let moved = world.point(Point { x, y });
+            Point { x: moved.x * self.0, y: moved.y * self.0 }
+        })
+    }
+
+    /// 長さ `step` を変換 `world` の拡大で移して、画素にしたもの。
+    #[must_use]
+    pub fn step(self, world: &Matrix, step: Point) -> Point {
+        let [m11, _, _, m22, ..] = world.elements();
+        Point { x: step.x * m11 * self.0, y: step.y * m22 * self.0 }
+    }
+
     /// 長方形 `rect` の、画素の境へ切り上げた端の並び。
     #[must_use]
     pub fn pixel_ends(self, rect: [Real; 4]) -> [i32; 4] {
-        let [left, top, width, height] = rect.map(|value| value * self.0);
+        let [left, top, width, height] = self.scaled(rect);
         [left, top, left + width, top + height].map(first_pixel)
     }
 }
