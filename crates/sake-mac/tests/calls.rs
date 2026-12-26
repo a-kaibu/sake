@@ -153,11 +153,12 @@ mod calls {
         input: Parts,
         pipe: StandardPipe,
         libc: Libc,
+        sending: usize,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), sending: 0 };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
@@ -173,16 +174,14 @@ mod calls {
         }
 
         fn once(&mut self, cpu: &mut Cpu) -> Result<sake_mac::calls::Outcome, End> {
-            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc }.call(cpu)
+            Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input, pipe: &mut self.pipe, libc: &mut self.libc, sending: &mut self.sending }.call(cpu)
         }
 
         fn call(&mut self, number: u32, arguments: &[u64]) -> Result<Result<(u64, u64), u64>, End> {
             let mut cpu = Cpu::new(0x1000);
-            cpu.set_reg(Reg::Rax, u64::from((2_u32 << 24).checked_add(number).unwrap()));
+            // (引数の無いレジスタは、RDX が変わらないことを見るための値)
             cpu.set_reg(Reg::Rdx, 0x5555);
-            for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
-                cpu.set_reg(reg, *value);
-            }
+            start(&mut cpu, number, arguments);
             // (実行の統括と同じく、待てと言われれば待って同じ呼び出しを行う)
             loop {
                 match self.once(&mut cpu)? {
@@ -419,6 +418,84 @@ mod calls {
         assert_eq!(u64::from(u32::from_le_bytes([stat[16], stat[17], stat[18], stat[19]])), effective_user);
     }
 
+    /// `cpu` のレジスタを、`number` の呼び出しを始める形にする。
+    fn start(cpu: &mut Cpu, number: u32, arguments: &[u64]) {
+        cpu.set_reg(Reg::Rax, u64::from((2_u32 << 24).checked_add(number).unwrap()));
+        for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
+            cpu.set_reg(reg, *value);
+        }
+    }
+
+    /// `number` の呼び出しを始めた CPU。
+    fn calling(number: u32, arguments: &[u64]) -> Cpu {
+        let mut cpu = Cpu::new(0x1000);
+        start(&mut cpu, number, arguments);
+        cpu
+    }
+
+    #[test]
+    fn outside_connections_wait_for_the_host() {
+        use sake_mac::calls::Outcome;
+        use sake_net_core::inet::Endpoint;
+        use sake_net_core::inet::attempts::Unreached;
+
+        const MORE: u64 = DATA + SIZE;
+        const LONG: u64 = 6 << 20;
+        let mut guest = Guest::new();
+        // 10.0.0.1:7
+        guest.put(DATA, &[16, 2, 0, 7, 10, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // 引き受ける前は、ネットワークに届かない
+        assert_eq!(guest.call(97, &[2, 1, 0]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(98, &[3, DATA, 16]), Ok(Err(51)));
+        guest.files.wire().open();
+        let mut connect = calling(98, &[3, DATA, 16]);
+        assert_eq!(guest.once(&mut connect), Ok(Outcome::Wait));
+        let dials = guest.files.wire().dials();
+        assert_eq!(dials.len(), 1);
+        assert_eq!(guest.once(&mut connect), Ok(Outcome::Wait));
+        let [dial] = <[_; 1]>::try_from(dials).unwrap();
+        let socket = guest.files.wire().dialled(dial.dialer, Endpoint { address: [10, 0, 0, 2], port: 50000 }).unwrap().unwrap();
+        assert_eq!(guest.once(&mut connect), Ok(Outcome::Continue));
+        assert_eq!((connect.reg(Reg::Rax), connect.flags.any(Flags::CF)), (0, false));
+        // 外が読むまで、長い送りは戻らない
+        assert_eq!(guest.call(197, &[MORE, 8 << 20, 3, 0x1012, u64::MAX, 0]), Ok(Ok((MORE, 0))));
+        let data: Vec<u8> = (0..=250).cycle().take(usize::try_from(LONG).unwrap()).collect();
+        guest.put(MORE, &data);
+        let mut send = calling(133, &[3, MORE, LONG, 0, 0, 0]);
+        let (mut arrived, mut waits) = (Vec::new(), 0);
+        let mut piece = vec![0; 1 << 16];
+        loop {
+            let outcome = guest.once(&mut send).unwrap();
+            while let Ok(count) = guest.files.wire().remote_receive(&socket, &mut piece) {
+                assert_ne!(count, 0);
+                arrived.extend_from_slice(&piece[..count]);
+            }
+            if outcome == Outcome::Continue {
+                break;
+            }
+            waits += 1;
+            assert!(waits < 1000);
+        }
+        assert!(waits > 0);
+        assert_eq!((send.reg(Reg::Rax), arrived == data), (LONG, true));
+        // 返事が来るまで受け取りは待ち、来れば受け取る
+        let mut receive = calling(29, &[3, OUT, 4, 0, 0, 0]);
+        assert_eq!(guest.once(&mut receive), Ok(Outcome::Wait));
+        assert_eq!(guest.files.wire().remote_send(&socket, b"pong"), Ok(4));
+        assert_eq!(guest.once(&mut receive), Ok(Outcome::Continue));
+        assert_eq!((receive.reg(Reg::Rax), guest.get(OUT, 4)), (4, b"pong".to_vec()));
+        // 届かなかった接続は、一度目が理由を、二度目はつながっていると答える
+        assert_eq!(guest.call(97, &[2, 1, 0]), Ok(Ok((4, 0))));
+        let mut refused = calling(98, &[4, DATA, 16]);
+        assert_eq!(guest.once(&mut refused), Ok(Outcome::Wait));
+        for dial in guest.files.wire().dials() {
+            guest.files.wire().unreached(dial.dialer, Unreached::Refused);
+        }
+        assert_eq!(guest.once(&mut refused), Ok(Outcome::Continue));
+        assert_eq!((refused.reg(Reg::Rax), refused.flags.any(Flags::CF)), (61, true));
+        assert_eq!(guest.call(98, &[4, DATA, 16]), Ok(Err(56)));
+    }
+
     #[test]
     fn unknown_calls_stop_with_their_number() {
         let mut guest = Guest::new();
@@ -437,7 +514,7 @@ mod calls {
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, sending: &mut 0 }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -468,7 +545,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input, pipe: &mut guest.pipe, libc: &mut guest.libc, sending: &mut 0 }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -508,7 +585,7 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default() };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Parts::new(&[b"abcdef"]), pipe: StandardPipe::default(), libc: Libc::default(), sending: 0 };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");

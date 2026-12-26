@@ -10,9 +10,7 @@ use std::time::{Duration, Instant};
 
 use sake_files::store::InMemory;
 use sake_files::{Dialer, Endpoint, Failure, Refusal, RemoteSocket, Unreached, Wire};
-use sake_linux::disk::Disk;
 use sake_linux::input::Input;
-use sake_linux::run::Progress;
 
 /// 返事を待つ長さ (Linux の `tcp_syn_retries` の 6 回分)。
 const CONNECTING: Duration = Duration::from_secs(127);
@@ -171,6 +169,17 @@ impl Peer {
     }
 }
 
+/// ゲストの進み具合 (どの OS の層でも同じ三つ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Guest {
+    /// 続けられる。
+    Ran,
+    /// 何か届くまで進めない。
+    Waiting,
+    /// 終わった。記述子は閉じてある。
+    Over,
+}
+
 /// 外との接続の全て。
 pub(crate) struct Network<C> {
     /// 番地へつなぐ手段。
@@ -250,21 +259,21 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Networ
         Ok(moved)
     }
 
-    /// 区切りの後で運ぶ。[`Progress::Waiting`] なら、運ぶものか入力ができるか少し経つまで待つ。
+    /// 区切りの後で運ぶ。[`Guest::Waiting`] なら、運ぶものか入力ができるか少し経つまで待つ。
     /// ゲストが終われば、送り終えていない内容を運び切る。
     ///
     /// # 契約
     /// - 拒む: 内部の表の食い違いなら `Failure`
     /// - 後: ゲストの送った内容は外へ、外の内容はゲストへ @test(sake-cli::bin/sake net::tests::a_guest_talks_to_a_server_outside)
-    pub(crate) fn turn(&mut self, input: &mut impl Input, disk: &mut Disk<InMemory>, progress: &Progress) -> Result<(), Failure> {
-        let moved = self.pump(&mut disk.wire())?;
-        match progress {
-            Progress::Ran => {}
-            Progress::Waiting if moved => {}
-            Progress::Waiting if disk.wire().networking() => std::thread::sleep(NAP),
+    pub(crate) fn turn(&mut self, input: &mut impl Input, mut wire: Wire<'_, InMemory>, guest: Guest) -> Result<(), Failure> {
+        let moved = self.pump(&mut wire)?;
+        match guest {
+            Guest::Ran => {}
+            Guest::Waiting if moved => {}
+            Guest::Waiting if wire.networking() => std::thread::sleep(NAP),
             // (読み込みの失敗は、次に入力を読むところが終わり方にする)
-            Progress::Waiting => drop(input.wait(None)),
-            Progress::Over(_) => self.drain(&mut disk.wire())?,
+            Guest::Waiting => drop(input.wait(None)),
+            Guest::Over => self.drain(&mut wire)?,
         }
         Ok(())
     }

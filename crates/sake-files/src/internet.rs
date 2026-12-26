@@ -192,7 +192,13 @@ impl<S: Store> Files<S> {
             }
             self.table.attempts_mut().forget(id);
             return match attempt {
-                Attempt::Failed { why, told: false } => Err(unreached(why).into()),
+                Attempt::Failed { why, told: false } => {
+                    // (待つ connect は外の失敗をここで知らせる。XNU は知らせた後も覚えている)
+                    if !nonblocking && self.rules.manner == Manner::Xnu {
+                        self.table.attempts_mut().set(id, Attempt::Failed { why, told: true });
+                    }
+                    Err(unreached(why).into())
+                }
                 Attempt::Failed { told: true, .. } => Err(Refusal::ConnectionAborted.into()),
                 Attempt::Connected | Attempt::Waiting { .. } | Attempt::Dialing { .. } => Ok(()),
             };
@@ -230,6 +236,22 @@ impl<S: Store> Files<S> {
             }
             Attempt::Waiting { .. } | Attempt::Dialing { .. } => Err(Refusal::WouldBlock.into()),
         }
+    }
+
+    /// この流れのソケットの相手が機械の外にあり (返事を待つつなぎも)、呼ぶ側の働きで進みうるか。
+    ///
+    /// # 契約
+    /// - 拒む: 流れのソケットでなければ `Refusal::NotSocket` か `Refusal::NotSupported`
+    /// - 後: 外の相手なら真、ループバックと未接続は偽 @test(sake-files remote::tests::a_dial_is_answered_and_carries_bytes)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    pub fn internet_outside(&self, fd: i32) -> Answer<bool> {
+        let id = self.internet_number(fd)?;
+        let linked = self.table.internet_remote(id).is_some_and(|to| {
+            let [first, ..] = to.address;
+            first != 127
+        });
+        Ok(linked || matches!(self.table.attempts().of(id), Some(Attempt::Dialing { .. })))
     }
 
     /// ソケットの、まだ知らせていない失敗 (`SO_ERROR`)。知らせたことにする。

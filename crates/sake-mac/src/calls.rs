@@ -132,7 +132,7 @@ pub enum Outcome {
 /// 答えにならない終わり。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stop {
-    /// 標準入力を待つ。
+    /// 標準入力か外との通信を待つ。
     Wait,
     /// errno を返す。
     Errno(u8),
@@ -290,6 +290,8 @@ pub struct Service<'a, R, S, H, I> {
     pub pipe: &'a mut StandardPipe,
     /// 動的リンクのコマンドの libSystem の状態。
     pub libc: &'a mut Libc,
+    /// 外への待つ送りで、もう入れた長さ (続きは同じ呼び出しのやり直しで送る)。
+    pub sending: &'a mut usize,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {

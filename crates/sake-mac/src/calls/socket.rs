@@ -36,10 +36,20 @@ fn refused(failure: sake_files::Failure) -> Stop {
     }
 }
 
-/// ソケットの呼び出しの失敗。待たない呼び出しは `EAGAIN`。待つ呼び出しは、この一つのプロセスの中には起こす者がいないので
-/// 確かめていない使い方として止める。
-fn waiting(failure: sake_files::Failure, dontwait: bool) -> Stop {
+/// 待つ呼び出しを起こせる者。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Waker {
+    /// 呼び出しは待たない。
+    Nobody,
+    /// 機械の外の相手。呼ぶ側が運ぶまで待つ。
+    Outside,
+}
+
+/// ソケットの呼び出しの失敗。待たない呼び出しは `EAGAIN`。待つ呼び出しは、外の相手がいれば待ち、この一つのプロセスの中には
+/// 起こす者がいなければ確かめていない使い方として止める。
+fn waiting(failure: sake_files::Failure, dontwait: bool, waker: Waker) -> Stop {
     match failure {
+        sake_files::Failure::Refused(Refusal::WouldBlock) if !dontwait && waker == Waker::Outside => Stop::Wait,
         sake_files::Failure::Refused(Refusal::WouldBlock) if !dontwait => UNKNOWN,
         other @ (sake_files::Failure::Refused(_) | sake_files::Failure::Unmeasured(_) | sake_files::Failure::Unnamed(_) | sake_files::Failure::Broken(_)) => refused(other),
     }
@@ -93,6 +103,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(flags & DONTWAIT != 0 || self.files.opened(fd)?.status.has(Status::NONBLOCK))
     }
 
+    /// 流れのソケットの待つ呼び出しを起こせる者。
+    fn waker(&self, fd: i32) -> Result<Waker, Stop> {
+        Ok(if self.files.internet_outside(fd).map_err(refused)? { Waker::Outside } else { Waker::Nobody })
+    }
+
     /// 流れのソケットか伝文のソケットか。
     fn datagram(&self, fd: i32) -> Result<bool, Stop> {
         let facts = self.files.socket_facts(fd).map_err(refused)?;
@@ -136,14 +151,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             self.files.datagram_connect(fd, Some(to)).map_err(refused)?;
         } else {
             let dontwait = self.dontwait(fd, 0)?;
-            self.files.internet_connect(fd, to).map_err(|failure| waiting(failure, dontwait))?;
+            // (つなぎを始めた呼び出しの後で、相手が外かが決まる)
+            match self.files.internet_connect(fd, to) {
+                Ok(()) => {}
+                Err(failure) => return Err(waiting(failure, dontwait, self.waker(fd)?)),
+            }
         }
         Ok(DONE)
     }
 
     fn accept(&mut self, fd: i32, at: u64, size_at: u64) -> Answer {
         let dontwait = self.dontwait(fd, 0)?;
-        let made = self.files.internet_accept(fd, Status::default(), false).map_err(|failure| waiting(failure, dontwait))?;
+        let made = self.files.internet_accept(fd, Status::default(), false).map_err(|failure| waiting(failure, dontwait, Waker::Nobody))?;
         let from = self.files.internet_peer(made).map_err(refused)?;
         self.give_address((at, size_at), from)?;
         Ok(signed(made.into()))
@@ -170,22 +189,33 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let data = self.take(at, length(count)?)?;
         if datagram {
             let to = if to == 0 { None } else { Some(self.address(to, to_size)?) };
-            self.files.datagram_send(fd, to, &data).map_err(|failure| waiting(failure, dontwait))?;
+            self.files.datagram_send(fd, to, &data).map_err(|failure| waiting(failure, dontwait, Waker::Nobody))?;
             return Ok((count, 0));
         }
         // (流れのソケットに相手を指す形は確かめていない)
         if to != 0 {
             return Err(UNKNOWN);
         }
-        let sent = match self.files.internet_send(fd, &data) {
+        let waker = self.waker(fd)?;
+        let before = *self.sending;
+        let rest = data.get(before..).ok_or(UNKNOWN)?;
+        let sent = match self.files.internet_send(fd, rest) {
+            // (一部が入った後の失敗の答え方は、確かめていない)
+            Err(sake_files::Failure::Refused(refusal)) if before != 0 && refusal != Refusal::WouldBlock => return Err(UNKNOWN),
             Err(sake_files::Failure::Refused(Refusal::NoReader)) => return Err(Stop::End(End::Signaled(Signal::Pipe))),
-            other => other.map_err(|failure| waiting(failure, dontwait))?,
+            other => other.map_err(|failure| waiting(failure, dontwait, waker))?,
         };
-        // (待つ送りが一部だけ入った後の続きは、確かめていない)
-        if sent < data.len() && !dontwait {
-            return Err(UNKNOWN);
+        let total = before.saturating_add(sent);
+        // (待つ送りは、全部が入るまで戻らない。外の相手は読み進めるが、ループバックには読む者がいない)
+        if total < data.len() && !dontwait {
+            if waker != Waker::Outside {
+                return Err(UNKNOWN);
+            }
+            *self.sending = total;
+            return Err(Stop::Wait);
         }
-        Ok((sake_mem::guest::len64(sent), 0))
+        *self.sending = 0;
+        Ok((sake_mem::guest::len64(total), 0))
     }
 
     /// recv(2)・recvfrom(2)。
@@ -197,7 +227,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         room(&mut data, length(count.min(MOST))?)?;
         let got = if datagram {
             let how = Reception { keep: false, dontwait };
-            let arrival = self.files.datagram_receive(fd, &mut data, how).map_err(|failure| waiting(failure, dontwait))?;
+            let arrival = self.files.datagram_receive(fd, &mut data, how).map_err(|failure| waiting(failure, dontwait, Waker::Nobody))?;
             if let Some(sender) = arrival.from {
                 self.give_address((from, from_size), sender)?;
             }
@@ -207,7 +237,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             if from != 0 {
                 return Err(UNKNOWN);
             }
-            self.files.internet_receive(fd, &mut data, false).map_err(|failure| waiting(failure, dontwait))?
+            let waker = self.waker(fd)?;
+            self.files.internet_receive(fd, &mut data, false).map_err(|failure| waiting(failure, dontwait, waker))?
         };
         let data = data.get(..got).ok_or(UNKNOWN)?;
         self.give(at, data)

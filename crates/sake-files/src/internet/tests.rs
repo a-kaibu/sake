@@ -46,6 +46,33 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn only_addresses_off_the_machine_are_outside(address: [u8; 4], port in 1u16.., open: bool) {
+        let mut files = files();
+        if open {
+            files.wire().open();
+        }
+        let client = files.internet_socket(Status::NONE, false).unwrap();
+        prop_assert_eq!(files.internet_outside(client), Ok(false));
+        let done = files.internet_connect(client, Endpoint { address, port });
+        let off = address != ANY && address[0] != 127;
+        prop_assert_eq!(files.internet_outside(client), Ok(off && open), "{:?}", done);
+    }
+
+    #[test]
+    fn closing_everything_leaves_no_descriptor(sockets in 0usize..8) {
+        let mut files = files();
+        for _ in 0..sockets {
+            files.internet_socket(Status::NONE, false).unwrap();
+        }
+        prop_assert_eq!(files.close_all(), Ok(()));
+        prop_assert_eq!(files.open_between(0..=i32::MAX), Vec::<i32>::new());
+    }
+}
+
 #[test]
 fn a_nonblocking_connection_reports_later() {
     let mut files = files();
