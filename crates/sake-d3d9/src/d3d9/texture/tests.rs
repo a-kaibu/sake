@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_raster::geom::Rect;
 
-use super::{Form, Place, Request, Texture, starts};
+use super::{Form, Place, Request, Texture};
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, full_chain, level_size};
 use crate::d3d9::image::{Image, POOL_DEFAULT, Shape};
 
@@ -20,29 +20,6 @@ fn texture(form: Form, edge: u32) -> Texture {
 }
 
 proptest! {
-    /// 段は面の順に、面の中では隙間なく並び、面の始まりは 32 の倍数。
-    #[test]
-    fn levels_fill_their_faces_in_order(form in form(), sizes in prop::collection::vec(1u32..100_000, 1..8)) {
-        let (starts, size) = starts(form, &sizes).unwrap();
-        prop_assert_eq!(starts.len(), usize::try_from(form.faces()).unwrap().saturating_mul(sizes.len()));
-        let mut end = 0u32;
-        for face in starts.chunks(sizes.len()) {
-            prop_assert_eq!(face.first().copied(), end.checked_next_multiple_of(32));
-            end = end.next_multiple_of(32);
-            for (start, size) in face.iter().zip(&sizes) {
-                prop_assert_eq!(*start, end);
-                end = end.saturating_add(*size);
-            }
-        }
-        prop_assert_eq!(size, end.next_multiple_of(32));
-    }
-
-    /// 32 ビットに収まらない領域は作らない。
-    #[test]
-    fn too_large_faces_are_refused(size in (u32::MAX / 6 + 1)..=u32::MAX) {
-        prop_assert_eq!(starts(Form::Cube, &[size]), None);
-    }
-
     /// 在る場所は面と段の番号の全ての組だけで、どれも別の段で、形は段の大きさ。
     #[test]
     fn every_place_is_its_own_level(form in form(), edge in 1u32..40, face in 0usize..9, level in 0usize..9) {

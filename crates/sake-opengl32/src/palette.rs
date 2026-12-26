@@ -1,5 +1,6 @@
 //! 色の表の関数 (GL_EXT_paletted_texture)。wglGetProcAddress が番地を返す。測ったことは guest/glcoltab.golden と guest/glpalidx.golden。
 
+use sake_gl::query::Ask;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -195,6 +196,6 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_get_color_table_parameter<T: super::query::Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
-    let values = ask_both(ctx, |context, shared| context.table_value(shared, target, name).map(|value| vec![Value::Int(value)]));
+    let values = ask_both(ctx, |context, shared| context.table_value(shared, Ask { of: target, name }).map(|value| vec![Value::Int(value)]));
     store::<T>(ctx, at, values)
 }

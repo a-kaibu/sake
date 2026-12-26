@@ -592,7 +592,8 @@ impl<M: Machine> Processes<M> {
             return Self::returns(spaces, task, form);
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
-        let others = self.alive().is_some() || task.signals.any_pending() || options.yields;
+        // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
+        let others = self.alive().is_some() || task.signals.any_pending() || task.own.timer.deadline().is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.load.advance(now, active);
@@ -1443,6 +1444,18 @@ impl<M: Machine> Processes<M> {
         }
     }
 
+    /// 時刻の来たタイマーを鳴らして、SIGALRM を残す。鳴れば真。
+    fn ring(&mut self, pid: u32, now: u64) -> Result<bool, End> {
+        let Some(entry) = self.tasks.get_mut(&pid) else { return Ok(false) };
+        let suspended = matches!(entry, Entry::Suspended(_));
+        let Some(task) = entry.task() else { return Ok(false) };
+        if !task.own.timer.ring(now) {
+            return Ok(false);
+        }
+        schedule::post(&mut task.signals, suspended, Signal::ALARM, Cause::Kernel, Queue::Process).map_err(|_| state("SIGALRM を残せない"))?;
+        Ok(true)
+    }
+
     /// 呼び出しを待つプロセス `pid` に止めるシグナルが次に届くなら、呼び出しを中断せずに止める。続けば、呼び出しは続きから。止めたか。
     fn stop_sleeper(&mut self, pid: u32) -> bool {
         let Some(entry) = self.tasks.get_mut(&pid) else { return false };
@@ -1565,13 +1578,15 @@ impl<M: Machine> Processes<M> {
     /// - 変える: self, host, input, disk
     /// - 失敗: 変えうる self, host, input, disk — 途中まで進めて止まる (実行は終わる)
     fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Progress, End> {
-        let (now, active) = (host.now().nanos(), self.active());
-        self.load.advance(now, active);
+        let active = self.active();
+        self.load.advance(host.now().nanos(), active);
         loop {
             let order = schedule::turns(self.tasks.keys().copied(), after);
             // 順番を渡せなくても、何かが進んだか。
             let mut moved = false;
+            let now = host.now().nanos();
             for pid in order {
+                moved |= self.ring(pid, now)?;
                 moved |= self.stop_sleeper(pid);
                 if self.tasks.get(&pid).is_some_and(|entry| entry.halted().is_some()) {
                     continue;
@@ -1663,10 +1678,16 @@ impl<M: Machine> Processes<M> {
     ///
     /// 篩型で絞らない: 待つ時刻はどの値でも
     fn awaited(&self) -> Idle<Instant> {
-        schedule::idle::<Instant>(self.tasks.values().filter_map(|entry| match entry {
+        let calls = self.tasks.values().filter_map(|entry| match entry {
             Entry::Blocked(task, pending) if task.job.halted().is_none() => Some((pending.waits.until, pending.waits.input)),
             Entry::Blocked(..) | Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
-        }))
+        });
+        // (タイマーは、呼び出しが何を待っていても鳴る時刻に起こす)
+        let timers = self.tasks.values().filter_map(|entry| match entry {
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => task.own.timer.deadline().map(|at| (Some(Instant::from_nanos(at)), false)),
+            Entry::Ended { .. } => None,
+        });
+        schedule::idle::<Instant>(calls.chain(timers))
     }
 
     /// 途中で待つ呼び出しがあるか。
