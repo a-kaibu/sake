@@ -23,7 +23,7 @@ use kome::{Duration, Instant};
 use sake_raster::geom::Rect;
 use sake_raster::grid::{Difference, Grid, Part, Same};
 
-use super::{Frame, InputEvent, Pending, Scan, Vk};
+use super::{Frame, Border, InputEvent, Pending, Scan, Vk};
 use crate::end::End;
 
 /// 押してから離すまで。
@@ -112,6 +112,8 @@ pub struct Scenes {
     /// ウィンドウごとの最後の画面と、それを見せた順。
     shown: BTreeMap<u32, Frame>,
     latest: Option<u32>,
+    /// ウィンドウごとの最後の枠。
+    borders: BTreeMap<u32, Border>,
     /// 着く画面を待つ間に見せて、まだ記録と比べていない画面のウィンドウ。
     unseen: BTreeSet<u32>,
     /// 操作の位置を数えるウィンドウの左上。
@@ -268,6 +270,26 @@ impl Scenes {
             self.unseen.insert(window);
             self.look(now);
         }
+    }
+
+    /// 見せた枠を受け取る。着く画面の記録はクライアントの画面なので、比べるのには使わず、置く画面に付ける。
+    ///
+    /// # 契約
+    /// - 後: ウィンドウの最後の枠を `border` にする @test(a_border_surrounds_its_client)
+    /// - 変える: self.borders
+    pub fn border(&mut self, border: Border) {
+        self.borders.insert(border.window, border);
+    }
+
+    /// 最後に見せた画面を、そのウィンドウの枠の中に置いたウィンドウの全体。枠を見せていないウィンドウなら `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 画面か、そのウィンドウの枠をまだ見せていなければ `None`
+    /// - 後: [`Border::around`] の画面 @test(a_border_surrounds_its_client)
+    #[must_use]
+    pub fn last_window(&self) -> Option<Frame> {
+        let frame = self.last()?;
+        self.borders.get(&frame.window).map(|border| border.around(frame))
     }
 
     /// 前に比べてから間隔が過ぎていれば、まだ比べていない画面を記録と比べる。

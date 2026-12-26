@@ -20,6 +20,9 @@ pub(super) struct FrameLayer {
     /// ウィンドウの大きさの画素 (上から下への 32 ビットの行)。クライアントの中の画素は使わない。
     #[save(2)]
     pixels: Vec<u8>,
+    /// 前にホストへ見せてから、見せる画素か場所が変わった。
+    #[save(3, absent = false)]
+    unshown: bool,
 }
 
 /// 大きさ `(width, height)` の面の画素の数。
@@ -39,16 +42,50 @@ fn inside(at: usize, width: u32, offset: (i64, i64), size: (u32, u32)) -> Option
 impl FrameLayer {
     /// ウィンドウの長方形 `rect` の、何も描いていない層。
     pub(super) fn new(rect: Rect<i32>) -> FrameLayer {
-        FrameLayer { rect, pixels: BLANK.repeat(count(rect.size())) }
+        FrameLayer { rect, pixels: BLANK.repeat(count(rect.size())), unshown: false }
     }
 
-    /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。
+    /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。描いた画素があれば、
+    /// 次に見せるときに新しい場所 (大きさが変われば何も描いていない枠) を見せる。
     pub(super) fn place(&mut self, rect: Rect<i32>) {
+        if rect == self.rect {
+            return;
+        }
+        let drawn = self.drawn();
         if rect.size() == self.rect.size() {
             self.rect = rect;
         } else {
             *self = FrameLayer::new(rect);
         }
+        self.unshown |= drawn;
+    }
+
+    /// 枠に描いた画素があるか。
+    fn drawn(&self) -> bool {
+        self.pixels.as_chunks::<PIXEL>().0.iter().any(|pixel| *pixel != BLANK)
+    }
+
+    /// 描いた画素があれば、場所が変わったので次にもう一度見せる印を付ける。
+    pub(super) fn show_again(&mut self) {
+        self.unshown |= self.drawn();
+    }
+
+    /// 前に見せてから変わったかの印。
+    pub(super) const fn unshown(&self) -> bool {
+        self.unshown
+    }
+
+    /// 印を `unshown` にする。
+    pub(super) const fn mark(&mut self, unshown: bool) {
+        self.unshown = unshown;
+    }
+
+    /// 前に見せてから変わっていれば、ホストへ見せる画素 (四つ目のバイトは描いた画素が 255、他が 0 で色も 0) を渡して印を消す。
+    pub(super) fn take_unshown(&mut self) -> Option<Vec<u8>> {
+        core::mem::take(&mut self.unshown).then(|| {
+            let shown = self.pixels.as_chunks::<PIXEL>().0.iter().map(|&[blue, green, red, mark]| if [blue, green, red, mark] == BLANK { [0; PIXEL] } else { [blue, green, red, 0xFF] });
+            shown.collect::<Vec<_>>().concat()
+        })
     }
 
     /// クライアント (長方形 `client`、画素 `canvas`) と枠の層を合わせた、ウィンドウの大きさの一枚。
@@ -67,16 +104,18 @@ impl FrameLayer {
     pub(super) fn split(&mut self, client: Rect<i32>, canvas: &mut [u8], whole: &[u8]) {
         let (offset, size, width) = (self.offset(client), client.size(), self.rect.size().0);
         let pairs = self.pixels.as_chunks_mut::<PIXEL>().0.iter_mut().zip(whole.as_chunks::<PIXEL>().0);
+        let mut changed = false;
         for (at, (frame, pixel)) in pairs.enumerate() {
-            match inside(at, width, offset, size) {
-                Some(inner) => {
-                    if let Some(to) = canvas.as_chunks_mut::<PIXEL>().0.get_mut(inner) {
-                        *to = *pixel;
-                    }
+            if let Some(inner) = inside(at, width, offset, size) {
+                if let Some(to) = canvas.as_chunks_mut::<PIXEL>().0.get_mut(inner) {
+                    *to = *pixel;
                 }
-                None => *frame = *pixel,
+            } else {
+                changed |= *frame != *pixel;
+                *frame = *pixel;
             }
         }
+        self.unshown |= changed;
     }
 
     /// ウィンドウの左上からクライアントの左上まで (横、縦)。

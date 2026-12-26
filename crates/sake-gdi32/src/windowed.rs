@@ -15,7 +15,7 @@ use self::refresh::Refresh;
 use self::shared::Shared;
 use super::surface::{Area, Depth, Layout, Region};
 use sake::end::End;
-use sake::host::{Frame, Output, Shown};
+use sake::host::{Frame, Border, Output, Shown};
 use sake::run::Screen;
 use sake::win::args::Hwnd;
 use sake::win::geom::Rect;
@@ -508,6 +508,10 @@ impl WindowSurfaces {
     pub fn redraw_same(&mut self, hwnd: Hwnd) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.drawn |= window.canvas.is_drawn();
+            if let Some(layer) = &mut window.frame {
+                layer.show_again();
+                window.drawn = true;
+            }
         }
     }
 
@@ -546,6 +550,12 @@ impl WindowSurfaces {
             let shown = shown.sized(sake::guest::host_len(layout.bytes()));
             env.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: layout.width(), height: layout.height(), at: env.kernel.now(), shown }));
         }
+        if let Some(layer) = self.windows.get_mut(&root).and_then(|window| window.frame.as_mut()) {
+            let (rect, shown) = (layer.rect, layer.take_unshown());
+            if let (Some(pixels), (width, height)) = (shown, rect.size()) {
+                env.outputs.push(Output::Border(Border { window: root.0, left: rect.left, top: rect.top, width, height, at: env.kernel.now(), shown: Shown::Pixels(pixels) }));
+            }
+        }
     }
 
     /// 画素のある全てのウィンドウの面を、もう一度ホストへ見せる。
@@ -557,10 +567,14 @@ impl WindowSurfaces {
         let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
         for hwnd in windows {
             let unshown = self.windows.get(&hwnd).is_some_and(|window| window.drawn);
+            let border = self.windows.get(&hwnd).and_then(|window| window.frame.as_ref()).is_some_and(FrameLayer::unshown);
             self.redraw_same(hwnd);
             self.present(env, hwnd);
             if let Some(window) = self.windows.get_mut(&hwnd) {
                 window.drawn = unshown;
+                if let Some(layer) = &mut window.frame {
+                    layer.mark(border);
+                }
             }
         }
     }

@@ -44,7 +44,7 @@ impl Standing {
     /// 出力 `output` を渡した。
     pub(super) fn note(&mut self, output: &Output) {
         match output {
-            Output::Frame(_) | Output::Sound(Sound::Play { .. }) => {}
+            Output::Frame(_) | Output::Border(_) | Output::Sound(Sound::Play { .. }) => {}
             Output::Sound(Sound::Open { stream, format }) => {
                 self.streams.insert(*stream, Stream::Samples(*format, SoundSpeed::NORMAL));
             }

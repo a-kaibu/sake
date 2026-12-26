@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{FileIdentity, fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{FileIdentity, fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::len64;
 use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
@@ -556,6 +556,17 @@ impl Screen for NativeHost {
             Device::Bench(driver) => driver.frame(&frame),
             Device::Scenes(scenes) => scenes.frame(frame),
             Device::Absent | Device::Script(_) => {}
+        }
+    }
+
+    // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
+    /// # 契約
+    /// - 後: 場面の台本の駆動があれば枠を伝え、他は捨てる @test(the_native_host_plays_a_program_until_it_ends)
+    /// - 変える: self.device
+    fn border(&mut self, border: Border) {
+        match &mut self.device {
+            Device::Scenes(scenes) => scenes.border(border),
+            Device::Bench(_) | Device::Absent | Device::Script(_) => {}
         }
     }
 }

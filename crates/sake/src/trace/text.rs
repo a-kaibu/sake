@@ -247,6 +247,7 @@ pub fn line(event: &Event) -> String {
             }
         }
         Event::Frame(key) => outputs::frame(key),
+        Event::Border(key) => outputs::border(key),
         Event::Sound(key) => outputs::sound(key),
         Event::Page(key) => outputs::page(key),
     }
@@ -589,6 +590,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             Event::Write { stream, bytes, result }
         }
         "frame" => Event::Frame(outputs::read_frame(&mut words)?),
+        "border" => Event::Border(outputs::read_frame(&mut words)?),
         "sound" => Event::Sound(outputs::read_sound(&mut words)?),
         "page" => Event::Page(outputs::read_page(&mut words)?),
         _ => return Err(words.bad("知らないやり取り")),
