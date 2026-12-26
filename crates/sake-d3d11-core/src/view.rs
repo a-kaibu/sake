@@ -4,6 +4,7 @@
 
 use super::describe::{DEPTH, Refused, SHADER, TARGET, UNORDERED, Unmeasured};
 use super::formats::support;
+use super::ten::Profile;
 use super::resource::{BIND_DEPTH, BIND_SHADER, BIND_TARGET, BIND_UNORDERED, MISC_CUBE, MISC_RAW, MISC_STRUCTURED, Resource, Shape};
 use super::unit::{family, serves, typeless, unit};
 use sake_save::Save;
@@ -340,6 +341,29 @@ pub fn split(role: Role, desc: [u32; 7]) -> ([u32; 6], u32) {
     (older, plane)
 }
 
+/// D3D10 の作成の説明の語を、[`check`] の取る語にする (深さには旗の語が無いので 0 を挟み、描く先は 5 語目の後が 0)。
+///
+/// # 契約
+/// - 拒む: 10.0 の装置の立方体の並び (測っていない) は `Unmeasured`、D3D10 に無い次元は `Bad`
+/// - 後: 深さは旗 0 の 6 語 @test(tests::direct3d_10_descriptions_become_direct3d_11_ones) @test(sake::guests d3d10view::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn ten_desc(role: Role, desc: [u32; 6], profile: Profile) -> Result<[u32; 6], Refused> {
+    let [format, number, w0, w1, w2, w3] = desc;
+    match role.dimension(number) {
+        Some(Dimension::Extended) => return Err(Refused::Bad),
+        Some(Dimension::Cubes) if matches!(profile, Profile::Ten) => return Err(Refused::Unmeasured(Unmeasured::TextureFlags)),
+        _ => {}
+    }
+    Ok(match role {
+        Role::Depth => [format, number, 0, w0, w1, w2],
+        Role::Shader | Role::Target | Role::Unordered => [format, number, w0, w1, w2, w3],
+    })
+}
+
 /// 見え方の説明 `desc` を確かめる。
 ///
 /// # 契約
@@ -404,6 +428,33 @@ impl<R: PartialEq> View<R> {
             Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
         }
         Some(words)
+    }
+
+    /// D3D10 の面の GetDesc の書く語: 深さの説明には旗が無い。
+    ///
+    /// # 契約
+    /// - 拒む: 種類に無い次元なら `None`
+    /// - 後: [`View::described`] の語から、深さなら旗を除く @test(sake::guests d3d10view::the_default_host_matches_windows) @test(tests::the_direct3d_10_depth_description_has_no_flags)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[must_use]
+    pub fn described_ten(&self) -> Option<Vec<u32>> {
+        let mut words = self.described()?;
+        if self.role == Role::Depth && words.len() > 2 {
+            words.remove(2);
+        }
+        Some(words)
+    }
+
+    /// 見る資源が構造の並びでない (`structured` でない) 見え方が、D3D10 の面に答えるか。
+    ///
+    /// # 契約
+    /// - 後: 順番の無い見え方、BUFFEREX の次元、旗のある深さ、構造の並びは答えない @test(sake::guests d3d10view::the_default_host_matches_windows) @test(tests::only_direct3d_10_views_answer_direct3d_10)
+    ///
+    /// 篩型で絞らない: どの値でも (全ての値で定まる)
+    #[must_use]
+    pub const fn legacy(&self, structured: bool) -> bool {
+        !structured && !matches!(self.role, Role::Unordered) && !matches!(self.dimension, Dimension::Extended) && !self.read_only()
     }
 
     /// 版1の GetDesc1 の書く語 (版0の語の後に、2D のシェーダと描く先の見え方は面の番号 0)。

@@ -15,7 +15,7 @@ use super::query::{create_predicate, create_query, create_query1, get_data_size,
 use super::resource::{get_eviction_priority, resource_desc, resource_desc1, resource_type, set_eviction_priority};
 use super::shader::{create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_rasterizer_state2, create_sampler_state, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
-use super::ten::{create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, resource_desc10, unmap_buffer10, unmap_texture10};
+use super::ten::{create_depth_stencil_view10, create_render_target_view10, create_shader_resource_view10, create_shader_resource_view101, view_desc10, view_resource10, create_buffer10, create_texture1d10, create_texture2d10, create_texture3d10, get_device10, map_buffer10, map_line10, map_plane10, map_volume10, resource_desc10, unmap_buffer10, unmap_texture10};
 use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, get_resource, view_desc, view_desc1};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
@@ -589,6 +589,58 @@ pub static ID3D10TEXTURE3D: Interface = Interface {
     ],
 };
 
+/// ID3D10ShaderResourceView1。
+pub static ID3D10SHADERRESOURCEVIEW1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10ShaderResourceView1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetResource", view_resource10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc", view_desc10)),
+        Slot::Api(api!(D3d11, "ID3D10ShaderResourceView1::GetDesc1", view_desc10)),
+    ],
+};
+
+/// ID3D10RenderTargetView。
+pub static ID3D10RENDERTARGETVIEW: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10RenderTargetView",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetResource", view_resource10)),
+        Slot::Api(api!(D3d11, "ID3D10RenderTargetView::GetDesc", view_desc10)),
+    ],
+};
+
+/// ID3D10DepthStencilView。
+pub static ID3D10DEPTHSTENCILVIEW: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D10DepthStencilView",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetDevice", get_device10)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetResource", view_resource10)),
+        Slot::Api(api!(D3d11, "ID3D10DepthStencilView::GetDesc", view_desc10)),
+    ],
+};
+
 /// ID3D10Device1。
 pub static ID3D10DEVICE1: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
@@ -669,9 +721,9 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture1D", create_texture1d10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture2D", create_texture2d10)),
         Slot::Api(api!(D3d11, "ID3D10Device1::CreateTexture3D", create_texture3d10)),
-        Slot::Missing("ID3D10Device1::CreateShaderResourceView"),
-        Slot::Missing("ID3D10Device1::CreateRenderTargetView"),
-        Slot::Missing("ID3D10Device1::CreateDepthStencilView"),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView", create_shader_resource_view10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateRenderTargetView", create_render_target_view10)),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateDepthStencilView", create_depth_stencil_view10)),
         Slot::Missing("ID3D10Device1::CreateInputLayout"),
         Slot::Missing("ID3D10Device1::CreateVertexShader"),
         Slot::Missing("ID3D10Device1::CreateGeometryShader"),
@@ -692,7 +744,7 @@ pub static ID3D10DEVICE1: Interface = Interface {
         Slot::Missing("ID3D10Device1::OpenSharedResource"),
         Slot::Missing("ID3D10Device1::SetTextFilterSize"),
         Slot::Missing("ID3D10Device1::GetTextFilterSize"),
-        Slot::Missing("ID3D10Device1::CreateShaderResourceView1"),
+        Slot::Api(api!(D3d11, "ID3D10Device1::CreateShaderResourceView1", create_shader_resource_view101)),
         Slot::Missing("ID3D10Device1::CreateBlendState1"),
         Slot::Api(api!(D3d11, "ID3D10Device1::GetFeatureLevel", get_feature_level_ten)),
     ],
@@ -714,7 +766,7 @@ pub static ID3D10MULTITHREAD: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 32] = [
+pub static INTERFACES: [&Interface; 35] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -740,7 +792,7 @@ pub static INTERFACES: [&Interface; 32] = [
     &ID3D11VERTEXSHADER,
     &ID3D11PIXELSHADER,
     &ID3DUSERDEFINEDANNOTATION,
-    &ID3D10BUFFER, &ID3D10TEXTURE1D, &ID3D10TEXTURE2D, &ID3D10TEXTURE3D,
+    &ID3D10BUFFER, &ID3D10TEXTURE1D, &ID3D10TEXTURE2D, &ID3D10TEXTURE3D, &ID3D10SHADERRESOURCEVIEW1, &ID3D10RENDERTARGETVIEW, &ID3D10DEPTHSTENCILVIEW,
     &ID3D10DEVICE1,
     &ID3D10MULTITHREAD,
     &context::ID3D11DEVICECONTEXT2,

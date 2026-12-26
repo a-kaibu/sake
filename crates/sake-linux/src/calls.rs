@@ -120,6 +120,14 @@ pub enum Call {
     Times,
     /// sysinfo。
     System,
+    /// getpriority。
+    Priority,
+    /// setpriority。
+    SetPriority,
+    /// sched_getaffinity。
+    Affinity,
+    /// sched_setaffinity。
+    SetAffinity,
     /// kill。
     Kill,
     /// getpgid。
@@ -207,9 +215,50 @@ pub struct Request {
     pub pointer: u64,
 }
 
+/// 順番と CPU の呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SchedulerCall {
+    /// getpriority。
+    Priority {
+        /// 相手の指し方。
+        which: u32,
+        /// 相手。
+        who: u32,
+    },
+    /// setpriority。
+    SetPriority {
+        /// 相手の指し方。
+        which: u32,
+        /// 相手。
+        who: u32,
+        /// nice 値。
+        value: i32,
+    },
+    /// sched_getaffinity。
+    Affinity {
+        /// プロセスの番号 (0 は自分)。
+        process: u32,
+        /// 書く場所のバイト数。
+        length: u32,
+        /// 書く場所。
+        at: u64,
+    },
+    /// sched_setaffinity。
+    SetAffinity {
+        /// プロセスの番号 (0 は自分)。
+        process: u32,
+        /// 集まりのバイト数。
+        length: u32,
+        /// 集まりの場所。
+        at: u64,
+    },
+}
+
 /// システムコールを処理した結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
+    /// 順番と CPU の呼び出しを、全てのプロセスを持つ側が行う。
+    Schedule(SchedulerCall),
     /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
     Answer(u64),
     /// プロセスが終わる。値は終了コード。
@@ -582,6 +631,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(Outcome::Exit(code));
             }
             Call::System => return Ok(Outcome::System(first)),
+            Call::Priority => return Ok(Outcome::Schedule(SchedulerCall::Priority { which: first32, who: second32 })),
+            Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
+            Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
+            Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
             Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),

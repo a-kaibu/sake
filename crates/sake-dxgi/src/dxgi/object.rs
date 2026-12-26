@@ -13,6 +13,7 @@ use sake::win::args::ComObject;
 use kome::Resource;
 
 use super::iid;
+use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
 use sake_d3d11_core::lives::{self, Cleanup, Id, Object, Refused, Remains};
 use sake_d3d11_core::watches::Watches;
@@ -107,6 +108,9 @@ impl Kind {
             Face::D3d10Line => &d3d11::ID3D10TEXTURE1D,
             Face::D3d10Plane => &d3d11::ID3D10TEXTURE2D,
             Face::D3d10Volume => &d3d11::ID3D10TEXTURE3D,
+            Face::D3d10ShaderView => &d3d11::ID3D10SHADERRESOURCEVIEW1,
+            Face::D3d10TargetView => &d3d11::ID3D10RENDERTARGETVIEW,
+            Face::D3d10DepthView => &d3d11::ID3D10DEPTHSTENCILVIEW,
             Face::Query1 => &d3d11::ID3D11QUERY1,
             Face::Device10 => &d3d11::ID3D10DEVICE1,
             Face::Multithread => &d3d11::ID3D10MULTITHREAD,
@@ -186,6 +190,10 @@ impl Dxgi {
     /// - 後: 装置の子は、装置が SINGLETHREADED でなければ multithread @test(sake::guests d3d10make::the_default_host_matches_windows)
     pub(crate) fn shape(&self, id: Id) -> Result<Shape, End> {
         let kind = &self.object(id)?.kind;
+        if let Kind::Child(Child::View(view)) = kind {
+            let structured = self.resource_of(view.resource)?.misc & MISC_STRUCTURED != 0;
+            return Ok(Shape::View(view.role, view.legacy(structured)));
+        }
         let guarded = matches!(kind, Kind::Child(_)) && {
             let device = self.device_of(id)?;
             matches!(&self.object(device)?.kind, Kind::Device(device) if device.multithread())
