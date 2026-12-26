@@ -30,9 +30,12 @@ struct Segment {
     /// 長さの語の値。
     #[save(2)]
     len: u32,
-    /// JFIF の塊なら、縮小した絵の横と縦の画素の数。COM の塊は `None`。
+    /// JFIF の塊なら、縮小した絵の横と縦の画素の数。ほかの塊は `None`。
     #[save(3)]
     jfif: Option<(u8, u8)>,
+    /// 読み手が中身を知らない APPn の塊。JFIF でもこれでもなければ COM の塊。
+    #[save(4, absent = false)]
+    unknown: bool,
 }
 
 impl Segment {
@@ -46,6 +49,36 @@ impl Segment {
         self.at.saturating_add(u64::from(self.len)).saturating_add(2)
     }
 
+    /// 読み越えて位置を聞くまでに読んでいる必要のある所。APPn は長さの語まで (本文は読み越す)、COM は塊の終わり。
+    ///
+    /// # 契約
+    /// - 後: 長さの語の後か塊の終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake::guests wicjpgapp::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    fn passed(self) -> u64 {
+        if self.commented() { self.end() } else { self.at.saturating_add(4) }
+    }
+
+    /// `loaded` まで読んだ所で、APPn を読み越える順が測れているか。塊の初めの 18 バイトが読みの境をまたぐ形は測っていない。
+    ///
+    /// # 契約
+    /// - 後: COM と、初めの 18 バイト (塊が短ければ終わりまで) が届いたか長さの語も届いていない APPn は真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_not_measured)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    fn settled(self, loaded: u64) -> bool {
+        self.commented() || loaded < self.passed() || loaded >= self.at.saturating_add(18).min(self.end())
+    }
+
+    /// COM の塊か。
+    ///
+    /// # 契約
+    /// - 後: JFIF でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_not_measured)
+    ///
+    /// 篩型で絞らない: 塊はどれでも
+    const fn commented(self) -> bool {
+        self.jfif.is_none() && !self.unknown
+    }
+
     /// `index` 番目の項目。
     ///
     /// # 契約
@@ -55,6 +88,15 @@ impl Segment {
     fn piece(self, index: u32) -> Piece {
         let read = |offset, len| Piece::Read { offset, len };
         let head = self.len.saturating_add(2).min(FIRST);
+        if self.unknown {
+            let whole = self.len.saturating_add(2);
+            return match index {
+                0 => read(2, 2),
+                1 => read(0, head),
+                2 => read(0, whole),
+                _ => Piece::End,
+            };
+        }
         match (self.jfif, index) {
             (_, 0) | (None, 2) => read(2, 2),
             (_, 1) => read(0, head),
@@ -86,10 +128,32 @@ enum Piece {
     End,
 }
 
+/// APPn の塊の読み手。測っていない読み方なら `None`。APP0 の JFIF は JFIF の読み手、中身を知らない塊は共通の読み手。
+///
+/// APP2・APP13・APP14 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので測っていない。
+///
+/// # 契約
+/// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
+/// - 後: JFIF か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
+fn application(marker: u8, body: &[u8], at: u64, len: u32) -> Option<Segment> {
+    let unknown = Segment { at, len, jfif: None, unknown: true };
+    match marker {
+        APP0 if body.starts_with(b"JFIF\0") => {
+            let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
+            Some(Segment { at, len, jfif: Some((wide, high)), unknown: false })
+        }
+        0xe1 if body.starts_with(b"Exif\0") || body.starts_with(b"http://ns.adobe.com/") => None,
+        0xe2 | 0xed | 0xee => None,
+        _ => Some(unknown),
+    }
+}
+
 /// 見出しの中の、読み手を持つ塊と、走査の見出しの終わり。読み順を測っていない並びは `None`。
 ///
 /// # 契約
-/// - 拒む: JFIF でない APPn、COM より後の JFIF、空の COM、壊れた並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
+/// - 拒む: [`application`] の拒む APPn、空の COM、壊れた並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: ファイルの順の塊 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
 ///
 /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
@@ -103,13 +167,9 @@ fn segments(head: &[u8]) -> Option<(Vec<Segment>, u64)> {
         let place = u64::try_from(at).ok()?;
         match marker {
             0xda => return Some((found, u64::try_from(end).ok()?)),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None }),
-            APP0 if found.is_empty() => {
-                let body = head.get(at.checked_add(4)?..end)?;
-                let &[b'J', b'F', b'I', b'F', 0, _, _, _, _, _, _, _, wide, high] = body.first_chunk()? else { return None };
-                found.push(Segment { at: place, len, jfif: Some((wide, high)) });
-            }
-            COMMENT | 0xe0..=0xef => return None,
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false }),
+            COMMENT => return None,
+            0xe0..=0xef => found.push(application(marker, head.get(at.checked_add(4)?..end)?, place, len)?),
             _ => {}
         }
         at = end;
@@ -397,7 +457,10 @@ impl Markers {
     /// 篩型で絞らない: 状態はどれでも
     fn scanned(&mut self) -> Marked {
         if let Some(segment) = self.open() {
-            return if self.loaded < segment.end() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
+            if !segment.settled(self.loaded) {
+                return Marked::Unmeasured;
+            }
+            return if self.loaded < segment.passed() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
         }
         if self.loaded < self.end {
             return self.read();
