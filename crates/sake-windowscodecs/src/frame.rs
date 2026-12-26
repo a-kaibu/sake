@@ -16,7 +16,6 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::needs;
 use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
 use super::reader;
 use super::hresult::code;
@@ -501,7 +500,7 @@ fn unmoved(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
 fn perhaps(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let tap = framed(ctx, api, this)?.0.tap;
-    if flow::resets_error(ctx, api, tap)? && needs::last_error(ctx)? != 0 { Err(unsupported(api, WindowscodecsCase::ReadCount).into()) } else { Ok(()) }
+    if flow::resets_error(ctx, api, tap)? && ctx.last_error()? != 0 { Err(unsupported(api, WindowscodecsCase::ReadCount).into()) } else { Ok(()) }
 }
 
 /// 前の続きを、どこまで読んだか分からないまま写した。絵の終わりまで写したなら、ファイルの中身を確かめる。

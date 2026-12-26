@@ -4,7 +4,7 @@ use super::*;
 use crate::little::read;
 
 fn kind() -> impl Strategy<Value = Kind> {
-    prop_oneof![Just(Kind::Device), Just(Kind::Directory), Just(Kind::File), Just(Kind::Link)]
+    prop_oneof![Just(Kind::Device), Just(Kind::Directory), Just(Kind::File), Just(Kind::Link), Just(Kind::Fifo)]
 }
 
 fn number() -> impl Strategy<Value = u64> {

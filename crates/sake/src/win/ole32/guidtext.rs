@@ -101,7 +101,7 @@ fn string_from_iid(ctx: &mut Ctx<'_, '_, Ole32>, (id, out): (Va, Va)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Reply, End>)]
 fn allocated_text(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, id: u32, out: u32) -> Result<Reply, End> {
     let id = read_guid(ctx, api, id)?;
-    let block = super::needs::heap_alloc(ctx, TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
+    let block = ctx.heap_alloc(TEXT_BYTES)?.ok_or(unsupported(api, Ole32Case::HeapExhausted))?;
     write(ctx, api, block, &text_bytes(&id), S_OK)?;
     com_out(ctx.process(), ctx.env(), api, out, &block.to_le_bytes())?;
     Ok(Reply::Return(S_OK))

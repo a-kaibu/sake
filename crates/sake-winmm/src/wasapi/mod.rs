@@ -491,7 +491,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), E
         ctx.free_com_object(second)?;
     }
     if let Some(base) = lent {
-        super::needs::release_sound(ctx, base)?;
+        ctx.free_pages(base)?;
     }
     ctx.free_com_object(main)
 }

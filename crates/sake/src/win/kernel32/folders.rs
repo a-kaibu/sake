@@ -402,7 +402,7 @@ pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pa
     }
     if matches!(change, Change::RemoveFile) {
         let folded = path.folded();
-        if let Some(obstacle) = ctx.core().files.obstacle(&folded, NAME_ONLY) {
+        if let Some(obstacle) = ctx.core().files.name_obstacle(&folded, NAME_ONLY) {
             return ctx.fail(obstacle_error(obstacle), FALSE);
         }
         if ctx.core().files.held_at(&folded) {
@@ -420,7 +420,7 @@ pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pa
             let (_, core, env) = ctx.parts();
             match change {
                 Change::CreateDirectory => {
-                    core.files.stamps().born(folded.clone(), Entry::Directory, now);
+                    core.files.born(folded.clone(), Entry::Directory, now);
                     notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
                 }
                 Change::CreateTree => return Err(state("システムのディレクトリの列を作る変更を API が求めた")),

@@ -83,6 +83,10 @@ pub enum FileCall {
     MakeDirectoryAt,
     /// rmdir。
     RemoveDirectory,
+    /// mknod。
+    MakeNode,
+    /// mknodat。
+    MakeNodeAt,
     /// dup。
     Duplicate,
     /// dup2。
@@ -171,6 +175,7 @@ impl FileCall {
             9 => FileCall::Link,
             10 => FileCall::Unlink,
             12 => FileCall::Enter,
+            14 => FileCall::MakeNode,
             15 => FileCall::Mode,
             19 => FileCall::Seek,
             30 => FileCall::Touch,
@@ -221,6 +226,7 @@ impl FileCall {
             271 => FileCall::TouchMicros,
             295 => FileCall::OpenAt,
             296 => FileCall::MakeDirectoryAt,
+            297 => FileCall::MakeNodeAt,
             299 => FileCall::TouchMicrosAt,
             300 => FileCall::StatAt,
             301 => FileCall::UnlinkAt,
@@ -255,6 +261,7 @@ impl FileCall {
             23 => FileCall::Duplicate,
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
+            33 => FileCall::MakeNodeAt,
             34 => FileCall::MakeDirectoryAt,
             35 => FileCall::UnlinkAt,
             36 => FileCall::MakeLinkAt,
@@ -302,7 +309,7 @@ impl FileCall {
         match self {
             FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
             FileCall::Allocate | FileCall::Owner | FileCall::OwnerLink | FileCall::OwnerOpen | FileCall::OwnerShort | FileCall::OwnerLinkShort | FileCall::OwnerOpenShort | FileCall::OwnerAt | FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
-            | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
+            | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory | FileCall::MakeNode | FileCall::MakeNodeAt
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
             | FileCall::ListOne | FileCall::List | FileCall::ListWide | FileCall::Touch | FileCall::TouchMicros | FileCall::TouchMicrosAt | FileCall::TouchAt | FileCall::TouchAtWide => true,

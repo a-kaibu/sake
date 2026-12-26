@@ -455,7 +455,7 @@ pub fn search(name: &[u8], page: NamePage, current: &HostPath) -> Result<Search,
 /// FindFirstFileW の名前 (UTF-16 の単位の並び) `text` を、探すディレクトリと型紙に分ける。
 ///
 /// # 契約
-/// - 拒む: 空の名前は PATH_NOT_FOUND、現在のディレクトリとつないで MAX_PATH を超える名前は PATH_NOT_FOUND、区切りで終わる名前と 255 単位を超える型紙は INVALID_PARAMETER (ゲストへ返す、guest/attrlong.golden と guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。247 単位を超える部分の後の区切り、型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
+/// - 拒む: 空の名前は PATH_NOT_FOUND、現在のディレクトリとつないで MAX_PATH を超える名前は PATH_NOT_FOUND、区切りで終わる名前と 255 単位を超える型紙は INVALID_PARAMETER (ゲストへ返す、guest/attrlong.golden と guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。247 単位を超える部分の後の区切り、型紙の `*`・`?` 以外の使えない文字、コロン、`.`・`..` の他の点か空白で終わる型紙、区切りの無い `C:` の名前は扱わない。`.`・`..` で終わる名前は [`search_dots`]
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 ///
@@ -467,6 +467,10 @@ pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathErro
     let rest = if text.get(1) == Some(&COLON) { text.get(2..).unwrap_or_default() } else { text };
     if !within_max_path(rest, current) {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    // 最後の部分が `.` か `..` の名前は、完全な名前にしてから、その親のディレクトリで最後の名前を探す。
+    if let Some(search) = search_dots(text, current) {
+        return search;
     }
     // 最後の区切りの後ろが型紙、前がディレクトリ (区切りが無ければ全てが型紙)。
     let mut split = text.rsplitn(2, |unit| separator(*unit));
@@ -493,6 +497,25 @@ pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathErro
         return Err(PathError::Unsupported(Kernel32Case::PatternEndsWithDotOrSpace));
     }
     Ok(Search { dir, pattern: Wtf8::from_units(pattern) })
+}
+
+/// 最後の部分が `.` か `..` の名前 `text` の分け方。他の名前と、ドライブの指定だけが付く名前は `None`。
+///
+/// # 契約
+/// - 拒む: ディレクトリの部分は `resolve` と同じ。根を指す名前は FILE_NOT_FOUND (guest/findfilew.golden の dots.root)
+/// - 後: 指すディレクトリの親と、その名前 (guest/findfilew.golden の dots.here・dots.up) @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(search_names_split_like_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn search_dots(text: &[u16], current: &HostPath) -> Option<Result<Search, PathError>> {
+    let last = text.rsplit(|unit| separator(*unit)).next()?;
+    if !matches!(last, [DOT] | [DOT, DOT]) {
+        return None;
+    }
+    Some(resolve_units(text, current).and_then(|full| match full.parts().split_last() {
+        Some((name, parents)) => Ok(Search { dir: HostPath::new(parents.to_vec()), pattern: name.clone() }),
+        None => Err(PathError::Guest(WinError::FILE_NOT_FOUND)),
+    }))
 }
 
 /// 型紙の一文字 (Windows の FindFirstFile が NT の型紙へ変えたもの)。

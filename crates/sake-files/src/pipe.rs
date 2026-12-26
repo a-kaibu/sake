@@ -69,12 +69,16 @@ pub(crate) struct Pipe {
     pub(crate) read: bool,
     /// 書く側の、開いたものがあるか。
     pub(crate) write: bool,
+    /// 名前つきパイプを読む向きに開いた回数。
+    pub(crate) readers: u64,
+    /// 名前つきパイプを書く向きに開いた回数。
+    pub(crate) writers: u64,
 }
 
 impl Pipe {
     /// 両側が開いた、空のパイプ。
     pub(crate) const fn new(now: Time) -> Pipe {
-        Pipe { waiting: VecDeque::new(), pages: VecDeque::new(), times: Times::new(now), mode: NEW_MODE, read: true, write: true }
+        Pipe { waiting: VecDeque::new(), pages: VecDeque::new(), times: Times::new(now), mode: NEW_MODE, read: true, write: true, readers: 0, writers: 0 }
     }
 
     /// 入っているバイト数。
