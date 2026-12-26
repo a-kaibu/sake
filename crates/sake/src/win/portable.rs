@@ -17,7 +17,7 @@
 use sake_win64::call::word_slots;
 
 use super::api::{Call, Form};
-use super::ctx::{Ctx, DllState};
+use super::ctx::{Ctx, DllState, arg_byte};
 use super::leaf::Loans;
 use super::{Env, Reply, Windows, state};
 use crate::end::End;
@@ -54,6 +54,9 @@ pub trait PortableArgs: Sized {
     /// 引数の数。
     const COUNT: usize;
 
+    /// 表の行に書く引数の数。
+    const ARGS: u8;
+
     /// スロットの並びを組にする。数が違えば `None`。
     fn from_slots(slots: &[u64]) -> Option<Self>;
 }
@@ -63,6 +66,7 @@ macro_rules! tuples {
     ($($count:literal; $($name:ident $slot:ident),+;)+) => {$(
         impl<$($name: Portable),+> PortableArgs for ($($name,)+) {
             const COUNT: usize = $count;
+            const ARGS: u8 = arg_byte($count);
 
             ///
             /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -92,7 +96,7 @@ pub const fn args_of<D: DllState, A: PortableArgs, F>(_: &F) -> u8
 where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
 {
-    super::ctx::arg_byte(A::COUNT)
+    A::ARGS
 }
 
 /// 表の行の、両方の幅の処理を呼ぶ。
