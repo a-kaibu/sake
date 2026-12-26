@@ -115,7 +115,7 @@ const SEGMENTS: [(Slot, SegReg); 6] = [
 
 fn load(state: &State) -> Result<SegCpu, String> {
     let reg = |slot: Slot| state.reg(slot).ok_or_else(|| format!("記録に前の {slot:?} が無い"));
-    let mut cpu = SegCpu::real(0, 0);
+    let mut cpu = SegCpu::real(sake_cpu::segmented::Start { selector: 0, ip: 0 });
     for (slot, name) in GENERAL {
         cpu.cpu.regs.set_reg(name, reg(slot)?);
     }

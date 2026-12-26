@@ -20,6 +20,15 @@ pub struct Extent {
     pub top: i16,
 }
 
+/// 字の幅の表の中の、一つの字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Metric {
+    /// 幅を持つ記録の数。
+    pub whole: usize,
+    /// 字の番号。
+    pub index: usize,
+}
+
 /// 長い欄 (送りと余白) が `whole` 個、残りは余白だけの表の、`index` 番目の送りと余白。
 ///
 /// # 契約
@@ -28,7 +37,7 @@ pub struct Extent {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-pub fn long_metric(table: Reader<'_>, whole: usize, index: usize) -> Option<(u16, i16)> {
+pub fn long_metric(table: Reader<'_>, Metric { whole, index }: Metric) -> Option<(u16, i16)> {
     let last = whole.checked_sub(1)?;
     let advance = table.u16(index.min(last).checked_mul(4)?)?;
     let bearing = match index.checked_sub(whole) {
@@ -139,8 +148,8 @@ impl FontFile {
     pub fn extent(&self, face: usize, glyph: u16) -> Option<Extent> {
         let (face, tables) = self.face_tables(face)?;
         let index = usize::from(glyph);
-        let (width, left) = long_metric(tables.get(*b"hmtx")?, usize::from(tables.get(*b"hhea")?.u16(34)?), index)?;
-        let (height, top) = long_metric(tables.get(*b"vmtx")?, usize::from(tables.get(*b"vhea")?.u16(34)?), index)?;
+        let (width, left) = long_metric(tables.get(*b"hmtx")?, Metric { whole: usize::from(tables.get(*b"hhea")?.u16(34)?), index })?;
+        let (height, top) = long_metric(tables.get(*b"vmtx")?, Metric { whole: usize::from(tables.get(*b"vhea")?.u16(34)?), index })?;
         let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
         let start = glyph_offset(&loca, index, face.long_offsets)?;
         let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
@@ -239,8 +248,8 @@ mod tests {
     #[test]
     fn the_extents_follow_the_tables() {
         let table = Reader { bytes: &[0, 10, 0xFF, 0xFE, 0, 20, 0, 2, 0, 3, 0xFF, 0xFC] };
-        assert_eq!([0, 1, 2, 3, 4].map(|index| long_metric(table, 2, index)), [Some((10, -2)), Some((20, 2)), Some((20, 3)), Some((20, -4)), None]);
-        assert_eq!(long_metric(table, 0, 0), None);
+        assert_eq!([0, 1, 2, 3, 4].map(|index| long_metric(table, super::Metric { whole: 2, index })), [Some((10, -2)), Some((20, 2)), Some((20, 3)), Some((20, -4)), None]);
+        assert_eq!(long_metric(table, super::Metric { whole: 0, index: 0 }), None);
     }
 
     /// 組の範囲の符号位置だけが、組の初めの番号からのグリフになる。

@@ -4,6 +4,7 @@
 //! 積む先が空きでない、信号を出す NaN、非正規化数、隠していない例外の全てが命令と同じになるよう、参照実行器の命令を
 //! 使う。
 
+use crate::state::Masked;
 use super::{Access, Bus, Cause, Exit, MemFault, step_inst};
 use crate::inst::x87::{Operand, Real, X87};
 use crate::inst::{Atomicity, Inst, MemRef, Op, Seg};
@@ -62,7 +63,7 @@ pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
     let load = Op::X87(X87::Load(Operand::Real(MemRef::absolute(0), Real::F32)));
     let mut after = *cpu;
     // 一命令ごとのトラップは、戻った後のゲストの命令で起きる。
-    after.flags = after.flags.with(Flags::TF, 0);
+    after.flags = after.flags.with(Masked { mask: Flags::TF, value: 0 });
     step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain, seg: Seg::Flat })?;
     cpu.fpu = after.fpu;
     Ok(())
@@ -81,7 +82,7 @@ pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
 pub fn store_single(cpu: &mut Cpu) -> Result<u32, Exit> {
     let store = Op::X87(X87::Store { dst: Operand::Real(MemRef::absolute(0), Real::F32), pop: true, truncate: false });
     let mut after = *cpu;
-    after.flags = after.flags.with(Flags::TF, 0);
+    after.flags = after.flags.with(Masked { mask: Flags::TF, value: 0 });
     let mut word = Word([0; 4]);
     step_inst(&mut after, &mut word, Inst { len: 2, op: store, atomicity: Atomicity::Plain, seg: Seg::Flat })?;
     cpu.fpu = after.fpu;

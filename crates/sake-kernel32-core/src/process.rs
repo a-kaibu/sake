@@ -7,8 +7,6 @@ mod tests;
 
 /// `STARTUPINFOA`・`STARTUPINFOW` の大きさ。
 const STARTUP_INFO_LEN: usize = 68;
-/// 親が標準のハンドルを渡した印。
-const STARTF_USESTDHANDLES: u32 = 0x100;
 
 /// モジュールのパスの文字の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,23 +80,28 @@ pub struct Startup {
     pub output: u32,
     /// `hStdError`。
     pub error: u32,
+    /// `dwFlags`。
+    pub flags: u32,
+    /// `wShowWindow` (後ろの cbReserved2 は 0)。
+    pub show: u16,
 }
 
-/// 親が標準のハンドルを渡して作ったプロセスの `STARTUPINFO` の 68 バイト (A と W は名前の指し先だけが違う)。
+/// `STARTUPINFO` の 68 バイト (A と W は名前の指し先だけが違う)。
 ///
 /// # 契約
-/// - 後: cb は 68、lpDesktop と lpTitle と末尾の 3 語は `startup` の値、dwFlags は STARTF_USESTDHANDLES、他は 0 @test(startup_records_place_each_field) @kani(startup_record_layout)
+/// - 後: cb は 68、lpDesktop・lpTitle・dwFlags・wShowWindow と末尾の 3 語は `startup` の値、他は 0 @test(startup_records_place_each_field) @kani(startup_record_layout)
 ///
 /// 篩型で絞らない: 名前の番地とハンドルはゲストに見せる値で、u32 の全ての値をとる
 #[must_use]
 pub fn startup_record(startup: Startup) -> [u8; STARTUP_INFO_LEN] {
-    let Startup { desktop, title, input, output, error } = startup;
+    let Startup { desktop, title, input, output, error, flags, show } = startup;
     let mut words = [0u32; 17];
-    let [cb, _, desktop_at, title_at, _, _, _, _, _, _, _, flags, _, _, input_at, output_at, error_at] = &mut words;
+    let [cb, _, desktop_at, title_at, _, _, _, _, _, _, _, flags_at, show_at, _, input_at, output_at, error_at] = &mut words;
     *cb = 68;
     *desktop_at = desktop;
     *title_at = title;
-    *flags = STARTF_USESTDHANDLES;
+    *flags_at = flags;
+    *show_at = u32::from(show);
     *input_at = input;
     *output_at = output;
     *error_at = error;

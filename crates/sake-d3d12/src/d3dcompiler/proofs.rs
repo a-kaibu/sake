@@ -96,9 +96,9 @@ fn d3dcompiler_statistics_order() {
 #[kani::unwind(1)]
 fn d3dcompiler_levels() {
     let (version, nine, features): (u32, Option<u32>, u32) = (kani::any(), kani::any(), kani::any());
-    let plain = level(version, nine, features & !12);
-    let anywhere = level(version, nine, features & !8 | 4);
-    let many = level(version, nine, features | 8);
+    let plain = level(sake_shader::program::Claims { version, nine, features: features & !12 });
+    let anywhere = level(sake_shader::program::Claims { version, nine, features: features & !8 | 4 });
+    let many = level(sake_shader::program::Claims { version, nine, features: features | 8 });
     match plain {
         Level::Known(found) => {
             assert!(matches!(found, 0x9000 | 0x9100 | 0x9300 | 0xA000 | 0xA100 | 0xB000));
@@ -110,9 +110,9 @@ fn d3dcompiler_levels() {
     if let Some(token) = nine
         && token != 0
     {
-        assert_eq!(plain, level(kani::any(), nine, 0));
+        assert_eq!(plain, level(sake_shader::program::Claims { version: kani::any(), nine, features: 0 }));
     } else {
-        assert_eq!(plain, level(version & 0xFFFF_00FF, None, 0));
+        assert_eq!(plain, level(sake_shader::program::Claims { version: version & 0xFFFF_00FF, nine: None, features: 0 }));
     }
 }
 
@@ -171,7 +171,7 @@ fn d3dcompiler_body_entries() {
     let (table, index): (u32, u16) = (kani::any(), kani::any());
     for stride in [4, 12, 24, 28, 32, 40] {
         let exact = u64::from(table) + u64::from(stride) * u64::from(index);
-        assert_eq!(Body::entry(table, stride, u32::from(index)).map(u64::from), u32::try_from(exact).ok().map(u64::from));
+        assert_eq!(Body::entry(sake_shader::body::Table { at: table, stride }, u32::from(index)).map(u64::from), u32::try_from(exact).ok().map(u64::from));
     }
 }
 
@@ -180,7 +180,7 @@ fn d3dcompiler_body_entries() {
 #[kani::unwind(1)]
 fn d3dcompiler_interface_slots() {
     let (first, size, index): (Option<u32>, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let slot = interface_slot(first, size, index);
+    let slot = interface_slot(sake_shader::resources::Slots { first, size }, index);
     match first {
         Some(first) if index < size => assert_eq!(slot, first.wrapping_add(index)),
         _ => assert_eq!(slot, u32::MAX),

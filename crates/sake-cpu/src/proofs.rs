@@ -7,7 +7,7 @@
 use crate::alu::{self, Bcd, DivideError, Shift};
 use crate::decode::parts;
 use crate::inst::AddrSize;
-use crate::segmented::{Rights, Segment, Touch};
+use crate::segmented::{Reach, Rights, Segment, Touch};
 use crate::state::{Flags, Width};
 
 fn any_width() -> Width {
@@ -56,10 +56,10 @@ fn unary_operations_stay_in_width() {
 fn shifts_never_panic_and_stay_in_width() {
     let width = any_width();
     let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (result, update) = alu::shift(any_shift(), width, a, count, Flags::from_bits(flags));
+    let (result, update) = alu::shift(any_shift(), width, a, alu::Turns(count), Flags::from_bits(flags));
     assert_eq!(result & !width.mask(), 0);
     assert_eq!(update.value() & !update.mask(), 0);
-    let (result, update) = alu::double_shift(kani::any(), width, a, kani::any(), count);
+    let (result, update) = alu::double_shift(kani::any(), width, a, alu::Filler(kani::any()), alu::Turns(count));
     assert_eq!(result & !width.mask(), 0);
     assert_eq!(update.value() & !update.mask(), 0);
 }
@@ -71,7 +71,7 @@ fn shifts_never_panic_and_stay_in_width() {
 fn shifts_write_carry_and_overflow_when_the_count_is_not_zero() {
     let width = any_width();
     let (a, count, flags): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let (_, update) = alu::shift(any_shift(), width, a, count, Flags::from_bits(flags));
+    let (_, update) = alu::shift(any_shift(), width, a, alu::Turns(count), Flags::from_bits(flags));
     let masked = count & 31;
     if masked != 0 {
         assert_eq!(update.mask() & (Flags::CF | Flags::OF), Flags::CF | Flags::OF);
@@ -102,7 +102,7 @@ fn unsigned_division_is_exact_in_8_bits() {
     let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let byte = |value: u32| u16::from(value.to_le_bytes()[0]);
     let (upper, lower, by) = (byte(high), byte(low), byte(divisor));
-    match alu::div(Width::W8, low, high, divisor) {
+    match alu::div(Width::W8, alu::Pair { low, high }, divisor) {
         Ok((pair, _)) => {
             assert!(by != 0 && upper < by);
             assert!(pair.low <= 0xFF && pair.high <= 0xFF);
@@ -123,7 +123,7 @@ fn unsigned_division_is_exact_in_8_bits() {
 fn signed_division_never_panics() {
     let width = any_width();
     let (low, high, divisor): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    match alu::idiv(width, low, high, divisor) {
+    match alu::idiv(width, alu::Pair { low, high }, divisor) {
         Ok((pair, _)) => {
             assert_eq!(pair.low & !width.mask(), 0);
             assert_eq!(pair.high & !width.mask(), 0);
@@ -324,7 +324,7 @@ fn segment_ranges_stay_inside_the_limits() {
     kani::assume(len >= 1);
     let byte: u32 = kani::any();
     kani::assume(byte < len);
-    if let Some(linear) = segment.linear(offset, len, touch) {
+    if let Some(linear) = segment.linear(Reach { offset, len }, touch) {
         assert_eq!(linear.wrapping_sub(segment.base), offset);
         let at = offset.checked_add(byte);
         let expands = matches!(rights, Rights::Data { down: true, .. });

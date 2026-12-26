@@ -831,9 +831,11 @@ name = "sake-d3dx9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-image",
  "sake-mem",
  "sake-num",
  "sake-raster",

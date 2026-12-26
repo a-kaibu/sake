@@ -52,6 +52,10 @@ pub const fn word(value: u128, shift: u32) -> u32 {
     u32::from_le_bytes([a, b, c, d])
 }
 
+/// 割る数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct By(pub u128);
+
 /// `value / by` を、一番近い整数 (真ん中なら偶数) へ丸める。
 ///
 /// # 契約
@@ -60,7 +64,7 @@ pub const fn word(value: u128, shift: u32) -> u32 {
 ///
 /// 篩型で絞らない: 値はどの値でも (除算の後の大小で決めるだけ)
 #[must_use]
-pub const fn nearest(value: u128, by: u128) -> u128 {
+pub const fn nearest(value: u128, By(by): By) -> u128 {
     let (Some(quotient), Some(rest)) = (value.checked_div(by), value.checked_rem(by)) else {
         return 0;
     };
@@ -106,7 +110,7 @@ fn trimmed(mut value: u128, mut scale: u32, most: u32) -> (u128, u32) {
     for width in [8u32, 4, 2, 1] {
         let by = ten(width);
         if left >= width && value.is_multiple_of(by) {
-            value = nearest(value, by);
+            value = nearest(value, By(by));
             scale = scale.saturating_sub(width);
             left = left.saturating_sub(width);
         }
@@ -200,7 +204,7 @@ impl Decimal {
     #[must_use]
     pub const fn rounded(self, places: u32) -> u128 {
         if self.scale >= places {
-            nearest(self.value, ten(self.scale.saturating_sub(places)))
+            nearest(self.value, By(ten(self.scale.saturating_sub(places))))
         } else {
             self.value.saturating_mul(ten(places.saturating_sub(self.scale)))
         }

@@ -15,7 +15,9 @@ pub(super) mod mask {
     pub(crate) const BUTTON_RELEASE: u32 = 1 << 3;
     pub(crate) const ENTER: u32 = 1 << 4;
     pub(crate) const LEAVE: u32 = 1 << 5;
-    pub(crate) const MOTION: u32 = 0x3FC0;
+    /// ボタンを押していないときの動き (PointerMotion)。
+    pub(crate) const MOTION: u32 = 1 << 6;
+    pub(crate) const MOTION_HINT: u32 = 1 << 7;
     pub(crate) const EXPOSURE: u32 = 1 << 15;
     pub(crate) const STRUCTURE: u32 = 1 << 17;
     pub(crate) const RESIZE_REDIRECT: u32 = 1 << 18;

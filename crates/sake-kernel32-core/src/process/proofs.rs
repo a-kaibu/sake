@@ -12,7 +12,7 @@ fn word(bytes: &[u8; 68], index: usize) -> u32 {
 #[kani::proof]
 #[kani::unwind(18)]
 fn startup_record_layout() {
-    let startup = Startup { desktop: kani::any(), title: kani::any(), input: kani::any(), output: kani::any(), error: kani::any() };
+    let startup = Startup { desktop: kani::any(), title: kani::any(), input: kani::any(), output: kani::any(), error: kani::any(), flags: kani::any(), show: kani::any() };
     let bytes = startup_record(startup);
     let index: usize = kani::any();
     kani::assume(index < 17);
@@ -20,7 +20,8 @@ fn startup_record_layout() {
         0 => 68,
         2 => startup.desktop,
         3 => startup.title,
-        11 => 0x100,
+        11 => startup.flags,
+        12 => u32::from(startup.show),
         14 => startup.input,
         15 => startup.output,
         16 => startup.error,
