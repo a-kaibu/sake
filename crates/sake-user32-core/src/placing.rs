@@ -59,8 +59,5 @@ fn along(origin: i32, offset: i64, low: i32, high: i64, size: i32) -> Option<i32
         return None;
     }
     let at = i64::from(origin).saturating_add(offset).min(last).max(low);
-    match i32::try_from(at) {
-        Ok(at) => Some(at),
-        Err(core::num::TryFromIntError { .. }) => None,
-    }
+    i32::try_from(at).ok()
 }
