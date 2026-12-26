@@ -13,6 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
 use sake_gdiplus_rules::matrix::{Matrix, Order};
+use sake_gdiplus_rules::clip::Area;
 use sake_gdiplus_rules::page::{Page, Unit};
 use sake_gdiplus_rules::states::{Kind, Stack};
 use crate::image;
@@ -105,10 +106,16 @@ pub(crate) struct Graphics {
     /// ワールド変換。
     #[save(10, absent = Matrix::IDENTITY)]
     pub(super) world: Matrix,
+    /// 切り抜きの領域 (装置の画素)。
+    #[save(11, absent = Area::everything())]
+    pub(super) clip: Area,
+    /// 開いている入れ物の外の切り抜き。`clip` と重ねて描く。
+    #[save(12, absent = Area::everything())]
+    pub(super) outer: Area,
 }
 
 /// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Settings {
     /// 長さの単位と倍率。
     #[save(1)]
@@ -134,6 +141,19 @@ pub(super) struct Settings {
     /// ワールド変換。
     #[save(8, absent = Matrix::IDENTITY)]
     pub(super) world: Matrix,
+    /// 切り抜きの領域。
+    #[save(9, absent = Area::everything())]
+    pub(super) clip: Area,
+    /// 開いている入れ物の外の切り抜き。
+    #[save(10, absent = Area::everything())]
+    pub(super) outer: Area,
+}
+
+impl Settings {
+    /// 描いてよい画素。
+    pub(super) fn seen(&self) -> Area {
+        self.outer.met(&self.clip)
+    }
 }
 
 impl Graphics {
@@ -143,20 +163,20 @@ impl Graphics {
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    pub(super) const fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY }
+    pub(super) fn on(target: Target) -> Graphics {
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything() }
     }
 
     /// 今の設定。
-    pub(super) const fn settings(&self) -> Settings {
+    pub(super) fn settings(&self) -> Settings {
         let Graphics { page, quality, interpolation, smoothing, hint, contrast, origin, world, .. } = *self;
-        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world }
+        Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip: self.clip.clone(), outer: self.outer.clone() }
     }
 
     /// 設定を `held` にする。
-    const fn take(&mut self, held: Settings) {
-        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world } = held;
-        self.world = world;
+    fn take(&mut self, held: Settings) {
+        let Settings { page, quality, interpolation, smoothing, hint, contrast, origin, world, clip, outer } = held;
+        (self.world, self.clip, self.outer) = (world, clip, outer);
         (self.page, self.quality, self.interpolation, self.smoothing) = (page, quality, interpolation, smoothing);
         (self.hint, self.contrast, self.origin) = (hint, contrast, origin);
     }
@@ -167,7 +187,7 @@ impl Graphics {
         self.states.push(id, Kind::Saved, held);
     }
 
-    /// 番号 `id` の入れ物を開ける。中は描き方を始めの設定にする。描く先と原点は外のまま。
+    /// 番号 `id` の入れ物を開ける。中は描き方を始めの設定にする。描く先と原点は外のまま。中の切り抜きは限り無しで、外の切り抜きと重ねて描く。
     ///
     /// # 契約
     /// - 後: 単位と倍率と描き方は [`Graphics::on`] のもので、原点は変わらない @test(sake::guests gdipstate::the_default_host_matches_windows)
@@ -176,9 +196,10 @@ impl Graphics {
     /// 篩型で絞らない: 番号はどの値でも
     pub(super) fn open(&mut self, id: u32) {
         let held = self.settings();
+        let (outer, origin) = (held.seen(), held.origin);
         self.states.push(id, Kind::Contained, held);
         let fresh = Graphics::on(self.target).settings();
-        self.take(Settings { origin: held.origin, ..fresh });
+        self.take(Settings { origin, outer, ..fresh });
     }
 
     /// 番号 `id` の `kind` の積みを戻す。無ければ何も起きない。
