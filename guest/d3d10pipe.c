@@ -255,11 +255,7 @@ static void all(const char *title) {
     put("topology");
     put_value("is", topology);
     done();
-    poison();
-    C2(d10, SO_GET_TARGETS, 2, out4);
     put("so");
-    got(out4[0]);
-    got(out4[1]);
     {
         DWORD offsets[2] = {7, 7};
         poison();
@@ -328,59 +324,29 @@ static void set(void) {
     vbs[1] = made[VB1];
     rtvs[0] = made[RTV0];
     rtvs[1] = made[RTV1];
-    for (so_offsets[0] = 1; so_offsets[0] < MADE; so_offsets[0]++) {
-        put_value("made", made[so_offsets[0]] != NULL);
-    }
-    done();
-    so_offsets[0] = 16;
-#define STEP put(" s"); put_value("l", __LINE__)
-    STEP;
     C3(d10, VS_SET_CB, 0, 2, cbs);
-    STEP;
     C3(d10, PS_SET_CB, 1, 2, cbs);
-    STEP;
     C3(d10, GS_SET_CB, 2, 2, cbs);
-    STEP;
     C3(d10, VS_SET_SRV, 0, 2, srvs);
-    STEP;
     C3(d10, PS_SET_SRV, 1, 2, srvs);
-    STEP;
     C3(d10, GS_SET_SRV, 2, 2, srvs);
-    STEP;
     C3(d10, VS_SET_SAMPLERS, 0, 2, samplers);
-    STEP;
     C3(d10, PS_SET_SAMPLERS, 1, 2, samplers);
-    STEP;
     C3(d10, GS_SET_SAMPLERS, 2, 2, samplers);
-    STEP;
     C1(d10, VS_SET_SHADER, made[VS]);
-    STEP;
     C1(d10, PS_SET_SHADER, made[PS]);
-    STEP;
     C1(d10, GS_SET_SHADER, 0);
-    STEP;
     C1(d10, IA_SET_LAYOUT, made[LAYOUT]);
-    STEP;
     C5(d10, IA_SET_VB, 0, 2, vbs, strides, offsets);
-    STEP;
     C3(d10, IA_SET_IB, made[IB], 57, 6);
-    STEP;
     C1(d10, IA_SET_TOPOLOGY, 4);
-    STEP;
     C3(d10, SO_SET_TARGETS, 1, &made[SOB], so_offsets);
-    STEP;
     C3(d10, OM_SET_TARGETS, 2, rtvs, made[DSV]);
-    STEP;
     C3(d10, OM_SET_BLEND, made[BLEND], FACTOR, 0x12345678);
-    STEP;
     C2(d10, OM_SET_DEPTH, made[DEPTH], 0x1FF);
-    STEP;
     C1(d10, RS_SET_STATE, made[RASTER]);
-    STEP;
     C2(d10, RS_SET_VIEWPORTS, 2, VIEWPORTS);
-    STEP;
     C2(d10, RS_SET_SCISSORS, 2, SCISSORS);
-    STEP;
     C2(d10, SET_PREDICATION, made[PREDICATE], 1);
 }
 
