@@ -287,6 +287,35 @@ static void more(void) {
     }
 }
 
+
+/* 番号が色の表の中だけのときの色の読み戻しと、番号のテクスチャへの色の誤りの順。 */
+static void within_table(void) {
+    static BYTE few[16] = {0, 1, 2, 3, 3, 2, 1, 0, 1, 1, 2, 2, 3, 3, 0, 0};
+    static const DWORD FORMATS[] = {GL_RGBA, GL_RGB, 0x1903u, 0x1906u, 0x1909u, 0x190Au, 0x80E1u};
+    DWORD i;
+    glBindTexture(GL_TEXTURE_2D, 500);
+    plain();
+    glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 4, 4, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, few);
+    table(GL_TEXTURE_2D, GL_RGB, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
+        image("within", FORMATS[i], GL_UNSIGNED_BYTE);
+    }
+    image("within_float", GL_RGBA, 0x1406u);
+    glPixelTransferf(0xD14u, 0.5f);
+    image("within_scaled", GL_RGBA, GL_UNSIGNED_BYTE);
+    glPixelTransferf(0xD14u, 1.0f);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 3, 3, 4, 4, GL_RGBA, GL_UNSIGNED_BYTE, few);
+    verdict("x_sub_rgba_past");
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 3, 3, 4, 4, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, few);
+    verdict("x_sub_index_past");
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 3, 3, 0, 0, 4, 4);
+    verdict("x_copy_sub_past");
+    glBindTexture(GL_TEXTURE_2D, 501);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, few);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 2, 2, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, few);
+    verdict("x_index_into_rgba");
+}
+
 void entry(void) {
     HBITMAP bitmap;
     HDC dc;
@@ -303,6 +332,7 @@ void entry(void) {
     mixes();
     changes();
     more();
+    within_table();
     put("glpalidx: exit\r\n");
     ExitProcess(42);
 }

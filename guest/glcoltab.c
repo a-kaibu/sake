@@ -354,6 +354,46 @@ static void lists(void) {
     held("popped", GL_TEXTURE_2D, GL_RGBA_, 0x1401u);
 }
 
+
+/* まだ何も置いていない確かめるだけの先と、二つ以上の誤り。 */
+static void first(void) {
+    shown("first_1d", GL_PROXY_1D);
+    shown("first_2d", GL_PROXY_2D);
+    table(GL_PROXY_2D, GL_RGBA_, 4, 5u, 0x1401u, 0);
+    verdict("proxy_format");
+    table(GL_PROXY_2D, GL_RGB, 8, GL_RGBA_, 0x140Au, 0);
+    verdict("proxy_type");
+    shown("proxy_bad", GL_PROXY_2D);
+}
+
+static void crossed(void) {
+    static const struct {
+        const char *name;
+        DWORD target;
+        int start;
+        int count;
+        DWORD format;
+    } CASES[] = {
+        {"x_past_format", GL_TEXTURE_2D, 3, 2, 5u},
+        {"x_past_target", 0x1234u, 3, 2, GL_RGBA_},
+        {"x_past_proxy", GL_PROXY_2D, 3, 2, GL_RGBA_},
+        {"x_negative_format", GL_TEXTURE_2D, 0, -1, 5u},
+        {"x_count_big", GL_TEXTURE_2D, 0, 5, GL_RGBA_},
+        {"x_count_huge", GL_TEXTURE_2D, 1, 0x7fffffff, GL_RGBA_},
+        {"x_one_d", GL_TEXTURE_1D, 0, 1, GL_RGBA_},
+    };
+    DWORD i;
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        glBindTexture(GL_TEXTURE_2D, 1100 + i);
+        table(GL_TEXTURE_2D, GL_RGBA_, 4, GL_RGBA_, 0x1401u, COLORS);
+        sub(CASES[i].target, CASES[i].start, CASES[i].count, CASES[i].format, 0x1401u, COLORS + 100);
+        verdict(CASES[i].name);
+    }
+    /* 名前を引く順。 */
+    ask(0x1234u, 0x1234u, 0);
+    verdict("x_ask");
+}
+
 void entry(void) {
     HBITMAP bitmap;
     BYTE *pixels;
@@ -373,6 +413,7 @@ void entry(void) {
     read_back = (ReadFn)wglGetProcAddress("glGetColorTableEXT");
     ask = (IntFn)wglGetProcAddress("glGetColorTableParameterivEXT");
     ask_float = (FloatFn)wglGetProcAddress("glGetColorTableParameterfvEXT");
+    first();
     tables();
     parts();
     reads();
@@ -382,6 +423,7 @@ void entry(void) {
     kinds();
     transfers();
     lists();
+    crossed();
     put("glcoltab: exit\r\n");
     ExitProcess(42);
 }
