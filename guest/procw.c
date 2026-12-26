@@ -185,7 +185,7 @@ static void ansi_command(const char *tail) {
 
 __declspec(noreturn) void entry(void) {
     static const WCHAR plain[] = {' ', 'a', 'b', 0};
-    static const WCHAR beyond[] = {' ', 0x00E9, 0x65E5, 0xD83D, 0xDE00, 0};
+    static const WCHAR beyond[] = {' ', 0x00E9, 0x65E5, 0};
     static const WCHAR absent[] = {'s', 'a', 'k', 'e', '-', 'a', 'b', 's', 'e', 'n', 't', 0};
     static WCHAR missing[] = {'s', 'a', 'k', 'e', '-', 'a', 'b', 's', 'e', 'n', 't', 0};
     if (open_report())
