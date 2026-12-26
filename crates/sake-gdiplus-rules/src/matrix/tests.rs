@@ -180,3 +180,17 @@ fn the_rules_match_the_windows_grid() {
     ];
     assert_eq!(seen, all.map(str::to_owned).into(), "格子の行の種類");
 }
+
+#[test]
+fn only_a_translation_is_a_shift() {
+    let moved = Matrix::IDENTITY.translated(Real::from_int(3), Real::from_int(4), Order::Prepend);
+    assert_eq!(moved.shift(), Some(Point { x: Real::from_int(3), y: Real::from_int(4) }));
+    assert_eq!(moved.scaled(Real::from_int(2), Real::ONE, Order::Prepend).shift(), None);
+}
+
+#[test]
+fn a_mirrored_rectangle_keeps_its_size_positive() {
+    let mirrored = Matrix::of([-1, 0, 0, 1, 8, 8].map(Real::from_int));
+    let rect = [2, 2, 4, 3].map(Real::from_int);
+    assert_eq!(Matrix::placed(rect, &mirrored), Some([2, 10, 4, 3].map(Real::from_int)));
+}

@@ -4036,6 +4036,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 array 2 packed u32,
   9? `sake_gdiplus_rules::states::Stack<sake_gdiplus::graphics::Settings>`,
+  10? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Settings` = {
   1 `sake_gdiplus_rules::page::Page`,
@@ -4045,6 +4046,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7 array 2 packed u32,
+  8? `sake_gdiplus_rules::matrix::Matrix`,
 };
 `sake_gdiplus::graphics::Target` = <
   1 { 1 u32, },
