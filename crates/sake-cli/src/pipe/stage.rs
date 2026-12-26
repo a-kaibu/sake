@@ -10,6 +10,7 @@ use sake::end::End;
 use sake::host::{Clock, StorageError, Written};
 use sake::run::{Arguments, FontList, Pause, Reference, Slice, Stdin, Wait};
 use sake::session::{Advanced, Fed, Feed, Flow, Started};
+use sake_guestmem::region::VecRegion;
 use sake_host_native::{NativeHost, Pipe, read_program};
 use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
@@ -29,7 +30,15 @@ const SLICE: u64 = 100_000;
 /// Linux と Mac の段が分け合う、一つのカーネルのアドレス空間 (どちらの段も無ければ作らない)。
 #[derive(Default)]
 pub(super) struct Shared {
-    spaces: Option<Spaces<<I386<'static, Reference> as Machine>::Region>>,
+    spaces: Option<Spaces<VecRegion>>,
+}
+
+impl Shared {
+    /// 分け合うアドレス空間。`os` の段を読み込んだ後は、ある。
+    fn spaces(&mut self, os: &str) -> Result<&mut Spaces<VecRegion>, ExitCode> {
+        let Some(spaces) = &mut self.spaces else { return Err(failed(os, &"カーネルが無い")) };
+        Ok(spaces)
+    }
 }
 
 /// 段ごとの実行器。
@@ -176,7 +185,7 @@ pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<R
         };
     }
     // Mach-O の 64 ビット (リトルエンディアン) と、複数の CPU をまとめた形。
-    if matches!(exe.get(..4), Some([0xCF, 0xFA, 0xED, 0xFE] | [0xCA, 0xFE, 0xBA, 0xBE])) {
+    if exe.starts_with(&[0xCF, 0xFA, 0xED, 0xFE]) || exe.starts_with(&[0xCA, 0xFE, 0xBA, 0xBE]) {
         return mac(shared, executor, host(PathBuf::new()), command, &exe).map(Box::new).map(Stage::Mac);
     }
     let path = Path::new(path);
@@ -192,7 +201,7 @@ pub(super) struct Linux<M: Machine> {
     options: sake_linux::run::Options,
 }
 
-fn linux<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>>(shared: &mut Shared, mut machine: M, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Linux<M>, ExitCode> {
+fn linux<M: Machine<Region = VecRegion>>(shared: &mut Shared, mut machine: M, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Linux<M>, ExitCode> {
     let owned: Vec<CString> = command.iter().map(|word| CString::new(word.as_str())).collect::<Result<_, _>>().map_err(|error| failed("引数", &error))?;
     let arguments: Vec<_> = owned.iter().map(CString::as_c_str).collect();
     let Some(name) = arguments.first().copied() else { return Err(ExitCode::from(USAGE)) };
@@ -200,22 +209,20 @@ fn linux<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>>(sha
     let contents = Contents { path: name, arguments: &arguments, environment: &[], identity };
     let options = sake_linux::run::Options { yields: true, ..Default::default() };
     let mut disk = home(identity, host.wall(), Executable { name, contents: exe }).map_err(|why| failed("ファイルの木", &why))?;
-    let spaces = match &mut shared.spaces {
-        Some(spaces) => spaces,
-        empty @ None => {
-            let region = machine.begin();
-            empty.insert(sake_linux::run::spaces(&mut host, region, options.limits).map_err(|why| failed("カーネル", &why))?)
-        }
-    };
+    if shared.spaces.is_none() {
+        let region = machine.begin();
+        shared.spaces = Some(sake_linux::run::spaces(&mut host, region, options.limits).map_err(|why| failed("カーネル", &why))?);
+    }
+    let spaces = shared.spaces("Linux")?;
     // 読み込みでは入力を読まないので、空のパイプを渡す。
     let mut none = Pipe::default();
     let processes = sake_linux::run::Processes::load(spaces, &mut host, &mut Reading(&mut none), &mut disk, machine, contents, options).map_err(|why| failed("Linux", &why))?;
     Ok(Linux { processes, disk, host, options })
 }
 
-impl<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>> Linux<M> {
+impl<M: Machine<Region = VecRegion>> Linux<M> {
     fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
-        let Some(spaces) = &mut shared.spaces else { return Err(failed("Linux", &"カーネルが無い")) };
+        let spaces = shared.spaces("Linux")?;
         match self.processes.advance(spaces, &mut self.host, input, &mut self.disk, self.options) {
             Ok(sake_linux::run::Progress::Ran) => Ok(Step::Ran),
             Ok(sake_linux::run::Progress::Waiting) => Ok(Step::Starved),
@@ -249,20 +256,18 @@ fn mac<'r>(shared: &mut Shared, executor: &'r mut Reference, mut host: NativeHos
     let Some(path) = words.first().copied() else { return Err(ExitCode::from(USAGE)) };
     let contents = sake_mac::stack::Contents { path, arguments: &words, environment: &[] };
     let mut files = sake_mac::home::files().map_err(|why| failed("標準の記述子", &why))?;
-    let spaces = match &mut shared.spaces {
-        Some(spaces) => spaces,
-        empty @ None => {
-            let region = sake::run::Executor::begin(executor);
-            empty.insert(sake_mac::run::spaces(&mut host, region, options.limits).map_err(|why| failed("カーネル", &why))?)
-        }
-    };
+    if shared.spaces.is_none() {
+        let region = sake::run::Executor::begin(executor);
+        shared.spaces = Some(sake_mac::run::spaces(&mut host, region, options.limits).map_err(|why| failed("カーネル", &why))?);
+    }
+    let spaces = shared.spaces("Mac")?;
     let process = sake_mac::run::Process::load(spaces, &mut files, exe, contents, options).map_err(|why| failed("Mac", &why))?;
     Ok(Mac { process, files, host, executor, options })
 }
 
 impl Mac<'_> {
     fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
-        let Some(spaces) = &mut shared.spaces else { return Err(failed("Mac", &"カーネルが無い")) };
+        let spaces = shared.spaces("Mac")?;
         match self.process.step(spaces, &mut self.host, input, self.executor, &mut self.files, self.options) {
             Ok(sake_mac::run::Progress::Ran) => Ok(Step::Ran),
             Ok(sake_mac::run::Progress::Waiting) => Ok(Step::Starved),
