@@ -356,7 +356,7 @@ static DWORD position(DWORD address) {
 
 static void debug_probe(DWORD which) {
     HANDLE update;
-    DWORD nt, directory, at, size, count = which == 3 ? 2 : 1, overlay = 0, i, length;
+    DWORD nt, directory, at, size, count = which == 3 || which == 7 ? 2 : 1, overlay = 0, i, length;
     DWORD text_end, rdata_va, rdata_raw, reloc_va, reloc_raw;
     fresh("dbg.exe");
     nt = dword(before, 0x3c);
@@ -392,6 +392,13 @@ static void debug_probe(DWORD which) {
     } else if (which == 5) {
         count = 0;
         overlay = 0x40;
+    } else if (which == 7) {
+        debug_entry(at, 0, size + 0x60, 0x20);
+        debug_entry(at + 28, 0, size + 0x20, 0x20);
+        overlay = 0x80;
+    } else if (which == 8) {
+        debug_entry(at, 0, of_section(".rsrc", 20) + 0x10, 0x20);
+        overlay = 0x40;
     } else {
         debug_entry(at, 0, size, 0x40);
         overlay = 0x40;
@@ -422,6 +429,14 @@ static void debug_probe(DWORD which) {
     put_hex(dword(after, nt + 24 + 96 + 6 * 8 + 4));
     put("\r\n");
     directory = position(dword(after, nt + 24 + 96 + 6 * 8));
+    if (which == 6) {
+        put(" raw=");
+        for (i = 0; i < 0x40; i += 4) {
+            put_hex(dword(after, directory - 8 + i));
+            put(" ");
+        }
+        put("\r\n");
+    }
     for (i = 0; i < count; i++) {
         DWORD entry = directory + 28 * i, pointer = dword(after, entry + 24);
         put(" entry address=");
@@ -845,7 +860,7 @@ void entry(void) {
         ended("end", update, 0);
         ended("end.again", update, 0);
     }
-    for (debug_case = 0; debug_case < 7; debug_case++) {
+    for (debug_case = 0; debug_case < 9; debug_case++) {
         debug_probe(debug_case);
     }
     put("upres: end\r\n");
