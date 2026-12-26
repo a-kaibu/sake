@@ -79,7 +79,7 @@ mod stdio {
             // xor eax, eax ; add rsp, 0x18 ; ret
             self.put(&[0x31, 0xC0, 0x48, 0x83, 0xC4, 0x18, 0xC3]);
             let slots: Vec<Slot<'_>> = NAMES.iter().map(|name| Slot::Import(name)).collect();
-            runs::execute(&dynamic(&self.0, &slots).unwrap(), b"/private/tmp/a", &[b"a"])
+            runs::execute(&dynamic(&self.0, &slots).unwrap(), b"/private/tmp/a", &[b"a"], &[])
         }
     }
 

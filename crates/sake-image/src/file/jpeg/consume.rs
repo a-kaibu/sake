@@ -28,19 +28,19 @@ pub enum Reached {
 
 /// ビットの読み手。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-struct Bits {
+pub(super) struct Bits {
     /// 次に読むバイトの位置。
     #[save(1)]
-    at: u64,
+    pub(super) at: u64,
     /// 読んだビット。下の `left` 個が残り。
     #[save(2)]
-    held: u64,
+    pub(super) held: u64,
     /// 残りのビットの数。
     #[save(3)]
-    left: u32,
+    pub(super) left: u32,
     /// 印に当たって、もうバイトを足さない。
     #[save(4)]
-    marked: bool,
+    pub(super) marked: bool,
 }
 
 /// 解読の途中。
@@ -56,7 +56,7 @@ pub struct Consumed {
 
 /// ハフマン符号の表。
 #[derive(Clone, Debug, Default)]
-struct Table {
+pub(super) struct Table {
     /// 長さごとの符号の数 (長さ 1 から 16)。
     counts: [u8; 16],
     /// 符号の順の値。
@@ -89,30 +89,32 @@ impl Table {
 
 /// 走査を読むのに要る見出し。
 #[derive(Debug, Default)]
-struct Head {
+pub(super) struct Head {
     /// 直流の表。
-    plain: [Table; 4],
+    pub(super) plain: [Table; 4],
     /// 交流の表。
-    runs: [Table; 4],
+    pub(super) runs: [Table; 4],
     /// 絵の高さ。
-    height: u32,
+    pub(super) height: u32,
     /// MCU の横の数と縦の数。
-    across: u32,
+    pub(super) across: u32,
     down: u32,
     /// MCU の中のブロックごとの、直流と交流の表の番号。
     blocks: Vec<(usize, usize)>,
     /// 縦が半分の色の部品があり、前後の行を見る。
     context: bool,
     /// 再開の印の間の MCU の数。
-    interval: u32,
+    pub(super) interval: u32,
     /// 走査の始まり。
     scan: u64,
 }
 
 /// 見出しを読めなかった理由。
-enum Stop {
+pub(super) enum Stop {
     More,
     Unmeasured,
+    /// ビットが足りないまま、印か流れの終わりに当たった。
+    Cut,
 }
 
 /// `data` の `at` から `len` バイト。
@@ -122,7 +124,7 @@ enum Stop {
 /// - 後: その範囲 @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more)
 ///
 /// 篩型で絞らない: 位置はどの値でも (拒む)
-fn span(data: &[u8], at: usize, len: usize) -> Result<&[u8], Stop> {
+pub(super) fn span(data: &[u8], at: usize, len: usize) -> Result<&[u8], Stop> {
     data.get(at..).and_then(|rest| rest.get(..len)).ok_or(Stop::More)
 }
 
@@ -172,7 +174,7 @@ fn head(data: &[u8]) -> Result<Head, Stop> {
 /// - 変える: head の大きさ
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop> {
+pub(super) fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop> {
     let (&[precision, h1, h0, w1, w0, count], rest) = body.split_first_chunk::<6>().ok_or(Stop::Unmeasured)?;
     if precision != 8 || !matches!(count, 1 | 3) {
         return Err(Stop::Unmeasured);
@@ -194,7 +196,7 @@ fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop> {
 /// - 変える: head の表
 ///
 /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
-fn tabled(head: &mut Head, mut body: &[u8]) -> Result<(), Stop> {
+pub(super) fn tabled(head: &mut Head, mut body: &[u8]) -> Result<(), Stop> {
     while let Some((&kind, rest)) = body.split_first() {
         let (counts, rest) = rest.split_first_chunk::<16>().ok_or(Stop::Unmeasured)?;
         let total = counts.iter().fold(0_usize, |total, &count| total.saturating_add(usize::from(count)));
@@ -263,8 +265,7 @@ impl Bits {
     /// 残りが 25 ビット以上になるまで足す。流れの終わりは印と同じに扱う。
     ///
     /// # 契約
-    /// - 拒む: バイトが届いていなければ `More`、ビットが足りないまま印か終わりに当たれば、途中で切れた絵の画素は zune と Windows で
-    ///   違うので `Unmeasured` @test(sake_image::file::jpeg::consume::tests::a_file_that_ends_early_is_not_measured) @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
+    /// - 拒む: バイトが届いていなければ `More`、ビットが足りないまま印か終わりに当たれば `Cut` @test(sake_image::file::jpeg::consume::tests::a_cut_file_has_all_of_its_rows) @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 印の前まで足す @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 変える: self
     ///
@@ -281,7 +282,7 @@ impl Bits {
                 Err(stop) => return Err(stop),
             }
         }
-        if need > self.left { Err(Stop::Unmeasured) } else { Ok(()) }
+        if need > self.left { Err(Stop::Cut) } else { Ok(()) }
     }
 
     /// 走査の次の 1 バイト。印に当たれば `None`。
@@ -375,14 +376,13 @@ impl Bits {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 表はどれでも
-    fn block(&mut self, data: &[u8], ended: bool, (plain, runs): (&Table, &Table)) -> Result<(), Stop> {
+    pub(super) fn block(&mut self, data: &[u8], ended: bool, (plain, runs): (&Table, &Table), sink: &mut impl FnMut(u32, i32)) -> Result<(), Stop> {
         let size = self.symbol(data, ended, plain)?;
         if size > 16 {
             return Err(Stop::Unmeasured);
         }
-        if size > 0 {
-            self.take(data, ended, u32::from(size))?;
-        }
+        let value = if size > 0 { extended(self.take(data, ended, u32::from(size))?, u32::from(size)) } else { 0 };
+        sink(0, value);
         let mut k = 1_u32;
         while k < 64 {
             let code = self.symbol(data, ended, runs)?;
@@ -394,8 +394,9 @@ impl Bits {
                 k = k.saturating_add(16);
                 continue;
             }
-            k = k.saturating_add(run).saturating_add(1);
-            self.take(data, ended, size)?;
+            k = k.saturating_add(run);
+            sink(k, extended(self.take(data, ended, size)?, size));
+            k = k.saturating_add(1);
         }
         Ok(())
     }
@@ -408,7 +409,7 @@ impl Bits {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    fn resume(&mut self, data: &[u8]) -> Result<(), Stop> {
+    pub(super) fn resume(&mut self, data: &[u8]) -> Result<(), Stop> {
         self.left = 0;
         if !self.marked {
             loop {
@@ -429,6 +430,22 @@ impl Bits {
     }
 }
 
+/// `size` ビットの値 `raw` の表す数。上の桁が 0 なら負の数。
+///
+/// # 契約
+/// - 後: -(2^size - 1) から 2^size - 1 @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
+///
+/// 篩型で絞らない: 値はどれでも
+fn extended(raw: u32, size: u32) -> i32 {
+    let raw = i64::from(raw);
+    let half = 1_i64 << size.min(31).saturating_sub(1);
+    let value = if raw < half { raw.saturating_sub(half.saturating_mul(2).saturating_sub(1)) } else { raw };
+    match i32::try_from(value) {
+        Ok(value) => value,
+        Err(core::num::TryFromIntError { .. }) => 0,
+    }
+}
+
 impl Consumed {
     /// 走査の見出しまで届いたか。
     ///
@@ -439,7 +456,7 @@ impl Consumed {
     #[must_use]
     pub fn headed(data: &[u8]) -> Reached {
         match head(data) {
-            Ok(_) | Err(Stop::Unmeasured) => Reached::Ready,
+            Ok(_) | Err(Stop::Unmeasured | Stop::Cut) => Reached::Ready,
             Err(Stop::More) => Reached::More,
         }
     }
@@ -452,10 +469,13 @@ impl Consumed {
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub fn advance(&mut self, data: &[u8], ended: bool, rows: u32) -> Reached {
+        // 終わりの印の無いまま途中で切れた絵は、足りないビットを 0 にした絵の全部の行がある。
+        let cut = |ended: bool| ended && head(data).is_ok() && !data.ends_with(&[0xff, 0xd9]);
         match self.walk(data, ended, rows) {
             Ok(()) => Reached::Ready,
+            Err(Stop::Cut | Stop::More) if cut(ended) => Reached::Ready,
             Err(Stop::More) => Reached::More,
-            Err(Stop::Unmeasured) => Reached::Unmeasured,
+            Err(Stop::Unmeasured | Stop::Cut) => Reached::Unmeasured,
         }
     }
 
@@ -507,7 +527,7 @@ impl Consumed {
             }
             for &(plain, runs) in &head.blocks {
                 let (Some(plain), Some(runs)) = (head.plain.get(plain), head.runs.get(runs)) else { return Err(Stop::Unmeasured) };
-                bits.block(data, ended, (plain, runs))?;
+                bits.block(data, ended, (plain, runs), &mut |_, _| {})?;
             }
             self.bits = bits;
             self.done = self.done.saturating_add(1);

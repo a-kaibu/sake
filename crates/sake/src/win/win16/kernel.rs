@@ -4,6 +4,9 @@ use kome::ThreadId;
 use sake_cpu::Reg;
 use sake_cpu::segmented::SegReg;
 use sake_win16::heap::{Resized, Wanted};
+use sake_win16::module::Named;
+use super::cases::Win16Case;
+use crate::win::api::unsupported;
 
 use sake_num::{OrAbsent as _, Absent};
 use super::gate::{Api16, Call, Call16, Handler16, Reply16};
@@ -49,6 +52,33 @@ fn dos_environment(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Resul
     Ok(Reply16::Return(u32::from(u16::from_le_bytes([low, high])) << 16))
 }
 
+/// 実行ファイルのモジュールのハンドル。読み込んでいないモジュールは 0。
+///
+/// # 契約
+/// - 拒む: システムの DLL の名前、読めない名前なら `End`
+/// - 後: 上位の語が 0 の引数は実体かモジュールのハンドル、他は名前 ([`sake_win16::module::Module::named`]) で引く @test(sake::win16gui a_module_is_found_by_its_name)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読む途中で止まる
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn module_handle(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [asked] = call.args[..] else { return Err(state("引数の数")) };
+    let system = win.win16.running()?;
+    let handle = system.module.handle;
+    let found = if let Ok(number) = u16::try_from(asked) {
+        number == handle || number == system.instance
+    } else {
+        let name = string16(win, env, asked)?;
+        match win.win16.running()?.module.named(&name) {
+            Named::Own => true,
+            Named::Absent => false,
+            Named::System => return Err(unsupported("GetModuleHandle", Win16Case::SystemModule)),
+        }
+    };
+    Ok(Reply16::Return(if found { u32::from(handle) } else { 0 }))
+}
+
 /// `$call` が処理する KERNEL の行。
 macro_rules! own {
     ($name:literal, $params:expr, $call:expr) => {
@@ -72,6 +102,7 @@ static KERNEL: &[Api16] = &[
     own!("LOCKRESOURCE", &[Word], global_lock),
     own!("FREERESOURCE", &[Word], super::resload::free),
     thunk("GETMODULEFILENAME", &[Instance, Far, Int], "GetModuleFileNameA"),
+    own!("GETMODULEHANDLE", &[Long], module_handle),
     own!("GETWINFLAGS", &[], |_, _, _| Ok(Reply16::Return(constant("KERNEL", "__WINFLAGS").map(u32::from).ok_or(state("__WINFLAGS"))?))),
     own!("GETDOSENVIRONMENT", &[], dos_environment),
     // 空きの最も大きい塊のバイト数 (実機未確認)。

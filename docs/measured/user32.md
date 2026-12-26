@@ -1364,3 +1364,16 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - SetWindowPos (SWP_NOACTIVATE なし) と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、もう一度 WM_WINDOWPOSCHANGING を送る。
 - 活性でないウィンドウへの SetFocus は、活性にした後でもう一度そのウィンドウ自身からフォーカスを移す (IME の状態の窓の開閉は知らせない)。
 - 活性のウィンドウへの SetActiveWindow とフォーカスのあるウィンドウへの SetFocus は何もせず、最後のエラーを替えない。
+
+## メニューの追跡 (crates/sake-user32-core/src/track/record.txt、CI の Windows、2026-12-26)
+
+- 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
+- TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
+- TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
+
+## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
+
+- 見える子は先に隠し (WM_SHOWWINDOW(0)、後ろの窓 0 の WM_WINDOWPOSCHANGING 0x97、前の親の WM_ERASEBKGND、WM_WINDOWPOSCHANGED 0x1897)、付け替えた後で見せ直す (0x57・0x1857)。
+- 付け替えは WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER、親のクライアントからの位置)、WM_CHILDACTIVATE、親が替わるときだけ WM_WINDOWPOSCHANGED (0x80d) と WM_MOVE。
+- 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
+- 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。

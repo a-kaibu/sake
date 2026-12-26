@@ -47,6 +47,11 @@ impl Linked {
         self.library.streams
     }
 
+    /// 標準入力の `FILE *` の値。
+    pub(crate) const fn input(&self) -> u64 {
+        self.library.input
+    }
+
     /// Objective-C のランタイムの状態。libobjc を読み込まなければ `None`。
     pub(crate) fn messaging(&mut self) -> Option<Messaging> {
         let prepared = self.objc.as_mut()?;

@@ -660,6 +660,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipwarp"
+about = "GDI+ の絵の筆を回し、拡大し、半端に動かして塗るときの画素の拾い方を測るゲスト (`guest/gdipwarp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipva"
 about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
 golden = true
@@ -1540,6 +1546,11 @@ about = "レジストリのキーを開く・作る・消すゲスト (`guest/re
 golden = true
 
 [[guest]]
+name = "regrandom"
+about = "レジストリの既定値と名前付きの値を乱数列で書く・読む・消すゲスト (`guest/regrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -1620,6 +1631,11 @@ golden = true
 [[guest]]
 name = "glindex"
 about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
+name = "gluimage"
+about = "glu32 の画像の縮め方と伸ばし方、ミップマップの組み立てを確かめるゲスト (`guest/gluimage.c`)。"
 golden = true
 
 [[guest]]
@@ -2160,6 +2176,13 @@ codepage = 1252
 [[guest]]
 name = "findres"
 about = "実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "upres"
+about = "実行ファイルの資源を書き換える縦断シナリオのゲスト (`guest/upres.c`)。"
+safeseh = false
 golden = true
 codepage = 1252
 
@@ -4920,6 +4943,11 @@ about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光�
 golden = true
 
 [[guest]]
+name = "d3d8random"
+about = "Direct3D 8 の状態の塊と二つの段のテクスチャの参照を乱数の列で測るゲスト (`guest/d3d8random.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
 golden = true
@@ -7295,6 +7323,20 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexwide"
+about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexjpeg"
+about = "d3dx9_35.dll が JPEG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexjpeg.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -7393,6 +7435,11 @@ golden = true
 [[guest]]
 name = "d2dcontext"
 about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dnewiid"
+about = "Direct2D の新しい版の IID (Factory3〜8、Device2〜7、DeviceContext2〜7) の照会と、版ごとの CreateDevice・CreateDeviceContext のゲスト (`guest/d2dnewiid.c`)。"
 golden = true
 
 [[guest]]
@@ -9999,6 +10046,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiclockrefs"
+about = "IWICBitmapLock の参照を二つの口で持ち、片方を離した後の Lock と CopyPixels を測るゲスト (`guest/wiclockrefs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicpalette"
 about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
 golden = true
@@ -10234,6 +10287,18 @@ codepage = 1252
 [[guest]]
 name = "wicstreamjpg"
 about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgcut"
+about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgshort"
+about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
 codepage = 1252
 
@@ -11346,4 +11411,14 @@ golden = true
 [[guest]]
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
+golden = true
+
+[[guest]]
+name = "reparent"
+about = "SetParent で子のウィンドウの親を付け替えるゲスト (`guest/reparent.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d1exec"
+about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true

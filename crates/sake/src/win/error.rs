@@ -113,6 +113,14 @@ impl WinError {
     pub const DIR_NOT_ROOT: WinError = WinError(144);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
+    /// ERROR_WRITE_PROTECT (読み取り専用などのファイルの BeginUpdateResource、guest/upres.golden)
+    pub const WRITE_PROTECT: WinError = WinError(19);
+    /// ERROR_OPEN_FAILED (書き直すときに開けないファイルの EndUpdateResource、guest/upres.golden)
+    pub const OPEN_FAILED: WinError = WinError(110);
+    /// ERROR_INTERNAL_ERROR (無い資源を消した後の EndUpdateResource、guest/upres.golden)
+    pub const INTERNAL_ERROR: WinError = WinError(1359);
+    /// ERROR_READ_FAULT (書き直すときに PE でなくなっていたファイルの EndUpdateResource、guest/upres.golden)
+    pub const READ_FAULT: WinError = WinError(30);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
     /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
