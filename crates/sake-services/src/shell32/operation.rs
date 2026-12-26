@@ -2,6 +2,7 @@
 //! 組み合わせ、新しい名前は `sake-shell32-core` の `fileop`、ファイルを変えるのは kernel32 の `shellfile`。
 //! 規則は guest/shfileop.golden。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Change, HostPath};
@@ -79,7 +80,7 @@ fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (Va,)) -> R
 
 /// 構造体の番地 `at` の欄を読む。
 fn field(bytes: &[u8; STRUCTURE], at: usize) -> u32 {
-    bytes.get(at..).and_then(<[u8]>::first_chunk).copied().map_or(0, u32::from_le_bytes)
+    u32::from_le_bytes(bytes.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; 4]))
 }
 
 /// 読んだ操作を行い、戻り値を返す。
@@ -97,7 +98,7 @@ fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: Va, cha
     let mut bytes = [0u8; STRUCTURE];
     abi::read_into(ctx.process(), ctx.env(), operation, &mut bytes).or_unsupported(api, Shell32Case::UnreadableFileOperation)?;
     let [function, from, to] = [4, 8, 12].map(|at| field(&bytes, at));
-    let flags = u16::from_le_bytes([bytes.get(16).copied().unwrap_or(0), bytes.get(17).copied().unwrap_or(0)]);
+    let flags = u16::from_le_bytes([bytes[16], bytes[17]]);
     if from == 0 {
         return Ok(Reply::Return(INVALID));
     }
@@ -145,12 +146,12 @@ struct Source {
 
 /// 名前の最後の部分を除いた部分。
 fn parents(path: &HostPath) -> &[Wtf8] {
-    path.parts().split_last().map_or(&[], |(_, parents)| parents)
+    path.parts().split_last().map(|(_, parents)| parents).absent_default(Absent::Empty)
 }
 
 /// 名前の最後の部分。
 fn leaf(path: &HostPath) -> Wtf8 {
-    path.parts().last().cloned().unwrap_or_else(|| Wtf8::from(""))
+    path.parts().last().cloned().absent_with(Absent::Empty, || Wtf8::from(""))
 }
 
 /// 一回の呼び出し。
@@ -346,7 +347,7 @@ impl Run {
     fn make(self, ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<(), End> {
         let api = self.api;
         for length in 1..=parts.len() {
-            let path = HostPath::new(parts.get(..length).unwrap_or_default().to_vec());
+            let path = HostPath::new(parts.get(..length).absent_default(Absent::PastEnd).to_vec());
             match shellfile::look(&mut ctx.base(), &path)? {
                 Some(Kind::Directory) => {}
                 Some(Kind::File) => return Err(unsupported(api, Shell32Case::FileOperationShape)),
