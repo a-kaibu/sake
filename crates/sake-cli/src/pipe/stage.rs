@@ -10,7 +10,7 @@ use sake::end::End;
 use sake::host::{Clock, StorageError, Written};
 use sake::run::{Arguments, FontList, Pause, Reference, Slice, Stdin, Wait};
 use sake::session::{Advanced, Fed, Feed, Flow, Started};
-use sake_host_native::{NativeHost, read_program};
+use sake_host_native::{NativeHost, Pipe, read_program};
 use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::machine::{Arm64, I386, Machine};
@@ -19,7 +19,7 @@ use sake_mac::input::{Arrival, Input, Span};
 use sake_linux::Spaces;
 
 use super::CAPACITY;
-use super::channel::Channel;
+use super::channel::Reading;
 use crate::input::StandardInput;
 use crate::{NOT_EXITED, USAGE, read};
 
@@ -40,7 +40,7 @@ pub(super) enum Source<'a> {
     /// このコマンドの標準入力。
     Outer(&'a mut StandardInput),
     /// 前の段の出力。
-    Pipe(&'a mut Channel),
+    Pipe(Reading<'a>),
 }
 
 /// 待たずに取り出した入力。
@@ -63,10 +63,10 @@ impl Source<'_> {
                     Ok(Taken::Bytes(bytes))
                 }
             },
-            Source::Pipe(channel) => {
-                let bytes = channel.pending().to_vec();
-                channel.consume(bytes.len());
-                Ok(match (bytes.is_empty(), channel.is_closed()) {
+            Source::Pipe(Reading(pipe)) => {
+                let bytes = pipe.pending().to_vec();
+                pipe.consume(bytes.len());
+                Ok(match (bytes.is_empty(), pipe.is_closed()) {
                     (false, _) => Taken::Bytes(bytes),
                     (true, true) => Taken::Ended,
                     (true, false) => Taken::Nothing,
@@ -77,8 +77,8 @@ impl Source<'_> {
 
     /// 読む者が居なくなった。
     fn abandon(&mut self) {
-        if let Source::Pipe(channel) = self {
-            channel.abandon();
+        if let Source::Pipe(Reading(pipe)) = self {
+            pipe.abandon();
         }
     }
 }
@@ -123,9 +123,23 @@ pub(super) enum Step {
 }
 
 /// パイプの一つの段。
-pub(super) trait Stage {
+pub(super) enum Stage<'r> {
+    Linux(Box<Linux<I386<'r, Reference>>>),
+    LinuxArm64(Box<Linux<Arm64<'r, Reference>>>),
+    Mac(Box<Mac<'r>>),
+    Windows(Windows),
+}
+
+impl Stage<'_> {
     /// 次に止まる所まで進める。
-    fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode>;
+    pub(super) fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
+        match self {
+            Stage::Linux(stage) => stage.step(shared, input),
+            Stage::LinuxArm64(stage) => stage.step(shared, input),
+            Stage::Mac(stage) => stage.step(shared, input),
+            Stage::Windows(stage) => stage.step(input),
+        }
+    }
 }
 
 /// 全ての段が進めないときに、`sleeping` の時間か、`outer` が真なら外の標準入力が届くまで待つ。
@@ -147,7 +161,7 @@ fn failed(what: &str, why: &dyn std::fmt::Debug) -> ExitCode {
 
 /// `command` (実行ファイルと引数) の段を作る。実行ファイルの形で、Linux (ELF)・Mac (Mach-O)・Windows (他) を選ぶ。
 /// 標準出力は、`output` があればそのパイプへ、無ければこのコマンドの標準出力へ書く。
-pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<Rc<RefCell<Channel>>>, executor: &'r mut Reference) -> Result<Box<dyn Stage + 'r>, ExitCode> {
+pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<Rc<RefCell<Pipe>>>, executor: &'r mut Reference) -> Result<Stage<'r>, ExitCode> {
     let Some((path, arguments)) = command.split_first() else { return Err(ExitCode::from(USAGE)) };
     let exe = read(Path::new(path))?;
     let host = |root: PathBuf| match &output {
@@ -157,28 +171,28 @@ pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<R
     if let Some(abi) = machine(&exe) {
         let host = host(PathBuf::new());
         return match abi {
-            sake_linux::abi::Abi::Arm64 => linux(shared, Arm64::new(executor), host, command, &exe),
-            sake_linux::abi::Abi::I386 => linux(shared, I386::new(executor), host, command, &exe),
+            sake_linux::abi::Abi::Arm64 => linux(shared, Arm64::new(executor), host, command, &exe).map(Box::new).map(Stage::LinuxArm64),
+            sake_linux::abi::Abi::I386 => linux(shared, I386::new(executor), host, command, &exe).map(Box::new).map(Stage::Linux),
         };
     }
     // Mach-O の 64 ビット (リトルエンディアン) と、複数の CPU をまとめた形。
     if matches!(exe.get(..4), Some([0xCF, 0xFA, 0xED, 0xFE] | [0xCA, 0xFE, 0xBA, 0xBE])) {
-        return mac(shared, executor, host(PathBuf::new()), command, &exe);
+        return mac(shared, executor, host(PathBuf::new()), command, &exe).map(Box::new).map(Stage::Mac);
     }
     let path = Path::new(path);
     let root = path.parent().map_or_default(PathBuf::from);
-    windows(host(root), path, arguments)
+    windows(host(root), path, arguments).map(Stage::Windows)
 }
 
 /// Linux の段。
-struct Linux<M: Machine> {
+pub(super) struct Linux<M: Machine> {
     processes: sake_linux::run::Processes<M>,
     disk: sake_linux::disk::Disk<sake_files::store::InMemory>,
     host: NativeHost,
     options: sake_linux::run::Options,
 }
 
-fn linux<'r, M: Machine<Region = <I386<'static, Reference> as Machine>::Region> + 'r>(shared: &mut Shared, mut machine: M, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Box<dyn Stage + 'r>, ExitCode> {
+fn linux<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>>(shared: &mut Shared, mut machine: M, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Linux<M>, ExitCode> {
     let owned: Vec<CString> = command.iter().map(|word| CString::new(word.as_str())).collect::<Result<_, _>>().map_err(|error| failed("引数", &error))?;
     let arguments: Vec<_> = owned.iter().map(CString::as_c_str).collect();
     let Some(name) = arguments.first().copied() else { return Err(ExitCode::from(USAGE)) };
@@ -194,12 +208,12 @@ fn linux<'r, M: Machine<Region = <I386<'static, Reference> as Machine>::Region> 
         }
     };
     // 読み込みでは入力を読まないので、空のパイプを渡す。
-    let mut none = Channel::default();
-    let processes = sake_linux::run::Processes::load(spaces, &mut host, &mut none, &mut disk, machine, contents, options).map_err(|why| failed("Linux", &why))?;
-    Ok(Box::new(Linux { processes, disk, host, options }))
+    let mut none = Pipe::default();
+    let processes = sake_linux::run::Processes::load(spaces, &mut host, &mut Reading(&mut none), &mut disk, machine, contents, options).map_err(|why| failed("Linux", &why))?;
+    Ok(Linux { processes, disk, host, options })
 }
 
-impl<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>> Stage for Linux<M> {
+impl<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>> Linux<M> {
     fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
         let Some(spaces) = &mut shared.spaces else { return Err(failed("Linux", &"カーネルが無い")) };
         match self.processes.advance(spaces, &mut self.host, input, &mut self.disk, self.options) {
@@ -221,7 +235,7 @@ impl<M: Machine<Region = <I386<'static, Reference> as Machine>::Region>> Stage f
 }
 
 /// Mac の段。
-struct Mac<'r> {
+pub(super) struct Mac<'r> {
     process: sake_mac::run::Process,
     files: sake_files::Files<sake_files::store::InMemory>,
     host: NativeHost,
@@ -229,7 +243,7 @@ struct Mac<'r> {
     options: sake_mac::run::Options,
 }
 
-fn mac<'r>(shared: &mut Shared, executor: &'r mut Reference, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Box<dyn Stage + 'r>, ExitCode> {
+fn mac<'r>(shared: &mut Shared, executor: &'r mut Reference, mut host: NativeHost, command: &[String], exe: &[u8]) -> Result<Mac<'r>, ExitCode> {
     let options = sake_mac::run::Options::default();
     let words: Vec<&[u8]> = command.iter().map(String::as_bytes).collect();
     let Some(path) = words.first().copied() else { return Err(ExitCode::from(USAGE)) };
@@ -243,10 +257,10 @@ fn mac<'r>(shared: &mut Shared, executor: &'r mut Reference, mut host: NativeHos
         }
     };
     let process = sake_mac::run::Process::load(spaces, &mut files, exe, contents, options).map_err(|why| failed("Mac", &why))?;
-    Ok(Box::new(Mac { process, files, host, executor, options }))
+    Ok(Mac { process, files, host, executor, options })
 }
 
-impl Stage for Mac<'_> {
+impl Mac<'_> {
     fn step(&mut self, shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
         let Some(spaces) = &mut shared.spaces else { return Err(failed("Mac", &"カーネルが無い")) };
         match self.process.step(spaces, &mut self.host, input, self.executor, &mut self.files, self.options) {
@@ -270,7 +284,7 @@ impl Stage for Mac<'_> {
 type Session = sake_windows::Session<NativeHost, Reference>;
 
 /// Windows の段。
-struct Windows {
+pub(super) struct Windows {
     /// 終わったら `None`。
     session: Option<Box<Session>>,
     /// 標準入力の書く側を閉じた。
@@ -295,7 +309,7 @@ fn windows_code(outcome: &sake::run::Outcome) -> u8 {
     }
 }
 
-fn windows<'r>(host: NativeHost, path: &Path, arguments: &[String]) -> Result<Box<dyn Stage + 'r>, ExitCode> {
+fn windows(host: NativeHost, path: &Path, arguments: &[String]) -> Result<Windows, ExitCode> {
     let usage = |message: String| {
         eprintln!("sake: {message}");
         ExitCode::from(USAGE)
@@ -310,7 +324,7 @@ fn windows<'r>(host: NativeHost, path: &Path, arguments: &[String]) -> Result<Bo
         Started::Running(session) => Windows { session: Some(Box::new(session)), closed: false, code: 0 },
         Started::Ended(ended) => Windows { session: None, closed: true, code: windows_code(&ended.outcome) },
     };
-    Ok(Box::new(stage))
+    Ok(stage)
 }
 
 impl Windows {
@@ -342,8 +356,8 @@ impl Windows {
     }
 }
 
-impl Stage for Windows {
-    fn step(&mut self, _shared: &mut Shared, input: &mut Source<'_>) -> Result<Step, ExitCode> {
+impl Windows {
+    fn step(&mut self, input: &mut Source<'_>) -> Result<Step, ExitCode> {
         let Some(session) = self.session.take() else { return Ok(Step::Over(self.code)) };
         let (Some(session), fed) = self.feed(*session, input)? else { return Ok(Step::Over(self.code)) };
         match session.advance(Slice { steps: SLICE, wait: Wait::Return }) {

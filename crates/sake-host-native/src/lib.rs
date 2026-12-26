@@ -24,12 +24,14 @@ use sake::text::Wtf8;
 
 mod disk;
 mod device;
+mod pipe;
 mod errors;
 mod sinks;
 mod program;
 
 use self::device::Device;
 use self::errors::storage_error;
+pub use self::pipe::Pipe;
 pub use self::program::ProgramFiles;
 use self::program::storage_root;
 
@@ -47,23 +49,7 @@ pub struct NativeHost {
     /// ゲストの標準出力の行き先。
     output: Stream,
     /// ゲストの標準出力をこのプロセスの出力へ書かずに渡す先 ([`NativeHost::with_output_to`])。
-    sink: Option<Sink>,
-}
-
-/// 標準出力を受け取る先 (パイプでつないだ次の段)。
-pub trait Receiver {
-    /// `bytes` を全部受け取る。受け取る者がもう居なければ [`Written::Unread`]。
-    fn receive(&mut self, bytes: &[u8]) -> Written;
-}
-
-/// [`NativeHost`] の持つ、標準出力を受け取る先。
-#[derive(Clone)]
-struct Sink(Rc<RefCell<dyn Receiver>>);
-
-impl std::fmt::Debug for Sink {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Sink")
-    }
+    sink: Option<Rc<RefCell<Pipe>>>,
 }
 
 /// 時刻の源。
@@ -208,13 +194,13 @@ impl NativeHost {
         self
     }
 
-    /// ゲストの標準出力を `receiver` へ渡す (パイプでつないだ次の段へ)。標準エラーはこのプロセスのもののまま。
+    /// ゲストの標準出力を `pipe` へ書く (パイプでつないだ次の段へ)。標準エラーはこのプロセスのもののまま。
     ///
     /// # 契約
-    /// - 後: 標準出力への書き込みは `receiver` が受け取るホスト @test(a_receiver_takes_the_standard_output)
+    /// - 後: 標準出力への書き込みは `pipe` が受け取るホスト @test(a_pipe_takes_the_standard_output)
     #[must_use]
-    pub fn with_output_to(mut self, receiver: Rc<RefCell<dyn Receiver>>) -> NativeHost {
-        self.sink = Some(Sink(receiver));
+    pub fn with_output_to(mut self, pipe: Rc<RefCell<Pipe>>) -> NativeHost {
+        self.sink = Some(pipe);
         self
     }
 
@@ -675,9 +661,9 @@ impl Console for NativeHost {
             bench.write(now, bytes);
         }
         if matches!(stream, Stream::Out)
-            && let Some(Sink(receiver)) = &self.sink
+            && let Some(pipe) = &self.sink
         {
-            return Ok(receiver.borrow_mut().receive(bytes));
+            return Ok(pipe.borrow_mut().push(bytes));
         }
         let to = match stream {
             Stream::Out => self.output,
@@ -849,18 +835,11 @@ mod tests {
     use super::{MeterClock, read_fonts, read_program};
 
     #[test]
-    fn a_receiver_takes_the_standard_output() {
-        struct Kept(Vec<u8>);
-        impl super::Receiver for Kept {
-            fn receive(&mut self, bytes: &[u8]) -> sake::host::Written {
-                self.0.extend_from_slice(bytes);
-                sake::host::Written::All
-            }
-        }
-        let kept = std::rc::Rc::new(std::cell::RefCell::new(Kept(Vec::new())));
-        let mut host = super::NativeHost::new(std::path::PathBuf::new()).with_output_to(kept.clone());
+    fn a_pipe_takes_the_standard_output() {
+        let pipe = std::rc::Rc::new(std::cell::RefCell::new(super::Pipe::default()));
+        let mut host = super::NativeHost::new(std::path::PathBuf::new()).with_output_to(pipe.clone());
         assert_eq!(sake::host::Console::write(&mut host, sake::host::Stream::Out, b"abc"), Ok(sake::host::Written::All));
-        assert_eq!(kept.borrow().0, b"abc");
+        assert_eq!(pipe.borrow().pending(), b"abc");
     }
 
     #[test]

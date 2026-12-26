@@ -11,6 +11,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 
 use sake::run::Reference;
+use sake_host_native::Pipe;
 use sake_mac::input::Span;
 
 use crate::input::StandardInput;
@@ -19,7 +20,7 @@ use crate::{NOT_EXITED, USAGE};
 mod channel;
 mod stage;
 
-use channel::Channel;
+use channel::Reading;
 use stage::{Executors, Source, Stage, Step};
 
 /// 使い方。
@@ -35,10 +36,10 @@ fn split(args: &[String]) -> Option<Vec<&[String]>> {
 }
 
 /// 段と段の間のパイプ (`pipes[i]` は段 `i` の出力で、段 `i + 1` の入力)。
-type Pipes = Vec<Rc<RefCell<Channel>>>;
+type Pipes = Vec<Rc<RefCell<Pipe>>>;
 
 /// 段 `at` を一度進める。休ませたら `None`。
-fn turn(stages: &mut [Box<dyn Stage + '_>], pipes: &Pipes, spaces: &mut stage::Shared, outer: &mut StandardInput, at: usize) -> Result<Option<Step>, ExitCode> {
+fn turn(stages: &mut [Stage<'_>], pipes: &Pipes, spaces: &mut stage::Shared, outer: &mut StandardInput, at: usize) -> Result<Option<Step>, ExitCode> {
     let full = pipes.get(at).is_some_and(|pipe| pipe.borrow().len() >= CAPACITY);
     let Some(stage) = stages.get_mut(at) else { return Ok(None) };
     if full {
@@ -48,15 +49,15 @@ fn turn(stages: &mut [Box<dyn Stage + '_>], pipes: &Pipes, spaces: &mut stage::S
         return stage.step(spaces, &mut Source::Outer(outer)).map(Some);
     };
     // 進める間は、入力のパイプを取り出して持つ (書く側はこの間は進まない)。
-    let mut channel = input.take();
-    let stepped = stage.step(spaces, &mut Source::Pipe(&mut channel));
-    input.replace(channel);
+    let mut pipe = input.take();
+    let stepped = stage.step(spaces, &mut Source::Pipe(Reading(&mut pipe)));
+    input.replace(pipe);
     stepped.map(Some)
 }
 
 /// 段を全て終わりまで進めて、最後の段の終了コードを返す。
 fn run(commands: &[&[String]]) -> Result<u8, ExitCode> {
-    let pipes: Pipes = (1..commands.len()).map(|_| Rc::new(RefCell::new(Channel::default()))).collect();
+    let pipes: Pipes = (1..commands.len()).map(|_| Rc::new(RefCell::new(Pipe::default()))).collect();
     let mut executors: Executors = commands.iter().map(|_| Reference).collect();
     let mut spaces = stage::Shared::default();
     let mut outer = StandardInput::new(io::stdin());
