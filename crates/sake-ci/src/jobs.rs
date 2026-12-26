@@ -195,6 +195,21 @@ mod tests {
     }
     use crate::change::edit;
 
+    /// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の push で二つずつに絞っていないもの。
+    fn crowding(workflow: &str) -> usize {
+        workflow.split("      matrix:\n        share: ").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
+            heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ github.event_name == 'push' && 2 || "))).count()
+        })
+    }
+
+    #[test]
+    fn a_push_to_main_leaves_runners_for_pull_requests() {
+        assert_eq!(crowding(include_str!("../../../.github/workflows/ci.yml")), 0);
+        let free = "    strategy:\n      fail-fast: false\n      matrix:\n        share: x\n";
+        let capped = "    strategy:\n      max-parallel: ${{ github.event_name == 'push' && 2 || 6 }}\n      matrix:\n        share: x\n";
+        assert_eq!(crowding(&format!("{capped}{free}")), 1);
+    }
+
     const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
 
     fn nothing() -> Selected {
