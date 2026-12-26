@@ -8,8 +8,7 @@ use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-use sake_files::store::InMemory;
-use sake_files::{Dialer, Endpoint, Failure, Refusal, RemoteSocket, Unreached, Wire};
+use sake_files::{Endpoint, Failure, Outbound, Stalled, Unreached};
 use sake_linux::input::Input;
 
 /// 返事を待つ長さ (Linux の `tcp_syn_retries` の 6 回分)。
@@ -27,14 +26,14 @@ pub(crate) fn operating_system(to: SocketAddr) -> io::Result<TcpStream> {
 }
 
 /// 返事を待っている接続。
-struct Calling {
-    dialer: Dialer,
+struct Calling<D> {
+    dialer: D,
     answer: Receiver<io::Result<TcpStream>>,
 }
 
 /// つながった接続。
-struct Peer {
-    socket: RemoteSocket,
+struct Peer<K> {
+    socket: K,
     stream: TcpStream,
     /// ゲストから受けて、まだ外へ書いていない内容。
     upward: VecDeque<u8>,
@@ -84,20 +83,20 @@ fn later(error: &io::Error) -> bool {
     matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted)
 }
 
-impl Peer {
+impl<K> Peer<K> {
     /// ゲストから外へ運ぶ。
-    fn upload(&mut self, wire: &mut Wire<'_, InMemory>, piece: &mut [u8]) -> Result<Turn, Failure> {
+    fn upload<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
         let mut turn = Turn::Still;
         if self.upward.is_empty() && !self.guest_done {
-            match wire.remote_receive(&self.socket, piece) {
+            match wire.receive(&self.socket, piece) {
                 Ok(count) => {
                     self.guest_done = count == 0;
                     self.upward.extend(piece.iter().take(count));
                     turn = Turn::Moved;
                 }
-                Err(Failure::Refused(Refusal::WouldBlock)) => {}
-                Err(Failure::Refused(Refusal::ConnectionReset)) => return Ok(Turn::GuestGone),
-                Err(failure) => return Err(failure),
+                Err(Stalled::Later) => {}
+                Err(Stalled::Gone) => return Ok(Turn::GuestGone),
+                Err(broken @ Stalled::Broken(_)) => return Err(broken),
             }
         }
         if !self.upward.is_empty() {
@@ -122,7 +121,7 @@ impl Peer {
     }
 
     /// 外からゲストへ運ぶ。
-    fn download(&mut self, wire: &mut Wire<'_, InMemory>, piece: &mut [u8]) -> Result<Turn, Failure> {
+    fn download<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
         let mut turn = Turn::Still;
         if self.downward.is_empty() && !self.network_done {
             match self.stream.read(piece) {
@@ -136,24 +135,24 @@ impl Peer {
             }
         }
         if !self.downward.is_empty() {
-            match wire.remote_send(&self.socket, self.downward.make_contiguous()) {
+            match wire.send(&self.socket, self.downward.make_contiguous()) {
                 Ok(count) => {
                     self.downward.drain(..count);
                     turn = Turn::Moved;
                 }
-                Err(Failure::Refused(Refusal::WouldBlock)) => {}
-                Err(Failure::Refused(Refusal::NoReader | Refusal::ConnectionReset)) => return Ok(Turn::GuestGone),
-                Err(failure) => return Err(failure),
+                Err(Stalled::Later) => {}
+                Err(Stalled::Gone) => return Ok(Turn::GuestGone),
+                Err(broken @ Stalled::Broken(_)) => return Err(broken),
             }
         } else if self.network_done && !self.finished {
-            wire.remote_finish(&self.socket)?;
+            wire.finish(&self.socket)?;
             self.finished = true;
             turn = Turn::Moved;
         }
         Ok(turn)
     }
 
-    fn carry(&mut self, wire: &mut Wire<'_, InMemory>, piece: &mut [u8]) -> Result<Turn, Failure> {
+    fn carry<O: Outbound<Socket = K>>(&mut self, wire: &mut O, piece: &mut [u8]) -> Result<Turn, Stalled> {
         let up = self.upload(wire, piece)?;
         if matches!(up, Turn::NetworkReset | Turn::GuestGone) {
             return Ok(up);
@@ -180,30 +179,37 @@ pub(crate) enum Guest {
     Over,
 }
 
+/// 内部の食い違いを、実行を止める失敗にする。
+const fn broken(stalled: Stalled) -> Failure {
+    match stalled {
+        Stalled::Broken(what) => Failure::Broken(what),
+        Stalled::Later | Stalled::Gone => Failure::Broken("外の接続の口"),
+    }
+}
+
 /// 外との接続の全て。
-pub(crate) struct Network<C> {
+pub(crate) struct Network<C, D, K> {
     /// 番地へつなぐ手段。
     connect: C,
-    calling: Vec<Calling>,
-    peers: Vec<Peer>,
+    calling: Vec<Calling<D>>,
+    peers: Vec<Peer<K>>,
     piece: Vec<u8>,
 }
 
-impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Network<C> {
-    pub(crate) fn new(connect: C) -> Network<C> {
+impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K> Network<C, D, K> {
+    pub(crate) fn new(connect: C) -> Network<C, D, K> {
         Network { connect, calling: Vec::new(), peers: Vec::new(), piece: vec![0; PIECE] }
     }
 
     /// 頼まれた接続を始め、返事の来たものをゲストに知らせる。何か知らせれば真。
-    fn answer(&mut self, wire: &mut Wire<'_, InMemory>) -> Result<bool, Failure> {
-        for dial in wire.dials() {
+    fn answer<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
+        for (dialer, Endpoint { address, port }) in wire.dials() {
             let (sender, answer) = channel();
             let connect = self.connect.clone();
-            let Endpoint { address, port } = dial.to;
             let to = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::from(address), port));
             // (受け取る側が無くなっていれば、接続は捨てる)
             std::thread::spawn(move || drop(sender.send(connect(to))));
-            self.calling.push(Calling { dialer: dial.dialer, answer });
+            self.calling.push(Calling { dialer, answer });
         }
         let mut moved = false;
         let mut waiting = Vec::with_capacity(self.calling.len());
@@ -238,7 +244,7 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Networ
     }
 
     /// 返事と内容を一回運ぶ。何か運べば真。
-    fn pump(&mut self, wire: &mut Wire<'_, InMemory>) -> Result<bool, Failure> {
+    fn pump<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<bool, Stalled> {
         let mut moved = self.answer(wire)?;
         let mut kept = Vec::with_capacity(self.peers.len());
         for mut peer in self.peers.drain(..) {
@@ -246,12 +252,12 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Networ
             moved |= turn != Turn::Still;
             match turn {
                 Turn::Still | Turn::Moved => kept.push(peer),
-                Turn::Closed => wire.remote_close(peer.socket),
-                Turn::NetworkReset => wire.remote_reset(peer.socket),
+                Turn::Closed => wire.close(peer.socket),
+                Turn::NetworkReset => wire.reset(peer.socket),
                 Turn::GuestGone => {
                     // (読み残しのある接続は、終わりでなく切断にする)
-                    socket2::SockRef::from(&peer.stream).set_linger(Some(Duration::ZERO)).map_err(|_| Failure::Broken("外の接続を切れない"))?;
-                    wire.remote_close(peer.socket);
+                    socket2::SockRef::from(&peer.stream).set_linger(Some(Duration::ZERO)).map_err(|_| Stalled::Broken("外の接続を切れない"))?;
+                    wire.close(peer.socket);
                 }
             }
         }
@@ -265,20 +271,20 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Networ
     /// # 契約
     /// - 拒む: 内部の表の食い違いなら `Failure`
     /// - 後: ゲストの送った内容は外へ、外の内容はゲストへ @test(sake-cli::bin/sake net::tests::a_guest_talks_to_a_server_outside)
-    pub(crate) fn turn(&mut self, input: &mut impl Input, mut wire: Wire<'_, InMemory>, guest: Guest) -> Result<(), Failure> {
-        let moved = self.pump(&mut wire)?;
+    pub(crate) fn turn<O: Outbound<Dialer = D, Socket = K>>(&mut self, input: &mut impl Input, wire: &mut O, guest: Guest) -> Result<(), Failure> {
+        let moved = self.pump(wire).map_err(broken)?;
         match guest {
             Guest::Ran => {}
             Guest::Waiting if moved => {}
             Guest::Waiting if wire.networking() => std::thread::sleep(NAP),
             // (読み込みの失敗は、次に入力を読むところが終わり方にする)
             Guest::Waiting => drop(input.wait(None)),
-            Guest::Over => self.drain(&mut wire)?,
+            Guest::Over => self.drain(wire).map_err(broken)?,
         }
         Ok(())
     }
 
-    fn drain(&mut self, wire: &mut Wire<'_, InMemory>) -> Result<(), Failure> {
+    fn drain<O: Outbound<Dialer = D, Socket = K>>(&mut self, wire: &mut O) -> Result<(), Stalled> {
         let mut since = Instant::now();
         while self.peers.iter().any(|peer| !peer.shut) && since.elapsed() < LINGERING {
             if self.pump(wire)? {

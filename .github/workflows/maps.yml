@@ -1,0 +1,37 @@
+name: maps
+
+# 毎朝の run の map のジョブが残した記録 (reached-*、一日だけ残る) から、試験の表を作り直して残す。表を失った・maps の
+# ジョブだけが落ちたときに、毎朝の全件を走らせ直さずに済ます。
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 記録を残した nightly の run の番号
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  maps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: reached-*
+          path: target/packed
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: 試験の表
+        run: |
+          for packed in target/packed/*/reached.tar.gz; do tar -xzf "$packed" -C "$(dirname "$packed")"; done
+          sake-ci maps target/packed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maps
+          path: target/maps
+          retention-days: 30

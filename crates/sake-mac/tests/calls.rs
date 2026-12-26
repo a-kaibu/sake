@@ -437,6 +437,7 @@ mod calls {
     fn outside_connections_wait_for_the_host() {
         use sake_mac::calls::Outcome;
         use sake_net_core::inet::Endpoint;
+        use sake_net_core::inet::outbound::Outbound;
         use sake_net_core::inet::attempts::Unreached;
 
         const MORE: u64 = DATA + SIZE;
@@ -453,8 +454,8 @@ mod calls {
         let dials = guest.files.wire().dials();
         assert_eq!(dials.len(), 1);
         assert_eq!(guest.once(&mut connect), Ok(Outcome::Wait));
-        let [dial] = <[_; 1]>::try_from(dials).unwrap();
-        let socket = guest.files.wire().dialled(dial.dialer, Endpoint { address: [10, 0, 0, 2], port: 50000 }).unwrap().unwrap();
+        let [(dialer, _)] = <[_; 1]>::try_from(dials).unwrap();
+        let socket = guest.files.wire().dialled(dialer, Endpoint { address: [10, 0, 0, 2], port: 50000 }).unwrap().unwrap();
         assert_eq!(guest.once(&mut connect), Ok(Outcome::Continue));
         assert_eq!((connect.reg(Reg::Rax), connect.flags.any(Flags::CF)), (0, false));
         // 外が読むまで、長い送りは戻らない
@@ -466,7 +467,7 @@ mod calls {
         let mut piece = vec![0; 1 << 16];
         loop {
             let outcome = guest.once(&mut send).unwrap();
-            while let Ok(count) = guest.files.wire().remote_receive(&socket, &mut piece) {
+            while let Ok(count) = guest.files.wire().receive(&socket, &mut piece) {
                 assert_ne!(count, 0);
                 arrived.extend_from_slice(&piece[..count]);
             }
@@ -481,15 +482,15 @@ mod calls {
         // 返事が来るまで受け取りは待ち、来れば受け取る
         let mut receive = calling(29, &[3, OUT, 4, 0, 0, 0]);
         assert_eq!(guest.once(&mut receive), Ok(Outcome::Wait));
-        assert_eq!(guest.files.wire().remote_send(&socket, b"pong"), Ok(4));
+        assert_eq!(guest.files.wire().send(&socket, b"pong"), Ok(4));
         assert_eq!(guest.once(&mut receive), Ok(Outcome::Continue));
         assert_eq!((receive.reg(Reg::Rax), guest.get(OUT, 4)), (4, b"pong".to_vec()));
         // 届かなかった接続は、一度目が理由を、二度目はつながっていると答える
         assert_eq!(guest.call(97, &[2, 1, 0]), Ok(Ok((4, 0))));
         let mut refused = calling(98, &[4, DATA, 16]);
         assert_eq!(guest.once(&mut refused), Ok(Outcome::Wait));
-        for dial in guest.files.wire().dials() {
-            guest.files.wire().unreached(dial.dialer, Unreached::Refused);
+        for (dialer, _) in guest.files.wire().dials() {
+            guest.files.wire().unreached(dialer, Unreached::Refused);
         }
         assert_eq!(guest.once(&mut refused), Ok(Outcome::Continue));
         assert_eq!((refused.reg(Reg::Rax), refused.flags.any(Flags::CF)), (61, true));

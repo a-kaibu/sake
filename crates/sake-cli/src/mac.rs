@@ -83,7 +83,7 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
                 Guest::Over
             }
         };
-        network.turn(input, files.wire(), guest).map_err(End::from)
+        network.turn(input, &mut files.wire(), guest).map_err(End::from)
     });
     Ok(finish(outcome.end, outcome.steps))
 }

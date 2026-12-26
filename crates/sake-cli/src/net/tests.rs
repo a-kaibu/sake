@@ -33,7 +33,7 @@ fn a_guest_talks_to_a_server_outside() {
     disk.wire().open();
     let mut network = Network::new(connect);
     let options = Options { yields: true, ..Options::default() };
-    let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, disk.wire(), match progress {
+    let outcome = run_between(&mut host, &mut Whole(b""), &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), match progress {
         sake_linux::run::Progress::Ran => Guest::Ran,
         sake_linux::run::Progress::Waiting => Guest::Waiting,
         sake_linux::run::Progress::Over(_) => Guest::Over,
