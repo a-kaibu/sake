@@ -117,6 +117,15 @@ impl Unfinished {
 }
 
 impl Key {
+    /// 種 `seed` で `bits` ビットの RSA の鍵を作る (CryptoAPI の鍵は BCrypt より短い長さも持つ)。
+    ///
+    /// # 契約
+    /// - 後: 同じ長さと種は同じ鍵。素数を選べない長さは `None` @test(a_made_key_signs_what_it_verifies)
+    #[must_use]
+    pub fn generate_rsa(bits: u32, seed: [u8; 32]) -> Option<Key> {
+        rsa_key::generate(usize::try_from(bits).ok()?, &mut Entropy::new(seed))
+    }
+
     /// `BCryptExportKey` の答え。
     ///
     /// # 契約

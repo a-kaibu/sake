@@ -351,6 +351,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 packed u8, 2 usize, 3 usize, },
   5 { 1 u32, },
   6 { 1 u32, 2 u32, },
+  7 { 1 u32, },
 >;
 `sake::win::callback::Ending` = <
   1 { 1 u32, },
@@ -370,6 +371,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake::win::Frame`,
   3 u32,
   4 list { 1 u32, 2 usize, },
+  5? list text,
 };
 `sake::win::callback::Then` = <
   1 {},
@@ -729,6 +731,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::heap::Heaps` = {
   1 `sake_kernel32_core::memory::heap::Heap`,
   2 list { 1 u32, 2 `sake::win::kernel32::heap::Made`, },
+  3? list { 1 u32, 2 `sake::win::kernel32::dynamic::lock::Lock`, },
 };
 `sake::win::kernel32::heap::Made` = {
   1 `sake_kernel32_core::memory::heap::Heap`,
@@ -736,6 +739,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 bool,
   5 `sake::win::kernel32::heap::Reserved`,
+  6? bool,
 };
 `sake::win::kernel32::heap::Reserved` = {
   1 u32,
@@ -1396,6 +1400,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::pending::Direction`, 3 { 1? u32, }, 4 `sake::win::report::Progress`, 5 { 1? u32, }, 6 { 1? `sake::end::Exception`, }, 7 bool, },
   20 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, 3 `sake::win::pending::Whole`, 4 { 1? `sake::win::pending::Answered`, }, },
   21 {},
+  22 { 1 u32, },
 >;
 `sake::win::pending::Whole` = <
   1 {},
@@ -1576,7 +1581,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake::win::win64::gate::Level` = <
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },
-  2 { 1 u64, 2 u64, },
+  2 { 1 u64, 2 u64, 3? bool, },
   3 {},
   4 { 1 u32, 2 u64, 3 `sake::end::Exception`, },
 >;
@@ -1607,17 +1612,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::bcryptprimitives::Bcryptprimitives` = {
   1 u64,
 };
+`sake_advapi32::crypt::Container` = {
+  1 { 1? `sake_advapi32_core::private_key::RsaPrivate`, },
+  2 { 1? `sake_advapi32_core::private_key::RsaPrivate`, },
+};
 `sake_advapi32::crypt::Crypt` = {
   1 list { 1 u32, 2 `sake_advapi32::crypt::Held`, },
   2 u32,
   3 bool,
   4 u64,
+  5? list { 1 u32, 2 `sake_advapi32::crypt::Container`, },
 };
 `sake_advapi32::crypt::Held` = <
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
   3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
   4 { 1 u32, 2 `sake_advapi32_core::public_key::RsaPublic`, },
+  5 { 1 u32, 2 `sake_advapi32_core::private_key::RsaPrivate`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1691,6 +1702,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u8,
   3 u8,
 };
+`sake_advapi32_core::private_key::RsaPrivate` = {
+  1 `sake_advapi32_core::private_key::Spec`,
+  2 bool,
+  3 packed u8,
+};
+`sake_advapi32_core::private_key::Spec` = <
+  1 {},
+  2 {},
+>;
 `sake_advapi32_core::public_key::RsaPublic` = {
   1 u32,
   2 u32,
@@ -2219,6 +2239,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 list `sake_d3d11_core::layout::Level`,
   15 `sake_dxgi::d3d11::store::Memory`,
   16? u32,
+  17? list { 1 u32, 2 u32, },
 };
 `sake_d3d11_core::resource::Shape` = <
   1 {},
@@ -3140,6 +3161,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ddraw_core::tracking::Counts`,
   11? { 1 bool, 2 bool, },
   12? `sake_ddraw_core::matrices::Matrices`,
+  13? `sake_ddraw_core::tracking::Executed`,
 };
 `sake_ddraw::ddraw::Entries` = <
   1 { 1 list array 4 packed u8, },
@@ -3166,6 +3188,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 { 1 `sake_ddraw::ddraw::d3d::matter::Material`, },
   15 { 1 `sake_ddraw::ddraw::d3d::matter::Light`, },
   16 { 1 u32, },
+  17 { 1 `sake_ddraw::ddraw::d3d::execute::ExecuteBuffer`, },
 >;
 `sake_ddraw::ddraw::Object` = {
   1 u32,
@@ -3243,6 +3266,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 packed u8,
   5 { 1? packed u16, },
   6? u32,
+};
+`sake_ddraw::ddraw::d3d::execute::ExecuteBuffer` = {
+  1 u32,
+  2 u32,
+  3 bool,
+  4 array 12 packed u32,
 };
 `sake_ddraw::ddraw::d3d::matter::Light` = {
   1 `sake_ddraw::ddraw::Owner`,
@@ -3367,6 +3396,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 u32,
+};
+`sake_ddraw_core::tracking::Executed` = {
+  1 { 1? array 4 packed u32, },
 };
 `sake_ddraw_core::view::MaterialVersion` = <
   1 {},
@@ -4009,10 +4041,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_dxgi::d3d11::command::Deferred`, },
   9 { 1 list `sake_dxgi::d3d11::command::Command`, },
 >;
+`sake_dxgi::d3d11::command::Area` = {
+  1 array 3 packed u32,
+  2 array 3 packed u32,
+};
 `sake_dxgi::d3d11::command::Command` = <
   1 { 1 u32, 2 list `sake_d3d11_core::clear::Sheet`, 3 bool, 4 packed u8, 5 packed u8, },
-  2 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 packed u8, },
-  3 { 1 u32, 2 u32, 3 { 1 array 3 packed u32, 2 array 3 packed u32, }, 4 u32, 5 u32, 6 { 1 array 3 packed u32, 2 array 3 packed u32, }, },
+  2 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 packed u8, },
+  3 { 1 u32, 2 u32, 3 `sake_dxgi::d3d11::command::Area`, 4 u32, 5 u32, 6 `sake_dxgi::d3d11::command::Area`, },
   4 { 1 u32, 2 u32, 3 u32, 4 u32, 5 u32, },
   5 { 1 u32, 2 u32, 3 bool, 4 packed u32, },
   6 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, 2 u32, 3 `sake_dxgi::d3d11::draw::Order`, },

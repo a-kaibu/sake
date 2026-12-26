@@ -46,7 +46,7 @@ use self::handle::minted;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
 pub use self::item::Item;
-use self::item::{Fields, KINDS, MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK};
+use self::item::{Fields, KINDS, MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK, MFT_RIGHTJUSTIFY};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use sake::end::End;
@@ -675,7 +675,7 @@ pub struct Placing {
 /// メニューつきのウィンドウの WM_NCCALCSIZE (wParam 0) の既定の処理: 計るメッセージを送り、終われば [`placed`] が行を並べる。
 ///
 /// # 契約
-/// - 拒む: [`widths`] の拒むメニュー、丸の印の他の種類かビットマップの最上段の項目、DC を作れない、列を処理できなければ `End`
+/// - 拒む: [`widths`] の拒むメニュー、丸の印と右寄せの他の種類かビットマップの最上段の項目、DC を作れない、列を処理できなければ `End`
 /// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが [`init::answer`] でなければ拒む) と、メニューを並べたことにした後の旗で、題名の欄のあるウィンドウなら、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする (題名の欄の無いウィンドウは計らない) @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests popmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
@@ -692,7 +692,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !MFT_RADIOCHECK) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
         return Err(unsupported(LAYOUT, User32Case::LayOutTopItemKind));
     }
     let mut steps = vec![Step::Send(Send {
@@ -754,14 +754,14 @@ fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMe
 /// 最上段の項目ごとの WM_UAHDRAWMENUITEM を位置の順に。
 ///
 /// # 契約
-/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、MF_GRAYED と MF_DISABLED の両方の他の状態のある最上段の項目、丸の印の他の種類かビットマップの最上段の項目なら `End`
+/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、MF_GRAYED と MF_DISABLED の両方の他の状態のある最上段の項目、丸の印と右寄せの他の種類かビットマップの最上段の項目なら `End`
 /// - 後: 上の順の段 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     if placed.items.len() != menu.items.len() {
         return Err(unsupported(DRAW, User32Case::DrawUnlaidMenuBar));
     }
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !MFT_RADIOCHECK) || item.bitmap != 0) {
+    if menu.items.iter().any(|item| item.kind.has(KINDS & !(MFT_RADIOCHECK | MFT_RIGHTJUSTIFY)) || item.bitmap != 0) {
         return Err(unsupported(DRAW, User32Case::LayOutTopItemKind));
     }
     if menu.items.iter().any(|item| item.state.bits() & !GRAY != 0) {

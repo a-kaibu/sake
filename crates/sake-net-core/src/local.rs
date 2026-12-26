@@ -2,9 +2,11 @@
 //!
 //! OS の番号も旗も持たない。断る理由は [`Trouble`] で返し、呼ぶ側が自分の OS の誤りに読み替える。
 
+mod listeners;
 mod mail;
 mod pair;
 
+pub use listeners::{Arrival, Listeners};
 pub use mail::{LARGEST, Mail, Peering, Received, Route, Taking};
 pub use pair::{CHUNK, Ends, Pairs};
 
