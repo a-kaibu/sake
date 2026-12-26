@@ -11110,3 +11110,8 @@ golden = true
 name = "showhide"
 about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
 golden = true
+
+[[guest]]
+name = "showactive"
+about = "最上位のウィンドウの表示と非表示を、活性の移る形も含めて ShowWindow で替えるゲスト (`guest/showactive.c`)。"
+golden = true
