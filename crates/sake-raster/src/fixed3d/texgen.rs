@@ -210,15 +210,14 @@ impl Coordinates {
     /// 頂点シェーダーの出力 `coordinates` を読む段の座標 (横、縦、割る値)。行列は通さず、投影の旗の割る値だけを選ぶ。
     ///
     /// # 契約
-    /// - 後: 段の読む番号の出力 (無い出力は 0)。割る値は、投影する 3 個なら三つ目、4 個なら四つ目、他は 1 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+    /// - 後: 段の読む番号の出力 (無い出力は 0)。割る値は、投影するなら数によらず四つ目、しないなら 1 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: どの値でも
     pub(super) fn shaded(&self, coordinates: &[Option<(u32, [f32; 4])>; 8]) -> [f32; 3] {
-        let [u, v, w, q] = coordinates.get(sake_mem::guest::host_len(self.set)).copied().flatten().map(|(_, value)| value).absent(Absent::Windows("d3d8vsdraw"), [0.0; 4]);
+        let [u, v, _, q] = coordinates.get(sake_mem::guest::host_len(self.set)).copied().flatten().map(|(_, value)| value).absent(Absent::Windows("d3d8vsdraw"), [0.0; 4]);
         match self.transform {
-            Some(Transform { count: 3, projected: true, .. }) => [u, v, w],
-            Some(Transform { count: 4, projected: true, .. }) => [u, v, q],
-            Some(Transform { count: 1, .. }) => [u, 0.0, 1.0],
+            Some(Transform { count: 1, projected, .. }) => [u, 0.0, if projected { q } else { 1.0 }],
+            Some(Transform { projected: true, .. }) => [u, v, q],
             Some(Transform { .. }) | None => [u, v, 1.0],
         }
     }

@@ -9,6 +9,8 @@
 /* 面で切られる位置の頂点を使う場面の数。 */
 #define CLIPPED 64u
 #define FIXED_SCENES 32u
+/* 霧を掛ける場面の数。 */
+#define FOGGY_SCENES 48u
 /* 頂点の語の数: 位置 3、色 4、反射の色 4、座標 4 と 4、霧と点の大きさ 2。 */
 #define SHADER_WORDS 21u
 /* 宣言だけのシェーダーの頂点の語の数: 位置 3、色、座標 2。 */
@@ -272,6 +274,31 @@ static void declared(void *depth) {
     }
 }
 
+/* 霧を掛けて、霧の割合を書かないシェーダーと書くシェーダーで描く。半分の場面は段が反射の色のアルファを読み、四つに一つは投影する座標が 1 個。 */
+static void foggy(void *depth) {
+    static const DWORD modes[] = {0, 1, 3};
+    DWORD i;
+    for (i = 0; i < FOGGY_SCENES; i++) {
+        DWORD written = DIFFUSE | FIRST | (i % 3 == 0 ? 0 : SPECULAR) | (i % 8 < 4 ? 0 : FOG);
+        states(1);
+        plain_stages();
+        render(28, 1);
+        render(34, word());
+        render(35, 0);
+        render(140, modes[below(COUNT(modes))]);
+        if (i % 2 == 1) {
+            stage(0, 1, 2);
+            stage(0, 2, 0x24);
+        }
+        if (i % 4 >= 2) {
+            stage(0, 24, 0x101);
+        }
+        constants();
+        call1(DEVICE8_SET_VERTEX_SHADER, make_shader(written));
+        scene("fog", i, depth, SHADER_WORDS, 0);
+    }
+}
+
 void entry(void) {
     void *depth = NULL;
     DWORD i;
@@ -282,6 +309,7 @@ void entry(void) {
     line("buffer", SLOT(CALL5, dev, DEVICE8_CREATE_VERTEX_BUFFER)(dev, 4 * MOST * SHADER_WORDS, 0, 0, 1, (DWORD)&buffer));
     shaded(depth);
     declared(depth);
+    foggy(depth);
     for (i = 0; i < VARIANTS; i++) {
         if (shaders[i] != 0) {
             call1(DEVICE8_DELETE_VERTEX_SHADER, shaders[i]);
