@@ -3,6 +3,7 @@
 use kome::Resource;
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_dwrite_core::shelf::bytes;
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -155,7 +156,7 @@ pub(super) fn get_design_glyph_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, gly
     const API: &str = "IDWriteFontFace::GetDesignGlyphMetrics";
     let look = face_at(ctx, API, this.0)?.look;
     if glyphs.get() == 0 {
-        let zeros = vec![0; host_len(count.0.checked_mul(GLYPH_BYTES).ok_or(End::Limit(Resource::BackingBytes))?)];
+        let zeros = vec![0; bytes(count.0, host_len(GLYPH_BYTES)).ok_or(End::Limit(Resource::BackingBytes))?];
         return Ok(Reply::after(ctx.write_or_raise(out, &zeros)?, Reply::Return(E_INVALIDARG)));
     }
     let glyphs = match read_glyphs(ctx, (glyphs, count.0), look.row.glyphs)? {
@@ -188,7 +189,7 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
         return Ok(Reply::Return(S_OK));
     }
     if points.get() == 0 {
-        let zeros = vec![0; host_len(count.0.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
+        let zeros = vec![0; bytes(count.0, 2).ok_or(End::Limit(Resource::BackingBytes))?];
         return Ok(Reply::after(ctx.write_or_raise(out, &zeros)?, Reply::Return(E_INVALIDARG)));
     }
     let points = match read_items(ctx, points, (count.0, 4))? {

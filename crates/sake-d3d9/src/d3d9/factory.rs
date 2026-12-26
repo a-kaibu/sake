@@ -1,5 +1,6 @@
 //! d3d9.dll の関数 (Direct3DCreate9) と、IDirect3D9 のアダプターへの問いの方法。答えは [`super::adapter`] の表。
 
+use sake_d3d9_core::d3d9::sizes::known_version;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Index, Revision, ValueType};
 use super::adapter::{Answer, DISPLAY_MODE, IDENTIFIER, IDENTIFIERS, adapter_caps, conversion, depth_match, device_format, device_type, mode, mode_count, samples};
 use super::image::put_words;
@@ -20,18 +21,6 @@ use sake_user32::monitors::PRIMARY;
 pub static APIS: [Api; 1] = [
     api!(D3d9, "Direct3DCreate9", direct3d_create9),
 ];
-
-/// Direct3DCreate9 が受ける版か。
-///
-/// 実機 (guest/d3d9caps.golden): 最も高いビット (デバッグの版の印) を除いた 31 と 32 と、220 を受ける。
-///
-/// # 契約
-/// - 後: 31・32・0x8000001f・0x80000020・220 なら真 @test(sake::guests d3d9caps::the_default_host_matches_windows) @kani(d3d9_versions)
-///
-/// 篩型で絞らない: 版はどの値でも (全ての語で定まる)
-pub(super) const fn known_version(version: u32) -> bool {
-    matches!(version & 0x7FFF_FFFF, 31 | 32) || version == 220
-}
 
 /// Direct3DCreate9。
 ///

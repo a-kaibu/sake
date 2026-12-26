@@ -50,7 +50,44 @@ fn a_signature_not_below_the_modulus_is_out_of_range() -> Result<(), Refused> {
     Ok(())
 }
 
+/// 旗: 名のある値か、どの値でも。
+fn flags() -> impl Strategy<Value = u32> {
+    prop_oneof![4 => prop::sample::select(vec![0u32, 1, 2, 0x1234]), 1 => any::<u32>()]
+}
+
 proptest! {
+    /// 取り込みの旗は 0 と CRYPT_EXPORTABLE、書き出しは旗 0 の公開鍵だけが通る。旗の誤りは鍵の種類より先に断る。
+    #[test]
+    fn requests_pass_only_what_was_measured(flags in flags(), kind in prop_oneof![4 => prop::sample::select(vec![6u32, 7, 99]), 1 => any::<u32>()]) {
+        let import = import_flags(flags);
+        prop_assert_eq!(import.is_ok(), flags <= 1);
+        prop_assert_eq!(import == Err(Refused::Flags), flags == 0x1234);
+        let export = export_request(Export { kind, flags });
+        prop_assert_eq!(export.is_ok(), flags == 0 && kind == 6);
+        prop_assert_eq!(export == Err(Refused::Flags), flags == 0x1234);
+        prop_assert_eq!(export == Err(Refused::KeyState), flags == 0 && [7, 99].contains(&kind));
+    }
+
+    /// 値は取り込んだ並びの欄そのもの。
+    #[test]
+    fn parameters_are_the_fields_of_the_blob(exchange in any::<bool>(), length in 48u32..=80, which in prop_oneof![4 => 0u32..12, 1 => any::<u32>()]) {
+        let algorithm: u32 = if exchange { 0xA400 } else { 0x2400 };
+        let bits = length << 3;
+        let mut blob = vec![6, 2, 0, 0];
+        blob.extend([algorithm, 0x3141_5352, bits, 65537].iter().flat_map(|word| word.to_le_bytes()));
+        blob.resize(100, 0xA5);
+        let key = RsaPublic::import(&blob).map_err(|refused| TestCaseError::fail(format!("{refused:?}")))?;
+        let number = |value: u32| Param::Value(value.to_le_bytes().to_vec());
+        let wanted = match which {
+            2 => Param::NotFound,
+            6 => number(0x3B),
+            7 => number(algorithm),
+            8 | 9 => number(bits),
+            _ => Param::Unmeasured,
+        };
+        prop_assert_eq!(key.param(which), wanted);
+    }
+
     #[test]
     fn any_blob_is_answered(blob in proptest::collection::vec(any::<u8>(), 0..200)) {
         if let Ok(key) = RsaPublic::import(&blob) {

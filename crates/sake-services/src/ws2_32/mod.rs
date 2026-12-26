@@ -3,6 +3,7 @@
 pub mod address;
 mod bound;
 mod connected;
+mod selected;
 mod waits;
 pub mod cases;
 mod needs;
@@ -47,6 +48,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &address::APIS,
     &bound::APIS,
     &connected::APIS,
+    &selected::APIS,
     &startup::APIS,
 ];
 

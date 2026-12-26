@@ -2,8 +2,7 @@
 
 use sake_save::Save;
 
-mod running;
-use self::running::Running;
+use sake_cng_core::{Hash, Running};
 
 /// CALG_MD5。
 const CALG_MD5: u32 = 0x8003;
@@ -34,6 +33,19 @@ impl Algorithm {
             CALG_MD5 => Some(Algorithm::Md5),
             CALG_SHA1 => Some(Algorithm::Sha1),
             _ => None,
+        }
+    }
+
+    /// 計算する種類。
+    ///
+    /// # 契約
+    /// - 後: CALG_MD5 は MD5、CALG_SHA1 は SHA-1 @test(sake::guests crypta::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 種類ごとに決まった値を返すだけ
+    const fn hash(self) -> Hash {
+        match self {
+            Algorithm::Md5 => Hash::Md5,
+            Algorithm::Sha1 => Hash::Sha1,
         }
     }
 
@@ -92,7 +104,7 @@ impl Hashing {
     /// # 契約
     /// - 後: データを足せる空のハッシュ @test(sake::guests crypta::the_default_host_matches_windows)
     pub(super) const fn new(algorithm: Algorithm) -> Hashing {
-        Hashing { algorithm, state: State::Open(Running::new(algorithm)) }
+        Hashing { algorithm, state: State::Open(Running::new(algorithm.hash())) }
     }
 
     /// 種類。

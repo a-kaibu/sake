@@ -10,7 +10,7 @@ use sake::win::args::{ComObject, Flags, Number, ValueType};
 use sake::win::ctx::Ctx;
 use sake_ddraw_core::execute::{Step, run};
 use sake_num::Clamped;
-use sake_raster::soft3d::clip::small_f32;
+use sake_ddraw_core::tracking::holds;
 use sake_save::Save;
 
 use super::any_device7;
@@ -168,11 +168,7 @@ pub(in crate::ddraw) fn execute(ctx: &mut Ctx<'_, '_, Ddraw>, (this, given, view
     let done = run(stream, source, count).map_err(|_refusal| unsupported(API, DdrawCase::OtherExecuteBuffer))?;
     let [x, y, width, height] = window.area;
     // ビューポートの外に作った頂点の範囲は、実機の答えを測っていない。
-    let inside = |at: &[u32; 2]| {
-        let [px, py] = at.map(f32::from_bits);
-        px >= small_f32(x) && py >= small_f32(y) && px <= small_f32(x.saturating_add(width)) && py <= small_f32(y.saturating_add(height))
-    };
-    if !done.made.iter().all(inside) {
+    if !holds(window.area, &done.made) {
         return Err(unsupported(API, DdrawCase::OtherExecuteBuffer));
     }
     for step in done.steps {

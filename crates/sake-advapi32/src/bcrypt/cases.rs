@@ -7,6 +7,7 @@ sake::cases! {
         UnreadableName = "読めないか長すぎる名前の BCryptOpenAlgorithmProvider (Windows で測っていない)",
         UnwritableHandle = "書けない出力先の BCryptOpenAlgorithmProvider (Windows で測っていない)",
         UnknownHandle = "開いていないハンドルの bcrypt の関数 (Windows はハンドルの指す先を読む)",
+        UnmeasuredHashUse = "測っていない bcrypt のハッシュの使い方",
         HandlesExhausted = "ハンドルを渡し尽くした BCryptOpenAlgorithmProvider",
         UnwritableRandom = "書けない受け取り先の BCryptGenRandom (Windows で測っていない)",
         RandomFromPublicKeyProvider = "公開鍵の提供者の BCryptGenRandom (Windows で測っていない)",

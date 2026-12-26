@@ -1,5 +1,6 @@
 //! 筆が画素ごとに置く、不透明度を掛けた色。
 
+use sake_gdiplus_rules::bounds::PerUnit;
 use crate::image::sheet::Placed as _;
 use sake_ordered::BTreeMap;
 use sake_geom::{Point, Size};
@@ -95,7 +96,7 @@ impl Ink {
                 if let Some(corner) = whole_shift(matrix).filter(|_| dots.equals(Real::ONE) && matches!(wrap, 0 | 4)) {
                     return Ok(Ink::Tiles(Tiles { plane, picture, corner }));
                 }
-                let placed = Matrix::of(matrix.elements().map(|element| element * dots));
+                let placed = Matrix::of(PerUnit(dots).scaled(matrix.elements()));
                 let Some(warp) = Warp::of(&placed) else { return Err(unsupported(api, GdiplusCase::TurnedTexture)) };
                 Ok(Ink::Turned(Turned { plane, picture, warp }))
             }
@@ -142,13 +143,13 @@ impl Tiles {
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         let mut pixels = vec![0; self.plane.span(self.plane.width)];
-        let Some(line) = self.picture.down.place(i64::from(y).wrapping_sub(i64::from(self.corner.1)), self.plane.height) else {
+        let Some(line) = self.picture.row(y, self.corner.1) else {
             return Ok(columns.map(|_| 0).collect());
         };
         memory.read(self.plane.place(0, line).0, &mut pixels)?;
         let (cells, _) = pixels.as_chunks::<4>();
         let color = |x: u32| {
-            let at = self.picture.across.place(i64::from(x).wrapping_sub(i64::from(self.corner.0)), self.plane.width);
+            let at = self.picture.column(x, self.corner.0);
             at.and_then(|at| cells.get(host_len(at))).map(|cell| u32::from_le_bytes(*cell)).absent(Absent::PastEnd, 0)
         };
         Ok(columns.map(color).collect())

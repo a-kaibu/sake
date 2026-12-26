@@ -5,7 +5,7 @@
 
 use sake::win::series::{Method, methods};
 use sake_num::{Absent, OrAbsent as _};
-use sake_dwrite_core::outline::{Pen, Point, Stroke, figure};
+use sake_dwrite_core::outline::{Facing, Pen, Point, Stroke, figure};
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::face::read_glyphs;
@@ -93,7 +93,7 @@ pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, gl
         Err(reply) => return Ok(reply),
     };
     let [unit, ..] = look.row.metrics;
-    let mut pen = Pen { scale: f32::from_bits(em.0) / f32::from(unit), at: 0.0, sideways: sideways.0 != 0, leftward: leftward.0 != 0 };
+    let mut pen = Pen::new(f32::from_bits(em.0), unit, Facing { sideways: sideways.0 != 0, leftward: leftward.0 != 0 });
     let mut strokes = vec![Stroke::Fill];
     let (file, face) = needs::font_file(ctx, API, look)?;
     for ((glyph, advance), offset) in glyphs.into_iter().zip(advances).zip(offsets) {

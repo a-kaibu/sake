@@ -108,6 +108,7 @@ EnumSystemLocalesEx@16
 ExitProcess@4
 ExitThread@4
 ExpandEnvironmentStringsA@12
+ExpandEnvironmentStringsW@12
 FileTimeToDosDateTime@12
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
@@ -299,6 +300,8 @@ GlobalDeleteAtom@4
 GlobalFindAtomA@4
 GlobalFindAtomW@4
 GlobalFlags@4
+VerLanguageNameA@12
+VerLanguageNameW@12
 GlobalFree@4
 GlobalGetAtomNameA@12
 GlobalGetAtomNameW@12

@@ -103,3 +103,6 @@ pub const fn shutdown(how: i32) -> Option<Directions> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

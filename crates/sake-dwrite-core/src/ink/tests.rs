@@ -1,6 +1,6 @@
 //! 描く位置の計算の試験。期待する値は Windows 実機の出力から写した。
 
-use super::{Cell, Under, glyph_run, leftmost, slid, starts, tops, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use super::{Cell, Under, glyph_run, leftmost, lifted, slid, starts, tops, Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
 use crate::scripts::script_of;
 use crate::shaping::Drawn;
 use proptest::prelude::*;
@@ -118,6 +118,7 @@ proptest! {
         let at = Under { left: f32::from(left), top: f32::from(top), baseline: f32::from(baseline) }.from([f32::from(x), f32::from(y)]);
         prop_assert_eq!(at.map(f32::to_bits), [f32::from(x.strict_add(left)), f32::from(y.strict_add(top).strict_add(baseline))].map(f32::to_bits));
         prop_assert_eq!(slid(at, f32::from(left)).map(f32::to_bits), [at[0] + f32::from(left), at[1]].map(f32::to_bits));
+        prop_assert_eq!((lifted(at, f32::from(left)) + f32::from(left)).to_bits(), at[1].to_bits());
         prop_assert_eq!(leftmost(at, f32::from(left), false).to_bits(), at[0].to_bits());
         prop_assert_eq!((leftmost(at, f32::from(left), true) + f32::from(left)).to_bits(), at[0].to_bits());
     }

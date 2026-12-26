@@ -31,6 +31,9 @@ use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
+const WM_SYSKEYDOWN: u32 = 0x0104;
+const WM_SYSKEYUP: u32 = 0x0105;
+const VK_MENU: u32 = 0x12;
 const WM_MENUSELECT: u32 = 0x011F;
 /// WM_MENUSELECT と同じ。
 const WM_MENUCHAR: u32 = 0x0120;
@@ -100,6 +103,14 @@ const MM_MCINOTIFY: u32 = 0x03B9;
 const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
+/// HTMENU。
+const HTMENU: u32 = 5;
+/// WM_NCMOUSEMOVE。
+const WM_NCMOUSEMOVE: u32 = 0x00A0;
+/// WM_NCLBUTTONDOWN。
+const WM_NCLBUTTONDOWN: u32 = 0x00A1;
+/// WM_NCLBUTTONDBLCLK (二度押しの間の二度目の押し)。
+const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// SIZE_MINIMIZED。
@@ -319,7 +330,26 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
         WM_CLOSE => begin_destroy(ctx, hwnd.0, 0),
-        super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0),
+        super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
+        // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。
+        WM_SYSKEYDOWN if wparam.0 == VK_MENU => {
+            ctx.dll_mut().desktop.alt_tap = Some(handle);
+            Ok(Reply::Return(0))
+        }
+        WM_SYSKEYUP if wparam.0 == VK_MENU => {
+            if ctx.dll_mut().desktop.alt_tap.take() != Some(handle) {
+                return Ok(Reply::Return(0));
+            }
+            let send = Send::values(handle, super::syscommand::WM_SYSCOMMAND, super::syscommand::SC_KEYMENU, 0);
+            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+        }
+        // メニューの行を押すと、押した点を持つ SC_MOUSEMENU を送る (guest/menubar.golden)。
+        // メニューの行の上の動きは、指した項目を描き替えるだけでメッセージを出さない (guest/menubar.golden の bar.hover)。
+        WM_NCMOUSEMOVE if wparam.0 == HTMENU && ctx.dll().draws_no_menus() => Ok(Reply::Return(0)),
+        WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if wparam.0 == HTMENU => {
+            let send = Send::values(handle, super::syscommand::WM_SYSCOMMAND, super::syscommand::SC_MOUSEMENU_BAR, lparam.0);
+            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
+        }
         WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam.0, client_rect),
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
@@ -361,6 +391,16 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
             }
             if frame.contains(pt) {
                 let era = super::frame::era(api, ctx.core())?;
+                // メニューの行は HTMENU (guest/menubar.golden)。指した項目の絵は描けないので、メニューを絵を描かずに開く実行だけ。
+                if ctx.dll().draws_no_menus()
+                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|window| window.menu.is_some())
+                {
+                    let insets = super::frame::window_insets(api, era, window)?;
+                    let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
+                    if row.contains(pt) {
+                        return Ok(Reply::Return(HTMENU));
+                    }
+                }
                 let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, era, pt));
                 return hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame));
             }

@@ -94,6 +94,17 @@ pub fn leftmost([x, _]: [f32; 2], width: f32, turned: bool) -> f32 {
     if turned { x - width } else { x }
 }
 
+/// 点 `at` を `rise` だけ上げた縦の位置。
+///
+/// # 契約
+/// - 後: 縦の位置から引く @test(a_baseline_point_adds_the_line_place_to_the_origin) @test(sake::guests dwinline::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 小数はどの値でも (引くだけ)
+#[must_use]
+pub fn lifted([_, y]: [f32; 2], rise: f32) -> f32 {
+    y - rise
+}
+
 /// 行の中のまとまりの置き場所。`left` は行の左の端、`backward` は右から読むか。
 ///
 /// # 契約

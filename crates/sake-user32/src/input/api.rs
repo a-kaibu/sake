@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
-use sake_user32_core::keys::{VK_PACKET, us_char};
+use sake_user32_core::keys::{VK_MENU, VK_PACKET, us_char};
 use crate::msg::{post, read_msg};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Message};
@@ -402,7 +402,7 @@ pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> R
 /// 押したキーのメッセージの文字を積む (TranslateMessage と IsDialogMessageA)。
 ///
 /// # 契約
-/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`
+/// - 拒む: Alt でないキーの WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
@@ -414,6 +414,8 @@ pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wp
     let at = ctx.at();
     match message {
         WM_KEYUP => return Ok(TRUE),
+        // Alt だけの押し離しは文字にならず、TRUE (guest/menubar.golden)。
+        WM_SYSKEYDOWN | WM_SYSKEYUP if wparam == u32::from(VK_MENU.0) => return Ok(TRUE),
         WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
         _ => return Ok(FALSE),

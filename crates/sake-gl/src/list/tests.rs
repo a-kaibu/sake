@@ -1,5 +1,6 @@
 //! 表示リストの名前と、作り方の試験。値の照合は guest/gllist と kikizake (Windows 実機)。
 
+use crate::frame::Dims;
 use proptest::prelude::*;
 use sake_ordered::BTreeSet;
 
@@ -57,7 +58,7 @@ fn lists_come_in_runs() {
 
 #[test]
 fn lists_are_made_and_called() {
-    let (mut context, mut shared) = (Context::new(Number::new(1).unwrap().format(), 8, 8), Shared::default());
+    let (mut context, mut shared) = (Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 }), Shared::default());
     let width = |width| Order::Set(Command::LineWidth(width));
     assert_eq!(context.keep(width(2.0)), Some(width(2.0)));
     assert_eq!((context.new_list(Asked { name: 0, making: 0x1300 }), context.new_list(Asked { name: 1, making: 0 }), context.end_list(&mut shared)), (Err(GlError::InvalidValue), Err(GlError::InvalidEnum), Err(GlError::InvalidOperation)));
@@ -85,7 +86,7 @@ fn lists_are_made_and_called() {
 
 #[test]
 fn list_errors_replace_only_invalid_operations() {
-    let mut context = Context::new(Number::new(1).unwrap().format(), 8, 8);
+    let mut context = Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 });
     context.record(GlError::InvalidOperation);
     context.replay(GlError::InvalidEnum);
     context.replay(GlError::InvalidValue);
@@ -191,7 +192,7 @@ proptest! {
 
     #[test]
     fn making_and_calling_follow_a_model(steps in steps()) {
-        let (mut context, mut shared) = (Context::new(Number::new(1).unwrap().format(), 8, 8), Shared::default());
+        let (mut context, mut shared) = (Context::new(Number::new(1).unwrap().format(), Dims { width: 8, height: 8 }), Shared::default());
         // 模型: 置いたリストの呼び出しの数、作りかけ (名前、すぐ行うか、数)、深さ、超えたか、呼び出しの基。
         let mut lists = sake_ordered::BTreeMap::new();
         let mut draft: Option<(u32, bool, usize)> = None;

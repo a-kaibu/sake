@@ -7,18 +7,19 @@
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
 //! 画素に触れる関数は gdi32 が止める ([`sake_gdi32::Bitmap::Artwork`])。
 
-use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
 use super::picture::Picture;
 use sake::end::End;
-use sake::guest::{Va, host_len, le_bytes};
+use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::geom::Size;
+use sake_user32_core::icon::{expanded, plane_len, tinted};
 use sake::win::error::WinError;
 use sake_gdi32::packed::Pixels;
 use sake_gdi32::surface::Rgb;
@@ -32,6 +33,8 @@ pub static APIS: [Api; 1] = [
 const IDC_ARROW: u32 = 32512;
 /// システムの矢印の幅と高さ (画素)。
 const ARROW_SIDE: u32 = 32;
+/// システムの矢印の大きさ。
+const ARROW_SIZE: Size<u32> = Size { width: ARROW_SIDE, height: ARROW_SIDE };
 /// 矢印の AND の面の、上から 19 行。残りの行は全て 1 (guest/iconinfo.golden の arrow)。
 const ARROW_MASK: [[u8; 4]; 19] = [
     [0x3F, 0xFF, 0xFF, 0xFF],
@@ -83,78 +86,6 @@ pub struct Planes {
     pub colors: Colors,
 }
 
-/// 幅 `width` の白黒の面 (行は 2 バイトの境へ揃える) で、上から `y` 行目、左から `x` 番目の画素のバイトの位置とずらす数。
-///
-/// # 契約
-/// - 後: 行の中では上のビットから左の画素。面の中の別の画素は別のビット @kani(user_icon_plane_bit)
-///
-/// 篩型で絞らない: 位置はどの値でも (あふれは飽和)
-const fn plane_bit(width: u32, x: u32, y: u32) -> (u32, u32) {
-    (y.saturating_mul(plane_row(width)).saturating_add(x / 8), 7u32.saturating_sub(x % 8))
-}
-
-/// 幅 `width` の白黒の面の、一行のバイト数。
-///
-/// # 契約
-/// - 後: 幅のビットが入る、2 の倍数のバイト数 @kani(user_icon_plane_bit)
-///
-/// 篩型で絞らない: 幅はどの値でも (あふれは飽和)
-pub(super) const fn plane_row(width: u32) -> u32 {
-    (width.saturating_add(15) / 16).saturating_mul(2)
-}
-
-/// 大きさ `size` の画素 `pixels` (0 でなければ 1) の白黒の面。[`expanded`] の逆。
-///
-/// # 契約
-/// - 後: 上の行から、行を 2 バイトへ揃え、上のビットから左の画素を並べた面 (足りない画素は 0) @kani(user_icon_plane_packs)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りない画素は 0)
-pub(super) fn packed_plane(pixels: &[u32], (width, height): (u32, u32)) -> Vec<u8> {
-    let mut plane = vec![0u8; host_len(plane_row(width).saturating_mul(height))];
-    let mut pixels = pixels.iter();
-    for y in 0..height {
-        for x in 0..width {
-            let (at, shift) = plane_bit(width, x, y);
-            if let (Some(1..), Some(byte), Some(bit)) = (pixels.next(), plane.get_mut(host_len(at)), 1u8.checked_shl(shift)) {
-                *byte |= bit;
-            }
-        }
-    }
-    plane
-}
-
-/// 大きさ `size` の白黒の面 `plane` の画素 (1 は白、0 は黒)。
-///
-/// # 契約
-/// - 後: 上の行から並べた幅 × 高さの色 (面に無いバイトは 0) @test(planes_expand_from_the_top_bit)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn expanded(plane: &[u8], (width, height): (u32, u32)) -> Vec<Rgb> {
-    let mut colors = Vec::new();
-    for y in 0..height {
-        for x in 0..width {
-            let (at, shift) = plane_bit(width, x, y);
-            let byte = plane.get(host_len(at)).copied().absent(Absent::PastEnd, 0);
-            let level = if byte.checked_shr(shift).absent(Absent::OutOfRange, 0) & 1 == 1 { 0xFF } else { 0 };
-            colors.push(Rgb { red: level, green: level, blue: level });
-        }
-    }
-    colors
-}
-
-/// 画素 `texels` (上の 8 ビットの下に赤・緑・青) の色。
-///
-/// # 契約
-/// - 後: 画素の順の色 @test(a_mono_cursor_stacks_its_planes)
-///
-/// 篩型で絞らない: 画素はどの値でも
-fn tinted(texels: &[u32]) -> Vec<Rgb> {
-    texels.iter().map(|texel| {
-        let [blue, green, red, _] = texel.to_le_bytes();
-        Rgb { red, green, blue }
-    }).collect()
-}
-
 /// 作ったカーソル `cursor` の写し。
 ///
 /// # 契約
@@ -164,12 +95,12 @@ fn tinted(texels: &[u32]) -> Vec<Rgb> {
 fn planes_of(cursor: &Cursor) -> Planes {
     let (width, height) = cursor.size;
     let mut tall = height;
-    let mut mask = expanded(&cursor.and, cursor.size);
+    let mut mask = expanded(&cursor.and, Size { width, height });
     let colors = match &cursor.xor {
         Xor::Mono(xor) => {
             let rows = height.saturating_add(u32::from(cursor.odd));
             tall = height.saturating_add(rows);
-            mask.extend(expanded(xor, (width, rows)));
+            mask.extend(expanded(xor, Size { width, height: rows }));
             Colors::None
         }
         Xor::Color(texels) => Colors::Drawn(Pixels { colors: tinted(texels), spare: None }),
@@ -186,8 +117,8 @@ fn planes_of(cursor: &Cursor) -> Planes {
 /// 篩型で絞らない: 引数は無い
 fn arrow() -> Planes {
     let mut plane = ARROW_MASK.concat();
-    plane.resize(host_len(ARROW_SIDE * ARROW_SIDE / 8), 0xFF);
-    Planes { icon: false, hot: (0, 0), size: (ARROW_SIDE, ARROW_SIDE), tall: ARROW_SIDE, mask: expanded(&plane, (ARROW_SIDE, ARROW_SIDE)), colors: Colors::Artwork }
+    plane.resize(plane_len(ARROW_SIZE), 0xFF);
+    Planes { icon: false, hot: (0, 0), size: (ARROW_SIDE, ARROW_SIDE), tall: ARROW_SIDE, mask: expanded(&plane, ARROW_SIZE), colors: Colors::Artwork }
 }
 
 /// ハンドル `handle` のカーソルの写し。
@@ -236,8 +167,6 @@ fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Resu
     Ok(Reply::Return(TRUE))
 }
 
-#[cfg(kani)]
-mod proofs;
 
 #[cfg(test)]
 mod tests;

@@ -82,6 +82,8 @@ SetSecurityDescriptorDacl.descriptor raised=0xc0000005 write=0x00000000 at=0x000
 SetSecurityDescriptorDacl.acl result=0x00000001 error=0x000004d2 size=0x00000044 control=0x00040001 count=0x00000001
 SetSecurityDescriptorSacl.descriptor raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 SetSecurityDescriptorSacl.acl result=0x00000001 error=0x000004d2 size=0x00000044 control=0x00140001 count=0x00000001
+VerLanguageNameA.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+VerLanguageNameW.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
 AddAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
 FindAtomA.name result=0x00000000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
 GetAtomNameA.buffer raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001

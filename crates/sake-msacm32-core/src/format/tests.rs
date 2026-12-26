@@ -120,4 +120,14 @@ proptest! {
             prop_assert!(conversion.forward(source).is_some_and(|needed| needed <= bytes));
         }
     }
+
+    /// 作れた変換のうち、PCM どうしの変換だけが、符号化の装置を使わない。
+    #[test]
+    fn only_compressed_formats_need_a_codec(adpcm in standard(), rates in (rate(), any::<bool>()), bits in prop_oneof![Just(Bits::Eight), Just(Bits::Sixteen)], picks in any::<[bool; 2]>()) {
+        let rate = if rates.1 { adpcm.rate } else { rates.0 };
+        let [from, to] = picks.map(|compressed| if compressed { Format::Adpcm(adpcm) } else { Format::Pcm(Pcm { channels: adpcm.channels, rate, bits }) });
+        if let Some(conversion) = Conversion::new(&from, &to, Care::Best) {
+            prop_assert_eq!(conversion.by_codec(), [from, to].iter().any(|format| format.tag() != 1));
+        }
+    }
 }

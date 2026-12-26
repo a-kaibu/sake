@@ -21,7 +21,28 @@ env:
   SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
+  gate:
+    # PR の CI が順番を待っている間は、予定の実行は何も走らせずに終える (こた 2026-12-27「毎朝の実行はciが詰まってたらスキップするようにして」)。
+    # 手で起動した実行は、いつも走る。最後に全件を走らせた日と通った日は、このジョブの要約に出る。
+    name: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.quiet.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools
+      - id: quiet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sake-ci quiet weekly.yml
+
   fuzz:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: fuzz ${{ matrix.target }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -59,6 +80,8 @@ jobs:
           path: fuzz/artifacts/${{ matrix.target }}
 
   mutants:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: mutants ${{ matrix.shard }}/16
     runs-on: ubuntu-24.04
     timeout-minutes: 240
@@ -87,6 +110,8 @@ jobs:
         run: CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo run -q --locked -p sake-ci -- mutants --in-place --no-shuffle --timeout 480 --shard "$(((10#$(date +%V) * 16 + ${{ matrix.shard }}) % 128))/128"
 
   arm64:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: arm64
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -114,8 +139,8 @@ jobs:
 
   report:
     name: report
-    needs: [fuzz, mutants, arm64]
-    if: "!cancelled()"
+    needs: [gate, fuzz, mutants, arm64]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
