@@ -892,7 +892,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
+calculations = 22
 
 [component.sake-oleaut32-core]
 about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
