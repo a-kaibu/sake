@@ -1,30 +1,45 @@
-//! libSystem の stdio の関数の呼び出し: 引数をレジスタとスタックから読み、書くバイト列を作って記述子へ渡す。
+//! libSystem のホストを呼ぶ関数: stdio は引数をレジスタとスタックから読み、書くバイト列を作って記述子へ渡す。確保は匿名の
+//! 対応づけを帳簿 ([`Heap`]) で分ける。
 //!
-//! 溜め方と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
+//! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
-use sake_mac_core::format::{self, Arguments, Unformatted};
+use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
+use sake_mac_core::heap::Heap;
 use sake_mac_core::stdio::{BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
 
-use super::{OUTPUT, PIECE, Service, Stop, errno, stamp};
+use super::{OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
 use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Unsupported};
+use crate::mman::{Failure as Unmapped, Request};
 use crate::transfer::{self, Sink};
 
 /// C の `EOF`。
 const EOF: u64 = 0xFFFF_FFFF;
 /// 一つの文字列の長さの上限。
 const LONGEST: usize = format::LIMIT;
+/// 帳簿に一度に足す長さ。
+const ARENA: u64 = 1 << 20;
+/// 確保の errno (ENOMEM)。
+const NO_MEMORY: u8 = 12;
+/// これ以上の長さは、どの macOS にも無いので NULL。
+const NEVER: u64 = 1 << 62;
+/// 確かめた長さの上限より大きく、[`NEVER`] より小さい長さは、確かめていない。
+const MOST: u64 = 1 << 32;
+/// 匿名の私的な対応づけの旗 (`MAP_ANON | MAP_PRIVATE`) と、読み書きの権限。
+const ANONYMOUS: u32 = 0x1002;
+const READ_WRITE: u32 = 3;
 
-/// 一つのプロセスの stdio の状態。
+/// 一つのプロセスの libSystem の状態。
 #[derive(Debug, Default)]
-pub struct Stdio {
+pub struct Libc {
+    heap: Heap,
     held: Buffer,
     /// 標準出力の入れ物を作った (最初に書くとき)。
     made: bool,
@@ -32,11 +47,19 @@ pub struct Stdio {
     streams: [(u64, u8); 2],
 }
 
-impl Stdio {
-    /// `streams` の `FILE *` を持つ、何も書いていない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2]) -> Stdio {
-        Stdio { streams, ..Stdio::default() }
+impl Libc {
+    /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
+    pub(crate) fn new(streams: [(u64, u8); 2]) -> Libc {
+        Libc { streams, ..Libc::default() }
     }
+}
+
+/// 関数の終わり方。
+enum Done {
+    /// 戻り値。
+    Value(u64),
+    /// `abort` する。
+    Abort,
 }
 
 /// 呼び出しの引数。整数はレジスタの残りの次にスタック、小数は XMM の次にスタック (System V)。
@@ -46,8 +69,6 @@ struct Variadic<'c, 'a, 's, R, S, H, I> {
     registers: &'static [Reg],
     vectors: usize,
     stack: u64,
-    /// 溜める長さ以上の文字列があった。
-    long: bool,
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Variadic<'_, '_, '_, R, S, H, I> {
@@ -83,32 +104,32 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Arguments for Variadic<'
     }
 
     fn string(&mut self, at: u64, most: usize) -> Option<Vec<u8>> {
-        let text = self.service.string(at, most).ok()?;
-        self.long |= text.len() >= BUFFER;
-        Some(text)
+        self.service.string(at, most).ok()
     }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
-    /// libSystem の stdio の関数 `number` を呼び、戻り値を RAX に置く。
+    /// libSystem のホストを呼ぶ関数 `number` を呼び、戻り値を RAX に置く。
     ///
     /// # 契約
     /// - 拒む: 知らない番号と、確かめていない形は `Unsupported` @test(sake-mac::stdio what_was_not_measured_stops)
     /// - 後: 溜めて書くバイト列・戻り値・errno は macOS と同じ @test(sake-mac::stdio printing_matches_the_model)
+    /// - 後: 確保の失敗と `abort` は macOS と同じ @test(sake-mac::dynamic every_dynamic_file_ends_as_on_macos)
     /// - 変える: cpu, self
     /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
-    pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<(), End> {
+    pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let function = Function::from_number(number).ok_or(End::Unsupported(Unsupported::Call(number)))?;
         self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;
-        let answer = self.stdio_function(cpu, function);
+        let answer = self.hosted(cpu, function);
         let answer = self.memory.follow(self.files).map_err(Stop::from).and(answer);
         match answer {
-            Ok(value) => {
+            Ok(Done::Value(value)) => {
                 // (書き出しと確認は、呼んだ側の引数を残すため RAX だけを変える)
                 cpu.set_reg(Reg::Rax, value);
-                Ok(())
+                Ok(Outcome::Continue)
             }
+            Ok(Done::Abort) => Ok(Outcome::Abort),
             Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => Err(end),
             // (番地や記述子の失敗が、呼び出しの途中で起きた形は確かめていない)
@@ -149,7 +170,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `FILE *` の指す記述子。
     fn stream(&self, value: u64) -> Result<i32, Stop> {
-        let found = self.stdio.streams.iter().find(|(known, _)| *known == value && value != 0);
+        let found = self.libc.streams.iter().find(|(known, _)| *known == value && value != 0);
         found.map(|(_, descriptor)| i32::from(*descriptor)).ok_or(Stop::Unmeasured(Case::Stream))
     }
 
@@ -180,10 +201,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 最初に標準出力へ書くとき、macOS は記述子の `fstat` で入れ物を決める。閉じていれば errno に EBADF が残る。
     fn prepare(&mut self) -> Result<(), Stop> {
-        if self.stdio.made {
+        if self.libc.made {
             return Ok(());
         }
-        self.stdio.made = true;
+        self.libc.made = true;
         match self.outside(1) {
             Ok(Some(OUTPUT)) => Ok(()),
             Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
@@ -192,19 +213,19 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// `stream` (記述子) へ `data` を stdio で書く。標準出力は溜め、標準エラー出力はすぐに書く。
+    /// `stream` (記述子) へ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。
     fn print(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
         if fd != 1 {
             return self.emit(fd, data);
         }
         self.prepare()?;
-        let out = self.stdio.held.push(data);
+        let out = self.libc.held.push(data);
         if out.is_empty() { Ok(()) } else { self.emit(1, &out) }
     }
 
     /// 溜めた分を書く。書けなければ errno を残して `EOF`。
     fn flush(&mut self) -> Result<u64, Stop> {
-        let held = self.stdio.held.take();
+        let held = self.libc.held.take();
         if held.is_empty() {
             return Ok(0);
         }
@@ -215,48 +236,122 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// 一度に渡すバイト列。溜める長さ以上は、macOS の書き方を確かめていない。
-    fn given(data: Vec<u8>) -> Result<Vec<u8>, Stop> {
-        if data.len() < BUFFER { Ok(data) } else { Err(Stop::Unmeasured(Case::Buffering)) }
-    }
-
-    /// 書式を読んで `fd` へ書き、書いた長さを返す。`registers` は可変長引数の整数の残りのレジスタ。
-    fn formatted(&mut self, cpu: &Cpu, fd: i32, at: u64, registers: &'static [Reg]) -> Result<u64, Stop> {
-        let text = Self::given(self.whole(at)?)?;
+    /// 書式を読んだ結果。`registers` は可変長引数の整数の残りのレジスタ。
+    fn rendered(&mut self, cpu: &Cpu, at: u64, registers: &'static [Reg]) -> Result<Formatted, Stop> {
+        let text = self.whole(at)?;
+        // (溜める長さ以上の書式の、文字列でない所の分け方は確かめていない)
+        if text.len() >= BUFFER {
+            return Err(Stop::Unmeasured(Case::Buffering));
+        }
         // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, long: false };
-        let out = format::format(&text, &mut arguments).map_err(|refused| {
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack };
+        format::format(&text, &mut arguments).map_err(|refused| {
             Stop::Unmeasured(match refused {
                 Unformatted::Argument => Case::Address,
                 Unformatted::Directive | Unformatted::Long => Case::Format,
             })
-        })?;
-        if arguments.long {
-            return Err(Stop::Unmeasured(Case::Buffering));
-        }
-        self.print(fd, &out)?;
-        Ok(len64(out.len()))
+        })
     }
 
-    fn stdio_function(&mut self, cpu: &Cpu, function: Function) -> Result<u64, Stop> {
+    /// 書式を読んで `fd` へ書き、書いた長さを返す。
+    fn formatted(&mut self, cpu: &Cpu, fd: i32, at: u64, registers: &'static [Reg]) -> Result<u64, Stop> {
+        let out = self.rendered(cpu, at, registers)?;
+        for piece in out.pieces() {
+            self.print(fd, piece)?;
+        }
+        Ok(len64(out.bytes.len()))
+    }
+
+    /// 書式を読んで `buffer` の `size` バイトに、0 で終わるように書く。返すのは切る前の長さ。
+    fn formatted_into(&mut self, cpu: &Cpu, buffer: u64, size: u64, at: u64, registers: &'static [Reg]) -> Result<u64, Stop> {
+        let out = self.rendered(cpu, at, registers)?;
+        let length = len64(out.bytes.len());
+        if let Some(room) = size.checked_sub(1) {
+            let kept = usize::try_from(room.min(length)).map_err(|_| Stop::Unmeasured(Case::Format))?;
+            let mut text = out.bytes;
+            text.truncate(kept);
+            text.push(0);
+            if self.memory.copy_out(self.files, buffer, &text)? < text.len() {
+                return Err(Stop::Unmeasured(Case::Address));
+            }
+        }
+        Ok(length)
+    }
+
+    /// `size` バイトの塊。置けなければ errno を書いて NULL (0)。
+    fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
+        if size >= NEVER {
+            return self.set_errno(NO_MEMORY).map(|()| 0);
+        }
+        if size > MOST {
+            return Err(Stop::Unmeasured(Case::Heap));
+        }
+        if let Some(at) = self.libc.heap.allocate(size) {
+            return Ok(at);
+        }
+        // (長さは MOST 以下なので、頁に切り上げられる)
+        let arena = size.max(ARENA).next_multiple_of(0x1000);
+        let request = Request { at: 0, size: arena, protection: READ_WRITE, flags: ANONYMOUS, fd: -1, offset: 0 };
+        match self.memory.map(self.files, request) {
+            Ok(at) => self.libc.heap.add(at, arena),
+            Err(Unmapped::Refused(_)) => return self.set_errno(NO_MEMORY).map(|()| 0),
+            Err(other) => return Err(other.into()),
+        }
+        self.libc.heap.allocate(size).ok_or(Stop::Unmeasured(Case::Heap))
+    }
+
+    /// `at` から `size` バイトを 0 にする。
+    fn clear(&mut self, at: u64, size: u64) -> Result<(), Stop> {
+        let zeros = [0; 0x1000];
+        let mut done = 0;
+        while done < size {
+            let piece = usize::try_from(size.saturating_sub(done)).map_or(zeros.len(), |left| left.min(zeros.len()));
+            let data = zeros.get(..piece).unwrap_or(&zeros);
+            if self.memory.copy_out(self.files, at.wrapping_add(done), data)? < data.len() {
+                return Err(Stop::Unmeasured(Case::Address));
+            }
+            done = done.saturating_add(len64(data.len()));
+        }
+        Ok(())
+    }
+
+    fn reallocate(&mut self, at: u64, size: u64) -> Result<u64, Stop> {
+        if at == 0 {
+            return self.allocate(size);
+        }
+        let old = self.libc.heap.size_of(at).ok_or(Stop::Unmeasured(Case::Heap))?;
+        let new = self.allocate(size)?;
+        if new != 0 {
+            let kept = usize::try_from(old.min(size)).map_err(|_| Stop::Unmeasured(Case::Heap))?;
+            let data = self.take(at, kept)?;
+            if data.len() < kept || self.memory.copy_out(self.files, new, &data)? < data.len() {
+                return Err(Stop::Unmeasured(Case::Address));
+            }
+            self.libc.heap.release(at);
+        }
+        Ok(new)
+    }
+
+    fn hosted(&mut self, cpu: &Cpu, function: Function) -> Result<Done, Stop> {
         // (libSystem の関数は、四つめの引数を R10 に移して呼ぶ)
         let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
-        match function {
+        let value = match function {
             Function::Printf => self.formatted(cpu, 1, first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
                 let fd = self.stream(first)?;
                 self.formatted(cpu, fd, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9])
             }
             Function::Puts => {
-                let mut text = Self::given(self.whole(first)?)?;
-                text.push(b'\n');
+                // (文字列と改行は別の一つ分)
+                let text = self.whole(first)?;
                 self.print(1, &text)?;
+                self.print(1, b"\n")?;
                 Ok(u64::from(b'\n'))
             }
             Function::Fputs => {
                 let fd = self.stream(second)?;
-                let text = Self::given(self.whole(first)?)?;
+                let text = self.whole(first)?;
                 self.print(fd, &text)?;
                 Ok(len64(text.len()))
             }
@@ -267,10 +362,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Function::Fwrite => {
                 let fd = self.stream(fourth)?;
-                let total = second.checked_mul(third).and_then(|total| usize::try_from(total).ok()).filter(|total| *total < BUFFER);
-                let total = total.ok_or(Stop::Unmeasured(Case::Buffering))?;
+                let total = second.checked_mul(third).and_then(|total| usize::try_from(total).ok()).filter(|total| *total <= LONGEST);
+                let total = total.ok_or(Stop::Unmeasured(Case::Format))?;
                 if total == 0 {
-                    return Ok(0);
+                    return Ok(Done::Value(0));
                 }
                 let data = self.take(first, total)?;
                 if data.len() < total {
@@ -281,15 +376,37 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Function::Fflush => {
                 if first != 0 && self.stream(first)? != 1 {
-                    return Ok(0);
+                    return Ok(Done::Value(0));
                 }
                 self.flush()
             }
             // (終わる前の書き出し。失敗しても終わり方は変わらない)
             Function::Flush => self.flush().map(|_| u64::from(function.number())),
-            Function::Smashed => {
-                if self.stdio.held.is_empty() { Ok(u64::from(function.number())) } else { Err(Stop::Unmeasured(Case::Buffering)) }
+            // (macOS は溜めた分を書かずに終わる)
+            Function::Smashed => Ok(u64::from(function.number())),
+            Function::Malloc => self.allocate(first),
+            Function::Calloc => match first.checked_mul(second) {
+                Some(total) => {
+                    let at = self.allocate(total)?;
+                    if at != 0 {
+                        self.clear(at, total)?;
+                    }
+                    Ok(at)
+                }
+                None => self.set_errno(NO_MEMORY).map(|()| 0),
+            },
+            Function::Realloc => self.reallocate(first, second),
+            Function::Free => {
+                // (塊でない番地を返すと、溜めた分を書いて `abort` する)
+                if first != 0 && !self.libc.heap.release(first) {
+                    self.flush()?;
+                    return Ok(Done::Abort);
+                }
+                Ok(0)
             }
-        }
+            Function::Snprintf => self.formatted_into(cpu, first, second, third, &[Reg::R10, Reg::R8, Reg::R9]),
+            Function::Sprintf => self.formatted_into(cpu, first, u64::MAX, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
+        }?;
+        Ok(Done::Value(value))
     }
 }
