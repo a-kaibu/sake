@@ -4,7 +4,7 @@
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
 //! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
 //! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
-//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
+//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、cabinet (guest/loadcab.golden)、opengl32 (guest/loadgl.golden) と glu32 (guest/loadglu.golden) は CI の Windows で同じに測った。
 //!
 //! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
 //! 読み込まれていれば変わらない ([`Windows::load_late`])。
@@ -168,7 +168,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
-        Dll::Opengl32 => Left::Opengl,
+        Dll::Opengl32 | Dll::Glu32 => Left::Opengl,
         Dll::Msdmo
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,

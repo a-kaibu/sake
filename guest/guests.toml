@@ -1623,6 +1623,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "glumatrix"
+about = "glu32 の行列・投影・文字列の関数を確かめるゲスト (`guest/glumatrix.c`)。"
+golden = true
+
+[[guest]]
 name = "glarray"
 about = "頂点の配列の覚え方・要素の読み方・配列で描く呼び出しを確かめるゲスト (`guest/glarray.c`)。"
 golden = true
@@ -7328,6 +7333,11 @@ golden = true
 [[guest]]
 name = "loadgl"
 about = "opengl32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadgl.c`)。"
+golden = true
+
+[[guest]]
+name = "loadglu"
+about = "glu32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadglu.c`)。"
 golden = true
 
 [[guest]]
