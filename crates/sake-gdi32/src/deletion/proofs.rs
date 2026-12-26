@@ -16,7 +16,7 @@ fn gdi_deletion() {
     let life = if dead { Life::Deleted } else { Life::Live };
     let kind: u8 = kani::any();
     let object = match kind {
-        0 => Some(Object::Pen(Pen { style: 0, width: 0, color: ColorRef::new(kani::any()), ext: false }, life)),
+        0 => Some(Object::Pen(Pen { style: 0, width: 0, color: ColorRef::new(kani::any()), ext: false })),
         1 => Some(Object::ColorSpace(ColorSpace::STANDARD, life)),
         2 => Some(Object::Brush(Brush::Solid(ColorRef::new(kani::any())))),
         3 => Some(Object::Palette(Vec::new(), crate::PaletteOrigin::Listed)),

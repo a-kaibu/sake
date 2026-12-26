@@ -90,9 +90,11 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
     if object.0 == 0 && kind.is_none() {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
+    // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
+    if ctx.dll().gone(object) == Some(Family::Other) {
+        return Ok(Reply::Return(OBJ_PEN));
+    }
     match kind {
-        // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
-        None if ctx.dll().gone(object) == Some(Family::Other) => Ok(Reply::Return(OBJ_PEN)),
         None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
         Some(None) => Err(unsupported(API, Gdi32Case::ScreenAndWindowDc)),
         Some(Some(kind)) => Ok(Reply::Return(kind)),

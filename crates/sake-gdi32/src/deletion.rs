@@ -83,7 +83,13 @@ impl Gdi {
 
     /// 選んだまま消したもののうち、もう選んでいる DC の無いもの。
     fn unselected(&self) -> Vec<Hgdi> {
-        self.doomed.iter().copied().filter(|handle| !self.in_use(*handle)).collect()
+        let mut free = Vec::new();
+        for handle in &self.doomed {
+            if !self.in_use(*handle) {
+                free.push(*handle);
+            }
+        }
+        free
     }
 
     /// 選んだまま消したペンとブラシのうち、選んでいる DC が無くなったものを消す。ビットマップは画素のメモリも返すので [`Gdi::orphans`] で消す。

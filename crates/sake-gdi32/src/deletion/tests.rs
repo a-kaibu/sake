@@ -166,6 +166,8 @@ proptest! {
                 }
                 Op::Renew(dc) => {
                     gdi.retire_dc(dcs[dc]);
+                    // ペンとブラシは、DC を消すだけで消える。
+                    prop_assert!(gdi.unselected().into_iter().all(|handle| gdi.bitmap(handle).is_some()));
                     prop_assert_eq!(gdi.orphans(), []);
                     dcs[dc] = memory_dc(&mut gdi);
                     model.dcs[dc] = vec![[0; KINDS]];
