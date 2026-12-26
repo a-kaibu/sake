@@ -94,6 +94,12 @@ golden = true
 behaviors = "none"
 
 [[guest]]
+name = "d3d7vfog"
+about = "Direct3D 7 の頂点の霧 (FOGVERTEXMODE) のゲスト (`guest/d3d7vfog.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
