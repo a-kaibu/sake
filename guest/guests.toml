@@ -7496,6 +7496,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexres"
+about = "d3dx9_35.dll の D3DXCreateTextureFromResource{,Ex}{A,W} が引く資源の種類と装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxtexres.c`、資源は `guest/d3dxtexres.rc` と `guest/d3dxtexres/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexwide"
 about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
 golden = true

@@ -20,6 +20,7 @@ use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
 mod needs;
+mod resource;
 mod profile;
 mod texture;
 
