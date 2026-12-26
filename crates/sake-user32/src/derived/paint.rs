@@ -17,6 +17,7 @@
 //!   エラーを 0 にする (guest/wizmemo.ja-golden)。
 //! - フォーカスが移ると、どちらのボタンも消去を求めずに全体を描き直す。
 
+use sake_geom::{Point, Size};
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -448,7 +449,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi
     let units = window.text.units().to_vec();
     let limit = if super::label::wraps(window.style) { i32::try_from(width).map_err(|_| refuse())? } else { i32::MAX };
     let rows = super::super::drawtext::wrapped_rows(ctx, dc, &units, limit)?;
-    let mut ops = vec![Op::Brush(Area::at(0, 0, i64::from(width), i64::from(height)), brush)];
+    let mut ops = vec![Op::Brush(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }), brush)];
     for row in rows {
         if !row.text.is_empty() {
             ops.push(Op::Text((0, row.top), codepage::ansi(&row.text, code_page).ok_or_else(refuse)?, text, Smoothing::Font));
@@ -475,7 +476,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
     if window.cues_hidden {
         label.underline = None;
     } else if focused {
-        ops.push(Op::Dots(nested(Area::at(0, 0, width, height), FOCUS_INSET), rgb(Color::Face3d)));
+        ops.push(Op::Dots(nested(Area::at(Point { x: 0, y: 0 }, Size { width, height }), FOCUS_INSET), rgb(Color::Face3d)));
     }
     let at = (middle(width, label.size.width), middle(height, label.size.height));
     super::super::control::look::write(&mut ops, &label, at, rgb(Color::ButtonText), Smoothing::Font);

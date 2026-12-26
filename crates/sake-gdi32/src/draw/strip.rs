@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_raster::geom::{Point, Size};
 use sake_save::Save;
 use kome::Resource;
 
@@ -220,7 +221,7 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
 ///
 /// 篩型で絞らない: 座標はどの値でも (64 ビットに広げる)
 fn asked([left, top, width, height]: [i32; 4]) -> Area {
-    Area::at(i64::from(left), i64::from(top), i64::from(width.max(0)), i64::from(height.max(0)))
+    Area::at(Point { x: i64::from(left), y: i64::from(top) }, Size { width: i64::from(width.max(0)), height: i64::from(height.max(0)) })
 }
 
 /// ビットマップの矩形の画素を `pixel(x, y, 今の値)` の値にする (値はビットマップの形式の生の値、32 ビットは 0xAARRGGBB)。
@@ -283,9 +284,9 @@ pub fn tint_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, m
     let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
     let shift = (i64::from(sx).saturating_sub(i64::from(x)), i64::from(sy).saturating_sub(i64::from(y)));
     let area = asked([x, y, width, height]);
-    let within = area.intersect(mask.pixels.layout().bounds().shift(shift.0.wrapping_neg(), shift.1.wrapping_neg()));
+    let within = area.intersect(mask.pixels.layout().bounds().shift(Point { x: shift.0.wrapping_neg(), y: shift.1.wrapping_neg() }));
     for part in target.clip.intersect(within).areas() {
-        let from = part.shift(shift.0, shift.1);
+        let from = part.shift(Point { x: shift.0, y: shift.1 });
         let mut covers = source_pixels(ctx, api, &mask.pixels, from, (&mask.pixels, Mix::Same, Placing::Copied))?.into_iter();
         paint(ctx, &target.pixels, *part, |_, _, old| Ok(if covers.next().ok_or(state("マスクの画素の数"))? & !TOP == 0 { old } else { raw }))?;
     }

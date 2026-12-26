@@ -1,6 +1,7 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_raster::geom::Size;
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, raw, reals, refuse};
@@ -114,7 +115,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     }
     let mut image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     if from.get() != 0
-        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels), (from, pitch.0))?
+        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels.into()), (from, pitch.0))?
     {
         return Ok(raised);
     }
@@ -132,8 +133,8 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &mut Image, Area, (Va, u32)) -> Result<Result<(), Reply>, End>)]
 fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, pitch): (Va, u32)) -> Result<Result<(), Reply>, End> {
-    let area = area.intersect(Area::whole(image.pixels()));
-    let [across, down] = area.sides();
+    let area = area.intersect(Area::whole(image.pixels().into()));
+    let Size { width: across, height: down } = area.sides();
     if across == 0 {
         return Ok(Ok(()));
     }
@@ -159,7 +160,7 @@ fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, 
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [u32; 2]) -> Result<Result<Area, Reply>, End>)]
 fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Result<Area, Reply>, End> {
-    Ok(optional::<4>(ctx, from)?.map(|area| area.map(|[left, top, right, bottom]| Area { left, top, right, bottom }).absent(Absent::Omitted, Area::whole(pixels))))
+    Ok(optional::<4>(ctx, from)?.map(|area| area.map(|[left, top, right, bottom]| Area { left, top, right, bottom }).absent(Absent::Omitted, Area::whole(pixels.into()))))
 }
 
 /// ID2D1Bitmap::GetSize。

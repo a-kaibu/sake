@@ -57,6 +57,8 @@ pub(crate) struct Facts {
     pub(crate) foreign: Vec<usize>,
     /// 値が無いときの代わりの値を選ぶ呼び出し (試験の mod の中は除く)。
     pub(crate) fallbacks: Vec<(usize, Fallback)>,
+    /// 同じ基本の型の引数を二つ以上取る `pub fn` の行と名前 (試験の mod の中は除く)。
+    pub(crate) swappable: Vec<(usize, String)>,
 }
 
 impl Facts {
@@ -296,6 +298,39 @@ impl<'ast> Visit<'ast> for Leaving {
     }
 }
 
+/// 意味を持たない基本の型。同じ型の引数が並ぶと、呼ぶ側が順を取り違えてもコンパイルが通る。
+const PRIMITIVES: [&str; 13] = ["bool", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"];
+
+/// 引数の型 `ty` が呼ぶ側に書かせる基本の型。組の要素と、要素に名前を付けて受ける配列 (`[width, height]: [u32; 2]`) の要素も、
+/// 並べて書くのは同じなので数える。
+fn primitives(pattern: &syn::Pat, ty: &syn::Type, out: &mut Vec<String>) {
+    match (pattern, ty) {
+        (_, syn::Type::Path(path)) => out.extend(path.path.get_ident().map(ToString::to_string).filter(|name| PRIMITIVES.contains(&name.as_str()))),
+        (_, syn::Type::Tuple(tuple)) => tuple.elems.iter().for_each(|element| primitives(pattern, element, out)),
+        (syn::Pat::Slice(names), syn::Type::Array(array)) => names.elems.iter().for_each(|name| primitives(name, &array.elem, out)),
+        _ => {}
+    }
+}
+
+impl Collect<'_> {
+    /// 公開の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。
+    fn signature(&mut self, vis: &syn::Visibility, sig: &syn::Signature) {
+        if self.testing || !matches!(vis, syn::Visibility::Public(_)) {
+            return;
+        }
+        let mut found = Vec::new();
+        for input in &sig.inputs {
+            if let syn::FnArg::Typed(typed) = input {
+                primitives(&typed.pat, &typed.ty, &mut found);
+            }
+        }
+        found.sort_unstable();
+        if found.windows(2).any(|pair| matches!(pair, [first, second] if first == second)) {
+            self.facts.swappable.push((sig.ident.span().start().line, sig.ident.to_string()));
+        }
+    }
+}
+
 impl<'ast> Visit<'ast> for Collect<'_> {
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         let outer = self.testing;
@@ -323,6 +358,16 @@ impl<'ast> Visit<'ast> for Collect<'_> {
             self.choice(node.if_token.span().start().line, (&choice.pat, found), other);
         }
         syn::visit::visit_expr_if(self, node);
+    }
+
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.signature(&node.vis, &node.sig);
+        syn::visit::visit_item_fn(self, node);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.signature(&node.vis, &node.sig);
+        syn::visit::visit_impl_item_fn(self, node);
     }
 
     fn visit_item_use(&mut self, _: &'ast syn::ItemUse) {}

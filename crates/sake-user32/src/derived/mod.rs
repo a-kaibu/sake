@@ -40,6 +40,7 @@ pub use self::field::Field;
 pub(super) use self::field::asked;
 pub(super) use self::uistate::{UIS_INITIALIZE, WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE, change as change_ui_state, query as query_ui_state, update as update_ui_state};
 
+use sake_geom::{Point, Size};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -460,7 +461,7 @@ fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let window = user.window(hwnd.0).ok_or(state("枠を描くコントロールが無い"))?;
     let at = super::family::relative(user, window.family, window.window).ok_or(state("枠を描くコントロールの親が無い"))?;
     let (width, height) = window.window.size();
-    Ok(Area::at(i64::from(at.x), i64::from(at.y), i64::from(width), i64::from(height)))
+    Ok(Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) }))
 }
 
 /// 書体 `font` の文字の升の高さと、文字 `letters` ごとの幅。

@@ -49,6 +49,7 @@ sake-gdi32 = { path = "crates/sake-gdi32" }
 sake-gdi32-core = { path = "crates/sake-gdi32-core" }
 sake-gdiplus = { path = "crates/sake-gdiplus" }
 sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
+sake-geom = { path = "crates/sake-geom" }
 sake-gl = { path = "crates/sake-gl" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-guestmem = { path = "crates/sake-guestmem" }
@@ -298,6 +299,8 @@ opt-level = 3
 opt-level = 3
 [profile.ship.package.sake-num]
 opt-level = 3
+[profile.ship.package.sake-geom]
+opt-level = 3
 [profile.ship.package.sake-vector]
 opt-level = 3
 [profile.ship.package.sake-image]
@@ -316,6 +319,8 @@ debug = false
 # 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
 # cargo flux が dev から作る表と重ならないように)。
 [profile.test.package.sake-num]
+opt-level = 2
+[profile.test.package.sake-geom]
 opt-level = 2
 [profile.test.package.sake-cpu]
 opt-level = 2

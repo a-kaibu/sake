@@ -26,7 +26,7 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
     let left = u32::try_from(rect.left).ok()?;
     for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
-        let at = usize::try_from(plane.offset(left, y)?).ok()?;
+        let at = usize::try_from(plane.offset(Point { x: left, y })?).ok()?;
         for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
             cell.copy_from_slice(texel);
         }
@@ -52,8 +52,8 @@ pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Pl
     }
     let step = usize::try_from(unit.height).ok()?;
     for y in (0..height).step_by(step) {
-        let read = usize::try_from(source.offset(left, top.checked_add(y)?)?).ok()?;
-        let write = usize::try_from(plane.offset(into, down.checked_add(y)?)?).ok()?;
+        let read = usize::try_from(source.offset(Point { x: left, y: top.checked_add(y)? })?).ok()?;
+        let write = usize::try_from(plane.offset(Point { x: into, y: down.checked_add(y)? })?).ok()?;
         dst.get_mut(write..write.checked_add(length)?)?.copy_from_slice(src.get(read..read.checked_add(length)?)?);
     }
     Some(())
@@ -365,7 +365,7 @@ impl Work<'_> {
 
     /// 転送先の座標 `at` から右へ `count` 個の画素のバイト列。
     fn span<'d>(&self, dst: &'d mut [u8], plane: Plane, at: Point<i32>, count: usize) -> Option<&'d mut [u8]> {
-        let first = plane.offset(distance(self.corner.x, at.x)?, distance(self.corner.y, at.y)?)?;
+        let first = plane.offset(Point { x: distance(self.corner.x, at.x)?, y: distance(self.corner.y, at.y)? })?;
         let first = usize::try_from(first).ok()?;
         let length = count.checked_mul(usize::try_from(plane.format().bytes()).ok()?)?;
         dst.get_mut(first..first.checked_add(length)?)
@@ -381,7 +381,7 @@ impl Work<'_> {
     fn trail(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
         let Transfer { from, to, key: _, mirror: _, within: Within { extra, floor: _ }, means: _, tint: _ } = self.transfer;
         let shifted = Rect { left: to.left.checked_sub(i32::from(extra))?, right: to.left, ..to };
-        let bounds = plane.bounds().moved(self.corner.x, self.corner.y)?;
+        let bounds = plane.bounds().moved(self.corner)?;
         let Some(area) = shifted.overlap(cut).and_then(|area| area.overlap(bounds)) else { return Some(()) };
         for y in area.top..area.bottom {
             let row = u32::try_from(from.top).ok()?.checked_add(distance(to.top, y)?)?;
@@ -392,7 +392,7 @@ impl Work<'_> {
                     Some(at) => *self.source.bytes.get(at)?,
                     None => *self.source.lead.get(self.source.lead.len().checked_add(first)?.checked_sub(behind)?)?,
                 };
-                plane.put(dst, distance(self.corner.x, x)?, distance(self.corner.y, y)?, u32::from(byte))?;
+                plane.put(dst, Point { x: distance(self.corner.x, x)?, y: distance(self.corner.y, y)? }, u32::from(byte))?;
             }
         }
         Some(())
@@ -468,7 +468,7 @@ pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<
     }
     to.width()?;
     to.height()?;
-    let bounds = plane.bounds().moved(corner.x, corner.y)?;
+    let bounds = plane.bounds().moved(corner)?;
     // 転送先の矩形が面の外でも、左の余分な画素は面に入りうる。
     let part = to.overlap(bounds).absent(Absent::NotFound, Rect { right: to.left, ..to });
     let work = Work { source, transfer, corner, part };
@@ -507,8 +507,8 @@ pub fn clear_high_bits(bytes: &mut [u8], plane: Plane, rect: Rect) -> Option<()>
     }
     for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
         for x in u32::try_from(rect.left).ok()?..u32::try_from(rect.right).ok()? {
-            let color = plane.get(bytes, x, y)? & 0x00FF_FFFF;
-            plane.put(bytes, x, y, color)?;
+            let color = plane.get(bytes, Point { x, y })? & 0x00FF_FFFF;
+            plane.put(bytes, Point { x, y }, color)?;
         }
     }
     Some(())
