@@ -3,6 +3,7 @@
 //! Direct3D 6 までの装置は、レンダーステートと段の状態を別々に覚えて読ませる。描くときに効くのは、どちらの表でも後から
 //! 変えた方で、覚えている値と同じ値の書き込みは何も変えない (guest/d3d6text.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 /// 段 `stage` の状態 `state` を置かないうちの値 (実機: d3d7tss.golden)。
@@ -43,7 +44,7 @@ impl Texels {
     /// 状態 `index` の値。後から置いた値で、置いていなければ段 0 の既定。
     #[must_use]
     pub fn at(&self, index: u32) -> u32 {
-        self.changed.iter().find(|(known, _)| *known == index).map_or_else(|| texstate_default(0, index), |(_, value)| *value)
+        self.changed.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).absent_with(Absent::Unset, || texstate_default(0, index))
     }
 
     /// アルファの演算が、透明さを持たない形式では頂点のアルファになるか。

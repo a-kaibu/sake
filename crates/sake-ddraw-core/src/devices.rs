@@ -1,5 +1,6 @@
 //! Direct3D の装置を作るときと問い合わせるときの判定: 装置の GUID、描く仕組み、装置のインターフェイス。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::guid;
 use sake_save::Save;
 
@@ -77,7 +78,7 @@ impl Named {
     /// GUID の 16 バイトが指すもの。
     #[must_use]
     pub fn of(wanted: &[u8]) -> Self {
-        DEVICES.iter().find(|(known, _)| known.as_slice() == wanted).map_or(Self::Unknown, |(_, named)| *named)
+        DEVICES.iter().find(|(known, _)| known.as_slice() == wanted).map(|(_, named)| *named).absent(Absent::NotFound, Self::Unknown)
     }
 }
 
