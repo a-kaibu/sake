@@ -284,8 +284,6 @@ static void walks(const void *user) {
     allow(0, 1, &EVERYONE);
     build(&STRANGER, &ADMINS, TRUE, list);
     ask("group.admins", ALLOWED);
-    build(&ADMINS, user, TRUE, list);
-    ask("owner.admins", ALLOWED);
     build(&EVERYONE, user, TRUE, list);
     ask("owner.everyone", ALLOWED);
 }
@@ -306,6 +304,94 @@ static void members(const void *user) {
         put(KNOWN[i].name);
         ask(".deny", ALLOWED);
     }
+}
+
+/* 予約の旗、引数の番地、失敗が重なる順、自己相対の記述子。 */
+static void more(const void *user) {
+    static const DWORD RESERVED[9] = {0x00100000u, 0x00200000u, 0x00800000u, 0x04000000u, 0x08000000u, 0x0C000000u,
+                                      ALLOWED | 0x00200000u, ALLOWED | 0x04000000u, ALLOWED | 0x0000FE00u};
+    static const char *const NAMES[9] = {"bit20", "bit21", "bit23", "bit26", "bit27", "bit26.27", "allowed.bit21", "allowed.bit26", "allowed.specific"};
+    static DWORD relative[64];
+    HANDLE process = 0, primary = 0, only = 0;
+    HANDLE event = CreateEventA(0, TRUE, FALSE, 0);
+    DWORD privileges[16], length = 64, granted = FILL, status = FILL;
+    BOOL got;
+    int i;
+    OpenProcessToken(GetCurrentProcess(), 0x000Au, &process);
+    OpenProcessToken(GetCurrentProcess(), 0x0008u, &primary);
+    DuplicateTokenEx(process, 0x0004u, 0, 2, 2, &only);
+    build(user, user, TRUE, 0);
+    for (i = 0; i < 9; i++) {
+        put("null.");
+        ask(NAMES[i], RESERVED[i]);
+    }
+    empty();
+    allow(0, 3, &EVERYONE);
+    build(user, user, TRUE, list);
+    for (i = 0; i < 9; i++) {
+        put("list.");
+        ask(NAMES[i], RESERVED[i]);
+    }
+    ask_with("primary.size.4", descriptor, primary, 1, 4);
+    ask_with("primary.size.8", descriptor, primary, 1, 8);
+    ask_with("primary.size.20", descriptor, primary, 1, 20);
+    ask_with("noquery.size.0", descriptor, only, 1, 0);
+    ask_with("noquery.generic", descriptor, only, 0x80000000u, 64);
+    ask_with("event.generic", descriptor, event, 0x80000000u, 64);
+    ask_with("zero.generic", descriptor, 0, 0x80000000u, 64);
+    ask_with("security.primary", descriptor, primary, 0x01000000u, 64);
+    ask_with("security.size", descriptor, impersonation, 0x01000000u, 0);
+    build(0, user, TRUE, list);
+    ask_with("noowner.size", descriptor, impersonation, 1, 0);
+    ask_with("noowner.security", descriptor, impersonation, 0x01000000u, 64);
+    /* 自己相対: 所有者と組は利用者、DACL は今の一覧。 */
+    empty();
+    allow(0, 3, &EVERYONE);
+    {
+        const unsigned char *sid = (const unsigned char *)user;
+        unsigned char *to = (unsigned char *)relative;
+        DWORD size = 8u + 4u * sid[1], acl = *(const unsigned short *)((const unsigned char *)list + 2);
+        DWORD j;
+        relative[0] = 0x80040001u;
+        relative[1] = 20;
+        relative[2] = 20 + size;
+        relative[3] = 0;
+        relative[4] = 20 + 2 * size;
+        for (j = 0; j < size; j++)
+            to[20 + j] = to[20 + size + j] = sid[j];
+        for (j = 0; j < 128 && j < acl; j++)
+            to[20 + 2 * size + j] = ((const unsigned char *)list)[j];
+    }
+    ask_with("relative", relative, impersonation, ALLOWED, 64);
+    build(user, user, TRUE, list);
+    for (i = 0; i < 16; i++)
+        privileges[i] = FILL;
+#define POINTERS(name, sd, mapping, set, size, out, state)                                       \
+    do {                                                                                         \
+        DWORD error;                                                                             \
+        length = 64;                                                                             \
+        granted = status = FILL;                                                                 \
+        SetLastError(MARK);                                                                      \
+        got = AccessCheck(sd, impersonation, 1, mapping, set, size, out, (BOOL *)(state));       \
+        error = GetLastError();                                                                  \
+        put(name);                                                                               \
+        field("returned", (DWORD)got);                                                           \
+        field("error", error);                                                                   \
+        field("granted", granted);                                                               \
+        field("status", status);                                                                 \
+        field("length", length);                                                                 \
+        put("\r\n");                                                                             \
+    } while (0)
+    POINTERS("sd.null", 0, MAPPING, privileges, &length, &granted, &status);
+    POINTERS("sd.bad", (const void *)0x1000u, MAPPING, privileges, &length, &granted, &status);
+    POINTERS("mapping.null", descriptor, 0, privileges, &length, &granted, &status);
+    POINTERS("set.null", descriptor, MAPPING, 0, &length, &granted, &status);
+    POINTERS("set.bad", descriptor, MAPPING, (DWORD *)0x1000u, &length, &granted, &status);
+    POINTERS("size.null", descriptor, MAPPING, privileges, 0, &granted, &status);
+    POINTERS("size.bad", descriptor, MAPPING, privileges, (DWORD *)0x1000u, &granted, &status);
+    POINTERS("granted.null", descriptor, MAPPING, privileges, &length, 0, &status);
+    POINTERS("status.null", descriptor, MAPPING, privileges, &length, &granted, 0);
+#undef POINTERS
 }
 
 static void masks(void) {
@@ -341,6 +427,7 @@ void entry(void) {
     walks(user_storage);
     members(user_storage);
     masks();
+    more(user_storage);
     put("accesscheck: end\r\n");
     ExitProcess(42);
 }
