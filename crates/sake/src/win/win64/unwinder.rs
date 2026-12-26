@@ -7,6 +7,7 @@
 
 use kome::{ProcessId, ThreadId};
 use sake_isa::Addr64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_mem::guest::host_len;
 use sake_win64::context::{CONTEXT, PARAMETERS, Record, capture, decode, load_registers, store_registers};
@@ -84,7 +85,7 @@ impl Primitive {
     /// 篩型で絞らない: 名前はどれでも (表と比べるだけ)
     pub(super) fn find(module: &str, name: &str) -> Option<Primitive> {
         let module = module.to_ascii_lowercase();
-        let module = module.strip_suffix(".dll").unwrap_or(&module);
+        let module = module.strip_suffix(".dll").absent(Absent::NotFound, &module);
         let module = if module == "ntdll" { "kernel32" } else { module };
         NAMES.iter().find(|(owner, known, _)| *owner == module && *known == name).map(|&(_, _, primitive)| primitive)
     }
@@ -152,6 +153,8 @@ impl Memory<'_, '_> {
 struct Walk<'m, 'a, 'e> {
     memory: &'m mut Memory<'a, 'e>,
     image: Placed,
+    /// 表の項目を読めなかった理由。
+    failed: Option<GuestError>,
 }
 
 impl unwind::Guest<GuestError> for Walk<'_, '_, '_> {
@@ -162,7 +165,14 @@ impl unwind::Guest<GuestError> for Walk<'_, '_, '_> {
 
     fn function(&mut self, rva: u32) -> Option<Function> {
         let (memory, image) = (&mut *self.memory, self.image);
-        image.table.search(rva, |index| memory.entry(image, index)).ok().flatten().map(|(_, function)| function)
+        match image.table.search(rva, |index| memory.entry(image, index)) {
+            Ok(found) => found.map(|(_, function)| function),
+            // 表を読めなければ、巻き戻しは壊れた情報として止まる。読めなかった理由は呼んだ側へ渡す。
+            Err(failed) => {
+                self.failed = Some(failed);
+                None
+            }
+        }
     }
 }
 
@@ -235,7 +245,7 @@ impl Windows {
                 next.set_reg(Reg::Rax, found);
             }
             Primitive::FileHeader => {
-                let base = self.wide_image(&mut memory, first)?.map_or(0, |image| u64::from(image.base));
+                let base = self.wide_image(&mut memory, first)?.map(|image| u64::from(image.base)).absent(Absent::NotFound, 0);
                 memory.write(second, &base.to_le_bytes())?;
                 next.set_reg(Reg::Rax, base);
             }
@@ -254,7 +264,12 @@ impl Windows {
                 let mut before = *cpu;
                 load_registers(&mut before, &context);
                 before.rip = third;
-                let unwound = unwind::unwind(before, second, function, &mut Walk { memory: &mut memory, image }).map_err(|failure| match failure {
+                let mut walk = Walk { memory: &mut memory, image, failed: None };
+                let unwound = unwind::unwind(before, second, function, &mut walk);
+                if let Some(failed) = walk.failed.take() {
+                    return Err(failed);
+                }
+                let unwound = unwound.map_err(|failure| match failure {
                     Failure::Memory(error) => error,
                     Failure::Malformed => refused("RtlVirtualUnwind", Kernel32Case::MalformedUnwindInformation),
                 })?;

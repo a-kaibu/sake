@@ -118,7 +118,7 @@ fn tell_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, out): (
         Ok(sheet) => ask(sheet),
         Err(status) => return Ok(status.reply()),
     };
-    Ok(ctx.write_or_raise(out, &word.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &word.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// `GdipCloneImage(絵, 出力先)`。
@@ -275,7 +275,7 @@ fn get_palette(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out, size): (GpImage, Va,
     let Ok(count) = u32::try_from(palette.colors.len()) else { return Err(sheet::lost()) };
     let (at, words) = if count == 0 { (out.wrapping_add(4), vec![0]) } else { (out, [palette.flags, count].into_iter().chain(palette.colors.iter().copied()).collect()) };
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
-    Ok(ctx.write_or_raise(at, &bytes)?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(at, &bytes)?, Status::Ok.reply()))
 }
 
 /// `GdipGetImagePaletteSize(絵, 出力先)`。
@@ -298,7 +298,7 @@ fn get_palette_size(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va))
         Err(status) => return Ok(status.reply()),
     };
     let Ok(size) = u32::try_from(size) else { return Err(sheet::lost()) };
-    Ok(ctx.write_or_raise(out, &size.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &size.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// `GdipGetImagePixelFormat(絵, 出力先)`。

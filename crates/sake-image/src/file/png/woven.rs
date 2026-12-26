@@ -1,5 +1,7 @@
 //! 組み込んだ順 (Adam7) の PNG の画素。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::{Fault, Rows};
 use super::{Chunks, Runs, Taken, moved, place, row_len, step, unfiltered, unpacked};
 use crate::Size;
@@ -144,13 +146,13 @@ pub(super) fn woven(found: &Chunks<'_>, size: Size, bits: u32) -> Result<Rows, F
     };
     let late = if short { passes.iter().position(|pass| pass.first() && pass.start.saturating_add(pass.line) > written) } else { None };
     for (at, pass) in passes.iter().enumerate() {
-        let kept = data.get(pass.start..pass.end().min(written)).unwrap_or(&[]);
+        let kept = data.get(pass.start..pass.end().min(written)).absent(Absent::PastEnd, &[]);
         let step = step(bits)?;
         let len = pass.line.saturating_sub(1);
         let mut lines = unfiltered(kept, len, step);
         // 揃わなかった行。
         let part = if late == Some(at) {
-            data.get(pass.start..held.min(pass.start.saturating_add(pass.line))).unwrap_or(&[])
+            data.get(pass.start..held.min(pass.start.saturating_add(pass.line))).absent(Absent::PastEnd, &[])
         } else {
             kept.chunks_exact(pass.line).remainder()
         };

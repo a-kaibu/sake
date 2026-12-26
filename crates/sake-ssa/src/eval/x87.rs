@@ -8,6 +8,7 @@ use sake_cpu::inst::x87::{StatusTo, X87};
 use sake_cpu::inst::{Atomicity, Inst, Op, Trap};
 use sake_cpu::{Cpu, Flags, Reg};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Unit, X87Step};
 
 /// 読んだ値を渡し、書く値を受け取る、番地を見ないメモリ (命令のバイトは `code` から読む)。
@@ -101,7 +102,7 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
         Unit::X87(op) if matches!(op.get(), X87::CompareFlags { .. }) => cpu.flags.bits() & Flags::STATUS,
         Unit::X87(op) if matches!(op.get(), X87::StoreStatus(StatusTo::Ax)) => cpu.reg(Reg::Eax) & 0xFFFF,
         Unit::X87(_) => 0,
-        Unit::Mmx(op) => op.target().map_or(0, |target| cpu.reg(target.reg)),
+        Unit::Mmx(op) => op.target().map(|target| cpu.reg(target.reg)).absent(Absent::Omitted, 0),
     };
     Ok(Ok(Computed { fpu: cpu.fpu, value, written: bus.written, len: bus.len }))
 }

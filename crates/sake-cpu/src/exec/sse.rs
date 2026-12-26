@@ -9,7 +9,7 @@ mod arith;
 mod mmx;
 mod moves;
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::ieee::Ieee;
 use crate::inst::sse::{Binary, Count, Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
@@ -48,7 +48,7 @@ impl<B: Bus> Ctx<'_, B> {
             Xmm::Mem(mem) => {
                 let addr = self.simd_address(mem, aligned)?;
                 let mut data = [0u8; 16];
-                self.bus.load(addr, data.get_mut(..usize::from(bytes)).unwrap_or(&mut [])).map_err(Exit::Fault)?;
+                self.bus.load(addr, data.get_mut(..usize::from(bytes)).absent(Absent::PastEnd, &mut [])).map_err(Exit::Fault)?;
                 Ok(u128::from_le_bytes(data))
             }
         }
@@ -59,7 +59,7 @@ impl<B: Bus> Ctx<'_, B> {
     fn simd_store(&self, mem: MemRef, value: u128, bytes: u8, aligned: bool) -> Result<Store, Exit> {
         let addr = self.simd_address(mem, aligned)?;
         let data = value.to_le_bytes();
-        Ok(Store::bytes(addr, data.get(..usize::from(bytes)).unwrap_or(&data)))
+        Ok(Store::bytes(addr, data.get(..usize::from(bytes)).absent(Absent::PastEnd, &data)))
     }
 
     /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる ([`crate::sse::Mxcsr::settle`])。

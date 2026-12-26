@@ -30,7 +30,7 @@
 //!
 //! [`Stored`]: crate::abi::Stored
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
     MemArg, Module, TypeSection, ValType,
@@ -141,7 +141,7 @@ pub const fn fields(import: Import) -> &'static [Field] {
 
 /// 語の数。
 fn words(import: Import) -> u32 {
-    fields(import).iter().map(|field| field.word.saturating_add(1)).max().unwrap_or(0)
+    fields(import).iter().map(|field| field.word.saturating_add(1)).max().absent(Absent::Empty, 0)
 }
 
 /// 結果 `results` (`fields` の順) の語 `word`。どれかの結果が幅に収まらないなら None。
@@ -160,7 +160,7 @@ pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     let mut packed: u64 = 0;
     for (field, value) in layout.iter().zip(results) {
         let value = u64::from(value.cast_unsigned());
-        if field.bits < 32 && value.checked_shr(field.bits).unwrap_or(0) != 0 {
+        if field.bits < 32 && value.unbounded_shr(field.bits) != 0 {
             return None;
         }
         if field.word == word {
@@ -197,7 +197,8 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     }
     let mut packed = failed;
     for (word, slot) in (0u32..).zip(packed.iter_mut()).take(count) {
-        *slot = pack(import, out, word).unwrap_or(-1);
+        let Some(whole) = pack(import, out, word) else { return failed };
+        *slot = whole;
     }
     packed
 }
@@ -334,7 +335,7 @@ fn arith(body: &mut Function, import: Import) {
         body.instruction(&Instruction::LocalGet(at));
     }
     // 演算の口の無い import はここへ来ない (module が演算の import にだけ使う)。
-    body.instruction(&arith_function(import).map_or(Instruction::Unreachable, Instruction::Call));
+    body.instruction(&arith_function(import).map(Instruction::Call).absent(Absent::NotFound, Instruction::Unreachable));
     trap_if_negative(body, params, true);
     body.instruction(&Instruction::Drop);
     if words(import) > 1 {
@@ -348,7 +349,7 @@ fn arith(body: &mut Function, import: Import) {
         body.instruction(&Instruction::I64ShrU);
         body.instruction(&Instruction::I32WrapI64);
         if field.bits < 32 {
-            let mask = 1u32.checked_shl(field.bits).unwrap_or(0).wrapping_sub(1);
+            let mask = 1u32.unbounded_shl(field.bits).wrapping_sub(1);
             body.instruction(&Instruction::I32Const(mask.cast_signed()));
             body.instruction(&Instruction::I32And);
         }

@@ -1,6 +1,6 @@
 //! 参照実行器: 命令を一つずつ、明示的なメモリアクセス ([`Bus`]) を通して実行する。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
@@ -125,7 +125,7 @@ struct Store {
 impl Store {
     /// 書く (印の立つバイトの続きごとに一度)。
     fn write<B: Bus>(&self, bus: &mut B) -> Result<(), Exit> {
-        let data = self.bytes.get(..usize::from(self.len)).unwrap_or(&self.bytes);
+        let data = self.bytes.get(..usize::from(self.len)).absent(Absent::PastEnd, &self.bytes);
         if self.mask == u32::MAX {
             return bus.store(self.addr, data).map_err(Exit::Fault);
         }
@@ -141,7 +141,7 @@ impl Store {
                 at += 1;
             }
             let addr = self.addr.wrapping_add(u32::clamped(start));
-            bus.store(addr, data.get(start..at).unwrap_or(&[])).map_err(Exit::Fault)?;
+            bus.store(addr, data.get(start..at).absent(Absent::PastEnd, &[])).map_err(Exit::Fault)?;
         }
         Ok(())
     }
@@ -238,8 +238,8 @@ struct Ctx<'a, B> {
 
 /// セグメントの基底を足す前の実効アドレス。
 pub(crate) fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
-    let base = mem.base.map_or(0, |reg| cpu.reg(reg));
-    let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
+    let base = mem.base.map(|reg| cpu.reg(reg)).absent(Absent::Omitted, 0);
+    let index = mem.index.map(|(reg, scale)| cpu.reg(reg) << (scale & 3)).absent(Absent::Omitted, 0);
     base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.mask()
 }
 
@@ -485,13 +485,29 @@ pub(crate) fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemF
 #[flux_rs::spec(fn(&mut B, u32) -> Result<crate::inst::Inst, Exit>)]
 pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, Exit> {
     let (bytes, len, fault) = fetch(bus, eip);
-    match decode(bytes.get(..usize::from(len)).unwrap_or(&bytes), eip) {
+    match decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, &bytes), eip) {
         Ok(inst) => Ok(inst),
         // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
-        Err(DecodeError::Short) => Err(fault.map_or(Exit::Trap(Trap::TooLong), Exit::Fault)),
+        Err(DecodeError::Short) => Err(fault.map(Exit::Fault).absent(Absent::Omitted, Exit::Trap(Trap::TooLong))),
         Err(DecodeError::Unsupported) => Err(Exit::Unsupported(Unsupported { eip, bytes, len })),
         Err(DecodeError::Invalid) => Err(Exit::Trap(Trap::InvalidOpcode)),
         Err(DecodeError::TooLong) => Err(Exit::Trap(Trap::TooLong)),
+    }
+}
+
+/// `eip` の命令の実行で起きたメモリアクセスの失敗 `fault` を報せる形 (翻訳した実行が、参照実行器と同じ失敗を報せるために使う)。
+/// 命令がもう読めないとき (実行の後でページが変わった) は、起きたままの失敗。
+///
+/// # 契約
+/// - 後: 読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
+/// - 変える: bus (読み出しの記録)
+///
+/// 篩型で絞らない: 番地は全ての値を受け付ける
+#[flux_rs::spec(fn(&mut B, u32, MemFault) -> MemFault)]
+pub fn reported<B: Bus>(bus: &mut B, eip: u32, fault: MemFault) -> MemFault {
+    match fetch_decode(bus, eip) {
+        Ok(inst) => inst.op.reported(fault),
+        Err(_unreadable) => fault,
     }
 }
 
@@ -665,11 +681,11 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
     match done.saved {
         Some(Saved::X87 { addr, layout }) => {
             let (image, len) = x87::image(&cpu.fpu, layout);
-            bus.store(addr, image.get(..len).unwrap_or(&image)).map_err(Exit::Fault)?;
+            bus.store(addr, image.get(..len).absent(Absent::PastEnd, &image)).map_err(Exit::Fault)?;
         }
         Some(Saved::Fx { addr }) => {
             let image = crate::context::fx_saved(&cpu.fpu, &cpu.sse);
-            bus.store(addr, image.get(..crate::context::FX_WRITTEN).unwrap_or(&image)).map_err(Exit::Fault)?;
+            bus.store(addr, image.get(..crate::context::FX_WRITTEN).absent(Absent::PastEnd, &image)).map_err(Exit::Fault)?;
         }
         None => {}
     }

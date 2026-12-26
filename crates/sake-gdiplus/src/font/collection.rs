@@ -54,7 +54,7 @@ const MOST_NAME: usize = 0x1_0000;
 /// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32, Va) -> Result<Reply, End>)]
 pub(super) fn give_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, value: u32, out: Va) -> Result<Reply, End> {
-    Ok(ctx.write_or_raise(out, &value.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &value.to_le_bytes())?, Status::Ok.reply()))
 }
 
 /// 族の寸法についての答え `ask` を `out` へ書く。
@@ -72,7 +72,7 @@ fn tell_cells<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str,
         return Ok(Status::InvalidParameter.reply());
     }
     match use_cells(ctx, api, family)? {
-        Ok(cells) => Ok(ctx.write_or_raise(out, &ask(cells))?.err().unwrap_or(Status::Ok.reply())),
+        Ok(cells) => Ok(Reply::after(ctx.write_or_raise(out, &ask(cells))?, Status::Ok.reply())),
         Err(status) => Ok(status.reply()),
     }
 }
@@ -247,7 +247,7 @@ fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (GpF
     let name = family.called(u16::from_le_bytes([first, second])).ok_or(unsupported(API, GdiplusCase::UnmeasuredNameLanguage))?;
     let mut units: Vec<u16> = name.iter().take(LONGEST_NAME).copied().collect();
     units.push(0);
-    Ok(ctx.write_or_raise(out, &le_bytes(&units))?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, &le_bytes(&units))?, Status::Ok.reply()))
 }
 
 /// `GdipGetFontCollectionFamilyCount(集まり, 出力先)`。

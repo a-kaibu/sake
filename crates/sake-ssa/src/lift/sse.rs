@@ -10,6 +10,7 @@ use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Lane, La
 use sake_cpu::inst::{MemRef, Place, Trap};
 use sake_cpu::{Flags, RegBits, Width};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::Exec;
 use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value, Vector};
 
@@ -271,7 +272,7 @@ impl Exec<'_> {
                     Way::Store => (reg, xmm),
                 };
                 let lanes: [Value; 2] = [self.xmm_load(src, 0), self.xmm_load(src, 1)];
-                self.xmm_write(dst, lanes.get(..count).unwrap_or(&[]));
+                self.xmm_write(dst, lanes.get(..count).absent(Absent::PastEnd, &[]));
             }
             // メモリから: 上の欄は 0。
             (Way::Load, Xmm::Mem(mem)) => {
@@ -281,7 +282,7 @@ impl Exec<'_> {
             }
             (Way::Store, Xmm::Mem(mem)) => {
                 let lanes = [self.xmm_load(xmm, 0), self.xmm_load(xmm, 1)];
-                self.put_mem(mem, lanes.get(..count).unwrap_or(&[]), false);
+                self.put_mem(mem, lanes.get(..count).absent(Absent::PastEnd, &[]), false);
             }
         }
     }
@@ -353,7 +354,7 @@ impl Exec<'_> {
             (Size::Double, Xmm::Mem(mem)) => {
                 let lanes = self.mem_lanes(mem, Span::Eight, false);
                 let zero = self.b.c(0);
-                [lanes.first().copied().unwrap_or(zero), lanes.get(1).copied().unwrap_or(zero)]
+                [lanes.first().copied().absent(Absent::Empty, zero), lanes.get(1).copied().absent(Absent::PastEnd, zero)]
             }
         }
     }

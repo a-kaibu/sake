@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::num::TryFromIntError;
+
 /// 溢れと 0 で割るときの MulDiv の答え。
 const OVERFLOW: i16 = i16::MIN;
 
@@ -18,5 +20,9 @@ pub fn mul_div(number: i16, numerator: i16, denominator: i16) -> i16 {
     let divisor = i64::from(denominator);
     let half = divisor.saturating_abs() / 2;
     let rounded = if product < 0 { product.saturating_sub(half) } else { product.saturating_add(half) };
-    rounded.checked_div(divisor).and_then(|quotient| i16::try_from(quotient).ok()).unwrap_or(OVERFLOW)
+    let Some(quotient) = rounded.checked_div(divisor) else { return OVERFLOW };
+    match i16::try_from(quotient) {
+        Ok(quotient) => quotient,
+        Err(TryFromIntError { .. }) => OVERFLOW,
+    }
 }

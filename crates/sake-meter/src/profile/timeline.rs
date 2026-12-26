@@ -15,6 +15,8 @@
 //! 最後のエラーを読めなかった呼び出しは最後のエラーが `?`。
 
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::{SEPARATOR, clean, word};
 use crate::event::{Gauge, Gauges, InputKind, Mark, Returned, Timed};
 
@@ -37,7 +39,7 @@ pub fn write(timed: &Timed) -> String {
         }
         Mark::Call { api, caller, args, returned } => {
             let (eax, error) = match returned {
-                Returned::Value { eax, last_error } => (format!("{eax:#x}"), last_error.map_or_else(|| "?".to_owned(), |error| error.to_string())),
+                Returned::Value { eax, last_error } => (format!("{eax:#x}"), last_error.map(|error| error.to_string()).absent_with(Absent::NotFound, || "?".to_owned())),
                 Returned::Later => ("-".to_owned(), "-".to_owned()),
             };
             let args = if args.is_empty() { "-".to_owned() } else { args.iter().map(|arg| format!("{arg:#x}")).collect::<Vec<_>>().join(",") };

@@ -3,6 +3,7 @@
 //! 壊れた流れをどこまで解くかは、Windows の PNG の読み手が使う zlib の inflate の順と同じになる: 頼まれたバイトを出し切った後も、
 //! 次のバイトを出す手前までは読み進めて誤りを見つける。
 
+use sake_num::{Absent, OrAbsent as _};
 use zlib_rs::{Inflate, InflateFlush, Status};
 
 /// 流れの終わり方。
@@ -45,13 +46,13 @@ pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
     let mut chunk = vec![0; CHUNK];
     let mut flow = Flow { data: Vec::new(), seams: Vec::new(), end: End::Cut };
     let mut cuts = seams.iter().map(|&seam| seam.min(data.len()));
-    let mut stop = cuts.next().unwrap_or(data.len());
+    let mut stop = cuts.next().absent(Absent::PastEnd, data.len());
     let mut read = 0_usize;
     loop {
         let room = want.saturating_sub(flow.data.len()).min(chunk.len());
         let (before_in, before_out) = (stream.total_in(), stream.total_out());
-        let input = data.get(read..stop).unwrap_or(&[]);
-        let output = chunk.get_mut(..room).unwrap_or(&mut []);
+        let input = data.get(read..stop).absent(Absent::PastEnd, &[]);
+        let output = chunk.get_mut(..room).absent(Absent::PastEnd, &mut []);
         let status = stream.decompress(input, output, InflateFlush::NoFlush);
         // 一度の読み書きは渡した長さを超えないので、番地の幅に収まる。収まらなければ、この先は読めない。
         let moved = (stream.total_in().saturating_sub(before_in), stream.total_out().saturating_sub(before_out));
@@ -60,7 +61,7 @@ pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
             return flow;
         };
         read = read.saturating_add(took);
-        flow.data.extend_from_slice(chunk.get(..made).unwrap_or(&[]));
+        flow.data.extend_from_slice(chunk.get(..made).absent(Absent::PastEnd, &[]));
         match status {
             Ok(Status::StreamEnd) => {
                 flow.end = End::Whole;
@@ -82,6 +83,6 @@ pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
             return flow;
         }
         flow.seams.push(flow.data.len());
-        stop = cuts.next().unwrap_or(data.len());
+        stop = cuts.next().absent(Absent::PastEnd, data.len());
     }
 }

@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::Fault;
 use super::jpeg::Groups;
@@ -215,7 +216,7 @@ impl Window {
                     if label == Some(0xf9) {
                         self.jump(5);
                     } else {
-                        let body = data.get(self.at..).unwrap_or(&[]);
+                        let body = data.get(self.at..).absent(Absent::PastEnd, &[]);
                         let repeats = label.is_some_and(|label| super::gif::loops(label, body).is_some());
                         if label == Some(0xff) && body.first() == Some(&11) {
                             // 名前の長さが 11 の応用は、名前を読む。
@@ -247,7 +248,7 @@ impl Window {
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn head(&mut self, data: &[u8]) {
         let head = self.used(9);
-        self.table(data.get(head.saturating_add(8)).copied().unwrap_or(0));
+        self.table(data.get(head.saturating_add(8)).copied().absent(Absent::PastEnd, 0));
         self.used(1);
     }
 }
@@ -264,7 +265,7 @@ impl Scan {
         let mut window = Window { len: data.len(), at: 0, end: 0 };
         let mut shots = Vec::new();
         window.used(13);
-        window.table(data.get(10).copied().unwrap_or(0));
+        window.table(data.get(10).copied().absent(Absent::PastEnd, 0));
         let mut back = 0;
         while window.shot(data) {
             window.head(data);
@@ -304,7 +305,7 @@ impl Extras {
     ///
     /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) fn of_png(data: &[u8]) -> Extras {
-        let mut rest = data.get(super::png::SIGNATURE.len()..).unwrap_or(&[]);
+        let mut rest = data.get(super::png::SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             match &[n0, n1, n2, n3] {
                 b"iCCP" | b"eXIf" => return Extras { profile: true, thumbnail: false },
@@ -312,7 +313,7 @@ impl Extras {
                 _ => {}
             }
             let Ok(length) = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])) else { break };
-            rest = after.get(length.saturating_add(4)..).unwrap_or(&[]);
+            rest = after.get(length.saturating_add(4)..).absent(Absent::PastEnd, &[]);
         }
         Extras::default()
     }
@@ -325,7 +326,7 @@ impl Extras {
     /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) fn of_jpeg(data: &[u8]) -> (Extras, usize) {
         let mut found = Extras::default();
-        let mut rest = data.get(2..).unwrap_or(&[]);
+        let mut rest = data.get(2..).absent(Absent::PastEnd, &[]);
         while let Some(head) = rest.first_chunk::<4>() {
             let [sign, marker, high, low] = *head;
             if sign != 0xff {
@@ -333,11 +334,11 @@ impl Extras {
             }
             if marker == 0xff {
                 // 印の前の埋め草。
-                rest = rest.get(1..).unwrap_or(&[]);
+                rest = rest.get(1..).absent(Absent::PastEnd, &[]);
                 continue;
             }
             let length = usize::from(u16::from_be_bytes([high, low])).max(2);
-            let body = rest.get(4..length.saturating_add(2)).unwrap_or(&[]);
+            let body = rest.get(4..length.saturating_add(2)).absent(Absent::PastEnd, &[]);
             match marker {
                 0xe0 if body.starts_with(b"JFIF\0") => found.thumbnail |= body.len() >= 14 && !body.iter().skip(12).take(2).any(|&side| side == 0),
                 0xe0 if body.starts_with(b"JFXX\0") => found.thumbnail = true,
@@ -345,7 +346,7 @@ impl Extras {
                 0xe2 if body.starts_with(b"ICC_PROFILE\0") => found.profile = true,
                 _ => {}
             }
-            rest = rest.get(length.saturating_add(2)..).unwrap_or(&[]);
+            rest = rest.get(length.saturating_add(2)..).absent(Absent::PastEnd, &[]);
             if marker == 0xda {
                 break;
             }

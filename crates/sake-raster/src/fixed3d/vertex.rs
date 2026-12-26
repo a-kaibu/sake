@@ -3,6 +3,8 @@
 //! 節: D3D9.DRAW.XYZ (WORLD・VIEW・PROJECTION の積を先に作り、行のベクトルに掛け、w の逆数を掛けてビューポートへ置く。どれも単精度)、
 //! D3D9.DRAW.POINTSIZE、D3D9.DRAW.STRIDE (形の後ろのバイトは読まない)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::clip::{Corner, DEPTHS, SIDES, Side};
 use super::color::{Rgba, byte, color, share};
 use super::layout::{Layout, Raw};
@@ -203,7 +205,7 @@ impl<T: Copy + Default> Values<T> {
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn coordinates_of(&self, stage: usize) -> [T; 3] {
         let start = stage.saturating_mul(3).saturating_add(SETS);
-        self.0.get(start..).and_then(<[T]>::first_chunk::<3>).copied().unwrap_or_default()
+        self.0.get(start..).and_then(<[T]>::first_chunk::<3>).copied().absent_default(Absent::PastEnd)
     }
 
     /// 霧の掛からない割合。
@@ -354,9 +356,9 @@ impl PointRule {
     ///
     /// 篩型で絞らない: 値はどの値でも
     fn size(&self, size: Option<f32>, seen: Option<(f32, f32)>) -> PointSize {
-        let size = size.unwrap_or(self.size);
+        let size = size.absent(Absent::Omitted, self.size);
         let shrink = |[a, b, c]: [f32; 3], (far, height): (f32, f32)| height * size * (1.0 / (a + b * far + c * far * far)).sqrt();
-        let raw = self.scale.zip(seen).map_or(size, |(scale, seen)| shrink(scale, seen));
+        let raw = self.scale.zip(seen).map(|(scale, seen)| shrink(scale, seen)).absent(Absent::Omitted, size);
         let [least, most] = self.range;
         PointSize { raw, drawn: raw.min(most).max(least) }
     }
@@ -402,7 +404,7 @@ impl<'a> Placer<'a> {
         let words: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
         let Raw { place, rhw, weights, normal, size, diffuse, specular, sets } = self.layout.read(&words)?;
         let ([x, y, z], size) = (place.map(f32::from_bits), size.map(f32::from_bits));
-        let (diffuse, specular) = (color(diffuse.unwrap_or(u32::MAX)), color(specular.unwrap_or(0)));
+        let (diffuse, specular) = (color(diffuse.absent(Absent::Omitted, u32::MAX)), color(specular.absent(Absent::Omitted, 0)));
         let [_, _, _, own] = specular;
         if let Some(rhw) = rhw.map(f32::from_bits) {
             let mut held = sets.iter();
@@ -419,8 +421,8 @@ impl<'a> Placer<'a> {
         let rhw = 1.0 / w;
         let [ex, ey, ez, _] = camera;
         let far = (ex * ex + ey * ey + ez * ez).sqrt();
-        let (diffuse, specular) = self.space.light.as_ref().map_or((diffuse, specular), |light| light.lit(&seen, (diffuse, specular)));
-        let fog = self.space.haze.map_or(own, |haze| haze.clear(ez, far));
+        let (diffuse, specular) = self.space.light.as_ref().map(|light| light.lit(&seen, (diffuse, specular))).absent(Absent::Omitted, (diffuse, specular));
+        let fog = self.space.haze.map(|haze| haze.clear(ez, far)).absent(Absent::Omitted, own);
         Some(Vertex {
             place: self.view.screen(clip, rhw, 0.0),
             values: Values::new((self.view.depth(depth, rhw), rhw), fog, (diffuse, specular), sets),

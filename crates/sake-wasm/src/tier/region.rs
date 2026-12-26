@@ -14,6 +14,7 @@
 //! 記憶へ書き、次のブロックが読み直す。
 
 use sake_cpu::ieee::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Bin, Block, Node, Step, Value, Wide};
 use wasm_encoder::{BlockType, Instruction};
@@ -214,7 +215,7 @@ impl Tier<'_> {
     /// 簡約できたら逆向きの条件を積んで true、他は元の条件を積んで false。
     #[flux_rs::spec(fn(&mut Self, Value) -> bool)]
     fn inverted_condition(&mut self, value: Value) -> bool {
-        if self.inline.get(value.index()).copied().unwrap_or(false)
+        if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
             && let Some(other) = inverse_operand(self.block, value)
         {
             self.value(other);

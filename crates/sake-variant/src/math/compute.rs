@@ -6,6 +6,7 @@
 //! - 0 での商は、VT_DECIMAL と整数の商なら DISP_E_DIVBYZERO、他は DISP_E_OVERFLOW。
 //! - VT_EMPTY との積は、もう一方の値が何でも正の 0。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::super::amount::{Amount, Kind, Stored, UNIT, Whole};
 use super::super::decimal::{Decimal, Precise, nearest};
 use crate::{DATE, DECIMAL, Refused};
@@ -68,7 +69,7 @@ pub fn computed(sum: Sum, left: &Operand, right: &Operand) -> Result<Made, Refus
             let value = exact(sum, &left.amount, &right.amount);
             // VT_I8 の、ちょうど 2 の 63 乗の積は、64 ビットで回って最小になる。
             let wraps = sum == Sum::Multiply && grade == Grade::Huge && value == ABOVE;
-            let made = whole(grade, if wraps { value.saturating_neg() } else { value }).map_or_else(|| real(sum, Grade::Double, &left.amount, &right.amount), Ok)?;
+            let made = whole(grade, if wraps { value.saturating_neg() } else { value }).map(Ok).absent_with(Absent::Declined, || real(sum, Grade::Double, &left.amount, &right.amount))?;
             Ok(if sum == Sum::Multiply && grade == Grade::Long { made.wide() } else { made })
         }
         Grade::Single | Grade::Double | Grade::Date | Grade::Money if sum == Sum::Multiply && nothing => Ok(Made::zero(number(grade))),
@@ -264,7 +265,7 @@ pub fn negated(value: &Operand, bits: u64) -> Result<Made, Refused> {
         Grade::Empty => Made::value(SHORT, &[0; 4]),
         Grade::Byte | Grade::Short | Grade::Long | Grade::Huge => {
             let size = integer(&value.amount).saturating_neg();
-            return whole(value.grade, size).map_or_else(|| Ok(written(Grade::Double, -value.amount.double()?)), Ok);
+            return whole(value.grade, size).map(Ok).absent_with(Absent::Declined, || Ok(written(Grade::Double, -value.amount.double()?)));
         }
         Grade::Single => Made::value(SINGLE, &(low32(bits) ^ (1 << 31)).to_le_bytes()),
         Grade::Double | Grade::Date => written(value.grade, opposite),

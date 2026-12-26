@@ -3,6 +3,7 @@
 //! 一つの行の一つの画素の標本は 6 ビットの [`Six`] に、左の標本を下のビットにして持つ。濃さは、色ごとに 2 標本ずつ
 //! ずらした横 6 標本の窓で数え、縦の 5 行を 4・9・10・9・4 で重み付けして 0 から 6 に丸める。
 
+use sake_num::{Absent, OrAbsent as _};
 use super::scan::Span;
 use sake_raster::division::{ceil_div, floor_div};
 
@@ -288,7 +289,7 @@ impl Samples {
         let bottom = floor_div(down(*lit.first()?), DOWN).saturating_add(1);
         let mut cells = Vec::new();
         for row in top.saturating_mul(DOWN)..bottom.saturating_mul(DOWN) {
-            let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map_or(&[][..], |(_, spans)| spans);
+            let spans = rows.binary_search_by_key(&down(row), |(at, _)| *at).ok().and_then(|at| rows.get(at)).map(|(_, spans)| spans.as_slice()).absent(Absent::PastEnd, &[]);
             for column in left..right {
                 let from = column.saturating_mul(ACROSS);
                 let here = |span: &Span| Six::span(span.0.saturating_sub(from), span.1.saturating_sub(from));
@@ -310,12 +311,12 @@ impl Samples {
         let mut cells = Vec::with_capacity(self.cells.len());
         for row in self.cells.chunks(self.width.max(1)) {
             for (at, cell) in row.iter().enumerate() {
-                let behind = row.get(at.saturating_sub(right)..at).unwrap_or_default();
+                let behind = row.get(at.saturating_sub(right)..at).absent_default(Absent::PastEnd);
                 cells.push(cell.smeared(behind));
             }
         }
         for _ in 0..up {
-            let below = cells.get(self.width..).unwrap_or_default().to_vec();
+            let below = cells.get(self.width..).absent_default(Absent::PastEnd).to_vec();
             for (cell, under) in cells.iter_mut().zip(below) {
                 *cell = cell.raised(under);
             }
@@ -337,7 +338,7 @@ impl Samples {
             for at in 0..width {
                 let mut sums = [0u32; 3];
                 for (row, weight) in rows.chunks(width).zip(WEIGHTS) {
-                    let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().unwrap_or_default();
+                    let cell = |at: Option<usize>| at.and_then(|at| row.get(at)).copied().absent_default(Absent::PastEnd);
                     let counts = Six::windows(cell(at.checked_sub(1)), cell(Some(at)), cell(at.checked_add(1)));
                     for (sum, count) in sums.iter_mut().zip(counts) {
                         *sum = sum.saturating_add(count.saturating_mul(weight));

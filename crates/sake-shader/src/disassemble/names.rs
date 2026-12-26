@@ -1,5 +1,7 @@
 //! 逆アセンブルの文の中の、レジスタの種類・資源の次元と型・決まった意味・精度の名前。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 番号の並べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
@@ -171,7 +173,7 @@ pub fn meaning(number: u32) -> &'static str {
         "finalLineDetailTessFactor",
         "finalLineDensityTessFactor",
     ];
-    usize::try_from(number).ok().and_then(|number| MEANINGS.get(number)).copied().unwrap_or_default()
+    usize::try_from(number).ok().and_then(|number| MEANINGS.get(number)).copied().absent_default(Absent::PastEnd)
 }
 
 /// 補間 `number` の名前。

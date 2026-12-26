@@ -2002,6 +2002,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 {},
   19 {},
   20 {},
+  21 {},
+  22 {},
+  23 {},
+  24 {},
+  25 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -2350,7 +2355,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_d3d12::d3dx9::texture::Job`, },
 >;
 `sake_d3d12::d3dx9::texture::Goal` = <
-  1 { 1 u32, 2 u32, 3 u32, 4 u32, },
+  1 { 1 u32, 2 u32, 3 u32, 4 u32, 5? u32, },
   2 { 1 u32, },
 >;
 `sake_d3d12::d3dx9::texture::Job` = {
@@ -2358,6 +2363,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_d3d12::d3dx9::texture::Request`,
   4 `sake_d3d12::d3dx9::texture::Step`,
+  5? `sake_d3d12::d3dx9::texture::Shape`,
 };
 `sake_d3d12::d3dx9::texture::Request` = {
   1 u32,
@@ -2366,7 +2372,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5 u32,
   6 u32,
+  7? u32,
 };
+`sake_d3d12::d3dx9::texture::Shape` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_d3d12::d3dx9::texture::Step` = <
   1 {},
   2 {},
@@ -2378,6 +2390,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 u32, },
   9 { 1 u32, 2 u32, 3 u32, 4 u32, },
   10 {},
+  11 {},
 >;
 `sake_d3d12::d3dx9::texture::Unit` = {
   1 u32,
@@ -7205,6 +7218,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 { 1? u32, },
   8? `sake_user32::dialog::Mode`,
+  9? bool,
 };
 `sake_user32::dialog::Mode` = <
   1 {},
@@ -7240,6 +7254,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5 u32,
   6? `sake_user32::dialog::Mode`,
+  7? bool,
 };
 `sake_user32::dialog::template::DlgRect` = {
   1 i16,
@@ -7864,7 +7879,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 { 1 `sake_user32::retrieve::Retrieve`, },
   9 { 1 u32, 2 `sake_user32::dialog::DialogStep`, },
-  10 { 1 u32, 2 u32, 3 u32, 4 u32, },
+  10 { 1 u32, 2 u32, 3 u32, 4 u32, 5? bool, },
   11 { 1 `sake_user32::destroy::turn::Destruction`, },
   12 { 1 `sake_user32::props::PropWalk`, },
   13 { 1 u32, 2 bool, },

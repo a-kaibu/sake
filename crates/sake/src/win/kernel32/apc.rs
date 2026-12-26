@@ -13,7 +13,7 @@ use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
 use kome::{Instant, Interruptible, Kernel, Refusal, ThreadId};
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_save::Save;
 
 use crate::end::End;
@@ -144,7 +144,7 @@ pub(in crate::win) fn listen(ctx: &mut Ctx<'_, '_, Kernel32>, alertable: Bool32,
     let thread = ctx.thread();
     match alert.0 {
         Interruptible::No => Ok(alert),
-        Interruptible::Yes => next(ctx.parts(), thread, delivered).map_or(Ok(alert), Err),
+        Interruptible::Yes => next(ctx.parts(), thread, delivered).map(Err).absent(Absent::Empty, Ok(alert)),
     }
 }
 
@@ -201,7 +201,7 @@ const fn filetime(wall: u64, now: Instant, at: Instant) -> u64 {
 /// # 契約
 /// - 後: 積まれた手続きがあれば全て呼んでから、無ければすぐに開始関数へ移る @test(sake::guests apcwait::the_default_host_matches_windows)
 pub(in crate::win) fn started(parts: (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId) -> Reply {
-    next(parts, thread, Delivered::Started).unwrap_or(Reply::Return(0))
+    next(parts, thread, Delivered::Started).absent(Absent::Empty, Reply::Return(0))
 }
 
 /// 手続きが戻った後。

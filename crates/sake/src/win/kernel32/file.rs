@@ -122,7 +122,10 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
             let pipes = &ctx.dll().pipes;
             let error = if pipes.rights(end)?.has(Rights::WRITE) {
                 let (_, held) = pipes.extent(end).ok_or(state("ハンドルの指すパイプの端が無い"))?;
-                held.err().unwrap_or(WinError::INVALID_PARAMETER)
+                match held {
+                    Ok(_) => WinError::INVALID_PARAMETER,
+                    Err(error) => error,
+                }
             } else {
                 WinError::ACCESS_DENIED
             };

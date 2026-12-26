@@ -7,6 +7,7 @@
 //! - 他は ProgID として大文字と小文字を区別せずに登録を引く。プロセスで最初に引いたときだけ最後のエラーを
 //!   ERROR_NO_TOKEN にする (OLE を初期化しているかによらない)。他の道は最後のエラーを変えない。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::end::End;
 use crate::guest::Va;
 use crate::text::Wide;
@@ -103,7 +104,7 @@ fn clsid_from_string(ctx: &mut Ctx<'_, '_, Ole32>, (text, out): (Va, Va)) -> Res
         Some(&OPEN) => {
             let read = braced(text.units());
             let answer = if read.whole { S_OK } else { CO_E_CLASSSTRING };
-            write(ctx, API, out.get(), read.id.get(..read.written).unwrap_or(&read.id), answer)
+            write(ctx, API, out.get(), read.id.get(..read.written).absent(Absent::PastEnd, &read.id), answer)
         }
         Some(_) => {
             let id = prog_id(&text).ok_or(unsupported(API, Ole32Case::UnmeasuredProgId))?;

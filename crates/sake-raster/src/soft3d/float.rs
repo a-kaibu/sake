@@ -3,6 +3,8 @@
 //! 実機の d3dim700.dll は、x87 を単精度・ゼロ方向への丸めで使い、SSE は最近接の偶数への丸めで使う。Rust の f32 の演算は SSE の側。
 //! 一つひとつの式がどちらの側かは kikizake の spec/d3d7.txt (D3D7.TRI.WALK) に従う。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 1 − 2^-23。切り上げと切り下げの前に足し引きする。
 const ALMOST_ONE: f32 = f32::from_bits(0x3f7f_fffe);
 /// 2^31。辺の歩みの小数部の尺度。
@@ -106,5 +108,5 @@ pub(super) const fn low_word(value: i64) -> u16 {
 
 /// 0 から 255 の値をバイトへ切り捨てる。
 pub(super) fn byte(value: f32) -> u8 {
-    truncate(value).and_then(|whole| u8::try_from(whole.clamp(0, 255)).ok()).unwrap_or(0)
+    truncate(value).and_then(|whole| u8::try_from(whole.clamp(0, 255)).ok()).absent(Absent::OutOfRange, 0)
 }

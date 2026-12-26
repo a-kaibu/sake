@@ -78,5 +78,15 @@
 - 頼んだ形式が使えると答えられたら、そこで聞くのを終える。使えなければ表の終わりまで聞き、形式ごとの決まった順で代わりを選ぶ。どれも使えなければ D3DERR_NOTAVAILABLE で、値は変えない (二度目の GetDeviceCaps もしない)。表に無い形式と D3DFMT_UNKNOWN は A8R8G8B8 から選ぶ。
 - 置き場が SCRATCH のときは装置に何も聞かない。UNKNOWN だけを A8R8G8B8 にし、0 を 1 に、塊の形式を 4 の倍数にし、段を大きさから決める。
 - 大きさ: 指定の無い辺 (D3DX_DEFAULT) は他の辺、両方なら 256。0 は 1。順に、装置の最大の辺、縦横の比、2 の冪 (NONPOW2CONDITIONAL で段を 1 と頼み塊の形式でなければそのまま)、正方形 (短い辺)、DXT の 4 の倍数。
-- 段: MIPMAP の能力が無ければ 1。0 か全部より多い数は大きさから決まる全部。D3DUSAGE_AUTOGENMIPMAP は、1 と頼めば 1、他は 0。
+- 段: MIPMAP の能力が無いか、NONPOW2CONDITIONAL の装置で 2 の冪でない辺があれば 1。そうでなければ、D3DUSAGE_AUTOGENMIPMAP は 1 と頼めば 1、他は 0。それ以外は 0 か全部より多い数が大きさから決まる全部。
 - GetDirect3D が失敗すると形式は聞かずに頼んだままにし、GetDisplayMode の失敗は見ない。GetDeviceCaps の失敗も見ず、初期化していないスタックを D3DCAPS9 として使う (値は決まらないので照合しない。sake は 0 で埋めた D3DCAPS9 を使う)。
+
+## キューブと立体テクスチャの要件と作成 (guest/d3dxcube.golden)
+
+平面のテクスチャと同じ装置を渡して測った。聞く順、形式の選び方、断り方は平面と同じで、CheckDeviceFormat の種類は D3DRTYPE_CUBETEXTURE (5) と D3DRTYPE_VOLUMETEXTURE (4)。
+
+- MANAGED で作るときは、GetDirect3D の前に QueryInterface を二度続けて呼び、装置に聞いた後は呼ばない (平面は聞く前と作る前に一度ずつ)。
+- キューブ: 辺は D3DX_DEFAULT なら 256、0 は 1。幅は MaxTextureWidth、高さは MaxTextureHeight に合わせ、返す辺は高さ、段は大きい方から決める。縦横の比と SQUAREONLY は見ない。2 の冪は CUBEMAP_POW2。段の能力は MIPCUBEMAP。
+- 立体: 幅と高さは平面と同じ指定の扱いで、奥行きは指定が無ければ 1。三辺とも MaxVolumeExtent に合わせる。2 の冪は VOLUMEMAP_POW2 (三辺)、DXT の 4 の倍数は幅と高さだけ。段の能力は MIPVOLUMEMAP。
+- NONPOW2CONDITIONAL で段を 1 と頼んでも、辺を変えずに残すのは平面だけ。
+- CUBEMAP と VOLUMEMAP の能力は無くても同じ答え。

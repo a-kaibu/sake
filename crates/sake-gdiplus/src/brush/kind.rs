@@ -111,5 +111,5 @@ pub(super) fn tell_kind<K: Kind, const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>,
         Ok(part) => ask(&part).map(u32::to_le_bytes),
         Err(status) => return Ok(status.reply()),
     };
-    Ok(ctx.write_or_raise(out, words.as_flattened())?.err().unwrap_or(Status::Ok.reply()))
+    Ok(Reply::after(ctx.write_or_raise(out, words.as_flattened())?, Status::Ok.reply()))
 }

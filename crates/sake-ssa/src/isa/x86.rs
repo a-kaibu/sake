@@ -8,6 +8,7 @@ use alloc::string::String;
 
 use sake_cpu::{Reg, Width};
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::ir::{Effect, EffectId, Float, Input, LazyOp, NoVector, Span, State, Unit, Value};
 
 use crate::smt::float_code;
@@ -124,7 +125,7 @@ impl Action for Effect {
         }
         for effects in instructions {
             // 書いた後に置けるのは XMM の欄の書き込みだけで、メモリへの書き込みは最後の作用。
-            let committed = effects.iter().position(|effect| effect.commits()).map_or(&[][..], |at| effects.get(at.saturating_add(1)..).unwrap_or(&[]));
+            let committed = effects.iter().position(|effect| effect.commits()).map(|at| effects.get(at.saturating_add(1)..).absent(Absent::PastEnd, &[])).absent(Absent::NotFound, &[][..]);
             if committed.iter().any(|effect| !matches!(effect, Effect::XmmStore { .. })) {
                 return false;
             }
@@ -153,7 +154,7 @@ impl Action for Effect {
     ///
     /// 篩型で絞らない: 読んだビットの数は幅の表の値で、作用ごとの場合分けは一つの篩型に書けない
     fn loaded_bits(self) -> u32 {
-        self.access().map_or(Width::W32, |(_, width)| width).bits()
+        self.access().map(|(_, width)| width).absent(Absent::Omitted, Width::W32).bits()
     }
 
     ///
