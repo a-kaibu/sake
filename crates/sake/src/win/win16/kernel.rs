@@ -555,7 +555,7 @@ fn lstrlen(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// - 失敗: 変えうる win — 途中で止まる
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, ThreadId) -> Result<Reply16, End>)]
+#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId) -> Result<Reply16, End>)]
 pub(super) fn dos(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply16, End> {
     let ax = win.task(thread)?.cpu.cpu.reg(Reg::Eax) & 0xFFFF;
     match ax >> 8 {
