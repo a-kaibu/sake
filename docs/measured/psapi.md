@@ -62,6 +62,6 @@ SetWindowTextA、RegOpenKeyExA、CoTaskMemAlloc、timeGetTime、timeBeginPeriod�
 
 ## GetProcessMemoryInfo (guest/procmem.golden)
 
-- 長さが 40 (x64 は 72) より短いと FALSE で ERROR_INSUFFICIENT_BUFFER (122)。他は収まる一番新しい版 (40・44・56) を書き、cb はその長さ。
+- 長さが 40 (x64 は 72) より短いと、ハンドルを見る前に FALSE で ERROR_INSUFFICIENT_BUFFER (122。NULL のハンドルでも同じ)。他は収まる一番新しい版 (40・44・56) を書き、cb はその長さ。
 - プロセスのハンドルは QUERY_INFORMATION か QUERY_LIMITED_INFORMATION が要る (無ければ ERROR_ACCESS_DENIED)。NULL とスレッドの疑似ハンドルは ERROR_INVALID_HANDLE。
 - sake は確定したページを全て作業セットに入れる (Windows は触るまで入れない)。プールの量は 0。

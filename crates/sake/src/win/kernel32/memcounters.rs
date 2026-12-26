@@ -1,13 +1,13 @@
 //! プロセスのメモリの量 (kernel32 の `K32GetProcessMemoryInfo`、psapi の `GetProcessMemoryInfo`)。
 //!
-//! Windows 実機 (guest/procmem.golden) で測った: 長さが初めの版より短ければ ERROR_INSUFFICIENT_BUFFER、疑似ハンドルでも
+//! Windows 実機 (guest/procmem.golden) で測った: 長さが初めの版より短ければハンドルを見る前に ERROR_INSUFFICIENT_BUFFER、疑似ハンドルでも
 //! QUERY_INFORMATION か QUERY_LIMITED_INFORMATION で開いたハンドルでもよく、プロセスでなければ ERROR_INVALID_HANDLE、
 //! どちらの権利も無ければ ERROR_ACCESS_DENIED。量は機械で違うので、比べるのは確保して触る前後の大小。
 //!
 //! sake は確定したページを全て使っているものとし、作業セットは実体を対応づけた量 ([`kome::Kernel::mapped_bytes`])。
 //! 最大と返した量は、ページを外す所 ([`Windows::note_returned`]) で覚える。
 
-use sake_kernel32_core::memory::counters::{Counters, Width, bytes};
+use sake_kernel32_core::memory::counters::{Counters, Width, bytes, versions};
 use sake_num::Clamped as _;
 use sake_save::Save;
 
@@ -71,12 +71,20 @@ impl Windows {
     /// ハンドル `handle` のプロセスの、`cb` バイトの入れ物に書くメモリの量。
     ///
     /// # 契約
-    /// - 拒む: 子のプロセスのハンドル、入れ物が短くハンドルも違う呼び出し (Windows の順を測っていない) は `End`
-    /// - 後: プロセスでなければ ERROR_INVALID_HANDLE、問い合わせの権利が無ければ ERROR_ACCESS_DENIED、短ければ
-    ///   ERROR_INSUFFICIENT_BUFFER、他は書くバイト列 @test(sake::guests procmem::the_default_host_matches_windows)
+    /// - 拒む: 子のプロセスのハンドル (短くない入れ物のとき) は `End`
+    /// - 後: 短ければ ERROR_INSUFFICIENT_BUFFER、プロセスでなければ ERROR_INVALID_HANDLE、問い合わせの権利が
+    ///   無ければ ERROR_ACCESS_DENIED、他は書くバイト列 @test(sake::guests procmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     pub fn process_memory(&self, env: &Env<'_>, api: &'static str, handle: KernelHandle, cb: Capacity) -> Result<Result<Vec<u8>, WinError>, End> {
+        let width = match self.word() {
+            Word::Narrow => Width::Four,
+            Word::Wide => Width::Eight,
+        };
+        let [smallest, ..] = versions(width);
+        if usize::try_from(cb.0).is_ok_and(|cb| cb < smallest) {
+            return Ok(Err(INSUFFICIENT));
+        }
         let access = if handle.0 == CURRENT_PROCESS {
             u32::MAX
         } else {
@@ -93,10 +101,6 @@ impl Windows {
         let usage = self.own.kernel32.usage;
         let faults = u32::clamped(current.saturating_add(usage.returned).div_euclid(u64::from(PAGE)));
         let counters = Counters { faults, working: current, peak_working: usage.peak.max(current) };
-        let width = match self.word() {
-            Word::Narrow => Width::Four,
-            Word::Wide => Width::Eight,
-        };
         Ok(bytes(counters, width, cb.0).ok_or(INSUFFICIENT))
     }
 }
