@@ -5747,6 +5747,11 @@ about = "ビデオメモリの面と表示モードの絞り込みのゲスト (
 golden = true
 
 [[guest]]
+name = "sysmenurevert"
+about = "GetSystemMenu(TRUE) の答えと、戻した後のメニューを測るゲスト (`guest/sysmenurevert.c`)。"
+golden = true
+
+[[guest]]
 name = "sysmenusingle"
 about = "様式ごとのシステムメニューの項目のゲスト (`guest/sysmenusingle.c`)。"
 golden = true
