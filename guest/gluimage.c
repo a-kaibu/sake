@@ -56,9 +56,10 @@ static void pattern(void) {
     }
 }
 
+/* 出力に書くのは初めの 400 バイトまでなので、そこだけを埋め直す。 */
 static void clear_result(void) {
     DWORD i;
-    for (i = 0; i < sizeof result; i++) {
+    for (i = 0; i < 512; i++) {
         ((volatile BYTE *)result)[i] = 0xCD;
     }
 }
