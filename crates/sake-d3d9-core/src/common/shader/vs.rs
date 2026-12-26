@@ -617,7 +617,7 @@ fn instruction(code: u32, operands: &[u32], inputs: u32) -> Result<Instruction, 
 }
 
 /// frc は y と xy だけを測った。xyzw は実機が拒む。
-fn fraction(dest: Dest, a: Source) -> Result<Instruction, Fault> {
+const fn fraction(dest: Dest, a: Source) -> Result<Instruction, Fault> {
     match dest.mask.0 {
         0x2 | 0x3 => Ok(Instruction::Unary(Unary::Fraction, dest, a)),
         0xF => Err(Fault::Invalid),
