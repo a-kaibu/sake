@@ -4,6 +4,7 @@
 //! 進む。点の取り方は画素の中心のある画素を取る。線形の取り方は重みを 1/256 へ丸め、縦に混ぜて 8 ビットへ、次に横に混ぜて
 //! 8 ビットへ、どちらも半分を上へ丸める。隣の画素は元の矩形の外でも面の中なら読み、面の端では端の画素を読む。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::guest::host_len;
 use sake_raster::drawing::Filter;
 
@@ -45,7 +46,7 @@ impl Axis {
     /// 篩型で絞らない: 番号はどの値でも (面の中へ止める)
     fn reach(&self, index: u32, filter: Filter) -> Reach {
         let Axis { start, len, made, whole } = *self;
-        let step = len.saturating_mul(2).saturating_mul(ONE).saturating_add(made).checked_div(made.saturating_mul(2)).unwrap_or(0);
+        let step = len.saturating_mul(2).saturating_mul(ONE).saturating_add(made).checked_div(made.saturating_mul(2)).absent(Absent::DividedByZero, 0);
         let center = start.saturating_mul(ONE).saturating_add(step.saturating_mul(index.saturating_mul(2).saturating_add(1)) >> 1);
         let inside = |at: u32| host_len(at.min(whole.saturating_sub(1)));
         match filter {
@@ -54,10 +55,13 @@ impl Axis {
                 Reach { near, far: near, weight: 0 }
             }
             // 初めの画素の中心より手前では、隣も初めの画素になる。
-            Filter::Linear => center.checked_sub(ONE / 2).map_or(Reach { near: 0, far: 0, weight: 0 }, |at| {
-                let near = at / ONE;
-                Reach { near: inside(near), far: inside(near.saturating_add(1)), weight: (at % ONE).saturating_add(128) / (ONE / WHOLE) }
-            }),
+            Filter::Linear => center
+                .checked_sub(ONE / 2)
+                .map(|at| {
+                    let near = at / ONE;
+                    Reach { near: inside(near), far: inside(near.saturating_add(1)), weight: (at % ONE).saturating_add(128) / (ONE / WHOLE) }
+                })
+                .absent(Absent::OutOfRange, Reach { near: 0, far: 0, weight: 0 }),
         }
     }
 
@@ -88,33 +92,34 @@ fn blend(near: u8, far: u8, weight: u32) -> u8 {
 /// 面の画素 `pixels` (一行は `pitch` バイト) の矩形を、横 `across` と縦 `down` の大きさに変えた、行の詰まった画素。
 ///
 /// # 契約
+/// - 拒む: `pixels` に無い行か列を読むなら `None`
 /// - 後: 冒頭の規則の画素 @test(sake::guests d3d9stretch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (並びの中だけを読む)
-pub(super) fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter: Filter) -> Vec<u8> {
+pub(super) fn scaled(pixels: &[u8], pitch: u32, across: Axis, down: Axis, filter: Filter) -> Option<Vec<u8>> {
     let (columns, rows) = (across.reaches(filter), down.reaches(filter));
-    let line = |row: usize| pixels.chunks_exact(host_len(pitch).max(1)).nth(row).unwrap_or_default().as_chunks::<4>().0;
+    let line = |row: usize| pixels.chunks_exact(host_len(pitch).max(1)).nth(row).map(|line| line.as_chunks::<4>().0);
     let mut made = Vec::with_capacity(columns.len().saturating_mul(rows.len()).saturating_mul(4));
     for row in rows {
-        let (above, below) = (line(row.near), line(row.far));
+        let (above, below) = (line(row.near)?, line(row.far)?);
         let column = |at: usize| {
-            let [mut upper, lower] = [above, below].map(|line| line.get(at).copied().unwrap_or_default());
+            let (mut upper, lower) = (*above.get(at)?, *below.get(at)?);
             for (value, under) in upper.iter_mut().zip(lower) {
                 *value = blend(*value, under, row.weight);
             }
-            upper
+            Some(upper)
         };
         for reach in &columns {
-            let mut pixel = column(reach.near);
+            let mut pixel = column(reach.near)?;
             if reach.weight != 0 {
-                for (value, beside) in pixel.iter_mut().zip(column(reach.far)) {
+                for (value, beside) in pixel.iter_mut().zip(column(reach.far)?) {
                     *value = blend(*value, beside, reach.weight);
                 }
             }
             made.extend_from_slice(&pixel);
         }
     }
-    made
+    Some(made)
 }
 
 #[cfg(kani)]
