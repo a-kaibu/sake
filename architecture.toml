@@ -447,7 +447,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 42
+unproven = 41
 
 [component.sake-float]
 about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
@@ -519,7 +519,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 17
-unproven = 48
+unproven = 47
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -1395,4 +1395,3 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 24
