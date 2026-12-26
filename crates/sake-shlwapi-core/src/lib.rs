@@ -3,4 +3,5 @@
 pub mod color;
 pub mod find;
 pub mod path;
+pub mod spec;
 pub mod url;
