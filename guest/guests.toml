@@ -3049,6 +3049,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "fmthresult"
+about = "FormatMessageW で Win32 の番号を包んだ HRESULT を引くゲスト (`guest/fmthresult.c`)。"
+golden = true
+
+[[guest]]
 name = "formatmsg"
 about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
 golden = true
@@ -4673,6 +4678,11 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsdraw"
+about = "頂点シェーダーと宣言だけのシェーダーでの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsdraw.c`)。"
 golden = true
 
 [[guest]]
