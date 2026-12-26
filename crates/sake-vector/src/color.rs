@@ -105,3 +105,6 @@ fn channel(value: Real, route: Route) -> Real {
 pub fn converted(route: Route, [red, green, blue, alpha]: Color) -> Color {
     [channel(red, route), channel(green, route), channel(blue, route), alpha]
 }
+
+#[cfg(test)]
+mod tests;
