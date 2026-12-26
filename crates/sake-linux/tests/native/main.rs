@@ -307,6 +307,18 @@ fn operations() -> impl Strategy<Value = Vec<[u32; 6]>> {
     prop::collection::vec(operation, 1..64)
 }
 
+/// brk で広げた範囲を munmap で丸ごと外した後は、その中へ縮められない。
+#[test]
+fn a_break_cannot_shrink_into_what_was_unmapped() {
+    let guests = [place(linux::MEMORY).unwrap(), place(linux::MEMORY_UNMARKED).unwrap()];
+    let operations: [[u32; 6]; 3] = [[3, 0x97FB_D001, 0, 0, 0, 0], [1, 0x5000_0000, 0x7000_0000, 0, 0, 0], [3, 0x4FBF_C001, 0, 0, 0, 0]];
+    let input: Vec<u8> = operations.iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
+    for guest in &guests {
+        let (wanted, identity) = guest.native(&[], &input).unwrap();
+        assert_eq!(guest.sake(Reference, identity, &[], &input).unwrap(), wanted);
+    }
+}
+
 #[test]
 fn memory_calls_match_linux() {
     let guests = [place(linux::MEMORY).unwrap(), place(linux::MEMORY_UNMARKED).unwrap()];

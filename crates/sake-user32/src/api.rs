@@ -158,7 +158,16 @@ pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
 pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
+    Ok(Reply::Call(Callback { target: window.proc_addr, args: procedure_args(hwnd, message, wparam, lparam), then }))
+}
+
+/// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。手続きの呼び出しは全てここを通る。
+pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
+    let lparam = match lparam {
+        Arg::Value(value) => Arg::Signed(value),
+        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
+    };
+    vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam]
 }
 
 /// # 契約

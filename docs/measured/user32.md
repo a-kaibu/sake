@@ -77,6 +77,12 @@
 - x を渡して y だけが CW_USEDEFAULT なら、上は -32768。
 - 段は他のプロセスのウィンドウでも進むので、guest は最も後ろの段まで作ってから測る。sake は 1 段目から始める。
 
+## メニューの行の右寄せ (guest/menuright.golden、CI の Windows、2026-12-26)
+
+MFT_RIGHTJUSTIFY (MF_HELP) の初めの項目から後ろを、後ろから順に行の右の端 (ウィンドウの幅 − 枠) へ詰める。詰めた位置は
+行をまたいで続き、並べた位置と符号の無い数として比べて大きいときだけ移す。折り返した前の行の項目は、詰めた位置が負なら
+ウィンドウの左の外へ移り、0 以上で並べた位置より左なら動かない。行の上下と折り返しは右寄せの無いときと同じ。
+
 ## DisableProcessWindowsGhosting (guest/noghost.golden、808、2026-12-21、体験版 c02c)
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
@@ -1370,3 +1376,10 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持ち主が受けるメッセージの順と値は記録の通りで、決まりは `sake_user32_core::track` にある (試験が記録の全ての場面を同じ操作で動かして比べる)。
 - TrackPopupMenu は TPM_RETURNCMD が無ければ、選んでも Escape で取り消しても 1 を返す。TPM_NONOTIFY は WM_ENTERMENULOOP・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP・WM_EXITMENULOOP を送らず、WM_MENUSELECT と WM_CAPTURECHANGED は送る。
 - TPM_RIGHTALIGN | TPM_BOTTOMALIGN のメニューは、画面の左の端をはみ出すと端に寄せる。
+
+## 子のウィンドウの SetParent (guest/reparent.golden、実装は sake-user32 の reparent)
+
+- 見える子は先に隠し (WM_SHOWWINDOW(0)、後ろの窓 0 の WM_WINDOWPOSCHANGING 0x97、前の親の WM_ERASEBKGND、WM_WINDOWPOSCHANGED 0x1897)、付け替えた後で見せ直す (0x57・0x1857)。
+- 付け替えは WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOZORDER、親のクライアントからの位置)、WM_CHILDACTIVATE、親が替わるときだけ WM_WINDOWPOSCHANGED (0x80d) と WM_MOVE。
+- 子は次の親の子の並びの先頭に入り、親のクライアントからの位置を保つ。返り値は前の親で、最後のエラーは変えない。
+- 自分自身か子孫を親にすると NULL で ERROR_INVALID_PARAMETER。

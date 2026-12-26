@@ -118,6 +118,16 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
         self.bodies.values().map(|body| body.kind).collect()
     }
 
+    /// 生きているオブジェクトに、`wanted` を満たすものがあるか。
+    ///
+    /// # 契約
+    /// - 後: 一つでも満たせば `true` @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: オブジェクトはいくつでも (尋ねるだけ)
+    pub fn any(&self, wanted: impl Fn(&K) -> bool) -> bool {
+        self.bodies.values().any(|body| wanted(&body.kind))
+    }
+
     /// ポインタ `addr` のオブジェクトの、既に作った `face` のポインタ。
     ///
     /// # 契約
@@ -245,6 +255,7 @@ mod tests {
         objects.insert(0, 0x100, 'a');
         objects.insert(0, 0x200, 'b');
         assert_eq!(objects.kinds(), ['a', 'b']);
+        assert!(objects.any(|&kind| kind == 'b') && !objects.any(|&kind| kind == 'c'));
         assert_eq!(objects.face(0x100, 1), None);
         assert!(objects.add_face(crate::win::args::ComObject(0x100), 1, 0x110).is_ok());
         assert_eq!((objects.face(0x110, 0), objects.face(0x110, 1)), (Some(0x100), Some(0x110)));

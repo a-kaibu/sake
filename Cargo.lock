@@ -1100,6 +1100,7 @@ dependencies = [
  "sake",
  "sake-bench",
  "sake-files",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
  "sake-host-native",
@@ -1110,6 +1111,7 @@ dependencies = [
  "sake-scene",
  "sake-testkit",
  "sake-windows",
+ "sake-x11",
  "sha2",
 ]
 
@@ -1468,6 +1470,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-guestmem",
+ "sake-net-core",
  "sake-num",
  "sake-ordered",
 ]
@@ -1537,6 +1540,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-gdiplus-rules",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1552,6 +1556,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-image",
  "sake-num",
  "sake-ordered",

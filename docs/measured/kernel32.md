@@ -1020,6 +1020,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - クライアントの居ないサーバーの端のクライアントの番号は ERROR_NOT_FOUND。切られたクライアントの端は ERROR_PIPE_NOT_CONNECTED。閉じたハンドルと NULL は ERROR_INVALID_HANDLE。
 - Toolhelp32ReadProcessMemory は番号 0 と無い番号が ERROR_INVALID_PARAMETER。大きさ 0 は TRUE、読めない番地は ERROR_PARTIAL_COPY。
 
+## 資源の書き換え (BeginUpdateResource・UpdateResource・EndUpdateResource、guest/upres.golden)
+
+- Begin は、無いファイルは 2、ディレクトリと読み取り専用・隠し・システムの属性のファイルは 19、共有できないハンドルがあれば 32、PE でなければ 193。
+- 開いていないハンドルは GlobalLock と同じに扱う。下 3 ビットが 4 の値と 0x80000000 以上の値は UpdateResource が 87、End は捨てるなら TRUE、捨てないなら 6。他の値は固定のブロックの番地として 0x18 バイト先を読み、読めなければ例外。A 版は文字列を直してからハンドルを見て、W 版はハンドルを見てから文字列を読む (guest/rawptrk.golden)。
+- UpdateResource の名前は ASCII の英小文字だけを大文字にする。`#12` はそのままの文字列。無い資源を消すと FALSE 87 で、以後の UpdateResource と End は 1359 (End は閉じない)。
+- End は一時ファイルと置き換えるのと同じで、他のハードリンクは前の中身のまま、属性は ARCHIVE、時刻は新しい (トンネリングしない)。ファイルが開かれていれば 110、動いている実行ファイルと途中で読み取り専用にしたファイルは 5、PE でなくなっていれば 30。
+- 書き直した資源の節は、版 4.0 のディレクトリを根から段ごとに、葉、名前の文字列 (種類ごとに種類、その名前)、内容の順。内容は 4 バイトに揃え、詰め物と節の残りは `PADDINGXXPADDING`。葉のコードページは 1252。
+- 資源の節は名前が `.rsrc` の節で、無ければ名前が `.reloc` の節の前 (無ければ末尾) に足す。`.reloc` の節が動けば再配置のディレクトリを移す。データディレクトリのほかの番地は変えない。節の表が収まらなければ見出しを広げる。末尾の後ろの中身は、デバッグの項目が資源の節より後ろを指すところから残す。
+
 ## SetThreadLocale (guest/thrlocale.golden)
 
 - 呼んだスレッドだけの地域が変わり、新しいスレッドは既定の地域から始まる。
@@ -1030,3 +1039,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - CreateProcessW は CreateProcessA と同じ答え方で、子のコマンド行は渡した UTF-16 のまま。子の STARTUPINFO の旗は 0。
 - WinExec は起こせれば 33 で最後のエラーは 0。子の STARTUPINFO は STARTF_USESHOWWINDOW と渡した表示の指定。無い実行ファイルは ERROR_FILE_NOT_FOUND (2) を返して最後のエラーにも置く。
+
+## HeapLock・HeapUnlock・HeapWalk (guest/heaplock.golden)
+
+- HeapLock と HeapUnlock は TRUE で最後のエラーを変えない。重ねて入れ、同じ数だけ出るまで他のスレッドは待つ。
+- 錠を持つ間、他のスレッドの HeapAlloc・HeapReAlloc・HeapFree・HeapValidate・HeapCompact・HeapLock、Local・Global の確保・解放・伸縮・大きさは待つ。HeapSize・HeapWalk と HEAP_NO_SERIALIZE の呼び出し、HEAP_NO_SERIALIZE で作ったヒープは待たない。
+- プロセスのヒープの 16 KiB までの確保と解放は、低断片化ヒープに入ると錠を取らずに済むことがある (実行ごとに変わる)。sake はいつも錠を取る。
+- HeapWalk は領域・ブロックと空いた範囲 (番地の順)・確定していない範囲を並べ、終わりは ERROR_NO_MORE_ITEMS (259)。見出しの長さと区画の中の詰め方はヒープの作りで違う。

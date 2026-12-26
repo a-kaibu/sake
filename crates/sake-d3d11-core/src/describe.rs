@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
+use sake_ordered::BTreeMap;
 use super::formats::{quality, samples as table, support};
 use super::layout::{Level, layout};
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
@@ -136,6 +137,7 @@ pub fn buffer(desc: [u32; 6]) -> Result<Resource<()>, Refused> {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
         usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels: vec![level], memory: (),
         layout: 0,
+        opened: BTreeMap::new(),
     })
 }
 
@@ -231,7 +233,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource<()>, Refu
         return Err(Refused::Bad);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::TooBig)?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: (), layout: 0 })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: (), layout: 0, opened: BTreeMap::new() })
 }
 
 /// D3D11_TEXTURE1D_DESC から資源を組む。
