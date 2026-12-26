@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
 use sake_mac_core::appkit::views::{self, Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
@@ -185,12 +186,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(messaging.runtime.lookup(isa, selector).is_some())
     }
 
-    /// `receiver` が `class` そのもののオブジェクトであることを確かめる。
-    fn exact(&mut self, messaging: &mut Messaging, at: u64, class: Class) -> Result<(), Stop> {
-        let wanted = app(messaging)?.class(class)?;
-        if self.pointer(at)? == wanted { Ok(()) } else { Err(receiver()) }
-    }
-
     /// `class` のオブジェクトを作る。`owned` でなければ自動解放する。
     fn instance(&mut self, messaging: &mut Messaging, class: Class) -> Result<u64, Stop> {
         let isa = app(messaging)?.class(class)?;
@@ -254,7 +249,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn window(&mut self, messaging: &mut Messaging, this: u64, method: Window, value: u64) -> Result<u64, Stop> {
         match method {
             Window::Init => {
-                self.exact(messaging, this, Class::Window)?;
+                // (コードで窓を作るアプリは、`NSWindow` の下のクラスを作って `super` で初める)
+                let isa = self.pointer(this)?;
+                let window = app(messaging)?.class(Class::Window)?;
+                if !messaging.runtime.inherits(isa, Ancestor(window)) {
+                    return Err(receiver());
+                }
                 // (中身の部品は窓が持つので、自動解放しない)
                 let content = self.instance(messaging, Class::View)?;
                 messaging.objects.retain(content);

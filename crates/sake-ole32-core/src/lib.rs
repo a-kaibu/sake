@@ -12,3 +12,4 @@ pub mod guid;
 pub mod place;
 pub mod security;
 pub mod sequential;
+pub mod serial;
