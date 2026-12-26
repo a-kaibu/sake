@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Arrows, How, Memory, Range, Ranges, Scroll, Side, Trail, Wanted, WS_HSCROLL, WS_VSCROLL};
+use super::{Arrows, How, LastError, Memory, Refusal, Range, Ranges, Scroll, Side, Trail, Wanted, WS_HSCROLL, WS_VSCROLL};
 
 /// 端の値も混ぜた整数。
 fn number() -> impl Strategy<Value = i32> {
@@ -136,5 +136,23 @@ proptest! {
             prop_assert_eq!(got & side.style() != 0, show);
             prop_assert!(scroll.memory == Memory::Absent || after.memory == scroll.memory);
         }
+    }
+
+    /// 矢印を替えると範囲の覚えができて、替わらなければ何も起きない。最後のエラーと跡を変えるのは、使えなくする矢印があるときだけ。
+    #[test]
+    fn only_newly_disabled_arrows_leave_a_trail(scroll in scroll(), disabled in proptest::bool::weighted(0.1), horizontal in 0u32..4, vertical in 0u32..4, same in proptest::bool::weighted(0.1)) {
+        let scroll = if disabled { Scroll { trail: Trail::Disabled, ..scroll } } else { scroll };
+        let arrows = if same { scroll.arrows } else { Arrows::default().with(Side::Horizontal, horizontal).with(Side::Vertical, vertical) };
+        let more = [1u8, 2, 4, 8].iter().any(|bit| arrows.bits & bit != 0 && scroll.arrows.bits & bit == 0);
+        let expected = match (scroll.trail, scroll.memory) {
+            (Trail::Disabled, _) => Err(Refusal::AfterDisable),
+            (_, Memory::Erased) => Err(Refusal::AfterErase),
+            _ if arrows == scroll.arrows => Ok(None),
+            (trail, memory) => Ok(Some((
+                Scroll { memory: Memory::Held(memory.shown().unwrap_or(Ranges::DEFAULT)), trail: if more { Trail::Keeps } else { trail }, wanted: scroll.wanted, arrows, toggled: true },
+                (more && trail == Trail::Clears).then_some(LastError::Success),
+            ))),
+        };
+        prop_assert_eq!(scroll.enable(arrows), expected);
     }
 }

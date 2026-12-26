@@ -64,6 +64,14 @@ proptest! {
         }
     }
 
+    /// 一覧はつないで 260 単位まで、ファイルはその手前まで。
+    #[test]
+    fn a_place_takes_names_up_to_the_limit(root in 0..262usize, name in prop_oneof![0..262usize, 0..8usize]) {
+        let (dir, wanted) = (Dir::root(&vec![0x61; root]), Wanted::new(&vec![0x62; name]));
+        let joined = dir.file(wanted.units()).len();
+        prop_assert_eq!((dir.takes(&wanted), dir.reaches(&wanted)), (joined <= 260, joined <= 259));
+    }
+
     #[test]
     fn prefixes_end_at_separators(path in "[a:\\\\/.]{0,24}") {
         let path = units(&path);

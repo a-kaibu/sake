@@ -64,4 +64,18 @@ proptest! {
             prop_assert_eq!(written.len(), usize::try_from(size).unwrap());
         }
     }
+
+    /// 重なったバイトには番号の一番小さいオブジェクトの値が残り、どのオブジェクトも置かれないバイトは変わらない。
+    #[test]
+    fn the_lowest_object_owns_a_byte(size in 1_u32..10, parts in prop::collection::vec(any_part(), 0..12), before: u8) {
+        if let Some(custom) = assign(Kind::Keyboard, size.saturating_mul(4), &parts) {
+            let mut state = vec![before; usize::try_from(custom.size()).unwrap()];
+            custom.write(&mut state, |instance| Value::Button(u8::try_from(instance).unwrap()));
+            for (at, byte) in (0_u32..).zip(&state) {
+                let owner = (0..=u8::MAX).find(|instance| custom.offset_of(usize::from(*instance)) == Some(at));
+                prop_assert_eq!(*byte, owner.unwrap_or(before));
+            }
+            prop_assert_eq!(custom.offset_of(256), None);
+        }
+    }
 }

@@ -278,6 +278,9 @@ proptest! {
         let expected = played(&mut whole, CLIP, PART).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
         let found = played(&mut cut, CLIP, part).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
         prop_assert_eq!(found, expected);
+        // 最後に復号した絵も同じ。
+        prop_assert!(cut.frame().is_some());
+        prop_assert_eq!(cut.frame(), whole.frame());
     }
 
     /// 壊れたバイトを渡しても、止まらずに答える。
