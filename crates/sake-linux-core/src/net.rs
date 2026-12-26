@@ -31,6 +31,8 @@ pub struct Row<'a> {
     pub inode: u64,
     /// つながり。
     pub link: Link,
+    /// 待ち受けているか。
+    pub listening: bool,
     /// `sockaddr_un` の種類より後ろの名前。無ければ空。
     pub name: &'a [u8],
 }
@@ -65,7 +67,7 @@ fn named(name: &[u8]) -> Vec<u8> {
 #[must_use]
 pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
     let mut text = LOCAL.to_vec();
-    for &Row { kind, inode, link, name } in sockets {
+    for &Row { kind, inode, link, listening, name } in sockets {
         let kind: u16 = match kind {
             Kind::Stream => 1,
             Kind::Datagram => 2,
@@ -73,10 +75,13 @@ pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
         };
         let (held, state): (u8, u8) = match link {
             Link::Alone => (2, 1),
+            // (受け付けを待つ側は、番号が無く、状態は 02)
+            Link::Joined if inode == 0 => (3, 2),
             Link::Joined => (3, 3),
             Link::Cut => (2, 3),
         };
-        text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 00000000 {kind:04X} {state:02X} {inode:5}").as_bytes());
+        let flags: u32 = if listening { 0x1_0000 } else { 0 };
+        text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 {flags:08X} {kind:04X} {state:02X} {inode:5}").as_bytes());
         text.extend(named(name));
         text.push(b'\n');
     }
