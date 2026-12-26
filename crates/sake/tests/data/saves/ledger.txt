@@ -2045,10 +2045,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
+`sake_comctl32::propsheet::Frame` = {
+  1 `sake_comctl32::propsheet::Sheet`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 `sake_comctl32_core::sheet::layout::Extent`,
+  6 `sake_comctl32_core::sheet::layout::Extent`,
+  7 i32,
+  8 i32,
+};
 `sake_comctl32::propsheet::Sheet` = {
   1 u32,
   2 u32,
   3 u32,
+  4? u32,
 };
 `sake_comctl32::propsheet::Stage` = <
   1 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
@@ -2059,6 +2070,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
   7 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
   8 {},
+  9 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, 3 u32, },
+  10 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  11 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  12 { 1 `sake_comctl32::propsheet::Frame`, },
+  13 { 1 `sake_comctl32::propsheet::Frame`, },
+  14 { 1 `sake_comctl32::propsheet::Frame`, },
+  15 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  16 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  17 { 1 `sake_comctl32::propsheet::Frame`, },
+  18 { 1 `sake_comctl32::propsheet::Frame`, },
+  19 {},
+  20 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -2068,6 +2091,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
+};
+`sake_comctl32_core::sheet::layout::Extent` = {
+  1 i32,
+  2 i32,
 };
 `sake_comctl32_core::stream::Head` = {
   1 u32,

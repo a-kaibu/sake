@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Template, TemplateError, DlgRect, parse};
+use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
@@ -274,4 +274,15 @@ fn unknown_class_ordinals_are_refused() {
     let mut bytes = encode(&extended);
     bytes[0] = 2;
     assert_eq!(parse(&bytes), Err(TemplateError::Version(2)));
+}
+
+proptest::proptest! {
+    /// 枠の様式は、下の語とダイアログの二つの印だけを落とす。
+    #[test]
+    fn only_the_bits_that_shape_the_frame_are_kept(style: u32, ex_style: u32) {
+        let kept = framing(Styles { style, ex_style });
+        proptest::prop_assert_eq!(kept.style, style & !0xFFFF);
+        proptest::prop_assert_eq!(kept.ex_style | (ex_style & 0x0401), ex_style);
+        proptest::prop_assert_eq!(kept.ex_style & 0x0401, 0);
+    }
 }
