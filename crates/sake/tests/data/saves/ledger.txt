@@ -6737,6 +6737,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? list { 1 u64, 2 `sake_net_core::winsock::stream::Queue`, },
   7? list { 1 u64, 2 u64, },
 };
+`sake_net_core::winsock::select::Interest` = {
+  1 bool,
+  2 bool,
+  3 bool,
+};
 `sake_net_core::winsock::stream::Break` = <
   1 {},
   2 {},
@@ -7571,11 +7576,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_services::ws2_32::waits::Waiting`, },
   5? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
 };
+`sake_services::ws2_32::selected::Member` = {
+  1 u32,
+  2 u32,
+  3 `sake_net_core::winsock::select::Interest`,
+};
+`sake_services::ws2_32::selected::Selection` = {
+  1 array 3 list u32,
+  2 list `sake_services::ws2_32::selected::Member`,
+  3 { 1? u64, },
+  4 array 3 list packed u32,
+};
 `sake_services::ws2_32::waits::Call` = <
   1 { 1 u64, },
   2 { 1 u32, 2 u32, },
   3 { 1 u32, 2 u32, },
   4 { 1 u32, 2 `sake_net_core::winsock::stream::Filling`, 3 bool, },
+  5 { 1 `sake_services::ws2_32::selected::Selection`, },
 >;
 `sake_services::ws2_32::waits::Waiting` = {
   1 u32,
