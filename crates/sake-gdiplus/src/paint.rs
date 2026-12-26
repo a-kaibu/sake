@@ -29,7 +29,7 @@ use crate::paint::ink::{Ink, shared_color};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
-use sake_gdiplus_rules::stroke::stroke;
+use sake_gdiplus_rules::stroke::{reached, stroke};
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
@@ -56,6 +56,24 @@ struct Fill<'a> {
     scatter: [u32; 2],
     /// 塗ってよい画素の [列, 行] の範囲。
     clip: [Range<u32>; 2],
+}
+
+impl Canvas {
+    /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。切り抜きと `clip` の両方に入り、絵の中のもの。
+    fn areas(&self) -> Vec<[Range<u32>; 2]> {
+        let ((width, height), [columns, lines]) = (self.size, self.clip);
+        let span = |from: i32, to: i32| (i64::from(from), u64::from(to.max(from).abs_diff(from)));
+        self.held
+            .seen()
+            .blocks()
+            .iter()
+            .map(|block| {
+                let ((left, across), (top, down)) = (span(block.left, block.right), span(block.top, block.bottom));
+                [within(left, across, columns, width), within(top, down, lines, height)]
+            })
+            .filter(|area| area.iter().all(|range| !range.is_empty()))
+            .collect()
+    }
 }
 
 impl Fill<'_> {
@@ -142,7 +160,7 @@ fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, c
 }
 
 /// 描く先の絵。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Canvas {
     /// 描く先。
     held: Settings,
@@ -188,7 +206,7 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
         Reach::Outside => return Ok(Ok(Status::Ok)),
         Reach::Touches(cover) => cover,
     };
-    let Canvas { held, image, size: (width, height), clip: [columns, lines] } = *canvas;
+    let (held, image) = (&canvas.held, canvas.image);
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
     let (plane, palette) = match sheet::open_sheet(ctx, api, image)? {
@@ -198,10 +216,16 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     let flat = matches!(ink, Ink::Even(_)) && !matches!(cover, Some(Cover::Shape(_)));
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };
-    let clip = [within(0, u64::from(width), columns, width), within(0, u64::from(height), lines, height)];
-    let fill = Fill { plane, cover, ink: &ink, gamma, scatter, clip };
+    let areas = canvas.areas();
+    let mut fill = Fill { plane, cover, ink: &ink, gamma, scatter, clip: [0..0, 0..0] };
     let mut mixer = Mixer::new(plane.format, gamma, &palette);
-    let painted = abi::batch(ctx.process(), ctx.env(), |memory| fill.run(memory, &mut mixer))?;
+    let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
+        for area in &areas {
+            fill.clip.clone_from(area);
+            fill.run(memory, &mut mixer)?;
+        }
+        Ok(())
+    })?;
     Ok(ctx.or_raise(painted).map(|()| done))
 }
 
@@ -263,7 +287,12 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
     };
     let Some(shift) = held.world.shift() else { return Err(unsupported(API, GdiplusCase::TransformedDrawing)) };
     let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0) + shift.x, y: Real::from_int(y.0) + shift.y });
-    let place = stroke(ends, pen.nib(held.page.dots()), (held.page.dots(), held.smoothing), canvas.size);
+    let nib = pen.nib(held.page.dots());
+    // 一画素のペンの線は、切り抜きの端を横切ると切らないときと違う画素になる (guest/gdipclip.c)
+    if !canvas.held.seen().leaves_whole(reached(ends, nib, held.page.dots())) {
+        return Err(unsupported(API, GdiplusCase::UnmeasuredClip));
+    }
+    let place = stroke(ends, nib, (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
 
