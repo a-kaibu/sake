@@ -142,6 +142,36 @@ static void colors(void) {
     }
 }
 
+/* 字の色ごとに不透明度を細かく変えて、混ぜる重みを 8 ビットより細かく絞る。 */
+static void weights(void) {
+    static const float inks[][4] = {
+        {1.0f, 1.0f, 1.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, 1.0f},
+        {0.5f, 0.5f, 0.5f, 0.0f},
+    };
+    static const float opacities[] = {1.0f, 0.97f, 0.93f, 0.89f, 0.83f, 0.79f, 0.71f, 0.61f};
+    static const DWORD which[] = {0, 4};
+    DWORD i, opacity, glyph;
+    for (i = 0; i < sizeof inks / sizeof inks[0]; i++) {
+        for (opacity = 0; opacity < sizeof opacities / sizeof opacities[0]; opacity++) {
+            void *ink = solid(target, inks[i][0], inks[i][1], inks[i][2], opacities[opacity]);
+            line("weight", i * 100 + opacity);
+            for (glyph = 0; glyph < 2; glyph++) {
+                Run run = {0};
+                run.face = typeface;
+                run.em = bits(23.0f);
+                run.count = 1;
+                run.indices = glyphs + which[glyph];
+                begin(target);
+                clear(target, inks[i][3], inks[i][3], inks[i][3], 1.0f);
+                SLOT(CALL5, target, TARGET_DRAW_GLYPH_RUN)(target, bits(1.0f), bits(14.0f), (DWORD)&run, (DWORD)ink, 0);
+                show("weighted", end(target));
+            }
+            release(ink);
+        }
+    }
+}
+
 static void sizes(void) {
     static const float ems[] = {23.0f, 24.0f, 27.5f, 32.0f, 48.0f};
     DWORD size, glyph;
@@ -178,6 +208,7 @@ void entry(void) {
     sizes();
     params();
     colors();
+    weights();
     release(typeface);
     release(black);
     release(writer);
