@@ -66,9 +66,71 @@ static void state(void) {
     contrast(1);
 }
 
+typedef struct {
+    DWORD size;
+    DWORD unused[16];
+} STARTUPINFOA;
+
+typedef struct {
+    HANDLE process, thread;
+    DWORD process_id, thread_id;
+} PROCESS_INFORMATION;
+
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
+IMPORT BOOL WINAPI CreateProcessA(LPCSTR image, char *command, void *process, void *thread, BOOL inherit, DWORD flags, void *environment, LPCSTR directory, STARTUPINFOA *startup, PROCESS_INFORMATION *made);
+IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
+
+/* 子が一つだけ呼ぶ関数。'0' は何も呼ばない。 */
+static void child(char which) {
+    uxtheme = LoadLibraryA("uxtheme.dll");
+    if (which == '1') {
+        ((DoFn)ordinal(104))();
+    } else if (which == '2') {
+        ((ModeFn)ordinal(106))(0);
+    } else if (which == '3') {
+        ((AskFn)ordinal(132))();
+    } else if (which == '4') {
+        ((ModeFn)ordinal(135))(1);
+    } else if (which == '5') {
+        ((DoFn)ordinal(136))();
+    }
+    ExitProcess((DWORD)((AskThemedFn)GetProcAddress(uxtheme, "IsAppThemed"))());
+}
+
+/* 自分をもう一つ起こして `which` を呼ばせ、その後の最初の IsAppThemed を返す。 */
+static DWORD after(char which) {
+    static char command[0x400];
+    STARTUPINFOA startup = {0};
+    PROCESS_INFORMATION made;
+    DWORD code = 0;
+    DWORD length;
+    command[0] = '"';
+    length = 1 + GetModuleFileNameA(NULL, command + 1, sizeof command - 16);
+    command[length++] = '"';
+    command[length++] = ' ';
+    command[length++] = '#';
+    command[length++] = which;
+    command[length] = 0;
+    startup.size = sizeof startup;
+    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &made)) {
+        return GetLastError();
+    }
+    WaitForSingleObject(made.process, INFINITE);
+    GetExitCodeProcess(made.process, &code);
+    CloseHandle(made.thread);
+    CloseHandle(made.process);
+    return code;
+}
+
 void entry(void) {
     static const int MODES[] = {1, 1, 2, 3, 0, 0};
     DWORD i;
+    const char *at;
+    for (at = GetCommandLineA(); *at; at++) {
+        if (at[0] == ' ' && at[1] == '#') {
+            child(at[2]);
+        }
+    }
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("uxdark: start\r\n");
     uxtheme = LoadLibraryA("uxtheme.dll");
@@ -96,6 +158,11 @@ void entry(void) {
     for (i = 0; i < 2; i++) {
         line("themed", (DWORD)themed());
         tail();
+    }
+    /* 一つの関数だけを呼んだプロセスの、最初の IsAppThemed。 */
+    for (i = 0; i < 6; i++) {
+        line("after", i);
+        line(" themed", after((char)('0' + i)));
     }
     put("uxdark: end\r\n");
     ExitProcess(42);
