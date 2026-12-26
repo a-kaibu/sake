@@ -203,7 +203,7 @@ fn past_units(text: &[u8], count: usize) -> &[u8] {
 /// 番地か字の列のある `text` のバイト (CRYPT_STRING_HEXASCII・CRYPT_STRING_HEXADDR・CRYPT_STRING_HEXASCIIADDR)。
 ///
 /// # 契約
-/// - 後: 行ごとのバイト。読めない行が在るか、バイトが一つも無ければ `whole` は偽で、読めたところまでのバイト @test(every_layout_reads_back)
+/// - 後: 行ごとのバイト。読めない行が在るか、バイトが一つも無ければ `whole` は偽で、読めたところまでのバイト @test(written_text_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]

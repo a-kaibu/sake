@@ -109,3 +109,21 @@ mod tests {
         assert_eq!(Disc::new(Spot { x: Sub::center(2), y: Sub::center(2) }, 9.0).covered(4, 2), 16.0);
     }
 }
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::Disc;
+    use crate::shape::grid::{Spot, Sub};
+
+    proptest! {
+        #[test]
+        fn pixels_out_of_reach_are_not_covered(x in -2000i64..2000, y in -2000i64..2000, size in 0.0f32..12.0, column in -16i64..16, row in -16i64..16) {
+            let disc = Disc::new(Spot { x: Sub(x), y: Sub(y) }, size);
+            let [columns, rows] = disc.reach();
+            prop_assert!((columns.contains(&column) && rows.contains(&row)) || disc.covered(column, row) == 0.0);
+        }
+    }
+}
