@@ -14,8 +14,10 @@
 //! 実行を始めた所でも木を一つ書く。ゲストが終われば `exited <終了コード>` を書いて終わる。
 
 //!
-//! 命令の読み取りと答えの形は OS に依らない。実行する側は [`Screen`] を実装する (Windows は [`windows`])。
+//! 命令の読み取りと答えの形は OS に依らない。実行する側は [`Screen`] を実装する (Windows は [`windows`]、X11 を使う Linux は
+//! [`linux`])。
 
+pub(crate) mod linux;
 pub(crate) mod windows;
 
 use std::io::{BufRead, Write};

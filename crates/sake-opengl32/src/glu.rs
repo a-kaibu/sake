@@ -30,7 +30,7 @@ use super::transform::{matrix, sides};
 sake::win::leaf::leaf!(Glu32);
 
 /// この DLL の関数の表。
-static TABLES: &[&[sake::win::api::Api]] = &[&APIS];
+static TABLES: &[&[sake::win::api::Api]] = &[&APIS, &super::quadric::APIS];
 
 /// glu32 の関数。
 pub static APIS: [Api; 12] = [

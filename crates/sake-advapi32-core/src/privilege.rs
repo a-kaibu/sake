@@ -59,6 +59,19 @@ pub fn number(name: &[u16]) -> Option<u32> {
     u32::try_from(at).ok().map(|at| at.saturating_add(FIRST))
 }
 
+/// 番号 `number` の特権の名前。
+///
+/// # 契約
+/// - 拒む: 特権の番号でなければ `None`
+/// - 後: [`number`] の逆 @test(sake-advapi32-core::privilege tests::every_name_has_its_number)
+///
+/// 篩型で絞らない: 番号はどの値でも (引くだけ)
+#[must_use]
+pub fn name(number: u32) -> Option<&'static str> {
+    let at = usize::try_from(number.checked_sub(FIRST)?).ok()?;
+    NAMES.get(at).copied()
+}
+
 /// 番号 `number` の特権をトークンが持つか (`elevated` は管理者に上げたプロセスか)。
 ///
 /// # 契約

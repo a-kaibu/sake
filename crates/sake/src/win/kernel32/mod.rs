@@ -105,7 +105,7 @@ pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
 pub mod pipe;
 pub(super) mod verify;
-pub(super) mod version;
+pub(in crate::win) mod version;
 pub mod vm;
 pub mod wait;
 pub(in crate::win) mod cycles;
