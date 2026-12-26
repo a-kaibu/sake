@@ -212,6 +212,81 @@ static void changes(void) {
     drawn("after_copy");
 }
 
+
+/* 1D、縁、ミップ、画素の表、テクスチャの持ち主。 */
+static void more(void) {
+    static const float swaps[4] = {3.0f, 2.0f, 1.0f, 0.0f};
+    static BYTE line_[8] = {0, 1, 2, 3, 3, 2, 1, 0};
+    DWORD name = 401;
+    DWORD i;
+    glBindTexture(GL_TEXTURE_1D, 400);
+    glTexParameteri(GL_TEXTURE_1D, 0x2800u, 0x2600);
+    glTexParameteri(GL_TEXTURE_1D, 0x2801u, 0x2600);
+    glTexImage1D(GL_TEXTURE_1D, 0, INDEX8, 8, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, line_);
+    table(GL_TEXTURE_1D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+    verdict("one_d");
+    glDisable(GL_TEXTURE_2D);
+    glEnable(GL_TEXTURE_1D);
+    drawn("one_d");
+    glDisable(GL_TEXTURE_1D);
+    glEnable(GL_TEXTURE_2D);
+
+    glBindTexture(GL_TEXTURE_2D, 401);
+    plain();
+    glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 6, 6, 1, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+    verdict("border");
+    level("border", GL_TEXTURE_2D);
+    table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+    glTexParameteri(GL_TEXTURE_2D, 0x2802u, 0x2900);
+    glTexParameteri(GL_TEXTURE_2D, 0x2803u, 0x2900);
+    glTexParameteri(GL_TEXTURE_2D, 0x2800u, 0x2601);
+    glTexParameteri(GL_TEXTURE_2D, 0x2801u, 0x2601);
+    drawn("border_linear");
+
+    glBindTexture(GL_TEXTURE_2D, 402);
+    glTexParameteri(GL_TEXTURE_2D, 0x2800u, 0x2600);
+    glTexParameteri(GL_TEXTURE_2D, 0x2801u, 0x2700);
+    glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 4, 4, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+    table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+    drawn("mip_missing");
+    glTexImage2D(GL_TEXTURE_2D, 1, INDEX8, 2, 2, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+    glTexImage2D(GL_TEXTURE_2D, 2, INDEX8, 1, 1, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source + 2);
+    drawn("mip_full");
+    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, source);
+    drawn("mip_mixed");
+
+    glBindTexture(GL_TEXTURE_2D, 403);
+    plain();
+    glPixelMapfv(0xC70u, 4, swaps);
+    glPixelTransferi(0xD10u, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 4, 4, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+    glPixelTransferi(0xD10u, 0);
+    image("map_put", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
+    glPixelTransferi(0xD10u, 1);
+    image("map_get", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
+    glPixelTransferi(0xD10u, 0);
+    glPixelTransferi(0xD12u, 2);
+    image("shift_get", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
+    glPixelTransferi(0xD12u, 0);
+
+    /* 表はテクスチャごと。消して作り直すと無くなる。 */
+    table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+    glDeleteTextures(1, &name);
+    glBindTexture(GL_TEXTURE_2D, 401);
+    plain();
+    glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 4, 4, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+    drawn("reborn");
+    for (i = 0; i < 2; i++) {
+        glBindTexture(GL_TEXTURE_2D, 0);
+        plain();
+        glTexImage2D(GL_TEXTURE_2D, 0, INDEX8, 4, 4, 0, GL_COLOR_INDEX, GL_UNSIGNED_BYTE, source);
+        if (i == 0) {
+            table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
+        }
+        drawn("zero");
+    }
+}
+
 void entry(void) {
     HBITMAP bitmap;
     HDC dc;
@@ -227,6 +302,7 @@ void entry(void) {
     kinds();
     mixes();
     changes();
+    more();
     put("glpalidx: exit\r\n");
     ExitProcess(42);
 }
