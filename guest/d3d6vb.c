@@ -5,16 +5,7 @@
 
 int _fltused = 0;
 
-typedef struct {
-    UNKNOWN(void);
-    METHOD(lock, void *self, DWORD, void *, void *);
-    METHOD(unlock, void *self);
-    METHOD(process_vertices, void *self, DWORD, DWORD, DWORD, void *, DWORD, void *, DWORD);
-    METHOD(get_desc, void *self, void *);
-    METHOD(optimize, void *self, void *, DWORD);
-} VB_VTBL; /* IDirect3DVertexBuffer */
-
-#define VB(buffer, method) ((*(const VB_VTBL *const *)(buffer))->method)
+#define VB(buffer, method) ((*(const D3DVB_VTBL *const *)(buffer))->method)
 #define ROOT3(method) ((*(const DIRECT3D3VTBL *const *)root3d)->method)
 
 static const struct known PARTS[] = {
@@ -123,11 +114,11 @@ static void stored(void) {
     vb_made("placed", 16, 0x800, 0x1c4, 4, 0, &placed_vb);
     vb_made("turned", 16, 0x800, 0x1e2, 4, 0, &turned_vb);
     asked(placed_vb);
-    say("desc", VB(placed_vb, get_desc)(placed_vb, desc));
+    say("desc", VB(placed_vb, get_vertex_buffer_desc)(placed_vb, desc));
     words(desc, 4);
     put("\r\n");
     desc[0] = 12;
-    say("desc", VB(placed_vb, get_desc)(placed_vb, desc));
+    say("desc", VB(placed_vb, get_vertex_buffer_desc)(placed_vb, desc));
     words(desc, 4);
     put("\r\n");
     say("unlock", VB(placed_vb, unlock)(placed_vb));
@@ -235,6 +226,39 @@ static void swept(const char *name, DWORD axis, const float places[8]) {
     }
 }
 
+static void reset(void) {
+    static const DWORD EMPTY[8] = {3, 0, 0x45000000u, 0, 0x45000000u, 0, 0, 0};
+    say("reset", DEVICE(set_clip_status)(device, EMPTY));
+    put("\r\n");
+}
+
+/* 範囲を空にしてから描いて、重ねて描くと範囲がどう広がるかを測る。 */
+static void grown(void) {
+    void *turned_vb = NULL;
+    static const WORD ONE[3] = {0, 1, 2};
+    vb_made("turned", 16, 0x800, 0x1e2, 4, 0, &turned_vb);
+    filled(turned_vb, TURNED, sizeof TURNED);
+    wipe();
+    DEVICE(begin_scene)(device);
+    reset();
+    drawn("first", ON(DEVICE3, device, draw_primitive_vb)(device, 4, turned_vb, 0, 3, 0));
+    drawn("again", ON(DEVICE3, device, draw_primitive_vb)(device, 4, turned_vb, 0, 3, 0));
+    drawn("thrice", ON(DEVICE3, device, draw_primitive_vb)(device, 4, turned_vb, 0, 3, 0));
+    reset();
+    drawn("one", ON(DEVICE3, device, draw_indexed_primitive_vb)(device, 4, turned_vb, ONE, 3, 0));
+    drawn("one", ON(DEVICE3, device, draw_indexed_primitive_vb)(device, 4, turned_vb, ONE, 3, 0));
+    reset();
+    drawn("array", DEVICE(draw_primitive)(device, 4, 0x1e2, TURNED, 3, 0));
+    drawn("array", DEVICE(draw_primitive)(device, 4, 0x1e2, TURNED, 3, 0));
+    reset();
+    drawn("picked", DEVICE(draw_indexed_primitive)(device, 4, 0x1e2, TURNED, 4, ONE, 3, 0));
+    reset();
+    drawn("strided", ON(DEVICE3, device, draw_primitive_vb)(device, 4, turned_vb, 1, 3, 0));
+    DEVICE(end_scene)(device);
+    word("end", release(turned_vb));
+    put("\r\n");
+}
+
 static void balls(void) {
     static const float BALLS[5][3] = {{0.0f, 0.0f, 0.5f}, {3.0f, 0.0f, 0.5f}, {1.0f, 0.0f, 0.5f}, {0.0f, -1.0f, 0.0f}, {0.0f, 0.0f, -5.0f}};
     static const float SIZES[5] = {0.25f, 0.25f, 0.5f, 0.25f, 1.0f};
@@ -275,6 +299,7 @@ void entry(void) {
     descriptions();
     stored();
     strides();
+    grown();
     balls();
     word("end", release(view));
     close_version();

@@ -15,6 +15,7 @@ pub mod listing;
 #[cfg(kani)]
 mod proofs;
 pub mod sampling;
+pub mod spheres;
 pub mod states;
 pub mod texels;
 pub mod tracking;

@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_ddraw_core::spheres::{Volume, frustum, visibility6, visibility7};
 use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use sake_num::Clamped;
 use crate::ddraw::Kind;
@@ -150,6 +151,15 @@ const UNIT: [f32; 16] = [
     0.0, 0.0, 1.0, 0.0,
     0.5, 0.5, 0.0, 1.0,
 ];
+
+/// 選んだビューポートの箱を写す行列。箱の無い装置は実機の答えを測っていない。
+fn viewport_box(ddraw: &Ddraw, api: &'static str, dev: &Device7State) -> Result<[f32; 16], End> {
+    let current = dev.early.as_ref().and_then(|early| early.current).ok_or(unsupported(api, DdrawCase::OtherEarlyState))?;
+    match ddraw.objects.get(&current).map(|object| &object.kind) {
+        Some(Kind::Viewport(viewport)) => Ok(viewport.window.ok_or(unsupported(api, DdrawCase::OtherEarlyState))?.unit()),
+        Some(_) | None => Err(unsupported(api, DdrawCase::OtherEarlyState)),
+    }
+}
 
 /// 切り取る座標を画面の前の座標にする行列。Direct3D 5・6 の装置は、選んだビューポートの箱から作る。
 fn unit_of(ddraw: &Ddraw, dev: &Device7State) -> [f32; 16] {
@@ -323,37 +333,6 @@ fn sphere_bytes(count: u32) -> Option<(u32, u32)> {
     Some((count.checked_mul(12)?, count.checked_mul(4)?))
 }
 
-/// 合成行列 `total` の錐台の面。並びは左・右・上・下・前・奥 (実機のビットの順) で、内側は a·x+b·y+c·z+d >= 0。
-///
-/// # 契約
-/// - 後: 行ベクトルの規則で、行列の列の和と差 @test(a_sphere_is_measured_against_each_plane)
-fn frustum(total: &[u32; 16]) -> [[f32; 4]; 6] {
-    let [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15] = total.map(f32::from_bits);
-    let (x, y, z, w) = ([m0, m4, m8, m12], [m1, m5, m9, m13], [m2, m6, m10, m14], [m3, m7, m11, m15]);
-    let mix = |[a, b, c, d]: [f32; 4], own: f32, far: f32| [own * a + far * w[0], own * b + far * w[1], own * c + far * w[2], own * d + far * w[3]];
-    [mix(x, 1.0, 1.0), mix(x, -1.0, 1.0), mix(y, -1.0, 1.0), mix(y, 1.0, 1.0), mix(z, 1.0, 0.0), mix(z, -1.0, 1.0)]
-}
-
-/// 球が面の並び `planes` のどれと交わり、どれの外にあるか。
-///
-/// # 契約
-/// - 後: 番号 idx の面と交われば 1<<idx、完全に外ならさらに 0x1000<<idx @test(a_sphere_is_measured_against_each_plane) @test(sake::guests d3d7csv::the_default_host_matches_windows)
-fn outside(planes: &[[f32; 4]; 6], [x, y, z]: [f32; 3], radius: f32) -> u32 {
-    let bits = [0x1001u32, 0x2002, 0x4004, 0x8008, 0x1_0010, 0x2_0020];
-    planes.iter().zip(bits).fold(0, |found, ([a, b, c, d], bit)| {
-        let norm = (a * a + b * b + c * c).sqrt();
-        let distance = (a * x + b * y + c * z + d) / norm;
-        // 交わりは二乗の比較 — 負の半径でも実機の並びを再現する (d3d7csv.golden の negr)
-        if distance * distance < radius * radius {
-            found | bit & 0x3f
-        } else if distance < -radius {
-            found | bit
-        } else {
-            found
-        }
-    })
-}
-
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない中心か半径、書けない出力先なら `End`
 /// - 後: 球ごとにひとつの DWORD — 面 (左・右・上・下・前・奥) それぞれ、交わるなら 1<<idx、
@@ -369,13 +348,16 @@ fn outside(planes: &[[f32; 4]; 6], [x, y, z]: [f32; 3], radius: f32) -> u32 {
 pub(in crate::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, (this, centers, radii, count, _flags, out): (ComObject, Va, Va, DataLength, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ComputeSphereVisibility";
     let dev = device7(ctx.dll(), API, this.0)?;
-    let total = combined_transform(dev);
-    let planes = frustum(&total);
+    // Direct3D 6 の装置は、選んだビューポートの箱を掛けた後の範囲で測り、答えの並びも違う。
+    let older = dev.early.is_some();
+    let total = if older { mat_mul(&combined_transform(dev), &viewport_box(ctx.dll(), API, dev)?.map(f32::to_bits)) } else { combined_transform(dev) };
+    let planes = frustum(&total, if older { Volume::Unit } else { Volume::Clip });
+    let answer = if older { visibility6 } else { visibility7 };
     let (center_bytes, radius_bytes) = sphere_bytes(count.0).ok_or(unsupported(API, DdrawCase::UnreadableArgs))?;
     let centers = read_in(ctx, API, centers.get(), center_bytes)?;
     let radii = read_in(ctx, API, radii.get(), radius_bytes)?;
     let centers = centers.as_chunks::<4>().0.as_chunks::<3>().0;
-    let results: Vec<u32> = centers.iter().zip(radii.as_chunks::<4>().0).map(|(center, radius)| outside(&planes, center.map(f32::from_le_bytes), f32::from_le_bytes(*radius))).collect();
+    let results: Vec<u32> = centers.iter().zip(radii.as_chunks::<4>().0).map(|(center, radius)| answer(&planes, center.map(f32::from_le_bytes), f32::from_le_bytes(*radius))).collect();
     for (at, dword) in (0u32..).zip(&results) {
         let place = at.checked_mul(4).and_then(|offset| out.get().checked_add(offset)).ok_or(state("答えの番地"))?;
         write_out(ctx, API, place, &dword.to_le_bytes())?;
@@ -394,15 +376,5 @@ mod tests {
         assert_eq!(sphere_bytes(u32::MAX / 12), Some((u32::MAX / 12 * 12, u32::MAX / 12 * 4)));
         assert_eq!(sphere_bytes(u32::MAX / 12 + 1), None);
         assert_eq!(sphere_bytes(0x4000_0000), None);
-    }
-
-    /// 変換なしの錐台は x と y が -1 から 1、z が 0 から 1。
-    #[test]
-    fn a_sphere_is_measured_against_each_plane() {
-        let planes = frustum(&[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0].map(f32::to_bits));
-        let at = |center| outside(&planes, center, 0.25);
-        assert_eq!(at([0.0, 0.0, 0.5]), 0);
-        assert_eq!([at([-1.0, 0.0, 0.5]), at([1.0, 0.0, 0.5]), at([0.0, 1.0, 0.5]), at([0.0, -1.0, 0.5]), at([0.0, 0.0, 0.0]), at([0.0, 0.0, 1.0])], [1, 2, 4, 8, 0x10, 0x20]);
-        assert_eq!([at([-3.0, 0.0, 0.5]), at([3.0, 0.0, 0.5]), at([0.0, 3.0, 0.5]), at([0.0, -3.0, 0.5]), at([0.0, 0.0, -3.0]), at([0.0, 0.0, 3.0])], [0x1001, 0x2002, 0x4004, 0x8008, 0x1_0010, 0x2_0020]);
     }
 }
