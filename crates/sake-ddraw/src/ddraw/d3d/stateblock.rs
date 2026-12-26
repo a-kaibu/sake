@@ -10,6 +10,7 @@
 
 use sake_num::Clamped;
 use sake::guest::Va;
+use sake::win::state;
 use sake::win::args::{ComObject, StateBlockNumber, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, write_out};
@@ -158,7 +159,7 @@ pub(in crate::ddraw) fn capture_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
         // begin/end のブロック — ステートの集合を保って今の値に
         for (st, value) in &mut block.1 {
             let at = usize::clamped(*st);
-            *value = states.get(at).copied().unwrap_or(0);
+            *value = *states.get(at).ok_or(state("記録したステートの番号"))?;
         }
     } else {
         block.1 = capture_states(states, block.0);
