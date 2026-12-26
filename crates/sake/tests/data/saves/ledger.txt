@@ -2363,6 +2363,35 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? u32,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
 };
+`sake_d3d12::d3dx9::load::Job` = {
+  1 `sake_d3d12::d3dx9::load::Request`,
+  2 `sake_d3d12::d3dx9::load::Step`,
+};
+`sake_d3d12::d3dx9::load::Locked` = {
+  1 u32,
+  2 u32,
+};
+`sake_d3d12::d3dx9::load::Request` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 array 4 packed u32,
+  7 u32,
+  8 u32,
+};
+`sake_d3d12::d3dx9::load::Step` = <
+  1 {},
+  2 { 1 `sake_d3d12::d3dx9::load::Target`, },
+  3 { 1 `sake_d3d12::d3dx9::load::Target`, 2 `sake_d3d12::d3dx9::load::Locked`, },
+  4 { 1 u32, },
+  5 { 1 u32, },
+>;
+`sake_d3d12::d3dx9::load::Target` = {
+  1 u32,
+  2 array 4 packed u32,
+};
 `sake_d3d12::d3dx9::math::api::stack::Stack` = {
   1 u32,
   2 u32,
@@ -2373,6 +2402,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
   3 { 1 `sake_d3d12::d3dx9::texture::Job`, },
+  4 { 1 `sake_d3d12::d3dx9::load::Job`, },
 >;
 `sake_d3d12::d3dx9::texture::Goal` = <
   1 { 1 u32, 2 u32, 3 u32, 4 u32, 5? u32, },
