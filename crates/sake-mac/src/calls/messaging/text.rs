@@ -28,11 +28,6 @@ impl Classes {
         let [string, constant] = &framework.classes;
         Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta] }
     }
-
-    /// `isa` がこのクラスのどれかか。
-    pub(super) fn defines(&self, isa: u64) -> bool {
-        self.string.contains(&isa) || self.constant.contains(&isa)
-    }
 }
 
 /// 文字列の長さの上限 (ゲストの定数と C の文字列を読むときの)。
