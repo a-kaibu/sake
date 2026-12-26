@@ -90,7 +90,11 @@ pub fn walk(stops: &[bool], start: Start, way: Way) -> Option<Found> {
     let first = stops.iter().position(|stop| *stop);
     let last = stops.iter().rposition(|stop| *stop);
     match (start, way) {
-        (Start::Dialog, Way::Next) => Some(first.map_or_else(|| if stops.is_empty() { Found::Nothing } else { Found::At(0) }, Found::At)),
+        (Start::Dialog, Way::Next) => Some(match first {
+            Some(place) => Found::At(place),
+            None if stops.is_empty() => Found::Nothing,
+            None => Found::At(0),
+        }),
         (Start::Dialog, Way::Previous) => Some(Found::Nothing),
         (Start::Unlisted, Way::Next) => first.map(Found::At),
         (Start::Unlisted, Way::Previous) => last.map(Found::At),
@@ -102,7 +106,11 @@ pub fn walk(stops: &[bool], start: Start, way: Way) -> Option<Found> {
                 Way::Next => after.iter().position(|stop| *stop).map(shifted).or_else(|| before.iter().position(|stop| *stop)),
                 Way::Previous => before.iter().rposition(|stop| *stop).or_else(|| after.iter().rposition(|stop| *stop).map(shifted)),
             };
-            Some(found.map_or(Found::Start, Found::At))
+            // 一周して他に止まるものが無ければ起点。
+            Some(match found {
+                Some(place) => Found::At(place),
+                None => Found::Start,
+            })
         }
     }
 }

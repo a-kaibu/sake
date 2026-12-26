@@ -103,7 +103,10 @@ fn get_next_dlg_tab_item(ctx: &mut Ctx<'_, '_, User>, (dialog, control, previous
     let start = if control.0 == 0 || control == dialog {
         Start::Dialog
     } else {
-        found.iter().position(|one| *one == control).map_or(Start::Unlisted, Start::Listed)
+        match found.iter().position(|one| *one == control) {
+            Some(at) => Start::Listed(at),
+            None => Start::Unlisted,
+        }
     };
     let way = if previous.0 == 0 { Way::Next } else { Way::Previous };
     let answer = match tabbing::walk(&stops, start, way).ok_or(unsupported(API, User32Case::DialogNoTabStop))? {
