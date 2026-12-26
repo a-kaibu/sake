@@ -91,5 +91,5 @@ void entry(void) {
     one("popup", 0x80000000u, 1);
     one("hidden", 0x00cf0000u, 0);
     put("windc: exit\r\n");
-    ExitProcess(0);
+    ExitProcess(42);
 }
