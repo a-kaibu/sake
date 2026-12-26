@@ -45,3 +45,6 @@ folder=0x00000000
 drive=0x00000001
 canonical=0x00000001
 result=C:\a\c
+major=0x0000000a
+minor=0x00000000
+build_marked=0x0000000f
