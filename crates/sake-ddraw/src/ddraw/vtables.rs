@@ -15,7 +15,7 @@ use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_bloc
 use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, set_d3d_light, set_d3d_material};
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, end, index, vertex};
-use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, change_uniqueness_value, flip, free_private_data, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
@@ -609,7 +609,7 @@ pub static IDIRECT3DTEXTURE2: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::QueryInterface", query_interface_surface)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DTexture2::Release", release)),
-        Slot::Missing("IDirect3DTexture2::GetHandle"),
+        Slot::Api(api!(Ddraw, "IDirect3DTexture2::GetHandle", get_texture_handle)),
         Slot::Missing("IDirect3DTexture2::PaletteChanged"),
         Slot::Missing("IDirect3DTexture2::Load"),
     ],
@@ -742,9 +742,9 @@ pub static IDIRECT3DDEVICE3: Interface = Interface {
         Slot::Missing("IDirect3DDevice3::DrawIndexedPrimitiveVB"),
         Slot::Missing("IDirect3DDevice3::ComputeSphereVisibility"),
         Slot::Missing("IDirect3DDevice3::GetTexture"),
-        Slot::Missing("IDirect3DDevice3::SetTexture"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTexture", set_texture)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice3::GetTextureStageState", get_texture_stage_state)),
-        Slot::Missing("IDirect3DDevice3::SetTextureStageState"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice3::SetTextureStageState", set_texture_stage_state)),
         Slot::Missing("IDirect3DDevice3::ValidateDevice"),
     ],
 };
