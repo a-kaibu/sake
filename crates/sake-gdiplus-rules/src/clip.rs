@@ -8,6 +8,7 @@ mod tests;
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::Point;
+use sake_geom::Size;
 use crate::matrix::Matrix;
 use sake_save::Save;
 use sake_vector::real::Real;
@@ -185,6 +186,38 @@ pub struct Area {
     /// 長方形。
     #[save(1)]
     blocks: Vec<Block>,
+}
+
+/// 大きさ `size` の描く面の画素の全体。
+///
+/// # 契約
+/// - 後: 画素が入るのは面の中にあるとき。幅と高さは 31 ビットで止める @proptest(sake_gdiplus_rules::clip::tests::a_surface_holds_the_pixels_inside_it)
+///
+/// 篩型で絞らない: 大きさはどれでも
+#[must_use]
+pub fn surface(size: Size<u32>) -> Area {
+    let edge = |length: u32| match i32::try_from(length) {
+        Ok(length) => length,
+        Err(std::num::TryFromIntError { .. }) => i32::MAX,
+    };
+    Area::of(Block { left: 0, top: 0, right: edge(size.width), bottom: edge(size.height) })
+}
+
+/// DC の切り抜きの長方形 (左, 上, 右, 下) の並びを合わせた領域。
+///
+/// # 契約
+/// - 後: 画素が入るのは、どれかの長方形に入るとき。端は 32 ビットで止める @proptest(sake_gdiplus_rules::clip::tests::a_surface_holds_the_pixels_inside_it)
+///
+/// 篩型で絞らない: 長方形はどれでも
+#[must_use]
+pub fn covering(rects: &[[i64; 4]]) -> Area {
+    let edge = |at: i64| match i32::try_from(at.clamp(i64::from(i32::MIN), i64::from(i32::MAX))) {
+        Ok(at) => at,
+        Err(std::num::TryFromIntError { .. }) => i32::MAX,
+    };
+    rects.iter().fold(Area { blocks: Vec::new() }, |held, &[left, top, right, bottom]| {
+        held.combined(&Area::of(Block { left: edge(left), top: edge(top), right: edge(right), bottom: edge(bottom) }), Combine::Union)
+    })
 }
 
 impl Area {
