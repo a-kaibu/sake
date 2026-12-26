@@ -588,10 +588,26 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None`
-    /// - 後: ウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows)
+    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
     #[must_use]
     pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
-        self.windows.get(&hwnd).and_then(|window| self.local.classes.get(&window.atom)).map(|class| class.encoding)
+        let window = self.windows.get(&hwnd)?;
+        if self.in_wide_dialog(window) {
+            return Some(Encoding::Wide);
+        }
+        self.local.classes.get(&window.atom).map(|class| class.encoding)
+    }
+
+    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
+    fn in_wide_dialog(&self, window: &Window) -> bool {
+        match (&window.role, window.family) {
+            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|parent| self.in_wide_dialog(parent)),
+            _ => false,
+        }
     }
 
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
