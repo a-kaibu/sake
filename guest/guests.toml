@@ -660,6 +660,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipva"
+about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiphalf"
 about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
 golden = true
@@ -10203,6 +10210,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgload"
+about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true
@@ -11285,4 +11298,9 @@ codepage = 1252
 [[guest]]
 name = "activate"
 about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
+
+[[guest]]
+name = "procw"
+about = "CreateProcessW と WinExec で自分を子として起こし、子に届くコマンド行と起動の情報を確かめるゲスト (`guest/procw.c`)。"
 golden = true

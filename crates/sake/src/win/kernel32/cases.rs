@@ -318,6 +318,7 @@ cases! {
         UnloadedApisetHost = "API の集まりの名前で読み込んでいない、表の無い行き先の DLL を名前で読み込むこと",
         UnloadedBuiltinDll = "互換層が作る DLL (kernel32 など) の、読み込んでいない名前 (他の DLL が一緒に読み込んだかを測っていない組)",
         UnmeasuredCodePage = "実機で測っていないコードページ",
+        HiddenWindowedChild = "窓のある子の、隠すか最大にする WinExec",
         UnmeasuredCreateProcess = "測っていない CreateProcessA の引数 (セキュリティ・旗・環境・ディレクトリ)",
         InheritedHandleKind = "子に継ぐ、パイプとコンソールと NUL の他のハンドル",
         UnmeasuredErrorPair = "測っていない誤りの組",

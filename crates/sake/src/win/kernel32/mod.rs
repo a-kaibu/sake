@@ -268,8 +268,11 @@ pub struct Kernel32 {
     /// SetDefaultDllDirectories が、名前だけの読み込みで実行ファイルと同じ所を探さないと決めたか。
     #[save(49, absent = false)]
     pub(in crate::win) exe_dir_unsearched: bool,
+    /// 子として起こされたときの STARTUPINFO の旗と wShowWindow (最初のプロセスは `None`)。
+    #[save(50, absent = None)]
+    pub(in crate::win) started: Option<process::Started>,
     /// 開いている資源の書き換え (UpdateResource)。
-    #[save(50, absent = resupdate::Updates::default())]
+    #[save(51, absent = resupdate::Updates::default())]
     pub(in crate::win) updates: resupdate::Updates,
 }
 
@@ -297,6 +300,7 @@ impl Default for Kernel32 {
             many_waits: BTreeMap::new(),
             apcs: apc::Apcs::default(),
             exe_dir_unsearched: false,
+            started: None,
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),

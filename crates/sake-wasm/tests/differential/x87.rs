@@ -33,7 +33,7 @@ pub(super) fn entry(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: 
     for value in stack.iter().rev() {
         cpu.fpu.push(sake_cpu::f80::F80::from_f64_bits(value.to_bits()).value);
     }
-    cpu.fpu.set_status_bits(0x20, status);
+    cpu.fpu.set_status_bits(sake_cpu::Masked { mask: 0x20, value: status });
     (ram, cpu)
 }
 
@@ -178,7 +178,7 @@ fn x87_carried_c1_reads_the_values_before_the_homes_change() {
     let body = [0xD9, 0x7C, 0x24, 0xF8, 0xD8, 0x6C, 0x24, 0xF0];
     for c1 in [0u16, 0x200] {
         let (ram, mut cpu) = entry(&body, &[(16, &tiny)], &[10.0], 0x027F, 0x20);
-        cpu.fpu.set_status_bits(0x200, c1);
+        cpu.fpu.set_status_bits(sake_cpu::Masked { mask: 0x200, value: c1 });
         for budget in 1..40 {
             ram_matches(&ram, cpu, budget);
         }

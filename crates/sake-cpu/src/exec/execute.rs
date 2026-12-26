@@ -1,5 +1,6 @@
 //! 一つの命令の作用。
 
+use crate::state::Masked;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::alu::{self, Update};
@@ -78,8 +79,8 @@ impl<B: Bus> Ctx<'_, B> {
                 let (pair, update) = match op {
                     MulDiv::Mul => alu::mul(width, a, value),
                     MulDiv::Imul => alu::imul(width, a, value),
-                    MulDiv::Div => alu::div(width, a, d, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
-                    MulDiv::Idiv => alu::idiv(width, a, d, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
+                    MulDiv::Div => alu::div(width, alu::Pair { low: a, high: d }, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
+                    MulDiv::Idiv => alu::idiv(width, alu::Pair { low: a, high: d }, value).map_err(|error| Exit::Trap(Trap::DivideError(error)))?,
                 };
                 self.next.set_part(low, pair.low);
                 self.next.set_part(high, pair.high);
@@ -96,13 +97,13 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Shift { op, width, dst, count } => {
                 let a = self.read(width, dst)?;
-                let (result, update) = alu::shift(op, width, a, self.count(count), self.old.flags);
+                let (result, update) = alu::shift(op, width, a, alu::Turns(self.count(count)), self.old.flags);
                 self.flags(update);
                 Done::store(self.write(width, dst, result))
             }
             Op::DoubleShift { left, width, dst, src, count } => {
                 let a = self.read(width, dst)?;
-                let (result, update) = alu::double_shift(left, width, a, self.old.part(src), self.count(count));
+                let (result, update) = alu::double_shift(left, width, a, alu::Filler(self.old.part(src)), alu::Turns(self.count(count)));
                 self.flags(update);
                 Done::store(self.write(width, dst, result))
             }
@@ -151,7 +152,7 @@ impl<B: Bus> Ctx<'_, B> {
                     self.next.set_reg(Reg::Eax, u32::from_le_bytes([a, b, c, d]));
                     self.next.set_reg(Reg::Edx, u32::from_le_bytes([e, f, g, h]));
                 }
-                self.next.flags = self.old.flags.with(Flags::ZF, if equal { Flags::ZF } else { 0 });
+                self.next.flags = self.old.flags.with(Masked { mask: Flags::ZF, value: if equal { Flags::ZF } else { 0 } });
                 Done::store(Some(Store::bytes(addr, &written.to_le_bytes())))
             }
             Op::Setcc { cond, dst } => {
@@ -201,17 +202,17 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::Sahf => {
                 let ah = self.old.part(RegRef::AH);
-                self.next.flags = self.old.flags.with(Flags::LAHF, ah);
+                self.next.flags = self.old.flags.with(Masked { mask: Flags::LAHF, value: ah });
                 Done::NOTHING
             }
             Op::Flag(op) => {
                 let flags = self.old.flags;
                 self.next.flags = match op {
-                    FlagOp::Clc => flags.with(Flags::CF, 0),
-                    FlagOp::Stc => flags.with(Flags::CF, Flags::CF),
-                    FlagOp::Cmc => flags.with(Flags::CF, !flags.bits()),
-                    FlagOp::Cld => flags.with(Flags::DF, 0),
-                    FlagOp::Std => flags.with(Flags::DF, Flags::DF),
+                    FlagOp::Clc => flags.with(Masked { mask: Flags::CF, value: 0 }),
+                    FlagOp::Stc => flags.with(Masked { mask: Flags::CF, value: Flags::CF }),
+                    FlagOp::Cmc => flags.with(Masked { mask: Flags::CF, value: !flags.bits() }),
+                    FlagOp::Cld => flags.with(Masked { mask: Flags::DF, value: 0 }),
+                    FlagOp::Std => flags.with(Masked { mask: Flags::DF, value: Flags::DF }),
                 };
                 Done::NOTHING
             }

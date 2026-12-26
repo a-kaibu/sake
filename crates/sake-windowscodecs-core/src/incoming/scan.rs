@@ -138,6 +138,7 @@ impl Stream {
     /// # 契約
     /// - 拒む: 先頭への移動の失敗は `Unmeasured` @test(sake_windowscodecs_core::incoming::scan::tests::going_back_reads_from_the_start)
     /// - 後: 読みの失敗は、見出しが届く前と後で HRESULT が違う @test(sake_windowscodecs_core::incoming::scan::tests::a_failed_read_keeps_the_rows_above)
+    /// - 後: 読み直した先頭が JPEG でなければ BADHEADER @test(sake_windowscodecs_core::incoming::scan::tests::a_restart_that_finds_no_jpeg_fails_the_copy)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
@@ -159,6 +160,11 @@ impl Stream {
         }
         self.ended |= answer.bytes.is_empty();
         self.bytes.extend_from_slice(&answer.bytes);
+        // 読み直した先頭が JPEG でなければ、見出しの読みの失敗と同じ (呼ばれた位置が先頭でない流れで測った)。
+        if self.bytes.first_chunk::<2>().is_some_and(|mark| *mark != [0xff, 0xd8]) {
+            self.lost = true;
+            return Pulled::Failed { result: BAD_HEADER, ready: 0 };
+        }
         self.pump()
     }
 
