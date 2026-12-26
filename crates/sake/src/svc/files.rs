@@ -352,6 +352,11 @@ impl Files {
         self.stamps.of(self.linked.subject(path).path(), now)
     }
 
+    /// 名前 `path` の前のファイルの作った時刻を忘れる ([`Stamps::forget_vacated`])。
+    pub fn forget_vacated(&mut self, path: &FoldedPath) {
+        self.stamps.forget_vacated(path);
+    }
+
     /// 名前 `path` に `entry` を時刻 `now` に作った ([`Stamps::born`])。
     ///
     /// # 契約

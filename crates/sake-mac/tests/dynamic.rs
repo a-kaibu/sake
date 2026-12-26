@@ -40,7 +40,7 @@ mod dynamic {
     }
 
     fn execute(file: &[u8], arguments: &[&[u8]]) -> (End, Vec<u8>) {
-        runs::execute(file, b"/private/tmp/a", arguments)
+        runs::execute(file, b"/private/tmp/a", arguments, &[])
     }
 
     /// `write` を呼び、引数を読み、戻り値で終わる。RSP は呼ぶ所で 16 の倍数、ファイルの中を指す番地はずらした分が足される。
@@ -127,11 +127,12 @@ mod dynamic {
     #[test]
     fn every_dynamic_file_ends_as_on_macos() {
         let recorded = sake_testkit::mac::dynamic_files().unwrap();
-        assert_eq!(recorded.len(), 171);
+        assert_eq!(recorded.len(), 191);
+        let inputs = sake_testkit::mac::dynamic_inputs().unwrap();
         for (number, (name, file, expected)) in recorded.into_iter().enumerate() {
             let path = format!("/private/tmp/kikizake-loads/{number}");
             let arguments: &[&[u8]] = &[path.as_bytes()];
-            let (ended, out) = runs::execute(&file, path.as_bytes(), arguments);
+            let (ended, out) = runs::execute(&file, path.as_bytes(), arguments, inputs.iter().find(|(known, _)| *known == name).map_or(&[][..], |(_, input)| input));
             let end = match ended {
                 End::Exited(code) => format!("exit {code}"),
                 End::Signaled(signal) => format!("signal {}", signal.number()),

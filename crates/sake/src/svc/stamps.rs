@@ -286,6 +286,11 @@ impl Stamps {
         self.left.insert(path, Left { created, at: now });
     }
 
+    /// 名前 `path` の前のファイルの作った時刻を忘れる (次に作るファイルはトンネリングで継がない)。
+    pub fn forget_vacated(&mut self, path: &FoldedPath) {
+        self.left.remove(path);
+    }
+
     /// 道筋 `path` に `entry` を時刻 `now` に作った。
     ///
     /// # 契約

@@ -71,6 +71,8 @@ fn import(entries: &mut Vec<Entry>, gate: Selector, module: &Name, symbol: Symbo
 /// 読んだ 16 ビットの実行ファイル。
 #[derive(Debug)]
 pub struct Program {
+    /// NE の頭の 64 バイト。
+    header: Vec<u8>,
     image: Image,
     resources: Vec<super::resources::Resource>,
 }
@@ -87,7 +89,9 @@ impl Program {
     pub fn read(exe: &[u8]) -> Option<Program> {
         let image = sake_win16::ne::parse(exe).ok()?;
         let resources = super::resources::extract(&image, exe);
-        Some(Program { image, resources })
+        let at = usize::try_from(u32::from_le_bytes(*exe.get(0x3C..)?.first_chunk()?)).ok()?;
+        let header = exe.get(at..)?.first_chunk::<0x40>()?.to_vec();
+        Some(Program { header, image, resources })
     }
 }
 
@@ -123,7 +127,7 @@ impl Windows {
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Program, String, &[u16], Object) -> Result<(), End>)]
     pub(in crate::win) fn load_task(&mut self, env: &mut Env<'_>, program: Program, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
-        let Program { mut image, resources } = program;
+        let Program { header, mut image, resources } = program;
         let process = self.core.process;
         let start = image.start.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (AutoData::Multiple(data) | AutoData::Single(data)) = image.auto_data else { return Err(End::Unsupported(Unsupported::NoEntry)) };
@@ -167,13 +171,17 @@ impl Windows {
         let tail: Vec<u8> = kernel::arguments(&encoded(command)?);
         psp.get_mut(0x80..).ok_or(state("PSP"))?.iter_mut().zip(core::iter::once(u8::try_from(tail.len()).map_err(|_| state("引数の長さ"))?).chain(tail).chain([0x0D])).for_each(|(to, from)| *to = from);
         // 環境: 変数の並びの後ろに、個数 1 と実行ファイルのパス。PSP の 0x2C にそのセレクター。
+        let path = encoded(&exe_path.encode_utf16().collect::<Vec<u16>>())?;
         let mut environment = self.own.kernel32.environment.block(self.core.code_page)?;
         environment.extend([1, 0]);
-        environment.extend(encoded(&exe_path.encode_utf16().collect::<Vec<u16>>())?);
+        environment.extend_from_slice(&path);
         environment.push(0);
         let (variables, _) = self.segment16(env, &mut selectors, &environment, Usage::Data)?;
         psp.get_mut(0x2C..0x2E).ok_or(state("PSP"))?.copy_from_slice(&variables.get().to_le_bytes());
         let (psp, _) = self.segment16(env, &mut selectors, &psp, Usage::Data)?;
+        // モジュールのハンドルは、NE の頭を置いたセグメントのセレクター。
+        let (database, _) = self.segment16(env, &mut selectors, &header, Usage::Data)?;
+        let module = sake_win16::module::Module { handle: database.get(), name: image.module.bytes().to_vec(), path };
 
         self.load_library(env, crate::win::userland::USERLAND, &mut Vec::new())?;
         self.number_placed(core::iter::once(crate::win::userland::USERLAND))?;
@@ -197,7 +205,7 @@ impl Windows {
             cpu.cpu.set_reg(reg, value);
         }
         let task = Task { cpu, levels: vec![Level::Flat { back: AfterFlat::Plain, keep: Vec::new(), scratch: Vec::new(), esp }], data: own, psp: psp.get(), heap: sake_win16::heap::Local::new(word(heap)?..0xFFFE), stack: (word(sp)?, word(bottom)?) };
-        self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default(), resources: super::resload::Loadable::new(stored) });
+        self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default(), resources: super::resload::Loadable::new(stored), module });
         Ok(())
     }
 }
