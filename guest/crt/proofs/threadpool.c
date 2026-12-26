@@ -15,6 +15,10 @@ static DWORD refusal;
 /* 戻った後にしたことの、した順。 */
 static DWORD steps;
 
+static BOOL other_start(THREAD_START start) {
+    return start == dispatch;
+}
+
 static void others_finish(void) {
     busy->running--;
     settle_object(busy);
