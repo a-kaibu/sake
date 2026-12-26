@@ -3,6 +3,7 @@
 use sake_geom::{Point, Rect};
 use sake_num::Clamped as _;
 
+use super::input::Mode;
 use super::window::mask;
 use super::{Code, Fail, Server};
 use crate::font;
@@ -133,5 +134,6 @@ impl Server {
             };
             self.expose(id, &exposed);
         }
+        self.retarget(Mode::Normal);
     }
 }
