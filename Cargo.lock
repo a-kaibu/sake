@@ -1099,6 +1099,7 @@ dependencies = [
  "sake",
  "sake-bench",
  "sake-files",
+ "sake-geom",
  "sake-guestmem",
  "sake-harness",
  "sake-host-native",
@@ -1109,6 +1110,7 @@ dependencies = [
  "sake-scene",
  "sake-testkit",
  "sake-windows",
+ "sake-x11",
  "sha2",
 ]
 
