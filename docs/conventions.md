@@ -50,6 +50,25 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
   (`sake-lint` の `absent-reasons`)。移し終えていない crate は `architecture.toml` の `unexplained` に残りの数を持ち、増やせない。
   その行を消して `sake-lint` を動かすと、残りの所が並ぶ。
 
+## 引数の取り違え
+
+`f(width: u32, height: u32)` は `f(height, width)` と呼んでもコンパイルが通る。`pub fn` は、同じ基本の型 (`u32`・`usize`・`bool` など)
+の引数を二つ以上取らない。
+
+| 渡すもの | 型 |
+| --- | --- |
+| 幅と高さ | `sake_geom::Size { width, height }` |
+| 横と縦の位置・動かす量 | `sake_geom::Point { x, y }` |
+| 始まりと長さ | `sake_geom::Span { start, len }` |
+| 始まりと終わり | `Range` (`start..end`) |
+| 四辺 | `sake_geom::Rect { left, top, right, bottom }` |
+| 印・種類・番号 | 意味ごとの列挙か、一つの欄の構造体 (`sake::win::args` の引数の型など) |
+| 関数に固有の組 | 名前の付いた欄の構造体 |
+
+- 組 `(u32, u32)` と、要素に名前を付けて受ける配列 `[width, height]: [u32; 2]` も、呼ぶ側が順だけで書くので同じに数える。
+- 配る wasm に入る crate で `sake-lint` の `swappable-arguments` が見る。直し終えていない crate は `architecture.toml` の
+  `swappable` に残りの数を持ち、増やせない。その行を消して `sake-lint` を動かすと、残りの所が並ぶ。
+
 ## DLL を足す
 
 1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` (長さの無い切れ端) を置き、`leaf!` で定める。

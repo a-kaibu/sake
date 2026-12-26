@@ -6,6 +6,8 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
+use sake_geom::Span;
+use sake_kernel32_core::memory::marks::Changed;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -316,7 +318,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, (u32, Allocation, View), u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
     pub(super) fn protect_view(&mut self, env: &mut Env<'_>, (base, Allocation { len, .. }, view): (u32, Allocation, View), addr: u32, size: u32, value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
         const API: &str = "VirtualProtect";
-        let pages = Pages::covering(addr, size).filter(|pages| size != 0 && pages.within(base, len)).ok_or(unsupported(API, Kernel32Case::UnmeasuredViewProtect))?;
+        let pages = Pages::covering(Span { start: addr, len: size }).filter(|pages| size != 0 && pages.within(Span { start: base, len })).ok_or(unsupported(API, Kernel32Case::UnmeasuredViewProtect))?;
         let section = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.protect;
         let mut decided = None;
         let mut page = pages.first;
@@ -336,7 +338,7 @@ impl Windows {
         };
         let (Some(old), _) = self.mapping_run(env, pages.first, pages.end)? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
         self.set_pages(env, pages, prot)?;
-        self.own.kernel32.page_marks.changed(pages, false, faults(prot));
+        self.own.kernel32.page_marks.changed(pages, Changed { execute: false, faults: faults(prot) });
         Ok(Ok(old))
     }
 
@@ -357,7 +359,7 @@ impl Windows {
         if !shown.reserve || size == 0 {
             return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit));
         }
-        let Some(pages) = Pages::covering(addr, size).filter(|pages| pages.within(base, len)) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+        let Some(pages) = Pages::covering(Span { start: addr, len: size }).filter(|pages| pages.within(Span { start: base, len })) else { return Ok(Err(WinError::INVALID_ADDRESS)) };
         let prot = match commit_protect(shown.protect, view.kind, value) {
             Reprotect::To(prot) => prot,
             Reprotect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),

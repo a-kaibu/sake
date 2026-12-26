@@ -13,6 +13,13 @@ sake::cases! {
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",
+        UnmeasuredImage = "読み方を測っていない画像 (BMP の 24・32 bit の非圧縮でない物)",
+        UnmeasuredTextureValue = "測っていないテクスチャの大きさや形式の指定",
+        UnmeasuredStaging = "DEFAULT の置き場の写しが作れない",
+        UnmeasuredFilter = "測っていないフィルタの旗 (誤差拡散、sRGB)",
+        UnmeasuredRect = "裏返しか 4 GiB を超える読む矩形",
+        UnlockableSurface = "ロックできない面への読み込み",
+        UnmeasuredSurfaceFormat = "直し方を測っていない画素の形式",
         UnreadableImage = "4 GiB を超える、読み込みを出せない、読む途中で変わった画像のファイル",
         UnreadableSource = "読めないシェーダーの文",
     }

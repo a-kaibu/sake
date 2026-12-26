@@ -1,5 +1,6 @@
 //! 転送: Blt・BltFast と塗りつぶし、主面への転送。旗と DDBLTFX から仕事を決める [`plan`] は純粋で、面とメモリは [`blt`] が扱う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{ComObject, Flags, Pixel};
 use kome::ProcessId;
 
@@ -18,7 +19,7 @@ use sake::win::api::unsupported;
 use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake_raster::geom::Point;
+use sake_raster::geom::{Point, Size};
 use sake::win::args::Hwnd;
 use sake::win::{Env, Reply, state};
 
@@ -52,13 +53,13 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
     let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
-    let (offset, plane) = surface.plane.band(top, bottom).ok_or(state("面の外の帯"))?;
+    let (offset, plane) = surface.plane.band(top..bottom).ok_or(state("面の外の帯"))?;
     let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
     let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), host_len(plane.bytes())).or_fault()? else {
         return Err(state("面の画素を読めない"));
     };
     let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
-    Ok(Band { addr, plane, rect: rect.moved(0, shift).ok_or(state("帯の中の矩形"))?, bytes })
+    Ok(Band { addr, plane, rect: rect.moved(Point { x: 0, y: shift }).ok_or(state("帯の中の矩形"))?, bytes })
 }
 
 /// 面 `id` の矩形の行の帯を読む ([`read_band`] を自分の状態とゲストのメモリを同時に借りて呼ぶ)。
@@ -127,7 +128,7 @@ enum Clip {
 impl Clip {
     /// 転送先の矩形の指定 `wanted` (無ければ `bounds` の全体)。
     fn target(&self, plane: Plane, wanted: Option<Rect>) -> Option<Rect> {
-        let to = wanted.unwrap_or(plane.bounds());
+        let to = wanted.absent(Absent::Omitted, plane.bounds());
         let fits = match self {
             Clip::Listed(_) | Clip::Window => !to.is_empty(),
             Clip::Free | Clip::Unlisted => plane.contains(to),
@@ -152,7 +153,7 @@ fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     }
     let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
     let Kind::Clipper(Clipper { hwnd: _, owner: _, list }) = kind(ddraw, api, clipper)? else { return Err(state("面のクリッパが無い")) };
-    Ok(list.as_ref().map_or(Clip::Unlisted, |list| Clip::Listed(list.rects.clone())))
+    Ok(list.as_ref().map(|list| Clip::Listed(list.rects.clone())).absent(Absent::Unset, Clip::Unlisted))
 }
 
 /// 何かを塗る転送の塗る値。
@@ -372,7 +373,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         };
         return fill(ctx, this.0, to, value, &clip);
     };
-    let from = from.unwrap_or(origin.plane.bounds());
+    let from = from.absent(Absent::Omitted, origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
@@ -594,8 +595,8 @@ fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>,
     let client = window.client();
     let Some(part) = to.overlap(client) else { return Ok(None) };
     let (width, height) = client.size();
-    let face = Plane::packed(width, height, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    let part = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
+    let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
+    let part = part.moved(Point { x: client.left.checked_neg().ok_or(state("クライアントの左"))?, y: client.top.checked_neg().ok_or(state("クライアントの上"))? }).ok_or(state("クライアントの中の矩形"))?;
     Ok(Some(Shown { hwnd, face, corner: Point { x: client.left, y: client.top }, part }))
 }
 
@@ -631,9 +632,9 @@ fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: 
     let Some(area) = to.overlap(plane.bounds()) else { return Ok(()) };
     let mut band = read_surface_band(ctx, API, this, area)?;
     let whole = [area];
-    for rect in clip.rects().unwrap_or(&whole) {
+    for rect in clip.rects().absent(Absent::Unset, &whole) {
         let Some(part) = area.overlap(*rect) else { continue };
-        let part = part.moved(0, area.top.checked_neg().ok_or(state("帯の上"))?).ok_or(state("帯の中の矩形"))?;
+        let part = part.moved(Point { x: 0, y: area.top.checked_neg().ok_or(state("帯の上"))? }).ok_or(state("帯の中の矩形"))?;
         blit::fill(&mut band.bytes, band.plane, part, value.0).ok_or(state("確かめた塗りつぶしができない"))?;
     }
     write_band(ctx, &band)
@@ -674,12 +675,12 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     }
     let (target, origin) = (surface(ctx.dll(), API, this.0)?, surface(ctx.dll(), API, source.0)?);
     // 矩形 → 色のキー → クリッパ の順 (kikizake #669 の Windows 実測)。面の外へ出る位置は切り詰めない。
-    let from = from.unwrap_or(origin.plane.bounds());
+    let from = from.absent(Absent::Omitted, origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     let (width, height) = from.size();
-    let Some(to) = Rect::at(x.0, y.0, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
+    let Some(to) = Rect::at(Point { x: x.0, y: y.0 }, Size { width, height }).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
     let key = match fast_key(flags.0, origin.key) {
         Ok(key) => key,
         Err(hr) => return Ok(Reply::Return(hr)),

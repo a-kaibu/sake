@@ -17,7 +17,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, file_bits};
+use crate::win::kernel32::folders::{Chars, directory_bits, file_bits};
+use crate::svc::files::FileKey;
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::notify::refuse_watched;
 use crate::win::kernel32::seek::{Target, target};
@@ -25,7 +26,8 @@ use sake_kernel32_core::files::seek::split;
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
+    api!(Kernel32, "GetFileAttributesExA", get_file_attributes_ex_a),
     api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
     api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
     api!(Kernel32, "GetFileInformationByHandleEx", get_file_information_by_handle_ex),
@@ -125,6 +127,8 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
     fields.iter().flat_map(|field| field.to_le_bytes()).collect()
 }
 
+/// A 版か W 版の GetFileAttributesEx の答え。
+///
 /// # 契約
 /// - 拒む: [`look`] の拒む名前
 /// - 後: 水準が 0 でなければ (名前より先に) ERROR_INVALID_PARAMETER、NULL か空の名前は ERROR_PATH_NOT_FOUND、無いか名前の誤りは GetFileAttributesW と同じ最後のエラーで FALSE。有れば属性・時刻・長さ (ディレクトリは 0) を書いて TRUE (最後のエラーは変えない) @test(sake::guests attrex::the_default_host_matches_windows)
@@ -132,15 +136,15 @@ fn bytes_of(fields: &[u32]) -> Vec<u8> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
-fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, level, out): (Va, Number, Va)) -> Result<Reply, End> {
     if level.0 != STANDARD {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if name.get() == 0 {
         return ctx.fail(WinError::PATH_NOT_FOUND, FALSE);
     }
-    let seen = match look(ctx, "GetFileAttributesExW", name.get(), Chars::Wide)? {
+    let seen = match look(ctx, api, name.get(), chars)? {
         Looked::There(seen) => seen,
         Looked::Fail(error) => return ctx.fail(error, FALSE),
         Looked::Raise(reply) => return Ok(reply),
@@ -155,6 +159,30 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: `get_file_attributes_ex` の拒むもの
+/// - 後: `get_file_attributes_ex` の答え (名前は ANSI) @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
+    get_file_attributes_ex(ctx, "GetFileAttributesExA", Chars::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: GetFileAttributesExA と同じ
+/// - 後: GetFileAttributesExA と同じ (名前は UTF-16) @test(sake::guests attrex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `get_file_attributes_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va)) -> Result<Reply, End>)]
+fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, Va)) -> Result<Reply, End> {
+    get_file_attributes_ex(ctx, "GetFileAttributesExW", Chars::Wide, args)
 }
 
 /// 開いているファイルの情報。
@@ -176,6 +204,9 @@ pub(super) struct Opened {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
+    if let Some(Object::Directory(key)) = ctx.core().handles.get(Handle(handle)) {
+        return opened_directory(ctx, key);
+    }
     let key = match target(ctx, api, handle)? {
         Target::File(key) => key,
         Target::Pipe(end) => {
@@ -200,6 +231,21 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let host_path = path.clone().into_path();
     let links = ctx.env().host.identify(&host_path).map_err(End::Host)?.map(|identity| identity.links).absent(Absent::Declined, LINKS);
     Ok(Ok(Opened { fields: handle_information(attributes, stamp, len, links), times: [stamp.created, stamp.accessed, stamp.written] }))
+}
+
+/// 開いたディレクトリ `key` の情報。長さは 0、名前の数は 1。
+///
+/// # 契約
+/// - 拒む: 無い鍵は内部の不変条件の違反
+/// - 後: 属性はディレクトリとしての印、時刻と番号は道筋のもの @test(sake::guests dirhandle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+fn opened_directory(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<Result<Opened, WinError>, End> {
+    let path = ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.path().clone();
+    let marks = marks_of_name(ctx, &path);
+    let now = file_time(ctx);
+    let stamp = ctx.parts().1.files.stamp(&path, now);
+    Ok(Ok(Opened { fields: handle_information(directory_bits(marks), stamp, 0, LINKS), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 
 /// # 契約
@@ -257,7 +303,7 @@ fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
 #[flux_rs::spec(fn(u64) -> Result<Wish, Kernel32Case>)]
-const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
+pub(in crate::win) const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
     match time {
         0 => Ok(Wish::Leave),
         u64::MAX => Ok(Wish::Pin),
@@ -288,6 +334,16 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
         }
     }
     let [created, accessed, written] = asked;
+    let wishes = Wishes { created, accessed, written };
+    if let Some(Object::Directory(key)) = ctx.core().handles.get(handle) {
+        if !ctx.core().files.directory(key).ok_or(state("ハンドルの指すディレクトリが無い"))?.stampable() {
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+        }
+        refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;
+        let now = file_time(ctx);
+        ctx.parts().1.files.set_directory_times(key, wishes, now);
+        return Ok(Reply::Return(TRUE));
+    }
     let key = match target(ctx, API, handle.0)? {
         Target::File(key) => key,
         Target::Pipe(_) | Target::Null => return Err(unsupported(API, Kernel32Case::SetTimeOtherHandle)),
@@ -298,7 +354,7 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
     }
     refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;
     let now = file_time(ctx);
-    ctx.parts().1.files.set_times(key, Wishes { created, accessed, written }, now);
+    ctx.parts().1.files.set_times(key, wishes, now);
     Ok(Reply::Return(TRUE))
 }
 

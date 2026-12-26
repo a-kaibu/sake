@@ -36,7 +36,7 @@ fn user_rect_geometry() {
     assert_eq!((i64::from(w), i64::from(h)), (width, height));
     let dx = i64::from(x) - i64::from(left);
     let dy = i64::from(y) - i64::from(top);
-    assert_eq!(rect.contains(x, y), (0..width).contains(&dx) && (0..height).contains(&dy));
+    assert_eq!(rect.contains(Point { x, y }), (0..width).contains(&dx) && (0..height).contains(&dy));
 }
 
 /// 枠を付けた四辺の変位。様式から幅を選ぶ処理は別の全数試験で確かめる。
@@ -117,7 +117,7 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(SCREEN.contains(left, top), inside);
+    assert_eq!(SCREEN.contains(Point { x: left, y: top }), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
@@ -161,7 +161,7 @@ fn user_popup_default_placement() {
 }
 
 /// システムメニューは、題名の欄のある隠れた重なるウィンドウかポップアップの測った様式と、WS_VISIBLE を足した題名の欄・システムメニュー・
-/// 最小化のボタンのポップアップだけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
+/// 最小化のボタンのポップアップと、見える WS_OVERLAPPEDWINDOW だけで答え、WS_SYSMENU の有無だけで決まる。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
@@ -170,8 +170,9 @@ fn user_measured_system_menu_style() {
     let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
     let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let form = style & !0x0200_0000 == 0x14CA_0000;
+    let overlapped = style & !0x0600_0000 == 0x10CF_0000;
     let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
-    assert!(system_menu(style) == (hidden || popup || form).then_some(expected));
+    assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の

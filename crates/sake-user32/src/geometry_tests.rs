@@ -1,5 +1,6 @@
 //! user32 の座標計算。入力の端と、96 DPI の Windows で測った枠の大きさを確かめる。
 
+use sake_num::{Absent, OrAbsent};
 use super::{Point, Rect, desktop, frame, monitors, rects};
 use sake::run::Screen;
 
@@ -48,7 +49,7 @@ fn exhaustive_rect_geometry() {
         for pt in points() {
             let x = i64::from(pt.x).saturating_sub(i64::from(left));
             let y = i64::from(pt.y).saturating_sub(i64::from(top));
-            assert_eq!(rect.contains(pt.x, pt.y), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
+            assert_eq!(rect.contains(pt), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
         }
     }
 }
@@ -107,11 +108,11 @@ fn exhaustive_monitor_edges() {
     let pixels = |lo, hi, limit: i32| {
         let mut hits = (0..limit).filter(|p| (lo..hi).contains(p));
         let first = hits.next()?;
-        Some((first, hits.next_back().unwrap_or(first).saturating_add(1)))
+        Some((first, hits.next_back().absent(Absent::Empty, first).saturating_add(1)))
     };
     for a in corners() {
         let inside = (0..1024).contains(&a.x) && (0..768).contains(&a.y);
-        assert_eq!(SCREEN.contains(a.x, a.y), inside);
+        assert_eq!(SCREEN.contains(a), inside);
         for b in corners() {
             let rect = Rect { left: a.x, top: a.y, right: b.x, bottom: b.y };
             let overlap = pixels(a.x, b.x, 1024).zip(pixels(a.y, b.y, 768));

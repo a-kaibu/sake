@@ -1,5 +1,6 @@
 //! 放すものを持つ要素 (BSTR・オブジェクト・VARIANT) を、番地の順に一つずつ放す・写す・入れ替える。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
@@ -55,7 +56,7 @@ impl Elements {
     ///
     /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     pub(super) fn new(owned: Owned, array: Array, from: u32, to: u32, job: Job) -> Elements {
-        let left = to.saturating_sub(from).checked_div(array.element).unwrap_or(0);
+        let left = to.saturating_sub(from).checked_div(array.element).absent(Absent::DividedByZero, 0);
         Elements { owned, at: array.data.wrapping_add(from), stride: array.element, left, job }
     }
 

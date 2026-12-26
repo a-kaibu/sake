@@ -3,7 +3,8 @@
 //! A と W の表は別のポインタに結び付く (Windows 実機 guest/dinput8.golden の *.query.w)。文字を受け渡さない方法は A と W で同じ
 //! 処理を指す。実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::api::{acquire, add_ref, create_device, enum_devices, get_capabilities, get_device_data, get_device_state, get_property, poll, query_interface, release, set_cooperative_level, set_data_format, set_property, unacquire};
+use super::enumerate::{enum_devices, enum_objects, get_device_info, get_object_info};
+use super::api::{acquire, add_ref, create_device, get_capabilities, get_device_data, get_device_state, get_property, poll, query_interface, release, set_cooperative_level, set_data_format, set_event_notification, set_property, unacquire};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -35,7 +36,7 @@ pub static IDIRECTINPUT8W: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInput8::AddRef", add_ref)),
         Slot::Api(api!(Dinput8, "IDirectInput8::Release", release)),
         Slot::Api(api!(Dinput8, "IDirectInput8::CreateDevice", create_device)),
-        Slot::Missing("IDirectInput8W::EnumDevices"),
+        Slot::Api(api!(Dinput8, "IDirectInput8::EnumDevices", enum_devices)),
         Slot::Missing("IDirectInput8W::GetDeviceStatus"),
         Slot::Missing("IDirectInput8W::RunControlPanel"),
         Slot::Missing("IDirectInput8W::Initialize"),
@@ -65,7 +66,7 @@ pub static IDIRECTINPUTDEVICE8A: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::AddRef", add_ref)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::Release", release)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetCapabilities", get_capabilities)),
-        Slot::Missing("IDirectInputDevice8A::EnumObjects"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::EnumObjects", enum_objects)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetProperty", get_property)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetProperty", set_property)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::Acquire", acquire)),
@@ -73,10 +74,10 @@ pub static IDIRECTINPUTDEVICE8A: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceState", get_device_state)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDevice8A::SetEventNotification"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Missing("IDirectInputDevice8A::GetObjectInfo"),
-        Slot::Missing("IDirectInputDevice8A::GetDeviceInfo"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetObjectInfo", get_object_info)),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceInfo", get_device_info)),
         Slot::Missing("IDirectInputDevice8A::RunControlPanel"),
         Slot::Missing("IDirectInputDevice8A::Initialize"),
         Slot::Missing("IDirectInputDevice8A::CreateEffect"),
@@ -105,7 +106,7 @@ pub static IDIRECTINPUTDEVICE8W: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::AddRef", add_ref)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::Release", release)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetCapabilities", get_capabilities)),
-        Slot::Missing("IDirectInputDevice8W::EnumObjects"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::EnumObjects", enum_objects)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetProperty", get_property)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetProperty", set_property)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::Acquire", acquire)),
@@ -113,10 +114,10 @@ pub static IDIRECTINPUTDEVICE8W: Interface = Interface {
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceState", get_device_state)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDevice8W::SetEventNotification"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput8, "IDirectInputDevice8::SetCooperativeLevel", set_cooperative_level)),
-        Slot::Missing("IDirectInputDevice8W::GetObjectInfo"),
-        Slot::Missing("IDirectInputDevice8W::GetDeviceInfo"),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetObjectInfo", get_object_info)),
+        Slot::Api(api!(Dinput8, "IDirectInputDevice8::GetDeviceInfo", get_device_info)),
         Slot::Missing("IDirectInputDevice8W::RunControlPanel"),
         Slot::Missing("IDirectInputDevice8W::Initialize"),
         Slot::Missing("IDirectInputDevice8W::CreateEffect"),

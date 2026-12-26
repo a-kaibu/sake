@@ -5,16 +5,14 @@ mod proofs;
 
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use super::api::{OTHER_APP_WINDOW, SWP_SHOW, SWP_SHOWN, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
-use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
+use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, size_and_move};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use crate::api::{WM_MOVE, WM_SIZE};
-use crate::defproc::SIZE_RESTORED;
 use crate::menu::init::init_step;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use crate::{Hwnd, Point, User};
+use crate::{Hwnd, User};
 use sake::win::{Reply, state};
 
 /// Z 順がもう変わらないウィンドウなら [`SWP_SHOWN`] に足す旗 SWP_NOZORDER (Windows 実機 guest/swpmenu.golden・bootdlg.golden)。
@@ -63,12 +61,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         (true, false) => vec![init_step(handle), Step::Effect(Effect::Arranged)],
         (false, true) => {
             let client = window.client();
-            let (width, height) = client.size();
             window.size_pending = false;
-            vec![
-                Step::Send(Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
-                Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
-            ]
+            size_and_move(handle, client).into()
         }
         // 隠れたまま動かして WM_SIZE と WM_MOVE を送ってあれば、何も続けない (guest/fullpop.golden の show)。
         (false, false) => vec![Step::Effect(Effect::Arranged)],

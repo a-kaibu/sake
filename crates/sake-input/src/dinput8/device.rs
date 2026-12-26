@@ -1,8 +1,10 @@
 //! 装置の取得の規則: 協調レベル・取得・失うこと・状態を読めるか。ゲストのメモリにも窓にも触れない純粋な規則で、全ての入力を
 //! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
 
+use kome::ObjectId;
 use sake_save::Save;
 use sake_input_core::dinput::layout::Layout;
+use sake_input_core::dinput::guids::Instance;
 use super::object::Edition;
 use sake::win::error::WinError;
 use sake::win::args::Hwnd;
@@ -24,6 +26,8 @@ const DIERR_OTHERAPPHASPRIO: u32 = 0x8007_0005;
 pub(crate) const DIERR_NOTACQUIRED: u32 = 0x8007_000C;
 /// 取得していたが失った。
 pub(crate) const DIERR_INPUTLOST: u32 = 0x8007_001E;
+/// 据えたイベントがある (HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED))。
+const DIERR_HASEVENT: u32 = 0x8007_0005;
 /// 取得している間は変えられない。
 pub(crate) const DIERR_ACQUIRED: u32 = 0x8007_00AA;
 
@@ -113,6 +117,12 @@ pub(crate) struct Device {
     /// DIPROP_AXISMODE で据えた、軸の量が合計か。据えていなければ形式のまま。
     #[save(7, absent = None)]
     absolute: Option<bool>,
+    /// SetEventNotification で据えたイベント。
+    #[save(8, absent = None)]
+    event: Option<ObjectId>,
+    /// システムの装置か、エミュレーションの別名か。
+    #[save(9, absent = Instance::System)]
+    instance: Instance,
 }
 
 /// 動きの無い合計。
@@ -206,7 +216,17 @@ pub(crate) const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
 
 impl Device {
     /// 作ったばかりの装置。
-    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None };
+    pub(crate) const NEW: Device = Device { format: None, level: Level::Unset, hold: Hold::Idle, carried: STILL, feed: 0, buffer: 0, absolute: None, event: None, instance: Instance::System };
+
+    /// 装置の GUID が `instance` の、作ったばかりの装置。
+    pub(crate) const fn new(instance: Instance) -> Device {
+        Device { instance, ..Self::NEW }
+    }
+
+    /// システムの装置か別名か。
+    pub(crate) const fn instance(&self) -> Instance {
+        self.instance
+    }
 
     /// 前面に結び付いた協調レベルのウィンドウ。
     ///
@@ -257,6 +277,29 @@ impl Device {
     /// DIPROP_AXISMODE で据えた軸の形式。
     pub(crate) const fn absolute(&self) -> Option<bool> {
         self.absolute
+    }
+
+    /// SetEventNotification で据えたイベント。
+    pub(crate) const fn event(&self) -> Option<ObjectId> {
+        self.event
+    }
+
+    /// イベントを据える (`None` は外す)。
+    ///
+    /// # 契約
+    /// - 後: 取得していれば何も変えずに DIERR_ACQUIRED。据えたイベントがあるのに別に据えようとすれば何も変えずに DIERR_HASEVENT、他は据えて DI_OK @test(sake::guests dinputnotify::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    pub(crate) const fn set_event(&mut self, front: Front, event: Option<ObjectId>) -> u32 {
+        if matches!(self.standing(front), Standing::Acquired { .. }) {
+            return DIERR_ACQUIRED;
+        }
+        if event.is_some() && self.event.is_some() {
+            return DIERR_HASEVENT;
+        }
+        self.event = event;
+        DI_OK
     }
 
     /// 取得している間の動きの合計。

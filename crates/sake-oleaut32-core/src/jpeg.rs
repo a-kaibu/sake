@@ -5,6 +5,8 @@
 //! (libjpeg-turbo は幅 2 以下を滑らかに拡大しない。Windows では測っていない)。JFIF の解像度の単位は 0 (縦横の比だけ)。他は理由を
 //! 付けて拒む。
 
+use sake_num::{Absent, OrAbsent};
+
 /// 扱わない形の理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -222,7 +224,7 @@ impl Header {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 fn ends_with_eoi(data: &[u8], scan: usize) -> bool {
-    let coded = data.get(scan..).unwrap_or(&[]);
+    let coded = data.get(scan..).absent(Absent::PastEnd, &[]);
     coded.array_windows::<2>().find(|&&[sign, code]| sign == 0xff && !matches!(code, 0x00 | 0xd0..=0xd7 | 0xff)).is_some_and(|&[_, code]| code == 0xd9)
 }
 

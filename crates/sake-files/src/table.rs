@@ -3,13 +3,15 @@
 //! 位置・向き・状態の旗は、開いたもの (open file description) が持ち、`dup` した記述子が分け合う。`exec` で閉じるかだけを
 //! 記述子が持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::descriptors::Unnamed;
 use crate::tree::Held;
+use crate::pair::Pairs;
 use crate::pipe::{Pipe, Room};
 use crate::times::{Time, Times, Touch};
-use crate::shown::{Shown, SocketKind};
+use crate::shown::{Shown, SocketKind, SocketRow, pipe_number};
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
@@ -136,6 +138,8 @@ pub struct Ready {
     pub unread: bool,
     /// 優先の帯にも書けるソケット。
     pub banded: bool,
+    /// 相手が閉じたソケット (`POLLRDHUP`)。
+    pub shut: bool,
 }
 
 /// ソケットのファイルとしての状態。
@@ -147,6 +151,18 @@ pub(crate) struct Socket {
     /// 時刻。作った時刻は残らない (Linux の sockfs はどれも 0 で始まる)。
     pub(crate) times: Times,
 }
+
+/// ソケットの名前。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Bound {
+    /// `sockaddr_un` の種類より後ろ。
+    pub(crate) path: Vec<u8>,
+    /// ファイルの名前なら、その節。
+    pub(crate) node: Option<NodeId>,
+}
+
+/// 選ぶ名前の番号の数 (16 進の 5 桁)。
+const ANY_NAMES: u32 = 0x10_0000;
 
 /// 作ったソケットの権限。
 const SOCKET_MODE: u16 = 0o777;
@@ -238,6 +254,13 @@ pub(crate) struct Table {
     descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
     sockets: BTreeMap<u64, Socket>,
+    pairs: Pairs,
+    /// 名前の付いたソケット。
+    bound: BTreeMap<u64, Bound>,
+    /// 名前の節のうち、放すもの。
+    released: Vec<NodeId>,
+    /// 次に選ぶ、名前の無い名前の番号。
+    names: u32,
     /// 開いている名前つきパイプの、内容を持つパイプ。
     fifos: BTreeMap<NodeId, u64>,
     next: u64,
@@ -252,7 +275,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
+        Table { descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0), pipes: BTreeMap::new(), sockets: BTreeMap::new(), pairs: Pairs::new(), bound: BTreeMap::new(), released: Vec::new(), names: 0, fifos: BTreeMap::new(), next: 0, limit, changes: 0 }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -281,6 +304,102 @@ impl Table {
         self.open(fd, Target::Socket(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, close_on_exec)?;
         self.sockets.insert(id, Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()) });
         Ok(fd)
+    }
+
+    /// つながった流れのソケットの組を、空いている二つの記述子に開く。
+    #[flux_rs::spec(fn(&mut Self, Status, bool) -> Result<(i32, i32), Failure>)]
+    pub(crate) fn socket_pair(&mut self, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+        let (first, second) = self.free_pair()?;
+        self.socket(SocketKind::Stream, status, close_on_exec)?;
+        self.socket(SocketKind::Stream, status, close_on_exec)?;
+        let (Target::Socket(one), Target::Socket(other)) = (self.description(first)?.target, self.description(second)?.target) else {
+            return Err(Failure::Broken("作った組がソケットでない"));
+        };
+        self.pairs.join([one, other]);
+        Ok((first, second))
+    }
+
+    /// 次に開く二つの記述子の番号。
+    pub(crate) fn free_pair(&self) -> Answer<(i32, i32)> {
+        let first = self.lowest(0)?;
+        Ok((first, self.lowest(first.saturating_add(1))?))
+    }
+
+    /// 組のソケットを指す記述子なら、ソケットの番号。
+    pub(crate) fn paired(&self, fd: i32) -> Option<u64> {
+        match self.description(fd).ok()?.target {
+            Target::Socket(id) if self.pairs.holds(id) => Some(id),
+            Target::Socket(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) => None,
+        }
+    }
+
+    /// ソケット `id` の名前。
+    pub(crate) fn bound(&self, id: u64) -> Option<&Bound> {
+        self.bound.get(&id)
+    }
+
+    /// ソケット `id` に名前を付ける。
+    pub(crate) fn name(&mut self, id: u64, bound: Bound) {
+        self.bound.insert(id, bound);
+    }
+
+    /// 節 `node` を名前にするソケット。
+    pub(crate) fn at(&self, node: NodeId) -> Option<u64> {
+        self.bound.iter().find(|(_, bound)| bound.node == Some(node)).map(|(id, _)| *id)
+    }
+
+    /// ファイルの無い名前 `path` を持つ、種類 `kind` のソケット。
+    pub(crate) fn named(&self, path: &[u8], kind: SocketKind) -> Answer<Option<u64>> {
+        for (id, bound) in &self.bound {
+            if bound.node.is_none() && bound.path == path && self.socket_state(*id)?.kind == kind {
+                return Ok(Some(*id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// 使っていない、選んだ名前 (始めの 0 と 16 進の 5 桁)。
+    #[flux_rs::spec(fn(&mut Self, SocketKind) -> Result<Vec<u8>, Failure>)]
+    pub(crate) fn unused_name(&mut self, kind: SocketKind) -> Answer<Vec<u8>> {
+        for _ in 0..ANY_NAMES {
+            let number = self.names % ANY_NAMES;
+            self.names = self.names.wrapping_add(1);
+            let mut path = vec![0];
+            path.extend_from_slice(format!("{number:05x}").as_bytes());
+            if self.named(&path, kind)?.is_none() {
+                return Ok(path);
+            }
+        }
+        Err(Failure::Refused(Refusal::NoSpace))
+    }
+
+    /// ソケット `id` の相手の名前。つながったことが無ければ `None`。
+    pub(crate) fn peer_name(&self, id: u64) -> Option<Vec<u8>> {
+        self.pairs.peer_name(id, |peer| self.bound.get(&peer).map(|bound| bound.path.clone()))
+    }
+
+    /// 放す節を取り出す。
+    pub(crate) fn take_released(&mut self) -> Vec<NodeId> {
+        std::mem::take(&mut self.released)
+    }
+
+    /// つながった組。
+    pub(crate) const fn pairs(&self) -> &Pairs {
+        &self.pairs
+    }
+
+    /// つながった組を変えるために借りる。
+    pub(crate) const fn pairs_mut(&mut self) -> &mut Pairs {
+        &mut self.pairs
+    }
+
+    /// 開いているソケットの種類と inode 番号とつながり。作った順。
+    pub(crate) fn sockets(&self) -> Vec<SocketRow> {
+        let mut list = Vec::with_capacity(self.sockets.len());
+        for (id, socket) in &self.sockets {
+            list.push(SocketRow { kind: socket.kind, inode: pipe_number(*id), link: self.pairs.link(*id), name: self.bound.get(id).map(|bound| bound.path.clone()).absent(Absent::Unset, Vec::new()) });
+        }
+        list
     }
 
     /// ソケット `id`。
@@ -422,6 +541,11 @@ impl Table {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => id,
             Target::Socket(id) => {
                 self.sockets.remove(&id);
+                let bound = self.bound.remove(&id);
+                if let Some(node) = bound.as_ref().and_then(|bound| bound.node) {
+                    self.released.push(node);
+                }
+                self.pairs.leave(id, bound.map(|bound| bound.path));
                 return;
             }
             Target::Node(_) | Target::Outside(_) => return,
@@ -499,7 +623,8 @@ impl Table {
     pub(crate) fn queued(&self, fd: i32) -> Option<usize> {
         match self.description(fd).ok()?.target {
             Target::PipeRead(id) | Target::PipeWrite(id) | Target::Fifo { pipe: id, .. } => self.pipes.get(&id).map(Pipe::waiting),
-            Target::Node(_) | Target::Outside(_) | Target::Socket(_) => None,
+            Target::Socket(id) => self.pairs.waiting(id),
+            Target::Node(_) | Target::Outside(_) => None,
         }
     }
 
@@ -510,7 +635,7 @@ impl Table {
         let ended = access.reads() && !pipe.write && pipe.writers != quiet;
         let write = access.writes() && pipe.free(rules.pipe)? > 0;
         let unread = access.writes() && !pipe.read;
-        Ok(Ready { read, write, ended, unread, banded: false })
+        Ok(Ready { read, write, ended, unread, banded: false, shut: false })
     }
 
     /// 空いている番号 `to` で、`fd` の開いたものを分け合う。
@@ -604,7 +729,7 @@ impl Table {
     /// パイプの読む側の様子。
     pub(crate) fn readable(&self, id: u64) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false, banded: false })
+        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false, banded: false, shut: false })
     }
 
     /// パイプの書く側の様子。
@@ -616,7 +741,7 @@ impl Table {
     /// 篩型で絞らない: 番号はどの値でも
     pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false })
+        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false, shut: false })
     }
 
     /// パイプから読む。
@@ -732,6 +857,9 @@ impl Table {
             if let Target::Node(node) | Target::Fifo { node, .. } = description.target {
                 nodes.push(node);
             }
+        }
+        for bound in self.bound.values() {
+            nodes.extend(bound.node);
         }
         for (id, pipe) in &self.pipes {
             if (pipe.read, pipe.write) != self.sides(*id) || !(pipe.read || pipe.write) || !pipe.is_whole() {

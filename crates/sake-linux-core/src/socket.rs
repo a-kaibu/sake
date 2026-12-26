@@ -49,54 +49,60 @@ pub struct Made {
     pub nonblocking: bool,
 }
 
-/// `socket` の引数の行き先。
+/// `socket` の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Family {
-    /// AF_UNIX。
-    Local,
-    /// Linux にはあるほかの家族。
-    Other,
+pub struct Asked {
+    /// 家族。
+    pub domain: u32,
+    /// 種類と旗。
+    pub kind: u32,
+    /// プロトコル。
+    pub protocol: u32,
 }
 
-/// `socket` の家族と旗を確かめる (家族の中の確かめより先)。
+/// 種類の引数に、知らない旗が無いか。
 ///
 /// # 契約
-/// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族なら EAFNOSUPPORT
-/// - 後: AF_UNIX かほかか @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+/// - 後: SOCK_NONBLOCK と SOCK_CLOEXEC の他の旗があれば偽 @test(sake-linux-core socket::tests::the_type_carries_the_flags)
 ///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-pub const fn family(domain: u32, kind: u32) -> Result<Family, Errno> {
-    if kind & !KIND & !(NONBLOCK | CLOSE_ON_EXEC) != 0 {
-        return Err(Errno::Invalid);
-    }
-    if domain >= FAMILIES {
-        return Err(Errno::FamilyNotSupported);
-    }
-    if kind & KIND >= KINDS {
-        return Err(Errno::Invalid);
-    }
-    Ok(if domain == LOCAL { Family::Local } else { Family::Other })
+/// 篩型で絞らない: どの値でも
+#[must_use]
+pub const fn known_flags(kind: u32) -> bool {
+    kind & !(KIND | NONBLOCK | CLOSE_ON_EXEC) == 0
 }
 
-/// AF_UNIX の `socket` の引数を決める。[`family`] の後に使う。
+/// `socket` の引数を決める。AF_UNIX なら作るソケット、Linux にはあるほかの家族なら `None`。
 ///
 /// # 契約
-/// - 拒む: プロトコルが 0 と AF_UNIX の他なら EPROTONOSUPPORT、知らない種類なら ESOCKTNOSUPPORT
+/// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族なら EAFNOSUPPORT、AF_UNIX ではプロトコルが 0 と
+///   AF_UNIX の他なら EPROTONOSUPPORT、知らない種類なら ESOCKTNOSUPPORT
 /// - 後: 種類と旗 @test(sake-linux-core socket::tests::the_type_carries_the_flags) @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-pub const fn local(kind: u32, protocol: u32) -> Result<Made, Errno> {
-    let flags = kind & !KIND;
-    if protocol != 0 && protocol != LOCAL {
+pub const fn made(asked: Asked) -> Result<Option<Made>, Errno> {
+    let flags = asked.kind & !KIND;
+    if !known_flags(asked.kind) {
+        return Err(Errno::Invalid);
+    }
+    if asked.domain >= FAMILIES {
+        return Err(Errno::FamilyNotSupported);
+    }
+    if asked.kind & KIND >= KINDS {
+        return Err(Errno::Invalid);
+    }
+    if asked.domain != LOCAL {
+        return Ok(None);
+    }
+    if asked.protocol != 0 && asked.protocol != LOCAL {
         return Err(Errno::ProtocolNotSupported);
     }
-    let kind = match kind & KIND {
+    let kind = match asked.kind & KIND {
         STREAM => Kind::Stream,
         DATAGRAM | RAW => Kind::Datagram,
         PACKET => Kind::Packet,
         _ => return Err(Errno::KindNotSupported),
     };
-    Ok(Made { kind, close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 })
+    Ok(Some(Made { kind, close_on_exec: flags & CLOSE_ON_EXEC != 0, nonblocking: flags & NONBLOCK != 0 }))
 }
 
 /// 相手の名前。
@@ -130,6 +136,18 @@ pub fn peer(kind: Kind, address: &[u8]) -> Result<Peer<'_>, Errno> {
         return Ok(Peer::Nobody);
     }
     name(address).map(Peer::Named)
+}
+
+/// `bind` の番地の指す名前。`None` は、使っていない名前を選ぶ。
+///
+/// # 契約
+/// - 拒む: 種類だけでなく、[`name`] が断る番地なら EINVAL
+/// - 後: 種類の 2 バイトだけの AF_UNIX なら `None` @test(sake-linux-core socket::tests::a_name_ends_at_the_first_nul)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも
+pub fn binding(address: &[u8]) -> Result<Option<Name<'_>>, Errno> {
+    let local = u16::try_from(LOCAL).map_err(|_| Errno::Invalid)?.to_le_bytes();
+    if address == local { Ok(None) } else { name(address).map(Some) }
 }
 
 /// `sockaddr_un` のバイト列 `address` の指す名前。

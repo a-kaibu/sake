@@ -6,7 +6,7 @@ use sake_win16::message::{Thin, Wide};
 
 use super::layout::{narrowed_to, put16};
 use super::message::{self, Widened, unshaped};
-use super::thunk::{Outcome, Param, signed};
+use super::thunk::{Dc, Outcome, Param, signed};
 use super::outside;
 use crate::end::End;
 use crate::guest::Va;
@@ -47,7 +47,7 @@ pub(super) static USER: &[Api16] = &[
     thunk("GETCLIENTRECT", &[Handle, Out(RECT)], "GetClientRect", Outcome::Plain),
     thunk("SETWINDOWTEXT", &[Handle, Far], "SetWindowTextA", Outcome::Plain),
     thunk("BEGINPAINT", &[Handle, Out(PAINT)], "BeginPaint", Outcome::Handle),
-    thunk("ENDPAINT", &[Handle, In(PAINT)], "EndPaint", Outcome::Plain),
+    thunk("ENDPAINT", &[Handle, In(PAINT)], "EndPaint", Outcome::Releases(Dc::Painted(1))),
     own!("CREATEWINDOW", &[Long, Long, Long, Int, Int, Int, Int, Word, Word, Instance, Long], create_window),
     thunk("SHOWWINDOW", &[Handle, Int], "ShowWindow", Outcome::Plain),
     thunk("FINDWINDOW", &[Resource, Far], "FindWindowA", Outcome::Handle),
@@ -55,7 +55,7 @@ pub(super) static USER: &[Api16] = &[
     thunk("MOVEWINDOW", &[Handle, Int, Int, Int, Int, Int], "MoveWindow", Outcome::Plain),
     own!("REGISTERCLASS", &[Long], register_class),
     thunk("GETDC", &[Handle], "GetDC", Outcome::Handle),
-    thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Plain),
+    thunk("RELEASEDC", &[Handle, Handle], "ReleaseDC", Outcome::Releases(Dc::Argument(1))),
     thunk("GETWINDOWDC", &[Handle], "GetWindowDC", Outcome::Handle),
     thunk("FILLRECT", &[Handle, In(RECT), Handle], "FillRect", Outcome::Plain),
     thunk("FRAMERECT", &[Handle, In(RECT), Handle], "FrameRect", Outcome::Plain),

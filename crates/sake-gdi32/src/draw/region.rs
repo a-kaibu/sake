@@ -122,6 +122,7 @@ fn frame_of(region: &Region, w: i64, h: i64) -> Region {
 
 #[cfg(test)]
 mod tests {
+    use sake_raster::geom::Point;
     use super::{Area, Mode, Region, combine_scanline, frame_of};
 
     #[test]
@@ -133,8 +134,8 @@ mod tests {
             let frame = frame_of(&region, w, h);
             for y in -5..15 {
                 for x in -6..17 {
-                    let edge = (-h..=h).any(|dy| (-w..=w).any(|dx| !region.contains(x + dx, y + dy)));
-                    assert_eq!(frame.contains(x, y), region.contains(x, y) && edge, "{w} {h} ({x}, {y})");
+                    let edge = (-h..=h).any(|dy| (-w..=w).any(|dx| !region.contains(Point { x: x + dx, y: y + dy })));
+                    assert_eq!(frame.contains(Point { x, y }), region.contains(Point { x, y }) && edge, "{w} {h} ({x}, {y})");
                 }
             }
         }

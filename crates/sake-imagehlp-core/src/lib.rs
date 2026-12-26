@@ -7,3 +7,4 @@
 extern crate flux_core;
 
 pub mod checksum;
+pub mod tree;

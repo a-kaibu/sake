@@ -2,8 +2,10 @@
 //!
 //! 引数・名前・同じ名前の二つ目以降の答えは Windows 実機 guest/npname.golden、つながりは guest/npstate.golden。
 
+use sake_kernel32_core::pipe::rights::Ways;
+use sake_kernel32_core::pipe::make::Asked;
 use crate::win::args::{AccessMask, DataLength, Flags, Millis, Number};
-use sake_kernel32_core::pipe::link::{Link, Mode, Stage};
+use sake_kernel32_core::pipe::link::{Built, Link, Mode, Stage};
 use sake_kernel32_core::pipe::info::{NOWAIT, READ_MESSAGE};
 use sake_kernel32_core::pipe::make::{FIRST, LOCAL, MESSAGE, OVERLAPPED, Refused, refused, tells_existing};
 use super::names::{Place, exact, place};
@@ -127,7 +129,7 @@ fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NewPipe) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Reply, End> {
-    if let Some(refused) = refused(open.0, mode.0, most.0) {
+    if let Some(refused) = refused(Asked { open: open.0, mode: mode.0, most: most.0 }) {
         let error = match refused {
             Refused::Parameter => WinError::INVALID_PARAMETER,
             Refused::Privilege => PRIVILEGE_NOT_HELD,
@@ -167,8 +169,8 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
         None => Family { number: pipes.fresh(), message, local: mode.0 & LOCAL != 0, inward: ways.0, outward: ways.1, most: most.0, patience: if timeout.0 == 0 { DEFAULT_PATIENCE } else { timeout.0 } },
     };
     let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
-    let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, !overlapped);
-    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (Rights::served(ways.0, ways.1), Some(lamp)));
+    let link = Link::new(Built { message: family.message, rooms: [host_len(in_size.0), host_len(out_size.0)], mode: way, serial: !overlapped });
+    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (Rights::served(Ways { inward: ways.0, outward: ways.1 }), Some(lamp)));
     let (dll, _, env) = ctx.parts();
     super::waits::stir(dll, env, &name)?;
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };

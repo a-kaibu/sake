@@ -20,6 +20,7 @@ use super::vtables;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
+use sake::win::series::{Method, methods};
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d2d1::cases::D2d1Case;
@@ -235,6 +236,19 @@ impl Object {
             Object::Device(device) => device.source.map(|source| (source, 1)),
             Object::Owned(_, Thing::Shared(shared)) => Some((shared.surface, SURFACE_REFS)),
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) | Object::Renderer(_) => None,
+        }
+    }
+
+    /// 消えるときに参照を返すゲストのオブジェクトの呼び出し。
+    ///
+    /// # 契約
+    /// - 後: 描画先は [`Target::returns`]、他は無し @test(sake::guests d2dparams::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの物でも (並べるだけ)
+    fn returns(&self) -> Vec<Method> {
+        match self {
+            Object::Owned(_, Thing::Target(target)) => target.returns(),
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => Vec::new(),
         }
     }
 
@@ -455,17 +469,18 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::Release";
-    let left = match drop_one(ctx, API, this.0)? {
+    let mut calls = Vec::new();
+    let left = match drop_one(ctx, API, this.0, &mut calls)? {
         Ok(left) => return Ok(Reply::Return(left)),
         Err(held) => held,
     };
     let mut returned = left;
     while let Some(held) = returned.pop() {
-        if let Err(more) = drop_one(ctx, API, held)? {
+        if let Err(more) = drop_one(ctx, API, held, &mut calls)? {
             returned.extend(more);
         }
     }
-    Ok(Reply::Return(0))
+    methods(ctx, calls, 0)
 }
 
 /// `this` の参照を一つ減らす。
@@ -477,14 +492,16 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<Result<u32, Vec<u32>>, End>)]
-fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Result<u32, Vec<u32>>, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End>)]
+fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, calls: &mut Vec<Method>) -> Result<Result<u32, Vec<u32>>, End> {
     let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
     let held = object.holds();
     let outside = object.outside();
+    let returns = object.returns();
     match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
         Dropped::Left(left) => Ok(Ok(left)),
         Dropped::Last(faces) => {
+            calls.extend(returns);
             for face in faces {
                 ctx.free_com_object(face)?;
             }

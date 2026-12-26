@@ -16,6 +16,8 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
 
+mod streams;
+
 use super::{OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
 use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Signal, Unsupported};
@@ -47,6 +49,8 @@ pub struct Libc {
     made: bool,
     /// `FILE *` の値と、その記述子。
     streams: [(u64, u8); 2],
+    /// `fopen`・`fdopen` の開いたストリーム。閉じた所は、次に開くものが使う (`exit` はこの順に書き出す)。
+    opened: Vec<Option<streams::Stream>>,
 }
 
 impl Libc {
@@ -60,6 +64,15 @@ impl Libc {
 const fn base(register: u64) -> i32 {
     let [a, b, c, d, ..] = register.to_le_bytes();
     i32::from_le_bytes([a, b, c, d])
+}
+
+/// `FILE *` の指すストリーム。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Target {
+    /// 標準出力か標準エラー出力の記述子。
+    Standard(i32),
+    /// 開いたストリームの位置。
+    Opened(usize),
 }
 
 /// 関数の終わり方。
@@ -193,12 +206,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if text.len() < LONGEST { Ok(text) } else { Err(Stop::Unmeasured(Case::Format)) }
     }
 
-    /// `FILE *` の指す記述子。
-    fn stream(&self, value: u64) -> Result<i32, Stop> {
-        let found = self.libc.streams.iter().find(|(known, _)| *known == value && value != 0);
-        found.map(|(_, descriptor)| i32::from(*descriptor)).ok_or(Stop::Unmeasured(Case::Stream))
-    }
-
     /// 記述子 `fd` へ `data` を書く。
     fn emit(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
         let outside = self.outside(fd)?;
@@ -240,8 +247,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
-    /// `stream` (記述子) へ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。
-    fn print(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
+    /// 記述子 `fd` の標準のストリームへ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。
+    fn print_standard(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
         if fd != 1 {
             return self.emit(fd, data);
         }
@@ -281,11 +288,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         })
     }
 
-    /// 書式を読んで `fd` へ書き、書いた長さを返す。
-    fn formatted(&mut self, cpu: &Cpu, fd: i32, at: u64, registers: &'static [Reg]) -> Result<u64, Stop> {
+    /// 書式を読んで `target` へ書き、書いた長さを返す。
+    fn formatted(&mut self, cpu: &Cpu, target: Target, at: u64, registers: &'static [Reg]) -> Result<u64, Stop> {
         let out = self.rendered(cpu, at, registers)?;
         for piece in out.pieces() {
-            self.print(fd, piece)?;
+            self.print(target, piece)?;
         }
         Ok(len64(out.bytes.len()))
     }
@@ -424,31 +431,40 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (libSystem の関数は、四つめの引数を R10 に移して呼ぶ)
         let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
         let value = match function {
-            Function::Printf => self.formatted(cpu, 1, first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
+            Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
-                let fd = self.stream(first)?;
-                self.formatted(cpu, fd, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9])
+                let target = self.writable(first)?;
+                self.formatted(cpu, target, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9])
             }
             Function::Puts => {
                 // (文字列と改行は別の一つ分)
                 let text = self.whole(first)?;
-                self.print(1, &text)?;
-                self.print(1, b"\n")?;
+                self.print_standard(1, &text)?;
+                self.print_standard(1, b"\n")?;
                 Ok(u64::from(b'\n'))
             }
             Function::Fputs => {
-                let fd = self.stream(second)?;
+                let target = self.stream(second)?;
                 let text = self.whole(first)?;
-                self.print(fd, &text)?;
+                if !self.writes(target)? {
+                    return self.set_errno(errno(Refusal::BadDescriptor)).map(|()| Done::Value(EOF));
+                }
+                self.print(target, &text)?;
                 Ok(len64(text.len()))
             }
             Function::Putchar => {
                 let [byte, ..] = first.to_le_bytes();
-                self.print(1, &[byte])?;
+                self.print_standard(1, &[byte])?;
+                Ok(u64::from(byte))
+            }
+            Function::Fputc => {
+                let target = self.writable(second)?;
+                let [byte, ..] = first.to_le_bytes();
+                self.print(target, &[byte])?;
                 Ok(u64::from(byte))
             }
             Function::Fwrite => {
-                let fd = self.stream(fourth)?;
+                let target = self.writable(fourth)?;
                 let total = second.checked_mul(third).and_then(|total| usize::try_from(total).ok()).filter(|total| *total <= LONGEST);
                 let total = total.ok_or(Stop::Unmeasured(Case::Format))?;
                 if total == 0 {
@@ -458,17 +474,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if data.len() < total {
                     return Err(Stop::Unmeasured(Case::Address));
                 }
-                self.print(fd, &data)?;
+                self.print(target, &data)?;
                 Ok(third)
             }
-            Function::Fflush => {
-                if first != 0 && self.stream(first)? != 1 {
-                    return Ok(Done::Value(0));
-                }
-                self.flush()
-            }
+            Function::Fflush => self.fflush(first),
             // (終わる前の書き出し。失敗しても終わり方は変わらない)
-            Function::Flush => self.flush().map(|_| u64::from(function.number())),
+            Function::Flush => self.flush_all().map(|()| u64::from(function.number())),
             // (macOS は溜めた分を書かずに終わる)
             Function::Smashed => Ok(u64::from(function.number())),
             Function::Malloc => self.allocate(first),
@@ -486,7 +497,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Free => {
                 // (塊でない番地を返すと、溜めた分を書いて `abort` する)
                 if first != 0 && !self.libc.heap.release(first) {
-                    self.flush()?;
+                    self.flush_all()?;
                     return Ok(Done::Abort);
                 }
                 Ok(0)
@@ -500,6 +511,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Atoi => self.converted(first, None, 10, Number::signed).map(|value| value & u64::from(u32::MAX)),
             Function::Strdup => self.duplicate(first),
             Function::Getenv => self.variable(first),
+            Function::Fopen => self.open_stream(first, second),
+            Function::Fdopen => self.adopt_stream(first, second),
+            Function::Fclose => self.close_stream(first),
+            Function::Fileno => self.descriptor(first),
+            Function::Fgetc => self.get(first),
+            Function::Fgets => self.line(first, second, third),
+            Function::Fread => self.fread(first, second, third, fourth),
+            Function::Fseek => self.position(first, second, third),
+            Function::Ftell => self.tell(first),
+            Function::Feof => self.indicator(first, |stream| stream.ended),
+            Function::Ferror => self.indicator(first, |stream| stream.failed),
         }?;
         Ok(Done::Value(value))
     }

@@ -20,8 +20,11 @@ D3DXGetImageInfoFromFileA@8
 D3DXGetImageInfoFromFileInMemory@12
 D3DXGetImageInfoFromFileW@8
 D3DXCheckTextureRequirements@28
+D3DXLoadSurfaceFromMemory@40
 D3DXCreateVolumeTexture@36
 D3DXCreateCubeTexture@28
 D3DXCheckVolumeTextureRequirements@32
 D3DXCheckCubeTextureRequirements@24
 D3DXCreateTexture@32
+D3DXCreateTextureFromFileInMemory@16
+D3DXCreateTextureFromFileInMemoryEx@60

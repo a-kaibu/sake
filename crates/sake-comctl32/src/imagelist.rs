@@ -16,6 +16,7 @@ pub(super) mod making;
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_comctl32_core::layout::{COLUMNS, cell, next_list};
 use sake_comctl32_core::stream::{FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Strip, TAIL_LEN, after, chunk, opening};
 use sake_save::Save;
@@ -194,7 +195,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<Reply, End> 
                 gather.left
             } else {
                 let layout = gather.layout()?;
-                let row = layout.bits_len.checked_div(layout.height).unwrap_or(0);
+                let row = layout.bits_len.checked_div(layout.height).absent(Absent::DividedByZero, 0);
                 chunk(row, gather.left).ok_or(unsupported(READ, Comctl32Case::StripShape))?
             }
         }
@@ -208,7 +209,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<Reply, End> 
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
-    let place = target.map_or_else(|| Arg::Block(vec![0; host_len(bytes)]), |at| Arg::Value(at.get()));
+    let place = target.map(|at| Arg::Value(at.get())).absent_with(Absent::Declined, || Arg::Block(vec![0; host_len(bytes)]));
     let args = vec![Arg::Value(reading.stream), place, Arg::Value(bytes), Arg::Value(0)];
     Ok(Reply::Call(Callback { target: read, args, then: leaf::then::<Comctl32>(&Next::Read(Box::new(reading))) }))
 }
@@ -268,7 +269,7 @@ pub(crate) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading: Readin
     if result.cast_signed() < 0 {
         return abandon(ctx, &reading);
     }
-    let bytes = contents.first().map_or(&[][..], Vec::as_slice);
+    let bytes = contents.first().map(Vec::as_slice).absent_default(Absent::PastEnd);
     let mut indexed = false;
     match reading.part {
         Part::Head => match opening(bytes) {
@@ -409,7 +410,7 @@ fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map_or(0, |list| list.background)))
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map(|list| list.background).absent(Absent::Omitted, 0)))
 }
 
 /// `ImageList_GetImageCount(並び)`。
@@ -423,7 +424,7 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageLis
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map_or(0, |list| list.count)))
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map(|list| list.count).absent(Absent::Omitted, 0)))
 }
 
 /// `ImageList_GetIconSize(並び, 幅, 高さ)`。
@@ -469,7 +470,7 @@ fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, in
     if index.0 >= list.count {
         return Ok(Reply::Return(FALSE));
     }
-    let handles = sake::guest::le_bytes(&[list.image.0, list.mask.map_or(0, |mask| mask.0)]);
+    let handles = sake::guest::le_bytes(&[list.image.0, list.mask.map(|mask| mask.0).absent(Absent::Unset, 0)]);
     let rect = sake::guest::le_bytes(&cell(index.0, list.size));
     for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
         if let Err(reply) = ctx.write_or_raise(at, &bytes)? {

@@ -3,6 +3,7 @@
 //! 同じ種類の面 (どちらもテクスチャか、どちらもテクスチャでなく、深度も同じ) を付けると、二つの面は輪になる: 付けられた面も、付けた面を付いている面として返す。
 //! 輪の最後のつなぎ ([`Link::counted`] が偽) だけは参照を持たない。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -229,7 +230,7 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     }
     onto.join(Link { to: attached.0, counted: true, role });
     if role == Role::Ring {
-        let next = before.unwrap_or(Link { to: this.0, counted: false, role });
+        let next = before.absent(Absent::NotFound, Link { to: this.0, counted: false, role });
         surface_mut(ctx.dll_mut(), API, attached.0)?.links.join(next);
     }
     Ok(Reply::Return(DD_OK))

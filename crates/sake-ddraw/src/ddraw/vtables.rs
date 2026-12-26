@@ -12,7 +12,9 @@ use super::search::enum_surfaces;
 use super::modes::enum_display_modes;
 use super::query::{compact, duplicate_surface, evaluate_mode, flip_to_gdi_surface, get_available_vid_mem, get_caps as get_dd_caps, get_device_identifier, get_display_mode, get_four_cc_codes, get_gdi_surface, get_monitor_frequency, get_scan_line, get_surface_from_dc, get_vertical_blank_status, initialize_dd, restore_display_mode, set_display_mode, set_display_mode_first, start_mode_test};
 use super::d3d::{begin_scene, clear, compute_sphere_visibility, apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block, create_device, create_vertex_buffer, create_vertex_buffer_early, draw_primitive_vb_early, draw_indexed_primitive_vb_early, process_vertices_early, draw_primitive, draw_primitive_vb, draw_indexed_primitive_vb, end_scene, enum_devices, enum_devices_early, enum_texture_formats_early, get_texture_early, get_stats_early, find_device, enum_texture_formats, enum_zbuffer_formats, evict_managed_textures, get_device_caps, get_direct3d, get_render_state, get_render_target, get_transform, get_viewport, optimize, pre_load, set_render_state, set_render_target, set_transform, set_viewport, validate_device, get_info, load, draw_indexed_primitive, draw_primitive_strided, draw_indexed_primitive_strided, multiply_transform, vb_lock, vb_unlock, vb_get_desc, process_vertices, process_vertices_strided, set_material, get_material, set_light, get_light, light_enable, get_light_enable, set_clip_status, get_clip_status, set_clip_plane, get_clip_plane};
-use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, set_d3d_light, set_d3d_material};
+use super::d3d::backdrop::{get_background_depth, get_background_depth2, set_background_depth, set_background_depth2};
+use super::d3d::transform_vertices::{light_elements, transform_vertices};
+use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_material, get_material_handle, query_interface_material, set_d3d_light, set_d3d_material};
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
@@ -776,20 +778,20 @@ pub static IDIRECT3DVIEWPORT3: Interface = Interface {
         Slot::Missing("IDirect3DViewport3::Initialize"),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport", get_d3d_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport", set_d3d_viewport)),
-        Slot::Missing("IDirect3DViewport3::TransformVertices"),
-        Slot::Missing("IDirect3DViewport3::LightElements"),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::TransformVertices", transform_vertices)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::LightElements", light_elements)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackground", set_background)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackground", get_background)),
-        Slot::Missing("IDirect3DViewport3::SetBackgroundDepth"),
-        Slot::Missing("IDirect3DViewport3::GetBackgroundDepth"),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth", set_background_depth)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth", get_background_depth)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear", clear_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::AddLight", add_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::DeleteLight", delete_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::NextLight", next_light)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetViewport2", get_viewport2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetViewport2", set_viewport2)),
-        Slot::Missing("IDirect3DViewport3::SetBackgroundDepth2"),
-        Slot::Missing("IDirect3DViewport3::GetBackgroundDepth2"),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::SetBackgroundDepth2", set_background_depth2)),
+        Slot::Api(api!(Ddraw, "IDirect3DViewport3::GetBackgroundDepth2", get_background_depth2)),
         Slot::Api(api!(Ddraw, "IDirect3DViewport3::Clear2", clear2_viewport)),
     ],
 };
@@ -799,12 +801,29 @@ pub static IDIRECT3DMATERIAL3: Interface = Interface {
     module: sake::win::api::Dll::Ddraw,
     name: "IDirect3DMaterial3",
     slots: &[
-        Slot::Missing("IDirect3DMaterial3::QueryInterface"),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial3::QueryInterface", query_interface_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::AddRef", add_ref)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::Release", release)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::SetMaterial", set_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetMaterial", get_d3d_material)),
         Slot::Api(api!(Ddraw, "IDirect3DMaterial3::GetHandle", get_material_handle)),
+    ],
+};
+
+/// IDirect3DMaterial。
+pub static IDIRECT3DMATERIAL: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DMaterial",
+    slots: &[
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::QueryInterface", query_interface_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::Release", release)),
+        Slot::Missing("IDirect3DMaterial::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::SetMaterial", set_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetMaterial", get_d3d_material)),
+        Slot::Api(api!(Ddraw, "IDirect3DMaterial::GetHandle", get_material_handle)),
+        Slot::Missing("IDirect3DMaterial::Reserve"),
+        Slot::Missing("IDirect3DMaterial::Unreserve"),
     ],
 };
 
@@ -823,7 +842,7 @@ pub static IDIRECT3DLIGHT: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 27] = [
+pub static INTERFACES: [&Interface; 28] = [
     &IDIRECTDRAW7,
     &IDIRECT3D7,
     &IDIRECT3DDEVICE7,
@@ -849,6 +868,7 @@ pub static INTERFACES: [&Interface; 27] = [
     &IDIRECT3DTEXTURE2,
     &IDIRECTDRAWGAMMACONTROL,
     &IDIRECT3DVIEWPORT3,
+    &IDIRECT3DMATERIAL,
     &IDIRECT3DMATERIAL3,
     &IDIRECT3DLIGHT,
 ];

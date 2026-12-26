@@ -14,6 +14,8 @@ use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
 mod image;
+mod load;
+mod file;
 use sake_shader::assemble as asm;
 pub mod cases;
 mod math;
@@ -65,12 +67,16 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &math::api::APIS,
     &math::api::stack::APIS,
     &image::APIS,
+    &load::APIS,
+    &file::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {
     fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, D3dx9>, next: profile::Asked, result: u32, contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
         match next {
             profile::Asked::Texture(job) => texture::returned(ctx, job, result, contents),
+            profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
+            profile::Asked::File(job) => file::returned(ctx, job, result, contents),
             profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),
         }
     }

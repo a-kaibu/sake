@@ -990,3 +990,26 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - `WaitForThreadpoolIoCallbacks(io, TRUE)` は、その時までに知らせた数を捨てるだけで、特定の読み込みを指さない。続けて `StartThreadpoolIo` で次を始めると、二つの読み込みのうち先に済んだ方が関数を呼び、後の方は呼ばない。
 - 済む前の `CloseThreadpoolIo` の後も、読み込みが済めば関数は呼ばれる。取り消して待ってから閉じれば呼ばれない。
 - 済んでいない読み込みのある組の `CloseThreadpoolCleanupGroupMembers` は、`fCancelPendingCallbacks` が FALSE なら済んで関数が戻るまで戻らず、TRUE ならすぐに戻って関数は呼ばれない。
+
+## プロセッサ番号・NUMA・IsWow64Process2・スピン回数・SList のまとめ入れ (guest/numaspin.golden)
+
+- `GetNumaHighestNodeNumber` は 0 を書いて TRUE。`GetNumaNodeProcessorMask(0)` はシステムの親和性のマスク、`GetNumaNodeProcessorMaskEx(0)` は組 0 の同じマスク。ノード 1 はどちらも FALSE と ERROR_INVALID_PARAMETER で、出力先に何も書かない。成功では最後のエラーを変えない。
+- `IsWow64Process2` は 32 ビットのプロセスに i386 (0x14C) と AMD64 (0x8664)、NULL のハンドルには 0 と AMD64 を書いて TRUE。
+- `SetCriticalSectionSpinCount` は欄の上の 8 ビットを残して下の 24 ビットを置き換え、前の下の 24 ビットを返す。
+- x86 の `InterlockedPushListSList` は `__fastcall` (stdcall で呼ぶと実機はアクセス違反で終わる)。`InterlockedPushListSListEx` は stdcall。どちらも深さに `count` を足し (項目の数と違ってもそのまま)、前の先頭を返す。
+
+## モジュールの一覧の写し (guest/toolmod.golden)
+
+- `Module32First` は実行ファイル。th32ModuleID は 1、放さない DLL (実行ファイル・kernel32 など) の数は 0xFFFF、実行中に読み込んだ DLL は読み込んだ数で、それが連れてきた DLL は 1。
+- ANSI の `Module32Next` は th32ProcessID を書かない (入れ物の値のまま)。`Module32FirstW`・`Module32NextW` と ANSI の `Module32First` は書く。
+- ANSI は名前とパスを終わりの 0 までしか書かず、W は欄の全てを 0 で埋める。
+- dwSize が小さいと ANSI の Module32 は ERROR_INVALID_PARAMETER、W と `Process32FirstW` は ERROR_BAD_LENGTH。
+- 別の種類の写しへの `Module32First`・`Process32FirstW` は ERROR_NO_MORE_FILES。モジュールの写しを無いプロセスの番号で作ると ERROR_INVALID_PARAMETER。
+- kernel32 のパスは `C:\Windows\System32\KERNEL32.DLL`、ntdll と名前で読み込んだ winmm は `C:\Windows\SYSTEM32\` の下。
+
+## TerminateThread (guest/termthread.golden)
+
+- 止まっている・走っている・待っているスレッドと自分自身を終わらせて TRUE。最後のエラーは変えない。終了コードは渡した値で、終わったスレッドには TRUE を返すだけで変わらない。
+- FLS の後始末の関数は呼ばない。持っていたミューテックスは放棄 (WAIT_ABANDONED) になり、クリティカルセクションは持たれたまま残る。
+- 待っていた自動リセットのイベントは、後で合図しても終わったスレッドに取られない。
+- 閉じたハンドル・NULL・イベントのハンドルは ERROR_INVALID_HANDLE。

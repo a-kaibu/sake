@@ -1,5 +1,5 @@
 use super::{Fetched, Fetching};
-use crate::incoming::{Answer, Ask};
+use crate::incoming::fake::Fake;
 use proptest::prelude::*;
 
 /// `len` バイトずつの中身の画素の塊を並べたファイル。最初の塊は 33 から始まる。
@@ -18,26 +18,13 @@ fn file(lengths: &[usize]) -> Vec<u8> {
 /// 全て読み足すまで回して、呼び順の記録と読んだ画素を返す。`fail` 番目 (1 から) の呼び出しは失敗し、`short` 番目は 1 バイト短い。
 fn run(data: &[u8], fail: u32, short: u32) -> (String, Fetched, Vec<u8>) {
     let first = u32::from_be_bytes(data[33..37].try_into().unwrap());
-    let (mut fetching, mut ask) = Fetching::new(33, first);
-    let (mut log, mut at, mut calls) = (Vec::new(), 0_usize, 0_u32);
+    let (mut fetching, mut ask) = Fetching::new(33, first, u64::try_from(data.len()).unwrap());
+    let (mut stream, mut calls) = (Fake::new(data), 0_u32);
     loop {
         calls = calls.saturating_add(1);
-        let mut answer = Answer::default();
-        match ask {
-            Ask::Go { at: to } => {
-                at = usize::try_from(to).unwrap();
-                log.push(format!("s0:{to}"));
-            }
-            Ask::Read { len } => {
-                let end = data.len().min(at.saturating_add(usize::try_from(len).unwrap()));
-                answer.bytes = data[at.min(end)..end].to_vec();
-                if calls == short {
-                    answer.bytes.pop();
-                }
-                at = end;
-                log.push(format!("r{len}"));
-            }
-            other @ (Ask::Query { .. } | Ask::AddRef | Ask::Release | Ask::Here | Ask::Back { .. } | Ask::Stat) => panic!("{other:?}"),
+        let mut answer = stream.answer(&ask);
+        if calls == short {
+            answer.bytes.pop();
         }
         if calls == fail {
             answer.result = 0x8004_1234;
@@ -45,7 +32,7 @@ fn run(data: &[u8], fail: u32, short: u32) -> (String, Fetched, Vec<u8>) {
         match fetching.step(&answer) {
             Fetched::Ask(next) => ask = next,
             Fetched::Grown => ask = fetching.more(),
-            done @ (Fetched::Ended | Fetched::Failed { .. } | Fetched::Unmeasured) => return (log.join(" "), done, fetching.pixels().to_vec()),
+            done @ (Fetched::Cut | Fetched::Ended | Fetched::Failed { .. } | Fetched::Unmeasured) => return (stream.trace(), done, fetching.pixels().to_vec()),
         }
     }
 }
@@ -89,6 +76,13 @@ fn later_chunks_reread_the_previous_header() {
 }
 
 #[test]
+fn a_cut_chunk_is_clamped_to_the_stream() {
+    let mut data = file(&[73]);
+    data.truncate(33 + 8 + 71);
+    assert!(run(&data, 0, 0).0.ends_with("s0:33 r8 s0:33 r91"));
+}
+
+#[test]
 fn failures_tell_whether_pixels_came() {
     let data = file(&[7000]);
     for fail in 1..=4 {
@@ -96,7 +90,9 @@ fn failures_tell_whether_pixels_came() {
     }
     assert_eq!(run(&data, 5, 0).1, Fetched::Failed { result: 0x8004_1234, first: false });
     assert_eq!(run(&data, 0, 2).1, Fetched::Unmeasured);
-    assert_eq!(run(&data, 0, 4).1, Fetched::Unmeasured);
+    let (_, done, pixels) = run(&data, 0, 4);
+    assert_eq!(done, Fetched::Cut);
+    assert!(body(&data).starts_with(&pixels) && !pixels.is_empty());
 }
 
 proptest! {

@@ -1,5 +1,6 @@
 //! Direct3D 5・6 のビューポート・光のオブジェクトの計算: 視野の二つの形と、並びのたどり方、光の記述の受け付け。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::{Clamped, guid};
 use sake_save::Save;
 
@@ -85,12 +86,12 @@ pub fn fits(area: [u32; 4], width: u32, height: u32) -> bool {
 #[must_use]
 pub fn walked(listed: &[u32], from: u32, flag: u32) -> Option<u32> {
     match flag {
-        2 => Some(listed.first().copied().unwrap_or_default()),
-        4 => Some(listed.last().copied().unwrap_or_default()),
+        2 => Some(listed.first().copied().absent(Absent::Empty, 0)),
+        4 => Some(listed.last().copied().absent(Absent::Empty, 0)),
         1 => {
             let mut rest = listed.iter().skip_while(|at| **at != from);
             rest.next()?;
-            Some(rest.next().copied().unwrap_or_default())
+            Some(rest.next().copied().absent(Absent::PastEnd, 0))
         }
         _ => None,
     }
@@ -115,7 +116,7 @@ pub fn light_accepted(words: &[u32]) -> bool {
 /// 0 から 1 の色の成分 (f32 のビット) を、255 倍して切り捨てる。範囲の外は端になる。
 fn byte(value: u32) -> u8 {
     let scaled = f32::from_bits(value).clamp(0.0, 1.0) * 255.0;
-    (0..=255u8).rev().find(|byte| f32::from(*byte) <= scaled).unwrap_or_default()
+    (0..=255u8).rev().find(|byte| f32::from(*byte) <= scaled).absent(Absent::OutOfRange, 0)
 }
 
 /// Direct3D 7 の材料の 17 語 (拡散・環境・鏡面・放射の色と、鏡面の強さ) は、D3DMATERIAL の 20 語の大きさの後ろ。
@@ -142,7 +143,7 @@ pub fn material_fill(words: &[u32; 20]) -> u32 {
 pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
     const ACTIVE: u32 = 1;
     const NO_SPECULAR: u32 = 2;
-    let flags = words.get(19).copied().unwrap_or(ACTIVE);
+    let flags = words.get(19).copied().absent(Absent::Omitted, ACTIVE);
     let (kind, rest) = words.get(1..)?.split_first()?;
     if flags & ACTIVE == 0 {
         return None;
@@ -155,6 +156,38 @@ pub fn lamp(words: &[u32]) -> Option<[u32; 26]> {
         *slot = *word;
     }
     Some(out)
+}
+
+/// IDirect3DMaterial の版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum MaterialVersion {
+    /// IDirect3DMaterial。
+    #[save(1)]
+    First,
+    /// IDirect3DMaterial2。
+    #[save(2)]
+    Second,
+    /// IDirect3DMaterial3。
+    #[save(3)]
+    Third,
+}
+
+/// IDirect3DMaterial・2・3 の IID。
+const MATERIALS: [(MaterialVersion, [u8; 16]); 3] = [
+    (MaterialVersion::First, guid(0x4417_c144, 0x33ad, 0x11cf, [0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e])),
+    (MaterialVersion::Second, guid(0x9328_1503, 0x8cf8, 0x11d0, [0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29])),
+    (MaterialVersion::Third, guid(0xca9c_46f4, 0xd3c5, 0x11d1, [0xb7, 0x5a, 0x00, 0x60, 0x08, 0x52, 0xb3, 0x12])),
+];
+
+impl MaterialVersion {
+    /// 材料の QueryInterface で IID `iid` を聞くと渡すインターフェイスの版。IUnknown は作った版によらず IDirect3DMaterial3 (guest/d3d6part.golden)。
+    #[must_use]
+    pub fn of_iid(iid: &[u8; 16]) -> Option<Self> {
+        if *iid == IID_IUNKNOWN {
+            return Some(Self::Third);
+        }
+        MATERIALS.iter().find(|(_, known)| known == iid).map(|(version, _)| *version)
+    }
 }
 
 /// Direct3D 6 までの、装置の他の部品で、自分のインターフェイスしか持たない物。

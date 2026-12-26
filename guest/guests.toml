@@ -453,6 +453,11 @@ about = "GDI の座標変換 (写像と世界の変換) のゲスト (`guest/gdi
 golden = true
 
 [[guest]]
+name = "mappoly"
+about = "伸縮と裏返しのある写像の下の Polyline と SetPixel のゲスト (`guest/mappoly.c`)。"
+golden = true
+
+[[guest]]
 name = "mapdraw"
 about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`guest/mapdraw.c`)。"
 golden = true
@@ -1995,6 +2000,18 @@ codepage = 1252
 [[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dirhandle"
+about = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリのハンドルのゲスト (`guest/dirhandle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ntbasic"
+about = "NtSetInformationFile (FileBasicInformation) で時刻と属性を変えるゲスト (`guest/ntbasic.c`)。"
 golden = true
 codepage = 1252
 
@@ -4294,6 +4311,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "treefind"
+about = "imagehlp の MakeSureDirectoryPathExists と SearchTreeForFile のゲスト (`guest/treefind.c`)。"
+golden = true
+
+[[guest]]
 name = "symlink"
 about = "特権の無いプロセスの CreateSymbolicLinkA・CreateSymbolicLinkW の引数と道筋の誤りの順のゲスト (`guest/symlink.c`)。"
 golden = true
@@ -4345,6 +4367,18 @@ codepage = 1252
 [[guest]]
 name = "dinputdata"
 about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputnotify"
+about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputobjects"
+about = "DirectInput 8 のキーボードとマウスの EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo のゲスト (`guest/dinputobjects.c`)。"
 golden = true
 codepage = 1252
 
@@ -4657,6 +4691,54 @@ codepage = 1252
 [[guest]]
 name = "uspkeep"
 about = "SCRIPT_CACHE がグリフの幅をどの DC で測って覚えるかを読むゲスト (`guest/uspkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspdraw"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、メモリのフォントと MS ゴシックの面で読むゲスト (`guest/uspdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspdrawp"
+about = "ScriptTextOut と ScriptStringOut の答えと画素を、MS P ゴシックと太字の MS UI Gothic の面で読むゲスト (`guest/uspdrawp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroup"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、メモリのフォントの面で読むゲスト (`guest/uspgroup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupg"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、前の半分の文字列について読むゲスト (`guest/uspgroupg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupk"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS ゴシックの面で、後ろの半分の文字列について読むゲスト (`guest/uspgroupk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupp"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、MS P ゴシックの面で読むゲスト (`guest/uspgroupp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspgroupu"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを、太字の MS UI Gothic の面で読むゲスト (`guest/uspgroupu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspjoin"
+about = "ScriptStringOut が重なる字の濃さをどの切れ端の間で足し合わせるかを読むゲスト (`guest/uspjoin.c`)。"
 golden = true
 codepage = 1252
 
@@ -5760,6 +5842,11 @@ golden = true
 [[guest]]
 name = "ddvideo"
 about = "ビデオメモリの面と表示モードの絞り込みのゲスト (`guest/ddvideo.c`)。"
+golden = true
+
+[[guest]]
+name = "sysmenurevert"
+about = "GetSystemMenu(TRUE) の答えと、戻した後のメニューを測るゲスト (`guest/sysmenurevert.c`)。"
 golden = true
 
 [[guest]]
@@ -7070,6 +7157,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxload"
+about = "D3DX 9 (d3dx9_35.dll) の D3DXLoadSurfaceFromMemory が面に呼ぶ方法と画素の直し方のゲスト (`guest/d3dxload.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dximage"
 about = "D3DX 9 (d3dx9_35.dll) の画像の情報を読む関数のゲスト (`guest/d3dximage.c`)。"
 golden = true
@@ -7093,6 +7187,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexture"
 about = "D3DX 9 (d3dx9_35.dll) のテクスチャを作る関数が装置に聞くことと直す値のゲスト (`guest/d3dxtexture.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexfile"
+about = "d3dx9_35.dll の D3DXCreateTextureFromFileInMemory{,Ex} が装置とテクスチャに呼ぶ方法と書く画素のゲスト (`guest/d3dxtexfile.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -7302,6 +7403,18 @@ exit = 42
 [[guest]]
 name = "d2dtextbig"
 about = "埋め込みのビットマップが無い大きさの字を Direct2D が塗る画素のゲスト (`guest/d2dtextbig.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dparams"
+about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgray"
+about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
 exit = 42
 
@@ -7521,6 +7634,11 @@ name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "numaspin"
+about = "kernel32 の小さい関数のゲスト (`guest/numaspin.c`): プロセッサの番号と NUMA、IsWow64Process2、SetCriticalSectionSpinCount、InterlockedPushListSList(Ex)。"
+golden = true
 
 [[guest]]
 name = "hookown"
@@ -8521,6 +8639,13 @@ name = "x64seh"
 about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
 golden = true
 exit = 3758101044
+machine = "x64"
+
+[[guest]]
+name = "x64xcpt"
+about = "x64 の msvcrt.dll の _XcptFilter のゲスト (`guest/x64xcpt.c`)。"
+golden = true
+exit = 42
 machine = "x64"
 
 [[guest]]
@@ -9982,6 +10107,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicpixels"
+about = "ゲームの作った流れの PNG の画素の写しの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpixfail"
+about = "ゲームの作った流れの PNG の画素の写しで、流れが失敗するときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wiconload"
+about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でデコーダーを作るときの呼び順"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10708,6 +10851,16 @@ about = "テクスチャの形式と合わせ方ごとの画素を確かめる�
 golden = true
 
 [[guest]]
+name = "gltexdraw"
+about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true
+
+[[guest]]
 name = "glblend"
 about = "混ぜて描く点・線・四角形の端数を確かめるゲスト (`guest/glblend.c`)。"
 golden = true
@@ -10884,6 +11037,11 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "dlgpage"
+about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgtemplatechild"
 about = "WS_CHILD のテンプレートの子のダイアログ (CreateDialogParamA) のメッセージの順と矩形を問うゲスト (`guest/dlgtemplatechild.c`)。"
 golden = true
@@ -10937,6 +11095,11 @@ about = "Direct3D 6 の装置の頂点バッファ、飛び飛びの配列の描
 golden = true
 
 [[guest]]
+name = "editline"
+about = "見える一行の入力欄の描き方と文字の入力のゲスト (`guest/editline.c`)。"
+golden = true
+
+[[guest]]
 name = "tabpaint"
 about = "CreateWindowExA で作る SysTabControl32 (テーマ無し) の描画と見出しの位置を問うゲスト (`guest/tabpaint.c`)。"
 golden = true
@@ -10945,4 +11108,55 @@ codepage = 1252
 [[guest]]
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiplarge"
+about = "GDI+ の 65 画素から 100 画素の字の描く画素を確かめるゲスト (`guest/gdiplarge.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiplargeb"
+about = "GDI+ の 101 画素より大きい字の描く画素を確かめるゲスト (`guest/gdiplargeb.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "d3d6part"
+about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d10chain"
+about = "D3D10CreateDeviceAndSwapChain(1) の省ける引数・拒む答え・鎖の説明と裏の面のゲスト (`guest/d3d10chain.c`)。"
+golden = true
+
+[[guest]]
+name = "showhide"
+about = "最上位のウィンドウの表示と非表示を ShowWindow で替えるゲスト (`guest/showhide.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipdc"
+about = "32 ビットの DIB を選んだメモリ DC への GDI+ の描画を確かめるゲスト (`guest/gdipdc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "toolmod"
+about = "モジュールの一覧の写し (TH32CS_SNAPMODULE・Module32First(W)・Module32Next(W)) の実行ファイルと kernel32.dll の項目、終わり、大きさの誤り、写しの種類の違いと、Process32FirstW・Process32NextW を確かめるゲスト (`guest/toolmod.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6fog"
+about = "Direct3D 5・6 の光の状態の霧 (FOGMODE・FOGSTART・FOGEND・FOGDENSITY) で描く画素を確かめるゲスト (`guest/d3d6fog.c`)。"
+golden = true
+
+[[guest]]
+name = "termthread"
+about = "TerminateThread で止まっている・走っている・待っているスレッドと自分自身を終わらせ、終了コードと残るものを確かめるゲスト (`guest/termthread.c`)。"
 golden = true

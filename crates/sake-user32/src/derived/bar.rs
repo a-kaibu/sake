@@ -12,6 +12,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
+use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::{Area, Rgb};
 use super::super::control::SM_CXVSCROLL;
@@ -112,7 +114,7 @@ pub(super) fn frame(whole: Area, bar: Option<Extent>) -> Option<Vec<Op>> {
     ops.push(Op::Fill(Area { left, top, right: left.saturating_add(2), bottom: last.saturating_add(1) }, THUMB));
     for row in [top, last] {
         for (at, tip) in [left, left.saturating_add(1)].into_iter().zip(TIPS) {
-            ops.push(Op::Fill(Area::at(at, row, 1, 1), tip));
+            ops.push(Op::Fill(Area::at(Point { x: at, y: row }, Size { width: 1, height: 1 }), tip));
         }
     }
     Some(ops)
@@ -145,7 +147,7 @@ pub(super) fn faded(client: Area) -> Vec<Op> {
         while let Some(&level) = rest.first() {
             let mut length = 0i64;
             while rest.first() == Some(&level) {
-                rest = rest.get(1..).unwrap_or(&[]);
+                rest = rest.get(1..).absent(Absent::PastEnd, &[]);
                 length = length.saturating_add(1);
             }
             let color = gray(level);
@@ -153,10 +155,10 @@ pub(super) fn faded(client: Area) -> Vec<Op> {
             if color != TRACK {
                 let (x, y) = (across.saturating_add(at), down.saturating_add(at));
                 ops.extend([
-                    Op::Fill(Area::at(x, up.saturating_add(row), length, 1), color),
-                    Op::Fill(Area::at(x, below.saturating_add(back), length, 1), color),
-                    Op::Fill(Area::at(left.saturating_add(row), y, 1, length), color),
-                    Op::Fill(Area::at(right.saturating_add(back), y, 1, length), color),
+                    Op::Fill(Area::at(Point { x, y: up.saturating_add(row) }, Size { width: length, height: 1 }), color),
+                    Op::Fill(Area::at(Point { x, y: below.saturating_add(back) }, Size { width: length, height: 1 }), color),
+                    Op::Fill(Area::at(Point { x: left.saturating_add(row), y }, Size { width: 1, height: length }), color),
+                    Op::Fill(Area::at(Point { x: right.saturating_add(back), y }, Size { width: 1, height: length }), color),
                 ]);
             }
             at = at.saturating_add(length);

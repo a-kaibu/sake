@@ -1,6 +1,8 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_raster::geom::{Point, Size};
 use sake::win::args::{ComObject, Coord, DataLength, Flags, Hdc, Index, Number, Param};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::handles::Handle as KernelHandle;
@@ -28,7 +30,7 @@ use sake::win::{Reply, state};
 pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
     let width = u32::try_from(size.0).map_err(|_| state("画面の幅"))?;
     let height = u32::try_from(size.1).map_err(|_| state("画面の高さ"))?;
-    Plane::surface(width, height, Format::Rgb32).ok_or(state("画面の大きさ"))
+    Plane::surface(Size { width, height }, Format::Rgb32).ok_or(state("画面の大きさ"))
 }
 
 /// 面の記述。
@@ -58,20 +60,20 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Surfa
         }
     }
     let packed = blocks && !(surface.is(DDSCAPS_TEXTURE) && surface.is(DDSCAPS_VIDEOMEMORY));
-    let key = surface.key.unwrap_or(0);
+    let key = surface.key.absent(Absent::Unset, 0);
     SurfaceDesc {
         size: form.size(),
         flags,
         height: if commands { 0 } else { plane.height() },
         width: plane.width(),
         pitch: if packed { plane.bytes() } else { plane.pitch() },
-        back_buffers: backs.unwrap_or(0),
-        mipmaps: surface.mipmaps.or(depth).unwrap_or(0),
+        back_buffers: backs.absent(Absent::Unset, 0),
+        mipmaps: surface.mipmaps.or(depth).absent(Absent::Unset, 0),
         surface: pointer,
         src_blt: ColorKey { low: key, high: key },
         format: surface.described,
         caps: surface.caps,
-        texture_stage: surface.stage.unwrap_or(0),
+        texture_stage: surface.stage.absent(Absent::Unset, 0),
         ..SurfaceDesc::default()
     }
 }
@@ -187,7 +189,7 @@ fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, rect): (u32, u32
     }
     let x = u32::try_from(held.left).map_err(|_| state("矩形の左"))?;
     let y = u32::try_from(held.top).map_err(|_| state("矩形の上"))?;
-    let first = current.plane.corner(x, y).ok_or(state("矩形の位置"))?;
+    let first = current.plane.corner(Point { x, y }).ok_or(state("矩形の位置"))?;
     let pointer = pixels.checked_add(first).ok_or(state("画素の番地"))?;
     surface_mut(ctx.dll_mut(), api, this)?.locks.push(Held { area: held, readonly });
     Ok(Ok(pointer))
@@ -485,7 +487,7 @@ pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, cou
 pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::GetHWnd";
     // 実機: ウィンドウを決めていなければ NULL を書いて DD_OK。
-    let hwnd = clipper_mut(ctx.dll_mut(), API, this.0)?.hwnd.map_or(0, |hwnd| hwnd.0);
+    let hwnd = clipper_mut(ctx.dll_mut(), API, this.0)?.hwnd.map(|hwnd| hwnd.0).absent(Absent::Unset, 0);
     write_out(ctx, API, out.get(), &hwnd.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

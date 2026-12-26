@@ -1,12 +1,12 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
 use sake_save::Save;
-use crate::enable::{Group, Mask};
+use crate::enable::{Cap, Group, Mask};
 use crate::error::GlError;
 use crate::format::Format;
 use crate::maps::Maps;
 use crate::matrix::Matrix;
-use crate::names::{MatrixMode, Primitive};
+use crate::names::{MatrixMode, PolygonMode, Primitive};
 use crate::number::narrow;
 use crate::pixel::Store;
 use crate::shape::Batch;
@@ -270,10 +270,26 @@ impl Context {
         Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
     }
 
+    /// 形 `primitive` を、今のテクスチャの状態で Windows と同じに描けるか。
+    ///
+    /// # 契約
+    /// - 後: 貼るテクスチャが無いか色を変えなければ真。色を変えるなら、両面とも GL_FILL の、滑らかでない多角形だけが真。ただしアルファを 0 にする組を混ぜるかアルファで検査するときは偽 @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
+    #[must_use]
+    pub fn wears(&self, shared: &Shared, primitive: Primitive) -> bool {
+        let filled = match primitive {
+            Primitive::Points | Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop => false,
+            Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan | Primitive::Quads | Primitive::QuadStrip | Primitive::Polygon => {
+                self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.groups.enables.has(Cap::PolygonSmooth)
+            }
+        };
+        let alpha_read = self.groups.enables.has(Cap::Blend) || self.groups.enables.has(Cap::AlphaTest);
+        self.cloth(shared).is_none_or(|cloth| cloth.leaves() || (filled && !(cloth.drops() && alpha_read)))
+    }
+
     /// 描く前に状態を確かめる。
     ///
     /// # 契約
-    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gldecal::the_default_host_matches_windows)
+    /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     /// - 変える: self, shared
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();

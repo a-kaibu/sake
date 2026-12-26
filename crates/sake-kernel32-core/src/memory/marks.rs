@@ -5,6 +5,7 @@
 //! `VirtualUnlock` の答えにだけ現れる (同 lock・unlock)。どちらもページの権限を変えるか返すと変わるので、
 //! kernel32 の権限と確保の口だけが [`Marks::changed`] と [`Marks::forget`] で知らせる。
 
+use std::ops::Range;
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 
@@ -24,15 +25,23 @@ pub struct Marks {
     locked: BTreeSet<u32>,
 }
 
+/// 変えた後の権限のうち、印に響く所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Changed {
+    /// PAGE_EXECUTE にした。
+    pub execute: bool,
+    /// 触ると例外になる権限 (PAGE_NOACCESS か見張りあり) にした。
+    pub faults: bool,
+}
+
 impl Marks {
-    /// `pages` の権限を変えた。`execute` なら PAGE_EXECUTE に、`faults` なら触ると例外になる権限 (PAGE_NOACCESS か
-    /// 見張りあり) にした。
+    /// `pages` の権限を変えた。
     ///
     /// # 契約
     /// - 後: `pages` の実行だけの印は `execute` のときだけ付く。`faults` なら、留めたページではなくなる (guest/othermem.golden の unlock_protected・unlock_noaccess) @test(marks_follow_the_protection)
     /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self, Pages, bool, bool))]
-    pub fn changed(&mut self, pages: Pages, execute: bool, faults: bool) {
+    #[flux_rs::spec(fn(&mut Self, Pages, Changed))]
+    pub fn changed(&mut self, pages: Pages, Changed { execute, faults }: Changed) {
         clear(&mut self.execute, pages);
         if execute {
             fill(&mut self.execute, pages);
@@ -53,15 +62,15 @@ impl Marks {
         clear(&mut self.locked, pages);
     }
 
-    /// ページ `at` が PAGE_EXECUTE かと、それが変わる番地 (`end` で切る)。
+    /// `range` の先頭のページが PAGE_EXECUTE かと、それが変わる番地 (`range` の終わりで切る)。
     ///
     /// # 契約
-    /// - 前: `at` と `end` はページの先頭で `at < end` @caller
-    /// - 後: `at` の印と、印の有無が `at` と違う最初のページの先頭と `end` の小さい方 @test(marks_follow_the_protection)
+    /// - 前: `range` はページの境で、空でない @caller
+    /// - 後: 先頭の印と、印の有無が先頭と違う最初のページの先頭と終わりの小さい方 @test(marks_follow_the_protection)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
-    pub fn execute_run(&self, at: u32, end: u32) -> (bool, u32) {
+    pub fn execute_run(&self, &Range { start: at, end }: &Range<u32>) -> (bool, u32) {
         let mut next = at;
         for &marked in self.execute.range(at..end) {
             if marked != next {

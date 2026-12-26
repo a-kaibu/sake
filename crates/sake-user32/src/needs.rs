@@ -1,6 +1,8 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_num::{Absent, OrAbsent};
+use sake_geom::{Point, Size};
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -77,7 +79,7 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let Some(window) = user.window(hwnd.0).filter(|window| window.style & super::frame::WS_CLIPCHILDREN != 0) else { return left };
     let (x, y) = (i64::from(window.client().left), i64::from(window.client().top));
     for child in window.children.iter().filter_map(|child| user.window(child.0)).filter(|child| child.visible()) {
-        let covered = Region::rect(super::grow::area(child.window)).offset(x.wrapping_neg(), y.wrapping_neg());
+        let covered = Region::rect(super::grow::area(child.window)).offset(Point { x: x.wrapping_neg(), y: y.wrapping_neg() });
         left = combine_scanline(left.areas(), covered.areas(), Mode::Diff);
     }
     left
@@ -118,17 +120,14 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
         let (width, height) = rect.size();
         let left = i64::from(rect.left).saturating_sub(i64::from(outer.client().left));
         let top = i64::from(rect.top).saturating_sub(i64::from(outer.client().top));
-        Area::at(left, top, i64::from(width), i64::from(height))
+        Area::at(Point { x: left, y: top }, Size { width: i64::from(width), height: i64::from(height) })
     };
     for child in outer.children.iter().filter(|child| **child != hwnd) {
         if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {
             return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
         }
     }
-    let seen = match user.child_area(parent) {
-        Some(area) => area,
-        None => placed(outer.client()),
-    };
+    let seen = user.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -477,6 +476,17 @@ pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, sake_gdi32::text::font::BaseUnitsError> {
     ctx.under().edit_margin(font)
+}
+
+/// フォント `font` を選んだ、外の一行の Edit の左と右の余白 ([`sake_gdi32::Gdi::borderless_edit_margins`])。
+///
+/// # 契約
+/// - 拒む: [`sake_gdi32::Gdi::borderless_edit_margins`] の拒むもの
+/// - 後: [`sake_gdi32::Gdi::borderless_edit_margins`] と同じ @test(sake::guests editline::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn borderless_edit_margins(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), sake_gdi32::text::font::BaseUnitsError> {
+    ctx.under().borderless_edit_margins(font)
 }
 
 /// フォント `font` (0 なら DC を作ったときのフォント) の LOGFONTA ([`sake_gdi32::Gdi::logfont_of`])。

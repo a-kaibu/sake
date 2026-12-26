@@ -8,7 +8,7 @@ use crate::abi::Abi;
 use crate::calls::Service;
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::end::Case;
+use crate::end::{Case, state};
 use crate::mman::{Failure, Waits};
 use crate::signals::{Action, AltStack, Change, Record};
 
@@ -148,7 +148,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn signal_pending(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let Some(len) = usize::try_from(len).ok().filter(|len| *len <= 8) else { return Err(Errno::Invalid.into()) };
         let set = self.signals.pending().to_le_bytes();
-        let part = set.get(..len).unwrap_or(&set);
+        let part = set.get(..len).ok_or_else(|| state("シグナルの集まりの長さ"))?;
         if self.memory.copy_out(at, part)? < part.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 }

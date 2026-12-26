@@ -14,6 +14,7 @@
 //!   (初めから表に無い番号でも) 最後のエラーを ERROR_INVALID_HANDLE にして飛ばす。整数のアトムは番号のまま渡す。
 //! - 列挙は、呼び返しが 0 を返せばそこで止まる。答えは最後の呼び返しの答えで、一度も呼ばなければ -1。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, TRUE, unsupported};
@@ -185,7 +186,7 @@ fn get_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (Hwnd
         Ok((atom, _)) => atom,
         Err(reply) => return Ok(reply),
     };
-    let data = props.iter().find(|prop| prop.atom == atom).map_or(0, |prop| prop.data);
+    let data = props.iter().find(|prop| prop.atom == atom).map(|prop| prop.data).absent(Absent::NotFound, 0);
     Ok(Reply::Return(data))
 }
 

@@ -13,7 +13,7 @@ use sake_cpu::exec::Access;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{DataLength, Passed};
+use crate::win::args::{DataLength, Number, Passed};
 use crate::win::cases::NtdllCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::status;
@@ -30,11 +30,32 @@ impl crate::win::ctx::SetsLastError for Ntdll {}
 pub(in crate::win) static TABLES: &[&[Api]] = &[&APIS];
 
 /// 読み書きと、NTSTATUS からエラーへの写し。
-static APIS: [Api; 3] = [
+static APIS: [Api; 4] = [
     api!(Ntdll, "NtReadFile", nt_read_file),
     api!(Ntdll, "NtWriteFile", nt_write_file),
+    api!(Ntdll, "NtSetInformationFile", nt_set_information_file),
     api!(Ntdll, "RtlNtStatusToDosError", rtl_nt_status_to_dos_error),
 ];
+
+/// FILE_INFORMATION_CLASS の FileBasicInformation。
+const BASIC_INFORMATION: u32 = 4;
+
+/// `NtSetInformationFile(ハンドル, IO_STATUS_BLOCK, 情報, 大きさ, 種類)`。
+///
+/// # 契約
+/// - 拒む: FileBasicInformation の他の種類は `Unsupported`。[`kernel32::marks::nt_set_basic`] の拒むもの
+/// - 後: [`kernel32::marks::nt_set_basic`] の答え @test(sake::guests ntbasic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 時刻を変えた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+fn nt_set_information_file(ctx: &mut Ctx<'_, '_, Ntdll>, (handle, block, info, length, class): (Handle, Va, Va, DataLength, Number)) -> Result<Reply, End> {
+    const API: &str = "NtSetInformationFile";
+    if class.0 != BASIC_INFORMATION {
+        return Err(unsupported(API, NtdllCase::OtherInformationClass));
+    }
+    kernel32::marks::nt_set_basic(&mut ctx.base::<Kernel32>(), API, handle, (block, info, length.0))
+}
 
 /// `NtReadFile`・`NtWriteFile` の引数: ハンドル、イベント、APC の関数と引数、IO_STATUS_BLOCK、バッファ、長さ、ByteOffset、Key。
 type Transferred = (Handle, Handle, Va, Va, Va, Va, DataLength, Va, Va);

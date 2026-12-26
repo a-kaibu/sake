@@ -35,7 +35,7 @@ fn top_of_gap_is_the_highest_fit() {
     let (start, end, len): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let other: u32 = kani::any();
     let fits = |base: u32| base & (GRANULE - 1) == 0 && base >= start && u64::from(base) + u64::from(len) <= u64::from(end);
-    match top_of_gap(start, end, len) {
+    match top_of_gap(&(start..end), len) {
         Some(base) => {
             assert!(fits(base));
             assert!(!fits(other) || other <= base);

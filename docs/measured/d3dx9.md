@@ -103,3 +103,33 @@
 - DDS: 全部の段と面の画素が要る。10 ビットの 2 形式の色の欄は逆に読む。深さの旗があれば立体、キューブは 6 面が揃うときだけ。
 - PPM: 最大の値は 255 まで。P6 は、足りない画素のデータがちょうど画素の境目で終わると失敗し、画素の途中で終われば成功する。コメントの途中で切ると長さを越えて読むので照合しない。
 - HDR: 幅が 8 から 32767 なら長さを詰めた行だけを受ける。
+
+## 画素を面に読み込む (guest/d3dxload.golden)
+
+`D3DXLoadSurfaceFromMemory` は面の GetDesc、LockRect (矩形を渡し、旗は D3DLOCK_NOSYSLOCK)、AddRef、UnlockRect、Release をこの順で呼ぶ。
+
+- 面・画素・読む矩形が NULL なら何も呼ばず D3DERR_INVALIDCALL。書く矩形が裏返しか面の外なら GetDesc の後で D3DERR_INVALIDCALL。読む矩形の外は調べない。
+- フィルタの番号が 1 から 5 の外なら D3DERR_INVALIDCALL。知らない形式の番号は E_FAIL。どちらもロックした後に返す。GetDesc の失敗は見ない。
+- 形式も大きさも同じで色抜きが無ければ、フィルタによらずバイトを写す (X の桁も残る)。他は成分を 0 から 1 の単精度にして直し、無いアルファは 1、書く形式の X の桁は 0。
+- 成分は `floor(値 * 最大 + 1/2)`。ディザは 1/2 の代わりに `(M[y%4][c%4] + 1/2) / 16` を足す (M = 15 7 13 5 / 9 1 11 3 / 12 4 14 6 / 10 2 8 0)。x と y は書く矩形の左上からで、c は偶数の行が x、奇数の行が x から書く矩形の幅を引いた値。
+- 書く矩形が面の全体なら、矩形を渡されていても LockRect には NULL を渡す。
+- 輝度は 0.2125 R + 0.7154 G + 0.0721 B。
+- 色抜きは、読んだ画素を A8R8G8B8 にした値が同じなら透明な黒にする。
+- NONE は左上から写し、足りない所は透明な黒。POINT は 16.16 の固定小数の刻みの切り捨ての番。
+- LINEAR は書く画素の中心の元の位置の両隣を、単精度の `(2k+1)*s / (2d) - 1/2` の端数で混ぜる。端は MIRROR が無ければ反対の端につながる。TRIANGLE は書く画素が覆う範囲に、元の画素の中心を頂とする半幅 1 の三角が重なる面積。BOX はどの軸もちょうど半分 (か 1 から 1) のとき 2x2 の平均で、他は TRIANGLE。二次元は横の和を先に取り、縦に足す。
+- D3DX_DEFAULT のフィルタは TRIANGLE | DITHER。
+
+## ファイルからのテクスチャ (guest/d3dxtexfile.golden)
+
+`D3DXCreateTextureFromFileInMemory{,Ex}` は次の順で呼ぶ。
+
+- 装置が NULL なら何もせず D3DERR_INVALIDCALL。Ex でない版は、まず装置が Ex かを QueryInterface で聞き、Ex なら置き場を DEFAULT にする。
+- データか出力先が NULL、大きさ 0 は D3DERR_INVALIDCALL、読めない中身は D3DXERR_INVALIDDATA。
+- MANAGED は Ex の装置かを二度聞いてから、`D3DXCreateTexture` と同じ問い合わせをして CreateTexture を呼ぶ。
+- 幅と高さの D3DX_DEFAULT は画像の辺を 2 の冪に切り上げる。D3DX_DEFAULT_NONPOW2 と D3DX_FROM_FILE は画像の辺。形式の D3DFMT_UNKNOWN は画像の形式で、24 bit の画像は X8R8G8B8。
+- D3DXIMAGE_INFO は CreateTexture の前に書く。32 bit の BMP は、0 でないアルファが一つでもあれば A8R8G8B8、無ければ X8R8G8B8。
+- 一番上の段は GetSurfaceLevel、GetDesc、LockRect (NULL)、AddRef、UnlockRect、Release、Release。DEFAULT の置き場は、同じ形の SYSTEMMEM のテクスチャを作って書き、UpdateTexture で送る。
+- 下の段は、下の段のフィルタが 0 でなければ一つ上の段をロックして読み、D3DX_DEFAULT は BOX。0 なら画像から `filter` で読む。
+- フィルタが 0 など扱えない値なら、ロックを返してテクスチャを Release し、D3DERR_INVALIDCALL。出力先は書かない。
+- 大きさが同じ読み込みは、どのフィルタでも画素を一つずつ直す (ディザは残る)。
+- ちょうど半分に縮める BOX は、成分の値を単精度で掛けて切り捨てる。

@@ -7,8 +7,14 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
-use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Stage, Step, Unary, Value, Write};
-use super::super::super::run::{LANES, Level, Machine, Register, Sampling};
+use crate::fixed3d::Block;
+use super::super::super::contents::Contents;
+use super::super::super::paint::Slab;
+use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
+use super::super::super::texture::{Reach, Sampler, Texels, Texture};
+use super::super::bindings::{Bindings, Viewed};
+use super::super::TEXTURE;
+use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
 use super::{BINARY, UNARY, recipes};
 
@@ -22,8 +28,17 @@ const REGISTERS: usize = 4;
 const ARRAY: usize = 3;
 /// 一つの繰り返しの回数。
 const ROUNDS: u32 = 3;
+/// 標本の並びの数。
+const SAMPLED: usize = 120;
+/// 標本を取らない並びの `sample`: 座標をそのまま返す。
+const ECHO: &str = "fn sample(view: u32, sampler_: u32, at: Reg, given: bool, level: vec4<u32>) -> Reg { return at; }";
 
-/// 標本は座標をそのまま返す (`node/gpu.mjs` の `sample` と同じ)。
+/// GPU の組 `quad` の並び `lane` (左上・右上・左下・右下の順) にあたる、CPU の並びの番号。
+const fn cpu_lane(quad: usize, lane: usize) -> usize {
+    quad.saturating_mul(2).saturating_add(lane % 2).saturating_add(if lane < 2 { 0 } else { ACROSS })
+}
+
+/// 標本は座標をそのまま返す ([`ECHO`] と同じ)。
 struct Echo;
 
 impl Sampling for Echo {
@@ -165,27 +180,86 @@ fn words() -> impl Strategy<Value = u32> {
     ]
 }
 
-/// 一つの並びの、JSON の一件。
-fn case(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32]) -> String {
+/// 一つの並びの、JSON の一件。`inputs` は GPU の並びの順。
+fn case<S: Sampling>(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32], from: &S, sample: &str, bound: Option<&Bindings>) -> String {
     let mut machine = Machine::new(code, constants);
+    let places: Vec<usize> = (0..LANES).map(|at| cpu_lane(at / 4, at % 4)).collect();
     for (at, register) in machine.inputs.iter_mut().enumerate() {
         for (part, lanes) in register.iter_mut().enumerate() {
-            for (lane, word) in lanes.iter_mut().enumerate() {
-                *word = inputs[lane.saturating_mul(REGISTERS).saturating_add(at).saturating_mul(4).saturating_add(part)];
+            for (gpu, cpu) in places.iter().enumerate() {
+                lanes[*cpu] = inputs[gpu.saturating_mul(REGISTERS).saturating_add(at).saturating_mul(4).saturating_add(part)];
             }
         }
     }
-    machine.run(&Echo);
+    machine.run(from);
     let mut want = Vec::new();
-    for lane in 0..LANES {
+    for cpu in places {
         for register in &machine.outputs {
-            want.extend(register.iter().map(|lanes| lanes[lane]));
+            want.extend(register.iter().map(|lanes| lanes[cpu]));
         }
-        want.extend([machine.depth[lane], machine.kept[lane]]);
+        want.extend([machine.depth[cpu], machine.kept[cpu]]);
     }
     let tables: Vec<Vec<u32>> = constants.iter().map(|table| table.concat()).collect();
     let steps = format!("{:?}", code.steps);
-    format!("{{\"code\":{:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}}}", translate(code))
+    let code = format!("{}\n{sample}", translate(code));
+    let textures = bound.map_or_else(String::new, |bound| format!(",\"texels\":{:?},\"tables\":{:?}", bound.texels, bound.tables));
+    format!("{{\"code\":{code:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}{textures}}}")
+}
+
+/// 一つのテクスチャを一つの取り方で標本する。
+#[derive(Debug)]
+struct Sheets {
+    texture: Texture,
+    bytes: Vec<u8>,
+    sampler: Sampler,
+}
+
+impl Sampling for Sheets {
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>) -> Register {
+        self.texture.sample(&self.bytes, &self.sampler, at, level)
+    }
+}
+
+fn sheets() -> impl Strategy<Value = Sheets> {
+    let texels = proptest::sample::select(vec![
+        Texels::Rgba, Texels::Bgra, Texels::Alpha, Texels::Word, Texels::Single, Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
+    ]);
+    let size = (1u16..7, 1u16..7, 1usize..4);
+    let blends = proptest::array::uniform3(any::<bool>());
+    let reaches = proptest::array::uniform2(proptest::sample::select(vec![Reach::Wrap, Reach::Mirror, Reach::Clamp, Reach::Border, Reach::Once]));
+    let range = (-2.0f32..3.0, -1.0f32..6.0);
+    let border = proptest::array::uniform4(-0.5f32..1.5);
+    (texels, size, blends, reaches, (-2.0f32..2.0, range), border, proptest::collection::vec(any::<u8>(), 2048)).prop_map(
+        |(texels, (width, height, count), blends, reach, (bias, (least, most)), border, noise)| {
+            let (mut levels, mut offset) = (Vec::new(), 0usize);
+            for level in 0..count {
+                let (width, height) = ((width >> level).max(1), (height >> level).max(1));
+                let (row, rows) = match texels {
+                    Texels::Rgba | Texels::Bgra | Texels::Single => (usize::from(width).saturating_mul(4), usize::from(height)),
+                    Texels::Word => (usize::from(width).saturating_mul(2), usize::from(height)),
+                    Texels::Alpha => (usize::from(width), usize::from(height)),
+                    Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
+                };
+                levels.push(Slab { offset, row, width, height });
+                offset = offset.saturating_add(row.saturating_mul(rows));
+            }
+            let bytes = noise.iter().copied().take(offset).collect();
+            let texture = Texture { memory: Contents::of(Vec::new()), texels, levels };
+            Sheets { texture, bytes, sampler: Sampler { blends, reach, bias, range: [least, most], border } }
+        },
+    )
+}
+
+/// 座標と段の語。テクスチャの中と外の近くが多い。
+fn coordinates() -> impl Strategy<Value = u32> {
+    prop_oneof![(-40i16..72).prop_map(|step| (f32::from(step) / 32.0).to_bits()), (-2.0f32..3.0).prop_map(f32::to_bits)]
+}
+
+/// 標本一つの並び。
+fn sampling(given: bool) -> Vec<Step> {
+    let lod = if given { Lod::Given(register(Place::Input(1), [0; 4])) } else { Lod::Slopes };
+    let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod };
+    vec![Step::Sample(sample), Step::Return]
 }
 
 #[test]
@@ -203,13 +277,19 @@ fn cases_run_on_the_cpu() {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), systems: Vec::new(),
         position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false,
     };
-    let mut cases: Vec<String> = singles.map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs)).collect();
+    let mut cases: Vec<String> = singles.map(|step| case(&recipe(vec![step, Step::Return]), &constants, &inputs, &Echo, ECHO, None)).collect();
     let mut runner = TestRunner::deterministic();
     for _ in 0..RANDOM {
         let steps = shaped(&recipes().new_tree(&mut runner).unwrap().current().steps);
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| word.new_tree(&mut runner).unwrap().current()).collect();
-        cases.push(case(&recipe(steps), &constants, &inputs));
+        cases.push(case(&recipe(steps), &constants, &inputs, &Echo, ECHO, None));
     }
-    assert_eq!(cases.len(), UNARY.len() + BINARY.len() + RANDOM);
+    for at in 0..SAMPLED {
+        let from = sheets().new_tree(&mut runner).unwrap().current();
+        let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| coordinates().new_tree(&mut runner).unwrap().current()).collect();
+        let bound = Bindings::new(&[Viewed { slot: 0, texture: &from.texture, bytes: &from.bytes }], &[(0, from.sampler)]);
+        cases.push(case(&recipe(sampling(at % 2 == 0)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
+    }
+    assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED));
     println!("GPU-CASES [{}]", cases.join(","));
 }

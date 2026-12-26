@@ -2,6 +2,7 @@
 //!
 //! 描く前に、選んだビューポート・材料・光を Direct3D 7 の装置の状態に写し、描くのは Direct3D 7 の装置と同じ道にする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -17,8 +18,11 @@ use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
 use sake_save::Save;
 
-use super::draw::{clear, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
+use super::backdrop::paint;
+use super::draw::{clear, cleared_areas, draw_bytes, draw_indexed_primitive, draw_primitive, draw_indexed_primitive_strided, draw_primitive_strided};
 use super::early::{any_early, any_early_mut};
+use super::render::viewport_of;
+use super::view::viewport;
 use crate::ddraw::Early;
 use super::{any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
@@ -82,11 +86,10 @@ pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, f
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let device = any_device7(ddraw, api, core)?;
-    let fogged = device.states.get(28).is_some_and(|value| *value != 0);
     let early = any_early(ddraw, api, core)?;
-    let [_, handle, ambient, _, fog, ..] = early.light_states;
-    // 頂点の霧と、法線と色の両方ある頂点は、答えを測っていない。
-    if (fogged && fog != 0) || (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
+    let [_, handle, ambient, ..] = early.light_states;
+    // 法線と色の両方ある頂点は、答えを測っていない。
+    if (fvf & 0x10 != 0 && fvf & 0xc0 != 0) || !device.rasterizer.draws_in_software() {
         return Err(unsupported(api, DdrawCase::OtherEarlyState));
     }
     let current = early.current.ok_or(unsupported(api, DdrawCase::OtherDirectDrawKind))?;
@@ -121,7 +124,7 @@ pub(super) fn ready(ddraw: &mut Ddraw, api: &'static str, core: u32, fvf: u32, f
             137 => u32::from(lit),
             139 => ambient,
             145 | 146 => 0,
-            _ => state_default(Rasterizer::Rgb, index).unwrap_or_default(),
+            _ => state_default(Rasterizer::Rgb, index).absent(Absent::Unset, 0),
         };
     }
     Ok(None)
@@ -217,7 +220,10 @@ pub(in crate::ddraw) fn begin_indexed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, kind,
 /// 組を始める。End の前の二度目は DD_OK で始め直す (guest/d3d6pair.golden の scene)。頂点や索引を足した後の二度目は測っていない。
 fn start(ddraw: &mut Ddraw, api: &'static str, core: u32, flags: u32, batch: Batch) -> Result<Reply, End> {
     let early = any_early_mut(ddraw, api, core)?;
-    let filled = early.batch.as_ref().is_some_and(|open| open.picks.as_ref().map_or(open.count != 0, |picks| !picks.is_empty()));
+    let filled = early.batch.as_ref().is_some_and(|open| match open.picks.as_ref() {
+        Some(picks) => !picks.is_empty(),
+        None => open.count != 0,
+    });
     if flags & !FLAGS != 0 || filled {
         return Err(unsupported(api, DdrawCase::OtherEarlyState));
     }
@@ -340,11 +346,23 @@ pub(in crate::ddraw) fn clear_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, coun
         return Err(unsupported(API, DdrawCase::OtherClearFlags));
     }
     let target = any_device7(ctx.dll(), API, device)?.surface;
-    let flags = if surface(ctx.dll(), API, target)?.zbuf().is_some() { flags.0 } else { flags.0 & 1 };
+    let zbuffer = surface(ctx.dll(), API, target)?.zbuf();
+    let flags = if zbuffer.is_some() { flags.0 } else { flags.0 & 1 };
     if count.0 == 0 || flags == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    clear(ctx, (ComObject(device), count, rects, Flags(flags), Color(color), SingleBits(0x3f80_0000), Number(0)))
+    // 背景の深度面があれば、深度は 1 でなく背景の深度面で塗る。
+    let backdrop = viewport(ctx.dll(), API, this.0)?.depth.filter(|_| flags & 2 != 0);
+    if backdrop.is_some_and(|backdrop| !backdrop.readable(ctx.dll())) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let answer = clear(ctx, (ComObject(device), count, rects, Flags(flags), Color(color), SingleBits(0x3f80_0000), Number(0)))?;
+    if let (Some(backdrop), Some(zbuffer)) = (backdrop, zbuffer) {
+        let view = viewport_of(any_device7(ctx.dll(), API, device)?.viewport);
+        let areas = cleared_areas(ctx, API, (count, rects), view)?;
+        paint(ctx, API, (backdrop.face, zbuffer), view, &areas)?;
+    }
+    Ok(answer)
 }
 
 /// IDirect3DViewport3::Clear2。深度の面が無いのに深度の旗があれば D3DERR_ZBUFFER_NOTPRESENT で、描画先も塗らない。
@@ -356,6 +374,10 @@ pub(in crate::ddraw) fn clear2_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, cou
     };
     if count.0 == 0 {
         return Ok(Reply::Return(DD_OK));
+    }
+    // 背景の深度面を据えたビューポートの深度の Clear2 は E_INVALIDARG (guest/d3d6part.golden の clear2)。
+    if flags.0 & 2 != 0 && viewport(ctx.dll(), "IDirect3DViewport3::Clear2", this.0)?.depth.is_some() {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = any_device7(ctx.dll(), "IDirect3DViewport3::Clear2", device)?.surface;
     // 深度の面の無い描画先へのステンシルは Z バッファが無いと答え、描画先と一緒の知らない旗 8 は無視する (guest/d3d6odd.golden の clear2)。

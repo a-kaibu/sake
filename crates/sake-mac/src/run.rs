@@ -13,7 +13,7 @@ use sake_files::Files;
 use sake_guestmem::region::Region;
 use sake_macho::{Refusal, Registers};
 use sake_num::{Absent, OrAbsent as _};
-use sake_process::abort::{Abort, remaining};
+use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::{Ran, Spaces, Why};
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
@@ -214,7 +214,7 @@ impl Process {
     /// - 変える: self, spaces, host, input, executor, files
     /// - 失敗: 変えうる self, spaces, host, input, executor, files — 途中まで処理して止まる
     pub fn step<R: Region, H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Progress, End> {
-        let left = remaining(host, self.steps, options.step_limit)?;
+        let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?;
         let exit = self.execute(spaces, host, executor, left)?;
         let end = match exit {
             Exit::Budget => return Ok(Progress::Ran),

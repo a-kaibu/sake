@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_core::host::{Stream, WallClock};
@@ -145,7 +146,7 @@ impl<S: Store> Disk<S> {
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
-        let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
+        let last = name.rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         let path = if name.starts_with(b"/") { name } else { &[PROGRAMS.as_bytes(), last].concat() };
         files.install(path, SYSTEM, contents)?;
         files.attach(0, INPUT, Access::Read)?;
@@ -207,7 +208,8 @@ mod tests {
             assert_eq!(read.get(..count), Some(expected.as_bytes()));
         }
         // (syslog は動いていないので、その口は無い)
-        assert_eq!(disk.files.connect(sake_files::Path::here(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
+        let socket = disk.files.socket(sake_files::SocketKind::Datagram, sake_files::Status::NONE, false).unwrap();
+        assert_eq!(disk.files.connect(socket, sake_files::SocketName::File(b"/dev/log")), Err(sake_files::Failure::Refused(sake_files::Refusal::NoEntry)));
     }
 
     #[test]

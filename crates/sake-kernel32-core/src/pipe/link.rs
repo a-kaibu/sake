@@ -373,16 +373,28 @@ pub const fn cut(work: &Work) -> Done {
     }
 }
 
+/// 新しいパイプの作り。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// メッセージのパイプか。
+    pub message: bool,
+    /// サーバーへの流れと、サーバーからの流れの置ける量。
+    pub rooms: [usize; 2],
+    /// サーバーの端の読み方と待ち方。
+    pub mode: Mode,
+    /// サーバーの端の読み書きを一つずつ済ませるか (FILE_FLAG_OVERLAPPED が無い)。
+    pub serial: bool,
+}
+
 impl Link {
-    /// 相手を待つ新しいパイプ。`rooms` はサーバーへの流れとサーバーからの流れの置ける量。
+    /// 相手を待つ、作り `built` の新しいパイプ。
     ///
     /// # 契約
     /// - 後: サーバーの端だけがある @test(a_model_agrees)
     ///
     /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
     #[must_use]
-    pub fn new(message: bool, rooms: [usize; 2], mode: Mode, serial: bool) -> Self {
-        let [inward, outward] = rooms;
+    pub fn new(Built { message, rooms: [inward, outward], mode, serial }: Built) -> Self {
         Self {
             message,
             stage: Stage::Listening,
@@ -403,10 +415,41 @@ impl Link {
     /// 篩型で絞らない: 読ませるバイトはどの長さでも (写すだけ)
     #[must_use]
     pub fn ended(bytes: &[u8]) -> Self {
-        let mut link = Self::new(false, [bytes.len(), 0], Mode::default(), true);
+        let mut link = Self::new(Built { message: false, rooms: [bytes.len(), 0], mode: Mode::default(), serial: true });
         link.inward.put(None, bytes, (false, false, false), &mut link.done);
         link.stage = Stage::Closing;
         link
+    }
+
+    /// 書く側が開いたままで、まだ何も書かれていないパイプ。書く側は OS の層の外 (`Session` の標準入力) にあり、
+    /// [`Link::feed`] で書いて [`Link::close`] ([`Side::Client`]) で閉じる。
+    ///
+    /// # 契約
+    /// - 後: つながった段階で、サーバーの端は書かれるまで読みを待つ @test(a_fed_input_waits_until_it_is_closed)
+    #[must_use]
+    pub fn opened() -> Self {
+        let mut link = Self::new(Built { message: false, rooms: [0, 0], mode: Mode::default(), serial: true });
+        link.stage = Stage::Connected;
+        link
+    }
+
+    /// 外の書く側が `bytes` を書く。待つ読みへ渡し、残りは置ける量に依らず置く (量は書く側が [`Link::unread`] を見て抑える)。
+    ///
+    /// # 契約
+    /// - 前: [`Link::opened`] のパイプで、書く側を閉じていない @caller
+    /// - 後: 書いた順に読まれる @test(a_fed_input_waits_until_it_is_closed)
+    /// - 変える: self
+    pub fn feed(&mut self, bytes: &[u8]) {
+        self.inward.put(None, bytes, (false, false, false), &mut self.done);
+    }
+
+    /// サーバーの端がまだ読んでいないバイトの数。
+    ///
+    /// # 契約
+    /// - 後: 置いてある長さ @test(a_fed_input_waits_until_it_is_closed)
+    #[must_use]
+    pub fn unread(&self) -> usize {
+        self.inward.held()
     }
 
     /// 今の段階。

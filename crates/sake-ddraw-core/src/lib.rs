@@ -10,6 +10,7 @@ extern crate flux_core;
 pub mod caps;
 pub mod devices;
 pub mod figures;
+pub mod fog;
 pub mod legacy;
 pub mod listing;
 #[cfg(kani)]
@@ -19,5 +20,6 @@ pub mod spheres;
 pub mod states;
 pub mod texels;
 pub mod tracking;
+pub mod transformed;
 pub mod vertices;
 pub mod view;

@@ -8,6 +8,7 @@ pub mod api;
 pub mod cases;
 pub(crate) mod create;
 pub(crate) mod device;
+pub(crate) mod enumerate;
 pub(crate) mod ids;
 mod needs;
 pub(crate) mod object;

@@ -52,7 +52,7 @@ mod relocate;
 mod link;
 pub mod shellfile;
 pub(in crate::win) mod copyex;
-mod marks;
+pub(in crate::win) mod marks;
 mod volume;
 pub(super) mod memory;
 pub mod memstatus;
@@ -406,6 +406,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &threadname::APIS,
     &suspend::APIS,
     &processor::APIS,
+    &processor::numa::APIS,
     &processor::topology::APIS,
     &relocate::APIS,
     &link::APIS,
@@ -426,6 +427,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &sync::APIS,
     &thread::APIS,
     &toolhelp::APIS,
+    &toolhelp::modules::APIS,
     &threading::APIS,
     &times::APIS,
     &verify::APIS,

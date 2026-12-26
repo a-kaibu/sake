@@ -7,6 +7,7 @@
 //!   ある問い合わせでは大きさに 8 (64 ビットの見出しとの差) を足す。足りない大きさは ERROR_INSUFFICIENT_BUFFER で、要る大きさに
 //!   8 を足した値を書く。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -100,7 +101,7 @@ fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size
         return Err(unsupported(API, InputCase::ManyRawDevices));
     }
     let process = ctx.process();
-    let mut registrations = ctx.dll().raw_inputs.get(&process).cloned().unwrap_or_default();
+    let mut registrations = ctx.dll().raw_inputs.get(&process).cloned().absent_default(Absent::NotFound);
     for index in 0..count.0 {
         let at = devices.wrapping_add(index.wrapping_mul(DEVICE_LEN));
         let [device, flags, target] = abi::read_value::<[u32; 3]>(process, ctx.env(), at).or_unsupported(API, InputCase::UnreadableRawDevices)?;
@@ -220,7 +221,7 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
             return Ok(Reply::Return(0));
         }
         Answer::Write(needed) => {
-            let mut bytes = found.map_or_else(Vec::new, |raw| bytes_of(&raw.words()));
+            let mut bytes = found.map(|raw| bytes_of(&raw.words())).absent_with(Absent::NotFound, Vec::new);
             bytes.truncate(sake::guest::host_len(needed));
             abi::write_bytes(ctx.process(), ctx.env(), data, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
             return Ok(Reply::Return(needed));

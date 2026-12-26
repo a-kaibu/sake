@@ -8,6 +8,8 @@ pub(super) mod early;
 pub(super) mod early_draw;
 pub(super) mod matter;
 pub(super) mod view;
+pub(crate) mod backdrop;
+pub(crate) mod transform_vertices;
 mod draw;
 mod enumerate;
 mod image;

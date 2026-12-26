@@ -1,5 +1,7 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_raster::geom::{Point, Size};
 use sake_ddraw_core::texels::texstate_default;
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
@@ -73,7 +75,7 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
 
 /// 描画を許す矩形。
 pub(super) fn viewport_of([x, y, width, height, _, _]: [u32; 6]) -> Rect {
-    Rect::at(x, y, width, height).unwrap_or(Rect { left: 0, top: 0, right: 0, bottom: 0 })
+    Rect::at(Point { x, y }, Size { width, height }).absent(Absent::OutOfRange, Rect { left: 0, top: 0, right: 0, bottom: 0 })
 }
 
 /// 描く図形。
@@ -118,7 +120,7 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
         let corners = range::shaded(corners, smooth);
         let parts = if cut { range::cut_triangle(&corners) } else { None };
         let whole = range::whole_triangle(&corners);
-        let Some(sides) = parts.as_deref().unwrap_or(&whole).iter().map(|side| side.placed(&screen)).collect::<Option<Vec<Side>>>() else { continue };
+        let Some(sides) = parts.as_deref().absent(Absent::Declined, &whole).iter().map(|side| side.placed(&screen)).collect::<Option<Vec<Side>>>() else { continue };
         let points: Vec<[f32; 2]> = sides.iter().map(|side| side.vertex.at).collect();
         let Some(area) = twice_area(&points) else { continue };
         // 列挙の外のカリングは、ソフトウェアラスタライザではカリングしない (kikizake D3D7.STATES.OTHER)。
@@ -185,11 +187,11 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| match &dev.early {
         Some(early) => early.texels.at(index),
-        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| texstate_default(0, index), |(_, _, v)| *v),
+        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).absent_with(Absent::Unset, || texstate_default(0, index)),
     };
     // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
     let bound = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, texture)| *texture);
-    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).copied())).unwrap_or_default();
+    let tex_handle = bound.or_else(|| dev.early.as_ref().and_then(|_| dev.states.get(1).copied())).absent(Absent::Unset, 0);
     if let Ok(texture) = surface(ddraw, api, tex_handle)
         && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
     {

@@ -21,6 +21,8 @@
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
 
+use sake_num::{Absent, OrAbsent};
+use sake_geom::Point;
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -97,7 +99,7 @@ fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
 /// - 後: 子は親のクライアントの左上からの長方形、他は画面の座標のまま @test(sake::guests childmove::the_default_host_matches_windows)
 pub(super) fn told(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
     let (x, y) = origin(user, family)?;
-    Ok(rect.wrapped(x.wrapping_neg(), y.wrapping_neg()))
+    Ok(rect.wrapped(Point { x: x.wrapping_neg(), y: y.wrapping_neg() }))
 }
 
 /// [`told`] の逆: `family` のウィンドウがメッセージで答えた長方形を、画面の座標にする。
@@ -107,7 +109,7 @@ pub(super) fn told(user: &User, family: Family, rect: Rect) -> Result<Rect, End>
 /// - 後: 子は親のクライアントの左上を足した長方形、他はそのまま @test(sake::guests childmove::the_default_host_matches_windows)
 pub(super) fn heard(user: &User, family: Family, rect: Rect) -> Result<Rect, End> {
     let (x, y) = origin(user, family)?;
-    Ok(rect.wrapped(x, y))
+    Ok(rect.wrapped(Point { x, y }))
 }
 
 /// ウィンドウ `hwnd` の今の位置と大きさの WINDOWPOS。
@@ -147,7 +149,7 @@ pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End
 pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     let rect = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
     let window = user.window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
-    let client = window.client().wrapped(rect.left.wrapping_sub(window.window.left), rect.top.wrapping_sub(window.window.top));
+    let client = window.client().wrapped(Point { x: rect.left.wrapping_sub(window.window.left), y: rect.top.wrapping_sub(window.window.top) });
     user.place(surfaces, hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
 }
 
@@ -308,7 +310,7 @@ fn resize_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), 
     let window = user.window(handle.0).ok_or(state("大きさを変える子が無い"))?;
     let (old, client) = (window.window, window.client());
     let change = relocation(MOVE_FLAGS, (old.left, old.top) != (target.left, target.top), old.size() != target.size());
-    let class_style = user.local.classes.get(&window.atom).map_or(0, |class| class.style);
+    let class_style = user.local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
     let plain = window.children.is_empty() && !super::family::holds_focus(user, handle) && !super::child::clips_children(user, parent);
     let (calc, flags) = resize_shown_case(change, class_style, repaint, plain).map_err(|case| unsupported(api, case))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });

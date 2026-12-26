@@ -10,6 +10,7 @@
 pub mod activation;
 pub(crate) mod api;
 mod apply;
+pub(crate) mod quiet;
 pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub(crate) mod focus;
@@ -36,18 +37,19 @@ mod under;
 
 pub use self::late::place;
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::run::Screen;
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
-use kome::ThreadId;
+use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
 use self::raw::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
-pub(crate) use self::steps::handed_over;
+pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::Step;
@@ -591,7 +593,7 @@ const fn from_keyboard(event: &InputEvent) -> Option<bool> {
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
-    user.desktop.keyboard_last = from_keyboard(&event).unwrap_or(user.desktop.keyboard_last);
+    user.desktop.keyboard_last = from_keyboard(&event).absent(Absent::Declined, user.desktop.keyboard_last);
     if !matches!(event, InputEvent::Move { .. }) {
         late::overdue(user, env)?;
     }
@@ -600,7 +602,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             let before = user.desktop.pointer.travel();
             user.desktop.pointer.host_moved(Point { x, y });
             let moved = user.desktop.pointer.travel().since(before);
-            report(user, env, feeds::Report::Move([moved.x, moved.y]));
+            report(user, env, feeds::Report::Move([moved.x, moved.y]))?;
             move_cursor(user, env, x, y, origin)
         }
         InputEvent::Button { button, down } => {
@@ -610,7 +612,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             if let (Some(was), Ok(number)) = (was, u8::try_from(slot))
                 && (was != 0) != down
             {
-                report(user, env, feeds::Report::Button(number, down));
+                report(user, env, feeds::Report::Button(number, down))?;
             }
             user.desktop.keys.press_async(button_vk(button), None, down);
             if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
@@ -643,7 +645,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 return Ok(());
             }
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
-            report(user, env, feeds::Report::Wheel(i32::from(delta)));
+            report(user, env, feeds::Report::Wheel(i32::from(delta)))?;
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -653,7 +655,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
         InputEvent::Key { vk, scan, down } => {
             user.desktop.scans.press(scan, down);
             if let Some(number) = scans::dik(scan) {
-                report(user, env, feeds::Report::Key(number, down));
+                report(user, env, feeds::Report::Key(number, down))?;
             }
             let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
             key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
@@ -696,11 +698,20 @@ struct KeyEvent {
     legacy: bool,
 }
 
-/// 出来事 `report` を DirectInput の装置の行き先に渡す。
-fn report(user: &mut User, env: &Env<'_>, report: feeds::Report) {
+/// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
+fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
     let User { desktop, windows, .. } = user;
-    desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    ring(env, alarms)
+}
+
+/// DirectInput の装置のイベントを立てる。
+pub(crate) fn ring(env: &mut Env<'_>, alarms: Vec<feeds::Alarm>) -> Result<(), End> {
+    for alarm in alarms {
+        env.kernel.signal(alarm.process, alarm.event, SignalOp::Set(1))?;
+    }
+    Ok(())
 }
 
 /// SendInput のマウスの動き。
@@ -746,7 +757,7 @@ pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, orig
     report(user, env, match motion {
         Motion::Absolute { at, .. } => feeds::Report::Place { at, by },
         Motion::Relative(_) => feeds::Report::Move(by),
-    });
+    })?;
     move_cursor(user, env, to.x, to.y, origin)
 }
 
@@ -754,7 +765,7 @@ pub(super) fn move_sent(user: &mut User, env: &mut Env<'_>, motion: Motion, orig
 #[flux_rs::spec(fn(&mut User, &mut Env, KeyEvent, u32) -> Result<(), End>)]
 fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, legacy }: KeyEvent, extra: u32) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
-    let was_down = user.desktop.keys.down(side.unwrap_or(generic));
+    let was_down = user.desktop.keys.down(side.absent(Absent::Omitted, generic));
     user.desktop.keys.press_async(generic, side, down);
     if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
