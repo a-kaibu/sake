@@ -25,6 +25,7 @@ use sake_gdi32::look::{Op, Smoothing};
 use sake_user32_core::tab::Draw;
 use super::super::needs;
 use super::super::retrieve::WM_PAINT;
+use super::super::control::WM_GETDLGCODE;
 use super::super::caption::GWL_STYLE;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
@@ -212,6 +213,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         }
         WM_CREATE => create(ctx, holder),
         WM_SIZE => Ok(Reply::Return(0)),
+        // DLGC_WANTARROWS と DLGC_WANTCHARS (guest/sheetshow.golden の tab code)。
+        WM_GETDLGCODE => Ok(Reply::Return(0x0081)),
         WM_SETFONT => {
             state_of(ctx.dll_mut(), holder)?.font = wparam.0;
             Ok(Reply::Return(0))

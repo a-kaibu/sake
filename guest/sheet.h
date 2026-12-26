@@ -267,6 +267,9 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     if (step == 1) {
         dump();
 #ifdef STOP_AT_TICK
+        put("tab code ");
+        put_hex((DWORD)SendMessageA(GetDlgItem(sheet, 12320), 0x87, 0, 0));
+        put("\r\n");
         put("sheetshow: end\r\n");
         put_held();
         ExitProcess(42);
