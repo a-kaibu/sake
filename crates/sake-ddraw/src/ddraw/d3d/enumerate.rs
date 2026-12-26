@@ -5,8 +5,10 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Param};
 use crate::ddraw::cases::DdrawCase;
 
-use sake_ddraw_core::listing::{Root, described, guid_of};
+use sake_ddraw_core::listing::{Root, described, guid_of, texture_formats};
 
+use super::early::any_early;
+use super::super::refs::core_of;
 use super::super::api::{DD_OK, DDERR_NOTFOUND, kind, read_in, write_out};
 use super::super::faces::Direct3dVersion;
 use super::super::tables::{DEVICES, FORMATS};
@@ -132,3 +134,15 @@ pub(in crate::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 
+
+/// IDirect3DDevice2・3::EnumTextureFormats。呼び返しが NULL なら E_INVALIDARG。0 が返れば止めて DD_OK。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn enum_texture_formats_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice3::EnumTextureFormats";
+    let edition = any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?.edition;
+    if target.get() == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let formats = texture_formats(edition, &FORMATS).into_iter().map(|block| vec![Arg::Block(block), Arg::Value(context.0)]);
+    Ok(series::each(target, formats.collect(), OnZero::Stop, DD_OK))
+}

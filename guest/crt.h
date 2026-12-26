@@ -77,6 +77,8 @@ IMPORT __declspec(noreturn) void exit(int code);
 IMPORT __declspec(noreturn) void _exit(int code);
 IMPORT void _cexit(void);
 IMPORT char *getenv(const char *name);
+IMPORT int _putenv(const char *assignment);
+IMPORT int system(const char *command);
 
 /* 流れ (FILE の並びは msvcrt の stdio.h と同じ)。 */
 typedef struct {
@@ -102,6 +104,8 @@ IMPORT extern FILE _iob[];
 #define _IONBF 0x0004
 #define _O_TEXT 0x4000
 #define _O_BINARY 0x8000
+IMPORT FILE *_popen(const char *command, const char *mode);
+IMPORT int _pclose(FILE *stream);
 IMPORT FILE *fopen(const char *name, const char *mode);
 IMPORT FILE *freopen(const char *name, const char *mode, FILE *stream);
 IMPORT FILE *_fdopen(int fd, const char *mode);
