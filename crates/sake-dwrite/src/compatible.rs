@@ -80,7 +80,12 @@ impl<'a> Fit<'a> {
         let hinting = if self.device_widths { Hinting::Instructed {
             classic: self.file.instructed_advance(self.face, glyph, Ppem { wide: u32::from(self.grid.ppem()), tall: u32::from(self.grid.ppem()) }),
             natural: self.measured(glyph),
-        } } else { self.measured(glyph).map_or(Hinting::Scaled, Hinting::Outline) };
+        } } else {
+            match self.measured(glyph) {
+                Some(measured) => Hinting::Outline(measured),
+                None => Hinting::Scaled,
+            }
+        };
         let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
         let pixels = advance(letter, self.grid, self.natural).ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))

@@ -132,4 +132,10 @@ proptest! {
         let linear = f64::from(units) * f64::from(ppem) / 2048.0;
         prop_assert!((f64::from(width) - linear).abs() < 0.6);
     }
+
+    #[test]
+    fn a_name_that_is_longer_than_a_measured_family_is_not_it(tail in proptest::collection::vec(1_u16..128, 1..8)) {
+        let name: Vec<u16> = "Segoe UI".encode_utf16().chain(tail).collect();
+        prop_assert_eq!(MeasuredFace::named(&name), None);
+    }
 }
