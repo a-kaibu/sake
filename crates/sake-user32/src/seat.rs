@@ -3,6 +3,7 @@
 //! どちらも gdi32 の面の表 ([`WindowSurfaces`]) と一緒でなければ替えられない。席の欄と表の出し入れはこのファイルの外から見えず、替える関数は
 //! どれも面の表を受け取るので、ウィンドウだけを動かして、描く所が前のままになることは起こらない。
 
+use sake_geom::{Point, Size};
 use sake_ordered::BTreeMap;
 
 use sake_save::Save;
@@ -147,7 +148,7 @@ impl User {
         let mut places = vec![(hwnd, window, client)];
         for child in super::family::descendants(self, hwnd) {
             let entry = self.windows.get(&child)?;
-            places.push((child, entry.window.moved(across, down)?, entry.client().moved(across, down)?));
+            places.push((child, entry.window.moved(Point { x: across, y: down })?, entry.client().moved(Point { x: across, y: down })?));
         }
         for (target, window, client) in places {
             if let Some(entry) = self.windows.get_mut(target) {
@@ -218,16 +219,16 @@ impl User {
         let window = self.windows.get(&hwnd)?;
         let Family::Child { parent, .. } = window.family else { return None };
         if !super::family::shown(self, hwnd) {
-            return Some(Area::at(0, 0, 0, 0));
+            return Some(Area::at(Point { x: 0, y: 0 }, Size { width: 0, height: 0 }));
         }
         let (left, top) = (i64::from(window.client().left), i64::from(window.client().top));
         let (width, height) = window.client().size();
-        let mut area = Area::at(0, 0, i64::from(width), i64::from(height));
+        let mut area = Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) });
         let mut above = Some(parent);
         while let Some(entry) = above.and_then(|next| self.windows.get(&next)) {
             let (width, height) = entry.client().size();
             let origin = (i64::from(entry.client().left).saturating_sub(left), i64::from(entry.client().top).saturating_sub(top));
-            area = area.intersect(Area::at(origin.0, origin.1, i64::from(width), i64::from(height)));
+            area = area.intersect(Area::at(Point { x: origin.0, y: origin.1 }, Size { width: i64::from(width), height: i64::from(height) }));
             above = match entry.family {
                 Family::Child { parent, .. } => Some(parent),
                 Family::Top | Family::Owned { .. } => None,

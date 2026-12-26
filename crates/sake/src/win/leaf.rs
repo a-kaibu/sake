@@ -583,6 +583,23 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
     Reply::Call(Callback { target, args, then: then::<D>(next) })
 }
 
+/// ゲストのオブジェクト `object` の `slot` 番目の、float を返す方法を `object` だけを引数にして呼び、戻ったら返した単精度のビットを結果にして `next` を続ける。
+///
+/// # 契約
+/// - 拒む: 方法の番地を読めなければ access violation
+/// - 後: ST(0) を取り出して [`Continues::returned`] の結果にする呼び出し @test(sake::guests d2dparams::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
+pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: u32, slot: u32, next: &D::Next) -> Result<Reply, End> {
+    let target = match ctx.method_at(object, slot)? {
+        Ok(target) => target,
+        Err(reply) => return Ok(reply),
+    };
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: Then::LeafSingle(Resume { dll: D::DLL, next: sake_save::write(next) }) }))
+}
+
 /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法を `object` と `rest` を引数にして呼び、戻ったら `next` を続ける。
 ///
 /// # 契約

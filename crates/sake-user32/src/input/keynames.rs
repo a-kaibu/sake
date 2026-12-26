@@ -12,6 +12,7 @@
 //! - 切り替えは、米国の配列 (HKL でも言語の番号 0x0409 でも) と HKL_PREV・HKL_NEXT なら前の配列 (米国の配列) を返し、入れていない
 //!   配列なら 0 を返す。最後のエラーは変えず、焦点のあるウィンドウにもメッセージは届かない。
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -56,7 +57,7 @@ const US_NAMES: [u32; 4] = [0, 1, 0x0409, HKL_US];
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 pub(super) fn scan_of(unit: u16) -> u32 {
-    typed_by(unit).map_or(NOT_TYPED, u32::from)
+    typed_by(unit).map(u32::from).absent(Absent::NotFound, NOT_TYPED)
 }
 
 /// 一バイトの字 `byte` を打つキーの答え。
@@ -153,7 +154,7 @@ fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply,
 /// 篩型で絞らない: 大きさはどの値でも (短い方で切るだけ)
 pub(crate) fn fitting(name: &[u8], room: u32) -> &[u8] {
     let room = sake::guest::host_len(room.saturating_sub(1));
-    name.get(..room).unwrap_or(name)
+    name.get(..room).absent(Absent::PastEnd, name)
 }
 
 /// 書いた文字の数の答え。
@@ -180,7 +181,7 @@ fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, 
         _ if room.0 > NAME_ROOM_LIMIT => return Err(unsupported(API, User32Case::KeyNameRoom)),
         _ => {}
     }
-    let name = fitting(key_name(key.0).unwrap_or("").as_bytes(), room.0);
+    let name = fitting(key_name(key.0).absent(Absent::NotFound, "").as_bytes(), room.0);
     let mut bytes = name.to_vec();
     bytes.push(0);
     put(ctx, API, text.get(), &bytes)?;

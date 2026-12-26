@@ -1,9 +1,10 @@
 //! ビット検査、二つ組の比べて交換、文字列の命令。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::Flags;
 use sake_isa::{Addr64, Bus};
 
-use crate::alu;
+use crate::alu::{self, Operands};
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp, Trap};
 use crate::state::{Reg, RegRef, Width, halves};
 
@@ -44,7 +45,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         if len == 16 && addr.get() & 15 != 0 {
             return Err(Exit::Trap(Trap::Protection));
         }
-        self.load_bytes(addr, bytes.get_mut(..usize::from(len)).unwrap_or_default())?;
+        self.load_bytes(addr, bytes.get_mut(..usize::from(len)).absent_default(Absent::PastEnd))?;
         let pair = alu::split(u128::from_le_bytes(bytes));
         let found = if half == Width::W64 {
             (pair.low, pair.high)
@@ -95,13 +96,13 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 // CPU は RDI の側を先に読む (両方が失敗するとき、報せるのは RDI の側)。
                 let b = self.load(width, target()?)?;
                 let a = self.load(width, source()?)?;
-                self.flags(alu::sub(width, a, b, false).1);
+                self.flags(alu::sub(width, Operands { a, b }, false).1);
                 None
             }
             StrOp::Scas => {
                 let target = target()?;
                 let b = self.load(width, target)?;
-                self.flags(alu::sub(width, self.old.part(width, acc), b, false).1);
+                self.flags(alu::sub(width, Operands { a: self.old.part(width, acc), b }, false).1);
                 None
             }
         };

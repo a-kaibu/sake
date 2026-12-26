@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
 use sake::win::args::{Coord, Flags};
@@ -62,18 +63,18 @@ const fn skipped(flags: u32, visible: bool, style: u32, ex_style: u32) -> bool {
 fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
     let (x, y) = (window.client().left.wrapping_add(at.x), window.client().top.wrapping_add(at.y));
-    if !window.client().contains(x, y) {
+    if !window.client().contains(Point { x, y }) {
         return None;
     }
     let mut hits = window.children.iter().copied().filter(|child| {
-        user.windows.get(child).is_some_and(|child| child.window.contains(x, y) && !skipped(flags, child.visible(), child.style, child.ex_style))
+        user.windows.get(child).is_some_and(|child| child.window.contains(Point { x, y }) && !skipped(flags, child.visible(), child.style, child.ex_style))
     });
     let mut hit = hits.next();
     while boxes == Boxes::Last && hit.is_some_and(|child| group_box(user, child)) {
         let Some(next) = hits.next() else { break };
         hit = Some(next);
     }
-    Some(hit.unwrap_or(parent))
+    Some(hit.absent(Absent::NotFound, parent))
 }
 
 /// 枠のボタン (BS_GROUPBOX) の扱い。
@@ -108,7 +109,7 @@ fn group_box(user: &User, hwnd: Hwnd) -> bool {
 fn answer(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (parent, (x, y)): (u32, (u32, u32)), how: (u32, Boxes)) -> Result<Reply, End> {
     let at = Point { x: x.cast_signed(), y: y.cast_signed() };
     if parent == desktop::DESKTOP {
-        if desktop::desktop_rect(ctx.dll().desktop.screen()).contains(at.x, at.y) {
+        if desktop::desktop_rect(ctx.dll().desktop.screen()).contains(at) {
             return Err(unsupported(api, User32Case::PointOnDesktop));
         }
         return Ok(Reply::Return(0));
@@ -116,7 +117,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (parent, (x, y)): (u32
     if let Err(reply) = super::api::window_or_fail(ctx, parent, 0)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(under(ctx.dll(), Hwnd(parent), at, how).map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(under(ctx.dll(), Hwnd(parent), at, how).map(|hwnd| hwnd.0).absent(Absent::NotFound, 0)))
 }
 
 /// # 契約

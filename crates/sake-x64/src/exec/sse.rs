@@ -1,5 +1,6 @@
 //! SSE・SSE2 の命令の作用。値の計算は sake-cpu の [`Mxcsr`](sake_cpu::sse::Mxcsr) と欄の関数が行い、ここではオペランドを読み書きする。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
 use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift_bytes, width as scalar, with_lane};
@@ -42,7 +43,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Xmm::Mem(mem) => {
                 let addr = self.simd_address(mem, bytes, aligned)?;
                 let mut data = [0; 16];
-                self.load_bytes(addr, data.get_mut(..usize::from(bytes)).unwrap_or(&mut []))?;
+                self.load_bytes(addr, data.get_mut(..usize::from(bytes)).absent(Absent::PastEnd, &mut []))?;
                 Ok(u128::from_le_bytes(data))
             }
         }
@@ -181,7 +182,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     fn save_all(&mut self, mem: MemRef, wide: bool) -> Result<Done, Exit> {
         let addr = self.image_address(mem, Access::Write)?;
         let image = context::saved(self.old, wide);
-        self.bus.store(addr, image.get(..context::WRITTEN).unwrap_or(&image)).map_err(Exit::Fault)?;
+        self.bus.store(addr, image.get(..context::WRITTEN).absent(Absent::PastEnd, &image)).map_err(Exit::Fault)?;
         Ok(Done::NOTHING)
     }
 

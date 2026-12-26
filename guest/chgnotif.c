@@ -13,6 +13,7 @@ typedef struct {
 } FIND_DATA;
 
 IMPORT HANDLE WINAPI FindFirstChangeNotificationA(LPCSTR path, BOOL subtree, DWORD filter);
+IMPORT HANDLE WINAPI FindFirstChangeNotificationW(const unsigned short *path, BOOL subtree, DWORD filter);
 IMPORT BOOL WINAPI FindNextChangeNotification(HANDLE handle);
 IMPORT BOOL WINAPI FindCloseChangeNotification(HANDLE handle);
 IMPORT BOOL WINAPI FindClose(HANDLE handle);
@@ -26,6 +27,25 @@ static HANDLE watch(const char *name, LPCSTR path, BOOL subtree, DWORD filter) {
     HANDLE handle;
     SetLastError(MARK);
     handle = FindFirstChangeNotificationA(path, subtree, filter);
+    put(name);
+    put("=");
+    put_hex(handle != INVALID_HANDLE_VALUE && handle != NULL);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+    return handle;
+}
+
+/* UTF-16 の名前の見張り。`path` は ASCII。 */
+static HANDLE watch_wide(const char *name, const char *path, BOOL subtree, DWORD filter) {
+    unsigned short wide[64];
+    DWORD i = 0;
+    HANDLE handle;
+    do {
+        wide[i] = (unsigned char)path[i];
+    } while (path[i++] != 0);
+    SetLastError(MARK);
+    handle = FindFirstChangeNotificationW(wide, subtree, filter);
     put(name);
     put("=");
     put_hex(handle != INVALID_HANDLE_VALUE && handle != NULL);
@@ -94,6 +114,16 @@ void entry(void) {
     file = make(DIR "\\old");
     CloseHandle(file);
     watch("first.file", DIR "\\old", FALSE, 0x19);
+    watch_wide("wide.missing", "sake_chgnotif_none", FALSE, 0x19);
+    watch_wide("wide.empty", "", FALSE, 0x19);
+    watch_wide("wide.no_filter", DIR, FALSE, 0);
+    watch_wide("wide.file", DIR "\\old", FALSE, 0x19);
+    all = watch_wide("wide.all", DIR, FALSE, 0x19);
+    file = make(DIR "\\wide");
+    CloseHandle(file);
+    wait("wide.create", all, SOON);
+    close("wide.close", all);
+    DeleteFileA(DIR "\\wide");
     all = watch("first.all", DIR, FALSE, 0x19);
     names = watch("first.names", DIR, FALSE, 0x1);
     dirs = watch("first.dirs", DIR, FALSE, 0x2);

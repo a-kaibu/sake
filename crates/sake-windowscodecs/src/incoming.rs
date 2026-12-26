@@ -3,6 +3,8 @@
 //! 次に呼ぶ方法は [`sake_windowscodecs_core::incoming`] が決め、ここは流れを呼んで答えを渡す。呼び出しを待つ間の状態は番号で
 //! DLL の状態に持つので、どこで保存しても続きから動く。
 
+pub(super) mod copy;
+
 use std::rc::Rc;
 
 use sake::end::End;
@@ -45,7 +47,7 @@ const NO_NAME: u32 = 1;
 
 /// 呼んだ方法の答えの受け取り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Waiting {
+pub(crate) enum Waiting {
     /// HRESULT だけ。
     #[save(1)]
     Plain,
@@ -104,13 +106,29 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va) 
 /// 流れの次の方法 `ask` を呼ぶ。
 ///
 /// # 契約
-/// - 拒む: 流れの表を読めなければ access violation の答え、置き場が取れなければ E_OUTOFMEMORY
+/// - 拒む: [`prepared`] の拒むもの
 /// - 後: 方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を取った後で断る
 ///
 /// 篩型で絞らない: 番地はどの値でも
 fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, ask: Ask) -> Result<Reply, Halt> {
+    let (target, args, waiting) = prepared(ctx, making.stream, ask)?;
+    making.waiting = waiting;
+    ctx.dll_mut().openings.insert(ticket, making);
+    Ok(sake::win::leaf::call(ctx, target, args, &super::Next::Opening(ticket)))
+}
+
+/// 流れ `stream` の方法 `ask` の呼び先と引数と、答えの受け取り方。
+///
+/// # 契約
+/// - 拒む: 流れの表を読めなければ access violation の答え、置き場が取れなければ E_OUTOFMEMORY
+/// - 後: 呼び先と引数 @test(sake::guests wicincoming::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置き場を取った後で断る
+///
+/// 篩型で絞らない: 番地はどの値でも
+fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, ask: Ask) -> Result<(u32, Vec<Arg>, Waiting), Halt> {
     let (slot, args, waiting) = match ask {
         Ask::Query { iid } => (QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], Waiting::Plain),
         Ask::AddRef => (ADD_REF, Vec::new(), Waiting::Plain),
@@ -124,11 +142,9 @@ fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, 
         }
         Ask::Stat => (STAT, vec![Arg::Block(vec![0; STATSTG]), Arg::Value(NO_NAME)], Waiting::Stat),
     };
-    let target = ctx.method_at(making.stream, slot)?.map_err(Halt::Answer)?;
-    let args = core::iter::once(Arg::Value(making.stream)).chain(args).collect();
-    making.waiting = waiting;
-    ctx.dll_mut().openings.insert(ticket, making);
-    Ok(sake::win::leaf::call(ctx, target, args, &super::Next::Opening(ticket)))
+    let target = ctx.method_at(stream, slot)?.map_err(Halt::Answer)?;
+    let args = core::iter::once(Arg::Value(stream)).chain(args).collect();
+    Ok((target, args, waiting))
 }
 
 /// Seek(`at`, STREAM_SEEK_SET, `out`) の引数。
@@ -218,7 +234,9 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
         Err(Unread::Unmeasured) => return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into()),
     };
     decoder::searched(ctx)?;
-    let decoding = decoder::of_stream(ctx, making.stream, opened.base, Rc::from(data), file)?;
+    let [a, b, c, d, ..] = opened.pixels;
+    let idat = copy::Idat::new(opened.at, u32::from_be_bytes([a, b, c, d]));
+    let decoding = decoder::of_stream(ctx, making.stream, (opened.base, idat), Rc::from(data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))
 }

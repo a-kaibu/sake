@@ -96,23 +96,29 @@ fn screen_codes([x, y]: [f32; 2], view: Reach) -> u32 {
 
 /// 切り取る座標 (0 から w がビューポートの中) の点の外側の符号。境の上は中。
 fn clip_codes(at: &ClipVertex) -> u32 {
+    codes_of([at.x, at.y, at.z, at.w])
+}
+
+/// 切り取る座標の点 (x, y, z, w) の外側の符号 (D3DCLIP の左 1・右 2・上 4・下 8・手前 16・奥 32)。
+#[must_use]
+pub fn codes_of([x, y, z, w]: [f32; 4]) -> u32 {
     let mut codes = 0;
-    if at.x < 0.0 {
+    if x < 0.0 {
         codes |= LEFT;
     }
-    if at.x > at.w {
+    if x > w {
         codes |= RIGHT;
     }
-    if at.y > at.w {
+    if y > w {
         codes |= TOP;
     }
-    if at.y < 0.0 {
+    if y < 0.0 {
         codes |= BOTTOM;
     }
-    if at.z < 0.0 {
+    if z < 0.0 {
         codes |= FRONT;
     }
-    if at.z > at.w {
+    if z > w {
         codes |= BACK;
     }
     codes

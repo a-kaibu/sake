@@ -1999,6 +1999,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dirhandle"
+about = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリのハンドルのゲスト (`guest/dirhandle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ntbasic"
+about = "NtSetInformationFile (FileBasicInformation) で時刻と属性を変えるゲスト (`guest/ntbasic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
@@ -4343,6 +4355,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputdata"
+about = "DirectInput 8 のキーボードとマウスの GetDeviceData と、バッファの大きさと軸の形式の SetProperty・GetProperty のゲスト (`guest/dinputdata.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinputnotify"
+about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputfg"
 about = "DirectInput 8 のキーボードの状態と、前面を失ったとき・取り直したときの答えのゲスト (`guest/dinputfg.c`、体験版 e155)。"
 golden = true
@@ -5744,6 +5768,11 @@ golden = true
 [[guest]]
 name = "ddvideo"
 about = "ビデオメモリの面と表示モードの絞り込みのゲスト (`guest/ddvideo.c`)。"
+golden = true
+
+[[guest]]
+name = "sysmenurevert"
+about = "GetSystemMenu(TRUE) の答えと、戻した後のメニューを測るゲスト (`guest/sysmenurevert.c`)。"
 golden = true
 
 [[guest]]
@@ -7290,6 +7319,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dparams"
+about = "Direct2D の SetTextRenderingParams の参照の数え方と、描画の設定ごとの字の画素のゲスト (`guest/d2dparams.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dstroke"
 about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
@@ -7505,6 +7540,11 @@ name = "tpio"
 about = "置き場で受けるファイルの読み書きの縦断シナリオのゲスト (`guest/tpio.c`): CreateThreadpoolIo と BindIoCompletionCallback の作る答えと、関数へ渡る値。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "numaspin"
+about = "kernel32 の小さい関数のゲスト (`guest/numaspin.c`): プロセッサの番号と NUMA、IsWow64Process2、SetCriticalSectionSpinCount、InterlockedPushListSList(Ex)。"
+golden = true
 
 [[guest]]
 name = "hookown"
@@ -8505,6 +8545,13 @@ name = "x64seh"
 about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
 golden = true
 exit = 3758101044
+machine = "x64"
+
+[[guest]]
+name = "x64xcpt"
+about = "x64 の msvcrt.dll の _XcptFilter のゲスト (`guest/x64xcpt.c`)。"
+golden = true
+exit = 42
 machine = "x64"
 
 [[guest]]
@@ -9966,6 +10013,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicpixels"
+about = "ゲームの作った流れの PNG の画素の写しの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpixfail"
+about = "ゲームの作った流れの PNG の画素の写しで、流れが失敗するときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicinfo"
 about = "IWICImagingFactory::CreateComponentInfo の、画素の形式の情報 (IWICPixelFormatInfo2) の測定: 形式ごとの全てのメソッドの答えと、文字列と透過の型の部屋の大きさごとの答え、照会と参照の数、NULL の引数と知らない GUID の答えを書くゲスト (`guest/wicinfo.c`)。"
 golden = true
@@ -10488,6 +10547,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptkey"
+about = "bcrypt の公開鍵の読み込み・署名の確かめ・書き出しのゲスト (`guest/bcryptkey.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bcryptrng"
 about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
 golden = true
@@ -10787,6 +10852,42 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipzoomtext"
+about = "GDI+ の拡大と移動の下の文字の画素と寸法を確かめるゲスト (`guest/gdipzoomtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextb"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 3の組を確かめるゲスト (`guest/gdipzoomtextb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextc"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 1.5の組を確かめるゲスト (`guest/gdipzoomtextc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextd"
+about = "GDI+ の拡大と移動の下の文字のうち、倍率 0.5の組を確かめるゲスト (`guest/gdipzoomtextd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtexte"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 2 と 3 の組を確かめるゲスト (`guest/gdipzoomtexte.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipzoomtextf"
+about = "GDI+ の拡大と移動の下の文字のうち、単位がポイントの描く先の倍率 1.5 と 0.5 の組を確かめるゲスト (`guest/gdipzoomtextf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3d6lists"
 about = "IDirect3D・2・3 の EnumDevices と FindDevice の名前と能力の全バイトを確かめるゲスト (`guest/d3d6lists.c`)。"
 golden = true
@@ -10897,4 +10998,9 @@ codepage = 1252
 [[guest]]
 name = "zorder"
 about = "隠れた最上位のウィンドウの重なりの順を SetWindowPos と BringWindowToTop で替えるゲスト (`guest/zorder.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6part"
+about = "Direct3D 5・6 の材料の QueryInterface、ビューポートの背景の深度面、TransformVertices と LightElements を確かめるゲスト (`guest/d3d6part.c`)。"
 golden = true

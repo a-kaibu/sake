@@ -8,6 +8,7 @@
 //! - 作った表は作るたびに別のハンドルで、一度の DestroyAcceleratorTable で消える。資源の表は (モジュール, 名前) ごとに一つのハンドルで、
 //!   読んだ回数だけ消して初めて消え (それまでは FALSE で、最後のエラーは変わらない)、その後に読むと新しいハンドルになる。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::{DataLength, Haccel, Hinstance};
 use sake_ordered::BTreeMap;
@@ -232,7 +233,10 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
     match pages {
         CodePage::Western => western_unit(byte),
         CodePage::Japanese if cp932::is_lead(byte) => 0,
-        CodePage::Japanese => cp932::decode_one(byte, &[], Invalid::Replace).map_or(0, |(unit, _)| unit),
+        CodePage::Japanese => match cp932::decode_one(byte, &[], Invalid::Replace) {
+            Ok((unit, _)) => unit,
+            Err(cp932::Untranslatable) => 0,
+        },
     }
 }
 
@@ -460,7 +464,7 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, (table, entries, count): (Hacce
     if count.0.cast_signed() < 0 {
         return ctx.fail(WinError::NEGATIVE_ACCEL_COUNT, 0);
     }
-    let rows = rows.get(..sake::guest::host_len(count.0)).unwrap_or(rows);
+    let rows = rows.get(..sake::guest::host_len(count.0)).absent(Absent::PastEnd, rows);
     let bytes: Vec<u8> = rows.iter().flat_map(|row| written_row(text, *row)).collect();
     match abi::write_bytes(core.process, env, entries, &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(total.min(count.0))),

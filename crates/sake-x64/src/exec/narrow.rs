@@ -1,6 +1,7 @@
 //! 命令の作用を sake-cpu の参照実行器に行わせる窓口。x87 と MMX の命令は、32 ビットの CPU の写しの上でそのまま実行し、
 //! 64 ビットのレジスタと番地との橋渡しだけをここで行う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
 use sake_cpu::exec as narrow;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
@@ -30,7 +31,7 @@ impl<'a, B: Bus<Addr64>> Window<'a, B> {
 
     /// オペランドの `at` バイト目から `len` バイトの番地。
     fn reach(&self, at: u32, len: usize) -> Result<Addr64, Exit> {
-        let (base, segment) = self.operand.unwrap_or((0, Segment::Data));
+        let (base, segment) = self.operand.absent(Absent::Omitted, (0, Segment::Data));
         // x87 と MMX のオペランドは 108 バイトまで。
         let Ok(len) = u8::try_from(len) else { return Err(Exit::Trap(Trap::Protection)) };
         reach(base.wrapping_add(u64::from(at)), len, segment)

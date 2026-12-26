@@ -178,6 +178,23 @@ pub(super) const fn obstacle_error(obstacle: Obstacle) -> WinError {
     }
 }
 
+/// ディレクトリ `path` のハンドルを作る。
+///
+/// # 契約
+/// - 拒む: 閉じると消える開き方は `Unsupported`。ハンドルが尽きれば `Limit`
+/// - 後: 開いたディレクトリを覚えてハンドルを返し、最後のエラーは OPEN_ALWAYS なら ERROR_ALREADY_EXISTS、他は 0 @test(sake::guests dirhandle::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn directory_handle(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: FoldedPath, opening: Opening, how: u32) -> Result<Reply, End> {
+    if opening.vanishes {
+        return Err(unsupported(api, Kernel32Case::DirectoryHandle));
+    }
+    let key = ctx.parts().1.files.open_directory(path, opening);
+    let handle = ctx.parts().1.handles.insert(Object::Directory(key)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.set_last_error(if how == OPEN_ALWAYS { WinError::ALREADY_EXISTS } else { WinError::SUCCESS })?;
+    Ok(Reply::Return(handle.0))
+}
+
 /// 閉じると消えるファイルとして、属性 `flags` と開き方 `how` で開くと、読み取り専用のために拒まれるか。`marks` は前からあるファイルの印、
 /// `missing` はファイルが無いか。
 ///
@@ -317,8 +334,16 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     let length = if truncate { notify::length_before(ctx, &path)? } else { None };
     let opened = match ctx.env().host.open(&path, OpenHow { read: opening.reads_host(), write: access.write, create, truncate }) {
         Ok(opened) => opened,
-        // ディレクトリのハンドルは持たない。旗を渡して開くと Windows は成功するので、拒んだと答えない。
-        Err(StorageError::IsDirectory) if flags.0 & BACKUP_SEMANTICS != 0 => return Err(unsupported(api, Kernel32Case::DirectoryHandle)),
+        // FILE_FLAG_BACKUP_SEMANTICS を付けると、開くか開くか作るならディレクトリのハンドルになり、
+        // 作り直しは在ると答え、切り詰めは引数の誤りになる (guest/dirhandle.golden の how・truncate)。
+        Err(StorageError::IsDirectory) if flags.0 & BACKUP_SEMANTICS != 0 => {
+            let refused = match how.0 {
+                OPEN_EXISTING | OPEN_ALWAYS => return directory_handle(ctx, api, folded, opening, how.0),
+                TRUNCATE_EXISTING => WinError::INVALID_PARAMETER,
+                _ => WinError::FILE_EXISTS,
+            };
+            return ctx.fail(refused, INVALID_HANDLE_VALUE);
+        }
         Err(error) => {
             let error = match error {
                 StorageError::NotFound => WinError::FILE_NOT_FOUND,

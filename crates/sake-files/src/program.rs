@@ -135,6 +135,7 @@ impl<S: Store> Files<S> {
         for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
         }
+        self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
@@ -181,7 +182,7 @@ impl<S: Store> Files<S> {
                 Kind::Device(device) => Some(device),
                 Kind::File | Kind::Directory | Kind::Link | Kind::Fifo => None,
             }),
-            Shown::Pipe { .. } | Shown::Outside(_) => Ok(None),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => Ok(None),
         }
     }
 
@@ -203,7 +204,13 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
         self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;
         self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)
+        self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        let network = [&inner, b"/net".as_slice()].concat();
+        self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets)] {
+            self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
+        }
+        Ok(())
     }
 
     /// 記述子 `fd` が、内容を OS の層が作るもの (`/proc/<番号>/cmdline`・`/proc/meminfo` など) を読める向きで指すなら、その中身と今の位置。

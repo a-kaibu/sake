@@ -46,7 +46,7 @@ use sake::guest::Va;
 use sake::run::CodePage;
 use sake::win::api::{Api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::cp932::{self, Invalid};
+use sake::win::kernel32::codepage::cp932::{self, Invalid, Untranslatable};
 use sake::win::kernel32::codepage::western_unit;
 use sake::win::{Reply, state};
 
@@ -140,9 +140,16 @@ fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
-    let single = |byte: u8| if cp932::is_lead(byte) { 0 } else { cp932::decode_one(byte, &[], Invalid::Replace).map_or(0, |(unit, _)| unit) };
+    let single = |byte: u8| match cp932::decode_one(byte, &[], Invalid::Replace) {
+        Ok((unit, _)) if !cp932::is_lead(byte) => unit,
+        Ok(_) | Err(Untranslatable) => 0,
+    };
     if cp932::is_lead(first) {
-        return [cp932::decode_one(first, &[second], Invalid::Fail).map_or(JAPANESE_DEFAULT, |(unit, _)| unit), 0];
+        let unit = match cp932::decode_one(first, &[second], Invalid::Fail) {
+            Ok((unit, _)) => unit,
+            Err(Untranslatable) => JAPANESE_DEFAULT,
+        };
+        return [unit, 0];
     }
     [single(first), single(second)]
 }

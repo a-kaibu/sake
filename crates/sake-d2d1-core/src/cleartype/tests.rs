@@ -3,10 +3,10 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::Weights;
+use super::{Tuning, Weights};
 
 fn gray(value: f32, opacity: f32) -> Weights {
-    Weights::of([Real::of(value); 3], Real::of(opacity))
+    Weights::of([Real::of(value); 3], Real::of(opacity), Tuning::MACHINE)
 }
 
 /// 下地が逆の色の画素の値は、重みそのもの (白は n、黒は 255 - n)。
@@ -25,7 +25,7 @@ fn the_measured_weights() {
 /// 混ぜる色は、ちょうど半分を偶数へ丸める (0.9 × 255 = 229.5、0.3 × 255 = 76.5)。
 #[test]
 fn the_ink_rounds_ties_to_even() {
-    assert_eq!(Weights::of([Real::of(0.9), Real::of(0.3), Real::of(0.1)], Real::ONE).ink(), [230, 76, 26]);
+    assert_eq!(Weights::of([Real::of(0.9), Real::of(0.3), Real::of(0.1)], Real::ONE, Tuning::MACHINE).ink(), [230, 76, 26]);
 }
 
 proptest! {
@@ -34,13 +34,21 @@ proptest! {
     #[test]
     fn nothing_lit_weighs_nothing(ink in any::<[u8; 3]>(), opacity in 0u8..=8) {
         let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
-        let weights = Weights::of(color, Real::from_int(i32::from(opacity)) / Real::of(8.0));
+        let weights = Weights::of(color, Real::from_int(i32::from(opacity)) / Real::of(8.0), Tuning::MACHINE);
         prop_assert_eq!(weights.weigh([0; 3]), [0; 3]);
     }
 
     #[test]
     fn a_full_level_of_an_opaque_ink_weighs_full(ink in any::<[u8; 3]>()) {
         let color = ink.map(|value| Real::from_int(i32::from(value)) / Real::of(255.0));
-        prop_assert_eq!(Weights::of(color, Real::ONE).weigh([255; 3]), [255; 3]);
+        prop_assert_eq!(Weights::of(color, Real::ONE, Tuning::MACHINE).weigh([255; 3]), [255; 3]);
     }
+}
+
+#[test]
+fn the_gamma_table_covers_every_tenth() {
+    assert_eq!(Tuning::new(Real::of(1.8), Real::of(0.5)), Some(Tuning::MACHINE));
+    assert!(Tuning::new(Real::of(1.0), Real::ZERO).is_some());
+    assert!(Tuning::new(Real::of(2.2), Real::ZERO).is_some());
+    assert!(Tuning::new(Real::of(1.85), Real::ZERO).is_none());
 }

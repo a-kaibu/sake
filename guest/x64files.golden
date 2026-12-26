@@ -39,6 +39,8 @@ move=0x00000001 error=0x00001234
 move.missing=0x00000000 error=0x00000002
 move.taken=0x00000000 error=0x000000b7
 move.replace=0x00000001 error=0x00001234
+move.progress=0x00000001 error=0x00001234
+move.progress.back=0x00000001 error=0x00001234
 current.length=0x00000001
 current.top=0x00000001
 current.needed=0x00000001

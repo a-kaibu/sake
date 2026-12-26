@@ -196,7 +196,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
 /// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
 pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
     match object {
-        Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
+        Object::File(_) | Object::Directory(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
         Object::Key(..) | Object::Desktop | Object::Station => Some(Kernel32Case::RegistryKeyHandle),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
         Object::Socket(_) => Some(Kernel32Case::WaitSocket),
@@ -233,7 +233,7 @@ pub fn waitable<D: DllState>(ctx: &Ctx<'_, '_, D>, handle: u32) -> Result<Waitab
             Some(signal) => Waitable::Object(signal),
             None => Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?),
         },
-        Some(object @ (Object::Null | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Token(_) | Object::Socket(_))) => {
+        Some(object @ (Object::Directory(_) | Object::Null | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Token(_) | Object::Socket(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),

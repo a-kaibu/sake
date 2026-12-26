@@ -9,6 +9,7 @@
 //! WS_CLIPCHILDREN の親の中で見せた子は、その場で WM_NCPAINT (1) と WM_ERASEBKGND を受け取る (guest/sfxpress.golden の view)。親は何も
 //! 受け取らない。
 
+use sake_geom::{Point, Size};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_gdi32::surface::{Area, Region};
@@ -27,7 +28,7 @@ use super::{Hwnd, Rect, Role, User};
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
     let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
     let (width, height) = window.client().size();
-    let seen = region.offset(i64::from(window.client().left).saturating_neg(), i64::from(window.client().top).saturating_neg()).intersect(Area::at(0, 0, i64::from(width), i64::from(height)));
+    let seen = region.offset(Point { x: i64::from(window.client().left).saturating_neg(), y: i64::from(window.client().top).saturating_neg() }).intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
     for area in seen.areas() {
         window.update.add(*area);
     }
@@ -110,7 +111,7 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
         return Ok(Param::Value(1));
     }
     let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client();
-    let region = update.offset(i64::from(client.left), i64::from(client.top));
+    let region = update.offset(Point { x: i64::from(client.left), y: i64::from(client.top) });
     super::needs::region_object(ctx, region).map(Param::Region)
 }
 

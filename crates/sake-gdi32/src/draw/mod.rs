@@ -42,6 +42,7 @@ pub(super) use self::polygon::*;
 pub use self::raw::{put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
+use sake_raster::geom::{Point, Size};
 use crate::Narrowing;
 use crate::windowed::Pane;
 use crate::mapping::Lay;
@@ -271,9 +272,9 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, 
     let Some(dc) = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none()) else { return Ok(None) };
     let Some(bitmap) = dc.bitmap() else { return Ok(None) };
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Ok(None) };
-    let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
+    let bounds = Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(device.width), height: i64::from(device.height) });
     let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    if !clipped(ctx.dll(), dc, bounds).contains(left, top) {
+    if !clipped(ctx.dll(), dc, bounds).contains(Point { x: left, y: top }) {
         return Ok(Some((bitmap, None)));
     }
     let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
@@ -290,7 +291,7 @@ const fn rop_code(rop: u32) -> u8 {
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    Ok(Area::at(left.saturating_add(width.min(0)), top.saturating_add(height.min(0)), width.saturating_abs(), height.saturating_abs()))
+    Ok(Area::at(Point { x: left.saturating_add(width.min(0)), y: top.saturating_add(height.min(0)) }, Size { width: width.saturating_abs(), height: height.saturating_abs() }))
 }
 
 /// 点を写すだけで写像の下でも描ける描画。
@@ -506,10 +507,10 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
         }
         Pixels::Window { pane, .. } => {
             let range = band_range(band)?;
-            ctx.dll_mut().windows.draw(*pane, |surface| {
-                surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
-                Ok(())
-            }).ok_or(state("DC のウィンドウが無い"))?
+            if range.len() != bytes.len() {
+                return Err(state("帯と画素の長さが違う"));
+            }
+            ctx.dll_mut().windows.write(*pane, range.start, bytes).ok_or(state("DC のウィンドウが無いか、面の外の帯"))
         }
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;

@@ -48,6 +48,26 @@ pub(crate) const fn split(value: u128) -> Pair {
     Pair { low: u64::from_le_bytes([a, b, c, d, e, f, g, h]), high: u64::from_le_bytes([i, j, k, l, m, n, o, p]) }
 }
 
+/// 二つの被演算子。順を取り違えないよう名前で渡す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Operands {
+    /// 左の値 (引き算では引かれる数、結果を置く側)。
+    pub a: u64,
+    /// 右の値 (引き算では引く数)。
+    pub b: u64,
+}
+
+/// 割り算の被演算子。被除数は `high:low`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dividend {
+    /// 被除数の下の半分。
+    pub low: u64,
+    /// 被除数の上の半分。
+    pub high: u64,
+    /// 除数。
+    pub divisor: u64,
+}
+
 /// 足し算 (ADD・ADC)。
 ///
 /// # 契約
@@ -55,7 +75,8 @@ pub(crate) const fn split(value: u128) -> Pair {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
-pub const fn add(width: Width, a: u64, b: u64, carry: bool) -> (u64, Update) {
+pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update) {
+    let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         return widened(legacy::add(width, low32(a), low32(b), carry));
     }
@@ -75,7 +96,8 @@ pub const fn add(width: Width, a: u64, b: u64, carry: bool) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
-pub const fn sub(width: Width, a: u64, b: u64, borrow: bool) -> (u64, Update) {
+pub const fn sub(width: Width, operands: Operands, borrow: bool) -> (u64, Update) {
+    let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         return widened(legacy::sub(width, low32(a), low32(b), borrow));
     }
@@ -110,7 +132,7 @@ pub const fn logic(width: Width, result: u64) -> (u64, Update) {
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn inc(width: Width, a: u64) -> (u64, Update) {
-    let (result, update) = add(width, a, 1, false);
+    let (result, update) = add(width, Operands { a, b: 1 }, false);
     (result, update.within(!Flags::CF))
 }
 
@@ -122,7 +144,7 @@ pub const fn inc(width: Width, a: u64) -> (u64, Update) {
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
 pub const fn dec(width: Width, a: u64) -> (u64, Update) {
-    let (result, update) = sub(width, a, 1, false);
+    let (result, update) = sub(width, Operands { a, b: 1 }, false);
     (result, update.within(!Flags::CF))
 }
 
@@ -191,7 +213,8 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
 ///
 /// 篩型で絞らない: 値は全てのビットの並びで、回数は剰余で取る
 #[must_use]
-pub const fn double_shift(left: bool, width: Width, a: u64, b: u64, count: u32) -> (u64, Update) {
+pub const fn double_shift(left: bool, width: Width, operands: Operands, count: u32) -> (u64, Update) {
+    let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         return widened(legacy::double_shift(left, width, low32(a), low32(b), count));
     }
@@ -234,7 +257,8 @@ const fn multiplied(overflow: bool) -> Update {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
-pub const fn mul(width: Width, a: u64, b: u64) -> (Pair, Update) {
+pub const fn mul(width: Width, operands: Operands) -> (Pair, Update) {
+    let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         let (pair, update) = legacy::mul(width, low32(a), low32(b));
         return (widened_pair(pair), update);
@@ -250,7 +274,8 @@ pub const fn mul(width: Width, a: u64, b: u64) -> (Pair, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
-pub const fn imul(width: Width, a: u64, b: u64) -> (Pair, Update) {
+pub const fn imul(width: Width, operands: Operands) -> (Pair, Update) {
+    let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         let (pair, update) = legacy::imul(width, low32(a), low32(b));
         return (widened_pair(pair), update);
@@ -271,7 +296,8 @@ const fn sign_fill(value: u64) -> u64 {
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
-pub const fn div(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pair, Update), DivideError> {
+pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
+    let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
         return match legacy::div(width, low32(low), low32(high), low32(divisor)) {
             Ok((pair, update)) => Ok((widened_pair(pair), update)),
@@ -296,7 +322,8 @@ pub const fn div(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pai
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
-pub const fn idiv(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pair, Update), DivideError> {
+pub const fn idiv(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
+    let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
         return match legacy::idiv(width, low32(low), low32(high), low32(divisor)) {
             Ok((pair, update)) => Ok((widened_pair(pair), update)),
@@ -356,16 +383,16 @@ mod tests {
     #[test]
     fn divisions_refuse_quotients_that_do_not_fit() {
         const MIN: u64 = 1 << 63;
-        assert_eq!(div(Width::W64, 1, 0, 0), Err(DivideError::ByZero));
-        assert_eq!(div(Width::W64, 0, 1, 1), Err(DivideError::Overflow));
-        assert_eq!(div(Width::W64, u64::MAX, 6, 7).unwrap().0, Pair { low: u64::MAX, high: 6 });
-        assert_eq!(div(Width::W8, 0, 1, 1), Err(DivideError::Overflow));
-        assert_eq!(idiv(Width::W64, 1, 0, 0), Err(DivideError::ByZero));
+        assert_eq!(div(Width::W64, Dividend { low: 1, high: 0, divisor: 0 }), Err(DivideError::ByZero));
+        assert_eq!(div(Width::W64, Dividend { low: 0, high: 1, divisor: 1 }), Err(DivideError::Overflow));
+        assert_eq!(div(Width::W64, Dividend { low: u64::MAX, high: 6, divisor: 7 }).unwrap().0, Pair { low: u64::MAX, high: 6 });
+        assert_eq!(div(Width::W8, Dividend { low: 0, high: 1, divisor: 1 }), Err(DivideError::Overflow));
+        assert_eq!(idiv(Width::W64, Dividend { low: 1, high: 0, divisor: 0 }), Err(DivideError::ByZero));
         // -2^63 は収まり、2^63 と、128 ビットの最小の数を -1 で割った商は収まらない。
-        assert_eq!(idiv(Width::W64, MIN, u64::MAX, 1).unwrap().0, Pair { low: MIN, high: 0 });
-        assert_eq!(idiv(Width::W64, MIN, 0, 1), Err(DivideError::Overflow));
-        assert_eq!(idiv(Width::W64, 0, MIN, u64::MAX), Err(DivideError::Overflow));
+        assert_eq!(idiv(Width::W64, Dividend { low: MIN, high: u64::MAX, divisor: 1 }).unwrap().0, Pair { low: MIN, high: 0 });
+        assert_eq!(idiv(Width::W64, Dividend { low: MIN, high: 0, divisor: 1 }), Err(DivideError::Overflow));
+        assert_eq!(idiv(Width::W64, Dividend { low: 0, high: MIN, divisor: u64::MAX }), Err(DivideError::Overflow));
         // 余りの符号は被除数と同じ (-7 / 2 = -3 余り -1)。
-        assert_eq!(idiv(Width::W64, 7u64.wrapping_neg(), u64::MAX, 2).unwrap().0, Pair { low: 3u64.wrapping_neg(), high: u64::MAX });
+        assert_eq!(idiv(Width::W64, Dividend { low: 7u64.wrapping_neg(), high: u64::MAX, divisor: 2 }).unwrap().0, Pair { low: 3u64.wrapping_neg(), high: u64::MAX });
     }
 }
