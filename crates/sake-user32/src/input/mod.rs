@@ -679,7 +679,7 @@ struct KeyEvent {
 pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
     user.desktop.keyboard_last = false;
-    user.desktop.pointer.carried(from, to);
+    user.desktop.pointer.placed(from, to);
     move_cursor(user, env, to.x, to.y, origin)
 }
 

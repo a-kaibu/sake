@@ -1,9 +1,8 @@
 use proptest::prelude::*;
 
-use crate::dinput::guids::{AXES, KEY};
+use crate::dinput::guids::AXES;
 use crate::dinput::keyboard::{Header, header, is_key};
-use crate::dinput::layout::{Layout, Place};
-use crate::dinput::mouse::{Single, is_mouse, is_part, is_single, late, single, state};
+use crate::dinput::mouse::{is_mouse, is_part, late, state};
 
 /// `c_dfDIKeyboard` と `c_dfDIMouse` の頭。
 const KEYBOARD: [u32; 6] = [24, 16, 2, 256, 256, 0x1000];
@@ -63,24 +62,6 @@ proptest! {
         }
     }
 
-    /// 軸を一つだけの形式は、据わるならデータの終わりの 4 バイトに収まる。
-    #[test]
-    fn a_single_object_lies_at_the_end_of_the_data(data_size in prop_oneof![Just(4u32), Just(8), 0..32u32], pick in 0..5usize, offset in prop_oneof![Just(0u32), Just(4), 0..32u32], kind in prop_oneof![Just(0x00FF_FF03u32), Just(0x80FF_FF03), Just(0x00FF_FF0C), Just(0x80FF_FF0C), any::<u32>()]) {
-        let [x, y, z] = AXES;
-        let guid = [Some(x), Some(y), Some(z), Some(KEY), None].get(pick).copied().flatten();
-        match single(data_size, guid, [offset, kind, 0]) {
-            Single::Set(layout) => {
-                prop_assert_eq!(layout.size(), data_size);
-                prop_assert_eq!(offset.checked_add(4), Some(data_size));
-                if let Layout::Axis(_, place) = layout {
-                    prop_assert_eq!(place == Place::Late, data_size == 8);
-                }
-            }
-            Single::Invalid => prop_assert!(offset.checked_add(4).is_none_or(|end| end > data_size) || kind == 0x00FF_FF0C),
-            Single::Unmeasured => {}
-        }
-    }
-
     /// 状態は三つの軸の語と、三つのボタンと 0。後ろの半分に置く形は前の半分が 0。
     #[test]
     fn states_hold_the_moves_in_order(moved in any::<[i32; 3]>(), buttons in any::<[u8; 3]>()) {
@@ -91,6 +72,5 @@ proptest! {
         prop_assert_eq!(state.get(12..), Some(&[buttons[0], buttons[1], buttons[2], 0][..]));
         let [x, _, _] = moved;
         prop_assert_eq!(u64::from_le_bytes(late(x)), u64::from(x.cast_unsigned()) << 32);
-        prop_assert!(!is_single(KEYBOARD));
     }
 }

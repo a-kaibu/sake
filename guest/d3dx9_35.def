@@ -16,3 +16,5 @@ D3DXMatrixTranslation@16
 D3DXCheckVersion@8
 D3DXGetPixelShaderProfile@4
 D3DXGetVertexShaderProfile@4
+D3DXCheckTextureRequirements@28
+D3DXCreateTexture@32

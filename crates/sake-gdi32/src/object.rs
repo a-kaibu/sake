@@ -151,7 +151,7 @@ const fn kind_of(object: &Object) -> Option<u32> {
         Object::Region(_) => Some(OBJ_REGION),
         Object::Dc(dc) => match dc.state.surface {
             Surface::Bitmap(_) => Some(OBJ_MEMDC),
-            Surface::Screen | Surface::Window(_) => None,
+            Surface::Screen | Surface::Window(_) | Surface::Frame(_) => None,
         },
     }
 }

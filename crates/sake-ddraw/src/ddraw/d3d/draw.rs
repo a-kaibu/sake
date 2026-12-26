@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
 
+use sake_ddraw_core::vertices::vertices;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
@@ -133,19 +134,20 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     };
     let bytes_len = used.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
-    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
-    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), None))
+    let (verts, loose) = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
+    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), None, loose))
 }
 
 /// ゲストのメモリから読んだのでない頂点の並び `bytes` (Direct3D 5・6 の Begin と End の間に集めたもの) を描く。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, (u32, u32, u32), &[u8]) -> Result<Reply, End>)]
-pub(super) fn draw_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, (primtype, fvf, count): (u32, u32, u32), bytes: &[u8]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, (u32, u32, u32), (&[u8], &[u8])) -> Result<Reply, End>)]
+pub(super) fn draw_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, (primtype, fvf, count): (u32, u32, u32), (bytes, unused): (&[u8], &[u8])) -> Result<Reply, End> {
     let Some(reading) = Reading::of(primtype, count, None) else { return Ok(Reply::Return(DD_OK)) };
     if fvf & 0x0e == 0x04 {
         let verts = parse_vertices(bytes, reading.used)?;
-        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None));
+        let loose = vertices(unused, unused.len() / 32).ok_or(state("頂点の読み"))?;
+        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None, loose));
     }
-    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes })
+    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes, unused })
 }
 
 /// 頂点の形 (FVF) で、画面座標の頂点と XYZ 系の頂点の描画に分ける。形が 0 なら E_FAIL。DrawPrimitive と DrawIndexedPrimitive で共有。
@@ -226,7 +228,7 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
     }
     let Some(reading) = Reading::of(primtype, count, indices) else { return Ok(Reply::Return(DD_OK)) };
     let (bytes, build_fvf) = super::strided::read_strided_vertices(ctx, api, data, count, fvf, lighting)?;
-    draw_xyz_flat_bytes(ctx, super::xyz::XyzFlatArgs { api, this, reading, fvf: build_fvf, bytes: &bytes })
+    draw_xyz_flat_bytes(ctx, super::xyz::XyzFlatArgs { api, this, reading, fvf: build_fvf, bytes: &bytes, unused: &[] })
 }
 
 /// # 契約

@@ -1,5 +1,6 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
+use sake_linux_core::cpuinfo::Processor;
 use kome::ThreadId;
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
@@ -288,6 +289,14 @@ impl<X: Executor> Machine for I386<'_, X> {
     fn features(&self) -> u64 {
         let [.., features] = cpuid::leaf(FEATURE_LEAF);
         features.into()
+    }
+
+    ///
+    /// 篩型で絞らない: 決まった表を返すだけ
+    fn processor(&self) -> Processor {
+        // (ECX の機能を名乗るようになったら、`cpuinfo` の呼び名も要る)
+        const _: () = assert!(cpuid::leaf(FEATURE_LEAF)[2] == 0);
+        Processor::X86 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), name: cpuid::NAME }
     }
 
     ///

@@ -19,13 +19,16 @@ const ANTIALIASED: u8 = 4;
 const NONANTIALIASED: u8 = 3;
 
 /// 字の画素の作り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Smooth {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Smooth {
     /// 白黒。
+    #[save(1)]
     Bilevel,
     /// 灰色 (画素の横と縦を 4 つに分けて数える)。
+    #[save(2)]
     Gray,
     /// ClearType (画素の横を 6 つに分けて数える)。
+    #[save(3)]
     Clear,
 }
 
@@ -175,7 +178,7 @@ impl Gdi {
     /// - 後: 画面とウィンドウと、画面と同じ装置のビットマップと、読み込んだ絵のビットマップと、16 ビット以上の DIB なら真 @test(sake::guests textkeep::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows)
     fn is_deep(&self, state: &DcState) -> bool {
         match state.surface {
-            Surface::Window(_) | Surface::Screen => true,
+            Surface::Window(_) | Surface::Frame(_) | Surface::Screen => true,
             Surface::Bitmap(bitmap) => match self.bitmap(bitmap) {
                 Some(Bitmap::Dib(dib)) => matches!(dib.layout.depth(), Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32),
                 Some(Bitmap::Device(device)) => matches!(device.format, Format::Screen),

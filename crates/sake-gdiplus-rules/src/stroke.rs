@@ -1,5 +1,6 @@
 //! 一本の線をペンでなぞった形。太さと色と縁の滑らかさで、一画素の歩み・菱形の跡・太さのある長方形に分かれる。
 
+use crate::clip::Block;
 use crate::grid::first_pixel;
 use crate::matrix::Matrix;
 use crate::Point;
@@ -75,6 +76,26 @@ fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
     Some([moved(from, left), moved(to, left), moved(to, right), moved(from, right)])
 }
 
+/// 線の両端を画素の座標にした点と、両端を囲む長方形の (左, 幅) と (上, 高さ)。
+fn device_line(ends: [Point; 2], dots: Real) -> ([Point; 2], (Real, Real), (Real, Real)) {
+    let [from, to] = ends.map(|end| Point { x: end.x * dots, y: end.y * dots });
+    ([from, to], extent(from.x, to.x), extent(from.y, to.y))
+}
+
+/// ペン `nib` で線 `ends` を引いた画素を全て含む画素の長方形。両端を囲む長方形を、太さ (一画素より細ければ一画素) だけ
+/// 広げる。
+///
+/// # 契約
+/// - 後: 上の長方形 @proptest(sake_gdiplus_rules::stroke::tests::the_reached_block_holds_both_ends)
+///
+/// 篩型で絞らない: 位置はゲストの値でどの値でも
+#[must_use]
+pub fn reached(ends: [Point; 2], nib: Nib, dots: Real) -> Block {
+    let (_, (left, width), (top, height)) = device_line(ends, dots);
+    let margin = nib.thickness.larger(Real::from_int(1));
+    Block::covering([left - margin, top - margin, left + width + margin, top + height + margin])
+}
+
 /// ペン `nib` で線 `ends` を、長さ 1 が `dots` 画素の、大きさ `size` の絵に、縁の滑らかさ `smoothing` で引くと届く所。
 ///
 /// # 契約
@@ -84,8 +105,7 @@ fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
 #[must_use]
 pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: (u32, u32)) -> Reach {
-    let [from, to] = ends.map(|end| Point { x: end.x * dots, y: end.y * dots });
-    let ((left, width), (top, height)) = (extent(from.x, to.x), extent(from.y, to.y));
+    let ([from, to], (left, width), (top, height)) = device_line(ends, dots);
     let thickness = nib.thickness;
     let spread = if nib.scales { LEAST.larger(thickness) } else { thickness };
     let grown = |least: Real, length: Real| (least - spread, length + (spread + spread));

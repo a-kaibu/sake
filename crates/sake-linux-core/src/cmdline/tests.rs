@@ -28,6 +28,26 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 少しずつ読んでつないだ環境の並びは、引数の並びより後ろ。
+    #[test]
+    fn the_environment_follows_the_arguments(area in prop::collection::vec(any::<u8>(), 0..40), arguments in 0_usize..48, count in 1_u64..9) {
+        let mut read = Vec::new();
+        loop {
+            let next = environment(&area, arguments, u64::try_from(read.len()).unwrap(), count);
+            if next.is_empty() {
+                break;
+            }
+            prop_assert!(u64::try_from(next.len()).unwrap() <= count);
+            read.extend_from_slice(next);
+        }
+        let expected: Vec<u8> = area.iter().copied().skip(arguments).collect();
+        prop_assert_eq!(read, expected);
+    }
+}
+
 /// 題は一ページまで。
 #[test]
 fn a_title_is_at_most_a_page() {
