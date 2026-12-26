@@ -17,31 +17,34 @@ pub struct Root<'a> {
     key: Key<'a>,
 }
 
-fn field<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let (&length, after) = rest.split_first_chunk::<2>()?;
-    let (field, after) = after.split_at_checked(usize::from(u16::from_le_bytes(length)))?;
-    *rest = after;
-    Some(field)
+/// 長さの付いた欄と、その後。
+fn field(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (&length, after) = bytes.split_first_chunk::<2>()?;
+    after.split_at_checked(usize::from(u16::from_le_bytes(length)))
 }
 
-fn read<'a>(rest: &mut &'a [u8]) -> Option<Root<'a>> {
-    let subject = field(rest)?;
-    let (&kind, after) = rest.split_first()?;
-    *rest = after;
-    let bytes = field(rest)?;
+/// 頭の一件と、その後。
+fn read(bytes: &[u8]) -> Option<(Root<'_>, &[u8])> {
+    let (subject, after) = field(bytes)?;
+    let (&kind, after) = after.split_first()?;
+    let (bytes, after) = field(after)?;
     let key = match kind {
         0 => Key::Rsa(bytes),
         1 => Key::P256(bytes),
         2 => Key::P384(bytes),
         _ => return None,
     };
-    Some(Root { subject, key })
+    Some((Root { subject, key }, after))
 }
 
 /// 一覧の全て。
 fn all() -> impl Iterator<Item = Root<'static>> {
     let mut rest = LIST;
-    std::iter::from_fn(move || read(&mut rest))
+    std::iter::from_fn(move || {
+        let (root, after) = read(rest)?;
+        rest = after;
+        Some(root)
+    })
 }
 
 /// 署名者の証明書からの鎖 `chain` の末が、一覧のルートか、一覧のルートが署名した証明書か。確かめられない方式なら `None`。

@@ -223,7 +223,11 @@ impl<'a> Key<'a> {
 }
 
 fn ecdsa_holds(curve: Curve, point: &[u8], digest: &[u8], signature: &[u8]) -> Option<bool> {
-    let [4, coordinates @ ..] = point else { return None };
+    // 圧縮していない点 (頭が 4) の座標。
+    if point.first() != Some(&4) {
+        return None;
+    }
+    let coordinates = point.get(1..)?;
     let size = usize::try_from(curve.bits().div_ceil(8)).ok()?;
     let mut numbers = Reader::new(Reader::new(signature).expect(SEQUENCE)?.body);
     let mut joined = Vec::new();
