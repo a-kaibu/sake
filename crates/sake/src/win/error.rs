@@ -331,6 +331,10 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_HOTKEY_ALREADY_REGISTERED
+    pub const HOTKEY_ALREADY_REGISTERED: WinError = WinError(1409);
+    /// ERROR_HOTKEY_NOT_REGISTERED
+    pub const HOTKEY_NOT_REGISTERED: WinError = WinError(1419);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_INVALID_DWP_HANDLE
