@@ -159,13 +159,7 @@ impl Engine {
                 Stage::Opening(at) => self.open(&listeners, at),
                 Stage::Orders(left) => self.carry_out(left),
                 Stage::Voices { rest, now } => self.run_voices(rest, now)?,
-                Stage::Mixing(mut mixing) => match self.mix(&mut mixing)? {
-                    Some(job) => (Stage::Mixing(mixing), Some(Step::Effect(job))),
-                    None => {
-                        let pieces = mixing.pieces();
-                        (Stage::Closing(0), (!pieces.is_empty()).then_some(Step::Play(pieces)))
-                    }
-                },
+                Stage::Mixing(mixing) => self.run_mixing(mixing)?,
                 Stage::Closing(at) => {
                     let Some(listener) = listeners.get(at).copied() else { return Ok(Step::Rest) };
                     (Stage::Closing(at.saturating_add(1)), Some(Step::Tell(Tell { listener, notice: Notice::PassCloses })))
@@ -176,6 +170,15 @@ impl Engine {
                 return Ok(step);
             }
         }
+    }
+
+    /// 使った標本の音を、効果に通す頼みがあるまで作る。
+    fn run_mixing(&mut self, mut mixing: Box<Mixing>) -> Result<(Stage, Option<Step>), Fault> {
+        if let Some(job) = self.mix(&mut mixing)? {
+            return Ok((Stage::Mixing(mixing), Some(Step::Effect(job))));
+        }
+        let pieces = mixing.pieces();
+        Ok((Stage::Closing(0), (!pieces.is_empty()).then_some(Step::Play(pieces))))
     }
 
     /// [`Step::Effect`] の結果を受ける。`silent` は出力の旗が XAPO_BUFFER_SILENT か。

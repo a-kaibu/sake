@@ -11928,3 +11928,8 @@ golden = true
 name = "d3d11integer"
 about = "画素シェーダーの整数の掛け算・足し合わせ・割り算・大小の語を確かめるゲスト (`guest/d3d11integer.c`)。"
 golden = true
+
+[[guest]]
+name = "xaudiofx"
+about = "XAudio2 の効果の列の呼ばれ方のゲスト (`guest/xaudiofx.c`)。"
+golden = true

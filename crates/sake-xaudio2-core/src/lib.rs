@@ -28,3 +28,4 @@ pub mod queue;
 pub mod rack;
 pub mod units;
 pub mod voice;
+pub mod xapo;

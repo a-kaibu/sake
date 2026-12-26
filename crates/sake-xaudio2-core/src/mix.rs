@@ -542,7 +542,10 @@ impl Engine {
     fn send_bus(&mut self, mixing: &mut Mixing, voice: VoiceId, samples: Vec<f32>, at: usize) -> Result<(), Fault> {
         let Some(rate) = self.voice(voice).map(Voice::rate) else { return Ok(()) };
         let branches = self.branched(voice, samples);
-        let higher = mixing.buses.get_mut(at.saturating_add(1)..).unwrap_or_default();
+        let higher = match mixing.buses.get_mut(at.saturating_add(1)..) {
+            Some(higher) => higher,
+            None => &mut [],
+        };
         let piece = self.emit(voice, &branches, rate, Ratio::ONE, higher)?;
         mixing.pieces.extend(piece);
         Ok(())
@@ -567,16 +570,14 @@ impl Engine {
             mixing.work = Some(Work { job, done: false, bus });
             return Ok(());
         }
-        match bus {
-            Some(at) => self.send_bus(mixing, voice, samples, usize::clamped(at)),
-            None => {
-                let Some(source) = self.voice(voice).and_then(Voice::source) else { return Ok(()) };
-                let (rate, ratio) = (source.format().rate(), source.ratio());
-                let branches = self.branched(voice, samples);
-                let piece = self.emit(voice, &branches, rate, ratio, &mut mixing.buses)?;
-                mixing.pieces.extend(piece);
-                Ok(())
-            }
+        if let Some(at) = bus {
+            return self.send_bus(mixing, voice, samples, usize::clamped(at));
         }
+        let Some(source) = self.voice(voice).and_then(Voice::source) else { return Ok(()) };
+        let (rate, ratio) = (source.format().rate(), source.ratio());
+        let branches = self.branched(voice, samples);
+        let piece = self.emit(voice, &branches, rate, ratio, &mut mixing.buses)?;
+        mixing.pieces.extend(piece);
+        Ok(())
     }
 }

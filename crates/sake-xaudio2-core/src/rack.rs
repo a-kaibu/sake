@@ -1,5 +1,6 @@
 //! 声の持つ効果の列と、拍の中で効果に音を通す頼み。
 
+use sake_num::Clamped as _;
 use sake_save::Save;
 
 use crate::effects::{Object, Opened};
@@ -48,12 +49,12 @@ impl Rack {
 
     /// `at` 番の効果。
     fn seat(&self, at: u32) -> Option<&Seat> {
-        self.seats.get(usize::try_from(at).ok()?)
+        self.seats.get(usize::clamped(at))
     }
 
     /// `at` 番の効果を変えるために借りる。
     fn seat_mut(&mut self, at: u32) -> Option<&mut Seat> {
-        self.seats.get_mut(usize::try_from(at).ok()?)
+        self.seats.get_mut(usize::clamped(at))
     }
 
     /// `at` 番の効果の持つ参照。

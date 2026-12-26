@@ -153,6 +153,19 @@ mod mixing {
             prop_assert_eq!(silences, vec![true]);
         }
 
+        /// 列は、足した効果の順に、掛けるかを持つ。
+        #[test]
+        fn a_rack_keeps_its_switches(flags in prop::collection::vec(any::<bool>(), 0..8)) {
+            let Some(xapo) = NonZeroU32::new(7) else { return Err(TestCaseError::fail("番地")) };
+            let rack = Rack::new(flags.iter().map(|on| (Opened { xapo: Object(xapo), parameters: None }, *on)));
+            prop_assert_eq!(rack.is_empty(), flags.is_empty());
+            prop_assert_eq!(rack.opened().len(), flags.len());
+            for (at, on) in (0..).zip(&flags) {
+                prop_assert_eq!(rack.enabled(at), Some(*on));
+            }
+            prop_assert_eq!(rack.enabled(u32::try_from(flags.len()).unwrap()), None);
+        }
+
         /// 主の声のチャンネルの値は、声のチャンネルの値に、チャンネルの音量・声の音量・行列・主の声の音量を掛けて足したもの。頼まなければ既定の行列。
         #[test]
         fn every_volume_is_multiplied((from, to, asked, frame) in voices(), order: [bool; 2]) {
