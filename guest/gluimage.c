@@ -196,6 +196,45 @@ static void build(int components, int width, int height, DWORD format, DWORD typ
     }
 }
 
+/* 比が軸ごとに違う大きさ、行と画素の飛ばし、バイトの入れ替え、色でない形式。 */
+static void more(void) {
+    static const int sizes[][4] = {
+        {7, 2, 3, 5}, {2, 7, 5, 3}, {4, 4, 2, 5}, {3, 3, 1, 1}, {1, 1, 3, 3}, {4, 1, 2, 1}, {37, 23, 16, 20}, {11, 13, 17, 19}, {3, 3, -1, 2},
+    };
+    static const DWORD formats[] = {0x1900, 0x1901, 0x1902, 0x1903, 0x1904, 0x1905, 0x8000};
+    static const DWORD types[] = {0x1A00, 0x1407, 0x140A};
+    static const DWORD stores[][2] = {{0xCF3, 1}, {0xCF4, 2}, {0xCF0, 1}, {0xCF1, 1}, {0xD03, 1}, {0xD04, 2}, {0xD00, 1}, {0xD01, 1}};
+    DWORD i;
+    for (i = 0; i < COUNT(sizes); i++) {
+        scale(GL_LUMINANCE, GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, sizes[i][0], sizes[i][1], sizes[i][2], sizes[i][3]);
+    }
+    for (i = 0; i < COUNT(formats); i++) {
+        scale(formats[i], GL_UNSIGNED_BYTE, GL_UNSIGNED_BYTE, 4, 4, 3, 3);
+    }
+    for (i = 0; i < COUNT(types); i++) {
+        scale(GL_RGB, types[i], GL_UNSIGNED_BYTE, 4, 4, 3, 3);
+        scale(0x1900, types[i], GL_UNSIGNED_BYTE, 4, 4, 3, 3);
+        scale(0x1900, GL_UNSIGNED_BYTE, types[i], 4, 4, 3, 3);
+    }
+    for (i = 0; i < COUNT(stores); i++) {
+        glPixelStorei(stores[i][0], (int)stores[i][1]);
+        scale(GL_RGB, GL_UNSIGNED_SHORT, GL_UNSIGNED_SHORT, 3, 3, 2, 2);
+        build(3, 4, 4, GL_RGB, GL_UNSIGNED_SHORT);
+        glPixelStorei(stores[i][0], 0);
+    }
+    build(3, -4, 4, GL_RGB, GL_UNSIGNED_BYTE);
+    build(1, 4, 4, 0x1900, GL_UNSIGNED_BYTE);
+    build(1, 5, 3, 0x1902, GL_UNSIGNED_BYTE);
+    build(3, 5, 3, 0x1903, GL_UNSIGNED_BYTE);
+    glBegin(0);
+    i = (DWORD)gluBuild2DMipmaps(GL_TEXTURE_2D, 3, 4, 4, GL_RGB, GL_UNSIGNED_BYTE, source);
+    glEnd();
+    put("build.inside");
+    word(i);
+    word(glGetError());
+    put("\r\n");
+}
+
 static void builds(void) {
     build(3, 4, 4, GL_RGB, GL_UNSIGNED_BYTE);
     build(4, 8, 2, GL_RGBA, GL_UNSIGNED_BYTE);
@@ -224,6 +263,7 @@ void entry(void) {
     pattern();
     scales();
     builds();
+    more();
     put("gluimage: exit\r\n");
     ExitProcess(42);
 }
