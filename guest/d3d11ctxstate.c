@@ -79,6 +79,37 @@ static void *made(const char *name, DWORD flags, const DWORD *levels, DWORD many
     return state;
 }
 
+/* 別の装置 (WARP) を `creation` の旗で作り、状態を二つの旗で作る。 */
+static void on(const char *name, DWORD creation) {
+    static const DWORD levels[] = {0xB000};
+    void *other = NULL, *other1 = NULL, *state;
+    DWORD level = 0, flags, answer = D3D11CreateDevice(NULL, 5, NULL, creation, levels, 1, 7, &other, &level, NULL);
+    line(name, answer);
+    if (answer != 0) {
+        return;
+    }
+    SLOT(ASK, other, 0)(other, &IID_DEVICE1, &other1);
+    for (flags = 0; flags < 2; flags++) {
+        DWORD chosen = 0x11;
+        state = (void *)0x11;
+        answer = SLOT(MAKE_STATE, other1, DEVICE_MAKE_STATE)(other1, flags, levels, 1, 7, &IID_DEVICE, &chosen, &state);
+        put(flags == 0 ? " zero" : " one");
+        put_value("hr", answer);
+        put_value("chosen", chosen);
+        done();
+        if (answer == 0) {
+            SLOT(COUNT, state, RELEASE)(state);
+        }
+    }
+    SLOT(COUNT, other1, RELEASE)(other1);
+    SLOT(COUNT, other, RELEASE)(other);
+}
+
+static void elsewhere(void) {
+    on("plain", 0);
+    on("single", 1);
+}
+
 /* 今の状態の頂点のつなぎ方・画素シェーダー・描く範囲の数。 */
 static void now(const char *name) {
     DWORD topology = 0x11, many = 16, classes = 0;
@@ -138,31 +169,30 @@ void entry(void) {
     line("context1", SLOT(ASK, context, 0)(context, &IID_CONTEXT1, &context1));
     line("device.count", references(device));
 
-    made("flag.one.first", 1, both, 2, 7, &IID_DEVICE1, 1);
-    made("ten.first", 0, low + 1, 1, 7, &IID_TEN1, 1);
-    made("ten.zero.first", 0, both + 1, 1, 7, &IID_TEN, 1);
-    made("one.zero", 0, both + 1, 1, 7, &IID_DEVICE1, 1);
-    made("one.one", 0, both, 1, 7, &IID_DEVICE1, 1);
-    made("one.both", 0, both, 2, 7, &IID_DEVICE1, 1);
-    made("eleven", 0, both, 2, 7, &IID_DEVICE, 1);
-    made("eleven.zero", 0, both + 1, 1, 7, &IID_DEVICE, 1);
-    made("low", 0, low, 2, 7, &IID_DEVICE, 1);
-    made("high", 0, high, 2, 7, &IID_DEVICE, 1);
-    made("odd", 0, odd, 1, 7, &IID_DEVICE, 1);
-    made("none", 0, both, 0, 7, &IID_DEVICE, 1);
-    made("sdk.six", 0, both, 2, 6, &IID_DEVICE, 1);
-    made("sdk.zero", 0, both, 2, 0, &IID_DEVICE, 1);
+    made("one.zero.first", 0, both + 1, 1, 7, &IID_DEVICE1, 1);
+    elsewhere();
+    made("one.zero", 1, both + 1, 1, 7, &IID_DEVICE1, 1);
+    made("one.one", 1, both, 1, 7, &IID_DEVICE1, 1);
+    made("one.both", 1, both, 2, 7, &IID_DEVICE1, 1);
+    made("eleven", 1, both, 2, 7, &IID_DEVICE, 1);
+    made("eleven.zero", 1, both + 1, 1, 7, &IID_DEVICE, 1);
+    made("low", 1, low, 2, 7, &IID_DEVICE, 1);
+    made("high", 1, high, 2, 7, &IID_DEVICE, 1);
+    made("odd", 1, odd, 1, 7, &IID_DEVICE, 1);
+    made("none", 1, both, 0, 7, &IID_DEVICE, 1);
+    made("sdk.six", 1, both, 2, 6, &IID_DEVICE, 1);
+    made("sdk.zero", 1, both, 2, 0, &IID_DEVICE, 1);
     made("flag.one", 1, both, 2, 7, &IID_DEVICE, 1);
     made("flag.two", 2, both, 2, 7, &IID_DEVICE, 1);
     made("flag.high", 0x80000000, both, 2, 7, &IID_DEVICE, 1);
-    made("iid.nothing", 0, both, 2, 7, &IID_NOTHING, 1);
-    made("iid.context", 0, both, 2, 7, &IID_CONTEXT, 1);
-    made("iid.unknown", 0, both, 2, 7, &IID_UNKNOWN, 1);
-    made("no.out", 0, both, 2, 7, &IID_DEVICE, 0);
-    made("no.out.bad", 0, odd, 1, 7, &IID_DEVICE, 0);
+    made("iid.nothing", 1, both, 2, 7, &IID_NOTHING, 1);
+    made("iid.context", 1, both, 2, 7, &IID_CONTEXT, 1);
+    made("iid.unknown", 1, both, 2, 7, &IID_UNKNOWN, 1);
+    made("no.out", 1, both, 2, 7, &IID_DEVICE, 0);
+    made("no.out.bad", 1, odd, 1, 7, &IID_DEVICE, 0);
 
-    first = made("make", 0, both + 1, 1, 7, &IID_DEVICE, 1);
-    second = made("make.again", 0, both + 1, 1, 7, &IID_DEVICE, 1);
+    first = made("make", 1, both + 1, 1, 7, &IID_DEVICE, 1);
+    second = made("make.again", 1, both + 1, 1, 7, &IID_DEVICE, 1);
     line("make.distinct", first != second);
     if (first == NULL || second == NULL) {
         ExitProcess(42);
@@ -214,9 +244,9 @@ void entry(void) {
         done();
     }
 
-    ten = made("ten", 0, low + 1, 1, 7, &IID_TEN1, 1);
-    made("ten.old", 0, low + 1, 1, 7, &IID_TEN, 1);
-    made("ten.high", 0, both, 2, 7, &IID_TEN1, 1);
+    ten = made("ten", 1, low + 1, 1, 7, &IID_TEN1, 1);
+    made("ten.old", 1, low + 1, 1, 7, &IID_TEN, 1);
+    made("ten.high", 1, both, 2, 7, &IID_TEN1, 1);
     asks("ask.ten.device", device, &IID_TEN1);
     now("before.ten");
     swapped("swap.ten", ten, start, 1);
