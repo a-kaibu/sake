@@ -357,6 +357,19 @@ impl Streams {
         self.0.get(&id).map(|end| end.inbox.len()).absent(Absent::NotFound, 0)
     }
 
+    /// もう進まない向き。受ける向きは相手が送りを終えるか自分で閉じれば、送る向きは自分で閉じれば、切れれば両方。
+    ///
+    /// # 契約
+    /// - 後: つながっていなければ、どちらの向きも進む
+    ///   @test(sake-net-core inet::streams::tests::a_closed_peer_takes_one_more_send)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub fn halves(&self, id: u64) -> Shut {
+        let broken = self.broken(id);
+        self.0.get(&id).map(|end| Shut { read: end.over() || broken, write: end.shut.write || broken }).absent(Absent::NotFound, Shut::default())
+    }
+
     /// 待たずにできること。
     ///
     /// # 契約

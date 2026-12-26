@@ -107,6 +107,13 @@ impl Input for Source<'_> {
         }
     }
 
+    fn closed(&mut self) -> Result<bool, StorageError> {
+        match self {
+            Source::Outer(input) => input.closed(),
+            Source::Pipe(channel) => channel.closed(),
+        }
+    }
+
     fn consume(&mut self, count: usize) {
         match self {
             Source::Outer(input) => input.consume(count),
