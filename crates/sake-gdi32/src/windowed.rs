@@ -90,6 +90,21 @@ struct WindowSurface {
     frame: Option<FrameLayer>,
 }
 
+impl WindowSurface {
+    /// 枠に描いた画素があれば、枠ともう一度見せる印を付ける。
+    fn show_frame_again(&mut self) {
+        let Some(layer) = &mut self.frame else { return };
+        layer.show_again();
+        self.drawn = true;
+    }
+
+    /// 枠の層があれば、前に見せてから変わったかの印を `unshown` にする。
+    fn mark_frame(&mut self, unshown: bool) {
+        let Some(layer) = &mut self.frame else { return };
+        layer.mark(unshown);
+    }
+}
+
 /// ウィンドウの面の表と、画面。
 #[derive(Debug, Save)]
 pub struct WindowSurfaces {
@@ -508,10 +523,7 @@ impl WindowSurfaces {
     pub fn redraw_same(&mut self, hwnd: Hwnd) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.drawn |= window.canvas.is_drawn();
-            if let Some(layer) = &mut window.frame {
-                layer.show_again();
-                window.drawn = true;
-            }
+            window.show_frame_again();
         }
     }
 
@@ -572,9 +584,7 @@ impl WindowSurfaces {
             self.present(env, hwnd);
             if let Some(window) = self.windows.get_mut(&hwnd) {
                 window.drawn = unshown;
-                if let Some(layer) = &mut window.frame {
-                    layer.mark(border);
-                }
+                window.mark_frame(border);
             }
         }
     }
