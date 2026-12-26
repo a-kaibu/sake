@@ -5,12 +5,18 @@
 #[cfg(test)]
 mod tests;
 
-use sake_raster::fixed3d::{CONSTANTS, Fetch, Modifier, Operand, Operation, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS};
+use sake_raster::fixed3d::{CONSTANTS, Fetch, Issue, Modifier, Operand, Operation, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS};
 
 use super::{DEF, Fault, instructions};
 
+/// texcoord と texcrd の命令の番号。
+const TEXCOORD: u32 = 64;
+/// texkill の命令の番号。
+const TEXKILL: u32 = 65;
 /// tex と texld の命令の番号。
 const TEX: u32 = 66;
+/// 前の命令と並べて実行する印 (D3DSI_COISSUE)。
+const COISSUE: u32 = 0x4000_0000;
 /// ps_1_1 から ps_1_3 のテクスチャのレジスターの数。
 const TEXTURES: usize = 4;
 /// 演算の枠の数。
@@ -58,7 +64,8 @@ fn operand(minor: Minor, token: u32) -> Result<Operand, Fault> {
         (1, number) if number < 2 => Register::Color(number),
         (2, number) if number < CONSTANTS => Register::Constant(number),
         (3, number) if number < TEXTURES && minor < Minor::Four => Register::Texture(number),
-        (3, _) => return Err(Fault::Unmeasured),
+        // ps_1_4 の演算は t# を読めない。
+        (3, _) if minor < Minor::Four => return Err(Fault::Unmeasured),
         _ => return Err(Fault::Invalid),
     };
     let replicate = match (token >> 16 & 0xFF, minor) {
@@ -93,12 +100,34 @@ struct Written {
     saturated: u8,
 }
 
+/// 命令の使う枠の数。
+const fn cost(minor: Minor, operation: Operation) -> u32 {
+    match (operation, minor) {
+        (Operation::Positive(..), Minor::One | Minor::Two | Minor::Three) => 2,
+        (
+            Operation::Positive(..)
+            | Operation::Move(..)
+            | Operation::Add(..)
+            | Operation::Subtract(..)
+            | Operation::Multiply(..)
+            | Operation::MultiplyAdd(..)
+            | Operation::Dot3(..)
+            | Operation::Dot4(..)
+            | Operation::Interpolate(..)
+            | Operation::Above(..),
+            _,
+        ) => 1,
+    }
+}
+
 /// 読み進めた命令の列の状態。
 #[derive(Default)]
 struct Reader {
     program: PixelProgram,
     temps: [Written; TEMPS],
     textures: [Written; TEXTURES],
+    /// 最後の命令が書く前の `temps` と `textures`。
+    before: ([Written; TEMPS], [Written; TEXTURES]),
     slots: u32,
     compares: u32,
     dots: u32,
@@ -138,35 +167,67 @@ impl Reader {
         Ok(())
     }
 
-    fn fetch(&mut self, minor: Minor, operands: &[u32]) -> Result<(), Fault> {
-        let (to, stage) = match (minor, operands) {
-            (Minor::Four, &[to, from]) => {
+    fn fetch(&mut self, minor: Minor, code: u32, operands: &[u32]) -> Result<(), Fault> {
+        if !self.program.steps.is_empty() {
+            return Err(Fault::Invalid);
+        }
+        let (fetch, written) = match (minor, code, operands) {
+            (Minor::Four, TEX, &[to, from]) => {
                 let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
                 // 段と違う番号の座標と、割る値の修飾は測っていない。
                 if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
                     return Err(Fault::Unmeasured);
                 }
-                (Register::Temp(into), into)
+                let to = Register::Temp(into);
+                (Fetch::Sample { to, stage: into }, Some((to, ALL)))
             }
-            (Minor::One | Minor::Two | Minor::Three, &[to]) => {
-                let (3, into) = named(to) else { return Err(Fault::Invalid) };
-                if into >= TEXTURES {
+            (Minor::Four, TEXCOORD, &[to, from]) => {
+                let ((0, into), (3, set)) = (named(to), named(from)) else { return Err(Fault::Unmeasured) };
+                if into != set || into >= SAMPLERS || from >> 16 & 0xFFF != 0x0E4 {
+                    return Err(Fault::Unmeasured);
+                }
+                if to >> 16 & 0xF != u32::from(RGB) {
                     return Err(Fault::Invalid);
                 }
-                (Register::Texture(into), into)
+                let to = Register::Temp(into);
+                (Fetch::Copy { to, stage: into }, Some((to, RGB)))
+            }
+            (_, TEXKILL, &[to]) => {
+                let (3, stage) = named(to) else { return Err(Fault::Invalid) };
+                if stage >= SAMPLERS || (minor != Minor::Four && stage >= TEXTURES) {
+                    return Err(Fault::Invalid);
+                }
+                (Fetch::Kill { stage }, None)
+            }
+            (Minor::One | Minor::Two | Minor::Three, TEX | TEXCOORD, &[to]) => {
+                let (3, stage) = named(to) else { return Err(Fault::Invalid) };
+                if stage >= TEXTURES {
+                    return Err(Fault::Invalid);
+                }
+                let to = Register::Texture(stage);
+                let fetch = if code == TEX { Fetch::Sample { to, stage } } else { Fetch::Coordinate { to, stage } };
+                (fetch, Some((to, ALL)))
             }
             _ => return Err(Fault::Invalid),
         };
-        let ordered = self.program.fetches.last().is_none_or(|last| last.stage < stage);
-        if !ordered || !self.program.steps.is_empty() {
-            return Err(Fault::Unmeasured);
+        // ps_1_3 までの t# の命令は、番号の順に一度ずつ。
+        if minor != Minor::Four {
+            let number = |fetch: &Fetch| match *fetch {
+                Fetch::Sample { stage, .. } | Fetch::Coordinate { stage, .. } | Fetch::Copy { stage, .. } | Fetch::Kill { stage } => stage,
+            };
+            if self.program.fetches.last().is_some_and(|last| number(last) >= number(&fetch)) {
+                return Err(Fault::Invalid);
+            }
         }
-        self.written(to).ok_or(Fault::Invalid)?.lanes = ALL;
-        self.program.fetches.push(Fetch { to, stage });
+        if let Some((to, lanes)) = written {
+            self.written(to).ok_or(Fault::Invalid)?.lanes |= lanes;
+        }
+        self.program.fetches.push(fetch);
         Ok(())
     }
 
-    fn arithmetic(&mut self, minor: Minor, code: u32, operands: &[u32]) -> Result<(), Fault> {
+    fn arithmetic(&mut self, minor: Minor, token: u32, operands: &[u32]) -> Result<(), Fault> {
+        let (code, paired) = (token & !COISSUE, token & COISSUE != 0);
         if !matches!(code, 1..=5 | 8 | 9 | 18 | 80 | 88) {
             return Err(Fault::Unmeasured);
         }
@@ -201,7 +262,7 @@ impl Reader {
         }
         // t# への書き込みは、tex で読んだ t# の全ての成分への物だけを測った。
         if let Register::Texture(number) = held
-            && (mask != ALL || !self.program.fetches.iter().any(|fetch| fetch.stage == number))
+            && (mask != ALL || number >= TEXTURES || !self.program.fetches.iter().any(|fetch| matches!(fetch, Fetch::Sample { to, .. } | Fetch::Coordinate { to, .. } if *to == held)))
         {
             return Err(Fault::Unmeasured);
         }
@@ -220,15 +281,80 @@ impl Reader {
             (13, Minor::Four) => Scale::Eighth,
             _ => return Err(Fault::Invalid),
         };
-        self.check(minor, operation, &sources, mask)?;
+        // ps_1_3 まで、並べた二つ目のアルファの cnd は、条件を読まずに二つ目の引数を取る。
+        let operation = match operation {
+            Operation::Above(_, taken, _) if paired && minor != Minor::Four && mask == ALPHA => Operation::Move(taken),
+            Operation::Above(..)
+            | Operation::Positive(..)
+            | Operation::Move(..)
+            | Operation::Add(..)
+            | Operation::Subtract(..)
+            | Operation::Multiply(..)
+            | Operation::MultiplyAdd(..)
+            | Operation::Dot3(..)
+            | Operation::Dot4(..)
+            | Operation::Interpolate(..) => operation,
+        };
+        let step = Step { operation, to: held, mask, saturate, scale };
+        if paired {
+            // 並べられるのは、片方が .rgb で他方が .a の二つ。dp4 は並べられず、dp3 は .rgb の側だけ。
+            let first = match self.program.steps.last() {
+                Some(&Issue { first, second: None }) => first,
+                Some(&Issue { second: Some(_), .. }) | None => return Err(Fault::Invalid),
+            };
+            let apart = matches!((first.mask, step.mask), (RGB, ALPHA) | (ALPHA, RGB));
+            let fits = |step: Step| match step.operation {
+                Operation::Dot4(..) => false,
+                Operation::Dot3(..) => step.mask == RGB,
+                Operation::Move(..) | Operation::Add(..) | Operation::Subtract(..) | Operation::Multiply(..) | Operation::MultiplyAdd(..) | Operation::Interpolate(..) | Operation::Above(..) | Operation::Positive(..) => true,
+            };
+            if !apart || !fits(first) || !fits(step) {
+                return Err(Fault::Invalid);
+            }
+            // 二つ目は、一つ目が書く前の値を読む。
+            let after = (std::mem::replace(&mut self.temps, self.before.0), std::mem::replace(&mut self.textures, self.before.1));
+            let read = self.check(minor, operation, &sources, mask);
+            (self.temps, self.textures) = after;
+            read?;
+            self.count(minor, cost(minor, operation).saturating_sub(cost(minor, first.operation)), operation)?;
+        } else {
+            self.before = (self.temps, self.textures);
+            self.check(minor, operation, &sources, mask)?;
+            self.count(minor, cost(minor, operation), operation)?;
+        }
         let written = self.written(held).ok_or(Fault::Invalid)?;
         written.lanes |= mask;
         written.saturated = if saturate { written.saturated | mask } else { written.saturated & !mask };
-        self.program.steps.push(Step { operation, to: held, mask, saturate, scale });
+        match self.program.steps.last_mut() {
+            Some(issue) if paired => issue.second = Some(step),
+            Some(_) | None => self.program.steps.push(Issue { first: step, second: None }),
+        }
         Ok(())
     }
 
-    /// 引数の組み合わせと、命令の数の上限。
+    /// 枠と、演算の数の上限。
+    fn count(&mut self, minor: Minor, slots: u32, operation: Operation) -> Result<(), Fault> {
+        match operation {
+            Operation::Positive(..) if minor != Minor::Four => self.compares = self.compares.saturating_add(1),
+            Operation::Dot4(..) => self.dots = self.dots.saturating_add(1),
+            Operation::Positive(..)
+            | Operation::Move(..)
+            | Operation::Add(..)
+            | Operation::Subtract(..)
+            | Operation::Multiply(..)
+            | Operation::MultiplyAdd(..)
+            | Operation::Dot3(..)
+            | Operation::Interpolate(..)
+            | Operation::Above(..) => {}
+        }
+        self.slots = self.slots.saturating_add(slots);
+        if self.slots > SLOTS || self.compares > 3 || (minor != Minor::Four && self.dots > 4) {
+            return Err(Fault::Invalid);
+        }
+        Ok(())
+    }
+
+    /// 引数の組み合わせ。
     fn check(&mut self, minor: Minor, operation: Operation, sources: &[Operand], mask: u8) -> Result<(), Fault> {
         let mut constants = 0_u8;
         for source in sources {
@@ -254,29 +380,6 @@ impl Reader {
         if refused {
             return Err(Fault::Invalid);
         }
-        let cost = match operation {
-            Operation::Positive(..) if minor != Minor::Four => {
-                self.compares = self.compares.saturating_add(1);
-                2
-            }
-            Operation::Dot4(..) => {
-                self.dots = self.dots.saturating_add(1);
-                1
-            }
-            Operation::Positive(..)
-            | Operation::Move(..)
-            | Operation::Add(..)
-            | Operation::Subtract(..)
-            | Operation::Multiply(..)
-            | Operation::MultiplyAdd(..)
-            | Operation::Dot3(..)
-            | Operation::Interpolate(..)
-            | Operation::Above(..) => 1,
-        };
-        self.slots = self.slots.saturating_add(cost);
-        if self.slots > SLOTS || self.compares > 3 || (minor != Minor::Four && self.dots > 4) {
-            return Err(Fault::Invalid);
-        }
         Ok(())
     }
 }
@@ -295,10 +398,12 @@ pub fn parse(words: &[u32]) -> Result<PixelProgram, Fault> {
     for (token, operands) in instructions(body)? {
         match token {
             DEF => reader.define(operands)?,
-            TEX => reader.fetch(minor, operands)?,
-            // 並べて実行する印と phase は測っていない。
-            _ if token > 0xFFFF => return Err(Fault::Unmeasured),
-            code => reader.arithmetic(minor, code, operands)?,
+            TEX | TEXCOORD | TEXKILL => reader.fetch(minor, token, operands)?,
+            // テクスチャの命令と def は並べられない。
+            _ if matches!(token & !COISSUE, DEF | TEXCOORD | TEXKILL | TEX) => return Err(Fault::Invalid),
+            // phase と、他の印は測っていない。
+            _ if token & !COISSUE > 0xFFFF => return Err(Fault::Unmeasured),
+            token => reader.arithmetic(minor, token, operands)?,
         }
     }
     if reader.temps.first().is_none_or(|first| first.lanes != ALL) {

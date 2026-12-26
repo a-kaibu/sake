@@ -45,7 +45,7 @@ pub use self::light::{Light, Lighting, Source};
 pub use self::mip::Mips;
 pub use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, Grain, Output, Stencil, StencilOp, Target};
 pub use self::process::{Process, Shaded};
-pub use self::program::{CONSTANTS, Fetch, Modifier, Operand, Operation, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS};
+pub use self::program::{CONSTANTS, Fetch, Issue, Modifier, Operand, Operation, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS};
 pub use self::space::{Haze, Space};
 pub use self::stage::Stage;
 pub use self::texgen::{CoordinateCodes, Coordinates, Matrix};
