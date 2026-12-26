@@ -17,6 +17,7 @@ use super::cases::WindowscodecsCase;
 use super::needs;
 use super::objects::{Halt, Object, object, read_many, write};
 use sake_windowscodecs_core::refusal::Refusal;
+use sake_windowscodecs_core::seek::{Cursor, Origin, Part, Stretch, advanced, within};
 use sake::end::End;
 use sake::guest::{Va, host_len, len32};
 use sake::svc::files::FileKey;
@@ -95,150 +96,6 @@ pub(super) enum Tap {
     /// ゲームの流れ (番地)。デコーダーを作るときだけ呼ぶので、後の読みは扱わない。
     #[save(3)]
     Guest(#[save(1)] u32),
-}
-
-/// 移動の起点。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Origin {
-    /// 先頭。
-    Start,
-    /// 今の位置。
-    Here,
-    /// 終わり。
-    End,
-}
-
-impl Origin {
-    /// IStream::Seek の起点の語。
-    ///
-    /// # 契約
-    /// - 拒む: 3 以上は `InvalidArgument`
-    /// - 後: 0 は先頭、1 は今の位置、2 は終わり @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (拒む)
-    pub(super) const fn of(word: u32) -> Result<Origin, Refusal> {
-        match word {
-            0 => Ok(Origin::Start),
-            1 => Ok(Origin::Here),
-            2 => Ok(Origin::End),
-            3.. => Err(Refusal::InvalidArgument),
-        }
-    }
-
-    /// 起点の語。
-    ///
-    /// # 契約
-    /// - 後: [`Origin::of`] で元に戻る語 @kani(wic_stream_moves)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
-    const fn word(self) -> u32 {
-        match self {
-            Origin::Start => 0,
-            Origin::Here => 1,
-            Origin::End => 2,
-        }
-    }
-
-    /// 位置が `at`、大きさが `size` の流れの、起点の位置。
-    ///
-    /// # 契約
-    /// - 後: 先頭は 0、今の位置は `at`、終わりは `size` @kani(wic_stream_moves)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (選ぶだけ)
-    const fn base(self, at: u64, size: u64) -> u64 {
-        match self {
-            Origin::Start => 0,
-            Origin::Here => at,
-            Origin::End => size,
-        }
-    }
-}
-
-/// `base` から符号付きの `by` だけ動いた位置。
-///
-/// # 契約
-/// - 拒む: 0 を下回るか 2^63 以上なら `None`
-/// - 後: 動いた位置 @kani(wic_stream_moves)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
-const fn moved(base: u64, by: i64) -> Option<u64> {
-    match base.checked_add_signed(by) {
-        Some(to) if to <= i64::MAX.cast_unsigned() => Some(to),
-        Some(_) | None => None,
-    }
-}
-
-/// 大きさ `size` のメモリの流れの、動いた先の位置。
-///
-/// # 契約
-/// - 拒む: 負の位置と 2^32 以上は `ValueOverflow`、終わりより先は `InvalidArgument`
-/// - 後: 大きさ以下の位置 @kani(wic_memory_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
-pub(super) fn in_memory(origin: Origin, by: i64, at: u32, size: u32) -> Result<u32, Refusal> {
-    let to = moved(origin.base(u64::from(at), u64::from(size)), by).ok_or(Refusal::ValueOverflow)?;
-    let to = u32::try_from(to).map_err(|_| Refusal::ValueOverflow)?;
-    if to > size { Err(Refusal::InvalidArgument) } else { Ok(to) }
-}
-
-/// 元の流れの一部の、位置と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Part {
-    /// 位置。
-    pub at: u64,
-    /// 作ったときに頼まれた大きさ。
-    pub size: u64,
-    /// 元の流れに在る分の大きさ ([`present`])。
-    pub present: u64,
-}
-
-impl Part {
-    /// 動いた先の位置。
-    ///
-    /// 元の流れが頼まれた大きさに足りなければ、終わりからの移動は移動量を見ずに在る分の終わりへ動く。
-    ///
-    /// # 契約
-    /// - 拒む: 負の位置と 2^63 以上は `ValueOverflow`、在る分の終わりより先は `ValueOutOfRange`
-    /// - 後: 在る分の大きさ以下の位置 @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
-    pub(super) const fn sought(self, origin: Origin, by: i64) -> Result<u64, Refusal> {
-        if matches!(origin, Origin::End) && self.present < self.size {
-            return Ok(self.present);
-        }
-        match moved(origin.base(self.at, self.size), by) {
-            Some(to) if to <= self.present => Ok(to),
-            Some(_) => Err(Refusal::ValueOutOfRange),
-            None => Err(Refusal::ValueOverflow),
-        }
-    }
-}
-
-/// 元の流れの `under` バイトのうち、`start` からの `size` バイトに在る分。
-///
-/// # 契約
-/// - 拒む: `start` が終わりより先なら `None`
-/// - 後: `size` と、`start` から終わりまでの小さい方 @kani(wic_stream_moves) @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
-pub(super) const fn present(start: u64, size: u64, under: u64) -> Option<u64> {
-    match under.checked_sub(start) {
-        Some(left) if left < size => Some(left),
-        Some(_) => Some(size),
-        None => None,
-    }
-}
-
-/// `count` バイトを頼まれて、残り `left` バイトから読み書きする数。
-///
-/// # 契約
-/// - 後: 小さい方 @kani(wic_stream_moves)
-///
-/// 篩型で絞らない: 数はどの値でも (小さい方を選ぶだけ)
-const fn within(count: u32, left: u64) -> u32 {
-    let [a, b, c, d, e, f, g, h] = left.to_le_bytes();
-    let low = u32::from_le_bytes([a, b, c, d]);
-    if u32::from_le_bytes([e, f, g, h]) == 0 && low < count { low } else { count }
 }
 
 /// 番号 `number` の流れ。
@@ -383,7 +240,7 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
         Flow::Over(under) => extent(ctx, api, self::tap(ctx, api, under)?),
         Flow::Region { under, start, size, .. } => {
             let (whole, times) = extent(ctx, api, self::tap(ctx, api, under)?)?;
-            Ok((present(start, size, whole).ok_or(Refusal::ValueOverflow)?, times))
+            Ok((Stretch { start, size }.present(whole).ok_or(Refusal::ValueOverflow)?, times))
         }
         Flow::File(_) => Ok((u64::try_from(contents(ctx.dll(), number)?.len()).map_err(|_| Refusal::ValueOverflow)?, true)),
     }
@@ -439,17 +296,17 @@ pub(super) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
             return go(ctx, api, under, origin, by);
         }
         Flow::Memory { start, size, at } => {
-            let at = in_memory(origin, by, here(at, origin, api)?, size)?;
+            let at = Cursor { at: here(at, origin, api)?, size }.sought(origin, by)?;
             (Flow::Memory { start, size, at: Spot::At(at) }, u64::from(at))
         }
         Flow::Region { under, start, size, at } => {
             let whole = extent(ctx, api, self::tap(ctx, api, under)?)?.0;
-            let at = Part { at: here(at, origin, api)?, size, present: present(start, size, whole).absent(Absent::PastEnd, 0) }.sought(origin, by)?;
+            let at = Part { at: here(at, origin, api)?, size, present: Stretch { start, size }.present(whole).absent(Absent::PastEnd, 0) }.sought(origin, by)?;
             (Flow::Region { under, start, size, at: Spot::At(at) }, at)
         }
         Flow::File(at) => {
             let size = extent(ctx, api, tap)?.0;
-            let Some(at) = moved(origin.base(here(at, origin, api)?, size), by) else {
+            let Some(at) = (Part { at: here(at, origin, api)?, size, present: size }).reached(origin, by) else {
                 ctx.set_last_error(WinError::code::<131>())?;
                 return Err(Refusal::NegativeSeek.into());
             };
@@ -513,23 +370,25 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             pull(ctx, api, under, count)
         }
         Flow::Memory { start, size, at } => {
-            let at = placed(at, api)?;
-            let len = within(count, u64::from(size.saturating_sub(at)));
-            let bytes = read_many(ctx, Va::new(start.wrapping_add(at)), host_len(len))?;
-            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(at.saturating_add(len)) })?;
+            let cursor = Cursor { at: placed(at, api)?, size };
+            let len = within(count, u64::from(cursor.left()));
+            let bytes = read_many(ctx, Va::new(cursor.address(start)), host_len(len))?;
+            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(cursor.advanced(len)) })?;
             Ok(bytes)
         }
         Flow::Region { under, start, size, at } => {
             let (source, at) = (self::tap(ctx, api, under)?, placed(at, api)?);
-            let left = present(start, size, extent(ctx, api, source)?.0).absent(Absent::PastEnd, 0).saturating_sub(at);
+            let stretch = Stretch { start, size };
+            let present = stretch.present(extent(ctx, api, source)?.0).absent(Absent::PastEnd, 0);
+            let left = Part { at, size, present }.left();
             let len = within(count, left);
             if len == 0 {
                 return Ok(Vec::new());
             }
-            let before = borrowed(ctx, api, source, start.saturating_add(at))?;
+            let before = borrowed(ctx, api, source, stretch.position(at))?;
             let bytes = pull(ctx, api, source, len)?;
             placed_at(ctx, api, source, before)?;
-            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(at.saturating_add(u64::from(len))) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(advanced(at, len)) })?;
             Ok(bytes)
         }
         Flow::File(at) => {
@@ -537,7 +396,7 @@ pub(super) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             let from = usize::try_from(at).ok().and_then(|from| bytes.get(from..)).absent_default(Absent::PastEnd);
             let read = from.get(..host_len(count)).absent(Absent::PastEnd, from).to_vec();
             let len = len32(read.len()).ok_or(state("流れから読んだ長さ"))?;
-            set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(at.saturating_add(u64::from(len)))))?;
+            set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(advanced(at, len))))?;
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(read)
         }
@@ -571,26 +430,26 @@ pub(super) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             push(ctx, api, under, from, count)
         }
         Flow::Memory { start, size, at } => {
-            let at = placed(at, api)?;
-            if count > size.saturating_sub(at) {
+            let cursor = Cursor { at: placed(at, api)?, size };
+            if count > cursor.left() {
                 return Err(Refusal::MediumFull.into());
             }
             let bytes = read_many(ctx, from, host_len(count))?;
-            write(ctx, Va::new(start.wrapping_add(at)), &bytes)?;
-            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(at.saturating_add(count)) })?;
+            write(ctx, Va::new(cursor.address(start)), &bytes)?;
+            set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(cursor.advanced(count)) })?;
             Ok(count)
         }
         Flow::Region { under, start, size, at } => {
             let at = placed(at, api)?;
-            let len = within(count, size.saturating_sub(at));
+            let len = within(count, Part { at, size, present: size }.left());
             if len == 0 {
                 return Ok(0);
             }
             let source = self::tap(ctx, api, under)?;
-            let before = borrowed(ctx, api, source, start.saturating_add(at))?;
+            let before = borrowed(ctx, api, source, Stretch { start, size }.position(at))?;
             let done = push(ctx, api, source, from, len)?;
             placed_at(ctx, api, source, before)?;
-            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(at.saturating_add(u64::from(done))) })?;
+            set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(advanced(at, done)) })?;
             Ok(done)
         }
         Flow::File(_) => {

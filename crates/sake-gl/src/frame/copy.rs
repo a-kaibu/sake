@@ -227,3 +227,34 @@ mod tests {
         assert_eq!(window_colors(&frame, &groups, &Maps::default(), (0, 1), 2), [[0.0; 4]; 2]);
     }
 }
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+
+    use super::window_colors;
+    use crate::format::Number;
+    use crate::frame::{Frame, Plane};
+    use crate::maps::Maps;
+    use crate::state::Groups;
+
+    proptest! {
+        /// 面の外の画素は 0、内の画素はアルファが 1。
+        #[test]
+        fn windows_are_zero_outside_the_surface(pixel in any::<u32>(), x in -12i32..12, y in -12i32..12, width in 0u32..12) {
+            let format = Number::new(1).unwrap().format();
+            let mut frame = Frame::new(format, 4, 4);
+            for plane in [Plane::Front, Plane::Back] {
+                frame.pixels_mut(plane).fill(pixel);
+            }
+            let colors = window_colors(&frame, &Groups::new(format, 4, 4), &Maps::default(), (x, y), width);
+            prop_assert_eq!(colors.len(), usize::try_from(width).unwrap());
+            for (at, color) in (x..).zip(colors) {
+                let inside = (0..4).contains(&at) && (0..4).contains(&y);
+                prop_assert_eq!(color[3], if inside { 1.0 } else { 0.0 });
+                prop_assert!(inside || color == [0.0; 4]);
+            }
+        }
+    }
+}
