@@ -26,6 +26,7 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
         let stderr = guest.stderr.unwrap_or_default();
         match super::apart::listed(guest.name) {
             Some(apart) => super::scenario::steps_matching_windows(program, super::apart::Apart { golden, code_page, apart }, stderr, guest.exit, behavior, &beside),
+            None if guest.undrawn_menus => super::scenario::steps_matching_windows(program, (golden, code_page, sake::run::PopupMenus::Undrawn), stderr, guest.exit, behavior, &beside),
             None => super::scenario::steps_matching_windows(program, (golden, code_page), stderr, guest.exit, behavior, &beside),
         }
     })

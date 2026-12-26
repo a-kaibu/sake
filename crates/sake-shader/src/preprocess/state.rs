@@ -221,7 +221,7 @@ impl State {
 
     /// 字句を 1 つ読む分だけ、残りの回数を減らす。
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
-    pub fn spend(&mut self) -> Result<(), Stop> {
+    pub(super) fn spend(&mut self) -> Result<(), Stop> {
         self.budget = self.budget.checked_sub(1).ok_or(Stop::Refused(Refusal::EndlessMacro))?;
         Ok(())
     }
@@ -236,7 +236,7 @@ impl State {
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
-    pub fn defined(&mut self, name: Text) -> Result<bool, Stop> {
+    pub(super) fn defined(&mut self, name: Text) -> Result<bool, Stop> {
         Ok(self.macros.body(self.sources.bytes(name)).is_some() && !self.endless(name)?)
     }
 
@@ -250,7 +250,7 @@ impl State {
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
-    pub fn endless(&mut self, name: Text) -> Result<bool, Stop> {
+    pub(super) fn endless(&mut self, name: Text) -> Result<bool, Stop> {
         let mut path: Vec<(Vec<u8>, Rc<Macro>, usize)> = Vec::new();
         let mut done: BTreeSet<Vec<u8>> = BTreeSet::new();
         let mut next = Some(name);
@@ -319,7 +319,7 @@ impl State {
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token))]
-    pub fn unexpected(&mut self, token: &Token) {
+    pub(super) fn unexpected(&mut self, token: &Token) {
         let bytes = self.sources.bytes(token.text);
         let mut what = match token.kind {
             Kind::Word | Kind::Mark => [b"token '", bytes, b"'"].concat(),
@@ -409,7 +409,7 @@ impl State {
     ///
     /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Blame, Name) -> Cut)]
-    pub fn cut(&mut self, bytes: &[u8], blame: Blame, name: Name) -> Cut {
+    pub(super) fn cut(&mut self, bytes: &[u8], blame: Blame, name: Name) -> Cut {
         let source = self.sources.add(super::token::sealed(bytes));
         let (mut lexer, mut flaws, mut tokens) = (Lexer::new(source, name, blame), Flaws::new(), Vec::new());
         loop {
@@ -457,7 +457,7 @@ impl State {
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token) -> Option<Token>)]
-    pub fn builtin(&mut self, token: &Token) -> Option<Token> {
+    pub(super) fn builtin(&mut self, token: &Token) -> Option<Token> {
         let (line, name) = (self.file().lexer.line, self.file().lexer.name);
         match self.sources.bytes(token.text) {
             b"__LINE__" => Some(self.made(line.to_string().as_bytes(), Kind::Integer, token.place)),

@@ -2,10 +2,10 @@
 
 use sake_image::{Size, Turn};
 
-use super::buffer::{aligned, cached, long_enough, scaled, span, wide_enough};
+use super::buffer::{Lines, aligned, cached, scaled, wide_enough};
 use super::holds::Kind;
 use super::lock::{Access, Locks};
-use super::rect::{clipped, cut, extent, inside, turned};
+use super::rect::{Wish, clipped, cut, extent, inside, turned};
 use super::mapping::{GRANULARITY, Pixels};
 use super::refusal::Refusal;
 use super::seek::{Cursor, Origin, Part, Stretch, moved, within};
@@ -57,13 +57,14 @@ fn wic_buffers_hold_the_rows() {
     let row = u64::from(row);
     let y: u32 = kani::any();
     kani::assume(y < height && height <= 16);
-    if wide_enough(row, stride).is_ok() && long_enough(row, stride, height, size).is_ok() {
+    let lines = Lines { row, stride, height };
+    if wide_enough(row, stride).is_ok() && lines.long_enough(size).is_ok() {
         let start = u64::from(stride) * u64::from(y);
         assert!(start + row <= u64::from(size));
         assert!(row <= u64::from(stride));
-        assert!(start + row <= span(row, stride, height));
+        assert!(start + row <= lines.span());
     }
-    assert_eq!(span(row, stride, 0), 0);
+    assert_eq!(Lines { row, stride, height: 0 }.span(), 0);
     match aligned(row) {
         Ok(wide) => assert!(wide % 4 == 0 && u64::from(wide) >= row && u64::from(wide) - row < 4),
         Err(refused) => assert!(refused == Refusal::ValueOverflow && row > 0xFFFF_FFFC),
@@ -92,7 +93,7 @@ fn wic_ranges_are_cut() {
     let (start, count, length): (u32, u32, u32) = kani::any();
     let (first, wide) = (i64::from(start.cast_signed()), i64::from(count.cast_signed()));
     let end = first + wide;
-    match cut(start, count, length) {
+    match cut(Wish { start, count }, length) {
         Ok((at, kept)) => {
             assert!(i64::from(at) == first.max(0) && kept > 0 && i64::from(kept) <= wide);
             assert_eq!(i64::from(at) + i64::from(kept), end.min(i64::from(length)));

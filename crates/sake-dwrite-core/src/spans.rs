@@ -4,12 +4,22 @@
 //! 初めと長さの和が 32 ビットに収まらない範囲は受けない。同じ値の隣り合う範囲は一つにまとまり、値は新しく据えた方が残る
 //! (0 と -0 は同じ値だが、残る語が違う)。
 
+use core::ops::Range;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
+/// 初めと長さで頼まれた範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Requested {
+    /// 初めの位置。
+    pub first: u32,
+    /// 長さ。
+    pub length: u32,
+}
+
 /// 受けた範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Extent {
+pub struct Extent {
     /// 初めの位置。
     first: u32,
     /// 終わりの次の位置。
@@ -17,47 +27,63 @@ pub(crate) struct Extent {
 }
 
 impl Extent {
-    /// 初め `first` と長さ `length` の範囲。
+    /// 頼まれた範囲 `asked`。
     ///
     /// # 契約
     /// - 拒む: 和が 32 ビットに収まらなければ `None`
     /// - 後: 終わりが `first + length` @kani(dwrite_layout_extents) @test(sake::guests dwrange::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ゲストの値はどの値でも (和を確かめるだけ)
-    pub(crate) const fn new(first: u32, length: u32) -> Option<Self> {
+    #[must_use]
+    pub const fn new(asked: Requested) -> Option<Self> {
+        let Requested { first, length } = asked;
         match first.checked_add(length) {
             Some(end) => Some(Self { first, end }),
             None => None,
         }
     }
 
-    /// 位置 `first` から `end` の手前までの範囲と重なる所。
+    /// 位置の範囲 `other` と重なる所。
     ///
     /// # 契約
     /// - 拒む: 重なる位置が無ければ `None`
     /// - 後: 両方に入る位置の、初めと終わりの次 @kani(dwrite_layout_spans)
     ///
     /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-    pub(super) fn shared(self, first: u32, end: u32) -> Option<(u32, u32)> {
-        let (from, to) = (first.max(self.first), end.min(self.end));
+    #[must_use]
+    pub fn shared(self, other: Range<u32>) -> Option<(u32, u32)> {
+        let (from, to) = (other.start.max(self.first), other.end.min(self.end));
         (from < to).then_some((from, to))
     }
 }
 
 /// 一つの値の続く範囲。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Span<'a, T> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span<'a, T> {
     /// 値。
-    pub(crate) value: &'a T,
+    pub value: &'a T,
     /// 初めの位置。
-    pub(crate) first: u32,
+    pub first: u32,
     /// 終わりの次の位置。
-    pub(crate) end: u32,
+    pub end: u32,
+}
+
+impl<T> Span<'_, T> {
+    /// 範囲を、ゲストへ書く初めと長さ (DWRITE_TEXT_RANGE) にした二語。
+    ///
+    /// # 契約
+    /// - 後: 初めと、終わりまでの長さ @test(the_words_of_a_span_end_where_it_ends)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (引くだけ)
+    #[must_use]
+    pub const fn words(&self) -> [u32; 2] {
+        [self.first, self.end.wrapping_sub(self.first)]
+    }
 }
 
 /// 位置の全体の値: 初めの位置の順の、値の変わる所。初めの一つは位置 0。
-#[derive(Clone, Debug, PartialEq, Save)]
-pub(crate) struct Spans<T> {
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Spans<T> {
     /// 位置 0 からの値。
     #[save(1)]
     start: T,
@@ -71,7 +97,8 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: 範囲は一つ @test(spans_match_a_plain_array)
-    pub(crate) const fn new(value: T) -> Self {
+    #[must_use]
+    pub const fn new(value: T) -> Self {
         Self { start: value, changes: Vec::new() }
     }
 
@@ -79,7 +106,8 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: 隙間なく続き、初めは 0、終わりは 0xFFFFFFFF @test(spans_match_a_plain_array)
-    pub(crate) fn all(&self) -> Vec<Span<'_, T>> {
+    #[must_use]
+    pub fn all(&self) -> Vec<Span<'_, T>> {
         let mut spans = Vec::new();
         let mut open = Span { value: &self.start, first: 0, end: u32::MAX };
         for (first, value) in &self.changes {
@@ -97,7 +125,8 @@ impl<T: Clone + PartialEq> Spans<T> {
     /// - 後: `first <= position` の最後の範囲 @test(spans_match_a_plain_array) @test(sake::guests dwrange::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (引くだけ)
-    pub(crate) fn at(&self, position: u32) -> Span<'_, T> {
+    #[must_use]
+    pub fn at(&self, position: u32) -> Span<'_, T> {
         let after = self.changes.partition_point(|(first, _)| *first <= position);
         let (before, rest) = self.changes.split_at_checked(after).absent(Absent::PastEnd, (&self.changes, &[]));
         let end = rest.first().map(|(first, _)| *first).absent(Absent::Empty, u32::MAX);
@@ -115,13 +144,13 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// 篩型で絞らない: 範囲はどれでも (分けて置き直すだけ)
     #[flux_rs::spec(fn(&mut Self, Extent, _) -> bool)]
-    pub(crate) fn change(&mut self, extent: Extent, change: impl Fn(&mut T)) -> bool {
+    pub fn change(&mut self, extent: Extent, change: impl Fn(&mut T)) -> bool {
         if extent.first == extent.end {
             return false;
         }
         let mut pieces: Vec<(u32, T, bool)> = Vec::new();
         for span in self.all() {
-            let Some((from, to)) = extent.shared(span.first, span.end) else {
+            let Some((from, to)) = extent.shared(span.first..span.end) else {
                 pieces.push((span.first, span.value.clone(), false));
                 continue;
             };
@@ -153,3 +182,6 @@ impl<T: Clone + PartialEq> Spans<T> {
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

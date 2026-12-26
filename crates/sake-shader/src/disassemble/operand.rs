@@ -228,7 +228,7 @@ impl Operand {
     /// - 後: 番号の並び @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数はどの値でも
-    pub fn fixed(&self) -> Option<Vec<u32>> {
+    pub(super) fn fixed(&self) -> Option<Vec<u32>> {
         let Value::Register { indexes, .. } = &self.value else { return None };
         indexes.iter().map(|index| if let Index::Fixed(number) = index { Some(*number) } else { None }).collect()
     }
