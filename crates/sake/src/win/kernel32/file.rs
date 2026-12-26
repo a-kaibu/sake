@@ -4,6 +4,7 @@
 //! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
 //! FALSE。
 
+use crate::win::kernel32::look::obstacle_at;
 use crate::win::args::{DataLength, Number};
 use crate::win::cases::Kernel32Case;
 use kome::{
@@ -573,7 +574,7 @@ pub fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &HostPath, writer
     };
     let opening = Opening { access: files::Access::READ, share: Share { read: true, write: writers == Writers::Allowed, delete: false }, vanishes: false };
     let folded = path.folded();
-    if ctx.core().files.obstacle(&folded, opening).is_some() || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
+    if obstacle_at(ctx, &folded, opening).is_some() || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }

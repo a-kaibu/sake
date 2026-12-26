@@ -103,7 +103,7 @@ impl Windows {
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            GateTarget::Wide(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }

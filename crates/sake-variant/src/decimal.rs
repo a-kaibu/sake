@@ -6,6 +6,8 @@ use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 桁の数の最大。
 pub const PLACES: u32 = 28;

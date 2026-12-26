@@ -6,6 +6,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::host::HostPath;
+use crate::win::kernel32::look::{length_of, marks_of_name};
 use crate::guest::Va;
 use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
@@ -52,13 +54,24 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, 
     match marks_of(kind, bits.0) {
         Some(marks) => {
             let folded = path.folded();
-            let before = ctx.core().files.marks(&folded).absent(Absent::Unset, fresh(kind));
+            adopt_link(ctx, &path);
+            let before = marks_of_name(ctx, &folded).absent(Absent::Unset, fresh(kind));
             let (_, core, env) = ctx.parts();
             core.files.mark(folded.clone(), marks);
             notify::changed(core, env, &folded, Kinds::ATTRIBUTES.when(before != marks))?;
             Ok(Reply::Return(TRUE))
         }
         None => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+    }
+}
+
+/// 属性を変える名前 `path` が、前の実行で作られたリンクのある (まだ知らない) ファイルの名前なら、組に入れる。開かずに
+/// 変えた属性も、他の名前で見えるようにする。
+fn adopt_link(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) {
+    let linked = ctx.env().host.identify(path).is_ok_and(|found| found.is_some_and(|identity| identity.links > 1));
+    if linked && let Ok(len) = length_of(ctx, path) {
+        let (_, core, env) = ctx.parts();
+        core.files.linked_file(&path.folded(), len, &mut *env.host);
     }
 }
 

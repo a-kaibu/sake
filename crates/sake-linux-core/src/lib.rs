@@ -5,6 +5,7 @@
 //! | [`affinity`] | 動ける CPU の集まり |
 //! | [`clone`] | `clone`・`clone3` の旗と引数 |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
+//! | [`cpuinfo`] | `/proc/cpuinfo` の内容 |
 //! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
 //! | [`inode`] | stat・statx の欄の並び |
@@ -26,6 +27,7 @@ extern crate flux_core;
 pub mod affinity;
 pub mod clone;
 pub mod cmdline;
+pub mod cpuinfo;
 pub mod dirent;
 #[cfg(test)]
 mod little;

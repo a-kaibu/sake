@@ -12,14 +12,15 @@ const SYSTEM_PLACE: i64 = 2;
 const STATISTICS_PLACE: i64 = 3;
 /// `mounts` の位置。
 const MOUNTS_PLACE: i64 = 4;
-/// `uptime`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
+/// `uptime`・`cpuinfo`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
 const UPTIME_PLACE: i64 = 5;
-const LOAD_PLACE: i64 = 6;
-const MEMORY_PLACE: i64 = 7;
+const PROCESSORS_PLACE: i64 = 6;
+const LOAD_PLACE: i64 = 7;
+const MEMORY_PLACE: i64 = 8;
 /// `modules`・`version`・`filesystems` の位置。
-const MODULES_PLACE: i64 = 8;
-const VERSION_PLACE: i64 = 9;
-const FILESYSTEMS_PLACE: i64 = 10;
+const MODULES_PLACE: i64 = 9;
+const VERSION_PLACE: i64 = 10;
+const FILESYSTEMS_PLACE: i64 = 11;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -43,6 +44,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"stat" => return Ok(STATISTICS_PLACE),
         b"mounts" => return Ok(MOUNTS_PLACE),
         b"uptime" => return Ok(UPTIME_PLACE),
+        b"cpuinfo" => return Ok(PROCESSORS_PLACE),
         b"loadavg" => return Ok(LOAD_PLACE),
         b"meminfo" => return Ok(MEMORY_PLACE),
         b"modules" => return Ok(MODULES_PLACE),
