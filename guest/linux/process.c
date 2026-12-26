@@ -2834,6 +2834,28 @@ static void internet_udp(void) {
     while (six(CALL_RECVFROM, (word)full, (word)big, sizeof big, 0x40, 0, 0) >= 0) held++;
     number("refilled", held);
 
+    // `sendmsg` と `recvmsg` は、TCP では番地を見ず、UDP では番地を読み書きする。
+    static struct { const void *base; word length; } out[2] = {{"abc", 3}, {"defg", 4}};
+    static struct message_header sent, got;
+    static struct internet_name to, from;
+    int server = (int)call3(CALL_SOCKET, 2, 1, 0);
+    internet_bound("server", server, 2, 0x7F000001, 47943, 16);
+    number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
+    int client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(client, 0x7F000001, 47943));
+    int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    sent = (struct message_header){0, 0, out, 2, 0, 0, 0};
+    number("send", call3(CALL_SENDMSG, (word)client, (word)&sent, 0));
+    got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
+    message_in("stream", end, &got, 0);
+    to = loopback(0x7F000001, 47940);
+    sent = (struct message_header){&to, sizeof to, out, 2, 0, 0, 0};
+    number("send", call3(CALL_SENDMSG, (word)a, (word)&sent, 0));
+    got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
+    message_in("datagram", b, &got, 0);
+    number("family", from.family);
+    for (int i = 0; i < 4; i++) number("address", from.address[i]);
+
     // 待つ読みは、届くまで待つ。
     sword child = fork_process();
     if (child == 0) {
