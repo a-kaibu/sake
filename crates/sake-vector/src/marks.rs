@@ -171,3 +171,6 @@ impl Contour {
         runs
     }
 }
+
+#[cfg(test)]
+mod tests;

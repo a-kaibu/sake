@@ -1046,3 +1046,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 錠を持つ間、他のスレッドの HeapAlloc・HeapReAlloc・HeapFree・HeapValidate・HeapCompact・HeapLock、Local・Global の確保・解放・伸縮・大きさは待つ。HeapSize・HeapWalk と HEAP_NO_SERIALIZE の呼び出し、HEAP_NO_SERIALIZE で作ったヒープは待たない。
 - プロセスのヒープの 16 KiB までの確保と解放は、低断片化ヒープに入ると錠を取らずに済むことがある (実行ごとに変わる)。sake はいつも錠を取る。
 - HeapWalk は領域・ブロックと空いた範囲 (番地の順)・確定していない範囲を並べ、終わりは ERROR_NO_MORE_ITEMS (259)。見出しの長さと区画の中の詰め方はヒープの作りで違う。
+
+## GetLogicalProcessorInformationEx (guest/lpix.golden・guest/lpixwide.golden)
+
+- 項目は種類と長さで始まる。GROUP_AFFINITY を持つ項目は 32 ビットで 44・キャッシュ 52・グループ 76、64 ビットで 48・56・80 バイト。
+- 一覧はパッケージ、コアごとにコア・モジュール・L1 のデータ・L1 の命令・L2 (L3 は最初のコアの後)、節、グループの順。ダイは一覧に無い。種類 6 は節の項目を返す。
+- 入れ物が足りなければ ERROR_INSUFFICIENT_BUFFER と要る長さ。32 ビットは入る項目を丸ごと書き、64 ビットは何も書かない。
+- 32 ビットはコア・パッケージ・ダイ・モジュールの項目の GROUP_AFFINITY の予約 6 バイトを書かない。
+- 大きさの受け取り先が NULL なら ERROR_INVALID_PARAMETER。知らない種類 (8・9・0x100) は ERROR_GEN_FAILURE で、64 ビットだけ大きさに 0 を書く。

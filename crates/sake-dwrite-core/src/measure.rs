@@ -3,7 +3,7 @@
 //! 計算は全て単精度の小数で、Windows 実機 (guest/dwface.golden・dwmode.golden・dwedge.golden) に一致する。
 
 use super::real::positive;
-use sake_gdi32::text::design::{Extent, behavior};
+use sake_font::design::{Extent, behavior};
 use sake_raster::single::trunc_i32;
 
 /// 輪郭のまま描く大きさ (画素)。これ以上は DWRITE_RENDERING_MODE_OUTLINE。
@@ -47,13 +47,32 @@ impl Mode {
     }
 }
 
+/// 字の大きさと画素の比 (どちらも単精度の語)。掛けた値が画素の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sizing {
+    /// 字の大きさ。
+    pub em: u32,
+    /// 一つの大きさの単位あたりの画素。
+    pub ratio: u32,
+}
+
+/// 頼まれた方法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 描画の設定の方法 (0 は既定)。
+    pub chosen: u32,
+    /// 測り方 (DWRITE_MEASURING_MODE)。
+    pub measuring: u32,
+}
+
 /// グリフの設計の寸法 (DWRITE_GLYPH_METRICS の並び)。横と縦のどちらを頼まれても同じ。
 ///
 /// # 契約
 /// - 後: 左の余白、送り幅、右の余白、上の余白、縦の送り、下の余白、縦の原点の高さ @kani(dwrite_design_metrics) @test(sake::guests dwface::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 16 ビットの値の和は 32 ビットに収まる
-pub(super) fn design_metrics(extent: Extent) -> [i32; 7] {
+#[must_use]
+pub fn design_metrics(extent: Extent) -> [i32; 7] {
     let [left, low, right, high] = extent.bounds.map(i32::from);
     let (width, height, top) = (i32::from(extent.width), i32::from(extent.height), i32::from(extent.top));
     let origin = top.wrapping_add(high);
@@ -66,7 +85,8 @@ pub(super) fn design_metrics(extent: Extent) -> [i32; 7] {
 /// - 後: `value` + 0.5 を超えない最大の整数 @kani(dwrite_rounding)
 ///
 /// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
-pub(super) fn rounded(value: f32) -> f32 {
+#[must_use]
+pub fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
 }
 
@@ -76,7 +96,8 @@ pub(super) fn rounded(value: f32) -> f32 {
 /// - 後: `value` と 0.5 の正確な和を超えない最大の整数 @kani(dwrite_rounding) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
-pub(super) fn nearest(value: f32) -> f32 {
+#[must_use]
+pub fn nearest(value: f32) -> f32 {
     let whole = value.floor();
     if value - whole >= 0.5 { whole + 1.0 } else { whole }
 }
@@ -88,7 +109,8 @@ pub(super) fn nearest(value: f32) -> f32 {
 /// - 後: 点 (0, 1) の移る先の、ずらしを除いた長さ。横の行の無限大は 0 との積で NaN になる @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (NaN を確かめる)
-pub(super) fn stretched(matrix: [u32; 6]) -> Option<f32> {
+#[must_use]
+pub fn stretched(matrix: [u32; 6]) -> Option<f32> {
     let matrix = matrix.map(f32::from_bits);
     if matrix.iter().any(|value| value.is_nan()) {
         return None;
@@ -98,14 +120,16 @@ pub(super) fn stretched(matrix: [u32; 6]) -> Option<f32> {
     Some((x * x + y * y).sqrt())
 }
 
-/// 大きさ `em`、画素の比 `ratio`、縦の倍率 `stretch` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
+/// 大きさと画素の比 `sizing`、縦の倍率 `stretch` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
 ///
 /// # 契約
 /// - 拒む: 大きさか比が 0 より大きくなければ `None`
 /// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (範囲を確かめる)
-pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: f32) -> Option<[u16; 10]> {
+#[must_use]
+pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32) -> Option<[u16; 10]> {
+    let Sizing { em, ratio } = sizing;
     if !positive(em) || !positive(ratio) {
         return None;
     }
@@ -125,14 +149,16 @@ pub(super) fn gdi_metrics(metrics: [u16; 10], (em, ratio): (u32, u32), stretch: 
     Some([unit, size(ascent), size(descent), place(gap), size(capital), size(small), place(under), size(under_thick), place(strike), size(strike_thick)])
 }
 
-/// 大きさ `em`、画素の比 `ratio`、測り方 `measuring` に勧める描画の方法 (DWRITE_RENDERING_MODE)。`chosen` は描画の設定の方法。
+/// 大きさと画素の比 `sizing`、測り方と描画の設定の方法 `asked` に勧める描画の方法 (DWRITE_RENDERING_MODE)。
 ///
 /// # 契約
 /// - 拒む: 100 画素より小さく、測り方が 0 から 2 の他なら `None`
 /// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、丸めて 1 画素以上で、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @kani(dwrite_natural_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の語はどの値でも (比べるだけ)
-pub(super) fn recommended(chosen: u32, (em, ratio): (u32, u32), measuring: u32, gasp: &[u8]) -> Option<u32> {
+#[must_use]
+pub fn recommended(asked: Asked, sizing: Sizing, gasp: &[u8]) -> Option<u32> {
+    let (Asked { chosen, measuring }, Sizing { em, ratio }) = (asked, sizing);
     /// gasp の、縦も滑らかにする印。
     const SYMMETRIC: u16 = 8;
     if chosen != 0 {
@@ -152,3 +178,6 @@ pub(super) fn recommended(chosen: u32, (em, ratio): (u32, u32), measuring: u32, 
     };
     Some(mode.number())
 }
+
+#[cfg(test)]
+mod tests;

@@ -5,39 +5,78 @@ use sake_geom::{Point, Rect, Size};
 use sake_ordered::BTreeMap as Map;
 
 use super::draw::Written;
+use super::id::WindowId;
 use super::property::Property;
 use super::{Client, ROOT, owner};
+use crate::atom::Atom;
 use crate::region::Region;
 
-/// 出来事を選ぶ旗。
+/// 出来事を選ぶ旗の集まり。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct EventMask(pub(super) u32);
+
+impl EventMask {
+    /// どちらかにある旗。
+    pub(super) const fn or(self, other: EventMask) -> EventMask {
+        EventMask(self.0 | other.0)
+    }
+
+    /// 両方にある旗。
+    pub(super) const fn and(self, other: EventMask) -> EventMask {
+        EventMask(self.0 & other.0)
+    }
+
+    /// 同じ旗があるか。
+    pub(super) const fn intersects(self, other: EventMask) -> bool {
+        self.0 & other.0 != 0
+    }
+
+    /// 全ての旗が `other` にあるか。
+    pub(super) const fn within(self, other: EventMask) -> bool {
+        self.0 & !other.0 == 0
+    }
+
+    /// 旗が一つも無いか。
+    pub(super) const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+/// 旗の一つと、その組。
 pub(super) mod mask {
-    pub(crate) const KEY_PRESS: u32 = 1;
-    pub(crate) const KEY_RELEASE: u32 = 1 << 1;
-    pub(crate) const BUTTON_PRESS: u32 = 1 << 2;
-    pub(crate) const BUTTON_RELEASE: u32 = 1 << 3;
-    pub(crate) const ENTER: u32 = 1 << 4;
-    pub(crate) const LEAVE: u32 = 1 << 5;
+    use super::EventMask;
+
+    pub(crate) const KEY_PRESS: EventMask = EventMask(1);
+    pub(crate) const KEY_RELEASE: EventMask = EventMask(1 << 1);
+    pub(crate) const BUTTON_PRESS: EventMask = EventMask(1 << 2);
+    pub(crate) const BUTTON_RELEASE: EventMask = EventMask(1 << 3);
+    pub(crate) const ENTER: EventMask = EventMask(1 << 4);
+    pub(crate) const LEAVE: EventMask = EventMask(1 << 5);
     /// ボタンを押していないときの動き (PointerMotion)。
-    pub(crate) const MOTION: u32 = 1 << 6;
-    pub(crate) const MOTION_HINT: u32 = 1 << 7;
-    pub(crate) const EXPOSURE: u32 = 1 << 15;
-    pub(crate) const STRUCTURE: u32 = 1 << 17;
-    pub(crate) const RESIZE_REDIRECT: u32 = 1 << 18;
-    pub(crate) const SUBSTRUCTURE: u32 = 1 << 19;
-    pub(crate) const SUBSTRUCTURE_REDIRECT: u32 = 1 << 20;
-    pub(crate) const PROPERTY: u32 = 1 << 22;
+    pub(crate) const MOTION: EventMask = EventMask(1 << 6);
+    pub(crate) const MOTION_HINT: EventMask = EventMask(1 << 7);
+    pub(crate) const KEYMAP: EventMask = EventMask(1 << 14);
+    pub(crate) const EXPOSURE: EventMask = EventMask(1 << 15);
+    pub(crate) const VISIBILITY: EventMask = EventMask(1 << 16);
+    pub(crate) const STRUCTURE: EventMask = EventMask(1 << 17);
+    pub(crate) const RESIZE_REDIRECT: EventMask = EventMask(1 << 18);
+    pub(crate) const SUBSTRUCTURE: EventMask = EventMask(1 << 19);
+    pub(crate) const SUBSTRUCTURE_REDIRECT: EventMask = EventMask(1 << 20);
+    pub(crate) const PROPERTY: EventMask = EventMask(1 << 22);
     /// 一つの接続だけが選べる出来事。
-    pub(crate) const EXCLUSIVE: u32 = BUTTON_PRESS | RESIZE_REDIRECT | SUBSTRUCTURE_REDIRECT;
+    pub(crate) const EXCLUSIVE: EventMask = BUTTON_PRESS.or(RESIZE_REDIRECT).or(SUBSTRUCTURE_REDIRECT);
+    /// 子で止めて親に送らないようにできる出来事 (キー、ボタン、ポインタの動き)。
+    pub(crate) const PROPAGATABLE: EventMask = EventMask(0x3F4F);
     /// 定義のある旗の全部。
-    pub(crate) const ALL: u32 = 0x01FF_FFFF;
+    pub(crate) const ALL: EventMask = EventMask(0x01FF_FFFF);
 }
 
 #[derive(Debug)]
 pub(super) struct Window {
     /// 根は `None`。
-    pub(super) parent: Option<u32>,
+    pub(super) parent: Option<WindowId>,
     /// 下から上の順。
-    pub(super) children: Vec<u32>,
+    pub(super) children: Vec<WindowId>,
     /// 親の中の、縁の外側の左上。
     pub(super) at: Point<i32>,
     /// 縁の内側の大きさ。
@@ -49,24 +88,24 @@ pub(super) struct Window {
     pub(super) mapped: bool,
     pub(super) override_redirect: bool,
     /// 接続ごとの、選んだ出来事。
-    pub(super) selected: Map<Client, u32>,
-    pub(super) do_not_propagate: u32,
-    pub(super) properties: Map<u32, Property>,
+    pub(super) selected: Map<Client, EventMask>,
+    pub(super) do_not_propagate: EventMask,
+    pub(super) properties: Map<Atom, Property>,
     /// 描いて残っている文字。
     pub(super) written: Vec<Written>,
 }
 
 impl Window {
     /// どれかの接続が `events` のどれかを選んでいるか。
-    pub(super) fn selects(&self, events: u32) -> bool {
-        self.selected.values().any(|selected| selected & events != 0)
+    pub(super) fn selects(&self, events: EventMask) -> bool {
+        self.selected.values().any(|selected| selected.intersects(events))
     }
 
     /// `events` のどれかを選んでいる接続。
-    pub(super) fn listeners(&self, events: u32) -> Vec<Client> {
+    pub(super) fn listeners(&self, events: EventMask) -> Vec<Client> {
         let mut found = Vec::new();
         for (client, selected) in &self.selected {
-            if selected & events != 0 {
+            if selected.intersects(events) {
                 found.push(*client);
             }
         }
@@ -75,7 +114,7 @@ impl Window {
 }
 
 #[derive(Debug)]
-pub(super) struct Windows(Map<u32, Window>);
+pub(super) struct Windows(Map<WindowId, Window>);
 
 impl Windows {
     pub(super) fn new(screen: Size<u16>) -> Windows {
@@ -93,7 +132,7 @@ impl Windows {
                 mapped: true,
                 override_redirect: false,
                 selected: Map::new(),
-                do_not_propagate: 0,
+                do_not_propagate: EventMask::default(),
                 properties: Map::new(),
                 written: Vec::new(),
             },
@@ -101,16 +140,16 @@ impl Windows {
         Windows(windows)
     }
 
-    pub(super) fn get(&self, id: u32) -> Option<&Window> {
+    pub(super) fn get(&self, id: WindowId) -> Option<&Window> {
         self.0.get(&id)
     }
 
-    pub(super) fn get_mut(&mut self, id: u32) -> Option<&mut Window> {
+    pub(super) fn get_mut(&mut self, id: WindowId) -> Option<&mut Window> {
         self.0.get_mut(&id)
     }
 
     /// `window` を、親の子の一番上に置く。
-    pub(super) fn insert(&mut self, id: u32, window: Window) {
+    pub(super) fn insert(&mut self, id: WindowId, window: Window) {
         if let Some(parent) = window.parent.and_then(|parent| self.0.get_mut(&parent)) {
             parent.children.push(id);
         }
@@ -118,7 +157,7 @@ impl Windows {
     }
 
     /// `id` とその子孫を木から外して、子孫から順の番号を返す。
-    pub(super) fn remove(&mut self, id: u32) -> Vec<u32> {
+    pub(super) fn remove(&mut self, id: WindowId) -> Vec<WindowId> {
         let mut removed = Vec::new();
         if let Some(parent) = self.0.get(&id).and_then(|window| window.parent)
             && let Some(parent) = self.0.get_mut(&parent)
@@ -144,10 +183,10 @@ impl Windows {
     }
 
     /// `client` の作ったウィンドウ。
-    pub(super) fn made_by(&self, client: Client) -> Vec<u32> {
+    pub(super) fn made_by(&self, client: Client) -> Vec<WindowId> {
         let mut found = Vec::new();
         for &id in self.0.keys() {
-            if owner(id) == Some(client) {
+            if owner(id.0) == Some(client) {
                 found.push(id);
             }
         }
@@ -155,18 +194,18 @@ impl Windows {
     }
 
     /// `id` と先祖。`id` が先頭で、根が末尾。
-    pub(super) fn lineage(&self, id: u32) -> Vec<u32> {
+    pub(super) fn lineage(&self, id: WindowId) -> Vec<WindowId> {
         core::iter::successors(self.0.contains_key(&id).then_some(id), |id| self.0.get(id).and_then(|window| window.parent)).collect()
     }
 
     /// 自分と先祖が全て mapped か。
-    pub(super) fn viewable(&self, id: u32) -> bool {
+    pub(super) fn viewable(&self, id: WindowId) -> bool {
         let lineage = self.lineage(id);
         !lineage.is_empty() && lineage.iter().all(|id| self.0.get(id).is_some_and(|window| window.mapped))
     }
 
     /// 縁の内側の左上の、画面の座標。
-    pub(super) fn origin(&self, id: u32) -> Point<i32> {
+    pub(super) fn origin(&self, id: WindowId) -> Point<i32> {
         self.lineage(id).iter().filter_map(|id| self.0.get(id)).fold(Point { x: 0, y: 0 }, |sum, window| Point {
             x: sum.x.saturating_add(window.at.x).saturating_add(window.border),
             y: sum.y.saturating_add(window.at.y).saturating_add(window.border),
@@ -174,14 +213,14 @@ impl Windows {
     }
 
     /// 縁の内側の、画面の座標の長方形。
-    pub(super) fn inner(&self, id: u32) -> Option<Rect<i32>> {
+    pub(super) fn inner(&self, id: WindowId) -> Option<Rect<i32>> {
         let window = self.0.get(&id)?;
         let Point { x, y } = self.origin(id);
         Some(Rect { left: x, top: y, right: x.saturating_add(window.size.width), bottom: y.saturating_add(window.size.height) })
     }
 
     /// 縁を含む、画面の座標の長方形。
-    pub(super) fn outer(&self, id: u32) -> Option<Rect<i32>> {
+    pub(super) fn outer(&self, id: WindowId) -> Option<Rect<i32>> {
         let border = self.0.get(&id)?.border;
         let inner = self.inner(id)?;
         Some(Rect {
@@ -193,7 +232,7 @@ impl Windows {
     }
 
     /// `id` の中身が画面に見えている所 (画面の座標)。子と、自分や先祖より上の兄弟に覆われた所は除く。
-    pub(super) fn visible(&self, id: u32) -> Region {
+    pub(super) fn visible(&self, id: WindowId) -> Region {
         let empty = Region::default();
         if !self.viewable(id) || self.0.get(&id).is_none_or(|window| window.input_only) {
             return empty;
@@ -221,7 +260,7 @@ impl Windows {
     }
 
     /// `id` が下を覆う所。mapped でないか `InputOnly` なら空。
-    fn covering(&self, id: u32) -> Region {
+    fn covering(&self, id: WindowId) -> Region {
         match (self.0.get(&id), self.outer(id)) {
             (Some(window), Some(outer)) if window.mapped && !window.input_only => Region::new(outer),
             (Some(_) | None, Some(_) | None) => Region::default(),
@@ -229,7 +268,7 @@ impl Windows {
     }
 
     /// `id` と子孫を、親を子より先に、兄弟は上から並べる。
-    pub(super) fn subtree(&self, id: u32) -> Vec<u32> {
+    pub(super) fn subtree(&self, id: WindowId) -> Vec<WindowId> {
         let mut found = Vec::new();
         let mut rest = vec![id];
         while let Some(id) = rest.pop() {
@@ -244,7 +283,7 @@ impl Windows {
     }
 
     /// `id` と子孫を、子を親より先に、兄弟は上から並べる (Xorg が `DestroyNotify` を送る順)。
-    pub(super) fn leaves_first(&self, id: u32) -> Vec<u32> {
+    pub(super) fn leaves_first(&self, id: WindowId) -> Vec<WindowId> {
         let mut found = Vec::new();
         let mut rest = vec![id];
         // 兄弟を下から辿った親が先の並びを、逆にする。
@@ -261,7 +300,7 @@ impl Windows {
     }
 
     /// 画面の点 `at` にある、一番深い viewable なウィンドウ。
-    pub(super) fn at(&self, at: Point<i32>) -> u32 {
+    pub(super) fn at(&self, at: Point<i32>) -> WindowId {
         let holds = |rect: Rect<i32>| rect.left <= at.x && at.x < rect.right && rect.top <= at.y && at.y < rect.bottom;
         let mut found = ROOT;
         loop {

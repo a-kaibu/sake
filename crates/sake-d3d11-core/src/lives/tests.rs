@@ -296,3 +296,34 @@ fn resources_are_offered_together() {
     assert!(objects.release(one).is_ok_and(|(left, _)| left == 0));
     assert_eq!((objects.offer(&[two, one], false), objects.get(two).map(|object| object.offered)), (Err(Refused::Missing), Some(true)));
 }
+
+proptest! {
+    #[test]
+    fn the_first_ancestor_above_is_picked(depth in 1u32..6, wanted in 0u32..6) {
+        let mut objects: Objects<Thing> = Objects::default();
+        let mut chain = Vec::new();
+        for name in 0..depth {
+            let parents = chain.last().copied().into_iter().collect();
+            chain.push(thing(&mut objects, name, parents, Vec::new()));
+        }
+        let last = chain.last().copied().expect("一つはある");
+        let found = objects.above(last, |thing| thing.name == wanted);
+        prop_assert_eq!(found, chain.get(usize::try_from(wanted).expect("小さい")).copied());
+    }
+
+    #[test]
+    fn an_offer_changes_all_or_nothing(first in any::<bool>(), second in any::<bool>(), offered in any::<bool>()) {
+        let mut objects: Objects<Thing> = Objects::default();
+        let ids = [thing(&mut objects, 0, Vec::new(), Vec::new()), thing(&mut objects, 1, Vec::new(), Vec::new())];
+        for (id, state) in ids.iter().zip([first, second]) {
+            if state {
+                objects.offer(&[*id], true).expect("ある");
+            }
+        }
+        let before = ids.map(|id| objects.get(id).map(|object| object.offered));
+        let changed = objects.offer(&ids, offered).expect("ある");
+        let after = ids.map(|id| objects.get(id).map(|object| object.offered));
+        prop_assert_eq!(changed, first != offered && second != offered);
+        prop_assert_eq!(after, if changed { [Some(offered); 2] } else { before });
+    }
+}

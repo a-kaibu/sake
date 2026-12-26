@@ -126,6 +126,8 @@ pub enum Setting {
     Protocol,
     /// `SO_ACCEPTCONN`。
     Listening,
+    /// `SO_REUSEADDR`。
+    Reuse,
 }
 
 /// 設定の番号の意味。扱わない番号は `None`。
@@ -137,6 +139,7 @@ pub enum Setting {
 #[must_use]
 pub const fn setting(name: u32) -> Option<Setting> {
     match name {
+        2 => Some(Setting::Reuse),
         3 => Some(Setting::Kind),
         4 => Some(Setting::Error),
         30 => Some(Setting::Listening),

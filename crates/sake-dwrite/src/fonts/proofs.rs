@@ -6,11 +6,9 @@ use super::super::file::{file_kind, key_of, read_key};
 use super::super::font::{Information, information, present};
 use super::super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE, Word, alike, font_of, texts};
 use super::super::matching::{Judged, Shape, apart, dot, preferred};
-use super::super::measure::{design_metrics, nearest, recommended, rounded};
 use super::super::object::{Lent, Model};
 use super::super::sorting::{inserted, split};
 use sake::guest::le_bytes;
-use sake_gdi32::text::design::Extent;
 
 /// 任意の形。
 fn any_shape() -> Shape {
@@ -101,66 +99,6 @@ fn dwrite_information_ids() {
         _ => None,
     };
     assert_eq!(information(id), expected);
-}
-
-/// 設計の寸法は、送りから箱と余白を引いた残りで、余白と箱の和が送りに戻る。
-#[kani::proof]
-#[kani::unwind(5)]
-fn dwrite_design_metrics() {
-    let extent = Extent { bounds: kani::any(), width: kani::any(), height: kani::any(), top: kani::any() };
-    let [left, low, right, high] = extent.bounds.map(i32::from);
-    let [lead, width, trail, top, height, below, origin] = design_metrics(extent);
-    assert_eq!((lead, width, top, height), (left, i32::from(extent.width), i32::from(extent.top), i32::from(extent.height)));
-    assert_eq!(lead + (right - left) + trail, width);
-    assert_eq!(top + (high - low) + below, height);
-    assert_eq!(origin, top + high);
-}
-
-/// 丸めは、半分を足した単精度の和を超えない最大の整数。途中で丸めない方は、正確な和を超えない最大の整数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_rounding() {
-    let value: f32 = kani::any();
-    kani::assume(value.is_finite());
-    let (sum, made) = (value + 0.5, rounded(value));
-    assert!(made <= sum && made == made.trunc());
-    assert!(sum.abs() >= 8_388_608.0 || sum < made + 1.0);
-    let (exact, near) = (f64::from(value) + 0.5, f64::from(nearest(value)));
-    assert!(sum.abs() >= 8_388_608.0 || near <= exact && exact < near + 1.0);
-}
-
-/// 版 1、二つの行の gasp の表: 8 画素まで 2、残りは 10 (縦も滑らか)。
-const GASP: [u8; 12] = [0, 1, 0, 2, 0, 8, 0, 2, 0xFF, 0xFF, 0, 10];
-
-/// 勧める方法は、設定、100 画素以上の輪郭、GDI の測り方の順に決まる。画素は、分かれ目の両側と、数でない値。
-#[kani::proof]
-#[kani::unwind(6)]
-fn dwrite_recommended_modes() {
-    let (chosen, measuring): (u32, u32) = (kani::any(), kani::any());
-    for pixels in [f32::NAN, 0.0, 99.999_99, 100.0, f32::INFINITY] {
-        let expected = if chosen != 0 {
-            Some(chosen)
-        } else if pixels >= 100.0 {
-            Some(6)
-        } else {
-            match measuring {
-                0 => Some(if pixels > 99.0 { 5 } else { 4 }),
-                1 => Some(2),
-                2 => Some(3),
-                _ => None,
-            }
-        };
-        assert_eq!(recommended(chosen, (pixels.to_bits(), 1.0f32.to_bits()), measuring, &GASP), expected);
-    }
-}
-
-/// 設定も GDI の測り方も無ければ、100 画素より小さいどの画素でも、丸めた画素の gasp の印が決める。
-#[kani::proof]
-#[kani::unwind(5)]
-fn dwrite_natural_modes() {
-    let pixels: f32 = kani::any();
-    kani::assume(pixels > 0.0 && pixels < 100.0);
-    assert_eq!(recommended(0, (pixels.to_bits(), 1.0f32.to_bits()), 0, &GASP), Some(if pixels >= 8.5 { 5 } else { 4 }));
 }
 
 /// 名前と形の決まった行。`instance` が書体の番号、`simulations` が模倣。

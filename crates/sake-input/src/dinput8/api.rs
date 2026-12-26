@@ -27,6 +27,7 @@ use sake_input_core::dinput::property::{Answer, Change, Header as PropertyHeader
 use sake_input_core::dinput::queue::{Buffer, DI_BUFFEROVERFLOW, Feed, Shape};
 use sake_user32::input::feeds::{Alarm, Listener, Watch};
 use super::appdata::Slot;
+use sake_input_core::dinput::edition::{self, Api as Abi, Records};
 use sake::win::ole32::shared::BodyId;
 use sake::win::handles::{Handle, Object};
 use sake_num::{Absent, OrAbsent};
@@ -39,9 +40,6 @@ use sake::win::ole32::shared::Dropped;
 const DIERR_NOTBUFFERED: u32 = 0x8004_0207;
 /// DIGDD_PEEK。
 const DIGDD_PEEK: u32 = 1;
-/// DIDEVICEOBJECTDATA の大きさ。
-const DATA_LEN: u32 = 20;
-
 /// 実装している dinput8 の関数。
 pub static APIS: [Api; 1] = [
     api!(Dinput8, "DirectInput8Create", direct_input8_create, loads Unmeasured),
@@ -465,6 +463,14 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (C
         forget_app_data(ctx, API, this.0)?;
     }
     Ok(Reply::Return(result))
+}
+
+/// 装置を作った DLL。
+fn core_api(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Abi, End> {
+    Ok(match edition(ctx, api, this)? {
+        Edition::Classic => Abi::Classic,
+        Edition::Eight => Abi::Eight,
+    })
 }
 
 /// 装置の番号。
@@ -902,14 +908,19 @@ fn listen(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, DataLength, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(crate) fn get_device_data(ctx: &mut Ctx<'_, '_, Dinput8>, (this, object, data, count, flags): (ComObject, DataLength, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetDeviceData";
+    let records = edition::records(core_api(ctx, API, this.0)?, object.0);
+    if records == Records::Ignore {
+        return Ok(Reply::Return(DI_OK));
+    }
     let front = front(ctx, API, this.0)?;
     let held = *device(ctx, API, this.0)?;
     if held.buffer() == 0 {
         return Ok(Reply::Return(DIERR_NOTBUFFERED));
     }
-    if object.0 != DATA_LEN {
-        return Ok(Reply::Return(DIERR_INVALIDPARAM));
-    }
+    let record = match records {
+        Records::Write(len) => len,
+        Records::Ignore | Records::Refuse => return Ok(Reply::Return(DIERR_INVALIDPARAM)),
+    };
     match held.standing(front) {
         Standing::Idle => return Ok(Reply::Return(DIERR_NOTACQUIRED)),
         Standing::Lost => return Ok(Reply::Return(DIERR_INPUTLOST)),
@@ -928,10 +939,11 @@ pub(crate) fn get_device_data(ctx: &mut Ctx<'_, '_, Dinput8>, (this, object, dat
         for item in &read.items {
             let app = ctx.dll().app.get(Slot { device: body, offset: item.offset });
             let words = [item.offset, item.data, item.stamp.time, item.stamp.sequence, app];
-            if let Err(reply) = ctx.write_or_raise(at, words.map(u32::to_le_bytes).as_flattened())? {
+            let bytes = words.map(u32::to_le_bytes);
+            if let Err(reply) = ctx.write_or_raise(at, bytes.as_flattened().get(..host_len(record.bytes())).ok_or(state("DIDEVICEOBJECTDATA の大きさが中身を超えた"))?)? {
                 return Ok(reply);
             }
-            at = at.wrapping_add(DATA_LEN);
+            at = Va::new(record.following(at.get()));
         }
     }
     if let Err(reply) = ctx.write_or_raise(count, &taken.to_le_bytes())? {
@@ -1000,7 +1012,7 @@ pub(crate) fn get_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
         Err(reply) => return Ok(reply),
     };
     let data = header.wrapping_add(16);
-    let answer = property::get(gear, shape(ctx, held)?, id, words);
+    let answer = property::get(core_api(ctx, API, this.0)?, gear, shape(ctx, held)?, id, words);
     let (result, bytes) = match answer {
         Answer::Fail(result) => return Ok(Reply::Return(result)),
         Answer::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherPropertyTarget)),
@@ -1042,7 +1054,7 @@ pub(crate) fn set_property(ctx: &mut Ctx<'_, '_, Dinput8>, (this, property, head
         Ok(asked) => asked,
         Err(reply) => return Ok(reply),
     };
-    let change = match property::set(kind, shape(ctx, held)?, id, words) {
+    let change = match property::set(core_api(ctx, API, this.0)?, kind, shape(ctx, held)?, id, words) {
         Change::Fail(result) => return Ok(Reply::Return(result)),
         Change::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherPropertyTarget)),
         change @ (Change::Buffer | Change::AxisMode | Change::Accept | Change::Gain | Change::Calibration | Change::AppData(_)) => change,

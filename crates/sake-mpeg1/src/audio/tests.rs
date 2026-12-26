@@ -1,7 +1,10 @@
-use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, read_bands, read_samples, single};
+use proptest::prelude::*;
+
+use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, read_bands, read_samples, single, sound_end};
 use crate::Broken;
 use crate::bits::Bits;
 use crate::bits::tests::pack;
+use crate::system::{Payload, Ticks};
 
 /// 誤り検査の無い層 II のヘッダ。`mode` はチャンネルの組み方 2 ビットとその続き 2 ビット。
 fn head(bit_rate: u8, rate: u8, padding: u8, mode: &str) -> String {
@@ -110,4 +113,59 @@ fn scales_fall_by_a_third_of_a_power() {
         assert_eq!(steps.unit(63).to_bits(), 0);
     }
     assert!((S15.centred(0) + 7.0).abs() < f32::EPSILON && (S65535.centred(65_534) - 32_767.0).abs() < f32::EPSILON);
+}
+
+/// 音の無い、標本の速さの番号 `rate` のフレーム (1 チャンネル、48 kbit/s)。
+fn silent(rate: u8) -> Vec<u8> {
+    let mut frame = pack(&head(2, rate, 0, "1100"));
+    frame.resize([156, 144, 216][usize::from(rate)], 0);
+    frame
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// どこで区切って渡しても、読んでいない長さは、渡した長さから読んだフレームの長さを引いたもので、揃ったフレームは全て読める。
+    #[test]
+    fn unread_is_what_was_fed_and_not_decoded(rate in 0..3u8, frames in 1..5usize, extra in 0..4usize, sizes in prop::collection::vec(1..400usize, 1..5)) {
+        let frame = silent(rate);
+        let stream = [frame.repeat(frames), vec![0; extra]].concat();
+        let (first, mut rest) = stream.split_at(6);
+        let mut audio = Audio::open(first.to_vec()).unwrap();
+        let (mut fed, mut read) = (first.len(), 0_usize);
+        for size in sizes.iter().cycle() {
+            while let Some(samples) = audio.next_frame().unwrap() {
+                prop_assert_eq!(samples, vec![0; 1152]);
+                read = read.saturating_add(frame.len());
+            }
+            prop_assert!(read <= fed && fed < read.saturating_add(frame.len()));
+            prop_assert_eq!(audio.unread(), fed.saturating_sub(read));
+            if rest.is_empty() {
+                break;
+            }
+            let (piece, after) = rest.split_at(rest.len().min(*size));
+            audio.feed(piece);
+            prop_assert_eq!(audio.unread(), fed.saturating_sub(read).saturating_add(piece.len()));
+            fed = fed.saturating_add(piece.len());
+            rest = after;
+        }
+    }
+
+    /// 音の終わりは、最後の時刻のある組で始まる最初のフレームから、揃ったフレームの標本の数だけ後。前の組の残りは読み飛ばす。
+    #[test]
+    fn the_end_counts_the_frames_after_the_last_time(rate in 0..3u8, start in 0..1u64 << 33, before in 0..100usize, frames in 0..40usize, cut in 0..140usize, at in 0..6_000usize) {
+        let frame = silent(rate);
+        // 最後のフレームは途中で切れている。
+        let data = [vec![0; before], frame.repeat(frames), frame[..cut].to_vec()].concat();
+        // 時刻のある組に、最初のフレームの頭が入る。
+        let (first, second) = data.split_at(at.clamp(before.saturating_add(1).min(data.len()), data.len()));
+        let time = |count| Ticks::default().after(count);
+        let payloads = [
+            Payload { start: time(7), data: frame.clone() }, Payload { start: time(start), data: first.to_vec() }, Payload { start: None, data: second.to_vec() },
+        ];
+        let hertz = [44_100, 48_000, 32_000][usize::from(rate)];
+        let length = u64::try_from(frames).unwrap().saturating_mul(1152 * 90_000).checked_div(hertz).unwrap();
+        let expected = if frames == 0 { None } else { Some(start.saturating_add(length)) };
+        prop_assert_eq!(sound_end(&payloads).map(Ticks::count), expected);
+    }
 }

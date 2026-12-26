@@ -165,3 +165,58 @@ proptest! {
         }
     }
 }
+
+mod bands {
+    use proptest::prelude::*;
+
+    use crate::Rect;
+    use crate::bands::{Keep, combine, joined};
+
+    fn rects() -> impl Strategy<Value = Vec<Rect<i32>>> {
+        let rect = (-6_i32..6, -6_i32..6, -1_i32..5, -1_i32..5).prop_map(|(left, top, width, height)| Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) });
+        prop::collection::vec(rect, 0..7)
+    }
+
+    fn holds(rects: &[Rect<i32>], x: i32, y: i32) -> bool {
+        rects.iter().any(|rect| rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom)
+    }
+
+    proptest! {
+        /// `joined` は区間の点を変えず、左の昇順で、空も重なりも接するものも無い。
+        #[test]
+        fn joined_spans_keep_their_points(spans in prop::collection::vec((-8_i32..8, -8_i32..8), 0..8)) {
+            let out = joined(spans.clone());
+            for x in -9..9 {
+                let within = |spans: &[(i32, i32)]| spans.iter().any(|&(left, right)| left <= x && x < right);
+                prop_assert_eq!(within(&out), within(&spans));
+            }
+            prop_assert!(out.iter().all(|&(left, right)| left < right));
+            prop_assert!(out.iter().zip(out.iter().skip(1)).all(|(before, after)| before.1 < after.0));
+        }
+
+        /// `combine` の点は集合の演算のとおりで、同じ点の集まりは同じ長方形の並びになる (帯の形は一つ)。
+        #[test]
+        fn combine_is_the_banded_set_operation(a in rects(), b in rects()) {
+            for keep in [Keep::Either, Keep::Both, Keep::First, Keep::One] {
+                let out = combine(&a, &b, keep);
+                let mut cells = Vec::new();
+                for y in -7..12 {
+                    for x in -7..12 {
+                        let (first, second) = (holds(&a, x, y), holds(&b, x, y));
+                        let want = match keep {
+                            Keep::Either => first || second,
+                            Keep::Both => first && second,
+                            Keep::First => first && !second,
+                            Keep::One => first != second,
+                        };
+                        prop_assert_eq!(holds(&out, x, y), want);
+                        if want {
+                            cells.push(Rect { left: x, top: y, right: x.saturating_add(1), bottom: y.saturating_add(1) });
+                        }
+                    }
+                }
+                prop_assert_eq!(&out, &combine(&cells, &[], Keep::Either));
+            }
+        }
+    }
+}

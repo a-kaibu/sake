@@ -110,6 +110,7 @@ kernel32	GetFullPathNameA	nonzero	-
 kernel32	GetFullPathNameW	nonzero	-
 kernel32	GetLocaleInfoW	-	-
 kernel32	GetLogicalDriveStringsW	-	-
+kernel32	GetLogicalProcessorInformationEx	-	1
 kernel32	GetModuleFileNameA	-	-
 kernel32	GetModuleFileNameW	-	-
 kernel32	GetModuleHandleA	-	-
@@ -251,6 +252,9 @@ sake	ReportFailure	-	-
 sake	SectionWait	-	-
 sake	SectionWake	-	-
 sake	TlsExpand	-	-
+shlwapi	ColorAdjustLuma	-	-
+shlwapi	ColorHLSToRGB	-	-
+shlwapi	ColorRGBToHLS	-	-
 shlwapi	PathAppendW	-	-
 shlwapi	PathCombineW	-	-
 shlwapi	PathFindExtensionW	-	-

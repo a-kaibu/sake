@@ -5,7 +5,7 @@
 
 use sake::win::api::api;
 use crate::dinput8::enumerate::{enum_devices, enum_objects, get_device_info, get_object_info};
-use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, get_capabilities, get_device_state, poll, query_interface, release, set_cooperative_level, set_data_format, unacquire};
+use crate::dinput8::api::{acquire, add_ref, create_device, create_device_ex, get_capabilities, get_device_data, get_device_state, get_property, poll, query_interface, release, set_cooperative_level, set_data_format, set_event_notification, set_property, unacquire};
 use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -65,14 +65,14 @@ pub static IDIRECTINPUTDEVICEA: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
-        Slot::Missing("IDirectInputDeviceA::GetProperty"),
-        Slot::Missing("IDirectInputDeviceA::SetProperty"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", get_property)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", set_property)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", acquire)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Unacquire", unacquire)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceState", get_device_state)),
-        Slot::Missing("IDirectInputDeviceA::GetDeviceData"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDeviceA::SetEventNotification"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", set_cooperative_level)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),
@@ -102,14 +102,14 @@ pub static IDIRECTINPUTDEVICEW: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetCapabilities", get_capabilities)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::EnumObjects", enum_objects)),
-        Slot::Missing("IDirectInputDeviceW::GetProperty"),
-        Slot::Missing("IDirectInputDeviceW::SetProperty"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetProperty", get_property)),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetProperty", set_property)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Acquire", acquire)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::Unacquire", unacquire)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceState", get_device_state)),
-        Slot::Missing("IDirectInputDeviceW::GetDeviceData"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceData", get_device_data)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetDataFormat", set_data_format)),
-        Slot::Missing("IDirectInputDeviceW::SetEventNotification"),
+        Slot::Api(api!(Dinput, "IDirectInputDevice::SetEventNotification", set_event_notification)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::SetCooperativeLevel", set_cooperative_level)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetObjectInfo", get_object_info)),
         Slot::Api(api!(Dinput, "IDirectInputDevice::GetDeviceInfo", get_device_info)),

@@ -86,6 +86,11 @@ proptest! {
             let part = |plane: &Plane, x: usize, y: usize| plane.row(x, y).unwrap()[0];
             packed(part(&frame.y, x, y), part(&frame.blue, x / 2, y / 2), part(&frame.red, x / 2, y / 2))
         };
+        // YUY2 は二画素ごとに Y・Cb・Y・Cr。奇数の幅では、大きなブロックの中の隣の列まで書く。
+        let part = |plane: &Plane, x: usize, y: usize| plane.row(x, y).unwrap()[0];
+        let pairs = (0..height).flat_map(|y| (0..width).step_by(2).map(move |x| (x, y)));
+        let expected: Vec<u8> = pairs.flat_map(|(x, y)| [part(&frame.y, x, y), part(&frame.blue, x / 2, y / 2), part(&frame.y, x | 1, y), part(&frame.red, x / 2, y / 2)]).collect();
+        prop_assert_eq!(frame.yuy2(), expected);
         let expected: Vec<u8> = (left..).take(len).flat_map(|x| if x < width && row < height { pixel(x, row) } else { [0xA5; 4] }).collect();
         let mut out = vec![0xA5; expected.len()];
         frame.bgrx_row(row, left, &mut out);
