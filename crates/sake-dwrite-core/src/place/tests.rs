@@ -1,6 +1,6 @@
 //! 行の位置の試験。期待する値は Windows 実機 (guest/dwlines.golden・dwspacing.golden) の出力から写した。
 
-use super::{Across, Pitch, Rise, bounds, left_of, rows, top_of};
+use super::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, top_of};
 use proptest::prelude::*;
 
 /// guest/dwspacing.golden の、MS ゴシックの大きさ 16 の行の間隔。
@@ -72,5 +72,36 @@ proptest! {
         for line in &lines {
             prop_assert!(most.left <= line.left && most.width >= line.width && most.whole >= line.whole);
         }
+    }
+
+    #[test]
+    fn only_the_line_on_the_bottom_edge_crosses(heights in proptest::collection::vec(1_u16..50, 1..12), tall in 1_u16..300) {
+        let mut depth = Depth::new(f32::from(tall), true);
+        let mut loose = Depth::new(f32::from(tall), false);
+        let mut crossed = Vec::new();
+        for (index, height) in heights.iter().enumerate() {
+            crossed.push(depth.crosses(f32::from(*height), index == 0));
+            prop_assert!(!loose.crosses(f32::from(*height), index == 0));
+        }
+        let total: u32 = heights.iter().map(|height| u32::from(*height)).sum();
+        prop_assert_eq!(crossed.iter().filter(|crossed| **crossed).count(), usize::from(total >= u32::from(tall)));
+    }
+
+    #[test]
+    fn parts_follow_one_another(counts in proptest::collection::vec(0_usize..9, 0..12)) {
+        let made = parts(counts.iter().copied());
+        prop_assert_eq!(made.len(), counts.len());
+        prop_assert_eq!(made.iter().map(ExactSizeIterator::len).collect::<Vec<_>>(), counts);
+        prop_assert!(made.first().is_none_or(|first| first.start == 0));
+        prop_assert!(made.windows(2).all(|pair| pair.first().map(|before| before.end) == pair.last().map(|after| after.start)));
+    }
+
+    #[test]
+    fn the_sign_takes_its_width_out_of_the_box(side in 0_u16..2000, sign in proptest::option::of(0_u16..100), width in 0_u16..2000) {
+        let room = Room { side: f32::from(side), sign: sign.map(f32::from) };
+        let taken = f32::from(sign.unwrap_or(0));
+        prop_assert_eq!((room.left() + taken).to_bits(), f32::from(side).to_bits());
+        prop_assert_eq!((room.signed(room.left())).to_bits(), f32::from(side).to_bits());
+        prop_assert_eq!((room.slack(f32::from(width)) + f32::from(width)).to_bits(), f32::from(side).to_bits());
     }
 }
