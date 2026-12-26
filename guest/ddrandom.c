@@ -28,6 +28,10 @@ static void *root;
 static void *faces[SLOTS][VERSIONS];
 static DWORD counts[SLOTS][VERSIONS];
 static DWORD shapes[SLOTS];
+/* 作った面の通し番号。面ごとに私的なデータとして持たせ、列挙で返る面を番地でなく通し番号で呼ぶ (消えた面の番地は使い回される)。 */
+static DWORD serials[SLOTS];
+static DWORD made_count;
+static const GUID SERIAL = {0x8c3b2f11, 0x5a2e, 0x4c1d, {0x9a, 0x61, 0x2b, 0x7d, 0x44, 0x10, 0x3e, 0x05}};
 
 /* 版の番号 (0 から) の、FACES の番号。 */
 static const DWORD FACE_OF[VERSIONS] = {5, 1, 2, 3, 4};
@@ -48,13 +52,26 @@ static DWORD held_face(DWORD at) {
     return face;
 }
 
-/* 面の番号と版 (「2.s3」)。持っていない番地は「?」。 */
+typedef HRESULT(WINAPI *KEEP)(void *self, const GUID *tag, void *data, DWORD size, DWORD flags);
+typedef HRESULT(WINAPI *KEPT)(void *self, const GUID *tag, void *data, DWORD *size);
+
+/* 通し番号の面 (「#5」)。それを持っている番号の版の番地と同じなら、番号と版も続ける (「#5=2.s3」)。 */
 static void named(void *surface) {
-    DWORD at, face;
+    void *seventh = NULL;
+    DWORD serial = 0, size = sizeof serial, at, face;
+    if (ask(surface, FACE_OF[0], &seventh) != 0) {
+        put("?");
+        return;
+    }
+    ((KEPT)SLOT(seventh, 41))(seventh, &SERIAL, &serial, &size);
+    release(seventh);
+    put("#");
+    put_hex(serial);
     for (at = 0; at < SLOTS; at++) {
-        for (face = 0; face < VERSIONS; face++) {
+        for (face = 0; face < VERSIONS && serials[at] == serial; face++) {
             if (faces[at][face] == surface) {
                 char name[2] = {(char)('0' + at), 0};
+                put("=");
                 put(name);
                 put(".");
                 put(FACES[FACE_OF[face]].name);
@@ -62,7 +79,6 @@ static void named(void *surface) {
             }
         }
     }
-    put("?");
 }
 
 static HRESULT WINAPI listed(void *surface, void *description, void *context) {
@@ -132,6 +148,9 @@ static void create(DWORD at, DWORD shape) {
         return;
     }
     /* 消えた面と同じ番地に作られても取り違えないように、同じ番地の古い名前を消す。 */
+    for (face = 0; face < VERSIONS; face++) {
+        faces[at][face] = NULL;
+    }
     for (i = 0; i < SLOTS; i++) {
         for (face = 0; face < VERSIONS; face++) {
             if (faces[i][face] == made) {
@@ -142,6 +161,8 @@ static void create(DWORD at, DWORD shape) {
     faces[at][0] = made;
     counts[at][0] = 1;
     shapes[at] = shape;
+    serials[at] = ++made_count;
+    ((KEEP)SLOT(made, 40))(made, &SERIAL, &serials[at], sizeof serials[at], 0);
 }
 
 /* 版を問い合わせ、できたインターフェイスの参照を持つ。 */
