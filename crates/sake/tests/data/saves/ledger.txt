@@ -307,6 +307,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::Rights` = {
   1 bool,
 };
+`sake::win::ThreadLocale` = {
+  1 u32,
+  2 u16,
+};
 `sake::win::ThreadState` = {
   1 `sake_cpu::state::Cpu`,
   2 u32,
@@ -319,6 +323,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 u32, 2 nonzero u32, 3 u64, },
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
+  12? { 1? `sake::win::ThreadLocale`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
@@ -406,6 +411,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 { 1 text, 2 text, }, },
   16 {},
   17 { 1 `sake::win::win64::unwinder::Primitive`, },
+  18 {},
 >;
 `sake::win::handles::Handles` = {
   1 list { 1? `sake::win::handles::Object`, },
@@ -1445,6 +1451,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::series::OnZero` = <
   1 {},
   2 {},
+  3 { 1 bool, },
 >;
 `sake::win::tls::TlsReason` = <
   1 {},
@@ -1461,6 +1468,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 list { 1 u8, 2 u32, },
   7 u16,
   8 list { 1 u16, 2 `sake::win::win16::heap::Piece`, },
+  9? `sake::win::win16::resload::Loadable`,
 };
 `sake::win::win16::Task` = {
   1 `sake_cpu::segmented::SegCpu`,
@@ -1511,6 +1519,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 bool,
   4 u8,
+};
+`sake::win::win16::resload::Loadable` = {
+  1 list { 1 u32, 2 `sake::win::win16::resload::Stored`, },
+  2 list { 1 u32, 2 `sake::win::win16::resload::Loaded`, },
+};
+`sake::win::win16::resload::Loaded` = {
+  1 u32,
+  2 u32,
+};
+`sake::win::win16::resload::Stored` = {
+  1 u32,
+  2 u32,
 };
 `sake::win::win64::WideTask` = {
   1 `sake_x64::state::Cpu`,
@@ -3020,6 +3040,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1? `sake_ddraw::ddraw::Owner`, },
   2 { 1? u32, },
   3 { 1? `sake_ddraw::ddraw::ClipList`, },
+  4? bool,
 };
 `sake_ddraw::ddraw::Ddraw` = {
   1 list { 1 u32, 2 `sake_ddraw::ddraw::Object`, },
@@ -3034,6 +3055,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_ddraw::ddraw::faces::Maker`,
   7 { 1? u32, },
   8 { 1 u32, 2 u32, 3 u32, },
+  9? bool,
 };
 `sake_ddraw::ddraw::Device7` = {
   1 `sake_ddraw_core::devices::Rasterizer`,
@@ -3958,6 +3980,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 packed u32,
   3? bool,
   4? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_dxgi::dxgi::Entering`, },
+  5? { 1? u32, },
 };
 `sake_dxgi::dxgi::Entering` = {
   1 u32,
@@ -4093,6 +4116,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 `sake_gdi32::Local`,
   19? bool,
   20? list u32,
+  21? list { 1 u32, 2 list `sake_gdi32::windowed::written::Written`, },
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -4695,6 +4719,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_gl::array::Arrays` = {
+  1 `sake_gl::array::Track`,
+  2 `sake_gl::array::Track`,
+  3 `sake_gl::array::Track`,
+  4 `sake_gl::array::Track`,
+  5 `sake_gl::array::Track`,
+  6 `sake_gl::array::Track`,
+};
+`sake_gl::array::Saved` = {
+  1 u32,
+  2 `sake_gl::array::Arrays`,
+  3 `sake_gl::pixel::Store`,
+  4 `sake_gl::pixel::Store`,
+};
+`sake_gl::array::Track` = {
+  1 i32,
+  2 u32,
+  3 i32,
+  4 u32,
+  5 bool,
+};
 `sake_gl::command::Command` = <
   1 { 1 u32, },
   2 { 1 array 4 list f32, },
@@ -4783,6 +4828,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17? u32,
   18? bool,
   19? u32,
+  20? `sake_gl::array::Arrays`,
+  21? list `sake_gl::array::Saved`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -4963,6 +5010,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 u32, },
   19 { 1 < 1 { 1 packed u32, }, 2 { 1 `sake_gl::error::GlError`, }, >, },
   20 { 1 `sake_gl::error::GlError`, },
+  21 { 1 u32, 2 list `sake_gl::command::Command`, },
   99 { 1 `sake_gl::error::GlError`, },
 >;
 `sake_gl::order::Picture` = {

@@ -2,6 +2,7 @@
  * エージェントの試験のアプリ (`sake agent`): 文字・チェックボックス・入力欄・押しボタンを置いたウィンドウ。押されたボタンと
  * チェックボックスの印を標準出力へ書く。About は MessageBoxA を出し、OK で終わる。
  * ウィンドウの下には GDI で "Stage 1" を描き (押すと stage と書く)、描いてから塗りつぶす "Erased" も描く。
+ * その下には裏の画面に描いた "Score 5" を BitBlt で写す。
  *
  * 人 (かエージェント) が押すのを待つので、Windows 実機の golden は持たない。
  */
@@ -40,6 +41,7 @@ IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
 IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, LPCSTR text, int count);
+IMPORT HANDLE WINAPI CreateCompatibleBitmap(HDC dc, int cx, int cy);
 
 #define CLASS_NAME "SakeAgentApp"
 #define WM_CREATE_MESSAGE 0x0001u
@@ -54,6 +56,8 @@ IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, LPCSTR text, int count);
 #define WM_GETTEXT 0x000Du
 #define ID_OK 1
 #define PATCOPY_ROP 0x00F00021u
+#define WHITENESS_ROP 0x00FF0062u
+#define SRCCOPY_ROP 0x00CC0020u
 
 static HANDLE font;
 
@@ -62,9 +66,20 @@ static void paint(HWND hwnd) {
     HDC dc = BeginPaint(hwnd, &ps);
     HANDLE old = SelectObject(dc, font);
     TextOutA(dc, 30, 116, "Stage 1", 7);
-    TextOutA(dc, 150, 116, "Erased", 6);
-    PatBlt(dc, 150, 116, 100, 12, PATCOPY_ROP);
+    TextOutA(dc, 220, 116, "Erased", 6);
+    PatBlt(dc, 220, 116, 60, 12, PATCOPY_ROP);
     SelectObject(dc, old);
+    HDC back = CreateCompatibleDC(dc);
+    HANDLE bitmap = CreateCompatibleBitmap(dc, 60, 12);
+    HANDLE empty = SelectObject(back, bitmap);
+    old = SelectObject(back, font);
+    PatBlt(back, 0, 0, 60, 12, WHITENESS_ROP);
+    TextOutA(back, 0, 0, "Score 5", 7);
+    BitBlt(dc, 150, 116, 60, 12, back, 0, 0, SRCCOPY_ROP);
+    SelectObject(back, old);
+    SelectObject(back, empty);
+    DeleteObject(bitmap);
+    DeleteDC(back);
     EndPaint(hwnd, &ps);
 }
 
@@ -146,7 +161,7 @@ void entry(void) {
     wc.menu_name = NULL;
     wc.class_name = CLASS_NAME;
     RegisterClassA(&wc);
-    window = CreateWindowExA(8, CLASS_NAME, "Sign up", 0x00400000u, 40, 40, 300, 160, NULL, NULL, module, NULL);
+    window = CreateWindowExA(8, CLASS_NAME, "Sign up", 0x00400000u, 40, 40, 300, 180, NULL, NULL, module, NULL);
     ShowWindow(window, 5);
     UpdateWindow(window);
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {

@@ -24,8 +24,10 @@ use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
 use super::query::surface_from_dc;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
     api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
+    api!(Ddraw, "DirectDrawEnumerateW", direct_draw_enumerate_w),
+    api!(Ddraw, "DirectDrawEnumerateExW", direct_draw_enumerate_ex_w),
     api!(Ddraw, "DirectDrawCreate", direct_draw_create, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper, loads Unmeasured),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex, loads Unmeasured),
@@ -37,6 +39,18 @@ const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
 const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
 /// 最初の表示の装置の名前。
 pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
+
+/// DirectDrawEnumerateW。呼び返しを呼ばず、呼び返しが NULL なら DDERR_INVALIDPARAMS、ほかは DDERR_UNSUPPORTED (guest/ddcom.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va)) -> Result<Reply, End>)]
+const fn direct_draw_enumerate_w(_ctx: &mut Ctx<'_, '_, Ddraw>, (callback, _context): (Va, Va)) -> Result<Reply, End> {
+    Ok(Reply::Return(if callback.get() == 0 { E_INVALIDARG } else { DDERR_UNSUPPORTED }))
+}
+
+/// DirectDrawEnumerateExW。引数に関わらず DDERR_UNSUPPORTED (guest/ddcom.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va, Flags)) -> Result<Reply, End>)]
+const fn direct_draw_enumerate_ex_w(_ctx: &mut Ctx<'_, '_, Ddraw>, (_callback, _context, _flags): (Va, Va, Flags)) -> Result<Reply, End> {
+    Ok(Reply::Return(DDERR_UNSUPPORTED))
+}
 
 /// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
 ///
@@ -221,18 +235,52 @@ pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -
     ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
-/// その DirectDraw の本体の状態。
-pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
+/// その DirectDraw の本体の状態。Initialize の前でも返すのは、QueryInterface と参照の数のように物の形だけを扱う所のため。
+pub(super) fn body<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
     let core = core_of(ddraw, this);
     let Kind::Device(device) = kind(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(device)
 }
 
+/// [`body`] を書き換えられる形で返す。
+pub(super) fn body_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
+    let core = core_of(ddraw, this);
+    let Kind::Device(device) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    Ok(device)
+}
+
+/// その DirectDraw の本体の状態。
+pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
+    let device = body(ddraw, api, this)?;
+    // Initialize の前に何を返すか測った方法は、[`not_initialized`] で先に答える。
+    if device.pending {
+        return Err(unsupported(api, DdrawCase::Uninitialized));
+    }
+    Ok(device)
+}
+
+/// CoCreateInstance で作って、Initialize をまだ呼んでいない DirectDraw かクリッパか。
+pub(super) fn not_initialized(ddraw: &Ddraw, this: u32) -> bool {
+    match ddraw.objects.get(&core_of(ddraw, this)).map(|object| &object.kind) {
+        Some(Kind::Device(device)) => device.pending,
+        Some(Kind::Clipper(clipper)) => clipper.pending,
+        Some(_) | None => false,
+    }
+}
+
+/// DDERR_UNSUPPORTED (E_NOTIMPL)。
+const DDERR_UNSUPPORTED: u32 = 0x8000_4001;
+
+/// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
+pub(super) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
+
 /// その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device, End>)]
 pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
-    let core = core_of(ddraw, this);
-    let Kind::Device(device) = kind_mut(ddraw, api, core)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    let device = body_mut(ddraw, api, this)?;
+    if device.pending {
+        return Err(unsupported(api, DdrawCase::Uninitialized));
+    }
     Ok(device)
 }
 
@@ -262,6 +310,9 @@ pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Clipper, End>)]
 pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
     let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
+    if clipper.pending {
+        return Err(unsupported(api, DdrawCase::Uninitialized));
+    }
     Ok(clipper)
 }
 
@@ -269,6 +320,9 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
+    if not_initialized(ctx.dll(), this.0) {
+        return Ok(Reply::Return(CO_E_NOTINITIALIZED));
+    }
     // 実機: DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN はどちらも受け付け、何度でも決め直せる。
     let exclusive = match flags.0 {
         DDSCL_NORMAL => false,
@@ -315,7 +369,7 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
         return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
     }
     let owner = owned_by(ctx, API, this.0)?;
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: Some(owner), hwnd: None, list: None }))?;
+    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: Some(owner), hwnd: None, list: None, pending: false }))?;
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
@@ -364,7 +418,7 @@ fn direct_draw_create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (flags, out, outer):
         }
         None => {}
     }
-    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: None, hwnd: None, list: None }))?;
+    let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { owner: None, hwnd: None, list: None, pending: false }))?;
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

@@ -1616,6 +1616,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "glarray"
+about = "頂点の配列の覚え方・要素の読み方・配列で描く呼び出しを確かめるゲスト (`guest/glarray.c`)。"
+golden = true
+
+[[guest]]
 name = "gllist"
 about = "表示リストの名前・作り方・呼び方と、呼び出しを取っておく時と値を読む時を確かめるゲスト (`guest/gllist.c`)。"
 golden = true
@@ -2940,6 +2945,13 @@ codepage = 1252
 name = "oncecharupper"
 about = "CharUpperA が一度だけの GetSystemMetrics の準備を済ませないか (CharUpperA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharupper.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "enumres"
+about = "資源の列挙 (EnumResource*) と言語を指定した検索 (FindResourceEx*) のゲスト (`guest/enumres.c`)。"
+golden = true
+safeseh = false
 codepage = 1252
 
 [[guest]]
@@ -4557,6 +4569,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ddcom"
+about = "CoCreateInstance で作る DirectDraw・クリッパーと Initialize、DirectDrawEnumerateW・ExW のゲスト (`guest/ddcom.c`)。"
+golden = true
+
+[[guest]]
 name = "ddenuma"
 about = "DirectDrawEnumerateA の呼び戻しの引数と答えのゲスト (`guest/ddenuma.c`、体験版 b502)。"
 golden = true
@@ -5727,6 +5744,12 @@ golden = true
 name = "childlate"
 about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "shownctl"
+about = "見えるウィンドウの中の子のコントロール (ボタン・Static) の作成・出し入れ・破棄のゲスト (`guest/shownctl.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "childshow"
@@ -11211,3 +11234,15 @@ golden = true
 name = "procmisc"
 about = "名前付きパイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory の結果を確かめるゲスト (`guest/procmisc.c`)。"
 golden = true
+
+[[guest]]
+<<<<<<< HEAD
+name = "d3d10ghost"
+about = "D3D10 の装置の ID3D11DeviceContext の命令が効くかを確かめるゲスト (`guest/d3d10ghost.c`)。"
+golden = true
+=======
+name = "thrlocale"
+about = "SetThreadLocale の後の GetThreadLocale、CP_THREAD_ACP の変換、新しいスレッドの地域を確かめるゲスト (`guest/thrlocale.c`)。"
+golden = true
+codepage = 1252
+>>>>>>> origin/main

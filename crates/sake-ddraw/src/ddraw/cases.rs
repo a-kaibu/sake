@@ -46,6 +46,7 @@ sake::cases! {
         OtherCooperativeLevel = "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
         OtherDirectDrawKind = "種類の違う DirectDraw のオブジェクト",
         OtherDisplayDevice = "既定以外の表示装置",
+        Uninitialized = "Initialize の前の、答えを測っていない方法",
         OtherFlags = "0 以外のフラグ",
         OtherFlagsOrAggregation = "0 以外のフラグか集約 (pUnkOuter)",
         OtherFlagsOrNotWindow = "0 以外のフラグか、ウィンドウでない hWnd",
