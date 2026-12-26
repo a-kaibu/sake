@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9init.golden、kikizake の golden/probes/d3d9clear-32): 矩形の列が無ければ視野の全て、在れば
 //! それぞれの矩形と視野の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
 
+use sake_d3d9_core::d3d9::sizes::Array;
 use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
 use sake_d3d9_core::d3d9::bits::{DepthFormat, clear_flags};
@@ -82,8 +83,8 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
         return Ok(Reply::Return(D3D_OK));
     }
     for index in 0..count.0 {
-        let at = index.checked_mul(16).and_then(|skip| rects.checked_add(skip)).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
-        let [left, top, right, bottom] = get_words::<4>(ctx, API, at.get())?.map(u32::cast_signed);
+        let at = Array { base: rects.get(), stride: 16 }.at(index).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
+        let [left, top, right, bottom] = get_words::<4>(ctx, API, at)?.map(u32::cast_signed);
         if let Some(part) = clipped(Rect { left, top, right, bottom }, all) {
             fill(ctx.dll_mut(), API, target, part, color.0)?;
         }

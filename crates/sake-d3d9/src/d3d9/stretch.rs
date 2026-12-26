@@ -5,6 +5,7 @@
 //! 同じ面、SYSTEMMEM か MANAGED の面から、描く先にできない面へ、面の外か空か裏返しの矩形、線形より上の取り方は D3DERR_INVALIDCALL で何も
 //! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
+use sake_d3d9_core::d3d9::sizes::dword_bytes;
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
 use sake_d3d9_core::d3d9::copy::extent;
@@ -95,7 +96,7 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
         let across = Axis { start: source.left, len, made, whole: from_shape.width };
         let down = Axis { start: source.top, len: rows, made: lines, whole: from_shape.height };
         let drawn = scaled(&pixels, pitch, across, down, filter).ok_or(state("引き伸ばす元が面の外"))?;
-        paste(ctx, API, to.0, place, &drawn, made.saturating_mul(4))?;
+        paste(ctx, API, to.0, place, &drawn, dword_bytes(made))?;
     } else {
         let start = from_shape.offset(source, pitch).ok_or(state("写す矩形の位置"))?;
         paste(ctx, API, to.0, place, pixels.get(host_len(start)..).ok_or(state("写す矩形が面の外"))?, pitch)?;
