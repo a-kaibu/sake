@@ -1,4 +1,4 @@
-//! 三角形を描く方法 (Draw・DrawIndexed)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
+//! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
@@ -17,7 +17,8 @@ use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength, Index, Offset};
+use sake::win::args::{ComObject, DataLength, Index, Number, Offset};
+use sake_d3d11_core::vertices::{Arguments, Indirect, Instance, Instances, Numbered};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
@@ -26,7 +27,7 @@ use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::output::Depths;
-use sake_raster::shading::paint::{self, Action, Element, Stream, Slab};
+use sake_raster::shading::paint::{self, Action, Element, Numbering, Stream, Slab};
 use sake_raster::shading::program::Recipe;
 use sake_raster::shading::texture::{Sampler, Texture};
 use sake::win::state;
@@ -43,6 +44,27 @@ pub(crate) enum Order {
     /// 番号のバッファの中の最初と、番号に足す値。
     #[save(2)]
     Listed(#[save(1)] u32, #[save(2)] u32),
+}
+
+/// 一回の描画。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Call {
+    /// インスタンス一つの頂点か番号の数。
+    pub(super) count: u32,
+    /// 頂点の選び方。
+    pub(super) order: Order,
+    /// インスタンス。
+    pub(super) instances: Instances,
+}
+
+impl Order {
+    /// 頂点の列の初めの番号のうち、SV_VertexID に数えない分 (初めの頂点か、番号に足す値)。
+    const fn uncounted(self) -> u32 {
+        match self {
+            Self::Run(first) => first,
+            Self::Listed(_, more) => more,
+        }
+    }
 }
 
 /// 頂点シェーダと頂点の並び。
@@ -219,8 +241,8 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 ///
 /// 篩型で絞らない: 番号はどの値でも (バッファの外は読まない)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe, (Vec<u32>, u32)) -> Result<Shaped, End>)]
-fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe, (indices, first): (Vec<u32>, u32)) -> Result<Shaped, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe, (Vec<u32>, u32), Instance) -> Result<Shaped, End>)]
+fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe, (indices, first): (Vec<u32>, u32), instance: Instance) -> Result<Shaped, End> {
     let refused = || unsupported(api, D3d11Case::DrawVertices);
     if !code.fed() {
         return Ok((Vec::new(), Vec::new(), indices));
@@ -230,23 +252,28 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
     let Kind::Child(Child::Layout(places)) = &dxgi.object(layout)?.kind else { return Err(state("結び付いた頂点の並び")) };
     let places = Rc::clone(places);
     let count = indices.iter().max().map(|most| most.saturating_add(1)).absent(Absent::Empty, 0);
-    let (mut elements, mut streams, mut slots): (Vec<Element>, Vec<Stream>, Vec<u32>) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut elements, mut streams, mut slots): (Vec<Element>, Vec<Stream>, Vec<(u32, u32)>) = (Vec::new(), Vec::new(), Vec::new());
     for place in places.iter() {
-        let field = field(place.format).filter(|_| place.class == 0).ok_or_else(refused)?;
-        let stream = if let Some(stream) = slots.iter().position(|slot| *slot == place.slot) {
+        let field = field(place.format).ok_or_else(refused)?;
+        // 同じ口でも、インスタンスごとの要素は進み方ごとに別の記録を読む。
+        let key = (place.slot, if place.per_instance() { place.record(instance) } else { u32::MAX });
+        let stream = if let Some(stream) = slots.iter().position(|slot| *slot == key) {
             stream
         } else {
             let pipeline = ctx.dll().pipeline(context)?;
             let [stride, offset] = pipeline.vertices.get(&place.slot).copied().absent(Absent::Unset, [0; 2]);
-            let bytes = match pipeline.at(Slot::Vertex(place.slot)) {
-                Some(id) => part(ctx, id, Span::of(offset, stride, (first, count)))?,
-                None => Vec::new(),
-            };
             if stride == 0 {
                 return Err(refused());
             }
-            slots.push(place.slot);
-            streams.push(Stream { bytes, stride: usize::try_from(stride).map_err(|_| refused())? });
+            let wanted = if place.per_instance() { (place.record(instance), 1) } else { (first, count) };
+            let bytes = match pipeline.at(Slot::Vertex(place.slot)) {
+                Some(id) => part(ctx, id, Span::of(offset, stride, wanted))?,
+                None => Vec::new(),
+            };
+            slots.push(key);
+            // インスタンスの記録は、全ての頂点が同じ所を読む。
+            let step = if place.per_instance() { 0 } else { usize::try_from(stride).map_err(|_| refused())? };
+            streams.push(Stream { bytes, stride: step });
             streams.len().saturating_sub(1)
         };
         elements.push(Element { register: place.register, stream, offset: usize::try_from(place.offset).map_err(|_| refused())?, field });
@@ -263,15 +290,33 @@ fn vertices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (バッファの外は 0)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32, Order) -> Result<Reply, End>)]
-fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, order: Order) -> Result<Reply, End> {
-    let context = ctx.dll().context(api, this)?;
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, ComObject, Call) -> Result<Reply, End>)]
+fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject, Call { count, order, instances }: Call) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
     if ctx.dll().detached(context)? {
         return Ok(Reply::Return(0));
     }
-    let command = Command::Draw { pipeline: Box::new(ctx.dll().pipeline(context)?.clone()), count, order };
+    let command = Command::Draw { pipeline: Box::new(ctx.dll().pipeline(context)?.clone()), count, order, instances };
     submit(ctx, api, context, command)?;
     Ok(Reply::Return(0))
+}
+
+/// 引数のバッファ `arguments` の位置 `offset` を読んで描く (実行する時の中身を読む)。
+///
+/// # 契約
+/// - 拒む: 引数のバッファの旗が無いか、位置が 4 の倍数でないか、語がバッファに収まらなければ `End`
+/// - 後: 読んだ引数の描画をした @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: 位置はどの値でも (外は読まずに止まる)
+pub(super) fn render_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, arguments: Id, (offset, listed): (u32, bool)) -> Result<(), End> {
+    let refused = || unsupported(api, D3d11Case::DrawVertices);
+    let len = Arguments { misc: ctx.dll().resource_of(arguments)?.misc, offset, listed }.read_len().ok_or_else(refused)?;
+    let bytes = part(ctx, arguments, Span { offset, len })?;
+    let read = Indirect::read(listed, &bytes).ok_or_else(refused)?;
+    let order = if listed { Order::Listed(read.start, read.base) } else { Order::Run(read.start) };
+    render(ctx, api, context, Call { count: read.count, order, instances: read.instances })
 }
 
 /// 文脈 `context` に結び付けた物で三角形を描く。
@@ -283,8 +328,30 @@ fn draw(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, count: u32, o
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (バッファの外は 0)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, u32, Order) -> Result<(), End>)]
-pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u32, order: Order) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Call) -> Result<(), End>)]
+pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, call: Call) -> Result<(), End> {
+    let Call { count, order, instances } = call;
+    let refused = || unsupported(api, D3d11Case::DrawVertices);
+    if !instances.fits(count) {
+        return Err(refused());
+    }
+    for number in 0..instances.count {
+        render_instance(ctx, api, context, (count, order), Instance { first: instances.first, number })?;
+    }
+    Ok(())
+}
+
+/// 一つのインスタンスを描く。
+///
+/// # 契約
+/// - 拒む: 答えを確かめていない結び付きなら `End`
+/// - 後: 描く先の中身は、前の中身に描く命令を溜めたもの @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる。中身は変えない
+///
+/// 篩型で絞らない: 数はどの値でも (バッファの外は 0)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (u32, Order), Instance) -> Result<(), End>)]
+fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (count, order): (u32, Order), instance: Instance) -> Result<(), End> {
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;
     // 頂点シェーダも描く先も深さも無い描画は、実機では何も変えない (guest/d3d11deferred.golden)。
@@ -326,12 +393,13 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
     if indices.0.is_empty() || bounds.iter().any(Range::is_empty) {
         return Ok(());
     }
-    let (elements, streams, indices) = vertices(ctx, api, context, &vertex, indices)?;
+    let numbering = Numbering { vertex: Numbered { first: indices.1, uncounted: order.uncounted() }.base(), instance: instance.number };
+    let (elements, streams, indices) = vertices(ctx, api, context, &vertex, indices, instance)?;
     let (textures, samplers) = sheets(ctx, api, context, &pixel)?;
     let action = paint::Draw {
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
-        textures, samplers, elements, streams, indices, view, bounds,
+        textures, samplers, elements, streams, indices, view, bounds, numbering,
         cull: faces.cull, counter: faces.counter, clips: faces.clips,
         color: (surface, pixels),
         merge,
@@ -360,7 +428,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Index)) -> Result<Reply, End>)]
 pub(super) fn draw_vertices(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first): (ComObject, DataLength, Index)) -> Result<Reply, End> {
-    draw(ctx, "ID3D11DeviceContext::Draw", this.0, count.0, Order::Run(first.0))
+    draw(ctx, "ID3D11DeviceContext::Draw", this, Call { count: count.0, order: Order::Run(first.0), instances: Instances::ONE })
 }
 
 /// ID3D11DeviceContext::DrawIndexed。
@@ -374,5 +442,83 @@ pub(super) fn draw_vertices(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first): (
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Index, Offset)) -> Result<Reply, End>)]
 pub(super) fn draw_indexed(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, first, more): (ComObject, DataLength, Index, Offset)) -> Result<Reply, End> {
-    draw(ctx, "ID3D11DeviceContext::DrawIndexed", this.0, count.0, Order::Listed(first.0, more.0))
+    draw(ctx, "ID3D11DeviceContext::DrawIndexed", this, Call { count: count.0, order: Order::Listed(first.0, more.0), instances: Instances::ONE })
+}
+
+/// ID3D11DeviceContext::DrawInstanced。
+///
+/// # 契約
+/// - 拒む: 文脈でないか、答えを確かめていない結び付きなら `End`
+/// - 後: インスタンスごとに三角形を描いた @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Number, Index, Index)) -> Result<Reply, End>)]
+pub(super) fn draw_instanced(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, instances, first, instance): (ComObject, DataLength, Number, Index, Index)) -> Result<Reply, End> {
+    let instances = Instances { count: instances.0, first: instance.0 };
+    draw(ctx, "ID3D11DeviceContext::DrawInstanced", this, Call { count: count.0, order: Order::Run(first.0), instances })
+}
+
+/// ID3D11DeviceContext::DrawIndexedInstanced。
+///
+/// # 契約
+/// - 拒む: 文脈でないか、答えを確かめていない結び付きなら `End`
+/// - 後: インスタンスごとに番号の三角形を描いた @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Number, Index, Offset, Index)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_instanced(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, instances, first, more, instance): (ComObject, DataLength, Number, Index, Offset, Index)) -> Result<Reply, End> {
+    let instances = Instances { count: instances.0, first: instance.0 };
+    draw(ctx, "ID3D11DeviceContext::DrawIndexedInstanced", this, Call { count: count.0, order: Order::Listed(first.0, more.0), instances })
+}
+
+/// 間接の描画を記録するか行う。
+///
+/// # 契約
+/// - 拒む: 文脈かバッファでなければ `End`
+/// - 後: 引数のバッファの中身の描画を頼んだ @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: 位置はどの値でも (実行で確かめる)
+fn indirect(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, buffer, offset): (ComObject, ComObject, Index), listed: bool) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this.0)?;
+    let (arguments, _) = ctx.dll().resource(api, buffer.0)?;
+    if ctx.dll().detached(context)? {
+        return Ok(Reply::Return(0));
+    }
+    let command = Command::Indirect { pipeline: Box::new(ctx.dll().pipeline(context)?.clone()), arguments, offset: offset.0, listed };
+    submit(ctx, api, context, command)?;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::DrawInstancedIndirect。
+///
+/// # 契約
+/// - 拒む: 文脈かバッファでなければ `End`
+/// - 後: 引数のバッファの 4 語の描画をした @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn draw_instanced_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Index)) -> Result<Reply, End> {
+    indirect(ctx, "ID3D11DeviceContext::DrawInstancedIndirect", args, false)
+}
+
+/// ID3D11DeviceContext::DrawIndexedInstancedIndirect。
+///
+/// # 契約
+/// - 拒む: 文脈かバッファでなければ `End`
+/// - 後: 引数のバッファの 5 語の描画をした @test(sake::guests d3d11instance::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn draw_indexed_instanced_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Index)) -> Result<Reply, End> {
+    indirect(ctx, "ID3D11DeviceContext::DrawIndexedInstancedIndirect", args, true)
 }

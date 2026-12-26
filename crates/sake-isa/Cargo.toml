@@ -11,6 +11,9 @@ description = "CPU の種類に依らない語彙: 番地の幅を型に持つ�
 [dependencies]
 flux-rs.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 
