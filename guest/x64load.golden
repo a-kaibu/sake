@@ -6,6 +6,9 @@ found=0x00000001
 value=0x64000021
 missing=0x00000000
 missingerror=0x0000007f
+  x64plug reason=0x00000002 reserved=0x00000000
+  x64plug reason=0x00000003 reserved=0x00000000
+thread=0x00001235
 again=0x00000001
 free=0x00000001
 still=0x00000001
