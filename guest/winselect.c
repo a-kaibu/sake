@@ -216,30 +216,17 @@ static void set_of(Set *set, const char *members) {
     }
 }
 
-/* 残った集合の順を書くか。二つ以上の集合に問う呼び出しの順は Windows の入力の順と違うことがあるので、番号の小さい順に書く。 */
-static int in_order;
-
 static void shown(const Set *set, const char *members) {
     add(' ');
     add('[');
     if (members == NULL) {
         add('-');
     } else {
-        if (in_order) {
-            for (DWORD at = 0; at < set->count; at++) {
-                for (int name = 0; name < 8; name++) {
-                    if (known[name] == set->array[at]) {
-                        add((char)('0' + name));
-                        break;
-                    }
-                }
-            }
-        } else {
+        for (DWORD at = 0; at < set->count; at++) {
             for (int name = 0; name < 8; name++) {
-                for (DWORD at = 0; at < set->count; at++) {
-                    if (known[name] == set->array[at]) {
-                        add((char)('0' + name));
-                    }
+                if (known[name] == set->array[at]) {
+                    add((char)('0' + name));
+                    break;
                 }
             }
         }
@@ -393,17 +380,22 @@ void entry(void) {
     finish();
 
     heading("== order");
-    in_order = 1;
     ask("write backward alone", NULL, "21", NULL, 0);
     ask("write backward with empty", "", "21", "", 0);
     ask("write twice", NULL, "1121", NULL, 0);
-    in_order = 0;
     ask("read then write", "2", "12", NULL, 0);
     ask("except then write", NULL, "12", "2", 0);
     send_to(peer, "c", 1, 0);
     Sleep(50);
     ask("read backward", "21", NULL, NULL, 0);
     ask("read backward write", "21", "12", NULL, 0);
+    ask("three reversed", "210", "012", NULL, 0);
+    static const char *const ordered[] = {"", "0", "1", "2", "01", "10", "02", "20", "12", "21", "012", "021", "102", "120", "201", "210"};
+    for (int r = 1; r < 16; r++) {
+        for (int w = 1; w < 16; w++) {
+            ask(ordered[r], ordered[r], ordered[w], NULL, 0);
+        }
+    }
 
     heading("== closing");
     shut(client, 1);
@@ -442,6 +434,23 @@ void entry(void) {
     ask("refusing", "1", "1", "1", 0);
     ask("refused", "1", "1", "1", 5000);
     ask("refused again", "1", "1", "1", 0);
+    SOCKET second = stream(), third = stream();
+    known[4] = second;
+    known[5] = third;
+    nonblocking(second);
+    nonblocking(third);
+    connected(second, 127, 1, port + 7);
+    connected(third, 127, 1, port + 7);
+    ask("all refused", NULL, NULL, "145", 5000);
+    Sleep(3000);
+    static const char *const refused[] = {"1", "4", "5", "14", "41", "145", "154", "415", "451", "514", "541"};
+    for (int w = 0; w < 11; w++) {
+        for (int e = 0; e < 11; e++) {
+            ask(refused[w], "4", refused[w], refused[e], 0);
+        }
+    }
+    close_socket(second);
+    close_socket(third);
     connected(client, 127, 1, port + 7);
     ask("retrying", "1", "1", "1", 0);
     close_socket(client);

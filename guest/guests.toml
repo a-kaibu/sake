@@ -7267,6 +7267,11 @@ about = "起動のときの設定の窓のチェックボックスと押しボ�
 golden = true
 
 [[guest]]
+name = "dlgnext"
+about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+golden = true
+
+[[guest]]
 name = "dlgspy"
 about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
 golden = true
@@ -7518,6 +7523,13 @@ safeseh = false
 [[guest]]
 name = "d3dxload"
 about = "D3DX 9 (d3dx9_35.dll) の D3DXLoadSurfaceFromMemory が面に呼ぶ方法と画素の直し方のゲスト (`guest/d3dxload.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxloadfile"
+about = "d3dx9_35.dll の D3DXLoadSurfaceFromFile{InMemory,A,W} と D3DXLoadSurfaceFromResource{A,W} が画像を読んで面に呼ぶ方法と書く画素のゲスト (`guest/d3dxloadfile.c`、資源は `guest/d3dxloadfile.rc`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -7847,6 +7859,12 @@ exit = 42
 [[guest]]
 name = "d2dlevel"
 about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmode"
+about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true
 exit = 42
 
@@ -10754,6 +10772,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstconv"
+about = "ゲームの作った流れの PNG と BMP の絵を、変換器・ビットマップ・拡大縮小・切り抜き・回転の源にするときの呼び順と画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgload"
 about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
 golden = true
@@ -11747,6 +11771,10 @@ name = "agentapp"
 about = "エージェントの試験のアプリ (`guest/agentapp.c`): 文字・チェックボックス・押しボタンと MessageBoxA を持つ窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
 
 [[guest]]
+name = "agentmenu"
+about = "`sake agent` の `menu` の命令の試験のアプリ (`guest/agentmenu.c`): 下の一覧と灰色の項目を持つメニューの行のある窓。人かエージェントの操作を待つので Windows 実機の golden は持たない。"
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -12105,6 +12133,6 @@ about = "ダイアログの項目の W 版、FindWindowExW、字の種類の W �
 golden = true
 
 [[guest]]
-name = "dlgnext"
-about = "GetNextDlgTabItem の起点と向きごとの答え (子のダイアログの中を含む) を問うゲスト (`guest/dlgnext.c`)。"
+name = "d3d11logic"
+about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true

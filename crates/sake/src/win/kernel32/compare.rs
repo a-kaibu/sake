@@ -1,4 +1,4 @@
-//! kernel32 の CompareStringA・lstrcmpA・lstrcmpiA・lstrcmpW・lstrcmpiW・LCMapStringA (LCMAP_SORTKEY)。
+//! kernel32 の CompareStringA・CompareStringW・lstrcmpA・lstrcmpiA・lstrcmpW・lstrcmpiW・LCMapStringA (LCMAP_SORTKEY)。
 //!
 //! Windows 実機 (guest/krkrboot.golden・guest/trialmisc.golden・guest/sortkey.golden) で測った規則: LOCALE_USER_DEFAULT で、
 //! 比べ方が NORM_IGNORECASE と SORT_STRINGSORT (guest/stringsort.ja-golden) の組なら、二つの列を並べ方のキー (sortkey.rs) の順に比べる (同じバイトの列は CSTR_EQUAL)。
@@ -25,8 +25,9 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 文字列を比べる関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "CompareStringA", compare_string_a),
+    api!(Kernel32, "CompareStringW", compare_string_w),
     api!(Kernel32, "LCMapStringA", lc_map_string_a),
     api!(Kernel32, "lstrcmpA", lstrcmp_a),
     api!(Kernel32, "lstrcmpiA", lstrcmpi_a),
@@ -36,6 +37,8 @@ pub static APIS: [Api; 6] = [
 
 /// LOCALE_USER_DEFAULT。
 const LOCALE_USER_DEFAULT: u32 = 0x0400;
+/// LOCALE_SYSTEM_DEFAULT。
+const LOCALE_SYSTEM_DEFAULT: u32 = 0x0800;
 /// LCMAP_SORTKEY。
 const LCMAP_SORTKEY: u32 = 0x400;
 
@@ -163,6 +166,61 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
     let order = order_of(&first, &second, rules).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     first_compare(ctx)?;
     Ok(Reply::Return(cstr(order)))
+}
+
+/// `CompareStringW(地域, 旗, 一つ目, 長さ, 二つ目, 長さ)`。
+///
+/// # 契約
+/// - 拒む: 測っていない地域、-1 より小さい長さ、読めない文字列、並べ方を測っていない文字、誤った旗と NULL の組は `Unsupported`
+/// - 後: [`linguistic_order`] の順の CSTR_LESS_THAN・CSTR_EQUAL・CSTR_GREATER_THAN。NULL の列は 0 と ERROR_INVALID_PARAMETER、受け取らない旗は 0 と ERROR_INVALID_FLAGS。プロセスで最初の比べる呼び出しなら最後のエラーを 0 にする @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
+fn compare_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
+    const API: &str = "CompareStringW";
+    if !(locale.0 == LOCALE_USER_DEFAULT || locale.0 == LOCALE_SYSTEM_DEFAULT || sorts_as_default(locale.0)) {
+        return Err(unsupported(API, Kernel32Case::OtherLocale));
+    }
+    let code_page = ctx.core().code_page;
+    let missing = first.get() == 0 || second.get() == 0;
+    if Rules::linguistic(flags.0, page(code_page)).is_none() {
+        if missing {
+            return Err(unsupported(API, Kernel32Case::UnmeasuredErrorPair));
+        }
+        return ctx.fail(WinError::INVALID_FLAGS, 0);
+    }
+    if missing {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    let first = counted_units(ctx, API, first.get(), first_len.0)?;
+    let second = counted_units(ctx, API, second.get(), second_len.0)?;
+    let order = match linguistic_order(&first, &second, flags.0, code_page) {
+        Ok(order) => order,
+        Err(Unordered::Flags | Unordered::Unmeasured) => return Err(unsupported(API, Kernel32Case::UnmeasuredSortBytes)),
+    };
+    first_compare(ctx)?;
+    Ok(Reply::Return(cstr(order)))
+}
+
+/// `api` の比べる UTF-16 の文字列 (終わりの 0 は含めない)。
+///
+/// # 契約
+/// - 拒む: -1 より小さい長さと読めない文字列は `api` の `Unsupported`
+/// - 後: `len` の単位 (-1 なら終わりの 0 の前まで) @test(sake::guests x64text::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と長さはゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<Vec<u16>, End>)]
+fn counted_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, len: u32) -> Result<Vec<u16>, End> {
+    let len = length(api, len)?;
+    let mut units = read_units(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported(api, Kernel32Case::UnreadableString))?;
+    if matches!(len, Length::Terminated) {
+        units.pop();
+    }
+    Ok(units)
 }
 
 /// `lstrcmpiA(一つ目, 二つ目)`。

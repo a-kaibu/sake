@@ -26,6 +26,7 @@ macro_rules! row {
                 ::sake::win::ctx::dispatch($handler, loans, (win, env), call)
             }),
             deeds: ::sake::win::companions::deeds!($($deed)?),
+            portable: false,
         }
     };
 }

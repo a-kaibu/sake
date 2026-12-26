@@ -122,3 +122,15 @@ fn no_userland_function_is_in_the_tables() {
         assert!(SHELF.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
     }
 }
+
+/// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
+#[test]
+fn every_portable_function_is_called_by_an_x64_guest() {
+    // x64 のゲストとしてビルドするソース (guest/x64prng.c は prng.c をそのまま含む)。
+    let sources = [include_str!("../../../guest/prng.c")];
+    let called: Vec<&str> = Dll::ALL.iter().flat_map(|&dll| every_api(dll)).filter(|api| api.portable).map(|api| api.name).collect();
+    assert!(called.contains(&"ProcessPrng"));
+    for name in called {
+        assert!(sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
+    }
+}

@@ -16,9 +16,13 @@ use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
+use crate::win::api::Api;
 use crate::pe::{Import, Symbol};
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violation, state, violation};
+
+/// 整数の引数の載るレジスタ (前から順)。
+const INTEGER_ARGS: [Reg; call::REGISTERS] = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9];
 
 /// 呼び出し側が戻り先の上に空ける、レジスタの引数の置き場 (32 バイト) の次。5 番目からの引数がある。
 const STACK_ARGS: u64 = 40;
@@ -87,6 +91,9 @@ pub(super) enum After {
         #[save(2)]
         copies: Vec<(Copy, Va)>,
     },
+    /// 両方の幅の引数を受ける関数が戻った。EDX:EAX を RAX にする。
+    #[save(3)]
+    Portable,
 }
 
 /// 関数 `api` の値が写せないときの、止まる理由。
@@ -215,6 +222,7 @@ impl Windows {
     fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
             Some(GateTarget::Wide(wide)) => self.call_wide(env, thread, cpu, wide),
+            Some(GateTarget::PortableImport(spec)) => self.call_portable(env, thread, cpu, spec),
             Some(GateTarget::Unwinder(primitive)) => self.call_primitive(env, thread, cpu, primitive),
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
             Some(GateTarget::ThreadReturn) => {
@@ -240,6 +248,7 @@ impl Windows {
                 | GateTarget::GuardHandler
                 | GateTarget::Segmented
                 | GateTarget::Procedure(_)
+                | GateTarget::PortableFrame(_)
                 | GateTarget::WideReturn,
             )
             | None => self.raise(env, thread, violation(addr, addr, Touch::Execute)),
@@ -260,16 +269,13 @@ impl Windows {
         let process = self.core.process;
         let api = wide.name;
         let stop = |why| lost(api, why);
-        // 引数は四つ目までレジスタ、その先は戻り先と 32 バイトの置き場の上。
         let rip = near(cpu.rip, cpu.rip)?;
-        let at = Va::new(near(cpu.rip, cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS))?);
-        let mut rest = vec![[0u8; 8]; call::spilled(&wide.function)];
-        if let Err(fault) = abi::read_into(process, env, at, rest.as_flattened_mut()).or_fault()? {
-            return self.raise(env, thread, access_violation(rip, fault));
-        }
-        let integers = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
+        let stack = match self.spilled_values(env, cpu, call::spilled(&wide.function))? {
+            Ok(stack) => stack,
+            Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
+        };
+        let integers = INTEGER_ARGS.map(|reg| cpu.reg(reg));
         let floats = [0, 1, 2, 3].map(|number| cpu.xmm(XmmReg::from_bits(number)));
-        let stack: Vec<u64> = rest.into_iter().map(u64::from_le_bytes).collect();
         let values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
         let mut args = call::lower(&wide.function, &values).map_err(stop)?;
         message::lower(api, &values, &mut args).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
@@ -277,11 +283,7 @@ impl Windows {
         let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };
         let entry = self.bind(&import)?;
         let ret = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;
-        let teb = self.task_wide(thread)?.teb;
-        let narrow = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let (esp, narrow_teb) = (narrow.cpu.reg(sake_cpu::Reg::Esp), narrow.teb);
-        // アプリはスレッド環境の最後のエラーを直に書ける。
-        copy_word(process, env, teb.wrapping_add(TEB64_LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
+        let esp = self.leave_for_flat(env, thread)?;
 
         let mut top = esp;
         let mut copies = Vec::new();
@@ -310,6 +312,51 @@ impl Windows {
         self.enter_flat(env, thread, entry, (top, &words))
     }
 
+    /// x64 の呼び出しの、レジスタに載らずスタックに積まれた `count` 個の値。
+    fn spilled_values(&self, env: &mut Env<'_>, cpu: &Cpu, count: usize) -> Result<Result<Vec<u64>, sake_cpu::exec::MemFault>, End> {
+        // 引数は四つ目までレジスタ、その先は戻り先と 32 バイトの置き場の上。
+        let at = Va::new(near(cpu.rip, cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS))?);
+        let mut rest = vec![[0u8; 8]; count];
+        let read = abi::read_into(self.core.process, env, at, rest.as_flattened_mut()).or_fault()?;
+        Ok(read.map(|()| rest.into_iter().map(u64::from_le_bytes).collect()))
+    }
+
+    /// 32 ビットの関数を呼ぶ前の、32 ビットのスタックの先頭。最後のエラーを TEB64 から写す。
+    fn leave_for_flat(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
+        let teb = self.task_wide(thread)?.teb;
+        let narrow = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let (esp, narrow_teb) = (narrow.cpu.reg(sake_cpu::Reg::Esp), narrow.teb);
+        // アプリはスレッド環境の最後のエラーを直に書ける。
+        copy_word(self.core.process, env, teb.wrapping_add(TEB64_LAST_ERROR), narrow_teb.wrapping_add(TEB_LAST_ERROR))?;
+        Ok(esp)
+    }
+
+    /// 両方の幅の引数を受ける関数 `spec` を呼ぶ。値は幅を変えずに渡す。
+    ///
+    /// # 契約
+    /// - 拒む: 引数を置けないか、スレッドを続けられなければ `End`
+    /// - 後: 引数の値をそのまま持つ呼び出しになる。引数の場所を読めなければ access violation @test(sake::guests x64prng::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
+    ///
+    /// 篩型で絞らない: 値はどれでも (写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, &Api) -> Result<(), End>)]
+    fn call_portable(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, spec: &'static Api) -> Result<(), End> {
+        let count = usize::from(spec.args);
+        let stack = match self.spilled_values(env, cpu, call::stacked(count))? {
+            Ok(stack) => stack,
+            Err(fault) => return self.raise(env, thread, access_violation(near(cpu.rip, cpu.rip)?, fault)),
+        };
+        let values = call::integer_values(count, INTEGER_ARGS.map(|reg| cpu.reg(reg)), &stack).ok_or(state("引数の数"))?;
+        let entry = self.gate_address(GateTarget::PortableFrame(spec)).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
+        let ret = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;
+        let esp = self.leave_for_flat(env, thread)?;
+        let mut words = vec![ret];
+        words.extend(call::slot_words(&values));
+        self.task_wide(thread)?.levels.push(Level::Flat { after: After::Portable, esp });
+        self.enter_flat(env, thread, entry, (esp, &words))
+    }
+
     /// 32 ビットの関数が戻った。答えと出力の構造体を広げて、x64 のコードの戻り先から続ける。
     ///
     /// # 契約
@@ -330,6 +377,7 @@ impl Windows {
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
         let (wide, copies) = match after {
             After::Api { wide, copies } => (wide, copies),
+            After::Portable => return self.return_to_wide(env, thread, (rip, rsp), Some(call::joined(call::Returned { eax, edx }))),
             After::Start { entry } => {
                 if let Some((start, parameter)) = entry {
                     let cpu = &mut self.task_wide(thread)?.cpu;
@@ -356,12 +404,17 @@ impl Windows {
                 return self.raise(env, thread, access_violation(rip, fault));
             }
         }
+        self.return_to_wide(env, thread, (rip, rsp), call::answer(wide.function.answer, call::Returned { eax, edx }))
+    }
+
+    /// x64 のコードの戻り先 (RSP の指す 8 バイト) へ戻る。答えがあれば RAX に置く。
+    fn return_to_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, (rip, rsp): (u32, u64), answer: Option<u64>) -> Result<(), End> {
         let mut ret = [0; 8];
-        if let Err(fault) = abi::read_into(process, env, Va::new(near(u64::from(rip), rsp)?), &mut ret).or_fault()? {
+        if let Err(fault) = abi::read_into(self.core.process, env, Va::new(near(u64::from(rip), rsp)?), &mut ret).or_fault()? {
             return self.raise(env, thread, access_violation(rip, fault));
         }
         let cpu = &mut self.task_wide(thread)?.cpu;
-        if let Some(value) = call::answer(wide.function.answer, call::Returned { eax, edx }) {
+        if let Some(value) = answer {
             cpu.set_reg(Reg::Rax, value);
         }
         cpu.set_reg(Reg::Rsp, rsp.wrapping_add(8));

@@ -6,6 +6,7 @@
 //! | [`report`] | 記録の読み方: 枠の名前ごとの表 (top)、畳んだ連なり (folded)、二つの記録の比較 (diff) |
 //! | [`flame`] | フレームグラフの HTML |
 //! | [`alloc`] | 確保を数える大域のアロケータ |
+//! | [`args`] | 実行ファイルの引数の読み取り |
 //! | [`triage`] | AI が次の一手を決めるための少ない語数の JSON (止まった所・次に実装する API・遅い所) |
 //! | [`summary`] | 機械で読む要約 (終わり方と数) と、二つの記録の数の比較 |
 //! | [`page`] | 一目で読む HTML のレポート (時系列・止まった所・実装していない import・熱いブロック) |
@@ -16,6 +17,7 @@
 //! 形式で書く。どちらの記録も `top`・`folded`・`flame`・`diff` で読む。使い方は docs/profiler.md。
 
 pub mod alloc;
+pub mod args;
 pub mod cli;
 pub mod command;
 mod fetch;

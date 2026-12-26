@@ -31,6 +31,59 @@ environment.free=0x00000001 error=0x000004d2
 message.allocated=0x00000013 error=0x000004d2 [Access is denied.
 ]
 local.free=0x00000001 error=0x000004d2
+compare.less=0x00000001 error=0x00000000
+compare.case=0x00000001 error=0x000004d2
+compare.ignore=0x00000002 error=0x000004d2
+compare.hyphen=0x00000003 error=0x000004d2
+compare.string=0x00000001 error=0x000004d2
+compare.less=0x00000001 error=0x000004d2
+compare.case=0x00000001 error=0x000004d2
+compare.ignore=0x00000002 error=0x000004d2
+compare.hyphen=0x00000003 error=0x000004d2
+compare.string=0x00000001 error=0x000004d2
+compare.less=0x00000001 error=0x000004d2
+compare.case=0x00000001 error=0x000004d2
+compare.ignore=0x00000002 error=0x000004d2
+compare.hyphen=0x00000003 error=0x000004d2
+compare.string=0x00000001 error=0x000004d2
+compare.less=0x00000001 error=0x000004d2
+compare.case=0x00000001 error=0x000004d2
+compare.ignore=0x00000002 error=0x000004d2
+compare.hyphen=0x00000003 error=0x000004d2
+compare.string=0x00000001 error=0x000004d2
+compare.less=0x00000001 error=0x000004d2
+compare.case=0x00000001 error=0x000004d2
+compare.ignore=0x00000002 error=0x000004d2
+compare.hyphen=0x00000003 error=0x000004d2
+compare.string=0x00000001 error=0x000004d2
+compare.counted=0x00000002 error=0x000004d2
+compare.empty=0x00000002 error=0x000004d2
+compare.null=0x00000000 error=0x00000057
+compare.flags=0x00000000 error=0x000003ec
+copy.zero=0x00000001
+copy.zero=0x00000007 error=0x000004d2 [.......]
+copy.one=0x00000001
+
+copy.cut=0x00000001
+abc
+copy.fit=0x00000001
+ab
+copy.null=0x00000001
+types.ex=0x00000001 error=0x000004d2
+type=0x00000382
+type=0x00000301
+type=0x00000284
+type=0x00000248
+types.ex.ja=0x00000001 error=0x000004d2
+type=0x00008040
+type=0x00008020
+type=0x00008090
+type=0x00000048
+types.exa=0x00000001 error=0x000004d2
+type=0x00000382
+type=0x00000301
+type=0x00000284
+type=0x00000248
 slist=0x00000001
 filter.previous=0x00000001
 pointer.encoded=0x00000001

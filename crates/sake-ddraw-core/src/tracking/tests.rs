@@ -147,3 +147,12 @@ proptest::proptest! {
         proptest::prop_assert!(!holds([left, top, width, height], &[point, [f32::NAN.to_bits(); 2]]));
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn submitted_vertices_are_counted(before in proptest::prelude::any::<u32>(), more in proptest::prelude::any::<u32>()) {
+        let mut counts = Counts { vertices: before, ..Counts::default() };
+        counts.submit(more);
+        proptest::prop_assert_eq!(counts, Counts { vertices: before.wrapping_add(more), ..Counts::default() });
+    }
+}

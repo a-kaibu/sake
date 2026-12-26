@@ -218,6 +218,15 @@ impl User {
         self.tracking.values().flat_map(Tracking::popups).find(|popup| popup.menu == MenuId(menu))
     }
 
+    /// ポップアップのウィンドウ `hwnd` で選んでいる項目の位置 (区切りも数える)。
+    pub(crate) fn popup_selected(&self, hwnd: Hwnd) -> Option<u32> {
+        for tracking in self.tracking.values() {
+            let Some(popup) = tracking.popups.iter().find(|popup| popup.hwnd == hwnd) else { continue };
+            return tracking.track.levels().find(|(menu, _)| *menu == popup.menu).and_then(|(_, selected)| selected);
+        }
+        None
+    }
+
     /// ウィンドウ `hwnd` が開いたポップアップなら、その中身。
     pub(crate) fn popup_menu(&self, hwnd: Hwnd) -> Option<&Popup> {
         self.tracking.values().flat_map(Tracking::popups).find(|popup| popup.hwnd == hwnd)
@@ -451,6 +460,9 @@ fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(
         role: Role::Screen,
     };
     let hwnd = insert(ctx, 0, shape)?;
+    // 見えるウィンドウにする。絵は描かないので、更新の領域は作らない。
+    let (user, surfaces, _) = crate::needs::surfaces(ctx);
+    crate::input::show::reveal_unpainted(user, surfaces, hwnd)?;
     let rows = layout.rows;
     tracking_mut(ctx.dll_mut(), thread)?.popups.push(Popup { hwnd, menu, rows });
     Ok(())
