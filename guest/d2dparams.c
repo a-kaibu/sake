@@ -133,7 +133,10 @@ static void one(const Setting *s) {
     line("same", got == params);
     counted("get", params);
     release(got);
-    draw(13.0f, 12.0f, black);
+    /* NATURAL_SYMMETRIC の埋め込みのビットマップのある大きさは、輪郭を命令で動かすので測る組に入れない。 */
+    if (s->mode == 0) {
+        draw(13.0f, 12.0f, black);
+    }
     draw(23.0f, 15.0f, black);
     draw(23.0f, 15.0f, red);
     SLOT(CALL1, target, TARGET_SET_TEXT_RENDERING_PARAMS)(target, 0);

@@ -332,7 +332,7 @@ fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
     }
 }
 
-/// 読んだ描画の設定 `read` の、重みの決め方と、三色を左右に入れ替えるか (BGR)、輪郭で描くと決めるか (NATURAL_SYMMETRIC)。
+/// 読んだ描画の設定 `read` の、重みの決め方と、三色を左右に入れ替えるか (BGR)、輪郭を指定したか (NATURAL_SYMMETRIC)。
 ///
 /// # 契約
 /// - 拒む: ClearType の強さが 1 でないか、方法が既定 (0) でも NATURAL_SYMMETRIC (5) でもないか、ガンマが表に無ければ `End`
@@ -546,7 +546,12 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
     let (tuning, swapped, outline) = tuning(&run.read)?;
-    if outline || set.face.draws_plain_outlines(set.ppem) {
+    let outlines = set.face.draws_plain_outlines(set.ppem);
+    // NATURAL_SYMMETRIC を埋め込みのビットマップのある大きさで描く画素は、合わせ方を測っていない。
+    if outline && !outlines {
+        return Err(unmeasured());
+    }
+    if outlines {
         // ClearType は、透けを見ない描画先の、既定か ClearType の滑らかさでだけ測った。
         if held.state.text > CLEARTYPE || held.format.alpha != IGNORED {
             return Err(unmeasured());
