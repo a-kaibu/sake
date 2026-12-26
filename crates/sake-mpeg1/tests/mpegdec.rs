@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use proptest::prelude::{ProptestConfig, any, prop};
-use proptest::proptest;
-use sake_mpeg1::{Audio, Broken, Frame, Payload, Splitter, Streams, Ticks, Video, last_shown, sound_end};
+use proptest::{prop_assert_eq, proptest};
+use sake_mpeg1::{Audio, Broken, Frame, Payload, Picture, Splitter, Streams, Ticks, Video, last_shown, sound_end};
 
 const GOLDEN: &str = include_str!("../../../guest/mpegdec.golden");
 const CLIP: &[u8] = include_bytes!("../../../guest/mpegdec/clip.mpg");
@@ -103,13 +103,19 @@ fn joined(payloads: &[Payload]) -> Vec<u8> {
     payloads.iter().flat_map(|payload| payload.data.iter().copied()).collect()
 }
 
-/// `CLIP` を `size` バイトずつ渡して復号した、全ての絵と標本。
-fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
+/// `CLIP` を、`sizes` を繰り返した大きさずつ渡して復号した、全ての絵 (時刻つき) と標本。
+fn in_pieces(sizes: &[usize]) -> Result<(Vec<Picture>, Vec<i16>), Broken> {
     let mut splitter = Splitter::default();
     let (mut early_video, mut early_audio) = (Vec::new(), Vec::new());
     let (mut video, mut audio) = (None, None);
     let (mut frames, mut samples) = (Vec::new(), Vec::new());
-    for piece in CLIP.chunks(size) {
+    let mut rest = CLIP;
+    for size in sizes.iter().cycle() {
+        let (piece, after) = rest.split_at(rest.len().min(*size));
+        rest = after;
+        if piece.is_empty() {
+            break;
+        }
         splitter.feed(piece)?;
         early_video.extend(splitter.take_video());
         early_audio.extend(splitter.take_audio());
@@ -125,8 +131,8 @@ fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
                 video.feed(&payload);
                 assert_eq!(video.unread(), before.saturating_add(payload.data.len()));
             }
-            while let Some(frame) = video.next_frame()? {
-                frames.push(frame);
+            while let Some(picture) = video.next_picture()? {
+                frames.push(picture);
             }
             // 終わりの決まらない絵が残る。
             assert!(video.unread() > 0);
@@ -150,7 +156,7 @@ fn in_pieces(size: usize) -> Result<(Vec<Rc<Frame>>, Vec<i16>), Broken> {
 fn pieces_decode_to_the_same_pictures() {
     let whole = pictures(CLIP);
     for size in [977, 0x8000] {
-        assert_eq!(in_pieces(size).map(|(frames, _)| frames), whole, "{size}");
+        assert_eq!(in_pieces(&[size]).map(|(pictures, _)| pictures.into_iter().map(|picture| picture.frame).collect()), whole, "{size}");
     }
 }
 
@@ -166,7 +172,7 @@ fn pieces_decode_to_the_same_samples() {
         Ok(samples)
     };
     for size in [977, 0x8000] {
-        assert_eq!(in_pieces(size).map(|(_, samples)| samples), whole(), "{size}");
+        assert_eq!(in_pieces(&[size]).map(|(_, samples)| samples), whole(), "{size}");
     }
 }
 
@@ -248,5 +254,15 @@ proptest! {
         if let Some(Ok(mut audio)) = streams.audio.map(|audio| Audio::open(audio.data)) {
             while let Ok(Some(_)) = audio.next_frame() {}
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(6))]
+    /// どの大きさの列に区切って渡しても、復号した絵とその時刻も音も、全体を渡して復号したものと同じ。
+    #[test]
+    fn any_cuts_decode_to_the_same(sizes in prop::collection::vec(1_usize..9_000, 1..8)) {
+        let sizes: Vec<usize> = sizes.into_iter().chain([4_096]).collect();
+        prop_assert_eq!(in_pieces(&sizes), in_pieces(&[CLIP.len()]));
     }
 }

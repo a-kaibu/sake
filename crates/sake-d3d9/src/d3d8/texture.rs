@@ -266,7 +266,7 @@ fn place_levels(ctx: &mut Ctx<'_, '_, D3d8>, form: Form, levels: u32) -> Result<
     let mut total: u32 = 0;
     for shape in &shapes {
         offsets.push(total);
-        total = total.checked_add(shape.bytes()?).ok_or(state("テクスチャのバイト数"))?;
+        total = total.checked_add(shape.bytes().ok_or(state("面のバイト数"))?).ok_or(state("テクスチャのバイト数"))?;
     }
     let base = ctx.surface_memory(total)?;
     for (shape, offset) in shapes.into_iter().zip(offsets) {
@@ -351,7 +351,7 @@ pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, level, out): (C
     let Some(image) = texture.index(0, level.0).and_then(|index| texture.images.get(index)) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    let words = if texture.layout == Layout::Volume { image.shape.volume_desc()? } else { image.shape.surface_desc(image.shape.bytes()?) };
+    let words = if texture.layout == Layout::Volume { image.shape.volume_desc().ok_or(state("面のバイト数"))? } else { image.shape.surface_desc(image.shape.bytes().ok_or(state("面のバイト数"))?) };
     put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }

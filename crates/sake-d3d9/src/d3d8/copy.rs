@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d8init.golden): 同じ形式の別の面の間だけ。矩形はどちらの面からも出られず、行き先の点が無ければ同じ所へ写す。
 
 use sake::win::args::{ComObject, DataLength};
-use super::image::{Shape, Spot, Span, copy_rows, get_words, load, packing, store};
+use super::image::{Shape, Spot, Span, Copying, get_words, load, packing, store};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::Va;
@@ -99,9 +99,9 @@ pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, coun
     };
     let pixels = load(ctx, API, Spot::Object(source.0))?;
     let mut copied = load(ctx, API, Spot::Object(target.0))?;
-    let pitches = (shapes.0.rows()?.0, shapes.1.rows()?.0);
+    let pitches = (shapes.0.rows().ok_or(state("面の行の幅"))?.0, shapes.1.rows().ok_or(state("面の行の幅"))?.0);
     for (part, at) in moves {
-        copy_rows(&pixels, &mut copied, pitches, part, at).ok_or(state("写しの範囲"))?;
+        Copying { from: &pixels, from_pitch: pitches.0, into_pitch: pitches.1, part, at: Point { x: at.0, y: at.1 } }.onto(&mut copied).ok_or(state("写しの範囲"))?;
     }
     store(ctx, API, Spot::Object(target.0), copied)?;
     Ok(Reply::Return(D3D_OK))

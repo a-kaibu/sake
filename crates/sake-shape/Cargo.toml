@@ -11,6 +11,9 @@ description = "書体の表による文字の組み立て (harfrust)。グリフ
 flux-rs.workspace = true
 harfrust.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 

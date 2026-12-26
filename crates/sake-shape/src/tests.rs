@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::{Glyph, counts, substituted};
 
 /// 数の並びのビッグエンディアンのバイト列。
@@ -51,6 +53,35 @@ fn letters_are_joined_and_split() {
     assert_eq!(shown(&unwanted, &[5]), Some(vec![(5, 1)]));
     assert_eq!(shown(&table, &[]), Some(Vec::new()));
     assert_eq!(shown(&[], &[0, 65535]), Some(vec![(0, 1), (65535, 1)]));
+}
+
+proptest! {
+    /// どの並びでも、左から順に「5 6 7 を 9 に」まとめてから「9 を 20 21 に」分けたものになり、元の文字の数の和は変わらない。
+    #[test]
+    fn every_run_is_joined_then_split(glyphs in prop::collection::vec(prop_oneof![4..10u16, any::<u16>()], 0..24), runs in prop::collection::vec(0..24usize, 0..4)) {
+        let mut glyphs = glyphs;
+        for at in runs {
+            let at = at.min(glyphs.len());
+            glyphs.splice(at..at, [5, 6, 7]);
+        }
+        let ligature = [1, 8, 1, 14, 1, 1, 5, 1, 4, 9, 3, 6, 7];
+        let split = [1, 8, 1, 14, 1, 1, 9, 2, 20, 21];
+        let table = substitutions(&[(*b"ccmp", 4, &ligature), (*b"liga", 2, &split)]);
+        let mut expected = Vec::new();
+        let mut rest = glyphs.as_slice();
+        while let [first, after @ ..] = rest {
+            let (glyph, points, left) = if let [5, 6, 7, left @ ..] = rest { (9, 3, left) } else { (*first, 1, after) };
+            if glyph == 9 {
+                expected.extend([(20, points), (21, 0)]);
+            } else {
+                expected.push((glyph, points));
+            }
+            rest = left;
+        }
+        let run = substituted(&table, None, &glyphs).map(|run| run.iter().map(|Glyph { glyph, points }| (*glyph, *points)).collect::<Vec<_>>());
+        prop_assert_eq!(run.as_ref().map(|run| run.iter().map(|(_, points)| points).sum::<usize>()), Some(glyphs.len()));
+        prop_assert_eq!(run, Some(expected));
+    }
 }
 
 /// 同じ位置に続くグリフは、初めの一つが次の位置までの文字を持つ。

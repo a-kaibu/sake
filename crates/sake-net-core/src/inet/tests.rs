@@ -65,10 +65,10 @@ proptest! {
         prop_assert_eq!(ports.bind(1, here(ANY), Right::Ordinary), Ok(()));
         prop_assert_eq!(ports.bind(2, here([127, 0, 0, 2]), Right::Ordinary), Ok(()));
         prop_assert_eq!(ports.listener(Transport::Stream, target), None);
-        ports.listening(1);
+        prop_assert!(ports.listening(1).is_ok());
         prop_assert_eq!(ports.listener(Transport::Stream, target), Some(1));
-        ports.listening(2);
-        prop_assert_eq!(ports.listener(Transport::Stream, target), Some(if target.address == [127, 0, 0, 2] { 2 } else { 1 }));
+        prop_assert_eq!(ports.listening(2), Err(Taken::InUse));
+        prop_assert_eq!(ports.listener(Transport::Stream, target), Some(1));
         prop_assert_eq!(ports.listener(Transport::Datagram, target), None);
         prop_assert_eq!(ports.bind(3, here(ANY), Right::Ordinary), Err(Taken::InUse));
     }
@@ -85,4 +85,37 @@ fn ports_run_out() {
     assert_eq!(ports.bind(count, claim, Right::Ordinary), Err(Taken::InUse));
     ports.release(7);
     assert_eq!(ports.bind(count, claim, Right::Ordinary), Ok(()));
+}
+
+proptest! {
+    #[test]
+    fn only_one_of_the_shared_ports_listens(port in 1024u16..2000) {
+        let mut ports = Ports::new();
+        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse: false };
+        prop_assert_eq!(ports.bind(1, claim, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), Err(Taken::InUse));
+        ports.share(1, true);
+        prop_assert_eq!(ports.bind(2, Claim { reuse: true, ..claim }, Right::Ordinary), Ok(()));
+        prop_assert_eq!(ports.listening(1), Ok(()));
+        prop_assert_eq!(ports.listening(2), Err(Taken::InUse));
+    }
+
+    #[test]
+    fn a_closed_connection_keeps_its_port_for_a_while(port in 1024u16..2000, start in 0u64..1000, reuse: bool) {
+        let mut ports = Ports::new();
+        ports.advance(start);
+        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse };
+        ports.adopt(1, claim);
+        ports.linger(1);
+        let free = if reuse { Ok(()) } else { Err(Taken::InUse) };
+        prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), free);
+        ports.release(2);
+        ports.advance(start.saturating_add(LINGERING - 1));
+        ports.linger_again(1);
+        ports.advance(start.saturating_add(LINGERING));
+        prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), free);
+        ports.release(2);
+        ports.forget_remnant(1);
+        prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), Ok(()));
+    }
 }

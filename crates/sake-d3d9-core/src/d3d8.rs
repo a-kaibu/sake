@@ -4,6 +4,7 @@ pub mod block;
 pub mod declared;
 pub mod depth;
 pub mod draw;
+pub mod image;
 pub mod pipeline;
 pub mod present;
 pub mod shaded;

@@ -1,5 +1,5 @@
-//! Windows のゲストの決定的シミュレーション試験 (DST)。種から一つの世界 ([`Plan`]: 時計、転送の遅れと分け方、実行の区切り、失敗、資源の上限、保存して
-//! 開き直す所) を決め、ゲストをその中で動かして、次の性質を確かめる。
+//! Windows のゲストの決定的シミュレーション試験 (DST)。種から一つの世界 ([`Plan`]: 時計、転送の遅れと分け方、実行の区切り、失敗、資源の上限、利用者の
+//! 操作、保存して開き直す所) を決め、ゲストをその中で動かして、次の性質を確かめる。
 //!
 //! - panic しない。
 //! - 同じ指定なら、終わり方もホストから見える全て ([`Seen`]) も同じ。
@@ -12,9 +12,9 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use kome::{Budget, Duration, Limits};
+use kome::{Budget, Duration, Instant, Limits};
 
-use sake::host::{Output, Shown, StorageError, WallClock, deliver};
+use sake::host::{InputEvent, Output, Shown, StorageError, WallClock, deliver};
 use sake::run::{Options, Outcome, Program, Reference, Slice, Wait};
 use sake::session::{Advanced, Flow, Session, Started};
 use sake::win::leaf::Leaves;
@@ -23,6 +23,8 @@ use sake_num::{Clamped, host_len, len64};
 use sake_save::Save;
 
 use sake_host_fake::{Behavior, Call, CancelPolicy, Fault, FakeHost, Script, Seen, Timing};
+
+mod input;
 
 /// 一つの指定で実行する命令の数の上限。失敗の後で終わらなくなるゲストも、ここで終わる。
 const STEP_LIMIT: u64 = 20_000_000;
@@ -43,11 +45,13 @@ pub struct Plan {
     pub limits: Limits,
     /// 保存して開き直すまでに実行する命令の数 (順に使い、尽きたら終わりまで)。
     pub saves: Vec<u64>,
+    /// 利用者の操作 (届く時刻と出来事)。
+    pub inputs: Vec<(Instant, InputEvent)>,
 }
 
 impl Default for Plan {
     fn default() -> Plan {
-        Plan { behavior: Behavior::default(), script: Script::default(), limits: Limits::DEFAULT, saves: Vec::new() }
+        Plan { behavior: Behavior::default(), script: Script::default(), limits: Limits::DEFAULT, saves: Vec::new(), inputs: Vec::new() }
     }
 }
 
@@ -86,6 +90,9 @@ impl World for Plan {
         for _ in 0..rng.below(6) {
             plan.saves.push(scaled(rng, 18));
         }
+        if chance(rng, 60) {
+            plan.inputs = input::session(rng);
+        }
         plan
     }
 
@@ -100,12 +107,24 @@ impl World for Plan {
             }
         };
         change(&|plan| plan.saves.clear());
+        change(&|plan| plan.inputs.clear());
         change(&|plan| plan.script = Script::default());
         change(&|plan| plan.behavior = default.behavior);
         change(&|plan| plan.limits = default.limits);
         for at in 0..self.saves.len() {
             change(&|plan| {
                 plan.saves.remove(at);
+            });
+        }
+        // 操作は多いので、半分ずつ落としてから一つずつ落とす。
+        let half = self.inputs.len() / 2;
+        change(&|plan| plan.inputs.truncate(half));
+        change(&|plan| {
+            plan.inputs.drain(..half);
+        });
+        for at in 0..self.inputs.len() {
+            change(&|plan| {
+                plan.inputs.remove(at);
             });
         }
         for at in 0..self.script.faults.len() {
@@ -207,6 +226,9 @@ pub fn run<L: Leaves + Save + Default>(subject: &Subject<'_>, plan: &Plan, saves
         host.add_file(path, contents);
     }
     host.set_script(plan.script.clone());
+    for (at, event) in &plan.inputs {
+        host.add_input(*at, event.clone());
+    }
     let options = Options { step_limit: STEP_LIMIT, limits: plan.limits, ..subject.options };
     let fonts = subject.program.fonts;
     let mut saves = saves.iter().copied();
@@ -273,14 +295,15 @@ fn others(outputs: &[Output]) -> impl Iterator<Item = &Output> {
 }
 
 /// 開き直した実行の画面が、通しの実行の画面の様子を順に全て含むか。保存の時にまだ見せていなかった画素は開いた時に見せる
-/// ので、途中の様子は増えうる (見せる前に実行が終われば、最後にも増える)。
+/// ので、途中の様子は増えうる (見せる前に実行が終われば、最後にも増え、通しの実行では一度も現れないウィンドウも現れる)。
 fn same_screens(straight: &[Output], reopened: &[Output]) -> bool {
     let (straight, reopened) = (screens(straight), screens(reopened));
-    straight.len() == reopened.len()
-        && straight.iter().zip(&reopened).all(|((window, shown), (again_window, again))| {
+    straight.iter().all(|(window, shown)| {
+        reopened.get(window).is_some_and(|again| {
             let mut rest = again.iter();
-            window == again_window && shown.iter().all(|screen| rest.any(|other| other == screen))
+            shown.iter().all(|screen| rest.any(|other| other == screen))
         })
+    })
 }
 
 /// 保存して開き直した実行が、通しの実行と違うか。出力の他は全て同じで、出力は、音と HTML の部品が同じで、画面が [`same_screens`]。
@@ -376,12 +399,16 @@ mod tests {
 
     #[test]
     fn screens_may_be_added_but_not_lost() {
-        let frame = |shade: u8| {
-            Output::Frame(sake::host::Frame { window: 1, left: 0, top: 0, width: 1, height: 1, at: kome::Instant::ZERO, shown: Shown::Pixels(vec![shade; 4]) })
+        let of = |window: u32, shade: u8| {
+            Output::Frame(sake::host::Frame { window, left: 0, top: 0, width: 1, height: 1, at: kome::Instant::ZERO, shown: Shown::Pixels(vec![shade; 4]) })
         };
+        let frame = |shade: u8| of(1, shade);
         assert!(same_screens(&[frame(1), frame(1), frame(2)], &[frame(1), frame(2), frame(2)]));
         assert!(same_screens(&[frame(1), frame(3)], &[frame(1), frame(2), frame(3)]));
         assert!(!same_screens(&[frame(1), frame(2)], &[frame(1)]));
         assert!(!same_screens(&[frame(1), frame(2)], &[frame(2), frame(1)]));
+        assert!(same_screens(&[], &[frame(1)]));
+        assert!(same_screens(&[frame(1)], &[of(2, 3), frame(1)]));
+        assert!(!same_screens(&[of(2, 3)], &[frame(3)]));
     }
 }

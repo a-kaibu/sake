@@ -14,6 +14,7 @@ pub mod polygon;
 pub mod region;
 pub mod round;
 pub mod scan;
+pub mod boxglyph;
 pub mod styled;
 pub mod wide;
 

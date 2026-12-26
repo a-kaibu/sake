@@ -91,5 +91,28 @@ pub fn sheet(template: Extent, shown: Shown) -> Sheet {
     }
 }
 
+/// 辺の座標で表した長方形 (RECT)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edges {
+    /// 左。
+    pub left: i32,
+    /// 上。
+    pub top: i32,
+    /// 右。
+    pub right: i32,
+    /// 下。
+    pub bottom: i32,
+}
+
+/// 辺の座標の長方形を左上と大きさにする。
+///
+/// # 契約
+/// - 後: 右 - 左、下 - 上の大きさ (端で止める) (@test(sake_comctl32_core::sheet::layout::tests::edges_become_a_size))
+#[must_use]
+pub const fn area_of(edges: Edges) -> Area {
+    let size = Extent { width: edges.right.saturating_sub(edges.left), height: edges.bottom.saturating_sub(edges.top) };
+    Area { x: edges.left, y: edges.top, size }
+}
+
 #[cfg(test)]
 mod tests;

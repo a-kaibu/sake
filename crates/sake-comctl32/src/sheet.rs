@@ -279,7 +279,7 @@ fn text_bytes(ctx: &mut Ctx<'_, '_, Comctl32>, text: u32, wide: bool) -> Result<
 ///
 /// 篩型で絞らない: 列はどの長さでも (大きさを確かめて写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &[u8]) -> Result<u32, End>)]
-fn block_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
+pub(crate) fn block_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bytes: &[u8]) -> Result<u32, End> {
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Comctl32Case::OutOfHeap))?;
     let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, Comctl32Case::OutOfHeap))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Comctl32Case::OutOfHeap)?;

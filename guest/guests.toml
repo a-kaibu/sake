@@ -6318,6 +6318,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinput5data"
+about = "DINPUT.dll の装置の GetProperty・SetProperty・GetDeviceData・SetEventNotification のゲスト (`guest/dinput5data.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinput7"
 about = "DINPUT.dll の DirectInputCreateEx と CreateDeviceEx (版と IID の行列・照会・DISCL_NOWINKEY の協調レベル) のゲスト (`guest/dinput7.c`、体験版 4025)。"
 golden = true
@@ -11629,3 +11635,9 @@ golden = true
 name = "d3d11instance"
 about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
 golden = true
+
+[[guest]]
+name = "sheetinit"
+about = "comctl32 の PropertySheetA の、PSCB_PRECREATE から PSCB_INITIALIZED までのシートの作られ方を問うゲスト (`guest/sheetinit.c`)。"
+golden = true
+codepage = 1252
