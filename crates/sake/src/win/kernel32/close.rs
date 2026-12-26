@@ -71,7 +71,7 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     }
     ctx.parts().1.handles.remove(handle);
     match object {
-        Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
+        Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(..) | Object::Socket(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::Pipe(end) => {
             let process = ctx.process();

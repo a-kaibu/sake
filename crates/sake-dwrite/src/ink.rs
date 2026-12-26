@@ -11,7 +11,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::compose::{Composed, JUSTIFIED, Placed};
-use sake_dwrite_core::ink::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, strikethrough, underline};
+use sake_dwrite_core::ink::{Part, Rule, Width, averaged, is_bare, settled_scripts, spots, stepped, Start, Step, strikethrough, underline};
 use sake_dwrite_core::trim::inked;
 use super::format::Choice;
 use super::fonts::Look;
@@ -173,6 +173,7 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
         rest = after;
         let turned = composed.turned.get(index..).absent_default(Absent::PastEnd);
         let (listed, next) = shown(own, placed, turned, first);
+        let drawn = marks.len();
         if placed.row.shown {
             let widths: Vec<Width> = listed.iter().map(|one| Width { width: one.piece.cluster.width, turned: one.turned }).collect();
             let end = inked(own.iter().map(|piece| &piece.cluster));
@@ -183,6 +184,14 @@ fn marks<'a>(layout: &'a Layout, composed: &'a Composed, [x, y]: [f32; 2], shift
                 let tail = !sign && position(own, piece) >= end;
                 let seam = Seam { line, span: span.first, look: piece.look, tail, turned, bare: shifted && is_bare(piece.point), script: script.filter(|_| shifted), object: piece.object, sign, after };
                 marks.push(Mark { piece, style: span.value, first: at, at: [x + left, y + top + placed.row.baseline], seam });
+            }
+        }
+        // 左から並ぶ行の位置は、字の並びごとに足した幅を順に足す。
+        if let Some(row) = marks.get_mut(drawn..).filter(|_| composed.turned.is_empty()) {
+            let steps: Vec<Step> = core::iter::once(true).chain(row.windows(2).map(|pair| pair.first().map(|mark| mark.seam) != pair.last().map(|mark| mark.seam))).zip(row.iter()).map(|(starts, mark)| Step { width: mark.piece.cluster.width, starts }).collect();
+            for (mark, left) in row.iter_mut().zip(stepped(&steps, Start { origin: x, left: placed.across.left })) {
+                let [_, y] = mark.at;
+                mark.at = [left, y];
             }
         }
         first = next;
