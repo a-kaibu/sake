@@ -1,5 +1,6 @@
 //! 描く先の答えの性質。比べる相手は PIXELFORMATDESCRIPTOR のバイト (形式の描ける先と色のビット数) と、小さな記録。
 
+use crate::surface::Described;
 use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
@@ -48,7 +49,7 @@ fn call() -> impl Strategy<Value = Call> {
 fn accepts(number: u32, target: Target, depth: u32) -> bool {
     let mut listed = true;
     let aim: Aim = Aim::Live { target: Target::Screen, depth: 32, size: (1, 1) };
-    let Some(bytes) = describe(&mut listed, &aim, number, 40, true).1 else { return false };
+    let Some(bytes) = describe(&mut listed, &aim, Described { index: number, size: 40 }, true).1 else { return false };
     let flags = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     match target {
         Target::Window(_) | Target::Screen => flags & 0x4 != 0,
@@ -68,7 +69,7 @@ proptest! {
         for call in calls {
             match call {
                 Call::Describe(aim, index, size, out) => {
-                    let (answer, bytes) = describe(&mut listed, &aim, index, size, out);
+                    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size }, out);
                     let live = matches!(aim, Aim::Live { .. });
                     prop_assert_eq!(bytes.is_some(), live && out && (1..=COUNT).contains(&index) && size >= 40);
                     reports = reports.saturating_add(u32::from(answer.value != 0 && answer.error.is_some()));

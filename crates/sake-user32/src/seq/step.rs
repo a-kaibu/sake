@@ -204,4 +204,7 @@ pub enum Done {
     /// 開いたメニューの追跡を続ける ([`crate::menu::tracking::advance`])。
     #[save(14)]
     Menu,
+    /// この LONG を符号で LONG_PTR に伸ばして結果にする (SetWindowLongPtr が返す前の様式)。
+    #[save(15)]
+    LongPtr(#[save(1)] u32),
 }

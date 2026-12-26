@@ -15,7 +15,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
 use sake::text::Wide;
 use sake::win::kernel32::folders::{Chars, read_text};
-use sake::win::kernel32::lookup::ansi;
+use crate::lookup::ansi;
 use sake::win::kernel32::path::{BACKSLASH, PathError, resolve_wide, terminated};
 use sake::win::ticks::tick_count_millis;
 use sake::win::Reply;

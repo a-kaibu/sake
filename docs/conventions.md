@@ -18,9 +18,12 @@
 - 表の行は `api!(Dll, "名前", portable 処理)` と書く。引数の型は全て `sake::win::portable::Portable` で、一つの引数が一つの 64 ビットの値になる。
   `Va` のような 32 ビットの型は実装していないので、この形の行には書けない。x64 のプログラムはこの行を値の幅を変えずに呼ぶので、
   `crates/sake/src/win/win64/apis.tsv` の行は消す。
+- x64 の DLL だけが export する関数 (`GetWindowLongPtrW` など) は `wide 処理` と書く (user32 は `row!(User32, "名前", wide 処理)`)。
+  32 ビットのプログラムの import と GetProcAddress には出ない。32 ビットの関数と同じ処理は、幅を引数で受ける一つの関数にする
+  (`sake-user32` の `longs`)。
 - 番地は `sake::guest::Ptr`、SIZE_T は `sake::win::portable::SizeT` で受ける。`Ptr` を 32 ビットの番地にする口は `Ptr::near` だけで、
   4 GiB から先の番地は `None` になる。そのときの答えを処理の関数に書く (切り詰めた番地は作れない)。
-- 合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
+- LONG_PTR は `LongPtr` で受ける。HWND・番号・LONG は下の 32 ビットだけを読む。合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
   32 ビットで二語になるので、呼び出し規約が引数ごとの形を知るようにしてから足す。
 - 処理の関数の答えは、x64 へは EDX:EAX が RAX になる。番地やハンドルのようにポインタの幅の値を返す関数は、`Reply::Return` でなく
   64 ビットの答えを返す。
@@ -99,8 +102,9 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 
 kernel32 の関数は、実行の土台 (`sake`) も呼ぶものだけを `sake` に置き、他は `sake-kernel32` に置く。状態の型は `sake` の `Kernel32` の一つで、
 `leaf!` の表が本体の表に足される。関数を足すときは、土台が呼ばない限り `sake-kernel32` へ書く。
+ole32 も同じで、関数は `sake-ole32`、状態の型は `sake::win::ole32` にある。土台が ole32 を呼ぶのは、`leaf!` の `hooks` に置いた続きの関数だけである。
 
-本体の DLL (kernel32・ole32 など) の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
+kernel32 と ole32 の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と呼ぶ。プロセスのヒープ (`ctx.heap_alloc` など) と
 ページ (`ctx.pages`・`ctx.free_pages`) は文脈が貸すので、DLL ごとに包み直さない。自分で取ったブロックは `ctx.heap_return` で返し、
 ゲストの渡した番地は `ctx.heap_free` で返して、ブロックでなかったときの答えを決める。
 

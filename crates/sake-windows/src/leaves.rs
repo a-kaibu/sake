@@ -194,6 +194,7 @@ leaves! {
     }
     borrowing {
         Kernel32 = sake_kernel32;
+        Ole32 = sake_ole32;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;
         Gdi32 = sake_gdi32;

@@ -21,6 +21,7 @@ use sake_windowscodecs_core::incoming::Ask;
 use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
+use super::pulled::{self, Pull};
 use super::{Waiting, answered, bmp, jpg, prepared};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
@@ -114,6 +115,9 @@ pub(crate) struct Copying {
     /// BMP の行を読む途中。
     #[save(10, absent = None)]
     pub(super) lines: Option<Lines>,
+    /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
+    #[save(11, absent = None)]
+    pub(super) pull: Option<Pull>,
 }
 
 impl Copying {
@@ -133,6 +137,9 @@ impl Copying {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (拒む)
 pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<Option<Reply>, Halt> {
+    if let Some(source) = pulled::over(ctx, this) {
+        return pulled::started(ctx, (this, source), rect, buffer, out).map(Some);
+    }
     let Some(Face::Frame(_)) = ctx.dll().objects.face_at(this) else { return Ok(None) };
     let Some(Object::Decoder(decoding)) = ctx.dll().objects.kind_ref(this) else { return Ok(None) };
     let Tap::Guest(stream) = decoding.tap else { return Ok(None) };
@@ -154,9 +161,8 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     if !roomy && ctx.dll_mut().rooms.take() {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None };
-    let ticket = ctx.dll().next_opening;
-    ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(sake::end::End::Limit(kome::Resource::Objects))?;
+    let copying = Copying { this, stream, x: rect.x, y: rect.y, width: rect.size.width, height: rect.size.height, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: None };
+    let ticket = ticketed(ctx)?;
     if bitmap {
         return bmp::started(ctx, ticket, copying).map(Some);
     }
@@ -164,6 +170,20 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
         return jpg::started(ctx, ticket, copying).map(Some);
     }
     advanced(ctx, ticket, copying).map(Some)
+}
+
+/// 呼び出しを待つ写しの番号を取る。
+///
+/// # 契約
+/// - 拒む: 番号があふれれば `Limit`
+/// - 後: まだ使っていない番号 @test(sake::guests wicpixels::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 状態はどれでも
+pub(super) fn ticketed(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<u32, Halt> {
+    let ticket = ctx.dll().next_opening;
+    ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(sake::end::End::Limit(kome::Resource::Objects))?;
+    Ok(ticket)
 }
 
 /// 流れの方法が `result` を返した後。

@@ -14,11 +14,12 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
 
-use super::api::{Api, At, Call, Dll, Form, ORDINALS};
+use super::api::{Widths, Api, At, Call, Dll, Form, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
 use super::ole32::com::Interface;
+use super::ole32::{Ole32, classobj, errinfo};
 use super::exports::{Exported, by_ordinal};
 use super::gui::Gui;
 use super::{Answered, Env, Reply, TlsReason, Windows, state};
@@ -258,11 +259,22 @@ pub struct Hooks {
     pub waits: Option<Waits>,
     /// 終わるプロセスの片付け (ゲストの DLL への知らせの後)。
     pub departing: Option<Departing>,
+    /// ole32 の呼んだオブジェクトの関数の戻り。
+    pub ole: Option<OleSteps>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None, ole: None };
+}
+
+/// ole32 の呼んだオブジェクトの関数が戻った後の続き。
+#[derive(Clone, Copy, Debug)]
+pub struct OleSteps {
+    /// SetErrorInfo・GetErrorInfo の続き。
+    pub error_info: fn(&mut Ctx<'_, '_, Ole32>, errinfo::Step, u32) -> Result<Reply, End>,
+    /// クラスのオブジェクトの続き。
+    pub class_object: fn(&mut Ctx<'_, '_, Ole32>, classobj::Step, u32, &[Vec<u8>]) -> Result<Reply, End>,
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。
@@ -281,7 +293,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// - 後: [`Class::make`] の答え @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
     /// - 変える: ctx, self
     /// - 失敗: 変えうる ctx, self — 作る途中で止まる
-    pub(in crate::win) fn make<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, class: &Class, (api, iid): (&'static str, [u8; 16])) -> Result<Option<u32>, End> {
+    pub fn make<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, class: &Class, (api, iid): (&'static str, [u8; 16])) -> Result<Option<u32>, End> {
         let at = ctx.at();
         (class.make.0)(self.0, ctx.whole(), at, api, iid)
     }
@@ -292,7 +304,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// - 後: 受ける DLL の [`Hooks::apartments_ended`] を一度ずつ呼ぶ @test(sake::guests wicthread::the_default_host_matches_windows)
     /// - 変える: ctx, self
     /// - 失敗: 変えうる ctx, self — 知らせる途中で止まる
-    pub(in crate::win) fn apartments_ended<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>) -> Result<(), End> {
+    pub fn apartments_ended<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>) -> Result<(), End> {
         let at = ctx.at();
         for ended in ctx.core().leaves.hooks().filter_map(|hooks| hooks.apartments_ended) {
             ended(self.0, ctx.whole(), at)?;
@@ -400,7 +412,8 @@ impl Shelf {
     /// # 契約
     /// - 拒む: どの葉の DLL のクラスでもなければ `None`
     /// - 後: `id` を [`Class::ids`] に持つクラス @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-    pub(in crate::win) fn class(self, id: &[u8; 16]) -> Option<&'static Class> {
+    #[must_use]
+    pub fn class(self, id: &[u8; 16]) -> Option<&'static Class> {
         self.0.iter().flat_map(|leaf| leaf.classes).find(|class| class.ids.contains(id))
     }
 
@@ -424,7 +437,7 @@ impl Shelf {
     /// `dll` のインターフェイスの全て。実行に入れていない葉の DLL なら空。
     #[must_use]
     pub fn interfaces(self, dll: Dll) -> &'static [&'static Interface] {
-        self.get(dll).map(|leaf| leaf.interfaces).or_else(|| dll.interfaces_within()).absent(Absent::Declined, &[])
+        self.get(dll).map(|leaf| leaf.interfaces).absent(Absent::NotFound, &[])
     }
 
     /// `dll` の、名前 `name` のインターフェイス。
@@ -437,13 +450,13 @@ impl Shelf {
         self.interfaces(dll).iter().copied().find(|interface| interface.name == name)
     }
 
-    /// `dll` の、名前 `name` の関数。
+    /// `dll` の表の、名前 `name` の行。どの幅の関数の行も引く (保存した行を読み戻すのに使う)。
     ///
     /// # 契約
     /// - 拒む: `dll` の表に無ければ `None`
-    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    /// - 後: `dll` の表にある、その名前の行 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
-    pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
+    pub fn row(self, dll: Dll, name: &str) -> Option<&'static Api> {
         for tables in self.tables(dll) {
             for table in tables {
                 if let Some(found) = table.iter().find(|spec| spec.name == name) {
@@ -452,6 +465,26 @@ impl Shelf {
             }
         }
         None
+    }
+
+    /// 32 ビットのプログラムが引く、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、x64 の DLL だけの関数なら `None`
+    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.row(dll, name).filter(|api| api.widths != Widths::Wide)
+    }
+
+    /// x64 のプログラムが直に呼べる、`dll` の名前 `name` の関数。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の表に無いか、幅を広げる表を通して呼ぶ関数なら `None`
+    /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
+    #[must_use]
+    pub fn find_wide(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.row(dll, name).filter(|api| api.widths != Widths::Narrow)
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。
@@ -520,7 +553,7 @@ impl Save for &'static Api {
     fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         let shelf = input.tables::<Shelf>()?;
-        shelf.find(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
+        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
     }
 
     fn shape(shapes: &Shapes) -> Shape {
@@ -676,9 +709,9 @@ pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, sl
 /// ```
 #[macro_export]
 macro_rules! leaf {
-    ($dll:ident $(, interfaces $interfaces:expr)? $(, classes $classes:expr)?) => {
+    ($dll:ident $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: $crate::win::leaf::leaf!(@classes $($classes)?), hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: $crate::win::leaf::leaf!(@classes $($classes)?), hooks: $crate::win::leaf::leaf!(@hooks $($hooks)?), continues: None };
 
         /// 書いた続きの形。
         #[must_use]

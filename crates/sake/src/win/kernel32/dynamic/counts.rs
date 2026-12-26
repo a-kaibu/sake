@@ -30,7 +30,7 @@ const RELEASED: [(&str, WinError); 3] =
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, &str, u32) -> Result<Option<Reply>, End>)]
-pub(in crate::win::kernel32) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
+pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
     if ctx.core().modules.iter().any(|loaded| loaded.base == handle) {
         return plug::release(ctx, api, handle);
     }
@@ -106,7 +106,7 @@ pub(super) const fn after_release(loads: u32, imported: bool) -> Option<u32> {
 ///
 /// 篩型で絞らない: 番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
-pub(in crate::win::kernel32) fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
+pub fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
     if ctx.core().modules.iter().any(|loaded| loaded.base == base) {
         return plug::count(ctx, api, base, counting);
     }

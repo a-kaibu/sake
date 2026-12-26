@@ -20,7 +20,8 @@ use sake::win::kernel32::folders::{self, Chars, read_name};
 use sake::win::kernel32::fullpath::{full_name, name_error};
 use crate::hfile::open_mode;
 use sake::win::kernel32::names::name_page;
-use sake::win::kernel32::open::{CREATE_ALWAYS, OPEN_EXISTING, create_file};
+use sake::win::kernel32::open::create_file;
+use sake_kernel32_core::files::open::{CREATE_ALWAYS, OPEN_EXISTING};
 use sake::win::report::HFILE_ERROR;
 
 /// 関数の表。

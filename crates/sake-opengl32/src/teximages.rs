@@ -1,5 +1,6 @@
 //! テクスチャの画像の関数 (glTexImage・glTexSubImage・glCopyTexImage・glCopyTexSubImage・glGetTexImage)。
 
+use sake_geom::Span;
 use sake_gl::texture::level::At;
 use sake_gl::texture::upload::Elements;
 use sake_gl::texture::upload::Spot;
@@ -63,7 +64,7 @@ pub(super) fn lines_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, keep: Kee
     let store = from.store();
     let (order, mut rows) = (ask(ctx, |context| Ok(context.hurried(image, keep))).flatten(), Vec::new());
     for row in 0..if image.width == 0 { 0 } else { image.height } {
-        let piece = image.piece(&store, row, 0, image.width);
+        let piece = image.piece(&store, row, Span { start: 0, len: image.width });
         let read = match &order {
             Some(order) => hurried_bytes(ctx, from, &piece, order)?,
             None => match bytes_of(ctx, from, &piece, image.unit(true))? {
@@ -375,7 +376,7 @@ fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(leve
         let Packing::Elements(element) = image.packing else { return Ok(Some(Vec::new())) };
         let (store, reading) = (context.pack, Reading { palette, ..context.reading() });
         let rows = (0..if image.width == 0 { 0 } else { image.height }).map(|row| {
-            let piece = image.piece(&store, row, 0, image.width);
+            let piece = image.piece(&store, row, Span { start: 0, len: image.width });
             let mut bytes = vec![0; index(word(piece.len))];
             level.read(&reading, &image.format, element, store.swap, row, &mut bytes);
             (piece, bytes, image.unit(false))

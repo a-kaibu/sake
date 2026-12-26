@@ -3,7 +3,8 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::coinit::{self, Apartment};
+use sake::win::ole32::coinit::Apartment;
+use sake_ole32::coinit;
 
 use super::Combase;
 

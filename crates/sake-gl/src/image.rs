@@ -1,6 +1,9 @@
 //! ゲストのメモリの画像の並びと、要素の型ごとの変え方 (glReadPixels・glDrawPixels・glBitmap、kikizake の opengl の
 //! read-*・draw-*・bitmap-*、Windows 実機)。
 
+use sake_geom::Size;
+use crate::texture::upload::Elements;
+use sake_geom::Span;
 use crate::component::INT_SCALE;
 use crate::error::GlError;
 use crate::format::Kind;
@@ -346,7 +349,7 @@ impl Image {
     /// - 後: 引数の画像 @test(images_are_checked_in_the_measured_order)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    pub fn new([width, height]: [i32; 2], format: u32, kind: u32, direction: Direction, colors: Kind) -> Result<Image, GlError> {
+    pub fn new(Size { width, height }: Size<i32>, Elements { format, kind }: Elements, direction: Direction, colors: Kind) -> Result<Image, GlError> {
         let format = PixelFormat::new(format).ok_or(GlError::InvalidEnum)?;
         let packing = Packing::from(TypeName::new(kind).ok_or(GlError::InvalidEnum)?);
         let size = |side: i32| u32::try_from(side).map_err(|_| GlError::InvalidValue);
@@ -373,7 +376,7 @@ impl Image {
     ///
     /// 篩型で絞らない: どの行と列でも (64 ビットで数えて端で止める)
     #[must_use]
-    pub fn piece(&self, store: &Store, row: u32, first: u32, count: u32) -> Piece {
+    pub fn piece(&self, store: &Store, row: u32, Span { start: first, len: count }: Span<u32>) -> Piece {
         let length = u64::from(if store.row_length > 0 { store.row_length } else { self.width });
         let align = u64::from(store.alignment.bytes());
         let above = u64::from(store.skip_rows).saturating_add(u64::from(row));

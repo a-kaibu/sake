@@ -1,0 +1,14 @@
+menugray: start
+state=0x00000000
+state=0x00000001
+state=0x00000003
+state=0x00000002
+draw position=0x00000000 state=0x00000180
+draw position=0x00000001 state=0x00000186
+draw position=0x00000002 state=0x00000186
+draw position=0x00000003 state=0x00000184
+draw position=0x00000000 state=0x00000100
+draw position=0x00000001 state=0x00000106
+draw position=0x00000002 state=0x00000106
+draw position=0x00000003 state=0x00000104
+menugray: end

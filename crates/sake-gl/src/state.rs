@@ -1,7 +1,8 @@
 //! 文脈の状態。glPushAttrib の組 ([`Group`]) ごとに型を分け、積むときも戻すときも組の型のまま写す。
 //! 新しい欄はどれかの組の型に置くしかないので、戻し忘れは書けない。
 
-use crate::frame::Dims;
+use sake_geom::Point;
+use sake_geom::Size;
 use sake_save::Save;
 use crate::enable::{Enables, Group, Mask};
 use crate::error::GlError;
@@ -147,7 +148,7 @@ impl Area {
     /// - 後: 引数のままの範囲 @test(areas_have_no_negative_size)
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも (負の大きさは拒む)
-    pub fn new(x: i32, y: i32, width: i32, height: i32) -> Result<Area, GlError> {
+    pub fn new(Point { x, y }: Point<i32>, Size { width, height }: Size<i32>) -> Result<Area, GlError> {
         let size = |value: i32| u32::try_from(value).map_err(|_| GlError::InvalidValue);
         Ok(Area { x, y, width: size(width)?, height: size(height)? })
     }
@@ -328,8 +329,8 @@ impl Groups {
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの値でも
-    #[flux_rs::spec(fn(&mut Self, Dims))]
-    pub fn place(&mut self, Dims { width, height }: Dims) {
+    #[flux_rs::spec(fn(&mut Self, Size<u32>))]
+    pub fn place(&mut self, Size { width, height }: Size<u32>) {
         let area = Area { x: 0, y: 0, width, height };
         self.viewport.area = area.held();
         self.scissor = area;
@@ -342,7 +343,7 @@ impl Groups {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (窓は [`MAX_VIEWPORT`] までにする)
     #[must_use]
-    pub fn new(format: Format, Dims { width, height }: Dims) -> Groups {
+    pub fn new(format: Format, Size { width, height }: Size<u32>) -> Groups {
         let area = Area { x: 0, y: 0, width, height };
         let index_mask = match format.kind {
             Kind::Index => format.index_mask(),
@@ -432,7 +433,8 @@ fn back<T>(mask: Mask, group: Group, slot: &mut T, saved: T) {
 
 #[cfg(test)]
 mod tests {
-    use crate::frame::Dims;
+    use sake_geom::Point;
+    use sake_geom::Size;
     use super::{Area, Groups, MAX_VIEWPORT};
     use crate::enable::Mask;
     use crate::error::GlError;
@@ -441,14 +443,14 @@ mod tests {
     use crate::names::{HintMode, HintTarget, MatrixMode, PolygonMode, Shade};
 
     fn groups(number: u32) -> Groups {
-        Groups::new(Number::new(number).unwrap().format(), Dims { width: 16, height: 16 })
+        Groups::new(Number::new(number).unwrap().format(), Size { width: 16, height: 16 })
     }
 
     #[test]
     fn placing_keeps_the_depth_range() {
         let mut placed = groups(1);
         placed.viewport.depth = [1.0, 0.0];
-        placed.place(Dims { width: 8, height: 4 });
+        placed.place(Size { width: 8, height: 4 });
         assert_eq!((placed.viewport.area.width, placed.scissor.height, placed.viewport.depth), (8, 4, [1.0, 0.0]));
     }
 
@@ -460,8 +462,8 @@ mod tests {
 
     #[test]
     fn areas_have_no_negative_size() {
-        assert_eq!(Area::new(-3, -4, 0, 20_000).unwrap().held(), Area { x: -3, y: -4, width: 0, height: MAX_VIEWPORT });
-        assert_eq!((Area::new(0, 0, -1, 0), Area::new(0, 0, 0, -1)), (Err(GlError::InvalidValue), Err(GlError::InvalidValue)));
+        assert_eq!(Area::new(Point { x: -3, y: -4 }, Size { width: 0, height: 20_000 }).unwrap().held(), Area { x: -3, y: -4, width: 0, height: MAX_VIEWPORT });
+        assert_eq!((Area::new(Point { x: 0, y: 0 }, Size { width: -1, height: 0 }), Area::new(Point { x: 0, y: 0 }, Size { width: 0, height: -1 })), (Err(GlError::InvalidValue), Err(GlError::InvalidValue)));
     }
 
     /// 組のビットごとに、変わった欄だけが戻る。

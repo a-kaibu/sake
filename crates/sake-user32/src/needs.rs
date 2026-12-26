@@ -19,9 +19,9 @@ use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::win::Env;
 use sake::win::abi::{self, Guest};
-use sake::win::kernel32::global;
+use sake_kernel32::global;
 use sake::win::kernel32::manifest::{self, CommonControls};
-use sake::win::ole32::flow;
+use sake_ole32::flow;
 
 use super::{Hwnd, User};
 
@@ -875,7 +875,7 @@ pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[sake_gdi32
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::CodePage) -> Option<core::cmp::Ordering> {
-    sake::win::kernel32::sortkey::text_order(first, second, code_page)
+    sake_kernel32::sortkey::text_order(first, second, code_page)
 }
 
 /// カーソルのファイルの名前の引数 `name` (既定の ANSI コードページ) を、kernel32 の今のディレクトリから記憶域の道筋にする。

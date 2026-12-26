@@ -17,7 +17,6 @@ use crate::font::{BOLD, Font, ITALIC, STRIKEOUT, UNDERLINE};
 use crate::font::family::{Family, installed_collection, machine_family, machine_of};
 use crate::font::machine::{Found, Machine, Selected};
 use crate::graphics::Graphics;
-use sake_gdiplus_rules::page::DOTS;
 use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
@@ -280,7 +279,7 @@ pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (f
         Err(status) => return Ok(status.reply()),
     };
     let Ok(family) = objects::held_object::<Family>(ctx, api, font.family)? else { return Ok(Status::InvalidParameter.reply()) };
-    let em = font.per_inch().map(|per_inch| font.size * DOTS / per_inch).absent(Absent::NotFound, font.size * graphics.page.dots());
+    let em = font.length().em(graphics.page.dots());
     let (face, charset) = family.face();
     let face = write(face, ctx.core().code_page).ok_or(unsupported(api, GdiplusCase::UnmeasuredFaceName))?;
     let weight = if font.style & BOLD == 0 { NORMAL_WEIGHT } else { BOLD_WEIGHT };

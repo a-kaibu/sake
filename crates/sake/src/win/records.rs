@@ -17,16 +17,16 @@ use crate::end::End;
 
 /// スレッドかプロセスの、始まりと終わりの時刻と、使った CPU の時間。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(super) struct Lifespan {
+pub struct Lifespan {
     /// 始まった時刻 (1601 年からの 100 ナノ秒)。
     #[save(1)]
-    pub(super) created: u64,
+    pub created: u64,
     /// 終わった時刻 (まだなら 0)。
     #[save(2)]
-    pub(super) exited: u64,
+    pub exited: u64,
     /// 使った CPU の時間 (ナノ秒)。
     #[save(3)]
-    pub(super) spent: u64,
+    pub spent: u64,
 }
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。

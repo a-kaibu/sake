@@ -69,6 +69,15 @@ pub(crate) fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add:
     [mix(red, held_red, red_scale, red_bits), mix(green, held_green, green_scale, green_bits), mix(blue, held_blue, blue_scale, blue_bits), mix(alpha, held_alpha, alpha_scale, alpha_bits)]
 }
 
+/// 混ぜる先の画素。
+#[derive(Clone, Copy, Debug)]
+pub struct Cell {
+    /// 面の赤・緑・青。
+    pub held: [u8; 3],
+    /// 赤・緑・青のビット数。
+    pub bits: [u8; 3],
+}
+
 /// 重み `weight` で混ぜた色。色 `source` は成分の値。
 ///
 /// # 契約
@@ -76,7 +85,7 @@ pub(crate) fn blended_thick(blend: (SourceFactor, DestFactor), pair: Thick, add:
 ///
 /// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
-pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f32; 4], [held_red, held_green, held_blue]: [u8; 3], weight: u8, [red_bits, green_bits, blue_bits]: [u8; 3]) -> [u8; 4] {
+pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f32; 4], weight: u8, Cell { held: [held_red, held_green, held_blue], bits: [red_bits, green_bits, blue_bits] }: Cell) -> [u8; 4] {
     let times = |weight: u8, value: u32| u32::from(weight).saturating_mul(value) >> 8;
     let one = |source: f32, held: u8, bits: u8| {
         let up = 8u32.saturating_sub(u32::from(bits));
@@ -90,7 +99,7 @@ pub fn weighted((_, dest): (SourceFactor, DestFactor), [red, green, blue, _]: [f
 
 #[cfg(test)]
 mod tests {
-    use super::{Thick, blended_thick, stored_thick, weighted};
+    use super::{Cell, Thick, blended_thick, stored_thick, weighted};
     use crate::names::{DestFactor, SourceFactor};
 
     const EIGHT: [u8; 4] = [8, 8, 8, 0];
@@ -114,8 +123,8 @@ mod tests {
     #[test]
     fn weights_share_the_pixel() {
         let blend = (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
-        assert_eq!(weighted(blend, [255.0, 0.0, 128.0, 0.0], [0, 255, 128], 64, [8, 8, 8]), [63, 190, 127, 0]);
-        assert_eq!(weighted((SourceFactor::SrcAlpha, DestFactor::One), [255.0; 4], [250, 0, 0], 64, [8, 8, 8]), [255, 63, 63, 0]);
-        assert_eq!(weighted(blend, [31.0, 0.0, 0.0, 0.0], [0, 31, 0], 255, [5, 5, 5]), [30, 0, 0, 0]);
+        assert_eq!(weighted(blend, [255.0, 0.0, 128.0, 0.0], 64, Cell { held: [0, 255, 128], bits: [8; 3] }), [63, 190, 127, 0]);
+        assert_eq!(weighted((SourceFactor::SrcAlpha, DestFactor::One), [255.0; 4], 64, Cell { held: [250, 0, 0], bits: [8; 3] }), [255, 63, 63, 0]);
+        assert_eq!(weighted(blend, [31.0, 0.0, 0.0, 0.0], 255, Cell { held: [0, 31, 0], bits: [5; 3] }), [30, 0, 0, 0]);
     }
 }

@@ -23,10 +23,10 @@ mod translateaccel {
         (end, String::from_utf8_lossy(host.stdout()).into_owned())
     }
 
-    /// 灰色だが選べない印の無い最上段の項目を描くことは測っていないので止まる (並べることは guest/graybar.golden で測った)。
+    /// 前面でないウィンドウの DrawMenuBar は形を変え直す手順を測っていないので止まる。
     #[test]
     fn unmeasured_cases_stop() {
-        assert_eq!(local("d", false).0, End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: User32Case::DrawGrayTopItem.into() }));
+        assert_eq!(local("d", false).0, End::Unsupported(Unsupported::Api { api: "DrawMenuBar", case: User32Case::ReshapeInactive.into() }));
     }
 
     /// 入力の列から届いた Shift を押していれば、修飾の無い F5 の行は合わず、答えは 0 で最後のエラーは変わらない

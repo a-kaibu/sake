@@ -10,9 +10,11 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-use sake_image::{Rect, Shrink, Size};
+use sake_image::{Picture, Rect, Shrink, Size};
 use sake_windowscodecs_core::incoming::Answer;
 use sake_windowscodecs_core::incoming::scan::{Band, Pulled, Stream};
+
+use super::pulled;
 
 use super::copy::{Copying, asked, placed};
 use crate::Windowscodecs;
@@ -32,7 +34,7 @@ const API: &str = "IWICBitmapSource::CopyPixels";
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-fn stream_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c mut Stream, Halt> {
+pub(super) fn stream_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c mut Stream, Halt> {
     Ok(frame::settle(ctx, API, this)?.scan.as_mut().ok_or(unsupported(API, WindowscodecsCase::ForeignStream))?)
 }
 
@@ -47,7 +49,9 @@ fn stream_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&
 /// 篩型で絞らない: 写しはどれでも
 pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying) -> Result<Reply, Halt> {
     let band = Band::of(copying.rect());
-    let pulled = stream_of(ctx, copying.this)?.begin(band);
+    let stream = stream_of(ctx, copying.this)?;
+    stream.scaled(Shrink::Whole);
+    let pulled = stream.begin(band);
     pursued(ctx, ticket, copying, pulled)
 }
 
@@ -75,6 +79,9 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copyin
 ///
 /// 篩型で絞らない: 状態はどれでも
 fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying, pulled: Pulled) -> Result<Reply, Halt> {
+    if copying.pull.is_some() {
+        return pulled::pursued(ctx, ticket, copying, pulled);
+    }
     let below = Band::of(copying.rect()).bottom;
     let (result, end) = match pulled {
         Pulled::Ask(ask) => return asked(ctx, ticket, copying, ask),
@@ -100,20 +107,30 @@ fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, end: u32) ->
     if count == 0 {
         return Ok(());
     }
-    let stream = stream_of(ctx, copying.this)?;
-    let length = stream.bytes().len();
-    let picture = match &stream.picture {
-        Some((made, picture)) if *made == length => Rc::clone(picture),
-        Some(_) | None => {
-            let picture = sake_image::shrunk(stream.bytes(), Shrink::Whole).map_err(|_| unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
-            let picture = Rc::new(picture);
-            stream.picture = Some((length, Rc::clone(&picture)));
-            picture
-        }
-    };
+    let picture = decoded(stream_of(ctx, copying.this)?, Shrink::Whole)?;
     if picture.size.height < end {
         return Err(state("JPEG の行の数").into());
     }
     let rect = Rect { x: copying.x, y: copying.y, size: Size { width: copying.width, height: count } };
     placed(ctx, copying, &picture, rect)
+}
+
+/// 読んだ中身を割合 `shrink` で解読した絵。中身が増えるまで同じ絵を使う (割合を変えれば [`Stream::scaled`] が捨てる)。
+///
+/// # 契約
+/// - 拒む: 読んだ中身から絵が作れなければ `UnmeasuredFile`
+/// - 後: 解読した絵 @test(sake::guests wicstreamjpg::the_default_host_matches_windows) @test(sake::guests wicstjs::the_default_host_matches_windows)
+/// - 変える: stream
+///
+/// 篩型で絞らない: 中身はどのバイト列でも
+pub(super) fn decoded(stream: &mut Stream, shrink: Shrink) -> Result<Rc<Picture>, Halt> {
+    let length = stream.bytes().len();
+    if let Some((made, picture)) = &stream.picture
+        && *made == length
+    {
+        return Ok(Rc::clone(picture));
+    }
+    let picture = Rc::new(sake_image::shrunk(stream.bytes(), shrink).map_err(|_| unsupported(API, WindowscodecsCase::UnmeasuredFile))?);
+    stream.picture = Some((length, Rc::clone(&picture)));
+    Ok(picture)
 }
