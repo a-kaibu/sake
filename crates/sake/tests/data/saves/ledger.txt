@@ -1476,6 +1476,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u16,
   8 list { 1 u16, 2 `sake::win::win16::heap::Piece`, },
   9? `sake::win::win16::resload::Loadable`,
+  10? `sake_win16::module::Module`,
 };
 `sake::win::win16::Task` = {
   1 `sake_cpu::segmented::SegCpu`,
@@ -8787,6 +8788,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_win16::heap::Piece` = {
   1 `sake_win16::heap::Owner`,
   2 u16,
+};
+`sake_win16::module::Module` = {
+  1 u16,
+  2 packed u8,
+  3 packed u8,
 };
 `sake_win16::names::Handles` = {
   1 list { 1 u16, 2 u32, },
