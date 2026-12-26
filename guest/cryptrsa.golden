@@ -1,0 +1,67 @@
+cryptrsa: start
+import answer=0x00000001 error=0x00000000 key=0x00000001
+import.keyx answer=0x00000001 error=0x000004d2 key=0x00000001
+create.after.import answer=0x00000001 error=0x000004d2
+import.exportable answer=0x00000001 error=0x000004d2 key=0x00000001
+import.flags answer=0x00000000 error=0x80090009 key=0x00000002
+import.type answer=0x00000000 error=0x8009000a key=0x00000002
+import.version answer=0x00000000 error=0x80090007 key=0x00000002
+import.version3 answer=0x00000000 error=0x80090007 key=0x00000002
+import.reserved answer=0x00000001 error=0x000004d2 key=0x00000001
+import.alg.rc4 answer=0x00000000 error=0x80090005 key=0x00000002
+import.bits.zero answer=0x00000000 error=0x80090004 key=0x00000002
+import.bits.less answer=0x00000001 error=0x000004d2 key=0x00000001
+import.bits.more answer=0x00000000 error=0x80090004 key=0x00000002
+import.len19 answer=0x00000000 error=0x80090004 key=0x00000002
+import.len.short answer=0x00000000 error=0x80090004 key=0x00000002
+import.len.long answer=0x00000001 error=0x000004d2 key=0x00000001
+import.len0 answer=0x00000000 error=0x00000057 key=0x00000002
+import.null answer=0x00000000 error=0x000000570xeeeeeeee
+import.noprov answer=0x00000000 error=0x000000570xeeeeeeee
+import.noout answer=0x00000000 error=0x00000057
+algid answer=0x00000001 error=0x000004d2 size=0x00000004 data=00240000eeeeeeee
+algid.keyx answer=0x00000001 error=0x000004d2 size=0x00000004 data=00a40000eeeeeeee
+keylen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00040000eeeeeeee
+blocklen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00040000eeeeeeee
+permissions answer=0x00000001 error=0x000004d2 size=0x00000004 data=3b000000eeeeeeee
+permissions.keyx answer=0x00000001 error=0x000004d2 size=0x00000004 data=3b000000eeeeeeee
+salt answer=0x00000000 error=0x80090011 size=0x00000008 data=eeeeeeeeeeeeeeee
+import.exportable.again answer=0x00000001 error=0x000004d2 key=0x00000001
+permissions.exportable answer=0x00000001 error=0x000004d2 size=0x00000004 data=3b000000eeeeeeee
+export.size answer=0x00000001 error=0x000004d2 size=0x00000094 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100d3c7e536be1cf26a same=0x00000094
+export.keyx answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000a40000525341310004000001000100d3c7e536be1cf26a same=0x00000005
+export.short answer=0x00000000 error=0x000000ea size=0x00000094 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+import.reserved.again answer=0x00000001 error=0x000004d2 key=0x00000001
+export.reserved answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100d3c7e536be1cf26a same=0x00000094
+import.bits.512 answer=0x00000001 error=0x000004d2 key=0x00000001
+export.512 answer=0x00000001 error=0x000004d2 size=0x00000054 data=0602000000240000525341310002000001000100d3c7e536be1cf26a same=0x0000000d
+keylen.512 answer=0x00000001 error=0x000004d2 size=0x00000004 data=00020000eeeeeeee
+sha1.512 answer=0x00000000 error=0x80090006
+export.private answer=0x00000000 error=0x8009000b size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.type99 answer=0x00000000 error=0x8009000b size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.flags answer=0x00000000 error=0x80090009 size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.nokey answer=0x00000000 error=0x00000057 size=0x000000c8 data=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee same=0x00000000
+export.nosize answer=0x00000000 error=0x00000057
+md5 answer=0x00000001 error=0x000004d2
+md5.again answer=0x00000001 error=0x000004d2
+md5.data.after answer=0x00000000 error=0x8009000c
+md5.keyx answer=0x00000001 error=0x000004d2
+sha1 answer=0x00000001 error=0x000004d2
+sha1.md5sig answer=0x00000000 error=0x80090006
+sha1.changed answer=0x00000000 error=0x80090006
+sha1.short answer=0x00000000 error=0x80090006
+sha1.long answer=0x00000000 error=0x80090006
+sha1.zero answer=0x00000000 error=0x80090006
+sha1.extra answer=0x00000000 error=0x80090006
+sha1.nooid.sig answer=0x00000001 error=0x000004d2
+sha1.nooid answer=0x00000001 error=0x000004d2
+sha1.nooid.oidsig answer=0x00000000 error=0x80090006
+sha1.flags answer=0x00000000 error=0x80090009
+sha1.null answer=0x00000000 error=0x00000057
+sha1.nokey answer=0x00000000 error=0x00000057
+nohash answer=0x00000000 error=0x00000057
+wide answer=0x00000001 error=0x000004d2
+destroy answer=0x00000001 error=0x000004d2
+destroyed.other answer=0x00000001 error=0x000004d2
+cryptrsa: end

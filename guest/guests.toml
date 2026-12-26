@@ -2666,6 +2666,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cwdefault"
+about = "CW_USEDEFAULT の重なるウィンドウの位置と大きさ (CreateWindowExA) を確かめるゲスト (`guest/cwdefault.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shmalloc"
 about = "シェルの割り当て器 (SHGetMalloc・CoGetMalloc と IMalloc の各関数)を確かめるゲスト (`guest/shmalloc.c`)。"
 golden = true
@@ -7061,6 +7067,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptrsa"
+about = "暗号のサービスの RSA の公開鍵 (CryptImportKey・CryptVerifySignatureA など) を確かめるゲスト (`guest/cryptrsa.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptmd5"
 about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
 golden = true
@@ -11314,6 +11326,11 @@ codepage = 1252
 [[guest]]
 name = "activate"
 about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11deferred"
+about = "Direct3D 11 の遅延コンテキストとコマンドリストの答えを確かめるゲスト (`guest/d3d11deferred.c`)。"
 golden = true
 
 [[guest]]

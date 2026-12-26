@@ -17,6 +17,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, At, TRUE, unsupported};
 use crate::desktop;
+use sake_user32_core::cascade::{Area, Asked, Cascade, Corner, Extent};
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation};
 
@@ -386,9 +387,6 @@ fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End>
 
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
-/// CW_USEDEFAULT の重なるウィンドウの位置 (Windows 実機は重ねる位置を他のプロセスのウィンドウからも
-/// 決めるので、ゲストは画面の中かだけを比べる)。
-const DEFAULT_POSITION: (i32, i32) = (26, 26);
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
 const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
@@ -423,33 +421,45 @@ pub struct Placement {
     pub min_max: bool,
     /// WS_VISIBLE で、作り終えたら見せるか (様式 `style` には WS_VISIBLE を入れず、見せるときに足す)。
     pub visible: bool,
+    /// 次に重ねる段 (作れば [`super::input::Desktop`] に置く)。
+    pub cascade: Cascade,
+}
+
+/// CW_USEDEFAULT の置き場所を決めるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Desk {
+    /// 画面と作業の領域 (作業の領域を測っていない画面は `None`)。
+    pub area: Option<Area>,
+    /// 次に重ねる段。
+    pub cascade: Cascade,
 }
 
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、作業の領域を測っていない画面の重なるウィンドウの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT は [`Cascade::place`] で決めて WM_GETMINMAXINFO を送る @test(sake::guests cwdefault::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
+pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
     if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
         return Err(unsupported(api, User32Case::ExtendedStyle));
     }
-    let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
-        if [cx, cy].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(api, User32Case::DefaultSize));
-        }
+    let (style, ex_style, (left, top), (cx, cy), cascade) = if overlapped {
         let style = overlapped_style(style).ok_or(unsupported(api, User32Case::OtherOverlappedStyle))?;
-        let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
-            (true, true) => DEFAULT_POSITION,
-            (false, false) => (x.cast_signed(), y.cast_signed()),
-            (true, false) | (false, true) => return Err(unsupported(api, User32Case::DefaultOnlyOneCoordinate)),
+        let asked = Asked { corner: Corner { left: x.cast_signed(), top: y.cast_signed() }, size: Extent { width: cx.cast_signed(), height: cy.cast_signed() } };
+        let (asked, cascade) = if [x, y, cx].contains(&CW_USEDEFAULT) || cy == CW_USEDEFAULT {
+            let area = desk.area.ok_or(unsupported(api, User32Case::UnmeasuredWorkArea))?;
+            desk.cascade.place(area, asked)
+        } else {
+            (asked, desk.cascade)
         };
-        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE | ex_style, origin, (cx, cy))
+        let origin = (asked.corner.left, asked.corner.top);
+        let size = (asked.size.width.cast_unsigned(), asked.size.height.cast_unsigned());
+        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE | ex_style, origin, size, cascade)
     } else {
         // 実機で測った様式: 枠の無いポップアップと、題名の欄・システムメニュー・最小化のボタンのあるポップアップ (Delphi の
         // TApplication の WS_CLIPSIBLINGS 付きと、guest/popdefault.golden の WS_CLIPSIBLINGS 無し)。どちらも WS_CLIPSIBLINGS を
@@ -466,10 +476,10 @@ pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
-        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible });
+        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible, cascade: desk.cascade });
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
-    Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false })
+    Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false, cascade })
 }
 
 /// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
