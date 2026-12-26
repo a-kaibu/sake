@@ -3,6 +3,7 @@
 use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
+use sake_win64::message;
 use sake_win64::call::{self, Arg, Copy};
 use sake_win64::types::{Direction, Lost};
 use sake_x64::exec::Exit;
@@ -44,6 +45,9 @@ pub(super) enum Level {
         /// 止まったときのスタック。
         #[save(2)]
         rsp: u64,
+        /// ウィンドウの手続きのように、答えが番地の幅の符号つきの値の呼び出しか。
+        #[save(3, absent = false)]
+        signed: bool,
     },
     /// 例外か終わり。x64 のコードへは戻らない。
     #[save(3)]
@@ -267,7 +271,8 @@ impl Windows {
         let floats = [0, 1, 2, 3].map(|number| cpu.xmm(XmmReg::from_bits(number)));
         let stack: Vec<u64> = rest.into_iter().map(u64::from_le_bytes).collect();
         let values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
-        let args = call::lower(&wide.function, &values).map_err(stop)?;
+        let mut args = call::lower(&wide.function, &values).map_err(stop)?;
+        message::lower(api, &values, &mut args).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
 
         let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };
         let entry = self.bind(&import)?;

@@ -5,6 +5,8 @@
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 use sake_win64::call::{Entry, entry_frame};
+use sake_win64::message;
+use sake_win64::types::Kind;
 use sake_x64::{Cpu, Reg};
 
 use super::gate::{Level, copy_word, near};
@@ -14,6 +16,23 @@ use crate::guest::Va;
 use crate::win::callback::Arg;
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
+
+/// ウィンドウの手続きの引数 `args` の LPARAM が指す構造体の形。
+fn block_shape(args: &[Arg]) -> Result<Kind, End> {
+    let [_, Arg::Value(number), Arg::Value(wparam), Arg::Block(_)] = args else { return Err(state("x64 の手続きへ渡す中身の形")) };
+    match message::lparam(message::Sent { message: *number, wparam: *wparam }) {
+        message::Lparam::Pointed(shape) => Ok(shape),
+        message::Lparam::Plain | message::Lparam::Unknown => Err(state("x64 の手続きへ渡すメッセージの中身の形")),
+    }
+}
+
+/// x64 の手続きのスタックに置いた中身 (引数の順)。
+pub(in crate::win) struct Placed {
+    /// 場所と長さ (x64 の形)。
+    pub(in crate::win) blocks: Vec<(Va, usize)>,
+    /// 形。
+    pub(in crate::win) shapes: Vec<Kind>,
+}
 
 impl Windows {
     /// `target` が x64 の手続きか: x64 のプログラムの中で、32 ビットの DLL の中でも、32 ビットの関数の入口でもない番地。
@@ -36,28 +55,48 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: `target` は [`Windows::wide_code`] の番地 @caller
-    /// - 拒む: スタックに置く中身のある引数 (形が幅で変わる) か、x64 の形のスレッドでなければ `End`。スタックへ書けなければ `Ok(Err(fault))` で、何も移さない
-    /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows)
+    /// - 拒む: ウィンドウの手続きの LPARAM でないか形の分からない中身の引数か、x64 の形のスレッドでなければ `End`。スタックへ書けなければ `Ok(Err(fault))` で、何も移さない
+    /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。中身は x64 の形にしてスタックに置き、置いた場所と長さと形を返す。[`Arg::Signed`] は符号を広げる。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests x64window::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    pub(in crate::win) fn enter_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, target: u32, args: &[Arg]) -> Result<Result<(), MemFault>, End> {
+    pub(in crate::win) fn enter_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, target: u32, args: &[Arg]) -> Result<Result<Placed, MemFault>, End> {
         let process = self.core.process;
-        let mut values = Vec::new();
-        for arg in args {
-            match arg {
-                Arg::Value(value) => values.push(u64::from(*value)),
-                Arg::Pointer(value) => values.push(*value),
-                Arg::Frame(_) | Arg::Cleared { .. } => {}
-                Arg::Block(_) | Arg::Linked { .. } => return Err(state("x64 の手続きへ渡す中身の形")),
-            }
-        }
         let back = self.gate_address(GateTarget::CallbackReturn).ok_or(state("手続きの戻り先の入口"))?;
         let narrow_teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let task = self.task_wide(thread)?;
         let (rip, rsp, teb) = (task.cpu.rip, task.cpu.reg(Reg::Rsp), task.teb);
-        let (entry, words) = entry_frame(Entry { rsp, back: u64::from(back) }, &values);
+        let mut top = rsp;
+        let mut values = Vec::new();
+        let (mut blocks, mut shapes) = (Vec::new(), Vec::new());
+        for arg in args {
+            match arg {
+                Arg::Value(value) => values.push(u64::from(*value)),
+                Arg::Signed(value) => values.push(i64::from(value.cast_signed()).cast_unsigned()),
+                Arg::Pointer(value) => values.push(*value),
+                Arg::Frame(_) | Arg::Cleared { .. } => {}
+                Arg::Block(bytes) => {
+                    let shape = block_shape(args)?;
+                    let (narrow_len, wide_len) = shape.sizes().ok_or(state("x64 の手続きへ渡す中身の形"))?;
+                    if bytes.len() != narrow_len {
+                        return Err(state("x64 の手続きへ渡す中身の長さ"));
+                    }
+                    let mut wide = vec![0; wide_len];
+                    shape.widened(bytes, &mut wide).map_err(|_| state("x64 の手続きへ渡す中身の形"))?;
+                    top = top.wrapping_sub(u64::try_from(wide_len).map_err(|_| state("x64 の手続きへ渡す中身の大きさ"))?) & !15;
+                    let at = Va::new(near(rip, top)?);
+                    if let Err(fault) = abi::write_bytes(process, env, at, &wide).or_fault()? {
+                        return Ok(Err(fault));
+                    }
+                    values.push(top);
+                    blocks.push((at, wide_len));
+                    shapes.push(shape);
+                }
+                Arg::Linked { .. } => return Err(state("x64 の手続きへ渡す中身の形")),
+            }
+        }
+        let (entry, words) = entry_frame(Entry { rsp: top, back: u64::from(back) }, &values);
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, entry)?), &bytes).or_fault()? {
             return Ok(Err(fault));
@@ -69,8 +108,9 @@ impl Windows {
         }
         task.cpu.set_reg(Reg::Rsp, entry);
         task.cpu.rip = u64::from(target);
-        task.levels.push(Level::Called { rip, rsp });
-        Ok(Ok(()))
+        let signed = args.iter().any(|arg| matches!(arg, Arg::Signed(_)));
+        task.levels.push(Level::Called { rip, rsp, signed });
+        Ok(Ok(Placed { blocks, shapes }))
     }
 
     /// x64 のコードが手続きの戻り先の入口に来た。呼んだ手続きの中なら、その外側の止まった所へ戻す。
@@ -82,12 +122,16 @@ impl Windows {
     /// - 失敗: 変えうる env — 理由を覚える
     pub(super) fn left_callback(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu) -> Result<bool, End> {
         let task = self.task_wide(thread)?;
-        let Some(Level::Called { rip, rsp }) = task.levels.last() else { return Ok(false) };
-        let (rip, rsp, teb) = (*rip, *rsp, task.teb);
+        let Some(Level::Called { rip, rsp, signed }) = task.levels.last() else { return Ok(false) };
+        let (rip, rsp, signed, teb) = (*rip, *rsp, *signed, task.teb);
         task.levels.pop();
         task.cpu.rip = rip;
         task.cpu.set_reg(Reg::Rsp, rsp);
-        let (result, _) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
+        let (result, high) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
+        // LRESULT が 32 ビットに収まらないと、user32 の答えが変わる。
+        if signed && high != 0 && i64::from(result.cast_signed()).cast_unsigned() != cpu.reg(Reg::Rax) {
+            return Err(state("x64 の手続きの 32 ビットに収まらない答え"));
+        }
         let narrow = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         narrow.cpu.set_reg(sake_cpu::Reg::Eax, result);
         let narrow_teb = narrow.teb;

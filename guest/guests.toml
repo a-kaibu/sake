@@ -11279,3 +11279,10 @@ codepage = 1252
 name = "activate"
 about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
 golden = true
+
+[[guest]]
+name = "x64window"
+about = "x64 のウィンドウとメッセージの縦断シナリオのゲスト (`guest/x64window.c`)。"
+golden = true
+exit = 42
+machine = "x64"
