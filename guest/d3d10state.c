@@ -227,6 +227,44 @@ static void second_target(void) {
     }
 }
 
+static void from11(void) {
+    /* D3D11 の装置の状態の D3D10 の面。slot は ID3D11Device の番号。 */
+    static const DWORD BLEND11[66] = {0, 1, 1, 2, 1, 1, 2, 1, 1, 15, 1, 5, 6, 1, 2, 1, 1, 15};
+    static const DWORD DEPTH11[13] = {1, 1, 2, 0, 0xFFFF, 1, 1, 1, 8, 1, 1, 1, 8};
+    static const DWORD RASTER11[10] = {3, 3, 0, 0, 0, 0, 1, 0, 0, 0};
+    static const DWORD SAMPLER11[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0x7F7FFFFF};
+    static const struct { const char *name; DWORD slot, iid10, words; const DWORD *desc; } CASES[] = {
+        {"blend11", 20, 3, 18, BLEND11}, {"blend111", 20, 4, 67, BLEND11}, {"depth11", 21, 5, 14, DEPTH11}, {"raster11", 22, 6, 11, RASTER11}, {"sampler11", 23, 7, 14, SAMPLER11},
+    };
+    DWORD i;
+    open_device();
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        void *made = NULL, *face = (void *)0x11, *owner = (void *)0x11;
+        DWORD words[70], answer;
+        answer = SLOT(CREATE11, device, CASES[i].slot)(device, CASES[i].desc, &made);
+        put(CASES[i].name);
+        put_value("make", answer);
+        if (answer == 0) {
+            answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, &NAMES[CASES[i].iid10].iid, &face);
+            put_value("hr", answer);
+            if (answer == 0) {
+                fill(words, sizeof words, 0xCC);
+                SLOT(OUT1, face, CASES[i].iid10 == 4 ? STATE_DESC101 : STATE_DESC10)(face, words);
+                if (CASES[i].iid10 == 5) {
+                    words[4] &= 0xFFFF;
+                }
+                put_words(words, CASES[i].words);
+                SLOT(OUT1, face, GET_DEVICE10)(face, &owner);
+                put_value("owner", (DWORD)owner);
+                queried(face);
+                SLOT(COUNT, face, RELEASE)(face);
+            }
+            SLOT(COUNT, made, RELEASE)(made);
+        }
+        done();
+    }
+}
+
 /* 機能の段 10.0 の装置での標本の取り方と、描く先ごとに分ける混ぜ方。 */
 static void level10(void) {
     DWORD blend101[66];
