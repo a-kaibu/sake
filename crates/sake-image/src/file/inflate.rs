@@ -72,7 +72,7 @@ impl Tally {
     ///
     /// 篩型で絞らない: データはどのバイト列でも
     pub fn reach(&mut self, data: &[u8]) -> Option<usize> {
-        let stream = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
+        let stream: &mut Inflate = self.stream.get_or_insert_with(|| Box::new(Inflate::new(true, WINDOW)));
         let mut chunk = vec![0; CHUNK];
         while !self.broken {
             let (before_in, before_out) = (stream.total_in(), stream.total_out());
