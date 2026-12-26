@@ -516,6 +516,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipmode"
+about = "GDI+ の合成モードの設定値と、半透明の赤で長方形を塗ったときの画素を比べる"
+golden = true
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true

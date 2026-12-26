@@ -91,6 +91,7 @@ GdipGetAdjustableArrowCapWidth@8
 GdipGetBrushType@8
 GdipGetCellAscent@12
 GdipGetCellDescent@12
+GdipGetCompositingMode@8
 GdipGetCompositingQuality@8
 GdipGetCustomLineCapBaseCap@8
 GdipGetCustomLineCapBaseInset@8
@@ -184,6 +185,7 @@ GdipGetTextRenderingHint@8
 GdipGetTextureImage@8
 GdipGetTextureTransform@8
 GdipGetTextureWrapMode@8
+GdipGraphicsClear@8
 GdipInvertMatrix@4
 GdipIsEmptyRegion@12
 GdipIsMatrixEqual@12
@@ -220,6 +222,7 @@ GdipSetAdjustableArrowCapFillState@8
 GdipSetAdjustableArrowCapHeight@8
 GdipSetAdjustableArrowCapMiddleInset@8
 GdipSetAdjustableArrowCapWidth@8
+GdipSetCompositingMode@8
 GdipSetCompositingQuality@8
 GdipSetCustomLineCapBaseCap@8
 GdipSetCustomLineCapBaseInset@8
