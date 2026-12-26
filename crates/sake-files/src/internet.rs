@@ -1,7 +1,7 @@
 //! `AF_INET` の流れのソケットの操作。番地と port の表と流れの状態は `sake_net_core::inet` が持つ。
 
 use sake_net_core::inet::attempts::Attempt;
-use sake_net_core::inet::{ANY, Claim, Endpoint, Right, Taken, Transport};
+use sake_net_core::inet::{ANY, Claim, Endpoint, InternetRow, Right, Taken, Transport};
 use sake_net_core::local::Shut;
 
 use crate::store::Store;
@@ -50,7 +50,9 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 引数はどの値でも
     pub fn internet_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
-        self.table.internet_socket(SocketKind::Stream, status, close_on_exec)
+        let fd = self.table.internet_socket(SocketKind::Stream, status, close_on_exec)?;
+        self.table.own_internet(fd, self.own.identity.user)?;
+        Ok(fd)
     }
 
     /// 記述子が `AF_INET` のソケットなら、その番地と port (持っていなければ 0.0.0.0:0)。
@@ -71,7 +73,9 @@ impl<S: Store> Files<S> {
     ///
     /// 篩型で絞らない: 数を受け取らない
     pub fn datagram_socket(&mut self, status: Status, close_on_exec: bool) -> Answer<i32> {
-        self.table.internet_socket(SocketKind::Datagram, status, close_on_exec)
+        let fd = self.table.internet_socket(SocketKind::Datagram, status, close_on_exec)?;
+        self.table.own_internet(fd, self.own.identity.user)?;
+        Ok(fd)
     }
 
     /// `AF_INET` のソケットに番地と port を持たせる (`bind`)。
@@ -227,6 +231,17 @@ impl<S: Store> Files<S> {
         self.table.set_reuse(fd, reuse)
     }
 
+    /// `AF_INET` の表に並ぶソケット。
+    ///
+    /// # 契約
+    /// - 後: 持ち主の利用者と inode 番号を持つ @test(sake-files internet::tests::a_closed_server_port_stays_for_a_minute)
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[must_use]
+    pub fn internet_rows(&self, transport: Transport) -> Vec<InternetRow> {
+        self.table.internet_rows(transport)
+    }
+
     /// ソケットの種類と、待ち受けているか (`getsockopt`)。
     ///
     /// # 契約
@@ -337,7 +352,13 @@ impl<S: Store> Files<S> {
         if !self.table.streams().holds(id) {
             return Err(Refusal::NotConnected.into());
         }
-        Ok(self.table.streams_mut().shutdown(id, shut)?)
+        self.table.streams_mut().shutdown(id, shut)?;
+        if shut.write
+            && let Some(peer) = self.table.streams().peer(id)
+        {
+            self.table.finish_arrived(peer);
+        }
+        Ok(())
     }
 }
 
