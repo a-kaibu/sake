@@ -40,7 +40,6 @@ sake::cases! {
         HugeChain = "大きさの尽きた鎖と装置",
         OutsideResource = "資源の外へ出る箱",
         OutsideSlots = "段の持つ口の外の番号",
-        QueryData = "大きさ 0 の、NULL でない答えの出力先",
         QueryFlags = "旗のある問い合わせ",
         SampleFlags = "測っていない旗の質の段の問い",
         ReadOnlyDepth = "書くのを止めた深さの見え方",

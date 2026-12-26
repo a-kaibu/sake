@@ -192,6 +192,9 @@ pub(crate) enum Object {
     /// ゲストの作った源の、向きを変えた写しの上の向きの変換。
     #[save(18)]
     GuestDirect(#[save(1)] foreign::direct::Direct),
+    /// ゲストの作った源の写しのインターフェイスに任せた大きさの変換。
+    #[save(19)]
+    GuestDirectScaler(#[save(1)] foreign::direct::Direct),
 }
 
 impl Object {
@@ -210,7 +213,7 @@ impl Object {
             Object::Converter(_) => Face::Converter,
             Object::Clipper(_) | Object::GuestClipper(_) => Face::Clipper,
             Object::Turner(_) | Object::GuestTurner(_) | Object::GuestDirect(_) => Face::Turner,
-            Object::Scaler(_) | Object::GuestScaler(_) => Face::Scaler,
+            Object::Scaler(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Face::Scaler,
             Object::Stream(_) => Face::Stream,
             Object::Decoder(_) => Face::Decoder,
             Object::Reader(_) => Face::Reader,
@@ -236,7 +239,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Kind::Filter,
         }
     }
 
@@ -249,7 +252,7 @@ impl Object {
     fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -598,7 +601,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }

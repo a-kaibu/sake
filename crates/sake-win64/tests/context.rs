@@ -5,7 +5,7 @@ mod tests {
     use proptest::prelude::*;
     use sake_cpu::Flags;
     use sake_cpu::sse::Mxcsr;
-    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, RECORD, USER_FLAGS, decode, encode};
+    use sake_win64::context::{CONTEXT, CONTEXT_CONTROL, CONTEXT_FLOATING_POINT, CONTEXT_INTEGER, FLAGS_AT, Frame, INTERRUPTS, RECORD, USER_FLAGS, capture, decode, encode, load_registers, store_registers};
     use sake_x64::{Cpu, Reg, XmmReg};
 
     /// 汎用レジスタ・RIP・RFLAGS (ゲストが書けるビット)・XMM・MXCSR を持つ状態。
@@ -65,6 +65,45 @@ mod tests {
                 prop_assert_eq!(cpu.xmm(reg), from(float).xmm(reg));
             }
             prop_assert_eq!((cpu.rip, cpu.flags, cpu.mxcsr), (from(control).rip, from(control).flags, from(float).mxcsr));
+        }
+
+        #[test]
+        fn the_unwound_registers_round_trip(saved in cpus(), before in cpus(), bytes in any::<[u8; 32]>()) {
+            // 欄を埋めておく値を、CONTEXT の長さだけ繰り返す。
+            let filled: Vec<u8> = bytes.iter().copied().cycle().take(CONTEXT).collect();
+            let mut out = filled.clone();
+            store_registers(&mut out, &saved);
+            let mut cpu = before;
+            load_registers(&mut cpu, &out);
+            for reg in Reg::ALL {
+                prop_assert_eq!(cpu.reg(reg), saved.reg(reg));
+            }
+            for reg in XmmReg::ALL {
+                prop_assert_eq!(cpu.xmm(reg), saved.xmm(reg));
+            }
+            prop_assert_eq!((cpu.rip, cpu.flags, cpu.mxcsr), (saved.rip, before.flags, before.mxcsr));
+            // 読んだレジスタを書き戻すと、像は元のまま。
+            let mut again = filled.clone();
+            load_registers(&mut cpu, &filled);
+            store_registers(&mut again, &cpu);
+            prop_assert_eq!(again, filled);
+        }
+
+        #[test]
+        fn a_capture_keeps_the_other_fields(saved in cpus(), byte: u8) {
+            let mut out = [byte; CONTEXT];
+            capture(&mut out, &saved);
+            let whole = encode(&saved);
+            // ContextFlags と、引数の置き場・デバッグレジスタ・ベクタレジスタの他は、配送の CONTEXT と同じ。
+            for (at, (&captured, &encoded)) in out.iter().zip(&whole).enumerate() {
+                let untouched = at < FLAGS_AT || (0x48..0x78).contains(&at) || at >= 0x300;
+                if untouched {
+                    prop_assert_eq!(captured, byte, "{:#x}", at);
+                } else if !(FLAGS_AT..FLAGS_AT + 4).contains(&at) {
+                    prop_assert_eq!(captured, encoded, "{:#x}", at);
+                }
+            }
+            prop_assert_eq!(out.get(FLAGS_AT..FLAGS_AT + 4), Some(&0x0010_000F_u32.to_le_bytes()[..]));
         }
 
         #[test]

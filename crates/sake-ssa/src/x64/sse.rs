@@ -4,6 +4,7 @@
 //! [`super::float`] にある。近似の計算と、像を読み書きする命令は持ち上げない ([`lifted`])。
 
 use sake_cpu::ieee::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_x64::inst::sse::{Binary, Half as Side, Lane, Shift, Sse, Way, Xmm};
 use sake_x64::inst::{MemRef, Place};
 use sake_x64::{RegRef, Width, XmmReg};
@@ -85,7 +86,7 @@ fn order<F: Fn(u8) -> u8>(each: F) -> [u8; 16] {
 /// 欄の並べ替え: 幅 `size` バイトの欄 i を、並べた 32 バイトの欄 `from(i)` から取る。
 fn lanes<F: Fn(u8) -> u8>(size: u8, from: F) -> [u8; 16] {
     order(|at| {
-        let (lane, byte) = (at.checked_div(size).unwrap_or(0), at.checked_rem(size).unwrap_or(0));
+        let (lane, byte) = (at.checked_div(size).absent(Absent::DividedByZero, 0), at.checked_rem(size).absent(Absent::DividedByZero, 0));
         from(lane).wrapping_mul(size).wrapping_add(byte)
     })
 }
@@ -103,7 +104,7 @@ const fn size(lane: Lane) -> u8 {
 
 /// 二つの値の下の半分か上の半分の欄を、交互に並べる番号。
 fn unpack(lane: Lane, high: bool) -> [u8; 16] {
-    let count = 16u8.checked_div(size(lane)).unwrap_or(1);
+    let count = 16u8.checked_div(size(lane)).absent(Absent::DividedByZero, 1);
     let base = if high { count >> 1 } else { 0 };
     lanes(size(lane), |at| base.wrapping_add(at >> 1).wrapping_add(if at & 1 == 0 { 0 } else { count }))
 }
@@ -128,7 +129,7 @@ fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
 impl Exec<'_> {
     /// 命令の前の XMM (XMM を書く前に読む)。
     pub(super) fn xmm(&self, reg: XmmReg) -> V128 {
-        self.xmm.get(usize::from(reg.number())).copied().unwrap_or(V128(Value(u32::MAX)))
+        self.xmm.get(usize::from(reg.number())).copied().absent(Absent::PastEnd, V128(Value(u32::MAX)))
     }
 
     /// `reg` を `value` にする。
@@ -262,7 +263,7 @@ impl Exec<'_> {
                 let a = self.xmm(dst);
                 let zero = self.vector(Packed::Const([0, 0]));
                 // 二つ目の値は 0 なので、外へ出た所は 16 番のバイト。
-                let from = order(|at| if left { at.checked_sub(count).unwrap_or(16) } else { at.saturating_add(count).min(16) });
+                let from = order(|at| if left { at.checked_sub(count).absent(Absent::OutOfRange, 16) } else { at.saturating_add(count).min(16) });
                 let value = self.vector(Packed::Shuffle([a, zero], from));
                 self.set_xmm(dst, value);
             }

@@ -1,5 +1,6 @@
 //! 頂点シェーダー vs_1_1 と vs_2_0 の決まり (Windows 実機 guest/d3d9rule.golden・guest/d3d9perf.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
 use super::{CRS, DCL, DEF, DEFI, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
@@ -193,7 +194,7 @@ impl Vertex {
             (SUB, _) if self.edition == Edition::Two => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
             _ => {
                 self.body = true;
-                self.arithmetic(opcode, operands).unwrap_or(Step::Unmeasured)
+                self.arithmetic(opcode, operands).absent(Absent::Declined, Step::Unmeasured)
             }
         }
     }

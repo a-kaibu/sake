@@ -6,6 +6,8 @@
 //!
 //! 捕まえる枠は呼び出し元へ戻る所の CONTEXT と、文字列を置いたヒープのブロックの番地 (無ければ 0) で、スタックに置き、[`Block::origin`] が指す。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::context::CONTEXT_BYTES;
 use super::*;
 use crate::win::abi::{self, Guest};
@@ -75,7 +77,7 @@ impl Windows {
             Some(wide) => (text_record(DBG_PRINTEXCEPTION_WIDE_C, printed.address, wide, Some(printed.ansi)), Kind::WideText),
             None => (text_record(DBG_PRINTEXCEPTION_C, printed.address, printed.ansi, None), Kind::AnsiText),
         };
-        let held = printed.held.unwrap_or(0).to_le_bytes();
+        let held = printed.held.absent(Absent::Omitted, 0).to_le_bytes();
         let pieces: [(u32, &[u8]); 2] = [(catch, context.as_slice()), (catch.wrapping_add(CONTEXT_BYTES), &held)];
         if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
             return self.terminate(env, record);

@@ -1,6 +1,7 @@
 //! 最適化の段の遅延したフラグ: statepoint の EFLAGS を書き方 ([`flags_write`]) のとおりに記憶へ書き、入口で
 //! 要る状態フラグを `env.flags` で作る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::Step;
 use wasm_encoder::Instruction;
@@ -104,7 +105,7 @@ impl Tier<'_> {
             self.op(Instruction::I32Store(at_state(abi::FLAGS)));
         }
         self.konst(0);
-        self.konst(lazy.map_or(0, |lazy| lazy.op.code()));
+        self.konst(lazy.map(|lazy| lazy.op.code()).absent(Absent::Omitted, 0));
         self.op(Instruction::I32Store(at_state(abi::LAZY_OP)));
         if lazy.is_some() {
             for (local, offset) in [(self.loop_a, abi::LAZY_A), (self.loop_b, abi::LAZY_B)] {

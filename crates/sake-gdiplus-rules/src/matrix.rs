@@ -201,6 +201,60 @@ impl Matrix {
         }
     }
 
+    /// 入れ物の外の変換 `base` (移動は画素) の中で、長さ 1 が `dots` 画素の単位のワールド変換 `self` が効く行列
+    /// (移動はその単位)。外が恒等ならそのまま。
+    ///
+    /// # 契約
+    /// - 後: `self` の後に、移動を `dots` で割った `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn under(&self, base: &Matrix, dots: Real) -> Matrix {
+        if base.is_identity() {
+            return *self;
+        }
+        self.then(&Matrix { dx: base.dx / dots, dy: base.dy / dots, ..*base })
+    }
+
+    /// 外の変換 `base` の中でワールド変換が `self` の時に開く入れ物の、外の変換 (移動は画素)。入れ物の中の単位は
+    /// 画素なので、外の長さの単位は移動にだけ掛かる (guest/gdiprandom.golden)。
+    ///
+    /// # 契約
+    /// - 後: 移動を `dots` 倍した `self` の後に `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
+    #[must_use]
+    pub fn contained(&self, base: &Matrix, dots: Real) -> Matrix {
+        Matrix { dx: self.dx * dots, dy: self.dy * dots, ..*self }.then(base)
+    }
+
+    /// 長方形 `src` (一単位が `src_dots` 画素) を長方形 `dst` へ移す行列。`src` の幅か高さが 0 なら恒等、
+    /// `dst` の幅か高さが 0 なら潰れるので `None`。長方形は (x, y, 幅, 高さ)。
+    ///
+    /// # 契約
+    /// - 後: `src` の画素の角が `dst` の角に移る @proptest(sake_gdiplus_rules::matrix::tests::a_mapping_sends_corners_to_corners)
+    ///
+    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
+    #[must_use]
+    pub fn mapping(dst: [Real; 4], [x, y, width, height]: [Real; 4], src_dots: Real) -> Option<Matrix> {
+        if width.equals(Real::ZERO) || height.equals(Real::ZERO) {
+            return Some(Matrix::IDENTITY);
+        }
+        let [dx, dy, across, down] = dst;
+        if across.equals(Real::ZERO) || down.equals(Real::ZERO) {
+            return None;
+        }
+        let (sx, sy) = (across / (width * src_dots), down / (height * src_dots));
+        Some(Matrix { m11: sx, m12: Real::ZERO, m21: Real::ZERO, m22: sy, dx: dx - sx * (x * src_dots), dy: dy - sy * (y * src_dots) })
+    }
+
+    /// 長方形版の入れ物の、外の変換 (移動は画素)。`self` は長方形の対応 ([`Matrix::mapping`])、`world` と `dots` は
+    /// 開いた時のワールド変換と長さの単位で、対応の後に順に掛かる。
+    ///
+    /// # 契約
+    /// - 後: `self`、`world`、`dots` 倍、`base` の順に効く行列 @test(sake::guests gdiprectc::the_default_host_matches_windows)
+    #[must_use]
+    pub fn mapped(&self, world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+        let placed = self.then(world);
+        Matrix { m11: placed.m11 * dots, m12: placed.m12 * dots, m21: placed.m21 * dots, m22: placed.m22 * dots, dx: placed.dx * dots, dy: placed.dy * dots }.then(base)
+    }
+
     /// `by` を掛けた行列 (GdipMultiplyMatrix)。
     ///
     /// # 契約

@@ -7,6 +7,7 @@ use core::any::Any;
 
 use kome::{Instant, ProcessId, ThreadId};
 use sake_font::sysface::FontFile;
+use sake_scene::Scene;
 
 use super::api::Dll;
 use super::ctx::Within;
@@ -26,6 +27,9 @@ pub trait Gui {
     ///
     /// 読めないフォントのファイルがある。
     fn start(&mut self, fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<(), End>;
+
+    /// 今の画面の木 (見える最上位のウィンドウから)。状態を読むだけで、何も変えない。
+    fn scene(&self) -> Scene;
 
     /// 使っている機械のフォント。
     fn machine_fonts(&self) -> &[FontFile];

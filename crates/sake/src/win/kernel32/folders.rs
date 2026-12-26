@@ -11,6 +11,7 @@ pub mod tree;
 pub(super) mod system;
 pub(super) mod wide;
 
+use crate::win::kernel32::look::marks_of_name;
 use sake_save::Save;
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
@@ -410,7 +411,7 @@ pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pa
         }
     }
     // 読み取り専用のファイルとディレクトリは消さない (guest/fileattr.golden の attr.readonly.delete・rodir.remove)。
-    if read_only(ctx.core().files.marks(&path.folded()), change) {
+    if read_only(marks_of_name(ctx, &path.folded()), change) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     match ctx.env().host.change(&path, change) {

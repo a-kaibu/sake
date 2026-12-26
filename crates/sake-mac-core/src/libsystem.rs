@@ -5,6 +5,8 @@
 //!
 //! macOS のシステムコールは、失敗なら桁上げの旗を立てて RAX に errno を返す。C の関数は errno へ書いて -1 を返す。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::stdio::Function;
 use crate::strings;
 
@@ -208,7 +210,7 @@ pub fn library(base: u64) -> Library {
     }
     let aborting = at;
     for (name, plain) in strings::CHECKED {
-        let target = symbols.iter().find(|(known, _)| *known == plain).map_or(aborting, |(_, at)| *at);
+        let target = symbols.iter().find(|(known, _)| *known == plain).map(|(_, at)| *at).absent(Absent::NotFound, aborting);
         symbols.push((name, begin(&mut code)));
         checked(&mut code, target, aborting);
     }

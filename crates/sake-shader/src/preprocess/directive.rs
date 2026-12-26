@@ -1,5 +1,7 @@
 //! 前処理の指令 (`#` で始まる行) と、偽の枝の読み飛ばしと、ソースの終わり。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::preprocess::Refusal;
 use super::condition;
 use super::lexer::{Blame, Lexer};
@@ -704,8 +706,8 @@ impl State {
     fn fail(&mut self, place: Place) -> Result<(), Stop> {
         let rest = self.drop_line();
         let blanks = rest.iter().take_while(|byte| matches!(byte, b' ' | b'\t' | 11 | 12 | b'\r')).count();
-        let text = rest.get(blanks..).unwrap_or_default();
-        self.report(place, "error", &[text.get(..ERROR_ROOM).unwrap_or(text)]);
+        let text = rest.get(blanks..).absent_default(Absent::PastEnd);
+        self.report(place, "error", &[text.get(..ERROR_ROOM).absent(Absent::PastEnd, text)]);
         Err(Stop::Failed)
     }
 

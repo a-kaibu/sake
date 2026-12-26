@@ -5,7 +5,7 @@
 //! 場所に残った 28.4 の装置の数をそのまま論理の点として読む。
 
 use sake_save::Save;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_raster::division::floor_div;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::map::Mapping;
@@ -79,7 +79,7 @@ impl Placement {
                     return [i32::clamped(x.saturating_sub(across)), i32::clamped(y.saturating_sub(down))];
                 }
                 let pixel = (i32::clamped(x), i32::clamped(y));
-                let (x, y) = self.map.to_logical(pixel).unwrap_or(pixel);
+                let (x, y) = self.map.to_logical(pixel).absent(Absent::NotFound, pixel);
                 [x, y]
             }
         }

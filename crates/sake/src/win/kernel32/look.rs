@@ -1,6 +1,10 @@
 //! 名前の指すファイルかディレクトリを調べる関数 (kernel32 の `GetFileAttributesA`・`GetFileAttributesW` と、GetFileAttributesExW・
 //! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
+use crate::win::ctx::DllState;
+use crate::host::FoldedPath;
+use crate::svc::attributes::Marks;
+use crate::svc::files::{Obstacle, Opening};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
@@ -92,7 +96,7 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
         Ok(kind) => kind,
         Err(error) => return Ok(Looked::Fail(error)),
     };
-    let marks = ctx.core().files.marks(&path.folded());
+    let marks = marks_of_name(ctx, &path.folded());
     let attributes = match kind {
         Kind::File => file_bits(marks),
         Kind::Directory => directory_bits(marks),
@@ -186,6 +190,18 @@ const fn refused(error: StorageError) -> Option<Result<Kind, WinError>> {
         StorageError::PathNotFound => Some(Err(WinError::PATH_NOT_FOUND)),
         StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed => None,
     }
+}
+
+/// 名前 `path` の覚えている属性 ([`crate::svc::files::Files::marks`])。
+pub(super) fn marks_of_name(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<Marks> {
+    let (_, core, env) = ctx.parts();
+    core.files.marks(path, &mut *env.host)
+}
+
+/// 名前 `path` を `opening` で開けない訳 ([`crate::svc::files::Files::obstacle`])。
+pub(super) fn obstacle_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+    let (_, core, env) = ctx.parts();
+    core.files.obstacle(path, opening, &mut *env.host)
 }
 
 /// 道筋 `path` のファイルの今の長さ (開いていれば、その長さ)。

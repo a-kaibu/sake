@@ -1,5 +1,7 @@
 //! 遠くまで伸びる曲線の輪郭を、塗れる範囲の帯で切る (guest/d2dshape.golden の edge.odd の行)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::figure::{Contour, Piece, Point, same};
 use super::smooth::divided;
 use crate::real::Real;
@@ -44,7 +46,7 @@ pub fn polygon(contour: &Contour) -> Vec<Point> {
             Piece::Line(to) => points.push(*to),
             Piece::Curve(curve) => points.extend(loosened(at, *curve)),
         }
-        at = points.last().copied().unwrap_or(at);
+        at = points.last().copied().absent(Absent::Empty, at);
     }
     points
 }

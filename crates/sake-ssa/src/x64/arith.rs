@@ -121,27 +121,7 @@ impl Exec<'_> {
     fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let count = self.count(width, count);
-        let (bits, mask) = (u64::from(width.bits()), width.mask());
-        // 回数を幅で割った余りだけ回す。余りが 0 なら、反対向きのシフトは全てを押し出す (幅が 64 なら動かさない) ので、
-        // 二つの和は元の値のままになる。
-        let by = self.b.bin_c(Bin::And, count, bits.wrapping_sub(1));
-        let bits = self.b.c(bits);
-        let back = self.b.bin(Bin::Sub, bits, by);
-        let (up, down) = if left { (by, back) } else { (back, by) };
-        let up = self.b.bin(Bin::Shl, a, up);
-        let down = self.b.bin(Bin::Shr, a, down);
-        let turned = self.b.bin(Bin::Or, up, down);
-        let result = self.b.bin_c(Bin::And, turned, mask);
-        let top = self.b.msb(width, result);
-        // 左なら最下位へ、右なら最上位へ入ったビットが CF。OF は左なら最上位と CF、右なら上の二つのビットの排他的和。
-        let (carry, other) = if left {
-            let low = self.b.bit(result, 0);
-            (low, low)
-        } else {
-            (top, self.b.bit(result, width.bits().saturating_sub(2)))
-        };
-        let overflow = self.b.bin(Bin::Xor, top, other);
-        let flags = self.b.compose(&[(carry, Flags::CF), (overflow, Flags::OF)]);
+        let (result, flags) = self.b.rotate(left, width, a, count);
         self.flags.set_if_counted(self.b, Flags::CF | Flags::OF, flags, count);
         self.write(width, dst, result);
     }

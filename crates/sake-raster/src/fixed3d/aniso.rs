@@ -3,6 +3,8 @@
 //! 節: D3D9.TEX.ANISO2 (軸の比が 2 までなら二つの標本を、比から 1 を引いた半分だけ軸に沿って離す)、D3D9.TEX.ANISON (それより長ければ
 //! D3DTSS_MAXANISOTROPY を 2 の冪へ切り下げた数の標本を等しい間に並べる)。比が 1 以下なら線形の標本。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::color::Rgba;
 use super::texture::{Level, Texture, WHOLE, Weighted};
 use crate::single::narrow;
@@ -127,12 +129,12 @@ pub(super) fn spread(texture: &Texture<'_>, level: &Level<'_>, at: [f64; 2], axi
     let mut reals = Vec::with_capacity(16);
     for [x, y] in places {
         match texture.weighted(level, [x, y].map(f64::from)) {
-            Weighted::Whole(sums) => wholes.push(sums.map(|sum| sum.checked_div(WHOLE / 64).unwrap_or(0))),
+            Weighted::Whole(sums) => wholes.push(sums.map(|sum| sum / (WHOLE / 64))),
             Weighted::Real(sums) => reals.push(sums),
         }
     }
     let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|parts| Weighted::Whole(parts.map(|sum| sum.saturating_mul(WHOLE / 64))));
-    whole.or_else(|| averaged(reals, f32::midpoint).map(Weighted::Real)).unwrap_or_else(|| texture.weighted(level, at))
+    whole.or_else(|| averaged(reals, f32::midpoint).map(Weighted::Real)).absent_with(Absent::Declined, || texture.weighted(level, at))
 }
 
 /// 並び `values` を、隣どうしの `mean` で一つになるまで縮めた値。

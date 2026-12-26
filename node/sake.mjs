@@ -486,10 +486,12 @@ export class Sake {
       const fd = fs.openSync(target, flags);
       const token = this.nextToken++;
       this.files.set(token, fd);
-      const view = new DataView(this.memory.buffer, out, 17);
+      const view = new DataView(this.memory.buffer, out, 18);
       view.setBigUint64(0, token, true);
       view.setUint8(8, existed ? 1 : 0);
-      view.setBigUint64(9, BigInt(fs.fstatSync(fd).size), true);
+      const stat = fs.fstatSync(fd);
+      view.setBigUint64(9, BigInt(stat.size), true);
+      view.setUint8(17, stat.nlink > 1 ? 1 : 0);
       return 0;
     } catch (error) {
       return storageError(error);

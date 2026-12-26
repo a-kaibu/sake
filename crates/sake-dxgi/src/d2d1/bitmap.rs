@@ -321,5 +321,5 @@ pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, 
     let mut image = change(ctx, API, this.0)?.image.take();
     let loaded = fill_rows(ctx, &mut image, area, (from, pitch.0));
     change(ctx, API, this.0)?.image = image;
-    Ok(loaded?.err().unwrap_or(Reply::Return(S_OK)))
+    Ok(Reply::after(loaded?, Reply::Return(S_OK)))
 }

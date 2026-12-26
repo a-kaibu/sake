@@ -9,6 +9,7 @@
 
 use kome::{Duration, Instant};
 
+use sake_num::{Absent, OrAbsent as _};
 use super::{Frame, InputEvent, Pending};
 
 /// クリックを待ち始めた行の頭。
@@ -98,18 +99,18 @@ impl Driver {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Instant, &[u8]))]
     fn wait_line(&mut self, now: Instant, line: &[u8]) {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let line = line.strip_suffix(b"\r").absent(Absent::NotFound, line);
         if line == END {
             self.ended = true;
             return;
         }
         let Some(rest) = line.strip_prefix(WAIT) else { return };
         let mut words = rest.split(|byte| *byte == b' ');
-        let number = words.next().unwrap_or_default();
+        let number = words.next().absent_default(Absent::Empty);
         if number.is_empty() || !number.iter().all(u8::is_ascii_digit) {
             return;
         }
-        let what = words.next().unwrap_or_default();
+        let what = words.next().absent_default(Absent::Empty);
         let delay = if what == b"idle" { IDLE } else { BEFORE };
         let y = if what == b"choice" { CHOICE_Y } else { CLICK.1 };
         let (Some(press), Some(release)) = (now.checked_add(millis(delay)), now.checked_add(millis(delay.saturating_add(HOLD)))) else { return };

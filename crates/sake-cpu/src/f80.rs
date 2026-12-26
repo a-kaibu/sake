@@ -12,7 +12,7 @@
 //! x87 (checks/x86-oracle)。
 
 use core::cmp::Ordering;
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent as _};
 
 mod bcd;
 mod convert;
@@ -417,7 +417,7 @@ impl F80 {
     fn unpack(self) -> (i32, u64) {
         if self.exponent() == 0 {
             let zeros = self.significand.leading_zeros();
-            (1 - crate::count_to_i32(zeros), self.significand.checked_shl(zeros).unwrap_or(0))
+            (1 - crate::count_to_i32(zeros), self.significand.unbounded_shl(zeros))
         } else {
             (crate::u16_to_i32(self.exponent()), self.significand)
         }
@@ -554,7 +554,7 @@ pub const fn low(value: u128) -> u64 {
 /// Kani の証明では、どんな (商、余り) でも止まらないことを確かめるため、任意の値に置き換える
 /// (u128 の割り算は Kani では解けない大きさになる)。
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
-    (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
+    (dividend.checked_div(divisor).absent(Absent::DividedByZero, 0), dividend.checked_rem(divisor).absent(Absent::DividedByZero, 0))
 }
 
 /// 平方根の整数部 (切り捨て)。足し引きは比べた後なので桁あふれしない (飽和で書き、止まる道を

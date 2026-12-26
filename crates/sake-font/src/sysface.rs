@@ -4,6 +4,7 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer, variant};
 use sake_save::shape::{Shape, Shapes};
 use super::bytecode::{Machine, Ppem, Program};
@@ -475,7 +476,7 @@ pub fn family_names(name: Reader<'_>) -> Option<Families> {
             every.push(units);
         }
     }
-    let japanese = japanese.unwrap_or_else(|| english.clone());
+    let japanese = japanese.absent_with(Absent::Omitted, || english.clone());
     Some(Families { every, english, japanese })
 }
 
@@ -519,7 +520,7 @@ fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
     }
     let below = cmap.partition_point(|(code, _)| *code < u32::from(u16::MAX));
     let last = below.checked_sub(1).and_then(|at| cmap.get(at)).and_then(|(code, _)| u16::try_from(*code).ok());
-    CharRange { last: last.unwrap_or(written.last), ..written }
+    CharRange { last: last.absent(Absent::Omitted, written.last), ..written }
 }
 
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
@@ -584,8 +585,8 @@ impl FontFile {
             let outline = outline_units(os2, tables.get(*b"head")?, tables.get(*b"hhea")?, tables.get(*b"post")?)?;
             let spellings = spellings(tables.get(*b"name")?, 1..=4)?;
             let (win_ascent, average_width, weight, char_range) = (os2.u16(74)?, os2.i16(2)?, os2.u16(4)?, char_range(CharRange { first: os2.u16(64)?, last: os2.u16(66)? }, &cmap));
-            let behaviors = tables.get(*b"gasp").map_or(Some(Vec::new()), behaviors)?;
-            let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
+            let behaviors = tables.get(*b"gasp").map(behaviors).absent(Absent::NotFound, Some(Vec::new()))?;
+            let strikes = tables.get(*b"EBLC").map(strikes).absent(Absent::NotFound, Some(Vec::new()))?;
             let linear = tables.position(*b"LTSH");
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
@@ -765,7 +766,7 @@ impl FontFile {
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let tables = tables_at(&self.bytes, face.directory)?;
         // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
-        let part = |tag| tables.get(tag).map_or(&[][..], |table| table.bytes);
+        let part = |tag| tables.get(tag).map(|table| table.bytes).absent(Absent::PastEnd, &[][..]);
         let (functions, prepare, controls) = (part(*b"fpgm"), part(*b"prep"), part(*b"cvt "));
         let Written { left, contours, code } = self.program(face, glyph)?;
         let sides = self.sides(face, glyph, left)?;
