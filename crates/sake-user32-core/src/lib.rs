@@ -13,6 +13,7 @@ pub mod cascade;
 pub mod changes;
 pub mod clipboard;
 pub mod edge;
+pub mod metrics;
 pub mod msgbox;
 pub mod notify;
 pub mod order;

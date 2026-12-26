@@ -30,6 +30,7 @@ use std::borrow::Cow;
 
 use sake::run::Screen;
 use sake_user32_core::cascade::{Area, Extent};
+use sake_user32_core::metrics::{Layout, Sizing, sizing};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -129,8 +130,8 @@ const MINIMIZED: u32 = 0x2B;
 const ICON: u32 = 0x2D;
 /// SPI_GETANIMATION。
 const ANIMATION: u32 = 0x48;
-/// 測った、何も書かずに失敗する NONCLIENTMETRICSA の cbSize。
-const NONCLIENT_REFUSED: [u32; 2] = [0, 100];
+/// NONCLIENTMETRICSA の今の大きさ (W 版はこれを断る)。
+const NONCLIENT_METRICS_A_SIZE: u32 = 344;
 
 /// 操作の答え: 出力先の `offset` バイト目から書く語と、成否と最後のエラー。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,9 +151,9 @@ fn sized(words: &'static [u32]) -> Answer {
 }
 
 /// 出力先の最初の 4 バイト (cbSize)。
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32) -> Result<u32, End>)]
-fn read_size(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: u32) -> Result<u32, End> {
-    match ctx.read_or_raise::<[u8; 4]>(Va::new(out))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Va) -> Result<u32, End>)]
+fn read_size(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result<u32, End> {
+    match ctx.read_or_raise::<[u8; 4]>(out)? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
         Err(_) => Err(unsupported(api_name(encoding), User32Case::UnreadableStructOut)),
     }
@@ -191,7 +192,7 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) ->
     let Request { encoding, param, out, .. } = request;
     let api = api_name(encoding);
     let (Access::Get(kind) | Access::Set(kind)) = access;
-    if out == 0 {
+    if out.get() == 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStructCall));
     }
     let size = read_size(ctx, encoding, out)?;
@@ -352,11 +353,11 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> 
         return access_keys(ctx, access, request);
     }
     match action {
-        NONCLIENT | ANIMATION if out == 0 => Ok(REFUSED),
+        NONCLIENT | ANIMATION if out.get() == 0 => Ok(REFUSED),
         NONCLIENT => nonclient_metrics(ctx, encoding, out),
-        ICON_TITLE_LOGFONT if out != 0 && (param == 0 || param == structures(encoding).font_size) => Ok(Answer { offset: 0, words: Cow::Borrowed(structures(encoding).icon_title_font), ok: true, error: None }),
-        ICON if out != 0 => fixed(ctx, request, structures(encoding).icon_metrics),
-        MINIMIZED if out != 0 => fixed(ctx, request, &MINIMIZED_METRICS),
+        ICON_TITLE_LOGFONT if out.get() != 0 && (param == 0 || param == structures(encoding).font_size) => Ok(Answer { offset: 0, words: Cow::Borrowed(structures(encoding).icon_title_font), ok: true, error: None }),
+        ICON if out.get() != 0 => fixed(ctx, request, structures(encoding).icon_metrics),
+        MINIMIZED if out.get() != 0 => fixed(ctx, request, &MINIMIZED_METRICS),
         ANIMATION => Ok(match animation_shape(param, read_size(ctx, encoding, out)?) {
             AnimationShape::Filled => sized(&ANIMATION_INFO),
             AnimationShape::Zeroed => Answer { offset: 4, words: Cow::Borrowed(&[0]), ok: false, error: None },
@@ -370,7 +371,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> 
             if param != 0 && !SPI_PARAMS.contains(&(action, param)) {
                 return Err(unsupported(api, User32Case::UnmeasuredUiParam));
             }
-            if out == 0 {
+            if out.get() == 0 {
                 let Some(&(_, error)) = SPI_NULLS.iter().find(|(measured, _)| *measured == action) else {
                     return Err(unsupported(api, User32Case::UnmeasuredNullOut));
                 };
@@ -414,32 +415,36 @@ const fn structures(encoding: Encoding) -> Structures {
 /// SPI_GETNONCLIENTMETRICS の答え。
 ///
 /// # 契約
-/// - 拒む: 今の大きさ、その 4 小さい大きさ、断ると測った大きさ ([`NONCLIENT_REFUSED`]、W 版は A 版の 344 も) でない cbSize と、読めない出力先なら `End`
+/// - 拒む: [`sizing`] が測っていないとする cbSize と、読めない出力先なら `End`
 /// - 後: 受ける大きさなら cbSize の後の中身を書いて TRUE。枠の幅は実行ファイルの版の値 @test(sake::guests spiw::the_default_host_matches_windows) @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32) -> Result<Answer, End>)]
-fn nonclient_metrics(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: u32) -> Result<Answer, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Va) -> Result<Answer, End>)]
+fn nonclient_metrics(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result<Answer, End> {
     let api = api_name(encoding);
     let size = read_size(ctx, encoding, out)?;
     let measured = structures(encoding).nonclient;
-    let current = u32::clamped(measured.len().saturating_mul(4));
-    if size == current || size.saturating_add(4) == current {
-        let mut words = measured.to_vec();
-        let border = words.get(1).copied().ok_or(state("NONCLIENTMETRICS の枠の語"))?;
-        let padded = words.last().copied().ok_or(state("NONCLIENTMETRICS の余白の語"))?;
-        let [border, padded] = super::frame::era(api, ctx.core())?.nonclient([border, padded]);
-        *words.get_mut(1).ok_or(state("NONCLIENTMETRICS の枠の語"))? = border;
-        *words.last_mut().ok_or(state("NONCLIENTMETRICS の余白の語"))? = padded;
-        let body = words.get(1..sake::guest::host_len(size / 4)).absent(Absent::PastEnd, &[]).to_vec();
-        return Ok(Answer { offset: 4, words: Cow::Owned(body), ok: true, error: None });
+    let also_refused = match encoding {
+        Encoding::Ansi => None,
+        Encoding::Wide => Some(NONCLIENT_METRICS_A_SIZE),
+    };
+    let layout = Layout { words: u32::clamped(measured.len()), also_refused };
+    match sizing(size, layout) {
+        Sizing::Words(count) => {
+            let mut words = measured.to_vec();
+            let border = words.get(1).copied().ok_or(state("NONCLIENTMETRICS の枠の語"))?;
+            let padded = words.last().copied().ok_or(state("NONCLIENTMETRICS の余白の語"))?;
+            let [border, padded] = super::frame::era(api, ctx.core())?.nonclient([border, padded]);
+            *words.get_mut(1).ok_or(state("NONCLIENTMETRICS の枠の語"))? = border;
+            *words.last_mut().ok_or(state("NONCLIENTMETRICS の余白の語"))? = padded;
+            let body = words.get(1..sake::guest::host_len(count)).absent(Absent::PastEnd, &[]).to_vec();
+            Ok(Answer { offset: 4, words: Cow::Owned(body), ok: true, error: None })
+        }
+        Sizing::Refused => Ok(REFUSED),
+        Sizing::Unmeasured => Err(unsupported(api, User32Case::UnmeasuredMetricsSize)),
     }
-    if NONCLIENT_REFUSED.contains(&size) || (encoding == Encoding::Wide && size == u32::clamped(NONCLIENT_METRICS.len().saturating_mul(4))) {
-        return Ok(REFUSED);
-    }
-    Err(unsupported(api, User32Case::UnmeasuredMetricsSize))
 }
 
 /// SystemParametersInfo の引数。
@@ -452,7 +457,7 @@ struct Request {
     /// uiParam。
     param: u32,
     /// pvParam。
-    out: u32,
+    out: Va,
     /// fWinIni。
     flags: u32,
 }
@@ -473,7 +478,7 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
     let Request { encoding, action, param, out, flags } = request;
     let api = api_name(encoding);
     let screen_saver = match encoding {
-        Encoding::Ansi => saver(action, param, out == 0, flags).map_err(|case| unsupported(api, case))?,
+        Encoding::Ansi => saver(action, param, out.get() == 0, flags).map_err(|case| unsupported(api, case))?,
         Encoding::Wide => None,
     };
     let answer = match screen_saver {
@@ -494,7 +499,7 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = sake::guest::le_bytes(&answer.words);
-    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), out.wrapping_add(answer.offset), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(api, User32Case::UnwritableOut));
     }
     ctx.dll_mut().local.metrics.done(nonclient);
@@ -517,7 +522,7 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
 fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
-    system_parameters_info(ctx, Request { encoding: Encoding::Ansi, action: action.0, param: param.0, out: out.get(), flags: flags.0 })
+    system_parameters_info(ctx, Request { encoding: Encoding::Ansi, action: action.0, param: param.0, out, flags: flags.0 })
 }
 
 /// SystemParametersInfoW。
@@ -531,5 +536,5 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
 fn system_parameters_info_w(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
-    system_parameters_info(ctx, Request { encoding: Encoding::Wide, action: action.0, param: param.0, out: out.get(), flags: flags.0 })
+    system_parameters_info(ctx, Request { encoding: Encoding::Wide, action: action.0, param: param.0, out, flags: flags.0 })
 }
