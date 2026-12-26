@@ -513,6 +513,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   49? bool,
   50? { 1? `sake::win::kernel32::process::Started`, },
   51? `sake::win::kernel32::resupdate::Updates`,
+  52? `sake_kernel32_core::memory::counters::Usage`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -2222,6 +2223,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_d3d11_core::query::Progress`,
   4? u32,
+};
+`sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
 };
 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
   1 `sake_d3d11_core::resource::Shape`,
@@ -4059,14 +4067,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_dxgi::d3d11::command::Deferred` = {
   1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`,
   2 list `sake_dxgi::d3d11::command::Command`,
-  3 list `sake_dxgi::d3d11::command::Mapped`,
-};
-`sake_dxgi::d3d11::command::Mapped` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 bool,
+  3 list `sake_d3d11_core::recording::Mapped<sake_mem::guest::Va>`,
 };
 `sake_dxgi::d3d11::device::Device` = {
   1 u32,
@@ -5898,6 +5899,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_input_core::dinput::queue::Stamp` = {
   1 u32,
   2 u32,
+};
+`sake_kernel32_core::memory::counters::Usage` = {
+  1 u64,
+  2 u64,
 };
 `sake_kernel32_core::memory::heap::Block` = {
   1 u32,
