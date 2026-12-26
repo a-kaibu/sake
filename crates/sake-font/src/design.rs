@@ -283,7 +283,7 @@ mod tests {
         fn long_metrics_follow_the_two_lists(long in proptest::collection::vec(any::<(u16, i16)>(), 1..6), short in proptest::collection::vec(any::<i16>(), 0..6), index in 0_usize..14) {
             let mut bytes: Vec<u8> = long.iter().flat_map(|(advance, bearing)| advance.to_be_bytes().into_iter().chain(bearing.to_be_bytes())).collect();
             bytes.extend(short.iter().flat_map(|bearing| bearing.to_be_bytes()));
-            let expected = long.get(index).copied().or_else(|| Some((long.last()?.0, *short.get(index - long.len())?)));
+            let expected = long.get(index).copied().or_else(|| Some((long.last()?.0, *short.get(index.checked_sub(long.len())?)?)));
             prop_assert_eq!(long_metric(Reader { bytes: &bytes }, super::Metric { whole: long.len(), index }), expected);
         }
 

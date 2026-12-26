@@ -123,12 +123,13 @@ fn the_alphas_match_the_measured_texture() {
 
 /// 画素の境に辺のある矩形の角。順は (左下の列, 左下の行, 幅, 高さ) の画素で、行は上が正。
 fn corners([left, bottom]: [i64; 2], [wide, tall]: [i64; 2]) -> [[i64; 2]; 4] {
-    [[left, bottom], [left, bottom + tall], [left + wide, bottom + tall], [left + wide, bottom]]
+    let (right, top) = (left.strict_add(wide), bottom.strict_add(tall));
+    [[left, bottom], [left, top], [right, top], [right, bottom]]
 }
 
 /// 矩形の灯る画素 (列, 下向きの行)。
 fn inside([left, bottom]: [i64; 2], [wide, tall]: [i64; 2]) -> Vec<(i64, i64)> {
-    let mut pixels: Vec<(i64, i64)> = (left..left + wide).flat_map(|column| (bottom..bottom + tall).map(move |row| (column, -row - 1))).collect();
+    let mut pixels: Vec<(i64, i64)> = (left..left.strict_add(wide)).flat_map(|column| (bottom..bottom.strict_add(tall)).map(move |row| (column, row.strict_neg().strict_sub(1)))).collect();
     pixels.sort_unstable();
     pixels
 }
@@ -139,7 +140,7 @@ proptest! {
     /// 画素の境の矩形は、二値でも灰色でも、中の画素の全てをちょうど灯す。
     #[test]
     fn a_whole_pixel_rectangle_lights_its_pixels(at in [-8_i64..8, -8_i64..8], size in [1_i64..8, 1_i64..8]) {
-        let points = vec![corners(at, size).map(|[x, y]| Point { x: x * 64, y: y * 64, on: true }).to_vec()];
+        let points = vec![corners(at, size).map(|[x, y]| Point { x: x.strict_mul(64), y: y.strict_mul(64), on: true }).to_vec()];
         let mut lit = solid(&points, Dropout::Off).unwrap();
         lit.sort_unstable();
         lit.dedup();
@@ -152,7 +153,7 @@ proptest! {
         prop_assert_eq!(&plain, &lit);
         let mut grays = gray(&outline, 16, 16, Shift { right: 0, down: 0 }).unwrap();
         grays.sort_unstable();
-        let full: Vec<((i64, i64), u8)> = lit.iter().map(|&pixel| (pixel, u8::try_from(GRAY * GRAY).unwrap())).collect();
+        let full: Vec<((i64, i64), u8)> = lit.iter().map(|&pixel| (pixel, u8::try_from(GRAY.strict_mul(GRAY)).unwrap())).collect();
         prop_assert_eq!(grays, full);
     }
 }

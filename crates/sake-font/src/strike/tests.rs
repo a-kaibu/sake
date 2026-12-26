@@ -102,8 +102,8 @@ proptest! {
     #[test]
     fn the_inked_columns_hold_every_dot(image in dots()) {
         let (from, width) = image.inked();
-        let lit: Vec<i32> = (0..image.width).filter(|&x| (0..image.height).any(|y| image.lit(Dot { x, y }))).map(|x| i32::from(image.left) + i32::from(x)).collect();
-        let expected = lit.first().zip(lit.last()).map_or((i32::from(image.left), i32::from(image.width)), |(first, last)| (*first, last - first + 1));
+        let lit: Vec<i32> = (0..image.width).filter(|&x| (0..image.height).any(|y| image.lit(Dot { x, y }))).map(|x| i32::from(image.left).strict_add(i32::from(x))).collect();
+        let expected = lit.first().zip(lit.last()).map_or((i32::from(image.left), i32::from(image.width)), |(first, last)| (*first, last.strict_sub(*first).strict_add(1)));
         prop_assert_eq!((from, width), expected);
     }
 
