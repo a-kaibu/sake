@@ -1,12 +1,22 @@
 //! `AF_INET` の流れのソケットの操作。番地と port の表と流れの状態は `sake_net_core::inet` が持つ。
 
-use sake_net_core::inet::attempts::Attempt;
+use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::{ANY, Claim, Endpoint, InternetRow, Right, Taken, Transport};
 use sake_net_core::local::Shut;
 
 use crate::store::Store;
 use crate::table::{Status, Target};
 use crate::{Answer, Case, Failure, Files, Refusal, SocketKind};
+
+/// 届かなかったわけに当たる断り方。
+pub(crate) const fn unreached(why: Unreached) -> Refusal {
+    match why {
+        Unreached::Refused => Refusal::ConnectionRefused,
+        Unreached::Network => Refusal::NetworkUnreachable,
+        Unreached::Host => Refusal::HostUnreachable,
+        Unreached::TimedOut => Refusal::TimedOut,
+    }
+}
 
 /// ソケットの家族。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,12 +134,12 @@ impl<S: Store> Files<S> {
 
     /// つながっていないソケット `id` の送り受けが、接続の成り行きで決まるなら、それを断り方にする。
     fn internet_unjoined(&mut self, id: u64) -> Answer<()> {
-        if self.table.attempts_mut().tell(id) {
-            return Err(Refusal::ConnectionRefused.into());
+        if let Some(why) = self.table.attempts_mut().tell(id) {
+            return Err(unreached(why).into());
         }
         match self.table.attempts().of(id) {
-            Some(Attempt::Waiting { .. }) => Err(Refusal::WouldBlock.into()),
-            Some(Attempt::Connected | Attempt::Refused { .. }) | None => Ok(()),
+            Some(Attempt::Waiting { .. } | Attempt::Dialing { .. }) => Err(Refusal::WouldBlock.into()),
+            Some(Attempt::Connected | Attempt::Failed { .. }) | None => Ok(()),
         }
     }
 
@@ -160,7 +170,8 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: つながっているか待ち受けていれば `Refusal::AlreadyConnected`、ループバックの外は
-    ///   `Refusal::NetworkUnreachable`、待ち受けが無ければ `Refusal::ConnectionRefused`、待つ記述子で列が一杯なら
+    ///   ホストが外へのつなぎを引き受けていなければ `Refusal::NetworkUnreachable` (引き受けていれば [`Wire::dials`](crate::Wire::dials)
+    ///   に並び、返事までは待つ接続と同じ)、待ち受けが無ければ `Refusal::ConnectionRefused`、待つ記述子で列が一杯なら
     ///   `Refusal::WouldBlock`。待たない記述子は `Refusal::InProgress`、その途中は `Refusal::AlreadyInProgress`、
     ///   失敗を知らせ終えた後は `Refusal::ConnectionAborted`
     /// - 後: 受け付けを待つ接続ができる @test(sake-files internet::tests::a_connection_is_accepted_and_carries_bytes)
@@ -172,14 +183,14 @@ impl<S: Store> Files<S> {
         let id = self.internet_number(fd)?;
         let nonblocking = self.table.description(fd)?.opened.status.has(Status::NONBLOCK);
         if let Some(attempt) = self.table.attempts().of(id) {
-            if matches!(attempt, Attempt::Waiting { .. }) {
+            if matches!(attempt, Attempt::Waiting { .. } | Attempt::Dialing { .. }) {
                 return Err(if nonblocking { Refusal::AlreadyInProgress } else { Refusal::WouldBlock }.into());
             }
             self.table.attempts_mut().forget(id);
             return match attempt {
-                Attempt::Refused { told: false } => Err(Refusal::ConnectionRefused.into()),
-                Attempt::Refused { told: true } => Err(Refusal::ConnectionAborted.into()),
-                Attempt::Connected | Attempt::Waiting { .. } => Ok(()),
+                Attempt::Failed { why, told: false } => Err(unreached(why).into()),
+                Attempt::Failed { told: true, .. } => Err(Refusal::ConnectionAborted.into()),
+                Attempt::Connected | Attempt::Waiting { .. } | Attempt::Dialing { .. } => Ok(()),
             };
         }
         if self.table.streams().holds(id) || self.table.listening(id) {
@@ -188,11 +199,16 @@ impl<S: Store> Files<S> {
         let to = if to.address == ANY { Endpoint { address: [127, 0, 0, 1], ..to } } else { to };
         let [first, ..] = to.address;
         if first != 127 {
-            return Err(Refusal::NetworkUnreachable.into());
+            if !self.table.networked() {
+                return Err(Refusal::NetworkUnreachable.into());
+            }
+            self.internet_settle(id)?;
+            self.table.attempts_mut().set(id, Attempt::Dialing { to, asked: false });
+            return Err(if nonblocking { Refusal::InProgress } else { Refusal::WouldBlock }.into());
         }
         self.internet_settle(id)?;
         let attempt = match self.table.ports().listener(Transport::Stream, to) {
-            None => Attempt::Refused { told: false },
+            None => Attempt::Failed { why: Unreached::Refused, told: false },
             Some(server) if self.table.internet_queue(id, server, to)? => Attempt::Connected,
             Some(server) => Attempt::Waiting { server, to },
         };
@@ -202,8 +218,8 @@ impl<S: Store> Files<S> {
         }
         match attempt {
             Attempt::Connected => Ok(()),
-            Attempt::Refused { .. } => Err(Refusal::ConnectionRefused.into()),
-            Attempt::Waiting { .. } => Err(Refusal::WouldBlock.into()),
+            Attempt::Failed { why, .. } => Err(unreached(why).into()),
+            Attempt::Waiting { .. } | Attempt::Dialing { .. } => Err(Refusal::WouldBlock.into()),
         }
     }
 

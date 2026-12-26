@@ -47,6 +47,7 @@ mod input;
 mod linux;
 mod mac;
 mod mount;
+mod net;
 mod pipe;
 
 use crate::mount::Mount;
