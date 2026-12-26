@@ -5,14 +5,14 @@
  */
 #include "out.h"
 
-IMPORT HRESULT WINAPI DwmGetColorizationColor(DWORD *color, BOOL *opaque);
+IMPORT long WINAPI DwmGetColorizationColor(DWORD *color, BOOL *opaque);
 
 #define MARK 1234u
 #define UNSET 0xfeedfaceu
 
 static void ask(const char *name, DWORD *color, BOOL *opaque) {
     SetLastError(MARK);
-    HRESULT result = DwmGetColorizationColor(color, opaque);
+    long result = DwmGetColorizationColor(color, opaque);
     DWORD error = GetLastError();
     put(name);
     put("\r\n");
