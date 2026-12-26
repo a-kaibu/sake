@@ -56,7 +56,12 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
                 out.write_str(" [selected]")?;
             }
         }
-        Kind::Window
+        Kind::ListItem { selected: true } | Kind::TabItem { selected: true } => out.write_str(" [selected]")?,
+        Kind::ListBox
+        | Kind::ListItem { selected: false }
+        | Kind::Tab
+        | Kind::TabItem { selected: false }
+        | Kind::Window
         | Kind::Pane
         | Kind::Dialog
         | Kind::Button { default: false }
