@@ -7198,6 +7198,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 packed u32,
   14 bool,
   15 bool,
+  16? list { 1 usize, 2 usize, },
 };
 `sake_raster::shading::program::Sample` = {
   1 `sake_raster::shading::program::Write`,
