@@ -281,6 +281,11 @@ x86 の gdiplus.dll を、選んだ行列と疑似乱数の行列 36 個の格�
 - GdipGetPathGradientPath は、どの引数でも NotImplemented。
 - 関数の中で落ちた呼び出しは筆の錠を持ったままになり、ハンドラで続けると、同じ筆への後の呼び出しは ObjectBusy になる。
 
+## 合成モードの設定値と塗り (gdipmode.golden、CI の windows-2025)
+
+- 同じ描画先で GdipSetCompositingMode に 0、1、2、−1、3、INT_MAX、INT_MIN、0 の順に渡すと、全て成功した。直後の GdipGetCompositingMode も成功し、渡した 32 ビットの値をそのまま返した。
+- 毎回 8×8 の 32bpp ARGB 画像を GdipGraphicsClear で不透明な青 (ff0000ff) に戻し、GdipFillRectangleI で左上の 2×2 を半透明の赤 (80ff0000) で塗った。(1, 1) の画素は 1 (SourceCopy) で 80ff0000、2・−1・3・INT_MAX・INT_MIN では 0 (SourceOver) と同じ ff80007f だった。
+
 ## 長方形の塗り (gdipfill・gdipedge・gdipdith・gdipgrad・gdiptile の golden、CI の windows-2025、2026-12-22)
 
 大きさと端:
