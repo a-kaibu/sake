@@ -12,7 +12,7 @@ use super::super::super::contents::Contents;
 use super::super::super::paint::Slab;
 use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
 use super::super::super::texture::{Reach, Sampler, Texels, Texture};
-use super::super::bindings::Bindings;
+use super::super::bindings::{Bindings, Viewed};
 use super::super::TEXTURE;
 use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling};
 use super::super::translate;
@@ -287,7 +287,7 @@ fn cases_run_on_the_cpu() {
     for at in 0..SAMPLED {
         let from = sheets().new_tree(&mut runner).unwrap().current();
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| coordinates().new_tree(&mut runner).unwrap().current()).collect();
-        let bound = Bindings::new(&[(0, &from.texture, &from.bytes)], &[(0, from.sampler)]);
+        let bound = Bindings::new(&[Viewed { slot: 0, texture: &from.texture, bytes: &from.bytes }], &[(0, from.sampler)]);
         cases.push(case(&recipe(sampling(at % 2 == 0)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
     }
     assert_eq!(cases.len(), UNARY.len().saturating_add(BINARY.len()).saturating_add(RANDOM).saturating_add(SAMPLED));

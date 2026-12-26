@@ -26,8 +26,16 @@ pub struct Bindings {
     pub tables: Vec<u32>,
 }
 
-/// 資源の口の番号、テクスチャ、今の中身。
-pub type Viewed<'a> = (u32, &'a Texture, &'a [u8]);
+/// 資源の口に結び付けた、テクスチャと今の中身。
+#[derive(Clone, Copy, Debug)]
+pub struct Viewed<'a> {
+    /// 資源の口の番号。
+    pub slot: u32,
+    /// テクスチャの形。
+    pub texture: &'a Texture,
+    /// 今の中身。
+    pub bytes: &'a [u8],
+}
 
 /// 割合の表と、空の口の位置。
 ///
@@ -91,7 +99,8 @@ impl Bindings {
     pub fn new(views: &[Viewed<'_>], samplers: &[(u32, Sampler)]) -> Self {
         let mut made = Bindings { texels: Vec::new(), tables: tables() };
         let places = made.tables.len().saturating_sub(VIEWS.saturating_add(SAMPLERS));
-        for &(slot, texture, bytes) in views {
+        for viewed in views {
+            let Viewed { slot, texture, bytes } = *viewed;
             let Some(place) = usize::try_from(slot).ok().filter(|slot| *slot < VIEWS).map(|slot| places.saturating_add(slot)) else { continue };
             let at = number(made.tables.len());
             let (format, kind) = format(texture.texels);
