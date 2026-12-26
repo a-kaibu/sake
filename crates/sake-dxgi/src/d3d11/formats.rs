@@ -38,7 +38,19 @@ pub(super) fn of(api: &'static str, format: u32) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Va)) -> Result<Reply, End>)]
 pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (ComObject, DxgiFormat, Va)) -> Result<Reply, End> {
     ctx.dll().device("ID3D11Device::CheckFormatSupport", this.0)?;
-    let support = support(format.0);
+    write_support(ctx, support(format.0), out)
+}
+
+/// 使い道の旗 `support` を `out` へ書き、旗が無ければ E_FAIL を答える。
+///
+/// # 契約
+/// - 後: 旗を書いて S_OK、旗が 0 なら 0 を書いて E_FAIL。書けない出力先は access violation @test(sake::guests d3d11formats::the_default_host_matches_windows) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地と旗はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, u32, Va) -> Result<Reply, End>)]
+pub(super) fn write_support(ctx: &mut Ctx<'_, '_, Dxgi>, support: u32, out: Va) -> Result<Reply, End> {
     let answer = if support == 0 { E_FAIL } else { S_OK };
     Ok(Reply::after(ctx.write_or_raise(out, &support.to_le_bytes())?, Reply::Return(answer)))
 }

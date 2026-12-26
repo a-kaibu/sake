@@ -44,11 +44,23 @@ pub enum Function {
     Snprintf,
     /// `sprintf`
     Sprintf,
+    /// `strtol`
+    Strtol,
+    /// `strtoul`
+    Strtoul,
+    /// `atoi`
+    Atoi,
+    /// `atol`
+    Atol,
+    /// `strdup`
+    Strdup,
+    /// `getenv`
+    Getenv,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 15] = [
+    pub const ALL: [Function; 21] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -64,6 +76,12 @@ impl Function {
         Function::Free,
         Function::Snprintf,
         Function::Sprintf,
+        Function::Strtol,
+        Function::Strtoul,
+        Function::Atoi,
+        Function::Atol,
+        Function::Strdup,
+        Function::Getenv,
     ];
 
     /// RAX に置く値。

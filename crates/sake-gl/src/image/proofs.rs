@@ -23,7 +23,9 @@ fn gl_image_args() {
         refused => refused,
     };
     let reading = (index && colors != Kind::Index || bits && !index && !stencil).then_some(GlError::InvalidOperation);
-    let drawing = (bits && !index && !stencil).then_some(GlError::InvalidEnum);
+    let depth = format == 0x1902;
+    let colored = !index && !stencil && !depth;
+    let drawing = if colored && colors == Kind::Index { Some(GlError::InvalidOperation) } else { (bits && !index && !stencil).then_some(GlError::InvalidEnum) };
     for (direction, refused) in [(Direction::Read, reading), (Direction::Draw, drawing)] {
         match Image::new(size, format, kind, direction, colors) {
             Err(error) => assert!(expected(refused) == Some(error)),

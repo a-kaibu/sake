@@ -102,7 +102,7 @@ typedef struct ExceptionRecord {
     struct ExceptionRecord *record;
     void *address;
     DWORD params;
-    DWORD info[15];
+    __UINTPTR_TYPE__ info[15];
 } ExceptionRecord;
 typedef struct {
     ExceptionRecord *record;
@@ -114,6 +114,8 @@ typedef struct {
 /* 登録のハンドラの答え (EXCEPTION_DISPOSITION)。 */
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
+/* 行き先の枠を巻き戻している印。 */
+#define EXCEPTION_TARGET_UNWIND 0x20u
 /* __except の式の答え (EXCEPTION_CONTINUE_SEARCH・EXCEPTION_CONTINUE_EXECUTION)。 */
 #define CONTINUE_SEARCH_FILTER 0
 #define CONTINUE_EXECUTION_FILTER (-1)
@@ -156,6 +158,10 @@ typedef struct {
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
     struct Catching *catching;
     ExceptionRecord *exception;
+#ifdef _WIN64
+    /* catch の本体を例外が抜けた枠と、その枠の状態 (cxx64.c)。 */
+    struct Resumed *resumed;
+#endif
 } ThreadData;
 ThreadData *thread_data(void);
 /* strerror と _wcserror の入れ物の字の数。 */

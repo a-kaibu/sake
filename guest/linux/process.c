@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -1663,6 +1663,122 @@ static void device_links(void) {
     call3(SYS_write, (word)output, (word) "through the name\n", 17);
 }
 
+// プロセス `pid` の `/proc/<番号>/status` を読む。
+static const char *report_of(sword pid) {
+    static char path[64], all[4096];
+    proc_path(path, pid, "/status");
+    word used = whole_of(path, all, sizeof all - 1);
+    all[used] = 0;
+    return all;
+}
+
+// `all` の中の、欄 `label` の行の値の所。無ければ 0。
+static const char *field(const char *all, const char *label) {
+    while (*all) {
+        word i = 0;
+        while (label[i] && all[i] == label[i]) i++;
+        if (!label[i] && all[i] == ':') return all + i + 2;
+        while (*all && *all++ != '\n') {}
+    }
+    return 0;
+}
+
+// 欄 `labels` の行をそのまま示す。
+static void fields(const char *all, const char *const *labels, word count) {
+    for (word i = 0; i < count; i++) {
+        const char *value = field(all, labels[i]);
+        word name = 0;
+        while (labels[i][name]) name++;
+        put(labels[i], name);
+        if (!value) {
+            text(" missing\n");
+            continue;
+        }
+        word length = 0;
+        while (value[length] && value[length] != '\n') length++;
+        put(" ", 1);
+        put(value, length);
+        put("\n", 1);
+    }
+}
+
+// 欄 `label` の数。
+static sword count_of(const char *all, const char *label) {
+    const char *value = field(all, label);
+    if (!value) return -1;
+    while (*value == ' ' || *value == '\t') value++;
+    sword found = 0;
+    while (*value >= '0' && *value <= '9') found = found * 10 + (*value++ - '0');
+    return found;
+}
+
+static void reported(void) {
+    static const char *const same[] = {"Name", "Umask", "State", "Ngid", "TracerPid", "FDSize", "Kthread", "Threads", "SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt", "CapInh", "CapPrm", "CapEff", "CapAmb", "NoNewPrivs", "Seccomp", "Seccomp_filters", "VmLck", "VmPin", "VmSwap", "HugetlbPages", "CoreDumping"};
+    static const char *const ended[] = {"Name", "Umask", "State", "FDSize", "VmSize", "Threads", "SigPnd", "SigBlk"};
+    static word action[8];
+    enum { USR1 = 10, USR2 = 12, BYTES = 4 << 20 };
+    sword self = call3(CALL_GETPID, 0, 0, 0);
+    call3(CALL_UMASK, 027, 0, 0);
+    action[0] = 1;
+    call4(CALL_SIGACTION, USR2, (word)action, 0, 8);
+    static word mask[2] = {1u << (USR1 - 1)};
+    call4(CALL_SIGPROCMASK, 0, (word)mask, 0, 8);
+    call3(CALL_KILL, (word)self, USR1, 0);
+    const char *all = report_of(self);
+    fields(all, same, sizeof same / sizeof *same);
+    number("same group", count_of(all, "Tgid") == self && count_of(all, "Pid") == self);
+    number("parent", count_of(all, "PPid") == call3(CALL_GETPPID, 0, 0, 0));
+    number("queued", count_of(all, "SigQ") >= 1);
+    // 置いて外すと、今の量は戻り、最大は残る。
+    sword size = count_of(all, "VmSize"), data = count_of(all, "VmData"), held = count_of(all, "VmRSS");
+    volatile char *room = (char *)map(0, BYTES, 3, 0x22, (word)-1);
+    for (word at = 0; at < BYTES; at += PAGE) room[at] = 1;
+    all = report_of(self);
+    number("size grew", count_of(all, "VmSize") - size);
+    number("data grew", count_of(all, "VmData") - data);
+    number("resident grew", count_of(all, "VmRSS") - held >= 3000);
+    call3(CALL_MUNMAP, (word)room, BYTES, 0);
+    all = report_of(self);
+    number("size back", count_of(all, "VmSize") - size);
+    number("peak kept", count_of(all, "VmPeak") - size >= 4096);
+    number("most kept", count_of(all, "VmHWM") - count_of(all, "VmRSS") >= 3000);
+    number("tables", count_of(all, "VmPTE") > 0);
+    // 記述子の表は広がり、縮まない。
+    call3(CALL_DUP3, 1, 200, 0);
+    call3(CALL_CLOSE, 200, 0, 0);
+    number("table", count_of(report_of(self), "FDSize"));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        char byte;
+        number("child table", count_of(report_of(call3(CALL_GETPID, 0, 0, 0)), "FDSize"));
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        leave(0);
+    }
+    pause_for(200);
+    all = report_of(child);
+    fields(all, same, 3);
+    number("child pending", field(all, "ShdPnd")[15] == '0');
+    number("switched", count_of(all, "voluntary_ctxt_switches") > 0);
+    call3(SYS_write, (word)ends[1], (word) "x", 1);
+    pause_for(200);
+    fields(report_of(child), ended, sizeof ended / sizeof *ended);
+    reap(child);
+    number("gone", report_of(child)[0] == 0);
+}
+
+// 記述子の表の大きさは受け継ぐので、他を閉じて写したプロセスで調べる。
+static void reports_on_processes(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        reported();
+        leave(0);
+    }
+    reap(child);
+}
+
 // 居ないプロセスの `/proc` の名前への答え。
 static void absent(void) {
     static const char *const paths[] = {"/proc/99999999", "/proc/99999999/stat", "/proc/99999999/cmdline", "/proc/007", "/proc/4294967296", "/proc/99999999/fd/0"};
@@ -1919,6 +2035,7 @@ int start(word *stack) {
     else if (same(scene, "titles")) titles();
     else if (same(scene, "descriptors")) descriptors();
     else if (same(scene, "devlinks")) device_links();
+    else if (same(scene, "reports_on")) reports_on_processes();
     else if (same(scene, "sockets")) sockets();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

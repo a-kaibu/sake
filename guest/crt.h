@@ -3,7 +3,7 @@
 #ifndef SAKE_GUEST_CRT_H
 #define SAKE_GUEST_CRT_H
 
-typedef unsigned int size_t;
+typedef __SIZE_TYPE__ size_t;
 
 IMPORT void *malloc(size_t n);
 IMPORT void free(void *p);

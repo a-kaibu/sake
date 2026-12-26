@@ -322,3 +322,9 @@ fn packed_texels_are_read_from_their_blocks() {
     let mixed = read(Block::Mixed, [vec![200, 100, 0b1000, 0, 0, 0, 0, 0], vec![7, 9, 0, 0, 0, 0, 0, 0]]);
     assert_eq!(mixed.map(|[_, _, _, alpha]| alpha.round()), [200.0, 100.0, 7.0]);
 }
+
+#[test]
+fn a_moved_index_wraps_at_32_bits() {
+    // 足し分 0xFFFF_FFFF は一つ前を指す。64 ビットのホストでも、配る Wasm と同じになる。
+    assert_eq!(super::run::moved_to(2, u32::MAX), 1);
+}

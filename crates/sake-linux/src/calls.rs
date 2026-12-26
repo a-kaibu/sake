@@ -52,6 +52,8 @@ use sake_linux_core::time::SECOND;
 pub const RELEASE: &CStr = c"6.8.0";
 /// 名乗るカーネルのビルド (uname の version)。
 pub const BUILD: &CStr = c"#1 SMP";
+/// 待っているシグナルの数の上限 (RLIMIT_SIGPENDING)。
+pub(crate) const SIGNAL_QUEUE: u64 = 16_384;
 /// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
 const LAST_CALL: u32 = 461;
 /// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。

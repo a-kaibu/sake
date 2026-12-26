@@ -65,6 +65,35 @@ gl_enum! {
     }
 }
 
+/// 縮めるときに使う段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// 初めの段だけ。
+    First,
+    /// 最も近い一つの段。
+    One,
+    /// 近い二つの段を混ぜる。
+    Two,
+}
+
+impl Shrink {
+    /// 段の選び方と、段の中で周りの四つを混ぜるか。
+    ///
+    /// # 契約
+    /// - 後: 語の名前の通り @test(sake-gl texture::cloth::tests::shrunk_images_come_from_their_levels)
+    #[must_use]
+    pub const fn step(self) -> (Step, bool) {
+        match self {
+            Shrink::Nearest => (Step::First, false),
+            Shrink::Linear => (Step::First, true),
+            Shrink::NearestMipmapNearest => (Step::One, false),
+            Shrink::LinearMipmapNearest => (Step::One, true),
+            Shrink::NearestMipmapLinear => (Step::Two, false),
+            Shrink::LinearMipmapLinear => (Step::Two, true),
+        }
+    }
+}
+
 /// 見つけ方の値。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Params {
@@ -185,5 +214,30 @@ impl Object {
             *slot = Some(level);
             self.resident = true;
         }
+    }
+
+    /// 見つけ方 `params` で描くときに使う段。
+    ///
+    /// # 契約
+    /// - 拒む: 揃っていなければ `None` (描く画素はテクスチャを受けない)
+    /// - 後: 段を使わない縮め方なら初めの段だけ、使うなら一辺が 1 になるまでの、半分ずつで形式と縁の同じ段 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
+    #[must_use]
+    pub fn chain(&self, params: &Params) -> Option<Vec<&Level>> {
+        let first = self.level(0)?;
+        let looks = first.looks();
+        if !looks.is_drawn() {
+            return None;
+        }
+        if params.shrink.step().0 == Step::First {
+            return Some(vec![first]);
+        }
+        let mut chain = vec![first];
+        let mut next = looks.halved();
+        while let Some(wanted) = next {
+            let level = self.level(chain.len()).filter(|level| level.looks() == wanted)?;
+            chain.push(level);
+            next = wanted.halved();
+        }
+        Some(chain)
     }
 }

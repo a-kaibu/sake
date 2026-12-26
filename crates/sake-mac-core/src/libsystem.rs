@@ -55,7 +55,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 13] = [
+const HOSTED: [(&[u8], Function); 19] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -69,6 +69,12 @@ const HOSTED: [(&[u8], Function); 13] = [
     (b"_free", Function::Free),
     (b"_snprintf", Function::Snprintf),
     (b"_sprintf", Function::Sprintf),
+    (b"_strtol", Function::Strtol),
+    (b"_strtoul", Function::Strtoul),
+    (b"_atoi", Function::Atoi),
+    (b"_atol", Function::Atol),
+    (b"_strdup", Function::Strdup),
+    (b"_getenv", Function::Getenv),
 ];
 /// `FILE *` の変数の名前と、指す記述子。
 pub const STREAMS: [(&[u8], u8); 2] = [(b"___stdoutp", 1), (b"___stderrp", 2)];
@@ -78,6 +84,8 @@ const FILES: usize = 32;
 const FILE: usize = 64;
 /// `FILE` の中の記述子の番号 (`_file`) の位置。`fileno` の書き方によっては、ここを直に読む。
 const DESCRIPTOR: usize = 18;
+/// 環境の並び (`envp`) の番地を置く位置。実行の側が始める前に書く。
+pub const ENVIRONMENT: usize = FILES + FILE * STREAMS.len();
 
 /// コードの頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -227,7 +235,7 @@ pub fn library(base: u64) -> Library {
     let mut data = vec![0; GUARD.1];
     data.extend_from_slice(&GUARD_VALUE.to_le_bytes());
     symbols.push((GUARD.0, PAGE.saturating_add(GUARD.1)));
-    data.resize(FILES.saturating_add(FILE.saturating_mul(STREAMS.len())), 0);
+    data.resize(ENVIRONMENT.saturating_add(8), 0);
     let mut streams = [(0, 0); 2];
     for ((slot, stream), (name, descriptor)) in (0_usize..).zip(&mut streams).zip(STREAMS) {
         let pointer = POINTERS.saturating_add(slot.saturating_mul(8));
