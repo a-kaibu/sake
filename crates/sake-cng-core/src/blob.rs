@@ -95,7 +95,12 @@ pub struct Key {
 }
 
 /// 並びの `at` バイト目の語。
-pub(crate) fn word(blob: &[u8], at: usize) -> Option<u32> {
+///
+/// # 契約
+/// - 拒む: 4 バイトに届かなければ `None`
+/// - 後: そこからの 4 バイトのリトルエンディアンの語 @test(any_blob_is_answered)
+#[must_use]
+pub fn word(blob: &[u8], at: usize) -> Option<u32> {
     let bytes = blob.get(at..)?.first_chunk::<4>()?;
     Some(u32::from_le_bytes(*bytes))
 }

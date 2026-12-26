@@ -93,6 +93,32 @@ const fn status(holds: bool) -> u32 {
     if holds { SUCCESS } else { INVALID_SIGNATURE }
 }
 
+/// PKCS#1 v1.5 の RSA の署名一つ。
+#[derive(Debug, Clone, Copy)]
+pub struct Pkcs1Signature<'a> {
+    /// 公開の指数。
+    pub exponent: u32,
+    /// 法 (ビッグエンディアン)。
+    pub modulus: &'a [u8],
+    /// DigestInfo の種類。無ければハッシュをそのまま署名したものとして確かめる。
+    pub named: Option<Hash>,
+    /// ハッシュの値。
+    pub digest: &'a [u8],
+    /// 署名 (ビッグエンディアン)。
+    pub signature: &'a [u8],
+}
+
+impl Pkcs1Signature<'_> {
+    /// 署名が合うか。読めない鍵の署名は合わない。
+    ///
+    /// # 契約
+    /// - 後: 署名が合えば真 @test(sake::guests cryptrsa::the_default_host_matches_windows)
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        public_key(&self.exponent.to_be_bytes(), self.modulus).is_some_and(|key| key.verify(pkcs1(self.named, self.digest), self.digest, self.signature).is_ok())
+    }
+}
+
 impl PublicKey {
     /// `BCryptVerifySignature` の答え。
     ///

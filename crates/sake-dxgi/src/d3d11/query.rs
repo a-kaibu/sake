@@ -2,6 +2,7 @@
 //!
 //! 命令はすぐに終わるので、End の後の答えはいつも出来ている。
 
+use super::command::{Command, submit};
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
@@ -20,7 +21,7 @@ use crate::dxgi::object::{Kind, face, make, make_shown, put, put_words};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE, UNSUPPORTED};
-use sake::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
+use sake::win::kernel32::clock::PERFORMANCE_FREQUENCY;
 use sake::win::ole32::com::S_OK;
 
 impl Dxgi {
@@ -150,10 +151,12 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, V
     Ok(Reply::Return(S_OK))
 }
 
-/// 問い合わせの進み方を変える。
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (Id, u32), Progress) -> Result<Reply, End>)]
-fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (context, query): (Id, u32), progress: Progress) -> Result<Reply, End> {
-    let (id, found) = ctx.dll().query(api, query)?;
+/// 問い合わせ `id` の進み方を、直ちの文脈 `context` で変える。
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Id, Progress) -> Result<(), End>)]
+pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, id: Id, progress: Progress) -> Result<(), End> {
+    let Kind::Child(Child::Query(found)) = &ctx.dll().object(id)?.kind else {
+        return Err(state("問い合わせでないオブジェクト"));
+    };
     if found.counts() {
         let counting = &mut ctx.dll_mut().pipeline_mut(context)?.counting;
         if progress == Progress::Open { counting.insert(id) } else { counting.remove(&id) };
@@ -161,7 +164,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (context, query): (Id
     if let Kind::Child(Child::Query(query)) = &mut ctx.dll_mut().object_mut(id)?.kind {
         query.advance(progress);
     }
-    Ok(Reply::Return(0))
+    Ok(())
 }
 
 /// ID3D11DeviceContext::Begin。
@@ -177,7 +180,9 @@ fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (context, query): (Id
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Begin";
     let context = ctx.dll().context(API, this.0)?;
-    advance(ctx, API, (context, query.0), Progress::Open)
+    let (id, _) = ctx.dll().query(API, query.0)?;
+    submit(ctx, API, context, Command::Begin(id))?;
+    Ok(Reply::Return(0))
 }
 
 /// ID3D11DeviceContext::End。
@@ -193,8 +198,9 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComO
 pub(super) fn end(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::End";
     let context = ctx.dll().context(API, this.0)?;
-    let now = performance_count(ctx.now());
-    advance(ctx, API, (context, query.0), Progress::Ended(now))
+    let (id, _) = ctx.dll().query(API, query.0)?;
+    submit(ctx, API, context, Command::End(id))?;
+    Ok(Reply::Return(0))
 }
 
 /// 問い合わせ `query` の答えを `out` へ書く。
@@ -235,7 +241,10 @@ fn answered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, query: u32, (out, le
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flags): (ComObject, ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GetData";
-    ctx.dll().context(API, this.0)?;
+    let context = ctx.dll().context(API, this.0)?;
+    if ctx.dll().deferred(context)? {
+        return Ok(Reply::Return(INVALID_CALL));
+    }
     answered(ctx, API, query.0, (out, len.0, flags.0), false)
 }
 
@@ -340,7 +349,9 @@ fn immediate(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Id
 pub(super) fn begin10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Asynchronous::Begin";
     let context = immediate(ctx, API, this.0)?;
-    advance(ctx, API, (context, this.0), Progress::Open)
+    let (id, _) = ctx.dll().query(API, this.0)?;
+    submit(ctx, API, context, Command::Begin(id))?;
+    Ok(Reply::Return(0))
 }
 
 /// ID3D10Asynchronous::End。
@@ -356,8 +367,9 @@ pub(super) fn begin10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Res
 pub(super) fn end10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Asynchronous::End";
     let context = immediate(ctx, API, this.0)?;
-    let now = performance_count(ctx.now());
-    advance(ctx, API, (context, this.0), Progress::Ended(now))
+    let (id, _) = ctx.dll().query(API, this.0)?;
+    submit(ctx, API, context, Command::End(id))?;
+    Ok(Reply::Return(0))
 }
 
 /// ID3D10Asynchronous::GetData。
