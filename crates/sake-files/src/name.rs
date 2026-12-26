@@ -24,6 +24,12 @@ impl Name {
         &self.key
     }
 
+    /// 十進の番号の名前。
+    pub(crate) fn decimal(number: i32) -> Name {
+        let text: Box<[u8]> = number.to_string().into_bytes().into();
+        Name { key: text.clone(), spelled: text }
+    }
+
     /// 書かれた綴り。
     pub(crate) const fn spelled(&self) -> &[u8] {
         &self.spelled
