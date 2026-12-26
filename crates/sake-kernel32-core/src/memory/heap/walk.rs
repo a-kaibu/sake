@@ -1,6 +1,5 @@
 //! HeapWalk の項目の並び: 領域ごとに、領域・ブロックと空いた範囲 (番地の順)・確定していない範囲 (guest/heaplock.golden)。
 
-use sake_num::{Absent, OrAbsent as _};
 
 use super::Heap;
 
