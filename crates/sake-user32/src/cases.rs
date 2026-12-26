@@ -148,7 +148,7 @@ sake::cases! {
         DialogTextNotAnsi = "設定の code page にできないダイアログの文字",
         DialogTimerProc = "IsDialogMessageA の、手続きのある WM_TIMER",
         DialogWithoutFocus = "IsDialogMessageA の、フォーカスの無いスレッドで押したボタン",
-        DialogWithoutFont = "DS_SETFONT の無いダイアログのテンプレート",
+        DialogWithoutFont = "日本語の Windows の DS_SETFONT の無いダイアログのテンプレート",
         DialogWithoutTabStop = "WS_TABSTOP の子の無いダイアログ",
         DisabledDialogCommand = "IsDialogMessageA の、使えないボタンの番号の Enter か Esc",
         DisableFocusedControl = "フォーカスを持つコントロールを止める",
