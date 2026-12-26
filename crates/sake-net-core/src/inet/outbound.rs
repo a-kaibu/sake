@@ -14,10 +14,25 @@ pub enum Stalled {
     Broken(&'static str),
 }
 
+/// ゲストが外へ送った伝文。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Letter<S> {
+    /// 返事の宛先になるソケット。
+    pub sender: S,
+    /// 宛先。
+    pub to: Endpoint,
+    /// 送り手がその宛先に `connect` している (届かない知らせを受けられる)。
+    pub connected: bool,
+    /// 中身。
+    pub data: Vec<u8>,
+}
+
 /// 外へのつなぎを引き受ける呼ぶ側の口。
 pub trait Outbound {
     /// 返事を待つ接続。返事をすると使えなくなる。
     type Dialer;
+    /// 外へ伝文を送ったゲストのソケットの名前。
+    type Sender: Copy + Ord;
     /// 外の相手との接続の、呼ぶ側が持つ端。閉じると使えなくなる。
     type Socket;
 
@@ -55,4 +70,12 @@ pub trait Outbound {
     fn close(&mut self, socket: Self::Socket);
     /// 外の相手が切断した (RST)。
     fn reset(&mut self, socket: Self::Socket);
+    /// まだ受け取っていない、外へ送ってほしい伝文 (送った順)。
+    fn letters(&mut self) -> Vec<Letter<Self::Sender>>;
+    /// `sender` 宛てに外から伝文が届いた。
+    fn deliver(&mut self, sender: Self::Sender, from: Endpoint, data: &[u8]);
+    /// `sender` の伝文が届かなかった。
+    fn bounce(&mut self, sender: Self::Sender, why: Unreached);
+    /// `sender` のソケットがまだあり、返事を受けうるか。
+    fn listening(&self, sender: Self::Sender) -> bool;
 }
