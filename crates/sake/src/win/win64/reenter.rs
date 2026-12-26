@@ -17,15 +17,16 @@ use crate::win::callback::Arg;
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
 
-/// ウィンドウの手続きの引数 `args` の LPARAM が指す構造体の形。
-fn block_shape(args: &[Arg]) -> Result<Kind, End> {
+/// ウィンドウの手続きの引数 `args` の LPARAM が指す、長さ `len` の中身の形。文字列はどちらの幅でも同じ。
+fn block_shape(args: &[Arg], len: usize) -> Result<Kind, End> {
     let value = |index: usize| match args.get(index) {
         Some(Arg::Value(value)) => Ok(*value),
         Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
     };
     match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),
-        message::Lparam::Plain | message::Lparam::Unknown => Err(state("x64 の手続きへ渡すメッセージの中身の形")),
+        message::Lparam::Plain => Ok(Kind::Same(len)),
+        message::Lparam::Unknown => Err(state("x64 の手続きへ渡すメッセージの中身の形")),
     }
 }
 
@@ -59,7 +60,7 @@ impl Windows {
     /// # 契約
     /// - 前: `target` は [`Windows::wide_code`] の番地 @caller
     /// - 拒む: ウィンドウの手続きの LPARAM でないか形の分からない中身の引数か、x64 の形のスレッドでなければ `End`。スタックへ書けなければ `Ok(Err(fault))` で、何も移さない
-    /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。中身は x64 の形にしてスタックに置き、置いた場所と長さと形を返す。[`Arg::Signed`] は符号を広げる。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests x64window::the_default_host_matches_windows)
+    /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。中身は x64 の形にしてスタックに置き、置いた場所と長さと形を返す。[`Arg::Signed`] は符号を広げる。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests x64window::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     ///
@@ -79,24 +80,20 @@ impl Windows {
                 Arg::Signed(value) => values.push(i64::from(value.cast_signed()).cast_unsigned()),
                 Arg::Pointer(value) => values.push(*value),
                 Arg::Frame(_) | Arg::Cleared { .. } => {}
-                Arg::Block(bytes) => {
-                    let shape = block_shape(args)?;
-                    let (narrow_len, wide_len) = shape.sizes().ok_or(state("x64 の手続きへ渡す中身の形"))?;
-                    if bytes.len() != narrow_len {
-                        return Err(state("x64 の手続きへ渡す中身の長さ"));
-                    }
-                    let mut wide = vec![0; wide_len];
-                    shape.widened(bytes, &mut wide).map_err(|_| state("x64 の手続きへ渡す中身の形"))?;
-                    top = top.wrapping_sub(u64::try_from(wide_len).map_err(|_| state("x64 の手続きへ渡す中身の大きさ"))?) & !15;
+                Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
+                    // 長さの違う中身を繋いで持つのは、wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と WINDOWPOS。
+                    let content = if matches!(arg, Arg::Linked { .. }) { message::Content::CalcSize(bytes) } else { message::Content::Shaped(bytes, block_shape(args, bytes.len())?) };
+                    let laid = message::lay(content, top).map_err(|_| state("x64 の手続きへ渡す中身の形"))?;
+                    top = laid.at;
                     let at = Va::new(near(rip, top)?);
-                    if let Err(fault) = abi::write_bytes(process, env, at, &wide).or_fault()? {
+                    if let Err(fault) = abi::write_bytes(process, env, at, &laid.bytes).or_fault()? {
                         return Ok(Err(fault));
                     }
                     values.push(top);
-                    blocks.push((at, wide_len));
+                    let (len, shape) = laid.back;
+                    blocks.push((at, len));
                     shapes.push(shape);
                 }
-                Arg::Linked { .. } => return Err(state("x64 の手続きへ渡す中身の形")),
             }
         }
         let (entry, words) = entry_frame(Entry { rsp: top, back: u64::from(back) }, &values);
