@@ -50,6 +50,15 @@ pub enum Keep {
     Floats,
 }
 
+/// 段の中の一つの画素の場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct At {
+    /// 列。
+    pub column: u32,
+    /// 行。
+    pub row: u32,
+}
+
 /// 渡された中の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Internal {
@@ -358,8 +367,8 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 持つ成分だけが残る。単精度の数の明るさと強さは赤の値。単精度の数は、変えていない画像の並び ([`Offered::plain`]) が持つ成分の並びと同じときだけそのままで、他は面の成分の倍率を往復する。画像の外の画素は捨てる @test(sake-gl texture::upload::tests::parts_of_images_are_replaced) @test(sake::guests gltexel::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, &[[f32; 4]], Offered))]
-    pub fn put(&mut self, column: u32, row: u32, colors: &[[f32; 4]], given: Offered) {
+    #[flux_rs::spec(fn(&mut Self, At, &[[f32; 4]], Offered))]
+    pub fn put(&mut self, At { column, row }: At, colors: &[[f32; 4]], given: Offered) {
         let Some(start) = self.at(column, row) else { return };
         let count = index(self.looks.width.saturating_sub(column)).min(colors.len());
         let base = self.looks.internal.base;
@@ -391,7 +400,7 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 番号の段だけが変わる。GL_COLOR_INDEX12_EXT と 16 は下の 16 ビット、他は下の 8 ビットを持つ。画像の外の番号は捨てる @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits) @test(sake::guests glpalidx::the_default_host_matches_windows)
-    pub fn put_indices(&mut self, column: u32, row: u32, indices: &[u32]) {
+    pub fn put_indices(&mut self, At { column, row }: At, indices: &[u32]) {
         let Some(start) = self.at(column, row) else { return };
         let count = index(self.looks.width.saturating_sub(column)).min(indices.len());
         let held = if matches!(self.looks.internal.word, 0x80e6 | 0x80e7) { u32::from(u16::MAX) } else { u32::from(u8::MAX) };
@@ -409,7 +418,7 @@ impl Level {
     /// - 拒む: 画像の外と、番号でない段は `None`
     /// - 後: 持つ番号 @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits)
     #[must_use]
-    pub fn index_at(&self, column: u32, row: u32) -> Option<u16> {
+    pub fn index_at(&self, At { column, row }: At) -> Option<u16> {
         match &self.texels {
             Texels::Indices(texels) => texels.get(self.at(column, row)?).copied(),
             Texels::Bytes(_) | Texels::Floats(_) => None,
@@ -437,10 +446,10 @@ impl Level {
     pub(super) fn drawn(&self, palette: Option<&Palette>, column: u32, row: u32) -> Option<[f32; 4]> {
         match &self.texels {
             Texels::Indices(_) => {
-                let held = self.index_at(column, row)?;
+                let held = self.index_at(At { column, row })?;
                 palette.map(|palette| palette.color(held)).absent(Absent::NotFound, Some([1.0; 4]))
             }
-            Texels::Bytes(_) | Texels::Floats(_) => self.texel(column, row),
+            Texels::Bytes(_) | Texels::Floats(_) => self.texel(At { column, row }),
         }
     }
 
@@ -450,7 +459,7 @@ impl Level {
     /// - 拒む: 画像の外は `None`
     /// - 後: 0 から 1 の値。バイトは 255 の逆数を掛けた値 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
     #[must_use]
-    pub fn texel(&self, column: u32, row: u32) -> Option<[f32; 4]> {
+    pub fn texel(&self, At { column, row }: At) -> Option<[f32; 4]> {
         self.texel_by(column, row, |part| f32::from(part) * INVERSE)
     }
 
@@ -476,7 +485,7 @@ impl Level {
     fn spread(&self, reading: &Reading<'_>, is_plain: bool, column: u32, row: u32) -> Option<[f32; 4]> {
         let Internal { base, keep, .. } = self.looks.internal;
         let pair = (keep, base) == (Keep::Floats, Base::LuminanceAlpha);
-        let texel = match self.index_at(column, row) {
+        let texel = match self.index_at(At { column, row }) {
             Some(held) => reading.palette.map(|palette| palette.color_by(held, |part| f32::from(part) / 255.0)).absent(Absent::NotFound, Some([1.0; 4]))?,
             None => self.texel_by(if pair && reading.absent.is_some() { column / 2 } else { column }, row, |part| f32::from(part) / 255.0)?,
         };
@@ -529,7 +538,7 @@ impl Level {
     pub fn read(&self, reading: &Reading<'_>, format: &PixelFormat, element: Element, swap: bool, row: u32, out: &mut [u8]) {
         let mut slots = out.chunks_exact_mut(element.bytes());
         if *format == PixelFormat::ColorIndex {
-            for (held, slot) in (0..self.looks.width).map_while(|column| self.index_at(column, row)).zip(&mut slots) {
+            for (held, slot) in (0..self.looks.width).map_while(|column| self.index_at(At { column, row })).zip(&mut slots) {
                 put_word(slot, element.from_index(index_word(reading.change.index(f64::from(held)))), swap);
             }
             return;

@@ -33,7 +33,7 @@ use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
 use sake::win::callback::{Arg, Then};
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
-use super::{Encoding, Hwnd, Role};
+use super::{Hwnd, Role};
 use self::combo::List;
 
 /// コントロールの手続きの名前 (sakeuser32.dll の表の行、crates/sake-user32/src/host.rs)。
@@ -588,6 +588,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
+    // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
+    let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
     match message.0 {
         WM_SETTEXT => {
             if matches!(kind, Kind::Edit { multiline: true, .. }) {
@@ -602,11 +604,10 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             if matches!(kind, Kind::ComboBox { .. }) {
                 return super::api::send(ctx, text_owner, WM_SETTEXT, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result);
             }
-            let text = match messages::control_text(ctx, API, lparam.0)? {
-                Ok(text) => text,
+            let title = match messages::message_text(ctx, API, encoding, lparam.0)? {
+                Ok(title) => title,
                 Err(reply) => return Ok(reply),
             };
-            let title = super::wintext::title(ctx, &text)?;
             if let Kind::Edit { in_combo, .. } = kind {
                 return edit::set_text(ctx, handle, title, in_combo);
             }
@@ -617,8 +618,8 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             let thread = ctx.at().thread;
             super::seq::run(ctx, thread, steps, super::seq::Done::Value(TRUE))
         }
-        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam.0, lparam.0),
-        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, Encoding::Ansi, text_owner).map(Reply::Return),
+        WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, text_owner, wparam.0, lparam.0),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, text_owner).map(Reply::Return),
         WM_SETFONT => {
             if lparam.0 != 0 && super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
