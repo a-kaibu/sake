@@ -375,7 +375,11 @@ impl WindowSurfaces {
     pub fn pixels_in(&mut self, pane: Pane, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
         let hwnd = match pane {
             Pane::Client(hwnd) => hwnd,
-            Pane::Whole(hwnd) => return self.whole(hwnd).map(|whole| painted(&whole, range)),
+            Pane::Whole(hwnd) => {
+                let window = self.windows.get_mut(&hwnd)?;
+                let (client, layer) = (window.client, self.frames.get(&hwnd)?);
+                return Some(window.canvas.lend(|canvas| layer.read(client, canvas, range)));
+            }
         };
         let (root, shared) = self.shared(hwnd)?;
         Some(self.windows.get_mut(&root)?.canvas.lend(|pixels| match shared {
@@ -437,7 +441,7 @@ impl WindowSurfaces {
         screen
     }
 
-    /// ウィンドウ `hwnd` の面をクライアントの大きさにして `draw` で書き、書けたら描いた印を付ける。
+    /// ウィンドウ `hwnd` のクライアントの面を `draw` で書き、書けたら描いた印を付ける。
     ///
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`、`draw` が拒めばその誤り
@@ -447,12 +451,8 @@ impl WindowSurfaces {
     /// - 順序: 面を伸ばしてから書き、描いた印を付ける
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn<E, F>(&mut Self, Pane, F) -> Option<Result<(), E>>)]
-    pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, pane: Pane, draw: F) -> Option<Result<(), E>> {
-        let hwnd = match pane {
-            Pane::Client(hwnd) => hwnd,
-            Pane::Whole(hwnd) => return self.draw_whole(hwnd, draw),
-        };
+    #[flux_rs::spec(fn<E, F>(&mut Self, Hwnd, F) -> Option<Result<(), E>>)]
+    pub fn draw<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
         let size = window.client.size();
@@ -470,27 +470,34 @@ impl WindowSurfaces {
         Some(drawn)
     }
 
-    /// ウィンドウ `hwnd` の全体の画素 (クライアントと枠の層を合わせた一枚)。枠の層が無ければ `None`。
-    fn whole(&mut self, hwnd: Hwnd) -> Option<Vec<u8>> {
-        let window = self.windows.get_mut(&hwnd)?;
-        let (client, layer) = (window.client, self.frames.get(&hwnd)?);
-        Some(window.canvas.lend(|canvas| {
-            canvas.resize(Shared::len(client.size()), 0);
-            layer.compose(client, canvas)
-        }))
-    }
-
-    /// ウィンドウ `hwnd` の全体を `draw` で書き、書けたらクライアントの面と枠の層に分け戻して描いた印を付ける。
-    fn draw_whole<E, F: FnOnce(&mut Vec<u8>) -> Result<(), E>>(&mut self, hwnd: Hwnd, draw: F) -> Option<Result<(), E>> {
-        let mut whole = self.whole(hwnd)?;
-        let drawn = draw(&mut whole);
-        let window = self.windows.get_mut(&hwnd)?;
-        if drawn.is_ok() {
-            let (client, layer) = (window.client, self.frames.get_mut(&hwnd)?);
-            window.canvas.lend(|canvas| layer.split(client, canvas, &whole));
-            window.drawn = true;
+    /// `pane` の画素のバイトの範囲 `start..` に `bytes` を書き、描いた印を付ける。ウィンドウか先祖が無いか、範囲が面の外
+    /// なら `None`。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウか先祖が無いか、範囲が面の外なら `None`
+    /// - 後: 範囲の画素は `bytes`。ウィンドウの全体ではクライアントの所はクライアントの面、他は枠の層に書く。手間は `bytes` の長さに比例する (ウィンドウの全体を作らない) @test(a_range_of_the_whole_window_changes_only_itself) @test(sake::windc a_drawing_on_the_frame_reaches_the_host)
+    /// - 変える: self.windows, self.frames
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (外は `None`)
+    #[flux_rs::spec(fn(&mut Self, Pane, usize, &[u8]) -> Option<()>)]
+    pub fn write(&mut self, pane: Pane, start: usize, bytes: &[u8]) -> Option<()> {
+        match pane {
+            Pane::Client(hwnd) => {
+                let range = start..start.checked_add(bytes.len())?;
+                let written = self.draw(hwnd, |canvas| canvas.get_mut(range).map(|to| to.copy_from_slice(bytes)).ok_or(()))?;
+                written.ok()
+            }
+            Pane::Whole(hwnd) => {
+                let window = self.windows.get_mut(&hwnd)?;
+                let (client, layer) = (window.client, self.frames.get_mut(&hwnd)?);
+                window.canvas.lend(|canvas| {
+                    canvas.resize(Shared::len(client.size()), 0);
+                    layer.write(client, canvas, start, bytes)
+                })?;
+                window.drawn = true;
+                Some(())
+            }
         }
-        Some(drawn)
     }
 
     /// ウィンドウ `hwnd` のクライアントの全ての画素を、面の行ごとに `draw` に直に書かせ、描いた印を付ける。前の画素を読まない絵
@@ -606,7 +613,7 @@ impl WindowSurfaces {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, &mut Env, Hwnd, F) -> Result<(), End>)]
     pub fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(&mut self, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
-        self.draw(Pane::Client(hwnd), draw).ok_or(state("面を写すウィンドウが無い"))??;
+        self.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
         self.present(env, hwnd);
         Ok(())
     }

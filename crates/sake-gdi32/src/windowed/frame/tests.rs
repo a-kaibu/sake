@@ -13,11 +13,32 @@ proptest! {
         let (across, down) = client.size();
         let mut canvas = vec![0; sake::guest::host_len(across.saturating_mul(down).saturating_mul(4))];
         let mut layer = FrameLayer::new(window);
-        let before = layer.compose(client, &canvas);
+        let all = 0..8 * 7 * 4;
+        let before = layer.read(client, &canvas, all.clone());
         prop_assert!(before.as_chunks::<4>().0.iter().all(|pixel| *pixel == BLANK || *pixel == [0; 4]));
         let drawn: Vec<u8> = (0_u8..56).flat_map(|at| [shade, at, 1, 0]).collect();
-        layer.split(client, &mut canvas, &drawn);
-        prop_assert_eq!(layer.compose(client, &canvas), drawn);
+        prop_assert_eq!(layer.write(client, &mut canvas, 0, &drawn), Some(()));
+        prop_assert_eq!(layer.read(client, &canvas, all), drawn);
+    }
+
+    /// 一部の範囲に書くと、その範囲だけが変わる。範囲が全体の外なら何も変えない。
+    #[test]
+    fn a_range_of_the_whole_window_changes_only_itself(start in 0_usize..60, pixels in 0_usize..8) {
+        let window = Rect { left: 0, top: 0, right: 8, bottom: 7 };
+        let client = Rect { left: 2, top: 2, right: 6, bottom: 6 };
+        let (mut canvas, mut layer) = (vec![0; 64], FrameLayer::new(window));
+        let all = 0..8 * 7 * 4;
+        let mut expected = layer.read(client, &canvas, all.clone());
+        let bytes = [9, 8, 7, 0].repeat(pixels);
+        let at = start.saturating_mul(4);
+        let written = layer.write(client, &mut canvas, at, &bytes);
+        if let Some(to) = expected.get_mut(at..at.saturating_add(bytes.len())) {
+            to.copy_from_slice(&bytes);
+            prop_assert_eq!(written, Some(()));
+        } else {
+            prop_assert_eq!(written, None);
+        }
+        prop_assert_eq!(layer.read(client, &canvas, all), expected);
     }
 }
 
@@ -31,9 +52,7 @@ fn a_drawn_frame_is_shown_once_and_again_after_it_moves() {
     layer.place(Rect { left: 1, top: 0, right: 3, bottom: 2 });
     assert_eq!(layer.take_unshown(), None);
     layer.place(window);
-    let mut whole = layer.compose(client, &canvas);
-    whole.splice(0..4, [1, 2, 3, 0]);
-    layer.split(client, &mut canvas, &whole);
+    assert_eq!(layer.write(client, &mut canvas, 0, &[1, 2, 3, 0]), Some(()));
     assert_eq!(layer.take_unshown(), Some([[1, 2, 3, 255], [0; 4], [0; 4], [0; 4]].concat()));
     assert_eq!(layer.take_unshown(), None);
     // 移せば同じ画素を、大きさを変えれば何も描いていない枠を見せる。
