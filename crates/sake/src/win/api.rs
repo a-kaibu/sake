@@ -122,6 +122,11 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Shlwapi, 209, "FDSA_Destroy"),
     (Dll::Shlwapi, 210, "FDSA_InsertItem"),
     (Dll::Shlwapi, 211, "FDSA_DeleteItem"),
+    (Dll::Uxtheme, 104, "RefreshImmersiveColorPolicyState"),
+    (Dll::Uxtheme, 106, "GetIsImmersiveColorUsingHighContrast"),
+    (Dll::Uxtheme, 132, "ShouldAppsUseDarkMode"),
+    (Dll::Uxtheme, 135, "SetPreferredAppMode"),
+    (Dll::Uxtheme, 136, "FlushMenuThemes"),
     (Dll::Xinput1_3, 100, "XInputGetStateEx"),
     (Dll::Xinput1_4, 100, "XInputGetStateEx"),
 ];
