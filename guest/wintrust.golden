@@ -1,1 +1,61 @@
-measure
+before crypt32.dll msasn1.dll msvcrt.dll rpcrt4.dll ucrtbase.dll wintrust.dll
+plain
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+after_plain bcryptprimitives.dll crypt32.dll cryptbase.dll cryptsp.dll imagehlp.dll msasn1.dll msvcrt.dll rpcrt4.dll rsaenh.dll ucrtbase.dll wintrust.dll
+signed
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000000
+signed_state
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000001
+ close=0x00000000
+ close_error=0x00000055
+ close_state=0x00000000
+plain_state
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000001
+ close=0x00000000
+ close_error=0x00000055
+ close_state=0x00000000
+chained
+ result=0x800b0109
+ error=0x800b0109
+ state=0x00000000
+body
+ result=0x80096010
+ error=0x80096010
+ state=0x00000000
+signature
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+text
+ result=0x800b0003
+ error=0x800b0003
+ state=0x00000000
+empty
+ result=0x800b0003
+ error=0x800b0003
+ state=0x00000000
+missing
+ result=0x80092003
+ error=0x80092003
+ state=0x00000000
+attribute
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+certificate
+ result=0x80096004
+ error=0x80096004
+ state=0x00000000
+appended
+ result=0x800b0100
+ error=0x800b0100
+ state=0x00000000
+after advapi32.dll bcrypt.dll bcryptprimitives.dll crypt32.dll cryptbase.dll cryptnet.dll cryptsp.dll gdi32.dll imagehlp.dll msasn1.dll msvcrt.dll ole32.dll rpcrt4.dll rsaenh.dll sechost.dll ucrtbase.dll user32.dll wintrust.dll
