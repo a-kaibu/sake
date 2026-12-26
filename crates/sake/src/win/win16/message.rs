@@ -3,7 +3,7 @@
 //! 引数の形は [`sake_win16::message`] が決め、ここはその先の構造体と文字列を、呼ばれる側のスタックへ置く写しにする。
 
 use sake_win16::layout::{self, Field};
-use sake_win16::message::{Refused, Shape, Thin, Wide, answers_handle, shape};
+use sake_win16::message::{Head, Refused, Shape, Thin, Wide, answers_handle, shape};
 
 use super::cases::Win16Case;
 use super::gate::{Settle, Arg, Returned};
@@ -145,7 +145,7 @@ fn creation(win: &mut Windows, env: &mut Env<'_>, at: u32) -> Result<Vec<Copy16>
 #[flux_rs::spec(fn(&mut Windows, &mut Env, [u32; 4]) -> Result<Narrow, End>)]
 pub(super) fn narrow_call(win: &mut Windows, env: &mut Env<'_>, [hwnd, message, word, long_param]: [u32; 4]) -> Result<Narrow, End> {
     let from = Wide { message, word, long: long_param };
-    let kind = shape(message, word).ok_or_else(|| unshaped(Refused::Unlisted))?;
+    let kind = shape(from.head()).ok_or_else(|| unshaped(Refused::Unlisted))?;
     let hwnd = win.narrow_handle(hwnd)?;
     let thin = sake_win16::message::narrow(win, from).map_err(unshaped)?;
     let answer = if answers_handle(message) { Settle::Handle } else { Settle::Unchanged };
@@ -223,7 +223,7 @@ pub(super) fn written_back(win: &mut Windows, env: &mut Env<'_>, returned: &Retu
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 pub(super) fn written(message: u32, word: u32) -> Option<&'static [Field]> {
-    match shape(message, word)? {
+    match shape(Head { message, word })? {
         Shape::Struct(fields) => Some(fields),
         Shape::Sizes => Some(layout::RECTS),
         Shape::Plain
@@ -258,7 +258,7 @@ pub(super) struct Widened {
 #[flux_rs::spec(fn(&Windows, &mut Env, Thin) -> Result<Widened, End>)]
 pub(super) fn widen_call(win: &Windows, env: &mut Env<'_>, from: Thin) -> Result<Widened, End> {
     let wide = sake_win16::message::widen(win, from).map_err(unshaped)?;
-    let kind = shape(wide.message, wide.word).ok_or_else(|| unshaped(Refused::Unlisted))?;
+    let kind = shape(wide.head()).ok_or_else(|| unshaped(Refused::Unlisted))?;
     let last = match kind {
         Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) => Arg::Value(wide.long),
         _ if from.long == 0 => Arg::Value(0),
