@@ -116,6 +116,7 @@ static void scene(DWORD number, DWORD minor) {
     form.fvf = 0x2C4;
     form.words = WORDS;
     build(minor, 1 + below(4));
+    d3d_words("code", number, code, emitted);
     hr = call2(DEVICE8_CREATE_PIXEL_SHADER, (DWORD)code, (DWORD)&handle);
     if (hr != 0) {
         d3d_words("refused", hr, &number, 1);
