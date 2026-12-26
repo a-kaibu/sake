@@ -7982,6 +7982,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 bool,
 };
+`sake_user32::hotkey::Target` = {
+  1 { 1? u32, },
+  2 { 1 u32, 2 nonzero u32, 3 u64, },
+};
 `sake_user32::hung::Read` = {
   1 u64,
   2 u64,
@@ -8058,6 +8062,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   22? { 1? u32, },
   23? `sake_user32::input::feeds::Feeds`,
   24? `sake_user32_core::cascade::Cascade`,
+  25? `sake_user32_core::hotkey::HotKeys<sake_user32::hotkey::Target>`,
 };
 `sake_user32::input::Kind` = <
   1 { 1 { 1? u8, }, 2 bool, 3 { 1? u16, }, },
@@ -8581,6 +8586,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_user32_core::cascade::Cascade` = {
   1 u32,
+};
+`sake_user32_core::hotkey::Chord` = {
+  1 u32,
+  2 u32,
+};
+`sake_user32_core::hotkey::Entry<sake_user32::hotkey::Target>` = {
+  1 `sake_user32::hotkey::Target`,
+  2 u32,
+  3 `sake_user32_core::hotkey::Chord`,
+};
+`sake_user32_core::hotkey::HotKeys<sake_user32::hotkey::Target>` = {
+  1 list `sake_user32_core::hotkey::Entry<sake_user32::hotkey::Target>`,
+  2 packed u32,
 };
 `sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
   1 {},

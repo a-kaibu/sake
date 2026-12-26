@@ -11537,3 +11537,8 @@ codepage = 1252
 name = "procmem"
 about = "GetProcessMemoryInfo の長さ・ハンドルの扱いと、確保して触る前後の量の大小を確かめるゲスト (`guest/procmem.c`)。"
 golden = true
+
+[[guest]]
+name = "smallwin"
+about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
+golden = true
