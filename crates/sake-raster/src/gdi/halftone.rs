@@ -5,6 +5,7 @@
 //! - 縮む軸は、重みの和が軸ごとに 8192 になる箱の平均に、隣の出力との差の鋭さを足す。伸びる軸と同じ大きさの軸は中央の一画素。
 //! - 一方が伸びて他方が縮むときは、縮む軸を先に畳んでから両軸を鋭くし、そのあとで伸ばす。
 
+use crate::geom::Size;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 /// 一軸の重みの和。
@@ -60,18 +61,18 @@ impl Picture {
         y.checked_mul(self.width).and_then(|row| row.checked_add(x)).and_then(|i| self.pixels.get(i)).copied().absent_default(Absent::PastEnd)
     }
 
-    /// 画像を左右・上下に裏返す。
+    /// 画像を `turned` の軸で裏返す。
     ///
     /// # 契約
     /// - 後: 大きさは同じで、裏返した軸の端から並ぶ @test(flipped_pictures_turn_over_each_axis)
     #[must_use]
-    pub fn flipped(&self, across: bool, down: bool) -> Picture {
+    pub fn flipped(&self, turned: Turned) -> Picture {
         let height = self.height();
         let mut pixels = Vec::with_capacity(self.pixels.len());
         for y in 0..height {
-            let y = if down { height.saturating_sub(1).saturating_sub(y) } else { y };
+            let y = if turned.down { height.saturating_sub(1).saturating_sub(y) } else { y };
             for x in 0..self.width {
-                let x = if across { self.width.saturating_sub(1).saturating_sub(x) } else { x };
+                let x = if turned.across { self.width.saturating_sub(1).saturating_sub(x) } else { x };
                 pixels.push(self.at(x, y));
             }
         }
@@ -79,16 +80,25 @@ impl Picture {
     }
 }
 
+/// 裏返す軸。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Turned {
+    /// 左右。
+    pub across: bool,
+    /// 上下。
+    pub down: bool,
+}
+
 /// 伸縮した画像。元の画素が 2304 を超え、伸びる軸があれば `None` (Windows は元の色の数などで別の手順を選び、その規則は測れていない)。
 ///
 /// # 契約
 /// - 拒む: 先の幅か高さが 0、または上の大きい元の伸びる伸縮なら `None` @test(large_sources_are_refused_only_when_enlarging)
-/// - 後: 大きさは `width`×`height` @test(stretched_pictures_have_the_asked_size)
+/// - 後: 大きさは頼んだもの @test(stretched_pictures_have_the_asked_size)
 /// - 後: 一色の元は一色のまま @test(uniform_pictures_stay_uniform)
 ///
 /// 篩型で絞らない: 大きさはどの値でも受けて、外は拒む
 #[must_use]
-pub fn stretched(source: &Picture, width: usize, height: usize) -> Option<Picture> {
+pub fn stretched(source: &Picture, Size { width, height }: Size<usize>) -> Option<Picture> {
     if width == 0 || height == 0 {
         return None;
     }

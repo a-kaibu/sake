@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_gl::error::GlError;
 use sake_gl::maps::{Entry, MapName};
 use sake_gl::number::index;
+use sake_gl::order::Order;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -15,6 +16,8 @@ use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::images::write_part;
+use super::commands::current;
+use super::orders::submit;
 use super::paint::checked;
 
 /// 画素の値の表の関数。
@@ -35,9 +38,16 @@ pub static APIS: [Api; 6] = [
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlInt, Va)) -> Result<Reply, End>)]
-fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, count, from): (GlEnum, GlInt, Va)) -> Result<Reply, End> {
-    let Some((name, count)) = checked(ctx, |_| MapName::sized(name.0, count.0)) else { return Ok(Reply::Return(0)) };
-    let (process, thread) = (ctx.process(), ctx.thread());
+fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), GlInt(count), from): (GlEnum, GlInt, Va)) -> Result<Reply, End> {
+    let (name, count) = match MapName::sized(name, count) {
+        Ok(sized) => sized,
+        // 負の数は値を読む前に分かり、他の誤りは行うときに確かめる。
+        Err(error) => return submit(ctx, if count < 0 { Order::Raise(error) } else { Order::Refuse(error) }),
+    };
+    if !current(ctx) {
+        return Ok(Reply::Return(0));
+    }
+    let process = ctx.process();
     let bytes = match read_vec(process, ctx.env(), from, index(count.saturating_mul(T::SIZE))).or_fault()? {
         Ok(bytes) => bytes,
         Err(mut fault) => {
@@ -52,10 +62,7 @@ fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, count, from): (Gl
             return Ok(Reply::after(ctx.or_raise(Err::<(), _>(fault)), Reply::Return(0)));
         }
     };
-    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
-        context.maps.set(name, &T::list(&bytes));
-    }
-    Ok(Reply::Return(0))
+    submit(ctx, Order::PixelMap(name, T::table(&bytes)))
 }
 
 /// # 契約

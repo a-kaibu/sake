@@ -1,9 +1,9 @@
-//! 状態を変える関数を表の一行で書くための形。行には、引数から呼び出し ([`Command`]) を作る式だけを書く: 引数の数は式の型から
-//! 決まり、今の文脈を引いて呼び出しを行うのは、ここの一つの道だけ。
+//! 状態を変える関数を表の一行で書くための形。行には、引数から呼び出し ([`Order`]) を作る式だけを書く: 引数の数は式の型から
+//! 決まり、今の文脈を引いて呼び出しを行うのは、一つの道 ([`submit`]) だけ。
 
 use std::marker::PhantomData;
 
-use sake_gl::command::Command;
+use sake_gl::order::Order;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -14,24 +14,7 @@ use sake::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
 use sake::win::{Env, Reply, Windows};
 
 use super::Opengl32;
-
-/// 今の文脈への呼び出し。
-pub(super) trait Run {
-    /// 今の文脈で行う。文脈が無ければ何もしない。
-    ///
-    /// # 契約
-    /// - 拒む: 描く先の画素を読み書きできなければ `End`
-    /// - 後: 値の無い関数の答え @test(sake::guests glset::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
-    fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End>;
-}
-
-impl Run for Command {
-    fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
-        Ok(run(ctx, &self))
-    }
-}
+use super::orders::submit;
 
 /// 引数の値で呼び出しを作る関数 (glColor3f など)。
 #[derive(Clone, Copy)]
@@ -51,7 +34,7 @@ pub(crate) struct Read<T>(PhantomData<fn() -> T>);
 #[derive(Clone, Copy)]
 pub(super) struct Backward<F>(pub(super) F);
 
-impl<F, A: Args, R: Run> Handle<Made<A>> for Do<F>
+impl<F, A: Args, R: Into<Order>> Handle<Made<A>> for Do<F>
 where
     F: Copy + Fn(A) -> R,
 {
@@ -59,12 +42,12 @@ where
 
     fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let Do(command) = self;
-        let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| command(args).run(ctx);
+        let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| submit(ctx, command(args).into());
         Handle::<Typed<Opengl32, A>>::handle(run, loans, process, call)
     }
 }
 
-impl<F, T: Layout, R: Run> Handle<Read<T>> for Behind<F>
+impl<F, T: Layout, R: Into<Order>> Handle<Read<T>> for Behind<F>
 where
     F: Copy + Fn(T) -> R,
 {
@@ -77,7 +60,7 @@ where
                 return Ok(Reply::Return(0));
             }
             match ctx.read_or_raise::<T>(at)? {
-                Ok(values) => command(values).run(ctx),
+                Ok(values) => submit(ctx, command(values).into()),
                 Err(reply) => Ok(reply),
             }
         };
@@ -85,7 +68,7 @@ where
     }
 }
 
-impl<F, T, R: Run, const N: usize> Handle<Read<[T; N]>> for Backward<F>
+impl<F, T, R: Into<Order>, const N: usize> Handle<Read<[T; N]>> for Backward<F>
 where
     [T; 1]: Layout,
     F: Copy + Fn([T; N]) -> R,
@@ -109,7 +92,7 @@ where
                 }
             }
             match ctx.read_or_raise::<[T; N]>(at)? {
-                Ok(values) => command(values).run(ctx),
+                Ok(values) => submit(ctx, command(values).into()),
                 Err(reply) => Ok(reply),
             }
         };
@@ -123,17 +106,4 @@ where
 /// - 後: 今の文脈があれば真 @test(sake::guests glstate::the_default_host_matches_windows)
 pub(super) fn current(ctx: &Ctx<'_, '_, Opengl32>) -> bool {
     ctx.dll().is_current(ctx.thread())
-}
-
-/// 今の文脈で呼び出し `command` を行う。文脈が無ければ何もしない。
-///
-/// # 契約
-/// - 後: 今の文脈の状態が [`sake_gl::context::Context::run`] の通りに変わる。値の無い関数の答え @test(sake::guests glset::the_default_host_matches_windows)
-/// - 変える: ctx
-pub(super) fn run(ctx: &mut Ctx<'_, '_, Opengl32>, command: &Command) -> Reply {
-    let thread = ctx.thread();
-    if let Some((state, shared)) = ctx.dll_mut().current_state(thread) {
-        state.run(shared, command);
-    }
-    Reply::Return(0)
 }

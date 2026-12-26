@@ -2,7 +2,7 @@
 //!
 //! 領域の持ち方と演算は [`sake_raster::gdi`] にある。GetRegionData の並びがその正規の形。
 
-use sake_raster::geom::Point;
+use sake_raster::geom::{Point, Size};
 use sake_num::Clamped;
 use sake::win::args::{Coord, DataLength, Extent, Hrgn, Number};
 use crate::cases::Gdi32Case;
@@ -111,7 +111,7 @@ fn create_elliptic_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> R
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height): (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateRoundRectRgn";
-    let handle = insert_region(ctx, API, round::round_rect(ordered_box([l.0, t.0, r.0, b.0]), (width.0, height.0)))?;
+    let handle = insert_region(ctx, API, round::round_rect(ordered_box([l.0, t.0, r.0, b.0]), Size { width: width.0, height: height.0 }))?;
     Ok(Reply::Return(handle))
 }
 

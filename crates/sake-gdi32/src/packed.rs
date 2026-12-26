@@ -18,6 +18,7 @@ mod proofs;
 
 use crate::cases::Gdi32Case;
 use crate::surface::Rgb;
+use sake::win::geom::Span;
 use sake::win::pixels::{Masks, Widen, read_le};
 
 /// BITMAPINFOHEADER の大きさ。
@@ -93,12 +94,12 @@ pub enum Header {
 
 /// 中身の `at` からの 16 ビット。
 fn half(bytes: &[u8], at: usize) -> Option<u32> {
-    read_le(bytes, at, 2)
+    read_le(bytes, Span { start: at, len: 2 })
 }
 
 /// 中身の `at` からの 32 ビット。
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
-    read_le(bytes, at, 4)
+    read_le(bytes, Span { start: at, len: 4 })
 }
 
 /// 詰めた DIB の見出し (色表やマスクの前まで、BITMAPINFOHEADER なら 52 バイトまで) `head` の読み方。
@@ -338,7 +339,7 @@ pub fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<bool>> {
     let mut unused = Vec::with_capacity(width.checked_mul(height)?);
     for row in bits.chunks(stride.max(1)).rev() {
         for x in 0..width {
-            unused.push(read_le(row, x.checked_mul(size)?, size)? & !(red | green | blue) != 0);
+            unused.push(read_le(row, Span { start: x.checked_mul(size)?, len: size })? & !(red | green | blue) != 0);
         }
     }
     Some(unused)
@@ -358,14 +359,14 @@ fn packed_pixel(layout: &Layout, bytes: &[u8], row: &[u8], x: usize) -> Option<(
             let index = (u32::from(byte) >> shift) & 1u32.checked_shl(bits)?.checked_sub(1)?;
             Some((color(layout, bytes, index)?, 0))
         }
-        Coding::Fields16(masks) => Some((channels(masks, read_le(row, x.checked_mul(2)?, 2)?), 0)),
-        Coding::Rgb24 => Some((channels(Masks::RGB888, read_le(row, x.checked_mul(3)?, 3)?), 0)),
+        Coding::Fields16(masks) => Some((channels(masks, read_le(row, Span { start: x.checked_mul(2)?, len: 2 })?), 0)),
+        Coding::Rgb24 => Some((channels(Masks::RGB888, read_le(row, Span { start: x.checked_mul(3)?, len: 3 })?), 0)),
         Coding::Rgb32 => {
-            let raw = read_le(row, x.checked_mul(4)?, 4)?;
+            let raw = read_le(row, Span { start: x.checked_mul(4)?, len: 4 })?;
             let [.., kept] = raw.to_le_bytes();
             Some((channels(Masks::RGB888, raw), kept))
         }
-        Coding::Fields32(masks) => Some((channels(masks, read_le(row, x.checked_mul(4)?, 4)?), 0)),
+        Coding::Fields32(masks) => Some((channels(masks, read_le(row, Span { start: x.checked_mul(4)?, len: 4 })?), 0)),
         Coding::Rle8 | Coding::Rle4 => None,
     }
 }

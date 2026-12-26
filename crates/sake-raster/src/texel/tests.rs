@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::encode::{Tie, color, depth, half, ones, raw, srgb};
+use super::encode::{Cleared, Tie, color, depth, half, ones, raw, srgb};
 use super::shrink::{Grid, Source, halved, settled, sum, widened};
 use super::{Coding, bytes, fields, integral};
 
@@ -69,7 +69,7 @@ proptest! {
     /// 深さだけ、ステンシルだけの覆いを合わせると、両方の覆いになり、重ならない。
     #[test]
     fn depth_masks_split_the_pixel(format in prop::sample::select(vec![0x14, 0x28, 0x2D, 0x37]), value: u32, stencil: u32) {
-        let mask = |flags| depth(format, flags, value, stencil).unwrap().1;
+        let mask = |flags| depth(format, Cleared { flags, depth: value, stencil }).unwrap().1;
         for ((near, far), both) in mask(1).into_iter().zip(mask(2)).zip(mask(3)) {
             prop_assert!(near & far == 0 && near | far == both);
         }

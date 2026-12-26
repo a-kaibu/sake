@@ -336,6 +336,9 @@ pub struct Piece {
 }
 
 impl Image {
+    /// 一つの画素も無い画像。
+    pub const NONE: Image = Image { width: 0, height: 0, format: PixelFormat::ColorIndex, packing: Packing::Bits };
+
     /// glReadPixels と glDrawPixels の引数を確かめる。
     ///
     /// # 契約

@@ -8,14 +8,19 @@ use sake_num::{Absent, Clamped, OrAbsent as _};
 use super::arc::{self, Reach, Turn};
 use super::plane::{Frame, Plane};
 use super::bezier;
+use crate::geom::{Point, Size};
 
 /// 28.4 固定小数点の点。
 pub type Spot = (i64, i64);
 
+/// GetPath が渡す、32 ビットに収めた 28.4 固定小数点の点。画素の点 (`Point<i32>`) と取り違えない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sixteenths(pub Point<i32>);
+
 /// 画素の点の 28.4 固定小数点。GDI と同じく 32 ビットで折り返す (guest/mapbig.golden)。
 #[must_use]
-pub const fn whole(at: (i64, i64)) -> Spot {
-    (arc::wrap(at.0.wrapping_mul(16)), arc::wrap(at.1.wrapping_mul(16)))
+pub const fn whole(at: Point<i64>) -> Spot {
+    (arc::wrap(at.x.wrapping_mul(16)), arc::wrap(at.y.wrapping_mul(16)))
 }
 
 /// 前の点から続く一筆。
@@ -60,6 +65,24 @@ impl Clone for Figure {
     }
 }
 
+/// 弧の両端を決める、中心からの径の上の論理の点。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Between {
+    /// 始まりの径の点。
+    pub start: Point<i32>,
+    /// 終わりの径の点。
+    pub end: Point<i32>,
+}
+
+/// AngleArc の弧の角度 (度)。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sweep {
+    /// 始まり。
+    pub start: f32,
+    /// 回る量。正は反時計回り。
+    pub by: f32,
+}
+
 /// 弧の図形の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slice {
@@ -99,7 +122,7 @@ impl Figure {
             return None;
         }
         let points = match frame.pixels {
-            Some((area, Reach::Framed, turn)) => Vec::from(arc::ellipse_frame([area.left, area.top, area.right, area.bottom], turn)?),
+            Some((area, Reach::Framed, turn)) => Vec::from(arc::ellipse_frame(area, turn)?),
             Some((_, Reach::Filled, _)) | None => arc::whole_ellipse(&frame.oval),
         };
         Figure::bezier(&points).map(|figure| Figure { closed: true, ..figure })
@@ -107,8 +130,8 @@ impl Figure {
 
     /// RoundRect の輪郭。`corner` は角の楕円の論理の幅と高さで、どちらかが 0 なら Rectangle の輪郭。箱が裏返れば `None`。
     #[must_use]
-    pub fn round_rect(frame: &Frame, corner: (i32, i32)) -> Option<Figure> {
-        if corner.0 == 0 || corner.1 == 0 {
+    pub fn round_rect(frame: &Frame, corner: Size<i32>) -> Option<Figure> {
+        if corner.width == 0 || corner.height == 0 {
             return Some(Figure::rectangle(frame));
         }
         if frame.inverted() {
@@ -124,9 +147,9 @@ impl Figure {
         Some(Figure { start, segments, closed: true })
     }
 
-    /// 箱に入る楕円の、論理の径の点 `start` から `end` までの弧の輪郭。箱が裏返れば `None`。
+    /// 箱に入る楕円の、論理の径の二点の間の弧の輪郭。箱が裏返れば `None`。
     #[must_use]
-    pub fn arc(frame: &Frame, start: (i32, i32), end: (i32, i32), slice: Slice) -> Option<Figure> {
+    pub fn arc(frame: &Frame, Between { start, end }: Between, slice: Slice) -> Option<Figure> {
         if frame.inverted() {
             return None;
         }
@@ -138,10 +161,10 @@ impl Figure {
         Some(Figure { closed: slice != Slice::Arc, ..figure })
     }
 
-    /// 論理の中心 `center`、半径 `radius` の円の、`start` 度から `sweep` 度の弧の輪郭 (AngleArc)。正の `sweep` は反時計回り。
+    /// 論理の中心 `center`、半径 `radius` の円の、`sweep` の弧の輪郭 (AngleArc)。
     /// 円の端が 32 ビットに入らなければ `None`。
     #[must_use]
-    pub fn angle_arc(plane: &Plane, center: (i32, i32), radius: i64, start: f32, sweep: f32) -> Option<Figure> {
+    pub fn angle_arc(plane: &Plane, center: Point<i32>, radius: i64, Sweep { start, by: sweep }: Sweep) -> Option<Figure> {
         let (turn, start, sweep) = if sweep < 0.0 { (Turn::Clockwise, -start, -sweep) } else { (Turn::Counterclockwise, start, sweep) };
         Figure::bezier(&arc::angle_arc(&plane.circle(center, radius, turn)?.0, turn, start, sweep))
     }
@@ -189,8 +212,8 @@ impl Figure {
     }
 
     /// 大きさ `i32` へ収めた点の並び。型の番号は GetPath のもの (PT_MOVETO 6、PT_LINETO 2、PT_BEZIERTO 4、閉じる点は 1 を足す)。
-    pub(super) fn points(&self) -> Vec<((i32, i32), u8)> {
-        let small = |at: Spot| (i32::clamped(at.0), i32::clamped(at.1));
+    pub(super) fn points(&self) -> Vec<(Sixteenths, u8)> {
+        let small = |at: Spot| Sixteenths(Point { x: i32::clamped(at.0), y: i32::clamped(at.1) });
         let mut points = vec![(small(self.start), 6)];
         for segment in &self.segments {
             match *segment {

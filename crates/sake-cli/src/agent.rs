@@ -183,7 +183,7 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
         Ok(settled) => settled,
         Err(ended) => return report(&mut answers, *ended),
     };
-    show(&mut answers, &session, settled)?;
+    show(&mut answers, &mut session, settled)?;
     for line in commands.lines() {
         let until = match parse(&line?) {
             Ok(Line::Quit) => break,
@@ -198,14 +198,14 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
                 writeln!(answers, "error: {message}\n.")?;
                 answers.flush()?;
             }
-            Ok(None) => show(&mut answers, &session, true)?,
+            Ok(None) => show(&mut answers, &mut session, true)?,
             Ok(Some(until)) => {
                 let (next, settled) = match settle(session, until) {
                     Ok(settled) => settled,
                     Err(ended) => return report(&mut answers, *ended),
                 };
                 session = next;
-                show(&mut answers, &session, settled)?;
+                show(&mut answers, &mut session, settled)?;
             }
         }
     }
@@ -214,7 +214,7 @@ pub(crate) fn serve(host: NativeHost, program: Program<'_>, options: Options, co
 }
 
 /// 画面の木を一つ書く。
-fn show(answers: &mut impl Write, session: &Running, settled: bool) -> std::io::Result<()> {
+fn show(answers: &mut impl Write, session: &mut Running, settled: bool) -> std::io::Result<()> {
     if !settled {
         writeln!(answers, "busy")?;
     }

@@ -1006,3 +1006,16 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - dwSize が小さいと ANSI の Module32 は ERROR_INVALID_PARAMETER、W と `Process32FirstW` は ERROR_BAD_LENGTH。
 - 別の種類の写しへの `Module32First`・`Process32FirstW` は ERROR_NO_MORE_FILES。モジュールの写しを無いプロセスの番号で作ると ERROR_INVALID_PARAMETER。
 - kernel32 のパスは `C:\Windows\System32\KERNEL32.DLL`、ntdll と名前で読み込んだ winmm は `C:\Windows\SYSTEM32\` の下。
+
+## TerminateThread (guest/termthread.golden)
+
+- 止まっている・走っている・待っているスレッドと自分自身を終わらせて TRUE。最後のエラーは変えない。終了コードは渡した値で、終わったスレッドには TRUE を返すだけで変わらない。
+- FLS の後始末の関数は呼ばない。持っていたミューテックスは放棄 (WAIT_ABANDONED) になり、クリティカルセクションは持たれたまま残る。
+- 待っていた自動リセットのイベントは、後で合図しても終わったスレッドに取られない。
+- 閉じたハンドル・NULL・イベントのハンドルは ERROR_INVALID_HANDLE。
+
+## パイプの両端のプロセスの番号と Toolhelp32ReadProcessMemory (guest/procmisc.golden)
+
+- GetNamedPipeServerProcessId・GetNamedPipeClientProcessId は、片端を閉じた後も両方の番号を答える。無名のパイプも同じ。
+- クライアントの居ないサーバーの端のクライアントの番号は ERROR_NOT_FOUND。切られたクライアントの端は ERROR_PIPE_NOT_CONNECTED。閉じたハンドルと NULL は ERROR_INVALID_HANDLE。
+- Toolhelp32ReadProcessMemory は番号 0 と無い番号が ERROR_INVALID_PARAMETER。大きさ 0 は TRUE、読めない番地は ERROR_PARTIAL_COPY。

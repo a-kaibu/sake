@@ -1,7 +1,7 @@
 //! 描画のバッファの純な規則: 画素の形、大きさ、写す四角、画素の変え方。
 
 use sake_save::Save;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Rect, Size};
 
 /// BP_PAINTPARAMS の大きさ。
 pub const PARAMS_SIZE: u32 = 16;
@@ -126,7 +126,7 @@ pub const fn form(format: u32) -> Option<Form> {
 ///
 /// 篩型で絞らない: 四角はどの値でも (収まらなければ拒む)
 #[must_use]
-pub fn dib_size(form: Form, area: Rect<i32>) -> Option<(i32, i32)> {
+pub fn dib_size(form: Form, area: Rect<i32>) -> Option<Size<i32>> {
     if area.is_empty() {
         return None;
     }
@@ -136,7 +136,7 @@ pub fn dib_size(form: Form, area: Rect<i32>) -> Option<(i32, i32)> {
         Form::TopDownMono => width.checked_add(31)? & !31,
         Form::Compatible | Form::Dib | Form::TopDown => width,
     };
-    Some((width, if form.top_down() { height.checked_neg()? } else { height }))
+    Some(Size { width, height: if form.top_down() { height.checked_neg()? } else { height } })
 }
 
 /// 左右か上下の逆の四角か (BufferedPaintClear と BufferedPaintSetAlpha が断る)。

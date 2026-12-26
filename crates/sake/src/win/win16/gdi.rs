@@ -101,7 +101,7 @@ fn mul_div(_: &mut Windows, _: &mut Env<'_>, call: &Call16) -> Result<Reply16, E
         let [low, high, _, _] = value.to_le_bytes();
         i16::from_le_bytes([low, high])
     });
-    let found = sake_win16::math::mul_div(number, numerator, denominator);
+    let found = sake_win16::math::mul_div(number, sake_win16::math::Ratio { numerator, denominator });
     Ok(Reply16::Return(u32::from(found.cast_unsigned())))
 }
 

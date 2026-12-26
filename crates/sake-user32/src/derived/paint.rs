@@ -498,9 +498,9 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
                 super::ink::hollow(ctx, hwnd, field, dc)?;
             }
             let at = super::super::family::relative(ctx.dll(), family, outer).ok_or(state("描くコントロールの親が無い"))?;
-            needs::move_origin(ctx, dc, (at.x.wrapping_neg(), at.y.wrapping_neg()));
+            needs::move_origin(ctx, dc, Point { x: at.x.wrapping_neg(), y: at.y.wrapping_neg() });
         }
-        (Stage::Front, Some(_)) => needs::move_origin(ctx, dc, (0, 0)),
+        (Stage::Front, Some(_)) => needs::move_origin(ctx, dc, Point { x: 0, y: 0 }),
         (Stage::Font, Some((_, _, Derived::Button { font }))) => needs::select_font(ctx, dc, font),
         (Stage::Face, Some((client, _, Derived::Button { .. }))) => {
             if !needs::plain(ctx, dc, rgb(Color::Face3d)) {

@@ -1,6 +1,7 @@
 //! BMP の読み方の試験。
 
 use crate::file::tests::matched;
+use crate::file::{Fault, File, Unread, cut_bmp};
 
 #[test]
 fn bitmaps_match_the_measured_rules() {
@@ -15,4 +16,47 @@ fn broken_bitmaps_answer_as_windows() {
 #[test]
 fn run_lengths_match_the_measured_rules() {
     assert_eq!(matched(&["bmprle"]), 18);
+}
+
+/// 幅 3、高さ `height` の 24 ビットの BMP。画素は位置で決まる。
+fn small(height: i32) -> Vec<u8> {
+    let mut file = b"BM".to_vec();
+    for word in [0_u32, 0, 54, 40, 3, height.cast_unsigned()] {
+        file.extend_from_slice(&word.to_le_bytes());
+    }
+    file.extend_from_slice(&[1, 0, 24, 0]);
+    file.extend_from_slice(&[0; 24]);
+    file.extend((0..48_u8).take(usize::try_from(height.unsigned_abs()).unwrap().saturating_mul(12)));
+    file
+}
+
+#[test]
+fn a_bitmap_head_tells_what_the_whole_file_tells() {
+    for height in [4, -4] {
+        let data = small(height);
+        let length = u64::try_from(data.len()).unwrap();
+        let whole = File::read(&data).unwrap();
+        let head = File::head_of_bmp(&data[..54], length).unwrap();
+        let (one, other) = (&head.pictures[0], &whole.pictures[0]);
+        assert_eq!((one.size, one.format, one.resolution, &one.palette, one.reads), (other.size, other.format, other.resolution, &other.palette, other.reads));
+        assert_eq!(File::head_of_bmp(&data[..54], length.saturating_sub(1)), Err(Unread::Fault(Fault::Pixels)));
+    }
+}
+
+#[test]
+fn rows_of_a_bitmap_make_a_picture_of_those_rows() {
+    for height in [4, -4] {
+        let data = small(height);
+        let whole = File::read(&data).unwrap().pictures.remove(0);
+        let lines: Vec<&[u8]> = (1..3_usize)
+            .map(|y| {
+                let line = if height > 0 { 3_usize.saturating_sub(y) } else { y };
+                &data[54_usize.saturating_add(line.saturating_mul(12))..][..9]
+            })
+            .collect();
+        let cut = cut_bmp(&data[..54], &lines).unwrap();
+        assert_eq!(cut.size.height, 2);
+        let (cut, whole) = (cut.pixels.unwrap(), whole.pixels.unwrap());
+        assert_eq!((cut.row(0), cut.row(1)), (whole.row(1), whole.row(2)));
+    }
 }

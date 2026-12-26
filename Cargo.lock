@@ -1337,6 +1337,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-num",
  "sake-raster",
@@ -1441,6 +1442,7 @@ dependencies = [
  "sake-font",
  "sake-gdi32",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
