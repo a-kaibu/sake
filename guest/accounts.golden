@@ -241,10 +241,10 @@ S-1-5-21-1-2-3-500: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x00000
 [\Administrators]: result=0x00000001 error=0x000004d2 sid=S-1-5-32-544 domain=BUILTIN use=0x00000004 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 [\Guest]: result=0x00000001 error=0x000004d2 sid=M-501 domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 [BUILTIN\BUILTIN]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
-[NT SERVICE\NT SERVICE]: result=0x00000001 error=0x000004d2 sid=S-1-5-80 domain=NT SERVICE use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
-[Window Manager\Window Manager]: result=0x00000001 error=0x000004d2 sid=S-1-5-90 domain=Window Manager use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
-[NT VIRTUAL MACHINE\NT VIRTUAL MACHINE]: result=0x00000001 error=0x000004d2 sid=S-1-5-83 domain=NT VIRTUAL MACHINE use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
-[NT VIRTUAL MACHINE\]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT SERVICE\NT SERVICE]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[Window Manager\Window Manager]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT VIRTUAL MACHINE\NT VIRTUAL MACHINE]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
+[NT VIRTUAL MACHINE\]: result=0x00000001 error=0x000004d2 sid=S-1-5-83 domain=NT VIRTUAL MACHINE use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 [Mandatory Label\Mandatory Label]: result=0x00000001 error=0x000004d2 sid=S-1-16 domain=Mandatory Label use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 [NT SERVICE\]: result=0x00000001 error=0x000004d2 sid=S-1-5-80 domain=NT SERVICE use=0x00000005 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 [Mandatory Label\]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
@@ -264,7 +264,7 @@ S-1-5-21-1-2-3-500: result=0x00000000 error=0x00000534 sizes=0x0000012c/=0x00000
 [.\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
 [<machine>\Users]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
 [BUILTIN\<user>]: result=0x00000000 error=0x00000534 sizes=0x00000050/=0x0000012c W result=0x00000000 error=0x00000534
-[<machine>\<machine>]: result=0x00000001 error=0x000004d2 sid=M domain=<machine> use=0x00000003 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
+[<machine>\<machine>]: result=0x00000001 error=0x000004d2 sid=M-<user> domain=<machine> use=0x00000001 sid_size=0x00000050 extra=0x00000000 W result=0x00000001 error=0x000004d2
 system.account result=0x00000001 error=0x000000cb
 system.missing result=0x00000000 error=0x00000534
 system.empty result=0x00000001 error=0x000004d2

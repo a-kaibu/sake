@@ -174,11 +174,12 @@ static ACCOUNTS: &[Account] = &[
     entry(5, local!(1001), USER_NAME, MACHINE_NAME, Kind::User),
 ];
 
-/// `領域\\` の形 (名前が空) で引けるもの。NT SERVICE と Window Manager は領域なのに決まった組の種類で答える。
-static TRAILING: [Account; 4] = [
+/// `領域\\` の形 (名前が空) で引けるもの。NT SERVICE・NT VIRTUAL MACHINE・Window Manager は領域なのに決まった組の種類で答える。
+static TRAILING: [Account; 5] = [
     entry(5, &[32], BUILTIN, BUILTIN, Kind::Domain),
     entry(5, local!(), "", MACHINE_NAME, Kind::Domain),
     entry(5, &[80], SERVICE, SERVICE, Kind::WellKnownGroup),
+    entry(5, &[83], MACHINES, MACHINES, Kind::WellKnownGroup),
     entry(5, &[90], WINDOW, WINDOW, Kind::WellKnownGroup),
 ];
 
@@ -211,9 +212,9 @@ impl Account {
             None => Self::bare(name),
             Some(("", rest)) => Self::bare(rest),
             Some((domain, "")) => TRAILING.iter().find(|account| same(account.domain, domain)),
-            // BUILTIN の領域そのものは、領域を付けると引けない。
+            // 領域そのものに領域を付けて引けるのは Mandatory Label だけ。
             Some((domain, rest)) => Self::preferred(rest, |account| {
-                !(account.kind == Kind::Domain && account.domain == BUILTIN) && (same(account.domain, domain) || (account.domain.is_empty() && same(domain, NT)))
+                (account.kind != Kind::Domain || account.domain == LABEL) && (same(account.domain, domain) || (account.domain.is_empty() && same(domain, NT)))
             }),
         }
     }

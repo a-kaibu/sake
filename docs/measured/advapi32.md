@@ -96,3 +96,14 @@
 
 - ShellExecuteExA の動詞 runas で起こし、UAC の確認で「はい」を押した子: TokenElevationType は 2 (Full)、TokenElevation は 1、CheckTokenMembership(NULL, 組み込みの Administrators) は 1。sake は runas の子をこのトークンにする (確認は「はい」とする)。
 - 同じ実行ファイルを動詞 NULL で起こした子は普段のトークン (3・0・0)。
+
+## 名前と SID の引き合い (LookupAccountSid・LookupAccountName、guest/accounts.golden・rawptrk.golden)
+
+- LookupAccountSid は、入れ物に収まらなければ名前と領域の両方の大きさに 0 を含めた長さを書いて 122。名前の番地が NULL でも大きさが足りれば成功する。SID が NULL か壊れていれば 87、知らなければ 1332。部分の数を版より先に読み、種類を名前より先に書く。
+- LookupAccountName は、成功すると SID の大きさを変えず、領域の大きさに 0 を除く長さを書く。NULL・空・`\` の名前は BUILTIN。
+- `領域\` で引けるのは BUILTIN・機械・NT SERVICE・NT VIRTUAL MACHINE・Window Manager だけで、後の三つは種類が 5 (決まった組)。領域に領域を付けた形は `Mandatory Label\Mandatory Label` だけ引ける。`NT AUTHORITY\Everyone` のように領域の無い組は NT AUTHORITY を付けても引ける。
+- LocalService・NetworkService は引けるが LocalSystem は引けない。NT SERVICE・NT VIRTUAL MACHINE・Window Manager の下の組は領域を付けないと引けない。
+- 機械の名前を引く機械に指すと、成功しても最後のエラーは 203。
+- LookupPrivilegeName は、LUID が NULL なら 1780、特権でなければ 1313。成功の最後のエラーは 0。
+- GetUserNameW は、収まらなくても入る分の文字を書き、大きさに 0 を含めた長さを書いて 122。
+- advapi32 は LookupAccountSidLocal を公開しない。
