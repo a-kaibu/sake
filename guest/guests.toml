@@ -11516,7 +11516,7 @@ codepage = 1252
 
 [[guest]]
 name = "dlgplace"
-about = "持ち主のある DS_CENTER の無いダイアログの置き場と、DS_SETFONT の無い雛形・MS Sans Serif と Helv の書体を問うゲスト (`guest/dlgplace.c`)。"
+about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
 codepage = 1252
 

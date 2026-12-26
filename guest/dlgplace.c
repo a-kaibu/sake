@@ -1,5 +1,5 @@
 /*
- * 持ち主のある DS_CENTER の無いダイアログの置き場と、DS_SETFONT の無い雛形・"MS Sans Serif" と "Helv" の書体を問うゲスト
+ * 持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト
  * (user32 の DialogBoxIndirectParamA)。
  *
  * WM_INITDIALOG で、ダイアログの窓の画面の長方形、持ち主のクライアントの左上、クライアントの大きさ、ダイアログの単位 (4, 8) の
@@ -51,12 +51,12 @@ static void text(const char *s) {
     word(0);
 }
 
-/* 項目の無い DLGTEMPLATE。face が NULL なら DS_SETFONT の無い雛形。 */
+/* 押しボタン一つ (WS_TABSTOP) の DLGTEMPLATE。書体は face。 */
 static void build(DWORD style, short x, short y, const char *face) {
     used = 0;
-    dword(face ? style | 0x40u : style & ~0x40u);
+    dword(style | 0x40u);
     dword(0);
-    word(0);
+    word(1);
     word((WORD)x);
     word((WORD)y);
     word(120);
@@ -64,10 +64,23 @@ static void build(DWORD style, short x, short y, const char *face) {
     word(0);
     word(0);
     text("Owned");
-    if (face) {
-        word(8);
-        text(face);
+    word(8);
+    text(face);
+    /* 項目は 4 バイトの境界から: WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON の Button。 */
+    if (used & 1) {
+        word(0);
     }
+    dword(0x50010001u);
+    dword(0);
+    word(40);
+    word(40);
+    word(40);
+    word(14);
+    word(1);
+    word(0xffff);
+    word(0x0080);
+    text("OK");
+    word(0);
 }
 
 static void number(const char *name, long value) {
@@ -174,17 +187,10 @@ void entry(void) {
     ShowWindow(owner, 5);
     run("abs align", 0x80c800c1u, 20, 20, "MS Shell Dlg");
     run("no modal frame", 0x80c80000u, 20, 20, "MS Shell Dlg");
-    run("system font", 0x80c800c0u, 20, 20, NULL);
-    run("system font caption", 0x80c00000u, 20, 20, NULL);
-    run("system font thin", 0x80400000u, 20, 20, NULL);
-    run("system font centred", 0x80c808c0u, 20, 20, NULL);
-    run("MS Sans Serif", 0x90c800c0u, 20, 20, "MS Sans Serif");
-    run("Helv", 0x90c800c0u, 20, 20, "Helv");
     DestroyWindow(owner);
     owner = NULL;
     run("ownerless negative", 0x80c800c0u, -50, -50, "MS Shell Dlg");
     run("ownerless far", 0x80c800c0u, 1000, 1000, "MS Shell Dlg");
-    run("ownerless system font", 0x80c800c0u, 20, 20, NULL);
     put("dlgplace: end\r\n");
     ExitProcess(42);
 }

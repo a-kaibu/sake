@@ -61,7 +61,9 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
+use sake_user32_core::placing::Placing;
 use sake_user32_core::template::{self, Name, Template};
+use sake_geom::{Point, Size};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -91,8 +93,10 @@ const DS_CONTEXTHELP: u32 = 0x2000;
 const WS_EX_CONTEXTHELP: u32 = 0x0400;
 /// DS_CENTER。
 const DS_CENTER: u32 = 0x0800;
+/// DS_ABSALIGN: 位置を画面の左上から測る。
+const DS_ABSALIGN: u32 = 0x0001;
 /// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER・DS_CONTEXTHELP)。
-const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP;
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER | DS_CONTEXTHELP | DS_ABSALIGN;
 /// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
 /// 様式に WS_EX_WINDOWEDGE が付く)。
 const MENU_POPUP: u32 = 0x80C8_0000;
@@ -629,11 +633,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
     }
     let center = style & DS_CENTER != 0;
-    // DS_CENTER の無いダイアログは、持ち主の無いものだけを測った。位置はダイアログの単位を画面の画素にしたもの (Windows 実機
-    // guest/dxmenu.golden の created と guest/dlghelp.golden の dialog)。
-    if !center && owner.is_some() {
-        return Err(unsupported(API, User32Case::DialogPosition));
-    }
     let (handle, units) = template_font(ctx, template)?;
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
@@ -655,13 +654,23 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
         (left, top)
     } else {
-        let [left, top, _, _] = to_pixels([i32::from(template.units.x), i32::from(template.units.y), 0, 0], units);
-        let right = left.saturating_add(outer_width);
-        let bottom = top.saturating_add(outer_height);
-        if left < work.left || top < work.top || right > work.right || bottom > work.bottom {
-            return Err(unsupported(API, User32Case::DialogPosition));
-        }
-        (left, top)
+        // DS_CENTER の無いダイアログは、持ち主のクライアントの左上から (持ち主が無いか DS_ABSALIGN なら画面の左上から) 置く。
+        let origin = match owner.filter(|_| style & DS_ABSALIGN == 0) {
+            Some(owner) => {
+                let client = ctx.dll().window(owner.0).ok_or(state("持ち主が無い"))?.client();
+                Point { x: client.left, y: client.top }
+            }
+            None => Point { x: 0, y: 0 },
+        };
+        let placing = Placing {
+            origin,
+            units: Point { x: i32::from(template.units.x), y: i32::from(template.units.y) },
+            base: Size { width: units.0, height: units.1 },
+            outer: Size { width: outer_width, height: outer_height },
+            work: sake_geom::Rect { left: work.left, top: work.top, right: work.right, bottom: work.bottom },
+        };
+        let corner = placing.corner().ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        (corner.x, corner.y)
     };
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
