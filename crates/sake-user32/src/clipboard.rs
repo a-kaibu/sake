@@ -34,14 +34,18 @@ use sake::win::{Reply, state};
 use super::api::{send, window_or_fail};
 use super::{Hwnd, TickCount};
 
-pub(crate) mod board;
 pub(crate) mod cases;
 mod text;
 #[cfg(kani)]
 mod proofs;
 
-use self::board::{PlacedBlock, CF_LOCALE, Data, Format, Notice};
-use self::text::TextFormat;
+use sake_user32_core::clipboard::{self as core_board, CF_LOCALE, Data, Format, PlacedBlock, Process};
+use sake_user32_core::clipboard::formats::{TextFormat, terminate};
+
+/// 全てのプロセスで一つのクリップボード。
+pub(crate) type Board = core_board::Board<ThreadId, Hwnd>;
+/// クリップボードの中身が変わったことの知らせ。
+pub type Notice = core_board::Notice<Hwnd>;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
@@ -282,7 +286,7 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: 手はどの値でも (返すだけ)
 fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
-    block.within(ctx.core().pid).ok_or(unsupported(api, ClipboardCase::OtherProcess))
+    block.within(Process(ctx.core().pid)).ok_or(unsupported(api, ClipboardCase::OtherProcess))
 }
 
 /// 空にする。
@@ -355,13 +359,13 @@ fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (ClipboardF
             if bytes.len() < text.unit() {
                 return Err(unsupported(API, ClipboardCase::ShortText));
             }
-            text::terminate(&mut bytes, text);
+            terminate(&mut bytes, text);
             write(ctx, at, &bytes)?;
         }
         if super::needs::global_moveable(ctx, API, handle.0)? {
             ctx.set_last_error(WinError::SUCCESS)?;
         }
-        Data::Placed(PlacedBlock::new(ctx.core().pid, handle.0))
+        Data::Placed(PlacedBlock::new(Process(ctx.core().pid), handle.0))
     };
     if let Some(old) = ctx.dll_mut().clipboard.place(format, data) {
         let old = own_block(ctx, API, old)?;
@@ -429,7 +433,7 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
     };
     let Some((handle, at)) = super::needs::alloc_global(ctx, API, contents.len())? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     write(ctx, at, &contents)?;
-    let block = PlacedBlock::new(ctx.core().pid, handle);
+    let block = PlacedBlock::new(Process(ctx.core().pid), handle);
     ctx.dll_mut().clipboard.keep(wanted, block);
     ctx.fail(WinError::SUCCESS, handle)
 }

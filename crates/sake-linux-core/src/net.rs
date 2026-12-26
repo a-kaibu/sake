@@ -1,11 +1,13 @@
-//! `/proc/net` の表の内容。IPv4 のソケットはまだ作れないので `tcp`・`udp`・`raw` は見出しだけで、`unix` は開いているソケットが並ぶ。
+//! `/proc/net` の表の内容。`tcp`・`udp`・`unix` は開いているソケットが並び、`raw` は作れないので見出しだけ。
+
+use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
 
 use crate::socket::Kind;
 
 /// `tcp` の見出し (`tcp4_seq_show`)。
-pub const TCP: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     \n";
+const TCP: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     \n";
 /// `udp` の見出し (`udp4_seq_show`)。
-pub const UDP: &[u8] = b"   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops            \n";
+const UDP: &[u8] = b"   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops            \n";
 /// `raw` の見出し (`raw_seq_show`)。
 pub const RAW: &[u8] = b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode ref pointer drops\n";
 /// `unix` の見出し (`unix_seq_show`)。
@@ -92,6 +94,77 @@ pub fn local(sockets: &[Row<'_>]) -> Vec<u8> {
         text.extend_from_slice(format!("0000000000000000: {held:08X} 00000000 {flags:08X} {kind:04X} {state:02X} {inode:5}").as_bytes());
         text.extend(named(name));
         text.push(b'\n');
+    }
+    text
+}
+
+/// 番地と port の欄。番地は網の順の 4 byte を機械の順に読んだ数。
+fn field(Endpoint { address, port }: Endpoint) -> String {
+    format!("{:08X}:{port:04X}", u32::from_le_bytes(address))
+}
+
+/// 状態の番号 (`include/net/tcp_states.h`)。
+const fn numbered(state: InternetState) -> u8 {
+    match state {
+        InternetState::Established => 1,
+        InternetState::SynSent => 2,
+        InternetState::FinWait2 => 5,
+        InternetState::TimeWait => 6,
+        InternetState::Closed => 7,
+        InternetState::CloseWait => 8,
+        InternetState::Listening => 10,
+    }
+}
+
+/// 行を空白で `width` まで伸ばして改行で終える。
+fn padded(text: &mut Vec<u8>, mut line: String, width: usize) {
+    while line.len() < width {
+        line.push(' ');
+    }
+    text.extend_from_slice(line.as_bytes());
+    text.push(b'\n');
+}
+
+/// `tcp` の内容。
+///
+/// # 契約
+/// - 後: 見出しと、並びの順の番号を持つ行。閉じた後に残る接続は利用者も inode 番号も 0 で、消えるまでの時間 (100 分の 1 秒) を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 並びはどれでも
+#[must_use]
+pub fn tcp(rows: &[InternetRow]) -> Vec<u8> {
+    let mut text = TCP.to_vec();
+    for (number, &InternetRow { local, remote, state, received, user, inode, dropped: _, remaining }) in rows.iter().enumerate() {
+        let head = format!("{number:4}: {} {} {:02X} {:08X}:{received:08X}", field(local), field(remote), numbered(state), 0);
+        let line = if remaining > 0 {
+            format!("{head} 03:{:08X} {:08X} {:5} {:8} 0 3 0000000000000000", remaining.saturating_mul(100), 0, 0, 0)
+        } else {
+            // (再送の時計は、返事を待つ接続だけが持つ)
+            let (timer, expires, tail) = match state {
+                InternetState::Listening => (0, 0, "100 0 0 10 0"),
+                InternetState::SynSent => (1, 100, "100 0 0 10 -1"),
+                InternetState::Established | InternetState::FinWait2 | InternetState::TimeWait | InternetState::Closed | InternetState::CloseWait => (0, 0, "20 4 30 10 -1"),
+            };
+            let held: u8 = if state == InternetState::Listening && received > 0 { 2 } else { 1 };
+            format!("{head} {timer:02X}:{expires:08X} {:08X} {user:5} {:8} {inode} {held} 0000000000000000 {tail}", 0, 0)
+        };
+        padded(&mut text, line, 149);
+    }
+    text
+}
+
+/// `udp` の内容。
+///
+/// # 契約
+/// - 後: 見出しと、ソケットごとの一行。受け口の占める大きさと、捨てた数を持つ @test(sake-linux-core net::tests::each_connection_has_a_line) @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 並びはどれでも
+#[must_use]
+pub fn udp(rows: &[InternetRow]) -> Vec<u8> {
+    let mut text = UDP.to_vec();
+    for (number, &InternetRow { local, remote, state, received, user, inode, dropped, remaining: _ }) in rows.iter().enumerate() {
+        let line = format!("{number:5}: {} {} {:02X} {:08X}:{received:08X} 00:00000000 {:08X} {user:5} {:8} {inode} 2 0000000000000000 {dropped}", field(local), field(remote), numbered(state), 0, 0, 0);
+        padded(&mut text, line, 127);
     }
     text
 }

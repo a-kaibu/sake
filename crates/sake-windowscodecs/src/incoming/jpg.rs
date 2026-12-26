@@ -46,7 +46,7 @@ fn stream_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&
 ///
 /// 篩型で絞らない: 写しはどれでも
 pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying) -> Result<Reply, Halt> {
-    let band = Band { top: copying.y, bottom: copying.y.saturating_add(copying.height) };
+    let band = Band::of(copying.rect());
     let pulled = stream_of(ctx, copying.this)?.begin(band);
     pursued(ctx, ticket, copying, pulled)
 }
@@ -75,7 +75,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copyin
 ///
 /// 篩型で絞らない: 状態はどれでも
 fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying, pulled: Pulled) -> Result<Reply, Halt> {
-    let below = copying.y.saturating_add(copying.height);
+    let below = Band::of(copying.rect()).bottom;
     let (result, end) = match pulled {
         Pulled::Ask(ask) => return asked(ctx, ticket, copying, ask),
         Pulled::Ready => (S_OK, below),
@@ -96,7 +96,7 @@ fn pursued(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, copying: Copying, 
 ///
 /// 篩型で絞らない: 行はどれでも
 fn written(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: &Copying, end: u32) -> Result<(), Halt> {
-    let count = end.saturating_sub(copying.y);
+    let count = Band { top: copying.y, bottom: end }.height();
     if count == 0 {
         return Ok(());
     }

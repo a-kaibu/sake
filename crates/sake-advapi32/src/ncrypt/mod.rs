@@ -15,6 +15,7 @@ use sake_save::Save;
 pub mod cases;
 
 pub mod keys;
+pub mod properties;
 
 use crate::cng_guest::{Refusal, name_at};
 use cases::NcryptCase;
@@ -45,18 +46,21 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 13] = [
+static APIS: [Api; 16] = [
     api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
     api!(Ncrypt, "NCryptDeleteKey", delete_key),
     api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
+    api!(Ncrypt, "NCryptEnumStorageProviders", properties::enum_storage_providers),
     api!(Ncrypt, "NCryptExportKey", keys::export_key),
     api!(Ncrypt, "NCryptFinalizeKey", keys::finalize_key),
     api!(Ncrypt, "NCryptFreeBuffer", free_buffer),
     api!(Ncrypt, "NCryptFreeObject", free_object),
+    api!(Ncrypt, "NCryptGetProperty", properties::get_property),
     api!(Ncrypt, "NCryptImportKey", keys::import_key),
     api!(Ncrypt, "NCryptIsAlgSupported", is_alg_supported),
     api!(Ncrypt, "NCryptIsKeyHandle", is_key_handle),
     api!(Ncrypt, "NCryptOpenStorageProvider", open_storage_provider),
+    api!(Ncrypt, "NCryptSetProperty", properties::set_property),
     api!(Ncrypt, "NCryptSignHash", keys::sign_hash),
     api!(Ncrypt, "NCryptVerifySignature", keys::verify_signature),
 ];
@@ -206,15 +210,37 @@ fn enum_algorithms(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), Flags
             return Ok(Reply::Return(status));
         }
     };
-    let size = storage::listing_size(&rows).ok_or(unsupported(API, NcryptCase::HeapExhausted))?;
-    let block = ctx.heap_alloc(size)?.ok_or(unsupported(API, NcryptCase::HeapExhausted))?;
-    let bytes = storage::listing(&rows, block).ok_or(unsupported(API, NcryptCase::HeapExhausted))?;
+    publish(ctx, API, Listing { rows: rows.len(), made: |base| storage::listing(&rows, base) }, (count, list))
+}
+
+/// ヒープに置く並び: 行の数と、置く番地から並びを作る関数。
+struct Listing<F: Fn(u32) -> Option<Vec<u8>>> {
+    /// 行の数。
+    rows: usize,
+    /// 番地 `base` に置く並び。
+    made: F,
+}
+
+/// 並び `listing` をプロセスのヒープに置き、数と番地を書いて SUCCESS。
+///
+/// # 契約
+/// - 拒む: 尽きたヒープ、書けない出力先は `Unsupported`
+/// - 後: ヒープの並びの番地と行の数を書く @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptprop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, listing: Listing<F>, (count, list): (Va, Va)) -> Result<Reply, End> {
+    let exhausted = || unsupported(api, NcryptCase::HeapExhausted);
+    let size = (listing.made)(0).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or_else(exhausted)?;
+    let block = ctx.heap_alloc(size)?.ok_or_else(exhausted)?;
+    let bytes = (listing.made)(block).ok_or_else(exhausted)?;
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, NcryptCase::UnwritableOutput));
+        return Err(unsupported(api, NcryptCase::UnwritableOutput));
     }
-    let number = u32::try_from(rows.len()).map_err(|_| unsupported(API, NcryptCase::HeapExhausted))?;
-    put(ctx, API, count, number)?;
-    put(ctx, API, list, block)?;
+    let number = u32::try_from(listing.rows).map_err(|_| exhausted())?;
+    put(ctx, api, count, number)?;
+    put(ctx, api, list, block)?;
     Ok(Reply::Return(SUCCESS))
 }
 

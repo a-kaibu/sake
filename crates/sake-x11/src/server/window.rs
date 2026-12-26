@@ -55,6 +55,8 @@ pub(super) mod mask {
     /// ボタンを押していないときの動き (PointerMotion)。
     pub(crate) const MOTION: EventMask = EventMask(1 << 6);
     pub(crate) const MOTION_HINT: EventMask = EventMask(1 << 7);
+    /// ボタンを押したままの動き (Button1Motion から Button5Motion と ButtonMotion)。
+    pub(crate) const DRAG: EventMask = EventMask(0x3F00);
     pub(crate) const KEYMAP: EventMask = EventMask(1 << 14);
     pub(crate) const EXPOSURE: EventMask = EventMask(1 << 15);
     pub(crate) const VISIBILITY: EventMask = EventMask(1 << 16);

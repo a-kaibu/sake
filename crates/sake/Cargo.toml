@@ -20,6 +20,7 @@ sake-mem.workspace = true
 sake-input-core.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
+sake-advapi32-core.workspace = true
 sake-kernel32-core.workspace = true
 sake-win64.workspace = true
 kome.workspace = true

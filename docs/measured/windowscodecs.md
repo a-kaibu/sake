@@ -445,4 +445,6 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
     (p, L+2)。読み越えた後の位置の問い合わせは、本文を読み込む前 (長さの語まで読んだ所) で行う (guest/wicjpgapp.golden)。
 - 塊の順は問わない (JFIF が二つあっても、COM の後でもよい)。
 - APPn が 4096 バイトの読みの境をまたいでも、長さの語まで届いた所で位置を聞く。
-- APP2、APP13、APP14 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので `UnmeasuredFile` で止まる。
+- APP14 の塊 (中身が Adobe でもそうでなくても) があると、全ての塊を読み越えた後、読み手の前に先頭へ移って見出しをもう一度読む
+  (guest/wicjpgadobe.golden)。塊の読み手は中身を知らない塊と同じ。
+- APP2、APP13 の塊と、APP1 の Exif と XMP の塊は、読み手の前にも流れを読むので `UnmeasuredFile` で止まる。
