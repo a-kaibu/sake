@@ -6742,6 +6742,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 bool,
 };
+`sake_net_core::winsock::select::Listed` = {
+  1 packed u32,
+  2 packed u32,
+  3 packed u32,
+};
 `sake_net_core::winsock::stream::Break` = <
   1 {},
   2 {},
@@ -7585,7 +7590,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 3 list u32,
   2 list `sake_services::ws2_32::selected::Member`,
   3 { 1? u64, },
-  4 array 3 list packed u32,
+  4 `sake_net_core::winsock::select::Listed`,
 };
 `sake_services::ws2_32::waits::Call` = <
   1 { 1 u64, },
