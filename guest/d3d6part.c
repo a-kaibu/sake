@@ -301,6 +301,88 @@ static void extents(void) {
     }
 }
 
+/* 半端な画面の座標の範囲の丸めと、二つの据え方を混ぜた背景の深度面。 */
+static void mixed(void *depth) {
+    static const DWORD RECT_ALL[4] = {0, 0, SIDE, SIDE};
+    static const float PLACES[4][2] = {{0.3125f, -0.3125f}, {-0.3125f, 0.3125f}, {0.1875f, -0.1875f}, {-0.56640625f, 0.56640625f}};
+    static const struct known OLDEST = {"surface1", {0x6c14db81u, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}}};
+    struct colored from;
+    DWORD to[8];
+    DWORD high[4];
+    DWORD data[13];
+    DWORD off;
+    DWORD flags;
+    DWORD i;
+    DWORD k;
+    void *first;
+    void *second;
+    void *older = NULL;
+    for (i = 0; i < 4; i++) {
+        for (flags = 1; flags <= 2; flags++) {
+            from.at[0] = PLACES[i][0];
+            from.at[1] = PLACES[i][1];
+            from.at[2] = 0.5f;
+            from.zero = 0;
+            from.color = 0xff204080u;
+            from.specular = 0xff000000u;
+            from.uv[0] = from.uv[1] = 0.0f;
+            for (k = 0; k < 13; k++) {
+                data[k] = 0;
+            }
+            data[0] = 52;
+            data[1] = (DWORD)&from;
+            data[2] = sizeof(struct colored);
+            data[3] = (DWORD)to;
+            data[4] = 32;
+            data[5] = (DWORD)high;
+            data[9] = data[10] = 100;
+            data[11] = data[12] = (DWORD)-100;
+            say("round", VIEW(view, transform_vertices)(view, 1, data, flags, &off));
+            words(data + 9, 4);
+            put("\r\n");
+        }
+    }
+    first = z_surface();
+    second = z_surface();
+    /* 外すときに手放すので、壊れないように参照を足しておく。 */
+    for (i = 0; i < 4; i++) {
+        ((CALL1)SLOT(first, 1))(first);
+        ((CALL1)SLOT(second, 1))(second);
+    }
+    put("    mixed");
+    both(first, second);
+    say("1set", ((CALL2)SLOT(view, 10))(view, first));
+    both(first, second);
+    say("clear1", VIEW(view, clear)(view, 1, RECT_ALL, 1));
+    say("clear3", VIEW(view, clear)(view, 1, RECT_ALL, 3));
+    put("\r\n");
+    if (at->number == 3) {
+        say("clear21", VIEW(view, clear2)(view, 1, RECT_ALL, 1, 0, 0.5f, 0));
+        put("\r\n");
+        ((CALL3)SLOT(first, 0))(first, &OLDEST.iid, &older);
+        say("1set", ((CALL2)SLOT(view, 10))(view, older));
+        both(first, second);
+        say("clear2", VIEW(view, clear2)(view, 1, RECT_ALL, 2, 0, 0.5f, 0));
+        put("\r\n");
+        depths(depth);
+        say("2set", ((CALL2)SLOT(view, 18))(view, second));
+        word("older", refs(older));
+        both(first, second);
+        say("1set", ((CALL2)SLOT(view, 10))(view, first));
+        both(first, second);
+        say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+        both(first, second);
+        word("left", release(older));
+        put("\r\n");
+    }
+    say("1set", ((CALL2)SLOT(view, 10))(view, NULL));
+    both(first, second);
+    for (i = 0; i < 4; i++) {
+        release(first);
+        release(second);
+    }
+}
+
 static void version_of(DWORD version) {
     void *depth;
     void *filled;
@@ -331,6 +413,7 @@ static void version_of(DWORD version) {
     }
     transforms();
     extents();
+    mixed(depth);
     word("end", release(material));
     word("end", release(view));
     close_version();
