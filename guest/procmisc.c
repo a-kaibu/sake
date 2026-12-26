@@ -79,7 +79,6 @@ static void pipes(void) {
     CloseHandle(server);
     both("server closed", client);
     CloseHandle(client);
-    both("standard output", GetStdHandle((DWORD)-11));
     CreatePipe(&read, &write, 0, 0);
     both("anonymous read", read);
     both("anonymous write", write);

@@ -1,0 +1,36 @@
+ error=0x000004d2
+  own=0x00000001
+server closed
+  server result=0x00000001 error=0x000004d2
+  own=0x00000001
+  client result=0x00000001 error=0x000004d2
+  own=0x00000001
+anonymous read
+  server result=0x00000001 error=0x000004d2
+  own=0x00000001
+  client result=0x00000001 error=0x000004d2
+  own=0x00000001
+anonymous write
+  server result=0x00000001 error=0x000004d2
+  own=0x00000001
+  client result=0x00000001 error=0x000004d2
+  own=0x00000001
+null out
+  server result=0x00000000 error=0x0000007a
+current result=0x00000000 error=0x00000057
+  read=0xaaaaaaaa
+  buffer=............
+own result=0x00000001 error=0x000004d2
+  read=0x00000004
+  buffer=0123........
+nothing result=0x00000001 error=0x000004d2
+  read=0x00000000
+  buffer=............
+unreadable result=0x00000000 error=0x0000012b
+  read=0x00000000
+  buffer=............
+unknown process result=0x00000000 error=0x00000057
+  read=0xaaaaaaaa
+  buffer=............
+null count
+  own result=0x00000001 error=0x000004d2
