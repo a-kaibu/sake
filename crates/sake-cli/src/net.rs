@@ -5,7 +5,6 @@
 use std::collections::VecDeque;
 use std::io::{self, Read as _, Write as _};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -24,12 +23,9 @@ const NAP: Duration = Duration::from_millis(1);
 /// 一度に運ぶ長さ。
 const PIECE: usize = 65_536;
 
-/// 番地へつなぐ手段。
-pub(crate) type Connect = Arc<dyn Fn(SocketAddr) -> io::Result<TcpStream> + Send + Sync>;
-
 /// このプロセスの OS でつなぐ。
-pub(crate) fn operating_system() -> Connect {
-    Arc::new(|to| TcpStream::connect_timeout(&to, CONNECTING))
+pub(crate) fn operating_system(to: SocketAddr) -> io::Result<TcpStream> {
+    TcpStream::connect_timeout(&to, CONNECTING)
 }
 
 /// 返事を待っている接続。
@@ -176,15 +172,16 @@ impl Peer {
 }
 
 /// 外との接続の全て。
-pub(crate) struct Network {
-    connect: Connect,
+pub(crate) struct Network<C> {
+    /// 番地へつなぐ手段。
+    connect: C,
     calling: Vec<Calling>,
     peers: Vec<Peer>,
     piece: Vec<u8>,
 }
 
-impl Network {
-    pub(crate) fn new(connect: Connect) -> Network {
+impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static> Network<C> {
+    pub(crate) fn new(connect: C) -> Network<C> {
         Network { connect, calling: Vec::new(), peers: Vec::new(), piece: vec![0; PIECE] }
     }
 
@@ -192,7 +189,7 @@ impl Network {
     fn answer(&mut self, wire: &mut Wire<'_, InMemory>) -> Result<bool, Failure> {
         for dial in wire.dials() {
             let (sender, answer) = channel();
-            let connect = Arc::clone(&self.connect);
+            let connect = self.connect.clone();
             let Endpoint { address, port } = dial.to;
             let to = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::from(address), port));
             // (受け取る側が無くなっていれば、接続は捨てる)

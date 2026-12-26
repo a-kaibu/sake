@@ -25,7 +25,7 @@ fn a_guest_talks_to_a_server_outside() {
         request
     });
     // (ゲストの番地を手元の相手に置き換える。9 番には相手が居ない)
-    let connect: Connect = Arc::new(move |to: SocketAddr| if to.port() == 7 { TcpStream::connect(server) } else { Err(io::ErrorKind::ConnectionRefused.into()) });
+    let connect = move |to: SocketAddr| if to.port() == 7 { TcpStream::connect(server) } else { Err(io::ErrorKind::ConnectionRefused.into()) };
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest", c"outbound"], environment: &[], identity };
     let mut host = FakeHost::new(Behavior::default());
