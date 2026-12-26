@@ -102,26 +102,7 @@ pub(super) fn outlines_agree<M: Guest<Cpu: Reference> + Isa<Word = u64>>(lift: L
     let mut rng = Rng::new(0x0A71);
     let (mut endings, mut gated) = ([0usize; 6], 0usize);
     for seed in 0..12_000u64 {
-        let case: Case<M::Cpu> = sake_harness::wide::case(seed, length(seed, 8), |ram, pc| {
-            let block = lift(ram, pc, None, BlockLimit::ONE, Rounding::Rounded);
-            (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
-        });
-        let gate = (rng.below(4) == 0).then(|| {
-            let at = Addr64::new(CODE).wrapping_add(rng.below(8).wrapping_mul(4));
-            Gate { first: at, last: at }
-        });
-        let limit = some_limit(&mut rng);
-        let block = lift(&mut case.ram.clone(), CODE, gate, limit, Rounding::Rounded);
-        let got = outline(&mut case.ram.clone(), Addr64::new(CODE), gate, limit);
-        assert_eq!((got.start.get(), got.end.get(), got.insts), (block.start, block.end, block.steps.len()), "種 {seed} {gate:?}");
-        assert_eq!(matches!(got.ending, Ending::Through), block.stop != Stop::Branch, "種 {seed}: {got:?}");
-        let targets: Vec<u64> = got.targets().map(Addr64::get).collect();
-        match (got.ending, ways(&block)) {
-            // 前の命令が決めた値で行き先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
-            (Ending::Return | Ending::Elsewhere, _) => assert!(targets.is_empty(), "種 {seed}: {got:?}"),
-            (_, Some(ways)) => assert!(ways.iter().all(|way| targets.contains(way)), "種 {seed}: {got:?} {ways:x?}"),
-            (_, None) => assert_eq!(got.insts, 0, "種 {seed}: {got:?}"),
-        }
+        let (got, stop) = outline_agrees(lift, outline, seed, &mut rng);
         let count = match got.ending {
             Ending::Through => &mut endings[0],
             Ending::Jump(_) => &mut endings[1],
@@ -131,7 +112,7 @@ pub(super) fn outlines_agree<M: Guest<Cpu: Reference> + Isa<Word = u64>>(lift: L
             Ending::Elsewhere => &mut endings[5],
         };
         *count = count.strict_add(1);
-        gated = gated.strict_add(usize::from(block.stop == Stop::Gate));
+        gated = gated.strict_add(usize::from(stop == Stop::Gate));
     }
     assert!(endings.into_iter().all(|count| count > 0) && gated > 100, "偏っている: {endings:?}、境界 {gated}");
 }
@@ -168,4 +149,29 @@ pub(super) fn number(rng: &mut Rng) -> String {
     let sign = if rng.chance() { "-" } else { "" };
     let fraction = ["", "", ".5", ".0625"][usize::try_from(rng.below(4)).unwrap()];
     format!("{sign}{}{fraction}", rng.next() >> unused)
+}
+
+/// 種 `seed` の場合の外形が、持ち上げたブロックと合う。外形と、ブロックの終わった理由。
+pub(super) fn outline_agrees<M: Guest<Cpu: Reference> + Isa<Word = u64>>(lift: LiftWithin<M>, outline: OutlineWithin, seed: u64, rng: &mut Rng) -> (Outline<Addr64>, Stop) {
+    let case: Case<M::Cpu> = sake_harness::wide::case(seed, length(seed, 8), |ram, pc| {
+        let block = lift(ram, pc, None, BlockLimit::ONE, Rounding::Rounded);
+        (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
+    });
+    let gate = (rng.below(4) == 0).then(|| {
+        let at = Addr64::new(CODE).wrapping_add(rng.below(8).wrapping_mul(4));
+        Gate { first: at, last: at }
+    });
+    let limit = some_limit(rng);
+    let block = lift(&mut case.ram.clone(), CODE, gate, limit, Rounding::Rounded);
+    let got = outline(&mut case.ram.clone(), Addr64::new(CODE), gate, limit);
+    assert_eq!((got.start.get(), got.end.get(), got.insts), (block.start, block.end, block.steps.len()), "種 {seed} {gate:?}");
+    assert_eq!(matches!(got.ending, Ending::Through), block.stop != Stop::Branch, "種 {seed}: {got:?}");
+    let targets: Vec<u64> = got.targets().map(Addr64::get).collect();
+    match (got.ending, ways(&block)) {
+        // 前の命令が決めた値で行き先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
+        (Ending::Return | Ending::Elsewhere, _) => assert!(targets.is_empty(), "種 {seed}: {got:?}"),
+        (_, Some(ways)) => assert!(ways.iter().all(|way| targets.contains(way)), "種 {seed}: {got:?} {ways:x?}"),
+        (_, None) => assert_eq!(got.insts, 0, "種 {seed}: {got:?}"),
+    }
+    (got, block.stop)
 }
