@@ -10,7 +10,7 @@ use crate::guest::Va;
 /// 番地の幅の語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(in crate::win) enum Word {
+pub enum Word {
     /// 4 バイト (32 ビットのプログラム)。
     #[save(1)]
     Narrow,

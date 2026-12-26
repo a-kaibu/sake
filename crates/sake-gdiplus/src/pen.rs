@@ -3,7 +3,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -12,7 +11,7 @@ use sake::win::api::{Api, api};
 use sake::win::args::{Color, EnumNumber, GpPen};
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;
-use sake_gdiplus_rules::page::{Page, Unit};
+use sake_gdiplus_rules::page::Length;
 use crate::objects;
 use sake_vector::real::Real;
 use sake_gdiplus_rules::stroke::Nib;
@@ -103,7 +102,7 @@ impl Pen {
     /// # 契約
     /// - 後: UnitWorld なら [`Pen::width`] の `dots` 倍、他は単位だけで決まる画素の数を掛けた値 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     pub(super) fn dots(&self, dots: Real) -> Real {
-        self.width() * Unit::of(self.unit).map(|unit| Page { unit, scale: Real::ONE }.dots()).absent(Absent::NotFound, dots)
+        Length { value: self.width(), unit: self.unit }.stroked(dots)
     }
 }
 

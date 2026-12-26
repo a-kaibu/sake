@@ -341,7 +341,7 @@ pub(super) fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, n
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Wide, Reply>, End>)]
-pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Wide, Reply>, End> {
+pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Wide, Reply>, End> {
     if chars == Chars::Wide {
         return read_name_units(ctx, api, name);
     }
@@ -368,7 +368,7 @@ pub(super) fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, Change) -> Result<Reply, End>)]
-pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
+pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, FALSE),
@@ -556,11 +556,11 @@ pub(super) fn is_system_dll(path: &HostPath) -> bool {
 
 /// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
 /// 入れ物が先。名前のある欄で取り違えを防ぐ)。
-pub(super) struct Out {
+pub struct Out {
     /// 入れ物の番地。
-    pub(super) buffer: u32,
+    pub buffer: u32,
     /// 入れ物の大きさ (名前の文字の形の単位)。
-    pub(super) size: u32,
+    pub size: u32,
 }
 
 /// ディレクトリの名前 `name` を `buffer` (大きさ `size`) へ書く (GetCurrentDirectoryA・GetWindowsDirectoryA)。
@@ -587,7 +587,7 @@ fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Out,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Out, usize, &[u8]) -> Result<Reply, End>)]
-pub(super) fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
+pub fn write_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, length: usize, text: &[u8]) -> Result<Reply, End> {
     if buffer == 0 && size != 0 {
         return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }

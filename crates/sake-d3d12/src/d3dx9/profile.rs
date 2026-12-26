@@ -18,6 +18,9 @@ use sake_save::Save;
 
 use super::{D3dx9, load, file, texture};
 
+/// D3DCAPS9 のバイト数。
+const CAPS_BYTES: usize = CAPS_WORDS * 4;
+
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 3] = [
     api!(D3dx9, "D3DXCheckVersion", check_version),
@@ -109,7 +112,7 @@ fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    let args = vec![Arg::Value(device.0), Arg::Block(vec![0; CAPS_WORDS * 4])];
+    let args = vec![Arg::Value(device.0), Arg::Block(vec![0; CAPS_BYTES])];
     Ok(leaf::call(ctx, target, args, &asked))
 }
 
@@ -127,7 +130,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
     if result.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let caps = contents.last().and_then(|block| <&[u8; CAPS_WORDS * 4]>::try_from(block.as_slice()).ok()).ok_or(state("装置に渡した D3DCAPS9 が戻っていない"))?;
+    let caps = contents.last().and_then(|block| <&[u8; CAPS_BYTES]>::try_from(block.as_slice()).ok()).ok_or(state("装置に渡した D3DCAPS9 が戻っていない"))?;
     let mut words = [0; CAPS_WORDS];
     for (to, from) in words.iter_mut().zip(caps.as_chunks::<4>().0) {
         *to = u32::from_le_bytes(*from);

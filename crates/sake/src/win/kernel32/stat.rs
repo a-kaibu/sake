@@ -66,7 +66,7 @@ impl Core {
 ///
 /// 篩型で絞らない: 時刻はどの値でも (足すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> u64)]
-pub(super) fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
+pub fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
     let (_, core, env) = ctx.parts();
     core.file_time(env)
 }
@@ -186,11 +186,11 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Number, 
 }
 
 /// 開いているファイルの情報。
-pub(super) struct Opened {
+pub struct Opened {
     /// BY_HANDLE_FILE_INFORMATION の欄。
     fields: [u32; 13],
     /// 作った・触れた・書いた時刻。
-    pub(super) times: [u64; 3],
+    pub times: [u64; 3],
 }
 
 /// ハンドル `handle` の指すファイルの情報。`no_device` は NUL に無い情報を聞かれた関数の答える誤り。
@@ -203,7 +203,7 @@ pub(super) struct Opened {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
-pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
+pub fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
     if let Some(Object::Directory(key)) = ctx.core().handles.get(Handle(handle)) {
         return opened_directory(ctx, key);
     }

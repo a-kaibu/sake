@@ -81,7 +81,7 @@ pub struct SectionKey(u32);
 #[cfg(kani)]
 impl SectionKey {
     /// 証明で使う番号 `number` の写像の鍵。
-    pub(in crate::win) const fn proof(number: u32) -> SectionKey {
+    pub const fn proof(number: u32) -> SectionKey {
         SectionKey(number)
     }
 }

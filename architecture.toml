@@ -259,7 +259,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 13
 
 [component.sake-d3d12-core]
 about = "Direct3D 12 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -503,7 +502,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 36
+calculations = 23
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
@@ -529,7 +528,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -537,7 +536,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 21
+swappable = 7
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -666,6 +665,17 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+
+[component.sake-kernel32]
+about = "kernel32 の関数のうち、実行の土台が使わないもの。状態は sake の持つ kernel32 の状態を借りる"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+calculations = 41
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -902,7 +912,7 @@ swappable = 2
 
 [component.sake-opengl32]
 about = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実装と描画の文脈)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-num"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-num", "sake-geom"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1301,7 +1311,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-kernel32", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

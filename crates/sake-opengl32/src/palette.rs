@@ -1,5 +1,6 @@
 //! 色の表の関数 (GL_EXT_paletted_texture)。wglGetProcAddress が番地を返す。測ったことは guest/glcoltab.golden と guest/glpalidx.golden。
 
+use sake_geom::Span;
 use sake_gl::texture::level::At;
 use sake_gl::texture::palette::Run;
 use sake_gl::texture::palette::Shaped;
@@ -177,7 +178,7 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
         let (colors, image) = context.shown_table(shared, target, Elements::from([format, kind]))?;
         let Packing::Elements(element) = image.packing else { return Ok(None) };
         let (store, reading) = (context.pack, context.reading());
-        let piece = image.piece(&store, 0, 0, image.width);
+        let piece = image.piece(&store, 0, Span { start: 0, len: image.width });
         let mut bytes = vec![0; index(word(piece.len))];
         colors.read(&reading, &image.format, element, store.swap, 0, &mut bytes);
         Ok(Some((piece, bytes, image.unit(false))))
