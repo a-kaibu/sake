@@ -24,6 +24,10 @@ pub const VK_MBUTTON: Vk = Vk(0x04);
 pub const VK_SHIFT: Vk = Vk(0x10);
 /// VK_CONTROL。
 pub const VK_CONTROL: Vk = Vk(0x11);
+/// VK_LWIN。
+pub const VK_LWIN: Vk = Vk(0x5B);
+/// VK_RWIN。
+pub const VK_RWIN: Vk = Vk(0x5C);
 /// VK_MENU。
 pub const VK_MENU: Vk = Vk(0x12);
 /// VK_CAPITAL。

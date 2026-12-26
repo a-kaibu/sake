@@ -1,2 +1,3 @@
 Windows.Win32.UI.WindowsAndMessaging CREATESTRUCTA
 Windows.Win32.UI.WindowsAndMessaging CREATESTRUCTW
+Windows.Win32.UI.WindowsAndMessaging WINDOWPOS

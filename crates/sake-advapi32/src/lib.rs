@@ -12,6 +12,7 @@ pub mod bcryptprimitives;
 pub mod cases;
 mod crypt;
 mod descriptor;
+mod entries;
 mod needs;
 mod privilege;
 mod registry;
@@ -44,6 +45,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &acl::APIS,
     &crypt::APIS,
     &descriptor::APIS,
+    &entries::APIS,
     &registry::APIS,
     &registry::values::APIS,
     &registry::get::APIS,
