@@ -351,7 +351,8 @@ static void names(void) {
         "Print Operators", "NTLM Authentication", "ALL RESTRICTED APPLICATION PACKAGES", "Your Internet connection",
         "Authentication authority asserted identity", "Window Manager", "Window Manager\\Window Manager Group",
         "Window Manager Group", "NT VIRTUAL MACHINE", "NT VIRTUAL MACHINE\\Virtual Machines", "Virtual Machines",
-        "ALL SERVICES", "Untrusted Mandatory Level", "System Mandatory Level", "Medium Plus Mandatory Level",
+        "ALL SERVICES", "Untrusted Mandatory Level", "NT AUTHORITY\\CREATOR OWNER", "NT AUTHORITY\\LOCAL", "BUILTIN\\SYSTEM", "\\SYSTEM",
+        "\\Administrators", "\\Guest", "NT AUTHORITY\\Users", "BUILTIN\\Guest", "System Mandatory Level", "Medium Plus Mandatory Level",
     };
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
@@ -491,6 +492,7 @@ static void user_name(const char *title, DWORD room, WCHAR *at, BOOL null_size) 
     /* 名前の長さは機械で違うので、長さとの差を書く。 */
     put_value(" size-length", size - length(user));
     put_value(" untouched", (DWORD)(wide_name[0] == 0x7A));
+    put_value(" first", (DWORD)(wide_name[0] == 0 ? 0 : wide_name[0] == user[0] ? 1 : 2));
     put("\r\n");
 }
 
