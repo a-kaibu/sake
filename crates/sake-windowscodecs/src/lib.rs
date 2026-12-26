@@ -27,6 +27,7 @@ mod objects;
 pub mod proxies;
 pub mod reader;
 mod hresult;
+mod incoming;
 pub mod scaler;
 mod source;
 pub mod shorts;
@@ -34,6 +35,7 @@ pub mod stream;
 pub mod transform;
 
 use sake_save::Save;
+use sake_windowscodecs_core::incoming::sniffing::Sniffing;
 use sake_ordered::BTreeMap;
 
 use kome::IoId;
@@ -92,6 +94,15 @@ pub struct Windowscodecs {
     /// WICCreateImagingFactory_Proxy で工場を作ったことがあるか。あれば、WICConvertBitmapSource はいつも最後のエラーを 0 にする。
     #[save(14)]
     greeted: bool,
+    /// ゲームの流れから作り途中のデコーダー (番号から)。
+    #[save(15, absent = BTreeMap::new())]
+    openings: BTreeMap<u32, incoming::Making>,
+    /// 次の作り途中の番号。
+    #[save(16, absent = 0)]
+    next_opening: u32,
+    /// ゲームの流れの名乗りを読む大きさを決める、これまで。
+    #[save(17, absent = Sniffing::Short)]
+    sniffing: Sniffing,
 }
 
 /// 読んだ部品の表。
@@ -143,6 +154,8 @@ pub enum Next {
     Counting(proxies::Counting),
     /// ゲストの作った源の方法。
     Source(foreign::Step),
+    /// ゲームの流れの方法。作り途中のデコーダーの番号。
+    Opening(u32),
 }
 
 /// [`Next`] の書き方。1 番の欄は、続きが GetColorCount_Proxy の一つだけだった版の出力先で、その保存もそのまま読める。
@@ -154,22 +167,27 @@ pub struct Written {
     /// 源の方法の続き。
     #[save(2, absent = None)]
     source: Option<foreign::Step>,
+    /// 作り途中のデコーダーの番号。
+    #[save(3, absent = None)]
+    opening: Option<u32>,
 }
 
 impl From<&Next> for Written {
     fn from(next: &Next) -> Written {
         match *next {
-            Next::Counting(counting) => Written { counting: counting.out(), source: None },
-            Next::Source(step) => Written { counting: Va::new(0), source: Some(step) },
+            Next::Counting(counting) => Written { counting: counting.out(), source: None, opening: None },
+            Next::Source(step) => Written { counting: Va::new(0), source: Some(step), opening: None },
+            Next::Opening(ticket) => Written { counting: Va::new(0), source: None, opening: Some(ticket) },
         }
     }
 }
 
 impl From<Written> for Next {
     fn from(written: Written) -> Next {
-        match written.source {
-            Some(step) => Next::Source(step),
-            None => Next::Counting(proxies::Counting::new(written.counting)),
+        match (written.source, written.opening) {
+            (Some(step), _) => Next::Source(step),
+            (None, Some(ticket)) => Next::Opening(ticket),
+            (None, None) => Next::Counting(proxies::Counting::new(written.counting)),
         }
     }
 }
@@ -179,6 +197,10 @@ impl Continues for Windowscodecs {
         match next {
             Next::Counting(counting) => proxies::counted(ctx, counting, result, contents),
             Next::Source(step) => match foreign::returned(ctx, step, result, contents) {
+                Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
+                Err(objects::Halt::End(end)) => Err(end),
+            },
+            Next::Opening(ticket) => match incoming::returned(ctx, ticket, result, contents) {
                 Ok(reply) | Err(objects::Halt::Answer(reply)) => Ok(reply),
                 Err(objects::Halt::End(end)) => Err(end),
             },

@@ -254,6 +254,16 @@ pub enum Effect {
         #[save(2)]
         old: crate::Rect,
     },
+    /// 隠れた最上位のウィンドウの重なりの順を、SetWindowPos の後ろの窓 `after` の通りに替える。
+    #[save(44)]
+    Restack {
+        /// 動かすウィンドウ。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// 後ろの窓の語。
+        #[save(2)]
+        after: u32,
+    },
 }
 
 impl Effect {
