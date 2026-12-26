@@ -6173,6 +6173,11 @@ about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 �
 golden = true
 
 [[guest]]
+name = "d3d10pipe"
+about = "Direct3D 10 の装置の描画の段の結び付けと取り出し、描く範囲、口の上限、装置の問い合わせ、消す・写す・描くのゲスト (`guest/d3d10pipe.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d10objects"
 about = "Direct3D 10 のシェーダ・入力の並び・問い合わせ・数え上げの作成と QueryInterface、問い合わせの答えのゲスト (`guest/d3d10objects.c`)。"
 golden = true
@@ -8478,6 +8483,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64cxx"
+about = "x64 の C++ の例外の縦断シナリオのゲスト (`guest/x64cxx.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+language = "c++"
+
+[[guest]]
 name = "x64seh"
 about = "x64 の構造化例外処理の縦断シナリオのゲスト (`guest/x64seh.c`)。"
 golden = true
@@ -10649,6 +10662,11 @@ codepage = 1252
 [[guest]]
 name = "glline"
 about = "色の違う二頂点の平らな線の色と端数を確かめるゲスト (`guest/glline.c`)。"
+golden = true
+
+[[guest]]
+name = "gldecal"
+about = "テクスチャの形式と合わせ方ごとの画素を確かめるゲスト (`guest/gldecal.c`)。"
 golden = true
 
 [[guest]]
