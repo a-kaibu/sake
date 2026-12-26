@@ -11320,3 +11320,8 @@ golden = true
 name = "d3d1dev"
 about = "Direct3D の最初の装置 (IDirect3DDevice) の行列・場面・初期化の答え"
 golden = true
+
+[[guest]]
+name = "d3d1exec"
+about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
+golden = true
