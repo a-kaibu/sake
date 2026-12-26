@@ -50,6 +50,8 @@ static DWORD make_shader(DWORD written) {
         DWORD hr = SLOT(CALL4, dev, DEVICE8_CREATE_VERTEX_SHADER)(dev, (DWORD)declaration, (DWORD)code, (DWORD)&shaders[written], 0);
         if (hr != 0) {
             d3d_words("shader", hr, &written, 1);
+            /* 失敗した呼び出しは番号の場所を書き換えるので、作れていない印に戻す。 */
+            shaders[written] = 0;
         }
     }
     return shaders[written];
