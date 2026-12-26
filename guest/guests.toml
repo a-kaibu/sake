@@ -12015,8 +12015,10 @@ codepage = 1252
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
+codepage = 1252
 
 [[guest]]
 name = "spiworkw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spiworkw.c`)。"
 golden = true
+codepage = 1252
