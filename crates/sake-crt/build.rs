@@ -48,12 +48,18 @@ fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), Strin
 /// msvcrt.def のうち、x86 の例外の枠と飛び越し、x86 の呼び方の計算の名前。x64 の msvcrt.dll は持たない。
 const X86_ONLY: [&str; 11] = ["_setjmp3", "longjmp", "_ftol", "_CIpow", "_except_handler3", "_XcptFilter", "_CxxThrowException", "__CxxFrameHandler", "??1type_info@@UAE@XZ", "?terminate@@YAXXZ", "_purecall"];
 
+/// .def の一行 `line` が、x64 の msvcrt.dll に置かない名前か。
+fn x86_only(line: &str) -> bool {
+    let name = line.split(' ').next().and_then(|word| word.split('@').next()).unwrap_or_default();
+    X86_ONLY.iter().any(|only| *only == name) || line.starts_with("??1") || line.starts_with("?terminate")
+}
+
 /// x64 の msvcrt.dll を作る。.def は msvcrt.def から [`X86_ONLY`] と stdcall の飾りを除いたもの。
 /// [`wide_check`] が作ったオブジェクトを使う。
 fn wide_msvcrt(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
     let source = crt.join("msvcrt.def");
     let text = std::fs::read_to_string(&source).map_err(|error| format!("{}: {error}", source.display()))?;
-    let kept: String = text.lines().filter(|line| !X86_ONLY.contains(&line.split([' ', '@']).next().unwrap_or_default()) && !line.starts_with("??1") && !line.starts_with("?terminate")).map(|line| plain(line) + "\n").collect();
+    let kept: String = text.lines().filter(|line| !x86_only(line)).map(|line| plain(line) + "\n").collect();
     let def = wide.join("msvcrt-wide.def");
     std::fs::write(&def, kept).map_err(|error| format!("{}: {error}", def.display()))?;
     let guest = crt.parent().ok_or("guest が無い")?;
