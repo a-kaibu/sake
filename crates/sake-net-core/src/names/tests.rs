@@ -117,6 +117,11 @@ fn checked(name: &str) -> Status {
     }
 }
 
+/// どれかの答え。
+fn status() -> impl Strategy<Value = Status> {
+    prop_oneof![Just(Status::Valid), Just(Status::NonRfc), Just(Status::BadUnit), Just(Status::Numeric), Just(Status::BadName)]
+}
+
 /// 短い字の列 (同じ名前になりやすい字だけ)。
 fn units() -> impl Strategy<Value = Vec<u16>> {
     let unit = prop_oneof![Just(0x61u16), Just(0x41), Just(0x62), Just(DOT), Just(0xE9)];
@@ -136,5 +141,12 @@ proptest! {
         let units: Vec<u16> = name.encode_utf16().collect();
         prop_assert_eq!(validated(&units, 0), Some(checked(&name)));
         prop_assert_eq!(validated(&units, 2), validated(&units, 0));
+    }
+
+    /// 番号は答えごとに違い、0 は正しい名前だけ。
+    #[test]
+    fn each_status_has_its_own_code(left in status(), right in status()) {
+        prop_assert_eq!(left.code() == right.code(), left == right);
+        prop_assert_eq!(left.code() == 0, left == Status::Valid);
     }
 }

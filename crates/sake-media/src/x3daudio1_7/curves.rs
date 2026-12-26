@@ -5,6 +5,7 @@ use sake_float::{ONE, Single};
 
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
 use sake_media_core::x3daudio::layout::TURN;
+use sake_media_core::x3daudio::math::line;
 use sake_media_core::x3daudio::scene::{Emitter, Handle, Settings};
 use super::work::{Step, Work};
 
@@ -18,16 +19,6 @@ enum Standard {
     Line(u32, u32),
     /// 1 より遠ければ距離の逆数、近ければ 1。
     Inverse,
-}
-
-/// 二点 `near` と `far` (距離と値) を結ぶ直線の、距離 `at` の値。
-///
-/// # 契約
-/// - 後: 傾きに `near` からの距離を掛けて `near` の値を足した、演算ごとに丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-fn line(near: (Single, Single), far: (Single, Single), at: Single) -> Single {
-    (far.1 - near.1) / (far.0 - near.0) * (at - near.0) + near.1
 }
 
 impl<D: DllState> Work<'_, '_, '_, D> {

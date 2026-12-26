@@ -19,6 +19,12 @@ pub enum Lparam {
 
 const WM_CREATE: u32 = 0x0001;
 const WM_GETMINMAXINFO: u32 = 0x0024;
+/// メニューの行の、文書に無いメッセージ。lParam は順に UAHMENU (メニュー・DC・旗)、UAHDRAWMENUITEM (DRAWITEMSTRUCT・UAHMENU・UAHMENUITEM)、
+/// UAHMENU、UAHMEASUREMENUITEM (MEASUREITEMSTRUCT・UAHMENU・UAHMENUITEM)。
+const WM_UAHDRAWMENU: u32 = 0x0091;
+const WM_UAHDRAWMENUITEM: u32 = 0x0092;
+const WM_UAHINITMENU: u32 = 0x0093;
+const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_STYLECHANGING: u32 = 0x007C;
@@ -66,7 +72,7 @@ pub struct Sent {
 /// メッセージ `sent` の LPARAM。
 ///
 /// # 契約
-/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
+/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_UAHDRAWMENU から WM_UAHMEASUREMENUITEM はメニューの行の構造体、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
 #[must_use]
@@ -75,6 +81,9 @@ pub fn lparam(sent: Sent) -> Lparam {
     match message {
         WM_CREATE | WM_NCCREATE => Lparam::Pointed(Kind::Struct("CREATESTRUCTA")),
         WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED => Lparam::Pointed(Kind::Struct("WINDOWPOS")),
+        WM_UAHDRAWMENU | WM_UAHINITMENU => Lparam::Pointed(Kind::Struct("UAHMENU")),
+        WM_UAHDRAWMENUITEM => Lparam::Pointed(Kind::Struct("UAHDRAWMENUITEM")),
+        WM_UAHMEASUREMENUITEM => Lparam::Pointed(Kind::Struct("UAHMEASUREMENUITEM")),
         WM_GETMINMAXINFO => Lparam::Pointed(Kind::Same(40)),
         WM_STYLECHANGING | WM_STYLECHANGED => Lparam::Pointed(Kind::Same(8)),
         WM_NCCALCSIZE => Lparam::Pointed(Kind::Same(16)),
@@ -158,6 +167,17 @@ pub struct Unshaped {
     pub message: u32,
 }
 
+/// 関数の答えによらず書き戻す写しか。WM_UAHMEASUREMENUITEM は、既定の処理が中身に大きさを書いて 0 を返す。
+///
+/// # 契約
+/// - 後: UAHMEASUREMENUITEM の写しなら真 @test(sake::guests x64user::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 写しはどれでも (形を比べるだけ)
+#[must_use]
+pub fn always_written(copy: Copy) -> bool {
+    copy.kind == Kind::Struct("UAHMEASUREMENUITEM")
+}
+
 /// 関数 `name` の引数 `args` (64 ビットの値は `values`) のメッセージの LPARAM が、幅で形の変わる構造体を指すなら、32 ビットの形の写しを渡す。
 ///
 /// # 契約
@@ -184,7 +204,9 @@ pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshape
         Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Ok(()),
         Lparam::Pointed(kind) => {
             let Arg::Word(at) = *passed else { return Err(Unshaped { message }) };
-            *passed = Arg::Copy(Copy { at, kind, count: 1, direction: Direction::Read });
+            // 既定の処理が中身を書くのは WM_UAHMEASUREMENUITEM だけ。
+            let direction = if message == WM_UAHMEASUREMENUITEM { Direction::Both } else { Direction::Read };
+            *passed = Arg::Copy(Copy { at, kind, count: 1, direction });
             Ok(())
         }
         Lparam::Unknown => Err(Unshaped { message }),
@@ -209,6 +231,14 @@ mod tests {
     }
 
     proptest::proptest! {
+        /// 答えによらず書き戻すのは UAHMEASUREMENUITEM の写しだけ。
+        #[test]
+        fn only_the_measured_item_is_always_written(at in proptest::num::u32::ANY, message in proptest::sample::select(vec![0x0091_u32, 0x0092, 0x0093, 0x0094])) {
+            let Lparam::Pointed(kind) = lparam(Sent { message, wparam: 0 }) else { panic!("{message:#x}") };
+            let copy = Copy { at, kind, count: 1, direction: Direction::Read };
+            proptest::prop_assert_eq!(always_written(copy), message == 0x0094);
+        }
+
         /// 長方形はそのまま、番地の欄は後ろの WINDOWPOS を指し、置くのは境の下。
         #[test]
         fn the_calc_size_block_is_widened(narrow in proptest::collection::vec(proptest::num::u8::ANY, 80), top in 0x1000..0x1_0000_0000_u64) {

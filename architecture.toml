@@ -40,7 +40,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 723
+calculations = 706
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
@@ -98,7 +98,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 1
 
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
@@ -142,7 +141,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 9
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
@@ -311,7 +309,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 7
-unproven = 15
+unproven = 14
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
@@ -769,7 +767,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 185
+calculations = 97
 
 [component.sake-media-core]
 about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
@@ -855,7 +853,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 14
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
@@ -891,7 +888,6 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 2
-unproven = 1
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
@@ -1003,7 +999,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 26
+unproven = 3
 
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
@@ -1310,7 +1306,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 2
+unproven = 1
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"

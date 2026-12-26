@@ -35,4 +35,22 @@ proptest! {
         prop_assert_eq!(listeners.close(1).len(), usize::try_from(taken).unwrap_or_default());
         prop_assert!(!listeners.listening(1));
     }
+
+    #[test]
+    fn the_queue_length_follows_pushes_and_pops(pushed in 0usize..9, popped in 0usize..12) {
+        let mut listeners = Listeners::new();
+        listeners.listen(1, 8);
+        for end in 0u64..9 {
+            if usize::try_from(end).is_ok_and(|end| end < pushed) {
+                prop_assert_eq!(listeners.push(Arrival { server: 1, end }), Ok(()));
+            }
+        }
+        for _ in 0..popped {
+            prop_assert!(listeners.pop(1).is_ok());
+        }
+        let left = pushed.saturating_sub(popped);
+        prop_assert_eq!(listeners.queued(1), left);
+        prop_assert_eq!(listeners.has_pending(1), left != 0);
+        prop_assert_eq!(listeners.queued(2), 0);
+    }
 }
