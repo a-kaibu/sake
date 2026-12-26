@@ -1,8 +1,8 @@
 //! 暦の情報の文字列 (guest/calinfo.golden の Windows 実機の出力の表。地域と暦ごとに種類の順)。
-use crate::win::kernel32::calendar::{CalendarTexts, Region};
+use super::{CalendarTexts, Region};
 
 /// 地域と暦ごとの、種類 1..=0x37 の文字列 (種類 - 1 の位置)。
-pub(in crate::win) const TEXTS: [CalendarTexts; 5] = [
+pub const TEXTS: [CalendarTexts; 5] = [
     CalendarTexts { region: Region::English, calendar: 1, texts: [
         &["1"],
         &["Gregorian Calendar"],

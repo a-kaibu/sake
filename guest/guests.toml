@@ -849,6 +849,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "gdiwidedash"
+about = "破線の太いペンと利用者の模様を確かめるゲスト (`guest/gdiwidedash.c`)。"
+golden = true
+
+[[guest]]
 name = "mapbig"
 about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
 golden = true
@@ -11582,4 +11587,9 @@ golden = true
 [[guest]]
 name = "smallwin"
 about = "ホットキーを呼ぶゲスト (`guest/smallwin.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11instance"
+about = "インスタンス描画と間接の描画、SV_VertexID と SV_InstanceID の答えを確かめるゲスト (`guest/d3d11instance.c`)。"
 golden = true

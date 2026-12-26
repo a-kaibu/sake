@@ -101,7 +101,7 @@ fn widening_closes_every_loop() {
     record.close();
     record.add(Figure::polyline(&[spot(3, 3), spot(8, 3), spot(8, 9)], false));
     assert!(bracket.end());
-    bracket.finished_mut().unwrap().widen(&Nib::new(3, Cap::Flat, Join::Bevel));
+    bracket.finished_mut().unwrap().widen(&Nib::new(3, Cap::Flat, Join::Bevel)).unwrap();
     let figures = bracket.finished().unwrap().figures();
     assert_eq!(figures.len(), 3);
     assert!(figures.iter().all(|figure| figure.closed && !figure.segments.is_empty()));

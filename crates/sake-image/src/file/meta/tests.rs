@@ -313,3 +313,24 @@ fn policies_are_unmeasured() {
     assert_eq!(miss(Container::Gif, Place::Whole, "System.Title"), Err(Miss::Slash));
     assert_eq!(miss(Container::Png, Place::Whole, "System"), Err(Miss::Slash));
 }
+
+proptest::proptest! {
+    /// 塊の GUID は種類ごとに違う。
+    #[test]
+    fn kinds_share_no_guid(one in 0..Kind::ALL.len(), other in 0..Kind::ALL.len()) {
+        proptest::prop_assert_eq!(Kind::ALL[one].guid() == Kind::ALL[other].guid(), one == other);
+    }
+
+    /// どんな名前で探しても止まらず、塊を答える所は塊を持つ。
+    #[test]
+    fn found_blocks_can_be_read(name in "(/(\\[(\\*|[0-9]{1,3})\\])?(tEXt|gAMA|cHRM|iTXt|x|\\{str=Title\\}|\\{ushort=0\\}|\\{[*a-z=0-9]{0,6}\\}?)?){0,4}", at in 0..3_usize) {
+        let all = files(include_str!("../../../../../guest/wicstepfiles.h"));
+        let data = &all.iter().find(|(file, _)| *file == ["png", "jpeg", "gif"][at]).unwrap().1;
+        let meta = Meta::read(data, File::read(data).unwrap().container, (at != 2).then_some(0)).unwrap();
+        let answer = meta.find(Place::Whole, &name.encode_utf16().collect::<Vec<_>>(), &BTreeSet::new(), latin);
+        if let Ok(Found::Block(place)) = answer.result {
+            proptest::prop_assert!(meta.block(place).is_some());
+        }
+        proptest::prop_assert_eq!(meta.block(Place::Whole), None);
+    }
+}

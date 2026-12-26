@@ -393,12 +393,17 @@ fn refines(attribute: &syn::Attribute) -> bool {
     arrow.and_then(|at| trees.get(at..)).is_some_and(|answer| answer.windows(2).any(|pair| matches!(pair, [TokenTree::Ident(_), TokenTree::Group(group)] if group.delimiter() != Delimiter::Parenthesis)))
 }
 
+/// 属性が、組み立ての間に rustc だけが呼ぶマクロの入り口 (`#[proc_macro_derive(..)]` など) の印か。試験からは呼べない。
+fn macro_entry(attribute: &syn::Attribute) -> bool {
+    attribute.path().get_ident().is_some_and(|name| name.to_string().starts_with("proc_macro"))
+}
+
 impl Collect<'_> {
     /// 公開の関数 `sig` の本体 `body` が分岐か計算をし、答えが Flux の篩型 (`attributes`) で証明されていないなら覚える。
     fn decides(&mut self, (attributes, vis): (&[syn::Attribute], &syn::Visibility), sig: &syn::Signature, body: &syn::Block) {
         let mut deciding = Deciding(false);
         deciding.visit_block(body);
-        if deciding.0 && !self.testing && !attributes.iter().any(refines) && matches!(vis, syn::Visibility::Public(_)) {
+        if deciding.0 && !self.testing && !attributes.iter().any(|attribute| refines(attribute) || macro_entry(attribute)) && matches!(vis, syn::Visibility::Public(_)) {
             self.facts.deciding.push((sig.ident.span().start().line, sig.ident.to_string()));
         }
     }
