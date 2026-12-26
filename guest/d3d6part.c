@@ -136,6 +136,11 @@ static void swaps(void *depth, void *first, void *second) {
     void *seen = NULL;
     DWORD valid = 9;
     DWORD i;
+    /* 外すときに手放すので、壊れないように参照を足しておく。 */
+    for (i = 0; i < 4; i++) {
+        ((CALL1)SLOT(first, 1))(first);
+        ((CALL1)SLOT(second, 1))(second);
+    }
     put("    swaps");
     both(first, second);
     if (at->number == 3) {
@@ -254,7 +259,9 @@ static void version_of(DWORD version) {
     backgrounds(version, depth, filled);
     {
         void *other = z_surface();
-        swaps(depth, filled, other);
+        void *third = z_surface();
+        swaps(depth, third, other);
+        word("end", release(third));
         word("end", release(other));
         put("\r\n");
     }
