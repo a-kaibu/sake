@@ -1,5 +1,6 @@
 //! 覚えている文脈と、リストとテクスチャを共にする組。作る・消す・写す・組にする、の計算。
 
+use crate::surface::Sharing;
 use sake_geom::Size;
 use sake_ordered::BTreeMap;
 
@@ -158,7 +159,7 @@ pub fn share(contexts: &mut Contexts, groups: &mut Groups, from: ContextHandle, 
     let group = |context: ContextHandle| contexts.get(&context).map(|held| held.group);
     let (source, other) = (group(from), group(to));
     let joined = contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other) || other.and_then(|group| groups.get(&group)).is_some_and(|shared| !shared.textures.is_empty() || !shared.lists.is_empty());
-    let answer = shared(source.is_some() && other.is_some(), from == to, joined)?;
+    let answer = shared(Sharing { known: source.is_some() && other.is_some(), same: from == to, joined })?;
     if let (1, Some(group), Some(held)) = (answer.value, source, contexts.get_mut(&to)) {
         groups.remove(&core::mem::replace(&mut held.group, group));
     }
