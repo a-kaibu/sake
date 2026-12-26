@@ -45,6 +45,27 @@ fn interpolation_takes_no_negated_share() {
     assert_eq!(read(1, &[18, 0x800F_0000, 0x91E4_0000, 0x90E4_0000, 0x90E4_0000]), Err(Fault::Invalid));
 }
 
+/// mov r0.rgb, v0 と、並べる印の付いた mov の書く先 `to`。
+fn pair(to: u32) -> [u32; 6] {
+    [1, 0x8007_0000, 0x90E4_0000, 0x4000_0001, to, 0x90E4_0000]
+}
+
+#[test]
+fn only_a_color_and_an_alpha_share_a_slot() {
+    assert_eq!(read(1, &pair(0x8008_0000)), Ok(()));
+    assert_eq!(read(1, &pair(0x8007_0000)), Err(Fault::Invalid));
+    assert_eq!(read(1, &[0x4000_0001, 0x800F_0000, 0x90E4_0000]), Err(Fault::Invalid));
+    assert_eq!(read(1, &pair(0x8008_0000).repeat(8)), Ok(()));
+    assert_eq!(read(1, &pair(0x8008_0000).repeat(9)), Err(Fault::Invalid));
+}
+
+#[test]
+fn a_killed_coordinate_is_not_read() {
+    // texkill t0 ; mov r0, t0
+    assert_eq!(read(1, &[65, 0xB00F_0000, 1, 0x800F_0000, 0xB0E4_0000]), Err(Fault::Invalid));
+    assert_eq!(read(1, &[65, 0xB00F_0000, 1, 0x800F_0000, 0x90E4_0000]), Ok(()));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 

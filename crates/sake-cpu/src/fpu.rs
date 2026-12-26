@@ -5,6 +5,7 @@
 //! B が ES の写しで、ES は隠していない例外のフラグが立っていること)。タグ語も持たず、空きの印と
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
+use crate::state::Masked;
 use core::cmp::Ordering;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
@@ -333,8 +334,8 @@ impl Fpu {
     /// - 変える: self.status
     ///
     /// 篩型で絞らない: 状態語のビットの組合せと値は任意
-    #[flux_rs::spec(fn(&mut Self, u16, u16))]
-    pub const fn set_status_bits(&mut self, mask: u16, value: u16) {
+    #[flux_rs::spec(fn(&mut Self, Masked<u16>))]
+    pub const fn set_status_bits(&mut self, Masked { mask, value }: Masked<u16>) {
         let mask = mask & KEPT;
         self.status = (self.status & !mask) | (value & mask);
     }
@@ -577,7 +578,7 @@ mod tests {
     fn x87_parts_round_trip() {
         let mut fpu = Fpu::with_control(0x027F);
         fpu.push(F80::ONE);
-        fpu.set_status_bits(C1 | C3 | 0x20, C1 | 0x20);
+        fpu.set_status_bits(Masked { mask: C1 | C3 | 0x20, value: C1 | 0x20 });
         let parts = fpu.parts();
         let mut other = Fpu { last_opcode: 0x123, last_data: 0x456, ..Fpu::INIT };
         other.set_parts(parts);
@@ -595,11 +596,11 @@ mod tests {
         fpu.set_control(0);
         assert_eq!(fpu.control(), CONTROL_FIXED);
         // 隠していない例外のフラグが立てば ES。
-        fpu.set_status_bits(0xFFFF, 0x01);
+        fpu.set_status_bits(Masked { mask: 0xFFFF, value: 0x01 });
         assert!(fpu.pending());
-        fpu.set_status_bits(EXCEPTIONS, 0);
+        fpu.set_status_bits(Masked { mask: EXCEPTIONS, value: 0 });
         assert!(!fpu.pending());
-        fpu.set_status_bits(C0 | C3, C3);
+        fpu.set_status_bits(Masked { mask: C0 | C3, value: C3 });
         assert_eq!(fpu.status() & CONDITIONS, C3);
         // ST(i) は TOP からの相対。空きの印は物理的なレジスタごと。
         fpu.set_st(1, F80::ONE);

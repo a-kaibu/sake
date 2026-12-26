@@ -30,7 +30,18 @@ static void *texture_table[22];
 static void *surface_table[17];
 
 static DWORD bytes_of(DWORD format) {
-    return format == A8R8G8B8 || format == X8R8G8B8 ? 4u : 2u;
+    switch (format) {
+    case A8R8G8B8:
+    case X8R8G8B8:
+        return 4u;
+    case 41: /* P8 */
+    case 50: /* L8 */
+        return 1u;
+    case 36: /* A16B16G16R16 */
+        return 8u;
+    default:
+        return 2u;
+    }
 }
 
 static DWORD side(DWORD whole, DWORD level) {
@@ -260,7 +271,7 @@ static void contents(void) {
 static BYTE file[2048];
 
 /* 画素が全て違う BMP。下の行から並び、画素は B = 16x+1、G = 16y+2、R = 8x+8y+3、A = 200-8x。 */
-static DWORD bitmap(DWORD width, DWORD height, DWORD bits) {
+static inline DWORD bitmap(DWORD width, DWORD height, DWORD bits) {
     DWORD stride = (width * bits / 8u + 3u) & ~3u, x, y, i;
     DWORD header[13];
     for (i = 0; i < sizeof file; i++) {

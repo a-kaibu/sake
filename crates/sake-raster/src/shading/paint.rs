@@ -418,11 +418,19 @@ impl Draw {
         made
     }
 
+    /// 画素シェーダーが受け取る値の数。
+    ///
+    /// # 契約
+    /// - 後: 三角形の持つ値の平面の数 @test(cases_run_on_the_cpu)
+    pub(super) fn pixel_reads(&self) -> usize {
+        self.pixel.code.reads.len()
+    }
+
     /// 塗る三角形を順に渡す。
     ///
     /// # 契約
     /// - 後: 番号の三つずつを切り分けた三角形を、元の順に `act` へ渡す @test(a_drawn_square_samples_an_unpainted_target)
-    fn each<F: FnMut(&Face)>(&self, mut act: F) {
+    pub(super) fn each<F: FnMut(&Face)>(&self, mut act: F) {
         let vertices = self.vertices();
         for [a, b, c] in self.indices.as_chunks::<3>().0 {
             for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, self.cull, self.clips) {
@@ -463,7 +471,7 @@ impl Draw {
     /// # 契約
     /// - 後: 覆った画素だけを、三角形の順に、深さの試しと画素シェーダーと混ぜを通して塗る @test(a_drawn_square_samples_an_unpainted_target) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: painter, color, deep
-    fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
+    pub(super) fn paint(&self, painter: &mut Painter, color: &mut [u8], deep: &mut [u8]) {
         let sheets = Sheets {
             textures: placed(self.textures.iter().map(|(slot, texture)| (*slot, Some((texture, painter.bytes(&texture.memory))))).collect()),
             samplers: placed(self.samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),

@@ -23,14 +23,16 @@ use crate::win::kernel32::Kernel32;
 use crate::win::series::{self, OnZero};
 use crate::win::api::{FALSE, TRUE};
 use self::installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
+use crate::win::ThreadLocale;
 
 mod installed;
 
 /// 地域の情報の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
     api!(Kernel32, "EnumSystemLocalesA", enum_system_locales_a),
-    api!(Kernel32, "GetThreadLocale", default_lcid),
+    api!(Kernel32, "GetThreadLocale", get_thread_locale),
+    api!(Kernel32, "SetThreadLocale", set_thread_locale),
     api!(Kernel32, "GetUserDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
@@ -68,8 +70,74 @@ const fn locale_of(code_page: CodePage) -> u32 {
     }
 }
 
-/// `GetThreadLocale`・`GetUserDefaultLCID`・`GetSystemDefaultLCID` (スレッドの地域は変えられず、利用者とシステムの既定は
-/// 実行の設定の一つの地域なので、どれも同じ)。
+/// SetThreadLocale に渡した番号の指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wanted {
+    /// 実行の設定の地域に戻す。
+    Default,
+    /// その地域を設定する。
+    Locale(ThreadLocale),
+    /// 無い地域。
+    Invalid,
+}
+
+/// SetThreadLocale の番号 `value` を引く (guest/thrlocale.golden)。
+///
+/// # 契約
+/// - 拒む: 測った番号と地域の表に無い番号は `None`
+/// - 後: 0 と利用者・システム・独自の既定の名前は既定に戻す。測った中立の地域・不変の地域・並べ方の指定と、表の地域は設定する。測った無い番号は無効 @test(sake::guests thrlocale::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn wanted(value: u32) -> Option<Wanted> {
+    let ansi = match value {
+        0 | 0x400 | 0x800 | 0xC00 | 0x1000 => return Some(Wanted::Default),
+        0xFFFF | 0x7_0409 => return Some(Wanted::Invalid),
+        0x09 | 0x7F | 0x1_0407 => 1252,
+        0x11 => 932,
+        _ => installed::INSTALLED.iter().find(|locale| locale.lcid == value)?.ansi,
+    };
+    Some(Wanted::Locale(ThreadLocale { lcid: value, ansi }))
+}
+
+/// `SetThreadLocale(地域)`。
+///
+/// # 契約
+/// - 拒む: [`wanted`] の拒む番号は `Unsupported`
+/// - 後: 呼んだスレッドだけの地域を変えて TRUE (最後のエラーは変えない)。無い地域は ERROR_INVALID_PARAMETER で FALSE (地域は変わらない) @test(sake::guests thrlocale::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber,)) -> Result<Reply, End>)]
+fn set_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (value,): (LocaleNumber,)) -> Result<Reply, End> {
+    let locale = match wanted(value.0).ok_or(unsupported("SetThreadLocale", Kernel32Case::UnmeasuredThreadLocale))? {
+        Wanted::Default => None,
+        Wanted::Locale(locale) => Some(locale),
+        Wanted::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+    };
+    let thread = ctx.thread();
+    ctx.parts().1.set_thread_locale(thread, locale);
+    Ok(Reply::Return(TRUE))
+}
+
+/// `GetThreadLocale`。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 呼んだスレッドに設定した地域、無ければ既定の地域 (最後のエラーは変えない) @test(sake::guests thrlocale::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
+fn get_thread_locale(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(match ctx.core().thread_locale(ctx.thread()) {
+        Some(locale) => locale.lcid,
+        None => default_locale(ctx),
+    }))
+}
+
+/// `GetUserDefaultLCID`・`GetSystemDefaultLCID` (利用者とシステムの既定は実行の設定の一つの地域)。
 ///
 /// # 契約
 /// - 拒む: なし

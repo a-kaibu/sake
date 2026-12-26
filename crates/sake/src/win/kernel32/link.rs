@@ -94,7 +94,7 @@ fn create_hard_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: C
         Ok(()) => {
             let len = length_of(ctx, &existing).map_err(End::Host)?;
             let now = file_time(ctx);
-            ctx.parts().1.files.link(&existing.folded(), name.folded(), len, now);
+            ctx.parts().1.files.link(&existing.folded(), name.folded(), crate::svc::files::Length { len, now });
             Ok(Reply::Return(TRUE))
         }
         Err(error) => match move_error(error) {

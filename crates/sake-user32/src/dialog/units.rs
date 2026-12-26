@@ -1,6 +1,6 @@
 //! ダイアログの単位と書体の高さの換え方。
 
-use sake::win::kernel32::muldiv::mul_div;
+use sake::win::kernel32::muldiv::{Ratio, mul_div};
 
 /// 画面の縦の論理の点の数 (LOGPIXELSY)。
 const LOGPIXELSY: i32 = 96;
@@ -13,7 +13,8 @@ const LOGPIXELSY: i32 = 96;
 /// 篩型で絞らない: 値はどの値でも (MulDiv で計算する)
 #[must_use]
 pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 4] {
-    [mul_div(x, across, 4), mul_div(y, down, 8), mul_div(cx, across, 4), mul_div(cy, down, 8)]
+    let (across, down) = (Ratio { num: across, den: 4 }, Ratio { num: down, den: 8 });
+    [mul_div(x, across), mul_div(y, down), mul_div(cx, across), mul_div(cy, down)]
 }
 
 /// 大きさ `size` の箱を範囲 `low`..`high` の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
@@ -29,7 +30,7 @@ pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
     i32::try_from(i64::from(low).checked_add(room.checked_div(2)?)?).ok()
 }
 
-/// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, LOGPIXELSY, 72))。
+/// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, Ratio { num: LOGPIXELSY, den: 72 }))。
 ///
 /// # 契約
 /// - 後: 8 ポイントは -11 (Windows 実機 guest/dialog.golden の font.height) @test(sake::guests dialog::the_default_host_matches_windows)
@@ -37,5 +38,5 @@ pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
 /// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
 #[must_use]
 pub(super) fn font_height(points: u16) -> i32 {
-    mul_div(i32::from(points), LOGPIXELSY, 72).saturating_neg()
+    mul_div(i32::from(points), Ratio { num: LOGPIXELSY, den: 72 }).saturating_neg()
 }

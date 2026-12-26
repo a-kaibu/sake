@@ -1017,6 +1017,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
 ]
@@ -1179,6 +1180,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-save",
+ "sake-x64",
 ]
 
 [[package]]
@@ -1305,10 +1307,12 @@ name = "sake-d3dx9-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-cpu",
  "sake-float",
  "sake-geom",
+ "sake-image",
  "sake-mem",
  "sake-num",
  "sake-raster",
@@ -1344,6 +1348,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]
@@ -1714,10 +1719,12 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-meter",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
+ "sake-x64",
 ]
 
 [[package]]
@@ -1793,6 +1800,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-files",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
@@ -2123,6 +2131,7 @@ dependencies = [
  "sake",
  "sake-host-fake",
  "sake-jit",
+ "sake-ssa",
  "sake-wasmi",
 ]
 
@@ -2526,6 +2535,18 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-x11"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-geom",
+ "sake-num",
+ "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]

@@ -12,6 +12,7 @@ pub mod cascade;
 pub mod edge;
 pub mod msgbox;
 pub mod order;
+pub mod fronting;
 pub mod restack;
 pub mod showing;
 pub mod scroll;

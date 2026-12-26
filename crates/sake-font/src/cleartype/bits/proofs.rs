@@ -21,7 +21,7 @@ fn gdi_six_span() {
     let (start, end): (i64, i64) = (kani::any(), kani::any());
     let at: u32 = kani::any();
     kani::assume(at < 6);
-    let cell = Six::span(start, end);
+    let cell = Six::span(start..end);
     assert!(cell.0 <= Six::ALL.0);
     assert_eq!(lit(cell, at), start <= i64::from(at) && i64::from(at) < end);
 }

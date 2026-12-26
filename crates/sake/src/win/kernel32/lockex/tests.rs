@@ -12,7 +12,7 @@ fn opened(files: &mut Files, token: u64) -> FileKey {
 }
 
 fn line(waiting: &[(ThreadId, FileKey, u64, Hold)]) -> LockWaits {
-    LockWaits(waiting.iter().map(|&(thread, key, start, hold)| Waiting { thread, key, span: Span::within(start, 4), hold }).collect())
+    LockWaits(waiting.iter().map(|&(thread, key, start, hold)| Waiting { thread, key, span: Span::within(sake_geom::Span { start, len: 4 }), hold }).collect())
 }
 
 fn granted(waits: &mut LockWaits, files: &mut Files) -> Vec<ThreadId> {
@@ -24,15 +24,15 @@ fn freed_locks_go_to_the_waiting_in_line() {
     let [a, b, c, d] = some_threads();
     let mut files = Files::default();
     let (one, two) = (opened(&mut files, 1), opened(&mut files, 2));
-    assert!(files.lock(one, Span::within(0, 8), Hold::Exclusive));
+    assert!(files.lock(one, Span::within(sake_geom::Span { start: 0, len: 8 }), Hold::Exclusive));
     let mut waits = line(&[(a, two, 0, Hold::Shared), (b, two, 0, Hold::Exclusive), (c, two, 2, Hold::Shared), (d, two, 4, Hold::Exclusive)]);
     assert_eq!(granted(&mut waits, &mut files), []);
-    assert!(files.unlock(one, Span::within(0, 8)));
+    assert!(files.unlock(one, Span::within(sake_geom::Span { start: 0, len: 8 })));
     // 排他の b は先に掛かった共有の a とぶつかって待ち続け、後ろの c と d は追い越す。
     assert_eq!(granted(&mut waits, &mut files), [a, c]);
-    assert!(files.unlock(two, Span::within(2, 4)));
+    assert!(files.unlock(two, Span::within(sake_geom::Span { start: 2, len: 4 })));
     assert_eq!(granted(&mut waits, &mut files), [d]);
-    assert!(files.unlock(two, Span::within(0, 4)));
+    assert!(files.unlock(two, Span::within(sake_geom::Span { start: 0, len: 4 })));
     assert_eq!(granted(&mut waits, &mut files), [b]);
 }
 

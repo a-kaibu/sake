@@ -35,7 +35,7 @@ impl Windows {
         if addr > USER_LIMIT {
             return Ok(Look::Outside);
         }
-        let page = align_down(addr, PAGE);
+        let page = align_down(addr, sake_mem::guest::To(PAGE));
         let Some(mapping) = env.kernel.mapping_at(self.core.process, Va::new(page).kome())? else { return Ok(Look::Empty) };
         if matches!(mapping.source(), MapSource::Reserved) {
             return Ok(Look::Empty);

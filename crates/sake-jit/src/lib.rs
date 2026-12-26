@@ -9,12 +9,14 @@
 extern crate flux_core;
 
 use sake::mem::Memory;
-use sake::run::{Executor, WideExecutor};
+use sake::run::{Executor, Reference, WideExecutor};
 use sake_cpu::Cpu;
 use sake_cpu::exec::{Gate, Ran};
 use sake_meter::Meter;
 use sake_meter::jit::Stats;
 use sake_isa::Addr64;
+use sake_isa::Gate as WideGate;
+use sake_ssa::x64::X64;
 use sake_wasm::dispatch::{Broken, Engine, Translator};
 use sake_wasm::shelf::Loader;
 use sake_wasm::wide::dispatch::{Arch, Engine as WideEngine, WideTranslator};
@@ -82,6 +84,19 @@ impl<E: Engine> Executor for Jit<E> {
         self.0.run_metered(cpu, memory, gate, budget, meter).map_err(|broken| reason(&broken))
     }
 
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
+    fn blocks_x64(_: &E::Region) -> Option<u32> {
+        None
+    }
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
+    fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<WideGate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
+        Reference.run_x64_into(cpu, memory, gate, budget, meter)
+    }
+
     fn meter(&mut self) -> Option<&mut dyn Meter> {
         None
     }
@@ -122,5 +137,64 @@ impl<I: Arch, E: WideEngine<I>> WideExecutor<I::Cpu> for WideJit<I, E> {
     fn advance(&mut self, cpu: &mut I::Cpu, memory: &mut Memory<'_>, budget: u64) -> Result<(I::Exit, u64), &'static str> {
         let ran = self.0.run(cpu, memory, None, budget).map_err(|broken| reason(&broken))?;
         Ok((ran.exit, ran.steps))
+    }
+}
+
+/// 32 ビットのブロックの実行器と、x64 のブロックの実行器の組: 32 ビットのスレッドは `narrow` で、x64 のスレッドは
+/// `x64` で翻訳して実行する。[`Jit`] は x64 の命令を参照実行器で実行する。
+pub struct Dual<E: Engine, W: WideEngine<X64>> {
+    /// 32 ビットの翻訳の統括。
+    pub narrow: Jit<E>,
+    /// x64 の翻訳の統括。
+    pub x64: WideJit<X64, W>,
+}
+
+impl<E: Engine, W: WideEngine<X64>> Executor for Dual<E, W> {
+    const METERED: bool = false;
+
+    type Region = E::Region;
+
+    fn begin(&mut self) -> E::Region {
+        self.x64.0.forget();
+        self.narrow.begin()
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
+    fn blocks(region: &E::Region) -> Option<u32> {
+        Jit::<E>::blocks(region)
+    }
+
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
+    fn blocks_x64(region: &E::Region) -> Option<u32> {
+        if W::SHARES_GUEST { Jit::<E>::blocks(region) } else { None }
+    }
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
+        self.narrow.run_into(cpu, memory, gate, budget, meter)
+    }
+
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
+    fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<WideGate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
+        let ran = self.x64.0.run_metered(cpu, memory, gate, budget, meter).map_err(|broken| reason(&broken))?;
+        Ok(sake_x64::exec::Ran { exit: ran.exit, steps: ran.steps })
+    }
+
+    fn meter(&mut self) -> Option<&mut dyn Meter> {
+        None
+    }
+
+    fn counts(&self) -> Option<Stats> {
+        Some(self.narrow.stats().plus(&self.x64.0.stats()))
+    }
+
+    fn identity(&self) -> String {
+        format!("{} + x64 {}", self.narrow.identity(), core::any::type_name::<W>())
     }
 }

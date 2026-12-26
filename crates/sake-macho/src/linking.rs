@@ -95,25 +95,35 @@ pub enum Unlinkable {
 
 /// 一つのセグメントの、番地とファイルの中の位置。
 #[derive(Clone, Copy)]
-struct Segment {
-    address: u64,
-    offset: u64,
-    bytes: u64,
+pub(crate) struct Segment {
+    pub(crate) address: u64,
+    pub(crate) offset: u64,
+    pub(crate) bytes: u64,
     /// メモリの大きさ。
     size: u64,
 }
 
+/// セグメントの中の一つのセクション。
+#[derive(Clone, Copy)]
+pub(crate) struct Section {
+    /// 名前 (16 バイトで、短ければ後ろは 0)。
+    pub(crate) name: [u8; 16],
+    pub(crate) address: u64,
+    pub(crate) size: u64,
+    /// 旗の下の 8 ビット。
+    kind: u8,
+}
+
 /// ロードコマンドから集めたもの。
 #[derive(Default)]
-struct Found<'a> {
+pub(crate) struct Found<'a> {
     libraries: Vec<Library<'a>>,
-    segments: Vec<Segment>,
+    pub(crate) segments: Vec<Segment>,
+    pub(crate) sections: Vec<Section>,
     /// 表の、ファイルの中の位置と大きさ。
     chains: Option<(u32, u32)>,
     /// 古い形の表 (`LC_DYLD_INFO`) のコマンドの中身。
     opcodes: Option<&'a [u8]>,
-    /// 動的リンカの働きが要るセクションの種類。
-    section: Option<u8>,
 }
 
 /// `LC_LOAD_DYLIB`・`LC_LOAD_WEAK_DYLIB`・`LC_REEXPORT_DYLIB`・`LC_LAZY_LOAD_DYLIB`・`LC_LOAD_UPWARD_DYLIB`。
@@ -122,6 +132,8 @@ const WEAK_LOAD: u32 = 0x8000_0018;
 const SEGMENT: u32 = 0x19;
 /// `section_64` の大きさと、その中の旗の位置。
 const SECTION: usize = 80;
+const SECTION_ADDRESS: usize = 32;
+const SECTION_SIZE: usize = 40;
 const SECTION_FLAGS: usize = 64;
 /// 動的リンカの働きが要るセクションの種類: 始めと終わりに呼ぶ関数 (`S_MOD_INIT_FUNC_POINTERS`・
 /// `S_MOD_TERM_FUNC_POINTERS`・`S_INIT_FUNC_OFFSETS`) と、スレッドごとの変数 (`S_THREAD_LOCAL_VARIABLES`・
@@ -164,7 +176,7 @@ fn collect(mut rest: &[u8], count: u32) -> Option<Found<'_>> {
             found.libraries.push(Library { name: text(body, at)?, weak: id == WEAK_LOAD });
         } else if id == SEGMENT {
             found.segments.push(Segment { address: long(body, 16)?, offset: long(body, 32)?, bytes: long(body, 40)?, size: long(body, 24)? });
-            found.section = found.section.or(kinds(body)?.into_iter().find(|kind| WORKING_SECTIONS.contains(kind)));
+            found.sections.extend(sections(body)?);
         } else if id == CHAINED {
             found.chains = Some((word(body, 0)?, word(body, 4)?));
         } else if DYLD_INFO.contains(&id) {
@@ -174,15 +186,16 @@ fn collect(mut rest: &[u8], count: u32) -> Option<Found<'_>> {
     Some(found)
 }
 
-/// セグメントのコマンド `body` の、セクションの種類。欄が足りなければ `None`。
-fn kinds(body: &[u8]) -> Option<Vec<u8>> {
+/// セグメントのコマンド `body` の、セクション。欄が足りなければ `None`。
+fn sections(body: &[u8]) -> Option<Vec<Section>> {
     let count = usize::try_from(word(body, 56)?).ok()?;
-    let sections = body.get(64..)?;
-    let kind = |number: usize| {
-        let [kind, ..] = word(sections, number.checked_mul(SECTION)?.checked_add(SECTION_FLAGS)?)?.to_le_bytes();
-        Some(kind)
+    let table = body.get(64..)?;
+    let section = |number: usize| {
+        let fields = table.get(number.checked_mul(SECTION)?..)?;
+        let [kind, ..] = word(fields, SECTION_FLAGS)?.to_le_bytes();
+        Some(Section { name: *fields.first_chunk()?, address: long(fields, SECTION_ADDRESS)?, size: long(fields, SECTION_SIZE)?, kind })
     };
-    (0..count).map(kind).collect()
+    (0..count).map(section).collect()
 }
 
 /// 取り込む名前の表の番号 `ordinal` (`bits` ビット) の指す場所。
@@ -294,14 +307,25 @@ fn chains(program: &[u8], blob: &[u8], at: usize, base: u64, segments: &[Segment
 ///
 /// 篩型で絞らない: どのバイトの並びでも
 pub fn linking(file: &[u8]) -> Result<Linking<'_>, Unlinkable> {
+    let (program, found) = open(file)?;
+    resolve(program, found)
+}
+
+/// 実行ファイルの部分と、そのロードコマンドから集めたもの。
+pub(crate) fn open(file: &[u8]) -> Result<(&[u8], Found<'_>), Unlinkable> {
     let slice = fat::choose(file).map_err(Unlinkable::File)?;
     let header = Head::read(file, &slice).map_err(Unlinkable::File)?;
     let program = usize::try_from(slice.at).ok().and_then(|at| file.get(at..)).ok_or(Unlinkable::Commands)?;
     let program = usize::try_from(slice.size).ok().and_then(|size| program.get(..size)).ok_or(Unlinkable::Commands)?;
     let list = commands(file, &slice, header.size, header.bytes).ok_or(Unlinkable::Commands)?;
     let found = collect(list, header.count).ok_or(Unlinkable::Commands)?;
-    if let Some(kind) = found.section {
-        return Err(Unlinkable::Section(kind));
+    Ok((program, found))
+}
+
+/// 集めたものから、書き換えの表を読む。
+pub(crate) fn resolve<'a>(program: &'a [u8], found: Found<'a>) -> Result<Linking<'a>, Unlinkable> {
+    if let Some(section) = found.sections.iter().find(|section| WORKING_SECTIONS.contains(&section.kind)) {
+        return Err(Unlinkable::Section(section.kind));
     }
     let Some((offset, size)) = found.chains else {
         let (imports, fixups) = match found.opcodes {

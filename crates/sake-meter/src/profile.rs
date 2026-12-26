@@ -23,6 +23,7 @@
 //! - `missing`: 実装していない import (呼ばれて止めたら 1)。
 //! - `event`: 時系列の出来事 ([`timeline`])。実時間と仮想の時刻 (ナノ秒) と種類と値。
 
+use core::ops::Range;
 use core::num::NonZeroU64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -338,13 +339,13 @@ impl Names {
     /// イメージを覚える。
     ///
     /// # 契約
-    /// - 後: 基底 `base` のイメージの名前と大きさを覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
+    /// - 後: 番地 `at` にあるイメージの名前と大きさを覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self.modules
     ///
     /// 篩型で絞らない: 基底と大きさはゲストの配置に応じた任意の値
-    #[flux_rs::spec(fn(&mut Names, &str, u32, u32))]
-    pub fn module(&mut self, name: &str, base: u32, size: u32) {
-        self.modules.insert(base, (name.to_owned(), size));
+    #[flux_rs::spec(fn(&mut Names, &str, Range<u32>))]
+    pub fn module(&mut self, name: &str, at: Range<u32>) {
+        self.modules.insert(at.start, (name.to_owned(), at.end.saturating_sub(at.start)));
     }
 
     /// 関数の名前を覚える。

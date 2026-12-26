@@ -170,7 +170,7 @@ const HIGH: u32 = 0x8000_0000;
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
+pub(crate) fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let end = rva.checked_add(len).ok_or(bad)?;
     let dir = contents.get(host_len(rva)..host_len(end)).ok_or(bad)?;

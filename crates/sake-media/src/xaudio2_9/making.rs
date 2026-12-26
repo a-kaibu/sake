@@ -248,7 +248,7 @@ pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(
 fn begin_service(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
     let gate = sake::win::Windows::wave_service_gate();
-    let (thread, wake) = win.start_service(env, gate, engine)?;
+    let (thread, wake) = win.start_service(env, sake::guest::Va::new(gate), engine)?;
     let process = ctx.process();
     let rested = sake::end::or_limit(ctx.env().kernel.create_object(process, kome::SignalSpec::new(kome::SignalMode::Keep, 1)))?.map_err(End::Limit)?;
     ctx.dll_mut().services.insert(thread, super::state::Service { engine: Some(engine), wake, rested });

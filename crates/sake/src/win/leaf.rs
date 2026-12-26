@@ -6,6 +6,7 @@
 //! 葉の DLL の状態は、処理の関数を呼ぶときに組み立てる側から借りて文脈 ([`Ctx`]) に入れる。本体の処理の関数には貸さないので、本体の処理が葉の
 //! DLL の状態を動かすこともできない。
 
+use crate::win::args::ComObject;
 use core::any::Any;
 
 use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
@@ -592,12 +593,12 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
-pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: u32, slot: u32, next: &D::Next) -> Result<Reply, End> {
+pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, slot: u32, next: &D::Next) -> Result<Reply, End> {
     let target = match ctx.method_at(object, slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: Then::LeafSingle(Resume { dll: D::DLL, next: sake_save::write(next) }) }))
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(object.0)], then: Then::LeafSingle(Resume { dll: D::DLL, next: sake_save::write(next) }) }))
 }
 
 /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法を `object` と `rest` を引数にして呼び、戻ったら `next` を続ける。
@@ -609,12 +610,12 @@ pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: u32, slot: u3
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
-pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: u32, slot: u32, rest: Vec<Arg>, next: &D::Next) -> Result<Reply, End> {
+pub fn call_method<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, slot: u32, rest: Vec<Arg>, next: &D::Next) -> Result<Reply, End> {
     let target = match ctx.method_at(object, slot)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    let mut args = vec![Arg::Value(object)];
+    let mut args = vec![Arg::Value(object.0)];
     args.extend(rest);
     Ok(call(ctx, target, args, next))
 }

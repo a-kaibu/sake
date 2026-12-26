@@ -44,7 +44,7 @@ pub enum Refusal {
 const NOTHING: Token = Token {
     kind: Kind::Mark,
     text: Text { source: 0, start: 0, end: 0 },
-    place: Place::point(token::Name::FIRST, 1, 1),
+    place: Place::point(token::Name::FIRST, token::Spot { line: 1, column: 1 }),
     join: Join::Tight,
     bare: false,
 };

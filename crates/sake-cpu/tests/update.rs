@@ -9,7 +9,7 @@ use sake_cpu::Flags;
 proptest! {
     #[test]
     fn an_update_keeps_its_bits_inside_the_mask(mask in any::<u32>(), value in any::<u32>(), undefined in any::<u32>(), flags in any::<u32>()) {
-        let update = Update::new(mask, value, undefined);
+        let update = Update::new(sake_cpu::Masked { mask, value }, undefined);
         prop_assert_eq!(update.mask(), mask);
         prop_assert_eq!(update.value(), value & mask);
         prop_assert_eq!(update.undefined(), undefined & mask);

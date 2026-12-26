@@ -5,6 +5,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod array;
 pub mod command;
 pub mod component;
 pub mod context;

@@ -8,14 +8,18 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use self::bitmap::{Bitmap, Head};
+use self::jpeg::Jpeg;
 
 pub mod bitmap;
 #[cfg(test)]
 mod fake;
+pub mod jpeg;
 pub mod lines;
+pub mod markers;
 pub mod metadata;
 pub mod onload;
 pub mod pixels;
+pub mod scan;
 pub mod sniffing;
 #[cfg(test)]
 mod tests;
@@ -33,12 +37,16 @@ const PROBES: u32 = 15;
 const PNG_PROBE: u32 = 5;
 /// BMP の読み手の番。
 const BMP_PROBE: u32 = 0;
+/// JPEG の読み手の番。
+const JPEG_PROBE: u32 = 4;
+/// JPEG の名乗り。
+const JPEG: &[u8] = b"\xff\xd8";
 /// IHDR の中身の長さ。
 const HEADER_DATA: usize = 13;
 /// 索引の色の色の種類。
 const INDEXED: u8 = 3;
-/// PNG と BMP のほかの、Windows の読み手が知っている名乗りの先頭 (GIF・JPEG・TIFF・ICO)。
-const OTHERS: [&[u8]; 5] = [b"GIF8", b"\xff\xd8", b"II*\0", b"MM\0*", b"\0\0\x01\0"];
+/// PNG と BMP と JPEG のほかの、Windows の読み手が知っている名乗りの先頭 (GIF・TIFF・ICO)。
+const OTHERS: [&[u8]; 4] = [b"GIF8", b"II*\0", b"MM\0*", b"\0\0\x01\0"];
 
 /// デコーダーを作る前に流れへ尋ねる、二つのインターフェイスの一つ目 {C3933843-C24B-45A2-8298-B462F59DAAF2}。
 const FIRST_ASKED: [u8; 16] = [0x43, 0x38, 0x93, 0xc3, 0x4b, 0xc2, 0xa2, 0x45, 0x82, 0x98, 0xb4, 0x62, 0xf5, 0x9d, 0xaa, 0xf2];
@@ -160,6 +168,8 @@ pub enum Next {
     Opened(Opened),
     /// BMP の見出しを読み終えた。
     Bitmap(Bitmap),
+    /// JPEG の見出しを読み終えた。
+    Jpeg(Jpeg),
     /// この HRESULT で断る。流れの位置はもう扱わない。
     Refused(u32),
     /// 流れが知らないインターフェイスに答えた。Windows は表の先の方法を呼んで落ちる。
@@ -265,6 +275,15 @@ enum Stage {
     /// BMP のパレットかビットの欄を読んだ。
     #[save(29)]
     BitmapPalette(#[save(1)] u32),
+    /// JPEG の流れの大きさを聞いた。
+    #[save(30)]
+    JpegMeasured,
+    /// JPEG の流れの位置を聞いた。
+    #[save(31)]
+    JpegPlaced,
+    /// JPEG の見出しを読み足した。
+    #[save(32)]
+    JpegHeader,
 }
 
 /// デコーダーを作る途中。
@@ -309,6 +328,9 @@ pub struct Opening {
     /// 読んでいる BMP の見出し。
     #[save(13, absent = Head::default())]
     head: Head,
+    /// 名乗りが JPEG か。
+    #[save(14, absent = false)]
+    photographic: bool,
 }
 
 impl Opening {
@@ -320,7 +342,7 @@ impl Opening {
     /// 篩型で絞らない: 大きさはどの値でも (そのまま読む大きさになる)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
-        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false } };
+        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false };
         (opening, Ask::Query { iid: FIRST_ASKED })
     }
 
@@ -350,7 +372,9 @@ impl Opening {
             Stage::Probed => self.ask(Stage::Rewound, Ask::Back { at: self.base }),
             Stage::Rewound => self.ask(Stage::Placed, Ask::Here),
             Stage::Placed if self.bitmapped => self.ask(Stage::AtBitmap, Ask::Go { at: 0 }),
+            Stage::Placed if self.photographic => self.ask(Stage::JpegMeasured, Ask::Stat),
             Stage::Placed => self.ask(Stage::Measured, Ask::Stat),
+            Stage::JpegMeasured | Stage::JpegPlaced | Stage::JpegHeader => self.jpeg(answer),
             Stage::AtBitmap | Stage::BitmapFile | Stage::BitmapSize | Stage::BitmapHeader | Stage::BitmapMeasured | Stage::BitmapPalette(_) => self.bitmap(answer),
             Stage::Measured | Stage::AtSignature | Stage::Signature | Stage::AtPalette { .. } | Stage::Palette(_) if failed => self.leave(answer.result),
             Stage::Measured => {
@@ -447,7 +471,8 @@ impl Opening {
             return Next::Unmeasured;
         }
         self.bitmapped = bytes.starts_with(b"BM");
-        self.unmatched = !(self.bitmapped || bytes.starts_with(&SIGNATURE));
+        self.photographic = bytes.starts_with(JPEG);
+        self.unmatched = !(self.bitmapped || self.photographic || bytes.starts_with(&SIGNATURE));
         self.ask(Stage::Probe(0), Ask::Back { at: self.base })
     }
 
@@ -463,7 +488,14 @@ impl Opening {
         if failed && next >= PROBES {
             return self.refuse(result);
         }
-        self.unmatched |= failed && number == if self.bitmapped { BMP_PROBE } else { PNG_PROBE };
+        let own = if self.bitmapped {
+            BMP_PROBE
+        } else if self.photographic {
+            JPEG_PROBE
+        } else {
+            PNG_PROBE
+        };
+        self.unmatched |= failed && number == own;
         if next < PROBES { self.ask(Stage::Probe(next), Ask::Back { at: self.base }) } else { self.ask(Stage::Probed, Ask::Here) }
     }
 

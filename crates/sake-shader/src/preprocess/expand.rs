@@ -450,7 +450,7 @@ impl Expander {
                 let single = [Token { join: Join::Tight, ..next.token }];
                 let quoted = next.parameter.and_then(|index| arguments.get(index)).map(Vec::as_slice).absent(Absent::PastEnd, &single[..]);
                 let text = quote(state, quoted);
-                let place = Place::point(state.file().lexer.name, 1, 1);
+                let place = Place::point(state.file().lexer.name, super::token::Spot { line: 1, column: 1 });
                 vec![own(state.first(&text, place))]
             } else if let Some(argument) = part.parameter.and_then(|index| arguments.get(index)) {
                 argument.clone()
@@ -480,7 +480,7 @@ impl Expander {
         let (Some(left), Some(right)) = (out.pop(), made.first()) else { return made };
         let text = [state.sources.bytes(left.text), state.sources.bytes(right.text)].concat();
         let (line, name) = (state.file().lexer.line, state.file().lexer.name);
-        let cut = state.cut(&text, Blame::Fixed(Place::point(name, line, 1)), name);
+        let cut = state.cut(&text, Blame::Fixed(Place::point(name, super::token::Spot { line, column: 1 })), name);
         let cut = cut.tokens.into_iter().map(|token| Token { join: Join::Expanded, ..token });
         cut.chain(made.into_iter().skip(1)).collect()
     }

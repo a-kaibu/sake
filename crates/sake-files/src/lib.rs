@@ -31,6 +31,8 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod hosted;
+mod mail;
 mod pair;
 mod owner;
 mod path;
@@ -52,7 +54,7 @@ mod watched;
 pub use crate::contents::FileId;
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::name::Names;
-pub use crate::open::{Create, LastLink, Open, Whence};
+pub use crate::open::{Create, LastLink, Onto, Open, Part, Whence};
 pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
@@ -60,6 +62,8 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::bound::SocketName;
+pub use crate::bound::{Datagram, Reception};
+pub use crate::hosted::{HostListener, HostSocket};
 pub use crate::pair::Shut;
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketLink, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
@@ -133,6 +137,8 @@ pub enum Refusal {
     NoDevice,
     /// 相手と繋がっていないソケット (`ENOTCONN`)。
     NotConnected,
+    /// 伝文が長すぎる。
+    MessageTooLong,
     /// ソケットでない記述子 (`ENOTSOCK`)。
     NotSocket,
     /// 待っている相手が居ない (`ECONNREFUSED`)。

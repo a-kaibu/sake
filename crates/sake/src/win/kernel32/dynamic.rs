@@ -899,6 +899,7 @@ use self::fullname::load_full_name;
 mod absent;
 mod routes;
 use self::routes::{First, first_load, measured_flags, route_of};
+pub(in crate::win) use self::routes::apiset_host;
 use self::ordinal::{named_ordinal, nameless_symbol};
 use crate::win::leaf::Shelf;
 mod fullname;

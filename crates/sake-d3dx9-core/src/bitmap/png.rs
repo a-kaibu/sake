@@ -1,0 +1,195 @@
+//! PNG の画素。深さ 8 の灰色・三色・灰色と透明度・四色を読む (guest/d3dxtexpng.golden で測った物)。
+//!
+//! 画素の流れは [`sake_image`] が解く。d3dx は灰色を L8、透明度のある灰色を A8L8 の画素にする。パレットの画像は
+//! 索引とパレットのまま持つ。
+
+use sake_image::{File, Format as Pixel, Palette, Picture, Stream, png_stream};
+use sake_num::{Absent, OrAbsent as _};
+use sake_raster::single::floor_i32;
+
+use super::{Bitmap, Indexed, Unread};
+use crate::load::Format;
+
+/// 絵の一行の詰め直し方。
+#[derive(Clone, Copy)]
+enum Convert {
+    /// そのまま (灰色を L8、四色と透明色のある三色を A8R8G8B8 に)。
+    Same,
+    /// 透明色のある灰色。番目が灰色の値で、透明度はパレットの色が持つ。
+    KeyedGray,
+    /// 灰色と透明度を A8L8 に。
+    GrayAlpha,
+    /// 三色を X8R8G8B8 に。
+    Opaque,
+}
+
+impl Convert {
+    /// `row` を詰め直して `out` に足す。パレットが足りなければ `None`。
+    fn row(self, row: &[u8], palette: Option<&Palette>, out: &mut Vec<u8>) -> Option<()> {
+        match self {
+            Convert::Same => out.extend_from_slice(row),
+            Convert::KeyedGray => {
+                let colors = palette?.colors();
+                for &gray in row {
+                    let [.., alpha] = colors.get(usize::from(gray))?.to_le_bytes();
+                    out.extend_from_slice(&[gray, alpha]);
+                }
+            }
+            Convert::GrayAlpha => {
+                for &[gray, _, _, alpha] in row.as_chunks::<4>().0 {
+                    out.extend_from_slice(&[gray, alpha]);
+                }
+            }
+            Convert::Opaque => {
+                for &[blue, green, red] in row.as_chunks::<3>().0 {
+                    out.extend_from_slice(&[blue, green, red, 0xFF]);
+                }
+            }
+        }
+        Some(())
+    }
+}
+
+/// PNG の見出しの、深さと色の種類の位置。
+const DEPTH: usize = 24;
+const COLOR: usize = 25;
+
+/// 色の種類の、パレット。
+const PALETTE: u8 = 3;
+/// libpng が画素に掛ける補正を省く、1 からのずれ。
+const UNCHANGED: f64 = 0.05;
+/// 画面の γ。
+const SCREEN: f64 = 2.2;
+
+/// gAMA と sRGB の塊が決める、色の値の写し方。sRGB があるか、補正が要らなければ `None`。
+///
+/// # 契約
+/// - 後: `255 * (v / 255) ^ (1 / (γ * 2.2))` の四捨五入の表 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも
+fn correction(data: &[u8]) -> Option<[u8; 256]> {
+    let mut rest = data.get(8..)?;
+    let mut gamma = None;
+    while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
+        let length = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3])).ok()?;
+        match &[n0, n1, n2, n3] {
+            b"sRGB" => return None,
+            b"gAMA" => gamma = after.first_chunk::<4>().map(|bytes| f64::from(u32::from_be_bytes(*bytes)) / 100_000.0),
+            b"IDAT" => break,
+            _ => {}
+        }
+        rest = after.get(length.checked_add(4)?..)?;
+    }
+    let file = gamma?;
+    if (file * SCREEN - 1.0).abs() < UNCHANGED {
+        return None;
+    }
+    let power = 1.0 / (file * SCREEN);
+    let mut table = [0; 256];
+    for (value, to) in (0_u8..=255).zip(table.iter_mut()) {
+        let made = floor_i32(libm::pow(f64::from(value) / 255.0, power) * 255.0 + 0.5);
+        *to = u8::try_from(made.clamp(0, 255)).ok()?;
+    }
+    Some(table)
+}
+
+/// `data` の画素。
+///
+/// # 契約
+/// - 拒む: 画素の流れが壊れていれば `Broken`。深さが 8 (パレットは 4・8) でないか、知らないフィルタの PNG は `Unmeasured` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+/// - 後: 灰色は L8、透明度か透明色のある灰色は A8L8、三色は X8R8G8B8、透明色のある三色と四色は A8R8G8B8 @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
+    match png_stream(data) {
+        Ok(Stream::Whole) => read(data).ok_or(Unread::Unmeasured),
+        Ok(Stream::Broken) => Err(Unread::Broken),
+        Ok(Stream::Odd) | Err(_) => Err(Unread::Unmeasured),
+    }
+}
+
+/// 流れの揃った PNG の画素。扱う形でなければ `None`。
+fn read(data: &[u8]) -> Option<Bitmap> {
+    let (depth, color) = (*data.get(DEPTH)?, *data.get(COLOR)?);
+    if color == PALETTE {
+        return paletted(data, depth);
+    }
+    if depth != 8 {
+        return None;
+    }
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let (format, convert) = match (color, picture.format) {
+        (0, Pixel::Gray8) => (Format::L8, Convert::Same),
+        (0, Pixel::Index(_)) => (Format::A8L8, Convert::KeyedGray),
+        (2, Pixel::Bgr24) => (Format::X8R8G8B8, Convert::Opaque),
+        (2 | 6, Pixel::Bgra32) => (Format::A8R8G8B8, Convert::Same),
+        (4, Pixel::Bgra32) => (Format::A8L8, Convert::GrayAlpha),
+        _ => return None,
+    };
+    let mut bitmap = converted(picture, format, convert)?;
+    if let Some(table) = correction(data) {
+        correct(&mut bitmap, &table);
+    }
+    Some(bitmap)
+}
+
+/// 深さ 4・8 のパレットの PNG の画素。色の補正はパレットに掛ける。
+fn paletted(data: &[u8], depth: u8) -> Option<Bitmap> {
+    if !matches!(depth, 4 | 8) {
+        return None;
+    }
+    let file = File::read(data).ok()?;
+    let picture = file.pictures.first()?;
+    let rows = picture.pixels.as_ref().ok()?;
+    let width = usize::try_from(picture.size.width).ok()?;
+    let mut indices = Vec::new();
+    for y in 0..picture.size.height {
+        let row = rows.row(y);
+        if depth == 8 {
+            indices.extend_from_slice(row.get(..width)?);
+        } else {
+            indices.extend(row.iter().flat_map(|&byte| [byte >> 4, byte & 0x0F]).take(width));
+        }
+    }
+    let mut colors = picture.palette.as_ref()?.colors().to_vec();
+    if let Some(table) = correction(data) {
+        for color in &mut colors {
+            let [blue, green, red, alpha] = color.to_le_bytes();
+            // パレットの色には同じ表が二度掛かる (guest/d3dxtexpal.golden の "pal gamma")。
+            let [blue, green, red] = [blue, green, red].map(|value| looked_up(&table, looked_up(&table, value)));
+            *color = u32::from_le_bytes([blue, green, red, alpha]);
+        }
+    }
+    let indexed = Indexed::new(&colors, indices);
+    Some(Bitmap { format: Format::A8R8G8B8, bytes: indexed.expanded(), indexed: Some(indexed) })
+}
+
+/// `table` の `value` 番目。
+fn looked_up(table: &[u8; 256], value: u8) -> u8 {
+    table.get(usize::from(value)).copied().absent(Absent::PastEnd, value)
+}
+
+/// 色の成分を `table` で写す。透明度は変えない。
+fn correct(bitmap: &mut Bitmap, table: &[u8; 256]) {
+    let (step, colors) = match bitmap.format {
+        Format::L8 => (1, 1),
+        Format::A8L8 => (2, 1),
+        Format::R8G8B8 | Format::A8R8G8B8 | Format::X8R8G8B8 | Format::R5G6B5 | Format::X1R5G5B5 | Format::A1R5G5B5 | Format::A4R4G4B4 | Format::A8 | Format::X4R4G4B4 | Format::A8B8G8R8 | Format::X8B8G8R8 => (4, 3),
+    };
+    for pixel in bitmap.bytes.chunks_exact_mut(step) {
+        for value in pixel.iter_mut().take(colors) {
+            *value = looked_up(table, *value);
+        }
+    }
+}
+
+/// 絵の行を `convert` で詰め直す。
+fn converted(picture: &Picture, format: Format, convert: Convert) -> Option<Bitmap> {
+    let rows = picture.pixels.as_ref().ok()?;
+    let mut bytes = Vec::new();
+    for y in 0..picture.size.height {
+        convert.row(rows.row(y), picture.palette.as_ref(), &mut bytes)?;
+    }
+    Some(Bitmap { format, bytes, indexed: None })
+}
