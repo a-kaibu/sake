@@ -4563,6 +4563,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspmath"
+about = "ScriptJustify・ScriptCPtoX・ScriptXtoCP の答えと、断る引数のゲスト (`guest/uspmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsdesc"
 about = "dsound の序数 1・2、装置の GUID を渡す DirectSoundCreate、0x24 バイトの DSBUFFERDESC、主バッファの旗のゲスト (`guest/dsdesc.c`、体験版 4907)。"
 golden = true
