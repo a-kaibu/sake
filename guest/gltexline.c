@@ -44,6 +44,47 @@ static void lines(void) {
     glLineWidth(1.0f);
 }
 
+/* 端の色と、座標の割る数と、拾う長さ `span` を指定した線。 */
+static void tinted(const char *name, const float *from, const float *to, float span, float last) {
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBegin(1);
+    glColor4f(1.0f, 0.3f, 0.2f, 1.0f);
+    glTexCoord4f(0.0f, 0.0f, 0.0f, 1.0f);
+    glVertex2f(from[0], from[1]);
+    glColor4f(0.1f, 0.9f, 0.6f, 1.0f);
+    glTexCoord4f(span * last, 0.0f, 0.0f, last);
+    glVertex2f(to[0], to[1]);
+    glEnd();
+    shown(name);
+}
+
+static void shades(void) {
+    static const float ends[4][4] = {
+        {0.3f, 2.5f, 10.7f, 2.5f}, {10.7f, 2.5f, 0.3f, 2.5f}, {1.6f, 1.2f, 9.4f, 6.8f}, {4.2f, 0.4f, 6.9f, 7.7f}
+    };
+    static const float spans[4] = {0.25f, 0.7f, 1.0f, 3.0f};
+    DWORD i;
+    DWORD k;
+    glShadeModel(0x1D01);
+    glTexEnvi(0x2300, 0x2200, 0x2100);
+    for (i = 0; i < 4; i++) {
+        tinted("lines.tint", ends[i], ends[i] + 2, 1.0f, 1.0f);
+    }
+    glTexEnvi(0x2300, 0x2200, 0x1E01);
+    glTexParameteri(0xDE0, 0x2800, 0x2601);
+    for (i = 0; i < 4; i++) {
+        for (k = 0; k < 4; k++) {
+            tinted("lines.rate", ends[i], ends[i] + 2, spans[k], 1.0f);
+        }
+    }
+    glTexParameteri(0xDE0, 0x2800, 0x2600);
+    for (i = 0; i < 4; i++) {
+        tinted("lines.over", ends[i], ends[i] + 2, 1.0f, 3.0f);
+    }
+    glShadeModel(0x1D00);
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
 static void images(void) {
     static const BYTE picture[4] = {200, 100, 50, 150};
     static const float fog[4] = {0.1f, 0.2f, 0.9f, 1.0f};
@@ -99,6 +140,7 @@ void entry(void) {
     glTexEnvi(0x2300, 0x2200, 0x1E01);
     glEnable(0xDE0);
     lines();
+    shades();
     images();
     put("gltexline: exit\r\n");
     ExitProcess(42);
