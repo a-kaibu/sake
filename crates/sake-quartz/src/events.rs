@@ -105,6 +105,14 @@ pub(super) fn reschedule(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this:
     Ok(())
 }
 
+/// 時刻が無ければ (終わりが来ないか、待ちが無限なら) 期限の無い待ち。
+const fn deadline_at(at: Option<Instant>) -> Deadline {
+    match at {
+        Some(at) => Deadline::At(at),
+        None => Deadline::Never,
+    }
+}
+
 /// 待ちが解け続けるのを数える上限。
 const RETRIES: usize = 8;
 
@@ -131,7 +139,8 @@ fn serve(ctx: &mut Ctx<'_, '_, Quartz>, this: u32, wake: ObjectId) -> Result<Rep
     for _ in 0..RETRIES {
         sync(ctx, API, this)?;
         reflect(ctx, API, this)?;
-        let deadline = graph(ctx, API, this)?.song.and_then(|(_, playback)| playback.due()).map_or(Deadline::Never, Deadline::At);
+        let due = graph(ctx, API, this)?.song.and_then(|(_, playback)| playback.due());
+        let deadline = deadline_at(due);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Service)),
             Ok(WaitStart::Done(_)) => {}
@@ -243,7 +252,7 @@ fn taken(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) 
 fn block(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) -> Result<Reply, End> {
     let lamp = graph(ctx, api, this)?.lamp.ok_or(unsupported(api, QuartzCase::NotAnEvent))?;
     reflect(ctx, api, this)?;
-    let deadline = out.until.map_or(Deadline::Never, Deadline::At);
+    let deadline = deadline_at(out.until);
     let thread = ctx.thread();
     match or_limit(ctx.env().kernel.wait(thread, &[lamp.object], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {
