@@ -189,5 +189,8 @@ impl Path {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests;

@@ -13,6 +13,7 @@ use sake::win::gui::Gui;
 use sake_user32::desk::Desk;
 use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
 use sake_save::Save;
+use sake::win::handles::SocketKey;
 use sake_save::shape::{Shape, Shapes};
 
 /// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の DLL の状態か [`Desk`] で動く DLL。
@@ -121,6 +122,11 @@ macro_rules! leaves {
 
             fn forget(&mut self, process: ProcessId) {
                 self.own.remove(&process);
+                self.shared.sakenet.ended(process);
+            }
+
+            fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) {
+                self.shared.sakenet.closed((process, socket));
             }
         }
     };
@@ -184,6 +190,7 @@ leaves! {
         Advapi32 = advapi32: sake_advapi32;
         Imm32 = imm32: sake_input::imm32;
         Wtsapi32 = wtsapi32: sake_services::wtsapi32;
+        Sakenet = sakenet: sake_services::sakenet;
     }
     borrowing {
         Sakequartz = sake_quartz::host;

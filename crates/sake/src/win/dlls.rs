@@ -213,6 +213,8 @@ dlls! {
         Rpcrt4 = "rpcrt4";
         /// comctl32 が作るウィンドウの手続きの入口 (Windows の comctl32 が export しないもの)。
         Sakecomctl32 = "sakecomctl32";
+        /// 全てのプロセスで一つの、機械の中の通信の表。
+        Sakenet = "sakenet";
         /// ゲストの quartz.dll (guest/crt/quartz.c) が呼ぶ、動画の復号と音楽の口。
         Sakequartz = "sakequartz";
         /// ゲストの kernelbase.dll と sakeweb.dll が user32 に頼む口と、システムのコントロールの手続き。
