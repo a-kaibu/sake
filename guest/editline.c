@@ -355,6 +355,10 @@ void entry(void) {
     step("setsel.end", (DWORD)SendMessageA(edit, EM_SETSEL, 4, 4));
     key("right.end", 0x27);
     key("end.end", 0x23);
+    step("setsel.kept", (DWORD)SendMessageA(edit, EM_SETSEL, 1, 3));
+    unfocused("selected");
+    focused("refocused");
+    type("over", 'q');
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);
