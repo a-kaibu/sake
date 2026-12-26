@@ -712,6 +712,7 @@ dependencies = [
  "sake-mem",
  "sake-meter",
  "sake-save",
+ "sake-x64",
 ]
 
 [[package]]
@@ -944,6 +945,7 @@ dependencies = [
  "sake-font",
  "sake-gdi32",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
