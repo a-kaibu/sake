@@ -175,7 +175,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }

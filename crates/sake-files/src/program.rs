@@ -15,6 +15,8 @@ use crate::{Answer, Failure, Files, Identity, Refusal};
 const TOLD_RIGHTS: u16 = 0o444;
 /// 持ち主の書ける設定のファイルの権限。
 const SETTING_RIGHTS: u16 = 0o644;
+/// 持ち主だけが読むファイルの権限。
+const SECRET_RIGHTS: u16 = 0o400;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` の権限。
@@ -190,6 +192,8 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
+        self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;
         self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)
     }
 
@@ -206,6 +210,19 @@ impl<S: Store> Files<S> {
         let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
         let offset = u64::try_from(description.offset).ok()?;
         description.opened.access.reads().then_some((told, offset))
+    }
+
+    /// 記述子 `fd` が、内容を OS の層が作るものを指すなら、その中身。開いた向きは問わない。
+    ///
+    /// # 契約
+    /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
+    #[must_use]
+    pub fn told(&self, fd: i32) -> Option<Told> {
+        let Target::Node(id) = self.table.description(fd).ok()?.target else { return None };
+        let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
+        Some(told)
     }
 
     /// [`Files::told_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
