@@ -7,10 +7,10 @@ use super::{Ink, Sum};
 #[kani::unwind(5)]
 fn gdi_gradient_ink() {
     let sum: Sum = kani::any();
-    let at: crate::geom::Point<i64> = kani::any();
+    let (x, y): (i64, i64) = kani::any();
     let [blue, ..] = sum;
     let [top, ..] = blue.to_be_bytes();
-    let Some(raw) = Ink::Rgb565.encode(sum, at) else { panic!("direct colours always have a pixel") };
+    let Some(raw) = Ink::Rgb565.encode(sum, crate::geom::Point { x, y }) else { panic!("direct colours always have a pixel") };
     let found = raw & 0x1f;
     let low = u32::from(top >> 3);
     assert!(found == low || found == low.saturating_add(1).min(31));
