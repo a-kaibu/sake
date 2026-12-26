@@ -306,21 +306,36 @@ impl Sheet<'_> {
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     ///
     /// 篩型で絞らない: 座標はどの値でも
+    #[inline]
     fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
         let [across, down] = reach;
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if !blends {
-            return load(self, across.index(floor(x), width).zip(down.index(floor(y), height)));
+            return load(self, place(across.index(floor(x), width), down.index(floor(y), height)));
         }
-        let [x, y] = [x, y].map(|at| floor((at - 0.5) * 256.0));
-        let columns = [x >> 8, (x >> 8).saturating_add(1)].map(|x| across.index(x, width));
-        let rows = [y >> 8, (y >> 8).saturating_add(1)].map(|y| down.index(y, height));
-        let [near, far] = columns.map(|column| {
-            let [above, below] = rows.map(|row| load(self, column.zip(row)));
-            toward(above, below, y & 255)
-        });
+        // 配列の `map` と `zip` は呼び出しが残って遅いので、四つのテクセルを一つずつ読む。
+        let (x, y) = (floor((x - 0.5) * 256.0), floor((y - 0.5) * 256.0));
+        let (left, right) = (across.index(x >> 8, width), across.index((x >> 8).saturating_add(1), width));
+        let (top, bottom) = (down.index(y >> 8, height), down.index((y >> 8).saturating_add(1), height));
+        let near = toward(load(self, place(left, top)), load(self, place(left, bottom)), y & 255);
+        let far = toward(load(self, place(right, top)), load(self, place(right, bottom)), y & 255);
         toward(near, far, x & 255)
+    }
+}
+
+/// 列と行の番号が両方在るときの、テクセルの位置。
+///
+/// # 契約
+/// - 拒む: どちらかが縁の色なら `None`
+/// - 後: (列, 行) @test(texels_are_mixed_in_order)
+///
+/// 篩型で絞らない: 番号はどの値でも (組にするだけ)
+#[inline]
+const fn place(column: Option<u32>, row: Option<u32>) -> Option<(u32, u32)> {
+    match (column, row) {
+        (Some(column), Some(row)) => Some((column, row)),
+        _ => None,
     }
 }
 
@@ -397,6 +412,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
+    #[inline]
     fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(&self, bytes: &[u8], sampler: &Sampler, at: [f32; 2], chosen: Chosen, load: F) -> Four<T> {
         let [smaller, larger, _] = sampler.blends;
         let blends = if chosen.larger { larger } else { smaller };
