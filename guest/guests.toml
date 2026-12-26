@@ -11177,3 +11177,13 @@ golden = true
 name = "showactive"
 about = "最上位のウィンドウの表示と非表示を、活性の移る形も含めて ShowWindow で替えるゲスト (`guest/showactive.c`)。"
 golden = true
+
+[[guest]]
+name = "winorder"
+about = "最上位のウィンドウの表示・重なり順・活性・フォーカスと親の付け替えへ、乱数の呼び出しの列を当てるゲスト (`guest/winorder.c`)。"
+golden = true
+
+[[guest]]
+name = "activate"
+about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
