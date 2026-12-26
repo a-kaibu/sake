@@ -150,6 +150,25 @@ static void seen(const char *name) {
 }
 
 /* D3D10 の面からバッファを作り、できたものが D3D11 の面にも答えるかを見る。 */
+static void limited(const char *name) {
+    DWORD desc[5] = {64, 0, 0x80, 0, 0}, structured[5] = {64, 0, 8, 0, 0x40};
+    TEXTURE2 wide = {16384, 1, 1, 1, 28, 1, 0, 0, 8, 0, 0};
+    void *made_object = NULL, *back = NULL;
+    put(name);
+    put_value("unordered", SLOT(DWORD(WINAPI *)(void *, const DWORD *, const void *, void **), ten_face, 71)(ten_face, desc, NULL, &made_object));
+    put_value("structured", SLOT(DWORD(WINAPI *)(void *, const DWORD *, const void *, void **), ten_face, 71)(ten_face, structured, NULL, &made_object));
+    put_value("wide", SLOT(DWORD(WINAPI *)(void *, const TEXTURE2 *, const void *, void **), ten_face, 73)(ten_face, &wide, NULL, &made_object));
+    desc[2] = 1;
+    put_value("plain", SLOT(DWORD(WINAPI *)(void *, const DWORD *, const void *, void **), ten_face, 71)(ten_face, desc, NULL, &made_object));
+    done();
+    SLOT(GIVE, made_object, 3)(made_object, &back);
+    line(" given.device", back == ten_face ? 2 : back == NULL ? 0 : 1);
+    if (back != NULL) {
+        SLOT(COUNT, back, RELEASE)(back);
+    }
+    SLOT(COUNT, made_object, RELEASE)(made_object);
+}
+
 static void buffered(const char *name) {
     DWORD desc[5] = {64, 0, 1, 0, 0};
     void *made_buffer = NULL;
@@ -196,6 +215,7 @@ void entry(void) {
     now("eleven.after.set");
     seen("eleven.seen.set");
     buffered("eleven.buffer");
+    limited("eleven.limit");
     painted_target = target(4, 4, 28);
     other = target(4, 4, 28);
     clear(&painted_target, 1, 0, 0, 1);
@@ -237,6 +257,7 @@ void entry(void) {
     swapped("swap.ten.5", ten, start, 1);
     SLOT(TOPOLOGY, ten_face, 18)(ten_face, 3);
     buffered("ten.buffer");
+    limited("ten.limit");
     seen("ten.seen.set");
     line("removed", SLOT(COUNT, ten_face, 63)(ten_face));
     swapped("swap.home", start, ten, 1);
