@@ -61,7 +61,7 @@ static DWORD used(DWORD kind, DWORD dimension) {
     static const DWORD WORDS[3][12] = {
         {0, 4, 4, 6, 4, 6, 2, 4, 4, 4, 6, 0},
         {0, 4, 3, 5, 3, 5, 2, 4, 5, 0, 0, 0},
-        {0, 0, 3, 5, 3, 5, 2, 4, 0, 0, 0, 0},
+        {0, 3, 5, 3, 5, 2, 4, 0, 0, 0, 0, 0},
     };
     return dimension < 12 && WORDS[kind][dimension] != 0 ? WORDS[kind][dimension] : 2;
 }
