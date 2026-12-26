@@ -396,3 +396,30 @@ impl<S: Store> Files<S> {
         self.tree.audit(&holds)
     }
 }
+
+/// `value` と `most` の小さい方。
+///
+/// # 契約
+/// - 後: `most` を超えない。`usize` に入らない値は `most` より大きい @test(sake_files::tests::capped_lengths)
+///
+/// 篩型で絞らない: どの値でも (小さい方を選ぶだけ)
+#[flux_rs::spec(fn(u64, most: usize) -> usize{n: n <= most})]
+pub(crate) fn at_most(value: u64, most: usize) -> usize {
+    match usize::try_from(value) {
+        Ok(value) => value.min(most),
+        Err(std::num::TryFromIntError { .. }) => most,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::at_most;
+
+    #[test]
+    fn capped_lengths() {
+        assert_eq!(at_most(0, 4), 0);
+        assert_eq!(at_most(4, 4), 4);
+        assert_eq!(at_most(5, 4), 4);
+        assert_eq!(at_most(u64::MAX, usize::MAX), usize::MAX);
+    }
+}

@@ -1,5 +1,6 @@
 //! ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::borrow::Cow;
 use sake_ordered::BTreeMap;
 
@@ -720,10 +721,10 @@ impl Tree {
             }
         }
         for (id, node) in &self.nodes {
-            if names.get(id).copied().unwrap_or_default() != node.names {
+            if names.get(id).copied().absent(Absent::NotFound, 0) != node.names {
                 return Err(Failure::Broken("名前の数が合わない"));
             }
-            if holds.get(id).copied().unwrap_or_default() != node.holds {
+            if holds.get(id).copied().absent(Absent::NotFound, 0) != node.holds {
                 return Err(Failure::Broken("使っている数が合わない"));
             }
             if node.names == 0 && node.holds == 0 {

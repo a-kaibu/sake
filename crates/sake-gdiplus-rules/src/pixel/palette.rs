@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_num::host_len;
 use crate::pixel::convert::Color;
@@ -80,7 +81,7 @@ impl Palette {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn color(&self, index: u8) -> Color {
-        self.colors.get(usize::from(index)).unwrap_or(&MISSING).to_le_bytes()
+        self.colors.get(usize::from(index)).absent(Absent::PastEnd, &MISSING).to_le_bytes()
     }
 
     /// 並び `format` の画素に書く、色 `color` に最も近い色の番号。

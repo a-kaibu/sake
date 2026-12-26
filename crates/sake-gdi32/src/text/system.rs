@@ -445,7 +445,7 @@ impl Sized<'_> {
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
     pub(super) fn outlined(&self, glyph: u16, outline: i32, advance: i32) -> Result<i32, SystemError> {
-        if self.instructed(glyph)? { outline.checked_add(i32::from(self.bold)).ok_or(SystemError::Undrawable) } else { Ok(advance) }
+        if self.instructed(glyph)? { self.emboldened(outline).ok_or(SystemError::Undrawable) } else { Ok(advance) }
     }
 
     /// 面に無い文字の代わりに描くグリフの番号と送り幅: 既定の文字 (U+FF65) の、面のファイルのグリフ。
@@ -466,7 +466,7 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`
-    /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::wizard wiztext_matches_japanese_windows)
+    /// - 後: 像か命令の送り幅に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::wizard wiztext_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
@@ -480,7 +480,7 @@ impl Sized<'_> {
             },
             Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
         };
-        advance.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
+        self.emboldened(advance).ok_or(SystemError::Unsized)
     }
 
     /// 文字 `code` (Unicode の符号位置) のグリフの番号。
@@ -494,11 +494,23 @@ impl Sized<'_> {
         glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
     }
 
-    /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、`doubled` なら平均の幅の画素の数の 2 倍。太字の合成は 1 画素広い。
+    /// 画素の数の送り幅 `width` を、太字の合成なら 1 画素広げた送り幅。
+    ///
+    /// # 契約
+    /// - 拒む: 溢れれば `None`
+    /// - 後: 太字の合成でも、画素の数が 0 の送り幅は 0 のまま @test(sake::guests uspkeep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
+    #[flux_rs::spec(fn(&Self, i32) -> Option<i32>)]
+    fn emboldened(&self, width: i32) -> Option<i32> {
+        width.checked_add(i32::from(self.bold && width != 0))
+    }
+
+    /// em の単位の幅 `units` の画素の数。等幅の面の、平均の幅の 2 倍の幅 (全角) は、`doubled` なら平均の幅の画素の数の 2 倍。太字の合成は [`Sized::emboldened`]。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `Unsized`、`doubled` で幅が変わるのに `doubled` が無ければ `Unmeasured`
-    /// - 後: 等幅の面の全角で `doubled` が真なら平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、太字なら 1 を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
+    /// - 後: 等幅の面の全角で `doubled` が真なら平均の幅の [`scaled`] の 2 倍、他は [`scaled`] の値に、[`Sized::emboldened`] の太字の分を足したもの @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 幅はどの値でも (溢れは断る)
     fn widened(&self, units: u32, doubled: Option<bool>) -> Result<i32, SystemError> {
@@ -511,7 +523,7 @@ impl Sized<'_> {
             None => plain,
         };
         let width = if twice == plain || !doubled.ok_or(SystemError::Unmeasured)? { plain } else { twice };
-        width.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
+        self.emboldened(width).ok_or(SystemError::Unsized)
     }
 
     /// 行の基線から上と下の画素の数 (tmAscent と tmDescent)。
