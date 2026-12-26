@@ -18,6 +18,7 @@ use super::d3d::matter::{create_light, create_material, get_d3d_light, get_d3d_m
 use super::d3d::view::{add_light, add_viewport, create_viewport, delete_light, delete_viewport, get_background, get_current_viewport, get_viewport as get_d3d_viewport, get_viewport2, next_light, next_viewport, set_background, set_current_viewport, query_interface_part, set_viewport as set_d3d_viewport, set_viewport2};
 use super::d3d::early_draw::{begin, begin_indexed, clear2_viewport, clear_viewport, draw_indexed_primitive_early, draw_primitive_early, draw_primitive_strided_early, draw_indexed_primitive_strided_early, end, index, vertex};
 use super::tex::{get_texture, get_texture_handle, get_texture_stage_state, set_texture, set_texture_stage_state};
+use super::d3d::execute::{create_execute_buffer, execute, get_execute_data, lock_execute_buffer, set_execute_data, unlock_execute_buffer};
 use super::d3d::matrix::{create_matrix, delete_matrix, get_matrix, initialize_device_first, set_matrix};
 use super::d3d::early::{create_device_second, create_device_third, get_caps_early, get_direct3d_early, get_light_state, get_render_state_early, query_interface_device, set_light_state, set_render_state_early};
 use super::attach::{add_attached_surface, delete_attached_surface, enum_attached_surfaces, get_attached_surface};
@@ -562,7 +563,7 @@ pub static IDIRECT3D: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3D::EnumDevices", enum_devices_early)),
         Slot::Missing("IDirect3D::CreateLight"),
         Slot::Missing("IDirect3D::CreateMaterial"),
-        Slot::Missing("IDirect3D::CreateViewport"),
+        Slot::Api(api!(Ddraw, "IDirect3D::CreateViewport", create_viewport)),
         Slot::Api(api!(Ddraw, "IDirect3D::FindDevice", find_device)),
     ],
 };
@@ -658,12 +659,12 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::Initialize", initialize_device_first)),
         Slot::Missing("IDirect3DDevice::GetCaps"),
         Slot::Missing("IDirect3DDevice::SwapTextureHandles"),
-        Slot::Missing("IDirect3DDevice::CreateExecuteBuffer"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::CreateExecuteBuffer", create_execute_buffer)),
         Slot::Missing("IDirect3DDevice::GetStats"),
-        Slot::Missing("IDirect3DDevice::Execute"),
-        Slot::Missing("IDirect3DDevice::AddViewport"),
-        Slot::Missing("IDirect3DDevice::DeleteViewport"),
-        Slot::Missing("IDirect3DDevice::NextViewport"),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::Execute", execute)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::AddViewport", add_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::DeleteViewport", delete_viewport)),
+        Slot::Api(api!(Ddraw, "IDirect3DDevice::NextViewport", next_viewport)),
         Slot::Missing("IDirect3DDevice::Pick"),
         Slot::Missing("IDirect3DDevice::GetPickRecords"),
         Slot::Missing("IDirect3DDevice::EnumTextureFormats"),
@@ -674,6 +675,24 @@ pub static IDIRECT3DDEVICE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirect3DDevice::BeginScene", begin_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::EndScene", end_scene)),
         Slot::Api(api!(Ddraw, "IDirect3DDevice::GetDirect3D", get_direct3d_early)),
+    ],
+};
+
+/// IDirect3DExecuteBuffer。
+pub static IDIRECT3DEXECUTEBUFFER: Interface = Interface {
+    module: sake::win::api::Dll::Ddraw,
+    name: "IDirect3DExecuteBuffer",
+    slots: &[
+        Slot::Missing("IDirect3DExecuteBuffer::QueryInterface"),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::AddRef", add_ref)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Release", release)),
+        Slot::Missing("IDirect3DExecuteBuffer::Initialize"),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Lock", lock_execute_buffer)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::Unlock", unlock_execute_buffer)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::SetExecuteData", set_execute_data)),
+        Slot::Api(api!(Ddraw, "IDirect3DExecuteBuffer::GetExecuteData", get_execute_data)),
+        Slot::Missing("IDirect3DExecuteBuffer::Validate"),
+        Slot::Missing("IDirect3DExecuteBuffer::Optimize"),
     ],
 };
 
@@ -843,7 +862,7 @@ pub static IDIRECT3DLIGHT: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 28] = [
+pub static INTERFACES: [&Interface; 29] = [
     &IDIRECTDRAW7,
     &IDIRECT3D7,
     &IDIRECT3DDEVICE7,
@@ -872,4 +891,5 @@ pub static INTERFACES: [&Interface; 28] = [
     &IDIRECT3DMATERIAL,
     &IDIRECT3DMATERIAL3,
     &IDIRECT3DLIGHT,
+    &IDIRECT3DEXECUTEBUFFER,
 ];
