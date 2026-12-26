@@ -51,7 +51,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 68
+calculations = 69
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -64,7 +64,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 4
-unproven = 14
+unproven = 15
 
 [component.sake-arm64]
 about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
@@ -238,7 +238,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 12
-unproven = 8
+unproven = 9
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -532,7 +532,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 46
-unproven = 153
+unproven = 134
 
 [component.sake-guestbuild]
 about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
@@ -1195,7 +1195,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 38
-calculations = 769
+calculations = 771
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1260,7 +1260,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 21
-unproven = 82
+unproven = 83
 
 [component.sake-version-core]
 about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
