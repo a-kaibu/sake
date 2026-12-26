@@ -64,6 +64,19 @@
 - 色の面とマスクの大きさが違うと (マスクが二倍の高さでも) NULL と ERROR_INVALID_PARAMETER。マスクが NULL か消したハンドル、色の面が消したハンドルなら NULL で最後のエラーは変わらない。
 - DestroyIcon と DestroyCursor は、アイコンもカーソルも消せる。消した後の DestroyIcon・DestroyCursor・GetIconInfo は FALSE と ERROR_INVALID_CURSOR_HANDLE。
 
+## CreateWindowExA の CW_USEDEFAULT (guest/cwdefault.golden、CI の Windows、2026-12-26)
+
+重なるウィンドウだけ。画面 1024x768、作業の領域の高さ 720 で測り、作業の領域を SPI_SETWORKAREA で 1024x768・800x600・1000x500・
+640x480・1001x501・500x700 に替えた試しで式を確かめた。
+
+- 大きさの指定 (cx) が CW_USEDEFAULT なら幅は作業の領域の 3/4、高さは (作業の領域の高さ − 28) の 3/4 (半分は切り上げ)。cy は見ない。
+  cx を渡して cy だけが CW_USEDEFAULT なら、cy はその値のまま (高さは最小の 39 になる)。
+- 位置の指定 (x) が CW_USEDEFAULT なら y は見ず、(26n, 26n) に置く。n は 1, 1, 2, …, k を繰り返し、k は大きさが CW_USEDEFAULT の
+  ウィンドウが右は作業の領域、下は作業の領域より 28 上に収まる最後の段。画面からはみ出す大きさなら左上を戻す (0 まで)。
+- x を渡して大きさが CW_USEDEFAULT なら、次に重ねる位置に置いたウィンドウの右下までの大きさになり、段は進まない。
+- x を渡して y だけが CW_USEDEFAULT なら、上は -32768。
+- 段は他のプロセスのウィンドウでも進むので、guest は最も後ろの段まで作ってから測る。sake は 1 段目から始める。
+
 ## DisableProcessWindowsGhosting (guest/noghost.golden、808、2026-12-21、体験版 c02c)
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。

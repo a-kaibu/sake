@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod batch;
+pub mod cascade;
 pub mod edge;
 pub mod msgbox;
 pub mod order;

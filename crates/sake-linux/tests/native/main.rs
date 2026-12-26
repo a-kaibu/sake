@@ -142,7 +142,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
     if !superuser {
-        plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["reports_on"], &["networks"]]);
+        plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["reports_on"], &["networks"]]);
     }
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
@@ -171,7 +171,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "networks"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "networks"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }

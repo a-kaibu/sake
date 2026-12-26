@@ -27,6 +27,7 @@ use sake::win::args::{Flags, Number};
 use std::borrow::Cow;
 
 use sake::run::Screen;
+use sake_user32_core::cascade::{Area, Extent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -99,6 +100,13 @@ pub(crate) fn work_area(screen: Screen) -> Option<super::Rect> {
     let word = |at: usize| words.get(at).map(|word| word.cast_signed());
     Some(super::Rect { left: word(0)?, top: word(1)?, right: word(2)?, bottom: word(3)? })
 }
+/// 画面 `screen` と作業の領域の大きさ ([`work_area`] の無い画面は `None`)。
+pub(crate) fn area(screen: Screen) -> Option<Area> {
+    let work = work_area(screen)?;
+    let (width, height) = screen.size();
+    Some(Area { screen: Extent { width, height }, work: Extent { width: work.right.saturating_sub(work.left), height: work.bottom.saturating_sub(work.top) } })
+}
+
 /// SPI_GETNONCLIENTMETRICS。
 const NONCLIENT: u32 = 0x29;
 /// SPI_GETMINIMIZEDMETRICS。

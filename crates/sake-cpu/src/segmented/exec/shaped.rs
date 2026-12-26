@@ -73,7 +73,7 @@ impl<W: World> Run<'_, W> {
     /// 割り込みの許可 (IF) を書く。
     #[flux_rs::spec(fn(&mut Self, u32))]
     const fn allow_interrupts(&mut self, value: u32) {
-        self.regs.flags = self.regs.flags.with(Flags::IF, value);
+        self.regs.flags = self.regs.flags.with(Masked { mask: Flags::IF, value });
     }
 
     /// 命令 `op` の作用を写しに書く。

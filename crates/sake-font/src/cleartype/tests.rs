@@ -1,5 +1,6 @@
 //! MS ゴシックの字の濃さの像を CI の Windows の画素 (24 画素の「あ」) と比べる。
 
+use super::Offset;
 use std::fmt::Write as _;
 
 use super::{Dropout, coverage, image, placed};
@@ -100,7 +101,7 @@ const REGULAR: [&str; 24] = [
 fn the_alphas_match_the_measured_texture() {
     let (file, glyph) = gothic('A');
     let face = &file.faces[0];
-    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, face.dropout(23).unwrap(), 23, [0, 0]).unwrap();
+    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, face.dropout(23).unwrap(), 23, Offset { right: 0, down: 0 }).unwrap();
     // 一行の、左端の 12 画素の濃さの 16 進数 (灯らない色は 00)。
     let hex = |at: i64| {
         let lit = image.lit();
@@ -114,6 +115,6 @@ fn the_alphas_match_the_measured_texture() {
     // 座標の半分を 0 から遠い方へ丸めないと濃くならない、'@' の基線の行の画素。
     let (file, glyph) = gothic('@');
     let face = &file.faces[0];
-    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, Dropout::Off, 23, [0, 0]).unwrap();
+    let image = coverage(&file.contours(face, glyph).unwrap(), face.upm, Dropout::Off, 23, Offset { right: 0, down: 0 }).unwrap();
     assert_eq!(image.lit().into_iter().find(|(place, _)| *place == (3, 0)).map(|(_, levels)| levels), Some([90, 165, 230]));
 }

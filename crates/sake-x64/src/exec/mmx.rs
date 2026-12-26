@@ -1,6 +1,5 @@
 //! MMX の命令の作用。命令そのものは sake-cpu の参照実行器が行い、ここでは 64 ビットの番地と、REX で広がるレジスタだけを受け持つ。
 
-use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::Place;
@@ -13,7 +12,7 @@ use sake_isa::{Access, Addr64, Bus};
 use crate::inst::{MemRef, Other};
 use crate::state::{RegRef, Width};
 
-use super::narrow::Window;
+use super::narrow::{Window, narrow_cpu};
 use super::{Ctx, Done, Exit};
 
 /// 汎用レジスタへ書く命令の、書く幅。
@@ -65,9 +64,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 return Err(exit);
             }
         }
-        let mut cpu = sake_cpu::Cpu::new(low32(old.rip));
-        cpu.fpu = old.fpu;
-        cpu.regs.flags = old.flags.with(Flags::TF, 0);
+        let mut cpu = narrow_cpu(old);
         cpu.sse.set_mxcsr_bits(old.mxcsr.bits());
         let number = match other {
             Some(Other::Gpr(reg)) => {

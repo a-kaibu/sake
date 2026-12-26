@@ -1,6 +1,6 @@
 //! 10 進の補正 (DAA・DAS・AAA・AAS・AAM・AAD)。AX とフラグだけで決まる純粋な関数。
 
-use crate::state::{Flags, Width};
+use crate::state::{Flags, Masked, Width};
 
 use super::{DivideError, Update, szp, when};
 
@@ -70,7 +70,7 @@ pub const fn bcd(op: Bcd, ax: u32, flags: Flags) -> Result<(u32, Update), Divide
             (joined, szp(Width::W8, joined), Flags::OF | Flags::AF | Flags::CF)
         }
     };
-    Ok((result, Update::new(Flags::STATUS, value, undefined)))
+    Ok((result, Update::new(Masked { mask: Flags::STATUS, value }, undefined)))
 }
 
 #[cfg(test)]

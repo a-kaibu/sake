@@ -18,7 +18,7 @@ pub use self::blend::mix;
 use super::ttf::OutlinePoint;
 use sake_raster::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
-pub use self::scan::{Dropout, Midpoint, Point, Scan, nearest};
+pub use self::scan::{Dropout, Midpoint, Over, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///
@@ -69,10 +69,10 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
     }
     let Some(samples) = Samples::of(&scan.spans(dropout(size)?)?, i64::from(right)) else { return Some(Image::default()) };
-    let samples = if bold { samples.bold(usize::try_from(right).ok()?, usize::try_from(up).ok()?) } else { samples };
+    let samples = if bold { samples.bold(bits::Smear { right: usize::try_from(right).ok()?, up: usize::try_from(up).ok()? }) } else { samples };
     let image = samples.levels();
     Some(match edges {
-        Some((start, end)) => image.spanning(start, end),
+        Some((start, end)) => image.spanning(start..end),
         None => image,
     })
 }
@@ -83,6 +83,15 @@ fn placed_outward(units: i16, ppem: u32, upm: u16) -> i64 {
     let doubled = i64::from(units).saturating_mul(i64::from(ppem)).saturating_mul(128);
     let size = floor_div(doubled.saturating_abs().saturating_add(upm), upm.saturating_mul(2));
     size.saturating_mul(doubled.signum())
+}
+
+/// 標本を取る所のずれ (64 分の 1 画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offset {
+    /// 右へ。
+    pub right: i64,
+    /// 下へ。
+    pub down: i64,
 }
 
 /// em が `upm` 単位の面のグリフの輪郭 `contours` の、em が `ppem` 画素の DirectWrite の NATURAL_SYMMETRIC の濃さの像。
@@ -97,7 +106,7 @@ fn placed_outward(units: i16, ppem: u32, upm: u16) -> i64 {
 ///
 /// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
 #[must_use]
-pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, [right, down]: [i64; 2]) -> Option<Image> {
+pub fn coverage(contours: &[Vec<OutlinePoint>], upm: u16, dropout: Dropout, ppem: u32, Offset { right, down }: Offset) -> Option<Image> {
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
         let place = |point: &OutlinePoint| Point {
@@ -124,7 +133,7 @@ pub const GRAY: i64 = 4;
 ///
 /// 篩型で絞らない: 大きさとずれはどの値でも (溢れは止める)
 #[must_use]
-pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, [right, down]: [i64; 2]) -> Option<Vec<((i64, i64), u8)>> {
+pub fn gray(contours: &[Vec<OutlinePoint>], upm: u16, ppem: u32, Offset { right, down }: Offset) -> Option<Vec<((i64, i64), u8)>> {
     let mut scan = Scan::rounding(Midpoint::Downward);
     for contour in contours {
         let place = |point: &OutlinePoint| Point {

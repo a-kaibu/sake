@@ -150,24 +150,55 @@ pub struct Step {
     pub scale: Scale,
 }
 
-/// テクスチャを読む命令。
+/// 同じ枠で実行する命令。どちらも書く前の値を読む。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Fetch {
-    /// 書くレジスター。
-    pub to: Register,
-    /// 段と座標の番号。
-    pub stage: usize,
+pub struct Issue {
+    /// 一つ目。
+    pub first: Step,
+    /// 並べて実行する二つ目。
+    pub second: Option<Step>,
+}
+
+/// テクスチャの命令。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fetch {
+    /// tex・texld: 段の番号のテクスチャを、段の座標で読む。
+    Sample {
+        /// 書くレジスター。
+        to: Register,
+        /// 段と座標の番号。
+        stage: usize,
+    },
+    /// texcoord: 段の座標を 0 から 1 で止め、アルファを 1 にする。
+    Coordinate {
+        /// 書くレジスター。
+        to: Register,
+        /// 座標の番号。
+        stage: usize,
+    },
+    /// texcrd: 段の座標を赤緑青にそのまま置く。
+    Copy {
+        /// 書く r#。
+        to: Register,
+        /// 座標の番号。
+        stage: usize,
+    },
+    /// texkill: 段の座標に負の成分があれば画素を捨てる。
+    Kill {
+        /// 座標の番号。
+        stage: usize,
+    },
 }
 
 /// 解いた画素シェーダー。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PixelProgram {
-    /// テクスチャを読む命令。
+    /// テクスチャの命令。
     pub fetches: Vec<Fetch>,
     /// def の定数。
     pub defined: Vec<(usize, Rgba)>,
     /// 演算。
-    pub steps: Vec<Step>,
+    pub steps: Vec<Issue>,
 }
 
 /// 一画素の計算のレジスター。
@@ -223,6 +254,25 @@ impl Machine<'_> {
         }
     }
 
+    /// 命令 `step` の、倍率と飽和を掛けた答え。
+    fn made(&self, step: Step) -> Rgba {
+        self.evaluate(step.operation).map(|part| {
+            let scaled = part * step.scale.factor();
+            if step.saturate { scaled.clamp(0.0, 1.0) } else { scaled }
+        })
+    }
+
+    /// 命令 `step` の書く成分に `made` を置く。
+    fn store(&mut self, step: Step, made: Rgba) {
+        let mut merged = self.read(Operand { register: step.to, replicate: None, modifier: Modifier::Plain });
+        for (index, (slot, part)) in merged.iter_mut().zip(made).enumerate() {
+            if step.mask >> index & 1 != 0 {
+                *slot = part;
+            }
+        }
+        self.write(step.to, merged);
+    }
+
     fn write(&mut self, to: Register, value: Rgba) {
         // 二つの配列の可変の参照を一つにまとめると Flux が内部エラーで止まるので、配列ごとに書く。
         match to {
@@ -248,11 +298,20 @@ fn choose([tr, tg, tb, ta]: Rgba, [yr, yg, yb, ya]: Rgba, [nr, ng, nb, na]: Rgba
 }
 
 impl PixelProgram {
-    /// 頂点の色 `colors`、定数 `constants`、段のテクスチャの標本 `sample` の画素の色。
+    /// 画素を捨てる命令があるか。
     ///
     /// # 契約
-    /// - 後: 命令を順に計算した r0 を 0 から 1 で止めた値 @test(sake::guests d3d8ps::the_default_host_matches_windows)
-    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], sample: impl Fn(usize) -> Rgba) -> Rgba {
+    /// - 後: texkill があれば真 @test(sake::guests d3d8psco::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn kills(&self) -> bool {
+        self.fetches.iter().any(|fetch| matches!(fetch, Fetch::Kill { .. }))
+    }
+
+    /// 頂点の色 `colors`、定数 `constants`、段のテクスチャの標本 `sample` と座標 `coordinates` の画素の色。
+    ///
+    /// # 契約
+    /// - 後: 命令を順に計算した r0 を 0 から 1 で止めた値。texkill の捨てる画素は `None` @test(sake::guests d3d8ps::the_default_host_matches_windows) @test(sake::guests d3d8psco::the_default_host_matches_windows)
+    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], sample: impl Fn(usize) -> Rgba, coordinates: impl Fn(usize) -> [f32; 2]) -> Option<Rgba> {
         let mut held = *constants;
         for (index, value) in &self.defined {
             if let Some(slot) = held.get_mut(*index) {
@@ -263,21 +322,32 @@ impl PixelProgram {
         let held = held.map(|constant| constant.map(|part| part.clamp(-1.0, 1.0)));
         let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held };
         for fetch in &self.fetches {
-            machine.write(fetch.to, sample(fetch.stage));
-        }
-        for step in &self.steps {
-            let made = machine.evaluate(step.operation).map(|part| {
-                let scaled = part * step.scale.factor();
-                if step.saturate { scaled.clamp(0.0, 1.0) } else { scaled }
-            });
-            let mut merged = machine.read(Operand { register: step.to, replicate: None, modifier: Modifier::Plain });
-            for (index, (slot, part)) in merged.iter_mut().zip(made).enumerate() {
-                if step.mask >> index & 1 != 0 {
-                    *slot = part;
+            match *fetch {
+                Fetch::Sample { to, stage } => machine.write(to, sample(stage)),
+                Fetch::Coordinate { to, stage } => {
+                    let [u, v] = coordinates(stage);
+                    machine.write(to, [u.clamp(0.0, 1.0), v.clamp(0.0, 1.0), 0.0, 1.0]);
+                }
+                Fetch::Copy { to, stage } => {
+                    let [u, v] = coordinates(stage);
+                    machine.write(to, [u, v, 0.0, 0.0]);
+                }
+                Fetch::Kill { stage } => {
+                    let [u, v] = coordinates(stage);
+                    if u < 0.0 || v < 0.0 {
+                        return None;
+                    }
                 }
             }
-            machine.write(step.to, merged);
         }
-        machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0))
+        for issue in &self.steps {
+            let first = machine.made(issue.first);
+            let second = issue.second.map(|step| (step, machine.made(step)));
+            machine.store(issue.first, first);
+            if let Some((step, made)) = second {
+                machine.store(step, made);
+            }
+        }
+        Some(machine.temps.first().copied().absent_default(Absent::Empty).map(|part| part.clamp(0.0, 1.0)))
     }
 }

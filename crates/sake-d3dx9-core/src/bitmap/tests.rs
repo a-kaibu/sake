@@ -34,9 +34,9 @@ fn read(data: &[u8]) -> Option<Bitmap> {
 #[test]
 fn rows_come_out_top_down() {
     let colors = read(&file(32, 0, 2));
-    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect() }));
+    assert_eq!(colors, Some(Bitmap { format: Format::A8R8G8B8, bytes: (9..17).chain(1..9).collect(), indexed: None }));
     let opaque = read(&file(24, 0, 2));
-    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0] }));
+    assert_eq!(opaque, Some(Bitmap { format: Format::X8R8G8B8, bytes: vec![7, 8, 9, 0, 10, 11, 12, 0, 1, 2, 3, 0, 4, 5, 6, 0], indexed: None }));
 }
 
 #[test]

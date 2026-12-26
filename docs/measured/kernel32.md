@@ -1025,3 +1025,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 呼んだスレッドだけの地域が変わり、新しいスレッドは既定の地域から始まる。
 - 0・0x400・0x800・0xC00・0x1000 は既定の地域に戻る。中立の地域 (9・0x11)・不変の地域 (0x7F)・並べ方の指定 (0x10407) はそのまま覚える。0xFFFF と 0x70409 は ERROR_INVALID_PARAMETER で地域は変わらない。
 - CP_THREAD_ACP は設定した地域の ANSI コードページになる (ja-JP は 932、de-DE は 1252)。GetACP は変わらない。
+
+## CreateProcessW と WinExec (guest/procw.golden)
+
+- CreateProcessW は CreateProcessA と同じ答え方で、子のコマンド行は渡した UTF-16 のまま。子の STARTUPINFO の旗は 0。
+- WinExec は起こせれば 33 で最後のエラーは 0。子の STARTUPINFO は STARTF_USESHOWWINDOW と渡した表示の指定。無い実行ファイルは ERROR_FILE_NOT_FOUND (2) を返して最後のエラーにも置く。

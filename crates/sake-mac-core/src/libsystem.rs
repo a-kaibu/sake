@@ -47,6 +47,8 @@ const LSEEK: (&[u8], u16) = (b"_lseek", 199);
 const ERROR: &[u8] = b"___error";
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
+/// `qsort` の名前。
+const SORT: &[u8] = b"_qsort";
 /// 古い形の表の実行ファイルが取り込む、遅い束縛をする関数の名前。
 const BINDER: &[u8] = b"dyld_stub_binder";
 /// 番人の値の名前と、データの頁の中の位置。
@@ -164,6 +166,20 @@ fn exit(code: &mut Vec<u8>) {
     code.extend_from_slice(&[0x89, 0xDF]);
 }
 
+/// `qsort`: 並べる順と入れ替えは実行の側が持ち、比較関数はここから呼ぶ (RBX は積むだけで、呼び出しの時の RSP を 16 の
+/// 倍数にする)。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+fn sort(code: &mut Vec<u8>) {
+    // push rbx ; mov r10, rcx
+    code.extend_from_slice(&[0x53, 0x49, 0x89, 0xCA]);
+    host(code, Function::Sort);
+    // 繰り返し: test rax, rax ; jz 抜ける ; call rax ; mov edi, eax ; 次の比較 ; jmp 繰り返し
+    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x0D, 0xFF, 0xD0, 0x89, 0xC7]);
+    host(code, Function::Sorted);
+    // jmp 繰り返し ; pop rbx ; ret
+    code.extend_from_slice(&[0xEB, 0xEE, 0x5B, 0xC3]);
+}
+
 /// 関数の始まりを 16 バイトに揃え、その位置を返す (間は `int3`)。
 #[flux_rs::spec(fn(&mut Vec<u8>) -> usize)]
 fn begin(code: &mut Vec<u8>) -> usize {
@@ -255,6 +271,8 @@ pub fn library(base: u64) -> Library {
         host(&mut code, function);
         code.push(0xC3);
     }
+    symbols.push((SORT, begin(&mut code)));
+    sort(&mut code);
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない
     symbols.push((BINDER, begin(&mut code)));
     code.extend_from_slice(&[0x0F, 0x0B]);

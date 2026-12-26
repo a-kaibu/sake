@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Definition, Extension, Ivar, Runtime, Slide, Unloadable};
+use super::{Definition, Extension, Ivar, Runtime, Slide, Unloadable, Unrecognized};
 
 const NAMES: [&str; 4] = ["init", "run", "title", "value:"];
 
@@ -131,6 +131,11 @@ proptest! {
             for (index, name) in NAMES.iter().enumerate() {
                 let name = name.as_bytes();
                 prop_assert_eq!(runtime.lookup(at(number), name), instance(&plan, number, index));
+                prop_assert_eq!(runtime.declared(at(number), name).map(|(imp, _)| imp), instance(&plan, number, index));
+                if let Some((_, above)) = runtime.declared(at(number), name) {
+                    let holder = lineage(&plan, number).into_iter().find(|number| held(&plan, *number, 0, index).is_some()).unwrap();
+                    prop_assert_eq!(above, parent(&plan, holder).map(at));
+                }
                 prop_assert_eq!(runtime.lookup(meta(number), name), class(&plan, number, index));
                 let above = parent(&plan, number);
                 prop_assert_eq!(runtime.lookup_super(at(number), name), above.and_then(|above| instance(&plan, above, index)));
@@ -140,6 +145,8 @@ proptest! {
                 };
                 prop_assert_eq!(runtime.lookup_super(meta(number), name), expected);
             }
+            prop_assert!(runtime.is_class(at(number)));
+            prop_assert!(!runtime.is_class(meta(number)));
             prop_assert_eq!(runtime.class_of(at(number)), Some(at(number)));
             prop_assert_eq!(runtime.class_of(meta(number)), Some(at(number)));
             prop_assert_eq!(runtime.meta(at(number)), Some(meta(number)));
@@ -175,4 +182,15 @@ fn a_broken_table_is_refused() {
     let huge = Definition { instance_size: u32::MAX, ..class(2, None) };
     let child = Definition { instance_size: 16, instance_start: 8, ..class(4, Some(2)) };
     assert_eq!(refused(&[huge, child], &[]), Some(Unloadable::Size(4)));
+}
+
+/// objc4 の `objc_defaultForwardHandler` の行。メタクラスが受けるなら `+`、登録していない `isa` には無い。
+#[test]
+fn an_unknown_selector_is_reported_as_objc4_does() {
+    let root = Definition { at: 0x10, meta: 0x20, name: b"Root".to_vec(), instance_size: 8, ..Definition::default() };
+    let (runtime, _) = Runtime::new(&[root], &[]).unwrap();
+    let line = |isa| runtime.unrecognized(&Unrecognized { process: 7, isa, receiver: 0x1234, selector: b"fly:" }).map(|line| String::from_utf8(line).unwrap());
+    assert_eq!(line(0x10), Some("objc[7]: -[Root fly:]: unrecognized selector sent to instance 0x1234 (no message forward handler is installed)\n".to_owned()));
+    assert_eq!(line(0x20), Some("objc[7]: +[Root fly:]: unrecognized selector sent to class 0x1234 (no message forward handler is installed)\n".to_owned()));
+    assert_eq!(line(0x30), None);
 }
