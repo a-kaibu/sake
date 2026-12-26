@@ -1540,6 +1540,11 @@ about = "レジストリのキーを開く・作る・消すゲスト (`guest/re
 golden = true
 
 [[guest]]
+name = "regrandom"
+about = "レジストリの既定値と名前付きの値を乱数列で書く・読む・消すゲスト (`guest/regrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -2160,6 +2165,13 @@ codepage = 1252
 [[guest]]
 name = "findres"
 about = "実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "upres"
+about = "実行ファイルの資源を書き換える縦断シナリオのゲスト (`guest/upres.c`)。"
+safeseh = false
 golden = true
 codepage = 1252
 
@@ -7300,6 +7312,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexwide"
+about = "d3dx9_35.dll が 16 bit の PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexwide.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "exportsd3dx"
 about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -10239,6 +10258,18 @@ codepage = 1252
 [[guest]]
 name = "wicstreamjpg"
 about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgcut"
+about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgshort"
+about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
 codepage = 1252
 
