@@ -4971,6 +4971,11 @@ about = "整数の重みの標本を切り捨てる条件を画素シェーダ�
 golden = true
 
 [[guest]]
+name = "d3d8psz"
+about = "画素の奥行を書く texm3x2depth と texdepth を測る Direct3D 8 のゲスト (`guest/d3d8psz.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
