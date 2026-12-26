@@ -245,7 +245,7 @@ swappable = 31
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core", "sake-num", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-geom", "sake-d3dx9-core", "sake-num", "sake-ordered"]
 unsafe = false
 unexplained = 10
 host_io = []
@@ -291,7 +291,7 @@ swappable = 21
 
 [component.sake-d3dx9-core]
 about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-mem", "sake-num"]
+dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-geom", "sake-mem", "sake-num", "sake-raster"]
 optional = ["proptest"]
 unsafe = false
 unexplained = 20
