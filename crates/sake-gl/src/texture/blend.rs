@@ -99,7 +99,11 @@ impl Env {
         };
         match self.mode {
             Blend::Modulate => each(parts, color, scales, |own, texel, _| own * texel),
-            Blend::Replace => each(parts, color, scales, |_, texel, scale| scale * texel),
+            // GDI Generic は、アルファの無い色のテクスチャで置き換えると、頂点のアルファを残さず 0 にする。
+            Blend::Replace => {
+                let [red, green, blue, held] = each(parts, color, scales, |_, texel, scale| scale * texel);
+                [red, green, blue, if matches!(base, Base::Rgb | Base::Luminance) { 0.0 } else { held }]
+            }
             Blend::Decal => match base {
                 Base::Rgb => each(parts, color, scales, |_, texel, scale| scale * texel),
                 Base::Rgba => {

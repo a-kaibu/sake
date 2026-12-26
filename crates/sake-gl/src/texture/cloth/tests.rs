@@ -47,7 +47,7 @@ fn environments_follow_the_table() {
     assert_eq!(over(Blend::Modulate, Base::Rgba), [63.75, 63.75, 0.0, 25.5]);
     assert_eq!(over(Blend::Modulate, Base::Luminance), [63.75, 127.5, 0.0, 51.0]);
     assert_eq!(over(Blend::Modulate, Base::Alpha), [127.5, 255.0, 0.0, 25.5]);
-    assert_eq!(over(Blend::Replace, Base::Rgb), [127.5, 63.75, 255.0, 51.0]);
+    assert_eq!(over(Blend::Replace, Base::Rgb), [127.5, 63.75, 255.0, 0.0]);
     assert_eq!(over(Blend::Replace, Base::LuminanceAlpha), [127.5; 4]);
     assert_eq!(over(Blend::Decal, Base::Rgba), [127.5, 159.375, 127.5, 51.0]);
     assert_eq!(over(Blend::Decal, Base::Luminance), own);
