@@ -12,6 +12,8 @@
 typedef long HRESULT;
 
 IMPORT HRESULT WINAPI D3DXGetImageInfoFromFileInMemory(const void *data, DWORD size, DWORD *info);
+IMPORT HRESULT WINAPI D3DXGetImageInfoFromFileA(const char *path, DWORD *info);
+IMPORT HRESULT WINAPI D3DXGetImageInfoFromFileW(const unsigned short *path, DWORD *info);
 
 /* 呼び出し一回の引数と答え。d3dx は途中で切った画像で例外を起こすことがあるので、guard.h の中で呼ぶ。 */
 static const void *given;
@@ -87,6 +89,51 @@ static void no_info(const char *name, const void *data, DWORD size) {
     }
 }
 
+static void of_file(const char *name, const char *path, const unsigned short *wide) {
+    DWORD info[7], i;
+    HRESULT result;
+    for (i = 0; i < 7; i++) {
+        info[i] = 0xcccccccc;
+    }
+    result = wide == NULL ? D3DXGetImageInfoFromFileA(path, info) : D3DXGetImageInfoFromFileW(wide, info);
+    put(name);
+    put(" ");
+    put_hex((DWORD)result);
+    for (i = 0; i < 7; i++) {
+        put(" ");
+        put_hex(info[i]);
+    }
+    put("\r\n");
+}
+
+/* 画像・画像でないもの・空のファイルと、無いファイル。 */
+static void files(void) {
+    static const char *const NAMES[] = {"sake_image.bin", "sake_image_junk.bin", "sake_image_empty.bin"};
+    static const unsigned short WIDE[] = {'s', 'a', 'k', 'e', '_', 'i', 'm', 'a', 'g', 'e', '.', 'b', 'i', 'n', 0};
+    static const unsigned short MISSING[] = {'n', 'o', 'n', 'e', 0};
+    DWORD i, written;
+    for (i = 0; i < 3; i++) {
+        HANDLE file = CreateFileA(NAMES[i], 0x40000000, 0, NULL, 2, 0x80, NULL);
+        WriteFile(file, i == 0 ? (const void *)IMAGES[0].bytes : "junk", i == 0 ? IMAGES[0].size : i == 1 ? 4 : 0,
+            &written, NULL);
+        CloseHandle(file);
+        of_file("file.a", NAMES[i], NULL);
+    }
+    of_file("file.w", NULL, WIDE);
+    of_file("file.missing.a", "none", NULL);
+    of_file("file.missing.w", NULL, MISSING);
+    of_file("file.directory", ".", NULL);
+    of_file("file.nameless", "", NULL);
+    line("file.null.a", (DWORD)D3DXGetImageInfoFromFileA(NULL, NULL));
+    line("file.null.w", (DWORD)D3DXGetImageInfoFromFileW(NULL, NULL));
+    line("file.no_info", (DWORD)D3DXGetImageInfoFromFileA(NAMES[0], NULL));
+    line("file.no_info_junk", (DWORD)D3DXGetImageInfoFromFileA(NAMES[1], NULL));
+    line("file.no_info_missing", (DWORD)D3DXGetImageInfoFromFileA("none", NULL));
+    for (i = 0; i < 3; i++) {
+        DeleteFileA(NAMES[i]);
+    }
+}
+
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -94,26 +141,21 @@ void entry(void) {
     for (i = 0; i < sizeof IMAGES / sizeof IMAGES[0]; i++) {
         const struct image *image = &IMAGES[i];
         probe(image->name, image->bytes, image->size);
-        if (image->name[0] != 'j' && !(image->name[0] == 'p' && image->name[1] == 'p')) {
+        if (image->name[0] != 'j') {
             cuts(image);
         }
     }
+    files();
     probe("null", NULL, 100);
     probe("empty", IMAGES[0].bytes, 0);
     no_info("no_info", IMAGES[0].bytes, IMAGES[0].size);
     no_info("no_info_junk", "junk", 4);
     no_info("no_info_null", NULL, 4);
     no_info("no_info_empty", "junk", 0);
-    for (i = 2; i < 5; i++) {
-        DWORD size;
-        for (size = 1; size <= IMAGES[i].size; size++) {
-            probe(IMAGES[i].name, IMAGES[i].bytes, size);
-        }
-    }
-    /* JPEG は長い方から切る。返ってこない長さがあればそこで終わる。 */
+    /* JPEG は長い方から切る。返ってこない長さがあるので 300 で止める。 */
     for (i = 0; i < 2; i++) {
         DWORD size;
-        for (size = IMAGES[i].size; size > 1; size--) {
+        for (size = IMAGES[i].size; size > 300; size--) {
             probe(IMAGES[i].name, IMAGES[i].bytes, size);
         }
     }

@@ -16,7 +16,9 @@ D3DXMatrixTranslation@16
 D3DXCheckVersion@8
 D3DXGetPixelShaderProfile@4
 D3DXGetVertexShaderProfile@4
+D3DXGetImageInfoFromFileA@8
 D3DXGetImageInfoFromFileInMemory@12
+D3DXGetImageInfoFromFileW@8
 D3DXCheckTextureRequirements@28
 D3DXCreateVolumeTexture@36
 D3DXCreateCubeTexture@28
