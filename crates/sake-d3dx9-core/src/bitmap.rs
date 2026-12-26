@@ -5,6 +5,7 @@
 use crate::image::{FileFormat, Info};
 use crate::load::Format;
 
+mod png;
 #[cfg(test)]
 mod tests;
 
@@ -20,17 +21,35 @@ pub struct Bitmap {
     pub bytes: Vec<u8>,
 }
 
-/// `info` の読んだ `data` の画素。扱う形でないか、足りなければ `None`。
+/// 画素を読めない訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// 中身が壊れている (D3DXERR_INVALIDDATA)。
+    Broken,
+    /// 扱う形でない。
+    Unmeasured,
+}
+
+/// `info` の読んだ `data` の画素。
 ///
 /// # 契約
-/// - 拒む: BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP でなければ `None` @test(only_plain_bottom_up_bitmaps_are_read)
+/// - 拒む: BITMAPINFOHEADER の 24・32 bit の非圧縮で下の行から並ぶ BMP と、深さ 8 のパレットでない PNG でなければ `Unmeasured` @test(only_plain_bottom_up_bitmaps_are_read)
+/// - 後: 画素の流れが壊れた PNG は `Broken` @test(sake::guests d3dxtexpng::the_default_host_matches_windows)
 /// - 後: 上の行から並ぶ A8R8G8B8 (24 bit は X8R8G8B8 でアルファの桁は 0) @test(rows_come_out_top_down)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
-#[must_use]
-pub fn decode(data: &[u8], info: Info) -> Option<Bitmap> {
+pub fn decode(data: &[u8], info: Info) -> Result<Bitmap, Unread> {
+    match info.file {
+        FileFormat::Bmp => windows_bitmap(data, info).ok_or(Unread::Unmeasured),
+        FileFormat::Png => png::decode(data),
+        FileFormat::Jpg | FileFormat::Tga | FileFormat::Dds | FileFormat::Ppm | FileFormat::Dib | FileFormat::Hdr | FileFormat::Pfm => Err(Unread::Unmeasured),
+    }
+}
+
+/// BMP の画素。
+fn windows_bitmap(data: &[u8], info: Info) -> Option<Bitmap> {
     let word = |at: usize| Some(u32::from_le_bytes(*data.get(at..)?.first_chunk()?));
-    if info.file != FileFormat::Bmp || word(14)? != 40 || word(30)? != 0 || word(22)?.cast_signed() <= 0 {
+    if word(14)? != 40 || word(30)? != 0 || word(22)?.cast_signed() <= 0 {
         return None;
     }
     let bits = u16::from_le_bytes(*data.get(28..)?.first_chunk()?);

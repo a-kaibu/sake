@@ -1599,6 +1599,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::crypt::Held` = <
   1 {},
   2 { 1 u32, 2 `sake_advapi32::crypt::digest::Hashing`, },
+  3 { 1 u32, 2 `sake_advapi32_core::key::Rc4Key`, },
 >;
 `sake_advapi32::crypt::digest::Algorithm` = <
   1 {},
@@ -1660,6 +1661,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32_core::bcrypt::Providers` = {
   1 u32,
   2 packed u32,
+};
+`sake_advapi32_core::key::Rc4Key` = {
+  1 packed u8,
+  2 u8,
+  3 bool,
+  4 `sake_advapi32_core::key::Stream`,
+};
+`sake_advapi32_core::key::Stream` = {
+  1 array 256 packed u8,
+  2 u8,
+  3 u8,
 };
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
@@ -2445,6 +2457,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   13 u32,
   14 u32,
   15? `sake_d3d12::d3dx9::file::Source`,
+  16? u32,
 };
 `sake_d3d12::d3dx9::file::Job` = {
   1 `sake_d3d12::d3dx9::file::Ask`,
