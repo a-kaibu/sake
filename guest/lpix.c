@@ -136,6 +136,49 @@ static void ask(DWORD relationship) {
     walk(length);
 }
 
+/* 測るためだけ: 全ての項目の種類・水準・長さと、予約のバイトと、短い入れ物に書かれた長さ。 */
+static void probe(DWORD relationship) {
+    DWORD need = 0, length, at, i, changed = 0;
+    GetLogicalProcessorInformationEx(relationship, NULL, &need);
+    if (need == 0 || need > sizeof records) {
+        return;
+    }
+    line("probe", relationship);
+    line("  need", need);
+    length = need - 1;
+    for (i = 0; i < sizeof records; i++) {
+        records[i] = 0xCC;
+    }
+    GetLogicalProcessorInformationEx(relationship, records, &length);
+    for (i = 0; i < sizeof records; i++) {
+        if (records[i] != 0xCC) {
+            changed = i + 1;
+        }
+    }
+    line("  changed", changed);
+    length = sizeof records;
+    for (i = 0; i < sizeof records; i++) {
+        records[i] = 0xCC;
+    }
+    GetLogicalProcessorInformationEx(relationship, records, &length);
+    for (at = 0; at < length; at += dword(records + at + 4)) {
+        DWORD relation = dword(records + at), size = dword(records + at + 4);
+        put("  record ");
+        put_hex(relation);
+        put(" ");
+        put_hex(size);
+        put(" ");
+        for (i = 8; i < size; i += 4) {
+            put_hex(dword(records + at + i));
+            put(",");
+        }
+        put("\r\n");
+        if (size < 8) {
+            return;
+        }
+    }
+}
+
 void entry(void) {
     static const DWORD kinds[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x100, 0xFFFF};
     DWORD i, length;
@@ -150,6 +193,9 @@ void entry(void) {
     SetLastError(1234u);
     result("null.buffer", (DWORD)GetLogicalProcessorInformationEx(0, NULL, &length));
     line("  need", length != sizeof records);
+    probe(0xFFFF);
+    probe(0);
+    probe(2);
     put("lpix: end\r\n");
     ExitProcess(42);
 }
