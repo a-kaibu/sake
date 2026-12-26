@@ -5101,6 +5101,16 @@ about = "Direct3D 8 の段間補間で単精度へ丸める順を見分ける色
 golden = true
 
 [[guest]]
+name = "d3d8vshade"
+about = "Direct3D 8 の画面の座標を渡す頂点の色の補間の値を読むゲスト (`guest/d3d8vshade.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8psbyte"
+about = "Direct3D 8 の画素シェーダーの定数が 8 ビットになる境を測るゲスト (`guest/d3d8psbyte.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8psvalid"
 about = "CreatePixelShader が受ける命令の形を測る Direct3D 8 のゲスト (`guest/d3d8psvalid.c`)。"
 golden = true
