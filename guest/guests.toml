@@ -8916,7 +8916,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9072,6 +9072,13 @@ machine = "x64"
 [[guest]]
 name = "x64user"
 about = "x64 のウィンドウのあるアプリが呼ぶ user32 の関数の縦断シナリオのゲスト (`guest/x64user.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64more"
+about = "x64 のアプリが呼ぶ advapi32・comctl32・uxtheme などの縦断シナリオのゲスト (`guest/x64more.c`)。"
 golden = true
 exit = 42
 machine = "x64"
