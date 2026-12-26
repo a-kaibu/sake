@@ -443,6 +443,21 @@ void entry(void) {
         probe(f, R5G6B5, 8, 8);
         probe(f, A4R4G4B4, 8, 8);
     }
+    /* 大きさが同じで形式か色抜きが違うときの、フィルタ。 */
+    {
+        static const DWORD same_size[] = {LINEAR, TRIANGLE, BOX, TRIANGLE | DITHER, DEFAULT};
+        RECT row = {0, 0, 8, 1};
+        for (f = 0; f < COUNT(same_size); f++) {
+            surface_of(R5G6B5, 8, 1);
+            put("same.565 ");
+            put_hex(same_size[f]);
+            result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &row, same_size[f], 0));
+            surface_of(A8R8G8B8, 8, 1);
+            put("same.key ");
+            put_hex(same_size[f]);
+            result(D3DXLoadSurfaceFromMemory(surface, NULL, NULL, PIXELS, A8R8G8B8, 32, NULL, &row, same_size[f], 0xFF563412u));
+        }
+    }
     for (f = 0; f < 6; f += 5) {
         probe(f, R5G6B5, 6, 6);
         probe(f, R5G6B5, 6, 8);

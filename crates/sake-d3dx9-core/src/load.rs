@@ -211,7 +211,8 @@ fn real(value: u32) -> f32 {
 /// `floor(value * 最大 + bias)` を 0 と最大の間に止めた値。
 fn quantized(value: f32, width: u32, bias: f32) -> u32 {
     let top = largest(width).unwrap_or(0);
-    let scaled = floor_i32(f64::from(value) * f64::from(top) + f64::from(bias));
+    // 単精度で計算してから切り捨てる (実機の丸めと同じ)。
+    let scaled = floor_i32(f64::from(value * real(top) + bias));
     u32::try_from(scaled.max(0)).map_or(top, |scaled| scaled.min(top))
 }
 
@@ -493,6 +494,9 @@ pub fn load(source: Image<'_>, to: Format, size: Size<u32>, filter: Filter, key:
         }
         return Some(made);
     }
+    // 大きさが同じなら、どのフィルタでも画素を一つずつ直す (ディザは残る)。
+    let same = size == (Size { width: source.width, height: source.height });
+    let filter = if same { Filter { kind: Kind::None, ..filter } } else { filter };
     let halved = halved(Size { width: source.width, height: source.height }, size);
     let across = kernel(filter.kind, Axis { from: source.width, to: width, mirror: filter.mirror_u, halved });
     let down = kernel(filter.kind, Axis { from: source.height, to: height, mirror: filter.mirror_v, halved });

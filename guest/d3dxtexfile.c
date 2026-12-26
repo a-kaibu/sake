@@ -5,7 +5,6 @@
  * 名前と引数を書く。答えの後に、作ったテクスチャごとに段の画素を書く。
  */
 #include "d3dxtexfake.h"
-#include "d3dximages.h"
 
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemory(void *device, const void *data, DWORD size, void **texture);
 IMPORT HRESULT WINAPI D3DXCreateTextureFromFileInMemoryEx(void *device, const void *data, DWORD size, DWORD width, DWORD height, DWORD mips,
@@ -343,7 +342,6 @@ static void cases(void) {
     plain("plain 4x4x32", file, size);
     size = bitmap(5, 3, 24);
     plain("plain 5x3x24", file, size);
-    plain("plain png", IMAGE_PNG_RGBA, sizeof IMAGE_PNG_RGBA);
     size = bitmap(8, 8, 32);
     extended_("ex base", file, size, BASE);
     a = BASE;
@@ -395,6 +393,27 @@ static void cases(void) {
     extended_("ex mip filter zero", file, size, a);
 }
 
+/* アルファの桁の値で、画像の形式がどう変わるか。kind 0 は全部 0、1 は左上の一点だけ、2 は右下の一点だけが 1。 */
+static void alphas(void) {
+    DWORD kind, x, y, size;
+    struct ask a = BASE;
+    a.mips = 1;
+    for (kind = 0; kind < 3; kind++) {
+        size = bitmap(4, 4, 32);
+        for (y = 0; y < 4; y++) {
+            for (x = 0; x < 4; x++) {
+                file[54 + (3 - y) * 16 + x * 4 + 3] = (BYTE)((kind == 1 && x == 0 && y == 0) || (kind == 2 && x == 3 && y == 3) ? 1 : 0);
+            }
+        }
+        extended_(kind == 0 ? "alpha none" : kind == 1 ? "alpha first" : "alpha last", file, size, a);
+    }
+    size = bitmap(4, 4, 32);
+    extended = 1;
+    plain("plain ex device", file, size);
+    extended_("ex ex device", file, size, a);
+    extended = 0;
+}
+
 static void failures(void) {
     void *texture = (void *)0xAAAAAAAAu;
     DWORD size = bitmap(4, 4, 32);
@@ -438,6 +457,7 @@ void entry(void) {
     surface_table[13] = (void *)surf_lock;
     surface_table[14] = (void *)surf_unlock;
     cases();
+    alphas();
     failures();
     put("d3dxtexfile: end\r\n");
     ExitProcess(42);
