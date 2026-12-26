@@ -374,7 +374,7 @@ void entry(void) {
         swapped("swap.small", small, start, 1);
         line("small.level", SLOT(COUNT, device, 37)(device));
         {
-            TEXTURE2 wide = {4096, 4, 1, 1, 28, {1, 0}, 0, 8, 0, 0};
+            TEXTURE2 wide = {4096, 4, 1, 1, 28, 1, 0, 0, 8, 0, 0};
             void *made_texture = NULL;
             DWORD (WINAPI *create)(void *, const TEXTURE2 *, const INITIAL *, void **) = SLOT(DWORD(WINAPI *)(void *, const TEXTURE2 *, const INITIAL *, void **), device, 5);
             line("small.wide", create(device, &wide, NULL, &made_texture));
