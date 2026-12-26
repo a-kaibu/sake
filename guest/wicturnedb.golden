@@ -1,0 +1,40 @@
+opt turn=2 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:2 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;13,19,bgr24,2,100,4096,+0 -> copy 0x00000000 0x84a03f18
+ s.release t.release freed refs=1
+opt turn=3 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:3 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;19,13,bgr24,3,100,4096,+0 -> copy 0x00000000 0x2b111a76
+ s.release t.release freed refs=1
+opt turn=8 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:8 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;13,19,bgr24,8,100,4096,+0 -> copy 0x00000000 0x5deba6c0
+ s.release t.release freed refs=1
+opt turn=16 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:16 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;13,19,bgr24,16,100,4096,+0 -> copy 0x00000000 0xdc4e3d80
+ s.release t.release freed refs=1
+opt turn=9 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:9 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;19,13,bgr24,9,100,4096,+0 -> copy 0x00000000 0x60c75cba
+ s.release t.release freed refs=1
+opt turn=11 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:11 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;19,13,bgr24,11,100,4096,+0 -> copy 0x00000000 0x048f9b76
+ s.release t.release freed refs=1
+opt turn=24 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:24 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;13,19,bgr24,24,100,4096,+0 -> copy 0x00000000 0x2d3b0840
+ s.release t.release freed refs=1
+opt turn=4 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:4 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;13,19,bgr24,4,100,4096,+0 -> copy 0x00000000 0x837ef408
+ s.release t.release freed refs=1
+opt turn=257 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:257 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;19,13,bgr24,257,100,4096,+0 -> copy 0x00000000 0xb4040d9a
+ s.release t.release freed refs=1
+opt turn=4294967295 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:4294967295 size t.release -> in 0x00000000 refs=3
+part format t.copy:1,2,3,2;19,13,bgr24,4294967295,100,4096,+0 -> copy 0x00000000 0x30949796
+ s.release t.release freed refs=1
+fallfmt turn=0 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 format t.release s.release t.release -> in 0x80041234 refs=1
+ freed refs=1
+fallok turn=0 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:0 format size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+after copy:1,2,3,2,100,4096,+0 -> copy 0x00000000 0x5f480598
+ s.release freed refs=1
+fallfmt turn=1 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 format t.release s.release t.release -> in 0x80041234 refs=1
+ freed refs=1
+fallok turn=1 query:0x3aff9cce query:3b16811b s.addref t.addref t.supports:1 format query:0x00000121 size s.addref t.release s.release t.release -> in 0x00000000 refs=2
+after size copy:2,15,2,3,8,24,temp -> copy 0x00000000 0x5093604c
+ s.release freed refs=1

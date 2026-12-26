@@ -10384,6 +10384,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicturned"
+about = "向きを変えた写し (IWICBitmapSourceTransform) を持つ源の上の向きの変換の呼び出し順・引数・失敗の測定 (`guest/wicturned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicturnedb"
+about = "同じ源の上の向きの変換の、向きの指定の語と、画素を読む道に移るときの測定 (`guest/wicturnedb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstack"
 about = "ゲストの作った源の上の切り抜き・向き・大きさの上に物を重ねたときの測定 (`guest/wicstack.c`)。"
 golden = true
