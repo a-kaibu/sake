@@ -79,8 +79,8 @@ process_globals = []
 
 [component.sake-cabinet-core]
 about = "cabinet の書庫の読み方の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs"]
-optional = ["proptest"]
+dependencies = ["flux-rs", "sake-save", "zlib-rs"]
+optional = ["proptest", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
