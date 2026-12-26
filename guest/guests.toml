@@ -12142,3 +12142,8 @@ golden = true
 name = "d3d11logic"
 about = "Direct3D 11.1 の論理の演算の混ぜ方と R8G8B8A8_UINT の描く先のゲスト (`guest/d3d11logic.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d11linkage"
+about = "Direct3D 11 のシェーダのクラスの結び付きとインスタンスのゲスト (`guest/d3d11linkage.c`)。"
+golden = true
