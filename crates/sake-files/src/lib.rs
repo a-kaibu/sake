@@ -30,6 +30,7 @@ mod linux;
 mod listing;
 mod name;
 mod open;
+mod owner;
 mod path;
 #[cfg(kani)]
 mod proofs;
@@ -56,6 +57,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Device, Kind, Shown, Stat};
+pub use crate::owner::{Ownership, owned};
 pub use crate::tree::Told;
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};

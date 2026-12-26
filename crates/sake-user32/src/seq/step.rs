@@ -172,4 +172,7 @@ pub enum Done {
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
     #[save(11)]
     MenuRect(#[save(1)] crate::menu::rect::Relaying),
+    /// 活性にしたモードレスのダイアログ `Hwnd` の最初の WS_TABSTOP の子へフォーカスを移して返す。
+    #[save(12)]
+    DialogFocus(#[save(1)] Hwnd),
 }
