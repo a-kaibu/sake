@@ -34,6 +34,8 @@ const RESTORING_CODES: [u32; 2] = [0x8000_0029, 0x8000_0026];
 const RESERVED_CODE_BIT: u32 = 0x1000_0000;
 /// EXCEPTION_NONCONTINUABLE。
 const EXCEPTION_NONCONTINUABLE: u32 = 1;
+/// x64 の RaiseException の記録に立つ印 (EXCEPTION_SOFTWARE_ORIGINATE、guest/x64seh.golden の flags)。
+const EXCEPTION_SOFTWARE_ORIGINATE: u32 = 0x80;
 /// 5 番目からの引数がある所の、戻り先の番地からの距離。
 const STACK_ARGS: u64 = 40;
 
@@ -276,7 +278,7 @@ impl Windows {
                         *slot = memory.word(fourth.wrapping_add(offset))?;
                     }
                 }
-                let (code, flags) = (crate::win::calls::return_words_64(first).0 & !RESERVED_CODE_BIT, crate::win::calls::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE);
+                let (code, flags) = (crate::win::calls::return_words_64(first).0 & !RESERVED_CODE_BIT, (crate::win::calls::return_words_64(second).0 & EXCEPTION_NONCONTINUABLE) | EXCEPTION_SOFTWARE_ORIGINATE);
                 let record = Record { code, flags, address: cpu.rip, count, information };
                 return Ok(Next::Raise(Box::new((next, record))));
             }

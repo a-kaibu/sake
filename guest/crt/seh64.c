@@ -144,14 +144,13 @@ int nested_handler(RECORD *record, void *frame, CONTEXT *context, DISPATCHER *di
     return NESTED_EXCEPTION;
 }
 
-/* 巻き戻しの枠のハンドラ: ハンドラを越える巻き戻しは、越えた巻き戻しが居た枠から続ける。 */
+/* 巻き戻しの枠のハンドラ: ハンドラを越える配送と巻き戻しは、越えた巻き戻しが居た枠から続ける (Windows の
+ * RtlpUnwindHandler。guest/x64seh.golden の collided の flags に入れ子の印が無い)。 */
 int collided_handler(RECORD *record, void *frame, CONTEXT *context, DISPATCHER *dispatcher) {
     DISPATCHER *saved = *(DISPATCHER **)((BYTE *)frame + 0x20);
     CONTEXT *buffer = dispatcher->context;
+    (void)record;
     (void)context;
-    if (!(record->flags & EXCEPTION_UNWIND)) {
-        return CONTINUE_SEARCH;
-    }
     *buffer = *saved->context;
     dispatcher->control = saved->control;
     dispatcher->base = saved->base;
@@ -235,22 +234,38 @@ static int dispatch(RECORD *record, const CONTEXT *context) {
         }
         if (handler) {
             dispatcher = (DISPATCHER){control, step.base, step.function, frame, 0, &next, handler, data, NULL, 0, 0};
-            switch (execute_for_exception(record, (void *)frame, (CONTEXT *)context, &dispatcher)) {
-            case CONTINUE_EXECUTION:
-                if (record->flags & EXCEPTION_NONCONTINUABLE) {
-                    raise_status(STATUS_NONCONTINUABLE_EXCEPTION);
+            for (;;) {
+                int answer = execute_for_exception(record, (void *)frame, (CONTEXT *)context, &dispatcher);
+                if (answer == CONTINUE_EXECUTION) {
+                    if (record->flags & EXCEPTION_NONCONTINUABLE) {
+                        raise_status(STATUS_NONCONTINUABLE_EXCEPTION);
+                    }
+                    return 1;
                 }
-                return 1;
-            case CONTINUE_SEARCH:
-                break;
-            case NESTED_EXCEPTION:
-                record->flags |= EXCEPTION_NESTED_CALL;
-                if (dispatcher.frame > nested) {
-                    nested = dispatcher.frame;
+                if (answer == CONTINUE_SEARCH) {
+                    break;
                 }
-                break;
-            default:
-                raise_status(STATUS_INVALID_DISPOSITION);
+                if (answer == NESTED_EXCEPTION) {
+                    record->flags |= EXCEPTION_NESTED_CALL;
+                    if (dispatcher.frame > nested) {
+                        nested = dispatcher.frame;
+                    }
+                    break;
+                }
+                if (answer != COLLIDED_UNWIND) {
+                    raise_status(STATUS_INVALID_DISPOSITION);
+                }
+                /* 衝突した巻き戻し: `next` は巻き戻しが居た枠の状態になっている。その枠から配送を続ける。 */
+                frame = dispatcher.frame;
+                walk = next;
+                data = NULL;
+                handler = RtlVirtualUnwind(UNW_FLAG_EHANDLER, dispatcher.base, dispatcher.control, dispatcher.function, &next, &data, &frame, NULL);
+                if (!handler) {
+                    break;
+                }
+                dispatcher.handler = handler;
+                dispatcher.data = data;
+                dispatcher.context = &next;
             }
         }
         if (nested && frame == nested) {
