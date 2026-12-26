@@ -6168,6 +6168,11 @@ about = "Direct3D 10 の状態の作成・説明・QueryInterface と、D3D11 �
 golden = true
 
 [[guest]]
+name = "d3d10pipe"
+about = "Direct3D 10 の装置の描画の段の結び付けと取り出し、描く範囲、口の上限、装置の問い合わせ、消す・写す・描くのゲスト (`guest/d3d10pipe.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d10objects"
 about = "Direct3D 10 のシェーダ・入力の並び・問い合わせ・数え上げの作成と QueryInterface、問い合わせの答えのゲスト (`guest/d3d10objects.c`)。"
 golden = true

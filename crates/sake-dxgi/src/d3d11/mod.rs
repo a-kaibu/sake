@@ -11,6 +11,7 @@ mod context;
 mod copy;
 pub(crate) mod create;
 pub(crate) mod device;
+mod device10;
 mod draw;
 mod features;
 mod formats;
