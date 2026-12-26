@@ -11,6 +11,7 @@ use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, Interface};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 use sake_ddraw_core::texels::Texels;
+use sake_ddraw_core::tracking::{Counts, STATS_BYTES};
 use sake_ddraw_core::legacy::{LATER, LIGHT_STATES, first_state, has_light_state};
 use sake_ddraw_core::caps::{hardware, record, software};
 use sake_num::Clamped;
@@ -20,7 +21,7 @@ use sake_ddraw_core::devices::{DeviceFace, Edition, Named, Refusal, rasterizer_o
 use super::device::{initial_viewport, made, unusable_target};
 use super::{E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut};
 use crate::ddraw::Ddraw;
-use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, surface_mut, write_out};
+use crate::ddraw::api::{DD_OK, DDERR_NOPALETTEATTACHED, read_in, kind, read_word, surface, write_words, surface_mut, write_out};
 use crate::ddraw::ask::{query_interface_surface, read_iid};
 use crate::ddraw::cases::DdrawCase;
 use crate::ddraw::faces::{Known, TextureVersion};
@@ -80,7 +81,7 @@ fn build(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (root, target): (u32, 
     {
         *slot = 1;
     }
-    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default() });
+    device.early = Some(Early { edition, faces: Known::new(), light_states: LIGHT_STATES, later: [u32::MAX; 120], viewports: Vec::new(), current: None, seconds: Vec::new(), batch: None, texels: Texels::default(), counts: Counts::default(), tracked: (true, true) });
     Ok(Ok(new_object(ctx, interface(edition.face()), Kind::Device7(Box::new(device)))?))
 }
 
@@ -240,6 +241,24 @@ pub(in crate::ddraw) fn get_texture_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, s
         }
         None => write_out(ctx, API, out.get(), &0u32.to_le_bytes())?,
     }
+    Ok(Reply::Return(DD_OK))
+}
+
+/// IDirect3DDevice2・3::GetStats。版 2 は D3DSTATS の大きさを書いた出力先に数を書き、他は E_INVALIDARG。版 3 は E_NOTIMPL
+/// (実機: d3d6count.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn get_stats_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice2::GetStats";
+    const E_NOTIMPL: u32 = 0x8000_4001;
+    let early = any_early(ctx.dll(), API, core_of(ctx.dll(), this.0))?;
+    if early.edition == Edition::Third {
+        return Ok(Reply::Return(E_NOTIMPL));
+    }
+    let counts = early.counts;
+    if out.get() == 0 || read_word(ctx, API, out.get())? != STATS_BYTES {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    write_words(ctx, API, out.get(), &counts.words())?;
     Ok(Reply::Return(DD_OK))
 }
 
