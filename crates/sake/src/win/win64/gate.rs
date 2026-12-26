@@ -355,7 +355,7 @@ impl Windows {
             return self.raise(env, thread, access_violation(rip, fault));
         }
         let cpu = &mut self.task_wide(thread)?.cpu;
-        if let Some(value) = call::answer(wide.function.answer, eax, edx) {
+        if let Some(value) = call::answer(wide.function.answer, call::Returned { eax, edx }) {
             cpu.set_reg(Reg::Rax, value);
         }
         cpu.set_reg(Reg::Rsp, rsp.wrapping_add(8));

@@ -4,7 +4,7 @@
 
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
-use sake_win64::call::entry_frame;
+use sake_win64::call::{Entry, entry_frame};
 use sake_x64::{Cpu, Reg};
 
 use super::gate::{Level, copy_word, near};
@@ -57,7 +57,7 @@ impl Windows {
         let narrow_teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let task = self.task_wide(thread)?;
         let (rip, rsp, teb) = (task.cpu.rip, task.cpu.reg(Reg::Rsp), task.teb);
-        let (entry, words) = entry_frame(rsp, u64::from(back), &values);
+        let (entry, words) = entry_frame(Entry { rsp, back: u64::from(back) }, &values);
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, entry)?), &bytes).or_fault()? {
             return Ok(Err(fault));

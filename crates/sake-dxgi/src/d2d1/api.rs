@@ -127,7 +127,7 @@ fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Real, Real, Real)) -> Resu
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Real, Real, Real, Va)) -> Result<Reply, End> {
-    Ok(write(ctx, matrix, rotation(angle, x, y))?.err().unwrap_or(VOID))
+    Ok(Reply::after(write(ctx, matrix, rotation(angle, x, y))?, VOID))
 }
 
 /// `void D2D1MakeSkewMatrix(FLOAT angleX, FLOAT angleY, D2D1_POINT_2F center, D2D1_MATRIX_3X2_F *matrix)`。
@@ -141,7 +141,7 @@ fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Real,
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn make_skew_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle_x, angle_y, x, y, matrix): (Real, Real, Real, Real, Va)) -> Result<Reply, End> {
-    Ok(write(ctx, matrix, skew(angle_x, angle_y, x, y))?.err().unwrap_or(VOID))
+    Ok(Reply::after(write(ctx, matrix, skew(angle_x, angle_y, x, y))?, VOID))
 }
 
 /// `BOOL D2D1IsMatrixInvertible(const D2D1_MATRIX_3X2_F *matrix)`。

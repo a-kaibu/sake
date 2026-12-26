@@ -153,6 +153,24 @@ pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; RE
         .collect()
 }
 
+/// 手続きを呼ぶ前のスタックと、戻り先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// 呼ぶ前の RSP。
+    pub rsp: u64,
+    /// 戻り先の番地。
+    pub back: u64,
+}
+
+/// 32 ビットの関数の答えのレジスタ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Returned {
+    /// EAX。
+    pub eax: u32,
+    /// EDX (8 バイトの値の上の半分)。
+    pub edx: u32,
+}
+
 /// 手続きに入ったときのスタック: 戻り先、レジスタの引数の置き場 (32 バイト)、五つ目からの引数。戻り先を積む前の RSP は 16 の倍数。
 ///
 /// # 契約
@@ -160,7 +178,8 @@ pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; RE
 ///
 /// 篩型で絞らない: 番地はどの値でも (書けなければ書くときに断る)
 #[must_use]
-pub fn entry_frame(rsp: u64, back: u64, args: &[u64]) -> (u64, Vec<u64>) {
+pub fn entry_frame(entry: Entry, args: &[u64]) -> (u64, Vec<u64>) {
+    let Entry { rsp, back } = entry;
     let mut words = vec![back];
     words.extend([0; REGISTERS]);
     words.extend(args.iter().skip(REGISTERS));
@@ -207,7 +226,8 @@ impl Written {
 ///
 /// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
 #[must_use]
-pub fn answer(value: Option<Value>, eax: u32, edx: u32) -> Option<u64> {
+pub fn answer(value: Option<Value>, returned: Returned) -> Option<u64> {
+    let Returned { eax, edx } = returned;
     match value? {
         Value::Word => Some(u64::from(eax)),
         Value::Plain(Kind::Same(8)) => Some(u64::from(edx) << 32 | u64::from(eax)),
