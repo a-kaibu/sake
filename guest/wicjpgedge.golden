@@ -1,0 +1,22 @@
+edge5 load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096 r4096 s0:0 r4096 s1:0 s1:0 s1:0 r4096 s1:0 s1:0 s0:4 r2 s0:4960n s1:0 s0:2n r18 s0:4960n s1:0 s0:6n r5 s0:4960n s1:0 s0:11n r9 s0:4960n s1:0 s0:4960n s0:4960n s1:0 s1:0 s0:22 r2 s0:4960n s1:0 s0:20n r33 s0:4960n s1:0 s0:22n r2 s0:4960n s1:0 s0:24n r4064 s0:4960n s0:4960n s1:0 s1:0 s0:4090 r2 s0:4960n s1:0 s0:4088n r33 s0:4960n s1:0 s0:4088n r104 s0:4960n s0:4960n
+  decoder=0x00000000 refs=2 at=4960
+  calls:
+  frame=0x00000000 refs=2 at=4960
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=4960
+ -edge0 load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096 r4096 s0:0 r4096 s1:0 s1:0 s1:0 r4096 s1:0 s1:0 s0:4 r2 s0:4966n s1:0 s0:2n r18 s0:4966n s1:0 s0:6n r5 s0:4966n s1:0 s0:11n r9 s0:4966n s1:0 s0:4966n s0:4966n s1:0 s1:0 s0:22 r2 s0:4966n s1:0 s0:20n r33 s0:4966n s1:0 s0:22n r2 s0:4966n s1:0 s0:24n r4064 s0:4966n s0:4966n s1:0 s1:0 s0:4090 r2 s0:4966n s1:0 s0:4088n r33 s0:4966n s1:0 s0:4088n r110 s0:4966n s0:4966n
+  decoder=0x00000000 refs=2 at=4966
+  calls:
+  frame=0x00000000 refs=2 at=4966
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=4966
+ -edgej load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096 r4096 s0:0 r4096 s1:0 s1:0 s1:0 r4096 s1:0 s1:0 s0:4 r2 s0:4949n s1:0 s0:2n r18 s0:4949n s1:0 s0:6n r5 s0:4949n s1:0 s0:11n r9 s0:4949n s1:0 s0:4949n s0:4949n s1:0 s1:0 s0:22 r2 s0:4949n s1:0 s0:20n r33 s0:4949n s1:0 s0:22n r2 s0:4949n s1:0 s0:24n r4064 s0:4949n s0:4949n s1:0 s1:0 s0:4090 r2 s0:4949n s1:0 s0:4088n r33 s0:4949n s1:0 s0:4092n r5 s0:4949n s1:0 s0:4097n r9 s0:4949n s1:0 s0:4106n r75 s0:4949n s0:4949n
+  decoder=0x00000000 refs=2 at=4949
+  calls:
+  frame=0x00000000 refs=2 at=4949
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=4949
+ -

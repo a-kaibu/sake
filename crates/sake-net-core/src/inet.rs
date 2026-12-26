@@ -201,6 +201,11 @@ impl Ports {
         any
     }
 
+    /// 受け付けた接続の端 `id` が、待ち受けと同じ番地と port を使う。
+    pub fn adopt(&mut self, id: u64, transport: Transport, local: Endpoint) {
+        self.held.insert(id, Held { claim: Claim { transport, wanted: local, reuse: false }, listening: false });
+    }
+
     /// ソケット `id` が無くなった。
     pub fn release(&mut self, id: u64) {
         self.held.remove(&id);
