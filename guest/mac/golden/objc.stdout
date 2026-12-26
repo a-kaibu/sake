@@ -1,0 +1,12 @@
+shape 4 15
+triangle 3 7
+extra 1 2 3 4 5 2.50 0.50 3
+shape triangle
+nil 0
+still 4
+dealloc shape
+inner
+dealloc shape
+outer
+dealloc triangle
+done

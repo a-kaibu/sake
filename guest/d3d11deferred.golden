@@ -1,0 +1,108 @@
+d3d11deferred: start
+device=0x00000000
+single hr=0x887a0001 null=0x00000000 same=0x00000001
+single1 hr=0x887a0001 null=0x00000000 same=0x00000001
+device v=0x00000000
+zero hr=0x00000000 null=0x00000000 same=0x00000000
+device.added v=0x00000001
+context.count v=0x00000001
+flag1 hr=0x80070057 null=0x00000000 same=0x00000001
+nullout v=0x00000001
+later.version hr=0x00000000 null=0x00000000 same=0x00000000
+same.as.first v=0x00000000
+later.version hr=0x00000000 null=0x00000000 same=0x00000000
+same.as.first v=0x00000000
+later.version hr=0x00000000 null=0x00000000 same=0x00000000
+same.as.first v=0x00000000
+type v=0x00000001
+flags v=0x00000000
+type.immediate v=0x00000000
+device.same v=0x00000001
+query.context1 hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.child hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+query.multithread10 hr=0x80004002 same=0x00000000 null=0x00000001 error=0x000004d2 count=0x00000001
+query.immediate.multithread10 hr=0x00000000 same=0x00000000 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+start.deferred v=0x00000000
+set.deferred v=0x00000002
+set.immediate v=0x00000004
+finish.drop hr=0x00000000 null=0x00000000 same=0x00000000
+after.drop v=0x00000000
+list.count v=0x00000001
+list.flags v=0x00000000
+immediate.after.clear v=0x00000000
+immediate.after.restore v=0x00000004
+finish.keep hr=0x00000000 null=0x00000000 same=0x00000000
+after.keep v=0x00000003
+after.clearstate v=0x00000000
+finish.immediate hr=0x887a0001 null=0x00000001 same=0x00000000
+red hash=0xdbc5c685
+view.count.recorded v=0x00000000
+still.red hash=0xdbc5c685
+green hr=0x00000000 null=0x00000000 same=0x00000000
+view.count.finished v=0x00000000
+still.red.finished hash=0xdbc5c685
+executed hash=0x04a01ec5
+executed.again hash=0x04a01ec5
+other hr=0x00000000 null=0x00000000 same=0x00000000
+nested.cleared v=0x00000000
+nested.restored v=0x00000002
+nested hr=0x00000000 null=0x00000000 same=0x00000000
+view.count.released v=0x00000000
+nested.executed hash=0x04a01ec5
+empty hr=0x00000000 null=0x00000000 same=0x00000000
+empty.executed hash=0xdbc5c685
+draw.unbound hr=0x00000000 null=0x00000000 same=0x00000000
+draw.unbound.executed hash=0x43de6ac5
+draw.bound hr=0x00000000 null=0x00000000 same=0x00000000
+draw.bound.executed hash=0x4cc25c65
+draw.kept hr=0x00000000 null=0x00000000 same=0x00000000
+draw.kept.executed hash=0xf40a2d5d
+update.before v=0x0000aaaa
+update hr=0x00000000 null=0x00000000 same=0x00000000
+update.after v=0x00001111
+copy.after v=0x00001111
+map.read hr=0x80070057 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.write hr=0x80070057 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.readwrite hr=0x80070057 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.nooverwrite.first hr=0x887c0004 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.default.discard hr=0x80070057 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.discard hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+discard.before.execute v=0x0000aaaa
+map.nooverwrite.after hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+nooverwrite.sees v=0x00003333
+map.twice.first hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+map.twice.second hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+twice.same v=0x00000000
+discard hr=0x00000000 null=0x00000000 same=0x00000000
+map.nooverwrite.nextlist hr=0x887c0004 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+discard.after.execute v=0x00007777
+map.open hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+finish.mapped hr=0x00000000 null=0x00000000 same=0x00000000
+mapped.after.execute v=0x00005555
+dynamic.array v=0x00000000
+map.staging hr=0x80070057 null=0x00000001 untouched=0x00000000 row=0x00000022 depth=0x00000033
+map.constant hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+map.constant.nooverwrite hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+map.texture hr=0x00000000 null=0x00000000 untouched=0x00000000 row=0x00000000 depth=0x00000000
+texture.count.mapped v=0x00000000
+texture hr=0x00000000 null=0x00000000 same=0x00000000
+texture.count.finished v=0x00000000
+list.device.same v=0x00000001
+query.list.child hr=0x00000000 same=0x00000001 null=0x00000000 error=0x000004d2 count=0x00000002 release=0x00000001
+texture.pitch v=0x00000014
+texture.row v=0x11111111
+texture.row v=0x22222222
+texture.row v=0x44444444
+data.deferred v=0x887a0001
+data.deferred.value v=0xcccccccc
+query hr=0x00000000 null=0x00000000 same=0x00000000
+data.executed v=0x00000001
+life.buffer.count v=0x00000001
+life hr=0x00000000 null=0x00000000 same=0x00000000
+life.device.added v=0x00000002
+life.release v=0x00000000
+life.device.after v=0x00000001
+life.device.gone v=0x00000000
+life.context.release v=0x00000000
+life.device.last v=0xffffffff
+d3d11deferred: end

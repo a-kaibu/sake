@@ -163,6 +163,12 @@ impl Playback {
         before
     }
 
+    /// 終わりの知らせがまだ受け取られていなければ、終わりの時刻。再生中でないか受け取り済みなら `None`。
+    pub(super) const fn due(&self) -> Option<Instant> {
+        let Motion::Running { anchor, from, told: false } = self.motion else { return None };
+        Some(Instant::from_nanos(anchor.nanos().saturating_add(self.length.nanos().saturating_sub(from.nanos()))))
+    }
+
     /// 時刻 `now` に終わりの知らせを確かめる。
     ///
     /// # 契約

@@ -11,6 +11,8 @@ use crate::region::Region;
 
 /// 出来事を選ぶ旗。
 pub(super) mod mask {
+    pub(crate) const KEY_PRESS: u32 = 1;
+    pub(crate) const KEY_RELEASE: u32 = 1 << 1;
     pub(crate) const BUTTON_PRESS: u32 = 1 << 2;
     pub(crate) const BUTTON_RELEASE: u32 = 1 << 3;
     pub(crate) const ENTER: u32 = 1 << 4;
