@@ -264,6 +264,17 @@ static void click(const char *name, int x) {
     put_text();
 }
 
+/* フォーカスのある Edit の (x, 8) をもう一度押して離す。 */
+static void press(const char *name, int x) {
+    LPARAM at = (LPARAM)((8u << 16) | (DWORD)x);
+    put("press ");
+    put(name);
+    put("\r\n");
+    step("down", (DWORD)SendMessageA(edit, WM_LBUTTONDOWN_MESSAGE, 1, at));
+    step("up", (DWORD)SendMessageA(edit, WM_LBUTTONUP_MESSAGE, 0, at));
+    put_text();
+}
+
 void entry(void) {
     HINSTANCE module = GetModuleHandleA(NULL);
     LOGFONTA face = {12, 0, 0, 0, 400, 0, 0, 0, 0x80, 4, 0, 0, 0, "MS Gothic"};
@@ -329,6 +340,18 @@ void entry(void) {
     click("start", 1);
     click("middle", 20);
     click("after", 100);
+    click("x3", 3);
+    click("x4", 4);
+    click("x5", 5);
+    click("x6", 6);
+    press("focused", 10);
+    press("same", 10);
+    step("setsel.start", (DWORD)SendMessageA(edit, EM_SETSEL, 0, 0));
+    key("left.start", 0x25);
+    key("home.start", 0x24);
+    step("setsel.end", (DWORD)SendMessageA(edit, EM_SETSEL, 4, 4));
+    key("right.end", 0x27);
+    key("end.end", 0x23);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);
