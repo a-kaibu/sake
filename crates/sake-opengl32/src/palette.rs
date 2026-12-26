@@ -77,7 +77,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewTable { word, internal, w
 /// 画像 `from` (形式と型は `kind`) で、表の一部 `old` を替える (glColorSubTableEXT)。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`。読めない番地は access violation。始まりが負なら [`Opengl32Case::TableFront`]
+/// - 拒む: kome の失敗なら `End`。読めない番地は access violation。表の外に書くなら [`Opengl32Case::TableOutside`]
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::table_part`] @test(sake::guests glcoltab::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
@@ -90,7 +90,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldTable { word, start, c
     });
     let (target, start, image) = match part {
         None | Some(Rewrite::Nothing) => return done,
-        Some(Rewrite::Before) => return Err(unsupported("glColorSubTableEXT", Opengl32Case::TableFront)),
+        Some(Rewrite::Outside) => return Err(unsupported("glColorSubTableEXT", Opengl32Case::TableOutside)),
         Some(Rewrite::Put { target, start, image }) => (target, start, image),
     };
     let lines = match lines_at(ctx, &image, Keep::Bytes, from)? {

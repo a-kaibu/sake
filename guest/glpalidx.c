@@ -95,10 +95,8 @@ static void formats(void) {
         level("level", GL_TEXTURE_2D);
         image("index", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
         image("short", GL_COLOR_INDEX, 0x1403u);
-        image("color", GL_RGBA, GL_UNSIGNED_BYTE);
         table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
         verdict("table");
-        image("color_tabled", GL_RGBA, GL_UNSIGNED_BYTE);
         image("index_tabled", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
         drawn("quad");
         glTexImage2D(GL_TEXTURE_2D, 0, (int)internal, 4, 4, 0, GL_COLOR_INDEX, 0x1403u, SHORTS);
@@ -126,7 +124,10 @@ static void kinds(void) {
         verdict("put");
         level("level", GL_TEXTURE_2D);
         image("index", GL_COLOR_INDEX, GL_UNSIGNED_BYTE);
-        image("color", GL_RGBA, GL_UNSIGNED_BYTE);
+        /* 番号でない段だけを色で読む (番号の段の色の読み戻しは、表の中の番号だけを within_table で読む)。 */
+        if (CASES[i].internal != INDEX8) {
+            image("color", GL_RGBA, GL_UNSIGNED_BYTE);
+        }
         table(GL_TEXTURE_2D, GL_RGBA, 4, GL_RGBA, GL_UNSIGNED_BYTE, COLORS);
         drawn("quad");
     }

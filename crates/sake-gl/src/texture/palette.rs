@@ -189,8 +189,8 @@ pub struct Whole {
 pub enum Rewrite {
     /// 数が 0 以下: 何もしない。
     Nothing,
-    /// 表の前から書く (Windows は表の外のメモリに書く)。
-    Before,
+    /// 表の外に書く: 始まりが負か、始まりと数の和が 31 ビットを超える (Windows は表の外のメモリに書く)。
+    Outside,
     /// 替える。
     Put {
         /// 種類。
@@ -237,17 +237,18 @@ impl Context {
     ///
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない先と形式と型は [`GlError::InvalidEnum`]、表の後に出れば [`GlError::InvalidValue`]
-    /// - 後: 何もしないか、表の前から書くか、表の中の始まり @test(sake-gl texture::palette::tests::parts_of_tables_are_checked) @test(sake::guests glcoltab::the_default_host_matches_windows)
+    /// - 後: 何もしないか、表の外に書くか、表の中の始まり @test(sake-gl texture::palette::tests::parts_of_tables_are_checked) @test(sake::guests glcoltab::the_default_host_matches_windows)
     pub fn table_part(&self, shared: &Shared, word: u32, start: i32, count: i32, elements: Elements) -> Result<Rewrite, GlError> {
         self.outside()?;
         let target = Target::new(word).ok_or(GlError::InvalidEnum)?;
         let image = colored(elements)?;
         let width = self.table_shape(shared, target).width;
-        if i64::from(start).saturating_add(i64::from(count)) > i64::from(width) && count > 0 {
+        let Some(count) = u32::try_from(count).ok().filter(|count| *count > 0) else { return Ok(Rewrite::Nothing) };
+        let Some(end) = start.checked_add_unsigned(count) else { return Ok(Rewrite::Outside) };
+        if i64::from(end) > i64::from(width) {
             return Err(GlError::InvalidValue);
         }
-        let Some(count) = u32::try_from(count).ok().filter(|count| *count > 0) else { return Ok(Rewrite::Nothing) };
-        let Ok(start) = u32::try_from(start) else { return Ok(Rewrite::Before) };
+        let Ok(start) = u32::try_from(start) else { return Ok(Rewrite::Outside) };
         Ok(Rewrite::Put { target, start, image: Image { width: count, ..image } })
     }
 
