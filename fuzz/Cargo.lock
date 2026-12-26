@@ -757,6 +757,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "md-5",
+ "sake-cng-core",
  "sake-num",
  "sha1",
  "sha2",
