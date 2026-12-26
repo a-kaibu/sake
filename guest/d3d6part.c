@@ -304,7 +304,7 @@ static void extents(void) {
 /* 半端な画面の座標の範囲の丸めと、二つの据え方を混ぜた背景の深度面。 */
 static void mixed(void *depth) {
     static const DWORD RECT_ALL[4] = {0, 0, SIDE, SIDE};
-    static const float PLACES[4][2] = {{0.3125f, -0.3125f}, {-0.3125f, 0.3125f}, {0.1875f, -0.1875f}, {-0.56640625f, 0.56640625f}};
+    static const float PLACES[12][2] = {{0.3125f, -0.3125f}, {-0.3125f, 0.3125f}, {0.1875f, -0.1875f}, {-0.56640625f, 0.56640625f}, {0.0625f, -0.0625f}, {-0.0625f, 0.0625f}, {0.4375f, -0.4375f}, {-0.4375f, 0.4375f}, {0.5625f, -0.5625f}, {0.34375f, -0.28125f}, {-0.34375f, 0.28125f}, {0.3125f, 0.1875f}};
     static const struct known OLDEST = {"surface1", {0x6c14db81u, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}}};
     struct colored from;
     DWORD to[8];
@@ -317,7 +317,7 @@ static void mixed(void *depth) {
     void *first;
     void *second;
     void *older = NULL;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 12; i++) {
         for (flags = 1; flags <= 2; flags++) {
             from.at[0] = PLACES[i][0];
             from.at[1] = PLACES[i][1];
@@ -339,6 +339,7 @@ static void mixed(void *depth) {
             data[11] = data[12] = (DWORD)-100;
             say("round", VIEW(view, transform_vertices)(view, 1, data, flags, &off));
             words(data + 9, 4);
+            words(to, 2);
             put("\r\n");
         }
     }
@@ -435,7 +436,7 @@ static void boxes(void) {
     put("\r\n");
 }
 
-/* 視野が描画先の一部のビューポートの背景の深度面と、装置に付けていないビューポート。 */
+/* 視野が描画先の一部のビューポートの背景の深度面。装置に付けていないビューポートの TransformVertices は実機が落ちる。 */
 static void partial(void *depth) {
     static const DWORD PART[11] = {44, 4, 6, 8, 8, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
     static const DWORD USUAL[11] = {44, 0, 0, SIDE, SIDE, 0xbf800000u, 0x3f800000u, 0x40000000u, 0x40000000u, 0, 0x3f800000u};
@@ -443,10 +444,7 @@ static void partial(void *depth) {
     static const struct known OLDEST = {"surface1", {0x6c14db81u, 0xa733, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}}};
     void *source = z_surface();
     void *older = NULL;
-    void *lone = NULL;
     BYTE *pixels;
-    DWORD data[13];
-    DWORD off = 9;
     DWORD x;
     DWORD y;
     DWORD i;
@@ -483,15 +481,6 @@ static void partial(void *depth) {
     for (i = 0; i < 4; i++) {
         release(source);
     }
-    ROOT(create_viewport)(root3d, &lone, NULL);
-    for (i = 0; i < 13; i++) {
-        data[i] = 0;
-    }
-    data[0] = 52;
-    say("lone", VIEW(lone, transform_vertices)(lone, 0, data, 1, &off));
-    say("set", VIEW(lone, set_viewport2)(lone, (void *)USUAL));
-    say("lone", VIEW(lone, transform_vertices)(lone, 0, data, 1, &off));
-    release(lone);
     put("\r\n");
 }
 
