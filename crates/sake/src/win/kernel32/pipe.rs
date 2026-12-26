@@ -889,7 +889,7 @@ fn end_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, other: Wi
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(Object::File(_) | Object::Directory(_) | Object::Null) => Ok(Err(other)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
     }
 }
 

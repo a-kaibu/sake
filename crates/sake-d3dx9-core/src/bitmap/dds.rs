@@ -2,7 +2,10 @@
 //!
 //! 見出しの 128 バイトの後に、面 0 の段が上から詰めて並ぶ。立体はその段の一枚目、キューブは面 0 を読む。
 
+use sake_geom::Size;
+
 use super::{Bitmap, Unread};
+use crate::dxt::Codec;
 use crate::image::{FileFormat, Info, Resource};
 use crate::load::Format;
 
@@ -57,14 +60,21 @@ pub fn below(info: Info, level: u32) -> Option<Info> {
 /// `info` の読んだ DDS の `data` の段 `level` の画素。
 ///
 /// # 契約
-/// - 拒む: 画素ごとに並ぶ扱う形式でなければ `Unmeasured`、無い段と画素の足りない段は `Broken` @test(levels_follow_each_other)
-/// - 後: その段の一枚目を行の間を詰めたまま返す @test(sake::guests d3dxtexdds::the_default_host_matches_windows)
+/// - 拒む: 扱う形式 (画素ごとか DXT の塊) でなければ `Unmeasured`、無い段と画素の足りない段は `Broken` @test(levels_follow_each_other)
+/// - 後: その段の一枚目を行の間を詰めたまま返す (DXT は塊のまま) @test(sake::guests d3dxtexdds::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
-    let format = Format::from_code(info.format).ok_or(Unread::Unmeasured)?;
+    let blocks = Codec::from_code(info.format);
+    let format = match blocks {
+        Some(_) => Format::A8R8G8B8,
+        None => Format::from_code(info.format).ok_or(Unread::Unmeasured)?,
+    };
     let found = below(info, level).ok_or(Unread::Broken)?;
-    let slice = |info: Info| u64::from(info.width).saturating_mul(u64::from(info.height)).saturating_mul(u64::from(format.bytes()));
+    let slice = |info: Info| match blocks {
+        Some(codec) => codec.level_bytes(Size { width: info.width, height: info.height }),
+        None => u64::from(info.width).saturating_mul(u64::from(info.height)).saturating_mul(u64::from(format.bytes())),
+    };
     let mut at = u64::try_from(HEADER).map_err(|_| Unread::Broken)?;
     for above in 0..level {
         let info = below(info, above).ok_or(Unread::Broken)?;
@@ -75,7 +85,7 @@ pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
     let length = usize::try_from(slice(found)).map_err(|_| Unread::Broken)?;
     let to = from.checked_add(length).ok_or(Unread::Broken)?;
     let bytes = data.get(from..to).ok_or(Unread::Broken)?.to_vec();
-    Ok(Bitmap { format, bytes, indexed: None })
+    Ok(Bitmap { format, bytes, indexed: None, blocks })
 }
 
 #[cfg(test)]

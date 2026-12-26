@@ -606,7 +606,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (H
             | Object::Semaphore(_)
             | Object::Timer(_)
             | Object::ChildThread(_)
-            | Object::Token(_)
+            | Object::Token(..)
             | Object::Socket(_)
             | Object::Section(..)
             | Object::Snapshot(_) | Object::Directory(_),

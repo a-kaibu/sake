@@ -320,6 +320,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1? { 1 `sake::win::pending::Pending`, 2 `sake::win::Frame`, }, },
   11 list `sake::win::callback::Saved`,
   12? { 1? `sake::win::ThreadLocale`, },
+  13? { 1? `sake_advapi32_core::token::Worn`, },
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
@@ -435,7 +436,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   12 { 1 `sake::win::kernel32::notify::ChangeWatch`, },
   13 { 1 `sake::win::kernel32::child::ChildProcess`, },
   14 { 1 `sake::win::kernel32::child::ChildThread`, },
-  15 { 1 u32, },
+  15 { 1 u32, 2? `sake_advapi32_core::token::Kind`, },
   16 { 1 u32, 2 `sake::win::kernel32::mapping::SectionRights`, },
   17 { 1 `sake::win::kernel32::ports::PortKey`, },
   18 {},
@@ -1720,6 +1721,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 packed u8,
 };
+`sake_advapi32_core::token::Kind` = <
+  1 {},
+  2 { 1 `sake_advapi32_core::token::Level`, },
+>;
+`sake_advapi32_core::token::Level` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_advapi32_core::token::Worn` = <
+  1 {},
+  2 {},
+>;
 `sake_cabinet_core::copy::Buffers` = {
   1 u32,
   2 u32,
@@ -3649,6 +3664,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 list `sake_dwrite::ink::Paint`,
   5 u32,
   6 packed u32,
+  7? u32,
 };
 `sake_dwrite::drawing::Renderer` = <
   1 { 1 u32, },
@@ -9696,6 +9712,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 u32,
   9 u64,
   10 `sake_windowscodecs_core::incoming::markers::Step`,
+  11? bool,
 };
 `sake_windowscodecs_core::incoming::markers::Segment` = {
   1 u64,
@@ -9714,6 +9731,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 { 1 u32, 2 u32, },
+  11 {},
 >;
 `sake_windowscodecs_core::incoming::metadata::Block` = {
   1 array 4 packed u8,
