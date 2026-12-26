@@ -2941,6 +2941,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verlangfirst"
+about = "プロセスで初めての VerLanguageNameW の最後のエラーを確かめるゲスト (`guest/verlangfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "verlangids"
 about = "VerLanguageNameA・W がすべての言語 ID に返す名前を出すゲスト (`guest/verlangids.c`)。"
 golden = true

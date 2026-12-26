@@ -11,7 +11,8 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::args::Number;
-use crate::win::ctx::{Ctx, DllState};
+use crate::win::ctx::{Ctx, SetsLastError};
+use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cases::Kernel32Case;
 use crate::run::CodePage;
@@ -34,10 +35,11 @@ pub enum Form {
 
 /// # 契約
 /// - 拒む: 日本語の画面で名前を測っていない言語 ID は `Unsupported`
-/// - 後: 言語 ID の下の 16 ビットの名前を大きさに収まるだけ書き、書いた長さを返す。最後のエラーは変えない。受け取り先に書けなければ
-///   access violation @test(sake::guests verlangids::the_default_host_matches_windows) @test(sake::guests verlang::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
+/// - 後: 言語 ID の下の 16 ビットの名前を大きさに収まるだけ書き、書いた長さを返す。最後のエラーは、プロセスで初めての呼び出しだけ 0 にし
+///   (guest/verlangids.golden の first・guest/verlangfirst.golden)、他は変えない。受け取り先に書けなければ
+///   access violation @test(sake::guests verlangids::the_default_host_matches_windows) @test(sake::guests verlang::the_default_host_matches_windows) @test(sake::guests verlangfirst::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
 /// - 変える: ctx
-pub fn language_name<L: DllState>(ctx: &mut Ctx<'_, '_, L>, form: Form, (id, out, size): Arguments) -> Result<Reply, End> {
+pub fn language_name<L: SetsLastError>(ctx: &mut Ctx<'_, '_, L>, form: Form, (id, out, size): Arguments) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
     let [low, high, _, _] = id.0.to_le_bytes();
     let id = u16::from_le_bytes([low, high]);
@@ -47,6 +49,10 @@ pub fn language_name<L: DllState>(ctx: &mut Ctx<'_, '_, L>, form: Form, (id, out
         CodePage::Japanese => japanese(id).ok_or_else(|| unsupported(api, Kernel32Case::UnmeasuredLanguageName))?,
     };
     let units: Vec<u16> = name.encode_utf16().collect();
+    if !ctx.core().language_names_loaded {
+        ctx.parts().1.language_names_loaded = true;
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     let filled = match form {
         Form::Wide(_) => wide(&units, size.0),
         Form::Ansi(_) => {

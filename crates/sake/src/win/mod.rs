@@ -347,6 +347,9 @@ pub struct Core {
     /// これを渡されると断る ([`args::FromArg::drawing_dc`])。
     #[save(34, absent = BTreeSet::new())]
     pub recording_dcs: BTreeSet<u32>,
+    /// VerLanguageName を一度でも呼んだ。初めの呼び出しは名前の表を読み込み、最後のエラーを 0 にする。
+    #[save(35, absent = false)]
+    pub(in crate::win) language_names_loaded: bool,
 }
 
 /// プロセスが起こされ方で持つ権利。
