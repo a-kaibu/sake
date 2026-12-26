@@ -117,6 +117,72 @@ static void seen(const char *name, HWND hwnd, HDC dc, int x, int y) {
     line(name, GetPixel(dc, x, area.bottom - 1 - y));
 }
 
+/* 全面を `red`・`green`・`blue` で消して、知らせた四角 `rects` の後に入れ替え、三つの画素を見る。 */
+static void swapped(const char *name, HintFn hint, HWND hwnd, HDC dc, float red, float green, float blue, const int (*rects)[4], int count) {
+    int i;
+    glClearColor(1, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    SwapBuffers(dc);
+    glClearColor(red, green, blue, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    for (i = 0; i < count; i++) {
+        hint(rects[i][0], rects[i][1], rects[i][2], rects[i][3]);
+    }
+    SwapBuffers(dc);
+    put(name);
+    put(" ");
+    seen("corner", hwnd, dc, 0, 0);
+    put(name);
+    put(" ");
+    seen("middle", hwnd, dc, 10, 10);
+    put(name);
+    put(" ");
+    seen("far", hwnd, dc, 40, 40);
+}
+
+static void edges(HintFn hint, HWND hwnd, HDC dc) {
+    static const int EMPTY[][4] = {{0, 0, 0, 0}};
+    static const int THIN[][4] = {{0, 0, 0, 30}};
+    static const int NEGATIVE[][4] = {{20, 20, -15, -15}};
+    static const int OUTSIDE[][4] = {{500, 500, 8, 8}};
+    static const int PARTLY[][4] = {{-4, -4, 16, 16}};
+    static const int EMPTY_AND_ONE[][4] = {{0, 0, 0, 0}, {8, 8, 4, 4}};
+    static int MANY[80][4];
+    static const int HELD[][4] = {{0, 0, 4, 4}};
+    int i;
+    swapped("empty", hint, hwnd, dc, 0, 1, 0, EMPTY, 1);
+    swapped("thin", hint, hwnd, dc, 0, 1, 0, THIN, 1);
+    swapped("negative", hint, hwnd, dc, 0, 1, 0, NEGATIVE, 1);
+    swapped("outside", hint, hwnd, dc, 0, 1, 0, OUTSIDE, 1);
+    swapped("partly", hint, hwnd, dc, 0, 1, 0, PARTLY, 1);
+    swapped("empty_and_one", hint, hwnd, dc, 0, 1, 0, EMPTY_AND_ONE, 2);
+    for (i = 0; i < 80; i++) {
+        MANY[i][0] = i < 2 ? 0 : 60 + i;
+        MANY[i][1] = i < 2 ? 0 : 60 + i;
+        MANY[i][2] = 2;
+        MANY[i][3] = 2;
+    }
+    swapped("sixty", hint, hwnd, dc, 0, 1, 0, (const int (*)[4])MANY, 60);
+    swapped("eighty", hint, hwnd, dc, 0, 1, 0, (const int (*)[4])MANY, 80);
+    /* 入れ替えの前に文脈を作り直しても、知らせは残るか。 */
+    {
+        HGLRC first = wglGetCurrentContext();
+        HGLRC second = wglCreateContext(dc);
+        glClearColor(1, 1, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        SwapBuffers(dc);
+        glClearColor(1, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        hint(HELD[0][0], HELD[0][1], HELD[0][2], HELD[0][3]);
+        wglMakeCurrent(dc, second);
+        SwapBuffers(dc);
+        seen("context.corner", hwnd, dc, 0, 0);
+        seen("context.far", hwnd, dc, 40, 40);
+        wglMakeCurrent(dc, first);
+    }
+    verdict("edges.error");
+}
+
 static void window(HintFn hint, HWND hwnd, HDC dc) {
     glViewport(0, 0, 100, 100);
     glClearColor(1, 0, 0, 1);
@@ -144,6 +210,7 @@ static void window(HintFn hint, HWND hwnd, HDC dc) {
     seen("window.two.second", hwnd, dc, 20, 20);
     seen("window.two.between", hwnd, dc, 10, 10);
     verdict("window.error");
+    edges(hint, hwnd, dc);
 }
 
 void entry(void) {
