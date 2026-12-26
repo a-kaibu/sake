@@ -1,4 +1,4 @@
-//! ダイアログ (user32 の DialogBoxParamA・DialogBoxIndirectParamA・EndDialog・DefDlgProcA・ダイアログの項目の関数) と、そのテンプレートの解釈 ([`template`])。
+//! ダイアログ (user32 の DialogBoxParamA・DialogBoxIndirectParamA・CreateDialogParamA・CreateDialogIndirectParamA・EndDialog・DefDlgProcA・ダイアログの項目の関数) と、そのテンプレートの解釈 ([`template`])。
 //!
 //! Windows 実機 (guest/dialog.golden) で測った DialogBoxParamA の順 (DialogBoxIndirectParamA は資源を引かずにメモリのテンプレートを読む
 //! ほかは同じ。guest/dlgindirect.golden):
@@ -64,10 +64,11 @@ use self::template::{Name, Template};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxIndirectParamA", dialog_box_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
 ];
@@ -392,6 +393,19 @@ fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dl
 fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
     open(ctx, "DialogBoxIndirectParamA", Mode::Modal, &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: 壊れたか読めないテンプレート、[`create_dialog_param_a`] のテンプレートと持ち主の拒むもの
+/// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`create_dialog_param_a`] の資源のテンプレートと同じに作る @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn create_dialog_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    let bytes = super::menu::resource::readable(ctx, template.get())?;
+    open(ctx, "CreateDialogIndirectParamA", Mode::Modeless, &bytes, (instance, owner, dlgproc, param))
 }
 
 /// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。

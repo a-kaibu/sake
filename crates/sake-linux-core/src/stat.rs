@@ -99,6 +99,8 @@ pub struct Status<'a> {
     pub ignored: u64,
     /// 関数へ配るシグナル。
     pub caught: u64,
+    /// nice 値。
+    pub nice: i8,
 }
 
 /// `status` の一行 (改行まで)。欄は 52 で、端末は無い。
@@ -137,7 +139,7 @@ pub fn line(status: &Status<'_>) -> Vec<u8> {
         out.extend_from_slice(format!(" {field}").as_bytes());
     }
     // (priority・nice・num_threads・itrealvalue)
-    out.extend_from_slice(format!(" {PRIORITY} 0 1 0").as_bytes());
+    out.extend_from_slice(format!(" {} {} 1 0", PRIORITY.saturating_add(status.nice.into()), status.nice).as_bytes());
     let memory_fields = [
         status.started,
         memory.size,

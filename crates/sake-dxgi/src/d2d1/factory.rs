@@ -181,7 +181,7 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (Value
 pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Factory) => Ok(()),
-        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(stranger(api)),
+        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_)) | None => Err(stranger(api)),
     }
 }
 

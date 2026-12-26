@@ -186,6 +186,9 @@ pub(crate) enum Object {
     /// ゲストの作った源の上の大きさの変換。
     #[save(16)]
     GuestScaler(#[save(1)] foreign::scale::Scaled),
+    /// ゲストの作った源の上の、まだ写していないビットマップ。
+    #[save(17)]
+    GuestBitmap(#[save(1)] foreign::lazy::Lazy),
 }
 
 impl Object {
@@ -199,7 +202,7 @@ impl Object {
         match self {
             Object::Factory => Face::Factory,
             Object::Palette(_) => Face::Palette,
-            Object::Bitmap(_) => Face::Bitmap,
+            Object::Bitmap(_) | Object::GuestBitmap(_) => Face::Bitmap,
             Object::Lock(_) => Face::Lock,
             Object::Converter(_) => Face::Converter,
             Object::Clipper(_) | Object::GuestClipper(_) => Face::Clipper,
@@ -221,7 +224,7 @@ impl Object {
     /// 篩型で絞らない: 列挙の値だけ
     pub(super) fn kind(&self) -> Kind {
         match self {
-            Object::Bitmap(_) => Kind::Bitmap,
+            Object::Bitmap(_) | Object::GuestBitmap(_) => Kind::Bitmap,
             Object::Clipper(_) => Kind::Clipper,
             Object::Decoder(decoding) => {
                 if decoding.file.container == Container::Jpeg {
@@ -243,7 +246,7 @@ impl Object {
     fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -274,6 +277,19 @@ impl From<End> for Halt {
 impl From<Refusal> for Halt {
     fn from(refusal: Refusal) -> Halt {
         Halt::Answer(Reply::Return(code(refusal)))
+    }
+}
+
+/// 方法の結果を返す答えにする (答えを持つ結果)。
+///
+/// # 契約
+/// - 後: 拒みの答えはそのまま返し、実行を止める訳は `End` @test(sake::guests wiclazy::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 結果はどの値でも (写すだけ)
+pub(super) fn replied(result: Result<Reply, Halt>) -> Result<Reply, End> {
+    match result {
+        Ok(reply) | Err(Halt::Answer(reply)) => Ok(reply),
+        Err(Halt::End(end)) => Err(end),
     }
 }
 
@@ -579,7 +595,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }
