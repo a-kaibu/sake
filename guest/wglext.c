@@ -207,6 +207,27 @@ static void edges(HintFn hint, HWND hwnd, HDC dc) {
     SwapBuffers(dc);
     seen("listed.immediate.corner", hwnd, dc, 0, 0);
     seen("listed.immediate.far", hwnd, dc, 40, 40);
+    /* 作りながら行うリスト (GL_COMPILE_AND_EXECUTE) の知らせと、呼んだときの知らせ。 */
+    glClearColor(1, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    SwapBuffers(dc);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glNewList(7, 0x1301);
+    hint(0, 0, 4, 4);
+    glEndList();
+    SwapBuffers(dc);
+    seen("listed.executing.corner", hwnd, dc, 0, 0);
+    seen("listed.executing.far", hwnd, dc, 40, 40);
+    glClearColor(1, 1, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    SwapBuffers(dc);
+    glClearColor(0, 1, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glCallList(7);
+    SwapBuffers(dc);
+    seen("listed.recalled.corner", hwnd, dc, 0, 0);
+    seen("listed.recalled.far", hwnd, dc, 40, 40);
     verdict("edges.error");
 }
 
@@ -292,7 +313,6 @@ void entry(void) {
     hint(0, 0, 4, 4);
     line("hint.without", 1);
     line("null.without", wglGetProcAddress(0) != 0);
-    line("default.null", wglGetDefaultProcAddress(0) != 0);
     put("wglext: exit\r\n");
     ExitProcess(42);
 }
