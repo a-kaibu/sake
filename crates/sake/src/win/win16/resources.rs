@@ -2,6 +2,7 @@
 
 use sake_ordered::BTreeMap;
 
+use sake_win16::menu::Widen;
 use sake_win16::ne::{Id, Image};
 
 use crate::pe::{Data, Key, Resources};
@@ -69,6 +70,15 @@ fn strings(bytes: &[u8], code_page: CodePage) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// プロセスのコードページで ANSI の文字列を UTF-16 にする。
+struct Ansi(CodePage);
+
+impl Widen for Ansi {
+    fn widen(&self, text: &[u8]) -> Option<Vec<u16>> {
+        wide(text, self.0)
+    }
+}
+
 /// 全ての資源の中身を並べたイメージと、その表。
 ///
 /// # 契約
@@ -84,7 +94,7 @@ pub(super) fn image(resources: &[Resource], code_page: CodePage) -> Option<(Vec<
     for resource in resources {
         let body = match resource.kind {
             Id::Number(STRING) => strings(&resource.bytes, code_page)?,
-            Id::Number(MENU) => sake_win16::menu::widened(&resource.bytes, |text| wide(text, code_page))?,
+            Id::Number(MENU) => sake_win16::menu::widened(&resource.bytes, &Ansi(code_page))?,
             Id::Number(_) | Id::Name(_) => resource.bytes.clone(),
         };
         let rva = u32::try_from(bytes.len()).ok()?;

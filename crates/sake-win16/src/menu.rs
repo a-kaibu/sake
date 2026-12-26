@@ -9,14 +9,21 @@ const LAST: u16 = 0x80;
 /// サブメニューの入れ子の深さの限り。
 const DEPTH: u8 = 16;
 
-/// NE のメニューの雛形 `bytes` を、PE の資源の形にする。`widen` は ANSI の文字列を UTF-16 にする。
+/// ANSI の文字列を UTF-16 にするもの (コードページは呼ぶ側が知る)。
+pub trait Widen {
+    /// ANSI の `text` の UTF-16。変えられなければ `None`。
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Option<Vec<u16>>)]
+    fn widen(&self, text: &[u8]) -> Option<Vec<u16>>;
+}
+
+/// NE のメニューの雛形 `bytes` を、PE の資源の形にする。
 ///
 /// # 契約
 /// - 拒む: 頭の版が 0 でないか、途中で終わるか、入れ子が深すぎるか、`widen` が変えられない文字列なら `None`
 /// - 後: 同じ旗と番号の項目で、文字列だけが UTF-16 の雛形 @test(a_menu_keeps_its_items) @test(menus_of_any_shape_are_widened)
 ///
 /// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
-pub fn widened(bytes: &[u8], widen: impl Fn(&[u8]) -> Option<Vec<u16>>) -> Option<Vec<u8>> {
+pub fn widened<W: Widen>(bytes: &[u8], widen: &W) -> Option<Vec<u8>> {
     let mut from = Cursor::at(bytes, 0)?;
     let version = from.word()?;
     let offset = from.word()?;
@@ -26,7 +33,7 @@ pub fn widened(bytes: &[u8], widen: impl Fn(&[u8]) -> Option<Vec<u16>>) -> Optio
     let mut out = [version.to_le_bytes(), offset.to_le_bytes()].concat();
     from.bytes(usize::from(offset))?;
     out.resize(out.len().checked_add(usize::from(offset))?, 0);
-    level(&mut from, &mut out, &widen, DEPTH)?;
+    level(&mut from, &mut out, widen, DEPTH)?;
     Some(out)
 }
 
@@ -39,7 +46,7 @@ pub fn widened(bytes: &[u8], widen: impl Fn(&[u8]) -> Option<Vec<u16>>) -> Optio
 /// - 失敗: 変えうる from, out — 途中の項目で止まる
 ///
 /// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
-fn level(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &dyn Fn(&[u8]) -> Option<Vec<u16>>, depth: u8) -> Option<()> {
+fn level<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W, depth: u8) -> Option<()> {
     let below = depth.checked_sub(1)?;
     loop {
         let flags = from.word()?;
@@ -49,7 +56,7 @@ fn level(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &dyn Fn(&[u8]) -> Opti
             out.extend(from.word()?.to_le_bytes());
         }
         let text = from.text()?;
-        out.extend(widen(text)?.into_iter().chain([0]).flat_map(u16::to_le_bytes));
+        out.extend(widen.widen(text)?.into_iter().chain([0]).flat_map(u16::to_le_bytes));
         if popup {
             level(from, out, widen, below)?;
         }
