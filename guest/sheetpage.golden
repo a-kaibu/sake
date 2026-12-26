@@ -1,1 +1,38 @@
 sheetpage: start
+single
+  call0 0 0 e=1234
+ sheet call 2 none e=1234
+  template old 0x90c820c4 0x00000000 20 20 220 140 "" "" "" 8 "MS Shell Dlg"
+    0x50030001 0x00000000 4 122 50 14 1 #128 "OK" 0
+    0x50010000 0x00000000 58 122 50 14 2 #128 "Cancel" 0
+    0x58010000 0x00000000 112 122 50 14 12321 #128 "&Apply" 0
+    0x50030000 0x00000000 166 122 50 14 9 #128 "Help" 0
+    0x50030200 0x00000000 4 4 212 114 12320 "SysTabControl32" "" 0
+ sheet call 1 window e=0
+  focus 0
+    sheet in 0 0x84c820c4 0x00010501 at 0,0 346x267 client 330x228 hidden "Sheet"
+    Button#1 0x50030001 0x00000004 at 14,229 75x23 client 75x23 hidden "OK"
+    Button#2 0x50010000 0x00000004 at 95,229 75x23 client 75x23 hidden "Cancel"
+    Button#12321 0x58010000 0x00000004 at 176,229 75x23 client 75x23 hidden disabled "&Apply"
+    Button#9 0x50030000 0x00000004 at 257,229 75x23 client 75x23 hidden "Help"
+    SysTabControl32#12320 0x54030200 0x00000004 at 14,38 318x185 client 318x185 hidden ""
+  call0 2 0 e=0
+  #32770#0 0x00000030 * 0 e=0
+  page0 0x00000110 0 * e=0
+  page0 0x00000046 0 * e=0
+  page0 0x00000083 1 * e=0
+  page0 0x00000022 0 0 e=0
+  page0 0x00000047 0 * e=0
+  page0 0x00000003 0 * e=0
+  page0 0x00000005 0 * e=0
+  page0 0x0000004e 0 sheet/0/-200/0 e=0
+  focus Button#1
+    sheet in 0 0x84c820c4 0x00010501 at 0,0 354x303 client 338x264 hidden "Sheet"
+    page0 0x40010444 0x00010000 at 18,60 318x195 client 318x195 hidden "Tit"
+    Button#300 in page0 0x50010000 0x00000004 at 33,93 75x23 client 75x23 hidden "Go"
+    Button#1 0x50030001 0x00000004 at 103,265 75x23 client 75x23 hidden "OK"
+    Button#2 0x50010000 0x00000004 at 184,265 75x23 client 75x23 hidden "Cancel"
+    Button#12321 0x58010000 0x00000004 at 265,265 75x23 client 75x23 hidden disabled "&Apply"
+    Button#9 0x40030000 0x00000004 at 346,265 75x23 client 75x23 hidden "Help"
+    SysTabControl32#12320 0x54030200 0x00000004 at 14,38 326x221 client 326x221 hidden ""
+sheetpage: end
