@@ -2715,6 +2715,147 @@ static sword posted(sword fd, const char *data, word length, word address, unsig
 }
 
 // UDP の伝文と、相手を決めたソケット。
+// ソケット `fd` の inode 番号。
+static word inode_of(sword fd) {
+    static char path[32] = "/proc/self/fd/";
+    char answer[64];
+    int used = 14;
+    if (fd >= 10) path[used++] = (char)('0' + fd / 10);
+    path[used++] = (char)('0' + fd % 10);
+    path[used] = 0;
+    sword got = call4(CALL_READLINKAT, (word)-100, (word)path, (word)answer, sizeof answer);
+    word inode = 0;
+    for (sword i = 0; i < got; i++)
+        if (answer[i] >= '0' && answer[i] <= '9') inode = inode * 10 + (word)(answer[i] - '0');
+    return inode;
+}
+
+static word port_of(sword fd) {
+    static struct internet_name at;
+    static int length;
+    length = 16;
+    call3(CALL_GETSOCKNAME, (word)fd, (word)&at, (word)&length);
+    return swapped(at.port);
+}
+
+static word digits(const char *at, int base) {
+    word value = 0;
+    for (; *at; at++) {
+        int digit = *at >= '0' && *at <= '9' ? *at - '0' : *at >= 'A' && *at <= 'F' ? *at - 'A' + 10 : base;
+        if (digit >= base) break;
+        value = value * (word)base + (word)digit;
+    }
+    return value;
+}
+
+// 表の行のうち、inode 番号が `inode` で、0 でない port が合うものの欄を書く。
+static void tabled(const char *name, const char *path, word inode, word local, word remote) {
+    static char all[65536];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+    word used = 0;
+    sword got;
+    while (used < sizeof all - 1 && (got = call3(CALL_READ, (word)fd, (word)(all + used), sizeof all - 1 - used)) > 0) used += (word)got;
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    all[used] = 0;
+    char *at = all;
+    while (*at && *at != '\n') at++;
+    int found = 0, more = *at == '\n';
+    while (more && *++at) {
+        char *field[20];
+        int count = 0;
+        while (*at && *at != '\n') {
+            while (*at == ' ') *at++ = 0;
+            if (*at == '\n' || !*at) break;
+            if (count < 20) field[count++] = at;
+            while (*at && *at != ' ' && *at != '\n') at++;
+        }
+        more = *at == '\n';
+        *at = 0;
+        if (count >= 10 && digits(field[9], 10) == inode && (!local || digits(field[1] + 9, 16) == local) && (!remote || digits(field[2] + 9, 16) == remote)) {
+            found++;
+            text(name);
+            text(" ");
+            field[1][8] = 0;
+            field[2][8] = 0;
+            text(field[1]);
+            number(" own", digits(field[1] + 9, 16) == local);
+            text(field[2]);
+            number(" port", digits(field[2] + 9, 16) == remote);
+            text(field[3]);
+            text(" ");
+            text(field[4]);
+            number(" uid", digits(field[7], 10) == (word)call3(CALL_GETUID, 0, 0, 0));
+            number("root", digits(field[7], 10) == 0);
+            if (same(path, "/proc/net/udp")) number("dropped", digits(field[count - 1], 10));
+        }
+    }
+    text(name);
+    number(" found", found);
+}
+
+static void internet_table(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static char big[60000];
+    const char *udp = "/proc/net/udp", *tcp = "/proc/net/tcp";
+    int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 0);
+    tabled("unbound", udp, inode_of(a), 0, 0);
+    internet_bound("bound", a, 2, 0x7F000001, 47950, 16);
+    tabled("waiting", udp, inode_of(a), 47950, 0);
+    number("hello", posted(b, "hello", 5, 0x7F000001, 47950));
+    number("empty", posted(b, "", 0, 0x7F000001, 47950));
+    tabled("queued", udp, inode_of(a), 47950, 0);
+    tabled("sender", udp, inode_of(b), port_of(b), 0);
+    number("connect", dialled(b, 0x7F000001, 47950));
+    tabled("connected", udp, inode_of(b), port_of(b), 47950);
+    for (int i = 0; i < 8; i++) said(b, big, 60000);
+    tabled("full", udp, inode_of(a), 47950, 0);
+
+    int server = (int)call3(CALL_SOCKET, 2, 1, 0), client = (int)call3(CALL_SOCKET, 2, 1, 0);
+    tabled("new", tcp, inode_of(server), 0, 0);
+    internet_bound("bound", server, 2, 0x7F000001, 47951, 16);
+    tabled("only bound", tcp, inode_of(server), 47951, 0);
+    number("listen", call3(CALL_LISTEN, (word)server, 3, 0));
+    tabled("listening", tcp, inode_of(server), 47951, 0);
+    number("connect", dialled(client, 0x7F000001, 47951));
+    word from = port_of(client);
+    tabled("one queued", tcp, inode_of(server), 47951, 0);
+    tabled("client", tcp, inode_of(client), from, 47951);
+    tabled("not accepted", tcp, 0, 47951, from);
+    int held = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    tabled("accepted", tcp, inode_of(held), 47951, from);
+    number("sent", said(client, "abc", 3));
+    pause_for(20);
+    tabled("arrived", tcp, inode_of(held), 47951, from);
+    number("shut", call3(CALL_SHUTDOWN, (word)client, 1, 0));
+    // (終わりの確認は遅れて返る)
+    pause_for(300);
+    tabled("half closed", tcp, inode_of(client), from, 47951);
+    tabled("told", tcp, inode_of(held), 47951, from);
+    heard("data", held, 9, 0);
+    heard("end", held, 9, 0);
+    tabled("read", tcp, inode_of(held), 47951, from);
+    call3(CALL_CLOSE, (word)held, 0, 0);
+    pause_for(20);
+    tabled("both closed", tcp, inode_of(client), from, 47951);
+    tabled("over", tcp, 0, from, 47951);
+    tabled("passive", tcp, 0, 47951, from);
+    call3(CALL_CLOSE, (word)client, 0, 0);
+    tabled("after", tcp, 0, from, 47951);
+
+    int again = (int)call3(CALL_SOCKET, 2, 1, 0);
+    number("connect", dialled(again, 0x7F000001, 47951));
+    from = port_of(again);
+    held = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    call3(CALL_CLOSE, (word)again, 0, 0);
+    pause_for(20);
+    tabled("gone", tcp, 0, from, 47951);
+    tabled("left", tcp, inode_of(held), 47951, from);
+    call3(CALL_CLOSE, (word)held, 0, 0);
+    pause_for(20);
+    tabled("finished", tcp, 0, from, 47951);
+    tabled("last", tcp, 0, 47951, from);
+}
+
 static void internet_udp(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 17);
@@ -3434,6 +3575,7 @@ int start(word *stack) {
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "internet_udp")) internet_udp();
+    else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();

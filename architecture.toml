@@ -714,7 +714,7 @@ unproven = 10
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
-dependencies = ["sake-num", "flux-rs", "sake-ordered"]
+dependencies = ["sake-num", "flux-rs", "sake-net-core", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

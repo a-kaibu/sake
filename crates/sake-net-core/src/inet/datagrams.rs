@@ -55,6 +55,8 @@ struct Inbox {
     held: usize,
     /// 読んだが、まだ戻していない大きさ。
     owed: usize,
+    /// 入らずに捨てた数。
+    dropped: u32,
     /// 相手の port が無いという知らせを、まだ伝えていない。
     refused: bool,
     shut: Shut,
@@ -147,8 +149,21 @@ impl Datagrams {
             if inbox.held.saturating_add(inbox.owed).saturating_add(size) <= ROOM {
                 inbox.held = inbox.held.saturating_add(size);
                 inbox.queue.push_back(datagram);
+            } else {
+                inbox.dropped = inbox.dropped.saturating_add(1);
             }
         }
+    }
+
+    /// 受け口の占めている大きさと、捨てた数。
+    ///
+    /// # 契約
+    /// - 後: 積んだ分と戻していない分の合計 @test(sake-net-core inet::datagrams::tests::a_full_queue_drops)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも
+    #[must_use]
+    pub fn usage(&self, id: u64) -> (usize, u32) {
+        self.0.get(&id).map(|inbox| (inbox.held.saturating_add(inbox.owed), inbox.dropped)).absent(Absent::NotFound, (0, 0))
     }
 
     /// 送った伝文の先に port が無かった。相手を決めた受け口だけが覚える。
