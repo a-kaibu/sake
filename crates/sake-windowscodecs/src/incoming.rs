@@ -7,6 +7,7 @@ mod bmp;
 pub(super) mod copy;
 mod jpg;
 
+use sake::win::args::ComObject;
 use std::rc::Rc;
 
 use sake::end::End;
@@ -189,7 +190,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, ask: Ask) -> Resu
         }
         Ask::Stat => (STAT, vec![Arg::Block(vec![0; STATSTG]), Arg::Value(NO_NAME)], Waiting::Stat),
     };
-    let target = ctx.method_at(stream, slot)?.map_err(Halt::Answer)?;
+    let target = ctx.method_at(ComObject(stream), slot)?.map_err(Halt::Answer)?;
     let args = core::iter::once(Arg::Value(stream)).chain(args).collect();
     Ok((target, args, waiting))
 }

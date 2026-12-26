@@ -402,9 +402,9 @@ impl<C: Clock, A: Allocs> Meter for Recorder<C, A> {
     }
 
     /// 篩型で絞らない: 基底と大きさは任意の値 (名前の表に覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &str, u32, u32))]
-    fn module(&mut self, name: &str, base: u32, size: u32) {
-        self.names.module(name, base, size);
+    #[flux_rs::spec(fn(&mut Self, &str, core::ops::Range<u32>))]
+    fn module(&mut self, name: &str, at: core::ops::Range<u32>) {
+        self.names.module(name, at);
     }
 
     /// 篩型で絞らない: アドレスは任意の値 (名前の表に覚えるだけ)

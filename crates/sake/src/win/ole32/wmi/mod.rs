@@ -389,7 +389,7 @@ fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result
     let bytes = len32(contents.len()).ok_or(refused())?;
     let size = bstr::byte_room(bytes).ok_or(refused())?;
     let block = ctx.heap_alloc(size)?.ok_or(refused())?;
-    bstr::fill(ctx, block, bytes, Some(contents))?.ok_or(state("取ったブロックに書けない"))
+    bstr::fill(ctx, sake_geom::Span { start: block, len: bytes }, Some(contents))?.ok_or(state("取ったブロックに書けない"))
 }
 
 /// VT_BSTR。

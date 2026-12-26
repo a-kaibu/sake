@@ -104,7 +104,7 @@ fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<
     if device.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let target = match ctx.method_at(device.0, GET_DEVICE_CAPS)? {
+    let target = match ctx.method_at(device, GET_DEVICE_CAPS)? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

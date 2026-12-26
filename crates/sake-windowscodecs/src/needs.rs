@@ -1,6 +1,8 @@
 //! windowscodecs が他の DLL に頼むこと。windowscodecs の処理の関数が自分の状態 ([`super::Windowscodecs`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::args::ComObject;
+use sake::win::ole32::flow::Seek;
 use kome::IoOutcome;
 
 use sake::end::End;
@@ -58,7 +60,7 @@ pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Opti
 /// 篩型で絞らない: 位置と大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
-    mapping::read_only(&mut ctx.base(), api, mapping, low, size)
+    mapping::read_only(&mut ctx.base(), api, mapping, sake::win::geom::Span { start: low, len: size })
 }
 
 /// [`map`] で置いた見え方を外す。
@@ -122,7 +124,7 @@ pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, st
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
-    flow::cast_off(&mut ctx.base(), api, stream, reader)
+    flow::cast_off(&mut ctx.base(), api, ComObject(stream), reader)
 }
 
 /// ole32 の流れ `stream` の参照を一つ増やす。
@@ -164,7 +166,7 @@ pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static 
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
-    flow::read(&mut ctx.base(), api, stream, count)
+    flow::read(&mut ctx.base(), api, ComObject(stream), count)
 }
 
 /// ole32 の流れ `stream` へ `bytes` を書く。
@@ -192,7 +194,7 @@ pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
 pub(super) fn seek_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
-    flow::seek(&mut ctx.base(), api, stream, by, origin)
+    flow::seek(&mut ctx.base(), api, ComObject(stream), Seek { by, origin })
 }
 
 /// 番地 `name` の UTF-16 の名前のファイルを、読み手とだけ共有して開き、全体の読み込みを始める。

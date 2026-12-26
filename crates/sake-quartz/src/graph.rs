@@ -149,7 +149,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, 
                 addr
             } else {
                 let addr = ctx.com_object(interface(face))?;
-                ctx.dll_mut().graphs.add_face(this.0, face, addr)?;
+                ctx.dll_mut().graphs.add_face(this, face, addr)?;
                 addr
             };
             ctx.dll_mut().graphs.add_ref(this.0, unsupported(API, QuartzCase::NotGraph))?;
