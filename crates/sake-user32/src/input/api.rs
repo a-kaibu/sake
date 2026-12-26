@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::guest::Va;
 use sake::win::args::{ShowCommand, VirtualKey};
 use crate::input::cases::InputCase;
@@ -372,7 +373,7 @@ pub(crate) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 pub(crate) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKey,)) -> Result<Reply, End> {
     let at = ctx.at();
     let vk = u8::try_from(vk.0).map_err(|_| unsupported("GetKeyState", InputCase::VirtualKeyAbove255))?;
-    let value = ctx.dll().queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
+    let value = ctx.dll().queues.get(&at.thread).map(|queue| queue.keys.key_state(Vk(vk))).absent(Absent::NotFound, 0);
     Ok(Reply::Return(value))
 }
 

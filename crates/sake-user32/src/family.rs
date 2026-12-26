@@ -5,6 +5,7 @@
 //! Windows 実機 (guest/dialog.golden) の GW_CHILD・GW_HWNDNEXT はテンプレートの項目の順に辿る。子の長方形も親と同じ
 //! 画面の座標で持つ。子は自分の WS_VISIBLE と、親から上の全てが見えるときだけ見える (IsWindowVisible)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -540,7 +541,7 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
         }
         _ => return Err(unsupported(API, User32Case::OtherGetWindowCommand)),
     };
-    Ok(Reply::Return(found.map_or(0, |found| found.0)))
+    Ok(Reply::Return(found.map(|found| found.0).absent(Absent::NotFound, 0)))
 }
 
 /// # 契約
@@ -744,7 +745,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
 pub(super) fn menu_field(family: Family, menu: Option<u32>) -> u32 {
     match family {
         Family::Child { id, .. } => id,
-        Family::Top | Family::Owned { .. } => menu.unwrap_or(0),
+        Family::Top | Family::Owned { .. } => menu.absent(Absent::Unset, 0),
     }
 }
 

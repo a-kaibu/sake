@@ -1,6 +1,7 @@
 //! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_num::{Absent, OrAbsent};
 use sake_geom::{Point, Size};
 use kome::IoOutcome;
 
@@ -126,10 +127,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
             return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
         }
     }
-    let seen = match user.child_area(parent) {
-        Some(area) => area,
-        None => placed(outer.client()),
-    };
+    let seen = user.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
