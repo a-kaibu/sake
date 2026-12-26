@@ -54,8 +54,8 @@ impl Gdi {
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Hgdi, (i32, i32)))]
-    pub fn move_origin(&mut self, dc: Hgdi, at: (i32, i32)) {
+    #[flux_rs::spec(fn(&mut Self, Hgdi, Point<i32>))]
+    pub fn move_origin(&mut self, dc: Hgdi, at: Point<i32>) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.remap(|map| map.set_origin(sake_raster::gdi::map::Side::Viewport, at));
         }
