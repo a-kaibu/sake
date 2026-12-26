@@ -72,4 +72,31 @@ proptest! {
         let wide = u64::from(stride).saturating_mul(u64::from(index)).saturating_add(u64::from(base));
         prop_assert_eq!(Row { base, stride }.at(index), u32::try_from(wide).ok());
     }
+
+    #[test]
+    fn a_run_never_wraps(count in any::<u32>(), stride in any::<u32>()) {
+        let wide = u64::from(count).saturating_mul(u64::from(stride));
+        prop_assert_eq!(Run { count, stride }.bytes(), u32::try_from(wide).ok());
+    }
+
+    #[test]
+    fn a_window_stays_in_the_run(total in any::<u32>(), from in any::<u32>(), wanted in any::<u32>()) {
+        let read = Window { total, from, wanted }.available();
+        prop_assert!(read <= wanted && (read == 0 || u64::from(from).saturating_add(u64::from(read)) <= u64::from(total)));
+        prop_assert!(read == wanted || u64::from(from).saturating_add(u64::from(read)) >= u64::from(total));
+    }
+
+    #[test]
+    fn gathered_vertices_are_the_picked_ones(bytes in proptest::collection::vec(any::<u8>(), 0..64), picks in proptest::collection::vec(0..12u16, 0..8), stride in 1..8usize) {
+        let held = bytes.chunks_exact(stride).collect::<Vec<_>>();
+        let found = gathered((&bytes, &picks), stride);
+        let expected: Option<Vec<&[u8]>> = picks.iter().map(|&pick| held.get(usize::from(pick)).copied()).collect();
+        prop_assert_eq!(found, expected.map(|parts| parts.concat()));
+    }
+
+    #[test]
+    fn a_stride_holds_its_words(stride in any::<u32>()) {
+        let words = u64::try_from(words_of(stride)).unwrap_or(u64::MAX);
+        prop_assert!(words.saturating_mul(4) <= u64::from(stride) && words.saturating_mul(4).saturating_add(4) > u64::from(stride));
+    }
 }

@@ -110,7 +110,7 @@ fn select(ctx: &mut Ctx<'_, '_, Ws2_32>, (_, read, write, except, timeout): (Num
     const API: &str = "select";
     let sets = [read, write, except];
     let [first, second, third] = [read_set(ctx, API, read)?, read_set(ctx, API, write)?, read_set(ctx, API, except)?];
-    let listed = Listed { read: first, write: second, except: third }.distinct();
+    let listed = Listed { read: first, write: second, except: third };
     let mut members = Vec::new();
     for (socket, wanted) in listed.members() {
         match find(ctx, API, socket)? {

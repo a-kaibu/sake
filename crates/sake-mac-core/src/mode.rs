@@ -99,3 +99,6 @@ pub fn parse(text: &[u8]) -> Parsed {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

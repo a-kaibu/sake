@@ -166,9 +166,33 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     plan
 }
 
+/// 予定の実行 (毎朝・週次) を飛ばす、順番を待つ PR の CI の run の数。1、2 本は、始まる直前の run がいつもある。
+pub const BUSY: u64 = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `workflow` のジョブのうち、`gate` の答えを見ずに走るもの。
+    fn ungated(workflow: &str) -> Vec<&str> {
+        let jobs = workflow.split_once("\njobs:\n").map_or("", |(_, jobs)| jobs);
+        let heads: Vec<(usize, &str)> = jobs.split_inclusive('\n').scan(0_usize, |at, line| {
+            let start = *at;
+            *at = at.saturating_add(line.len());
+            Some((start, line))
+        }).filter(|(_, line)| line.starts_with("  ") && !line.starts_with("   ") && line.trim_end().ends_with(':')).collect();
+        let ends = heads.iter().skip(1).map(|(start, _)| *start).chain([jobs.len()]);
+        heads.iter().zip(ends).map(|(&(start, head), end)| (head.trim().trim_end_matches(':'), &jobs[start..end])).filter(|(name, body)| *name != "gate" && !body.lines().any(|line| line.starts_with("    if:") && line.contains("needs.gate.outputs.run == 'true'"))).map(|(name, _)| name).collect()
+    }
+
+    #[test]
+    fn every_scheduled_job_waits_for_the_gate() {
+        for workflow in [include_str!("../../../.github/workflows/nightly.yml"), include_str!("../../../.github/workflows/weekly.yml")] {
+            assert_eq!(ungated(workflow), Vec::<&str>::new());
+            assert!(workflow.contains("run: sake-ci quiet "));
+        }
+        assert_eq!(ungated("on: x\njobs:\n  gate:\n    name: g\n  a:\n    if: needs.gate.outputs.run == 'true'\n  b:\n    needs: gate\n"), ["b"]);
+    }
     use crate::change::edit;
 
     const JOBS: &str = "on: push\n\njobs:\n  bench:\n    steps:\n      - uses: ./.github/actions/apt\n        with: valgrind\n\n  oracle:\n    steps:\n      - run: a\n  wasm:\n    steps:\n      - run: b\n  trials:\n    steps:\n      - run: c\n";
