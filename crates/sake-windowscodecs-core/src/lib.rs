@@ -19,5 +19,6 @@ pub mod pulled;
 pub mod rect;
 pub mod refusal;
 pub mod seek;
+pub mod shrunk;
 pub mod turned;
 pub mod words;
