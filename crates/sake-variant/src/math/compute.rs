@@ -205,7 +205,7 @@ fn money(sum: Sum, left: &Amount, right: &Amount) -> Result<Made, Refused> {
     // (値, VT_I8 との積か通貨どうしの積の、範囲の外で残す値)
     let (value, over) = if let Amount::Money(other) = by {
         let product = i128::from(money).saturating_mul(i128::from(*other));
-        let size = nearest(product.unsigned_abs(), UNIT).cast_signed();
+        let size = nearest(product.unsigned_abs(), crate::decimal::By(UNIT)).cast_signed();
         (if product < 0 { size.saturating_neg() } else { size }, Some(i64::MIN))
     } else {
         let times = integer(by);

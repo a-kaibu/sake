@@ -660,6 +660,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipva"
+about = "GdipDrawString の、複数行の文章を中央と下に寄せたときの行の縦の位置を、高さを細かく変えて測るゲスト (`guest/gdipva.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiphalf"
 about = "GdipDrawString の、画素の半分の端数の大きさの字の形と送り幅を測るゲスト (`guest/gdiphalf.c`)。"
 golden = true
@@ -6088,6 +6095,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "graphevent"
+about = "DirectShow の MIDI のグラフの終わりの知らせ (IMediaEventEx) のゲスト (`guest/graphevent.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childwarm"
 about = "一度だけの準備がプロセスごとであることを、自分を子として起こして確かめるゲスト (`guest/childwarm.c`)。"
 golden = true
@@ -7253,6 +7266,13 @@ safeseh = false
 [[guest]]
 name = "d3dxtexpng"
 about = "d3dx9_35.dll が PNG の色の種類ごとに選ぶテクスチャの形式と書く画素のゲスト (`guest/d3dxtexpng.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxtexpal"
+about = "d3dx9_35.dll がパレットの PNG から作るテクスチャの形式と画素と返すパレットのゲスト (`guest/d3dxtexpal.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -10196,6 +10216,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgload"
+about = "ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と、読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicloadmeta"
 about = "ゲームの作った流れの PNG から WICDecodeMetadataCacheOnLoad でメタデータの塊を持つデコーダーを作るときの呼び順"
 golden = true
@@ -11278,6 +11304,11 @@ codepage = 1252
 [[guest]]
 name = "activate"
 about = "見える最上位のウィンドウの重なりの順と活性とフォーカスを替えるゲスト (`guest/activate.c`)。"
+golden = true
+
+[[guest]]
+name = "finalpath"
+about = "GetFinalPathNameByHandle のゲスト (`guest/finalpath.c`、rg.exe)。"
 golden = true
 
 [[guest]]

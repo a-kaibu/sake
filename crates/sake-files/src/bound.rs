@@ -63,6 +63,11 @@ impl<S: crate::store::Store> Files<S> {
     /// 篩型で絞らない: 番号と名前はどの値でも
     pub fn bind(&mut self, fd: i32, name: SocketName<'_>) -> Answer<()> {
         let id = self.socket_number(fd)?;
+        self.bind_socket(id, name)
+    }
+
+    /// ソケット `id` に名前を付ける。
+    pub(crate) fn bind_socket(&mut self, id: u64, name: SocketName<'_>) -> Answer<()> {
         let kind = self.table.socket_state(id)?.kind;
         let taken = self.table.bound(id).is_some();
         match name {

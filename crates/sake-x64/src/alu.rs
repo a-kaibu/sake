@@ -3,6 +3,7 @@
 //! 32 ビットまでの幅は [`sake_cpu::alu`] の同じ式を通し (式を二つ持たない)、ここには 64 ビットの式だけを書く。
 //! 値は全て `u64` で、幅より上のビットは読まず、結果では 0 にする。未定義のフラグの扱いも sake-cpu と同じ。
 
+use sake_cpu::Masked;
 use sake_cpu::Flags;
 use sake_cpu::alu::{self as legacy, low32};
 pub use sake_cpu::alu::{Cond, DivideError, Shift, Update, bit_test};
@@ -86,7 +87,7 @@ pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update)
         | when(first || second, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
         | when(msb((a ^ result) & (b ^ result)), Flags::OF);
-    (result, Update::new(Flags::STATUS, value, 0))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, 0))
 }
 
 /// 引き算 (SUB・SBB・CMP)。
@@ -107,7 +108,7 @@ pub const fn sub(width: Width, operands: Operands, borrow: bool) -> (u64, Update
         | when(first || second, Flags::CF)
         | when((a ^ b ^ result) & 0x10 != 0, Flags::AF)
         | when(msb((a ^ b) & (a ^ result)), Flags::OF);
-    (result, Update::new(Flags::STATUS, value, 0))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, 0))
 }
 
 /// 論理演算 (AND・OR・XOR・TEST) の結果 `result` のフラグ。
@@ -121,7 +122,7 @@ pub const fn logic(width: Width, result: u64) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::logic(width, low32(result)));
     }
-    (result, Update::new(Flags::STATUS, szp(result), Flags::AF))
+    (result, Update::new(Masked { mask: Flags::STATUS, value: szp(result) }, Flags::AF))
 }
 
 /// 1 を足す (INC)。CF は変えない。
@@ -157,7 +158,7 @@ pub const fn dec(width: Width, a: u64) -> (u64, Update) {
 #[must_use]
 pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) -> (u64, Update) {
     if let Some(width) = narrow(width) {
-        return widened(legacy::shift(op, width, low32(a), count, flags));
+        return widened(legacy::shift(op, width, low32(a), legacy::Turns(count), flags));
     }
     let count = count % 64;
     if count == 0 {
@@ -200,9 +201,9 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
     };
     let written = when(carry, Flags::CF) | when(overflow, Flags::OF);
     if rotates {
-        (result, Update::new(Flags::CF | Flags::OF, written, overflow_undefined))
+        (result, Update::new(Masked { mask: Flags::CF | Flags::OF, value: written }, overflow_undefined))
     } else {
-        (result, Update::new(Flags::STATUS, szp(result) | written, Flags::AF | overflow_undefined))
+        (result, Update::new(Masked { mask: Flags::STATUS, value: szp(result) | written }, Flags::AF | overflow_undefined))
     }
 }
 
@@ -216,7 +217,7 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
 pub const fn double_shift(left: bool, width: Width, operands: Operands, count: u32) -> (u64, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
-        return widened(legacy::double_shift(left, width, low32(a), low32(b), count));
+        return widened(legacy::double_shift(left, width, low32(a), legacy::Filler(low32(b)), legacy::Turns(count)));
     }
     let count = count % 64;
     if count == 0 {
@@ -228,7 +229,7 @@ pub const fn double_shift(left: bool, width: Width, operands: Operands, count: u
         (split(join(a, b).wrapping_shr(count)).low, a.wrapping_shr(count.wrapping_sub(1)) & 1 != 0)
     };
     let value = szp(result) | when(carry, Flags::CF) | when(msb(a ^ result), Flags::OF);
-    (result, Update::new(Flags::STATUS, value, Flags::AF | when(count != 1, Flags::OF)))
+    (result, Update::new(Masked { mask: Flags::STATUS, value }, Flags::AF | when(count != 1, Flags::OF)))
 }
 
 /// 幅の 2 倍の値を、幅ごとに分けた組。
@@ -247,7 +248,7 @@ const fn widened_pair(pair: legacy::Pair) -> Pair {
 
 /// 掛け算が書くフラグ: CF と OF が `overflow`、他は未定義。
 const fn multiplied(overflow: bool) -> Update {
-    Update::new(Flags::STATUS, when(overflow, Flags::CF | Flags::OF), Flags::SF | Flags::ZF | Flags::AF | Flags::PF)
+    Update::new(Masked { mask: Flags::STATUS, value: when(overflow, Flags::CF | Flags::OF) }, Flags::SF | Flags::ZF | Flags::AF | Flags::PF)
 }
 
 /// 符号なしの掛け算 (MUL)。
@@ -299,7 +300,7 @@ const fn sign_fill(value: u64) -> u64 {
 pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
     let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
-        return match legacy::div(width, low32(low), low32(high), low32(divisor)) {
+        return match legacy::div(width, legacy::Pair { low: low32(low), high: low32(high) }, low32(divisor)) {
             Ok((pair, update)) => Ok((widened_pair(pair), update)),
             Err(error) => Err(error),
         };
@@ -312,7 +313,7 @@ pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), Div
     if quotient.high != 0 {
         return Err(DivideError::Overflow);
     }
-    Ok((Pair { low: quotient.low, high: split(remainder).low }, Update::new(Flags::STATUS, 0, Flags::STATUS)))
+    Ok((Pair { low: quotient.low, high: split(remainder).low }, Update::new(Masked { mask: Flags::STATUS, value: 0 }, Flags::STATUS)))
 }
 
 /// 符号つきの割り算 (IDIV)。被除数は `high:low`。商は 0 の向きへ切り捨て、余りの符号は被除数と同じ。
@@ -325,7 +326,7 @@ pub const fn div(width: Width, dividend: Dividend) -> Result<(Pair, Update), Div
 pub const fn idiv(width: Width, dividend: Dividend) -> Result<(Pair, Update), DivideError> {
     let Dividend { low, high, divisor } = dividend;
     if let Some(width) = narrow(width) {
-        return match legacy::idiv(width, low32(low), low32(high), low32(divisor)) {
+        return match legacy::idiv(width, legacy::Pair { low: low32(low), high: low32(high) }, low32(divisor)) {
             Ok((pair, update)) => Ok((widened_pair(pair), update)),
             Err(error) => Err(error),
         };
@@ -342,7 +343,7 @@ pub const fn idiv(width: Width, dividend: Dividend) -> Result<(Pair, Update), Di
     if quotient.high != sign_fill(quotient.low) {
         return Err(DivideError::Overflow);
     }
-    Ok((Pair { low: quotient.low, high: split(remainder.cast_unsigned()).low }, Update::new(Flags::STATUS, 0, Flags::STATUS)))
+    Ok((Pair { low: quotient.low, high: split(remainder.cast_unsigned()).low }, Update::new(Masked { mask: Flags::STATUS, value: 0 }, Flags::STATUS)))
 }
 
 /// 立っているビットを探す (BSF、`reverse` なら BSR)。
@@ -361,7 +362,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Upda
     } else {
         Some(wide(a.trailing_zeros()))
     };
-    (found, Update::new(Flags::STATUS, when(a == 0, Flags::ZF), Flags::STATUS & !Flags::ZF))
+    (found, Update::new(Masked { mask: Flags::STATUS, value: when(a == 0, Flags::ZF) }, Flags::STATUS & !Flags::ZF))
 }
 
 /// 立っているビットを数える (POPCNT)。
@@ -373,7 +374,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Upda
 #[must_use]
 pub const fn population(width: Width, a: u64) -> (u64, Update) {
     let a = a & width.mask();
-    (wide(a.count_ones()), Update::new(Flags::STATUS, when(a == 0, Flags::ZF), 0))
+    (wide(a.count_ones()), Update::new(Masked { mask: Flags::STATUS, value: when(a == 0, Flags::ZF) }, 0))
 }
 
 #[cfg(test)]

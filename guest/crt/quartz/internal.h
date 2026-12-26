@@ -46,7 +46,8 @@ typedef struct { LONG buffers, bytes, align, prefix; } PROPS;
 /* ---- 互換層 (guest/sake.def) ---- */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 /* MIDI の音楽だけを鳴らす互換層のフィルタグラフの IGraphBuilder (guest/sakequartz.def、crates/sake-quartz/)。 */
-IMPORT void *WINAPI MusicGraph(void);
+/* 出来事が列にある間 `noticed` を立てる形。 */
+IMPORT void *WINAPI MusicGraphOn(HANDLE noticed);
 
 /* ---- kernel32・user32・ole32 ---- */
 IMPORT HANDLE WINAPI GetProcessHeap(void);
@@ -56,6 +57,7 @@ IMPORT void *WINAPI VirtualAlloc(void *at, DWORD size, DWORD kind, DWORD protect
 IMPORT BOOL WINAPI VirtualFree(void *at, DWORD size, DWORD kind);
 IMPORT void WINAPI SetLastError(DWORD error);
 IMPORT DWORD WINAPI GetLastError(void);
+IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);

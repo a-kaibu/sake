@@ -35,7 +35,9 @@ impl Opening {
     pub(super) fn jpeg(&mut self, answer: &Answer) -> Next {
         let failed = answer.result & 0x8000_0000 != 0;
         match self.stage {
-            Stage::JpegMeasured | Stage::JpegPlaced if failed => self.refuse(answer.result),
+            Stage::JpegMeasured if failed => self.refuse(answer.result),
+            // 位置の問い合わせの失敗は、覚えた始まりへ戻してから返す (実機で測った)。
+            Stage::JpegPlaced if failed => self.leave(answer.result),
             Stage::JpegMeasured => {
                 self.size = answer.value;
                 self.ask(Stage::JpegPlaced, Ask::Here)

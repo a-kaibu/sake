@@ -28,7 +28,7 @@ fn one(rng: &mut Rng, code: &[u8], esi: u32, edi: u32, down: bool) -> Case {
     if rng.chance() && let Some(at) = edi.checked_sub(CODE).and_then(|at| usize::try_from(at).ok()) && let Some(bytes) = ram.bytes.get(at..).and_then(|rest| rest.first_chunk::<4>()) {
         cpu.set_reg(Reg::Eax, u32::from_le_bytes(*bytes));
     }
-    cpu.flags = cpu.flags.with(Flags::DF, if down { Flags::DF } else { 0 });
+    cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: Flags::DF, value: if down { Flags::DF } else { 0 } });
     Case { ram, cpu }
 }
 

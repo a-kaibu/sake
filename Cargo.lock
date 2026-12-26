@@ -1800,6 +1800,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-files",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
@@ -2088,6 +2089,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "proptest",
  "sake",
  "sake-mpeg1",
  "sake-ordered",

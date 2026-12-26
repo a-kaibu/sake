@@ -313,6 +313,15 @@ impl Store {
     }
 }
 
+/// 読み方の限り。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// 許す書き方の旗 (`NUMPRS_`)。
+    pub allowed: u32,
+    /// 入れる桁の数。
+    pub room: u32,
+}
+
 /// 文字列 `units` (始めの NUL の前まで) を、入る旗 `allowed`・入る桁の数 `room` で読む。
 ///
 /// # 契約
@@ -321,7 +330,7 @@ impl Store {
 ///
 /// 篩型で絞らない: 旗と桁の数はどの値でも (比べるだけ)
 #[must_use]
-pub fn parse(units: &[u16], locale: Locale, allowed: u32, room: u32) -> Parsed {
+pub fn parse(units: &[u16], locale: Locale, Limits { allowed, room }: Limits) -> Parsed {
     // Windows は入る桁の数 0xFFFFFFFF を 0 と同じに扱う。
     let room = if room == u32::MAX { 0 } else { host_len(room) };
     let cursor = Cursor::new(units, locale);

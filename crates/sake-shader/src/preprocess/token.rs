@@ -22,6 +22,24 @@ pub struct Text {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(u32);
 
+/// 源の中の、行と列。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    /// 行。
+    pub line: u32,
+    /// 列。
+    pub column: u32,
+}
+
+/// 読んでいる所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Here {
+    /// 源の番号。
+    pub source: u32,
+    /// 源の中の位置。
+    pub at: u32,
+}
+
 /// 字句の位置。行も桁も 1 から数える。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
@@ -114,7 +132,7 @@ impl Name {
 impl Place {
     /// 1 字分の位置。
     #[must_use]
-    pub const fn point(name: Name, line: u32, column: u32) -> Self {
+    pub const fn point(name: Name, Spot { line, column }: Spot) -> Self {
         Self { name, line, first: column, last_line: line, last: column }
     }
 }
@@ -175,7 +193,7 @@ impl Sources {
     }
 
     /// 置き場 `source` の `at` からの残り。
-    pub fn rest(&self, source: u32, at: u32) -> &[u8] {
+    pub fn rest(&self, Here { source, at }: Here) -> &[u8] {
         self.bytes(Text { source, start: at, end: self.size(source) })
     }
 
