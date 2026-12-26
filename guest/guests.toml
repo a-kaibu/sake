@@ -7703,6 +7703,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dgdilayout"
+about = "Direct2D の GDI の測り方の DrawText のゲスト (`guest/d2dgdilayout.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dgray"
 about = "Direct2D の灰色と二値の文字の滑らかさで字を描く画素のゲスト (`guest/d2dgray.c`)。"
 golden = true
